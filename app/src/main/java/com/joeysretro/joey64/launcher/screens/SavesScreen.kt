@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,8 @@ private class SavesData(
 private sealed interface SvPopup {
     data object Restore : SvPopup
     data object DeleteSave : SvPopup
+    /** Save a copy as (save format mockup 2026-12-25, B4). */
+    data object Copy : SvPopup
     /** [fromDelete]: back from Delete's question (B or Keep it), focus on Delete (A8 2026-11-12). */
     data class StateOptions(val state: SaveManager.State, val fromDelete: Boolean = false) : SvPopup
     data class DeleteState(val state: SaveManager.State) : SvPopup
@@ -136,6 +139,21 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     LaunchedEffect(problem) { if (problem != null) { kotlinx.coroutines.delay(3_000L); problem = null } }
     // One action at a time (p2 L6: a second A while a restore or delete ran started another on the same save).
     var working by remember { mutableStateOf(false) }
+    // What came of Save a copy as: (it worked, the line).
+    var copied by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    LaunchedEffect(copied) { if (copied != null) { kotlinx.coroutines.delay(3_000L); copied = null } }
+    val jobs by com.joeysretro.joey64.launcher.storage.SaveFormats.state.collectAsState()
+    LaunchedEffect(jobs) {
+        when (val j = jobs) {
+            is com.joeysretro.joey64.launcher.storage.SaveFormats.State.Copied, is com.joeysretro.joey64.launcher.storage.SaveFormats.State.Failed -> {
+                com.joeysretro.joey64.launcher.storage.SaveFormats.take()
+                val ok = j is com.joeysretro.joey64.launcher.storage.SaveFormats.State.Copied && j.done.failed.isEmpty() && j.left.isEmpty()
+                copied = ok to if (j is com.joeysretro.joey64.launcher.storage.SaveFormats.State.Copied && j.left.isNotEmpty()) leftLine(words, j.left.first())
+                    else if (ok) copiedText(words, j) else words.get(R.string.save_copy_failed)
+            }
+            else -> {}
+        }
+    }
     val landing = LocalFocusLanding.current
     // Back from a game played from here: its states and save changed.
     LifecycleResumeEffect(Unit) { version++; onPauseOrDispose { } }
@@ -188,7 +206,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         val count = d.backups.size + d.kept.size
         val hasBackups = count > 0
         // A deleted state's row went: focus goes back to the first row.
-        val keys = listOf("bu", "rs", "del") + d.states.map { "s:${it.slot}" } + d.replaced.map { "r:${it.file}" }
+        val keys = listOf("bu", "copy", "rs", "del") + d.states.map { "s:${it.slot}" } + d.replaced.map { "r:${it.file}" }
         val at = if (focused in keys) focused else keys.first()
         // The right panel's picture is no taller than leaves room for its lines (Odin 2 Portal 1920x1080: the
         // Last backup line was cut off at the bottom, and the panel has nothing to focus to scroll to it). What the
@@ -223,6 +241,10 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                     }
                 }
             }
+            // The .srm alone: a disk save has no other format.
+            val hasSrm = d.saves.any { !it.isDisk }
+            JoeyRow(w(R.string.save_copy_row), Modifier.initialFocus(at == "copy"), value = w(R.string.saves_value_opens), enabled = hasSrm, isNew = true,
+                onFocused = { if (it) focused = "copy" }) { if (hasSrm && !working) popup = SvPopup.Copy }
             JoeyRow(w(R.string.saves_page_restore), Modifier.initialFocus(at == "rs"), value = if (hasBackups) w(R.string.saves_page_restore_count, count) else null, enabled = hasBackups,
                 onFocused = { if (it) focused = "rs" }) { if (hasBackups) popup = SvPopup.Restore }
             JoeyRow(w(R.string.saves_page_delete_save), Modifier.initialFocus(at == "del"), enabled = hasSave,
@@ -290,6 +312,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         val n = d.backups.size
         val (title, text) = when (at) {
             "bu" -> w(R.string.saves_page_back_up_now) to w(if (hasSave) R.string.saves_page_back_up_help else R.string.saves_page_back_up_help_none, name)
+            "copy" -> w(R.string.save_copy_row) to w(R.string.save_copy_help_game, name)
             "rs" -> w(R.string.saves_page_restore) to when {
                 d.kept.isNotEmpty() -> w(R.string.saves_pak_help, name, n, d.kept.size)
                 !hasBackups -> w(R.string.saves_page_restore_help_none, name)
@@ -314,6 +337,10 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             w(if (made) R.string.saves_page_backed_up else R.string.saves_page_already_backed_up),
             if (made) w(R.string.saves_page_backed_up_line, name, SlotDates.withTime(words, at, now)) else w(R.string.saves_page_same_as_backup, SlotDates.withTime(words, at, now)),
             Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp), iconTint = if (made) null else c.textDim)
+    }
+    copied?.let { (ok, line) ->
+        com.joeysretro.joey64.launcher.components.JoeyToast(if (ok) R.drawable.ic_circle_check else R.drawable.ic_alert, w(R.string.saves_page_toast),
+            w(R.string.save_copy_row), line, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp), iconTint = if (ok) null else c.error)
     }
     restored?.let { (game, at) ->
         com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, w(R.string.saves_page_toast),
@@ -364,6 +391,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 }
             }
         }
+        SvPopup.Copy -> SaveCopyFlow(g.saveName, { text, busy -> if (text != null && !busy) copied = false to text }) { popup = null }
         SvPopup.DeleteSave -> JoeyDialog(onDismiss = { popup = null }, hints = hints, width = 470.dp) {
             Column {
                 PopupTitle(w(R.string.saves_page_delete_save_title, name), w(R.string.saves_page_delete_save_sub))

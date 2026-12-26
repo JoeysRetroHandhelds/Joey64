@@ -56,9 +56,9 @@ class BackupIntegrityTest {
 
     @Test fun silentShortWriteCannotPruneLastGoodBackup() {
         val space = DirSpace(tmp.root)
-        val source = File(tmp.newFolder("saves"), "Game.srm").apply { writeText("previous") }
+        val source = File(tmp.newFolder("saves"), "Game.srm").apply { writeText("previous".padEnd(296960)) }
         val prior = SaveBackups.backUp(space, "Game", BackupWhen.Daily, 1, now).made.single()
-        source.writeText("progress")
+        source.writeText("progress".padEnd(296960))
         assertTrue(SaveBackups.backUp(space, "Game", BackupWhen.Daily, 1, now + 1).made.isEmpty())
         val broken = object : FileSpace by space {
             override fun openWrite(path: List<String>): OutputStream {
@@ -73,10 +73,10 @@ class BackupIntegrityTest {
         val run = SaveBackups.backUp(broken, "Game", BackupWhen.Daily, 1, next)
         assertFalse(run.ok)
         assertEquals(listOf("Game.srm"), run.failed)
-        assertEquals("previous", File(tmp.root, "backups/$prior").readText())
+        assertEquals("previous".padEnd(296960), File(tmp.root, "backups/$prior").readText())
         assertFalse(SaveBackups.keepAside(broken, "Game.srm", next))
         val good = SaveBackups.backUp(space, "Game", BackupWhen.Daily, 1, next).made.single()
-        assertEquals("progress", File(tmp.root, "backups/$good").readText())
+        assertEquals("progress".padEnd(296960), File(tmp.root, "backups/$good").readText())
         assertFalse(File(tmp.root, "backups/$prior").exists())
     }
 

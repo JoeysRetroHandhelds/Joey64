@@ -213,29 +213,36 @@ object GameBoyFiles {
      * then the port's number (two players each with their own copy of Pokemon Red). [kept] is the tag each port was given
      * before in this N64 game ([keptTags], keyed by [portKey]): a port keeps it while no other port holds that name, so
      * player 2's "Blue.p2" stays theirs when player 1 picks another game (it went to player 1's old "Blue" before).
+     * Names are told apart by the file they end up at ([copyKey]): a Game Boy game named "Blue.p2" has the same one as
+     * player 2's copy of "Blue", and the two overwrote each other.
      */
     fun saveTags(games: List<String?>, kept: Map<String, Int> = emptyMap()): List<Int> {
         val used = HashSet<String>()
         val tags = IntArray(games.size) { 1 }
         val done = BooleanArray(games.size)
-        // Ports given a name before first, so a port newly on the same game never takes it from them.
-        games.forEachIndexed { i, g ->
+        // Ports given a name before first, so a port newly on the same game never takes it from them. Of two noted with one
+        // file (before it was told by the file), the game whose own name it is keeps it.
+        fun keep(own: Boolean) = games.forEachIndexed { i, g ->
             val k = g?.let { kept[portKey(i + 1, it)] } ?: return@forEachIndexed
-            if (used.add("${baseOf(g).lowercase()}|$k")) { tags[i] = k; done[i] = true }
+            if ((k == 1) == own && used.add(copyKey(baseOf(g), k))) { tags[i] = k; done[i] = true }
         }
+        keep(own = true); keep(own = false)
         // A name a note still gives another port (one not playing that game now) stays theirs: P1's old Blue isn't handed to
         // a player newly on Blue while P1 plays Red, or P1 would come back to Blue on another copy and they'd have P1's.
         val held = HashSet<String>()
-        for ((k, t) in kept) held += "${k.substringAfter('\t')}|$t"
+        for ((k, t) in kept) held += copyKey(k.substringAfter('\t'), t)
         games.forEachIndexed { i, g ->
             if (g == null || done[i]) return@forEachIndexed
-            val b = baseOf(g).lowercase()
+            val b = baseOf(g)
             // The plain name, else the port's number (port 1's number is the plain name), else the first free one.
-            tags[i] = ((listOf(1, i + 1) + (2..8)).firstOrNull { "$b|$it" !in held && "$b|$it" !in used }
-                ?: (i + 1 + 8).takeIf { "$b|$it" !in used } ?: (i + 1)).also { used.add("$b|$it") }
+            tags[i] = ((listOf(1, i + 1) + (2..8)).firstOrNull { copyKey(b, it) !in held && copyKey(b, it) !in used }
+                ?: generateSequence(i + 1 + 8) { it + 1 }.first { copyKey(b, it) !in used }).also { used.add(copyKey(b, it)) }
         }
         return tags.toList()
     }
+
+    /** The file a Game Boy game named [base] with [tagAs] is kept in, as every storage tells names apart (some ignore the case). */
+    private fun copyKey(base: String, tagAs: Int) = tag(base, tagAs).lowercase()
 
     /** [saveTags]' key for a port and its Game Boy game. */
     internal fun portKey(port: Int, gameName: String) = "$port\t${baseOf(gameName).lowercase().replace('\t', ' ').replace('\n', ' ')}"
@@ -265,7 +272,7 @@ object GameBoyFiles {
         for ((k, v) in b) if ((all[k]?.at ?: Long.MIN_VALUE) < v.at) all[k] = v
         val holder = HashMap<String, Pair<String, PortNote>>()
         for ((k, v) in all) {
-            val copy = k.substringAfter('\t') + "|" + v.tag
+            val copy = copyKey(k.substringAfter('\t'), v.tag)
             val h = holder[copy]
             if (h == null || h.second.at < v.at || (h.second.at == v.at && h.first > k)) holder[copy] = k to v
         }
@@ -387,12 +394,12 @@ object GameBoyFiles {
      */
     fun saveCopy(context: Context, saveName: String, gameName: String, save: String?, player: Int = 1, tagAs: Int = player, moved: (String) -> Unit = {}): File? =
         saveCopyIn(File(context.filesDir, "transferpak"), File(context.filesDir, "saves"), saveName, gameName, save, player, tagAs,
-            open = { context.contentResolver.openInputStream(Uri.parse(it)) }, modifiedOf = { modified(context, it) }, moved = moved,
+            open = { context.contentResolver.openInputStream(Uri.parse(it)) }, modifiedOf = { modified(context, it) }, sizeOf = { size(context, it) }, moved = moved,
             aside = { f, copyName -> com.joeysretro.joey64.saves.SaveBackups.keepAside(com.joeysretro.joey64.launcher.storage.DataFolders.current(context).space, copyName, from = f) })
 
     /** [saveCopy] on [dir] (files/transferpak) and [saves] (files/saves), reading a picked save through [open] (unit tests). */
     internal fun saveCopyIn(dir: File, saves: File, saveName: String, gameName: String, save: String?, player: Int, tagAs: Int,
-                            open: (String) -> java.io.InputStream?, modifiedOf: (String) -> Long, moved: (String) -> Unit = {},
+                            open: (String) -> java.io.InputStream?, modifiedOf: (String) -> Long, sizeOf: (String) -> Long, moved: (String) -> Unit = {},
                             aside: (File, String) -> Boolean = { _, _ -> false }): File? = try {
         dir.mkdirs(); saves.mkdirs()
         val name = saveFileFor(gameName, tagAs)
@@ -443,12 +450,15 @@ object GameBoyFiles {
                 ?: File(oldKept, keyOf(from) + ".sav").takeIf { it.exists() } ?: File(kept, keyOf(from) + ".sav")
             // That copy comes back unless the picked file changed after it (played in another emulator meanwhile).
             val useKept = back.exists() && (save == null || back.lastModified() >= modifiedOf(save))
-            // The picked save is read whole first, so one that can't be read changes nothing.
+            // The picked save is read whole first, all the bytes its own size says: a read that fails or ends early changes
+            // nothing and notes nothing, so the next start tries again.
             val tmp = File(book, "$t.sav.tmp")
             if (useKept) back.copyTo(tmp, true).setLastModified(back.lastModified())
             else if (save != null) {
                 val input = open(save) ?: throw java.io.IOException("no stream")
-                input.use { s -> tmp.outputStream().use { s.copyTo(it) } }
+                val read = input.use { s -> tmp.outputStream().use { s.copyTo(it) } }
+                val size = sizeOf(save)
+                if (size <= 0 || read != size) throw java.io.IOException("$read of $size bytes read")
             }
             // The copy played until now isn't lost: it stays as <t>.prev.sav (one back), and as its pick's kept copy.
             if (copy.exists()) {
@@ -549,6 +559,18 @@ object GameBoyFiles {
         context.contentResolver.query(Uri.parse(uri), arrayOf(Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
             if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
         } ?: 0L
+    }
+
+    /** The picked document's size as the provider gives it, or the open file; 0 when neither does. */
+    private fun size(context: Context, uri: String): Long = pickedSize(uri,
+        { context.contentResolver.query(Uri.parse(uri), arrayOf(Document.COLUMN_SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
+        } ?: 0L },
+        { context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")?.use { it.statSize } ?: 0L })
+
+    internal fun pickedSize(uri: String, listed: () -> Long, opened: () -> Long): Long {
+        fun of(size: () -> Long) = try { size().coerceAtLeast(0L) } catch (e: Exception) { 0L }
+        return if (uri.startsWith("file:")) of { File(java.net.URI(uri)).length() } else of(listed).takeIf { it > 0 } ?: of(opened)
     }
 
     /** "Takes effect when the game next starts": a note for the log. */

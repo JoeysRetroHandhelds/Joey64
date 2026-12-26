@@ -6,6 +6,7 @@ import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.SrmSync
+import com.joeysretro.joey64.launcher.storage.raw
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.states.ReplacedStates
 import com.joeysretro.joey64.states.StateSlots
@@ -40,7 +41,7 @@ class SaveManager(private val context: Context, val saveName: String) {
 
     fun gameSaves(): List<GameSave> {
         SrmSync.push(context, saveName)
-        (space as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
+        (space.raw() as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
         val there = space.list(listOf(DataKind.Saves.dir)).filter { !it.isDir }.associateBy { it.name }
         return SrmSync.names(saveName).mapNotNull { n -> there[n]?.let { GameSave(n, it.size, it.modified) } }
     }

@@ -2995,6 +2995,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Settings › Saves: a copy of the save RAM before the core can write it (Back up saves).
         val opts = com.joeysretro.joey64.saves.SavesStore(this).read()
         // A picked data folder: its copy of the save RAM comes into files/saves, where the core reads it.
+        // The folder's save format first: another device can have changed it.
+        com.joeysretro.joey64.launcher.storage.SaveFormats.look(this)
         com.joeysretro.joey64.launcher.storage.SrmSync.pull(this, saveName)
         com.joeysretro.joey64.saves.SaveBackups.maybeBackUp(com.joeysretro.joey64.launcher.storage.DataFolders.current(this).space,
             saveName, opts.backups, opts.backupsKeep)
@@ -3537,6 +3539,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             startFreezeCheck(disk = RomFiles.isDiskName(rom))
             fpsHandler.postDelayed(shutdownWatch, SHUTDOWN_POLL_MS)
             fpsHandler.postDelayed(saveRamWatch, SAVE_RAM_POLL_MS)
+            if (NativeBridge.saveHeld()) pop("save", InGamePopup.Kind.Problem, getString(R.string.saves_page_in_game_save),
+                getString(R.string.ingame_didnt_load, getString(R.string.saves_page_in_game_save)), getString(R.string.ingame_log_details))
             if (android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null)
                 fpsHandler.postDelayed(netWatch, NET_POLL_MS)
             getSystemService(android.hardware.input.InputManager::class.java)?.registerInputDeviceListener(padListener, fpsHandler)

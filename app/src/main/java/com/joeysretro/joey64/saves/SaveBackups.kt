@@ -3,7 +3,9 @@ package com.joeysretro.joey64.saves
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.launcher.storage.SaveCheck
 import com.joeysretro.joey64.launcher.storage.SrmSync
+import com.joeysretro.joey64.launcher.storage.raw
 import java.io.IOException
 import java.io.InputStream
 import java.text.SimpleDateFormat
@@ -49,7 +51,7 @@ object SaveBackups {
         if (mode == BackupWhen.Off || saveName.isEmpty()) return Run(emptyList(), emptyList())
         // Another handle may have written a conflict backup or changed the save
         // since the Restore screen listed it. Do not reuse a name or compare stale sizes.
-        (space as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
+        (space.raw() as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
         val made = ArrayList<String>()
         val failed = ArrayList<String>()
         for (file in SrmSync.names(saveName)) {
@@ -85,11 +87,15 @@ object SaveBackups {
      * A never-pulled working copy [from] kept in [space]'s backups, taking the place of [replace] (the backup it was kept
      * in before, written first and then removed), so a play that pushes every 30 s leaves one backup with its newest copy
      * (code audit 4, B-H1). The backup that holds it now: the new one, [replace] when nothing new was needed (the bytes
-     * are the newest backup's), "" when that newest one isn't [replace]; null when it can't be written.
+     * are the newest backup's), "" when that newest one isn't [replace]; null when it can't be written. A damaged [from]
+     * takes only a damaged one's place.
      */
     fun keepAsideReplacing(space: FileSpace, file: String, from: java.io.File, replace: String?, now: Long = System.currentTimeMillis()): String? = try {
         val written = aside(space, file, now, from)
-        if (written != null && replace != null && replace != written) space.delete(listOf(DataKind.Backups.dir, replace))
+        if (written != null && replace != null && replace != written) {
+            val before = listOf(DataKind.Backups.dir, replace)
+            if (SaveCheck.possible(SrmSync.savePath(file), from.length()) || SaveCheck.look(space, before) == SaveCheck.Answer.Damaged) space.delete(before)
+        }
         written ?: replace ?: ""
     } catch (e: Exception) {
         JLog.e(TAG, "can't keep $file aside: $e"); null
@@ -118,19 +124,19 @@ object SaveBackups {
     private fun backUpPlain(space: FileSpace, saveName: String, file: String, ext: String, mode: BackupWhen, keep: Int, now: Long,
                             read: () -> InputStream? = { openSave(space, file) }, from: java.io.File? = null): String? {
         val bytes = read()?.use { it.readBytes() } ?: return null
-        checkLength(space, file, from, bytes.size.toLong())
+        val whole = checkRead(space, file, from, SaveCheck.Sum.of(bytes))
         val mine = BackupRules.backupsOf(saveName, backupNames(space), ext)
         val newest = mine.lastOrNull()
         val same = newest != null && space.openRead(listOf(DataKind.Backups.dir, newest))?.use { it.readBytes() }?.contentEquals(bytes) == true
         if (newest != null && (same || !BackupRules.due(mode, BackupRules.stampOf(saveName, newest, ext), now))) return null
-        return put(space, saveName, mine, keep, now, ext) { it.write(bytes) }.also { JLog.i(TAG, "backed up $file as $it (${bytes.size} bytes)") }
+        return put(space, saveName, mine, if (whole) keep else Int.MAX_VALUE, now, ext) { it.write(bytes) }.also { JLog.i(TAG, "backed up $file as $it (${bytes.size} bytes)") }
     }
 
     /** [file] is "<save name>.ndd.disk_save" (or .d64): zipped into "<save name> <stamp>.ndd.disk_save.zip". Throws when it can't be. */
     private fun backUpDisk(space: FileSpace, saveName: String, file: String, mode: BackupWhen, keep: Int, now: Long,
                            read: () -> InputStream? = { openSave(space, file) }, verifyDisk: Boolean = true, from: java.io.File? = null): String? {
         val sum = read()?.use { DiskZip.sum(it) } ?: return null
-        checkLength(space, file, from, sum.second)
+        val whole = checkRead(space, file, from, SaveCheck.Sum(sum.second, sum.first))
         val ext = file.removePrefix(saveName) + ".zip"
         val mine = BackupRules.backupsOf(saveName, backupNames(space), ext)
         val newest = mine.lastOrNull()
@@ -141,7 +147,7 @@ object SaveBackups {
         } == true
         if (newest != null && (same || !BackupRules.due(mode, BackupRules.stampOf(saveName, newest, ext), now))) return null
         val t0 = System.nanoTime()
-        val name = put(space, saveName, mine, keep, now, ext) { out ->
+        val name = put(space, saveName, mine, if (whole) keep else Int.MAX_VALUE, now, ext) { out ->
             read()?.use { DiskZip.write(it, out, file, sum, now) } ?: throw IOException("$file went away")
         }
         JLog.i(TAG, "backed up $file as $name (${sum.second} bytes, ${(System.nanoTime() - t0) / 1_000_000} ms)")
@@ -149,11 +155,17 @@ object SaveBackups {
     }
 
     // A provider can return EOF without an exception. Reading our backup back
-    // only verifies the bytes we received. Compare with the original as well.
-    private fun checkLength(space: FileSpace, file: String, from: java.io.File?, actual: Long) {
+    // only verifies the bytes we received. Compare with the original as well. False for a damaged
+    // save: it's backed up as it is, and no older backup goes for it.
+    private fun checkRead(space: FileSpace, file: String, from: java.io.File?, read: SaveCheck.Sum): Boolean {
         val path = SrmSync.savePath(file)
-        val size = from?.length() ?: space.entry(path)?.size
-        if (size != null && size > 0 && size != actual) throw IOException("incomplete save read")
+        if (from != null) {
+            if (from.length().let { it > 0 && it != read.length }) throw IOException("incomplete save read")
+            return SaveCheck.possible(path, read.length)
+        }
+        val answer = SaveCheck.judge(space, path, read)
+        if (answer == SaveCheck.Answer.Unknown) throw IOException("incomplete save read")
+        return answer == SaveCheck.Answer.Whole
     }
 
     private fun openSave(space: FileSpace, file: String): InputStream? {
@@ -228,6 +240,16 @@ object DiskZip {
         ZipInputStream(input.buffered()).use { zip ->
             val entry = zip.nextEntry ?: return false
             entry.name == file && parse(entry.extra) == expected && sum(zip) == expected && zip.nextEntry == null
+        }
+    } catch (e: IOException) { false }
+
+    /** Whether [zip] holds one file, whole (the archive's own CRC, and [write]'s sum when it has one). */
+    internal fun whole(zip: InputStream): Boolean = try {
+        ZipInputStream(zip.buffered()).use { z ->
+            val entry = z.nextEntry ?: return false
+            val held = sum(z)
+            val noted = parse(entry.extra)
+            held.second > 0 && (noted == null || noted == held) && z.nextEntry == null
         }
     } catch (e: IOException) { false }
 

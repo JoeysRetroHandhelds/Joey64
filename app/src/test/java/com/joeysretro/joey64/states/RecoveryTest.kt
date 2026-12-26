@@ -50,6 +50,29 @@ class RecoveryTest {
         }
     }
 
+    @Test fun aStateWithoutItsDetailsIsShownByWhatTheFileSays() {
+        val root = tmp.newFolder("recovery")
+        val dir = GameStates.Recovery.dirIn(root, "DKR")
+        for (first in listOf(true, false)) {
+            if (!first) {
+                assertTrue(File(dir, "info.properties.part").delete())
+                GameStates.Recovery.write(dir, "DKR", byteArrayOf(1), "background") { null }
+                assertEquals("background", GameStates.Recovery.findIn(root, "DKR")!!.trigger)
+            } else dir.mkdirs()
+            assertTrue(File(dir, "info.properties.part").mkdir())
+            GameStates.Recovery.write(dir, "DKR", byteArrayOf(1, 2, 3), "timer") { null }
+            val r = GameStates.Recovery.findIn(root, "DKR")!!
+            assertEquals(3L, r.size); assertNull(r.trigger); assertFalse(r.answered)
+            assertEquals(File(dir, "state").lastModified(), r.savedAt)
+            assertEquals(1, GameStates.Recovery.allIn(root).size)
+        }
+        // Details left from an earlier state: the app was killed before it wrote this one's.
+        assertTrue(File(dir, "info.properties.part").delete())
+        File(dir, "info.properties").writeText("save_name=DKR\nsaved_at=100\ntrigger=background\n")
+        assertTrue(File(dir, "info.properties").setLastModified(File(dir, "state").lastModified() - 60_000))
+        assertNull(GameStates.Recovery.findIn(root, "DKR")!!.trigger)
+    }
+
     private fun write(dir: File, name: String, at: Long, bytes: ByteArray) {
         dir.mkdirs()
         File(dir, "state").writeBytes(bytes)

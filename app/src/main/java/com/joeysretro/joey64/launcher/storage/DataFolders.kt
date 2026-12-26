@@ -110,6 +110,10 @@ object SrmSync {
     }
     /** [retire]'s data-folder side (unit tests). */
     internal fun retireIn(space: FileSpace, name: String) {
+        // Kept in the backups first: when it can't be read whole, this device may never have had what it holds.
+        if (space.exists(savePath(name)) && !com.joeysretro.joey64.saves.SaveBackups.keepAside(space, name)) {
+            JLog.w(TAG, "$name: moved, the data folder's copy can't be read and stays"); return
+        }
         try { space.delete(savePath(name)); JLog.i(TAG, "$name: moved, the data folder's copy removed") }
         catch (e: Exception) { JLog.e(TAG, "$name: can't remove the data folder's old copy: $e") }
     }
@@ -129,12 +133,16 @@ object SrmSync {
         // folder) is put back name by name in pullFile, where the game's copy isn't found.
         val tree = DataFolders.treeUri(context)
         if (swapsSettledIn != tree) {
-            var ok = folder.space !is TreeSpace || (folder.space as TreeSpace).readable()
+            var ok = (folder.space.raw() as? TreeSpace)?.readable() != false
+            // In a folder with a save format, a save half put in it is finished too.
+            try { (folder.space as? SaveFormatSpace)?.settleAll() } catch (e: Exception) { ok = false; JLog.w(TAG, "can't settle cut-off saves: $e") }
             for (dir in listOf(listOf(DataKind.Saves.dir), listOf(DataKind.Saves.dir, com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR)))
-                try { FileCopy.settleSwaps(folder.space, dir).let { if (it > 0) JLog.i(TAG, "${dir.joinToString("/")}: $it copies a cut-off replace set aside put back") } }
+                try { FileCopy.settleSwaps(folder.space.raw(), dir).let { if (it > 0) JLog.i(TAG, "${dir.joinToString("/")}: $it copies a cut-off replace set aside put back") } }
                 catch (e: Exception) { ok = false; JLog.w(TAG, "can't settle cut-off replaces in ${dir.joinToString("/")}: $e") }
             if (ok) swapsSettledIn = tree
         }
+        // One copy of the game's save, in the folder's format: another program or device can have left it in the other one.
+        (folder.space as? SaveFormatSpace)?.settle(saveName)
         // The Transfer Pak's copy names first: the names below come from both devices' notes.
         com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
         for (n in syncNames(context, saveName)) pullFile(folder.space, workDir(context), n, st)
@@ -398,7 +406,7 @@ object SrmSync {
             if (input == null) {
                 // No copy, or the folder can't be read now: told apart in the log; pushFile never writes over a copy
                 // this device didn't pull (code audit 4, B-H1).
-                if (space is TreeSpace && !space.readable()) JLog.w(TAG, "$name: the data folder can't be read now; the game starts without its copy")
+                if ((space.raw() as? TreeSpace)?.readable() == false) JLog.w(TAG, "$name: the data folder can't be read now; the game starts without its copy")
                 // A save that was in step and is gone from the folder goes back even when nothing was played since. A disk
                 // save's push checks for itself that it is gone; save RAM only when a listing that worked says so.
                 if (f.isFile) pushFile(space, work, name, st, resend = rec >= 0 && (name.endsWith(".disk_save") || knownGone(space, name))); return
@@ -406,26 +414,29 @@ object SrmSync {
             // Close the provider before publication. A short or failed read
             // must not replace progress or advance the synchronization stamp.
             var stage: File? = null
-            val size: Long
+            val read: SaveCheck.Sum
             val fs: Pair<Long, Long>?
             try {
-                size = providerRead(name, input).use { i ->
+                read = providerRead(name, input).use { i ->
                     f.parentFile?.mkdirs()
                     val part = File.createTempFile(".srm-", ".part", f.parentFile)
                     stage = part
                     part.outputStream().use { out ->
                         val buf = ByteArray(1 shl 16)
+                        val crc = java.util.zip.CRC32()
                         var total = 0L
                         while (true) {
                             val n = fill(i, buf)
                             if (n == 0) break
                             out.write(buf, 0, n)
+                            crc.update(buf, 0, n)
                             total += n
                         }
-                        total
+                        SaveCheck.Sum(total, crc.value)
                     }
                 }
                 val part = checkNotNull(stage)
+                val size = read.length
                 val entry = space.entry(savePath(name))
                 val expected = entry?.size?.takeIf { it > 0 }
                 if (entry?.isDir == true || size <= 0 || part.length() != size ||
@@ -433,6 +444,12 @@ object SrmSync {
                     (expected == null && f.isFile && size < f.length())) {
                     throw IOException("incomplete save: $name")
                 }
+                val answer = SaveCheck.judge(space, savePath(name), read)
+                // Not even as a first copy: a play would go on from a cut one, and its save then go over the whole one.
+                if (answer == SaveCheck.Answer.Unknown) throw IOException("can't tell whether it's all of $name ($size bytes)")
+                // The folder can hold a damaged one of a size it knows. The working save is never swapped for that.
+                if (answer == SaveCheck.Answer.Damaged && f.isFile && (size < f.length() || SaveCheck.possible(savePath(name), f.length())))
+                    throw IOException("not a whole save: $name has $size bytes")
                 fs = entry?.takeIf { it.modified > 0 }?.let { it.size to it.modified }
                 fs?.let { part.setLastModified(it.second) }
                 // A save can appear after exists(), including via oldPutBack.
@@ -454,7 +471,7 @@ object SrmSync {
             st.put("${key(name)}|held", -1L)
             st.putText("${key(name)}|heldIn", null)
             noteFolder(space, name, st, f, fs)
-            JLog.i(TAG, "$name: pulled $size bytes from the data folder")
+            JLog.i(TAG, "$name: pulled ${read.length} bytes from the data folder")
         } catch (e: Exception) {
             JLog.e(TAG, "$name: can't pull: $e")
         }
@@ -486,6 +503,15 @@ object SrmSync {
                 }
             } catch (e: Exception) {
                 JLog.e(TAG, "$name: can't compare with the data folder's copy: $e"); return false
+            }
+        }
+        // A damaged working copy goes only over a damaged one: else it's kept aside below, and the next start pulls the folder's.
+        if (st.get(key(name)) >= 0 && !SaveCheck.possible(savePath(name), size)) {
+            // Its size when they were last in step, which it still has ([folderMovedOn]).
+            val there = st.get("${key(name)}|size")
+            if (if (there > 0) SaveCheck.possible(savePath(name), there) else SaveCheck.look(space, savePath(name)) != SaveCheck.Answer.Damaged) {
+                JLog.w(TAG, "$name: $size bytes can't be a whole save; the data folder's copy stays")
+                st.put(key(name), -1L)
             }
         }
         // Never in step with the folder, and the folder has its own copy: the game started while the folder couldn't
@@ -523,7 +549,7 @@ object SrmSync {
             val sent = java.security.MessageDigest.getInstance("SHA-256")
             var published: String? = null
             val input = java.security.DigestInputStream(snapshot?.inputStream() ?: f.inputStream(), sent)
-            if (!input.use { FileCopy.writeChecked(it, space, savePath(name)) {
+            if (!input.use { FileCopy.writeChecked(it, space, savePath(name), known = true) {   // [folderMovedOn] has
                     // Another device can save while our .part is being written.
                     // Returning false here also cleans up the staged file.
                     val safe = try { !folderMovedOn(space, name, f, st, publishing = true) } catch (_: Exception) { false }

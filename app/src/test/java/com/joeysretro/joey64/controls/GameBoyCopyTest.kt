@@ -2,6 +2,7 @@ package com.joeysretro.joey64.controls
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,11 +27,13 @@ class GameBoyCopyTest {
     private val st1 = "Pokemon Stadium (USA)"
     private val st2 = "Pokemon Stadium 2 (USA)"
     private val mods = mutableMapOf<String, Long>()
+    /** What the storage says a pick's size is, when that isn't what a read of it gives. */
+    private val sizes = mutableMapOf<String, Long>()
     private val picks = mutableMapOf("uri:red" to "RED-FILE", "uri:blue" to "BLUE-FILE", "uri:y" to "Y-FILE")
 
     private fun copy(dir: File, saves: File, saveName: String, game: String, save: String?, player: Int = 1, tagAs: Int = player) =
         GameBoyFiles.saveCopyIn(dir, saves, saveName, game, save, player, tagAs,
-            open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L })!!
+            open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, sizeOf = { sizes[it] ?: picks[it]?.length?.toLong() ?: 0L })!!
 
     @Test fun aGameBoyNameThatIsAnN64NameGoesInItsOwnFolder() {
         val dir = tmp.newFolder("tp"); val saves = tmp.newFolder("saves")
@@ -193,6 +196,37 @@ class GameBoyCopyTest {
         assertTrue(dir.listFiles()!!.any { it.name.startsWith("$st1.replaced-") && it.readText() == "BLUE-FROM-OLD-DEVICE" })
     }
 
+    private fun tried(dir: File, saves: File, save: String) = GameBoyFiles.saveCopyIn(dir, saves, st1, "Pokemon Red.gb", save, 1, 1,
+        open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, sizeOf = { sizes[it] ?: picks[it]?.length?.toLong() ?: 0L })
+
+    @Test fun aPickReadShortIsNotSeededAndTheNextStartReadsItAgain() {
+        val whole = "R".repeat(32768)
+        for (played in listOf(false, true)) {
+            val dir = tmp.newFolder("tp$played"); val saves = tmp.newFolder("saves$played")
+            // With another pick's copy played before, that one stays as it is.
+            picks["uri:red"] = whole; sizes.clear()
+            if (played) copy(dir, saves, st1, "Pokemon Red.gb", "uri:blue").writeText("BLUE-PLAYED")
+            fun files() = (dir.walk() + saves.walk()).filter { it.isFile }.associate { it.relativeTo(tmp.root).path to it.readText() }
+            val before = files()
+            for ((bytes, size) in listOf<Pair<String?, Long>>(whole.take(123) to 32768, whole.take(8192) to 32768, "" to 32768, whole to 0, null to 32768)) {
+                if (bytes == null) picks -= "uri:red" else picks["uri:red"] = bytes
+                sizes["uri:red"] = size
+                assertNull(tried(dir, saves, "uri:red")); assertEquals(before, files())
+            }
+            picks["uri:red"] = whole; sizes.clear()
+            assertEquals(whole, tried(dir, saves, "uri:red")!!.readText())
+            if (played) assertEquals("BLUE-PLAYED", copy(dir, saves, st1, "Pokemon Red.gb", "uri:blue").readText())
+        }
+    }
+
+    @Test fun aPicksSizeComesFromTheListingElseTheOpenFile() {
+        assertEquals(9L, GameBoyFiles.pickedSize("content://a", { 9L }, { error("not asked") }))
+        assertEquals(8L, GameBoyFiles.pickedSize("content://a", { 0L }, { 8L }))
+        assertEquals(8L, GameBoyFiles.pickedSize("content://a", { throw SecurityException() }, { 8L }))
+        assertEquals(0L, GameBoyFiles.pickedSize("content://a", { 0L }, { -1L }))
+        assertEquals(3L, GameBoyFiles.pickedSize(tmp.newFile("a b.sav").apply { writeText("abc") }.toURI().toASCIIString(), { 9L }, { 9L }))
+    }
+
     @Test fun aSetAsideCopyGoesToTheSaveBackupsWhenItCan() {
         val dir = tmp.newFolder("tp"); val saves = tmp.newFolder("saves")
         val kept = mutableListOf<Pair<String, String>>()
@@ -201,14 +235,14 @@ class GameBoyCopyTest {
         File(saves, "transferpak").mkdirs()
         File(saves, "transferpak/Pokemon Red.srm").apply { writeText("FOLDER-COPY"); setLastModified(1_000_000_000_000L) }
         mods["uri:red"] = 1_100_000_000_000L
-        GameBoyFiles.saveCopyIn(dir, saves, st1, "Pokemon Red.gb", "uri:red", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, aside = aside)
+        GameBoyFiles.saveCopyIn(dir, saves, st1, "Pokemon Red.gb", "uri:red", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, sizeOf = { sizes[it] ?: picks[it]?.length?.toLong() ?: 0L }, aside = aside)
         // An old-name copy coming back after it moved to Blue's copy.
         val dir2 = tmp.newFolder("tp2"); val saves2 = tmp.newFolder("saves2")
         File(saves2, "$st1.gb.sav").writeText("BLUE-PLAYED"); File(dir2, "$st1.source").writeText("uri:blue")
-        GameBoyFiles.saveCopyIn(dir2, saves2, st1, "Pokemon Blue.gb", "uri:blue", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, aside = aside)
-        GameBoyFiles.saveCopyIn(dir2, saves2, st1, "Pokemon Red.gb", "uri:red", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, aside = aside)
+        GameBoyFiles.saveCopyIn(dir2, saves2, st1, "Pokemon Blue.gb", "uri:blue", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, sizeOf = { sizes[it] ?: picks[it]?.length?.toLong() ?: 0L }, aside = aside)
+        GameBoyFiles.saveCopyIn(dir2, saves2, st1, "Pokemon Red.gb", "uri:red", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, sizeOf = { sizes[it] ?: picks[it]?.length?.toLong() ?: 0L }, aside = aside)
         File(saves2, "$st1.gb.sav").apply { writeText("BLUE-FROM-OLD-DEVICE"); setLastModified(System.currentTimeMillis() + 60_000) }
-        GameBoyFiles.saveCopyIn(dir2, saves2, st1, "Pokemon Red.gb", "uri:red", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, aside = aside)
+        GameBoyFiles.saveCopyIn(dir2, saves2, st1, "Pokemon Red.gb", "uri:red", 1, 1, open = { picks[it]?.byteInputStream() }, modifiedOf = { mods[it] ?: 0L }, sizeOf = { sizes[it] ?: picks[it]?.length?.toLong() ?: 0L }, aside = aside)
         assertEquals(listOf("transferpak/Pokemon Red.srm" to "FOLDER-COPY", "transferpak/Pokemon Blue.srm" to "BLUE-FROM-OLD-DEVICE"), kept)
         assertFalse(File(dir, "gb").listFiles()!!.any { it.name.contains(".replaced-") })
         assertFalse(dir2.walkTopDown().any { it.name.contains(".replaced-") })

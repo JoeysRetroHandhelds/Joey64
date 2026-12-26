@@ -153,12 +153,12 @@ class FileCopyTest {
         // Killed between the two renames: only the old copy, aside.
         s.file("saves/transferpak/ports.txt.joey64-old").writeText("old lines")
         // Killed after the swap, before the old copy went: junk.
-        s.file("saves/Mario.srm").writeText("new save"); s.file("saves/Mario.srm.joey64-old").writeText("old save")
+        s.file("saves/Mario.srm").writeText("new save".padEnd(296960)); s.file("saves/Mario.srm.joey64-old").writeText("old save".padEnd(296960))
         assertEquals(1, FileCopy.settleSwaps(s, listOf("saves", "transferpak")))
         assertEquals(0, FileCopy.settleSwaps(s, listOf("saves")))
         assertEquals("old lines", s.file("saves/transferpak/ports.txt").readText())
         assertEquals(listOf("ports.txt"), s.file("saves/transferpak").list()!!.toList())
-        assertEquals("new save", s.file("saves/Mario.srm").readText())
+        assertEquals("new save".padEnd(296960), s.file("saves/Mario.srm").readText())
         assertEquals(setOf("Mario.srm", "transferpak"), s.file("saves").list()!!.toSet())
         assertEquals(0, FileCopy.settleSwaps(s, listOf("nothing", "here")))
     }

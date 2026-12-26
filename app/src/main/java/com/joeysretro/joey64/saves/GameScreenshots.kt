@@ -9,6 +9,7 @@ import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.TreeSpace
+import com.joeysretro.joey64.launcher.storage.raw
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -49,7 +50,7 @@ class GameScreenshots(private val context: Context, val saveName: String) {
     fun shareUri(name: String): Uri? = try {
         if (folder.isInternal) FileProvider.getUriForFile(context, "${context.packageName}.launch",
             File(File(context.filesDir, DataKind.Screenshots.dir), name))
-        else (space as? TreeSpace)?.uriOf(listOf(DataKind.Screenshots.dir, name))
+        else (space.raw() as? TreeSpace)?.uriOf(listOf(DataKind.Screenshots.dir, name))
     } catch (e: IllegalArgumentException) {
         JLog.e(TAG, "can't share $name: $e"); null
     }

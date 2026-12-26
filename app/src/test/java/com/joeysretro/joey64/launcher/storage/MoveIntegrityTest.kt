@@ -93,7 +93,7 @@ class MoveIntegrityTest {
         val result = DataMover.settleSaves(source, target, DataMover.move(source, target), false)
         assertFalse(result.complete)
         assertEquals(0,result.moved)
-        assertEquals(listOf("saves/Game.srm"),result.failed)
+        assertEquals(listOf("saves/Game.srm"),result.conflicts)
         assertEquals("incoming",original(source).readText())
         val prior = File(dir.root,"backups").listFiles()!!.single { it.extension == "srm" }
         assertEquals("previous",prior.readText())
