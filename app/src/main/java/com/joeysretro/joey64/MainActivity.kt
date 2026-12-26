@@ -845,7 +845,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val md5Now = earlyMd5()
         var speedGone: GpuSpeed.Start.Gone? = null
         // Not on the GPUs we test ourselves: Auto runs our pick there (GpuRules.tested, 2026-11-15 night)
-        if (trialPick != null && trialPick.good && level < chain.value.size && md5Now != null && !GpuRules.tested(systemFamily) && (devString("env") == null || devString("env")!!.matches(Regex("N64_TRIAL_BLACK=[0-9:]+"))) &&
+        if (trialPick != null && trialPick.good && level < chain.value.size && md5Now != null && !GpuRules.tested(systemFamily) && (devString("env") == null || devString("env")!!.matches(Regex("N64_TRIAL_BLACK=[0-9:]+|N64_SWAP_FAIL_TEST=[0-9a-z]+"))) &&
             devString("opts") == null && GpuRules.gameRenderer(md5Now) == null) {
             val sp = GpuSpeed(trialStore(), install, trialKey, chain.value.size, startStep().packed).also { it.pid = { android.os.Process.myPid() } }
             val listLevel = GpuOrder.pick(GpuOrder.cached(this, trialGpuName), chain.value, level)
@@ -876,6 +876,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val userDriver = userPick?.takeIf { dev == null && devString("driver") == null && autoInstead == null }
         userDriver?.let { JLog.i(TAG, "GPU: user driver ${it.name} ${it.version} (${it.library}, md5 ${it.md5}, from ${it.from})") }
         val lib = dev ?: userDriver?.lib ?: GpuRules.asset(stepDriver, systemFamily)?.let { bundledDriver(it) }
+        // Dev: N64_SWAP_FAIL_TEST=<driver id> fails that driver's swapchains only, so the start after it has a picture.
+        GpuRules.Driver.byId(android.system.Os.getenv("N64_SWAP_FAIL_TEST"))?.let { if (it != stepDriver) android.system.Os.unsetenv("N64_SWAP_FAIL_TEST") }
         session?.put("gpu", system?.name.orEmpty())
         driverEvidence(if (userDriver != null) "user" else stepDriver.id, lib)
         if (speedTry != null && stepDriver.asset != null && lib == null) { speedFailNow("not in this build"); return "gliden64" }
@@ -1265,6 +1267,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun trialShort(reason: String) = when (reason) {
         GpuTrial.NO_PICTURE -> "black"
+        GpuTrial.NO_SWAPCHAIN -> "noswap"
         GpuTrial.STOPPED -> "died"
         "doesn't load on this GPU" -> "noload"
         "no Vulkan" -> "novk"
@@ -1348,13 +1351,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** The game screen again in a fresh process with the trial's next level; nothing is saved (the picture never showed). */
-    private fun restartForTrial() {
+    private fun restartForTrial(why: String = "noPicture") {
         if (quitting || isFinishing) return
         quitting = true
         sessionEnd = "next"
         keepRecovery = true
         stateHandler.removeCallbacks(recoveryTick)
-        plannedRestart("trial", "noPicture")
+        plannedRestart("trial", why)
         if (owner === this) { NativeBridge.stop(); owner = null }
         finish()
         RestartActivity.restart(this, trialNextStart())
@@ -1475,6 +1478,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Set when this start runs a driver picked in Settings for the first time: notes it as a failed load. */
     private var swapPickFailed: (() -> Unit)? = null
+    /** This start runs one of Auto's bundled drivers that hasn't drawn yet, on trial or tried for speed ([swapWatch]). */
+    private var swapAuto = false
+
+    /**
+     * Auto's driver can't make a swapchain here, whatever the game: out for this install at once, not after the 10 s the
+     * watch for a picture gives a slow start, and the game screen starts again on the next driver, or on the one from before a
+     * speed try (whose pop-up says so).
+     */
+    private fun swapAutoFailed(fails: Int) {
+        val t = trial ?: return
+        val st = speedTry
+        if (st != null) speed?.failed(st.level, true) else if (!t.fail(GpuTrial.NO_SWAPCHAIN, anyGame = true)) return
+        JLog.w(TAG, "GPU ${if (st != null) "speed" else "trial"}: ${chainName(st?.level ?: trialInfo?.level ?: 0)} made no swapchain in $fails tries, " +
+            "starting again with ${if (st != null) chainName(speedGood) else "the next driver"}")
+        trial = null; speedTry = null
+        restartForTrial("swapchain")
+    }
 
     /**
      * A picked driver whose swapchain never comes (every create fails, the run loop retrying every 250 ms, a black screen
@@ -1483,8 +1503,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private val swapWatch = object : Runnable {
         override fun run() {
+            if (swapPickFailed == null && !swapAuto) return
+            if (isFinishing || quitting || NativeBridge.framesDrawn() > 0) { swapPickFailed = null; swapAuto = false; return }
+            if (swapAuto) {
+                val n = NativeBridge.swapchainFails()
+                if (n >= SWAP_FAIL_AUTO) { swapAuto = false; swapAutoFailed(n) } else fpsHandler.postDelayed(this, SWAP_AUTO_POLL_MS)
+                return
+            }
             val fail = swapPickFailed ?: return
-            if (isFinishing || quitting || NativeBridge.framesDrawn() > 0) { swapPickFailed = null; return }
             if (NativeBridge.swapchainFails() >= SWAP_FAIL_TRIES) {
                 swapPickFailed = null
                 fail()
@@ -3642,7 +3668,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 .putString("report_glver", gl.getOrNull(1).orEmpty()).apply()
             if (trial != null) fpsHandler.postDelayed(trialWatch, TRIAL_POLL_MS)
             prepStartedAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(prepareWatch, PREP_POLL_MS)
-            if (swapPickFailed != null) fpsHandler.postDelayed(swapWatch, SWAP_POLL_MS)
+            swapAuto = swapPickFailed == null && trial != null && customDriverInUse && !roomPlay && trialInfo?.let { speedTry != null || (!it.good && it.level < trialChain.size) } == true
+            if (swapPickFailed != null || swapAuto) fpsHandler.postDelayed(swapWatch, if (swapAuto) SWAP_AUTO_POLL_MS else SWAP_POLL_MS)
             if (micOffWatch) fpsHandler.postDelayed(micOffCheck, MIC_POLL_MS)
             if (interpRun != null) fpsHandler.postDelayed(interpWatch, INTERP_POLL_MS)
             if (speed != null && android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null) {
@@ -6852,6 +6879,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** [swapWatch]: failed swapchain creates in a row (one every 250 ms, so 5 s) that make a picked driver a failed load. */
         private const val SWAP_FAIL_TRIES = 20
         private const val SWAP_POLL_MS = 1_000L
+        /** The same for a driver Auto tries: 2 s of failed creates. */
+        private const val SWAP_FAIL_AUTO = 8
+        private const val SWAP_AUTO_POLL_MS = 250L
         /** When in a play with a texture pack its picture is taken (2026-11-15): past the title screens in most games. */
         private const val TEXPACK_SHOT_MS = 60_000L
         private const val SPEED_POLL_MS = 1_000L

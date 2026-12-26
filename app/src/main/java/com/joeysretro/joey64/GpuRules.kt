@@ -1099,6 +1099,7 @@ class GpuTrial(private val store: Store, private val install: String, private va
         const val FAILS = 1
         const val STOPPED = "the emulator stopped"
         const val NO_PICTURE = "no picture"
+        const val NO_SWAPCHAIN = "no swapchain"
         /** What this class's store keys start with, before "|install|GPU key" (and "|game"). */
         private val RECORDS = setOf("trial", "hist", "gpend", "gpendat", "gpendpid", "gpquit", "gmem", "gsus", "gtrial")
 

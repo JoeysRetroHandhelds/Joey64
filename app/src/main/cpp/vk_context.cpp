@@ -569,9 +569,11 @@ bool VkContext::createSwapchain() {
         return false;
     };
     if (surfaceLost_) return false; // the run loop makes the surface again first
-    // Dev: N64_SWAP_FAIL_TEST=1 fails every create, as PanVK's did on the RG477M (the game screen's swapWatch test).
-    static const bool failTest = getenv("N64_SWAP_FAIL_TEST") != nullptr;
-    if (failTest) return failed("N64_SWAP_FAIL_TEST", VK_ERROR_INITIALIZATION_FAILED);
+    // Dev: N64_SWAP_FAIL_TEST=1 fails every create, as PanVK's did on the RG477M (the game screen's swapWatch test); a
+    // number over 1 fails that many first (one every 250 ms), for a first picture that comes late.
+    static const char* const failTest = getenv("N64_SWAP_FAIL_TEST");
+    static const int failFirst = failTest && atoi(failTest) > 1 ? atoi(failTest) : 0;
+    if (failTest && (!failFirst || swapFails_ < (uint32_t)failFirst)) return failed("N64_SWAP_FAIL_TEST", VK_ERROR_INITIALIZATION_FAILED);
     VkSurfaceCapabilitiesKHR caps{};
     if (VkResult r = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gpu_, surface_, &caps); r != VK_SUCCESS)
         return failed("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", r);

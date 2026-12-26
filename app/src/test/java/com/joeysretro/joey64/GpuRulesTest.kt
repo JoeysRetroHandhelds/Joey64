@@ -703,6 +703,17 @@ class GpuRulesTest {
         assertFalse(p.told); t().told(); assertTrue(t().decide().told)
     }
 
+    /** A driver without a swapchain can't draw any game: one game is enough, and no other game starts on it. */
+    @Test fun aDriverWithoutASwapchainIsOutForEveryGame() {
+        for (why in listOf(GpuTrial.NO_PICTURE, GpuTrial.NO_SWAPCHAIN)) {
+            val st = MapStore()
+            fun t(g: String) = GpuTrial(st, "1", "Mali-G68 MC5", 3, g)
+            t("a").apply { decide(); begin(); assertTrue(fail(why, anyGame = why == GpuTrial.NO_SWAPCHAIN)) }
+            assertEquals(1, t("a").decide().level)
+            assertEquals(if (why == GpuTrial.NO_SWAPCHAIN) 1 else 0, t("b").decide().level)
+        }
+    }
+
     @Test fun trialStopsAtTheLowestLevel() {
         val st = MapStore()
         fun t() = GpuTrial(st, "1", "x", 4)

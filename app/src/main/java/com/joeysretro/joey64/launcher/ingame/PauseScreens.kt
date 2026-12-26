@@ -160,7 +160,7 @@ object GpuTrialCard {
      * it), so the known ones are matched as codes here; anything else is shown as saved.
      */
     fun reasonText(words: Words, why: String): String = when (why) {
-        com.joeysretro.joey64.GpuTrial.NO_PICTURE -> words.get(R.string.gputrial_why_no_picture)
+        com.joeysretro.joey64.GpuTrial.NO_PICTURE, com.joeysretro.joey64.GpuTrial.NO_SWAPCHAIN -> words.get(R.string.gputrial_why_no_picture)
         com.joeysretro.joey64.GpuTrial.STOPPED -> words.get(R.string.gputrial_why_stopped)
         "doesn't load on this GPU" -> words.get(R.string.gputrial_why_no_load)
         "no Vulkan" -> words.get(R.string.gputrial_why_no_vulkan)
