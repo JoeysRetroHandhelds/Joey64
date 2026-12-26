@@ -937,6 +937,72 @@ class SaveFormatSpaceTest {
         assertArrayEquals(srm(2), rmg(d).save(paper))
     }
 
+    /** A `saves/` folder with a two-file replace cut off at write [at]; null once it isn't cut off any more. */
+    private fun cutOffCopy(at: Int): DirSpace? {
+        val both = arrayOf(Part.Flash, Part.Eeprom)
+        val d = dir(); val from = dir()
+        from.put("saves/$paper.srm", srm(4, *both))
+        d.put("saves/$paperFla", SaveParts.region(srm(2, *both), Part.Flash)); d.put("saves/$paperEep", eep(srm(2, *both)))
+        val saves = DirSpace(File(d.root, "saves"))
+        fun plan(to: FileSpace) = SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, to, index())
+        val seen = plan(saves)
+        val card = Faulty(saves, at, Fault.Killed)
+        return try {
+            SaveFormatWork.copy(from, SaveFormatWork.CopyPlan(seen.names, seen.seen, seen.left, plan(card).folder), replace = true); null
+        } catch (_: Killed) { d }
+    }
+
+    @Test fun aMoveFinishesOrTakesBackACutOffCopyFirst() {
+        val both = arrayOf(Part.Flash, Part.Eeprom)
+        fun save(d: DirSpace) = SaveParts.join(mapOf(Part.Flash to bytes(d, "saves/$paperFla")!!, Part.Eeprom to bytes(d, "saves/$paperEep")!!))
+        var open = 0
+        for (at in 1..60) {
+            val d = cutOffCopy(at) ?: break
+            if (d.names("saves").any { it.endsWith(".joey64-group") }) open++
+            val to = dir()
+            val done = DataMover.move(d, to, listOf(DataKind.Saves))
+            assertEquals("step $at", listOf(paperEep, paperFla).sorted(), to.names("saves").filter { FileCopy.PART_SUFFIX !in it })
+            assertTrue("step $at: one new and one old file", save(to).let { it.contentEquals(srm(2, *both)) || it.contentEquals(srm(4, *both)) })
+            assertTrue("step $at", done.failed.none { "joey64-group" in it } && done.conflicts.isEmpty())
+            // The folder's own sweep at a start does the same.
+            val e = cutOffCopy(at)!!
+            rmg(e).settleAll()
+            assertTrue("step $at: one new and one old file", save(e).let { it.contentEquals(srm(2, *both)) || it.contentEquals(srm(4, *both)) })
+        }
+        assertTrue("the list was there in $open runs", open >= 5)
+    }
+
+    @Test fun aCutOffCopyThatCantBeSettledStaysTogether() {
+        var open = 0
+        for (list in listOf(false, true)) for (at in 1..60) {
+            val d = cutOffCopy(at) ?: break
+            val before = d.names("saves").associateWith { bytes(d, "saves/$it")!!.toList() }
+            if (before.keys.none { it.endsWith(".joey64-group") } || before.keys.none { it.endsWith(FileCopy.OLD_SUFFIX) }) continue
+            open++
+            // The list, or one of the old files, can't be read.
+            val card = short(d, 0) { if (list) it.endsWith(".joey64-group") else it.endsWith(FileCopy.OLD_SUFFIX) }
+            val blind = object : FileSpace by card { override fun openRead(path: List<String>) = card.openRead(path)?.let { if (it.available() == 0) throw IOException("i/o error") else it } }
+            val settled = before.keys.containsAll(listOf(paperFla, paperEep)) && !list
+            if (settled) continue
+            val to = dir()
+            val done = DataMover.move(blind, to, listOf(DataKind.Saves))
+            assertEquals("step $at", emptyList<String>(), to.names("saves"))
+            assertEquals("step $at", before, d.names("saves").associateWith { bytes(d, "saves/$it")!!.toList() })
+            assertTrue(done.failed.isNotEmpty() && done.failed.none { "joey64-group" in it })
+            FileCopy.settleSwaps(blind, listOf("saves"))
+            assertEquals("step $at", before, d.names("saves").associateWith { bytes(d, "saves/$it")!!.toList() })
+        }
+        assertTrue("$open", open >= 4)
+    }
+
+    @Test fun aListCutOffWhileItWasWrittenHoldsNothing() {
+        val d = dir(); val to = dir()
+        d.put("saves/$paper.srm.joey64-old", srm(1)); d.put("saves/$paperEep.joey64-group", "[{\"na".toByteArray())
+        assertEquals(1, DataMover.move(d, to, listOf(DataKind.Saves)).moved)
+        assertEquals(listOf("$paper.srm"), to.names("saves"))
+        assertArrayEquals(srm(1), bytes(to, "saves/$paper.srm"))
+    }
+
     @Test fun aWholeNewSaveIsJudgedAsTheSaveItIs() {
         assertFalse(SaveCheck.possible(listOf("saves", "$paper.srm.joey64-new"), 100))
         assertTrue(SaveCheck.possible(listOf("saves", "$paper.srm.joey64-new"), FzSaves.SRM_SIZE.toLong()))

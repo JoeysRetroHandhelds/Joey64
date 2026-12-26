@@ -64,14 +64,20 @@ object FileCopy {
      * Finishes [swapIn]s in [dir] that were cut off (the app killed between its renames): an old copy set aside whose file
      * has no copy under its own name goes back under it. With both there, the old one goes when the file is whole and comes
      * back when the file is damaged and the old one whole; when it can't be told both stay for the next time ([settle]).
-     * A data folder move does the same (DataMover). The number put back.
+     * A data folder move does the same (DataMover). Files that were put there together come first, all finished or all taken
+     * back; of those that can't be, none is touched ([WholeFiles.settleGroups]). The number put back.
      */
     fun settleSwaps(space: FileSpace, dir: List<String>): Int = synchronized(swapLock) {
-        val entries = space.list(dir).filter { !it.isDir }
+        var entries = space.list(dir).filter { !it.isDir }
+        var held = emptySet<String>()
+        if (entries.any { WholeFiles.isGroup(it.name) }) {
+            held = WholeFiles.settleGroups(space, dir)
+            entries = space.list(dir).filter { !it.isDir }
+        }
         val names = entries.map { it.name }.toSet()
         var back = 0
         for (e in entries) {
-            if (!e.name.endsWith(OLD_SUFFIX)) continue
+            if (!e.name.endsWith(OLD_SUFFIX) || e.name in held) continue
             val real = e.name.removeSuffix(OLD_SUFFIX)
             if (real.isEmpty()) continue
             if (real in names) { if (settle(space, dir + real, dir + e.name) == Settled.OldBack) back++ }

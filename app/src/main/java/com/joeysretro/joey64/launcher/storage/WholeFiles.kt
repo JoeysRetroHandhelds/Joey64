@@ -204,13 +204,48 @@ internal object WholeFiles {
 
     private class Member(val path: List<String>, val part: List<String>, val new: String, val old: List<String>?, val was: String?)
 
-    /** Finishes or takes back the files of the list [at]. False, with nothing changed or the list still there, when neither can be done. */
-    private fun settleGroup(space: FileSpace, dir: List<String>, at: List<String>): Boolean {
+    fun isGroup(name: String) = GROUP.matches(name)
+
+    /**
+     * Finishes or takes back every group a cut-off [put] left in [dir]. What is left of one that can't be is not to be touched:
+     * the names of its files, or, when its list can't be read, of every file with a copy beside it.
+     */
+    fun settleGroups(space: FileSpace, dir: List<String>): Set<String> {
+        val held = HashSet<String>()
+        for (e in space.list(dir)) {
+            if (e.isDir || !isGroup(e.name)) continue
+            val at = dir + e.name
+            val files = try { members(space, dir, at) } catch (x: Exception) {
+                JLog.w(TAG, "${e.name}: $x")
+                // Read to its end and not a list: cut off while it was written, before any file was moved.
+                if (SaveCheck.look(space, at) != SaveCheck.Answer.Unknown) continue
+                null
+            }
+            val done = files != null && try { settleGroup(space, dir, at, files) } catch (x: Exception) { JLog.w(TAG, "${e.name}: $x"); false }
+            if (done) continue
+            JLog.w(TAG, "${e.name}: a cut-off copy that can't be finished or taken back stays")
+            if (files != null) files.forEach { m -> held += listOfNotNull(m.path.last(), m.part.last(), m.old?.last()) }
+            else {
+                val first = GROUP.matchEntire(e.name)!!.groupValues[1].substringBeforeLast('.')
+                for (o in space.list(dir)) {
+                    val real = BESIDE.matchEntire(o.name)?.groupValues?.get(1)
+                    if (real != null) held += listOf(o.name, real) else if (o.name.substringBeforeLast('.') == first) held += o.name
+                }
+            }
+        }
+        return held
+    }
+
+    private fun members(space: FileSpace, dir: List<String>, at: List<String>): List<Member> {
         val rows = JSONArray(String(bytes(space, at, MAX)))
         fun JSONObject.file(key: String) = getString(key).also { if ('/' in it || it.isEmpty()) throw IOException("not a file name") }.let { dir + it }
-        val files = (0 until rows.length()).map { rows.getJSONObject(it) }.map { o ->
+        return (0 until rows.length()).map { rows.getJSONObject(it) }.map { o ->
             Member(o.file("name"), o.file("part"), o.getString("new"), if (o.has("old")) o.file("old") else null, if (o.has("old")) o.getString("was") else null)
         }
+    }
+
+    /** Finishes or takes back the [files] of the list [at]. False, with nothing changed or the list still there, when neither can be done. */
+    private fun settleGroup(space: FileSpace, dir: List<String>, at: List<String>, files: List<Member> = members(space, dir, at)): Boolean {
         space.invalidateListing(dir)
         fun has(path: List<String>, print: String?) = print != null && printOf(space, path) == print
         val placed = files.map { has(it.path, it.new) }
@@ -236,6 +271,9 @@ internal object WholeFiles {
     /** The list of files that are one save, while they are put in place. */
     private const val GROUP_SUFFIX = ".joey64-group"
     private val GROUP = Regex("(.+)" + Regex.escape(GROUP_SUFFIX) + """(-\d+)?""")
+
+    /** A file's temporary copy or old one. */
+    private val BESIDE = Regex("(.+)(?:" + Regex.escape(FileCopy.PART_SUFFIX) + "|" + Regex.escape(FileCopy.OLD_SUFFIX) + """)(-\d+)?""")
 
     private val ASIDE = Regex("(.+)" + Regex.escape(FileCopy.OLD_SUFFIX) + """(-\d+)?""")
 }

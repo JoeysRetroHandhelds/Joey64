@@ -127,8 +127,12 @@ object DataMover {
         fun walk(dir: List<String>): Boolean {
             var entries = from.list(dir)
             // A save's replace cut off here is finished first: which of the two copies is the good one is told by both.
-            if (entries.any { it.name.endsWith(FileCopy.OLD_SUFFIX) && SaveCheck.isSave(dir + it.name) }) {
+            // So are files put here together, as one save; of those that can't be finished or taken back none moves.
+            var held = emptySet<String>()
+            val groups = entries.any { !it.isDir && WholeFiles.isGroup(it.name) }
+            if (groups || entries.any { it.name.endsWith(FileCopy.OLD_SUFFIX) && SaveCheck.isSave(dir + it.name) }) {
                 try { FileCopy.settleSwaps(from, dir) } catch (_: Exception) { }
+                if (groups) held = WholeFiles.settleGroups(from, dir)
                 entries = from.list(dir)
             }
             val names = entries.mapTo(HashSet()) { it.name }
@@ -142,6 +146,9 @@ object DataMover {
                     e.isDir -> {
                         if (walk(path)) directories.add(path)
                     }
+                    // A list of files put here together says something only beside them.
+                    WholeFiles.isGroup(e.name) -> Unit
+                    e.name in held -> failed += shown
                     // A temporary copy left half done here is junk. A save's goes only when it's damaged itself or its file here
                     // is whole; else it stays, and is counted.
                     e.name.endsWith(PART_SUFFIX) ->
@@ -171,6 +178,7 @@ object DataMover {
             // A pack list or pack a cut-off replace set aside in the new place goes back under its name first: the moved
             // list is joined with it (without it the source's list took its place and its packs lost their names).
             if (kind == DataKind.Textures) try { FileCopy.settleSwaps(to, root) } catch (_: Exception) { }
+            if (kind == DataKind.Saves) try { if (to.list(root).any { WholeFiles.isGroup(it.name) }) FileCopy.settleSwaps(to, root) } catch (_: Exception) { }
             val hadEntries = walk(root)
             if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
