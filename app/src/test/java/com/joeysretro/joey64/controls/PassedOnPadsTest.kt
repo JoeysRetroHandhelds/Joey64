@@ -199,6 +199,18 @@ class PassedOnPadsTest {
         }
     }
 
+    @Test fun playerOnesSecondControllerStaysWithTheirs() {
+        for ((a, b) in listOf(copy to real, real to copy)) {
+            dir().deleteRecursively()
+            val s = ControlsStore(dir())
+            val two = SecondPad(on = true, firstOnRight = false, z2 = PadInput.Key(KeyEvent.KEYCODE_BUTTON_L1))
+            s.saveAll(set(setup(a, 25).copy(second = two)))
+            assertTrue(s.connect(b)); s.onlyOne(b)
+            assertEquals(two, s.all().players[0].second)
+            assertEquals(listOf(b, DeviceChoice.Second), s.all().playing().players.take(2).map { it.device })
+        }
+    }
+
     @Test fun oneThatHadNoPlayerHasItsButtonsAndStillNone() {
         val s = ControlsStore(dir())
         s.saveAll(set(setup(copy, 25))); s.saveAll(set(setup(DeviceChoice.BuiltIn, 15)))
