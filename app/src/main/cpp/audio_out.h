@@ -2,10 +2,13 @@
 #include <aaudio/AAudio.h>
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cstdint>
 #include <mutex>
 #include <string>
 #include <vector>
+#include "rate_control.h"
+#include "slow_path.h"
 #include "sound_silence.h"
 
 // AAudio low-latency output fed by a lock-free SPSC ring buffer of interleaved stereo float
@@ -38,6 +41,9 @@ public:
     void whilePaused();
     // A sound device came or went (Android's AudioDeviceCallback, any thread). Only used while paused.
     void devicesChanged() { devicesChanged_.store(true, std::memory_order_release); }
+    // The device ids of the built-in speaker (AudioDeviceInfo), before open() and when a device comes or goes, any thread;
+    // unknown (0): the shorter queue of slow_path.h isn't used.
+    void setSpeakers(int a, int b) { speakers_[0] = a; speakers_[1] = b; }
     // Milliseconds of sound queued in the ring now (the resume log line).
     double fillMs() const { return dstRate_ ? fill() / 2 * 1000.0 / dstRate_ : 0; }
     // Audio sync, called before each emulated frame: blocks until the ring holds at most the target
@@ -58,7 +64,7 @@ public:
     // Stats since the last call: mean ring fill and target in ms, underrun callbacks. keepingUp =
     // the emulation ran at full speed meanwhile: underruns then raise the target by 10 ms (devices
     // whose frames sometimes miss a vsync need more queued), up to kMaxTargetMs.
-    void takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs = -1.0);
+    void takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs = -1.0, bool tooSlow = false);
     // A frame has run (each one, at any speed): underruns while nothing is handed over are the game's own silence, or a
     // muted fast-forward (sound_silence.h).
     void frameRan() { silent_.store(silence_.frame(), std::memory_order_relaxed); }
@@ -220,6 +226,17 @@ private:
     int growOnceMs_ = 0;               // N64_AUDIO_GROW_ONCE (test only)
     bool growOnceDone_ = false;
     size_t startTarget_ = 0;
+    ratectl::SteadyFill steadyFill_;   // what the rate control steers by (rate_control.h)
+    bool steady_ = true;               // N64_AUDIO_STEADY=0: the rate control as before
+    // Android's ordinary mixer path on the speaker (slow_path.h). N64_AUDIO_SLOW=0: the queue and buffer as before.
+    std::atomic<int> speakers_[2] = {0, 0};
+    bool slowPath_ = false;            // this stream is on it, with the shorter queue
+    int slowLongMs_ = 0;               // where the target starts without it
+    slowpath::Buffer slowBuf_;         // kept when the stream reopens, as the floor
+    void slowBuffer();                 // more of it once it ran short
+    slowpath::Floor slowFloor_;        // for the whole play
+    slowpath::Room slowRoom_;
+    std::atomic<int> slowLeft_{INT_MAX}; // least sound left in the ring after a callback this stats window (stereo samples)
     int quietWindows_ = 0;
     // Keep pitch (Settings › Audio): fast-forward's and slow motion's sound goes through the time stretch below at the
     // game's speed instead of being resampled, so it is shorter or longer but not higher or lower.

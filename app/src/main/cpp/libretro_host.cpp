@@ -1451,8 +1451,9 @@ void logStats() {
     if (refill > 0) g_audioRefillWindows = refill - 1;
     // Full speed is 97.5% of the game's own rate (2026-11-11: it was a fixed 58.5 fps, so a PAL game at 50 never
     // counted as keeping up and its underruns never raised the target).
-    g_audio.takeStats(!g_fastForward && !g_bench && refill == 0 && g_statRuns / secs >= 0.975 * g_av.timing.fps, fillMs, targetMs, underruns,
-                     g_av.timing.fps > 0 ? g_statRuns / g_av.timing.fps : -1.0);
+    const bool normalPlay = !g_fastForward && !g_bench && refill == 0, fullSpeed = g_statRuns / secs >= 0.975 * g_av.timing.fps;
+    g_audio.takeStats(normalPlay && fullSpeed, fillMs, targetMs, underruns,
+                     g_av.timing.fps > 0 ? g_statRuns / g_av.timing.fps : -1.0, normalPlay && !fullSpeed);
     const int silent = std::min(g_audio.takeSilentUnderruns(), underruns);
     Thermal::update();
     // Reports: underruns and lag from the third window on. The first 10 s are the boot and the audio buffer
@@ -4672,6 +4673,7 @@ JNIEXPORT jintArray JNICALL JNI(rewindInfo)(JNIEnv* env, jobject) {
 // Settings › Audio. Volume, mute, mono and fast-forward sound apply at once; latency when the stream
 // next opens (call before loadGame).
 JNIEXPORT void JNICALL JNI(audioDevicesChanged)(JNIEnv*, jobject) { g_audio.devicesChanged(); }
+JNIEXPORT void JNICALL JNI(setSpeakers)(JNIEnv*, jobject, jint a, jint b) { g_audio.setSpeakers((int)a, (int)b); }
 
 JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mute, jboolean mono, jint ffSound, jboolean keepPitch, jint latency) {
     g_audio.setMix((int)volume, mute, mono);

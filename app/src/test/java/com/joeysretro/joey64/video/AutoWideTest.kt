@@ -203,16 +203,45 @@ class AutoWideTest {
         assertEquals(0xC4466844.toInt(), eu[0x00734C]); assertEquals(0x080028DC, eu[0x00A394]); assertEquals(0x080028E7, eu[0x00A37C])
         assertEquals(listOf(0x44800000, 0x3C013F40, 0x4602003C, 0x44810000, 0x46001082), AutoWide.CAMERA_GAMES.getValue("759358fad1ed5ae31dcb2001a07f2fe5").map { it.wide(16 to 9) })
         assertEquals(17, AutoWide.CAMERA_GAMES.getValue("7fd6bffb80f920e01ef869829d485ea3").size)
+        val doom = AutoWide.CAMERA_GAMES.getValue("b67748b64a2cc7efd2f3ad4504561e0e")
+        assertTrue("Doom 64: no jump or branch added or moved", doom.none { p -> listOf(p.own, p.wide(16 to 9)).any { it ushr 26 in 1..7 } })
+        assertEquals(listOf(0x3C014238, 0x3C014214), AutoWide.CAMERA_GAMES.getValue("c7f1a43764a26da2e43f2a36a5f76e4c").map { it.wide(16 to 9) })
         assertEquals(0x3F888889, AutoWide.CAMERA_GAMES.getValue("29bc5c1a24d3979d376ad421000ac9cb").single().wide(16 to 9))
     }
     @Test fun theListIsSound() {
         for ((md5, name) in AutoWide.QUALIFIED) { assertTrue(Regex("[0-9a-f]{32}").matches(md5)); assertTrue(name.isNotBlank()) }
         assertEquals(AutoWide.QUALIFIED.size, AutoWide.QUALIFIED.values.toSet().size)
     }
-    /** Off until fixed: the drawn board is stretched under spaces and pieces that are not. */
-    @Test fun marioPartyStaysOffTheList() {
-        for (id in listOf("8bc2712139fbf0c56c8ea835802c52dc", "9773150709bd804b8e57e35f1d6b0eed", "3f556cc3b3a996cd2f471fa0d992d529",
-                "04840612a35ece222afdb2dfbf926409", "f70112b652b0ee4856af83f4e8005c31", "f23e4cd437465f3e725262253cf3ea59")) assertFalse(AutoWide.listed(id))
+    /** Mario Party: the painted boards drawn on, some mini-games at 4:3, and nothing of it in Hardcore (the boards' tiles go in the game's memory). */
+    @Test fun marioPartyIsWideButForItsPartsAt43() {
+        assertEquals(13, AutoWideGames.PARTS_43.size)
+        val duke = "c7f1a43764a26da2e43f2a36a5f76e4c" // (its views stay at 4:3 with three or four players)
+        assertEquals("802aabf4/3-4", AutoWide.envFor(duke)[AutoWide.KEEP_ENV])
+        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys - duke); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
+        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.BOARD_GAMES.keys - hotel); assertFalse(AutoWide.listed(hotel))
+        fun parts(id: String) = AutoWide.KEEP_GAMES.getValue(id).split("/").drop(1).flatMap { r -> r.split("-").map { it.toInt() }.let { it.first()..it.last() } }
+        for ((id, name) in AutoWideGames.PARTS_43) {
+            val e = start(id, GameExtras.ALL, withCode = false)
+            assertTrue(name, e.autoWide); assertTrue(name, e.casualOnly); assertEquals(16 to 9, e.shape)
+            assertEquals(AutoWide.KEEP_GAMES[id], AutoWide.envFor(id)[AutoWide.KEEP_ENV])
+            assertTrue(name, Regex("80[0-9a-f]{6}(/\\d+(-\\d+)?)+").matches(AutoWide.KEEP_GAMES.getValue(id)))
+            assertTrue(name, AutoWide.KEEP_GAMES.getValue(id).count { it == '/' } <= 32) // the core's limit
+            val p = parts(id); assertEquals(name, p.sorted().distinct(), p)
+            val hard = start(id, GameExtras.ALL, withCode = false, hardcore = true)
+            assertFalse(name, hard.autoWide); assertFalse(name, hard.casualOnly); assertNull(hard.shape)
+        }
+        // the parts with the boards are never among them; the results page of Mario Party 3 is one further on in the European copy
+        for ((id, name) in AutoWideGames.PARTS_43) for (board in if ("3" in name.take(13)) listOf(71, 72) else if ("2" in name.take(13)) listOf(61, 65, 76) else listOf(53, 54)) assertFalse(name, board in parts(id))
+        assertEquals(114, parts("8e62ec6fbe3cc9ff6284191c9c88e68f").last()); assertEquals(113, parts("76a8bbc81bc2060ec99c9645867237cc").last())
+        // the scene where the players roll for the order; Mario Party 2's opening puppet show, elsewhere in each region's copy
+        for ((id, name) in AutoWideGames.PARTS_43) assertTrue(name, (if ("3" in name.take(13)) 83 else if ("2" in name.take(13)) 77 else 98) in parts(id))
+        assertEquals(listOf(98, 99, 97), listOf("04840612a35ece222afdb2dfbf926409", "f70112b652b0ee4856af83f4e8005c31", "f23e4cd437465f3e725262253cf3ea59").map { parts(it).last() })
+        assertTrue(AutoWide.ENVS.contains(AutoWide.KEEP_ENV))
+    }
+    @Test fun onlyGamesWhoseMemoryIsWrittenAreOffInHardcore() {
+        assertFalse(AutoWide.offInHardcore(kart)); assertFalse(AutoWide.offInHardcore(null))
+        assertFalse(start(kart, GameExtras.ALL, withCode = false).casualOnly)
+        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BOARD_GAMES.keys) assertTrue(AutoWide.offInHardcore(id.uppercase()))
     }
     /** Right in a demo or title, wrong in real play (menus or HUD). */
     @Test fun gamesWrongInPlayStayOffTheList() {
@@ -241,7 +270,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(174, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(187, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {
@@ -250,7 +279,7 @@ class AutoWideTest {
         assertFalse(with(false).on); assertTrue(with(false).env.isEmpty()); assertNull(AutoWide.shaped(ExtrasOn.NONE, with(false)).shape)
     }
     @Test fun aTableEntryAloneWidensNothing() {
-        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
+        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys + AutoWide.BOARD_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
             assertFalse(AutoWide.listed(id)); assertEquals(0, AutoWide.cameraWords(start(id, GameExtras.ALL, withCode = false)).size)
         }
     }
@@ -260,6 +289,11 @@ class AutoWideTest {
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_EDGE" to "2"), AutoWide.envFor("9d4891bf26881c4541171b0235015fd4"))
         for ((id, own) in AutoWide.OWN_GAMES) assertEquals(own, AutoWide.envFor(id)[AutoWide.OWN_ENV])
         assertTrue(AutoWide.ENVS.contains(AutoWide.OWN_ENV))
+        for ((id, board) in AutoWide.BOARD_GAMES) {
+            assertEquals(board, AutoWide.envFor(id)[AutoWide.BOARD_ENV])
+            assertTrue(board, Regex("80[0-9a-f]{6}/80[0-9a-f]{6}/80[0-9a-f]{6}/(28|32)(/80[0-9a-f]{6}/80[0-9a-f]{6}/24)?").matches(board))
+        }
+        assertTrue(AutoWide.ENVS.contains(AutoWide.BOARD_ENV))
         for (id in AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(id).keys))
     }
     @Test fun banjoIsOffInHardcoreRoomsAndWithTheRowOff() {
