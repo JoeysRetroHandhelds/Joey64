@@ -259,10 +259,13 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
         return Verdict.None
     }
 
-    /** Each level measured here at this resolution, its mean work a frame over every game (ms), or null for a failed one; for Settings. */
+    /**
+     * Each level measured here at this resolution, its mean work a frame over every game (ms), or null for a failed one; for
+     * Settings. The resolution's '@' is looked for after [mPrefix]: the GPU's own key can hold one ("Mali-G615 MC2@system").
+     */
     fun summary(): Map<Int, Double?> {
         val sum = HashMap<Int, Measure>()
-        for (k in store.keys()) if (k.startsWith(mPrefix) && (if (mSuffix.isEmpty()) '@' !in k else k.endsWith(mSuffix)))
+        for (k in store.keys()) if (k.startsWith(mPrefix) && (if (mSuffix.isEmpty()) k.indexOf('@', mPrefix.length) < 0 else k.endsWith(mSuffix)))
             for ((l, v) in parse(store.get(k))) sum[l] = (sum[l] ?: Measure(0.0, 0, 0, 0)) + v
         val out = LinkedHashMap<Int, Double?>()
         for ((l, v) in sum) if (v.frames > 0) out[l] = v.mean
@@ -272,6 +275,10 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
 
     companion object {
         const val ANY = "*"
+        /** The `device` pref "speed_note": [note] with the [install] it was measured on, as this class's keys have it. */
+        fun savedNote(install: String, note: String) = "$install|$note"
+        /** The note in [saved] when it's from this [install], else empty: an update brings new drivers, so the old numbers go. */
+        fun noteOf(saved: String?, install: String): String = saved?.takeIf { it.startsWith("$install|") }?.substring(install.length + 1).orEmpty()
         /** What this class's store keys start with (GpuTrial.sameRecords). */
         private val RECORDS = setOf("speed", "spdat", "spdmem", "spdpid", "spdm")
         /** Play on one game before it's judged (the mockup: 3 minutes). */

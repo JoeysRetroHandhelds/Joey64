@@ -1041,15 +1041,18 @@ private fun lastPick(context: Context, what: String): String? = context.getShare
 
 /** Drivers picked here that didn't work on this device with this install (the game screen notes them; drvnote mockup 2026-11-15). */
 private fun failedDrivers(context: Context): Map<String, String> = try {
-    com.joeysretro.joey64.GpuRules.failedPicks(lastPick(context, "driver_failed"),
-        context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString())
+    com.joeysretro.joey64.GpuRules.failedPicks(lastPick(context, "driver_failed"), installOf(context))
 } catch (e: Exception) { emptyMap() }
+
+/** This install, as the game screen's trial and speed check keys have it. */
+private fun installOf(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
 
 /**
  * The drivers Auto's speed check tried on this device (drvspeed mockup 2026-11-15, screen 5): driver id to its
- * work a frame (ms), or null for one that didn't start; the one in use first. MainActivity writes "speed_note".
+ * work a frame (ms), or null for one that didn't start; the one in use first. MainActivity writes "speed_note"; one from
+ * before an app update isn't shown (GpuSpeed.noteOf).
  */
-private fun speedTried(context: Context): List<Pair<String, Double?>> = lastPick(context, "speed_note").orEmpty().split(',').mapNotNull { e ->
+private fun speedTried(context: Context): List<Pair<String, Double?>> = com.joeysretro.joey64.GpuSpeed.noteOf(lastPick(context, "speed_note"), installOf(context)).split(',').mapNotNull { e ->
     val id = e.substringBefore(':'); if (com.joeysretro.joey64.GpuRules.Driver.byId(id) == null) null else id to e.substringAfter(':', "").toDoubleOrNull()
 }
 

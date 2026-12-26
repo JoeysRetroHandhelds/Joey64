@@ -1147,14 +1147,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         fpsHandler.postDelayed({ restartForTrial() }, TRIAL_CARD_MS)
     }
 
-    /** Settings' "speed_note": each tried driver's work a frame here, the one in use first, then fastest first, failed last. */
+    /** Settings' "speed_note" ([GpuSpeed.savedNote], for this install): each tried driver's work a frame here, the one in use first, then fastest first, failed last. */
     private fun speedNote(): String? {
         val sp = speed ?: return null
         val sum = sp.summary()
         if (sum.size < 2) return null
         val ordered = sum.entries.sortedWith(compareBy({ it.key != speedGood }, { it.value == null }, { it.value ?: 0.0 }))
         return ordered.mapNotNull { (l, ms) -> trialChain.getOrNull(l)?.let { "${it.id}:${ms?.let { m -> "%.1f".format(java.util.Locale.ROOT, m) } ?: "-"}" } }
-            .joinToString(",")
+            .joinToString(",").let { GpuSpeed.savedNote(speedInstall, it) }
     }
 
     /** Work a frame over stretches of normal play, every [SPEED_POLL_MS]; added to the store every [SPEED_FLUSH_MS]. */

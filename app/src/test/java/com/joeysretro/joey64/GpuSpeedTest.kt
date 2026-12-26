@@ -286,6 +286,24 @@ class GpuSpeedTest {
         assertEquals(GpuSpeed.Verdict.Back(1, 0), sp.judge("g", 1, 0, fps, emptySet()))
     }
 
+    /** A GPU key with an '@' of its own ("Mali-G615 MC2@system"): 1x's summary has 1x's plays, and 2x's only 2x's. */
+    @Test fun summaryWithAnAtInTheGpuKey() {
+        val st = MapStore(); val high = "Mali-G615 MC2@system"
+        val one = GpuSpeed(st, "1", high, 3).apply { measure("g", 0, play(12.0, 60)); measure("g", 1, play(10.0, 60)) }
+        val two = GpuSpeed(st, "1", high, 3, 2).apply { measure("g", 0, play(20.0, 60)) }
+        assertEquals(setOf(0, 1), one.summary().keys)
+        assertEquals(12.0, one.summary()[0]!!, 0.01); assertEquals(10.0, one.summary()[1]!!, 0.01)
+        assertEquals(setOf(0), two.summary().keys); assertEquals(20.0, two.summary()[0]!!, 0.01)
+    }
+
+    /** Settings' note of the drivers tried is this install's only: gone after an app update, and one saved without an install too. */
+    @Test fun noteIsTheInstallsOwn() {
+        val saved = GpuSpeed.savedNote("17", "joey64:9.8,system:-")
+        assertEquals("joey64:9.8,system:-", GpuSpeed.noteOf(saved, "17"))
+        assertEquals("", GpuSpeed.noteOf(saved, "18")); assertEquals("", GpuSpeed.noteOf(saved, "1"))
+        assertEquals("", GpuSpeed.noteOf("joey64:9.8,system:-", "17")); assertEquals("", GpuSpeed.noteOf(null, "17"))
+    }
+
     @Test fun newInstallStartsAfresh() {
         val st = MapStore()
         GpuSpeed(st, "1", "gpu", 3).measure("g", 0, play(10.0, 10))
