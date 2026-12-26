@@ -12,6 +12,7 @@
 #include "libra.h"
 #include "rewind_test.h"
 #include "rewind.h"
+#include "pre_taps.h"
 #include "rom_patches.h"
 #include "state_ring.h"
 #include "utf16.h"
@@ -2414,6 +2415,7 @@ void runLoop() {
     struct PreSlot { uint32_t frame = 0; bool ok = false; std::vector<uint8_t> st, sram, cheats; };
     std::vector<PreSlot> preRing(raPreempt ? runAhead : 0);
     uint32_t preFrame = 0, prePad[4] = {}, preSeen = 0;
+    PreTaps preTaps; // a press the game was shown stays in at least one frame
     bool prePadKnown = false;
     struct { int frames = 0, back = 0, again = 0, refused = 0, noState = 0; double keepMs = 0, loadMs = 0, againMs = 0, worstMs = 0, worstKeepMs = 0; } prs;
     auto preTake = [&](uint32_t frame) {
@@ -3240,13 +3242,15 @@ void runLoop() {
             g_preSampled = true;
             uint32_t pad[4] = {};
             padWords(pad);
-            const bool changed = (prePadKnown && memcmp(pad, prePad, sizeof pad) != 0) || (raForce > 0 && preFrame % raForce == 0);
+            if (!prePadKnown) preTaps.reset(preFrame);
+            const bool other = prePadKnown && memcmp(pad, prePad, sizeof pad) != 0;
+            const bool changed = other || (raForce > 0 && preFrame % raForce == 0);
+            uint32_t ranFrom = preFrame;
             memcpy(prePad, pad, sizeof pad); prePadKnown = true;
             double extra = 0;
             if (changed) {
-                int best = -1; // the oldest kept state (the core takes none while an RSP task runs)
-                for (size_t i = 0; i < preRing.size(); ++i)
-                    if (preRing[i].ok && preFrame - preRing[i].frame <= preRing.size() && (best < 0 || (int32_t)(preRing[i].frame - preRing[best].frame) < 0)) best = (int)i;
+                // The oldest kept state (the core takes none while an RSP task runs) that leaves the last press a frame.
+                const int best = preTaps.pick(preRing, preFrame, other);
                 if (best < 0) ++prs.noState;
                 else {
                     const uint32_t from = preRing[best].frame;
@@ -3262,6 +3266,7 @@ void runLoop() {
                     const double loadMs = std::chrono::duration<double, std::milli>(clk::now() - l0).count();
                     auto a0 = clk::now();
                     if (loaded) {
+                        ranFrom = from;
                         g_raReplay = g_raMute = g_raHide = true;
                         for (uint32_t f = from; f != preFrame; ++f) {
                             if (f != from) preTake(f);
@@ -3275,6 +3280,7 @@ void runLoop() {
                     ++prs.back;
                 }
             }
+            preTaps.ran(other, ranFrom);
             auto k0 = clk::now();
             preTake(preFrame);
             extra += std::chrono::duration<double, std::milli>(clk::now() - k0).count();
