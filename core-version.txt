@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: main
-commit: 0459ef70a82fc82f177fc8b109e357900c590a56 2026-12-25 17:49:25 -0600 Merge main (68ea28e7) into the resolution steps
+branch: claude/fine-dither-1225
+commit: fe624d4017b9d1631773d635d0ce2c5565b00554 2026-12-25 19:51:02 -0600 parallel-RDP: above 1x the dither of native-resolution primitives is read by sample
 uncommitted: none
-built: 2026-12-25 17:49
-md5: 0dab1c39f886773d5f11035cee170f00
+built: 2026-12-25 19:51
+md5: 89751aee052eaac51c48c640a2b652af
