@@ -407,12 +407,40 @@ const fields = {
 const sampleKeys = ["seconds", "frameMs", "gpuMs", "rssMb", "trim", "underruns", "p95Ms", "frames"];
 function check(ok) { if (!ok) throw new Invalid("invalid crash evidence"); }
 function shape(obj) { check(obj && typeof obj === "object" && !Array.isArray(obj)); }
+/**
+ * How late a play's sound ran (`sound`, added 2026-12-25), kept inside the diagnostics text, so no column of its own.
+ * All ms unless said: our own target at the start, highest, lowest and at the end; how often it was raised in a 5 s window
+ * under 97.5% speed (raisedSlow), up to 99% (raisedNear), 99% and more (raisedFull); the device's part, typical and highest;
+ * AAudio's performance mode (12 low latency, 10 none), its burst, exclusive or shared; the kind of output
+ * (missing too when it is another one, a TV say); how often path or output changed. A field not known is missing, never 0. An unknown field refuses the report, as everywhere here.
+ */
+const SOUND = { start: 1000, high: 1000, low: 1000, end: 1000, raisedSlow: 1e6, raisedNear: 1e6, raisedFull: 1e6,
+  device: 5000, deviceMax: 5000, mode: 100, burstMs: 1000, changes: 1e6 };
+const SOUND_OUT = ["speaker", "wired", "bluetooth", "usb"];
+function soundPart(v) {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "object" || Array.isArray(v)) throw new Invalid("sound not an object");
+  const out = {};
+  for (const k of Object.keys(v)) {
+    if (v[k] === null) continue;
+    if (k === "out") out.out = oneOf(v.out, "sound out", SOUND_OUT);
+    else if (k === "exclusive") { bool(v.exclusive, "sound exclusive"); out.exclusive = v.exclusive; }
+    else if (Object.hasOwn(SOUND, k)) out[k] = num(v[k], `sound ${k}`, 0, SOUND[k], { int: k !== "burstMs" });
+    else throw new Invalid(`sound ${k} unknown`);
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function evidence(e) {
   const out = {};
   if (e.eventId != null) out.event_id = logId(e.eventId);
   if (e.type === "crash" && e.sessionId != null) out.session_id = logId(e.sessionId);
+  const sound = e.type === "session" ? soundPart(e.sound) : null;
   const d = e.diagnostics;
-  if (d == null) return out;
+  if (d == null) {
+    if (sound) out.diagnostics = JSON.stringify({ sound });
+    return out;
+  }
   shape(d);
   for (const [k, v] of Object.entries(d)) {
     if (Object.hasOwn(fields, k)) check(typeof v === "string" && fields[k].test(v));
@@ -435,7 +463,7 @@ function evidence(e) {
       }
     } else throw new Invalid("unknown diagnostic field");
   }
-  out.diagnostics = JSON.stringify(d);
+  out.diagnostics = JSON.stringify(sound ? { ...d, sound } : d);
   check(out.diagnostics.length <= 8192);
   return out;
 }

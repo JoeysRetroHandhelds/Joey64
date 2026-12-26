@@ -7,6 +7,7 @@ add_library(joey64host SHARED
     audio_out.cpp
     perf_hint.cpp
     gpu_clock_pin.cpp
+    gpu_clock_boost.cpp
     gpu_counters.cpp
     thermal.cpp
     joeylog.cpp

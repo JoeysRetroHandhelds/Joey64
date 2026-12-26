@@ -60,6 +60,12 @@ class GpuRulesTest {
         for (m in listOf(610, 613, 660, 722, 735, 740, 750, 830)) assertNull(env(GpuRules.family(adreno, "Adreno (TM) $m", null))["N64_PIN_CHECK"])
     }
 
+    @Test fun clockBoostOn710Only() {
+        for (name in listOf("Adreno (TM) 710", "Turnip Adreno (TM) 710")) assertEquals("1", env(GpuRules.family(adreno, name, null))["N64_PIN_BOOST"])
+        for (m in listOf(610, 613, 642, 650, 660, 722, 735, 740, 750, 830)) assertNull(env(GpuRules.family(adreno, "Adreno (TM) $m", null))["N64_PIN_BOOST"])
+        assertNull(env(GpuRules.family(arm, "Mali-G52 MC2", null))["N64_PIN_BOOST"])
+    }
+
     @Test fun primeRuleNotOnEqualCores() {
         val f = GpuRules.family(arm, "Mali-G52 MC2", null)
         val rk3566 = (0..3).joinToString("\n") { "processor\t: $it\nCPU part\t: 0xd05" }
@@ -79,6 +85,18 @@ class GpuRulesTest {
         assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 610", null))[k])
         assertNull(env(GpuRules.family(adreno, "Turnip Adreno (TM) 650", null))[k])
         assertNull(env(GpuRules.family(arm, "Mali-G52 MC2", null))[k])
+    }
+
+    @Test fun newTetrisCopyAliasAndTwoFramesOn722Only() {
+        for (k in listOf("N64_COPY_ALIAS_GAMES", "N64_IN_FLIGHT2_GAMES")) for (n in listOf("Turnip Adreno (TM) 722", "Adreno (TM) 722")) for (up in listOf(1, 2, 4)) {
+            val e = GpuRules.settings(GpuRules.family(adreno, n, null), upscale = up).associate { it.key to it.value }
+            assertEquals("$n ${up}x", "NRI", e[k])
+            assertNull(e["N64_FRAMES_IN_FLIGHT"])
+        }
+        for (k in listOf("N64_COPY_ALIAS_GAMES", "N64_IN_FLIGHT2_GAMES")) {
+            for (m in listOf(610, 613, 640, 650, 660, 710, 730, 735, 740, 750, 830)) assertNull("$m", env(GpuRules.family(adreno, "Turnip Adreno (TM) $m", null))[k])
+            for (n in listOf("Mali-G52 MC2", "Mali-G57 MC2", "Mali-G615 MC6")) assertNull(n, env(GpuRules.family(arm, n, null))[k])
+        }
     }
 
     @Test fun oldDriverIdReadsAsJoey64() {
@@ -137,9 +155,8 @@ class GpuRulesTest {
         assertEquals("1", env(GpuRules.family(adreno, "Turnip Adreno (TM) 613", null))[ca])
         assertEquals("1", env(GpuRules.family(adreno, "Adreno (TM) 613", null))[ca])
         assertEquals("1", env(GpuRules.family(adreno, "Adreno (TM) 640", null))[ca])
-        // the Adreno 650 and up: off
-        assertNull(env(GpuRules.family(adreno, "Adreno (TM) 650", null))[ca])
-        assertNull(env(GpuRules.family(adreno, "Adreno (TM) 740", null))[ca])
+        // the Adreno 650 and up: off (the 722 has it in The New Tetris only, below)
+        for (m in listOf(650, 660, 710, 722, 730, 735, 740, 750, 830)) assertNull("$m", env(GpuRules.family(adreno, "Turnip Adreno (TM) $m", null))[ca])
         // every Mali: on (G52 RG353P / Pocket Block / Flip, G57 RG 476H, G615 RG477M, and any other Mali such as a G77)
         assertEquals("1", env(GpuRules.family(arm, "Mali-G52 MC2", null))[ca])
         assertEquals("1", env(GpuRules.family(arm, "Mali-G57 MC2", null))[ca])
@@ -213,7 +230,8 @@ class GpuRulesTest {
     @Test fun duo722() {
         val f = GpuRules.family(adreno, "Turnip Adreno (TM) 722", null)
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 722", null)).value)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_RDP_SMALL_ARITH" to "1", "N64_RDP_TEXEL_DATA" to "1", "N64_RDP_TEXEL_DATA_UP" to "1", "N64_RDP_NATIVE_BLEND" to "4", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_GPU_TURBO" to "3"), env(f))
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_RDP_SMALL_ARITH" to "1", "N64_RDP_TEXEL_DATA" to "1", "N64_RDP_TEXEL_DATA_UP" to "1", "N64_RDP_NATIVE_BLEND" to "4", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_RDP_NATIVE_FIRST" to "1", "N64_GPU_TURBO" to "3",
+            "N64_COPY_ALIAS_GAMES" to "NRI", "N64_IN_FLIGHT2_GAMES" to "NRI"), env(f))
         // our Turnip at every scale since 010 (8x is capped to 4x by the 128 MB storage range)
         for (up in listOf(1, 2, 4, 8)) assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(f, up).value)
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f, upscale = 4).value)

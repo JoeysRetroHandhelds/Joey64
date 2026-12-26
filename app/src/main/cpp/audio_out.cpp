@@ -268,6 +268,7 @@ bool AudioOut::openStream(bool again) {
         const char* st = getenv("N64_AUDIO_STALL_TEST"); stallTestS_ = st ? atof(st) : 0;
         { const char* lt = getenv("N64_AUDIO_LOSE_TEST"); loseTestS_ = lt ? atof(lt) : 0; }
     }
+    ++opens_;
     cbNs_.store(0, std::memory_order_relaxed);
     startedNs_ = nowNs();
     // Reopened mid-play: the game doesn't wait for the new output to start either (a Bluetooth one can take a while).
@@ -288,6 +289,7 @@ void AudioOut::setPaused(bool p) {
     std::lock_guard<std::mutex> lk(streamMutex_);
     paused_ = p;
     if (p) devicesChanged_.store(false, std::memory_order_release); // while playing, the error callback tells
+    if (!p) discard(); // the queue starts over too
     if (!stream_) return;
     if (!p && resumeDropOn_) resumeDrop_.store(true, std::memory_order_release);
     if (!p) startedNs_ = nowNs();
@@ -340,6 +342,25 @@ void AudioOut::slowBuffer() {
     LOGI("audio: shorter queue: %d xruns, buffer now %d frames (%.1f bursts)%s", x - xruns_, size, slowBuf_.halves / 2.0,
          fed_.load(std::memory_order_relaxed) ? "" : ", before the first sound");
     xruns_ = x;
+}
+
+void AudioOut::setOutputs(const int* ids, const int* kinds, int n) {
+    std::lock_guard<std::mutex> lk(outputsMutex_);
+    outputs_.clear();
+    for (int i = 0; i < n; ++i) outputs_.push_back({ids[i], kinds[i]});
+}
+
+soundstats::Path AudioOut::path() {
+    soundstats::Path p;
+    if (!stream_) return p;
+    p.mode = AAudioStream_getPerformanceMode(stream_);
+    p.burstMs = dstRate_ > 0 ? AAudioStream_getFramesPerBurst(stream_) * 1000.0 / dstRate_ : -1;
+    p.exclusive = AAudioStream_getSharingMode(stream_) == AAUDIO_SHARING_MODE_EXCLUSIVE ? 1 : 0;
+    p.opens = opens_;
+    const int id = AAudioStream_getDeviceId(stream_);
+    std::lock_guard<std::mutex> lk(outputsMutex_);
+    for (const auto& [out, kind] : outputs_) if (out == id && id > 0) p.out = kind;
+    return p;
 }
 
 void AudioOut::waitForRoom() {
@@ -578,8 +599,9 @@ void AudioOut::takeRates(double secs, double& inHz, double& outHz) {
 }
 
 void AudioOut::write(const int16_t* frames, size_t frameCount) {
-    if (!stream_) return;
-    if (frameCount) soundWritten();
+    if (!stream_ || !frameCount) return;
+    startsOver(1);
+    soundWritten();
     srcFrames_.fetch_add((long long)frameCount, std::memory_order_relaxed);
     srcWin_.fetch_add((long long)frameCount, std::memory_order_relaxed);
     if (keepPitch_) {
@@ -594,6 +616,7 @@ void AudioOut::write(const int16_t* frames, size_t frameCount) {
 
 void AudioOut::resample(const int16_t* frames, size_t frameCount) {
     // Linear interpolation between prev_ and each new source frame.
+    if (fresh_ && frameCount) { prev_[0] = frames[0]; prev_[1] = frames[1]; fresh_ = false; }
     for (size_t i = 0; i < frameCount; ++i) {
         const int16_t* cur = frames + i * 2;
         while (pos_ < 1.0) {
@@ -706,6 +729,11 @@ void AudioOut::stretchEnd() {
         stretchEmit(stTail_.data(), O);
         stretchEmit(base + (off + O) * 2, keep - off - O);
     }
+    clocksBack();
+    LOGI("audio: %s ends: fill %.0f -> %.0f ms, target %.0f", keepPitch_ ? "keep pitch" : "time stretch", f / 2 * 1000.0 / dstRate_, fill() / 2 * 1000.0 / dstRate_, target_ / 2 * 1000.0 / dstRate_);
+}
+
+void AudioOut::clocksBack() {
     const size_t after = fill();
     // Half a frame more than it holds: a game can give more of its sound in one of two frames.
     stCarry_ = (after > target_ ? (double)(after - target_) : 0) + dstRate_ / frameRate_;
@@ -714,7 +742,34 @@ void AudioOut::stretchEnd() {
     // from the next write: a game that gives two frames' sound every other frame then had double the average, the ceiling
     // fell to nothing, and frames waited 30 ms with the ring dry.
     lastW_ = w_.load(std::memory_order_relaxed); avgWrite_ = stAvg_ > 0 ? stAvg_ : 2.0 * dstRate_ / frameRate_; excess_ = 0; peak_ = 0;
-    LOGI("audio: %s ends: fill %.0f -> %.0f ms, target %.0f", keepPitch_ ? "keep pitch" : "time stretch", f / 2 * 1000.0 / dstRate_, after / 2 * 1000.0 / dstRate_, target_ / 2 * 1000.0 / dstRate_);
+}
+
+// What the stretch and Keep pitch hold isn't played: it belongs to a scene that is over, or to the far side of a long break.
+// The clocks go back all the same: left at the stretch's own, frames waited up to 27 ms after it with the queue near empty.
+void AudioOut::dropHeld() {
+    if (stActive_ || keepPitch_) {
+        const double drc = stDrc_;
+        LOGI("audio: %s cut: %.0f ms held not played", keepPitch_ ? "keep pitch" : "time stretch",
+             (stIn_.size() / 2 - std::min(stIn_.size() / 2, std::max(stTailEnd_ - stTail_.size() / 2, stStart_))) * 1000.0 / srcRate_);
+        clocksBack();
+        if (!stActive_) drcI_ = drc; // as endKeepPitch: no slow stretch before it, the correction is the clocks' own
+        else ++stOffs_;
+    }
+    stActive_ = keepPitch_ = keepDrain_ = false; stSpeed_ = -1; keepSpeed_ = 1; fastGain_ = gainNow_ = 1.0f;
+    stretchReset();
+    fresh_ = true;
+}
+
+// A shorter break is a slow frame: what is held belongs before the sound that follows. Slow motion's sound comes that much
+// further apart (a game that gives it every other frame: 133 ms at 25%), so its break is that much longer.
+bool AudioOut::startsOver(double speed) {
+    const long long now = nowNs();
+    const double slow = std::clamp(std::min(speed, soundSpeed_), 0.1, 1.0);
+    const bool gap = soundNs_ && (double)(now - soundNs_) >= 250e6 / slow;
+    soundNs_ = now; soundSpeed_ = speed;
+    if (!discard_.exchange(false, std::memory_order_acquire) && !gap) return false;
+    dropHeld();
+    return true;
 }
 
 void AudioOut::stretchWrite(const int16_t* frames, size_t frameCount) {
@@ -805,10 +860,11 @@ void AudioOut::stretchSequences(double tempo) {
 }
 
 void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed, float gain, bool keepPitch) {
-    if (!stream_ || !cap_) return;
-    if (frameCount) soundWritten();
+    if (!stream_ || !cap_ || !frameCount) return;
+    if (startsOver(speed)) gainNow_ = gain;
+    soundWritten();
     if (keepPitch_ && !keepPitch) endKeepPitch();
-    if (!keepPitch && stretchOn_ && (stActive_ || stLastNs_)) { stActive_ = false; stSpeed_ = -1; stretchReset(); } // starts over after it
+    if (!keepPitch && stretchOn_ && (stActive_ || stLastNs_)) dropHeld(); // starts over after it
     // Steer around the target: up to half again faster when the ring fills, slower when it empties.
     const size_t f = fill();
     fillSum_ += f; ++fillCount_; // the stats line's fill, as waitForRoom keeps it outside fast-forward
@@ -847,6 +903,7 @@ void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed,
     }
     const float k = gain * (1.0f / 32768);
     const double step = baseStep_ * std::max(0.1, speed) * (1.0 + 0.5 * err);
+    if (fresh_) { prev_[0] = frames[0]; prev_[1] = frames[1]; fresh_ = false; }
     for (size_t i = 0; i < frameCount; ++i) {
         const int16_t* cur = frames + i * 2;
         while (pos_ < 1.0) {

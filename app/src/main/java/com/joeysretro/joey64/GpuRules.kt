@@ -698,8 +698,8 @@ object GpuRules {
         // Block), Cruis'n USA +24% on both, RG 476H Cruis'n +23% / New Tetris +7%, the rest level, pictures the same;
         // capped 1x, 3 rotated rounds: Pocket Block New Tetris 34 -> 60.5 fps, Cruis'n 138-178 -> 79-110 stutters a minute;
         // Flip (G52) New Tetris 47-49 -> 60 fps (564-608 -> 7-8 stutters a minute), Cruis'n 132-156 -> 12-16; PD, Snap,
-        // Banjo, OoT flat. Not the Adreno 650 and up yet: the Duo (722) at 4x paced worse capped (New Tetris poll->display
-        // 46 -> 96 ms).
+        // Banjo, OoT flat. Not the Adreno 650 and up for every game: on the Duo (722) at 4x capped, Ocarina of Time showed
+        // its picture 13 ms later with it (poll->display 15.0 -> 28.2 ms, 3 plays each, 2026-12-25). The New Tetris: below.
         // Perfect Dark on smart sync on every Mali (host N64_SYNC_GAMES, 2026-12-14): async there leaves the async DMA guard
         // draining the GPU for the game's RSP DMA writes beside its 320x1 depth-row copies, ~2 waits a scanout over ~5 render
         // passes; smart sync draws 3 passes and waits once, for the CPU's depth read. Uncapped, PD bench state, 3 rounds,
@@ -709,6 +709,14 @@ object GpuRules {
         // Adreno already runs every game synchronous (below).
         if (mali) add(Setting("N64_SYNC_GAMES", "NPD", false, "Mali: Perfect Dark on smart sync"))
         if (mali || (adreno && f.model in 600..649)) add(Setting("N64_RDP_SMART_COPY_ALIAS", "1", false, if (mali) "Mali: smart sync copy alias" else "Adreno 610-640: smart sync copy alias"))
+        // The New Tetris on the 722: the copy alias and two frames in flight, at every Resolution (host N64_COPY_ALIAS_GAMES and
+        // N64_IN_FLIGHT2_GAMES, 2026-12-25). Duo, 4x capped: 55.3 -> 60.0 fps, 1288 -> 0 sound gaps a play, poll->display
+        // 33.5 -> 40.9 ms (49.5 with the alias alone: the CPU no longer waits inside the frame and runs ahead of a GPU that is
+        // nearly full); 60 fps before and after at 2x (21.0 -> 19.8 ms) and 1x (21.2 -> 15.9 ms).
+        if (adreno && f.model == 722) {
+            add(Setting("N64_COPY_ALIAS_GAMES", "NRI", false, "Adreno 722: smart sync copy alias in The New Tetris"))
+            add(Setting("N64_IN_FLIGHT2_GAMES", "NRI", false, "Adreno 722: two frames in flight in The New Tetris"))
+        }
         // parallel-RDP synchronous on Adreno: async there gives black screens (Yoshi's Story, Resident Evil 2, Cruis'n
         // USA) or halts (New Tetris), and sync costs ~1-2 ms a frame. On Mali sync can cost a third of the frame
         // rate, so async plus kSyncRdpGames.
@@ -740,6 +748,12 @@ object GpuRules {
         // Pocket 5) and 252 -> 98 (Mangmi AIR X Pro), uncapped speed and RAM equal, the clock no higher in games that run
         // at the low one. Level on the 613, 722, 735, 740 and 830, which hold the clock longer with it: not there.
         if (adreno && f.model == 650) add(Setting("N64_PIN_CHECK", "1", false, "Adreno 650: short GPU clock tests"))
+        // The clock raised inside the frame that needs it, half a second at a time, in place of that rule and its tests (host
+        // gpu_clock_boost.h). Tony Hawk 2 at 2x: sound gaps a play 112-124 -> 38-47 and slowest frame 89 -> 70 ms on the
+        // Adreno 710 (TG4070, 2026-12-25), mean clock 492-505 -> 503-526 MHz.
+        // Not on the 830: no gaps to save there, and the clock went up (4x, 692 -> 732 MHz). Not on the 650 until its power is
+        // measured: 52-59 -> 14-17 gaps there (AIR X Pro, 2x), but the mean clock went from 377 to 482 MHz.
+        if (adreno && f.model == 710) add(Setting("N64_PIN_BOOST", "1", false, "Adreno 710: GPU clock raised inside the frame"))
     }
 
     /**

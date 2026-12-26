@@ -9,6 +9,7 @@
 #include <vector>
 #include "rate_control.h"
 #include "slow_path.h"
+#include "sound_stats.h"
 #include "sound_silence.h"
 
 // AAudio low-latency output fed by a lock-free SPSC ring buffer of interleaved stereo float
@@ -36,6 +37,9 @@ public:
     // underruns at full speed, as before), 1 Low (10 ms, never grows), 2 Safe (60 ms, grows to 150).
     void setLatencyMode(int mode) { latencyMode_ = mode; }
     void setPaused(bool p);
+    // The game went somewhere else (a loaded state, a reset, the end of a rewind; any thread): the sound the time stretch and
+    // Keep pitch hold back belongs to the last scene, so it is dropped before the next sound is written.
+    void discard() { discard_.store(true, std::memory_order_release); }
     // About once a second while the game is paused (emulation thread): an output that changed meanwhile (a headset gone
     // or back) is reopened then, so the resume starts a stream that is ready.
     void whilePaused();
@@ -44,6 +48,11 @@ public:
     // The device ids of the built-in speaker (AudioDeviceInfo), before open() and when a device comes or goes, any thread;
     // unknown (0): the shorter queue of slow_path.h isn't used.
     void setSpeakers(int a, int b) { speakers_[0] = a; speakers_[1] = b; }
+    // Every sound output's id and kind (AudioDeviceInfo's id, soundstats::Out), for the report: before open() and when a
+    // device comes or goes, any thread.
+    void setOutputs(const int* ids, const int* kinds, int n);
+    // What Android gave the stream now, for the report's sound numbers. Emulation thread, once per stats window.
+    soundstats::Path path();
     // Milliseconds of sound queued in the ring now (the resume log line).
     double fillMs() const { return dstRate_ ? fill() / 2 * 1000.0 / dstRate_ : 0; }
     // Audio sync, called before each emulated frame: blocks until the ring holds at most the target
@@ -237,6 +246,9 @@ private:
     slowpath::Floor slowFloor_;        // for the whole play
     slowpath::Room slowRoom_;
     std::atomic<int> slowLeft_{INT_MAX}; // least sound left in the ring after a callback this stats window (stereo samples)
+    std::mutex outputsMutex_;
+    std::vector<std::pair<int, int>> outputs_; // id, kind
+    int opens_ = 0;                    // streams opened, for the report
     int quietWindows_ = 0;
     // Keep pitch (Settings › Audio): fast-forward's and slow motion's sound goes through the time stretch below at the
     // game's speed instead of being resampled, so it is shorter or longer but not higher or lower.
@@ -291,6 +303,13 @@ private:
     double stAvg_ = -1;                // avgWrite_ when it turned on, put back when it turns off
     double stDrc_ = 0;                 // the rate control's integral part when it turned on, put back when it turns off
     void stretchReset();               // forgets the buffered sound
+    std::atomic<bool> discard_{false}; // discard() was called since the last sound
+    bool fresh_ = false;               // the next sound starts from its own first sample, not from prev_
+    long long soundNs_ = 0;            // when the last sound came (empty writes aren't sound), and at what speed
+    double soundSpeed_ = 1;
+    bool startsOver(double speed);     // before each sound: after a discard or a break of 250 ms nothing held is played
+    void clocksBack();                 // the frame wait and the rate control as they were before the stretch
+    void dropHeld();                   // stretch and Keep pitch off, what they hold isn't played
     // N64_AUDIO_CAPTURE=<file> (dev, 2026-11-18): the callback's output (after gain) for the first 30 s after the game's
     // first sound, written as raw float stereo at the device rate (a .f32 file) once full, from takeStats.
     std::vector<float> cap_buf_;
