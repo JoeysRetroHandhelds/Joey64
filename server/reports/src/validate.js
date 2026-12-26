@@ -45,6 +45,39 @@ function num(v, name, min, max, { int = false } = {}) {
   return v;
 }
 
+const HDR_ANSWERS = ["right", "bright", "dark", "washed", "same"];
+
+/** HDR: the screen's own numbers and the calibration's, as one JSON text of the known names only; null without any. */
+function hdr(v) {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "object" || Array.isArray(v)) throw new Invalid("hdr not an object");
+  const flag = (x, name) => {
+    if (x === undefined || x === null) return null;
+    if (typeof x !== "boolean") throw new Invalid(`hdr.${name} not true or false`);
+    return x;
+  };
+  const types = v.types ?? null;
+  if (types !== null && (!Array.isArray(types) || types.length > 8 || !types.every((t) => Number.isInteger(t) && t >= 0 && t <= 99)))
+    throw new Invalid("hdr.types not a list of types");
+  const answer = v.answer ?? null;
+  if (answer !== null && !HDR_ANSWERS.includes(answer)) throw new Invalid("hdr.answer unknown");
+  const all = {
+    on: flag(v.on, "on"),
+    screenPeak: num(v.screenPeak, "hdr.screenPeak", 0, 100000),
+    screenAverage: num(v.screenAverage, "hdr.screenAverage", 0, 100000),
+    screenMin: num(v.screenMin, "hdr.screenMin", 0, 100000),
+    types,
+    ratio: flag(v.ratio, "ratio"),
+    peak: num(v.peak, "hdr.peak", 1, 10000, { int: true }),
+    white: num(v.white, "hdr.white", 1, 10000, { int: true }),
+    gone: flag(v.gone, "gone"),
+    answer,
+    failed: flag(v.failed, "failed"),
+  };
+  const kept = Object.entries(all).filter(([, x]) => x !== null);
+  return kept.length ? JSON.stringify(Object.fromEntries(kept)) : null;
+}
+
 // The internal resolution: 1 to 16, half steps (1.5, 2.5, 3.5) included.
 function scale(v) {
   const n = num(v, "scale", 1, 16);
@@ -354,6 +387,8 @@ export function validate(body) {
     hardware: str(d.hardware, "hardware", 64),
     gl: str(d.gl, "gl", 96),
     gl_version: str(d.glVersion, "glVersion", 96),
+    // Added 2026-12-25 (migrations/0021-hdr.sql): a screen that takes HDR10, missing on any other.
+    hdr: hdr(d.hdr),
     events: body.events.map(event),
   };
 }

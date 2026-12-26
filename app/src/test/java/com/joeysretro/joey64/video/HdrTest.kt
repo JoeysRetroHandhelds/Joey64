@@ -1,0 +1,96 @@
+package com.joeysretro.joey64.video
+
+import com.joeysretro.joey64.reports.ReportJson
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class HdrTest {
+    private fun screen(peak: Float = 425f, ratio: Boolean = false, id: String = "A|Built-in|") = HdrScreen(id, peak, 400f, 0.0005f, listOf(2, 3), ratio)
+
+    @Test fun offByDefault() {
+        assertEquals("off", VideoKey.Hdr.default)
+        assertFalse(VideoSettings.DEFAULTS.on(VideoKey.Hdr))
+    }
+
+    @Test fun reportedPeakIsOnTheSlidersSteps() {
+        assertEquals(420, Hdr.reported(screen(425f)))
+        assertEquals(100, Hdr.reported(screen(60f)))
+        assertEquals(2000, Hdr.reported(screen(5000f)))
+        for (none in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY)) assertEquals(400, Hdr.reported(screen(none)))
+    }
+
+    @Test fun normalWhiteMovesWithTheBrightnessSetting() {
+        val s = screen()
+        assertEquals(210, Hdr.white(s, HdrPick(), 0.5f))
+        val picked = Hdr.withWhite(s, HdrPick(), 0.5f, 120)
+        assertEquals(120, Hdr.white(s, picked, 0.5f))
+        assertEquals(240, Hdr.white(s, picked, 1f))
+        // Never over the peak, never none at all.
+        assertEquals(300, Hdr.white(s, HdrPick(peak = 300), 1f))
+        assertEquals(1, Hdr.white(s, picked, 0f))
+        // Picked at the lowest brightness, it stays usable at the others.
+        val low = HdrStore.fromJson(HdrStore.toJson(Hdr.withWhite(s, HdrPick(), 1 / 255f, 100)))
+        assertTrue(Hdr.white(s, low, 0.5f) in 1..Hdr.reported(s))
+    }
+
+    @Test fun stepsStayInRange() {
+        assertEquals(125, Hdr.whiteStep(123, 1, 1, 400)); assertEquals(120, Hdr.whiteStep(123, -1, 1, 400))
+        assertEquals(400, Hdr.whiteStep(398, 1, 5, 400)); assertEquals(5, Hdr.whiteStep(10, -1, 5, 400))
+        assertEquals(100, Hdr.peakStep(110, -1, 5)); assertEquals(2000, Hdr.peakStep(1990, 1, 5))
+        for (l in listOf(Hdr.PEAKS, Hdr.whites(420), Hdr.whites(100))) assertEquals(l.distinct().sorted(), l)
+        assertTrue(Hdr.whites(420).all { it <= 420 })
+    }
+
+    @Test fun menusAreDimmedOnlyOnARaisedWindow() {
+        assertEquals(1f, Hdr.menuDim(screen(ratio = true), 100), 0f)
+        assertEquals(1f, Hdr.menuDim(screen(), 420), 0f)
+        assertTrue(Hdr.menuDim(screen(), 100) < 1f)
+    }
+
+    @Test fun eachScreenKeepsItsOwn() {
+        val dir = Files.createTempDirectory("hdr").toFile()
+        try {
+            val f = File(dir, "video/hdr.json")
+            val tv = screen(id = "A|HDMI|GSM 1")
+            val p = HdrPick(480, 0.5f, true, "right", asked = true, done = true)
+            HdrStore(f).save(screen(), p)
+            HdrStore(f).save(tv, HdrPick(gone = false, done = true, failed = true))
+            assertEquals(p, HdrStore(f).of(screen()))
+            assertEquals(HdrPick(gone = false, done = true, failed = true), HdrStore(f).of(tv))
+            assertEquals(HdrPick(), HdrStore(f).of(screen(id = "other")))
+            f.writeText("not json")
+            assertEquals(HdrPick(), HdrStore(f).of(screen()))
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun badValuesFallBack() {
+        val p = HdrStore.fromJson(JSONObject("""{"peak":99999,"white":-3,"answer":"nice"}"""))
+        assertEquals(2000, p.peak); assertEquals(1f, p.white, 0f); assertEquals("", p.answer); assertNull(p.gone)
+    }
+
+    @Test fun thePreviewHasTheGamesSums() {
+        val game = File("src/main/cpp/shaders/post_hdr.comp").readText().replace("\r\n", "\n")
+        val numbers = Regex("""\d+\.\d+""")
+        fun part(s: String, from: String, to: String) = numbers.findAll(s.substringAfter(from).substringBefore(to)).map { it.value.toDouble() }.toList()
+        assertEquals(part(game, "vec3 toPq", "}"), part(HdrPreview.FRAGMENT, "vec3 toPq", "}"))
+        assertEquals(part(game, "bool inSun", "}\n"), part(HdrPreview.FRAGMENT, "bool inSun", "}\n"))
+        for (n in listOf("0.6274", "0.0691", "0.0164", "0.3293", "0.9195", "0.0880", "0.0433", "0.0114", "0.8956", "0.42", "0.22", "0.16"))
+            assertTrue(n, n in game && n in HdrPreview.FRAGMENT)
+    }
+
+    @Test fun theReportHasTheScreenAndOnlyPickedNumbers() {
+        val none = ReportJson.hdr(screen(), HdrPick(), false, 0.5f)
+        assertEquals(425.0, none.getDouble("screenPeak"), 0.001); assertEquals(false, none.getBoolean("on"))
+        for (k in listOf("peak", "white", "gone", "answer", "failed")) assertFalse(k, none.has(k))
+        val o = ReportJson.hdr(screen(), Hdr.withWhite(screen(), HdrPick(480, 1f, true, "washed", true, true, true), 0.5f, 120), true, 0.5f)
+        assertEquals(480, o.getInt("peak")); assertEquals(120, o.getInt("white")); assertTrue(o.getBoolean("gone"))
+        assertEquals("washed", o.getString("answer")); assertTrue(o.getBoolean("failed")); assertEquals("[2,3]", o.getJSONArray("types").toString())
+        assertFalse(ReportJson.hdr(screen(Float.NaN), HdrPick(), false, 1f).has("screenPeak"))
+    }
+}

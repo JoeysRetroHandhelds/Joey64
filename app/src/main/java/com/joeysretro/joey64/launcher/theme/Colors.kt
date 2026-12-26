@@ -197,3 +197,7 @@ object PictureColors {
     val badgeBlue = Color(0xFF3A6FE0)
     val badgeGreen = Color(0xFF3BAA5C)
 }
+
+/** The HDR calibration steps draw over the black sun screen or the game, dark in either theme. */
+val HdrStepDim = Color(0xFFB4BCD4)
+val HdrStepBar = Color(0xE60B1128)

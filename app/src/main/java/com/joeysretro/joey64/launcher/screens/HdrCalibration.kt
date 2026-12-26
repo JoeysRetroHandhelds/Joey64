@@ -223,8 +223,8 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     }
 }
 
-private val STEP_DIM = Color(0xFFB4BCD4)
-private val BAR = Color(0xE60B1128)
+private val STEP_DIM = com.joeysretro.joey64.launcher.theme.HdrStepDim
+private val BAR = com.joeysretro.joey64.launcher.theme.HdrStepBar
 
 /** ‹ 420 nits ›: a finger down on an arrow counts as its button held. */
 @Composable

@@ -235,3 +235,17 @@ test("a start failure: ID, header, why, the file's format and the log excerpt; a
   for (const x of [{ md5: undefined }, { md5: "x" }, { why: "crashed" }, { why: undefined }, { format: "rar" }])
     assert.throws(() => validate(sf(x)), Invalid);
 });
+
+test("hdr: known names only, null without, bad values refused", () => {
+  const b = good();
+  assert.equal(validate(b).hdr, null);
+  const all = { on: true, screenPeak: 420.5, screenAverage: 400, screenMin: 0.0005, types: [2, 3], ratio: false, peak: 480, white: 120, gone: true, answer: "right", failed: false };
+  b.device.hdr = { ...all, other: "x" };
+  assert.deepEqual(JSON.parse(validate(b).hdr), all);
+  b.device.hdr = { on: false, screenPeak: 420 };
+  assert.deepEqual(JSON.parse(validate(b).hdr), { on: false, screenPeak: 420 });
+  for (const bad of ["x", [], { on: 1 }, { answer: "nice" }, { types: ["a"] }, { peak: 0 }, { peak: 1.5 }, { white: 20000 }, { gone: "yes" }]) {
+    b.device.hdr = bad;
+    assert.throws(() => validate(b), `${JSON.stringify(bad)}`);
+  }
+});

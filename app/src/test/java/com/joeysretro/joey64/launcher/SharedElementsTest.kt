@@ -45,6 +45,8 @@ class SharedElementsTest {
         "touch/TouchDraw.kt" to "the touch controls",
         "touch/TouchLayer.kt" to "the touch controls' window",
         "video/PictureImages.kt" to "draws the Joey64 frame picture, not UI",
+        "video/Hdr.kt" to "the colour filter that dims those windows over an HDR game, not UI",
+        "video/HdrPreview.kt" to "the calibration's built-in picture, not UI",
         "HeldPicture.kt" to "the game's own picture held over a start from a state, not UI (its onDraw is a draw listener)",
     )
 

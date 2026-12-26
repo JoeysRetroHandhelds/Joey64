@@ -226,6 +226,11 @@ object SettingsSearch {
     /** The tabs a game can have its own of (the chip's tabs). */
     val GAME_TABS = setOf(SettingsTab.Video, SettingsTab.Emulation, SettingsTab.Audio)
 
+    private val HDR_ROWS = setOf(R.string.video_row_hdr, R.string.video_row_hdr_calibrate, R.string.video_row_hdr_peak, R.string.video_row_hdr_white)
+
+    /** The rows this device has: HDR's only on a screen that takes it. */
+    fun here(rows: List<SearchRow>, hdr: Boolean): List<SearchRow> = if (hdr) rows else rows.filter { it.labelRes !in HDR_ROWS }
+
     /** "Video › Look", or the tab alone for rows above any section. */
     fun place(words: Words, row: SearchRow) = if (row.section.isEmpty()) words.get(row.tab?.label ?: R.string.rail_controls)
         else words.get(R.string.settings_search_place, words.get(row.tab?.label ?: R.string.rail_controls), row.section)
