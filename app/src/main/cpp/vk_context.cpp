@@ -20,6 +20,9 @@
 #include <cstring>
 #include <ctime>
 #include <dlfcn.h>
+#include <pthread.h>
+#include <sched.h>
+#include <sys/resource.h>
 #include <string>
 #include <adrenotools/driver.h>
 // Dev env N64_LOG_ERR=1 logs info at error level, for devices whose logd drops everything
@@ -770,6 +773,7 @@ void VkContext::updateSwapInterval() {
 
 void VkContext::destroySwapchain() {
     if (!swapchain_) return;
+    laterDone();
     for (auto s : renderDone_) vkDestroySemaphore(device_, s, nullptr);
     for (auto s : acquireSems_) vkDestroySemaphore(device_, s, nullptr);
     sharpDraw_.dropTargets();
@@ -881,9 +885,10 @@ bool VkContext::beginFrame(bool show) {
             }
         }
     }
+    if (laterOn_) laterWaitAhead();
     if (pacedAhead_) pacedAhead_ = false; // run-ahead paced before its real frame (paceAhead)
     else paceFrame();
-    if (skipDupes_ && earlyAcquire_ > 0 && newStreak_ >= earlyAcquire_) {
+    if (skipDupes_ && earlyAcquire_ > 0 && newStreak_ >= earlyAcquire_ && !laterOn_) { // that would wait for the last picture
         // every-frame stretch: acquire before the run, so a full swapchain is waited on before the input poll
         if (!acquireImage()) return false;
         sync_ = (sync_ + 1) % kSyncFrames;
@@ -910,6 +915,17 @@ bool VkContext::beginFrame(bool show) {
 }
 
 bool VkContext::acquireImage() {
+    const uint64_t held = laterOn_ ? presentNs() : 0;
+    const VkResult p = laterDone();
+    if (laterOn_) {
+        laterAhead_.held((int64_t)(presentNs() - held));
+        laterWaited_ = 0;
+    }
+    if (p == VK_ERROR_OUT_OF_DATE_KHR) {
+        waitIdle(); destroySwapchain(); createSwapchain();
+        return false;
+    } else if (p == VK_ERROR_SURFACE_LOST_KHR) { loseSurface("vkQueuePresentKHR"); return false; }
+    else if (p == VK_ERROR_DEVICE_LOST || p == VK_TIMEOUT) { markLost("vkQueuePresentKHR", p); return false; }
     currentAcquire_ = acquireSems_[acquireSlot_];
     acquireSlot_ = (acquireSlot_ + 1) % (uint32_t)acquireSems_.size();
     VkResult r;
@@ -1561,6 +1577,103 @@ void VkContext::gpuTimeEnd(VkCommandBuffer cmd) {
     if (gpuTimes_) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, gpuTimes_, 2 * sync_ + 1);
 }
 
+// The emulation thread's part of a present goes no further than the submit; see vk_context.h. Everything that touches the
+// swapchain or a frame's fence on the emulation thread calls laterDone() first.
+void VkContext::laterLoop() {
+    pthread_setname_np(pthread_self(), "joey64-present");
+    setpriority(PRIO_PROCESS, 0, -8);
+    cpu_set_t all; // it would inherit the emulation thread's core
+    CPU_ZERO(&all);
+    for (int i = 0; i < 16; ++i) CPU_SET(i, &all);
+    sched_setaffinity(0, sizeof all, &all);
+    std::unique_lock<std::mutex> lk(laterMutex_);
+    for (;;) {
+        laterCv_.wait(lk, [&] { return laterBusy_ || laterQuit_; });
+        if (!laterBusy_) return;
+        const LaterPresent p = later_;
+        lk.unlock();
+        const int64_t t0 = monoNs();
+        VkResult r = VK_TIMEOUT;
+        while (r == VK_TIMEOUT && monoNs() - t0 < 5000000000ll) r = vkWaitForFences(device_, 1, &frameFences_[p.fence], VK_TRUE, 1000000000ull);
+        const int64_t t1 = monoNs();
+        if (r == VK_SUCCESS) {
+            VkPresentTimeGOOGLE when{p.id, p.desired};
+            VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE};
+            times.swapchainCount = 1; times.pTimes = &when;
+            VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+            pi.waitSemaphoreCount = 1; pi.pWaitSemaphores = &renderDone_[p.image];
+            pi.swapchainCount = 1; pi.pSwapchains = &swapchain_; pi.pImageIndices = &p.image;
+            if (getPastTiming_) pi.pNext = &times;
+            std::lock_guard<std::mutex> tk(timingMutex_); // vkGetPastPresentationTimingGOOGLE reads the same swapchain
+            std::lock_guard<std::mutex> qk(queueMutex_);
+            r = vkQueuePresentKHR(queue_, &pi);
+        }
+        const int64_t t2 = monoNs();
+        lk.lock();
+        laterResult_ = r;
+        laterGpuNs_ += t1 - t0; laterCallNs_ += t2 - t1;
+        laterWorkNs_.fetch_add((uint64_t)(t2 - t0), std::memory_order_relaxed);
+        if (++laterN_ == 300) {
+            LOGI("present later (300): waited for the GPU %.2f ms, the call %.2f ms, the emulation held %.2f ms, %.2f before a frame", laterGpuNs_ / 300e6,
+                 laterCallNs_ / 300e6, laterHeldNs_ / 300e6, laterFrontNs_ / 300e6);
+            laterN_ = 0; laterGpuNs_ = laterCallNs_ = laterHeldNs_ = laterFrontNs_ = 0;
+        }
+        laterBusy_ = false;
+        laterCv_.notify_all();
+    }
+}
+
+void VkContext::presentLater(const LaterPresent& p) {
+    std::lock_guard<std::mutex> lk(laterMutex_);
+    if (!laterThread_.joinable()) {
+        laterQuit_ = false;
+        laterThread_ = std::thread([this] { laterLoop(); });
+        LOGI("vulkan: the present thread started (N64_PRESENT_LATER)");
+    }
+    later_ = p;
+    laterBusy_ = true;
+    laterCv_.notify_all();
+}
+
+// presentlater::Ahead: before the pacing and the input poll.
+void VkContext::laterWaitAhead() {
+    const int64_t left = laterAhead_.ns() - laterWaited_;
+    if (left < 500000 || !laterThread_.joinable()) return;
+    std::unique_lock<std::mutex> lk(laterMutex_);
+    if (!laterBusy_) return;
+    hitch::Span span(hitch::PRESENT);
+    const int64_t t = monoNs();
+    laterCv_.wait_for(lk, std::chrono::nanoseconds(left), [&] { return !laterBusy_; });
+    const int64_t d = monoNs() - t;
+    laterWaited_ += d; laterFrontNs_ += d;
+    presentNs_.fetch_add((uint64_t)d, std::memory_order_relaxed);
+}
+
+VkResult VkContext::laterDone() {
+    if (!laterThread_.joinable()) return VK_SUCCESS;
+    std::unique_lock<std::mutex> lk(laterMutex_);
+    if (laterBusy_) {
+        hitch::Span span(hitch::PRESENT);
+        const int64_t t = monoNs();
+        laterCv_.wait(lk, [&] { return !laterBusy_; });
+        const int64_t d = monoNs() - t;
+        laterHeldNs_ += d;
+        presentNs_.fetch_add((uint64_t)d, std::memory_order_relaxed);
+    }
+    const VkResult r = laterResult_;
+    laterResult_ = VK_SUCCESS;
+    return r;
+}
+
+void VkContext::laterStop() {
+    {
+        std::lock_guard<std::mutex> lk(laterMutex_);
+        laterQuit_ = true;
+        laterCv_.notify_all();
+    }
+    if (laterThread_.joinable()) laterThread_.join();
+}
+
 void VkContext::present(bool newImage) {
     if (lost_) { presented_ = true; return; } // nothing more goes to a GPU that stopped answering
     if (skip_) { submitSkipped(newImage); return; }
@@ -2109,6 +2222,7 @@ void VkContext::present(bool newImage) {
         const int64_t p3 = monoNs();
         if (noteSubmit) noteSubmit('p', (int)s);
         if (s != VK_SUCCESS) { markLost("vkQueueSubmit", s); r = s; }
+        else if (laterOn_) r = VK_SUCCESS; // presentLater, below
         else r = vkQueuePresentKHR(queue_, &pi);
         const int64_t p4 = monoNs();
         prevPresentSync_ = (int)sync_;
@@ -2182,6 +2296,7 @@ void VkContext::present(bool newImage) {
     }
 #endif
     if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) hitch::presented(when.presentID, newImage, monoNs(), desired == (uint64_t)INT64_MIN ? 0 : (int64_t)desired);
+    if (laterOn_ && r == VK_SUCCESS) presentLater({index_, sync_, when.presentID, desired});
     if (r == VK_ERROR_DEVICE_LOST && !lost_) markLost("vkQueuePresentKHR", r);
     waitSems_.clear(); coreCmds_.clear(); signalSem_ = VK_NULL_HANDLE;
     presented_ = true;
@@ -2540,6 +2655,7 @@ std::string VkContext::takeCadence() {
 // Skipped frame: submit only what the core handed over (so its semaphores are consumed and the
 // sync index's fence signals), with no blit or present.
 void VkContext::submitSkipped(bool newImage) {
+    if (const VkResult p = laterDone(); p != VK_SUCCESS) { std::lock_guard<std::mutex> lk(laterMutex_); laterResult_ = p; } // for acquireImage
     vkResetFences(device_, 1, &frameFences_[sync_]);
     std::vector<VkSemaphore> waits;
     std::vector<VkCommandBuffer> cmds;
@@ -2568,6 +2684,7 @@ void VkContext::destroy() {
     if (lsMaker_.joinable()) lsMaker_.join();
 #endif
     if (device_) waitIdle();
+    laterStop();
 #ifdef JOEY64_LS_PILOT
     delete lsNew_;
     lsNew_ = nullptr;
@@ -2919,6 +3036,7 @@ void VkContext::waitSyncIndex(void* h) {
 // sweep: RetroArch e37b011fa fixed the same race). Swapchain rebuilds (netplay catch-up, unthrottle, a lost surface) wait
 // here. Callers must not hold queueMutex_.
 void VkContext::waitIdle() {
+    laterDone();
     std::lock_guard<std::mutex> lk(queueMutex_);
     vkDeviceWaitIdle(device_);
 }

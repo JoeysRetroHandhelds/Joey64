@@ -6,6 +6,7 @@
 #include "perf_hint.h"
 #include "gpu_clock_pin.h"
 #include "gpu_clock_boost.h"
+#include "present_later_rule.h"
 #include "gpu_counters.h"
 #include "rumble_hold.h"
 #include "thermal.h"
@@ -2331,6 +2332,14 @@ void runLoop() {
     const char* pinEnv = getenv("N64_PIN");
     const bool pin = !(pinEnv && *pinEnv == '0');
     if (pin) pinToBigCores(); else LOGI("emu thread not pinned (N64_PIN=0)");
+    // Dev N64_PIN_MASK=<hex>, with N64_PIN=0: the emulation thread on these cores only, to try a slower CPU's frame split.
+    if (const char* e = getenv("N64_PIN_MASK"); e && *e && !pin) {
+        const unsigned long m = strtoul(e, nullptr, 16);
+        cpu_set_t s;
+        CPU_ZERO(&s);
+        for (int i = 0; i < 16; ++i) if (m >> i & 1) CPU_SET(i, &s);
+        LOGI("emu thread on cores %lx (N64_PIN_MASK): %s", m, sched_setaffinity(0, sizeof s, &s) == 0 ? "set" : strerror(errno));
+    }
     setEmuThreadPriority();
     // Stutter and hang monitor (hitch_monitor.h, hakuX's): on unless N64_HITCH=0.
     hitch::emuThread(g_rdpWaitNs, g_rdpWaits);
@@ -2503,6 +2512,13 @@ void runLoop() {
     const bool netplay = (getenv("N64_NETPLAY") && *getenv("N64_NETPLAY")) || (getenv("N64_NETPLAY_SERVE") && *getenv("N64_NETPLAY_SERVE"));
     const int runAheadAsked = getenv("N64_RUNAHEAD") ? std::clamp(atoi(getenv("N64_RUNAHEAD")), 0, 4) : 0;
     const int runAhead = netplay ? 0 : runAheadAsked;
+    // N64_PRESENT_LATER: pictures presented by a thread of their own once drawn (VkContext::laterLoop). 1 always (dev), 2 while
+    // the game runs behind (present_later_rule.h).
+    const int laterMode = g_vulkan && getenv("N64_PRESENT_LATER") ? atoi(getenv("N64_PRESENT_LATER")) : 0;
+    presentlater::Rule laterRule;
+    uint64_t laterHeld = g_vk.presentNs(), laterWork = g_vk.laterWorkNs();
+    g_vk.setPresentLater(laterMode == 1);
+    if (laterMode) LOGI("present thread: %s (N64_PRESENT_LATER=%d)", laterMode == 1 ? "always" : netplay || runAheadAsked ? "never: a room or run-ahead" : "while the game runs behind", laterMode);
     if (runAhead) LOGI("run-ahead: %d frame%s", runAhead, runAhead > 1 ? "s" : "");
     else if (runAheadAsked) LOGI("run-ahead: off in a netplay room");
     std::vector<uint8_t> raState;
@@ -3010,6 +3026,7 @@ void runLoop() {
             return std::clamp(period - worst - 3.0, 0.0, period * 0.6);
         };
         // One retro_run, shown or not; the frame's time (acquire + run + present), or < 0 when the swapchain was rebuilt.
+        int64_t emuNs = 0; // the frame's work without the present, for laterRule
         auto runOne = [&](bool showIt) -> double {
             if (g_vulkan) {
                 auto t0 = std::chrono::steady_clock::now();
@@ -3054,6 +3071,7 @@ void runLoop() {
                 auto t3 = std::chrono::steady_clock::now();
                 // The core's own present (video_refresh inside retro_run) is present time, not emulation.
                 const double presentInRunMs = (g_vk.presentNs() - presentNsBefore) / 1e6;
+                emuNs = std::max<int64_t>(0, std::chrono::duration_cast<std::chrono::nanoseconds>(t3 - t1).count() - (int64_t)(g_vk.presentNs() - presentNsBefore));
                 const double fenceInRunMs = (g_vk.fenceWaitNs() - fenceNsBefore) / 1e6; // the core's wait_sync_index
                 if (pinShort && !ff && std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs >
                                             0.85e3 / g_av.timing.fps) {
@@ -3601,6 +3619,26 @@ void runLoop() {
             if (!g_vk.hasWindow()) clockBoost.enable(false);
             else if (g_paused || g_statePending || g_surfaceChanged || pinOn || pinTesting || fgClock.held) clockBoost.stopSpeed(); // the pin may have started in this frame
             else clockBoost.speedFrame(g_av.timing.fps, g_rdpWaits());
+        }
+        if (laterMode == 2) {
+            // Not in a netplay room or with run-ahead: a picture more of delay is what those are there to avoid.
+            const uint64_t held = g_vk.presentNs(), work = g_vk.laterWorkNs();
+            presentlater::Step st;
+            bool stopped = false;
+            if (ff || g_bench || slow || devSlow || rewinding || stepped || catchUp || stateWait > 0 || g_statePending || g_surfaceChanged ||
+                g_netplay || runAhead > 0 || Display::opts().bfi || !g_vk.hasWindow()) stopped = laterRule.stop();
+            else st = laterRule.frame({std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                                       g_av.timing.fps, emuNs, (int64_t)(held - laterHeld), (int64_t)(work - laterWork)});
+            laterHeld = held; laterWork = work;
+            if (st.changed || stopped) {
+                g_vk.setPresentLater(laterRule.on());
+                if (stopped) LOGI("present thread off: not normal play");
+                else if (st.useless) LOGI("present thread off: no faster with it, %.1f%% speed against %.1f%% before (not again for %d s)", st.speed * 100,
+                                          laterRule.before() * 100, laterRule.secondsBlocked());
+                else if (st.tried) LOGI("present thread on again: not at full speed without it (next try after %d s)", laterRule.secondsToTry());
+                else LOGI("present thread %s: %.1f%% speed, %.0f%% of the second in present, CPU and GPU in a row %.0f%% (ends after %d s of room, tried without after %d s)",
+                          laterRule.on() ? "on" : "off", st.speed * 100, st.held * 100, st.serial * 100, laterRule.secondsNeeded(), laterRule.secondsToTry());
+            }
         }
         freeze::frame(ff || g_bench || stepped || rewinding || slow || catchUp || g_netplay);
         g_audio.frameRan();

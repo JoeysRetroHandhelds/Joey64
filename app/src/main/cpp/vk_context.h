@@ -2,6 +2,7 @@
 #define VK_USE_PLATFORM_ANDROID_KHR
 #define VK_NO_PROTOTYPES // all calls go through pointers from the loaded driver (system or Turnip)
 #include "framegen_hold.h"
+#include "present_later_rule.h"
 #include "pace_aside.h"
 #include "pace_lead.h"
 #include <vulkan/vulkan.h>
@@ -168,6 +169,10 @@ public:
     // All the time in present()'s submit + vkQueuePresentKHR, in ns. The core presents from inside retro_run
     // (video_refresh), so the stats line moves this out of "emulation" into "present" (the RG 55G1 waits 10-13 ms here).
     uint64_t presentNs() const { return presentNs_.load(std::memory_order_relaxed); }
+    // Emulation thread, between frames: pictures go to the present thread from the next one on, or no longer (what is still
+    // there is waited for at the next acquire).
+    void setPresentLater(bool on) { laterOn_ = on; laterAhead_.reset(); }
+    uint64_t laterWorkNs() const { return laterWorkNs_.load(std::memory_order_relaxed); } // the thread's waits for the GPU and its calls
     // At most this many frames in flight in this game (0 = no cap) where N64_FRAMES_IN_FLIGHT is unset. Set before the
     // emulation thread starts.
     void setGameFlightCap(int n) { gameFlightCap_ = n; }
@@ -223,6 +228,26 @@ private:
     VkQueue queue_ = VK_NULL_HANDLE;
     uint32_t queueFamily_ = 0;
     std::mutex queueMutex_;
+    // setPresentLater: vkQueuePresentKHR is called by a thread of its own once the picture's fence has signalled,
+    // so a driver that keeps the caller until the GPU is done (Mali) doesn't hold the emulation. One picture at most.
+    struct LaterPresent { uint32_t image = 0, fence = 0, id = 0; uint64_t desired = 0; };
+    void presentLater(const LaterPresent& p);
+    void laterLoop();
+    VkResult laterDone();   // waits until the picture handed over has been presented; its result, once
+    void laterStop();
+    bool laterOn_ = false; // emulation thread, like the next two
+    presentlater::Ahead laterAhead_;
+    int64_t laterWaited_ = 0; // before a frame, for the picture handed over last
+    void laterWaitAhead();
+    std::atomic<uint64_t> laterWorkNs_{0};
+    std::thread laterThread_;
+    std::mutex laterMutex_;
+    std::condition_variable laterCv_;
+    LaterPresent later_;
+    bool laterBusy_ = false, laterQuit_ = false;
+    VkResult laterResult_ = VK_SUCCESS;
+    int laterN_ = 0;
+    int64_t laterHeldNs_ = 0, laterFrontNs_ = 0, laterGpuNs_ = 0, laterCallNs_ = 0;
     VkCommandPool pool_ = VK_NULL_HANDLE;
 
     ANativeWindow* window_ = nullptr;

@@ -1,0 +1,157 @@
+#pragma once
+// When pictures are presented by a thread of their own (N64_PRESENT_LATER=2, VkContext::laterLoop): only while the game runs
+// behind and the present is what holds it. A driver that keeps the caller in vkQueuePresentKHR until the GPU is done (Mali)
+// lets the CPU's and the GPU's half of a frame only follow each other; with the thread they overlap, for a picture more of
+// delay. No Android or Vulkan in it: devtools/present_later_rule_test.cpp checks it on a PC.
+#include <algorithm>
+#include <cstdint>
+
+namespace presentlater {
+
+constexpr int64_t kSecondNs = 1000000000ll;
+constexpr int64_t kSkipNs = 1500000000ll;  // a longer window had a pause in it: not the game's speed
+constexpr int64_t kStallNs = 34000000ll;   // a frame this long is a stall (a scene change, shaders), not a slow game
+constexpr int kStallsMax = 2;              // more of them in a second are a slow game
+constexpr int64_t kLoadNs = 100000000ll;   // a frame this long is a load: the second starts over after it
+constexpr int kSettle = 3;                 // seconds after a start or a loaded state that say nothing (shaders, code compiled)
+constexpr double kBehind = 0.97;           // the GPU clock boost's limit (GpuSpeedRule)
+constexpr double kFull = 0.995;
+constexpr double kHeldShare = 0.10;        // of the second, in present: less and the thread has nothing to give
+constexpr double kFits = 0.90;             // both halves one after the other take this much of a frame: it does without
+constexpr int kEasy = 5, kEasyMost = 80;   // seconds in a row that do without before it ends; doubled when that was too soon
+constexpr int kTooSoon = 30;               // seconds: on again within them, it was
+// Where the GPU alone needs the whole frame there is nothing to overlap, and the thread only adds delay (Mali-G52, every slow
+// scene tried): the seconds after it came on must be faster than the slow one before by this much, or be at full speed.
+constexpr double kGain = 1.03;
+constexpr int kProve = 3;                  // seconds compared, after a first one that isn't
+constexpr int kBlock = 30, kBlockMost = 480; // seconds without it when they weren't; doubled each time in a row
+constexpr int kRecheck = 60;               // slow seconds in a row with it on: compared anew
+constexpr int kRecheckFirst = 10;          // the first time: the slow second before it may have been a load's
+// The two halves in a row are only an estimate (a driver may let them overlap by itself, the GPU's clock may be low because it
+// has time): at full speed for this long, it is tried without anyway. Four times as long after each try that failed.
+constexpr int kTry = 20, kTryMost = 1280;
+constexpr int64_t kTryNs = 3000000000ll;   // how long a try is watched frame by frame
+constexpr double kTryLate = 2.0;           // frames behind the clock that end it: less than the sound buffer holds
+
+struct Sample { // one emulated frame
+    int64_t now = 0;       // CLOCK_MONOTONIC, ns
+    double fps = 60;       // the game's own rate
+    int64_t emuNs = 0;     // the frame's work on the emulation thread, without the present
+    int64_t heldNs = 0;    // what the present kept that thread
+    int64_t laterNs = 0;   // the present thread's wait for the GPU and its call, 0 while off
+};
+
+struct Step {
+    bool changed = false;
+    bool useless = false; // off: no faster with it
+    bool tried = false; // on again: the try without it failed
+    double speed = 0, held = 0, serial = 0; // the second's: speed, share in present, both halves in a row against the time there is
+};
+
+class Rule {
+public:
+    Step frame(const Sample& f) {
+        Step s;
+        const int64_t gap = last_ ? f.now - last_ : 0;
+        last_ = f.now;
+        if (!from_ || f.fps != fps_ || gap < 0 || gap >= kLoadNs) { tryFrom_ = 0; window(f); return s; }
+        if (tryFrom_) {
+            ++tryFrames_;
+            if (f.now - tryFrom_ - tryFrames_ * 1e9 / f.fps > kTryLate * 1e9 / f.fps) {
+                on_ = s.changed = s.tried = true;
+                tryFrom_ = 0; easy_ = full_ = slow_ = prove_ = 0;
+                need_ = std::min(need_ * 2, kEasyMost);
+                tryNeed_ = std::min(tryNeed_ * 4, kTryMost);
+                window(f);
+                return s;
+            }
+            if (f.now - tryFrom_ >= kTryNs) tryFrom_ = 0;
+        }
+        ++frames_; emu_ += f.emuNs; held_ += f.heldNs; later_ += f.laterNs;
+        if (gap >= kStallNs) { ++stalls_; stallNs_ += gap; }
+        const int64_t dt = f.now - from_;
+        if (dt < kSecondNs) return s;
+        if (dt < kSkipNs && settle_ > 0) --settle_;
+        else if (dt < kSkipNs) {
+            ++second_;
+            const double frame = 1e9 / f.fps;
+            s.speed = frames_ * frame / dt;
+            s.held = (double)held_ / dt;
+            s.serial = (emu_ + later_) / (frames_ * frame);
+            double rest = s.speed;
+            if (stalls_ && stalls_ <= kStallsMax && dt > stallNs_) rest = (frames_ - stalls_) * frame / (dt - stallNs_);
+            if (!on_) {
+                const bool slow = s.speed < kBehind && rest < kBehind;
+                base_ = slow ? slow_ ? (base_ + s.speed) / 2 : s.speed : 0;
+                slow_ = slow ? slow_ + 1 : 0;
+                if (slow && s.held >= kHeldShare && second_ >= blocked_) {
+                    const bool soon = endedAt_ && second_ - endedAt_ <= kTooSoon;
+                    need_ = soon ? std::min(need_ * 2, kEasyMost) : kEasy;
+                    tryNeed_ = soon ? std::min(tryNeed_ * 4, kTryMost) : kTry;
+                    on_ = s.changed = true; easy_ = full_ = slow_ = 0; tryFrom_ = 0;
+                    prove_ = kProve + 1; proved_ = 0;
+                }
+            } else if (prove_ > 0) {
+                if (prove_-- <= kProve) proved_ += s.speed / kProve;
+                if (!prove_) {
+                    s.speed = proved_;
+                    if (proved_ >= kBehind || proved_ >= base_ * kGain) block_ = kBlock;
+                    else {
+                        on_ = false; s.changed = s.useless = true;
+                        blocked_ = second_ + block_;
+                        block_ = std::min(block_ * 2, kBlockMost);
+                    }
+                    slow_ = 0;
+                }
+            } else {
+                slow_ = s.speed < kBehind ? slow_ + 1 : 0;
+                if (slow_ >= recheck_) { on_ = false; s.changed = true; slow_ = 0; recheck_ = kRecheck; window(f); return s; }
+                easy_ = s.speed >= kFull && s.serial <= kFits ? easy_ + 1 : 0;
+                full_ = s.speed >= kFull ? full_ + 1 : 0;
+                if (easy_ >= need_ || full_ >= tryNeed_) {
+                    on_ = false; s.changed = true; endedAt_ = second_;
+                    tryFrom_ = f.now; tryFrames_ = 0;
+                }
+            }
+        }
+        window(f);
+        return s;
+    }
+    // Fast-forward, a rewind, a loaded state, a room: off at once, the seconds start over. True when it was on.
+    bool stop() {
+        const bool was = on_;
+        on_ = false; easy_ = full_ = slow_ = prove_ = 0; from_ = last_ = tryFrom_ = 0; settle_ = kSettle; recheck_ = kRecheckFirst;
+        return was;
+    }
+    bool on() const { return on_; }
+    int secondsNeeded() const { return need_; }
+    int secondsToTry() const { return tryNeed_; }
+    int secondsBlocked() const { return blocked_ > second_ ? blocked_ - second_ : 0; }
+    double before() const { return base_; } // the speed before it came on
+
+private:
+    void window(const Sample& f) { from_ = f.now; fps_ = f.fps; frames_ = stalls_ = 0; emu_ = held_ = later_ = stallNs_ = 0; }
+    bool on_ = false;
+    int frames_ = 0, stalls_ = 0, easy_ = 0, need_ = kEasy, second_ = 0, endedAt_ = 0, full_ = 0, tryNeed_ = kTry, tryFrames_ = 0, settle_ = kSettle;
+    int slow_ = 0, prove_ = 0, block_ = kBlock, blocked_ = 0, recheck_ = kRecheckFirst;
+    double base_ = 0, proved_ = 0;
+    int64_t from_ = 0, last_ = 0, emu_ = 0, held_ = 0, later_ = 0, stallNs_ = 0, tryFrom_ = 0;
+    double fps_ = 0;
+};
+
+// How long a frame waits before it starts, and so before the buttons are read, for the picture the present thread still has.
+// Where the GPU alone needs more than a frame, the emulation is held for it sooner or later: held after its work, the
+// picture it holds is already old. So that wait moves to the front, all but kLeft of it, which keeps the GPU fed.
+class Ahead {
+public:
+    static constexpr int64_t kLeft = 4000000ll, kMost = 40000000ll;
+    int64_t ns() const { return ns_; }
+    // [heldNs]: what the emulation was still held at the next picture.
+    void held(int64_t heldNs) { ns_ = std::clamp(ns_ + (heldNs - kLeft) / 4, (int64_t)0, kMost); }
+    void reset() { ns_ = 0; }
+
+private:
+    int64_t ns_ = 0;
+};
+
+} // namespace presentlater
