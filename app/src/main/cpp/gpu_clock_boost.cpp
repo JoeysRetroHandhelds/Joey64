@@ -26,7 +26,7 @@ int clockMhz() {
 }
 }
 
-bool GpuClockBoost::start(pthread_t emu, std::function<unsigned()> lateCount) {
+bool GpuClockBoost::start(pthread_t emu, std::function<unsigned()> lateCount, bool frames) {
     if (thread_.joinable()) return true;
     priority_ = 1; // a ring of its own, or the clock waits for the game's long draw (gpu_clock_pin.cpp); 0 = the kernel's default
     if (const char* e = getenv("N64_PIN_BOOST_PRIO")) priority_ = std::clamp(atoi(e), 0, 15);
@@ -34,8 +34,8 @@ bool GpuClockBoost::start(pthread_t emu, std::function<unsigned()> lateCount) {
     if (const char* e = getenv("N64_PIN_BOOST_SCALE"); e && atof(e) > 0) scale_ = atof(e);
     if (const char* e = getenv("N64_PIN_BOOST_GPU_PCT"); e && *e) gpuPct_ = atoi(e);
     if (const char* e = getenv("N64_PIN_BOOST_LOOK_MS"); e && atof(e) > 0) look_ = (int64_t)(std::clamp(atof(e), 1.0, 14.0) * kMs);
-    LOGI("GPU clock boost: holds of %d ms, first look %.1f ms into a frame, heavy from %d%% of a frame", (int)(kHold / kMs), look_ / 1e6, gpuPct_);
-    emu_ = emu; lateCount_ = std::move(lateCount); quit_ = false;
+    if (frames) LOGI("GPU clock boost: holds of %d ms, first look %.1f ms into a frame, heavy from %d%% of a frame", (int)(kHold / kMs), look_ / 1e6, gpuPct_);
+    emu_ = emu; lateCount_ = std::move(lateCount); quit_ = false; frames_ = frames;
     thread_ = std::thread([this] { loop(); });
     return true;
 }
@@ -49,7 +49,7 @@ void GpuClockBoost::stop() {
 }
 
 void GpuClockBoost::speedFrame(double fps, unsigned waits) {
-    if (speed_.frame(mono(), fps, waits)) nSpeed_.fetch_add(1, std::memory_order_relaxed);
+    if (speed_.frame(mono(), fps, waits)) { nSpeed_.fetch_add(1, std::memory_order_relaxed); cv_.notify_all(); }
 }
 
 void GpuClockBoost::frameStart() {
@@ -119,7 +119,7 @@ void GpuClockBoost::loop() {
         const bool on = on_.load(std::memory_order_relaxed);
         const int64_t frame = frameAt_.load(std::memory_order_acquire), last = lastFrame_.load(std::memory_order_relaxed);
         const unsigned n = lateCount_ ? lateCount_() : 0;
-        if (on && !since) {
+        if (on && frames_ && !since) {
             // One gate for both: a late picture is noticed in the running frame or just after the last one.
             const bool ok = rule_.frameOk(now, last);
             why = ok ? asleepWhere(now, frame) : 0;
@@ -177,7 +177,7 @@ void GpuClockBoost::loop() {
         int64_t next = now + 100 * kMs;
         if (watchFrom) next = now + kMs;
         else if (since) next = std::min(sent + kResubmit, until);
-        else if (on && last && now - last < 100 * kMs) {
+        else if (on && frames_ && last && now - last < 100 * kMs) {
             const int64_t in = now - last;
             next = in < look_ ? last + look_ : in < look_ + 4 * kMs ? last + look_ + 4 * kMs : frame ? now + 3 * kMs
                  : in < 15 * kMs ? last + 15 * kMs : now + 5 * kMs;
@@ -185,7 +185,7 @@ void GpuClockBoost::loop() {
         if (speed) next = std::min(next, std::min(speedUntil, sent + kResubmit));
         const int64_t wait = std::max<int64_t>(next - now, kMs / 2);
         lk.lock();
-        cv_.wait_for(lk, std::chrono::nanoseconds(wait), [&] { return quit_; });
+        cv_.wait_for(lk, std::chrono::nanoseconds(wait), [&] { return quit_ || speed_.deadline() > speedUntil; });
     }
     if (since) over(mono(), ", ended with the game");
 }

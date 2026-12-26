@@ -2316,14 +2316,17 @@ void runLoop() {
     auto pinStop = [&] { if (!lateHold) clockPin.stop(); };
     // The clock goes up inside the frame that needs it, half a second at a time (gpu_clock_boost.h), in place of the rules
     // above, whose tests let it go for a second or two in games that need it; fast-forward and benchmarks keep those rules.
-    // On by default since 2026-12-25; N64_PIN_BOOST=0: the rules above, as before.
+    // N64_PIN_BOOST=1 (GpuRules: the Adreno 650 and 710): all of that. Unset: only GpuSpeedRule's half seconds after a slow
+    // second, beside the rules above and only while they neither hold the clock nor test without it. 0: the rules above alone.
     GpuClockBoost clockBoost;
     double betweenMs = 0; // what runs between two frames (a rewind moment, the state ring), smoothed over the frames
     uint64_t boostWaitSeen = 0, boostGpuSeen = 0;
-    bool boostOn = pinShort && g_vulkan && !(getenv("N64_PIN_BOOST") && *getenv("N64_PIN_BOOST") == '0');
+    const char* boostEnv = getenv("N64_PIN_BOOST");
+    bool boostOn = pinShort && g_vulkan && !(boostEnv && *boostEnv == '0');
+    const bool boostFrames = boostEnv && *boostEnv == '1';
     if (boostOn) {
-        boostOn = clockBoost.start(pthread_self(), hitch::readyLate);
-        LOGI("GPU clock boost %s", boostOn ? "on" : "failed: the pin's rules stay");
+        boostOn = clockBoost.start(pthread_self(), hitch::readyLate, boostFrames);
+        LOGI("GPU clock boost %s", !boostOn ? "failed: the pin's rules stay" : boostFrames ? "on" : "on, after slow seconds only");
     }
     int64_t boostLogAt = 0;
     if (pinCheck || pinLate) LOGI("GPU clock pin: early test end %s, hold on late pictures %s, from %d%% GPU", pinCheck ? "on" : "off", pinLate ? "on" : "off", pinGpuMin);
@@ -2684,7 +2687,7 @@ void runLoop() {
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
         // Count real play only. A rewind snapshot between frames is normal
         // work, but actually moving backwards isn't.
-        const bool speedSample = boostOn && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
+        const bool speedSample = boostOn && !pinOn && !pinTesting && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
                                  !rewinding && !stepped && !catchUp && stateWait <= 0 && !g_paused &&
                                  !(g_netplay && (g_netplayPausedBy || g_npPausedNow));
         if (boostOn && !speedSample) clockBoost.stopSpeed();
@@ -3025,7 +3028,7 @@ void runLoop() {
                         spinLong = 0; spinFrames = 0;
                     }
                 }
-                const bool boosting = boostOn && !ff && !g_bench;
+                const bool boosting = boostOn && boostFrames && !ff && !g_bench;
                 if (boosting && pinOn) { pinStop(); pinOn = false; pinTesting = 0; pinQuiet = 0; }
                 if (pinShort && g_rdpWaits && !boosting) {
                     const int64_t nowMs = steadyMs();

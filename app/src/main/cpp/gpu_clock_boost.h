@@ -10,7 +10,7 @@
 #include <string>
 #include <thread>
 
-// With N64_GPU_TURBO=3, the Adreno default (N64_PIN_BOOST=0: off): the GPU clock raised inside the frame that needs it,
+// With N64_GPU_TURBO=3, the Adreno default, and N64_PIN_BOOST=1 (the Adreno 650 and 710, GpuRules): the GPU clock raised inside the frame that needs it,
 // for half a second, instead of the pin's seconds-long holds and its tests that let go. KGSL raises the clock as the
 // constrained command is handed to the GPU and drops the constraint 80 ms after the last one (kgsl_pwrctrl.c), so a short
 // hold is enough.
@@ -28,11 +28,14 @@
 // counts only just after one, and waits in present start nothing after three holds without one, until the next. A frame starts
 // one hold at most, and none once it has been open for 100 ms (a load, a stuck GPU). A driver that doesn't give the GPU's time
 // gets only the waits inside the frame and those three (gpu_boost_rule.h).
+//
+// Other Adrenos keep the pin's rules: on the 830 at 4x the starts above still took the clock up (Tony Hawk 2: 692 to 732 MHz)
+// and saved nothing. They get only GpuSpeedRule's half second after a slow second with many GPU waits.
 class GpuClockBoost : GpuClockPin {
 public:
     ~GpuClockBoost() { stop(); }
-    // [lateCount]: pictures shown late so far.
-    bool start(pthread_t emu, std::function<unsigned()> lateCount);
+    // [lateCount]: pictures shown late so far. [frames]: starts inside the frame too, not only speedFrame's.
+    bool start(pthread_t emu, std::function<unsigned()> lateCount, bool frames);
     void stop();
     // The emulation thread: a frame starts (after its pacing) / is over: its time without the present and with what runs
     // between frames (a rewind moment), the GPU waits in it, and what a frame may take.
@@ -59,6 +62,7 @@ private:
     std::mutex m_;
     std::condition_variable cv_;
     bool quit_ = false; // m_
+    bool frames_ = true;
     std::atomic<bool> on_{false};
     std::atomic<int64_t> frameAt_{0};   // CLOCK_MONOTONIC ns, 0 between frames
     std::atomic<int64_t> lastFrame_{0}; // the same, kept between frames
