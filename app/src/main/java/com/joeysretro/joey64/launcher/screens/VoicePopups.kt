@@ -66,7 +66,7 @@ internal fun NeedsVoicePopup(model: LibraryModel, start: (Intent) -> Unit) {
             when (ask.phase) {
                 Phase.Ask -> {
                     // The game's name: "Hey You, Pikachu!" (a title, as the box has it) or the library's.
-                    PopupTitle(title, stringResource(R.string.voice_ask_text, if (pikachu) "Hey You, Pikachu!" else ask.game.title, stringResource(m.withArticle), m.mb))
+                    PopupTitle(title, stringResource(R.string.voice_ask_text, if (pikachu) "Hey You, Pikachu!" else ask.game.shown, stringResource(m.withArticle), m.mb))
                     // Audit 0.2.12 app 4 (2026-12-01): no "remove it in the game's options ›
                     // Speech model" line (the row is built since 2026-12-06, spoff mockup; the card wasn't redrawn).
                     JoeyOption(stringResource(R.string.voice_download_and_play, m.mb), modifier = Modifier.initialFocus()) { model.voiceDownload(start) }

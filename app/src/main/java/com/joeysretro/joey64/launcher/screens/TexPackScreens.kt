@@ -92,7 +92,7 @@ fun readTexState(context: Context, target: String?, rescan: Boolean): TexState {
     val index = store.index().orEmpty()
     val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)
     val library = try { db.libraryGames().filter { !it.packName.isNullOrEmpty() } } catch (e: Exception) { emptyList() }
-    val games = library.groupBy({ it.packName!!.uppercase() }, { it.title })
+    val games = library.groupBy({ it.packName!!.uppercase() }, { it.shown })
     val name = LivePack.of(target)?.romName ?: target?.let { t -> try { db.gameWithFile(t, com.joeysretro.joey64.states.GameStates::saveNameOf)?.packName } catch (e: Exception) { null } }
     // PNG packs for library games are converted in the background (mockup texpacks4).
     TexConvert.kick(context)
@@ -144,7 +144,7 @@ private fun join(words: Words, a: String, b: String) = words.get(R.string.texpac
 fun texStored(s: TexState, p: TexPack): Long = s.conv[p.id]?.htsSize ?: p.size
 
 /** "Mario Kart 64" from "Mario Kart 64 (USA)", as the panel's rows name games. */
-private fun shortGame(title: String) = title.substringBefore(" (").ifBlank { title }
+private fun shortGame(title: String) = com.joeysretro.joey64.launcher.library.LibraryArrange.untagged(title)
 
 /** "MK64 4K.7z, Nov 28": what a pack was added from and when (card 3, the game panel's Added from). */
 private fun addedFrom(s: TexState, p: TexPack): String {

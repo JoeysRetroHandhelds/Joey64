@@ -103,7 +103,7 @@ private fun stateLoad(slot: Int) = when (slot) {
 }
 
 /** "Mario Tennis" for "Mario Tennis (USA)". */
-private fun shortName(t: String) = t.substringBefore(" (").ifBlank { t }
+private fun shortName(t: String) = com.joeysretro.joey64.launcher.library.LibraryArrange.untagged(t)
 
 /**
  * Saves, one page per game, opened from the library (a game's options › Saves; not from the pause menu, 2026-11-08).
@@ -174,7 +174,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     // After each read (a delete or restore changes the rows): the focused row may be gone, so land on the page again, not the rail.
     LaunchedEffect(data) { if (data != null) landing?.arm() }
     fun changed() { popup = null; version++ }
-    val name = shortName(com.joeysretro.joey64.launcher.components.gameName(g.game.title))
+    val name = shortName(com.joeysretro.joey64.launcher.components.gameName(g.game.shown))
     /**
      * [job] off the main thread; false or an exception (a picked folder's permission half gone) shows [failed] with [stays]
      * (string ids; [what] names it in the log).
@@ -210,7 +210,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     val d = data
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        PageHeader(w(R.string.saves_page_title)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.title), R.drawable.ic_device_floppy) }
+        PageHeader(w(R.string.saves_page_title)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.shown), R.drawable.ic_device_floppy) }
         tabs?.invoke()
         Spacer(Modifier.height(12.dp))
         if (d == null) return@Column

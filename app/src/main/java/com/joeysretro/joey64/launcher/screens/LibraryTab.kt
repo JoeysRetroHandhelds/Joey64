@@ -215,7 +215,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             lines = listOf(words.get(R.string.library_tab_row_regions) to LibraryArrange.regionsLabel(words, s.regions),
                 words.get(R.string.library_tab_one_version) to (if (s.oneVersion) on else off),
                 words.get(R.string.library_tab_betas) to words.get(s.betas.label)))
-        "hidden" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = hidden.take(8).map { it.title to words.get(R.string.library_tab_hidden_value) })
+        "hidden" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = hidden.take(8).map { it.shown to words.get(R.string.library_tab_hidden_value) })
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
     }
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_back))), onHints, modifier) {
@@ -373,7 +373,7 @@ private fun HiddenPopup(hidden: List<LibraryGame>, onDismiss: () -> Unit, onShow
                 PopupTitle(stringResource(R.string.library_tab_row_hidden), stringResource(R.string.library_tab_hidden_popup_note))
                 hidden.forEachIndexed { i, g ->
                     val at = g.hiddenAt?.let { java.time.Instant.ofEpochMilli(it).atZone(zone).format(day) }
-                    JoeyRow(com.joeysretro.joey64.launcher.components.gameName(g.title), Modifier.initialFocus(i == 0), detail = at?.let { String.format(hiddenOn, it) }, value = showAgain, sideways = true) { onShow(g) }
+                    JoeyRow(com.joeysretro.joey64.launcher.components.gameName(g.shown), Modifier.initialFocus(i == 0), detail = at?.let { String.format(hiddenOn, it) }, value = showAgain, sideways = true) { onShow(g) }
                 }
             }
         }

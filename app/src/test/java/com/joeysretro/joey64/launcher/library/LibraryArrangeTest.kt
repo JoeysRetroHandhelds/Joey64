@@ -274,4 +274,39 @@ class LibraryArrangeTest {
         for (name in listOf("A", "An", "The", "Theatre", "A-Team", "Animal", "Legend, The"))
             assertEquals(name, LibraryArrange.sortName(name))
     }
+
+    // ---- Finished and Rename (mockup 2026-12-26) ----
+
+    @Test fun finishedAndTheNewNameAreTheGamesNotOneCopys() {
+        val named = all.map { if (it.id == 3L) it.copy(ownName = "Ocarina (mine)", finishedAt = 5) else it }
+        val shown = LibraryArrange.arrange(named, every, true, listed).shown
+        // The tile plays Rev 2, and shows what was set while it stood for another copy.
+        val tile = shown.first { it.id == 4L }
+        assertEquals("Ocarina (mine)", tile.shown); assertEquals(5L, tile.finishedAt)
+        assertEquals("Legend of Zelda, The - Ocarina of Time (USA) (Rev 2)", tile.title)
+        // The hack has the original's code but is a game of its own.
+        assertNull(shown.first { it.id == 7L }.ownName)
+        assertEquals(setOf(3L, 4L, 5L, 6L), LibraryArrange.copiesOf(ootJ, all, listed).map { it.id }.toSet())
+        assertEquals(listOf(hack), LibraryArrange.copiesOf(hack, all, listed))
+    }
+
+    @Test fun aNewNameIsShownAsTypedAndMovesTheGameInTheAlphabet() {
+        val named = listOf(conkerU, ootU0.copy(ownName = "A Bear, The (hard)"), disk)
+        OwnNames.set(named)
+        try {
+            assertEquals(listOf(3L, 1L, 8L), ids(LibraryArrange.sort(named, SortBy.Name, false)))
+            for (style in NameStyle.entries) for (tidy in listOf(true, false))
+                assertEquals("A Bear, The (hard)", LibraryArrange.title(named[1], style, tidy))
+            // As text alone, where a page has only that.
+            assertEquals("A Bear, The (hard)", LibraryArrange.shortTitle(LibraryArrange.tidyTitle("A Bear, The (hard)")))
+            assertEquals("Conker's Bad Fur Day", LibraryArrange.shortTitle(conkerU.title))
+            assertEquals("A Bear, The (hard)", LibraryArrange.untagged("A Bear, The (hard)")); assertEquals("Conker's Bad Fur Day", LibraryArrange.untagged(conkerU.title))
+        } finally { OwnNames.set(emptyList()) }
+    }
+
+    @Test fun typedNamesAreCleaned() {
+        assertEquals("Bear and Bird", OwnNames.clean("  Bear   and\tBird "))
+        assertNull(OwnNames.clean("   ")); assertNull(OwnNames.clean(null))
+        assertEquals(OwnNames.MAX, OwnNames.clean("x".repeat(300))!!.length)
+    }
 }

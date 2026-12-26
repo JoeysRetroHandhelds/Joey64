@@ -137,10 +137,10 @@ fun ScreenshotsScreen(g: SavesGame, onHints: (List<Hint>) -> Unit,
     val now = System.currentTimeMillis()
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
         if (tabs != null) {
-            PageHeader(w(R.string.saves_page_title)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.title), R.drawable.ic_device_floppy) }
+            PageHeader(w(R.string.saves_page_title)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.shown), R.drawable.ic_device_floppy) }
             tabs()
             Spacer(Modifier.height(12.dp))
-        } else PageHeader(w(R.string.shots_title)) { InfoChip(w(R.string.shots_chip, com.joeysretro.joey64.launcher.components.gameName(g.game.title), l?.size ?: 0), R.drawable.ic_camera) }
+        } else PageHeader(w(R.string.shots_title)) { InfoChip(w(R.string.shots_chip, com.joeysretro.joey64.launcher.components.gameName(g.game.shown), l?.size ?: 0), R.drawable.ic_camera) }
         if (l == null || l.isEmpty()) return@Column
         // As many across as fit, like the covers: tiles at least 180 dp wide.
         // Each picture's size in pixels, read with its tile: the description line shows it once it's in.
@@ -231,7 +231,7 @@ private fun ShotViewer(g: SavesGame, shots: GameScreenshots, shot: GameScreensho
     val options by rememberUpdatedState(onOptions)
     JoeyDialog(onDismiss = onClose, fullScreen = true, onOptions = onOptions,
         hints = listOf(Hint("◀ ▶", words.get(R.string.hint_previous_next)), Hint("Start", words.get(R.string.hint_share_delete)), Hint("B", words.get(R.string.hint_back))),
-        hintEnd = words.get(R.string.shots_viewer_end, g.game.title.substringBefore(" (").ifBlank { g.game.title }, SlotDates.withTime(words, shot.takenAt, now), index + 1, count)) {
+        hintEnd = words.get(R.string.shots_viewer_end, com.joeysretro.joey64.launcher.library.LibraryArrange.untagged(g.game.shown), SlotDates.withTime(words, shot.takenAt, now), index + 1, count)) {
         Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(focus).focusable()
             // Touch: a swipe moves to the next or previous picture (code audit 3, p8 L3; only the keys did).
             // A long press: Share and Delete, as Start (review sheet M30).

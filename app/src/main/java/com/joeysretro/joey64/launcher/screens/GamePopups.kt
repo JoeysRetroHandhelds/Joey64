@@ -89,6 +89,9 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     val gridLanding = LocalFocusLanding.current
     var boxArt by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
+    // Rename (finished-rename mockup 2026-12-26): its card takes this one's place, B comes back to the row.
+    var renaming by remember(game.id) { mutableStateOf(false) }
+    var renameBack by remember(game.id) { mutableStateOf(false) }
     var backToNew by remember { mutableStateOf(false) }
     LaunchedEffect(popup) { if (popup != GamePopup.Collections) backToNew = false }
     // Back from Details or Add to collection, Options lands on that row, not on Play.
@@ -146,7 +149,7 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     if (paksOpen) {
         val n = saveName
         if (n == null) paksOpen = false
-        else { PaksPopup(n, com.joeysretro.joey64.launcher.components.gameName(game.title)) { paksOpen = false; paksBack = true }; return }
+        else { PaksPopup(n, com.joeysretro.joey64.launcher.components.gameName(game.shown)) { paksOpen = false; paksBack = true }; return }
     }
     if (speechOpen && speech != null) {
         SpeechModelPopup(game.headerId, speech, speechReady == true, model) { speechOpen = false; speechBack = true }
@@ -154,8 +157,16 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
     }
     if (naming) {
         NamePopup(stringResource(R.string.collection_new_title), "",
-            stringResource(R.string.game_options_new_collection_note, com.joeysretro.joey64.launcher.components.gameName(game.title)), null, model, onDismiss = { naming = false; backToNew = true }) { name ->
+            stringResource(R.string.game_options_new_collection_note, com.joeysretro.joey64.launcher.components.gameName(game.shown)), null, model, onDismiss = { naming = false; backToNew = true }) { name ->
             model.newCollection(name, game)
+        }
+        return
+    }
+    if (renaming) {
+        NameBoxPopup(stringResource(R.string.game_rename_title), game.title, stringResource(R.string.state_name), game.ownName ?: model.ownTitle(game),
+            com.joeysretro.joey64.launcher.library.OwnNames.MAX, onDismiss = { renaming = false; renameBack = true }) { typed ->
+            renaming = false; renameBack = true
+            model.rename(game, typed)
         }
         return
     }
@@ -188,10 +199,10 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
         // Scrolls: with Saves and Screenshots the list is taller than a 1080p handheld's popup room (Thor, 2026-11-08).
         else Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             if (popup == GamePopup.Versions) PopupTitle(stringResource(R.string.game_options_versions), stringResource(R.string.game_options_versions_note))
-            else PopupTitle(com.joeysretro.joey64.launcher.components.gameName(game.title))
+            else PopupTitle(com.joeysretro.joey64.launcher.components.gameName(game.shown))
             when (popup) {
                 GamePopup.Options -> {
-                    JoeyOption(stringResource(R.string.game_options_play), modifier = Modifier.initialFocus(from == null && back == null && !paksBack && !speechBack)) { onPopup(null); onPlay() }
+                    JoeyOption(stringResource(R.string.game_options_play), modifier = Modifier.initialFocus(from == null && back == null && !paksBack && !speechBack && !renameBack)) { onPopup(null); onPlay() }
                     // Mockup 3: which copy this is, and the game's other copies.
                     versions?.let { v ->
                         val label = model.versionLabels(v).getOrNull(v.copies.indexOfFirst { it.id == game.id })?.ifEmpty { null }
@@ -234,6 +245,11 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                     JoeyOption(stringResource(R.string.game_options_add_to_collection), modifier = Modifier.initialFocus(from == GamePopup.Collections), value = "›") {
                         from = GamePopup.Collections; onPopup(GamePopup.Collections)
                     }
+                    // Finished and Rename (mockup 2026-12-26): for the game, so for each of its copies.
+                    JoeyRow(stringResource(R.string.library_filter_finished), value = stringResource(if (game.finishedAt != null) R.string.common_on else R.string.common_off), isNew = true) {
+                        model.setFinished(game, game.finishedAt == null) }
+                    JoeyRow(stringResource(R.string.collection_rename), Modifier.initialFocus(renameBack && from == null), value = stringResource(R.string.saves_value_opens), isNew = true) {
+                        renaming = true; paksBack = false; speechBack = false }
                     // Settings › Library (mockup 2026-11-08, screen 8): the game leaves the library,
                     // Search and the filters; Settings › Library › Hidden games shows it again. Its tile goes,
                     // so focus lands on the grid's first game rather than the rail.
@@ -306,7 +322,7 @@ private fun DetailsBody(game: LibraryGame, d: GameDetails, model: LibraryModel, 
         ) {
             val p = picture
             if (p != null) Image(p, contentDescription = stringResource(R.string.game_details_box_art), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(shape))
-            else if (file == null) Text(com.joeysretro.joey64.launcher.components.gameName(game.title), style = JoeyTheme.type.tile, color = c.textSecondary, textAlign = TextAlign.Center,
+            else if (file == null) Text(com.joeysretro.joey64.launcher.components.gameName(game.shown), style = JoeyTheme.type.tile, color = c.textSecondary, textAlign = TextAlign.Center,
                 maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
         }
     }

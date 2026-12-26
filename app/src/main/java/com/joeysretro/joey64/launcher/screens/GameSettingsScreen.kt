@@ -120,7 +120,7 @@ private sealed interface GsPopup {
 }
 
 /** The name in sentences: "Banjo-Kazooie" for "Banjo-Kazooie (USA)". */
-private fun shortTitle(t: String) = t.substringBefore(" (").ifBlank { t }
+private fun shortTitle(t: String) = com.joeysretro.joey64.launcher.library.LibraryArrange.untagged(t)
 
 @Composable
 private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit,

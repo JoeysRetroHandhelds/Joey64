@@ -3,6 +3,7 @@ package com.joeysretro.joey64.launcher.library
 import com.joeysretro.joey64.launcher.data.GameCollection
 import com.joeysretro.joey64.launcher.data.LibraryGame
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -42,8 +43,8 @@ class LibraryViewsTest {
     @Test fun countsListFavouritesThenCollectionsThenFilters() {
         val counts = LibraryViews.counts(games, listOf(GameCollection(7, "Party games")), facts)
         assertEquals(listOf("All games", "Favourites", "Party games", "4 players", "Hacks and translations", "Never played", "Has achievements",
-            "Has widescreen", "Has 60 fps"), counts.keys.map { name(it) })
-        assertEquals(listOf(3, 1, 2, 1, 1, 2, 2, 0, 0), counts.values.toList())
+            "Has widescreen", "Has 60 fps", "Finished", "Not finished"), counts.keys.map { name(it) })
+        assertEquals(listOf(3, 1, 2, 1, 1, 2, 2, 0, 0, 0, 3), counts.values.toList())
     }
 
     @Test fun searchMatchesEveryWordAnyCaseWithoutAccents() {
@@ -118,5 +119,15 @@ class LibraryViewsTest {
         assertEquals(LibraryView.All, LibraryViews.fromKey(null))
         assertEquals(LibraryView.All, LibraryViews.fromKey("filter:Gone"))
         assertEquals(LibraryView.All, LibraryViews.fromKey("collection:x:Party"))
+    }
+
+    @Test fun finishedGamesAreAViewAndLeaveTheOther() {
+        val games = listOf(LibraryGame(1, "Banjo-Kazooie (USA)", "a", finishedAt = 9, ownName = "Bear and Bird"), LibraryGame(2, "Paper Mario (USA)", "b"))
+        val none = LibraryFacts(emptyMap(), emptySet(), emptyMap())
+        assertEquals(listOf(1L), LibraryViews.show(games, LibraryView.Filter(AutoFilter.Finished), none).map { it.id })
+        assertEquals(listOf(2L), LibraryViews.show(games, LibraryView.Filter(AutoFilter.NotFinished), none).map { it.id })
+        // Search finds a renamed game by either name.
+        for (q in listOf("bear", "bear and", "kazooie")) assertEquals(q, listOf(1L), LibraryViews.search(games, q).map { it.id })
+        assertTrue(LibraryViews.search(games, "zelda").isEmpty())
     }
 }

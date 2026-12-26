@@ -35,15 +35,19 @@ fun StateLabelRows(label: StateLabels.Label, focusOn: String?, isNew: Boolean = 
         detail = stringResource(R.string.state_pin_line), isNew = isNew) { onPin(!label.pinned) }
 }
 
-/** Name this save state: the box a collection is named in. Empty: its slot number again. [slot] is what it's called without a name. */
+/** Name this save state: empty gives it its slot number again. [slot] is what it's called without a name. */
 @Composable
-fun StateNamePopup(slot: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+fun StateNamePopup(slot: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) =
+    NameBoxPopup(stringResource(R.string.state_name_title), slot, stringResource(R.string.state_name), initial, StateLabels.MAX_NAME, onDismiss, onSave)
+
+/** A name for something that already has one ([sub]): the field, Save and Cancel. What an empty one means is [onSave]'s. */
+@Composable
+fun NameBoxPopup(title: String, sub: String, label: String, initial: String, max: Int, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back))), width = 460.dp, atTop = true) {
         Column {
-            PopupTitle(stringResource(R.string.state_name_title), slot)
-            ControllerTextField(name, { name = it.take(StateLabels.MAX_NAME) }, stringResource(R.string.state_name), Modifier.initialFocus().padding(horizontal = 4.dp),
-                startTyping = true, onSubmit = { onSave(name) })
+            PopupTitle(title, sub)
+            ControllerTextField(name, { name = it.take(max) }, label, Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = { onSave(name) })
             JoeyOption(stringResource(R.string.state_name_save)) { onSave(name) }
             JoeyOption(stringResource(R.string.hint_cancel)) { onDismiss() }
         }

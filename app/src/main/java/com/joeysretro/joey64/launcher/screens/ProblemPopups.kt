@@ -53,14 +53,14 @@ internal fun StartFailedPopup(model: LibraryModel) {
             if (!details) {
                 val folders = f.folders.joinToString(" › ")
                 val where = if (folders.isEmpty()) f.file else w(R.string.problem_start_where, f.file, folders)
-                val title = com.joeysretro.joey64.launcher.components.gameName(f.game.title)
+                val title = com.joeysretro.joey64.launcher.components.gameName(f.game.shown)
                 if (playing) PopupTitle(w(R.string.problem_playing_title, title), where)
                 else PopupTitle(w(R.string.problem_start_title, title),
                     w(if (f.damaged) R.string.problem_start_damaged else R.string.problem_start_couldnt) + "\n" + where)
                 JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.startFailedSeen() }
                 JoeyOption(w(R.string.problem_start_details)) { details = true }
             } else {
-                PopupTitle(com.joeysretro.joey64.launcher.components.gameName(f.game.title), w(if (playing) R.string.problem_why_what_happened else R.string.problem_why_title))
+                PopupTitle(com.joeysretro.joey64.launcher.components.gameName(f.game.shown), w(if (playing) R.string.problem_why_what_happened else R.string.problem_why_title))
                 @Composable
                 fun Row(label: String, value: String, code: Boolean = false) =
                     InfoRow(label, value, labelColor = c.textDim, valueColor = c.text,
@@ -111,7 +111,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
             fun bold(s: String) = SpanStyle(fontWeight = FontWeight.Bold, color = c.text)
             when {
                 details && n.game != null -> {
-                    PopupTitle(com.joeysretro.joey64.launcher.components.gameName(n.game.title), w(R.string.netplay_ended_your_copy))
+                    PopupTitle(com.joeysretro.joey64.launcher.components.gameName(n.game.shown), w(R.string.netplay_ended_your_copy))
                     InfoRow(w(R.string.netplay_ended_file), n.file, labelColor = c.textDim, valueColor = c.text)
                     InfoRow(w(R.string.netplay_ended_md5), n.game.md5, labelColor = c.textDim, valueColor = c.text, valueStyle = JoeyTheme.type.code)
                     JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
@@ -148,7 +148,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
                 else -> {
                     PopupTitle(w(R.string.netplay_ended_mismatch_title))
                     // As drawn (v2 screen f): "The host has <theirs>; yours is <mine>." once the room says its copy.
-                    val named = com.joeysretro.joey64.launcher.components.gameName(n.hostGame ?: n.game?.title ?: "")
+                    val named = com.joeysretro.joey64.launcher.components.gameName(n.hostGame ?: n.game?.shown ?: "")
                     val short = com.joeysretro.joey64.launcher.library.LibraryArrange.shortTitle(named)
                     PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(when {
                         n.hostGame != null && n.game != null -> w(R.string.netplay_ended_mismatch_both, short, n.hostGame, n.file)

@@ -146,7 +146,7 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
                 val all = db.libraryGames()
                 if (excludeSave == null) all else {
                     val launcher = GameLauncher(context, db)
-                    all.filter { it.title != excludeTitle || runCatching { launcher.saveNameFor(it) }.getOrNull() != excludeSave }
+                    all.filter { it.shown != excludeTitle || runCatching { launcher.saveNameFor(it) }.getOrNull() != excludeSave }
                 }
             } catch (e: Exception) { JLog.e(TAG, "library: $e"); emptyList() }
         }
@@ -161,7 +161,7 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
                 list.isEmpty() -> PopupNote(stringResource(R.string.games_for_no_games))
                 else -> LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     items(list, key = { it.id }) { g ->
-                        JoeyRow(com.joeysretro.joey64.launcher.components.gameName(g.title), if (g == list.first()) Modifier.initialFocus() else Modifier) {
+                        JoeyRow(com.joeysretro.joey64.launcher.components.gameName(g.shown), if (g == list.first()) Modifier.initialFocus() else Modifier) {
                             if (looking) return@JoeyRow
                             PickReturn.armed = false
                             looking = true
@@ -170,7 +170,7 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
                                     try { GameLauncher(context, LibraryDb.get(context)).saveNameFor(g) } catch (e: Exception) { JLog.e(TAG, "${g.title}: $e"); null }
                                 }
                                 looking = false
-                                if (save != null) onPick(save, g.title) else { JLog.e(TAG, "no readable file for ${g.title}"); cantRead = g.title }
+                                if (save != null) onPick(save, g.shown) else { JLog.e(TAG, "no readable file for ${g.title}"); cantRead = g.title }
                             }
                         }
                     }

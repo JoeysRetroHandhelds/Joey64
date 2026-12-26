@@ -358,13 +358,43 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             _all.value = games
             JLog.i(TAG, "${game.title} ${if (hide) "hidden" else "shown again"}")
             if (!hide) {
-                _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.R.string.library_note_library), w.get(com.joeysretro.joey64.R.string.library_note_back, game.title)) }
+                _libraryNote.value = words().let { w -> LibraryNote(w.get(com.joeysretro.joey64.R.string.library_note_library), w.get(com.joeysretro.joey64.R.string.library_note_back, game.shown)) }
                 if (_view.value == com.joeysretro.joey64.launcher.library.LibraryView.Hidden && _all.value.orEmpty().none { it.hiddenAt != null }) {
                     show(com.joeysretro.joey64.launcher.library.LibraryView.All)
                     libraryFocus = game.id
                 }
             }
             onDone()
+        }
+    }
+
+    /** A game's options › Finished: every copy of it. In a view it leaves, focus goes to the game after it, as Hide game's. */
+    fun setFinished(game: LibraryGame, on: Boolean) = ofGame(game, if (on) "finished" else "not finished any more") { ids -> db.setFinished(ids, if (on) System.currentTimeMillis() else null) }
+
+    /** A game's options › Rename: [name] as typed; empty, or the name it has by itself, gives that back. The files keep theirs. */
+    fun rename(game: LibraryGame, name: String) {
+        val own = com.joeysretro.joey64.launcher.library.OwnNames.clean(name)?.takeIf { it != ownTitle(game) }
+        ofGame(game, if (own == null) "has its own name back" else "renamed") { ids -> db.setOwnName(ids, own) }
+    }
+
+    /** The name [game] has without one of the user's, as the library shows it short. */
+    fun ownTitle(game: LibraryGame): String = LibraryArrange.fileTitle(LibraryArrange.tidyTitle(game.title))
+
+    private fun ofGame(game: LibraryGame, what: String, write: (List<Long>) -> Unit) {
+        viewModelScope.launch {
+            val games = withContext(Dispatchers.IO) {
+                val ids = LibraryArrange.copiesOf(game, _all.value.orEmpty(), _facts.value?.listed.orEmpty()).map { it.id }
+                write(ids)
+                JLog.i(TAG, "${game.title} $what (${ids.size} copies)")
+                db.libraryGames()
+            }
+            _all.value = games
+            // The last finished game taken off: its two filters go, so the library goes back to All games.
+            val v = (_view.value as? com.joeysretro.joey64.launcher.library.LibraryView.Filter)?.filter
+            if ((v == com.joeysretro.joey64.launcher.library.AutoFilter.Finished || v == com.joeysretro.joey64.launcher.library.AutoFilter.NotFinished) && games.none { it.finishedAt != null }) {
+                show(com.joeysretro.joey64.launcher.library.LibraryView.All)
+                libraryFocus = game.id
+            }
         }
     }
 
@@ -1160,7 +1190,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val saveName = withContext(Dispatchers.IO) { launcher.saveNameFor(game) } ?: run {
                 JLog.e(TAG, "cheats: no readable file for ${game.title}"); failed(); return@launch
             }
-            _cheatsFor.value = com.joeysretro.joey64.launcher.screens.CheatsGame(game.title, saveName,
+            _cheatsFor.value = com.joeysretro.joey64.launcher.screens.CheatsGame(game.shown, saveName,
                 com.joeysretro.joey64.cheats.CheatLogic.keys(game.headerKey))
         }
     }
@@ -1209,7 +1239,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val saveName = withContext(Dispatchers.IO) { launcher.saveNameFor(game) } ?: run {
                 JLog.e(TAG, "game settings: no readable file for ${game.title}"); failed(); return@launch
             }
-            _gameSettingsFor.value = com.joeysretro.joey64.launcher.gamesettings.GameRef(saveName, game.title)
+            _gameSettingsFor.value = com.joeysretro.joey64.launcher.gamesettings.GameRef(saveName, game.shown)
         }
     }
 
@@ -1268,7 +1298,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** The game whose Achievements page is open in the library's place (a game's options › Achievements), or null. */
     val achievementsFor: StateFlow<com.joeysretro.joey64.launcher.screens.AchievementsGame?> = _achievementsFor
 
-    fun openAchievements(game: LibraryGame) { pageFrom = null; _achievementsFor.value = com.joeysretro.joey64.launcher.screens.AchievementsGame(game.id, game.title) }
+    fun openAchievements(game: LibraryGame) { pageFrom = null; _achievementsFor.value = com.joeysretro.joey64.launcher.screens.AchievementsGame(game.id, game.shown) }
     fun closeAchievements(back: Boolean = false) { _achievementsFor.value = null; pageClosed(back) }
 
     /**
@@ -1548,7 +1578,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 kotlinx.coroutines.delay(250)
                 if (read.slow() || (_loading.value != null && !read.cancelled)) {
                     if (_loading.value == null) JLog.i(TAG, "loading screen: up for ${game.title}")
-                    _loading.value = Loading(game.title, read.progress())
+                    _loading.value = Loading(game.shown, read.progress())
                 }
             }
         }

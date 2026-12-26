@@ -52,7 +52,7 @@ internal fun StateRequestPopup(ask: StateRequests.Ask, model: LibraryModel, onAn
     val c = JoeyTheme.colors
     val game = remember(ask) { model.gameByMd5(ask.wanted.md5) }
     // The Short name, as the drawing and the library tiles have it: it sits in sentences ("Help Joey64 with ...").
-    val title = com.joeysretro.joey64.launcher.components.gameName(game?.title ?: ask.wanted.title).let { t -> t.substringBefore(" (").substringBefore(" [").ifBlank { t } }
+    val title = com.joeysretro.joey64.launcher.components.gameName(game?.shown ?: ask.wanted.title).let { t -> if (t in com.joeysretro.joey64.launcher.library.OwnNames) t else t.substringBefore(" (").substringBefore(" [").ifBlank { t } }
     val cover by com.joeysretro.joey64.launcher.boxart.rememberCover(game?.let { model.cover(it) })
     val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
     var focused by remember { mutableStateOf(Answer.Yes) }

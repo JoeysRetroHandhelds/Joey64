@@ -19,7 +19,7 @@ object CopyLabels {
 
     /** Each game in [games] that shares its short name with another one there, to its line. Games with no line aren't in it. */
     fun of(words: Words, games: List<LibraryGame>): Map<Long, String> {
-        val groups = games.groupBy { LibraryArrange.shortTitle(it.title).lowercase() }.values.filter { it.size > 1 }
+        val groups = games.groupBy { LibraryArrange.shortTitle(it.shown).lowercase() }.values.filter { it.size > 1 }
         if (groups.isEmpty()) return emptyMap()
         val out = HashMap<Long, String>()
         for (group in groups) {
@@ -50,7 +50,7 @@ object CopyLabels {
 
     /** The tags after a name's short part: its first region tag, its first language list, and the rest in order. */
     private fun partsOf(title: String, code: Char?): Parts {
-        val tail = title.substring(LibraryArrange.shortTitle(title).length.coerceAtMost(title.length))
+        val tail = title.substring(LibraryArrange.fileTitle(title).length.coerceAtMost(title.length))
         var region: String? = null
         var languages: String? = null
         val other = ArrayList<String>()

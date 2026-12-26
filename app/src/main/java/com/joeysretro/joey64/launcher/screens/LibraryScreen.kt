@@ -138,7 +138,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     }
     if (offline && offlineUp) OfflinePopup(model::offlineSeen)
     model.recovery.collectAsStateWithLifecycle().value?.let { offer ->
-        RecoveryPopup(offer.game.title, offer.minutesBefore, offer.leftAt) { carryOn -> model.recoveryAnswered(carryOn) { context.startActivity(it) } }
+        RecoveryPopup(offer.game.shown, offer.minutesBefore, offer.leftAt) { carryOn -> model.recoveryAnswered(carryOn) { context.startActivity(it) } }
     }
     model.askContinue.collectAsStateWithLifecycle().value?.let { ask ->
         CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { context.startActivity(it) } }
@@ -260,7 +260,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         val hiddenGames by model.hidden.collectAsStateWithLifecycle()
         val list = remember(all, view, f, hiddenGames) {
             when {
-                view == com.joeysretro.joey64.launcher.library.LibraryView.Hidden -> hiddenGames.sortedBy { it.title.lowercase() }
+                view == com.joeysretro.joey64.launcher.library.LibraryView.Hidden -> hiddenGames.sortedBy { it.shown.lowercase() }
                 f == null -> all
                 else -> com.joeysretro.joey64.launcher.library.LibraryViews.show(all, view, f)
             }
@@ -664,6 +664,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
     // names were cut off by the hint row (2026-11-10). The whole tile comes into view instead.
     val described = if (copyLine != null) stringResource(R.string.library_tile_name_copy, name, copyLine) else name
     val unreachable = stringResource(R.string.library_tile_unreachable)
+    val finished = stringResource(R.string.library_filter_finished)
     Column(modifier.fillMaxWidth().revealWholeOnFocus()) {
     Box(
         modifier = Modifier
@@ -673,7 +674,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
             .joeyFill(c.chip, shape)
             .pressable(source, onLongClick = onOptions, onClick = onClick)
             // TalkBack (code audit 3, M33): the game's name, picture or not, and why it's greyed.
-            .semantics { contentDescription = described; if (greyed) stateDescription = unreachable },
+            .semantics { contentDescription = described; if (greyed) stateDescription = unreachable else if (game.finishedAt != null) stateDescription = finished },
         contentAlignment = Alignment.Center,
     ) {
         val p = picture
@@ -685,6 +686,10 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
             cover == null && names == com.joeysretro.joey64.launcher.library.NamesMode.NoArt ->
                 Text(name, style = JoeyTheme.type.tile, color = if (greyed) c.textFaint else c.textSecondary, textAlign = TextAlign.Center,
                     maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp).clearAndSetSemantics { })
+        }
+        // Finished (mockup 2026-12-26): a tick in the cover's corner.
+        if (game.finishedAt != null) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).joeyFill(c.gold, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_tick), contentDescription = null, tint = com.joeysretro.joey64.launcher.theme.DarkColors.surface, modifier = Modifier.size(12.dp))
         }
     }
     if (names == com.joeysretro.joey64.launcher.library.NamesMode.Under) {
@@ -731,7 +736,7 @@ private fun OfflinePopup(onOk: () -> Unit) {
 @Composable
 internal fun CarryOnPopup(ask: LibraryModel.AskContinue, model: LibraryModel, onAnswer: (Int?, Boolean) -> Unit) {
     val cover by com.joeysretro.joey64.launcher.boxart.rememberCover(model.cover(ask.game))
-    PickStartPopup(ask.game.title, ask.states, ask.focus, cover, onAnswer)
+    PickStartPopup(ask.game.shown, ask.states, ask.focus, cover, onAnswer)
 }
 
 /**

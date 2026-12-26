@@ -1607,7 +1607,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 } else if (done < total) prepLeft else null
                 prepLeft = left
                 o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
-                    launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", done, total, left, hotkeys.button)
+                    startTitle() ?: earlySaveName() ?: "", done, total, left, hotkeys.button)
             }
             fpsHandler.postDelayed(this, PREP_POLL_MS)
         }
@@ -2820,7 +2820,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (up || (startRead.slow() && held?.showing != true && o?.screen == null)) {
                 if (!up) JLog.i(TAG, "loading screen: up")
                 (o ?: GameOverlay(this@MainActivity, pauseActions).also { overlay = it }).screen =
-                    com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading(launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", startRead.progress())
+                    com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading(startTitle() ?: earlySaveName() ?: "", startRead.progress())
             }
             fpsHandler.postDelayed(this, 250)
         }
@@ -2987,8 +2987,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gameIo.execute {
             val name = earlySaveName()?.takeIf { it.isNotEmpty() }
             val r = name?.let { GameStates.Recovery.find(this, it) }?.takeIf { !it.answered }
-            val title = if (r == null) null else launcherString(EXTRA_TITLE) ?: try {
-                com.joeysretro.joey64.launcher.data.LibraryDb.get(this).gameWithFile(name, GameStates::saveNameOf)?.title
+            val title = if (r == null) null else startTitle() ?: try {
+                com.joeysretro.joey64.launcher.data.LibraryDb.get(this).gameWithFile(name, GameStates::saveNameOf)?.shown
             } catch (e: Exception) { JLog.w(TAG, "recovery: can't read the library: $e"); null } ?: name
             val before = r?.let { com.joeysretro.joey64.launcher.RecoveryClose.minutesBefore(this, it.saveName, it.playedFrom) } ?: 0
             runOnUiThread {
@@ -3055,7 +3055,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     else -> {
                         JLog.i(TAG, "Continue on Play (Ask), start from another app: Pick where to start, ${states.size} states")
                         val o = overlay ?: com.joeysretro.joey64.GameOverlay(this, pauseActions).also { overlay = it }
-                        o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.PickStart(launcherString(EXTRA_TITLE) ?: name!!, states)
+                        o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.PickStart(startTitle() ?: name!!, states)
                         session?.choosing(true, android.os.SystemClock.elapsedRealtime())
                         return@runOnUiThread
                     }
@@ -3293,7 +3293,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
         if (!menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading))
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
-                launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", 0, main?.queued ?: 0, null, hotkeys.button, importWait = !warmAfterUpdate)
+                startTitle() ?: earlySaveName() ?: "", 0, main?.queued ?: 0, null, hotkeys.button, importWait = !warmAfterUpdate)
         launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
         return true
     }
@@ -3473,7 +3473,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
         if (r.queued > 0 && !menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading))
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
-                launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", r.built.coerceAtMost(r.queued), r.queued, null, hotkeys.button,
+                startTitle() ?: earlySaveName() ?: "", r.built.coerceAtMost(r.queued), r.queued, null, hotkeys.button,
                 importWait = !warmAfterUpdate)
         launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
         return true
@@ -3729,7 +3729,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             else android.system.Os.unsetenv("N64_STATE_RING")
         }
         // A texture pack converting in the background waits while a game is played (mockup texpacks4).
-        com.joeysretro.joey64.video.TexConvert.playing(this, launcherString(EXTRA_TITLE) ?: saveName.ifEmpty { getString(R.string.texpack_playing_a_game) })
+        com.joeysretro.joey64.video.TexConvert.playing(this, startTitle() ?: saveName.ifEmpty { getString(R.string.texpack_playing_a_game) })
         // Texture packs (mockup 2026-11-15; video/TexturePacks.kt): parallel-RDP reads the game's pack from the folder
         // set here. The env lives on in the process, so it's cleared for every other start; --es env N64_RDP_TEXPACK wins.
         if (devString("env")?.contains("N64_RDP_TEXPACK=") != true) {
@@ -3930,7 +3930,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         GameStates.onSaveMoved = saveMoved
         val givenTitle = launcherString(EXTRA_TITLE)
         overlay = (overlay ?: GameOverlay(this, pauseActions)).also {
-            it.title = givenTitle ?: saveName
+            it.title = startTitle() ?: saveName
             it.saveSlotName = slotName(currentSlot())
             it.onScreen = onScreen
             for (p in earlyPops) it.show(p)
@@ -3968,10 +3968,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         raCache = com.joeysretro.joey64.achievements.RaCache(this).also { com.joeysretro.joey64.achievements.RaBridge.listeners += it }
         // The pause menu's title: the game's name in the library, else the ROM's (a frontend's game).
         stateHandler.post {
+            var shown: String? = null
             val title = givenTitle ?: try {
-                com.joeysretro.joey64.launcher.data.LibraryDb.get(this).gameWithFile(saveName, GameStates::saveNameOf)?.title
+                com.joeysretro.joey64.launcher.data.LibraryDb.get(this).gameWithFile(saveName, GameStates::saveNameOf)?.also { shown = it.shown }?.title
             } catch (e: Exception) { JLog.e(TAG, "pause menu: can't read the library: $e"); null }
-            if (title != null && givenTitle == null) runOnUiThread { overlay?.title = title }
+            if (title != null && givenTitle == null) runOnUiThread { overlay?.title = shown ?: title }
             recent = recentEntry(saveName, title)
             recent?.let { RecentlyPlayed.record(this, it) }
         }
@@ -4025,6 +4026,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** This game's line in recently played (JoeyOS reads it); null for a dev start. Only touched on [stateThread]. */
     private var recent: RecentlyPlayed.Entry? = null
+
+    /** The game's name as the launcher shows it: the user's own for it, else the file's. */
+    private fun startTitle(): String? = (launcherString(EXTRA_OWN_NAME) ?: nameHere)?.also { com.joeysretro.joey64.launcher.library.OwnNames.add(it) } ?: launcherString(EXTRA_TITLE)
+
+    /** The user's own name for a game another launcher started, by its file's name; the library's starts bring theirs along. */
+    private val nameHere: String? by lazy {
+        if (launcherString(EXTRA_TITLE) != null) null
+        else try { intent?.data?.let { displayName(it) }?.let { com.joeysretro.joey64.launcher.data.LibraryDb.get(this).ownNameOf(it) } }
+        catch (e: Exception) { JLog.w(TAG, "own name: $e"); null }
+    }
 
     private fun recentEntry(saveName: String, title: String?): RecentlyPlayed.Entry? {
         val i = intent ?: return null
@@ -7159,6 +7170,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         const val EXTRA_SOURCE_NAME = "com.joeysretro.joey64.SOURCE_NAME"
         /** The library's title (pause menu, recently played). */
         const val EXTRA_TITLE = "com.joeysretro.joey64.TITLE"
+        /** The name the user gave the game (Rename); [EXTRA_TITLE] stays the file's. */
+        const val EXTRA_OWN_NAME = "com.joeysretro.joey64.OWN_NAME"
         /** The ROM's MD5 (.z64 order), from the launcher: Auto pak looks it up without hashing the ROM again. */
         const val EXTRA_MD5 = "com.joeysretro.joey64.MD5"
         /** The library's header game code ("NALE"): a game's default Crop edges known before the held picture goes up. */
@@ -7197,7 +7210,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private val NETPLAY_ENV = listOf("N64_NETPLAY", "N64_NETPLAY_SERVE", "N64_NETPLAY_NAME", "N64_NETPLAY_KEYS", "N64_NETPLAY_KEY", "N64_NETPLAY_RB_CAP")
         /** Extras only Joey64's own starts may carry ([fromJoey64]); a start from another app has them dropped. */
         private val LAUNCHER_EXTRAS = listOf(EXTRA_ROM_PATH, EXTRA_SAVE_NAME, EXTRA_LOAD_STATE, EXTRA_SOURCE_URI, EXTRA_SOURCE_NAME,
-            EXTRA_TITLE, EXTRA_MD5, EXTRA_GAME_CODE, EXTRA_KNOWN_MD5, EXTRA_DD_CART, EXTRA_NETPLAY_HOST, EXTRA_NETPLAY_JOIN, EXTRA_NETPLAY_NAME,
+            EXTRA_TITLE, EXTRA_OWN_NAME, EXTRA_MD5, EXTRA_GAME_CODE, EXTRA_KNOWN_MD5, EXTRA_DD_CART, EXTRA_NETPLAY_HOST, EXTRA_NETPLAY_JOIN, EXTRA_NETPLAY_NAME,
             EXTRA_NETPLAY_KEYS, EXTRA_NETPLAY_KEY, EXTRA_PLAY_NOTE, EXTRA_CASUAL_STATE, EXTRA_WAS_HARDCORE, EXTRA_HARDCORE_PLAY, EXTRA_OUTSIDE_START,
             com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_IS_DISK, com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_NEEDS_CART)
         const val STATE_AUTO = "auto"

@@ -119,9 +119,13 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
                 JoeyRow(stringResource(R.string.collection_new_row), Modifier.initialFocus(landOn == "new")) { naming = true }
                 GroupLabel(stringResource(R.string.collection_group_filters))
                 // Has achievements only while signed in to RetroAchievements (as the Achievements rows).
+                val finished = games.any { it.finishedAt != null }
                 for (f in AutoFilter.entries.filter { it != AutoFilter.HasAchievements || signedIn }) {
                     val v = LibraryView.Filter(f)
-                    JoeyRow(viewLabel(v), land(v, null),
+                    // Finished and Not finished while at least one game is (mockup 2026-12-26).
+                    val new = f == AutoFilter.Finished || f == AutoFilter.NotFinished
+                    if (new && !finished && view != v) continue
+                    JoeyRow(viewLabel(v), land(v, null), isNew = new,
                         trailing = { fo -> TickCount(view == v, counts[v], fo) }) { pick(v) }
                 }
                 // Hidden, last, only while a game is hidden (D7 2026-11-11, hidden_mock.png screen 1).
@@ -163,7 +167,7 @@ fun AddToCollectionBody(game: LibraryGame, model: LibraryModel, landOnNew: Boole
     // The game as it is now: Favourites is a column on it, read again after a change.
     val now = games.firstOrNull { it.id == game.id } ?: game
     Column {
-        PopupTitle(stringResource(R.string.collection_add_title), com.joeysretro.joey64.launcher.components.gameName(game.title))
+        PopupTitle(stringResource(R.string.collection_add_title), com.joeysretro.joey64.launcher.components.gameName(game.shown))
         JoeyRow(stringResource(R.string.library_view_favourites), Modifier.initialFocus(!landOnNew),
             trailing = { f -> TickCount(now.favourite, games.count { it.favourite }, f) }) {
             model.setInCollection(now, null, !now.favourite)

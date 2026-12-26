@@ -4225,6 +4225,10 @@
     <string name="saves_page_play_from_here_detail">Starts the game from this save state.</string>
     <!-- %1$s the state ("Slot 3"), %2$s when. -->
     <string name="saves_page_state_when">%1$s · %2$s</string>
+    <!-- A game's options in the library, and two filters in Show: the user sets which games are finished. -->
+    <string name="library_filter_finished">Finished</string>
+    <string name="library_filter_not_finished">Not finished</string>
+    <string name="game_rename_title">Rename this game</string>
     <!-- A save state's name and pin (its options in the pause menu, and on the Saves page). -->
     <string name="state_name">Name</string>
     <string name="state_name_title">Name this save state</string>

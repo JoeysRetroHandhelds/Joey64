@@ -79,8 +79,8 @@ object LibraryArrange {
 
     /** The library's order; Favourites first moves favourites to the top, each part in that order. */
     fun sort(games: List<LibraryGame>, by: SortBy, favouritesFirst: Boolean): List<LibraryGame> {
-        val name = compareBy<LibraryGame, String>(String.CASE_INSENSITIVE_ORDER) { sortName(it.title) }
-            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+        val name = compareBy<LibraryGame, String>(String.CASE_INSENSITIVE_ORDER) { sortName(it.shown) }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.shown }
         val order = when (by) {
             SortBy.Name -> name
             SortBy.RecentlyPlayed -> compareByDescending<LibraryGame> { it.lastPlayedAt ?: Long.MIN_VALUE }.then(name)
@@ -193,8 +193,19 @@ object LibraryArrange {
             val v = Versions(last ?: most ?: sorted.first(), sorted)
             for (g in copies) { versions[g.id] = v; if (g.id != v.plays.id) drop += g.id }
         }
-        return Arranged(pool.filter { it.id !in drop }, versions)
+        // Finished and a name of the user's are the game's: a copy that came later shows them too.
+        return Arranged(pool.filter { it.id !in drop }.map { g -> versions[g.id]?.let { ofTheGame(g, it.copies) } ?: g }, versions)
     }
+
+    private fun ofTheGame(g: LibraryGame, copies: List<LibraryGame>): LibraryGame {
+        val done = g.finishedAt ?: copies.firstNotNullOfOrNull { it.finishedAt }
+        val name = g.ownName ?: copies.firstNotNullOfOrNull { it.ownName }
+        return if (done == g.finishedAt && name == g.ownName) g else g.copy(finishedAt = done, ownName = name)
+    }
+
+    /** Every copy of [game] in [games], itself included, whatever Regions and One version per game say. */
+    fun copiesOf(game: LibraryGame, games: List<LibraryGame>, listed: Set<String>): List<LibraryGame> =
+        arrange(games, RegionGroup.entries.toSet(), true, listed).versions[game.id]?.copies ?: listOf(game)
 
     /**
      * The Versions popup's order, and which copy a tile plays before any is played: signed in to RetroAchievements, a
@@ -226,7 +237,7 @@ object LibraryArrange {
     private fun codeOf(g: LibraryGame, listed: Set<String>): String? =
         g.headerId?.takeIf { it.length == 4 && g.md5 in listed }?.take(3)
 
-    private fun nameKey(g: LibraryGame) = shortTitle(g.title).lowercase()
+    private fun nameKey(g: LibraryGame) = fileTitle(g.title).lowercase()
 
     private fun early(g: LibraryGame) = EARLY.containsMatchIn(g.title)
     private fun unofficial(g: LibraryGame) = UNOFFICIAL.containsMatchIn(g.title)
@@ -248,13 +259,20 @@ object LibraryArrange {
     private val PORT = Regex("""GameCube|Virtual Console|iQue|Debug|LodgeNet|Aftermarket|Unl\)|Pirate""", RegexOption.IGNORE_CASE)
     private val VERSION = Regex("""\((?:v|Version |Rev )([0-9][0-9.]*)[^)]*\)""", RegexOption.IGNORE_CASE)
 
+    /** [title] up to its first tag " (", for a sentence; a name the user gave stays whole ([OwnNames]). */
+    fun untagged(title: String): String = if (title in OwnNames) title else title.substringBefore(" (").ifBlank { title }
+
     /** Name style Short: the name before its first " (" or " [" tag ("Conker's Bad Fur Day (Europe)" -> "Conker's Bad Fur Day"). */
-    fun shortTitle(title: String): String {
+    fun shortTitle(title: String): String = if (title in OwnNames) title else fileTitle(title)
+
+    /** [shortTitle] of a file's name. */
+    internal fun fileTitle(title: String): String {
         val cut = listOf(title.indexOf(" ("), title.indexOf(" [")).filter { it > 0 }.minOrNull() ?: return title
         return title.substring(0, cut).trim().ifEmpty { title }
     }
 
     fun title(game: LibraryGame, style: NameStyle, tidy: Boolean = false): String {
+        game.ownName?.let { return it }
         val t = if (tidy) tidyTitle(game.title) else game.title
         return if (style == NameStyle.Short) shortTitle(t) else t
     }
@@ -270,6 +288,7 @@ object LibraryArrange {
      * "New Tetris, The" -> "The New Tetris". Only the name shown changes; sorting and matching use the file's name.
      */
     fun tidyTitle(raw: String): String {
+        if (raw in OwnNames) return raw
         val spaced = raw.replace('_', ' ')
         val title = GOOD_TAG.replace(spaced) { tag ->
             when (tag.value) {

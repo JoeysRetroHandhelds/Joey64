@@ -390,8 +390,8 @@ private fun HostPickPopup(model: LibraryModel, onDismiss: () -> Unit, onPick: (L
         // 1-player games can't be hosted (2026-11-10); a game whose count isn't known stays.
         val hostable = games.filter { !model.onePlayerOnly(it) }
         val played = hostable.filter { it.lastPlayedAt != null }.sortedByDescending { it.lastPlayedAt }
-        val rest = hostable.filter { it.lastPlayedAt == null }.sortedBy { it.title.lowercase() }
-        (played + rest).filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
+        val rest = hostable.filter { it.lastPlayedAt == null }.sortedBy { it.shown.lowercase() }
+        (played + rest).filter { query.isBlank() || it.shown.contains(query.trim(), ignoreCase = true) }
     }
     // A4: L2 / R2 go a page of the grid up or down; the game there takes focus as it's composed (FocusLanding, no frame wait).
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -465,7 +465,7 @@ private fun PickTile(model: LibraryModel, game: LibraryGame, modifier: Modifier,
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     val cover by rememberCover(model.cover(game))
-    val spoken = shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title))
+    val spoken = shortGame(com.joeysretro.joey64.launcher.components.gameName(game.shown))
     Column(modifier) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.45f).coverSelection(focused).joeyFill(c.chip, RoundedCornerShape(4.dp))
             .clip(RoundedCornerShape(4.dp)).pressable(source, onClick = onClick)
@@ -473,10 +473,10 @@ private fun PickTile(model: LibraryModel, game: LibraryGame, modifier: Modifier,
             contentAlignment = Alignment.Center) {
             val pic = cover
             if (pic != null) androidx.compose.foundation.Image(pic, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else Text(shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)), style = JoeyTheme.type.small, color = c.textSecondary, modifier = Modifier.padding(6.dp))
+            else Text(shortGame(com.joeysretro.joey64.launcher.components.gameName(game.shown)), style = JoeyTheme.type.small, color = c.textSecondary, modifier = Modifier.padding(6.dp))
         }
         // Like the library's tiles (2026-11-10): the focused game's name is gold and scrolls when it doesn't fit.
-        Text(shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)), style = JoeyTheme.type.small, color = if (focused) c.focusedName else c.textSecondary, maxLines = 1,
+        Text(shortGame(com.joeysretro.joey64.launcher.components.gameName(game.shown)), style = JoeyTheme.type.small, color = if (focused) c.focusedName else c.textSecondary, maxLines = 1,
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
             // Clear of the focus ring, which ran through the name's top at 3 (Thor 2026-11-12), and of light mode's ring.
             modifier = Modifier.padding(top = JoeyTheme.spacing.coverNameGap)
@@ -521,7 +521,7 @@ fun NetplayGamePopup(model: LibraryModel) {
     JoeyDialog(onDismiss = { model.closeNetplay(back = true) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 620.dp) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             LandAgain()
-            PopupTitle(stringResource(R.string.netplay_game_title), shortGame(com.joeysretro.joey64.launcher.components.gameName(game.title)))
+            PopupTitle(stringResource(R.string.netplay_game_title), shortGame(com.joeysretro.joey64.launcher.components.gameName(game.shown)))
             // The game's real count (the 4 players filter's table); 4 when it isn't known.
             val most = model.netPlaces(game)
             Text(stringResource(R.string.netplay_game_up_to, most), style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim,

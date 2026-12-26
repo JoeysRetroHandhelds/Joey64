@@ -94,7 +94,7 @@ internal fun NeedsCartPopup(model: LibraryModel, start: (Intent) -> Unit) {
         uri?.let { model.cartPicked(it, start) }
     }
     val cart = GameLauncher.CART_NAMES[ask.code] ?: ask.code
-    val disk = GameLauncher.DISK_NAMES[ask.code] ?: com.joeysretro.joey64.launcher.components.gameName(ask.game.title)
+    val disk = GameLauncher.DISK_NAMES[ask.code] ?: com.joeysretro.joey64.launcher.components.gameName(ask.game.shown)
     JoeyDialog(onDismiss = { model.cartCancelled() }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 460.dp) {
         // Built again when the text changes, so focus starts on its first option.
         key(ask.missed) { Column {
