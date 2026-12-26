@@ -5934,6 +5934,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.controls.NewPads.trackAssigned(
                 controls, dev.id, pad.descriptor, pad.name, playerOfDevice, padNames)
         }
+        // Someone left out whose controller came back while player 1 had theirs plays again.
+        for (p in leftOut.toList()) if (playerOfDevice.values.any { it == p }) { leftOut.remove(p); unplugged.remove(p) }
         val ports = com.joeysretro.joey64.controls.NewPads.reloadedPorts(controls, leftOut) or (if (train.active) 1 shl 2 else 0)
         if (ports != portsPresent) { portsPresent = ports; NativeBridge.setPortsPresent(ports) }
         val md5 = gameMd5
