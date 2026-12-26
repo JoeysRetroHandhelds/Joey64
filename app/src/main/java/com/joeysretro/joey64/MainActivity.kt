@@ -5942,14 +5942,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * page or card that holds the controls and may still write them.
      */
     private fun samePads() {
-        val scr = overlay?.screen
-        if (scr != null && scr !is com.joeysretro.joey64.launcher.ingame.PauseScreen.Disconnected || !PadDevices.samePads(controlsStore)) return
+        if (holdsControls(overlay?.screen) || !PadDevices.samePads(controlsStore)) return
         if (gameLoaded) { reloadControls(); return }
         controls = asPlayed(controlsStore.forGame(currentSaveName.ifEmpty { null }))
         if (secondOn && portsPresent and 2 == 0) { portsPresent = portsPresent or 2; NativeBridge.setPortsPresent(portsPresent) }
         loadHotkeys()
         for (i in 0..3) players[i].setup = controls.players[i]
         playerOfDevice.clear()
+    }
+
+    /** Whether [scr] may still write the controls. The pause menu itself and the pages that never do let a controller back in. */
+    private fun holdsControls(scr: com.joeysretro.joey64.launcher.ingame.PauseScreen?): Boolean = when (scr) {
+        null, is com.joeysretro.joey64.launcher.ingame.PauseScreen.Disconnected, is com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu,
+        is com.joeysretro.joey64.launcher.ingame.PauseScreen.Report -> false
+        else -> true
     }
 
     /**
