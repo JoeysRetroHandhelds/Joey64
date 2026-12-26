@@ -1616,7 +1616,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 } else if (done < total) prepLeft else null
                 prepLeft = left
                 o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
-                    launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", done, total, left, hotkeys.button)
+                    launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", done, total, left, hotkeys.button,
+                    importWait = !warmAfterUpdate) // the core waits after no update too: the biggest shaders with an empty cache
             }
             fpsHandler.postDelayed(this, PREP_POLL_MS)
         }
