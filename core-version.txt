@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: joined2-1226
-commit: c387f1179f743caba1e6dc3a316b1d1bc0595e29 2026-12-26 03:46:10 -0600 Merge interpolation with texture packs (78704ee0)
+branch: duo722-switch-joined2-1226
+commit: f499ca3914674d3dd2a32585983b0c5a49dbb2c1 2026-12-26 04:26:55 -0600 Resolution change in play: the shaders-only processor's fence worker isn't the game's
 uncommitted: none
-built: 2026-12-26 03:47
-md5: dbb134c5291f1a4cbd379461efc34486
+built: 2026-12-26 04:27
+md5: d7edc48d1dda1c0de056f1adf5cacafd
