@@ -233,6 +233,9 @@ class AutoWideTest {
         // the parts with the boards are never among them; the results page of Mario Party 3 is one further on in the European copy
         for ((id, name) in AutoWideGames.PARTS_43) for (board in if ("3" in name.take(13)) listOf(71, 72) else if ("2" in name.take(13)) listOf(61, 65, 76) else listOf(53, 54)) assertFalse(name, board in parts(id))
         assertEquals(114, parts("8e62ec6fbe3cc9ff6284191c9c88e68f").last()); assertEquals(113, parts("76a8bbc81bc2060ec99c9645867237cc").last())
+        // the scene where the players roll for the order; Mario Party 2's opening puppet show, elsewhere in each region's copy
+        for ((id, name) in AutoWideGames.PARTS_43) assertTrue(name, (if ("3" in name.take(13)) 83 else if ("2" in name.take(13)) 77 else 98) in parts(id))
+        assertEquals(listOf(98, 99, 97), listOf("04840612a35ece222afdb2dfbf926409", "f70112b652b0ee4856af83f4e8005c31", "f23e4cd437465f3e725262253cf3ea59").map { parts(it).last() })
         assertTrue(AutoWide.ENVS.contains(AutoWide.KEEP_ENV))
     }
     @Test fun onlyGamesWhoseMemoryIsWrittenAreOffInHardcore() {

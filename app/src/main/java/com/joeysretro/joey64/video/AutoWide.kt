@@ -82,25 +82,26 @@ object AutoWide {
     )
     const val BOARD_ENV = "N64_WIDE_BOARD"
 
-    private const val PARTY_1 = "1/3/6-10/14/16/19-21/26/28-29/35/38-39/42/44/47/52"
-    private const val PARTY_2 = "1/5/8/10/18/25-27/30-31/33-34/37/41/44/46/49-50/54-57/60"
-    private const val PARTY_3 = "2/6/9-21/23-25/34/36-38/40/42-43/45-46/51-53/55-56/58/63"
+    private const val PARTY_1 = "1/3/6-10/14/16/19-21/26/28-29/35/38-39/42/44/47/52/98"
+    private const val PARTY_2 = "1/5/8/10/18/25-27/30-31/33-34/37/41/44/46/49-50/54-57/60/77"
+    private const val PARTY_3 = "2/6/9-21/23-25/34/36-38/40/42-43/45-46/51-53/55-56/58/63/83"
 
     /**
      * Games with parts that stay at 4:3, by ROM MD5 (the core's N64_WIDE_KEEP): where the game keeps the number of the part it has loaded, then those
-     * parts. Mario Party's mini-games whose scene ends at the 4:3 picture's sides, those not seen in play, and Mario Party 3's results page.
+     * parts. Mario Party's mini-games whose scene ends at the 4:3 picture's sides, those not seen in play, the scene before a board
+     * where the players roll for the order (98, 77 and 83), Mario Party 2's opening puppet show (97 to 99) and Mario Party 3's results page.
      * Duke Nukem 64 with three or four players: the four small views would stand apart with the health cut off.
      */
     val KEEP_GAMES = mapOf(
         "8bc2712139fbf0c56c8ea835802c52dc" to "800f09f4/$PARTY_1", // Mario Party (USA)
         "9773150709bd804b8e57e35f1d6b0eed" to "800fd1e4/$PARTY_1", // Mario Party (Europe)
         "3f556cc3b3a996cd2f471fa0d992d529" to "800efe54/$PARTY_1", // Mario Party (Japan)
-        "04840612a35ece222afdb2dfbf926409" to "800fa63c/$PARTY_2", // Mario Party 2 (USA)
-        "54765a3b1dcc6eb3c29c1891958da5e2" to "800fa63c/$PARTY_2", // Mario Party 2 (USA) (Wii Virtual Console)
-        "f70112b652b0ee4856af83f4e8005c31" to "800f843c/$PARTY_2", // Mario Party 2 (Europe)
-        "4a834d275abf14a6255aa11be81e339d" to "800f843c/$PARTY_2", // Mario Party 2 (Europe) (Wii Virtual Console)
-        "f23e4cd437465f3e725262253cf3ea59" to "800f841c/$PARTY_2", // Mario Party 2 (Japan)
-        "9e25ffe8fb0931f67b4e42c5f74ecbc0" to "800f841c/$PARTY_2", // Mario Party 2 (Japan) (Wii Virtual Console)
+        "04840612a35ece222afdb2dfbf926409" to "800fa63c/$PARTY_2/98", // Mario Party 2 (USA)
+        "54765a3b1dcc6eb3c29c1891958da5e2" to "800fa63c/$PARTY_2/98", // Mario Party 2 (USA) (Wii Virtual Console)
+        "f70112b652b0ee4856af83f4e8005c31" to "800f843c/$PARTY_2/99", // Mario Party 2 (Europe)
+        "4a834d275abf14a6255aa11be81e339d" to "800f843c/$PARTY_2/99", // Mario Party 2 (Europe) (Wii Virtual Console)
+        "f23e4cd437465f3e725262253cf3ea59" to "800f841c/$PARTY_2/97", // Mario Party 2 (Japan)
+        "9e25ffe8fb0931f67b4e42c5f74ecbc0" to "800f841c/$PARTY_2/97", // Mario Party 2 (Japan) (Wii Virtual Console)
         "76a8bbc81bc2060ec99c9645867237cc" to "800ce200/$PARTY_3/113", // Mario Party 3 (USA)
         "f6e3475f64b966b3ff2867ca69dbf759" to "800d1050/$PARTY_3/113", // Mario Party 3 (USA) (Beta)
         "8e62ec6fbe3cc9ff6284191c9c88e68f" to "800ce080/$PARTY_3/114", // Mario Party 3 (Europe)
