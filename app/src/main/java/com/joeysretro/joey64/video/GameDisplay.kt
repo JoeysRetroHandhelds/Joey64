@@ -61,14 +61,24 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
 
     private val listener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) {
-            refused.clear(); update()
-            if (front) others().firstOrNull { it.displayId == id }?.let { host.connected(it) }
+            if (has(id)) refused.clear()
+            update()
+            val d = manager.getDisplay(id) ?: return
+            if (!looked(id)) JLog.i(TAG, "display $id left out: type ${OtherScreen.typeOf(d)}, flags ${d.flags}, state ${d.state}")
         }
-        override fun onDisplayRemoved(id: Int) { refused.remove(id); update() }
-        override fun onDisplayChanged(id: Int) = update()
+        override fun onDisplayRemoved(id: Int) { refused.remove(id); there.remove(id); update() }
+        override fun onDisplayChanged(id: Int) { update(); looked(id) }
     }
 
-    init { manager.registerDisplayListener(listener, handler) }
+    /** The other screens there are now: one that Android lists before the TV is on counts as connected once it is. */
+    private val there = HashSet<Int>()
+    private fun looked(id: Int): Boolean {
+        val d = others().firstOrNull { it.displayId == id } ?: return false
+        if (there.add(id) && front) host.connected(d)
+        return true
+    }
+
+    init { there += others().map { it.displayId }; manager.registerDisplayListener(listener, handler) }
     fun destroy() { manager.unregisterDisplayListener(listener); handler.removeCallbacksAndMessages(null); want = OtherScreen.OFF }
 
     /** Whether that screen is there now. */
