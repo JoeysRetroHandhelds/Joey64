@@ -1,5 +1,5 @@
-miniupnpc 2.3.3 (BSD-3-Clause, LICENSE here), github.com/miniupnp/miniupnp tag miniupnpc_2_3_3
-(commit bf4215a7574f88aa55859db9db00e3ae58cf42d6). Only the library sources (src/, include/); no tests,
+miniupnpc 2.3.5 (BSD-3-Clause, LICENSE here), github.com/miniupnp/miniupnp tag miniupnpc_2_3_5
+(commit e1db7c47295d38b2b416c892779dae9afa434016). Only the library sources (src/, include/); no tests,
 no upnpc tool, no Python module. miniupnpcstrings.h is the release's .h.in with OS_STRING "Android" and
 the version filled in. Used by app/src/main/cpp/upnp.cpp to open a netplay room's port on the router
 (2026-11-10).

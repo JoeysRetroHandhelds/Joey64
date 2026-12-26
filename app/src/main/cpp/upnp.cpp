@@ -1,5 +1,5 @@
 // UPnP port mapping for a netplay room: see upnp.h. GPL-3.0-or-later.
-// miniupnpc 2.3.3 (BSD-3-Clause, third_party/miniupnpc), as M64Plus AE does for its rooms.
+// miniupnpc 2.3.5 (BSD-3-Clause, third_party/miniupnpc), as M64Plus AE does for its rooms.
 #include "upnp.h"
 #include "joeylog.h"
 #include "host_events.h"

@@ -1,4 +1,4 @@
-Zstandard (github.com/facebook/zstd), v1.5.7: its decoder, in the core, reads texture packs made by GLideN64 and Rosalie's Mupen GUI.
+Zstandard (github.com/facebook/zstd), v1.6.0: its decoder, in the core, reads texture packs made by GLideN64 and Rosalie's Mupen GUI.
 Zstandard is dual-licensed BSD or GPL 2.0; Joey64 uses it under the BSD licence below.
 
 BSD License

@@ -40,7 +40,7 @@ target_include_directories(rcheevos PUBLIC ${RC}/include ${RC}/src)
 target_compile_definitions(rcheevos PUBLIC RC_DISABLE_LUA)
 target_compile_options(rcheevos PRIVATE -O2 -w)
 
-# miniupnpc 2.3.3 (BSD-3-Clause; third_party/miniupnpc/README.joey64): opens a netplay room's port on the router.
+# miniupnpc 2.3.5 (BSD-3-Clause; third_party/miniupnpc/README.joey64): opens a netplay room's port on the router.
 set(MU third_party/miniupnpc)
 add_library(miniupnpc STATIC
     ${MU}/src/igd_desc_parse.c ${MU}/src/miniupnpc.c ${MU}/src/minixml.c ${MU}/src/minisoap.c
@@ -76,7 +76,7 @@ endif()
 # ring took 4-7% of all CPU on the Retroid Flip.
 target_compile_options(joey64host PRIVATE -O2)
 
-# 7z reading for the library scan (sevenz_jni.c): 7-Zip's C decoder, LZMA SDK 25.01 (public domain). Its own small
+# 7z reading for the library scan (sevenz_jni.c): 7-Zip's C decoder, LZMA SDK 26.06 (public domain). Its own small
 # library, loaded by the launcher without the host. -O2 in debug builds too: the scan's speed is the point.
 set(LZ ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lzma-sdk)
 add_library(joey64sevenz SHARED sevenz_jni.c
