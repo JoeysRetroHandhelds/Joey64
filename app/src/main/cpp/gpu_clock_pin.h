@@ -13,17 +13,24 @@ public:
     bool start();
     void stop();
 
-private:
+protected: // GpuClockBoost sends the same empty command, only when it's needed
     bool open();
     void close();
     bool submit();
+
+private:
     void keepAlive();
 
+protected:
+
     int fd_ = -1;
+    int priority_ = 0; // the context's KGSL priority, 1 (first) to 15; 0 = the kernel's default
     unsigned int context_ = 0, buffer_ = 0, timestamp_ = 0;
     unsigned long bufferGpuAddr_ = 0;
     void* bufferMap_ = nullptr;
     size_t bufferMapSize_ = 0;
+
+private:
     std::atomic<bool> running_{false};
     std::thread thread_;
 };
