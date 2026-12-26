@@ -215,9 +215,10 @@ class AutoWideTest {
     /** Mario Party: the painted boards drawn on, some mini-games at 4:3, and nothing of it in Hardcore (the boards' tiles go in the game's memory). */
     @Test fun marioPartyIsWideButForItsPartsAt43() {
         assertEquals(13, AutoWideGames.PARTS_43.size)
+        val menus = setOf("e8b666a429fedb2a1a1228cd450cd4fc", "5b127e6b090a0b3f68a114d4d89323d4", "f015fc28e1d62a36b4ebf4c79ca8f285", "81b1122ee15f7b50a341ae62e9c5716b") // (Stunt Racer 64 and San Francisco Rush: menus at 4:3)
         val duke = "c7f1a43764a26da2e43f2a36a5f76e4c" // (its views stay at 4:3 with three or four players)
         assertEquals("802aabf4/3-4", AutoWide.envFor(duke)[AutoWide.KEEP_ENV])
-        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys - duke - "e8b666a429fedb2a1a1228cd450cd4fc"); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
+        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys - duke - menus); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
         assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.BOARD_GAMES.keys - hotel); assertFalse(AutoWide.listed(hotel))
         fun parts(id: String) = AutoWide.KEEP_GAMES.getValue(id).split("/").drop(1).flatMap { r -> r.split("-").map { it.toInt() }.let { it.first()..it.last() } }
         for ((id, name) in AutoWideGames.PARTS_43) {

@@ -141,6 +141,9 @@ object AutoWide {
         "ed99f330ce7a2638ab13351012eeb86b" to "800c39a0/$PARTY_3/113", // Mario Party 3 (Japan)
         "c7f1a43764a26da2e43f2a36a5f76e4c" to "802aabf4/3-4", // Duke Nukem 64 (USA): the number of players
         "e8b666a429fedb2a1a1228cd450cd4fc" to "800bd268/7/18", // Stunt Racer 64 (USA): the start and the menus, whose backdrop ends at the 4:3 sides
+        "5b127e6b090a0b3f68a114d4d89323d4" to "800c6d14/96", // San Francisco Rush (USA) (Rev 1): the menus, whose frame is drawn in pieces
+        "f015fc28e1d62a36b4ebf4c79ca8f285" to "800c5a4c/96", // USA
+        "81b1122ee15f7b50a341ae62e9c5716b" to "800c5b1c/96", // Europe
     )
     const val KEEP_ENV = "N64_WIDE_KEEP"
 
