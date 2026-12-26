@@ -3368,7 +3368,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The recompiler's block list, one file per game (2026-11-09): the blocks the game compiled
         // last time are compiled early on the compile thread as their code loads, so a scene's first compile doesn't
         // land in a frame (Flip, Mario Kart 64's race start: a 42-46 ms hitch without the list, none with it). The core
-        // uses it only with the compile thread (Mali, GpuRules.settings). --es env N64_DRC_LIST=<file> or =0 (off) wins.
+        // uses it only with the compile thread (Mali, Adreno 6xx, GpuRules.settings). --es env N64_DRC_LIST=<file> or =0 (off) wins.
         if (devString("env")?.contains("N64_DRC_LIST=") != true) {
             val list = File(File(filesDir, "blocklists").apply { mkdirs() }, "$saveName.txt")
             if (!list.exists()) shippedBlockList(rom, list)

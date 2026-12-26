@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: main
-commit: 57cf560e7b27cbae1c1127ca3560bbbcae2675a4 2026-12-25 19:46:19 -0600 Widescreen: a painted board's address and offsets are checked in 64 bits before the cartridge is read
+branch: thps2-thread-1225
+commit: 7d40abd94be7f60b7389b0a0f9c67876ac4fd28b 2026-12-25 20:15:07 -0600 new_dynarec: no early compiles while blocks are compiled at once after a full invalidation (N
 uncommitted: none
-built: 2026-12-25 19:48
-md5: 1fd4259c08fa249775bca67a2ab930b3
+built: 2026-12-25 20:16
+md5: 7e0d56cdd98d5e97a4b07f6e62b35298
