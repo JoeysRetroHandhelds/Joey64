@@ -13,7 +13,14 @@ internal object ImportStateBackup {
     const val PREFIX = "Before import "
 
     @Synchronized
-    fun keep(space: FileSpace, name: String): Boolean = try {
+    fun keep(space: FileSpace, name: String): Boolean {
+        // Kept before, by a try whose own write then failed (a card going bad): one copy is enough.
+        return keptAlready(space, name) || keepNew(space, name)
+    }
+
+    private fun keepNew(space: FileSpace, name: String): Boolean = try {
+        val states = listOf(DataKind.States.dir)
+        val originals = space.list(states).filter { it.name == name || it.name == "$name.png" }
         val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HHmmss", java.util.Locale.US).format(java.util.Date())
         val backups = DataKind.Backups.dir
         val marker = listOf(backups, DataKind.NO_MEDIA)
@@ -24,8 +31,6 @@ internal object ImportStateBackup {
             check(n <= 1000)
             prefix = "$PREFIX$stamp (${n++}) "
         }
-        val states = listOf(DataKind.States.dir)
-        val originals = space.list(states).filter { it.name == name || it.name == "$name.png" }
         val state = originals.single { it.name == name }
         val picture = originals.filter { it.name == "$name.png" }
         check(picture.size <= 1 && space.exists(states + "$name.png") == picture.isNotEmpty())
@@ -43,6 +48,20 @@ internal object ImportStateBackup {
     } catch (e: Exception) {
         false
     }
+
+    /** The newest backup of [name] holds exactly the state as it is now, and its picture when it has one. */
+    private fun keptAlready(space: FileSpace, name: String): Boolean = try {
+        val originals = space.list(listOf(DataKind.States.dir)).filter { it.name == name || it.name == "$name.png" }
+        val backups = listOf(DataKind.Backups.dir)
+        val stamped = Regex(Regex.escape(PREFIX) + "\\d{4}-\\d\\d-\\d\\d \\d{6} (\\(\\d+\\) )?" + Regex.escape(name))
+        val listed = space.list(backups)
+        // By time, then by number: "(2)" sorts before the state's own name, so names alone wouldn't do.
+        val last = listed.map { it.name }.filter { stamped.matches(it) }
+            .maxWithOrNull(compareBy({ it.substring(PREFIX.length, PREFIX.length + 17) }, { Regex("^.{17} \\((\\d+)\\) ").find(it.substring(PREFIX.length))?.groupValues?.get(1)?.toInt() ?: 1 }))
+        last != null && originals.any { it.name == name } && originals.all { !it.isDir && it.size > 0 } &&
+            listed.any { it.name == "$last.png" } == originals.any { it.name == "$name.png" } &&
+            originals.all { matches(space, listOf(DataKind.States.dir, it.name), backups + (last + it.name.removePrefix(name)), it.size) }
+    } catch (e: Exception) { false }
 
     private fun matches(space: FileSpace, source: List<String>, backup: List<String>, size: Long): Boolean {
         val saved = space.list(backup.dropLast(1)).singleOrNull { it.name == backup.last() } ?: return false

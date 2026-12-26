@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 7d40abd94be7f60b7389b0a0f9c67876ac4fd28b 2026-12-25 20:15:07 -0600 new_dynarec: no early compiles while blocks are compiled at once after a full invalidation (N
+commit: 6b5bb2ee5bac3973ba3a1c29e73b42a9feb42d66 2026-12-25 21:42:11 -0600 Merge main (f35e5dc9) into the dither by sample
 uncommitted: none
-built: 2026-12-25 20:16
-md5: 7e0d56cdd98d5e97a4b07f6e62b35298
+built: 2026-12-25 21:42
+md5: 26561fea168650ca128aac276d5a7f1a

@@ -259,6 +259,7 @@
     <string name="emulation_row_slow_speed">慢動作速度</string>
     <string name="emulation_row_thermal">過熱降頻</string>
     <string name="emulation_row_run_ahead">預先執行</string>
+    <string name="emulation_row_run_ahead_method">預先執行方式</string>
     <string name="emulation_row_frame_skip">跳幀</string>
     <string name="emulation_row_overclock">超頻</string>
     <string name="emulation_row_cpu_core">CPU 核心</string>
@@ -991,6 +992,7 @@
     <string name="emulation_expansion_pak_help">提供額外的 4 MB 記憶體。關閉後可能提升少數遊戲的速度。</string>
     <string name="emulation_thermal_help">裝置發熱時降低快轉速度。需要 Android 11 或更新版本。所有遊戲共用此設定。</string>
     <string name="emulation_run_ahead_help">在背景預先執行遊戲幀，讓按鍵回饋更早顯示在螢幕上。預先執行的幀數越多，對裝置效能的要求越高。超過遊戲本身的延遲可能導致畫面跳動。連線遊玩房間中關閉。</string>
+    <string name="emulation_run_ahead_method_help">兩種方式都需要裝置有充裕的效能。只選擇方式不會開啟預先執行。</string>
     <string name="emulation_frame_skip_help">遊戲無法全速執行時略過部分畫面的繪製，以維持遊戲和聲音的速度。畫面會變得較不流暢。僅在 parallel-RDP 中有效。</string>
     <string name="emulation_row_vi_refresh">VI 刷新率</string>
     <string name="emulation_vi_hardcore_help">硬核模式下，VI 刷新率使用自動設定。若要變更此設定，請前往「設定 › RetroAchievements」關閉硬核模式。休閒模式仍會使用先前的設定。</string>
@@ -1362,7 +1364,7 @@
     <string name="licences_note_libretro_database">遊戲名稱與玩家數資料庫</string>
     <string name="licences_note_controllers">手把支援</string>
     <string name="reports_whats_sent_title">傳送內容說明</string>
-    <string name="reports_whats_sent_1">"本裝置\n  • 製造商、型號、主機板與硬體名稱、晶片、GPU 及驅動程式（無 Vulkan GPU 時為 OpenGL 渲染器）、Android 版本\n  • 螢幕尺寸與像素密度\n  • Joey64 與核心版本\n\n每次遊玩的遊戲\n  • 遊戲 ID（ROM 的 MD5）與檔案標頭代碼\n  • 渲染器、解析度及你變更過的設定\n  • 遊玩分鐘數與平均速度\n  • 結束方式：主動退出、當機、無回應或被 Android 關閉\n  • 是否成功啟動，以及首幀畫面耗時\n  • 卡頓（慢幀）、音訊爆音與輸入延遲\n  • 裝置發熱情況，以及效能、風扇和省電模式狀態\n  • 所用 CPU 核心與圖形時序、螢幕更新率、開啟的金手指數量，以及是否從即時存檔啟動\n\n連線遊玩\n  • 建立或加入房間、玩家人數、輸入延遲、網路延遲（ping）、遊戲等待的頻率與時長、是否發生不同步、中途退出的玩家及房間結束方式。不包含暱稱、房間代碼或網路位址\n\n問題診斷\n  • 當遊戲當機、卡死、被 Android 關閉或嚴重卡頓，以及連線遊玩時：該次遊玩的完整 Joey64 日誌（最大約 4 MB），已濾除資料夾路徑、名稱及外部位址\n"</string>
+    <string name="reports_whats_sent_1">"本裝置\n  • 製造商、型號、主機板與硬體名稱、晶片、GPU 及驅動程式（無 Vulkan GPU 時為 OpenGL 渲染器）、Android 版本\n  • 螢幕尺寸與像素密度\n  • Joey64 與核心版本\n\n每次遊玩的遊戲\n  • 遊戲 ID（ROM 的 MD5）與檔案標頭代碼\n  • 渲染器、解析度及你變更過的設定\n  • 遊玩分鐘數與平均速度\n  • 結束方式：主動退出、當機、無回應或被 Android 關閉\n  • 是否成功啟動，以及首幀畫面耗時\n  • 卡頓（慢幀）、音訊爆音、輸入延遲與音訊延遲\n  • 聲音是透過喇叭、有線耳機、藍牙還是 USB 播放。不包含裝置名稱\n  • 裝置發熱情況，以及效能、風扇和省電模式狀態\n  • 所用 CPU 核心與圖形時序、螢幕更新率、開啟的金手指數量，以及是否從即時存檔啟動\n\n連線遊玩\n  • 建立或加入房間、玩家人數、輸入延遲、網路延遲（ping）、遊戲等待的頻率與時長、是否發生不同步、中途退出的玩家及房間結束方式。不包含暱稱、房間代碼或網路位址\n\n問題診斷\n  • 當遊戲當機、卡死、被 Android 關閉或嚴重卡頓，以及連線遊玩時：該次遊玩的完整 Joey64 日誌（最大約 4 MB），已濾除資料夾路徑、名稱及外部位址\n"</string>
     <string name="reports_whats_sent_testing">"  • 此測試版會為每次遊玩傳送上述日誌\n"</string>
     <string name="reports_whats_sent_2">"\n資料匯入\n  • 每次從 M64Plus FZ 或 RetroArch 匯入：來源應用程式、資料夾結構、掃描到的遊戲/存檔/即時存檔數量，以及成功複製、保留或失敗的數量。你選擇的資料夾：屬於哪種類型，裡面是否有 RetroArch、M64Plus、GameData、saves 或 states 資料夾及其所在層級，有多少存檔無法使用，以及是否有內容無法讀取。不包含任何其他檔案或資料夾名稱\n\n遊戲庫\n  • 每次 Joey64 掃描 ROM 資料夾：掃描到的資料夾、檔案與遊戲數量，以及被跳過檔案的類型（如 .rar 或命名類似 ROM 的 zip），無法讀取的檔案還會附上讀取錯誤的類型。不包含任何檔案或資料夾名稱\n\n封面圖\n  • 缺少封面或你手動更換過封面的遊戲：遊戲 ID 與檔名\n\n當機報告\n  • 發生位置與錯誤前幾行；若模擬器核心當機，則為當時執行的程式碼位置（僅含函式庫名稱）\n\n絕不傳送：你的姓名、帳號或 RetroAchievements 登入資訊、資料夾、ROM、存檔及位置資訊。伺服器僅會檢視你的 IP 位址以防止惡意洗流量，且僅保留經去識別化處理的部分資訊一天。"</string>
     <string name="reports_title">傳送報告</string>
@@ -2354,6 +2356,10 @@
     <string name="emu_choice_run_ahead_3_detail">減少約 50 毫秒延遲，需要效能較強的裝置。</string>
     <string name="emu_choice_run_ahead_4">4 幀</string>
     <string name="emu_choice_run_ahead_4_detail">減少約 67 毫秒延遲，需要效能較強的裝置。</string>
+    <string name="emu_choice_run_ahead_standard">標準</string>
+    <string name="emu_choice_run_ahead_standard_detail">每次更新都執行額外的幀。</string>
+    <string name="emu_choice_run_ahead_preemptive">搶先幀</string>
+    <string name="emu_choice_run_ahead_preemptive_detail">僅在輸入變化時重新執行最近的幀。</string>
     <string name="emu_choice_frame_skip_off_detail">繪製每一幀，裝置效能不足時遊戲會減速。</string>
     <string name="emu_choice_frame_skip_behind">執行落後時</string>
     <string name="emu_choice_frame_skip_behind_detail">只在遊戲跟不上目標速度時跳幀。</string>
@@ -2663,6 +2669,7 @@
     <string name="ingame_restart_row_cpu_core">CPU 核心</string>
     <string name="ingame_restart_row_expansion_pak">記憶體擴充卡</string>
     <string name="ingame_restart_row_run_ahead">預先執行</string>
+    <string name="ingame_restart_row_run_ahead_method">預先執行方式</string>
     <string name="ingame_restart_row_frame_skip">跳幀</string>
     <string name="ingame_restart_row_resolution">解析度</string>
     <string name="ingame_restart_row_renderer">渲染器</string>
@@ -3130,6 +3137,7 @@
     <string name="problem_why_md5">MD5</string>
     <string name="problem_why_what_happened">失敗詳情</string>
     <string name="problem_why_unreadable">Joey64 無法從這個檔案中讀取 N64 遊戲。</string>
+    <string name="problem_why_no_room">可用空間不足，無法準備遊戲。</string>
     <string name="problem_why_refused">模擬器無法載入此遊戲。</string>
     <string name="problem_why_stopped">模擬器在載入遊戲時停止。</string>
     <string name="problem_lost_title">無法存取 ROM 資料夾</string>

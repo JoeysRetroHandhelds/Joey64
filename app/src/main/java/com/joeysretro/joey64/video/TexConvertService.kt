@@ -239,7 +239,7 @@ class TexConvertService : Service() {
     private fun convert(job: TexJob, after: Int, room: Map<String, Pair<Long, Long>>, failed: Map<String, TexFail>): TexFail? {
         // A move back to app storage can drop the destination between pending() and
         // this job. An already finished conversion stays playable without another build.
-        if (!store.isConverted(job.pack) || store.needsRepack(job.pack))
+        if (!store.isConverted(job.pack) || (store.needsRepack(job.pack) && !store.needsKeep(job.pack)))
             make(job, after, room, failed)?.let { return it }
         if (!store.needsKeep(job.pack)) return null
         val lease = TextureDestination.acquire(noBackupFilesDir) ?: return TexFail(TexFail.Reason.NotCopied)

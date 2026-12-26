@@ -1392,7 +1392,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>?) {
                 val line = if (configs.isNullOrEmpty()) "voice: microphone recording ended"
                 else configs.joinToString("; ", "voice: microphone recording, ") {
-                    "source ${it.audioSource}, device ${it.audioDevice?.productName ?: "?"} (type ${it.audioDevice?.type ?: -1}), " +
+                    "source ${it.audioSource}, device type ${it.audioDevice?.type ?: -1}, " + // never its name: a report can carry this log
                         if (it.isClientSilenced) "SILENCED by Android (another app holds the mic)" else "not silenced"
                 }
                 if (line != micSilencedLast) { micSilencedLast = line; JLog.i(TAG, line) }
@@ -1951,7 +1951,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         "Supersample" -> R.string.ingame_restart_row_supersample; "NativeTexLod" -> R.string.ingame_restart_row_native_tex_lod
         "NativeTexRect" -> R.string.ingame_restart_row_native_tex_rect; "Apps" -> R.string.ingame_restart_row_apps; "Fps" -> R.string.ingame_restart_row_fps
         "CpuCore" -> R.string.ingame_restart_row_cpu_core; "ExpansionPak" -> R.string.ingame_restart_row_expansion_pak; "RunAhead" -> R.string.ingame_restart_row_run_ahead
-        "FrameSkip" -> R.string.ingame_restart_row_frame_skip; "Resolution" -> R.string.ingame_restart_row_resolution; "Renderer" -> R.string.ingame_restart_row_renderer
+        "RunAheadMethod" -> R.string.ingame_restart_row_run_ahead_method; "FrameSkip" -> R.string.ingame_restart_row_frame_skip; "Resolution" -> R.string.ingame_restart_row_resolution; "Renderer" -> R.string.ingame_restart_row_renderer
         "Widescreen" -> R.string.ingame_restart_row_widescreen; "TexPack" -> R.string.ingame_restart_row_tex_pack; "Overclock" -> R.string.ingame_restart_row_overclock
         "Latency" -> R.string.ingame_restart_row_latency; "ViRefresh" -> R.string.ingame_restart_row_vi_refresh; "SaveType" -> R.string.ingame_restart_row_save_type
         else -> null
@@ -2420,7 +2420,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         fileNeedsFolder = path; return null
                     }
             }
-            val shown = displayName(uri)
+            // A patch the library knows (a frontend or a recent game hands over the file itself) goes by its name there
+            val shown = patchRow(uri)?.name ?: displayName(uri)
             val inner = copyToCache(uri, shown) ?: run { JLog.e(TAG, "No N64 ROM in $uri"); return null }
             if (inner.isNotEmpty()) JLog.i(TAG, "ROM $inner from archive $uri")
             val save = saveName(shown ?: inner)
@@ -2535,6 +2536,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }.onFailure { JLog.w(TAG, "display name: ${it.javaClass.simpleName}: ${it.message?.take(120)}") }.getOrNull()
             ?: uri.lastPathSegment?.substringAfterLast('/')
 
+    private fun patchRow(uri: Uri) = try {
+        if (com.joeysretro.joey64.patch.RomPatch.kindOf(uri.lastPathSegment.orEmpty().substringAfterLast('/')) == null) null
+        else com.joeysretro.joey64.launcher.data.LibraryDb.get(this).fileRow(uri.toString())
+    } catch (e: Exception) { JLog.w(TAG, "patch: $e"); null }
+
     private val romCache get() = File(cacheDir, "current.rom")
 
     /**
@@ -2548,7 +2554,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         try {
             val cart = launcherString(EXTRA_DD_CART)?.let { GameRead.sizeOf(contentResolver, Uri.parse(it)) } ?: 0L
             startRead.begin(GameRead.sizeOf(contentResolver, uri).let { if (it > 0) it + cart else 0L }, timed = !GameRead.is7z(name))
-            RomFiles.extract({ contentResolver.openInputStream(uri)?.let(startRead::counted) }, romCache, name) { contentResolver.openChannel(uri) }
+            if (com.joeysretro.joey64.patch.RomPatch.kindOf(name.orEmpty()) != null)
+                "".takeIf { com.joeysretro.joey64.patch.RomPatches(this).make(uri.toString(), name!!, romCache, startRead) }
+            else RomFiles.extract({ contentResolver.openInputStream(uri)?.let(startRead::counted) }, romCache, name) { contentResolver.openChannel(uri) }
         }
         catch (e: Exception) { JLog.e(TAG, "ROM $uri can't be read: ${e.javaClass.simpleName}: ${e.message?.take(120)}"); null }
 
@@ -3694,7 +3702,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var sessionEnd = "quit"
     /** The most cheat codes on at once this session (reports: a game that misbehaves with cheats on). */
     private var cheatsMost = 0
-    private val sessionStats = DoubleArray(18)
+    private val sessionStats = DoubleArray(32)
 
     private val paceDeadline by lazy { com.joeysretro.joey64.video.PaceDeadline(this) }
 
@@ -5550,7 +5558,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>) = changed(added)
         override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>) = changed(removed)
         private fun changed(devices: Array<out android.media.AudioDeviceInfo>) {
-            if (devices.any { it.isSink }) NativeBridge.audioDevicesChanged()
+            if (!devices.any { it.isSink }) return
+            tellSpeakers()
+            tellOutputs()
+            NativeBridge.audioDevicesChanged()
         }
     }
 
@@ -6110,10 +6121,29 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyAudio(saveName: String?) {
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
         audioAtStart = a
+        tellSpeakers()
+        tellOutputs()
         audioApps = a.on(com.joeysretro.joey64.audio.AudioKey.Apps)
         NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.on(com.joeysretro.joey64.audio.AudioKey.KeepPitch), a.latencyMode)
         JLog.i(TAG, "audio settings: volume ${a.volume}, ff sound ${a.ffMode}, latency ${a.latencyMode}, play alongside other apps $audioApps")
         requestAudioFocus()
+    }
+
+    /** Which outputs are the built-in speaker: only there does the host queue less sound on Android's ordinary mixer path. */
+    private fun tellSpeakers() {
+        val ids = runCatching {
+            getSystemService(android.media.AudioManager::class.java).getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+                .filter { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }.map { it.id }
+        }.getOrDefault(emptyList())
+        NativeBridge.setSpeakers(ids.getOrElse(0) { 0 }, ids.getOrElse(1) { 0 })
+    }
+
+    /** Every sound output's id and kind (speaker, wired, Bluetooth, USB), so a report can say which kind played; no names. */
+    private fun tellOutputs() {
+        val outs = runCatching {
+            getSystemService(android.media.AudioManager::class.java).getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).toList()
+        }.getOrDefault(emptyList())
+        NativeBridge.setOutputs(outs.map { it.id }.toIntArray(), outs.map { com.joeysretro.joey64.reports.SoundOut.of(it.type).code }.toIntArray())
     }
 
     // Play alongside other apps Off (the default): the game takes audio focus while it runs, so other apps'

@@ -28,6 +28,12 @@ enum class EmuKey(val key: String, val default: String) {
      */
     RunAhead("run_ahead", "off"),
     /**
+     * Run-ahead method (queueoptions design 03): Standard runs the extra frames on every frame; Preemptive frames
+     * (the host's N64_RA_METHOD=1) runs them again only when the buttons or sticks changed. It does nothing while
+     * Run-ahead is off.
+     */
+    RunAheadMethod("run_ahead_method", "standard"),
+    /**
      * Frame skip (frameskip mockup 2026-11-22, joey64-notes docs/img/frameskip.png; all three choices,
      * allowed in Hardcore, the run-ahead box shown): Off, When behind (the host's N64_FRAMESKIP=2: a frame is left
      * undrawn only while the audio runs low, never two in a row) or Every other frame (N64_FRAMESKIP=1). Off by default
@@ -87,6 +93,9 @@ object EmuChoices {
         EmuChoice("2", R.string.emu_choice_run_ahead_2, R.string.emu_choice_run_ahead_2_detail),
         EmuChoice("3", R.string.emu_choice_run_ahead_3, R.string.emu_choice_run_ahead_3_detail),
         EmuChoice("4", R.string.emu_choice_run_ahead_4, R.string.emu_choice_run_ahead_4_detail))
+    val runAheadMethod = listOf(
+        EmuChoice("standard", R.string.emu_choice_run_ahead_standard, R.string.emu_choice_run_ahead_standard_detail),
+        EmuChoice("preemptive", R.string.emu_choice_run_ahead_preemptive, R.string.emu_choice_run_ahead_preemptive_detail))
     val frameSkip = listOf(
         EmuChoice("off", R.string.common_off, R.string.emu_choice_frame_skip_off_detail),
         EmuChoice("behind", R.string.emu_choice_frame_skip_behind, R.string.emu_choice_frame_skip_behind_detail),
@@ -109,6 +118,7 @@ object EmuChoices {
         EmuKey.ExpansionPak -> expansionPak
         EmuKey.Thermal -> thermal
         EmuKey.RunAhead -> runAhead
+        EmuKey.RunAheadMethod -> runAheadMethod
         EmuKey.FrameSkip -> frameSkip
         EmuKey.ViRefresh -> viRefresh
         EmuKey.SaveType -> saveType
@@ -246,7 +256,10 @@ data class EmuApply(val coreOptions: Map<String, String>, val env: Map<String, S
             SaveTypes.coreType(e[EmuKey.SaveType])?.takeIf { !room }?.let { env["N64_SAVE_TYPE"] = "$it" }
             if (e[EmuKey.Thermal] == "on") env["N64_THERMAL_GOV"] = "1"
             // Run-ahead: allowed in Hardcore (2026-11-17); the host turns it off in a netplay room.
-            e[EmuKey.RunAhead].toIntOrNull()?.takeIf { it in 1..4 }?.let { env["N64_RUNAHEAD"] = "$it" }
+            e[EmuKey.RunAhead].toIntOrNull()?.takeIf { it in 1..4 }?.let {
+                env["N64_RUNAHEAD"] = "$it"
+                if (e[EmuKey.RunAheadMethod] == "preemptive") env["N64_RA_METHOD"] = "1"
+            }
             // Frame skip: allowed in Hardcore (it only leaves pictures undrawn; 2026-11-22); off in a netplay room (the host).
             when (e[EmuKey.FrameSkip]) {
                 "behind" -> env["N64_FRAMESKIP"] = "2"

@@ -24,4 +24,18 @@ class PipelineWarmupKickTest {
         assertEquals(KickStep.REFUSED, step(2_500, false, 3))
         assertEquals(KickStep.REFUSED, step(6_000, false, 0))
     }
+
+    /** The lists' download holds a waiting game start 1.5 s at most, and the library's own run for as long as it takes. */
+    @Test fun aSlowListDownloadDoesNotHoldAGameStart() {
+        fun run(end: Long, game: (Long) -> Boolean): Pair<Boolean, Long> {
+            var at = 0L
+            val all = PipelineWarmup.listsWait({ at += 50; at < end }, { game(at) }, { at })
+            return all to at
+        }
+        assertEquals(true to 60_000L, run(60_000) { false })
+        assertEquals(true to 1_000L, run(1_000) { true })
+        assertEquals(false to 1_550L, run(60_000) { true })
+        assertEquals(false to 11_500L, run(60_000) { it >= 10_000 })
+        assertEquals(true to 60_000L, run(60_000) { it in 10_000L..11_000L }) // the game was closed again
+    }
 }

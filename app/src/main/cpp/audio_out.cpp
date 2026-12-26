@@ -14,6 +14,7 @@
 
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
 
+static_assert(slowpath::kPerfNone == AAUDIO_PERFORMANCE_MODE_NONE, "slow_path.h");
 static_assert(audioroute::kOk == AAUDIO_OK && audioroute::kOpen == AAUDIO_STREAM_STATE_OPEN &&
               audioroute::kStarting == AAUDIO_STREAM_STATE_STARTING && audioroute::kStarted == AAUDIO_STREAM_STATE_STARTED &&
               audioroute::kDisconnected == AAUDIO_STREAM_STATE_DISCONNECTED, "audio_route.h repeats AAudio's values");
@@ -42,6 +43,7 @@ bool AudioOut::open(int srcRate) {
     paused_ = false;
     lost_ = false;
     retryNs_ = 0;
+    slowFloor_ = {}; slowBuf_ = {}; slowRoom_ = {};
     return openStream();
 }
 
@@ -96,6 +98,8 @@ void AudioOut::reopenIfLost() {
     }
     const int64_t t0 = nowNs();
     endStream(true);
+    // What the stats windows saw so far was the lost stream's.
+    slowBuf_.lost(); slowRoom_ = {}; slowLeft_ = INT_MAX; quietWindows_ = 0;
     if (openStream(true)) {
         retryNs_ = 0;
         LOGI("audio: stream reopened%s in %.0f ms", paused_ ? " while paused" : "", (nowNs() - t0) / 1e6);
@@ -143,7 +147,7 @@ bool AudioOut::openStream(bool again) {
     int dstRate = AAudioStream_getSampleRate(stream_);
     dstRate_ = dstRate;
     baseStep_ = step_ = (double)srcRate / dstRate;
-    drcI_ = 0; frames_ = 0;
+    drcI_ = 0; frames_ = 0; steadyFill_.reset();
     // ~20 ms kept queued (stereo samples) to start; the rest of the ring is slack for slow frames.
     // Settings › Audio's Latency: Low starts at 10 ms and stays, Safe starts at 60.
     const int mode = latencyMode_.load();
@@ -189,10 +193,19 @@ bool AudioOut::openStream(bool again) {
     // At most 60 ms (Odin 3 Portal, plain stream with 40 ms bursts, run-ahead 1: three bursts started at 123 ms; 60 ms
     // underran 6-10 times in the first 5 s and never after, 40 ms 10-34, audab2-o3p).
     const int autoStartB = burstStart ? std::max(autoStart, std::min(3 * burstMs, 60)) : autoStart;
+    // Android's ordinary mixer path on the built-in speaker (an equalizer on all sound, or no fast slot left): a shorter queue
+    // and buffer, slow_path.h. Not with a start set by hand (N64_AUDIO_START_MS).
+    const char* sl = getenv("N64_AUDIO_SLOW");
+    const char* sd = getenv("N64_AUDIO_STEADY"); steady_ = !(sd && *sd == '0');
+    const int outId = AAudioStream_getDeviceId(stream_);
+    const bool speaker = outId > 0 && (outId == speakers_[0] || outId == speakers_[1]);
+    slowPath_ = !(sl && *sl == '0') && !(sm && atoi(sm) > 0) && autoStartB > slowpath::kShortMs &&
+                slowpath::applies(!plain_, AAudioStream_getPerformanceMode(stream_), speaker, mode == 0, netplay, burstMs);
+    slowLongMs_ = autoStartB;
     const int startMs = mode == 1 ? lowMs : mode == 2 ? std::max(60, autoStartB) : autoStartB;
     grow_ = mode != 1;
     target_ = (size_t)dstRate * startMs / 1000 * 2;
-    startTarget_ = target_; quietWindows_ = 0;
+    startTarget_ = slowPath_ ? (size_t)dstRate * std::min(slowFloor_.ms, startMs) / 1000 * 2 : target_; quietWindows_ = 0;
     keep_.store(target_, std::memory_order_relaxed);
     {
         const char* fd = getenv("N64_AUDIO_FADE"); fadeOn_ = fd && *fd == '1';
@@ -240,17 +253,22 @@ bool AudioOut::openStream(bool again) {
     if (smoothMode_ >= 0) LOGI("audio: smoothed audio wait forced %s (N64_AUDIO_SMOOTH)", smooth_ ? "on" : "off");
     // AAudio defaults the buffer to its whole capacity (8 bursts on the Flip and the Portal: 43 and
     // 32 ms of extra latency). Start at 2 bursts; takeStats adds a burst per xrun.
-    AAudioStream_setBufferSizeInFrames(stream_, 2 * AAudioStream_getFramesPerBurst(stream_));
+    AAudioStream_setBufferSizeInFrames(stream_, (slowPath_ ? slowBuf_.halves : 4) * AAudioStream_getFramesPerBurst(stream_) / 2);
     xruns_ = 0;
     LOGI("audio: core %d Hz -> device %d Hz, perf mode %d, sharing %d, burst %d, buffer %d of %d, latency %s (target %d ms)", srcRate, dstRate,
          AAudioStream_getPerformanceMode(stream_), AAudioStream_getSharingMode(stream_), AAudioStream_getFramesPerBurst(stream_),
          AAudioStream_getBufferSizeInFrames(stream_), AAudioStream_getBufferCapacityInFrames(stream_),
          mode == 1 ? "low" : mode == 2 ? "safe" : "auto", startMs);
+    if (!steady_) LOGI("audio: rate control as before (N64_AUDIO_STEADY=0)");
+    if (slowPath_)
+        LOGI("audio: ordinary mixer path on the speaker, shorter queue: %d ms, down to %d while it holds, %.1f bursts in the buffer (N64_AUDIO_SLOW=0 off)",
+             startMs, std::min(slowFloor_.ms, startMs), slowBuf_.halves / 2.0);
     {
         const char* sw = getenv("N64_AUDIO_STALL_WATCH"); stallWatch_ = !(sw && *sw == '0');
         const char* st = getenv("N64_AUDIO_STALL_TEST"); stallTestS_ = st ? atof(st) : 0;
         { const char* lt = getenv("N64_AUDIO_LOSE_TEST"); loseTestS_ = lt ? atof(lt) : 0; }
     }
+    ++opens_;
     cbNs_.store(0, std::memory_order_relaxed);
     startedNs_ = nowNs();
     // Reopened mid-play: the game doesn't wait for the new output to start either (a Bluetooth one can take a while).
@@ -314,13 +332,45 @@ void AudioOut::keepAlive() {
     reopenIfLost();
 }
 
+void AudioOut::slowBuffer() {
+    if (!slowBuf_.due()) return;
+    const int x = AAudioStream_getXRunCount(stream_);
+    if (slowBuf_.enough(x - xruns_, fed_.load(std::memory_order_relaxed))) { xruns_ = x; return; }
+    slowBuf_.ranShort();
+    const int size = AAudioStream_setBufferSizeInFrames(stream_, slowBuf_.halves * AAudioStream_getFramesPerBurst(stream_) / 2);
+    LOGI("audio: shorter queue: %d xruns, buffer now %d frames (%.1f bursts)%s", x - xruns_, size, slowBuf_.halves / 2.0,
+         fed_.load(std::memory_order_relaxed) ? "" : ", before the first sound");
+    xruns_ = x;
+}
+
+void AudioOut::setOutputs(const int* ids, const int* kinds, int n) {
+    std::lock_guard<std::mutex> lk(outputsMutex_);
+    outputs_.clear();
+    for (int i = 0; i < n; ++i) outputs_.push_back({ids[i], kinds[i]});
+}
+
+soundstats::Path AudioOut::path() {
+    soundstats::Path p;
+    if (!stream_) return p;
+    p.mode = AAudioStream_getPerformanceMode(stream_);
+    p.burstMs = dstRate_ > 0 ? AAudioStream_getFramesPerBurst(stream_) * 1000.0 / dstRate_ : -1;
+    p.exclusive = AAudioStream_getSharingMode(stream_) == AAUDIO_SHARING_MODE_EXCLUSIVE ? 1 : 0;
+    p.opens = opens_;
+    const int id = AAudioStream_getDeviceId(stream_);
+    std::lock_guard<std::mutex> lk(outputsMutex_);
+    for (const auto& [out, kind] : outputs_) if (out == id && id > 0) p.out = kind;
+    return p;
+}
+
 void AudioOut::waitForRoom() {
     keepAlive();
     if (!stream_) return;
+    if (slowPath_) slowBuffer();
     if (resumeDrop_.load(std::memory_order_acquire)) {
         // Resumed or reopened, and the callback hasn't run yet: no wait, however long it takes (see resumeDrop_). The
         // speed cap paces, and the stall watchdog reopens a stream that never starts.
         lastW_ = w_.load(std::memory_order_relaxed);
+        steadyFill_.reset(); slowBuf_.settling = true; slowRoom_.clean = false; // the xruns of a pause and a start aren't the buffer's
         return;
     }
     ++stFrames_;
@@ -376,13 +426,15 @@ void AudioOut::waitForRoom() {
     // fades and never pulls the fill down, which would only speed the game up.
     ++frames_;
     // While the time stretch is on, its tempo steers the fill: the resampler stays at the plain rate, or the pitch moves.
-    if (stActive_ || keepDrain_) { step_ = baseStep_; return; }
+    if (stActive_ || keepDrain_) { step_ = baseStep_; steadyFill_.reset(); return; }
     if (stCarry_ > 0) {
         // 1% faster until the fill is back at the target; the integral doesn't learn from it, or it would then overshoot.
-        if (f > target_) { step_ = baseStep_ * 1.01; return; }
+        if (f > target_) { step_ = baseStep_ * 1.01; steadyFill_.reset(); return; }
     }
-    double err = std::max(-1.0, std::min(1.0, ((double)f - (double)target_) / (double)target_));
-    if (err > -0.1 && err < 0.1) err = 0; // within ~4 ms: the wait loop's own granularity
+    const double steer = steady_ ? steadyFill_.add((double)f, (double)target_) : (double)f; // see rate_control.h
+    double err = std::max(-1.0, std::min(1.0, (steer - (double)target_) / (double)target_));
+    const double dead = steady_ ? ratectl::kDeadBand : 0.1;
+    if (err > -dead && err < dead) err = 0; // within ~4 ms: the wait loop's own granularity
     // Timed pacing (2026-11-22, N64_AUDIO_DRAIN=0 off): the display grid paces the frames, so a wait here means the
     // audio clock is the slower one and has taken over the pacing: the fill sat at 2x the target (40/20 ms), every
     // frame waited ~13 ms for audio and timed pacing fell behind its grid for good (Odin 2 Portal: 100 of 300 slots
@@ -394,8 +446,8 @@ void AudioOut::waitForRoom() {
     static const double drift = getenv("N64_AUDIO_DRIFT") && atof(getenv("N64_AUDIO_DRIFT")) > 0
         ? std::min(0.03, atof(getenv("N64_AUDIO_DRIFT"))) : 0.01;
     if (waited && !displayPaces) { drcI_ *= 0.95; err = std::min(err, 0.0); }
-    else if (err > -0.75 && (err < 0.75 || displayPaces)) drcI_ = std::max(-drift, std::min(drift, drcI_ + 0.0001 * err));
-    step_ = baseStep_ * (1.0 + std::max(-drift, std::min(drift, 0.005 * err + drcI_)));
+    else if (err > -0.75 && (err < 0.75 || displayPaces)) drcI_ = std::max(-drift, std::min(drift, drcI_ + 0.0001 * (steady_ ? steadyFill_.learn(err) : err)));
+    step_ = baseStep_ * (1.0 + std::max(-drift, std::min(drift, (steady_ ? steadyFill_.pull(err) : 0.005 * err) + drcI_)));
 }
 
 double AudioOut::outputLatencyMs() {
@@ -409,8 +461,8 @@ double AudioOut::outputLatencyMs() {
     return (AAudioStream_getFramesWritten(stream_) - playedNow) * 1000.0 / dstRate_;
 }
 
-void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs) {
-    if (stream_) {
+void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs, bool tooSlow) {
+    if (stream_ && !(slowPath_ && slowBuf_.halves < 4)) { // slowBuffer reads the count until then
         int x = AAudioStream_getXRunCount(stream_);
         if (x > xruns_) {
             int32_t size = AAudioStream_getBufferSizeInFrames(stream_) + AAudioStream_getFramesPerBurst(stream_);
@@ -447,27 +499,57 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
     const long long srcW = srcWin_.exchange(0), outW = outWin_.exchange(0), shortW = shortWin_.exchange(0);
     const double wanted = emulatedSecs >= 0 ? emulatedSecs * dstRate_ : (double)outW;
     const double deficit = srcRate_ > 0 ? wanted - (double)srcW * dstRate_ / srcRate_ : 0.0;
-    const bool sourceGap = sourceGuard_ && underruns && shortW > 0 && deficit >= 0.5 * (double)shortW;
+    const bool sourceGap = sourceGuard_ && underruns && shortW > 0 && deficit >= 0.5 * (double)shortW &&
+                           !(slowPath_ && slowpath::windowEdge(deficit, dstRate_));
     if (sourceGap)
         LOGI("audio: %d underruns, %lld frames short, the game %.0f frames short of its %s: %s", underruns, shortW,
              deficit, emulatedSecs >= 0 ? "emulated time" : "played time", sourceGap ? "source gaps, target kept" : "not a source gap");
     const int hostUnderruns = sourceGap ? 0 : underruns;
     size_t step = (size_t)dstRate_ / 100 * 2; // 10 ms
-    if (grow_ && hostUnderruns && keepingUp && frames_ > 600 && ms((double)(target_ + step)) <= kMaxTargetMs)
-        target_ += step;
-    if (growOnceMs_ > 0 && !growOnceDone_ && keepingUp && frames_ > 600) {
-        size_t add = (size_t)dstRate_ * growOnceMs_ / 1000 * 2;
-        if (ms((double)(target_ + add)) <= kMaxTargetMs) target_ += add;
-        growOnceDone_ = true;
-        LOGI("audio: target grown to %.0f ms for the test (N64_AUDIO_GROW_ONCE)", ms((double)target_));
-    }
-    if (shrinkOn_) {
-        // N64_AUDIO_SHRINK: two quiet windows (10 s), then 5 ms back a window, never below where it started.
-        quietWindows_ = hostUnderruns ? 0 : quietWindows_ + 1;
-        if (quietWindows_ >= 2 && target_ > startTarget_) {
-            size_t down = std::min(step / 4 * 2, target_ - startTarget_); // 5 ms, whole stereo frames
-            target_ -= down;
-            LOGI("audio: target back down to %.0f ms after %d s without an underrun", ms((double)target_), quietWindows_ * 5);
+    const double before = ms((double)target_);
+    // Not in the first window (450 frames): every start has gaps there, whatever is queued.
+    const double shortMs = shortW * 1000.0 / dstRate_;
+    // No stream (the output went away and couldn't be opened again yet): nothing to adjust, and AAudio must not be asked.
+    if (stream_) {
+        const int floorMs = slowPath_ && hostUnderruns && keepingUp && frames_ > 450 ? slowFloor_.gaps(hostUnderruns, shortMs, before, slowLongMs_) : 0;
+        if (floorMs) {
+            startTarget_ = (size_t)dstRate_ * floorMs / 1000 * 2;
+            target_ = std::max(target_, startTarget_);
+            LOGI("audio: shorter queue: %d gaps (%.1f ms) with %.0f ms, now at least %d ms for this play", hostUnderruns, shortMs, before, floorMs);
+        } else if (grow_ && hostUnderruns && keepingUp && frames_ > 600 && ms((double)(target_ + step)) <= kMaxTargetMs)
+            target_ += step;
+        if (slowPath_ && slowBuf_.gameTooSlow(tooSlow && frames_ > 450, hostUnderruns)) {
+            slowFloor_.ms = slowLongMs_; startTarget_ = (size_t)dstRate_ * slowLongMs_ / 1000 * 2;
+            target_ = std::max(target_, startTarget_);
+            const int size = AAudioStream_setBufferSizeInFrames(stream_, slowBuf_.halves * AAudioStream_getFramesPerBurst(stream_) / 2);
+            LOGI("audio: shorter queue: the game is too slow for its sound (%d gaps, %.1f ms), back to %d ms and a buffer of %d frames for this play",
+                 hostUnderruns, shortMs, slowLongMs_, size);
+        }
+        if (growOnceMs_ > 0 && !growOnceDone_ && keepingUp && frames_ > 600) {
+            size_t add = (size_t)dstRate_ * growOnceMs_ / 1000 * 2;
+            if (ms((double)(target_ + add)) <= kMaxTargetMs) target_ += add;
+            growOnceDone_ = true;
+            LOGI("audio: target grown to %.0f ms for the test (N64_AUDIO_GROW_ONCE)", ms((double)target_));
+        }
+        const int left = slowPath_ ? slowLeft_.exchange(INT_MAX) : INT_MAX;
+        if (shrinkOn_ && slowPath_ && (int)(ms((double)target_) + 0.5) <= slowLongMs_) {
+            bool stay;
+            const int step5 = slowRoom_.step(ms(left), !underruns && keepingUp && left != INT_MAX, stay);
+            const int now = (int)(ms((double)target_) + 0.5), next = std::min(slowLongMs_, std::max(slowFloor_.ms, now + step5));
+            if (next != now) target_ = (size_t)dstRate_ * next / 1000 * 2;
+            if (stay && next > slowFloor_.ms) {
+                slowFloor_.ms = next; startTarget_ = target_;
+                LOGI("audio: shorter queue: only %.1f ms left with %d ms, now at least %d ms for this play", ms(left), now, next);
+            } else if (next < now) LOGI("audio: shorter queue: down to %d ms (%.1f ms left with %d)", next, ms(left), now);
+            quietWindows_ = 0;
+        } else if (shrinkOn_) {
+            // N64_AUDIO_SHRINK: two quiet windows (10 s), then 5 ms back a window, never below where it started.
+            quietWindows_ = hostUnderruns ? 0 : quietWindows_ + 1;
+            if (quietWindows_ >= 2 && target_ > startTarget_) {
+                size_t down = std::min(step / 4 * 2, target_ - startTarget_); // 5 ms, whole stereo frames
+                target_ -= down;
+                LOGI("audio: target back down to %.0f ms after %d s without an underrun", ms((double)target_), quietWindows_ * 5);
+            }
         }
     }
     if (stTempoN_ && keepPitch_) LOGI("audio: keep pitch, tempo %.1f%% mean, CPU %.1f ms", stTempoSum_ * 100 / stTempoN_, stCpuMs_);
@@ -920,6 +1002,10 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
             if (self->histN_ < self->hist_.size()) ++self->histN_;
         }
         self->r_.store((r + 1) % self->cap_, std::memory_order_release);
+    }
+    if (self->slowPath_ && self->fed_.load(std::memory_order_relaxed)) {
+        const int left = (int)((self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_);
+        if (left < self->slowLeft_.load(std::memory_order_relaxed)) self->slowLeft_.store(left, std::memory_order_relaxed);
     }
     const float g = self->gain_.load(std::memory_order_relaxed);
     if (self->mono_.load(std::memory_order_relaxed)) {

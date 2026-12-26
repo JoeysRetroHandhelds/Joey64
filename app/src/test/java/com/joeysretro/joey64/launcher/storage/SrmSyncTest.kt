@@ -712,6 +712,23 @@ class SrmSyncTest {
         }
     }
 
+    /** Save RAM deleted outside Joey64 goes back at the next start, not only once the game saves; never on a listing that failed. */
+    @Test fun saveRamDeletedFromTheFolderGoesBack() {
+        for (listing in listOf("works", "fails")) {
+            val real = DirSpace(tmp.newFolder("srm picked $listing")); val work = tmp.newFolder("srm work $listing"); val st = MapStamps()
+            val local = File(work, "Mario.srm").apply { writeText("progress") }
+            File(real.root, "saves").mkdirs(); File(real.root, "saves/Other.srm").writeText("other")
+            assertTrue(SrmSync.pushFile(real, work, "Mario.srm", st))
+            val remote = File(real.root, "saves/Mario.srm")
+            assertTrue(remote.delete())
+            val space = if (listing == "works") real else object : FileSpace by real { override fun knownAbsent(path: List<String>) = false }
+            SrmSync.pullFile(space, work, "Mario.srm", st)
+            assertEquals(listing, listing == "works", remote.exists())
+            if (listing == "works") assertEquals("progress", remote.readText())
+            assertEquals("progress", local.readText())
+        }
+    }
+
     @Test fun knownAbsentNeedsAListingWithSomethingInIt() {
         val space = DirSpace(tmp.newFolder("picked"))
         assertFalse(space.knownAbsent(listOf("saves", "a.srm")))       // no folder to list
