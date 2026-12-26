@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 7d40abd94be7f60b7389b0a0f9c67876ac4fd28b 2026-12-25 20:15:07 -0600 new_dynarec: no early compiles while blocks are compiled at once after a full invalidation (N
+commit: f35e5dc950946c5cb7afec8305ad48aae80c7a63 2026-12-25 21:15:31 -0600 Async guard, small pictures: a block goes out only when the kept picture has every byte of it
 uncommitted: none
-built: 2026-12-25 20:16
-md5: 7e0d56cdd98d5e97a4b07f6e62b35298
+built: 2026-12-25 21:17
+md5: 9f435d8f6390e007696ca1b149ce5a04

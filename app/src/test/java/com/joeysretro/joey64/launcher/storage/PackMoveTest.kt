@@ -252,4 +252,20 @@ class PackMoveTest {
     @Test fun publishedPackDamagedWithDistinctLists() = interruptedPack(false,false)
     @Test fun publishedPackDamagedWithEqualLists() = interruptedPack(true,false)
     @Test fun changedPackDuringCopy() = interruptedPack(false,true)
+
+    @Test fun aListSetAsideInTheNewPlaceComesBackFirst() {
+        val a=space("app")
+        val b=space("picked")
+        a.seed(name,"one.png",1)
+        b.seed(second,"two.htc",2)
+        // A replace of the list there was cut off between its two renames.
+        assertTrue(b.entry(meta).renameTo(b.entry(meta+FileCopy.OLD_SUFFIX)))
+        val result=DataMover.move(a,b,kinds)
+        assertTrue("${result.failed} ${result.conflicts}", result.failed.isEmpty() && result.conflicts.isEmpty())
+        val list=JSONObject(b.entry(meta).readText())
+        assertEquals("one.png",list.getJSONObject(name).getString("shown"))
+        assertEquals("two.htc",list.getJSONObject(second).getString("shown"))
+        assertFalse(b.entry(meta+FileCopy.OLD_SUFFIX).exists())
+        assertFalse(a.entry(name).exists())
+    }
 }

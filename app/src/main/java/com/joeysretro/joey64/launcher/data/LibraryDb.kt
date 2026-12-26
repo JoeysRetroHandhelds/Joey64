@@ -1006,6 +1006,18 @@ class LibraryDb private constructor(context: Context) :
             buildList { while (c.moveToNext()) add(GameFile(c.getString(0), c.getString(1), c.getString(2))) }
         }
 
+    /** The CRC-32 of each ROM file's game, by the file's URI (which ROM a .bps patch is for). */
+    fun crcOfFiles(): Map<String, String> =
+        readableDatabase.rawQuery("SELECT f.uri, g.crc32 FROM files f JOIN games g ON g.id = f.game_id", null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), c.getString(1)) }
+        }
+
+    /** The file [uri] of a game, named as the library names it (a patch may have a name of its own there, RomPatches.nameFor). */
+    fun fileRow(uri: String): GameFile? =
+        readableDatabase.rawQuery("SELECT uri, tree_uri, name FROM files WHERE uri = ? AND game_id IS NOT NULL", arrayOf(uri)).use { c ->
+            if (c.moveToFirst()) GameFile(c.getString(0), c.getString(1), c.getString(2)) else null
+        }
+
     /** Files in the ROM folders read and found not to be N64 ROMs (kept so they aren't read again), by name. */
     data class FileRow(val name: String, val uri: String, val size: Long, val modified: Long = 0)
 

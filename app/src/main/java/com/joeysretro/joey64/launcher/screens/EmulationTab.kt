@@ -223,6 +223,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         row(EmuKey.Thermal, stringResource(R.string.emulation_row_thermal), if (game) same else EmuChoices.label(words, EmuKey.Thermal, e[EmuKey.Thermal]))
         SectionLabel(stringResource(R.string.emulation_section_advanced))
         row(EmuKey.RunAhead, stringResource(R.string.emulation_row_run_ahead))
+        row(EmuKey.RunAheadMethod, stringResource(R.string.emulation_row_run_ahead_method))
         row(EmuKey.FrameSkip, stringResource(R.string.emulation_row_frame_skip))
         if (hardcore) row(EmuKey.Overclock, stringResource(R.string.emulation_row_overclock), stringResource(R.string.emulation_normal_in_hardcore))
         else row(EmuKey.Overclock, stringResource(R.string.emulation_row_overclock))
@@ -300,6 +301,7 @@ private fun title(words: Words, k: EmuKey) = words.get(when (k) {
     EmuKey.ExpansionPak -> R.string.emulation_row_expansion_pak
     EmuKey.Thermal -> R.string.emulation_row_thermal
     EmuKey.RunAhead -> R.string.emulation_row_run_ahead
+    EmuKey.RunAheadMethod -> R.string.emulation_row_run_ahead_method
     EmuKey.FrameSkip -> R.string.emulation_row_frame_skip
     EmuKey.ViRefresh -> R.string.emulation_row_vi_refresh
     EmuKey.SaveType -> R.string.emulation_row_save_type
@@ -321,6 +323,7 @@ private fun describeBody(words: Words, k: EmuKey): String = words.get(when (k) {
     EmuKey.ExpansionPak -> R.string.emulation_expansion_pak_help
     EmuKey.Thermal -> R.string.emulation_thermal_help
     EmuKey.RunAhead -> R.string.emulation_run_ahead_help
+    EmuKey.RunAheadMethod -> R.string.emulation_run_ahead_method_help
     EmuKey.FrameSkip -> R.string.emulation_frame_skip_help
     EmuKey.ViRefresh -> R.string.emulation_vi_refresh_help
     EmuKey.SaveType -> R.string.emulation_save_type_help

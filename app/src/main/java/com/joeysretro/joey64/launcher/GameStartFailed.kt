@@ -28,6 +28,7 @@ object GameStartFailed {
     /** Why a game didn't start, for its Details' What happened line. */
     enum class Why(@androidx.annotation.StringRes val text: Int) {
         Unreadable(com.joeysretro.joey64.R.string.problem_why_unreadable),
+        NoRoom(com.joeysretro.joey64.R.string.problem_why_no_room),
         Refused(com.joeysretro.joey64.R.string.problem_why_refused),
         Stopped(com.joeysretro.joey64.R.string.problem_why_stopped),
         Playing(com.joeysretro.joey64.R.string.problem_why_playing),

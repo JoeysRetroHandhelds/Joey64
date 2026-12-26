@@ -1,0 +1,9 @@
+The ROM word patches Joey64's core puts in its copy of a few games (joey64-core, mupen64plus-core/src/main/rom.c: Pro Mahjong
+Kiwame 64) come from gopher64 (github.com/gopher64/gopher64, src/device/cart/patches.rs).
+
+gopher64
+
+Copyright the gopher64 contributors
+
+gopher64 is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License version 3 as published by the Free Software Foundation. The licence text follows.

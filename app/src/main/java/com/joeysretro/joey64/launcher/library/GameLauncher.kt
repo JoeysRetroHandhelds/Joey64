@@ -36,12 +36,16 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
                    /** What such an archive held, now that it is unpacked: true when it is another game ([LibraryScanner.checkedAs]). */
                    private val checkedAs: (String, RomInfo?) -> Boolean = { _, _ -> false }) {
 
+    /** The last [intentFor] gave null because there was no room for the unpacked or patched game. */
+    @Volatile var full = false; private set
+
     /**
      * The intent that starts [picked], or null when none of its files could be opened. Runs off the
      * main thread (unpacking reads the whole zip); the screen starts it from its activity. [read]: how far it is, for the
      * loading screen; given up there, this throws [GameRead.Cancelled].
      */
     fun intentFor(picked: LibraryGame, loadState: String? = null, read: GameRead? = null): Intent? {
+        full = false
         val files = readableFiles(picked)
         for (f in files) {
             // A file taken for this game that turns out to be another ROM plays as itself ([EXTRA_MD5] says which)
@@ -49,12 +53,14 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
             val uri = try {
                 val k = kindOf(f)
                 when {
+                    com.joeysretro.joey64.patch.RomPatch.kindOf(f.name) != null -> patched(game, f, read)
                     k == ArchiveReader.Kind.PLAIN -> { if (check(f.uri, read)) game = db.gameOfFile(f.uri) ?: picked; f.uri.toUri() }
                     unchecked(f.uri) -> firstUnpack(picked, f, k, read)?.let { (g, uri) -> game = g; uri }
                     else -> unpacked(game, f, k, read)
                 }
             } catch (e: IOException) {
                 read?.check()
+                if (com.joeysretro.joey64.patch.RomPatches.noRoom(e)) full = true
                 JLog.w(TAG, "can't open ${f.name}" + "\n" + Log.getStackTraceString(e)); null
             } catch (e: SecurityException) {
                 JLog.w(TAG, "can't open ${f.name}" + "\n" + Log.getStackTraceString(e)); null
@@ -97,7 +103,8 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
         for (cart in db.gamesWithCode(code)) {
             for (f in readableFiles(cart)) {
                 val uri = try {
-                    kindOf(f).let { k -> if (k != ArchiveReader.Kind.PLAIN) unpacked(cart, f, k) else f.uri.toUri() }
+                    if (com.joeysretro.joey64.patch.RomPatch.kindOf(f.name) != null) patched(cart, f, null)
+                    else kindOf(f).let { k -> if (k != ArchiveReader.Kind.PLAIN) unpacked(cart, f, k) else f.uri.toUri() }
                 } catch (e: Exception) { JLog.w(TAG, "can't open ${f.name}: $e"); null } ?: continue
                 JLog.i(TAG, "64DD: ${disk.title} plays with ${cart.title}")
                 return uri
@@ -136,6 +143,26 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
         val game = db.gameOfFile(f.uri) ?: return picked to uri
         val to = File(File(root, game.md5).apply { mkdirs() }, file.name)
         return game to if (file.renameTo(to)) uriOf(to) else uri
+    }
+
+    /**
+     * The ROM the patch [f] makes, in `cache/launch/<md5>/` under the patch's name, as an unpacked archive's. Null when it
+     * can't be made, or isn't the game the library has (its ROM was replaced by another): the next scan looks again.
+     */
+    private fun patched(game: LibraryGame, f: GameFile, read: GameRead?): Uri? {
+        val root = File(context.cacheDir, LAUNCH_DIR)
+        val dir = File(root, game.md5).apply { mkdirs() }
+        val target = File(dir, ScanPlanner.titleOf(f.name) + ".z64")
+        if (target.isFile) { dir.setLastModified(System.currentTimeMillis()); return uriOf(target) }
+        val part = File(dir, target.name + PART)
+        try {
+            if (!com.joeysretro.joey64.patch.RomPatches(context).make(f.uri, f.name, part, read)) return null
+            val md5 = part.inputStream().buffered(256 * 1024).use { RomReader.read(it) }?.md5
+            if (md5 != game.md5) { JLog.w(TAG, "${f.name}: makes another ROM now, MD5 $md5"); return null }
+            if (!part.renameTo(target)) throw IOException("can't write ${target.name}")
+        } finally { part.delete(); dir.delete() }   // the folder only goes when it is empty
+        trim(root)
+        return uriOf(target)
     }
 
     /** The ROM inside [f] (a zip or 7z), unpacked to `cache/launch/<md5>/` under the archive's name: reused only for the same ROM under the same name. */

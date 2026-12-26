@@ -1839,7 +1839,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** "<game> won't start" (problem screens 1-2) for a start whose file couldn't be read. */
     private suspend fun netStartFailed(game: LibraryGame) {
         val f = withContext(Dispatchers.IO) {
-            startFailedOf(game, GameStartFailed.Failed(GameStartFailed.Need.Rom, Intent(), GameStartFailed.Why.Unreadable))
+            startFailedOf(game, GameStartFailed.Failed(GameStartFailed.Need.Rom, Intent(), if (launcher.full) GameStartFailed.Why.NoRoom else GameStartFailed.Why.Unreadable))
         }
         _startFailed.value = f
     }

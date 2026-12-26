@@ -124,4 +124,28 @@ class AutoInstallTest {
                 assertEquals(n-1,next.openRead(path(a))!!.use { it.read() })
         }
     }
+
+    /** Cut off in one data folder, then another is picked: the save goes in there instead of waiting for good. */
+    @Test fun aJournalOfAnotherDataFolderDoesNotHoldTheSaveBack() {
+        for (cut in 1..7) {
+            val old=create()
+            val stage=tmp.newFolder()
+            val broken=object:FileSpace by old {
+                var calls=0
+                override fun rename(path:List<String>,newName:String):Boolean { if (++calls==cut) throw PowerCut(); return old.rename(path,newName) }
+            }
+            try { AutoInstall(broken,"fixture",stage,"one").install(3,incoming); fail("not interrupted") } catch (_:PowerCut) {}
+            for (fresh in listOf(DirSpace(tmp.newFolder()),create())) {
+                val copy=tmp.newFolder().also { stage.copyRecursively(it,overwrite=true) }
+                val next=AutoInstall(fresh,"fixture",copy,"two")
+                assertEquals("cut $cut",false,next.recover(3,incoming))
+                fresh.openWrite(path(name(1)+".new")).use { it.write(incoming) }
+                assertTrue(next.install(3,incoming))
+                assertArrayEquals(incoming,fresh.openRead(path(name(1)))!!.use { it.readBytes() })
+            }
+            // Back in the first folder it is undone there as before.
+            assertEquals(false,AutoInstall(old,"fixture",stage,"one").recover(3,incoming))
+            intact(old)
+        }
+    }
 }
