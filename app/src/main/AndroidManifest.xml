@@ -144,5 +144,16 @@
             android:name=".video.PipelineWarmup2Service"
             android:process=":warm2"
             android:exported="false" />
+        <!-- Empty: starting one gets the warm-up's process past an Android that refuses the service (PipelineWarmup.knock). -->
+        <provider
+            android:name=".video.WarmDoor"
+            android:authorities="${applicationId}.warm"
+            android:process=":warm"
+            android:exported="false" />
+        <provider
+            android:name=".video.Warm2Door"
+            android:authorities="${applicationId}.warm2"
+            android:process=":warm2"
+            android:exported="false" />
     </application>
 </manifest>

@@ -194,8 +194,9 @@ object PipelineWarmup {
     /**
      * A warm-up a game start kicked that never got a process: some devices' Android refuses the service without an error
      * (MediaTek, Pocket Block 2026-12-22: "bringUpServiceLocked, suppress to start service!"), and nothing then writes a
-     * done line, so every later start would wait again. The key it was refused for is kept; [PipelineWarmupService]
-     * removes it whenever it does run.
+     * done line, so every later start would wait the whole [KICK_REFUSED_MS] again. The key it was refused for is kept:
+     * the next starts ask again, [knock] included, but give it [KICK_AGAIN_MS] only. [PipelineWarmupService] removes it
+     * whenever it does run.
      */
     fun refusedFile(ctx: Context, second: Boolean = false) = File(dir(ctx, second), "refused.txt")
     fun noteRefused(ctx: Context, second: Boolean = false) { writeWhole(refusedFile(ctx, second), (if (second) secondKey(ctx) else key(ctx)) + "\n") }
@@ -213,16 +214,36 @@ object PipelineWarmup {
     const val KICK_RETRY_MS = 500L
     const val KICK_RETRIES = 3
     const val KICK_REFUSED_MS = 2_500L
+    /** After a refused start: one [knock], at [KICK_RETRY_MS], and as long again for its process to show. */
+    const val KICK_AGAIN_MS = 1_000L
+
+    /**
+     * The service asked for again behind a content provider of the same process ([WarmDoor]). MediaTek's Android
+     * (DuraSpeed) refuses the services of an app on its list, which a force stop or its own clean-up puts there, and takes
+     * an app off the list when it lets another part of it start; a provider it lets start. Off the main thread: the
+     * provider waits for its process. Held as unstable, so the warm-up's end never takes this process with it. [waiting]:
+     * the start still waits for the warm-up; one that has gone on to load the game gets none beside it.
+     */
+    fun knock(ctx: Context, second: Boolean, waiting: () -> Boolean) {
+        val app = ctx.applicationContext
+        Thread({
+            val door = try { app.contentResolver.acquireUnstableContentProviderClient("${app.packageName}.warm${if (second) "2" else ""}") }
+            catch (e: Exception) { JLog.w(TAG, "pipeline warm-up: its provider didn't start: $e"); null }
+            if (waiting()) { if (second) kickSecond(app) else kick(app) }
+            door?.close()
+        }, "j64-warm-knock").start()
+    }
 
     /**
      * A game start's step [ms] after it kicked a warm-up that shows no progress yet: with no process it is kicked again
-     * every [KICK_RETRY_MS] ([retries] so far, [KICK_RETRIES] at most) and given up as refused at [KICK_REFUSED_MS]; with
-     * one it has until [lateMs].
+     * every [KICK_RETRY_MS] ([retries] so far, [KICK_RETRIES] at most) and given up as refused at [refusedMs]; with
+     * one it has until [lateMs]. Always once before giving up: a slow device's first look can come 2.5 s in.
      */
-    fun kickStep(ms: Long, processUp: Boolean, retries: Int, lateMs: Long): KickStep = when {
+    fun kickStep(ms: Long, processUp: Boolean, retries: Int, lateMs: Long, refusedMs: Long = KICK_REFUSED_MS): KickStep = when {
+        !processUp && retries == 0 && ms >= KICK_RETRY_MS -> KickStep.RETRY
         ms >= lateMs -> if (processUp) KickStep.LATE else KickStep.REFUSED
         processUp -> KickStep.WAIT
-        ms >= KICK_REFUSED_MS -> KickStep.REFUSED
+        ms >= refusedMs -> KickStep.REFUSED
         retries < KICK_RETRIES && ms >= KICK_RETRY_MS * (retries + 1) -> KickStep.RETRY
         else -> KickStep.WAIT
     }
@@ -685,6 +706,19 @@ open class PipelineWarmupService : Service() {
 
     private companion object { const val TAG = "Joey64Warm" }
 }
+
+/** Starts the warm-up's process and nothing else ([PipelineWarmup.knock]). */
+open class WarmDoor : android.content.ContentProvider() {
+    override fun onCreate() = true
+    override fun query(uri: android.net.Uri, projection: Array<String>?, selection: String?, selectionArgs: Array<String>?, sortOrder: String?): android.database.Cursor? = null
+    override fun getType(uri: android.net.Uri): String? = null
+    override fun insert(uri: android.net.Uri, values: android.content.ContentValues?): android.net.Uri? = null
+    override fun delete(uri: android.net.Uri, selection: String?, selectionArgs: Array<String>?) = 0
+    override fun update(uri: android.net.Uri, values: android.content.ContentValues?, selection: String?, selectionArgs: Array<String>?) = 0
+}
+
+/** [WarmDoor] for the second-driver warm-up's process. */
+class Warm2Door : WarmDoor()
 
 /** The second-driver warm-up ([PipelineWarmup.ruleGamesFile]) in its own process, :warm2. */
 class PipelineWarmup2Service : PipelineWarmupService() {

@@ -22,7 +22,28 @@ class PipelineWarmupKickTest {
         assertEquals(KickStep.RETRY, step(1_500, false, 2))
         assertEquals(KickStep.WAIT, step(2_000, false, 3))
         assertEquals(KickStep.REFUSED, step(2_500, false, 3))
-        assertEquals(KickStep.REFUSED, step(6_000, false, 0))
+        assertEquals(KickStep.REFUSED, step(6_000, false, 1))
+    }
+
+    /** A slow device's first look comes past the limits: still asked once more before it is given up. */
+    @Test fun aLateFirstLookStillAsksOnce() {
+        assertEquals(KickStep.RETRY, step(2_600, false, 0))
+        assertEquals(KickStep.RETRY, step(6_000, false, 0))
+        assertEquals(KickStep.RETRY, PipelineWarmup.kickStep(2_400, false, 0, 2_500, PipelineWarmup.KICK_AGAIN_MS))
+        assertEquals(KickStep.RETRY, PipelineWarmup.kickStep(2_500, false, 1, 2_900, 2_900))
+        assertEquals(KickStep.WAIT, PipelineWarmup.kickStep(2_500, true, 1, 2_900, 2_900))
+        assertEquals(KickStep.REFUSED, PipelineWarmup.kickStep(2_900, false, 1, 2_900, 2_900))
+    }
+
+    /** After a refused start the next one still asks, twice and for a second; one let through is waited for as ever. */
+    @Test fun aRefusedStartIsAskedAgainNextTime() {
+        fun again(ms: Long, up: Boolean, retries: Int = 1) = PipelineWarmup.kickStep(ms, up, retries, 5_000, PipelineWarmup.KICK_AGAIN_MS)
+        assertEquals(KickStep.RETRY, again(500, false, 0))
+        assertEquals(KickStep.WAIT, again(999, false))
+        assertEquals(KickStep.REFUSED, again(1_000, false))
+        assertEquals(KickStep.WAIT, again(1_000, true))
+        assertEquals(KickStep.WAIT, again(4_999, true))
+        assertEquals(KickStep.LATE, again(5_000, true))
     }
 
     /** The lists' download holds a waiting game start 1.5 s at most, and the library's own run for as long as it takes. */
