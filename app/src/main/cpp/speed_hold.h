@@ -36,7 +36,8 @@ public:
     bool frame(int64_t nowNs, double fps, unsigned waits) {
         const int64_t took = nowNs - start_;
         // The first sample, a gap of a load or a pause, another rate, a new core's counter: from here on.
-        if (!start_ || took < 0 || took > 2 * kQuarter || waits < before_ || fps != rate_) {
+        lost_ = !start_ || took < 0 || took > 2 * kQuarter || waits < before_ || fps != rate_;
+        if (lost_) {
             stop();
             start_ = nowNs; before_ = waits; rate_ = fps; frames_ = 0;
             return false;
@@ -48,6 +49,8 @@ public:
         start_ = nowNs; before_ = waits; frames_ = 0;
         return n_ >= 4;
     }
+    /** The last sample started over: a hold or a test from before it has nothing to go by any more and ends (Rule::stop). */
+    bool lost() const { return lost_; }
     /** The second behind shares nothing with the one given before it. */
     bool whole() const { return n_ % 4 == 0; }
     double speed() const {
@@ -68,6 +71,7 @@ private:
     int64_t start_ = 0;
     unsigned n_ = 0, frames_ = 0, before_ = 0;
     double rate_ = 0;
+    bool lost_ = false;
 };
 
 constexpr int kHoldS = 10, kHoldMaxS = 120, kAwayS = 30, kAwayMaxS = 240;

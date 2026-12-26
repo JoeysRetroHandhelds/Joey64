@@ -86,6 +86,21 @@ int main() {
         for (int i = 0; i < 601; ++i) { t += 16666667; if (w.frame(t, 60, n += 1) && w.whole()) ++wholes; }
         check(wholes == 9 || wholes == 10, "10 s hold 10 seconds that share nothing");
     }
+    { // Codex's case: 15 frames of 20 ms and one of 510 ms, over and over, after a hold has started
+        speedhold::Window w; speedhold::Rule r; int64_t t = 5000000000; unsigned n = 0; int heldS = 0;
+        auto frame = [&](int64_t ms) {
+            t += ms * 1000000;
+            if (w.frame(t, 60, ++n)) { if ((r.busy() ? w.whole() : w.still()) && r.second(t / 1000000, w.speed(), w.waits()) != Event::None) w.fresh(); }
+            else if (w.lost()) r.stop();
+        };
+        for (int i = 0; i < 80; ++i) frame(20);
+        const bool on = r.on(); const int64_t from = t;
+        for (int k = 0; k < 180; ++k) { for (int i = 0; i < 15; ++i) { frame(20); heldS += r.on(); } frame(510); }
+        check(on && !r.busy() && heldS <= 15 && t - from > 140000000000, "a game that stands still again and again: the hold ends at the first stop");
+        for (int i = 0; i < 1000 && !(r.busy() && !r.on()); ++i) frame(20);
+        const bool test = r.busy() && !r.on(); frame(510);
+        check(test && !r.busy(), "a stop in the test ends that too");
+    }
     std::printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

@@ -3684,17 +3684,28 @@ void runLoop() {
         if (speedSample) {
             if (!g_vk.hasWindow()) { speedDrop("no window"); clockBoost.enable(false); }
             else if (g_paused || g_statePending || g_surfaceChanged || pinOn || pinTesting || fgClock.held) speedDrop("a pause, a state, or the clock is held for something else"); // the pin may have started in this frame
-            else if (const int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-                     speedWindow.frame(ns, g_av.timing.fps, g_rdpWaits()) && (speedHold.busy() ? speedWindow.whole() : speedWindow.still())) {
+            else if (Thermal::status() >= 2) speedDrop("heat");
+            else {
                 using E = speedhold::Event;
-                const double fps = speedWindow.speed() * g_av.timing.fps;
-                const E e = speedHold.second(ns / 1000000, speedWindow.speed(), speedWindow.waits());
+                const int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                E e = E::None;
+                double fps = 0;
+                if (speedWindow.frame(ns, g_av.timing.fps, g_rdpWaits())) {
+                    if (speedHold.busy() ? speedWindow.whole() : speedWindow.still()) {
+                        fps = speedWindow.speed() * g_av.timing.fps;
+                        e = speedHold.second(ns / 1000000, speedWindow.speed(), speedWindow.waits());
+                    }
+                } else if (speedWindow.lost() && speedHold.stop()) { // half a second without a frame, or another rate
+                    speedApply();
+                    LOGI("speed hold off: the game stood still or changed its rate");
+                }
                 if (e != E::None) { speedWindow.fresh(); speedApply(); }
                 if (e == E::On || e == E::BackOn) LOGI("speed hold %s: %.1f of %.1f fps with %u GPU waits (for %d s)", e == E::On ? "on" : "back on", fps, g_av.timing.fps, speedWindow.waits(), speedHold.holdS());
                 else if (e == E::LetGo) LOGI("speed hold let go for a test: %.0f%% speed with it", speedHold.with() * 100);
                 else if (e == E::StaysOff) LOGI("speed hold stays off: %.1f of %.1f fps without it", fps, g_av.timing.fps);
                 else if (e == E::NoHelp) LOGI("speed hold stays off: %.0f%% speed with it, %.0f%% without (next try in %d s)", speedHold.with() * 100, speedHold.without() * 100, speedHold.awayS());
                 else if (e == E::Ended) LOGI("speed hold off: no GPU waits for 5 s");
+                if (speedHold.on()) clockBoost.speedHold(true); // it ends by itself when no frame comes
             }
         }
         if (laterMode == 2) {

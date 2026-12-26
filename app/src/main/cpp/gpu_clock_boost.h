@@ -46,7 +46,8 @@ public:
         if (!on) speedHold(false);
         on_.store(on, std::memory_order_relaxed);
     }
-    // The clock up until it is let go again, beside the holds above, by the same thread.
+    // The clock up beside the holds above, by the same thread, for kSpeedNs from now: asked for again every frame while it is
+    // wanted, so it ends by itself when no frame comes. false ends it at once.
     void speedHold(bool on);
     // For the stats: "" when nothing was raised since the last call.
     std::string take();
@@ -82,7 +83,8 @@ private:
     std::atomic<unsigned> nPresent_{0}, nFrame_{0}, nBehind_{0};
     std::atomic<int64_t> heldNs_{0};
     GpuBoostRule rule_; // the boost thread
-    std::atomic<bool> speedHeld_{false};
+    static constexpr int64_t kSpeedNs = 500000000;
+    std::atomic<int64_t> speedUntil_{0};
     int64_t look_ = 9000000; // nothing is raised this early in a frame, but for a late picture (N64_PIN_BOOST_LOOK_MS)
     double scale_ = 2.0; // how much longer the same wait takes at the clock it falls to (N64_PIN_BOOST_SCALE)
 };

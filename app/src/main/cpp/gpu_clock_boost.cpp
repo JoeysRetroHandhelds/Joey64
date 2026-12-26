@@ -49,7 +49,8 @@ void GpuClockBoost::stop() {
 }
 
 void GpuClockBoost::speedHold(bool on) {
-    if (speedHeld_.exchange(on, std::memory_order_relaxed) != on && on) cv_.notify_all();
+    const int64_t now = on ? mono() : 0;
+    if (speedUntil_.exchange(on ? now + kSpeedNs : 0, std::memory_order_relaxed) <= now && on) cv_.notify_all();
 }
 
 void GpuClockBoost::frameStart() {
@@ -156,7 +157,7 @@ void GpuClockBoost::loop() {
             }
         }
         // One command stream for both reasons. speedHold never sets held_ or keepUntil_: each ends by its own rule.
-        const bool speed = on && speedHeld_.load(std::memory_order_relaxed);
+        const bool speed = on && now < speedUntil_.load(std::memory_order_relaxed);
         if ((since || speed) && now - sent >= kResubmit) {
             sent = now;
             if (!submit() && ++failed == 1) LOGI("GPU clock boost: submit failed");
@@ -183,7 +184,7 @@ void GpuClockBoost::loop() {
         if (speed) next = std::min(next, sent + kResubmit);
         const int64_t wait = std::max<int64_t>(next - now, kMs / 2);
         lk.lock();
-        cv_.wait_for(lk, std::chrono::nanoseconds(wait), [&] { return quit_ || (!speed && on && speedHeld_.load(std::memory_order_relaxed)); });
+        cv_.wait_for(lk, std::chrono::nanoseconds(wait), [&] { return quit_ || (!speed && on && speedUntil_.load(std::memory_order_relaxed) > mono()); });
     }
     if (since) over(mono(), ", ended with the game");
 }
