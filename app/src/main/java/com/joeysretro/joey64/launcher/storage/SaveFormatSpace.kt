@@ -416,9 +416,10 @@ internal class SaveFormatSpace(
 
     /**
      * [save] as [base]'s files in RMG's format, all of them or none, over what [inTheWay] gave: a one-time copy into another
-     * program's folder, where nothing of Joey64's stays in between.
+     * program's folder, where nothing of Joey64's stays in between. [check] gets each file as it was read to be replaced, and
+     * throws an IOException when it may not be.
      */
-    fun putParts(base: String, save: ByteArray): Boolean = synchronized(LOCK) {
+    fun putParts(base: String, save: ByteArray, check: (Whole) -> Unit): Boolean = synchronized(LOCK) {
         try {
             val f = find(saves, base)
             // Another Joey64's folder, with a save half way: that one finishes it.
@@ -427,9 +428,9 @@ internal class SaveFormatSpace(
             val files = SaveParts.split(save, f.parts.keys + f.odd.keys).map { (p, b) ->
                 // The name read first, as the programs do; a file that isn't a save counts as well.
                 val there = f.odd[p] ?: f.parts[p]
-                Put(listOf(saves, there?.name ?: "$name.${p.ext}"), b, there?.let { WholeFiles.read(inner, listOf(saves, it.name), it) } ?: empty(saves, base, p))
+                Put(listOf(saves, there?.name ?: "$name.${p.ext}"), b, there?.let { WholeFiles.read(inner, listOf(saves, it.name), it).also(check) } ?: empty(saves, base, p))
             }
-            WholeFiles.put(inner, files.filter { it.was?.bytes?.contentEquals(it.bytes) != true })
+            WholeFiles.put(inner, files.filter { it.was?.bytes?.contentEquals(it.bytes) != true }, together = true)
         } catch (e: Exception) {
             JLog.w(TAG, "$base: can't be copied: $e"); false
         }
@@ -437,7 +438,7 @@ internal class SaveFormatSpace(
 
     /** Files of [base]'s names a copy cut off half way left under another. */
     fun restoreCopies(names: List<String>) = WholeFiles.restore(inner, listOf(saves)) { file ->
-        Part.entries.any { p -> file.endsWith(".${p.ext}") && ownerOf(saves, file.removeSuffix(".${p.ext}")) in names }
+        Part.entries.firstOrNull { file.endsWith(".${it.ext}") }?.let { p -> ownerOf(saves, file.removeSuffix(".${p.ext}")) }?.takeIf { it in names }
     }
 
     /** The names of [base]'s files in `saves/`. */

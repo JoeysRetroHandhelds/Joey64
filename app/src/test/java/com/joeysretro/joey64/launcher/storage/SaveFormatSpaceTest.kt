@@ -565,7 +565,7 @@ class SaveFormatSpaceTest {
     @Test fun aReplaceCutOffAtAnyStepGivesTheOldFilesOrTheNew() {
         val a = srm(1, Part.Eeprom, Part.Flash); val b = srm(2, Part.Eeprom, Part.Flash)
         fun files(d: DirSpace) = SaveParts.join(mapOf(Part.Flash to bytes(d, paperFla)!!, Part.Eeprom to bytes(d, paperEep)!!))
-        for (fault in listOf(Fault.Full, Fault.Killed)) for (at in 1..40) {
+        for (fault in listOf(Fault.Full, Fault.Killed, Fault.KilledMidWrite)) for (at in 1..40) {
             val out = dir(); val from = dir()
             out.put(paperFla, SaveParts.region(a, Part.Flash)); out.put(paperEep, eep(a)); from.put("saves/$paper.srm", b)
             val plan = SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, Faulty(out, at, fault), index())
@@ -579,7 +579,83 @@ class SaveFormatSpaceTest {
                 assertTrue(what, now.contentEquals(SaveParts.region(a, p)) || now.contentEquals(SaveParts.region(b, p)))
             }
             if (r?.names?.isNotEmpty() == true) assertArrayEquals(what, b, files(out))
+            // Never one file of each save, and nothing set aside.
+            assertTrue(what, files(out).let { it.contentEquals(a) || it.contentEquals(b) })
+            assertTrue(what, out.names("").none { ".joey64-old" in it })
+            if (fault == Fault.Killed) assertTrue(what, out.names("").none { ".joey64-group" in it })
         }
+    }
+
+    @Test fun aCutOffReplaceIsTakenBackAtAnyStepOfTakingItBack() {
+        val a = srm(1, Part.Eeprom, Part.Flash); val b = srm(2, Part.Eeprom, Part.Flash)
+        var mixed = 0
+        // [had]: the files there before; the other one is new with the copy.
+        for (had in listOf(listOf(Part.Flash, Part.Eeprom), listOf(Part.Flash), listOf(Part.Eeprom))) for (at in 1..20) for (again in 1..12) {
+            val out = dir(); val from = dir()
+            val names = mapOf(Part.Flash to paperFla, Part.Eeprom to paperEep)
+            for (p in had) out.put(names[p]!!, SaveParts.region(a, p))
+            from.put("saves/$paper.srm", b)
+            fun plan(to: FileSpace) = SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, to, index())
+            val killed = try { SaveFormatWork.copy(from, plan(Faulty(out, at, Fault.Killed)), replace = true); false } catch (_: Killed) { true }
+            if (!killed) break
+            if (names.values.any { bytes(out, it) == null } || names.any { (p, n) -> bytes(out, n)!!.contentEquals(SaveParts.region(b, p)) }) mixed++
+            try { plan(Faulty(out, again, Fault.Killed)) } catch (_: Killed) { }
+            plan(out)
+            val now = names.mapValues { bytes(out, it.value) }
+            val what = "$had, killed at $at, then at $again: ${out.names("")}"
+            val old = names.keys.all { p -> if (p in had) now[p].contentEquals(SaveParts.region(a, p)) else now[p] == null }
+            val new = names.keys.all { p -> now[p].contentEquals(SaveParts.region(b, p)) }
+            assertTrue(what, old || new)
+            assertTrue(what, out.names("").none { ".joey64-old" in it || ".joey64-group" in it })
+        }
+        assertTrue(mixed > 0)
+    }
+
+    @Test fun aCutOffReplaceAnotherProgramWroteOverSinceIsLeftAlone() {
+        val a = srm(1, Part.Eeprom, Part.Flash); val b = srm(2, Part.Eeprom, Part.Flash)
+        val theirs = eep(srm(3, Part.Eeprom))
+        var tried = 0
+        for (at in 1..20) {
+            val out = dir(); val from = dir()
+            out.put(paperFla, SaveParts.region(a, Part.Flash)); out.put(paperEep, eep(a)); from.put("saves/$paper.srm", b)
+            fun plan(to: FileSpace) = SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, to, index())
+            try { SaveFormatWork.copy(from, plan(Faulty(out, at, Fault.Killed)), replace = true); break } catch (_: Killed) { }
+            if (out.names("").none { ".joey64-old" in it }) continue
+            tried++
+            out.put(paperEep, theirs)
+            val before = out.names("").associateWith { bytes(out, it)!!.toList() }
+            val p = plan(out)
+            assertEquals("killed at $at", before, out.names("").associateWith { bytes(out, it)!!.toList() })
+            assertEquals(setOf(paper), p.there)
+            // The flash the player had is still somewhere, whole.
+            assertTrue(before.values.any { it == SaveParts.region(a, Part.Flash).toList() || it == SaveParts.region(b, Part.Flash).toList() })
+        }
+        assertTrue(tried > 0)
+    }
+
+    @Test fun aSaveOfTheSameSizeAndTimeAsTheOneAskedAboutStays() {
+        val at = 1_600_000_000_000
+        val out = dir()
+        out.put(paperFla, flash(2), at)
+        assertEquals(listOf(paper), copyTo(out, srm(4), replace = true) { out.put(paperFla, flash(3), at) }.failed)
+        assertArrayEquals(flash(3), bytes(out, paperFla))
+        assertEquals(listOf(paperFla), out.names(""))
+        // The same in RetroArch's format, and unchanged it is replaced.
+        for (changed in listOf(true, false)) {
+            val to = dir(); val from = dir()
+            from.put("saves/$paper.srm", srm(4)); to.put("$paper.srm", srm(2), at)
+            val plan = SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.RetroArch, to, index())
+            if (changed) to.put("$paper.srm", srm(3), at)
+            assertEquals(listOf(paper), SaveFormatWork.copy(from, plan, replace = true).let { if (changed) it.failed else it.names })
+            assertArrayEquals(srm(if (changed) 3 else 4), bytes(to, "$paper.srm"))
+        }
+        // One that couldn't be read when the player was asked is never replaced.
+        val shut = dir()
+        shut.put(paperFla, flash(2))
+        var open = false
+        val card = object : FileSpace by shut { override fun openRead(path: List<String>) = if (open || path.last() != paperFla) shut.openRead(path) else null }
+        assertEquals(listOf(paper), copyTo(card, srm(4), replace = true) { open = true }.failed)
+        assertArrayEquals(flash(2), bytes(shut, paperFla))
     }
 
     @Test fun aFileOfUnknownSizeReadShortStaysAsItIs() {

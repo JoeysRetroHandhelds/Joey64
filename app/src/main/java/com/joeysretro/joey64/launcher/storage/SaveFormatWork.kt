@@ -81,8 +81,11 @@ internal object SaveFormatWork {
         .filter { e -> read(from, e.name)?.let { !SaveParts.isBlank(it) } == true }
         .map { it.name.removeSuffix(SRM) }
 
+    /** A file as it was when the player was asked: what the folder listed, and the [WholeFiles.print] of what was in it (null: it couldn't be read). */
+    class Seen(val entry: SpaceEntry, val print: String?)
+
     /** [seen]: the files [folder] has already where these saves go. [folder]: the picked folder, written as `saves/`. */
-    class CopyPlan(val names: List<String>, val seen: Map<String, List<SpaceEntry>>, val left: List<Left>, val folder: FileSpace) {
+    class CopyPlan(val names: List<String>, val seen: Map<String, List<Seen>>, val left: List<Left>, val folder: FileSpace) {
         val there: Set<String> get() = seen.keys
     }
     data class Copied(val names: List<String>, val kept: List<String>, val failed: List<String>)
@@ -92,7 +95,7 @@ internal object SaveFormatWork {
         val out = PickedFolder(to, hideSrm = format == SaveFormat.Rmg)
         if (format == SaveFormat.RetroArch) {
             val mine = names.toSet()
-            WholeFiles.restore(out, SAVES) { it.endsWith(SRM) && it.removeSuffix(SRM) in mine }
+            WholeFiles.restore(out, SAVES) { file -> file.takeIf { it.endsWith(SRM) && it.removeSuffix(SRM) in mine } }
             return CopyPlan(names, seen(out, names), emptyList(), out)
         }
         val left = ArrayList<Left>()
@@ -111,7 +114,10 @@ internal object SaveFormatWork {
 
     private fun inTheWay(folder: FileSpace, name: String): List<SpaceEntry> =
         (folder as? SaveFormatSpace)?.inTheWay(name) ?: listOfNotNull(folder.entry(SAVES + (name + SRM)))
-    private fun seen(folder: FileSpace, names: List<String>) = names.associateWith { inTheWay(folder, it) }.filterValues { it.isNotEmpty() }
+    private fun seen(folder: FileSpace, names: List<String>) = names.associateWith { name ->
+        val at = (folder as? SaveFormatSpace)?.inner ?: folder
+        inTheWay(folder, name).map { Seen(it, WholeFiles.printOf(at, SAVES + it.name)) }
+    }.filterValues { it.isNotEmpty() }
 
     fun copy(from: FileSpace, plan: CopyPlan, replace: Boolean): Copied {
         val done = ArrayList<String>(); val kept = ArrayList<String>(); val failed = ArrayList<String>()
@@ -128,11 +134,15 @@ internal object SaveFormatWork {
         val folder = plan.folder
         folder.invalidateListing(SAVES)
         val asked = plan.seen[name].orEmpty()
-        if (!asked.containsAll(inTheWay(folder, name))) { JLog.w(TAG, "$name: the folder has another save for it now"); return false }
-        if (folder is SaveFormatSpace) return folder.putParts(name, save)
+        if (!asked.map { it.entry }.containsAll(inTheWay(folder, name))) { JLog.w(TAG, "$name: the folder has another save for it now"); return false }
+        // Another save can have the size and time of the one asked about: only the bytes read then may be replaced.
+        fun same(w: WholeFiles.Whole) {
+            if (asked.none { it.entry.name == w.path.last() && it.print == WholeFiles.print(w.bytes) }) throw java.io.IOException("${w.path.last()} isn't the file that was asked about")
+        }
+        if (folder is SaveFormatSpace) return folder.putParts(name, save, ::same)
         return try {
             val path = SAVES + (name + SRM)
-            WholeFiles.put(folder, listOf(WholeFiles.Put(path, save, folder.entry(path)?.let { WholeFiles.read(folder, path, it) })))
+            WholeFiles.put(folder, listOf(WholeFiles.Put(path, save, folder.entry(path)?.let { WholeFiles.read(folder, path, it).also(::same) })))
         } catch (e: Exception) { JLog.w(TAG, "$name: can't be copied: $e"); false }
     }
 

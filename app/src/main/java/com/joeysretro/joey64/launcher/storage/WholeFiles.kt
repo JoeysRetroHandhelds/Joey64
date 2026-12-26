@@ -1,7 +1,10 @@
 package com.joeysretro.joey64.launcher.storage
 
 import com.joeysretro.joey64.JLog
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
+import java.security.MessageDigest
 
 /**
  * Small files (saves) read, replaced and removed so that no other copy of them is ever lost: a file is only read whole or not
@@ -47,6 +50,12 @@ internal object WholeFiles {
         }
     }
 
+    fun print(b: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    /** The print of the file at [path], or null when it can't be read. */
+    fun printOf(space: FileSpace, path: List<String>): String? =
+        try { print(bytes(space, path, MAX)) } catch (_: Exception) { null }
+
     private fun holds(space: FileSpace, path: List<String>, b: ByteArray) = SaveCheck.arrived(space, path, SaveCheck.Sum.of(b))
 
     /** Whether [w]'s file is still the one that was read: size, time and every byte. */
@@ -83,12 +92,14 @@ internal object WholeFiles {
     /**
      * All of [files], or none: each is written beside its place and read back first, then the files they replace are renamed
      * aside, and those go only once every new one has been read back under its own name. On any failure the files that were
-     * there are put back and only what this call wrote is removed.
+     * there are put back and only what this call wrote is removed. [together]: the files are one save, so a list of them is
+     * written beside them first, and [restore] finishes or takes back all of them after a cut-off.
      */
-    fun put(space: FileSpace, files: List<Put>): Boolean {
+    fun put(space: FileSpace, files: List<Put>, together: Boolean = false): Boolean {
         val parts = ArrayList<List<String>>()
         val aside = ArrayList<Pair<List<String>, Whole>>()
         val placed = ArrayList<Put>()
+        var list: List<String>? = null
         fun must(ok: Boolean, why: () -> String) { if (!ok) throw IOException(why()) }
         try {
             for (f in files) {
@@ -98,9 +109,20 @@ internal object WholeFiles {
                 must(holds(space, part, f.bytes)) { "${part.last()} doesn't read back" }
             }
             for (f in files) must(if (f.was == null) absent(space, f.path) else still(space, f.was)) { "${f.path.last()} isn't as it was" }
-            for (f in files) {
+            val olds = files.map { f -> f.was?.let { free(space, f.path, FileCopy.OLD_SUFFIX) } }
+            if (together && files.size > 1) {
+                val at = free(space, files[0].path, GROUP_SUFFIX)
+                val b = JSONArray(files.mapIndexed { i, f ->
+                    JSONObject().put("name", f.path.last()).put("part", parts[i].last()).put("new", print(f.bytes))
+                        .apply { if (f.was != null) put("old", olds[i]!!.last()).put("was", print(f.was.bytes)) }
+                }).toString().toByteArray()
+                list = at
+                space.openWrite(at).use { it.write(b) }
+                must(holds(space, at, b)) { "${at.last()} doesn't read back" }
+            }
+            for ((i, f) in files.withIndex()) {
                 val was = f.was ?: continue
-                val old = free(space, f.path, FileCopy.OLD_SUFFIX)
+                val old = olds[i]!!
                 must(space.rename(f.path, old.last())) { "can't set ${f.path.last()} aside" }
                 aside += old to was
             }
@@ -114,10 +136,16 @@ internal object WholeFiles {
             for ((old, was) in aside) must(holds(space, old, was.bytes)) { "${was.path.last()} changed while it was replaced" }
         } catch (e: Exception) {
             JLog.w(TAG, "not written: $e")
-            runCatching { back(space, parts, aside, placed) }.onFailure { JLog.e(TAG, "can't put everything back: $it") }
+            runCatching {
+                back(space, parts, aside, placed)
+                list?.let { if (aside.all { (old, _) -> absent(space, old) } && !absent(space, it)) space.delete(it) }
+            }.onFailure { JLog.e(TAG, "can't put everything back: $it") }
             return false
         }
-        for ((old, _) in aside) if (!space.delete(old)) JLog.w(TAG, "${old.last()} stays")
+        var gone = true
+        for ((old, _) in aside) if (!space.delete(old)) { gone = false; JLog.w(TAG, "${old.last()} stays") }
+        // Last: with it, what is left of the old files is known for what it is.
+        list?.let { if (gone) space.delete(it) }
         return true
     }
 
@@ -132,13 +160,60 @@ internal object WholeFiles {
         for (p in parts) if (!absent(space, p)) space.delete(p)
     }
 
-    /** Puts back what a cut-off [put] left renamed aside in [dir]: only where no file has the name again. [mine]: the names looked after. */
-    fun restore(space: FileSpace, dir: List<String>, mine: (String) -> Boolean) {
+    /**
+     * Puts back what a cut-off [put] left renamed aside in [dir]: only where no file has the name again. [owner]: the save a
+     * file name belongs to, null for one not looked after. Files put there together are all finished or all taken back; when
+     * that can't be told (another program has written one since, a file can't be read), none of that save is touched.
+     */
+    fun restore(space: FileSpace, dir: List<String>, owner: (String) -> Any?) {
+        val leave = HashSet<Any>()
+        for (e in space.list(dir)) {
+            val whose = GROUP.matchEntire(e.name)?.groupValues?.get(1)?.let(owner) ?: continue
+            if (e.isDir) continue
+            val done = try { settleGroup(space, dir, dir + e.name) } catch (x: Exception) { JLog.w(TAG, "${e.name}: $x"); false }
+            if (!done) { leave += whose; JLog.w(TAG, "${e.name}: a cut-off copy that can't be finished or taken back stays") }
+        }
         for (e in space.list(dir)) {
             val name = ASIDE.matchEntire(e.name)?.groupValues?.get(1) ?: continue
-            if (!e.isDir && mine(name) && absent(space, dir + name)) space.rename(dir + e.name, name)
+            val whose = owner(name) ?: continue
+            if (!e.isDir && whose !in leave && absent(space, dir + name)) space.rename(dir + e.name, name)
         }
     }
+
+    private class Member(val path: List<String>, val part: List<String>, val new: String, val old: List<String>?, val was: String?)
+
+    /** Finishes or takes back the files of the list [at]. False, with nothing changed or the list still there, when neither can be done. */
+    private fun settleGroup(space: FileSpace, dir: List<String>, at: List<String>): Boolean {
+        val rows = JSONArray(String(bytes(space, at, MAX)))
+        fun JSONObject.file(key: String) = getString(key).also { if ('/' in it || it.isEmpty()) throw IOException("not a file name") }.let { dir + it }
+        val files = (0 until rows.length()).map { rows.getJSONObject(it) }.map { o ->
+            Member(o.file("name"), o.file("part"), o.getString("new"), if (o.has("old")) o.file("old") else null, if (o.has("old")) o.getString("was") else null)
+        }
+        space.invalidateListing(dir)
+        fun has(path: List<String>, print: String?) = print != null && printOf(space, path) == print
+        val placed = files.map { has(it.path, it.new) }
+        if (placed.all { it }) {
+            for (f in files) if (f.old != null && has(f.old, f.was) && !space.delete(f.old)) return false
+            return space.delete(at)
+        }
+        // Every old file is there, aside or under its name, and no name holds anything else.
+        for ((i, f) in files.withIndex()) {
+            val free = absent(space, f.path)
+            val ok = if (f.old == null) placed[i] || free else has(f.path, f.was) || (placed[i] || free) && has(f.old, f.was)
+            if (!ok) return false
+        }
+        for ((i, f) in files.withIndex()) {
+            if (has(f.path, f.was)) continue
+            if (placed[i] && !space.delete(f.path)) return false
+            if (f.old != null && !(space.rename(f.old, f.path.last()) && has(f.path, f.was))) return false
+        }
+        for (f in files) if (has(f.part, f.new)) space.delete(f.part)
+        return space.delete(at)
+    }
+
+    /** The list of files that are one save, while they are put in place. */
+    private const val GROUP_SUFFIX = ".joey64-group"
+    private val GROUP = Regex("(.+)" + Regex.escape(GROUP_SUFFIX) + """(-\d+)?""")
 
     private val ASIDE = Regex("(.+)" + Regex.escape(FileCopy.OLD_SUFFIX) + """(-\d+)?""")
 }
