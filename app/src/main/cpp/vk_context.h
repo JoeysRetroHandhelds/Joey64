@@ -141,8 +141,11 @@ public:
     // All the time in present()'s submit + vkQueuePresentKHR, in ns. The core presents from inside retro_run
     // (video_refresh), so the stats line moves this out of "emulation" into "present" (the RG 55G1 waits 10-13 ms here).
     uint64_t presentNs() const { return presentNs_.load(std::memory_order_relaxed); }
-    // Dev N64_FRAMES_IN_FLIGHT (beginFrame's cap): the value in force (0 = off) and, since the last call, how many frame
-    // starts it held and for how long. Emulation thread only.
+    // At most this many frames in flight in this game (0 = no cap) where N64_FRAMES_IN_FLIGHT is unset. Set before the
+    // emulation thread starts.
+    void setGameFlightCap(int n) { gameFlightCap_ = n; }
+    // N64_FRAMES_IN_FLIGHT or the game's own (beginFrame's cap): the value in force (0 = off) and, since the last call,
+    // how many frame starts it held and for how long. Emulation thread only.
     int takeFlightCap(uint32_t& blocks, double& ms) {
         blocks = capBlocks_; ms = capNs_ / 1e6; capBlocks_ = 0; capNs_ = 0;
         return capN_;
@@ -211,7 +214,8 @@ private:
     VkFence frameFences_[kSyncFrames] = {};
     uint32_t sync_ = 0;
     int prevPresentSync_ = -1; // the sync index present() last submitted (N64_PRESENT_PREWAIT)
-    int capN_ = 0;             // N64_FRAMES_IN_FLIGHT in force (1-3), 0 = off
+    int gameFlightCap_ = 0;    // setGameFlightCap
+    int capN_ = 0;             // the cap in force (1-3), 0 = off
     uint32_t capBlocks_ = 0;   // frame starts the cap held since takeFlightCap
     uint64_t capNs_ = 0;       // and the time they waited
     // Per swapchain image: render-done semaphore (waited on by present).
