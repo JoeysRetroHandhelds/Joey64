@@ -119,8 +119,8 @@ public:
                 slow_ = s.speed < kBehind ? slow_ + 1 : 0;
                 if (slow_ >= recheck_) { on_ = false; s.changed = true; slow_ = 0; recheck_ = kRecheck; window(f); return s; }
                 easy_ = s.speed >= kFull && s.serial <= kFits ? easy_ + 1 : 0;
-                fullSum_ = s.speed >= kBehind ? fullSum_ + s.speed : 0; // a little under full speed too: nothing else looks at it again
-                full_ = s.speed >= kBehind ? full_ + 1 : 0;
+                fullSum_ = full_ ? fullSum_ + s.speed : s.speed; // of the seconds full_ counts, whatever set that to 0
+                full_ = s.speed >= kBehind ? full_ + 1 : 0;      // a little under full speed too: nothing else looks at it again
                 if (easy_ >= need_ || full_ >= tryNeed_) {
                     on_ = false; s.changed = true; endedAt_ = second_;
                     tryFrom_ = f.now; tryLate_ = 0;

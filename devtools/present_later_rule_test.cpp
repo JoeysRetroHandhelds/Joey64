@@ -72,6 +72,18 @@ int main() {
       check(!p.r.on() && p.offs == 1 && p.tries == 0, "97.4% with it and without: tried without after 20 s, stays off"); }
     { Play p; for (int i = 0; i < 24000; ++i) p.at(p.r.on() ? 17.0 : 18.2, 6, 11);
       check(p.r.on() && p.tries == p.offs && p.tries >= 2 && p.tries <= 4, "98% with it, 92% without: kept, tried without now and then"); }
+    { Play p; // a try that failed, then 98% with it and without: the next try's pace is of its own seconds only
+      while (!p.tries && p.t < 50000) p.at(p.r.on() ? 17.0 : 18.2, 6, 11);
+      check(p.tries == 1 && p.r.on(), "98% with it, 92% without: the first try fails");
+      const double e = p.t + 100000; while (p.t < e) p.at(17.0, 6, 11);
+      check(p.tries == 1 && !p.r.on(), "then 98% either way: the next try holds"); }
+    { Play p; // the same after a stop
+      while (p.t < 6000) p.at(18.2, 6, 11);
+      while (p.t < 16000) p.at(17.0, 6, 11);
+      check(p.r.on() && p.r.stop(), "10 s at 98% with it, then a stop");
+      while (!p.r.on() && p.t < 50000) p.at(18.2, 6, 11);
+      const double e = p.t + 100000; while (p.t < e) p.at(17.0, 6, 11);
+      check(p.tries == 0 && !p.r.on(), "on again, 98% either way: its first try holds"); }
     { Play p; p.run(8, 7, 14); while (p.r.on()) p.one(4, 6); for (int i = 0; i < 20; ++i) p.one(4, 6);
       p.at(55, 55, 0); p.run(65, 4, 6);
       check(!p.r.on() && p.tries == 0 && p.r.secondsNeeded() == presentlater::kEasy, "a 55 ms frame of the CPU's just after it ended: no reason to go on again"); }
