@@ -17,7 +17,7 @@ package com.joeysretro.joey64
  * Measurements: the host's work a frame (acquire, emulation, present: not the speed cap's or audio's waits), taken
  * only over stretches of normal play ([measure]).
  */
-class GpuSpeed(private val store: GpuTrial.Store, private val install: String, private val systemGpu: String, private val levels: Int, res: Int = 1) {
+class GpuSpeed(private val store: GpuTrial.Store, private val install: String, private val systemGpu: String, private val levels: Int, private val asked: Int = 1) {
     private val key = "speed|$install|$systemGpu"
     private val mPrefix = "spdm|$install|$systemGpu|"
     /** When the try last [begin]s (ms, [clock]), and the level whose last low-memory end wasn't counted. */
@@ -27,19 +27,27 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
     private val pidKey = "spdpid|$install|$systemGpu"
     var clock: () -> Long = { System.currentTimeMillis() }
     var pid: () -> Int = { 0 }
-    /** Measures are kept per resolution ([res], 1 = native): a game at 2x and at 4x isn't one game (review 2026-11-15). */
-    private var mSuffix = suffix(res)
-    private fun suffix(res: Int) = if (res > 1) "@$res" else ""
+    /** Measures are kept per resolution ([drawn], 1 = native): a game at 2x and at 4x isn't one game (review 2026-11-15). */
+    private var drawn = asked
+    private val mSuffix get() = if (drawn > 1) "@$drawn" else ""
 
-    /** The start's resolution is [res] (ResStep.packed) after all: the driver in use can't draw the one asked for. Its play is kept, and judged, under that one. */
-    fun drawnAt(res: Int) { mSuffix = suffix(res) }
+    /** The start's resolution is [res] (ResStep.packed) after all: the driver in use can't draw the one [asked] for. Its play is kept, and judged, under that one. */
+    fun drawnAt(res: Int) { drawn = res }
+
+    /** The start's first picture was drawn at [step]: [drawnAt] and [meter] go by it, also when the one expected didn't fit the GPU's memory. */
+    fun startedAt(step: com.joeysretro.joey64.video.ResStep, meter: Meter) {
+        drawnAt(step.packed)
+        meter.startedAt(step.option)
+    }
 
     /**
      * A try of [level] on [md5] ([ANY]: any game, from the reports' list); [begun] from the game's load until the session
      * ends cleanly ([ended]), so a start that finds it still set knows the last one died, before or after a picture
      * (review 2026-11-15: one that died after drawing was run again at every start); [drew] once a picture showed.
+     * [asked] and [drawn]: the resolution asked for and the one the good level drew when the try was planned (0 from the list).
      */
-    data class Try(val md5: String, val level: Int, val fromList: Boolean, val begun: Boolean = false, val drew: Boolean = false)
+    data class Try(val md5: String, val level: Int, val fromList: Boolean, val begun: Boolean = false, val drew: Boolean = false,
+                   val asked: Int = 0, val drawn: Int = 0)
 
     /** One game on one level: the frames' work (ms), how many, the play (ms) and the emulated frames in it. */
     data class Measure(val workMs: Double, val frames: Long, val playMs: Long, val runFrames: Long) {
@@ -52,7 +60,7 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
      * The play's stretches, from running totals sampled every second. Only play at [start], the resolution the game
      * started at, counts: the measures are kept under that one, and it can change during the play (the Upscale hotkeys).
      */
-    class Meter(private val start: String?) {
+    class Meter(private var start: String?) {
         private var last: Measure? = null
         private var sum = Measure(0.0, 0, 0, 0)
 
@@ -68,32 +76,41 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
         /** The stretch under way ends here, uncounted since the last sample (a resolution changed, the game left the screen). */
         fun cut() { last = null }
 
+        /** The start is drawn at [option], not at the one expected: what counts from here. */
+        fun startedAt(option: String) { if (option != start) { start = option; last = null; sum = Measure(0.0, 0, 0, 0) } }
+
         /** What was counted since the last take. */
         fun take(): Measure = sum.also { sum = Measure(0.0, 0, 0, 0) }
     }
 
-    /** [note]: a level whose try failed since the last start, for [Start.Gone]. */
-    private data class State(val now: Try?, val tried: Map<Int, String>, val note: Int? = null)
+    /**
+     * [note]: a level whose try failed since the last start, for [Start.Gone]. [uneven]: the levels that can't be compared with
+     * a good one at a resolution asked for ([pair]), as the two draw it at different ones.
+     */
+    private data class State(val now: Try?, val tried: Map<Int, String>, val note: Int? = null, val uneven: Set<String> = emptySet())
+    private fun pair(level: Int, good: Int) = "$level-$good@$asked"
 
     private fun read(): State {
-        var now: Try? = null; val tried = LinkedHashMap<Int, String>(); var note: Int? = null
+        var now: Try? = null; val tried = LinkedHashMap<Int, String>(); var note: Int? = null; var uneven = emptySet<String>()
         for (part in store.get(key).orEmpty().split(';')) {
             val name = part.substringBefore('='); val v = part.substringAfter('=', "")
             when (name) {
-                "try" -> v.split(':').takeIf { it.size == 5 }?.let { p ->
-                    p[1].toIntOrNull()?.let { now = Try(p[0], it, p[2] == "1", p[3] == "1", p[4] == "1") } }
+                "try" -> v.split(':').takeIf { it.size == 7 }?.let { p ->
+                    p[1].toIntOrNull()?.let { now = Try(p[0], it, p[2] == "1", p[3] == "1", p[4] == "1", p[5].toIntOrNull() ?: 0, p[6].toIntOrNull() ?: 0) } }
                 "tried" -> for (e in v.split(',')) e.split(':').takeIf { it.size == 2 }?.let { p -> p[0].toIntOrNull()?.let { tried[it] = p[1] } }
                 "note" -> note = v.toIntOrNull()
+                "uneven" -> uneven = v.split(',').filter { it.isNotEmpty() }.toSet()
             }
         }
-        return State(now, tried, note)
+        return State(now, tried, note, uneven)
     }
 
     private fun write(s: State) {
         val parts = mutableListOf<String>()
-        s.now?.let { parts += "try=${it.md5}:${it.level}:${b(it.fromList)}:${b(it.begun)}:${b(it.drew)}" }
+        s.now?.let { parts += "try=${it.md5}:${it.level}:${b(it.fromList)}:${b(it.begun)}:${b(it.drew)}:${it.asked}:${it.drawn}" }
         if (s.tried.isNotEmpty()) parts += "tried=" + s.tried.entries.joinToString(",") { "${it.key}:${it.value}" }
         s.note?.let { parts += "note=$it" }
+        if (s.uneven.isNotEmpty()) parts += "uneven=" + s.uneven.joinToString(",")
         store.put(key, parts.joinToString(";").ifEmpty { null })
     }
 
@@ -134,7 +151,7 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
             }
             else if (t.begun) {
                 store.put(memKey, null)
-                write(State(null, s.tried + (t.level to FAILED), null))
+                write(s.copy(now = null, tried = s.tried + (t.level to FAILED), note = null))
                 return Start.Gone(t.level, GpuTrial.STOPPED)
             }
         }
@@ -167,7 +184,7 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
     /** The try's [level] can't work here; the next start is back on the good level. [note]: say so at that start (no card was shown). */
     fun failed(level: Int, note: Boolean) {
         val s = read()
-        write(State(if (s.now?.level == level) null else s.now, s.tried + (level to FAILED), if (note) level else s.note))
+        write(s.copy(now = if (s.now?.level == level) null else s.now, tried = s.tried + (level to FAILED), note = if (note) level else s.note))
     }
 
     private fun measures(md5: String): Map<Int, Measure> = parse(store.get(mPrefix + md5 + mSuffix))
@@ -194,8 +211,8 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
         data class Next(val level: Int) : Verdict
         /** [level] was faster than [from]: it's the good level now (the caller moves the trial). */
         data class Kept(val level: Int, val from: Int, val fromList: Boolean) : Verdict
-        /** [level] wasn't faster: the next start is back on [to]. */
-        data class Back(val level: Int, val to: Int) : Verdict
+        /** [level] wasn't faster, or couldn't be [compared] with [to] at one resolution: the next start is back on [to]. */
+        data class Back(val level: Int, val to: Int, val compared: Boolean = true) : Verdict
     }
 
     /**
@@ -210,16 +227,23 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
             val mt = m[level] ?: return Verdict.None
             if (mt.playMs < PLAY_MS) return Verdict.None
             val mc = m[good]?.takeIf { it.playMs >= COMPARE_MS && it.frames > 0 }
+            // The two drivers draw what was asked for at different resolutions (one has less memory): nothing is said about the
+            // level but for that resolution. Resolution changed since the good one was measured: nothing at all.
+            val uneven = t.asked == asked && t.drawn != drawn
+            if (!t.fromList && (uneven || mc == null)) {
+                write(s.copy(now = null, uneven = if (t.asked == asked) s.uneven + pair(level, good) else s.uneven))
+                return Verdict.Back(level, good, compared = false)
+            }
             val keep = when {
                 mc == null -> t.fromList     // the reports' pick with nothing here to compare it to: it worked, keep it
                 t.fromList -> mt.mean <= mc.mean / FASTER
                 else -> mt.mean <= mc.mean * FASTER || (mc.speed(fps) < SLOW && mt.speed(fps) >= mc.speed(fps) + 0.03)
             }
             return if (keep) {
-                write(State(null, s.tried + (level to FASTER_KEPT) + (good to SLOWER), null))
+                write(s.copy(now = null, tried = s.tried + (level to FASTER_KEPT) + (good to SLOWER), note = null))
                 Verdict.Kept(level, good, t.fromList)
             } else {
-                write(State(null, s.tried + (level to SLOWER), s.note))
+                write(s.copy(now = null, tried = s.tried + (level to SLOWER)))
                 Verdict.Back(level, good)
             }
         }
@@ -228,8 +252,8 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
             if (mc.playMs < PLAY_MS) return Verdict.None
             val budget = if (fps > 0) 1000.0 / fps else 16.7
             if (mc.speed(fps) >= SLOW && mc.mean <= budget * BUSY) return Verdict.None
-            val next = (0 until levels).firstOrNull { it != good && it !in s.tried && it !in skip } ?: return Verdict.None
-            write(s.copy(now = Try(md5, next, false)))
+            val next = (0 until levels).firstOrNull { it != good && it !in s.tried && it !in skip && pair(it, good) !in s.uneven } ?: return Verdict.None
+            write(s.copy(now = Try(md5, next, false, asked = asked, drawn = drawn)))
             return Verdict.Next(next)
         }
         return Verdict.None

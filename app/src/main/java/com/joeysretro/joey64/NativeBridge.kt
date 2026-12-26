@@ -214,6 +214,12 @@ object NativeBridge {
      */
     external fun resolutionSettled(): Int
 
+    /**
+     * The resolution the game's first picture was drawn at (as [resolutionSettled]): lower than the start's when that didn't fit
+     * the memory. 0 before it, and for the whole play when the resolution was changed (a hotkey, fast-forward) before it.
+     */
+    external fun resolutionAtStart(): Int
+
     /** Before loadGame: GameShark code ("ADDRESS VALUE" pairs, any separator), applied at load. */
     external fun addCheat(code: String)
 

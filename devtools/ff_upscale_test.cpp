@@ -112,6 +112,17 @@ int main() {
         s.take(); s.tell(false, at("3x4"));
         check(s.settled() == 0x43, "the numbers may go round");
     }
+    {
+        // The resolution a start was drawn at
+        StartScale s;
+        s.picture(0x44); check(s.get() == 0, "no game loaded");
+        s.reset(); s.picture(0); check(s.get() == 0, "no picture yet");
+        s.picture(0x44); check(s.get() == 0x44, "8x asked for, the first picture is a 4x one");
+        s.changed(); s.picture(0x22); check(s.get() == 0x44, "a resolution chosen later is not the start's");
+        s.reset(); check(s.get() == 0, "the next game's starts over");
+        s.changed(); s.picture(0x22); s.picture(0x44); check(s.get() == 0, "one chosen before the first picture: not known");
+        s.reset(); s.picture(0x21); check(s.get() == 0x21, "a half step");
+    }
     std::printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

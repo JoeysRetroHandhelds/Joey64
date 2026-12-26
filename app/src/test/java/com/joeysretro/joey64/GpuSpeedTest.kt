@@ -106,6 +106,70 @@ class GpuSpeedTest {
         assertEquals(GpuSpeed.Verdict.Next(1), sp.judge("g", 0, 0, fps, emptySet()))
     }
 
+    /** 8x passes the driver's check but doesn't fit the memory: the core draws the start at 4x. The meter and the measures follow, so a try ends. */
+    @Test fun aStartThatFellBackIsJudged() {
+        val st = MapStore(); val four = ResStep.of("4")!!
+        /** Three and a bit minutes at [ms] a frame, sampled every second as the game screen does. */
+        fun start(level: Int, ms: Double): GpuSpeed.Verdict {
+            val sp = GpuSpeed(st, "1", "gpu", 3, 8); val meter = GpuSpeed.Meter("8x")
+            val run = sp.start("g", 0, null)
+            if (level > 0) assertEquals(level, (run as GpuSpeed.Start.Run).t.level)
+            sp.drawnAt(8); sp.startedAt(four, meter)
+            for (s in 0..190) meter.sample(GpuSpeed.Measure(s * 60 * ms, s * 60L, s * 1000L, s * 60L), true, "4x")
+            sp.measure("g", level, meter.take())
+            return sp.judge("g", level, 0, fps, emptySet())
+        }
+        assertEquals(GpuSpeed.Verdict.Next(1), start(0, 17.0))
+        assertEquals(GpuSpeed.Verdict.Kept(1, 0, false), start(1, 10.0))
+        assertNull(GpuSpeed(st, "1", "gpu", 3, 8).measure("g", 0))
+        assertEquals(17.0, GpuSpeed(st, "1", "gpu", 3, 4).measure("g", 0)!!.mean, 0.01)
+    }
+
+    /** The first picture as expected: nothing already counted is lost. A hotkey's resolution isn't the start's. */
+    @Test fun anOrdinaryStartKeepsItsMeter() {
+        val sp = GpuSpeed(MapStore(), "1", "gpu", 3, 2); val m = GpuSpeed.Meter("2x")
+        fun at(sec: Int) = GpuSpeed.Measure(sec * 480.0, sec * 60L, sec * 1000L, sec * 60L)
+        m.sample(at(0), true, "2x"); m.sample(at(1), true, "2x")
+        sp.startedAt(ResStep.of("2")!!, m)
+        m.sample(at(2), true, "2x"); m.sample(at(3), true, "4x"); m.sample(at(4), true, "4x")
+        assertEquals(120L, m.take().frames)
+    }
+
+    /** Asked for 8x, the good driver draws 8x and the other one 4x: no verdict on the other, but for 8x. */
+    @Test fun unevenResolutionsAreNotCompared() {
+        for ((goodAt, tryAt) in listOf(8 to 4, 4 to 8)) for (baseline in listOf(false, true)) {
+            val st = MapStore()
+            fun sp(asked: Int, drawn: Int) = GpuSpeed(st, "1", "gpu", 3, asked).apply { drawnAt(drawn) }
+            if (baseline) sp(tryAt, tryAt).measure("g", 0, play(12.0, 100))
+            sp(8, goodAt).apply { measure("g", 0, play(17.0, 190)); assertEquals(GpuSpeed.Verdict.Next(1), judge("g", 0, 0, fps, emptySet())) }
+            sp(8, tryAt).apply {
+                assertTrue(start("g", 0, null) is GpuSpeed.Start.Run); begin(); drew()
+                measure("g", 1, play(9.0, 190))
+                assertEquals(GpuSpeed.Verdict.Back(1, 0, compared = false), judge("g", 1, 0, fps, emptySet()))
+                assertEquals(emptyMap<Int, String>(), tried()); assertNull(current())
+            }
+            // 8x again: not the same try over and over, the next level gets its turn
+            sp(8, goodAt).apply { assertEquals(GpuSpeed.Verdict.Next(2), judge("g", 0, 0, fps, emptySet())); start("g", 0, null); failed(2, false)
+                assertEquals(GpuSpeed.Verdict.None, judge("g", 0, 0, fps, emptySet())) }
+            // Asked for 4x both draw 4x: level 1 is compared there after all
+            sp(4, 4).apply { measure("g", 0, play(17.0, 400, 0.9)); assertEquals(GpuSpeed.Verdict.Next(1), judge("g", 0, 0, fps, emptySet()))
+                measure("g", 1, play(9.0, 190)); assertEquals(GpuSpeed.Verdict.Kept(1, 0, false), judge("g", 1, 0, fps, emptySet())) }
+        }
+    }
+
+    /** Resolution changed between the slow play and the try: back, and compared once the good driver has played at the new one. */
+    @Test fun aTryAtAnotherResolutionWaitsForItsBaseline() {
+        val st = MapStore()
+        GpuSpeed(st, "1", "gpu", 2, 2).apply { measure("g", 0, play(17.0, 190)); assertEquals(GpuSpeed.Verdict.Next(1), judge("g", 0, 0, fps, emptySet())) }
+        val four = GpuSpeed(st, "1", "gpu", 2, 4)
+        assertTrue(four.start("g", 0, null) is GpuSpeed.Start.Run)
+        four.measure("g", 1, play(9.0, 190))
+        assertEquals(GpuSpeed.Verdict.Back(1, 0, compared = false), four.judge("g", 1, 0, fps, emptySet()))
+        four.measure("g", 0, play(20.0, 190))
+        assertEquals(GpuSpeed.Verdict.Next(1), four.judge("g", 0, 0, fps, emptySet()))
+        assertEquals(GpuSpeed.Verdict.Kept(1, 0, false), four.judge("g", 1, 0, fps, emptySet()))
+    }
+
     @Test fun slowGameTriesNextKeepsFaster() {
         val st = MapStore()
         val sp = GpuSpeed(st, "1", "gpu", 6)

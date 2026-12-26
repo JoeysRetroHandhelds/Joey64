@@ -136,3 +136,21 @@ private:
     std::atomic<uint32_t> asked_{0}, told_{0};
     uint32_t taken_ = 0;
 };
+
+// The resolution a game's first picture was drawn at: the start's own, a lower one than the option's when that didn't fit the
+// GPU's memory. Not known when a resolution was chosen, or a fast-forward stepped down, before that picture: the picture's
+// could be either's then.
+class StartScale {
+public:
+    // Before the emulation thread runs.
+    void reset() { open_ = true; scale_.store(0, std::memory_order_relaxed); }
+    // Emulation thread.
+    void changed() { open_ = false; }
+    void picture(uint32_t scale) { if (open_ && scale) { open_ = false; scale_.store(scale, std::memory_order_relaxed); } }
+    // UI thread: across | down << 4, or 0.
+    int get() const { return int(scale_.load(std::memory_order_relaxed)); }
+
+private:
+    std::atomic<uint32_t> scale_{0};
+    bool open_ = false;
+};

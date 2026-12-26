@@ -964,8 +964,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.video.InterpGpu.remember(this, video[com.joeysretro.joey64.video.VideoKey.Driver], probed, groupLimit)
         // which bundled driver it is (a dev or user driver: null), for the upscale cap
         bundledDriverInUse = if (custom != null && dev == null && userDriver == null) stepDriver else null
-        // A step this driver can't draw plays at a lower one (capUpscaling): the speed check goes by that one.
-        speed?.drawnAt(GpuRules.effectiveUpscale(startStep(), gpuFamily, customDriverInUse, bundledDriverInUse, storageRangeMb).packed)
+        // A step this driver can't draw plays at a lower one (capUpscaling): the speed check goes by that one, until the first
+        // picture says what it was drawn at (speedSample).
+        speed?.drawnAt(cappedStep(startStep()).packed)
         statsDriver = if (userDriver != null && custom != null) "Your driver ${userDriver.name} ${userDriver.version}".trim().take(96)
             else statsDriverName(lib?.takeIf { custom != null }, dev != null, gpu?.driver.orEmpty())
         statsDriverShown = com.joeysretro.joey64.launcher.text.ContextWords(this).let { w ->
@@ -1167,6 +1168,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Made once the start's resolution is known (onCreate). */
     private var speedMeter = GpuSpeed.Meter(null)
     private var speedFlushAt = 0L
+    /** The resolution this start's first picture was drawn at is known, and the speed check goes by it. */
+    private var speedStartKnown = false
     private val speedSample = object : Runnable {
         override fun run() {
             if (speed == null || isFinishing || quitting) return
@@ -1174,6 +1177,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val now = android.os.SystemClock.elapsedRealtime()
             val run = NativeBridge.framesRun()
             val ok = sessionCounting && !slowMotion && !rewindHeld && !net.inRoom && (speedTry == null || speedDrew)
+            if (!speedStartKnown && playUpscale != null) com.joeysretro.joey64.video.ResStep.drawn(NativeBridge.resolutionAtStart())?.let {
+                speedStartKnown = true
+                speed?.startedAt(it, speedMeter)
+                JLog.i(TAG, "GPU speed: this start is drawn at ${it.label}")
+            }
             speedMeter.sample(GpuSpeed.Measure(speedBuf[0], speedBuf[1].toLong(), now, run.toLong()), ok,
                 if (playUpscale == null) null else com.joeysretro.joey64.video.ResStep.drawn(NativeBridge.resolutionSettled())?.option)
             if (now - speedFlushAt >= SPEED_FLUSH_MS) speedFlush(true)
@@ -1200,8 +1208,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             is GpuSpeed.Verdict.Back -> {
                 speedTry = null
-                JLog.i(TAG, "GPU speed: ${chainName(v.level)} wasn't faster than ${chainName(v.to)}, back to it")
-                if (popups) overlay?.show(InGamePopup("gpuspeed", InGamePopup.Kind.GpuBack, getString(R.string.ingame_gpu_not_faster, chainName(v.level)),
+                JLog.i(TAG, "GPU speed: ${chainName(v.level)} ${if (v.compared) "wasn't faster than" else "can't be compared at this resolution with"} ${chainName(v.to)}, back to it")
+                if (popups && v.compared) overlay?.show(InGamePopup("gpuspeed", InGamePopup.Kind.GpuBack, getString(R.string.ingame_gpu_not_faster, chainName(v.level)),
                     getString(R.string.ingame_gpu_back_to, chainName(v.to)), getString(R.string.ingame_gpu_next_start)))
             }
             GpuSpeed.Verdict.None -> {}
@@ -2445,16 +2453,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun capUpscaling(key: String, value: String): String {
         if (key != UPSCALE_KEY) return value
         val f = com.joeysretro.joey64.video.ResStep.of(value) ?: return value
-        // Dev: --ez nocap true lifts the caps, to try other drivers
-        if (devFlag("nocap")) return value
-        val top = GpuRules.effectiveUpscale(f, gpuFamily, customDriverInUse, bundledDriverInUse, storageRangeMb)
+        val top = cappedStep(f)
         if (f == top) return value
         JLog.w(TAG, "parallel-RDP upscaling ${f.label} capped at ${top.label} on $gpuName (storage buffer range $storageRangeMb MB)")
         return top.option
     }
 
+    /** The step [s] runs at here. Dev: --ez nocap true lifts the caps, to try other drivers. */
+    private fun cappedStep(s: com.joeysretro.joey64.video.ResStep) =
+        if (devFlag("nocap")) s else GpuRules.effectiveUpscale(s, gpuFamily, customDriverInUse, bundledDriverInUse, storageRangeMb)
+
     /** The steps this GPU runs as they are, for the Upscale hotkeys. */
-    private fun upscaleSteps() = com.joeysretro.joey64.video.ResStep.ALL.filter { devFlag("nocap") || GpuRules.effectiveUpscale(it, gpuFamily, customDriverInUse, bundledDriverInUse, storageRangeMb) == it }
+    private fun upscaleSteps() = com.joeysretro.joey64.video.ResStep.ALL.filter { cappedStep(it) == it }
 
     /** A core option's step as it is shown: "1x2" is 1.5x. */
     private fun upscaleLabel(option: String) = com.joeysretro.joey64.video.ResStep.of(option)?.label ?: option

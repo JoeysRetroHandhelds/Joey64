@@ -548,9 +548,11 @@ static std::atomic<int> g_superSteps{0};
 static void noteUpscale(UpscaleStep s) { Display::notePicture(s.across, s.down, g_superSteps); }
 // The scale goes with each picture, not with the setting: while a new resolution waits for its shaders the pictures are still
 // the old one's, and Integer scaling's Fill and Smart cut and sized them for the new one already.
+static StartScale g_startScale; // the first picture's (resolutionAtStart)
 static void noteImage() {
     static uint32_t said = 0;
     const uint32_t scale = g_rdpPictureScale();
+    g_startScale.picture(scale);
     if (scale != said) { said = scale; LOGI("picture: drawn at %ux%u", scale & 15u, scale >> 4); }
     noteUpscale({(int)(scale & 15u), (int)(scale >> 4)});
 }
@@ -587,6 +589,7 @@ static void applyLiveOptions() {
         g_settledScale.take();
     }
     for (auto& [k, v] : next) {
+        if (k == kUpscaleKey) g_startScale.changed();
         // During a fast-forward that stepped down: the new value is the one it restores. The same for the VI filters its
         // Sharp look holds off (settings audit 2026-12-10): set now they'd be lost when the look comes back.
         if (g_ffUpscale.live(k, v)) {
@@ -605,6 +608,7 @@ static bool ffStepDown(bool drop = false) {
     static const bool keep = getenv("N64_FF_KEEP_UPSCALE") && atoi(getenv("N64_FF_KEEP_UPSCALE"));
     const UpscaleStep shown = drawnStep();
     if ((keep && !drop) || !g_vulkan || !g_ffUpscale.stepDown(shown, drop)) return false;
+    g_startScale.changed();
     ffUpscaleChanged();
     if (!drop) LOGI("fast-forward: can't hold the speed at %s, stepping down to %s", upscaleName(shown).c_str(), g_optionOverrides[kUpscaleKey].c_str());
     return true;
@@ -4387,6 +4391,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     rg353pRead = rg353pInvalid = false;
     resetSessionStats();
     freeze::reset();
+    g_startScale.reset();
     g_loadStart = std::chrono::steady_clock::now();
     vruGameLoading();   // Hey You, Pikachu!'s speech model, off this thread
     g_coreShutDown = false;
@@ -4701,6 +4706,8 @@ JNIEXPORT jlong JNICALL JNI(coreCompiling)(JNIEnv*, jobject) {
 // The resolution the game is drawn at (across | down << 4), or 0 while one chosen in play isn't drawn yet: its shaders are being
 // built, or a fast-forward is below it.
 JNIEXPORT jint JNICALL JNI(resolutionSettled)(JNIEnv*, jobject) { return g_settledScale.settled(); }
+// The one its first picture was drawn at, or 0: none yet, or it was changed before one.
+JNIEXPORT jint JNICALL JNI(resolutionAtStart)(JNIEnv*, jobject) { return g_startScale.get(); }
 
 // The core's Preparing graphics wait: done (bits 0-15), total (16-31), state (32-39: 0 none, 1 waiting, 2 compiling); -1 on an older core.
 JNIEXPORT jlong JNICALL JNI(corePrepare)(JNIEnv*, jobject) {
