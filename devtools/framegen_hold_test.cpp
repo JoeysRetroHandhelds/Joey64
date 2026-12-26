@@ -97,6 +97,15 @@ int main() {
     { FramegenFill f; f.only120 = f.two = true; int64_t t = 1; unsigned r = 0, g = 0; pace(f, t, r, g, 1200, 22); assert(f.off && f.behind);
       for (int i = 0; i < 60000; i++) { t += 16700000; r++; if (!f.refresh(2, r, g)) f.paced(t, 60); } assert(f.off && f.behinds == 1); }
     { FramegenFill f; f.only120 = f.two = true; f.to60(FramegenFill::Waits); assert(f.off && f.behind && !f.down); }
+    // The 60 fps setting and no second picture a refresh (the screen went to 60 Hz): nothing made, nothing judged, and it goes on where it was.
+    { FramegenFill f; f.only120 = f.two = true; unsigned r = 0, g = 0; play(f, r, g, 250, 2, [](int) { return Q{1, 1}; }); assert(!f.idle(true, r, g));
+      for (int i = 0; i < 72000; i++) { r++; assert(f.idle(false, r, g)); }                                       // 20 minutes
+      assert(!f.off && !f.bad && !f.tries && !f.slots && !f.late);
+      for (int i = 0; i < 3000; i++) { r++; g++; assert(!f.idle(true, r, g)); f.refresh(2, r, g); } assert(!f.off && !f.bad && f.good); }
+    // off already (the game fell behind): the wait stands still too, and it stays off when the screen is back
+    { FramegenFill f; f.only120 = f.two = true; unsigned r = 0, g = 0; f.tooHeavy(); const unsigned w = f.wait; for (int i = 0; i < 40000; i++) assert(f.idle(false, ++r, g)); assert(f.off && f.wait == w); }
+    // any other game has its 60: never idle
+    { FramegenFill f; f.two = true; assert(!f.idle(false, 5, 5) && !f.idle(true, 5, 5) && !f.lastReal); }
     // 120 not filled in the flat screens before a game (Tony Hawk's Pro Skater 2): down to 60, and 120 again within 12 s of the first level.
     auto live = [&](FramegenFill& f, unsigned& r, unsigned& g, int pics, auto game) { for (int i = 0; i < pics; i++) { f.two = !f.down; const bool two = f.two; play(f, r, g, 1, two ? 2 : 1, [&](int) { return game(two); }); } };
     { FramegenFill f; unsigned r = 0, g = 0; live(f, r, g, 900, [](bool) { return Q{2, 0}; }); assert(f.down == FramegenFill::Unfilled && f.off);

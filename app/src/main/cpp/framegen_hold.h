@@ -139,6 +139,13 @@ struct FramegenFill {
         clear();
         return true;
     }
+    // Every frame. pair: the screen can take two pictures a refresh of the game now (120 Hz, on its grid, normal speed). A game that draws 60 by itself
+    // has nothing to fill without that: true, nothing is to be made or judged until it can again.
+    bool idle(bool pair, unsigned real, unsigned generated) {
+        if (!only120 || pair) return false;
+        skip(real, generated);
+        return true;
+    }
     // Paused, fast-forward, slow motion: what was seen so far does not count.
     void skip(unsigned real, unsigned generated) { up = slots = spare = made = frames = late = gaps = 0; last = 0; lastReal = real; lastMade = generated; }
     void clear() { slots = spare = made = bad = seen = frames = late = gaps = 0; slow = 0; last = 0; }
