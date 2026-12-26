@@ -804,8 +804,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val autoOnly = dev == null && devString("driver") == null && videoDriver == null && devString("renderer") == null &&
             video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "parallel"
         trialGpuName = system?.name ?: "none"
+        trialKey = GpuRules.trialKey(trialGpuName, systemFamily, upscale)
         trialTested = GpuRules.tested(systemFamily)
-        fun trialNow() = GpuTrial(trialStore(), install, trialGpuName, chain.value.size, earlyMd5()).apply {
+        fun trialNow() = GpuTrial(trialStore(), install, trialKey, chain.value.size, earlyMd5()).apply {
             // After an update, start on the driver Auto ran before (review 2026-11-15)
             // (not when that was only Auto's first pick then: a new best first replaces it, GpuRules.carryOver; never on
             // a GPU we test, where our pick is the one to run)
@@ -830,7 +831,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Not on the GPUs we test ourselves: Auto runs our pick there (GpuRules.tested, 2026-11-15 night)
         if (trialPick != null && trialPick.good && level < chain.value.size && md5Now != null && !GpuRules.tested(systemFamily) && (devString("env") == null || devString("env")!!.matches(Regex("N64_TRIAL_BLACK=[0-9:]+"))) &&
             devString("opts") == null && GpuRules.gameRenderer(md5Now) == null) {
-            val sp = GpuSpeed(trialStore(), install, trialGpuName, chain.value.size, wantedStep().packed).also { it.pid = { android.os.Process.myPid() } }
+            val sp = GpuSpeed(trialStore(), install, trialKey, chain.value.size, wantedStep().packed).also { it.pid = { android.os.Process.myPid() } }
             val listLevel = GpuOrder.pick(GpuOrder.cached(this, trialGpuName), chain.value, level)
             when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt, lastMemoryKillPid)) {
                 is GpuSpeed.Start.Run -> speedTry = st.t
@@ -1033,6 +1034,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var trialInfo: GpuTrial.Pick? = null
     /** The system GPU's name, the trial's key with the install. */
     private var trialGpuName = "none"
+    /** [trialGpuName] as the trial's levels are kept under ([GpuRules.trialKey]). */
+    private var trialKey = "none"
     /** The system GPU is one we test ([GpuRules.tested]): the watch doesn't fail its pick for a black screen. */
     private var trialTested = false
     /** A trial restart is under way: onCreate stops and onDestroy does nothing (the process is ended for the next start). */
@@ -1166,7 +1169,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         when (val v = sp.judge(md5, speedLevel, speedGood, NativeBridge.contentFps(), skip)) {
             is GpuSpeed.Verdict.Next -> JLog.i(TAG, "GPU speed: ${chainName(speedGood)} is slow in this game, ${chainName(v.level)} next start")
             is GpuSpeed.Verdict.Kept -> {
-                GpuTrial(trialStore(), speedInstall, trialGpuName, trialChain.size).keep(v.level)
+                GpuTrial(trialStore(), speedInstall, trialKey, trialChain.size).keep(v.level)
                 speedGood = v.level; speedTry = null
                 JLog.i(TAG, "GPU speed: ${chainName(v.level)} kept, faster than ${chainName(v.from)}")
                 getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain.getOrNull(v.level)?.id).apply()
@@ -4237,7 +4240,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             finish()
         }
         override fun gpuStart(send: Boolean) {
-            GpuTrial(trialStore(), packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString(), trialGpuName, trialChain.size).told()
+            GpuTrial(trialStore(), packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString(), trialKey, trialChain.size).told()
             if (send) {
                 com.joeysretro.joey64.reports.ReportPrefs.setOnce(this@MainActivity, true)
                 val rom = startRom; val save = startSave
