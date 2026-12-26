@@ -11,6 +11,7 @@ import java.io.RandomAccessFile
 import java.util.Locale
 import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
+import com.joeysretro.joey64.launcher.storage.raw
 
 /**
  * Texture packs (mockup 2026-11-15, scratchpad build_texpacks3.py): GLideN64 packs in folders
@@ -832,8 +833,8 @@ class TexPackStore(private val context: Context,
     @Synchronized fun adoptKept() {
         if (indexFile.exists() && index() == null) return
         val space = DataFolders.current(context).space
-        val files = (if (space is com.joeysretro.joey64.launcher.storage.TreeSpace) space.listOrNull(listOf(DataKind.Textures.dir))
-            else space.list(listOf(DataKind.Textures.dir))) ?: return
+        val files = ((space.raw() as? com.joeysretro.joey64.launcher.storage.TreeSpace).let { if (it != null) it.listOrNull(listOf(DataKind.Textures.dir))
+            else space.list(listOf(DataKind.Textures.dir)) }) ?: return
         val hts = files.filter { !it.isDir && it.name.endsWith(".hts", ignoreCase = true) && it.name.contains("_HIRESTEXTURES", ignoreCase = true) }
         val list = index().orEmpty()
         val names = hts.map { it.name }.toSet()

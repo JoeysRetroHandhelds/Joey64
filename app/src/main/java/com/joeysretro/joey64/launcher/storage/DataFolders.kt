@@ -129,12 +129,16 @@ object SrmSync {
         // folder) is put back name by name in pullFile, where the game's copy isn't found.
         val tree = DataFolders.treeUri(context)
         if (swapsSettledIn != tree) {
-            var ok = folder.space !is TreeSpace || (folder.space as TreeSpace).readable()
+            var ok = (folder.space.raw() as? TreeSpace)?.readable() != false
+            // In a folder with a save format, a save half put in it is finished too.
+            try { (folder.space as? SaveFormatSpace)?.settleAll() } catch (e: Exception) { ok = false; JLog.w(TAG, "can't settle cut-off saves: $e") }
             for (dir in listOf(listOf(DataKind.Saves.dir), listOf(DataKind.Saves.dir, com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR)))
-                try { FileCopy.settleSwaps(folder.space, dir).let { if (it > 0) JLog.i(TAG, "${dir.joinToString("/")}: $it copies a cut-off replace set aside put back") } }
+                try { FileCopy.settleSwaps(folder.space.raw(), dir).let { if (it > 0) JLog.i(TAG, "${dir.joinToString("/")}: $it copies a cut-off replace set aside put back") } }
                 catch (e: Exception) { ok = false; JLog.w(TAG, "can't settle cut-off replaces in ${dir.joinToString("/")}: $e") }
             if (ok) swapsSettledIn = tree
         }
+        // One copy of the game's save, in the folder's format: another program or device can have left it in the other one.
+        (folder.space as? SaveFormatSpace)?.settle(saveName)
         // The Transfer Pak's copy names first: the names below come from both devices' notes.
         com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
         for (n in syncNames(context, saveName)) pullFile(folder.space, workDir(context), n, st)
@@ -392,7 +396,7 @@ object SrmSync {
             if (input == null) {
                 // No copy, or the folder can't be read now: told apart in the log; pushFile never writes over a copy
                 // this device didn't pull (code audit 4, B-H1).
-                if (space is TreeSpace && !space.readable()) JLog.w(TAG, "$name: the data folder can't be read now; the game starts without its copy")
+                if ((space.raw() as? TreeSpace)?.readable() == false) JLog.w(TAG, "$name: the data folder can't be read now; the game starts without its copy")
                 // A disk save that was in step and is gone from the folder goes back even when nothing was played since.
                 if (f.isFile) pushFile(space, work, name, st, resend = rec >= 0 && name.endsWith(".disk_save")); return
             }

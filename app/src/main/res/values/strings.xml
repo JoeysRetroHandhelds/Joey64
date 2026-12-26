@@ -1453,6 +1453,90 @@
     <string name="saves_pick_a_folder">Pick a folder</string>
     <string name="saves_pick_a_folder_detail">For example on the SD card. Kept if Joey64 is uninstalled</string>
 
+    <!-- Save format and Save a copy as (Settings › Saves, and a game's Saves page) -->
+    <string name="save_format_row">Save format</string>
+    <!-- Two emulators' names; the first is also a file format's. -->
+    <string name="save_format_ra">RetroArch</string>
+    <string name="save_format_rmg">RMG and simple64</string>
+    <string name="save_format_ra_detail">One .srm file a game, named after the ROM file</string>
+    <string name="save_format_rmg_detail">An .eep, .sra, .fla or .mpk file, named after the game</string>
+    <string name="save_format_help">How Joey64 names and writes in-game saves in your data folder, so another emulator can open them.</string>
+    <string name="save_format_needs_folder">Needs a data folder: pick one above. In App storage no other emulator can open the saves.</string>
+    <string name="save_format_popup_note">In-game saves only. Save states stay as they are.</string>
+    <!-- In front of a file name: "Paper Mario is  Paper Mario (USA).srm". -->
+    <string name="save_format_example">Paper Mario is</string>
+    <!-- %1$s the format's name. -->
+    <string name="save_format_change_title">Change to %1$s?</string>
+    <!-- %1$d how many saves, %2$s the emulator that uses the format they have now. -->
+    <plurals name="save_format_change_sub">
+        <item quantity="one">Your save is converted. The files you have now go to the save backups first. %2$s won\'t find this save in this folder any more.</item>
+        <item quantity="other">Your %1$d saves are converted. The files you have now go to the save backups first. %2$s won\'t find these saves in this folder any more.</item>
+    </plurals>
+    <string name="save_format_can">Can be converted</string>
+    <string name="save_format_cant">Can\'t be converted</string>
+    <!-- %1$s a file's name. -->
+    <string name="save_format_cant_library">%1$s: its ROM isn\'t in the library, so its new name isn\'t known. It stays as it is</string>
+    <string name="save_format_left_library">%1$s: its ROM isn\'t in the library.</string>
+    <string name="save_format_left_same">%1$s: another copy of the same ROM has a newer save.</string>
+    <string name="save_format_left_size">%1$s: it isn\'t the size of an N64 save.</string>
+    <plurals name="save_format_more">
+        <item quantity="one">And %1$d more.</item>
+        <item quantity="other">And %1$d more.</item>
+    </plurals>
+    <plurals name="save_format_games">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <plurals name="save_format_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <plurals name="save_format_convert">
+        <item quantity="one">Convert %1$d save</item>
+        <item quantity="other">Convert %1$d saves</item>
+    </plurals>
+    <string name="save_format_looking">Looking…</string>
+    <string name="save_format_converting">Converting…</string>
+    <string name="save_format_failed">Couldn\'t change</string>
+    <string name="save_format_line_converted">Converted</string>
+    <string name="save_format_line_left">Left as they are</string>
+    <string name="save_format_line_failed">Not converted yet</string>
+    <!-- %1$s a game's save name. -->
+    <string name="save_format_failed_one">%1$s: couldn\'t be converted. Its old save is still used, and Joey64 tries again when you play it.</string>
+    <string name="save_format_kept_one">%1$s had a save in both formats. The older one is in its save backups.</string>
+    <string name="save_copy_row">Save a copy as…</string>
+    <string name="save_copy_help">Writes a copy of your in-game saves for another emulator, in a folder you pick. Your own saves aren\'t changed.</string>
+    <string name="save_copy_help_game">Writes a copy of %1$s\'s in-game save for another emulator, in a folder you pick.</string>
+    <plurals name="save_copy_count">
+        <item quantity="one">%1$d game has an in-game save.</item>
+        <item quantity="other">%1$d games have an in-game save.</item>
+    </plurals>
+    <plurals name="save_copy_there">
+        <item quantity="one">%1$d save is already there</item>
+        <item quantity="other">%1$d saves are already there</item>
+    </plurals>
+    <!-- %1$s the picked folder, %2$d the saves that aren't there yet. -->
+    <plurals name="save_copy_there_sub">
+        <item quantity="one">In %1$s. The other %2$d is copied either way.</item>
+        <item quantity="other">In %1$s. The other %2$d are copied either way.</item>
+    </plurals>
+    <string name="save_copy_there_sub_all">In %1$s.</string>
+    <string name="save_copy_keep">Keep the ones there</string>
+    <string name="save_copy_replace">Replace them</string>
+    <string name="save_copy_replace_detail">The ones there now are gone</string>
+    <string name="save_copy_copying">Copying…</string>
+    <plurals name="save_copy_done">
+        <item quantity="one">Copied · %1$d save</item>
+        <item quantity="other">Copied · %1$d saves</item>
+    </plurals>
+    <!-- %1$d copied, %2$d not. -->
+    <string name="save_copy_done_part">Copied %1$d · %2$d left out</string>
+    <!-- %1$s a game's save name. -->
+    <string name="save_copy_failed_one">%1$s: couldn\'t be copied.</string>
+    <string name="save_copy_done_none">Nothing to copy</string>
+    <string name="save_copy_no_saves">No saves yet</string>
+    <string name="save_copy_failed">Couldn\'t copy</string>
+
     <!-- 64DD BIOS (Settings › Library's 64DD BIOS row, and Play on a disk without one) -->
     <string name="bios_none_in_folder">No 64DD BIOS in that folder</string>
     <!-- %1$s the BIOS files found: "Found 64DD BIOS: Japan v1.2, USA (prototype)". -->

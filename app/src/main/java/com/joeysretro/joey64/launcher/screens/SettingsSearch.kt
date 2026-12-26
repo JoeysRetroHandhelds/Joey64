@@ -153,7 +153,9 @@ object SettingsSearch {
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_restore),
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_import_ra),
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_import_fz),
+            r(SettingsTab.Saves, R.string.saves_section_data, R.string.save_copy_row),
             r(SettingsTab.Saves, R.string.saves_section_data, R.string.saves_row_data_folder),
+            r(SettingsTab.Saves, R.string.saves_section_data, R.string.save_format_row, listOf(t(R.string.save_format_ra), t(R.string.save_format_rmg))),
             r(SettingsTab.Saves, R.string.saves_section_advanced, R.string.saves_row_recovery),
             r(SettingsTab.Saves, R.string.saves_section_advanced, R.string.saves_row_timed),
 

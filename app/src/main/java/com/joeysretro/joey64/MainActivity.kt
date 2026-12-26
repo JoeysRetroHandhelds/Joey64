@@ -2918,6 +2918,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Settings › Saves: a copy of the save RAM before the core can write it (Back up saves).
         val opts = com.joeysretro.joey64.saves.SavesStore(this).read()
         // A picked data folder: its copy of the save RAM comes into files/saves, where the core reads it.
+        // The folder's save format first: another device can have changed it.
+        com.joeysretro.joey64.launcher.storage.SaveFormats.look(this)
         com.joeysretro.joey64.launcher.storage.SrmSync.pull(this, saveName)
         com.joeysretro.joey64.saves.SaveBackups.maybeBackUp(com.joeysretro.joey64.launcher.storage.DataFolders.current(this).space,
             saveName, opts.backups, opts.backupsKeep)

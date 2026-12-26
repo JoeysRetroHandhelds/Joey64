@@ -30,6 +30,11 @@ interface FileSpace {
     fun openWrite(path: List<String>): OutputStream
     /** Renames a file in place (same folder). False if it couldn't. */
     fun rename(path: List<String>, newName: String): Boolean
+    /**
+     * Puts the checked copy [part] in place of the file at its folder's [name] in one step of the space's own. Null: it has none,
+     * so the old file is renamed aside first ([FileCopy]). False: not done, and both files are as they were.
+     */
+    fun replace(part: List<String>, name: String): Boolean? = null
     /** Deletes a file, or a folder when it's empty. True when it's gone. */
     fun delete(path: List<String>): Boolean
 
@@ -44,6 +49,9 @@ interface FileSpace {
      */
     fun openFd(path: List<String>, mode: String): ParcelFileDescriptor?
 }
+
+/** The storage itself, under a data folder's save format ([SaveFormatSpace]). */
+fun FileSpace.raw(): FileSpace = (this as? SaveFormatSpace)?.inner ?: this
 
 /** Joey64's own storage: a plain folder (the app's files dir). */
 class DirSpace(val root: File) : FileSpace {

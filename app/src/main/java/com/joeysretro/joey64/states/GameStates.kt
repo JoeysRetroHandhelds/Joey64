@@ -9,6 +9,7 @@ import com.joeysretro.joey64.launcher.storage.DataFolder
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.TreeSpace
+import com.joeysretro.joey64.launcher.storage.raw
 import java.io.File
 import java.io.IOException
 import java.util.Properties
@@ -1052,7 +1053,7 @@ class GameStates(
                 val dir = listOf(DataKind.States.dir)
                 try {
                     if (space.exists(dir + base)) continue
-                    val restored = if (space is TreeSpace) space.recoverOld(dir, base)
+                    val restored = if (space.raw() is TreeSpace) (space.raw() as TreeSpace).recoverOld(dir, base)
                                    else space.rename(dir + n, base)
                     if (restored) back += base
                 } catch (_: Exception) {

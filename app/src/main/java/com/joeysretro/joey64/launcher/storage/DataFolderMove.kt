@@ -54,6 +54,13 @@ object DataFolderMove {
     private val users = GameFolderUsers()
     internal fun openGame() = users.openGame()
     internal fun closeGame() = users.closeGame()
+    /** A change to every save in the folder (Save format): no game and no move while it runs. */
+    internal fun beginChange() = users.beginMove()
+    internal fun endChange() = users.endMove()
+    /** The rest of a change that was cut off: a game may start meanwhile ([mayTidy] then says to stop), a move may not. */
+    internal fun beginTidy() = users.beginTidy()
+    internal fun mayTidy() = users.mayTidy()
+    internal fun endTidy() = users.endTidy()
 
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
@@ -100,14 +107,16 @@ object DataFolderMove {
             // Wait before taking a new grant or touching either tree. Keep the old folder
             // selected if the writer cannot finish in time.
             if (!SaveTransfer.awaitWrites()) return@withContext Outcome.Failed
+            val from = DataFolders.current(context)
             val target = if (tree == null) DataFolder.internal(context) else {
                 val uri = tree.toUri()
                 val alreadyHeld = context.contentResolver.persistedUriPermissions.any { it.uri == uri }
                 RomFolders.keep(context, uri, write = true)
                 if (!alreadyHeld) newGrant = tree
+                // The folder's own save format if it has one, else the one in use.
+                if (tree != from.treeUri?.toString()) SaveFormats.bring(context, from.treeUri?.toString(), tree)
                 DataFolder.picked(context, tree.toUri())
             }
-            val from = DataFolders.current(context)
             // Keep a renewed permission for the selected tree. No probe or transfer is needed.
             if (from.treeUri == target.treeUri) {
                 newGrant = null
@@ -120,7 +129,7 @@ object DataFolderMove {
             if (!canWrite(target.space)) return@withContext Outcome.Failed
             lease = TextureDestination.acquire(context.noBackupFilesDir) ?: return@withContext Outcome.Failed
             val old = DataFolders.treeUri(context)
-            val oldReadable = from.isInternal || (from.space as? TreeSpace)?.readable() == true
+            val oldReadable = from.isInternal || (from.space.raw() as? TreeSpace)?.readable() == true
             if (oldReadable && !SaveTransfer.prepare(context)) return@withContext Outcome.Failed
             lease.clear()
             transferStarted = true
@@ -131,6 +140,7 @@ object DataFolderMove {
             val covers = if (!oldReadable || from.isInternal || target.isInternal) null
                 else DataMover.prepare(from.space, target.space, listOf(DataKind.BoxArt)) { progress(Phase.Transferring) }
             DataFolderRules.hideFromGallery(target.space, if (covers != null) DataFolders.KINDS + DataKind.BoxArt else DataFolders.KINDS)
+            if (tree != null && !SaveFormats.mark(context, tree)) return@withContext Outcome.Failed
             if (!DataFolders.set(context, tree)) return@withContext Outcome.Failed
             try {
                 SettingsStore(context).setDataFolder(tree)
@@ -155,6 +165,7 @@ object DataFolderMove {
             // and moved again (code audit 4, B-M2).
             val leftBehind = res != null && (res.conflicts.isNotEmpty() || res.failed.isNotEmpty()) ||
                 art != null && (art.conflicts.isNotEmpty() || art.failed.isNotEmpty())
+            if (oldReadable && old != null && old != tree && !leftBehind) SaveFormats.leave(context, old)
             if (oldReadable && old != null && old != tree && !leftBehind) RomFolders.releaseIfUnused(context, old)
             else if (leftBehind) JLog.i(TAG, "data folder: the old folder keeps its permission, files were left there")
             if (res == null) {
@@ -216,6 +227,7 @@ object DataFolderMove {
 internal class GameFolderUsers {
     private var games = 0
     private var moving = false
+    private var tidying = false
 
     @Synchronized fun openGame(): Boolean {
         if (moving) return false
@@ -229,10 +241,18 @@ internal class GameFolderUsers {
     }
 
     @Synchronized fun beginMove(): Boolean {
-        if (games != 0 || moving) return false
+        if (games != 0 || moving || tidying) return false
         moving = true
         return true
     }
+
+    @Synchronized fun beginTidy(): Boolean {
+        if (games != 0 || moving || tidying) return false
+        tidying = true
+        return true
+    }
+    @Synchronized fun mayTidy() = tidying && games == 0
+    @Synchronized fun endTidy() { tidying = false }
 
     @Synchronized fun endMove() { moving = false }
 }

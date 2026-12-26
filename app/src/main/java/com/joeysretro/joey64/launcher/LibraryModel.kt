@@ -941,6 +941,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         viewModelScope.launch { com.joeysretro.joey64.reports.ReportSender.maybeSend(app) }
         // State requests: what players said Yes to goes now; a game just played may have something to ask.
         val playedMd5 = plays.getString("md5", null)
+        viewModelScope.launch(Dispatchers.IO) { com.joeysretro.joey64.launcher.storage.SaveFormats.run { look(app); carryOn(app) } }
         viewModelScope.launch(Dispatchers.IO) {
             com.joeysretro.joey64.staterequest.StateUpload.maybeSend(app)
             // The wanted list kept (looked at again every 15 minutes, DataFeed) before any play, so a wanted game's first start already gets the

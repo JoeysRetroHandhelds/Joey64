@@ -6,6 +6,7 @@ import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.TreeSpace
 import org.json.JSONObject
 import com.joeysretro.joey64.launcher.storage.SpaceEntry
+import com.joeysretro.joey64.launcher.storage.raw
 
 /** Never rebuild a whole folder's metadata from one pack when the original cannot be read. */
 internal fun updatePackMetadata(space: FileSpace, file: String, change: (JSONObject) -> Unit): Boolean {
@@ -44,7 +45,7 @@ internal fun removeKeptPack(space: FileSpace, name: String, file: String): Boole
     return try {
         if (!space.delete(path)) return false
         // A provider can acknowledge a deletion while leaving the document behind.
-        val after = if (space is TreeSpace) space.listOrNull(dir) ?: return false else space.list(dir)
+        val after = (space.raw() as? TreeSpace).let { if (it != null) it.listOrNull(dir) ?: return false else space.list(dir) }
         if (after.any { it.name == name } || space.exists(path)) return false
         updatePackMetadata(space, file) { it.remove(name) }
     } catch (e: Exception) { false }

@@ -4,6 +4,7 @@ import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.DirSpace
 import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.TreeSpace
+import com.joeysretro.joey64.launcher.storage.raw
 import java.io.File
 
 /** Unlike the picker, a failed folder read must never become permission to write Slot 1. */
@@ -15,7 +16,7 @@ internal object IncrementTarget {
     fun names(space: FileSpace): List<String>? {
         val folder = DataKind.States.dir
         return try {
-            when (space) {
+            when (val space = space.raw()) {
                 is TreeSpace -> space.freshNames(folder)
                 is DirSpace -> {
                     val dir = File(space.root, folder)

@@ -69,7 +69,12 @@ object FileCopy {
     }
 
     /** The checked copy [part] in place of the file at [toPath]: the old one aside first, put back if that fails. */
-    private fun swapIn(to: FileSpace, part: List<String>, toPath: List<String>): Boolean = synchronized(swapLock) {
+    internal fun swapIn(to: FileSpace, part: List<String>, toPath: List<String>): Boolean {
+        to.replace(part, toPath.last())?.let { done -> if (!done) to.delete(part); return done }
+        return swapNames(to, part, toPath)
+    }
+
+    private fun swapNames(to: FileSpace, part: List<String>, toPath: List<String>): Boolean = synchronized(swapLock) {
         val old = sibling(toPath, OLD_SUFFIX)
         to.delete(old)
         if (!to.rename(toPath, old.last())) { to.delete(part); return@synchronized false }
