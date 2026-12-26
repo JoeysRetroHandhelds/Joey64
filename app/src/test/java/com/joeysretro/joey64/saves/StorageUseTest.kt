@@ -25,7 +25,7 @@ class StorageUseTest {
     @Test fun onlyWhatJoey64MakesAgainIsPreparedShaders() {
         assertTrue(StorageUse.isShaders(p("files/system/Mupen64plus/parallel-rdp-pipeline-cache-0123abcd.bin")))
         assertTrue(StorageUse.isShaders(p("cache/librashader/a/b.bin")))
-        for (keep in listOf("files/system/Mupen64plus/IPL_JPN.n64", "files/system/Mupen64plus/mupen64plus.ini", "files/system/Mupen64plus/deep/parallel-rdp-pipeline-cache-1.bin",
+        for (keep in listOf("files/system/Mupen64plus/parallel-rdp-pipeline-cache-notes.txt", "files/system/Mupen64plus/parallel-rdp-pipeline-cache-0123.bin.srm", "files/system/Mupen64plus/IPL_JPN.n64", "files/system/Mupen64plus/mupen64plus.ini", "files/system/Mupen64plus/deep/parallel-rdp-pipeline-cache-1.bin",
             "files/video/slang/x/a.slang", "files/warm/done.txt", "cache/dd/x.ndd", "cache/librashader", "files/states/parallel-rdp-pipeline-cache-1.state"))
             assertFalse(keep, StorageUse.isShaders(p(keep)))
     }

@@ -179,6 +179,8 @@ object PipelineWarmup {
     fun kick(ctx: Context, md5s: Collection<String>? = null) {
         if (com.joeysretro.joey64.BuildConfig.DEBUG && File(ctx.filesDir, "dev_no_warmup").exists()) return
         val app = ctx.applicationContext
+        // The next kick finds them gone and makes them again.
+        if (com.joeysretro.joey64.saves.StorageUse.clearing) return
         try {
             if (md5s != null) noteRuleGames(app, GpuRules.ruleGames(md5s))
             if (!done(app)) {

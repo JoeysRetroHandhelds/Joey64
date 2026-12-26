@@ -23,7 +23,7 @@ class SlotSavesTest {
 
     /** A data folder that can be full, gone, or where the process ends at the nth change. */
     private class Folder(val real: DirSpace) : FileSpace by real {
-        var full = false; var gone = false; var killAt = -1; var changes = 0
+        var full = false; var gone = false; var noLabels = false; var noLabelFiles = false; var killAt = -1; var changes = 0
         var beforeWrite: (String) -> Unit = {}
         /** A rename to this name says it worked and leaves half the file. */
         var cuts: String? = null
@@ -31,9 +31,10 @@ class SlotSavesTest {
         var changes1: String? = null
         private fun step() { changes++; if (killAt in 1..changes) throw Killed() }
         override fun list(dir: List<String>) = if (gone) emptyList() else real.list(dir)
+        override fun listKnown(dir: List<String>) = if (gone || noLabels && dir == StateLabels.DIR) null else real.listKnown(dir)
         override fun exists(path: List<String>) = !gone && real.exists(path)
         override fun entry(path: List<String>) = if (gone) null else real.entry(path)
-        override fun openRead(path: List<String>) = if (gone) null else real.openRead(path)
+        override fun openRead(path: List<String>) = if (gone || noLabelFiles && "labels" in path) null else real.openRead(path)
         override fun rename(path: List<String>, newName: String): Boolean {
             step()
             return !gone && real.rename(path, newName).also {
@@ -537,5 +538,44 @@ class SlotSavesTest {
         assertEquals(StateLabels.MAX_NAME, StateLabels.clean("x".repeat(200)).length)
         assertEquals("Game (USA)" to 4, StateLabels.slotIn("Game (USA).state3"))
         assertNull(StateLabels.slotIn("Game (USA).state.auto")); assertNull(StateLabels.slotIn("Game (USA).state3.png"))
+    }
+
+    @Test fun aPinThatCantBeReadHoldsTheState() {
+        inFolderNow(1, 1); inFolderNow(2, 2); assertTrue(name(1, "Keep", true))
+        restart(); look()
+        folder.noLabels = true
+        assertTrue(synchronized(view) { s.held(1) && s.held(2) })
+        assertEquals(setOf(1, 2), s.labels().filterValues { it.held }.keys)
+        folder.noLabels = false; folder.noLabelFiles = true
+        assertTrue(synchronized(view) { s.held(1) }); assertFalse(synchronized(view) { s.held(2) })
+        folder.noLabelFiles = false
+        // Asked again, as it wasn't known.
+        assertEquals(mapOf(1 to StateLabels.Label("Keep", true)), s.labels()); assertFalse(synchronized(view) { s.held(2) })
+        // One that isn't a label holds it too.
+        labelFile(2).writeText("{"); assertTrue(synchronized(view) { s.held(2) })
+    }
+
+    @Test fun aSaveOverAStatePinnedMeanwhileGoesToAnotherSlot() {
+        s = opened()
+        inFolderNow(1, 1); assertTrue(save(1, 2))
+        // The pin came from elsewhere while the save was on its way.
+        assertTrue(StateLabels.write(folder, game, 1, file(1).length(), StateLabels.Label("Keep", true)))
+        assertTrue(s.commitAll())
+        assertEquals(1, inFolder(1)); assertEquals(2, inFolder(2)); assertEquals("Keep", s.labels(again = true)[1]?.name)
+    }
+
+    @Test fun aSaveWaitsWhileThePinCantBeTold() {
+        s = opened()
+        inFolderNow(1, 1); assertTrue(save(1, 2)); folder.noLabels = true
+        assertFalse(s.commitAll()); assertEquals(1, inFolder(1)); assertNotNull(s.staged(1)); assertFalse(file(2).exists())
+        folder.noLabels = false; assertTrue(s.commitAll()); assertEquals(2, inFolder(1))
+    }
+
+    @Test fun undoStaysWhenTheNameCantBePutBack() {
+        inFolderNow(2, 1); assertTrue(name(2, "Star 70")); assertTrue(save(2, 3)); assertTrue(s.commitAll())
+        folder.beforeWrite = { if (it.contains(".json")) throw IOException("no") }
+        assertNull(s.undo()); assertNotNull(s.undoPending())
+        folder.beforeWrite = {}
+        assertNotNull(s.undo()); assertEquals(1, inFolder(2)); assertEquals("Star 70", s.labels()[2]?.name)
     }
 }

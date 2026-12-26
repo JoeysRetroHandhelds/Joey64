@@ -23,17 +23,25 @@ object StateLabels {
     val DIR = listOf(DataKind.States.dir, FOLDER)
 
     /** [name] is empty when only pinned. */
-    data class Label(val name: String, val pinned: Boolean = false) { val empty get() = name.isEmpty() && !pinned }
+    data class Label(val name: String, val pinned: Boolean = false, val unknown: Boolean = false) {
+        val empty get() = name.isEmpty() && !pinned
+        /** Nothing replaces or deletes its state by itself: pinned, or it can't be told. */
+        val held get() = pinned || unknown
+    }
+
+    /** There may be a label, and it can't be read. */
+    val UNKNOWN = Label("", unknown = true)
 
     fun path(saveName: String, slot: Int) = DIR + (StateSlots.fileName(saveName, slot) + END)
+
+    /** The state file a label's file is of. */
+    fun stateOf(label: String) = label.removeSuffix(END)
 
     /** A typed name as it's kept: one line, no spaces at its ends. */
     fun clean(name: String) = name.replace(Regex("\\s+"), " ").trim().take(MAX_NAME).trim()
 
-    /** The label of the state in [slot], whose file has [size] bytes now (0 or less: not known). */
-    fun read(space: FileSpace, saveName: String, slot: Int, size: Long): Label? = try {
-        (space.openRead(path(saveName, slot)) ?: space.openRead(old(saveName, slot)))?.use { it.readBytes() }?.let { parse(String(it), size) }
-    } catch (e: Exception) { JLog.w(TAG, "label of ${StateSlots.logName(slot)}: ${e.javaClass.simpleName}"); null }
+    /** The label of the state in [slot], whose file has [size] bytes now (0 or less: not known); [UNKNOWN] when that can't be told. */
+    fun read(space: FileSpace, saveName: String, slot: Int, size: Long): Label? = all(space, saveName, mapOf(slot to size))[slot]
 
     internal fun parse(text: String, size: Long): Label? {
         val o = JSONObject(text)
@@ -42,11 +50,26 @@ object StateLabels {
         return Label(clean(o.optString("name")), o.optBoolean("pinned")).takeIf { !it.empty }
     }
 
-    /** Every label of the game: [sizes] the numbered slots there are, with their files' sizes. */
+    /** Every label of the game: [sizes] the numbered slots there are, with their files' sizes. One that can't be told is [UNKNOWN]. */
     fun all(space: FileSpace, saveName: String, sizes: Map<Int, Long>): Map<Int, Label> {
-        val there = try { space.list(DIR).mapTo(HashSet()) { it.name.removeSuffix(FileCopy.OLD_SUFFIX) } } catch (e: Exception) { return emptyMap() }
-        if (there.isEmpty()) return emptyMap()
-        return sizes.filterKeys { path(saveName, it).last() in there }.mapNotNull { (slot, size) -> read(space, saveName, slot, size)?.let { slot to it } }.toMap()
+        if (sizes.isEmpty()) return emptyMap()
+        val there = (try { space.listKnown(DIR) } catch (e: Exception) { null })?.mapTo(HashSet()) { it.name }
+            ?: run { JLog.w(TAG, "the labels can't be listed"); return sizes.mapValues { UNKNOWN } }
+        return sizes.mapNotNull { (slot, size) ->
+            val listed = listOf(path(saveName, slot), old(saveName, slot)).filter { it.last() in there }
+            // Some providers list a folder that has files as empty: by name then.
+            if (listed.isEmpty() && there.isNotEmpty()) null else one(space, listed, slot, size, saveName)?.let { slot to it }
+        }.toMap()
+    }
+
+    private fun one(space: FileSpace, listed: List<List<String>>, slot: Int, size: Long, saveName: String): Label? {
+        var bad = false
+        for (p in listed.ifEmpty { listOf(path(saveName, slot)) }) try {
+            val bytes = space.openRead(p)?.use { it.readBytes() }
+            if (bytes != null) return parse(String(bytes), size)
+            if (listed.isNotEmpty()) bad = true
+        } catch (e: Exception) { JLog.w(TAG, "label of ${StateSlots.logName(slot)}: ${e.javaClass.simpleName}"); bad = true }
+        return if (bad) UNKNOWN else null
     }
 
     /** Gives the state in [slot], [size] bytes, this label; an empty one goes. False when it can't be written: the old one stays. */
@@ -60,7 +83,7 @@ object StateLabels {
     /** The state in [slot] went or another took its place. True when no label is left. */
     fun drop(space: FileSpace, saveName: String, slot: Int): Boolean = try {
         for (p in listOf(path(saveName, slot), old(saveName, slot))) if (space.exists(p)) space.delete(p)
-        !space.exists(path(saveName, slot))
+        !space.exists(path(saveName, slot)) && !space.exists(old(saveName, slot))
     } catch (e: Exception) { false }
 
     private fun old(saveName: String, slot: Int) = path(saveName, slot).let { it.dropLast(1) + (it.last() + FileCopy.OLD_SUFFIX) }
@@ -73,13 +96,13 @@ object StateLabels {
     }
 
     /**
-     * An import never replaces a pinned state: when the state [fileName] is pinned, the file name of the next empty slot, or of
-     * the one after the newest when Slots 1-10 are all taken. Null when it isn't pinned.
+     * An import never replaces a pinned state: when the state [fileName] is pinned, or that can't be told, the file name of the
+     * next empty slot, or of the one after the newest when Slots 1-10 are all taken. Null when it isn't pinned.
      */
     fun insteadOf(space: FileSpace, fileName: String): String? {
         val (save, slot) = slotIn(fileName) ?: return null
         val size = space.entry(listOf(DataKind.States.dir, fileName))?.size ?: return null
-        if (read(space, save, slot, size)?.pinned != true) return null
+        if (read(space, save, slot, size)?.held != true) return null
         space.invalidateListing(listOf(DataKind.States.dir))
         val used = space.list(listOf(DataKind.States.dir)).mapNotNull { StateSlots.slotOf(save, it.name.removeSuffix(".old")) }
         val to = nextEmpty(slot, used) ?: StateSlots.nextNumbered(used) ?: throw java.io.IOException("no free slot")

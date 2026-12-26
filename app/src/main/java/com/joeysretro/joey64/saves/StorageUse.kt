@@ -163,9 +163,12 @@ object StorageUse {
         }
     }
 
+    /** The core's names: one for each driver, the one from before there were several, and a write on its way. */
+    private val PIPELINES = Regex("""parallel-rdp-pipeline-cache(-[0-9A-Fa-f]+)?\.bin(\.tmp)?""")
+
     /** The prepared shaders: the core's file for each driver, and the ones made of a RetroArch preset. */
     internal fun isShaders(path: List<String>): Boolean =
-        (path.size == 4 && path.subList(0, 3) == listOf("files", "system", "Mupen64plus") && path[3].startsWith("parallel-rdp-pipeline-cache")) ||
+        (path.size == 4 && path.subList(0, 3) == listOf("files", "system", "Mupen64plus") && PIPELINES.matches(path[3])) ||
             (path.size > 2 && path[0] == "cache" && path[1] == "librashader")
 
     private val STATE = Regex("""^(.+)\.state(\d*|\.auto\d*)(\.(png|json|png\.json))?$""")
@@ -195,15 +198,26 @@ object StorageUse {
         canClear(app).let { if (it != Clear.Done) return@withContext it to 0L }
         // No game starts while they go.
         if (!DataFolderMove.beginChange()) return@withContext Clear.InPlay to 0L
+        clearing = true
         try {
             canClear(app).let { if (it != Clear.Done) return@withContext it to 0L }
             var freed = 0L
             for (f in PipelineWarmup.cacheFolder(app).listFiles().orEmpty())
                 if (f.isFile && isShaders(listOf("files", "system", "Mupen64plus", f.name))) { val n = f.length(); if (f.delete()) freed += n }
-            File(app.cacheDir, "librashader").walkBottomUp().forEach { val n = if (it.isFile) it.length() else 0; if (it.delete()) freed += n }
-            JLog.i(TAG, "prepared shaders cleared: ${freed shr 10} KB")
-            _use.value = _use.value?.let { u -> u.copy(sizes = u.sizes + (Kind.Shaders to 0L), free = app.filesDir.usableSpace) }
+            val libra = File(app.cacheDir, "librashader")
+            // Files only, never through a link; the folders stay.
+            walk(libra) { path, size -> if (File(libra, path.joinToString("/")).delete()) freed += size }
+            // What's left is counted, not taken for nothing.
+            var left = 0L
+            for (f in PipelineWarmup.cacheFolder(app).listFiles().orEmpty()) if (isShaders(listOf("files", "system", "Mupen64plus", f.name))) left += f.length()
+            walk(libra) { _, size -> left += size }
+            JLog.i(TAG, "prepared shaders cleared: ${freed shr 10} KB, ${left shr 10} KB left")
+            _use.value = _use.value?.let { u -> u.copy(sizes = u.sizes + (Kind.Shaders to left), free = app.filesDir.usableSpace) }
             Clear.Done to freed
-        } finally { DataFolderMove.endChange() }
+        } finally { clearing = false; DataFolderMove.endChange() }
     }
+
+    /** While they're deleted nothing makes new ones ([PipelineWarmup.kick]). */
+    @Volatile var clearing = false
+        private set
 }

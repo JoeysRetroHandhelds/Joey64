@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher.storage
 
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.states.StateLabels
 
 /**
  * The data Joey64 keeps, one subfolder each in the data folder (plan: Storage). [hiddenFromGallery]
@@ -127,6 +128,28 @@ object DataMover {
             } else copies[path] = existed
         }
 
+        // A state's name and pin go with it: looked at after the states.
+        val labels = ArrayList<Pair<List<String>, Long>>()
+        fun moveLabels(states: Set<String>) {
+            for ((path, modified) in labels) {
+                val shown = path.joinToString("/")
+                val state = listOf(DataKind.States.dir, StateLabels.stateOf(path.last()))
+                when (copies[state]) {
+                    // The state stays (it differs from the one there, or couldn't be copied), and its label beside it. One of a
+                    // state that's gone says nothing, and stays too.
+                    null -> { if (state.last() in states) failed += shown else JLog.i(TAG, "$shown is of no state: it stays"); continue }
+                    // The new place had no such state, so a label there was of none: not this one's.
+                    false -> if (to.exists(path) && !FileCopy.sameContent(from, path, to, path)) to.delete(path)
+                    // The same state is there. Its own label there wins over none, never over another one.
+                    true -> Unit
+                }
+                moveFile(path, shown, modified)
+                // Not taken over: the state here stays with it, and what's there is as it was.
+                if (path !in copies) copies.remove(state)?.let { failed += state.joinToString("/") }
+            }
+            labels.clear()
+        }
+
         // Preserve directories that were empty from the start.
         fun walk(dir: List<String>): Boolean {
             var entries = from.list(dir)
@@ -173,10 +196,11 @@ object DataMover {
                         val real = e.name.removeSuffix(FileCopy.OLD_SUFFIX)
                         when {
                             real in names -> if (SaveCheck.isSave(path)) failed += shown else from.delete(path)
-                            from.rename(path, real) -> moveFile(dir + real, (dir + real).joinToString("/"), e.modified)
+                            from.rename(path, real) -> if (dir == StateLabels.DIR) labels += (dir + real) to e.modified else moveFile(dir + real, (dir + real).joinToString("/"), e.modified)
                             else -> failed += shown
                         }
                     }
+                    dir == StateLabels.DIR -> labels += path to e.modified
                     else -> moveFile(path, shown, e.modified)
                 }
             }
@@ -204,6 +228,7 @@ object DataMover {
                 continue
             }
             val hadEntries = walk(root)
+            if (kind == DataKind.States) moveLabels(if (labels.isEmpty()) emptySet() else from.list(root).mapTo(HashSet()) { it.name })
             if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
                 // Never publish a name for a pack that failed its final readback.
@@ -241,6 +266,11 @@ object DataMover {
                 ?: FileCopy.sameContent(from, PackMetadata.path, to, PackMetadata.path)
             var keepList = false
             fun retire(path: List<String>, existed: Boolean) {
+                // A state that changed since stays, and so does its label.
+                if (path.dropLast(1) == StateLabels.DIR && listOf(DataKind.States.dir, StateLabels.stateOf(path.last())).joinToString("/") in failed) {
+                    failed += path.joinToString("/")
+                    return
+                }
                 val pack = path.size == 2 && path.first() == DataKind.Textures.dir && path.last().endsWith(".hts", true)
                 val ok = try {
                     val match = if (path == PackMetadata.path) listMatches()

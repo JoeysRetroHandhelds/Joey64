@@ -159,7 +159,10 @@ class GameStates(
             commitLater(appContext, saveName)
             return true
         }
-        return synchronized(gameLock(saveName)) { write(slot, shot) }
+        return synchronized(gameLock(saveName)) {
+            if (!StateSlots.isAuto(slot) && synchronized(viewLock(saveName)) { slots.held(slot) }) { JLog.w(TAG, "${StateSlots.logName(slot)} is pinned, or can't be told: not saved over"); false }
+            else write(slot, shot)
+        }
     }
 
     /**
@@ -260,7 +263,7 @@ class GameStates(
     /** The name and pin of [slot]'s state, or null. Reads the folder only when they aren't known yet. */
     fun label(slot: Int): StateLabels.Label? = if (StateSlots.isAuto(slot)) null else synchronized(viewLock(saveName)) { slots.labels()[slot] }
 
-    /** Whether [slot]'s state is pinned: nothing saves over it or deletes it by itself. */
+    /** Whether [slot]'s state is pinned: nothing saves over it or deletes it by itself. One that can't be told is asked again as the save goes in. */
     fun pinned(slot: Int) = label(slot)?.pinned == true
 
     /**
@@ -501,7 +504,7 @@ class GameStates(
                 when {
                     from == NONE -> true
                     from <= STAGED -> { QuitStage.clear(st[STAGED - from].first); true }
-                    else -> { removeSlot(from); !space.exists(path(StateSlots.fileName(saveName, from))) }
+                    else -> removeSlot(from)
                 }
             }
         }
@@ -517,7 +520,7 @@ class GameStates(
             commitNow()
             synchronized(viewLock(saveName)) {
                 listed()
-                if (stopping || slots.staged(into) != null || (StateSlots.isAuto(into) && staged().isNotEmpty()) || pinned(into)) return false
+                if (stopping || slots.staged(into) != null || (StateSlots.isAuto(into) && staged().isNotEmpty()) || (!StateSlots.isAuto(into) && slots.held(into))) return false
                 val ok = ReplacedStates.put(space, saveName, k, into, mayReplace)
                 shared.changes++
                 // Undo save state no longer has this slot's save before to go back to.
@@ -594,11 +597,15 @@ class GameStates(
         if (keep <= 0) return emptyList()
         val justSaved = slots.lastSlot()
         // Pinned ones aren't counted and never go.
-        val pins = synchronized(viewLock(saveName)) { slots.labels() }.filterValues { it.pinned }.keys
+        val pins = synchronized(viewLock(saveName)) { slots.labels() }.filterValues { it.held }.keys
         val used = usedSlots() - pins
         if (used.size <= keep) return emptyList()
-        val gone = used.filter { it != justSaved }.take(used.size - keep)
-        synchronized(gameLock(saveName)) { synchronized(viewLock(saveName)) { fresh(); for (s in gone) { slots.drop(s); removeSlot(s) } } }
+        val old = used.filter { it != justSaved }.take(used.size - keep)
+        // Pinned, saved over or newest since they were picked: those stay. Looked at under the locks a pin takes too.
+        val gone = synchronized(gameLock(saveName)) { synchronized(viewLock(saveName)) {
+            fresh()
+            old.filter { s -> s != slots.lastSlot() && !slots.held(s) && removeSlot(s).also { if (it) slots.drop(s) } }
+        } }
         JLog.i(TAG, "save states to keep $keep: deleted ${gone.joinToString { StateSlots.logName(it) }}")
         return gone
     }
@@ -608,11 +615,14 @@ class GameStates(
         if (keep > 0) committer.execute { try { trimSlots(keep) } catch (e: Exception) { JLog.e(TAG, "save states to keep: $e") } }
     }
 
-    private fun removeSlot(slot: Int) {
-        space.delete(path(StateSlots.fileName(saveName, slot)))
+    /** False when its file is still there: its name, pin and undo stay too then. */
+    private fun removeSlot(slot: Int): Boolean {
+        val state = path(StateSlots.fileName(saveName, slot))
+        if (!space.delete(state) || space.exists(state)) { JLog.w(TAG, "${StateSlots.logName(slot)} couldn't be deleted"); return false }
         space.delete(path(StateSlots.thumbnailName(saveName, slot)))
         shared.changes++
         slots.removed(slot)
+        return true
     }
 
     /**

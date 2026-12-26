@@ -282,6 +282,13 @@ class TreeSpace(
     override fun list(dir: List<String>): List<SpaceEntry> =
         dirId(dir, create = false)?.let { id -> children(id).map { it.entry } } ?: emptyList()
 
+    override fun listKnown(dir: List<String>): List<SpaceEntry>? {
+        val id = dirId(dir, create = false)
+        // Not there only when its parent's listing worked.
+        if (id == null) return if (dir.isEmpty()) null else listKnown(dir.dropLast(1))?.let { emptyList() }
+        return childrenOrNull(id)?.map { it.entry }
+    }
+
     override fun exists(path: List<String>) = path.isEmpty() || childId(path) != null
 
     override fun entry(path: List<String>): SpaceEntry? = childId(path)?.entry

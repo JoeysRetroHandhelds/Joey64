@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.storage
 
+import com.joeysretro.joey64.states.StateLabels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -361,5 +362,35 @@ class DataMoverTest {
         DataMover.move(a, b)
         assertEquals(mapOf(3 to label), com.joeysretro.joey64.states.StateLabels.all(b, "A", mapOf(3 to 7L)))
         assertFalse(File(a.root, "states/labels/A.state2.json").exists())
+    }
+
+    @Test fun aLabelStaysWithAStateThatStays() {
+        val a = space("a"); val b = space("b")
+        val mine = StateLabels.Label("Mine", true); val theirs = StateLabels.Label("Theirs")
+        // Two different states of one size in the same slot; the same with a label on both sides.
+        a.put("states/A.state2", "a state"); b.put("states/A.state2", "b state"); assertTrue(StateLabels.write(a, "A", 3, 7, mine))
+        a.put("states/A.state4", "a state"); b.put("states/A.state4", "b state")
+        assertTrue(StateLabels.write(a, "A", 5, 7, mine)); assertTrue(StateLabels.write(b, "A", 5, 7, theirs))
+        // The same state with another label on each side.
+        a.put("states/A.state5", "a state"); b.put("states/A.state5", "a state")
+        assertTrue(StateLabels.write(a, "A", 6, 7, mine)); assertTrue(StateLabels.write(b, "A", 6, 7, theirs))
+        // A label there of no state isn't the moved one's.
+        a.put("states/A.state6", "a state"); assertTrue(StateLabels.write(b, "A", 7, 7, theirs)); assertTrue(StateLabels.write(a, "A", 7, 7, mine))
+        DataMover.move(a, b)
+        val sizes = mapOf(3 to 7L, 5 to 7L, 6 to 7L)
+        assertEquals(sizes.mapValues { mine }, StateLabels.all(a, "A", sizes))
+        for (n in listOf(2, 4, 5)) assertEquals("a state", a.read("states/A.state$n"))
+        assertEquals(mapOf(5 to theirs, 6 to theirs), StateLabels.all(b, "A", sizes))
+        assertEquals(mine, StateLabels.read(b, "A", 7, 7)); assertFalse(File(a.root, "states/A.state6").exists())
+        assertFalse(File(a.root, "states/labels/A.state6.json").exists())
+    }
+
+    @Test fun aLabelThatCantBeCopiedKeepsItsStateHere() {
+        val a = space("a"); val b = space("b")
+        a.put("states/A.state2", "a state"); assertTrue(StateLabels.write(a, "A", 3, 7, StateLabels.Label("Mine", true)))
+        val full = object : FileSpace by b { override fun openWrite(path: List<String>) = if ("labels" in path) throw java.io.IOException("full") else b.openWrite(path) }
+        val moved = DataMover.move(a, full)
+        assertEquals("a state", a.read("states/A.state2")); assertEquals("Mine", StateLabels.read(a, "A", 3, 7)?.name)
+        assertEquals(setOf("states/A.state2", "states/labels/A.state2.json"), moved.failed.toSet())
     }
 }

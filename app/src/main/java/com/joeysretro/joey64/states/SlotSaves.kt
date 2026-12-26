@@ -234,12 +234,29 @@ internal class SlotSaves(
 
     /** The names and pins of the states in the folder, read once; [again]: read now. Under [view]. A slot with a staged save has none. */
     fun labels(again: Boolean = false): Map<Int, StateLabels.Label> {
-        val known = synchronized(shared.lock) { shared.labels?.toMap() }.takeIf { !again } ?: run {
+        val known = synchronized(shared.lock) { shared.labels?.toMap() }.takeIf { !again && it?.values?.any { l -> l.unknown } != true } ?: run {
             val sizes = synchronized(shared.lock) { if (shared.seenAll) shared.seen.mapValues { it.value.size } else null }
-                ?: space.list(listOf(DataKind.States.dir)).mapNotNull { e -> StateSlots.slotOf(game, e.name)?.let { it to e.size } }.toMap()
+                ?: space.listKnown(listOf(DataKind.States.dir))?.mapNotNull { e -> StateSlots.slotOf(game, e.name)?.let { it to e.size } }?.toMap()
+                // Not read, so not kept either.
+                ?: return emptyMap()
             StateLabels.all(space, game, sizes.filterValues { it >= 0 }).also { synchronized(shared.lock) { shared.labels = it.toMutableMap() } }
         }
         return if (known.isEmpty()) known else known - staged().keys
+    }
+
+    /**
+     * Whether the state in the folder's [slot] must stay: pinned, or it can't be told. Read now, for whatever is about to
+     * replace or delete it. Under [view].
+     */
+    fun held(slot: Int): Boolean = labelNow(slot)?.held == true
+
+    private fun labelNow(slot: Int): StateLabels.Label? {
+        val now = look(slot)
+        if (now.size < 0) return null
+        space.invalidateListing(StateLabels.DIR)
+        val label = StateLabels.read(space, game, slot, now.size)
+        synchronized(shared.lock) { shared.labels?.let { if (label == null) it.remove(slot) else it[slot] = label } }
+        return label
     }
 
     /** Gives the state in [slot] this label; false when there's no state in the folder or it can't be written. Under [view]. */
@@ -257,7 +274,7 @@ internal class SlotSaves(
     /** Another state is in [slot] now, or none. */
     private fun dropLabel(slot: Int) {
         if (synchronized(shared.lock) { shared.labels?.containsKey(slot) } == false) return
-        StateLabels.drop(space, game, slot)
+        if (!StateLabels.drop(space, game, slot)) JLog.w(TAG, "the old label of ${StateSlots.logName(slot)} couldn't be deleted")
         synchronized(shared.lock) { shared.labels?.remove(slot) }
     }
 
@@ -315,6 +332,13 @@ internal class SlotSaves(
                 }
             }
             val there = look(s.slot)
+            // Pinned since, or it couldn't be told as the save was taken (the folder was out of reach): it goes to another slot.
+            val label = if (in_ || s.next) null else synchronized(view) { labelNow(s.slot) }
+            if (label?.held == true) {
+                if (readWhole(name)?.contentEquals(bytes) == true) in_ = true
+                else if (label.unknown) throw IOException("can't tell whether $name is pinned")
+                else return moveOn(s, IncrementTarget.numbers(game, names()) ?: throw IOException("can't tell which slots are free"))
+            }
             if (!in_ && there.size >= 0 && !there.same(s.base) && !there.same(synchronized(shared.lock) { shared.ours[s.slot] })) {
                 // Not the file this save was made over. Ours already, when the process ended before the staged one went.
                 if (readWhole(name)?.contentEquals(bytes) == true) in_ = true
@@ -336,6 +360,7 @@ internal class SlotSaves(
                     // Taken while this one was written: the next try gives it another number.
                     if (s.next && then.size >= 0) { dropParts(s.slot); return@synchronized false }
                     if (!then.same(there)) throw IOException("$name changed while it was being replaced")
+                    if (synchronized(shared.lock) { shared.labels?.get(s.slot) }?.held == true) throw IOException("$name was pinned while it was being replaced")
                     place(name, bytes)
                 }
                 runCatching { space.delete(path(thumb)) }
@@ -457,7 +482,9 @@ internal class SlotSaves(
                 at = u.savedAt
                 dropLabel(u.slot)
                 wrote(u.slot)
-                u.label?.let { label(u.slot, it) }
+                // Its name and pin belong to it: one that can't be written leaves the undo there to ask for again.
+                val was = u.label
+                if (was != null && !label(u.slot, was) && !label(u.slot, was)) throw IOException("its name can't be put back")
             }
             synchronized(shared.lock) { shared.undo = null }
             u.slot to at
