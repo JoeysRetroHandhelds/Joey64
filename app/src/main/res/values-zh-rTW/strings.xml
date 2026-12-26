@@ -2054,7 +2054,15 @@
     <string name="stickfeel_preview_n64">N64 搖桿輸出 %1$d、%2$d，最大值 80</string>
     <string name="stickfeel_preview_key">"○ 搖桿輸入  ● 遊戲收到的輸出"</string>
     <string name="diagram_title">玩家 %1$d · %2$s</string>
-    <string name="diagram_subtitle">N64 按鍵及其對應按鍵。「未設定」表示尚未對應</string>
+    <string name="diagram_subtitle">N64 按鍵及其對應按鍵。按任意按鍵即可測試</string>
+    <string name="diagram_try_idle">請按下按鍵或推動搖桿</string>
+    <string name="diagram_try_gets">你按下了 &lt;b>%1$s&lt;/b> · 遊戲收到 &lt;b>%2$s&lt;/b></string>
+    <string name="diagram_try_second">你按下了 &lt;b>%1$s&lt;/b> · 第二個 N64 手把收到 &lt;b>%2$s&lt;/b></string>
+    <string name="diagram_try_nothing">你按下了 &lt;b>%1$s&lt;/b> · 未設定任何功能</string>
+    <string name="diagram_try_hotkey">你按下了 &lt;b>%1$s&lt;/b> · 快捷鍵修飾鍵</string>
+    <string name="diagram_try_does">你按下了 &lt;b>%1$s&lt;/b> · %2$s</string>
+    <string name="diagram_try_other">這是 &lt;b>%1$s&lt;/b> · 已設為玩家 %2$d</string>
+    <string name="diagram_try_no_player">這是 &lt;b>%1$s&lt;/b> · 沒有玩家在使用</string>
     <string name="diagram_z_back">Z（背面）</string>
     <string name="diagram_dpad">十字鍵</string>
     <string name="diagram_moves_stick">控制搖桿</string>

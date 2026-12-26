@@ -2688,7 +2688,15 @@
 
     <!-- View controller (the controller drawing). %1$d the player, %2$s the controller. -->
     <string name="diagram_title">Player %1$d · %2$s</string>
-    <string name="diagram_subtitle">N64 button, and what it\'s mapped to. Not set: not mapped</string>
+    <string name="diagram_subtitle">N64 button, and what it\'s mapped to. Press anything to try it.</string>
+    <string name="diagram_try_idle">Press a button or move a stick</string>
+    <string name="diagram_try_gets">You pressed &lt;b>%1$s&lt;/b> · the game gets &lt;b>%2$s&lt;/b></string>
+    <string name="diagram_try_second">You pressed &lt;b>%1$s&lt;/b> · the second N64 controller gets &lt;b>%2$s&lt;/b></string>
+    <string name="diagram_try_nothing">You pressed &lt;b>%1$s&lt;/b> · it isn\'t set to anything</string>
+    <string name="diagram_try_hotkey">You pressed &lt;b>%1$s&lt;/b> · the hotkey button</string>
+    <string name="diagram_try_does">You pressed &lt;b>%1$s&lt;/b> · %2$s</string>
+    <string name="diagram_try_other">That was &lt;b>%1$s&lt;/b> · it\'s set to Player %2$d</string>
+    <string name="diagram_try_no_player">That was &lt;b>%1$s&lt;/b> · no player is using it</string>
     <string name="diagram_z_back">Z (back)</string>
     <string name="diagram_dpad">D-pad</string>
     <string name="diagram_moves_stick">Moves the stick</string>

@@ -70,6 +70,7 @@ import com.joeysretro.joey64.controls.RumbleOn
 import com.joeysretro.joey64.controls.RumbleTo
 import com.joeysretro.joey64.controls.PakDb
 import com.joeysretro.joey64.controls.PlayerSetup
+import com.joeysretro.joey64.controls.playing
 import com.joeysretro.joey64.controls.listed
 import com.joeysretro.joey64.controls.QuitTo
 import com.joeysretro.joey64.controls.SlowMode
@@ -882,8 +883,13 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             onDismiss = close, onPick = { save, title -> target = save; targetTitle = title; close() },
             onPickGame = { popup = Popup.PickGame }, onRemoved = { save -> edit { editor.removeGame(save) } })
         Popup.PickGame -> PickGamePopup(words.get(R.string.controls_pick_game_sub), { popup = Popup.Games }) { save, title -> target = save; targetTitle = title; close() }
-        Popup.Diagram -> JoeyDialog(onDismiss = close, hints = listOf(Hint("B", words.get(R.string.hint_close))), width = 760.dp) {
-            ControllerDiagram(player, deviceName(words, setup.device), played, face, cn, xbox)
+        // B is a button to try like any other, so it closes only held; a TV remote's Back closes at once.
+        Popup.Diagram -> JoeyDialog(onDismiss = close, hints = listOf(Hint(if (com.joeysretro.joey64.launcher.layout.Tv.isTv(context)) "B"
+            else words.get(R.string.controls_hold_key, "B"), words.get(R.string.hint_close))), width = 760.dp) {
+            // As it plays: with a second N64 controller on, Player 1's buttons are controller 1's here.
+            val set = remember(shown, twoSticks) { shown.playing(twoSticks) }
+            ControllerDiagram(player, deviceName(words, setup.device), set.players[player].played(), face, cn, xbox,
+                com.joeysretro.joey64.launcher.controls.rememberPadTry(player, set, store, close))
         }
         Popup.CHold -> ChoicePopup(words.get(R.string.controls_row_c_hold), words.get(R.string.controls_c_hold_sub), holdChoices(words, setup, xbox), close) { i ->
             if (i == HOLD_PRESS) popup = Popup.Remap(Target.CHold) else { edit { editor.set(player, withHold(setup, HOLD_KEYS[i], face)) }; close() }
