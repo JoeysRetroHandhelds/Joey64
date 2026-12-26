@@ -196,6 +196,23 @@ internal object AutoWideGames {
         "7c567a5bb1ad4cbe414fb6bbff66e336" to "World Driver Championship (USA)",
     )
 
+    /** Boards, menus and most mini-games are wide; the parts in [AutoWide.KEEP_GAMES] stay at 4:3. */
+    val PARTS_43 = mapOf(
+        "8bc2712139fbf0c56c8ea835802c52dc" to "Mario Party (USA)",
+        "9773150709bd804b8e57e35f1d6b0eed" to "Mario Party (Europe) (En,Fr,De)",
+        "3f556cc3b3a996cd2f471fa0d992d529" to "Mario Party (Japan)",
+        "04840612a35ece222afdb2dfbf926409" to "Mario Party 2 (USA)",
+        "54765a3b1dcc6eb3c29c1891958da5e2" to "Mario Party 2 (USA) (Wii Virtual Console)",
+        "f70112b652b0ee4856af83f4e8005c31" to "Mario Party 2 (Europe) (En,Fr,De,Es,It)",
+        "4a834d275abf14a6255aa11be81e339d" to "Mario Party 2 (Europe) (En,Fr,De,Es,It) (Wii Virtual Console)",
+        "f23e4cd437465f3e725262253cf3ea59" to "Mario Party 2 (Japan)",
+        "9e25ffe8fb0931f67b4e42c5f74ecbc0" to "Mario Party 2 (Japan) (Wii Virtual Console)",
+        "76a8bbc81bc2060ec99c9645867237cc" to "Mario Party 3 (USA)",
+        "8e62ec6fbe3cc9ff6284191c9c88e68f" to "Mario Party 3 (Europe) (En,Fr,De,Es)",
+        "ed99f330ce7a2638ab13351012eeb86b" to "Mario Party 3 (Japan)",
+        "f6e3475f64b966b3ff2867ca69dbf759" to "Mario Party 3 (USA) (Beta)",
+    )
+
     /** Right in play; a short scene or title change isn't. */
     val BRIEF = mapOf(
         "3d3855a86fd5a1b4d30beb0f5a4a85af" to "Banjo to Kazooie no Daibouken (Japan)",

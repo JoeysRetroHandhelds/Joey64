@@ -15,7 +15,7 @@ package com.joeysretro.joey64.video
  */
 object AutoWide {
     /** The games it works in, by ROM MD5. */
-    val QUALIFIED = AutoWideGames.RELEASE + AutoWideGames.THIN_TEXT + AutoWideGames.ROUGH_TEXT + AutoWideGames.BRIEF + AutoWideGames.UNOFFICIAL
+    val QUALIFIED = AutoWideGames.RELEASE + AutoWideGames.THIN_TEXT + AutoWideGames.ROUGH_TEXT + AutoWideGames.BRIEF + AutoWideGames.PARTS_43 + AutoWideGames.UNOFFICIAL
 
     /** Checked, and not on: these stay 4:3. */
     val UNDECIDED = AutoWideGames.STAYS_43
@@ -59,6 +59,56 @@ object AutoWide {
         "722c3a74a90305d6079a37994cebf5b2" to "Fighting Cup (Japan)",
     )
     const val WALL_ENV = "N64_WIDE_WALL"
+
+    /**
+     * Games with painted boards the camera moves over, by ROM MD5: the core draws the painting on at the sides (its
+     * N64_WIDE_BOARD). Unpack routine, painting, unpacked tiles, how many; where the painting ends it goes on mirrored. Mario Party 3 has two paintings.
+     */
+    val BOARD_GAMES = mapOf(
+        "8bc2712139fbf0c56c8ea835802c52dc" to "8007f54c/800d6728/800d6740/28", // Mario Party (USA)
+        "9773150709bd804b8e57e35f1d6b0eed" to "80082d3c/800de0e8/800de100/28", // Mario Party (Europe)
+        "3f556cc3b3a996cd2f471fa0d992d529" to "8007ecbc/800d5bd8/800d5bf0/28", // Mario Party (Japan)
+        "04840612a35ece222afdb2dfbf926409" to "80096188/800df9b8/800df9d8/32", // Mario Party 2 (USA)
+        "54765a3b1dcc6eb3c29c1891958da5e2" to "80096188/800df9b8/800df9d8/32", // Mario Party 2 (USA) (Wii Virtual Console)
+        "f70112b652b0ee4856af83f4e8005c31" to "80095aa8/800dd7b8/800dd7d8/32", // Mario Party 2 (Europe)
+        "4a834d275abf14a6255aa11be81e339d" to "80095aa8/800dd7b8/800dd7d8/32", // Mario Party 2 (Europe) (Wii Virtual Console)
+        "f23e4cd437465f3e725262253cf3ea59" to "80096268/800dd9a8/800dd9c8/32", // Mario Party 2 (Japan)
+        "9e25ffe8fb0931f67b4e42c5f74ecbc0" to "80096268/800dd9a8/800dd9c8/32", // Mario Party 2 (Japan) (Wii Virtual Console)
+        "76a8bbc81bc2060ec99c9645867237cc" to "800698e8/80102d28/80102d48/32/80102db8/80102dd8/24", // Mario Party 3 (USA)
+        "5f157c80a9a6941a8986ac9e292b01cb" to "80069b48/80102fd8/80102ff8/32/80103068/80103088/24", // Mario Party 3 (USA) (LodgeNet)
+        "f6e3475f64b966b3ff2867ca69dbf759" to "8006a408/80105b78/80105b98/32/80105c08/80105c28/24", // Mario Party 3 (USA) (Beta)
+        "8e62ec6fbe3cc9ff6284191c9c88e68f" to "80069738/80102cf8/80102d18/32/80102c88/80102ca8/24", // Mario Party 3 (Europe)
+        "ed99f330ce7a2638ab13351012eeb86b" to "80069648/800f76d8/800f76f8/32/800f7518/800f7538/24", // Mario Party 3 (Japan)
+    )
+    const val BOARD_ENV = "N64_WIDE_BOARD"
+
+    private const val PARTY_1 = "1/3/6-10/14/16/19-21/26/28-29/35/38-39/42/44/47/52/98"
+    private const val PARTY_2 = "1/5/8/10/18/25-27/30-31/33-34/37/41/44/46/49-50/54-57/60/77"
+    private const val PARTY_3 = "2/6/9-21/23-25/34/36-38/40/42-43/45-46/51-53/55-56/58/63/83"
+
+    /**
+     * Games with parts that stay at 4:3, by ROM MD5 (the core's N64_WIDE_KEEP): where the game keeps the number of the part it has loaded, then those
+     * parts. Mario Party's mini-games whose scene ends at the 4:3 picture's sides, those not seen in play, the scene before a board
+     * where the players roll for the order (98, 77 and 83), Mario Party 2's opening puppet show (97 to 99) and Mario Party 3's results page.
+     * Duke Nukem 64 with three or four players: the four small views would stand apart with the health cut off.
+     */
+    val KEEP_GAMES = mapOf(
+        "8bc2712139fbf0c56c8ea835802c52dc" to "800f09f4/$PARTY_1", // Mario Party (USA)
+        "9773150709bd804b8e57e35f1d6b0eed" to "800fd1e4/$PARTY_1", // Mario Party (Europe)
+        "3f556cc3b3a996cd2f471fa0d992d529" to "800efe54/$PARTY_1", // Mario Party (Japan)
+        "04840612a35ece222afdb2dfbf926409" to "800fa63c/$PARTY_2/98", // Mario Party 2 (USA)
+        "54765a3b1dcc6eb3c29c1891958da5e2" to "800fa63c/$PARTY_2/98", // Mario Party 2 (USA) (Wii Virtual Console)
+        "f70112b652b0ee4856af83f4e8005c31" to "800f843c/$PARTY_2/99", // Mario Party 2 (Europe)
+        "4a834d275abf14a6255aa11be81e339d" to "800f843c/$PARTY_2/99", // Mario Party 2 (Europe) (Wii Virtual Console)
+        "f23e4cd437465f3e725262253cf3ea59" to "800f841c/$PARTY_2/97", // Mario Party 2 (Japan)
+        "9e25ffe8fb0931f67b4e42c5f74ecbc0" to "800f841c/$PARTY_2/97", // Mario Party 2 (Japan) (Wii Virtual Console)
+        "76a8bbc81bc2060ec99c9645867237cc" to "800ce200/$PARTY_3/113", // Mario Party 3 (USA)
+        "f6e3475f64b966b3ff2867ca69dbf759" to "800d1050/$PARTY_3/113", // Mario Party 3 (USA) (Beta)
+        "8e62ec6fbe3cc9ff6284191c9c88e68f" to "800ce080/$PARTY_3/114", // Mario Party 3 (Europe)
+        "ed99f330ce7a2638ab13351012eeb86b" to "800c39a0/$PARTY_3/113", // Mario Party 3 (Japan)
+        "c7f1a43764a26da2e43f2a36a5f76e4c" to "802aabf4/3-4", // Duke Nukem 64 (USA): the number of players
+    )
+    const val KEEP_ENV = "N64_WIDE_KEEP"
 
     /** Games with small letters of strokes one pixel wide, by ROM MD5: drawn column by column at Native, so no stroke is lost (the core's N64_WIDE_INK). */
     val INK_GAMES = WALL_GAMES + mapOf(
@@ -139,6 +189,10 @@ object AutoWide {
      * and for the things in it (8000A0A0).
      * Perfect Dark leaves no scenery out, but a lamp's glare: the CPU works out where each lamp is in the picture and reads
      * the depth buffer there to see whether it is in sight. X is made 3/4 as far from the middle in both places.
+     * Doom 64: a wall, and the box around each part of the level, is left out past 45 degrees to either side (80024170,
+     * 80024604). Each corner's sideways distance is made 3/4 where it is worked out, in the place of values loaded twice;
+     * no jump is added, so a save state taken anywhere in between plays on with either version.
+     * Duke Nukem 64: walls are looked for up to 35 degrees to either side, 27 with more than two players (80059DEC).
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
@@ -165,6 +219,8 @@ object AutoWide {
         "b8085c2edb1c6d23e52ed8c06d92b4f8" to armyMen(0, 0x1430, 0x1E14), // Army Men - Sarge's Heroes (USA)
         "53e2872612760133ab7b2cc2e22b847c" to armyMen(0x2D0, 0x5E60, 0x6844), // Europe
         "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC, 0x5858), // Perfect Dark (USA)
+        "b67748b64a2cc7efd2f3ad4504561e0e" to doom64(), // Doom 64 (USA)
+        "c7f1a43764a26da2e43f2a36a5f76e4c" to duke64(), // Duke Nukem 64 (USA)
         "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC, 0x59C8), // USA Rev 1
         "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C, 0x6CE8), // Europe
         "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC, 0x66A8), // Japan
@@ -232,14 +288,52 @@ object AutoWide {
         Poke(at + 0x5D0, 0x46002182, 0x46002180), // add.s f6,f4,f0
     )
 
+    private fun duke64() = listOf(
+        Poke(0x059E48, 0x3C01420C, 0x3C014238), // lui at,0x4238: 46 degrees
+        Poke(0x059E98, 0x3C0141D8, 0x3C014214), // lui at,0x4214: 37
+    )
+
+    private fun doom64() = listOf(
+        Poke(0x024284, 0x02026823, 0x02024023), // subu t0,s0,v0: a box's first corner
+        Poke(0x024288, 0x8FA40068.toInt(), 0x00080883), // sra at,t0,2
+        Poke(0x024294, 0xAFAD0054.toInt(), 0x01014023), // subu t0,t0,at
+        Poke(0x0242DC, 0x8FA4006C.toInt(), 0xAFA80054.toInt()), // sw t0,0x54(sp)
+        Poke(0x02430C, 0x8FA40068.toInt(), 0x00070883), // sra at,a3,2: its second
+        Poke(0x024318, 0xAFA7004C.toInt(), 0x00E13823), // subu a3,a3,at
+        Poke(0x024338, 0x8FA7004C.toInt(), 0xAFA7004C.toInt()), // sw a3,0x4c(sp)
+        Poke(0x024680, 0xAFA20018.toInt(), 0x00403021), // move a2,v0: a wall's first corner
+        Poke(0x024684, 0x8FA60018.toInt(), 0x8FA30020.toInt()), // lw v1,0x20(sp)
+        Poke(0x024688, 0x8FA30020.toInt(), 0x00C23823), // subu a3,a2,v0
+        Poke(0x02468C, 0x00C23823, 0x00070883), // sra at,a3,2
+        Poke(0x024690, 0xAFA70044.toInt(), 0x00E13823), // subu a3,a3,at
+        Poke(0x024694, 0xAC670008.toInt(), 0xAFA70044.toInt()), // sw a3,0x44(sp)
+        Poke(0x024698, 0x3C04800A, 0xAC670008.toInt()), // sw a3,8(v1)
+        Poke(0x02469C, 0x8C8468A0.toInt(), 0x3C04800A), // lui a0,0x800a
+        Poke(0x0246A0, 0x8FA5004C.toInt(), 0x8C8468A0.toInt()), // lw a0,0x68a0(a0)
+        Poke(0x0246A8, 0, 0x8FA5004C.toInt()), // lw a1,0x4c(sp)
+        Poke(0x02475C, 0xAFA20018.toInt(), 0x00403021), // move a2,v0: its second
+        Poke(0x024760, 0x8FA60018.toInt(), 0x8FAF001C.toInt()), // lw t7,0x1c(sp)
+        Poke(0x024764, 0x8FAF001C.toInt(), 0x00C23823), // subu a3,a2,v0
+        Poke(0x024768, 0x00C23823, 0x00070883), // sra at,a3,2
+        Poke(0x02476C, 0xAFA70040.toInt(), 0x00E13823), // subu a3,a3,at
+        Poke(0x024770, 0xADE70008.toInt(), 0xAFA70040.toInt()), // sw a3,0x40(sp)
+        Poke(0x024774, 0x3C04800A, 0xADE70008.toInt()), // sw a3,8(t7)
+        Poke(0x024778, 0x8C8468A0.toInt(), 0x3C04800A), // lui a0,0x800a
+        Poke(0x02477C, 0x8FA5004C.toInt(), 0x8C8468A0.toInt()), // lw a0,0x68a0(a0)
+        Poke(0x024784, 0, 0x8FA5004C.toInt()), // lw a1,0x4c(sp)
+    )
+
     fun cameraOf(md5: String?): List<Poke>? = md5?.let { CAMERA_GAMES[it.lowercase()] }
+
+    /** Widening writes the game's memory (its own values, or a board's tiles in the memory it doesn't use): off in Hardcore. */
+    fun offInHardcore(md5: String?): Boolean = cameraOf(md5) != null || md5?.lowercase() in BOARD_GAMES
 
     /** What the host writes in this play: address, the game's own value, the wide one; empty when not widened. */
     fun cameraWords(on: ExtrasOn): IntArray =
         if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, INK_ENV, OWN_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, BOARD_ENV, KEEP_ENV, INK_ENV, OWN_ENV)
 
     /** The process environment of a widened start of this game. */
     fun envFor(md5: String?): Map<String, String> = buildMap {
@@ -249,6 +343,8 @@ object AutoWide {
         if (id in LONG_EDGE_GAMES) put(EDGE_ENV, "2")
         if (id in BAR_GAMES) put(BAR_ENV, "1")
         if (id in WALL_GAMES) put(WALL_ENV, "1")
+        BOARD_GAMES[id]?.let { put(BOARD_ENV, it) }
+        KEEP_GAMES[id]?.let { put(KEEP_ENV, it) }
         if (id in INK_GAMES) put(INK_ENV, "1")
         OWN_GAMES[id]?.let { put(OWN_ENV, it) }
     }
@@ -284,7 +380,7 @@ object AutoWide {
         room -> Decision(false, "off in a netplay room")
         rowOff(widescreenRow) -> Decision(false, "off (Widescreen is off)")
         !parallel -> Decision(false, "off (GLideN64 is the renderer)")
-        hardcore && cameraOf(md5) != null -> Decision(false, "off in Hardcore (this game's sides are changed in its memory)")
+        hardcore && offInHardcore(md5) -> Decision(false, "off in Hardcore (this game's sides are changed in its memory)")
         extras.shape != null -> Decision(false, "off (the game's own 16:9 mode)")
         userHasWideCode(userLines, wideCodes) -> Decision(false, "off (a widescreen code is on in Cheats: no stacking)")
         else -> Decision(true, "on for ${QUALIFIED[md5.lowercase()]} (${envFor(md5).entries.joinToString(",")})", md5 = md5)
@@ -292,8 +388,8 @@ object AutoWide {
 
     /** Aspect ratio's Auto follows the widened picture: 16:9 while on. */
     fun shaped(on: ExtrasOn, d: Decision): ExtrasOn = when {
-        !d.on -> on.copy(autoWide = false, log = on.log + ", automatic widescreen ${d.why}")
-        else -> on.copy(shape = 16 to 9, autoWide = true, camera = cameraOf(d.md5).orEmpty(), log = on.log + ", automatic widescreen ${d.why}")
+        !d.on -> on.copy(autoWide = false, casualOnly = false, log = on.log + ", automatic widescreen ${d.why}")
+        else -> on.copy(shape = 16 to 9, autoWide = true, camera = cameraOf(d.md5).orEmpty(), casualOnly = offInHardcore(d.md5), log = on.log + ", automatic widescreen ${d.why}")
     }
 
     /**

@@ -640,7 +640,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun hardcoreMidGame(on: Boolean) {
         // Automatic widescreen that changes the game's memory is off in Hardcore, and the core reads its part only when a game starts.
-        if (on && (overclockedPlay || extrasOn.camera.isNotEmpty())) { restartInHardcore(); return }
+        if (on && (overclockedPlay || extrasOn.casualOnly)) { restartInHardcore(); return }
         com.joeysretro.joey64.achievements.RaHardcore.setMidGame(on)
         if (on) {
             for (p in 0 until 4) NativeBridge.stopMacro(p, true)
@@ -3368,7 +3368,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The recompiler's block list, one file per game (2026-11-09): the blocks the game compiled
         // last time are compiled early on the compile thread as their code loads, so a scene's first compile doesn't
         // land in a frame (Flip, Mario Kart 64's race start: a 42-46 ms hitch without the list, none with it). The core
-        // uses it only with the compile thread (Mali, GpuRules.settings). --es env N64_DRC_LIST=<file> or =0 (off) wins.
+        // uses it only with the compile thread (Mali, Adreno 6xx, GpuRules.settings). --es env N64_DRC_LIST=<file> or =0 (off) wins.
         if (devString("env")?.contains("N64_DRC_LIST=") != true) {
             val list = File(File(filesDir, "blocklists").apply { mkdirs() }, "$saveName.txt")
             if (!list.exists()) shippedBlockList(rom, list)
@@ -5550,7 +5550,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>) = changed(added)
         override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>) = changed(removed)
         private fun changed(devices: Array<out android.media.AudioDeviceInfo>) {
-            if (devices.any { it.isSink }) NativeBridge.audioDevicesChanged()
+            if (!devices.any { it.isSink }) return
+            tellSpeakers()
+            NativeBridge.audioDevicesChanged()
         }
     }
 
@@ -6110,10 +6112,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyAudio(saveName: String?) {
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
         audioAtStart = a
+        tellSpeakers()
         audioApps = a.on(com.joeysretro.joey64.audio.AudioKey.Apps)
         NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.on(com.joeysretro.joey64.audio.AudioKey.KeepPitch), a.latencyMode)
         JLog.i(TAG, "audio settings: volume ${a.volume}, ff sound ${a.ffMode}, latency ${a.latencyMode}, play alongside other apps $audioApps")
         requestAudioFocus()
+    }
+
+    /** Which outputs are the built-in speaker: only there does the host queue less sound on Android's ordinary mixer path. */
+    private fun tellSpeakers() {
+        val ids = runCatching {
+            getSystemService(android.media.AudioManager::class.java).getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+                .filter { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }.map { it.id }
+        }.getOrDefault(emptyList())
+        NativeBridge.setSpeakers(ids.getOrElse(0) { 0 }, ids.getOrElse(1) { 0 })
     }
 
     // Play alongside other apps Off (the default): the game takes audio focus while it runs, so other apps'

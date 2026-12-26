@@ -666,9 +666,17 @@ object GpuRules {
         // Lazy waking of parallel-RDP's command worker (core, on unless 0) stays on for Adreno only (2026-11-07):
         // Portal +4.4%, Duo +3.0%, compat 82/82 on both. Other GPUs were not measured with it.
         if (!adreno) add(Setting("N64_RDP_RING_LAZY", "0", false, "not Adreno: lazy RDP worker off"))
-        // The recompiler's compile thread on Mali only (2026-11-08): Flip MK64 race start worst
+        // The recompiler's compile thread on Mali (2026-11-08): Flip MK64 race start worst
         // frame 88-90 -> 45 ms, speed -0.4% (flip-drcthread4). Adreno lost on worst frames (odin3-drcthread4).
         if (mali) add(Setting("N64_DRC_THREAD", "1", false, "Mali: recompiler compile thread"))
+        // And on the Adreno 6xx (2026-12-25), where blocks are compiled at once for 500 ms after a full invalidation (a state
+        // load, N64_DRC_SETTLE_MS) so that second doesn't run in the interpreter. Tony Hawk 2, limit on, audio underruns while
+        // it has sound, off -> on (medians): 650 2x 34 -> 2, 610 1x 142 -> 26; 613 1x 95 -> 68 over the whole play. Conker and
+        // The New Tetris level, speed the same. The Adreno 830 at 4x was level, and the 7xx were not measured, so off there.
+        if (adreno && f.model in 600..699) {
+            add(Setting("N64_DRC_THREAD", "1", false, "Adreno 6xx: recompiler compile thread"))
+            add(Setting("N64_DRC_SETTLE_MS", "500", false, "Adreno 6xx: blocks compiled at once after a state load"))
+        }
         // The recompiler's jump cache (core, on unless 0; work order item 13) stays on for Adreno only: Duo +1.6%
         // uncapped, 82/82 (duo-jc1, duo-jc-compat); Odin 3 flat (odin3-jc). The Flip lost Conker -5.8% and GoldenEye
         // -9.6% (flip-jc), so not on Mali; other GPUs were not measured with it.
