@@ -430,6 +430,8 @@ static void runCoreFrame() {
     const bool own = g_wideDown && g_wideDown();
     // At most a second: a thread that hasn't moved by then isn't one that draws, or the word is an old one on a stack.
     static int wideWaited = 0;
+    static bool wideOwn = false; // which words the waiting is for: the other ones wait their own second
+    if (own != wideOwn) { wideOwn = own; wideWaited = 0; }
     if (wideWaited < 60 && wideWait(own)) ++wideWaited;
     else if (wideWords(own)) {
         if (wideWaited) LOGI("automatic widescreen: the change waited %d frames, the game was in the code it changes", wideWaited);

@@ -286,7 +286,7 @@ object AutoWide {
         "e3609fd12369c464e832c6d2a4d20790" to bugsLife(0xCA0), // Italy
         "b8085c2edb1c6d23e52ed8c06d92b4f8" to armyMen(0, 0x1430, 0x1E14), // Army Men - Sarge's Heroes (USA)
         "53e2872612760133ab7b2cc2e22b847c" to armyMen(0x2D0, 0x5E60, 0x6844), // Europe
-        "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC, 0x5858) + perfectDarkRooms(0x2D4D68, 0xCF10, 0x37C9D4) + perfectDarkGlow(0x2D2200), // Perfect Dark (USA)
+        "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC) + perfectDarkRooms(0x2D4D68, 0xCF10, 0x37C9D4) + perfectDarkGlow(0x2D2200), // Perfect Dark (USA)
         "b67748b64a2cc7efd2f3ad4504561e0e" to doom64(0, 0x68A0), // Doom 64 (USA)
         "1b1378bb9ee819f740550f566745af73" to doom64(0xB0, 0x6960), // USA Rev 1
         "c7f1a43764a26da2e43f2a36a5f76e4c" to duke64(), // Duke Nukem 64 (USA)
@@ -296,9 +296,9 @@ object AutoWide {
         "7f919d2e35cbe561e139ae8fe93aca86" to rogueSquadron(0x03A53C, 0x01DEB8, 0xC422A818.toInt()), // Europe
         "a9dd498e6a28f55311ce4ef057e164b8" to rogueSquadron1(0x033F3C, -0x7E0), // Europe Rev 1
         "8603b180e70b2a72ef77d46c2bec2234" to rogueSquadron1(0x033F4C, -0x7D0), // Shutsugeki! Rogue Chuutai (Japan)
-        "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC, 0x59C8) + perfectDarkRooms(0x2D4D68, 0xD150, 0x37CC18) + perfectDarkGlow(0x2D2200), // USA Rev 1
-        "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C, 0x6CE8) + perfectDarkRooms(0x2D5288, 0xE400, 0x37DB98) + perfectDarkGlow(0x2D2720), // Europe
-        "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC, 0x66A8) + perfectDarkRooms(0x2D5DE8, 0xDE80, 0x37D028) + perfectDarkGlow(0x2D3280), // Japan
+        "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC) + perfectDarkRooms(0x2D4D68, 0xD150, 0x37CC18) + perfectDarkGlow(0x2D2200), // USA Rev 1
+        "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C) + perfectDarkRooms(0x2D5288, 0xE400, 0x37DB98) + perfectDarkGlow(0x2D2720), // Europe
+        "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC) + perfectDarkRooms(0x2D5DE8, 0xDE80, 0x37D028) + perfectDarkGlow(0x2D3280), // Japan
     )
 
     private fun banjo(left: Int) = listOf(Poke(left, 0x4234AC8F), Poke(left + 4, 0x4234AC8F))
@@ -345,19 +345,16 @@ object AutoWide {
         Poke(0x00A0B0 + by, 0x00822025, 0x46041082), // mul.s f2,f2,f4
     )
 
-    /** [at]: the first place, where a lamp near the picture's side fades; the second, the depth test, is 0x56C on. [low]: a constant's address. */
-    private fun perfectDark(at: Int, low: Int) = listOf(
+    /** [at]: the first place, where a lamp near the picture's side fades; the second, the depth test, is 0x56C on. */
+    private fun perfectDark(at: Int) = listOf(
         Poke(at + 0x14, 0, 0x3C013F40), // lui at,0x3f40 (0.75)
         Poke(at + 0x1C, 0x461A5180, 0x44818000), // mtc1 at,f16
         Poke(at + 0x20, 0xC7AA01B8.toInt(), 0x46105282), // mul.s f10,f10,f16
         Poke(at + 0x24, 0x46043202, 0x46045282), // mul.s f10,f10,f4
         Poke(at + 0x28, 0x44813000, 0x46045200), // add.s f8,f10,f4
         Poke(at + 0x2C, 0, 0xC7AA01B8.toInt()), // lwc1 f10,0x1b8(sp)
-        Poke(at + 0x578, 0x44815000, 0x3C013F40), // lui at,0x3f40
-        Poke(at + 0x57C, 0x3C017F1B, 0x44818000), // mtc1 at,f16
-        Poke(at + 0x584, 0xC4240000.toInt() or low, 0x3C017F1B), // lui at,0x7f1b
-        Poke(at + 0x58C, 0x3C017F1B, 0xC4240000.toInt() or low), // lwc1 f4,low(at)
-        Poke(at + 0x590, 0x460A4582, 0x46064582), // mul.s f22,f8,f6
+        Poke(at + 0x58C, 0x3C017F1B, 0x3C083F40), // lui t0,0x3f40: at has this already, and stays an address
+        Poke(at + 0x5A0, 0, 0x44888000), // mtc1 t0,f16
         Poke(at + 0x5A8, 0x3C017F1B, 0x46100402), // mul.s f16,f0,f16
         Poke(at + 0x5CC, 0x461A5100, 0x46105102), // mul.s f4,f10,f16
         Poke(at + 0x5D0, 0x46002182, 0x46002180), // add.s f6,f4,f0
