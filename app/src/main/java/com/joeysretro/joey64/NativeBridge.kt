@@ -357,6 +357,9 @@ object NativeBridge {
     /** A sound output came or went: a paused game's stream is reopened before the resume. Any thread. */
     external fun audioDevicesChanged()
 
+    /** The built-in speaker's device ids (AudioDeviceInfo.id, 0 none): before loadGame and when a device comes or goes. Any thread. */
+    external fun setSpeakers(a: Int, b: Int)
+
     /** Settings › Audio: volume 0-100, mute, mono, fast-forward sound (0 mute, 1 quieter, 2 full) apply at once;
      *  latency (0 auto, 1 low, 2 safe) when the audio stream opens, so call it before loadGame. Any thread. */
     external fun setAudio(volume: Int, mute: Boolean, mono: Boolean, ffSound: Int, keepPitch: Boolean, latency: Int)
