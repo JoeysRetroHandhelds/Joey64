@@ -333,7 +333,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         return try {
-            if (added) activity.windowManager.updateViewLayout(v, lp) else activity.windowManager.addView(v, lp)
+            if (added) activity.windowManager.updateViewLayout(v, lp) else { activity.windowManager.addView(v, lp); com.joeysretro.joey64.video.HdrDim.attach(v) }
             true
         } catch (e: Exception) {
             JLog.e(MainActivity.TAG, "pop-ups: can't place their window: $e")

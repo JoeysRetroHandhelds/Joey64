@@ -180,6 +180,15 @@ struct Image {
 inline Image& sidesImage() { static Image i; return i; }
 inline Image& overlayImage() { static Image i; return i; }
 
+// Settings › Video › HDR (vk_hdr.h). [screen]: Android says this one takes HDR10; read when Vulkan starts. The numbers are
+// this screen's from the calibration, in nits; [sun] above 0 shows the calibration's first step instead of the picture.
+struct Hdr {
+    enum State { Off = 0, Running = 1, Failed = 2 };
+    std::atomic<bool> screen{false}, on{false};
+    std::atomic<int> paper{200}, peak{400}, sun{0}, state{Off};
+};
+inline Hdr& hdr() { static Hdr h; return h; }
+
 // The values look.glsl reads (both renderers fill them the same way).
 struct LookPush {
     int32_t rect[4];

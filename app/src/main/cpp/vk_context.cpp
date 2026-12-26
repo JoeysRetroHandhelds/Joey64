@@ -287,10 +287,21 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
     if (negotiation_ && negotiation_->get_application_info && negotiation_->get_application_info())
         app = negotiation_->get_application_info();
 
-    const char* instExts[] = {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
+    // Settings > Video > HDR: asked for only on a screen that takes HDR10, so it can be turned on mid-game.
+    bool hdrSpace = false;
+    if (VkHdr::possible()) {
+        auto list = reinterpret_cast<PFN_vkEnumerateInstanceExtensionProperties>(gipa_(VK_NULL_HANDLE, "vkEnumerateInstanceExtensionProperties"));
+        uint32_t n = 0;
+        if (list && list(nullptr, &n, nullptr) == VK_SUCCESS) {
+            std::vector<VkExtensionProperties> avail(n);
+            list(nullptr, &n, avail.data());
+            hdrSpace = hasExt(avail, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+        }
+    }
+    const char* instExts[] = {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME};
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = app;
-    ici.enabledExtensionCount = 2;
+    ici.enabledExtensionCount = hdrSpace ? 3 : 2;
     ici.ppEnabledExtensionNames = instExts;
     if (vkCreateInstance(&ici, nullptr, &instance_) != VK_SUCCESS) { LOGE("vkCreateInstance failed"); return false; }
 #define VK_LOAD(f) f = reinterpret_cast<PFN_##f>(gipa_(instance_, #f));
@@ -310,7 +321,7 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
     }
 
     // Display timing for the latency stats, if the first GPU (the one the core picks) offers it.
-    bool displayTiming = false;
+    bool displayTiming = false, hdrMeta = false;
     {
         uint32_t n = 1;
         VkPhysicalDevice first = VK_NULL_HANDLE;
@@ -321,16 +332,20 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
             std::vector<VkExtensionProperties> avail(en);
             vkEnumerateDeviceExtensionProperties(first, nullptr, &en, avail.data());
             displayTiming = hasExt(avail, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
+            hdrMeta = hdrSpace && hasExt(avail, VK_EXT_HDR_METADATA_EXTENSION_NAME);
+            if (VkHdr::possible()) LOGI("vulkan: HDR10 screen, colour spaces %s, HDR metadata %s", hdrSpace ? "yes" : "no", hdrMeta ? "yes" : "no");
         }
     }
 
     // Let the core create the device (Granite knows which extensions/features parallel-RDP wants).
     if (negotiation_ && negotiation_->create_device) {
         retro_vulkan_context ctx{};
-        const char* devExts[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME};
+        std::vector<const char*> devExts = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+        if (displayTiming) devExts.push_back(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
+        if (hdrMeta) devExts.push_back(VK_EXT_HDR_METADATA_EXTENSION_NAME);
         VkPhysicalDeviceFeatures noFeatures{}; // Granite dereferences this, so never pass null
         if (negotiation_->create_device(&ctx, instance_, VK_NULL_HANDLE, VK_NULL_HANDLE, gipa_,
-                                        devExts, displayTiming ? 2 : 1, nullptr, 0, &noFeatures)) {
+                                        devExts.data(), (unsigned)devExts.size(), nullptr, 0, &noFeatures)) {
             gpu_ = ctx.gpu; device_ = ctx.device; queue_ = ctx.queue; queueFamily_ = ctx.queue_family_index;
             LOGI("vulkan: device created by core");
         } else {
@@ -453,6 +468,11 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
         LOGI("vulkan: shaderFloat16 %s", half ? "on" : listed && f16.shaderFloat16 ? "supported, not enabled (own device)" : "no");
     }
     static_assert(kSyncFrames == VkLook::kFrames, "picture pass sets per frame");
+    static_assert(kSyncFrames == VkHdr::kFrames, "HDR pass sets per frame");
+    hdr_.setDevice(device_, memProps, vkGetDeviceProcAddr, hdrSpace, hdrMeta, [this] {
+        std::lock_guard<std::mutex> lk(queueMutex_);
+        vkQueueWaitIdle(queue_);
+    });
     look_.setDevice(device_, memProps, vkGetDeviceProcAddr, [this] {
         std::lock_guard<std::mutex> lk(queueMutex_);
         vkQueueWaitIdle(queue_);
@@ -546,7 +566,10 @@ bool VkContext::createSwapchain() {
     vkGetPhysicalDeviceSurfaceFormatsKHR(gpu_, surface_, &fn, formats.data());
     VkSurfaceFormatKHR fmt = formats[0];
     for (auto& f : formats)
-        if (f.format == VK_FORMAT_R8G8B8A8_UNORM || f.format == VK_FORMAT_B8G8R8A8_UNORM) { fmt = f; break; }
+        if ((f.format == VK_FORMAT_R8G8B8A8_UNORM || f.format == VK_FORMAT_B8G8R8A8_UNORM) &&
+            (!VkHdr::possible() || f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)) { fmt = f; break; }
+    const VkSurfaceFormatKHR plain = fmt;
+    hdr_.pick(formats, fmt);
 
     uint32_t count = std::max(caps.minImageCount + 1, 3u);
     // EXPERIMENT: N64_SWAP_IMAGES=<n> asks for n swapchain images (2 = one frame less queued, less lag; the Flip
@@ -618,8 +641,14 @@ bool VkContext::createSwapchain() {
     }
     unthrottled_ = wantUnthrottled_;
     ci.clipped = VK_TRUE;
-    if (VkResult r = vkCreateSwapchainKHR(device_, &ci, nullptr, &swapchain_); r != VK_SUCCESS)
-        return failed("vkCreateSwapchainKHR", r);
+    VkResult r = vkCreateSwapchainKHR(device_, &ci, nullptr, &swapchain_);
+    if (r != VK_SUCCESS && r != VK_ERROR_SURFACE_LOST_KHR && hdr_.on()) {
+        hdr_.failed("no HDR10 swapchain");
+        ci.imageFormat = format_ = plain.format; ci.imageColorSpace = plain.colorSpace;
+        r = vkCreateSwapchainKHR(device_, &ci, nullptr, &swapchain_);
+    }
+    if (r != VK_SUCCESS) return failed("vkCreateSwapchainKHR", r);
+    hdr_.madeSwapchain(swapchain_);
 
     uint32_t n = 0;
     vkGetSwapchainImagesKHR(device_, swapchain_, &n, nullptr);
@@ -781,7 +810,7 @@ bool VkContext::beginFrame(bool show) {
         updateSwapInterval(); // sets skipDupes_: repeats are presented only while black frames can go in
         LOGI("vulkan: black frame insertion %s mid-game, repeats %s", b ? "on" : "off", skipDupes_ ? "skipped" : "presented");
     }
-    if (wantUnthrottled_ != unthrottled_) { // a failed rebuild leaves no swapchain to acquire from (run loop retries)
+    if (wantUnthrottled_ != unthrottled_ || hdr_.flipped()) { // a failed rebuild leaves no swapchain to acquire from (run loop retries)
         const int64_t t0 = monoNs();
         waitIdle(); destroySwapchain();
         const bool made = createSwapchain();
@@ -1300,6 +1329,8 @@ void VkContext::present(bool newImage) {
     VkCommandBuffer cmd = frameCmds_[sync_];
     VkImage dst = images_[index_];
     VkExtent2D dstExtent = extent_;
+    const bool hdr = hdr_.prepare(extent_.width, extent_.height); // drawn into its SDR image first
+    if (hdr) dst = hdr_.source();
     vkResetFences(device_, 1, &frameFences_[sync_]);
     vkResetCommandBuffer(cmd, 0);
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
@@ -1308,7 +1339,7 @@ void VkContext::present(bool newImage) {
     gpuTimeBegin(cmd);
 
     imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                 0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+                 0, VK_ACCESS_TRANSFER_WRITE_BIT, hdr ? VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT : VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
     // With a picture to draw, the whole-image clear is left out; the bars are filled below (or nothing, when the
     // Picture pass copies the whole window in). N64_CLEAR_BARS=0 clears the whole image every time.
     static const bool barsOnly = [] { const char* e = getenv("N64_CLEAR_BARS"); return !(e && e[0] == '0'); }();
@@ -1397,7 +1428,7 @@ void VkContext::present(bool newImage) {
         // At any other size the two blits give what one render pass can work out (vk_sharp.h): the core's picture, the crop
         // too, straight to the screen. N64_SHARP_ONE=0 leaves this out as well.
         const VkFormat srcView = image_.create_info.format;
-        const bool sharpPass = sharpOneOk && !sharpOne && (kx > 1 || ky > 1) && !sampled && image_.image_view && dstW > 0 && dstH > 0 &&
+        const bool sharpPass = !hdr && sharpOneOk && !sharpOne && (kx > 1 || ky > 1) && !sampled && image_.image_view && dstW > 0 && dstH > 0 &&
                                (srcView == VK_FORMAT_R8G8B8A8_UNORM || srcView == VK_FORMAT_B8G8R8A8_UNORM) &&
                                (format_ == VK_FORMAT_R8G8B8A8_UNORM || format_ == VK_FORMAT_B8G8R8A8_UNORM) &&
                                sharpDraw_.prepare(dst, format_, (uint32_t)winW, (uint32_t)winH);
@@ -1565,6 +1596,12 @@ void VkContext::present(bool newImage) {
                      srcStage, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, toFam, fromFam);
     }
 
+    if (hdr) {
+        dst = images_[index_];
+        imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                     0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+        hdr_.record(cmd, sync_, dst);
+    }
     imageBarrier(cmd, dst, kColorRange, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                  VK_ACCESS_TRANSFER_WRITE_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
     gpuTimeEnd(cmd);
@@ -1986,6 +2023,7 @@ void VkContext::destroy() {
     if (gpuTimes_) vkDestroyQueryPool(device_, gpuTimes_, nullptr);
     gpuTimes_ = VK_NULL_HANDLE;
     for (auto& t : gpuTimed_) t = false;
+    hdr_.destroy();
     libra_.destroy();
     destroyLibraImage();
     destroySharpImage();

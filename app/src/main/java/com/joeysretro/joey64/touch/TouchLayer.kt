@@ -207,7 +207,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 title = "Joey64 touch controls"
             }
-            try { activity.windowManager.addView(view, lp); added = true; touched() }
+            try { activity.windowManager.addView(view, lp); added = true; com.joeysretro.joey64.video.HdrDim.attach(view); touched() }
             catch (e: Exception) { JLog.e(TAG, "touch controls: can't add their window: $e") }
         } else {
             handler.removeCallbacks(fadeOut)

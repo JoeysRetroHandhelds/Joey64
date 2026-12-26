@@ -110,6 +110,15 @@ object NativeBridge {
     external fun setSharpen(mode: Int, strength: Int)
 
     /**
+     * Settings › Video › HDR: [screen] this screen takes HDR10 (read when Vulkan starts), [on], normal white and the peak in
+     * nits; [sun] above 0 shows the calibration's sun of these nits instead of the picture. Any time.
+     */
+    external fun setHdr(screen: Boolean, on: Boolean, paper: Int, peak: Int, sun: Int)
+
+    /** [setHdr]'s outcome: 0 the normal picture, 1 HDR10, 2 HDR10 couldn't be started (the normal picture for this play). */
+    external fun hdrState(): Int
+
+    /**
      * Settings › Video's Shader, Sides of the picture, Overlay and Colour's colour-blind help (look.glsl):
      * [ids] up to four shaders in order (0 none, 1 sharp pixels, 2 smooth, 3 CRT light, 4 CRT heavy,
      * 5 LCD grid, 6 NTSC composite), [params] 8 settings (0..255) per shader; scale 0 Auto, 1 the game's

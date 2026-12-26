@@ -14,6 +14,7 @@ add_library(joey64host SHARED
     vk_post.cpp
     vk_look.cpp
     vk_sharp.cpp
+    vk_hdr.cpp
     libra.cpp
     host_events.cpp
     rewind_test.cpp

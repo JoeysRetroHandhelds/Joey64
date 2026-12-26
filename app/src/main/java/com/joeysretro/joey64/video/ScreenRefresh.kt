@@ -29,6 +29,9 @@ object ScreenRefresh {
         VideoKey.highRefresh = game >= 100f
         if (game > 0f) VideoKey.refreshHz = Math.round(game)
         if (hz > 0f) VideoKey.refreshRate = hz
+        // The screen this activity is on (a TV has numbers of its own), not always the first one.
+        val on = if (android.os.Build.VERSION.SDK_INT >= 30) try { ctx.display } catch (e: UnsupportedOperationException) { null } else null
+        Hdr.update(on ?: d)
     }
 
     /** The fastest of [rates] that is a whole multiple of 60 Hz (as the game window picks), else [fastest]. */

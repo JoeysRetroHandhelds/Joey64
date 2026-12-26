@@ -185,6 +185,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         video = com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName())
         videoAtStart = video
         applyWindowVideo()
+        startHdr()
         // Render straight into the activity's window, like RetroArch's NativeActivity, not a SurfaceView:
         // Qualcomm's frame pacing library (libpenguin, vendor.perf.framepacing) hooks SurfaceView layers of
         // games and runs a 120 Hz vsync loop in our process (Duo: ~17 ms of CPU a second). The window's
@@ -284,6 +285,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The trial's driver can't work here: the game screen is starting again with the next one.
         if (trialRestarting) return
         parallel = renderer == "parallel"
+        applyHdr() // the drawing is parallel-RDP's only
         NativeBridge.setRenderer(renderer == "parallel")
         onScreen = onScreenStore.read()
         overlay?.onScreen = onScreen
@@ -1885,6 +1887,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyVideoDisplay()
         applyPicture()
         applyWindowVideo()
+        applyHdr()
         if (!devSharp) {
             val was = com.joeysretro.joey64.video.VideoApply.of(before, parallel)
             val now = com.joeysretro.joey64.video.VideoApply.of(next, parallel)
@@ -2327,6 +2330,68 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyPicture()
         val name = com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), playShader ?: video[com.joeysretro.joey64.video.VideoKey.Shader])
         pop("shader", InGamePopup.Kind.Shader, getString(R.string.ingame_shader_toggle), if (shaderOff) getString(R.string.ingame_shader_off) else name, getString(R.string.ingame_shader_this_play))
+    }
+
+    // Settings › Video › HDR (video/Hdr.kt): this screen's numbers, the window's side and the host's.
+    private var hdrScreen: com.joeysretro.joey64.video.HdrScreen? = null
+    private var hdrWatch: android.database.ContentObserver? = null
+    private var hdrFailed = false
+    private val hdrLook = Runnable { hdrOutcome() }
+
+    private fun startHdr() {
+        hdrScreen = com.joeysretro.joey64.video.Hdr.screen ?: return
+        applyHdr()
+        // Normal white moves with the brightness setting; the window's own brightness hides the setting's effect.
+        hdrWatch = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { if (com.joeysretro.joey64.video.HdrDim.factor < 1f || NativeBridge.hdrState() == 1) applyHdr() }
+        }.also { contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.SCREEN_BRIGHTNESS), false, it) }
+    }
+
+    private fun stopHdr() {
+        window.decorView.removeCallbacks(hdrLook)
+        hdrWatch?.let { contentResolver.unregisterContentObserver(it) }
+        hdrWatch = null
+        if (com.joeysretro.joey64.video.HdrGame.now === hdrGame) com.joeysretro.joey64.video.HdrGame.now = null
+        if (hdrScreen != null) com.joeysretro.joey64.video.HdrDim.set(1f)
+    }
+
+    /** What is saved for this game and this screen. */
+    private fun applyHdr() {
+        val s = hdrScreen ?: return
+        val p = com.joeysretro.joey64.video.HdrStore(this).of(s)
+        showHdr(parallel && video.on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.setting(this)),
+            com.joeysretro.joey64.video.Hdr.peak(s, p), 0)
+        com.joeysretro.joey64.video.HdrGame.now = if (parallel) hdrGame else null
+    }
+
+    private fun showHdr(asked: Boolean, white: Int, peak: Int, sun: Int) {
+        val s = hdrScreen ?: return
+        val on = asked && !hdrFailed
+        NativeBridge.setHdr(true, on, white, peak, sun)
+        com.joeysretro.joey64.video.Hdr.window(window, s, on, white, if (sun > 0) com.joeysretro.joey64.video.Hdr.TOP else peak)
+        com.joeysretro.joey64.video.HdrDim.set(if (on) com.joeysretro.joey64.video.Hdr.menuDim(s, white) else 1f)
+        window.decorView.removeCallbacks(hdrLook)
+        if (on) window.decorView.postDelayed(hdrLook, 1000)
+    }
+
+    /** HDR10 couldn't be started: the window goes back to normal too, and the row in Settings says so. */
+    private fun hdrOutcome() {
+        val s = hdrScreen ?: return
+        if (destroyed) return
+        val state = NativeBridge.hdrState()
+        if (state == 0) { window.decorView.postDelayed(hdrLook, 1000); return }
+        val store = com.joeysretro.joey64.video.HdrStore(this)
+        val p = store.of(s)
+        if (p.failed != (state == 2)) store.save(s, p.copy(failed = state == 2))
+        if (state != 2) return
+        JLog.i(TAG, "HDR: didn't start on this screen, the normal picture")
+        hdrFailed = true
+        showHdr(false, com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.setting(this)), com.joeysretro.joey64.video.Hdr.peak(s, p), 0)
+    }
+
+    private val hdrGame = object : com.joeysretro.joey64.video.HdrGame {
+        override fun show(on: Boolean, white: Int, peak: Int, sun: Int) { showHdr(on, white, peak, sun); NativeBridge.showAgain() }
+        override fun saved() { applyHdr(); NativeBridge.showAgain() }
     }
 
     private fun applyVideoDisplay() {
@@ -6362,6 +6427,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         warmBoost(false)
         rg353pEligible.set(false)
         paceDeadline.stop()
+        stopHdr()
         micSilencedCb?.let { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).unregisterAudioRecordingCallback(it) }
         micSilencedCb = null
         // The Hardcore pause-hold thread, if one was made (audit 0.2.10 Low 2: one idle thread per game screen otherwise).

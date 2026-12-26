@@ -265,6 +265,7 @@ private fun PopupWindowSetup(blur: Boolean) {
                     KeyOrTouch(com.joeysretro.joey64.controls.LidTouch.Callback(window.callback)))
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            com.joeysretro.joey64.video.HdrDim.attach(window.decorView)
             window.setDimAmount(0f)
             window.setWindowAnimations(com.joeysretro.joey64.R.style.JoeyPopupWindow)
             if (blur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && window.windowManager.isCrossWindowBlurEnabled) {

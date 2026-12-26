@@ -3884,6 +3884,16 @@ JNIEXPORT void JNICALL JNI(setSharpen)(JNIEnv*, jobject, jint mode, jint strengt
     o.sharpen = mode; o.strength = strength;
 }
 
+// Settings › Video › HDR (display_opts.h Hdr): [screen] before Vulkan starts, the rest any time.
+JNIEXPORT void JNICALL JNI(setHdr)(JNIEnv*, jobject, jboolean screen, jboolean on, jint paper, jint peak, jint sun) {
+    auto& h = Display::hdr();
+    h.screen = screen; h.paper = paper; h.peak = peak; h.sun = sun;
+    h.on.store(on, std::memory_order_release);
+}
+
+// 0 the normal picture, 1 HDR10, 2 HDR10 was asked for and couldn't be started.
+JNIEXPORT jint JNICALL JNI(hdrState)(JNIEnv*, jobject) { return Display::hdr().state.load(std::memory_order_acquire); }
+
 // Settings › Video's Picture rows (display_opts.h, look.glsl): ids = up to four shaders in order (0 none),
 // params = 8 settings (0..255) per shader, then Shader scale, Sides, colour-blind help, the overlay's
 // opacity (0 = off) and Place the game (tenths of a percent; w 0 = centred). Any time.
