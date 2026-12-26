@@ -220,3 +220,28 @@ CREATE INDEX IF NOT EXISTS start_failures_md5 ON start_failures (md5);
 CREATE UNIQUE INDEX IF NOT EXISTS sessions_event ON sessions(event_id);
 CREATE UNIQUE INDEX IF NOT EXISTS crashes_event ON crashes(event_id);
 CREATE INDEX IF NOT EXISTS crashes_session ON crashes(session_id);
+
+-- Problems players report from the pause menu (migrations/0022-problems.sql; POST /v1/problem, src/problem.js). Kept 90 days.
+CREATE TABLE IF NOT EXISTS problems (
+  id            INTEGER PRIMARY KEY,
+  day           TEXT NOT NULL,
+  problem_id    TEXT NOT NULL UNIQUE,  -- made by the app, so a second try isn't a second problem
+  what          TEXT NOT NULL,         -- picture, sound, slow, frozen, controls, other
+  app           TEXT NOT NULL,
+  core          TEXT,
+  maker         TEXT, model TEXT, soc TEXT, gpu TEXT, driver TEXT, android INTEGER, board TEXT, hardware TEXT,
+  md5           TEXT NOT NULL,
+  header        TEXT,
+  title         TEXT,
+  renderer      TEXT,
+  scale         REAL,
+  driver_id     TEXT,
+  settings      TEXT,                  -- JSON, those that differ from the defaults
+  picture_key   TEXT,
+  picture_bytes INTEGER NOT NULL DEFAULT 0,
+  log_key       TEXT,
+  log_bytes     INTEGER NOT NULL DEFAULT 0,
+  who           TEXT                   -- the address block's hash, for that day's count only (NULL after the day)
+);
+CREATE INDEX IF NOT EXISTS problems_day ON problems (day);
+CREATE INDEX IF NOT EXISTS problems_who ON problems (who, day) WHERE who IS NOT NULL;
