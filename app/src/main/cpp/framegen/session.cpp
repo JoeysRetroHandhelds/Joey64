@@ -5,8 +5,7 @@
 namespace lsfg {
 bool Session::init(ModuleSet modules, VkExtent2D extent, const char*& stage) {
     stage="prerequisites";
-    if (!lsfgVkdReady() || !modules.complete() || extent.width < 128 || extent.height < 128 ||
-        uint64_t(extent.width)*extent.height > 2560u*1920u) return false;     // 4x of a 480-line picture
+    if (!lsfgVkdReady() || !modules.complete() || !fits(extent)) return false;
     stage="format";
     constexpr auto format=VK_FORMAT_R8G8B8A8_UNORM;
     if (!vkd.GetPhysicalDeviceFormatProperties) return false;

@@ -27,6 +27,8 @@ class Session {
     BorderWatch watch;
 public:
     Session(VkDevice logical, VkPhysicalDevice physical) : device(logical,physical) {}
+    // The sizes one is made for, up to 2560 x 1920: 4x of a 480-line picture, 8x of a 240-line one.
+    static bool fits(VkExtent2D e) { return e.width >= 128 && e.height >= 128 && uint64_t(e.width) * e.height <= 2560u * 1920u; }
     bool init(ModuleSet modules, VkExtent2D extent, const char*& stage);
     bool matches(VkExtent2D e) const { return chain && chain->Valid() && e.width==size.width && e.height==size.height; }
     // The border round the game's picture. The motion search sees the picture's edge carried on into it, and generated pictures get

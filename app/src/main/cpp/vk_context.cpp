@@ -1254,7 +1254,15 @@ bool VkContext::prepareLs() {
             lsPending_ = lsIndex_ = lsNextN_ = 0;
             return true;
         }
-    if (lsFailed_ || extent.width < 128 || extent.height < 128) return false;
+    if (lsFailed_) return false;
+    // Too big or too small: this size alone, so a 480-line menu at 6x doesn't take it from the 240 lines played after it.
+    if (!lsfg::Session::fits(extent)) {
+        if (extent.width != lsWant_.width || extent.height != lsWant_.height)
+            LOGI("framegen LS: no session at %u x %u", extent.width, extent.height);
+        lsWant_ = extent;
+        lsWantN_ = 0;
+        return false;
+    }
     // One is being made (0.1 to 0.6 s of shader compiling, on its own thread; the game goes on without generated pictures meanwhile).
     if (lsMaker_.joinable()) {
         if (!lsMade_.load(std::memory_order_acquire)) return false;
