@@ -579,14 +579,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var fastForward = false
     /** What keeps it on; [applyFastForward] after every change. */
     private val ff = com.joeysretro.joey64.controls.FastForwardState()
-    /** The controller it's held on: Adaptive follows that one's trigger. */
-    private var ffPad: HotkeyPad? = null
     /** The latest trigger depths (L2, R2), so Adaptive starts at the right speed on the press. */
     private var triggerDepth = floatArrayOf(0f, 0f)
+    // Two controllers can have different hotkeys: the speed is the one's that switched it on, holds it, or holds Hold to
+    // fast-forward, whichever sent the last input.
+    private var ffSwitchKeys = Hotkeys()
+    private var ffHeldKeys = Hotkeys()
+    private var ffHoldKeys = Hotkeys()
+    /** How far the trigger of the one holding Fast-forward is pressed. */
+    private var ffDepth = 0f
 
     private fun applyFastForward() {
         val on = ff.on
-        val percent = if (ff.byTrigger && hotkeys.ffAdaptive) adaptivePercent() else hotkeys.ffSpeed
+        val keys = if (ff.hold) ffHoldKeys else if (ff.held && !ff.switched) ffHeldKeys else ffSwitchKeys
+        val percent = if (ff.byTrigger && keys.ffAdaptive) Hotkeys.adaptiveSpeed(ffDepth, keys.ffSpeed) else keys.ffSpeed
         NativeBridge.setFastForwardSpeed(percent)
         if (on != fastForward) { sessionMark(); fastForward = on; NativeBridge.setFastForward(on) }
         if (on && slowMotion) setSlowMotion(false) // straight to fast-forward
@@ -594,7 +600,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // 2026-11-14); Adaptive's speed follows the trigger, so the same chip is shown again with each new speed (an id
         // already showing is updated in place, as Rewind's).
         // With No limit it shows the speed the game reaches, once a second.
-        val shown = if (!on) 0 else if (hotkeys.ffSpeed == Hotkeys.FF_NO_LIMIT) FF_REAL else percent
+        val shown = if (!on) 0 else if (keys.ffSpeed == Hotkeys.FF_NO_LIMIT) FF_REAL else percent
         if (shown == ffShown) return
         ffShown = shown
         fpsHandler.removeCallbacks(ffReached)
@@ -755,31 +761,33 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         overlay?.hide("rewind", waiting = true)
     }
 
-    private fun toggleFastForward() { ff.toggle(); applyFastForward() }
+    private fun toggleFastForward() { ff.toggle(); if (ff.switched) ffSwitchKeys = hotkeys; applyFastForward() }
 
     /** The fast-forward hotkey went down or up (only the press counts for Toggle). */
     private fun fastForwardKey(down: Boolean) {
         if (hotkeys.ffMode == FastForwardMode.Toggle) { if (down) toggleFastForward(); return }
-        ff.modeKey(down); ffPad = hotkeyPad
+        ff.modeKey(hotkeyDevice, down)
+        if (down) { ffHeldKeys = hotkeys; ffDepth = triggerDepth[ffTrigger()] }
         applyFastForward()
     }
 
     /** Hold to fast-forward went down or up. */
-    private fun fastForwardHoldKey(down: Boolean) { ff.holdKey(down); applyFastForward() }
+    private fun fastForwardHoldKey(down: Boolean) { ff.holdKey(hotkeyDevice, down); if (down) ffHoldKeys = hotkeys; applyFastForward() }
 
-    /**
-     * Hold, Adaptive and Hold to fast-forward stop when the hotkey button is let go too ([hotkeyUp]; not Hold to
-     * fast-forward on its own), or the game loses focus.
-     */
-    private fun fastForwardRelease(hotkeyUp: Boolean = false) {
+    /** Hold, Adaptive and Hold to fast-forward stop when the game loses focus. */
+    private fun fastForwardRelease() {
         if (!ff.held && !ff.hold) return
-        ff.release(keepHold = hotkeyUp && hotkeys.isAlone(HotkeyAction.FastForwardHold))
+        ff.release(); applyFastForward()
+    }
+
+    /** The hotkey button was let go: so do the ones this controller held with it, not the ones on their own. */
+    private fun fastForwardHotkeyUp() {
+        if (!ff.held && !ff.hold) return
+        ff.hotkeyUp(hotkeyDevice, hotkeys.isAlone(HotkeyAction.FastForward), hotkeys.isAlone(HotkeyAction.FastForwardHold))
         applyFastForward()
     }
 
     private fun ffTrigger(): Int = if (hotkeys.keys[HotkeyAction.FastForward] == KeyEvent.KEYCODE_BUTTON_L2) 0 else 1
-
-    private fun adaptivePercent() = Hotkeys.adaptiveSpeed(triggerDepth[ffTrigger()], hotkeys.ffSpeed)
 
     // ---- GPU driver + renderer ------------------------------------------------------------------
     // Until M3's profile DB:
@@ -4597,6 +4605,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val hotkeyPadOf = HashMap<Int, String>()
     /** The one last used: its event is being handled, or it's the one the game's texts name. */
     private var hotkeyPad = HotkeyPad(Hotkeys())
+    /** Its device id. */
+    private var hotkeyDevice = -1
     private val hotkeys get() = hotkeyPad.keys
     private var hotkeyHeld get() = hotkeyPad.held
         set(v) { hotkeyPad.held = v }
@@ -4606,6 +4616,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun useHotkeys(dev: InputDevice?, id: Int) {
         val whose = hotkeyPadOf[id] ?: PadDevices.hotkeysId(dev).also { if (dev != null) hotkeyPadOf[id] = it }
         hotkeyPad = hotkeyPads.getOrPut(whose) { HotkeyPad(controlsStore.hotkeysFor(whose)) }
+        hotkeyDevice = id
     }
 
     /** The face buttons of the controller last used go by their Xbox letters. */
@@ -4617,6 +4628,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         hotkeyPads.clear(); hotkeyPadOf.clear()
         val dev = controls.players[0].device.takeIf { it is DeviceChoice.Pad }?.let { PadDevices.deviceFor(it) }
         useHotkeys(dev, dev?.id ?: -1)
+        ffSwitchKeys = hotkeys; ffHeldKeys = hotkeys; ffHoldKeys = hotkeys
     }
 
     private val oldHotkeyRelease by lazy { devString("env")?.contains("N64_HOTKEY_RELEASE=0") == true }
@@ -5856,6 +5868,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun padGone(id: Int) {
+        if (ff.held || ff.hold) { ff.gone(id); applyFastForward() }
         hotkeyPadOf.remove(id)?.let { hotkeyPads[it] }?.let { h -> h.held = false; h.presses.clear(); h.axis.clear() }
         hotkeyPadOf.clear()  // an identical one may have a lower number now, if it had only just connected
         newPadQueue.removeAll { it.first == id }
@@ -6268,7 +6281,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) { hotkeyHeld = true; hotkeyPad.hatX = 0; hotkeyPad.hatY = 0 }
-                KeyEvent.ACTION_UP -> { hotkeyHeld = false; hotkeyPresses.clear(); gameSharkRelease(); fastForwardRelease(hotkeyUp = true); slowMotionRelease(); rewindRelease(); volumeKey(0, false) }
+                KeyEvent.ACTION_UP -> { hotkeyHeld = false; hotkeyPresses.clear(); gameSharkRelease(); fastForwardHotkeyUp(); slowMotionRelease(); rewindRelease(); volumeKey(0, false) }
             }
             return true
         }
@@ -6386,8 +6399,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (moved and 2 != 0) input.key(KeyEvent.KEYCODE_BUTTON_R2, false)
         }
         // Adaptive fast-forward: the speed follows the trigger, which the game doesn't see while it's the hotkey.
-        val ffAdaptive = ff.held && ffPad === hotkeyPad && hotkeys.ffAdaptive
-        if (ffAdaptive && ff.byTrigger) NativeBridge.setFastForwardSpeed(adaptivePercent())
+        val ffAdaptive = ff.heldBy(event.deviceId) && hotkeys.ffAdaptive
+        if (ffAdaptive) {
+            ffDepth = triggerDepth[ffTrigger()]
+            if (ff.byTrigger) NativeBridge.setFastForwardSpeed(Hotkeys.adaptiveSpeed(ffDepth, hotkeys.ffSpeed))
+        }
         val lHot = KeyEvent.KEYCODE_BUTTON_L2 in hotkeyPad.axis.keys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in hotkeyPad.axis.keys
         val l = if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt; val r = if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt
         // On a pad that sends keys too, a trigger pressed as a hotkey is one by its key: the stick doesn't move with it.
