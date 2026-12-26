@@ -2466,22 +2466,33 @@ void runLoop() {
     // the GPU's clock up through clockBoost and turns the wait spin on, which keeps the CPU's up, except where the GPU's own
     // drawing fills the frames. While it holds or tests, the pin's rule rests; it doesn't start while the pin holds, nor on a
     // hot device. N64_SPEED_HOLD=0: off.
+    // Every wait of the core counts, not only smart sync's (N64_HOLD_WAITS=0: only those, as before): run-ahead waits while it
+    // takes and puts back its state.
     const char* eSpeedHold = getenv("N64_SPEED_HOLD");
     const bool speedHoldOn = boostOn && !(eSpeedHold && *eSpeedHold == '0');
     speedhold::Rule speedHold;
     speedhold::Window speedWindow;
+    const bool holdWaits = g_rdpWaitNs && !(getenv("N64_HOLD_WAITS") && *getenv("N64_HOLD_WAITS") == '0');
+    // The same hold, without the spin, for a game at full speed that misses pictures because a frame waited on the GPU (MissHold).
+    // N64_MISS_HOLD=0: off.
+    const bool missHoldOn = speedHoldOn && g_rdpWaitNs && !(getenv("N64_MISS_HOLD") && *getenv("N64_MISS_HOLD") == '0');
+    speedhold::MissHold missHold;
+    hitch::GpuFrames missSeen = hitch::gpuFrames();
+    int missSkip = 0; // frames that took a state: they wait whatever the clock
+    double heldMs = 0, heldOfMs = 0; int64_t heldAt = 0, heldLogAt = 0; unsigned heldMissed = 0, heldNear = 0; // for the log
     bool spinBase = false; // what the spin's own rule says
     auto speedApply = [&] {
-        clockBoost.speedHold(speedHold.on());
+        clockBoost.speedHold(speedHold.on() || missHold.on());
         if (!spinShortUs || !g_rdpSetSpin) return;
         const bool want = spinBase || (speedHold.on() && !spinGpuBound);
         if (want != spinOn) { g_rdpSetSpin(want ? spinShortUs : 0); spinOn = want; ++spinChanges; }
     };
     auto speedDrop = [&](const char* why) {
         speedWindow.stop();
-        if (!speedHold.stop()) return;
+        const bool miss = missHold.stop(), speed = speedHold.stop();
+        if (!miss && !speed) return;
         speedApply();
-        LOGI("speed hold off: %s", why);
+        LOGI("%s hold off: %s", speed ? "speed" : "missed pictures", why);
     };
     // DEV (N64_GPU_COUNTERS=1): Adreno GPU clock and busy % every 5 s, read through a KGSL context of our own
     GpuCounters gpuCounters;
@@ -2769,7 +2780,7 @@ void runLoop() {
         if (!g_running) break;
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         if (wasPaused) speedDrop("a pause");
-        if (g_statePending || g_surfaceChanged) speedDrop("a state or another window size");
+        if (g_statePending || g_surfaceChanged) { speedDrop("a state or another window size"); missSkip = 3; }
         serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
         // A controller given to a player mid-game. In a netplay room the change is dropped: plugging or unplugging a
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
@@ -3681,6 +3692,7 @@ void runLoop() {
         // Not g_paused: a pause (the pause menu, the background) runs no frames, and the frame it lands in ran at normal
         // speed, so the pause neither counts nor breaks the freeze check: a FROZEN play stays frozen through the menu and
         // Recents. A frame advance step does break it.
+        bool missSample = false; // this frame counts for the missed pictures' hold: nothing above it stopped the holds
         if (speedSample) {
             if (!g_vk.hasWindow()) { speedDrop("no window"); clockBoost.enable(false); }
             else if (g_paused || g_statePending || g_surfaceChanged || pinOn || pinTesting || fgClock.held) speedDrop("a pause, a state, or the clock is held for something else"); // the pin may have started in this frame
@@ -3690,22 +3702,49 @@ void runLoop() {
                 const int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
                 E e = E::None;
                 double fps = 0;
-                if (speedWindow.frame(ns, g_av.timing.fps, g_rdpWaits())) {
+                if (speedWindow.frame(ns, g_av.timing.fps, g_rdpWaits(), holdWaits ? g_rdpWaitNs() : 0)) {
                     if (speedHold.busy() ? speedWindow.whole() : speedWindow.still()) {
                         fps = speedWindow.speed() * g_av.timing.fps;
-                        e = speedHold.second(ns / 1000000, speedWindow.speed(), speedWindow.waits());
+                        e = speedHold.second(ns / 1000000, speedWindow.speed(), speedWindow.waited());
                     }
-                } else if (speedWindow.lost() && speedHold.stop()) { // half a second without a frame, or another rate
-                    speedApply();
-                    LOGI("speed hold off: the game stood still or changed its rate");
+                } else if (speedWindow.lost()) { // half a second without a frame, or another rate; it has started over by itself (not speedDrop: that stops the window, and the next frame would be lost too)
+                    const bool miss = missHold.stop(), speed = speedHold.stop();
+                    if (miss || speed) { speedApply(); LOGI("%s hold off: the game stood still or changed its rate", speed ? "speed" : "missed pictures"); }
                 }
+                missSample = !speedWindow.lost();
+                if (e == E::On && missHold.stop()) LOGI("missed pictures hold off: the speed hold has the clock");
                 if (e != E::None) { speedWindow.fresh(); speedApply(); }
-                if (e == E::On || e == E::BackOn) LOGI("speed hold %s: %.1f of %.1f fps with %u GPU waits (for %d s)", e == E::On ? "on" : "back on", fps, g_av.timing.fps, speedWindow.waits(), speedHold.holdS());
+                if (e == E::On || e == E::BackOn) LOGI("speed hold %s: %.1f of %.1f fps with %u GPU waits, %.1f ms a frame (for %d s)", e == E::On ? "on" : "back on", fps, g_av.timing.fps, speedWindow.waits(), speedWindow.waitMs(), speedHold.holdS());
                 else if (e == E::LetGo) LOGI("speed hold let go for a test: %.0f%% speed with it", speedHold.with() * 100);
                 else if (e == E::StaysOff) LOGI("speed hold stays off: %.1f of %.1f fps without it", fps, g_av.timing.fps);
                 else if (e == E::NoHelp) LOGI("speed hold stays off: %.0f%% speed with it, %.0f%% without (next try in %d s)", speedHold.with() * 100, speedHold.without() * 100, speedHold.awayS());
                 else if (e == E::Ended) LOGI("speed hold off: no GPU waits for 5 s");
-                if (speedHold.on()) clockBoost.speedHold(true); // it ends by itself when no frame comes
+                if (speedHold.on() || missHold.on()) clockBoost.speedHold(true); // it ends by itself when no frame comes
+            }
+        }
+        if (missHoldOn) {
+            const auto g = hitch::gpuFrames();
+            const bool missed = g.missed != missSeen.missed && !missSkip, near = g.near != missSeen.near && !missSkip;
+            if (missSkip) --missSkip;
+            missSeen = g;
+            heldMissed += missed; heldNear += near;
+            const int64_t nowMs = steadyMs();
+            if (missSample && !speedHold.busy()) {
+                using E = speedhold::Event;
+                const E e = missHold.frame(nowMs, missed, near);
+                if (e == E::On || e == E::BackOn || e == E::LetGo || e == E::NoHelp) speedApply();
+                if (e == E::On || e == E::BackOn) LOGI("missed pictures hold %s: a frame waited on the GPU too long (for %d s)", e == E::On ? "on" : "back on", missHold.holdS());
+                else if (e == E::LetGo) LOGI("missed pictures hold let go after %d s, %u frames missed with it", missHold.holdS(), missHold.missed());
+                else if (e == E::StaysOff) LOGI("missed pictures hold stays off: none missed for %d s", speedhold::MissHold::kWatchS);
+                else if (e == E::NoHelp) LOGI("missed pictures hold off: %u frames missed with it in %d s (next try in %d s)", missHold.missed(), missHold.holdS(), missHold.awayS());
+            }
+            const double took = heldAt ? (double)(nowMs - heldAt) : 0;
+            heldAt = nowMs;
+            if (took < 1000) { heldOfMs += took; if (speedHold.on() || missHold.on()) heldMs += took; }
+            if (nowMs - heldLogAt >= 5000) {
+                if (heldLogAt && (heldMs > 0 || heldMissed || heldNear))
+                    LOGI("GPU clock held for speed or missed pictures: %.1f of %.1f s; frames that waited on the GPU too long %u, nearly %u", heldMs / 1000, heldOfMs / 1000, heldMissed, heldNear);
+                heldLogAt = nowMs; heldMs = heldOfMs = 0; heldMissed = heldNear = 0;
             }
         }
         if (laterMode == 2) {

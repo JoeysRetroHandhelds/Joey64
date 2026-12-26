@@ -107,6 +107,10 @@ void presented(uint32_t presentId, bool newImage, int64_t queuedNs, int64_t desi
 void shown(uint32_t presentId, int64_t actualNs, int64_t earliestNs, uint64_t refreshNs);
 // Pictures that were ready late with little emulation in their frames: the GPU's own lateness (N64_PIN_LATE).
 unsigned readyLate();
+// Frames whose picture was missed because they waited on the GPU, and frames where that was near (speed_hold.h, MissHold). The
+// core's own waits only, and only frames that ran as normal play does. Counted as the next frame starts, before any present timing.
+struct GpuFrames { unsigned missed, near; };
+GpuFrames gpuFrames();
 // The counts and the last stutter and hang with their reasons, for the stats log and an overlay; false when off.
 bool overlay(char* buf, size_t n);
 // A "monitor:" log line when the counts changed since the last call (the stats line's cadence).

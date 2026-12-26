@@ -148,6 +148,7 @@ Samples samplesOf(uint64_t id, bool clear) {
 
 // Counts and the last reasons, for logStatus and overlay.
 std::atomic<unsigned> g_readyLate{0};
+unsigned g_gpuMissed = 0, g_gpuNear = 0; // the emulation thread's (gpuFrames)
 std::atomic<unsigned> g_stutters{0}, g_hangs{0}, g_dropped{0}, g_slips{0}, g_gameRate{0};
 // Windows not measured at the start: boot, a dev state load (3 s at 60 fps).
 uint64_t g_frames = 0;
@@ -572,6 +573,11 @@ void closeWindow(uint64_t id, const Snap& a, const Snap& b, const Samples& smp) 
         return;
     }
     g_hangOpen = false;
+    // The same limits as a stutter's "a slow frame ... waiting for the GPU", but told here: with the picture's own timing it
+    // would be known two or three frames later. A frame taken for a save state waits whatever the clock.
+    const double period = g_frameMs.load(), work = w.ms - w.act[PACE] - w.act[AUDIO];
+    if (w.rdpMs >= 0.4 * w.ms && w.rdpMs >= period && w.ms >= 1.5 * period && w.act[PACE] < 0.4 * w.ms) ++g_gpuMissed;
+    else if (w.rdpMs >= 0.6 * period && work >= period) ++g_gpuNear;
     // Dev: N64_HITCH_SLOW_MS=<ms> also logs every frame whose work (the window less its pacing) passes that, as
     // "slow frame" lines, not counted as stutters: what makes a frame go over its budget without missing a picture.
     static const double slowMs = getenv("N64_HITCH_SLOW_MS") ? atof(getenv("N64_HITCH_SLOW_MS")) : 0;
@@ -793,6 +799,7 @@ void shown(uint32_t presentId, int64_t actualNs, int64_t earliestNs, uint64_t re
 }
 
 unsigned readyLate() { return g_readyLate.load(std::memory_order_relaxed); }
+GpuFrames gpuFrames() { return {g_gpuMissed, g_gpuNear}; }
 
 bool overlay(char* buf, size_t n) {
     if (!g_on.load() || !n) return false;

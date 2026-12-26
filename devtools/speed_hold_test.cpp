@@ -23,7 +23,7 @@ struct Play {
         for (int i = 0; i < s; i++) {
             t += 1000; ++seconds;
             if (r.on()) ++heldS;
-            const Event e = r.second(t, r.on() ? high : low, waits);
+            const Event e = r.second(t, r.on() ? high : low, waits >= speedhold::kWaits);
             if (e == Event::None) continue;
             last = e;
             ons += e == Event::On; backs += e == Event::BackOn; noHelps += e == Event::NoHelp; staysOff += e == Event::StaysOff;
@@ -38,7 +38,7 @@ int main() {
     { Play p; p.run(1, 0.82, 1.0); check(p.r.on(), "one slow second turns it on"); }
     { Play p; p.run(600, 0.82, 1.0); check(p.ons == 1 && p.noHelps == 0 && p.heldS > 578 && p.r.holdS() == 120, "slow and helped: held but for the tests, hold 120 s"); }
     { Play p; p.run(13, 0.82, 1.0); check(p.backs == 1 && p.r.on() && p.r.holdS() == 20, "the first test takes it back after 10 s, hold 20 s"); }
-    { Play p; p.r.second(p.t, 0.965, 60); p.run(60, 0.82, 0.88); check(p.noHelps == 0 && p.r.on(), "half of the first slow second was at full speed: still seen to help"); }
+    { Play p; p.r.second(p.t, 0.965, true); p.run(60, 0.82, 0.88); check(p.noHelps == 0 && p.r.on(), "half of the first slow second was at full speed: still seen to help"); }
     { Play p; p.run(600, 0.82, 0.9); check(p.noHelps == 0 && p.heldS > 578, "helped but still slow: held"); }
     { Play p; p.run(1800, 0.82, 0.82); check(p.backs == 0 && p.noHelps >= 8 && p.heldS < 110, "not helped: held for a few tries only"); check(p.r.awayS() == 240, "not helped: 240 s between tries at the end"); }
     { Play p; p.run(1, 0.82, 1); p.run(60, 1.0, 1.0); check(!p.r.on() && p.staysOff == 1 && p.heldS <= 10, "one slow second: 10 s, then off"); }
@@ -90,7 +90,7 @@ int main() {
         speedhold::Window w; speedhold::Rule r; int64_t t = 5000000000; unsigned n = 0; int heldS = 0;
         auto frame = [&](int64_t ms) {
             t += ms * 1000000;
-            if (w.frame(t, 60, ++n)) { if ((r.busy() ? w.whole() : w.still()) && r.second(t / 1000000, w.speed(), w.waits()) != Event::None) w.fresh(); }
+            if (w.frame(t, 60, ++n)) { if ((r.busy() ? w.whole() : w.still()) && r.second(t / 1000000, w.speed(), w.waited()) != Event::None) w.fresh(); }
             else if (w.lost()) r.stop();
         };
         for (int i = 0; i < 80; ++i) frame(20);
@@ -100,6 +100,42 @@ int main() {
         for (int i = 0; i < 1000 && !(r.busy() && !r.on()); ++i) frame(20);
         const bool test = r.busy() && !r.on(); frame(510);
         check(test && !r.busy(), "a stop in the test ends that too");
+    }
+    { // waits that aren't counted, only timed (run-ahead): [every] nth frame waits [ms]
+        auto seen = [](double fps, int every, double ms, double seconds = 5) {
+            speedhold::Window w; int64_t t = 5000000000; uint64_t ns = 0; bool any = false;
+            for (int i = 0; i < (int)(seconds * fps); ++i) {
+                t += (int64_t)(1e9 / fps);
+                if (i % every == 0) ns += (uint64_t)(ms * 1e6);
+                if (w.frame(t, 60, 0, ns) && w.still() && w.speed() < speedhold::kShort && w.waited()) any = true;
+            }
+            return any;
+        };
+        check(seen(35, 1, 17), "run-ahead, 35 fps, 17 ms a frame: seen");
+        check(seen(49, 2, 10), "a state every second frame, 10 ms: seen");
+        check(!seen(49, 1, 0.8), "0.8 ms a frame: not the clocks");
+        check(!seen(49, 5, 4), "4 ms every fifth frame: not the clocks");
+        check(!seen(49, 60, 400), "one stall a second: not the clocks");
+        check(!seen(60, 1, 12), "12 ms a frame at full speed: nothing");
+    }
+    { // the missed pictures' hold: [bad] says for each frame whether it is missed (1) or near (2), given the clock
+        struct M {
+            speedhold::MissHold h; int64_t t = 1000000; int on = 0, frames = 0, ons = 0, noHelps = 0;
+            void run(double s, int (*bad)(int frame, bool up)) {
+                for (int i = 0; i < (int)(s * 60); ++i) {
+                    t += i % 3 ? 17 : 16; ++frames; on += h.on();
+                    const int b = bad(i, h.on());
+                    const Event e = h.frame(t, b == 1, b == 2);
+                    ons += e == Event::On || e == Event::BackOn; noHelps += e == Event::NoHelp;
+                }
+            }
+        };
+        { M m; m.run(600, [](int, bool) { return 0; }); check(m.on == 0, "no missed frame: never held"); }
+        { M m; m.run(600, [](int i, bool) { return i % 20 ? 0 : 2; }); check(m.on == 0, "frames nearly missed alone start nothing"); }
+        { M m; m.run(60, [](int i, bool) { return i == 5 ? 1 : 0; }); check(m.ons == 1 && m.on <= 602, "one missed frame: 10 s, then off"); }
+        { M m; m.run(600, [](int i, bool up) { return !up && i % 60 == 0 ? 1 : 0; }); check(m.on > 0.97 * m.frames && m.h.holdS() == 120, "missed whenever the clock is down: held but for the tests"); }
+        { M m; m.run(1800, [](int i, bool) { return i % 90 == 0 ? 1 : 0; }); check(m.noHelps >= 8 && m.on < 0.07 * m.frames && m.h.awayS() == 240, "missed with the clock up too: a few tries only"); }
+        { M m; m.run(1, [](int i, bool) { return i == 5 ? 1 : 0; }); check(m.h.on() && m.h.stop() && !m.h.on() && !m.h.stop(), "a pause lets go once"); }
     }
     std::printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
