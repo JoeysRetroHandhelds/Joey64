@@ -1,4 +1,4 @@
-malisx2 (libvulkan_malisx2.so "malisx2 0.6.1", github.com/bmdhacks/malisx2): a Vulkan driver for Mali GPUs built on Mesa's PanVK; its Mesa parts are under Mesa's licences (mesa.txt).
+malisx2 (libvulkan_malisx2.so "malisx2 0.8.1 (Joey64 build)", our build of github.com/bmdhacks/malisx2 (v0.8.1, 62af14b8) with one change of ours: it offers no subgroup arithmetic): a Vulkan driver for Mali GPUs built on Mesa's PanVK; its Mesa parts (github.com/bmdhacks/armsx2-turnip, branch malisx2, d0364bdf) are under Mesa's licences (mesa.txt).
 
 MIT License
 

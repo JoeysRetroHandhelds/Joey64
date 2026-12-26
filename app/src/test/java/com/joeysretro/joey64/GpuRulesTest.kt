@@ -328,6 +328,28 @@ class GpuRulesTest {
         assertEquals(615, f.model)
         assertEquals(GpuRules.Driver.MALISX2, GpuRules.autoDriver(f).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(GpuRules.family(arm, "Mali-G52 MC2", null)).value)
+        // above 1x the phone's own driver, with malisx2 next
+        for (x in 2..8) {
+            assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, x).value)
+            assertEquals(listOf(GpuRules.Driver.SYSTEM, GpuRules.Driver.MALISX2), GpuRules.chain(f, 34, x).value.take(2))
+        }
+    }
+
+    /** A level is a place in the chain: a resolution with another first driver keeps its levels apart. */
+    @Test fun trialKeyByChain() {
+        val g615 = GpuRules.family(arm, "Mali-G615 MC2", null)
+        assertEquals("Mali-G615 MC2", GpuRules.trialKey("Mali-G615 MC2", g615, 1))
+        assertEquals("Mali-G615 MC2@system", GpuRules.trialKey("Mali-G615 MC2", g615, 2))
+        assertEquals("Mali-G615 MC2@system", GpuRules.trialKey("Mali-G615 MC2", g615, 4))
+        for (x in 1..8) assertEquals("Mali-G57", GpuRules.trialKey("Mali-G57", GpuRules.family(arm, "Mali-G57", null), x))
+    }
+
+    @Test fun subgroupsOffAbove1x() {
+        val k = "PARALLEL_RDP_SUBGROUP"
+        fun v(n: String, x: Int) = GpuRules.settings(GpuRules.family(arm, n, null), upscale = x).firstOrNull { it.key == k }?.value
+        for (n in listOf("Mali-G57", "Mali-G57 MC2", "Mali-G52", "Mali-G52 MC2")) { assertEquals(null, v(n, 1)); for (x in 2..4) assertEquals("0", v(n, x)) }
+        for (n in listOf("Mali-G615 MC6", "Mali-G76", "Mali-G68")) for (x in 1..4) assertEquals(null, v(n, x))
+        assertEquals(null, GpuRules.settings(GpuRules.family(adreno, "Adreno (TM) 650", null), upscale = 2).firstOrNull { it.key == k })
     }
 
     @Test fun speedSkipsMalisx2OnWeakMali() {
@@ -491,6 +513,30 @@ class GpuRulesTest {
         GpuTrial(st, "1", "Mali-G52 MC2", 2, "aa").apply { decide(); begin(); fail(GpuTrial.NO_PICTURE) }
         GpuTrial(st, "2", "Mali-G52 MC2").apply { decide(); begin() } // a new install: a new record, the old one goes
         assertEquals(setOf("trial|2|Mali-G52 MC2", "gpend|2|Mali-G52 MC2", "gpendat|2|Mali-G52 MC2", "gpendpid|2|Mali-G52 MC2"), st.keys())
+    }
+
+    /** A start at 2x on the G615 (its own key) leaves what 1x learned, and the other way round. */
+    @Test fun bothKeysOfAGpuAreKept() {
+        val gpu = "Mali-G615 MC2"; val high = "$gpu@system"
+        assertEquals(gpu, GpuRules.trialGpu(high)); assertEquals(gpu, GpuRules.trialGpu(gpu))
+        assertEquals("Odd @ GPU", GpuRules.trialGpu("Odd @ GPU"))
+        val st = MapStore()
+        fun t(key: String, install: String = "1") = GpuTrial(st, install, key, 3, "aa")
+        t(gpu).apply { decide(); fail("driver load", anyGame = true) }
+        t(gpu).apply { assertEquals(1, decide().level); begin(); fail(GpuTrial.NO_PICTURE) } // this game alone goes to level 2
+        val low = st.keys().associateWith { st.get(it) }
+        t(high).apply { assertEquals(0, decide().level); begin(); drew() }
+        for ((k, v) in low) assertEquals(k, v, st.get(k))
+        val p = t(gpu).decide()
+        assertEquals(2, p.level); assertEquals(listOf(0 to "driver load", 1 to GpuTrial.NO_PICTURE), p.history)
+        assertEquals(1, GpuTrial(st, "1", gpu, 3, "bb").decide().level)
+        assertEquals("known good at level 0", t(high).decide().what)
+        // Another GPU whose name starts the same, and a new install, still drop both.
+        val other = MapStore().also { it.m.putAll(st.m) }
+        GpuTrial(other, "1", "Mali-G615 MC6", 3).decide()
+        assertEquals(emptySet<String>(), other.keys())
+        t(high, "2").decide()
+        assertEquals(emptySet<String>(), st.keys())
     }
 
     @Test fun aStartEndedForLowMemoryIsNotADriverFailure() {

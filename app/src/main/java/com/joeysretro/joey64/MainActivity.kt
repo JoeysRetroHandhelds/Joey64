@@ -351,6 +351,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 statsRenderer = "parallel-RDP ${upscaleLabel(up)}"; playUpscale = up
             }
         }
+        speedMeter = GpuSpeed.Meter(playUpscale)
         rg353pEligible.set(rg353pRenderer.eligible(firstLaunch,
             video[com.joeysretro.joey64.video.VideoKey.Resolution], vApply.coreOptions[UPSCALE_KEY], playUpscale,
             parallel && !native1x && !roomPlay))
@@ -811,8 +812,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val autoOnly = dev == null && devString("driver") == null && videoDriver == null && devString("renderer") == null &&
             video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "parallel"
         trialGpuName = system?.name ?: "none"
+        trialKey = GpuRules.trialKey(trialGpuName, systemFamily, upscale)
         trialTested = GpuRules.tested(systemFamily)
-        fun trialNow() = GpuTrial(trialStore(), install, trialGpuName, chain.value.size, earlyMd5()).apply {
+        fun trialNow() = GpuTrial(trialStore(), install, trialKey, chain.value.size, earlyMd5()).apply {
             // After an update, start on the driver Auto ran before (review 2026-11-15)
             // (not when that was only Auto's first pick then: a new best first replaces it, GpuRules.carryOver; never on
             // a GPU we test, where our pick is the one to run)
@@ -837,7 +839,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Not on the GPUs we test ourselves: Auto runs our pick there (GpuRules.tested, 2026-11-15 night)
         if (trialPick != null && trialPick.good && level < chain.value.size && md5Now != null && !GpuRules.tested(systemFamily) && (devString("env") == null || devString("env")!!.matches(Regex("N64_TRIAL_BLACK=[0-9:]+"))) &&
             devString("opts") == null && GpuRules.gameRenderer(md5Now) == null) {
-            val sp = GpuSpeed(trialStore(), install, trialGpuName, chain.value.size, wantedStep().packed).also { it.pid = { android.os.Process.myPid() } }
+            val sp = GpuSpeed(trialStore(), install, trialKey, chain.value.size, wantedStep().packed).also { it.pid = { android.os.Process.myPid() } }
             val listLevel = GpuOrder.pick(GpuOrder.cached(this, trialGpuName), chain.value, level)
             when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt, lastMemoryKillPid)) {
                 is GpuSpeed.Start.Run -> speedTry = st.t
@@ -1047,6 +1049,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var trialInfo: GpuTrial.Pick? = null
     /** The system GPU's name, the trial's key with the install. */
     private var trialGpuName = "none"
+    /** [trialGpuName] as the trial's levels are kept under ([GpuRules.trialKey]). */
+    private var trialKey = "none"
     /** The system GPU is one we test ([GpuRules.tested]): the watch doesn't fail its pick for a black screen. */
     private var trialTested = false
     /** A trial restart is under way: onCreate stops and onDestroy does nothing (the process is ended for the next start). */
@@ -1150,8 +1154,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var driverIdNow = "system"
     /** The user's added driver this start runs (queue 5k). */
     private var userDriverNow: com.joeysretro.joey64.video.UserDriver? = null
-    private var speedLast: DoubleArray? = null
-    private var speedAcc = GpuSpeed.Measure(0.0, 0, 0, 0)
+    /** Made once the start's resolution is known (onCreate). */
+    private var speedMeter = GpuSpeed.Meter(null)
     private var speedFlushAt = 0L
     private val speedSample = object : Runnable {
         override fun run() {
@@ -1160,10 +1164,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val now = android.os.SystemClock.elapsedRealtime()
             val run = NativeBridge.framesRun()
             val ok = sessionCounting && !slowMotion && !rewindHeld && !net.inRoom && (speedTry == null || speedDrew)
-            val last = speedLast
-            if (ok && last != null && speedBuf[1] >= last[1]) speedAcc += GpuSpeed.Measure(speedBuf[0] - last[0],
-                (speedBuf[1] - last[1]).toLong(), now - last[3].toLong(), (run - last[2].toInt()).toLong().coerceAtLeast(0))
-            speedLast = if (ok) doubleArrayOf(speedBuf[0], speedBuf[1], run.toDouble(), now.toDouble()) else null
+            speedMeter.sample(GpuSpeed.Measure(speedBuf[0], speedBuf[1].toLong(), now, run.toLong()), ok, playUpscale)
             if (now - speedFlushAt >= SPEED_FLUSH_MS) speedFlush(true)
             fpsHandler.postDelayed(this, SPEED_POLL_MS)
         }
@@ -1174,13 +1175,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         speedFlushAt = android.os.SystemClock.elapsedRealtime()
         val sp = speed ?: return
         val md5 = speedMd5 ?: return
-        val m = speedAcc; speedAcc = GpuSpeed.Measure(0.0, 0, 0, 0)
-        sp.measure(md5, speedLevel, m)
+        sp.measure(md5, speedLevel, speedMeter.take())
         val skip = trialInfo?.history?.map { it.first }?.toSet().orEmpty() + GpuRules.speedSkip(gpuFamily, trialChain)
         when (val v = sp.judge(md5, speedLevel, speedGood, NativeBridge.contentFps(), skip)) {
             is GpuSpeed.Verdict.Next -> JLog.i(TAG, "GPU speed: ${chainName(speedGood)} is slow in this game, ${chainName(v.level)} next start")
             is GpuSpeed.Verdict.Kept -> {
-                GpuTrial(trialStore(), speedInstall, trialGpuName, trialChain.size).keep(v.level)
+                GpuTrial(trialStore(), speedInstall, trialKey, trialChain.size).keep(v.level)
                 speedGood = v.level; speedTry = null
                 JLog.i(TAG, "GPU speed: ${chainName(v.level)} kept, faster than ${chainName(v.from)}")
                 getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain.getOrNull(v.level)?.id).apply()
@@ -4407,7 +4407,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             finish()
         }
         override fun gpuStart(send: Boolean) {
-            GpuTrial(trialStore(), packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString(), trialGpuName, trialChain.size).told()
+            GpuTrial(trialStore(), packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString(), trialKey, trialChain.size).told()
             if (send) {
                 com.joeysretro.joey64.reports.ReportPrefs.setOnce(this@MainActivity, true)
                 val rom = startRom; val save = startSave
@@ -4671,6 +4671,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val next = steps[i].label
         if (lookUpscale == null) lookUpscale = now
         playUpscale = steps[i].option
+        speedMeter.cut() // Auto's speed check counts the start's resolution only
         NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY), arrayOf(steps[i].option))
         fpsHandler.removeCallbacks(lookPoll)
         fpsHandler.postDelayed(lookPoll, LOOK_POLL_MS) // Shader's Auto follows the resolution once it's drawn
@@ -6465,7 +6466,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         warmBoost(false) // off screen: nobody watches the wait (launchGame binds again when the surface is back)
         super.onStop()
         held?.hide()
-        if (mine && started && speed != null) { speedLast = null; speedFlush(false); speed?.ended() }
+        if (mine && started && speed != null) { speedMeter.cut(); speedFlush(false); speed?.ended() }
         if (!mine || isFinishing || quitting || !started) return
         session?.let { s -> s.background(System.currentTimeMillis()); s.action("background"); s.writeOpen() }
         val st = states ?: return
