@@ -3,5 +3,5 @@ repo: JoeysRetroHandhelds/joey64-core
 branch: claude/interp-core-rel-1225c
 commit: 7097fe52ce1d363a7a3fe19d1740f571795657f8 2026-12-25 21:33:16 -0600 Interpolation: the second parallel-RDP leaves the game's kept pictures, forwarded writes and 
 uncommitted: none
-built: 2026-12-25 21:36
+built: 2026-12-25 21:58
 md5: 5dbd7d1936d01802e5738a23664044dd
