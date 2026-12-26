@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -68,7 +70,9 @@ sealed interface PauseScreen {
      * The slot picker, for Save state ([save]) or Load state, over [slots] (Auto first, then Slots 1-10). [undo]: the undo
      * row's value under the slots (undomenu2 mockup 2026-11-23), null with nothing to undo (no row).
      */
-    data class Picker(val save: Boolean, val slots: List<SlotView>, val focus: Int, val undo: String? = null, val undoSlot: Int? = null) : PauseScreen {
+    data class Picker(val save: Boolean, val slots: List<SlotView>, val focus: Int, val undo: String? = null, val undoSlot: Int? = null,
+        /** Where Keep it puts a copy of an auto save state ("Slot 5"); null: no slot is free. */
+        val keepIn: String? = null) : PauseScreen {
         companion object {
             /** The picker's focus on the undo row (no slot has this number). */
             const val UNDO_ROW = -2
@@ -220,7 +224,11 @@ enum class DisconnectChoice { BuiltIn, Touch, WithoutThem, Quit }
 enum class MenuRow { Resume, Save, Load, GameSettings, Paks, Cheats, Hardcore, Achievements }
 
 /** One cell of the slot picker. [savedAt] null: nothing in the slot. [picture]: the PNG beside the state, if any. */
-data class SlotView(val slot: Int, val name: String, val savedAt: Long?, val picture: ImageBitmap?)
+data class SlotView(val slot: Int, val name: String, val savedAt: Long?, val picture: ImageBitmap?,
+    val label: com.joeysretro.joey64.states.StateLabels.Label = com.joeysretro.joey64.states.StateLabels.Label("")) {
+    /** Its own name, else the slot's. */
+    val title get() = label.name.ifEmpty { name }
+}
 
 /** What the pause menu and the slot picker do. */
 interface PauseActions {
@@ -231,6 +239,10 @@ interface PauseActions {
     fun resume()
     fun openSave()
     fun openLoad()
+    /** Start on a state in the picker: its name and pin, a copy of an auto save state in the first empty slot, and Delete. The picker comes back up to date. */
+    fun labelState(save: Boolean, slot: Int, label: com.joeysretro.joey64.states.StateLabels.Label) {}
+    fun keepState(save: Boolean, slot: Int) {}
+    fun deleteState(save: Boolean, slot: Int) {}
     fun openGameSettings()
     /** Back from Game settings to the menu; what can change in game does now, the rest on Restart now or the next start. */
     fun closeGameSettings()
@@ -406,10 +418,15 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
     val hLater = stringResource(R.string.hint_later)
     val hResume = stringResource(R.string.hint_resume)
     val hUndo = stringResource(R.string.hint_undo)
+    val hOptions = stringResource(R.string.hint_options)
+    // Start (or holding a cell on a touch screen) on a state opens its options (save-states mockup 2026-12-26).
+    var optionsOf by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    val pickerCell = picker?.slots?.firstOrNull { it.slot == pickerAt }
     val hints = when {
         restart != null -> listOf(Hint("A", hSelect), Hint("B", hLater))
         picker == null -> listOf(Hint("A", hSelect), Hint("B", hResume))
         pickerAt == PauseScreen.Picker.UNDO_ROW -> listOf(Hint("A", hUndo), Hint("B", hBack))
+        pickerCell?.savedAt != null -> listOfNotNull(Hint("A", if (picker.save) hSave else hLoad).takeIf { !picker.save || !offForSave(pickerCell) }, Hint("Start", hOptions), Hint("B", hBack))
         picker.save && com.joeysretro.joey64.states.StateSlots.isAuto(pickerAt) -> listOf(Hint("D-pad", hMove), Hint("B", hBack))
         else -> listOf(Hint("A", if (picker.save) hSave else hLoad), Hint("D-pad", hMove), Hint("B", hBack))
     }
@@ -417,6 +434,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
     JoeyDialog(
         onDismiss = { if (restart != null) actions.restartLater() else actions.resume() },
         hints = hints,
+        onOptions = if (pickerCell?.savedAt != null) ({ optionsOf = pickerCell.slot }) else null,
         interceptBack = { if (picker != null) { actions.backToMenu(if (picker.save) MenuRow.Save else MenuRow.Load); true } else false },
         // Five slot pictures to a row once older quit saves make it longer than three rows of four.
         width = when { restart != null -> 470.dp; picker == null -> 300.dp; picker.slots.size > 12 -> 564.dp; else -> 454.dp },
@@ -484,8 +502,8 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 else JoeyOption(actions.quitLabel) { actions.quit() }
                 }
             }
-            is PauseScreen.Picker -> SlotGrid(screen, now, onFocus = { pickerAt = it }, onUndo = { actions.undo(screen.save) }) {
-                actions.pick(screen.save, it) }
+            is PauseScreen.Picker -> SlotGrid(screen, now, onFocus = { pickerAt = it }, onUndo = { actions.undo(screen.save) },
+                onOptions = { optionsOf = it }) { actions.pick(screen.save, it) }
             // In Hardcore (mockup A 2026-11-16, joey64-notes hardcore-restart.png): the line says a restart goes
             // Casual, Later is focused and keeps the change for the next start.
             // The Expansion Pak turned off (E1, 2026-12-10): a fresh restart, nothing loaded, so Hardcore isn't touched.
@@ -517,10 +535,20 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Recover, is PauseScreen.Preparing, is PauseScreen.Loading -> {}
         }
     }
+    val cell = picker?.slots?.firstOrNull { it.slot == optionsOf && it.savedAt != null }
+    if (cell != null) com.joeysretro.joey64.launcher.screens.StateOptionsPopup(cell.name,
+        SlotDates.label(com.joeysretro.joey64.launcher.text.rememberWords(), cell.savedAt!!, now), cell.label,
+        auto = com.joeysretro.joey64.states.StateSlots.isAuto(cell.slot), keepIn = picker.keepIn, onDismiss = { optionsOf = null },
+        onLabel = { actions.labelState(picker.save, cell.slot, it) },
+        onKeep = { optionsOf = null; actions.keepState(picker.save, cell.slot) },
+        onDelete = { optionsOf = null; actions.deleteState(picker.save, cell.slot) })
 }
 
+/** Save state doesn't save here: quitting writes the auto ones, and nothing writes over a pinned one. */
+private fun offForSave(s: SlotView) = com.joeysretro.joey64.states.StateSlots.isAuto(s.slot) || s.label.pinned
+
 @Composable
-private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Unit, onUndo: () -> Unit, onPick: (Int) -> Unit) {
+private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Unit, onUndo: () -> Unit, onOptions: (Int) -> Unit, onPick: (Int) -> Unit) {
     val c = JoeyTheme.colors
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     var focused by remember(picker) { mutableIntStateOf(picker.focus) }
@@ -528,20 +556,21 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
         val sel = picker.slots.firstOrNull { it.slot == focused }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             PopupTitle(stringResource(if (picker.save) R.string.pause_save_state else R.string.pause_load_state))
-            Spacer(Modifier.weight(1f))
-            if (sel != null) {
+            // A long name is cut short, not what follows it.
+            if (sel != null) Row(Modifier.weight(1f).padding(start = 10.dp, end = 10.dp, bottom = 8.dp), horizontalArrangement = Arrangement.End) {
                 val madeOnQuit = stringResource(R.string.pause_slot_made_on_quit)
                 val empty = stringResource(R.string.pause_slot_empty)
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = c.text, fontWeight = FontWeight.Bold)) { append(sel.name) }
-                        // Auto, dimmed when saving: says why (greyed items take focus, 2026-11-12).
-                        append(" · " + if (picker.save && com.joeysretro.joey64.states.StateSlots.isAuto(sel.slot)) madeOnQuit
-                            else (sel.savedAt?.let { SlotDates.label(words, it, now) } ?: empty))
-                    },
-                    style = JoeyTheme.type.small, color = c.textDim,
-                    modifier = Modifier.padding(end = 10.dp, bottom = 8.dp),
-                )
+                val unpin = stringResource(R.string.state_pinned_unpin)
+                val part = @Composable { text: androidx.compose.ui.text.AnnotatedString, m: Modifier ->
+                    Text(text, m, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                part(buildAnnotatedString {
+                    withStyle(SpanStyle(color = c.text, fontWeight = FontWeight.Bold)) { append(sel.name) }
+                    if (sel.label.name.isNotEmpty()) append(" · " + sel.label.name)
+                }, Modifier.weight(1f, fill = false))
+                // Auto and pinned ones, dimmed when saving: says why (greyed items take focus, 2026-11-12).
+                part(buildAnnotatedString { append(" · " + if (picker.save && sel.label.pinned) unpin else if (picker.save && com.joeysretro.joey64.states.StateSlots.isAuto(sel.slot)) madeOnQuit
+                    else (sel.savedAt?.let { SlotDates.label(words, it, now) } ?: empty)) }, Modifier)
             }
         }
         // Slots past 10 (Increment save state automatically, 2026-12-14) can be many: the grid scrolls, focus brings its row in.
@@ -555,9 +584,9 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
             for (row in picker.slots.chunked(perRow)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (s in row) {
-                        val off = picker.save && com.joeysretro.joey64.states.StateSlots.isAuto(s.slot)
+                        val off = picker.save && offForSave(s)
                         SlotCell(s, off, now, initial = s.slot == picker.focus, onFocused = { focused = s.slot; onFocus(s.slot) },
-                            modifier = Modifier.weight(1f)) {
+                            modifier = Modifier.weight(1f), onOptions = if (s.savedAt == null) null else ({ onOptions(s.slot) })) {
                             if (picker.save || s.savedAt != null) onPick(s.slot)
                         }
                     }
@@ -585,7 +614,7 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
 
 @Composable
 private fun SlotCell(s: SlotView, off: Boolean, now: Long, initial: Boolean, onFocused: () -> Unit, modifier: Modifier = Modifier,
-                     onClick: () -> Unit) {
+                     onOptions: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val (source, focused) = rememberFocusState()
@@ -599,9 +628,9 @@ private fun SlotCell(s: SlotView, off: Boolean, now: Long, initial: Boolean, onF
             .alpha(if (off) 0.35f else 1f)
             .clip(shape)
             .joeyFill(c.chip, shape)
-            .then(if (initial && !off) Modifier.initialFocus() else Modifier)
+            .then(if (initial) Modifier.initialFocus() else Modifier)
             // A dimmed cell is still a focus stop (as greyed rows are, 2026-11-12); A does nothing on it.
-            .pressable(source, onClick = { if (!off) onClick() }),
+            .pressable(source, onLongClick = onOptions, onClick = { if (!off) onClick() }),
     ) {
         if (s.picture != null) {
             Image(s.picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -611,12 +640,13 @@ private fun SlotCell(s: SlotView, off: Boolean, now: Long, initial: Boolean, onF
                     .background(Brush.verticalGradient(listOf(Color.Transparent, DarkColors.surface.copy(alpha = 0.92f))))
                     .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 4.dp),
             ) {
-                Text(s.name, style = JoeyTheme.type.thumbLabel, color = if (focused) c.accent else DarkColors.text)
+                Text(s.title, style = JoeyTheme.type.thumbLabel, color = if (focused) c.accent else DarkColors.text, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         } else {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(s.name, style = JoeyTheme.type.thumbLabel, color = if (focused && c.isDark) c.accent else c.text,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2,
+                Text(s.title, style = JoeyTheme.type.thumbLabel, color = if (focused && c.isDark) c.accent else c.text,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 4.dp))
                 Spacer(Modifier.size(2.dp))
                 // A state with no picture beside it (one RetroArch saved without): its date in place of "Empty".
@@ -625,6 +655,8 @@ private fun SlotCell(s: SlotView, off: Boolean, now: Long, initial: Boolean, onF
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
+        if (s.label.pinned) Icon(painterResource(R.drawable.ic_pin), contentDescription = stringResource(R.string.state_pinned), tint = c.gold,
+            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(DarkColors.surface.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(2.dp).size(12.dp))
     }
 }
 

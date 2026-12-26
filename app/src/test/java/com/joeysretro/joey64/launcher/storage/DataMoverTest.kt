@@ -352,4 +352,14 @@ class DataMoverTest {
             assertEquals(emptyList<String>(), attempted)
         }
     }
+
+    @Test fun saveStateNamesAndPinsGoAlong() {
+        val a = space("a"); val b = space("b")
+        a.put("states/A.state2", "a state")
+        val label = com.joeysretro.joey64.states.StateLabels.Label("Before Bowser", true)
+        assertTrue(com.joeysretro.joey64.states.StateLabels.write(a, "A", 3, 7, label))
+        DataMover.move(a, b)
+        assertEquals(mapOf(3 to label), com.joeysretro.joey64.states.StateLabels.all(b, "A", mapOf(3 to 7L)))
+        assertFalse(File(a.root, "states/labels/A.state2.json").exists())
+    }
 }

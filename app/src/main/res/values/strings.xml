@@ -4225,6 +4225,22 @@
     <string name="saves_page_play_from_here_detail">Starts the game from this save state.</string>
     <!-- %1$s the state ("Slot 3"), %2$s when. -->
     <string name="saves_page_state_when">%1$s · %2$s</string>
+    <!-- A save state's name and pin (its options in the pause menu, and on the Saves page). -->
+    <string name="state_name">Name</string>
+    <string name="state_name_title">Name this save state</string>
+    <string name="state_name_save">Save</string>
+    <string name="state_pin">Pin</string>
+    <string name="state_pin_line">Nothing saves over it or deletes it by itself</string>
+    <string name="state_pinned">Pinned</string>
+    <!-- After the slot, in the Save state window: why a pinned slot is dimmed. -->
+    <string name="state_pinned_unpin">Pinned, unpin it to save here</string>
+    <!-- %1$s the slot ("Slot 5"): copies an auto save state there. -->
+    <string name="state_keep_in">Keep it in %1$s</string>
+    <string name="state_keep_in_line">A copy in the first empty slot, to name or pin</string>
+    <!-- The Save state hotkey with a pinned slot in use. %1$s the slot ("Slot 3"). -->
+    <string name="state_is_pinned">%1$s is pinned</string>
+    <string name="state_pinned_not_saved">%1$s wasn\'t saved</string>
+    <string name="state_pinned_no_empty">It is pinned, and no slot is empty</string>
     <string name="saves_page_delete_state_title">Delete %1$s?</string>
     <string name="saves_page_delete_state_sub">The save state and its picture go. This can\'t be undone.</string>
     <!-- Save states another one replaced (an import, or another app), kept: a group under the slots. -->

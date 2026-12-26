@@ -78,6 +78,8 @@ fun JoeyRow(
     dot: Boolean = false,
     /** A padlock after the label: locked until something else allows it (Hardcore "Not approved yet"). */
     lock: Boolean = false,
+    /** A pin after the label (a pinned save state). */
+    pin: Boolean = false,
     /** The gold Experimental tag after the label (2026-11-08): a setting or choice that may misbehave. */
     experimental: Boolean = false,
     /** The detail line in gold: a warning about the row ("Didn't load", RetroArch preset mockup screen 5). */
@@ -172,7 +174,7 @@ fun JoeyRow(
                 modifier = Modifier.weight(1f).semantics { contentDescription = label; stateDescription = centered },
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             StepButton(1, focused, self, fixedGlyph = true)
-        } else if (!lock && !dot && !experimental && !isNew && detail == null && detailLead == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
+        } else if (!lock && !pin && !dot && !experimental && !isNew && detail == null && detailLead == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         else androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             // The label, then its marks: padlock, Experimental, the yellow dot.
@@ -190,6 +192,8 @@ fun JoeyRow(
                 Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
                 if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_lock), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked),
+                    tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
+                if (pin) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_pin), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.state_pinned),
                     tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
                 if (isNew) NewTag(enabled)
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))

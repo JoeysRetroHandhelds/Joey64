@@ -752,7 +752,8 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
     val canAlways = focused == com.joeysretro.joey64.states.StateSlots.AUTO || focused == FRESH
     val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
     val w = com.joeysretro.joey64.launcher.text.rememberWords()
-    fun name(slot: Int) = if (slot == com.joeysretro.joey64.states.StateSlots.AUTO) w.get(R.string.library_start_auto) else com.joeysretro.joey64.states.StateSlots.label(w, slot)
+    fun name(slot: Int) = if (slot == com.joeysretro.joey64.states.StateSlots.AUTO) w.get(R.string.library_start_auto)
+        else states.firstOrNull { it.slot == slot }?.label?.name?.ifEmpty { null } ?: com.joeysretro.joey64.states.StateSlots.label(w, slot)
     fun date(at: Long): String {
         val d = com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(w, at, now)
         return if (now - at < 24 * 60 * 60 * 1000L) w.get(R.string.library_start_date_ago, d, quitAgo(at, now, w)) else d

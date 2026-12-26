@@ -104,7 +104,7 @@ class GameStates(
 
     private class UndoLoad(val slot: Int, val mem: ByteArray, val achv: ByteArray?, val vru: ByteArray?, val wide: ByteArray?, val cheats: ByteArray?,
         val hold: RecoveryHold.Before)
-    internal class UndoSave(val slot: Int, val state: ByteArray?, val picture: ByteArray?, val savedAt: Long?)
+    internal class UndoSave(val slot: Int, val state: ByteArray?, val picture: ByteArray?, val savedAt: Long?, val label: StateLabels.Label? = null)
     @Volatile private var undoLoad: UndoLoad? = null
 
     /** What Undo save state put back: the slot, and when its old save was from (null: the slot was empty). */
@@ -149,6 +149,7 @@ class GameStates(
      */
     fun save(slot: Int, taken: () -> Unit = {}): Boolean {
         failedNeed = 0
+        if (pinned(slot)) { JLog.w(TAG, "${StateSlots.logName(slot)} is pinned: not saved over"); return false }
         val t0 = SystemClock.elapsedRealtime()
         val shot = take(slot) ?: return false
         taken()
@@ -199,7 +200,7 @@ class GameStates(
         val before = if (StateSlots.isAuto(slot)) null else try {
             val previous = readWhole(StateSlots.fileName(saveName, slot))
             val picture = try { space.openRead(path(thumb))?.use { it.readBytes() } } catch (_: Exception) { null }
-            UndoSave(slot, previous, picture, savedAt(slot))
+            UndoSave(slot, previous, picture, savedAt(slot), label(slot))
         } catch (e: Exception) {
             failedNeed = 0
             JLog.e(TAG, "slot $slot left unchanged: could not read the previous state")
@@ -238,7 +239,7 @@ class GameStates(
                 if (png == null) JLog.e(TAG, "slot $slot: no picture from the core")
                 else if (pictureWritten) JLog.e(TAG, "slot $slot: can't put its picture in place")
             }
-            if (!StateSlots.isAuto(slot)) slots.wroteDirect(slot, before?.state, before?.picture, before?.savedAt, before != null)
+            if (!StateSlots.isAuto(slot)) slots.wroteDirect(slot, before?.state, before?.picture, before?.savedAt, before != null, before?.label)
             failedNeed = 0
             JLog.i(TAG, "saved $name: ${shot.data.size} bytes, ${file.size} written, picture ${png?.size ?: 0}; " +
                 "taking it ${shot.tookMs} ms, then ${SystemClock.elapsedRealtime() - t1} ms " +
@@ -252,7 +253,58 @@ class GameStates(
     }
 
     /** A slot as the slot picker shows it: when it was saved (null: empty) and the picture beside it. */
-    class SlotFile(val slot: Int, val savedAt: Long?, val picture: ByteArray?)
+    class SlotFile(val slot: Int, val savedAt: Long?, val picture: ByteArray?, val label: StateLabels.Label? = null)
+
+    // ---- names and pins ([StateLabels]) ----
+
+    /** The name and pin of [slot]'s state, or null. Reads the folder only when they aren't known yet. */
+    fun label(slot: Int): StateLabels.Label? = if (StateSlots.isAuto(slot)) null else synchronized(viewLock(saveName)) { slots.labels()[slot] }
+
+    /** Whether [slot]'s state is pinned: nothing saves over it or deletes it by itself. */
+    fun pinned(slot: Int) = label(slot)?.pinned == true
+
+    /**
+     * Names or pins [slot]'s state. One still on its way to the data folder goes there first, as the label is that file's.
+     * False when it can't be done; nothing changed then.
+     */
+    fun setLabel(slot: Int, name: String, pinned: Boolean): Boolean {
+        settled()
+        val to = StateLabels.Label(StateLabels.clean(name), pinned)
+        return synchronized(gameLock(saveName)) {
+            commitNow()
+            synchronized(viewLock(saveName)) { listed(); slots.label(slot, to) }
+        }.also { JLog.i(TAG, "${StateSlots.logName(slot)}: ${if (to.name.isEmpty()) "no name" else "named"}, ${if (pinned) "pinned" else "not pinned"}: $it") }
+    }
+
+    /** The slot a save goes to when [slot] is pinned: the next empty one of Slots 1-10, or null when none is. */
+    fun nextEmpty(slot: Int): Int? = StateLabels.nextEmpty(slot, slots.taken() ?: usedSlots())
+
+    /** The slot [keepAuto] would use: the first empty one of Slots 1-10, or with [increment] the one after the newest. */
+    fun keepAutoIn(increment: Boolean): Int? = usedSlots().let { used ->
+        ReplacedStates.firstEmpty(used) ?: if (increment) StateSlots.nextNumbered(used) else null
+    }
+
+    /** Copies auto save state [auto], with its picture and date, into [into], which must be empty. False when it couldn't be. */
+    fun keepAuto(auto: Int, into: Int): Boolean {
+        settled()
+        return synchronized(gameLock(saveName)) {
+            commitNow()
+            synchronized(viewLock(saveName)) {
+                val entries = listed()
+                val from = StateSlots.fileName(saveName, auto)
+                val to = StateSlots.fileName(saveName, into)
+                if (stopping || staged().isNotEmpty() || slots.staged(into) != null || space.exists(path(to))) return false
+                val bytes = try { readWhole(from) } catch (e: IOException) { null } ?: return false
+                try { writeWhole(to, bytes) } catch (e: IOException) { JLog.e(TAG, "auto save state not kept: $e"); return false }
+                val png = try { space.openRead(path("$from.png"))?.use { it.readBytes() } } catch (e: IOException) { null }
+                if (png != null) try { writeWhole("$to.png", png) } catch (e: IOException) { JLog.w(TAG, "its picture: $e") }
+                entries[from]?.modified?.takeIf { it > 0 }?.let { space.setModified(path(to), it); if (png != null) space.setModified(path("$to.png"), it) }
+                slots.wrote(into)
+                JLog.i(TAG, "${StateSlots.logName(auto)} kept in ${StateSlots.logName(into)}")
+                true
+            }
+        }
+    }
 
     /** When [slot] was saved, or null if it's empty. */
     fun savedAt(slot: Int): Long? {
@@ -288,6 +340,7 @@ class GameStates(
             // their pictures read: up to 999 slots' pictures don't fit in memory.
             val high = (entries.keys.mapNotNull { StateSlots.slotOf(saveName, it) } + byHand.keys).distinct().filter { it > StateSlots.COUNT }.sorted()
             val noPicture = high.dropLast(HIGH_PICTURES).toSet()
+            val labels = slots.labels(again = true)
             (listOf(StateSlots.AUTO) + (1..StateSlots.COUNT) + high + older).map { slot ->
                 val f = from(slot)
                 val s = byHand[slot]
@@ -302,7 +355,7 @@ class GameStates(
                             try { space.openRead(path(thumb))?.use { it.readBytes() } } catch (e: IOException) { null }
                             catch (e: OutOfMemoryError) { JLog.w(TAG, "slot $slot picture: no memory for it, shown without"); null }
                         } else null
-                        SlotFile(slot, state?.modified, picture)
+                        SlotFile(slot, state?.modified, picture, if (state == null) null else labels[slot])
                     }
                 }
             }
@@ -464,7 +517,7 @@ class GameStates(
             commitNow()
             synchronized(viewLock(saveName)) {
                 listed()
-                if (stopping || slots.staged(into) != null || (StateSlots.isAuto(into) && staged().isNotEmpty())) return false
+                if (stopping || slots.staged(into) != null || (StateSlots.isAuto(into) && staged().isNotEmpty()) || pinned(into)) return false
                 val ok = ReplacedStates.put(space, saveName, k, into, mayReplace)
                 shared.changes++
                 // Undo save state no longer has this slot's save before to go back to.
@@ -540,7 +593,9 @@ class GameStates(
     fun trimSlots(keep: Int): List<Int> {
         if (keep <= 0) return emptyList()
         val justSaved = slots.lastSlot()
-        val used = usedSlots()
+        // Pinned ones aren't counted and never go.
+        val pins = synchronized(viewLock(saveName)) { slots.labels() }.filterValues { it.pinned }.keys
+        val used = usedSlots() - pins
         if (used.size <= keep) return emptyList()
         val gone = used.filter { it != justSaved }.take(used.size - keep)
         synchronized(gameLock(saveName)) { synchronized(viewLock(saveName)) { fresh(); for (s in gone) { slots.drop(s); removeSlot(s) } } }

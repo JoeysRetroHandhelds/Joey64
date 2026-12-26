@@ -449,4 +449,93 @@ class SlotSavesTest {
         assertEquals(18, inFolder(1 + 118 % 3)); assertEquals(19, inFolder(1 + 119 % 3)); assertEquals(20, inFolder(1 + 120 % 3))
         assertTrue(leftovers().isEmpty()); assertTrue(backups().isEmpty())
     }
+
+    // ---- names and pins ----
+
+    private fun labelFile(slot: Int) = File(data, "states/labels/" + StateSlots.fileName(game, slot) + ".json")
+    private fun name(slot: Int, name: String, pinned: Boolean = false) = s.label(slot, StateLabels.Label(name, pinned))
+    private fun inFolderNow(slot: Int, v: Int) { assertTrue(save(slot, v)); assertTrue(s.commitAll()); s.forgetUndo() }
+
+    @Test fun aNameIsKeptBesideTheStateWhichStaysAsItWas() {
+        inFolderNow(3, 1)
+        val before = file(3).readBytes()
+        assertTrue(name(3, "Before Bowser", true))
+        assertArrayEquals(before, file(3).readBytes())
+        assertEquals(StateLabels.Label("Before Bowser", true), s.labels()[3])
+        restart(); look()
+        assertEquals(StateLabels.Label("Before Bowser", true), s.labels()[3])
+        // Nothing in the states folder but the state, its picture and the labels' folder.
+        assertEquals(setOf("labels", file(3).name, file(3).name + ".png"), File(data, "states").list()!!.toSet())
+        assertTrue(name(3, "", false)); assertFalse(labelFile(3).exists()); assertTrue(s.labels().isEmpty())
+    }
+
+    @Test fun savingOverANameDropsItAndUndoBringsBothBack() {
+        inFolderNow(2, 1); assertTrue(name(2, "Star 70"))
+        assertTrue(save(2, 2))
+        assertNull("the save on its way has no name", s.labels()[2])
+        assertEquals(2 to file(2).lastModified(), s.undo())
+        assertEquals("Star 70", s.labels()[2]?.name)
+        assertTrue(save(2, 3)); assertTrue(s.commitAll())
+        assertFalse(labelFile(2).exists()); assertNull(s.labels()[2])
+        assertNotNull(s.undo()); assertEquals(1, inFolder(2)); assertEquals("Star 70", s.labels()[2]?.name)
+        restart(); look(); assertEquals("Star 70", s.labels()[2]?.name)
+    }
+
+    @Test fun aSaveWrittenStraightToTheFolderDropsTheNameAndUndoBringsItBack() {
+        inFolderNow(4, 1); assertTrue(name(4, "Shop"))
+        val old = file(4).readBytes(); val at = file(4).lastModified()
+        file(4).writeBytes(StateFormat.wrap(mem(8), byteArrayOf(8)))
+        s.wroteDirect(4, old, null, at, true, StateLabels.Label("Shop"))
+        assertNull(s.labels()[4]); assertFalse(labelFile(4).exists())
+        assertNotNull(s.undo()); assertArrayEquals(old, file(4).readBytes()); assertEquals("Shop", s.labels()[4]?.name)
+    }
+
+    @Test fun pinningASaveEndsItsUndo() {
+        inFolderNow(1, 1); assertTrue(save(1, 2)); assertTrue(s.commitAll())
+        assertNotNull(s.undoPending()); assertTrue(name(1, "", true)); assertNull(s.undoPending()); assertNull(s.undo())
+        assertEquals(2, inFolder(1))
+    }
+
+    @Test fun aSaveOnItsWayCantBeNamedYetAndADeletedOneHasNoName() {
+        assertTrue(save(5, 1)); assertFalse(name(5, "Early"))
+        assertTrue(s.commitAll()); assertTrue(name(5, "Early"))
+        file(5).delete(); s.removed(5)
+        assertFalse(labelFile(5).exists()); assertNull(s.undoPending()); assertFalse(name(6, "Nothing there"))
+    }
+
+    @Test fun aStateAnotherAppPutInTheSlotHasNoName() {
+        inFolderNow(3, 1); assertTrue(name(3, "Mine", true))
+        file(3).writeBytes(ByteArray(777) { 5 }); look()
+        assertNull(s.labels(again = true)[3])
+    }
+
+    @Test fun aCutWhileSavingOverANameLeavesOneOfTheTwo() {
+        for (at in 1..40) {
+            File(data, "states").deleteRecursively(); File(data, "states").mkdirs(); own.deleteRecursively(); restart(); look()
+            inFolderNow(2, 1); assertTrue(name(2, "Star 70"))
+            assertTrue(save(2, 2)); folder.changes = 0; folder.killAt = at
+            val cut = try { s.commitAll(); false } catch (_: Killed) { true }
+            restart(); look()
+            val v = shown(2); look()
+            assertTrue("cut at $at", v == 1 || v == 2)
+            // The old name never stands at the new state.
+            if (v == 2) assertNull("cut at $at", s.labels(again = true)[2])
+            if (!cut) return
+        }
+        fail("never ran to its end")
+    }
+
+    @Test fun nextEmptyGoesOnFromTheSlotAndRound() {
+        assertEquals(5, StateLabels.nextEmpty(3, listOf(3, 4)))
+        assertEquals(2, StateLabels.nextEmpty(9, listOf(1, 9, 10)))
+        assertEquals(1, StateLabels.nextEmpty(24, listOf(24)))
+        assertNull(StateLabels.nextEmpty(3, (1..10).toList()))
+    }
+
+    @Test fun namesAreOneLine() {
+        assertEquals("Before Bowser 2", StateLabels.clean("  Before\nBowser   2 "))
+        assertEquals(StateLabels.MAX_NAME, StateLabels.clean("x".repeat(200)).length)
+        assertEquals("Game (USA)" to 4, StateLabels.slotIn("Game (USA).state3"))
+        assertNull(StateLabels.slotIn("Game (USA).state.auto")); assertNull(StateLabels.slotIn("Game (USA).state3.png"))
+    }
 }

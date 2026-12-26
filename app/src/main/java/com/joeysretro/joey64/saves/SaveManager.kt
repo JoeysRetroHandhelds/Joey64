@@ -37,7 +37,15 @@ class SaveManager(private val context: Context, val saveName: String) {
     data class Backup(val name: String, val of: String, val at: Long, val size: Long)
 
     /** A state that's there: [slot] (StateSlots, or [RECOVERY]). */
-    data class State(val slot: Int, val savedAt: Long, val size: Long, val picture: ByteArray?)
+    data class State(val slot: Int, val savedAt: Long, val size: Long, val picture: ByteArray?,
+                     val label: com.joeysretro.joey64.states.StateLabels.Label = com.joeysretro.joey64.states.StateLabels.Label("")) {
+        /** Its own name, else the slot's. */
+        fun title(words: com.joeysretro.joey64.launcher.text.Words) = label.name.ifEmpty { stateLabel(words, slot) }
+        /** "Slot 3 · Before Bowser", or the slot alone. */
+        fun row(words: com.joeysretro.joey64.launcher.text.Words) = stateLabel(words, slot).let { if (label.name.isEmpty()) it else it + words.get(com.joeysretro.joey64.R.string.common_separator) + label.name }
+        /** Named and pinned: the numbered slots only. */
+        val canLabel get() = slot != RECOVERY && !StateSlots.isAuto(slot)
+    }
 
     fun gameSaves(): List<GameSave> {
         SrmSync.push(context, saveName)
@@ -50,7 +58,7 @@ class SaveManager(private val context: Context, val saveName: String) {
     fun states(): List<State> {
         val sizes = space.list(listOf(DataKind.States.dir)).associate { it.name to it.size }
         val files = GameStates(context, saveName, space).slotFiles().filter { it.savedAt != null }
-            .map { State(it.slot, it.savedAt!!, sizes[StateSlots.fileName(saveName, it.slot)] ?: 0L, it.picture) }
+            .map { State(it.slot, it.savedAt!!, sizes[StateSlots.fileName(saveName, it.slot)] ?: 0L, it.picture, it.label ?: com.joeysretro.joey64.states.StateLabels.Label("")) }
         val rec = GameStates.Recovery.find(context, saveName)?.let {
             State(RECOVERY, it.savedAt, it.size, null)
         }
@@ -122,6 +130,9 @@ class SaveManager(private val context: Context, val saveName: String) {
         JLog.i(TAG, "deleted ${save.name}: $ok")
         return ok
     }
+
+    fun labelState(slot: Int, label: com.joeysretro.joey64.states.StateLabels.Label): Boolean =
+        GameStates(context, saveName, space).setLabel(slot, label.name, label.pinned)
 
     fun deleteState(slot: Int): Boolean =
         if (slot == RECOVERY) { GameStates.Recovery.clear(context, saveName); true }

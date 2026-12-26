@@ -4467,7 +4467,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 com.joeysretro.joey64.states.GameStates.decodePicture(it, 2)
             }
             com.joeysretro.joey64.launcher.ingame.SlotView(f.slot, slotName(f.slot), f.savedAt,
-                bmp?.asImageBitmap())
+                bmp?.asImageBitmap(), f.label ?: com.joeysretro.joey64.states.StateLabels.Label(""))
         }
 
     private val pauseActions = object : com.joeysretro.joey64.launcher.ingame.PauseActions {
@@ -4633,6 +4633,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 }
             }
         }
+        // Start on a state in the picker (save-states mockup 2026-12-26). The picker is read again after each, focus on the same slot.
+        override fun labelState(save: Boolean, slot: Int, label: com.joeysretro.joey64.states.StateLabels.Label) =
+            onState(save, slot) { it.setLabel(slot, label.name, label.pinned) }
+        override fun keepState(save: Boolean, slot: Int) = onState(save, slot) { st ->
+            val into = st.keepAutoIn(savesOpts.increment)
+            val ok = into != null && st.keepAuto(slot, into)
+            if (into != null && !ok) runOnUiThread { popSaved(into, false) }
+        }
+        override fun deleteState(save: Boolean, slot: Int) = onState(save, slot) { it.deleteSlot(slot) }
+        private fun onState(save: Boolean, slot: Int, job: (GameStates) -> Unit) {
+            val st = states ?: return
+            stateHandler.post { try { job(st) } catch (e: Exception) { JLog.e(TAG, "save state options: $e") }; runOnUiThread { openPicker(save, slot) } }
+        }
         // The Save state / Load state window's undo row: closes the menu, then does what the hotkey does (its pop-up too).
         override fun undo(save: Boolean) {
             overlay?.screen = null
@@ -4641,12 +4654,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
-    private fun openPicker(save: Boolean) {
+    /** [on]: the slot focus comes back to, after its options. */
+    private fun openPicker(save: Boolean, on: Int? = null) {
         val st = states ?: return
         stateHandler.post {
             val views = slotViews(st)
             // Save: the slot it saves to. Load: the newest state (the one most likely wanted), else that slot.
-            val focus = if (save) currentSlot()
+            val focus = if (on != null && views.any { it.slot == on }) on else if (save) currentSlot()
                 else views.filter { it.savedAt != null }.maxByOrNull { it.savedAt!! }?.slot ?: currentSlot()
             // The window's undo row (undomenu2 mockup 2026-11-23): only with something to undo; no Undo load
             // state in Hardcore (its window is locked there anyway).
@@ -4655,8 +4669,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 else st.undoLoadSlot()?.let { getString(R.string.ingame_undo_row_before, slotName(it).lowercase()) }
             // The slot the undo is about: the header names it while the undo row has focus (2026-11-29).
             val undoSlot = if (undo == null) null else if (save) st.undoSavePending()?.slot else st.undoLoadSlot()
+            val keepIn = st.keepAutoIn(savesOpts.increment)?.let { slotName(it) }
             runOnUiThread {
-                if (menuOpen && overlay?.screen != null) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Picker(save, views, focus, undo, undoSlot)
+                if (menuOpen && overlay?.screen != null) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Picker(save, views, focus, undo, undoSlot, keepIn)
             }
         }
     }
@@ -4946,8 +4961,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = states ?: return
         letGoHeld()
         if (savesOpts.increment) { saveIncrement(st) { }; return }
-        val slot = currentSlot()
-        stateHandler.post { val ok = stateAction("stateSave") { st.save(slot) }; if (ok) savedThisPlay = true; runOnUiThread { popSaved(slot, ok) } }
+        stateHandler.post {
+            val inUse = currentSlot()
+            // A pinned slot is never saved over: the next empty one is the slot in use from then on.
+            val pinned = st.pinned(inUse)
+            val slot = if (pinned) st.nextEmpty(inUse) else inUse
+            if (slot == null) {
+                runOnUiThread { pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label), getString(R.string.state_pinned_not_saved, slotName(inUse)),
+                    getString(R.string.state_pinned_no_empty)) }
+                return@post
+            }
+            val ok = stateAction("stateSave") { st.save(slot) }
+            if (ok) savedThisPlay = true
+            if (ok && pinned) setCurrentSlot(slot)
+            runOnUiThread { popSaved(slot, ok, line = if (pinned) getString(R.string.state_is_pinned, slotName(inUse)) else null) }
+        }
     }
 
     /**
@@ -5140,10 +5168,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private val earlyPops = ArrayList<InGamePopup>()
 
-    private fun popSaved(slot: Int, ok: Boolean, twoLines: Boolean = false, need: Long = states?.failedNeed ?: 0) {
+    private fun popSaved(slot: Int, ok: Boolean, twoLines: Boolean = false, need: Long = states?.failedNeed ?: 0, line: String? = null) {
         if (!ok && noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, need, slotName(slot))) return
         // Increment save state automatically: two lines, without the game's name (slotinc mockup 2026-12-14).
-        if (ok) pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(slot)), if (twoLines) "" else overlay?.title ?: "")
+        if (ok) pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(slot)), line ?: if (twoLines) "" else overlay?.title ?: "")
         else pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_not_saved, slotName(slot)), getString(R.string.ingame_log_details))
     }
 

@@ -161,6 +161,14 @@ object AppBackup {
         return data.list(dir).filter { !it.isDir && (it.name.endsWith(".srm") || it.name == com.joeysretro.joey64.controls.GameBoyFiles.PORTS) }.map { (dir + it.name) to it.size }
     }
 
+    /** The save states' names and pins, beside the states in a folder of their own. */
+    private fun labels(data: FileSpace): List<Pair<List<String>, Long>> = com.joeysretro.joey64.states.StateLabels.DIR.let { dir ->
+        data.list(dir).filter { !it.isDir && it.name.endsWith(".json") }.map { (dir + it.name) to it.size }
+    }
+
+    /** A backup entry that is a save state's name and pin. */
+    internal fun isLabel(seg: List<String>) = seg.size == 4 && seg[0] == "data" && seg.subList(1, 3) == com.joeysretro.joey64.states.StateLabels.DIR && seg[3].endsWith(".json")
+
     /** A backup entry's path segments ("data", "saves", "transferpak", "<game>.srm") that is a Game Boy copy. */
     internal fun isGbCopy(seg: List<String>) = seg.size == 4 && seg[0] == "data" && seg[1] == DataKind.Saves.dir &&
         seg[2] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && (seg[3].endsWith(".srm") || seg[3] == com.joeysretro.joey64.controls.GameBoyFiles.PORTS)
@@ -198,6 +206,7 @@ object AppBackup {
             put(MANIFEST, info.toJson().toString(1).toByteArray())
             for ((k, files) in saveFiles) for (f in files) putData(listOf(k.dir, f.name), f.size)
             // The Transfer Pak's Game Boy copies, in their own folder in saves/ (GameBoyFiles.COPY_DIR).
+            if (BackupPart.Saves in parts) for ((path, size) in labels(data)) putData(path, size)
             if (BackupPart.Saves in parts) for ((path, size) in gbEntries(data)) if (!knownEmpty(data, path, size)) putData(path, size)
             for (f in shots) putStream("data/${DataKind.Screenshots.dir}/${f.name}", f.size, data.openRead(listOf(DataKind.Screenshots.dir, f.name)))
             if (BackupPart.Settings in parts) {
@@ -331,6 +340,7 @@ object AppBackup {
                                 (it.startsWith(CONTROLS_GAMES) && seg.size == 4) } -> {
                             heldControls[seg.drop(1).joinToString("/")] = zip.readBytes()
                         }
+                        isLabel(seg) -> if (BackupPart.Saves in parts && restoreData(zip, data, seg.drop(1))) onFile(++n)
                         // The Transfer Pak's Game Boy copies (data/saves/transferpak/<game>.srm).
                         isGbCopy(seg) -> {
                             if (BackupPart.Saves in parts && seg[3] == com.joeysretro.joey64.controls.GameBoyFiles.PORTS) {

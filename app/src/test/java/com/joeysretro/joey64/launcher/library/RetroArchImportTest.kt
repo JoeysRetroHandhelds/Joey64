@@ -269,4 +269,23 @@ class RetroArchImportTest {
         assertEquals(null, RetroArchImport.onlyKindOf(listOf("RetroArch")))
         assertEquals(null, RetroArchImport.onlyKindOf(emptyList()))
     }
+
+    @Test fun aPinnedStateStaysAndRetroArchsGoesToTheNextEmptySlot() {
+        val ra = dir("RetroArch"); val joey = dir("Joey64")
+        ra.put("states/Mupen64Plus-Next/A.state", n64State); ra.put("states/Mupen64Plus-Next/A.state.png", byteArrayOf(9))
+        ra.put("states/Mupen64Plus-Next/A.state1", n64State + byteArrayOf(2))
+        val mine = n64State + byteArrayOf(1); val named = n64State + byteArrayOf(4, 4)
+        joey.put("states/A.state", mine); joey.put("states/A.state1", named)
+        assertTrue(com.joeysretro.joey64.states.StateLabels.write(joey, "A", 1, mine.size.toLong(), com.joeysretro.joey64.states.StateLabels.Label("Star 70", true)))
+        assertTrue(com.joeysretro.joey64.states.StateLabels.write(joey, "A", 2, named.size.toLong(), com.joeysretro.joey64.states.StateLabels.Label("Shop")))
+        val plan = RetroArchImport.plan(ra, RetroArchImport.find(ra), joey)
+        assertEquals(2, RetroArchImport.copy(ra, joey, plan.clashes.map { it.file }, replace = true).copied)
+        assertArrayEquals(mine, File(joey.root, "states/A.state").readBytes())
+        // Slot 2 was named, not pinned: replaced as before, without its name. RetroArch's Slot 1 is in Slot 3.
+        assertArrayEquals(n64State + byteArrayOf(2), File(joey.root, "states/A.state1").readBytes())
+        assertArrayEquals(n64State, File(joey.root, "states/A.state2").readBytes())
+        assertArrayEquals(byteArrayOf(9), File(joey.root, "states/A.state2.png").readBytes())
+        val sizes = File(joey.root, "states").listFiles()!!.mapNotNull { f -> com.joeysretro.joey64.states.StateLabels.slotIn(f.name)?.let { it.second to f.length() } }.toMap()
+        assertEquals(mapOf(1 to com.joeysretro.joey64.states.StateLabels.Label("Star 70", true)), com.joeysretro.joey64.states.StateLabels.all(joey, "A", sizes))
+    }
 }
