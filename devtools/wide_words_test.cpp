@@ -35,6 +35,7 @@ int main() {
     ram[5] = 0x0001DE9C; // not an address the CPU runs from
     ram[6] = 0x8001E15C; // just before the second pair
     ram[7] = 0x8001E168; // just after it
+    for (uint32_t k = 1; k < 4; ++k) ram[8 + k] = 0x8001DE98 + k; // no place in code
     CHECK(!wideBetween(ram.data(), ram.size(), s, away, 3));
     CHECK(!wideBetween(ram.data(), ram.size(), {}, away, 3));
     auto t = std::chrono::steady_clock::now();

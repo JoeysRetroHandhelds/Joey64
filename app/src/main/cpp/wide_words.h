@@ -29,15 +29,17 @@ inline std::vector<WideSpan> wideSpans(const std::vector<WideWord>& words) {
 }
 
 // True when a place to go on from lies in a group: [regs] (the CPU's PC, return address and exception address), or any
-// word of memory (a stopped thread's PC and return address, return addresses on the stacks). KSEG0 addresses; about 1 ms
-// for 8 MB, so only asked when the words are about to change.
+// word of memory (a stopped thread's PC and return address, return addresses on the stacks). KSEG0 addresses, multiples of
+// 4: other data passes through the same range (a value of Rogue Squadron's, in a quarter of its frames). Reads all of the
+// memory, so only asked when the words are about to change.
 inline bool wideBetween(const uint32_t* ram, size_t words, const std::vector<WideSpan>& spans, const uint32_t* regs, size_t nregs) {
     for (const auto& s : spans) {
-        const uint32_t lo = 0x80000000u + s.first, len = s.last - s.first;
+        const uint32_t lo = 0x80000000u + s.first, len = (s.last - s.first) >> 2;
+        const auto in = [lo, len](uint32_t v) { v -= lo; return (v >> 2 | v << 30) <= len; }; // (not a multiple of 4: past any length)
         for (size_t i = 0; i < nregs; ++i)
-            if (regs[i] - lo <= len) return true;
+            if (in(regs[i])) return true;
         uint32_t hit = 0;
-        for (size_t i = 0; i < words; ++i) hit |= (uint32_t)(ram[i] - lo <= len);
+        for (size_t i = 0; i < words; ++i) hit |= (uint32_t)in(ram[i]);
         if (hit) return true;
     }
     return false;
