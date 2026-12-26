@@ -64,6 +64,8 @@ enum class VideoKey(val key: String, private val base: String) {
     /** Colour's colour-blind help: off, red, green, blue (weak). */
     ColourBlind("colour_blind", "off"),
     Bfi("bfi", "off"),
+    /** HDR (hdr-calibrate mockup 2026-12-25), only on a screen that takes HDR10; its numbers belong to the screen (video/Hdr.kt). */
+    Hdr("hdr", "off"),
     Renderer("renderer", "auto"),
     Driver("driver", "auto"),
     /** "auto" (queue 5l, mockup pacingauto 2026-11-28): [VideoKey.pacingAuto] at each game start. */

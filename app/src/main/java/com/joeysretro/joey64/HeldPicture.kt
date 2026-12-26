@@ -75,6 +75,7 @@ class HeldPicture(private val activity: Activity, private val picture: Bitmap,
         })
         return try {
             activity.windowManager.addView(root, lp)
+            com.joeysretro.joey64.video.HdrDim.attach(root)
             added = true
             handler.postDelayed({ hide() }, MAX_MS)
             JLog.i(MainActivity.TAG, "held picture: ${picture.width}x${picture.height} up")

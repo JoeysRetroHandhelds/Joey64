@@ -388,7 +388,8 @@ object ReportJson {
      *  there's no Vulkan GPU (the chip on Android 10-11, which has no SoC name). */
     data class Device(val maker: String?, val model: String?, val soc: String?, val gpu: String?, val driver: String?, val android: Int,
                       val screenW: Int? = null, val screenH: Int? = null, val dpi: Int? = null,
-                      val board: String? = null, val hardware: String? = null, val gl: String? = null, val glVersion: String? = null)
+                      val board: String? = null, val hardware: String? = null, val gl: String? = null, val glVersion: String? = null,
+                      /** [hdr]: only on a screen that takes HDR10. */ val hdr: JSONObject? = null)
 
     const val MAX_EVENTS = 200
     private val MD5 = Regex("^[0-9a-f]{32}$")
@@ -423,8 +424,28 @@ object ReportJson {
             clean(d.hardware, 64)?.takeIf { it != "unknown" }?.let { put("hardware", it) }
             clean(d.gl, 96)?.let { put("gl", it) }
             clean(d.glVersion, 96)?.let { put("glVersion", it) }
+            // Added 2026-12-25 (server migrations/0021-hdr.sql); a server without it leaves it out.
+            d.hdr?.let { put("hdr", it) }
         })
         put("events", JSONArray(events))
+    }
+
+    /**
+     * HDR: what the screen says about itself and, once it was calibrated, the numbers picked for it. [setting]: the
+     * brightness setting, which normal white moves with. [on]: All games' HDR.
+     */
+    fun hdr(s: com.joeysretro.joey64.video.HdrScreen, p: com.joeysretro.joey64.video.HdrPick, on: Boolean, setting: Float): JSONObject = JSONObject().apply {
+        fun light(k: String, v: Float) { if (v.isFinite() && v in 0f..100000f) put(k, Math.round(v * 10000.0) / 10000.0) }
+        put("on", on)
+        light("screenPeak", s.peak); light("screenAverage", s.average); light("screenMin", s.min)
+        put("types", JSONArray(s.types.filter { it in 0..99 }.take(8)))
+        put("ratio", s.ratio)
+        if (p.done) {
+            put("peak", com.joeysretro.joey64.video.Hdr.peak(s, p)); put("white", com.joeysretro.joey64.video.Hdr.white(s, p, setting))
+            p.gone?.let { put("gone", it) }
+            if (p.answer in com.joeysretro.joey64.video.Hdr.ANSWERS) put("answer", p.answer)
+        }
+        if (p.failed) put("failed", true)
     }
 
     /** A session event as the server takes it: the sender's own fields (gpu, driver) taken out. */

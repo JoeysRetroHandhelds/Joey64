@@ -164,7 +164,11 @@ object ReportSender {
                     gpuDriver.first.ifEmpty { null }, gpuDriver.second.ifEmpty { null }, Build.VERSION.SDK_INT,
                     screen?.first, screen?.second, screen?.third, Build.BOARD, Build.HARDWARE,
                     if (noVulkan) devicePrefs.getString("report_gl", null) else null,
-                    if (noVulkan) devicePrefs.getString("report_glver", null) else null)
+                    if (noVulkan) devicePrefs.getString("report_glver", null) else null,
+                    com.joeysretro.joey64.video.Hdr.screen?.let { s ->
+                        ReportJson.hdr(s, com.joeysretro.joey64.video.HdrStore(ctx).of(s),
+                            com.joeysretro.joey64.video.VideoStore(ctx).forGame(null).on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.Hdr.setting(ctx))
+                    })
             },
             allowed = { if (once) ReportPrefs.once(ctx) else ReportPrefs.on(ctx) },
             sendBody = { post(base(ctx), app, it) },

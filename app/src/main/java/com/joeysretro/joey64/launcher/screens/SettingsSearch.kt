@@ -94,6 +94,10 @@ object SettingsSearch {
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_sides, listOf(t(R.string.picture_sides_blur), t(R.string.picture_sides_frame), t(R.string.picture_your_own_image), t(R.string.picture_sides_retroarch)), perGame = true,
                 video = { com.joeysretro.joey64.video.Picture.sidesLabel(words, it, false) }),
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_overlay, perGame = true, video = { com.joeysretro.joey64.video.Picture.overlayLabel(words, it) }),
+            v(R.string.video_section_look, R.string.video_row_hdr, VideoKey.Hdr),
+            r(SettingsTab.Video, R.string.video_section_look, R.string.video_row_hdr_calibrate),
+            r(SettingsTab.Video, R.string.video_section_look, R.string.video_row_hdr_peak),
+            r(SettingsTab.Video, R.string.video_section_look, R.string.video_row_hdr_white),
             v(R.string.video_section_look, R.string.video_row_bfi, VideoKey.Bfi),
             v(R.string.video_section_advanced, R.string.video_row_renderer, VideoKey.Renderer),
             v(R.string.video_section_advanced, R.string.video_row_driver, VideoKey.Driver),
@@ -224,6 +228,12 @@ object SettingsSearch {
 
     /** The tabs a game can have its own of (the chip's tabs). */
     val GAME_TABS = setOf(SettingsTab.Video, SettingsTab.Emulation, SettingsTab.Audio)
+
+    private val HDR_ROWS = setOf(R.string.video_row_hdr, R.string.video_row_hdr_calibrate, R.string.video_row_hdr_peak, R.string.video_row_hdr_white)
+
+    /** The rows there are now: HDR's only on a screen that takes it, and the three under it only while it's [on]. */
+    fun here(rows: List<SearchRow>, hdr: Boolean, on: Boolean): List<SearchRow> =
+        rows.filter { it.labelRes !in HDR_ROWS || (hdr && (on || it.labelRes == R.string.video_row_hdr)) }
 
     /** "Video › Look", or the tab alone for rows above any section. */
     fun place(words: Words, row: SearchRow) = if (row.section.isEmpty()) words.get(row.tab?.label ?: R.string.rail_controls)

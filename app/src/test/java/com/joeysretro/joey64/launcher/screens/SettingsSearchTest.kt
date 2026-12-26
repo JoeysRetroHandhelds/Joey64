@@ -155,4 +155,10 @@ class SettingsSearchTest {
         val inside = listOf(Hint("A", w(R.string.hint_pick)), Hint("◀", w(R.string.hint_back_to_the_list)), back)
         assertEquals(inside, withSearchHint(TestWords, inside))
     }
+
+    @Test fun theHdrRowsAreFoundOnlyWhenTheyAreThere() {
+        fun hdr(screen: Boolean, on: Boolean) = SettingsSearch.here(rows, screen, on).count { "HDR" in w(it.labelRes) || it.labelRes == R.string.video_row_hdr_peak || it.labelRes == R.string.video_row_hdr_white }
+        assertEquals(listOf(0, 0, 1, 4), listOf(hdr(false, false), hdr(false, true), hdr(true, false), hdr(true, true)))
+        assertEquals(rows, SettingsSearch.here(rows, hdr = true, on = true))
+    }
 }

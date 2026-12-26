@@ -1817,7 +1817,7 @@
     <!-- Send reports (Settings › About) and the question over the library -->
     <string name="reports_whats_sent_title">What\'s sent</string>
     <!-- What's sent, in three parts: the middle line is only in testing builds. Keep the two spaces and • before each item. -->
-    <string name="reports_whats_sent_1">"This device\n  • Maker, model, board and hardware names, chip, GPU and its driver (the OpenGL renderer when there is no Vulkan GPU), Android version\n  • Screen size and density\n  • Joey64 and core version\n\nEach game you play\n  • The game\'s ID (its ROM\'s MD5) and header code\n  • Renderer, resolution and the settings you changed\n  • Minutes played and average speed\n  • How it ended: you quit, it crashed or stopped responding, or Android closed it\n  • Whether it started, and how long its first picture took\n  • Stutter (slow frames), audio crackles, input delay and sound delay\n  • Whether the sound played on the speaker, a wired headset, Bluetooth or USB. No device names\n  • How hot the device got, and its performance, fan and battery saver modes\n  • CPU core and graphics timing used, screen refresh rate, how many cheats were on, and whether it started from a save state\n\nNetplay games\n  • Whether you hosted or joined, how many players, input delay, ping, how often and how long the game waited, whether the games went out of step, players who left, and how the room ended. No names, room codes or addresses\n\nProblems\n  • For a game that crashed, froze, was closed by Android or stuttered, and for netplay games: Joey64\'s whole log for that play (up to about 4 MB), with folders, names and outside addresses taken out\n"</string>
+    <string name="reports_whats_sent_1">"This device\n  • Maker, model, board and hardware names, chip, GPU and its driver (the OpenGL renderer when there is no Vulkan GPU), Android version\n  • Screen size and density\n  • On an HDR screen: how bright the screen says it can get and which kinds of HDR it takes, whether HDR is on and started, the peak brightness and normal white you picked, whether the sun went away, and your answer to how it looks\n  • Joey64 and core version\n\nEach game you play\n  • The game\'s ID (its ROM\'s MD5) and header code\n  • Renderer, resolution and the settings you changed\n  • Minutes played and average speed\n  • How it ended: you quit, it crashed or stopped responding, or Android closed it\n  • Whether it started, and how long its first picture took\n  • Stutter (slow frames), audio crackles, input delay and sound delay\n  • Whether the sound played on the speaker, a wired headset, Bluetooth or USB. No device names\n  • How hot the device got, and its performance, fan and battery saver modes\n  • CPU core and graphics timing used, screen refresh rate, how many cheats were on, and whether it started from a save state\n\nNetplay games\n  • Whether you hosted or joined, how many players, input delay, ping, how often and how long the game waited, whether the games went out of step, players who left, and how the room ended. No names, room codes or addresses\n\nProblems\n  • For a game that crashed, froze, was closed by Android or stuttered, and for netplay games: Joey64\'s whole log for that play (up to about 4 MB), with folders, names and outside addresses taken out\n"</string>
     <string name="reports_whats_sent_testing">"  • This test build sends that log for every game\n"</string>
     <string name="reports_whats_sent_2">"\nImports\n  • Each copy from M64Plus FZ or RetroArch: which app, how its folder is laid out, how many games, saves and save states it found, and how many were copied, kept or failed. If you pick a folder: what kind it was, whether it held RetroArch, M64Plus, GameData, saves or states folders and how deep, how many saves couldn\'t be used, and whether any of it couldn\'t be read. No other file or folder names\n\nLibrary\n  • Each time Joey64 looks through your ROM folders: how many folders, files and games it found, and what kind of file each one it left out is (a .rar, a zip named like a ROM), and for a file it couldn\'t read, the kind of read error. No file or folder names\n\nBox art\n  • Games with no cover, or whose cover you changed: the game\'s ID and file name\n\nCrashes\n  • Where it happened and the first lines of the error, or for a crash in the emulator, the code it was running (library names only)\n\nNever sent: your name, accounts or RetroAchievements sign-in, folders, ROMs, saves, location. The server sees your IP address to stop floods. It keeps only a scrambled part of it, for one day."</string>
     <string name="reports_title">Send reports</string>
@@ -4738,4 +4738,41 @@
     <string name="ra_ready_help">Casual achievements work offline. Unlocks will be sent when you are back online.</string>
     <string name="ra_ready_one">1 unlock waiting · sends when online</string>
     <string name="ra_ready_waiting">%1$d unlocks waiting · send when online</string>
+    <string name="video_row_hdr">HDR</string>
+    <string name="video_help_hdr">Makes the brightest parts, such as lamps and the sun, brighter than white. Dark and middle tones stay as they are. Uses more battery, because the screen runs at full brightness.</string>
+    <string name="video_hdr_first">The first time, Joey64 sets it up with you: two short steps.</string>
+    <string name="video_hdr_failed">HDR didn\'t start on this screen</string>
+    <string name="video_row_hdr_calibrate">Calibrate HDR</string>
+    <string name="video_help_hdr_calibrate">Two steps: the brightest white this screen can show, then how bright normal white is. The numbers under it are what you picked. They can be changed by hand.</string>
+    <string name="video_hdr_screen">These belong to this screen, so they count for every game.</string>
+    <string name="video_row_hdr_peak">Peak brightness</string>
+    <string name="video_row_hdr_white">Normal white</string>
+    <string name="video_hdr_nits">%1$d nits</string>
+    <string name="hdr_step1_title">Brightest white</string>
+    <string name="hdr_step1_of">1 of 2</string>
+    <string name="hdr_step1_help">Press right until the sun is just gone.</string>
+    <string name="hdr_step1_back">No sun to see? Go left until it\'s back, then right again.</string>
+    <string name="hdr_step1_still">Still there? This screen can\'t be measured this way.</string>
+    <string name="hdr_step1_goes_on">A goes on with what the screen reports: %1$d nits.</string>
+    <string name="hdr_reported">What the screen reports</string>
+    <string name="hdr_reported_short">As reported</string>
+    <string name="hdr_step2_help">Press left or right until the picture is as bright as you like it.</string>
+    <string name="hdr_step2_of">2 of 2 · Normal white. X shows the picture without HDR, to compare.</string>
+    <string name="hdr_normal_picture">Normal picture</string>
+    <string name="hdr_for_hdr">X for HDR</string>
+    <string name="hdr_ask_title">How does HDR look?</string>
+    <string name="hdr_ask_sub">On this screen, with what you just picked.</string>
+    <string name="hdr_ask_right">Looks right</string>
+    <string name="hdr_ask_bright">Too bright</string>
+    <string name="hdr_ask_dark">Too dark</string>
+    <string name="hdr_ask_washed">Washed out</string>
+    <string name="hdr_ask_washed_d">Greyish, pale colours</string>
+    <string name="hdr_ask_same">No difference</string>
+    <string name="hdr_ask_same_d">The same as the normal picture</string>
+    <string name="hdr_ready_title">HDR is ready</string>
+    <string name="hdr_ready_sub">For this screen, in every game.</string>
+    <string name="hdr_done">Done</string>
+    <string name="hdr_again">Calibrate again</string>
+    <string name="hdr_reset">Reset to what the screen reports</string>
+    <string name="hdr_reset_d">Peak %1$d nits, normal white by the brightness setting</string>
 </resources>

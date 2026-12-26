@@ -17,6 +17,7 @@
 #include "vk_post.h"
 #include "vk_look.h"
 #include "vk_sharp.h"
+#include "vk_hdr.h"
 #include "libra.h"
 
 // Vulkan frontend for libretro cores that render with RETRO_HW_CONTEXT_VULKAN (parallel-RDP).
@@ -352,6 +353,7 @@ private:
     int gpuTimedN_ = 0;
     void gpuTimeBegin(VkCommandBuffer cmd);
     void gpuTimeEnd(VkCommandBuffer cmd);
+    VkHdr hdr_; // Settings > Video > HDR
     // Your own RetroArch preset through librashader (libra.h), drawn into libraImage_ at the picture's shown
     // size, then blitted in or drawn by the Picture pass (Sides, Overlay).
     LibraVk libra_;

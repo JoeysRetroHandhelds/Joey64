@@ -20,7 +20,9 @@ CREATE TABLE IF NOT EXISTS reports (
   board     TEXT,           -- Build.BOARD: "rgsp" (migrations/0016-device-chip.sql)
   hardware  TEXT,           -- Build.HARDWARE: "sun50iw9p1"
   gl        TEXT,           -- GL_RENDERER, only when no Vulkan GPU was found: "Mali-G31"
-  gl_version TEXT           -- GL_VERSION with it
+  gl_version TEXT,          -- GL_VERSION with it
+  -- HDR (migrations/0021-hdr.sql): the screen's own numbers and the calibration's, one JSON object; null: no HDR10 screen
+  hdr TEXT
 );
 CREATE INDEX IF NOT EXISTS reports_install_day ON reports (install, day);
 

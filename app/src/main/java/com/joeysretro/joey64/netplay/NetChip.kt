@@ -57,7 +57,7 @@ class NetChip(private val activity: Activity, private val wm: WindowManager) {
             token = activity.window.decorView.windowToken
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        if (added) wm.updateViewLayout(view, lp) else { wm.addView(view, lp); added = true }
+        if (added) wm.updateViewLayout(view, lp) else { wm.addView(view, lp); added = true; com.joeysretro.joey64.video.HdrDim.attach(view) }
         view.requestLayout(); view.invalidate()
     }
 

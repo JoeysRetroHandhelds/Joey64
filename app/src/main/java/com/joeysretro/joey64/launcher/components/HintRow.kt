@@ -15,6 +15,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /** Which hints fit on one line and the gap between them (pure, so HintFitTest checks it). */
@@ -47,7 +49,8 @@ data class Hint(val key: String, val action: String, val search: Boolean = false
  * Touch-only users see it too; it isn't a focus stop.
  */
 @Composable
-fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = null) {
+fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = null,
+            /** A tap on a hint, by its key: for a page with nothing else to tap (HDR's two steps). */ onTap: ((String) -> Unit)? = null) {
     ReportPageHints(hints) // a page's long press offers its X / Y / Start (review sheet M30)
     // A TV remote has OK and Back, not a controller's buttons (Android TV mockup 2026-11-09, screen 4).
     val remote = com.joeysretro.joey64.launcher.layout.RemoteKeys.active
@@ -68,7 +71,8 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = nul
             modifier = Modifier.fillMaxWidth().heightIn(min = s.hintRow).padding(horizontal = s.margin),
             content = {
                 for (hint in hints) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(if (onTap == null) Modifier else Modifier.pointerInput(hint.key) { detectTapGestures { onTap(hint.key) } },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (hint.key.isNotEmpty()) KeyBadge(keyName(hint.key)) // a hint with no key is a line of text ("Any button you press is used")
                         Text(hint.action, style = JoeyTheme.type.hint, color = c.bars.hintText, maxLines = 1, softWrap = false)
                     }

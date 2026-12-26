@@ -80,7 +80,7 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         view.alignRight = !o.corner.left
-        if (added) wm.updateViewLayout(view, lp) else { wm.addView(view, lp); added = true }
+        if (added) wm.updateViewLayout(view, lp) else { wm.addView(view, lp); added = true; com.joeysretro.joey64.video.HdrDim.attach(view) }
         // The new layout's rows at once, from the last speeds measured (B5: the old rows stayed until the next tick, up
         // to 500 ms, at the new size, so a change grew or shrank the panel and then changed it again).
         if (measured && o.stats != StatsMode.Off) render()

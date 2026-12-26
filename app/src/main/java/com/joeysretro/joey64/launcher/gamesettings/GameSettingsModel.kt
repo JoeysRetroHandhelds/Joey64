@@ -121,6 +121,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         if (VideoKey.TexPack in own) out += GameChange(GamePart.Video, words.get(R.string.texpack_title_one),
             words.get(when { g[VideoKey.TexPack] == "off" -> R.string.texpack_none; g[VideoKey.TexPack] == "on" -> R.string.texpack_auto; else -> R.string.game_settings_pack_picked }),
             words.get(if (all[VideoKey.TexPack] == "off") R.string.common_off else R.string.common_on), "tex")
+        one(VideoKey.Hdr, R.string.video_row_hdr, "hdr")
         one(VideoKey.Bfi, R.string.video_row_bfi, "bfi")
         one(VideoKey.Renderer, R.string.video_row_renderer, "adv:renderer")
         one(VideoKey.Driver, R.string.video_row_driver, "adv:driver")
