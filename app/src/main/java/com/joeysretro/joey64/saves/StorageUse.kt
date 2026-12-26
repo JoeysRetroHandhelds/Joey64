@@ -205,13 +205,13 @@ object StorageUse {
             val pipelines = own(app, PipelineWarmup.cacheFolder(app))
             for (f in pipelines)
                 if (f.isFile && isShaders(listOf("files", "system", "Mupen64plus", f.name))) { val n = f.length(); if (f.delete()) freed += n }
-            val libra = File(app.cacheDir, "librashader").takeIf { inPlace(app, it) } ?: File(app.cacheDir, "none")
+            val libra = File(app.cacheDir, "librashader").takeIf { inPlace(app, it) }
             // Files only, never through a link; the folders stay.
-            walk(libra) { path, size -> if (File(libra, path.joinToString("/")).delete()) freed += size }
+            if (libra != null) walk(libra) { path, size -> if (File(libra, path.joinToString("/")).delete()) freed += size }
             // What's left is counted, not taken for nothing.
             var left = 0L
             for (f in pipelines) if (isShaders(listOf("files", "system", "Mupen64plus", f.name))) left += f.length()
-            walk(libra) { _, size -> left += size }
+            if (libra != null) walk(libra) { _, size -> left += size }
             JLog.i(TAG, "prepared shaders cleared: ${freed shr 10} KB, ${left shr 10} KB left")
             _use.value = _use.value?.let { u -> u.copy(sizes = u.sizes + (Kind.Shaders to left), free = app.filesDir.usableSpace) }
             Clear.Done to freed

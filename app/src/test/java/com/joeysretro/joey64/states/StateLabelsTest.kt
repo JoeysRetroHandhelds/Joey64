@@ -19,8 +19,8 @@ class StateLabelsTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private class Space(val real: DirSpace) : FileSpace by real {
-        var refused: String? = null; var states = true
-        override fun listKnown(dir: List<String>) = if (!states && dir == listOf("states")) null else real.listKnown(dir)
+        var refused: String? = null; var states = true; var empty = false
+        override fun listKnown(dir: List<String>) = if (empty && dir == StateLabels.DIR) emptyList() else if (!states && dir == listOf("states")) null else real.listKnown(dir)
         override fun openRead(path: List<String>): InputStream? = if (path.last() == refused) null else real.openRead(path)
     }
     private val space by lazy { Space(DirSpace(tmp.newFolder())) }
@@ -36,6 +36,8 @@ class StateLabelsTest {
         assertEquals(StateLabels.UNKNOWN, StateLabels.read(space, "A", 1, 5))
         assertTrue(file("states/labels/A.state.json").delete())
         assertEquals("alone it's the label", "Before", StateLabels.read(space, "A", 1, 5)?.name)
+        space.empty = true
+        assertEquals("a folder listed as empty is looked into by name", "Before", StateLabels.read(space, "A", 1, 5)?.name)
     }
 
     @Test fun anImportGoesOnlyWhereNothingIs() {
@@ -67,6 +69,14 @@ class StateLabelsTest {
             restore(*order.map { all[it] }.toTypedArray())
             assertEquals("third", file("states/A.state").readText()); assertEquals("Theirs", StateLabels.read(space, "A", 1, 5)?.name)
         }
+    }
+
+    @Test fun aStateHereThatCantBeReadStaysWithItsPin() {
+        put("states/A.state", "state"); assertTrue(StateLabels.write(space, "A", 1, 5, pin))
+        space.refused = "A.state"
+        assertEquals(listOf(false), restore("A.state" to "other"))
+        space.refused = null
+        assertEquals("state", file("states/A.state").readText()); assertEquals(pin, StateLabels.read(space, "A", 1, 5))
     }
 
     @Test fun aLabelWhoseStateWasLeftOutStaysOut() {

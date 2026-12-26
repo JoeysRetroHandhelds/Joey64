@@ -85,6 +85,19 @@ object ProblemReports {
         }
     }
 
+    /** A line without the player's own shader, preset or overlay where the log says it as a setting's value: short names too. */
+    internal fun ownValues(line: String): String {
+        if (':' !in line) return line
+        var s = line
+        if ("slang:" in s || "raov:" in s) s = s.replace(OWN_FILE, "$1:own")
+        if ("preset:" in s || "match:" in s) s = s.replace(OWN_NAME, "$1:own")
+        if ("RetroArch overlay " in s) s = s.replace(OWN_OVERLAY, "$1own: own$2")
+        return s
+    }
+    private val OWN_FILE = Regex("""\b(slang|raov):(?!${com.joeysretro.joey64.video.SlangPack.FOLDER}).*?(\.slangp|\.cfg|$)""")
+    private val OWN_NAME = Regex("""\b(preset|match):\S.*$""")
+    private val OWN_OVERLAY = Regex("""(RetroArch overlay ).*(, game at )""")
+
     /** The player's own shaders, overlays, pictures and presets, by file and folder name: the log says them when one is on. */
     internal fun ownFiles(video: File): List<String> = listOf("slang", "overlays", "images", "presets").flatMap { d ->
         val root = File(video, d)
@@ -121,12 +134,12 @@ object ProblemReports {
     }
 
     /** [f]'s lines from byte [from] to [to]; more than [max]: the first quarter of it and the end, with a line saying so. */
-    private fun lines(f: File, from: Long, to: Long, w: Writer, names: List<String>, games: GameNames, max: Long = Long.MAX_VALUE) {
+    private fun lines(f: File, from: Long, to: Long, w: Writer, names: List<String>, games: GameNames, max: Long = Long.MAX_VALUE, cutStart: Boolean = false, cutEnd: Boolean = false) {
         if (to <= from || !f.isFile) return
         if (to - from > max) {
-            lines(f, from, from + max / 4, w, names, games)
+            lines(f, from, from + max / 4, w, names, games, cutEnd = true)
             w.write("\n... ${(to - from - max) shr 10} KB of the log left out here ...\n")
-            lines(f, to - max * 3 / 4, to, w, names, games)
+            lines(f, to - max * 3 / 4, to, w, names, games, cutStart = true)
             return
         }
         RandomAccessFile(f, "r").use { raf ->
@@ -143,10 +156,18 @@ object ProblemReports {
             }
             val block = StringBuilder()
             fun flush() { if (block.isNotEmpty()) { w.write(SessionLogs.cleanBlock(block.toString(), names)); block.setLength(0) } }
-            input.bufferedReader().forEachLine { line ->
-                block.append(games.clean(line)).append('\n')
+            // Whole lines only: the rest of one cut in two isn't known for what it is.
+            var held: String? = null
+            fun put(line: String) {
+                block.append(games.clean(ownValues(line))).append('\n')
                 if (block.length >= 256 * 1024) flush()
             }
+            var first = cutStart
+            input.bufferedReader().forEachLine { line ->
+                if (first) { first = false; return@forEachLine }
+                held?.let(::put); held = line
+            }
+            if (!cutEnd) held?.let(::put)
             flush()
         }
     }
@@ -158,16 +179,17 @@ object ProblemReports {
     class GameNames(keep: List<String>, hide: List<String>) {
         private val byStart = HashMap<String, MutableList<Pair<String, Boolean>>>()
         init {
-            val stay = keep.map { it.trim().lowercase() }.toSet()
-            for (n in (stay + hide.map { it.trim().lowercase() }).filter { it.length >= SHORT }.sortedByDescending { it.length })
+            val stay = keep.map { low(it.trim()) }.toSet()
+            for (n in (stay + hide.map { low(it.trim()) }).filter { it.length >= SHORT }.sortedByDescending { it.length })
                 byStart.getOrPut(n.substring(0, SHORT)) { ArrayList(1) }.add(n to (n in stay))
         }
 
+        /** Letter by letter: a few change a text's length in lower case. */
+        private fun low(s: String) = String(CharArray(s.length) { s[it].lowercaseChar() })
+
         fun clean(line: String): String {
             if (byStart.isEmpty() || line.length < SHORT) return line
-            val low = line.lowercase()
-            // A few letters change length in lower case: such a line is only cleaned as the rest is.
-            if (low.length != line.length) return line
+            val low = low(line)
             var out: StringBuilder? = null
             var done = 0
             var i = 0

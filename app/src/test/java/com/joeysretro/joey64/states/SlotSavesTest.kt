@@ -553,6 +553,8 @@ class SlotSavesTest {
         assertEquals(mapOf(1 to StateLabels.Label("Keep", true)), s.labels()); assertFalse(synchronized(view) { s.held(2) })
         // One that isn't a label holds it too.
         labelFile(2).writeText("{"); assertTrue(synchronized(view) { s.held(2) })
+        // A state that was listed and isn't seen now can't be told; an empty slot holds nothing.
+        folder.gone = true; assertTrue(synchronized(view) { s.held(2, known = true) }); assertFalse(synchronized(view) { s.held(3) })
     }
 
     @Test fun aSaveOverAStatePinnedMeanwhileGoesToAnotherSlot() {

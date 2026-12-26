@@ -64,9 +64,9 @@ object StateLabels {
 
     private fun one(space: FileSpace, listed: List<List<String>>, slot: Int, size: Long, saveName: String): Label? {
         // The copy a replace set aside says something only while there's no other.
-        val p = listed.firstOrNull() ?: path(saveName, slot)
         return try {
-            val bytes = space.openRead(p)?.use { it.readBytes() }
+            val bytes = (if (listed.isEmpty()) listOf(path(saveName, slot), old(saveName, slot)) else listed.take(1))
+                .firstNotNullOfOrNull { p -> space.openRead(p)?.use { it.readBytes() } }
             if (bytes != null) parse(String(bytes), size) else if (listed.isNotEmpty()) UNKNOWN else null
         } catch (e: Exception) { JLog.w(TAG, "label of ${StateSlots.logName(slot)}: ${e.javaClass.simpleName}"); UNKNOWN }
     }

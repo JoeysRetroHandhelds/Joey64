@@ -38,6 +38,10 @@ class ProblemReportsTest {
         assertEquals(pack, ReportJson.kind("video.shader", pack))
         val v = tmp.newFolder("video")
         for (f in listOf("slang/Some One/Other Title/retro glow.slangp", "slang/Some One/shader.slangp", "slang/RetroArch pack 1/crt-geom.slangp", "overlays/Bezels of mine/frame.cfg")) File(v, f).apply { parentFile!!.mkdirs(); writeText("x") }
+        assertEquals("shader: slang:own takes the source size", ProblemReports.ownValues("shader: slang:Lee/a b.slangp takes the source size"))
+        assertEquals("shader: $pack on", ProblemReports.ownValues("shader: $pack on"))
+        assertEquals("next shader hotkey: preset:own", ProblemReports.ownValues("next shader hotkey: preset:Lee's for this play"))
+        assertEquals("I x: RetroArch overlay own: own, game at the middle", ProblemReports.ownValues("I x: RetroArch overlay Lee: Lee.png, game at the middle"))
         val g = games(emptyList(), ProblemReports.ownFiles(v))
         assertEquals("shader: slang:<another game>/<another game>/<another game>.slangp", g.clean("shader: slang:Some One/Other Title/retro glow.slangp"))
         assertEquals("RetroArch overlay frame from <another game>, crt-geom", g.clean("RetroArch overlay frame from bezels of mine, crt-geom"))
@@ -64,6 +68,7 @@ class ProblemReportsTest {
         assertEquals("run <another game>.z64 F-1", g.clean("run Mario Kart 64 (USA) Hooting Time.z64 F-1"))
         assertEquals("xPaper Mario (USA)", g.clean("xPaper Mario (USA)"))
         assertEquals("", g.clean(""))
+        assertEquals("\u0130 <another game>", g.clean("\u0130 Paper Mario (USA)"))
     }
 
     private fun write(app: String, header: Int, from: Int, sys: String = "", sysFrom: Int = 0): String {
@@ -90,6 +95,8 @@ class ProblemReportsTest {
         sb.append("last line\n")
         val t = write(sb.toString(), 0, 0)
         assertTrue(t.startsWith("first line")); assertTrue(t.contains("last line")); assertTrue(t.contains("left out here"))
+        val whole = sb.lines().toHashSet()
+        assertEquals("no line is cut in two", emptyList<String>(), t.lines().filter { it.isNotEmpty() && !it.startsWith("=====") && !it.contains("left out here") && it !in whole })
     }
 
     @Test fun `the outbox keeps the newest five, a month at most`() {

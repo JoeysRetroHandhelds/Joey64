@@ -246,13 +246,13 @@ internal class SlotSaves(
 
     /**
      * Whether the state in the folder's [slot] must stay: pinned, or it can't be told. Read now, for whatever is about to
-     * replace or delete it. Under [view].
+     * replace or delete it. [known]: there is a state, so one that isn't seen now can't be told either. Under [view].
      */
-    fun held(slot: Int): Boolean = labelNow(slot)?.held == true
+    fun held(slot: Int, known: Boolean = false): Boolean = labelNow(slot, known)?.held == true
 
-    private fun labelNow(slot: Int): StateLabels.Label? {
+    private fun labelNow(slot: Int, known: Boolean = false): StateLabels.Label? {
         val now = look(slot)
-        if (now.size < 0) return null
+        if (now.size < 0) return if (known) StateLabels.UNKNOWN else null
         space.invalidateListing(StateLabels.DIR)
         val label = StateLabels.read(space, game, slot, now.size)
         synchronized(shared.lock) { shared.labels?.let { if (label == null) it.remove(slot) else it[slot] = label } }

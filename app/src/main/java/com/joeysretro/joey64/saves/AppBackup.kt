@@ -316,7 +316,10 @@ object AppBackup {
             val slot = com.joeysretro.joey64.states.StateLabels.slotIn(fileName) != null
             // The same state again keeps the label it has here.
             val sum = java.util.zip.CRC32()
-            val before = if (slot) here(path) else null
+            val there = if (slot) data.entry(path) else null
+            val before = if (slot) here(path, there?.size ?: 0L) else null
+            // Whose label it is can't be told then: the one here stays.
+            if (slot && before == null && (there != null || data.exists(path))) { JLog.w(TAG, "a save state here can't be read: it stays"); return false }
             if (!restoreData(java.util.zip.CheckedInputStream(zip, sum), data, path)) return false
             if (!slot) return true
             if (before == null || before != sum.value) com.joeysretro.joey64.states.StateLabels.replaced(data, fileName)
@@ -325,11 +328,11 @@ object AppBackup {
             return true
         }
 
-        private fun here(path: List<String>): Long? = try {
+        private fun here(path: List<String>, size: Long): Long? = try {
             data.openRead(path)?.use { i ->
-                val sum = java.util.zip.CRC32(); val buf = ByteArray(1 shl 16)
-                while (true) { val n = i.read(buf); if (n < 0) break; sum.update(buf, 0, n) }
-                sum.value
+                val sum = java.util.zip.CRC32(); val buf = ByteArray(1 shl 16); var all = 0L
+                while (true) { val n = i.read(buf); if (n < 0) break; sum.update(buf, 0, n); all += n }
+                sum.value.takeIf { size <= 0 || all == size }
             }
         } catch (_: Exception) { null }
 

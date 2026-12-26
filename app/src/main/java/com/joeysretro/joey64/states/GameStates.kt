@@ -604,7 +604,7 @@ class GameStates(
         // Pinned, saved over or newest since they were picked: those stay. Looked at under the locks a pin takes too.
         val gone = synchronized(gameLock(saveName)) { synchronized(viewLock(saveName)) {
             fresh()
-            old.filter { s -> s != slots.lastSlot() && !slots.held(s) && removeSlot(s).also { if (it) slots.drop(s) } }
+            old.filter { s -> s != slots.lastSlot() && !slots.held(s, known = true) && removeSlot(s).also { if (it) slots.drop(s) } }
         } }
         JLog.i(TAG, "save states to keep $keep: deleted ${gone.joinToString { StateSlots.logName(it) }}")
         return gone
