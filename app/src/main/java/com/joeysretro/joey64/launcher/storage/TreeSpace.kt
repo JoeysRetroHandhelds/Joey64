@@ -335,7 +335,14 @@ class TreeSpace(
 
     override fun rename(path: List<String>, newName: String): Boolean = changeChild(path, newName) { child ->
         try {
-            DocumentsContract.renameDocument(resolver, documentUri(child.docId), newName) != null
+            val to = DocumentsContract.renameDocument(resolver, documentUri(child.docId), newName)
+            if (to != null && treeUri.authority == "com.android.externalstorage.documents" &&
+                !isRenamed(child.docId, newName, DocumentsContract.getDocumentId(to))) {
+                // Another program made a [newName] between the look and here: Android gave this one a number instead.
+                JLog.w(TAG, "$newName is taken: ${child.entry.name} keeps its name")
+                DocumentsContract.renameDocument(resolver, to, child.entry.name)
+                false
+            } else to != null
         } catch (e: Exception) {
             JLog.w(TAG, "renaming ${child.entry.name} failed: $e")
             false
@@ -407,6 +414,12 @@ class TreeSpace(
             if (':' !in parent) return false
             val base = if (parent.endsWith(":")) parent + name else "$parent/$name"
             return id.startsWith("$base (") && id.endsWith(")") && id.substring(base.length + 2, id.length - 1).toIntOrNull() != null
+        }
+
+        /** Whether the file [from] is now [name] in the same folder, by the id [to] it has since; ids are paths ("primary:a/b"). */
+        internal fun isRenamed(from: String, name: String, to: String): Boolean {
+            val cut = maxOf(from.lastIndexOf('/'), from.indexOf(':'))
+            return cut < 0 || to == from.substring(0, cut + 1) + name
         }
 
         /** [changeChild]'s rule over one listing [rows] (null: it couldn't be read); [direct] looks a name up by its path. */

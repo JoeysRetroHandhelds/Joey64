@@ -200,6 +200,30 @@ class PaksTest {
         assertEquals(listOf(2, 1), GameBoyFiles.saveTags(listOf("Pokemon Blue.gb", "Pokemon Blue.gb"), swapped))
     }
 
+    @Test fun twoPortsNeverShareOneSaveFile() {
+        val g = GameBoyFiles
+        fun files(games: List<String?>, kept: Map<String, Int> = emptyMap()) =
+            g.saveTags(games, kept).mapIndexed { i, t -> games[i]?.let { g.saveFileFor(it, t).lowercase() } }
+        fun List<String?>.apart() = filterNotNull().let { assertEquals(toString(), it.size, it.distinct().size) }
+        // New: "Blue.p2.gb" has its own plain name, so a second "Blue" takes another number.
+        val blues = listOf("Blue.gb", "Blue.gb", "Blue.p2.gb", "blue.P2.gb")
+        files(blues).apart()
+        files(blues.reversed()).apart()
+        // Noted with one file by an earlier version: the game whose name it is keeps it, whichever port it's in.
+        val kept = mapOf(g.portKey(1, "Blue.p2.gb") to 1, g.portKey(2, "Blue.gb") to 2)
+        assertEquals(listOf("transferpak/blue.p2.srm", "transferpak/blue.srm"), files(listOf("Blue.p2.gb", "Blue.gb"), kept))
+        val turned = mapOf(g.portKey(1, "Blue.gb") to 2, g.portKey(2, "Blue.p2.gb") to 1)
+        assertEquals(listOf("transferpak/blue.srm", "transferpak/blue.p2.srm"), files(listOf("Blue.gb", "Blue.p2.gb"), turned))
+        // Player 2's copy of "Blue" stays theirs while they're away: another player's "Blue.p2.gb" doesn't take it.
+        assertEquals(listOf("transferpak/blue.p2.p2.srm", null), files(listOf("Blue.p2.gb", null), mapOf(g.portKey(2, "Blue.gb") to 2)))
+        // Alone, one after the other, each has its own file as before.
+        assertEquals(listOf("transferpak/blue.p2.srm"), files(listOf("Blue.p2.gb"), mapOf(g.portKey(1, "Blue.p2.gb") to 1)))
+        assertEquals(listOf(null, "transferpak/blue.p2.srm"), files(listOf(null, "Blue.gb"), mapOf(g.portKey(2, "Blue.gb") to 2)))
+        // The notes name one file once too, the newest.
+        val merged = g.mergePorts(mapOf(g.portKey(1, "Blue.p2.gb") to GameBoyFiles.PortNote(1, 5)), mapOf(g.portKey(2, "Blue.gb") to GameBoyFiles.PortNote(2, 9)))
+        assertEquals(setOf(g.portKey(2, "Blue.gb")), merged.keys)
+    }
+
     @Test fun saveTagsOnlyForTheSameGameTwice() {
         // One player trading between two games: both copies keep the Game Boy game's own name.
         assertEquals(listOf(1, 1, 1, 1), GameBoyFiles.saveTags(listOf("Pokemon Yellow.zip", "Pokemon Blue.zip", null, null)))

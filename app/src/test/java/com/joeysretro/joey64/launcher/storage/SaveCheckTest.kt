@@ -95,13 +95,16 @@ class SaveCheckTest {
         val to = dir()
         val r = DataMover.move(Bad(from, noSize = true), Bad(to, noSize = true), listOf(DataKind.Saves, DataKind.States))
         // No size and no length a save can have: it stays where it is.
-        assertEquals(listOf("saves/Odd.srm"), r.failed)
-        assertEquals(4, r.moved)
-        assertEquals(listOf("saves/Odd.srm"), from.files())
+        // One whose length other such saves have too is copied, and stays as well: nothing says the copy is all of it.
+        val kept = listOf("saves/Odd.srm", "saves/transferpak/Crystal.srm", "saves/transferpak/Red.srm", "states/Demo.state")
+        assertEquals(kept, r.failed.sorted())
+        assertEquals(1, r.moved)
+        assertEquals(kept, from.files())
         assertEquals(listOf("saves/Demo.srm", "saves/transferpak/Crystal.srm", "saves/transferpak/Red.srm", "states/Demo.state"), to.files())
         // With a size it moves as it is, whatever its length.
         assertTrue(DataMover.move(from, to, listOf(DataKind.Saves)).complete)
         assertEquals(1000, to.bytes("saves/Odd.srm")!!.size)
+        assertEquals(listOf("states/Demo.state"), from.files())
     }
 
     @Test fun aKnownSizeCostsNoSecondRead() {
@@ -123,6 +126,75 @@ class SaveCheckTest {
         assertArrayEquals(newer, joey.bytes("saves/Demo.srm"))
         assertEquals(1, RetroArchImport.copy(Bad(ra, noSize = true), joey, listOf(file), replace = true).copied)
         assertArrayEquals(good, joey.bytes("saves/Demo.srm"))
+    }
+
+    /** RetroArch's folder as an import found it, then as [now] gives it while copying: the size from the scan must still fit. */
+    private fun import(now: (DirSpace) -> FileSpace, joey: FileSpace, bytes: ByteArray = good): Int {
+        val ra = dir(); ra.put("saves/Demo.srm", bytes)
+        val found = RetroArchImport.find(ra).saves
+        assertEquals(296960L, found.single().size)
+        return RetroArchImport.copy(now(ra), joey, found, replace = true).copied
+    }
+
+    @Test fun anImportKeepsTheSizeItsScanFound() {
+        val short = listOf<(DirSpace) -> FileSpace>(
+            { ra -> ra.put("saves/Demo.srm", good.copyOf(32)); ra },                         // shrank after the scan
+            { ra -> ra.put("saves/Demo.srm", good.copyOf(32)); Bad(ra, noSize = true) },     // and no size to tell by
+            { ra -> Bad(ra, cut = 32) },                                                      // the same 32 bytes every time, with the old size
+            { ra -> Bad(ra, noSize = true, cut = 32) })                                       // and with none
+        for ((i, now) in short.withIndex()) {
+            val joey = dir()
+            assertEquals("new $i", 0, import(now, joey))
+            assertEquals("new $i", emptyList<String>(), joey.files())
+            joey.put("saves/Demo.srm", newer)
+            assertEquals("over $i", 0, import(now, joey))
+            assertArrayEquals("over $i", newer, joey.bytes("saves/Demo.srm"))
+        }
+        val joey = dir()
+        assertEquals(1, import({ Bad(it, noSize = true) }, joey))
+        assertArrayEquals(good, joey.bytes("saves/Demo.srm"))
+    }
+
+    @Test fun anImportNeedsAWholeCopyOfTheSaveItReplaces() {
+        val joey = dir(); joey.put("saves/Demo.srm", newer)
+        assertEquals(0, import({ it }, Bad(joey, noSize = true, cut = 32)))
+        assertArrayEquals(newer, joey.bytes("saves/Demo.srm"))
+        assertEquals(listOf("saves/Demo.srm"), joey.files())
+        assertEquals(1, import({ it }, Bad(joey, noSize = true)))
+        assertArrayEquals(good, joey.bytes("saves/Demo.srm"))
+        assertArrayEquals(newer, joey.bytes(joey.files().single { it.startsWith("backups/") }))
+    }
+
+    @Test fun anImportDamagedByTheRenameIsNotCountedAndTheOldSaveStays() {
+        val joey = Bad(dir(), damage = true) { it == "Demo.srm" }
+        assertEquals(0, import({ it }, joey))
+        assertEquals(emptyList<String>(), joey.dir.files())
+        joey.dir.put("saves/Demo.srm", newer)
+        assertEquals(0, import({ it }, joey))
+        assertArrayEquals(newer, joey.dir.bytes("saves/Demo.srm"))
+    }
+
+    @Test fun aStateDamagedByTheRenameIsNotCountedAndTheOldOneStays() {
+        val ra = dir(); ra.put("states/Demo.state", ByteArray(5000) { 1 })
+        val file = RaFile(DataKind.States, listOf("states", "Demo.state"), 5000, 0)
+        val joey = Bad(dir(), damage = true) { it == "Demo.state" }
+        assertEquals(0, RetroArchImport.copy(ra, joey, listOf(file), replace = false).copied)
+        assertEquals(emptyList<String>(), joey.dir.files())
+        joey.dir.put("states/Demo.state", ByteArray(4000) { 2 })
+        assertEquals(0, RetroArchImport.copy(ra, joey, listOf(file), replace = true).copied)
+        assertArrayEquals(ByteArray(4000) { 2 }, joey.dir.bytes("states/Demo.state"))
+    }
+
+    @Test fun aKnownSizeLetsAnUnusualWholeFileThrough() {
+        val odd = ByteArray(1000) { 5 }
+        val from = dir(); from.put("saves/Demo.srm", odd)
+        for (space in listOf(from, Bad(from, noSize = true))) {
+            val to = dir()
+            assertTrue(FileCopy.copyChecked(space, path, to, path, 1000))
+            assertArrayEquals(odd, to.bytes("saves/Demo.srm"))
+            assertFalse(FileCopy.copyChecked(space, path, dir(), path, 1001))
+        }
+        assertFalse(FileCopy.copyChecked(Bad(from, noSize = true), path, dir(), path))
     }
 
     // 2. The copy a conflict keeps
@@ -152,6 +224,26 @@ class SaveCheckTest {
         assertTrue(r.complete)
         assertArrayEquals(newer, to.bytes("saves/Demo.srm"))
         assertArrayEquals(good, to.bytes(to.files().single { it.startsWith("backups/") }))
+    }
+
+    @Test fun aDamagedSaveNeverTakesAWholeOnesPlace() {
+        // The folder's copy was damaged, the working copy is whole: back to Joey64's own storage, and to another folder.
+        for (target in listOf(dir(), dir().let { Bad(it, noSize = true) })) {
+            val to = (target as? Bad)?.dir ?: target as DirSpace
+            val from = dir(); from.put("saves/Demo.srm", byteArrayOf(9))
+            to.put("saves/Demo.srm", good)
+            val r = DataMover.settleSaves(from, target, DataMover.move(from, target, listOf(DataKind.Saves)), fromIsWorkingCopy = false)
+            assertEquals(listOf("saves/Demo.srm"), r.conflicts)
+            assertArrayEquals(good, to.bytes("saves/Demo.srm"))
+            assertArrayEquals(byteArrayOf(9), from.bytes("saves/Demo.srm"))
+        }
+        // A damaged working copy: the folder's whole one plays, ours goes to the old place's backups.
+        val own = dir(); own.put("saves/Demo.srm", byteArrayOf(9))
+        val folder = dir(); folder.put("saves/Demo.srm", good)
+        DataMover.settleSaves(own, folder, DataMover.move(own, folder, listOf(DataKind.Saves)), fromIsWorkingCopy = true)
+        assertArrayEquals(good, folder.bytes("saves/Demo.srm"))
+        assertArrayEquals(byteArrayOf(9), own.bytes(own.files().single()))
+        assertTrue(own.files().single().startsWith("backups/"))
     }
 
     @Test fun aBackupIsNeverMadeFromAShortRead() {
@@ -268,7 +360,7 @@ class SaveCheckTest {
     @Test fun aBackupFileStopsAtAShortSave() {
         val data = dir(); data.put("saves/Demo.srm", good)
         fun add(space: FileSpace) = ZipOutputStream(ByteArrayOutputStream()).use { zip ->
-            AppBackup.appendFile(zip, ZipEntry("data/saves/Demo.srm"), space.openRead(path), space.entry(path)!!.size) { SaveCheck.whole(space, path, it) }
+            AppBackup.appendFile(zip, ZipEntry("data/saves/Demo.srm"), space.openRead(path), space.entry(path)!!.size) { SaveCheck.judge(space, path, it) != SaveCheck.Answer.Unknown }
         }
         add(data)
         add(Bad(data, noSize = true))
@@ -292,15 +384,46 @@ class SaveCheckTest {
         assertArrayEquals(good, data.bytes("saves/Demo.srm"))
     }
 
+    @Test fun aBackupsShortSaveNeverReplacesAWholeOne() {
+        val data = dir(); data.put("saves/Demo.srm", newer)
+        fun back(bytes: ByteArray, to: List<String>, space: FileSpace = data) = AppBackup.restoreData(bytes.inputStream(), space, to)
+        assertFalse(back(good.copyOf(32), path))
+        assertFalse(back(ByteArray(100), listOf("saves", "transferpak", "Red.srm")))
+        assertFalse(back(good.copyOf(32), listOf("backups", "Demo 2026-01-01 1200.srm")))
+        assertArrayEquals(newer, data.bytes("saves/Demo.srm"))
+        assertEquals(listOf("saves/Demo.srm"), data.files())
+        assertTrue(back(good, path))
+        assertArrayEquals(good, data.bytes("saves/Demo.srm"))
+        assertTrue(back(ByteArray(32816) { 1 }, listOf("saves", "transferpak", "Red.srm")))
+        assertTrue(back(ByteArray(7), listOf("states", "Demo.state")))
+        // Not written for another reason: the restore stops, as before.
+        try {
+            back(newer, path, Bad(data, damage = true))
+            throw AssertionError("a damaged save counted as restored")
+        } catch (_: IOException) { }
+        assertArrayEquals(good, data.bytes("saves/Demo.srm"))
+    }
+
+    @Test fun aShortBackupOfOneSaveIsNotRestored() {
+        val data = dir(); data.put("saves/Demo.srm", newer)
+        val name = "Demo 2026-01-01 1200.srm"
+        data.put("backups/$name", good.copyOf(32))
+        try {
+            BackupRestore.restore(data, tmp.newFolder(), SaveManager.Backup(name, "Demo.srm", 0L, 32L)) { true }
+            throw AssertionError("a short backup came back")
+        } catch (_: IOException) { }
+        assertArrayEquals(newer, data.bytes("saves/Demo.srm"))
+    }
+
     @Test fun lengthsASaveCanHave() {
         fun ok(name: String, vararg n: Long) = n.forEach { assertTrue("$name $it", SaveCheck.possible(listOf("saves") + name.split('/'), it)) }
         fun no(name: String, vararg n: Long) = n.forEach { assertFalse("$name $it", SaveCheck.possible(listOf("saves") + name.split('/'), it)) }
         ok("a.srm", 296960); no("a.srm", 0, 1, 32, 65536, 296959)
         ok("a.eep", 512, 2048); no("a.eep", 1, 1024)
-        ok("a.sra", 32768); no("a.sra", 16384)
+        ok("a.sra", 32768, 98304, 131072); no("a.sra", 32, 16384)
         ok("a.fla", 131072); no("a.fla", 65536)
-        ok("a.mpk", 32768, 131072); no("a.mpk", 32, 33000, 163840)
-        ok("transferpak/a.srm", 512, 8192, 32768, 32816, 131072); no("transferpak/a.srm", 0, 32, 4096, 16384)
+        ok("a.mpk", 32768, 131072, 2031616); no("a.mpk", 32, 33000, 2064384)
+        ok("transferpak/a.srm", 512, 528, 8192, 8328, 32768, 32812, 32816, 131072); no("transferpak/a.srm", 0, 32, 4096, 16384)
         ok("a.p2.gb.sav", 32768); no("a.p2.gb.sav", 100)
         ok("a.ndd.disk_save", 64931840, 70627520); no("a.ndd.disk_save", 1 shl 20)
         ok("transferpak/ports.txt", 0, 5); ok("notes.txt", 0, 5)

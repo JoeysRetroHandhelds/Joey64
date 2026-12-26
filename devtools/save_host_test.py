@@ -39,6 +39,7 @@ if 'SAVE_TEST_HOOK(' not in header:  # the header from before its hook (cand-121
     header = header.replace(old, '    SAVE_TEST_HOOK(3);\n' + old)
 
 head = r'''
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -55,11 +56,20 @@ head = r'''
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 // open() with failures: g_failTmp > 0 fails that many ".tmp" opens, -1 every one. Counts ".tmp" and ".crash" opens.
 static std::atomic<int> g_failTmp{0}, g_tmpOpens{0}, g_crashOpens{0};
 static std::atomic<bool> g_holdCrashOpen{false};   // hold (hook 9) the first crash flush's open of its temp file
+// Reading the save: that many opens fail with g_loadErr (-1: every one), and reads fail past g_readTo bytes (-1: none).
+static int g_failLoad = 0, g_loadErr = EIO, g_loadOpens = 0; static long g_readTo = -1, g_readGot = 0;
+static ssize_t test_read(int fd, void* p, size_t n) {
+    if (g_readTo >= 0) { if (g_readGot >= g_readTo) { g_readGot = 0; errno = EIO; return -1; } n = std::min(n, (size_t)(g_readTo - g_readGot)); }
+    const ssize_t r = ::read(fd, p, n); if (r > 0) g_readGot += r;
+    return r;
+}
+#define SAVE_TEST_READ test_read
 static void testHook(int n);
 static int test_open(const char* p, int flags, ...) {
     va_list ap; va_start(ap, flags); int mode = va_arg(ap, int); va_end(ap);
@@ -69,6 +79,7 @@ static int test_open(const char* p, int flags, ...) {
         int k = g_failTmp.load();
         if (k == -1 || (k > 0 && g_failTmp.compare_exchange_strong(k, k - 1))) { errno = ENOSPC; return -1; }
     }
+    if (!strcmp(p, "save")) { g_loadOpens++; if (g_failLoad) { if (g_failLoad > 0) g_failLoad--; errno = g_loadErr; return -1; } }
     if (n > 6 && !strcmp(p + n - 6, ".crash")) { g_crashOpens++; if (g_holdCrashOpen) testHook(9); }
     return ::open(p, flags, mode);
 }
@@ -158,6 +169,13 @@ int main(int argc, char** argv) {
     }
     { FILE* f = fopen("save", "wb"); uint8_t one[4] = {1, 1, 1, 1}; fwrite(one, 1, 4, f); fclose(f); }
     g_savePath = "save";
+    if (c == "load-open-once") g_failLoad = 1;
+    if (c == "load-open-always" || c == "load-fallback") g_failLoad = -1;
+    if (c == "load-denied") { g_failLoad = -1; g_loadErr = EACCES; }
+    if (c == "load-read-error") g_readTo = 2;
+    if (c == "load-none") unlink("save");
+    if (c == "load-fallback") { g_savePath = "named"; g_saveFallbackPath = "save"; }
+    setLive(7);   // what the core starts a new save with
     loadSave();
     crashArm();
     signal(SIGUSR1, onSignal);
@@ -225,6 +243,34 @@ int main(int argc, char** argv) {
         check(std::chrono::steady_clock::now() - s0 < std::chrono::milliseconds(2500), "the second crash didn't wait for good");
         release(); first.join();
         check(disk() == 2, "the first crash then wrote");
+    } else if (c == "load-open-once") {        // the storage came back: the save loads and is written as always
+        check(live[0] == 1 && live[3] == 1 && !g_saveHeld, "the save loaded at the second try");
+        setLive(2); flushSave(); check(disk() == 2, "the save is written");
+    } else if (c == "load-none") {             // no file: a new game
+        check(live[0] == 7 && !g_saveHeld && g_loadOpens == 1 && ms() < 40, "a new game starts at once");
+        setLive(2); flushSave(); check(disk() == 2, "its save is written");
+    } else if (c == "load-open-always" || c == "load-denied" || c == "load-read-error" || c == "load-fallback") {
+        check(g_saveHeld, "the save counts as not read");
+        check(live[0] == 7 && live[3] == 7, "the game starts on a new save, not on part of the old one");
+        setLive(2); flushSave(true); flushSave(); saveWriter().drain(); raise(SIGUSR1);
+        g_failLoad = 0; check(disk() == 1, "the old save is left as it was");
+        check(g_tmpOpens == 0 && g_crashOpens == 0 && access("named", F_OK) != 0, "nothing written");
+        check(g_saveFailedBytes == 0, "not reported as a full storage");
+        g_readTo = -1; loadSave(); check(live[0] == 1 && !g_saveHeld, "the next start reads it");
+    } else if (c == "back-crash") {            // a crash while frames run again: never the older save RAM they start from
+        setLive(2); flushSave(); check(disk() == 2, "the newer save is on disk");
+        saveGoesBack(); setLive(1); raise(SIGUSR1);
+        check(disk() == 2, "the newer save stays"); check(g_crashOpens.load() == 0, "nothing written");
+    } else if (c == "back-crash-unsaved") {    // the newer save wasn't on disk yet: it is what goes out
+        setLive(3); saveGoesBack(); setLive(1); raise(SIGUSR1);
+        check(disk() == 3, "the save from before going back is on disk");
+    } else if (c == "back-done") {             // run again to the end: the live save counts as always
+        setLive(2); flushSave(); saveGoesBack(); setLive(1); setLive(4); saveIsBack(true);
+        check(live[0] == 4, "the live save is left alone"); raise(SIGUSR1);
+        check(disk() == 4, "the live save is on disk");
+    } else if (c == "back-gpulost") {          // the GPU lost half way: the last write has the newer save
+        setLive(3); saveGoesBack(); setLive(1); saveIsBack(false); flushSave();
+        check(disk() == 3, "the newer save is on disk");
     } else if (c == "netplay") {               // a joiner plays on the room's save: this device's stays
         setLive(2); g_npRoomSave = true; raise(SIGUSR1);
         check(disk() == 1, "the device's own save is left as it was");
@@ -241,7 +287,8 @@ int main(int argc, char** argv) {
 CASES = ['exit-once', 'pause-once', 'gpulost-once', 'exit-always', 'pause-always', 'gpulost-always',
          'crash-before', 'crash-before-same', 'crash-renamed', 'crash-renamed-self', 'crash-published',
          'crash-published-same', 'java-renamed', 'crash-stalled-rename', 'crash-second', 'crash-second-stuck',
-         'netplay', 'unarmed']
+         'netplay', 'unarmed', 'load-none', 'load-open-once', 'load-open-always', 'load-denied', 'load-read-error', 'load-fallback',
+         'back-crash', 'back-crash-unsaved', 'back-done', 'back-gpulost']
 RESTART = {'crash-renamed': 1, 'crash-renamed-self': 1, 'java-renamed': 1, 'crash-stalled-rename': 3, 'crash-before': 3}
 
 if len(sys.argv) > 2 and sys.argv[1] == '--emit':  # the C++ alone, for a device build (cases as CASES, one a process)

@@ -136,7 +136,7 @@ object AppBackup {
         knownEmpty(listed, { data.openFd(path, "r")?.use { it.statSize } }, { data.openRead(path) })
             .also { if (it) JLog.w(TAG, "${path.joinToString("/")}: empty, left out of the backup") }
 
-    /** [whole]: asked about what was read (a save whose storage gives no size: [SaveCheck.whole]). */
+    /** [whole]: asked about what was read (a save whose storage gives no size: [SaveCheck.judge]). */
     internal fun appendFile(zip: ZipOutputStream, file: ZipEntry, input: InputStream?, expected: Long,
                             whole: (SaveCheck.Sum) -> Boolean = { true }) {
         if (input == null) throw IOException("Missing backup source")
@@ -194,7 +194,7 @@ object AppBackup {
                 onFile(++n)
             }
             fun putData(path: List<String>, size: Long) =
-                putStream("data/" + path.joinToString("/"), size, data.openRead(path)) { SaveCheck.whole(data, path, it) }
+                putStream("data/" + path.joinToString("/"), size, data.openRead(path)) { SaveCheck.judge(data, path, it) != SaveCheck.Answer.Unknown }
             put(MANIFEST, info.toJson().toString(1).toByteArray())
             for ((k, files) in saveFiles) for (f in files) putData(listOf(k.dir, f.name), f.size)
             // The Transfer Pak's Game Boy copies, in their own folder in saves/ (GameBoyFiles.COPY_DIR).
@@ -271,6 +271,28 @@ object AppBackup {
         }
     } catch (e: Exception) { JLog.e(TAG, "not a backup: $e"); null }
 
+    /**
+     * One of a backup's data files, through a checked temporary file: a damaged backup or a restore cut off keeps the old one
+     * whole. False for a save of a length no such save has ([SaveCheck.possible]), or when the save here can't be told: it isn't
+     * written, and the one here stays.
+     */
+    internal fun restoreData(zip: InputStream, data: FileSpace, path: List<String>): Boolean {
+        var n = 0L
+        val counted = object : java.io.FilterInputStream(zip) {
+            override fun read(): Int = super.read().also { if (it >= 0) n++ }
+            override fun read(buf: ByteArray, off: Int, len: Int): Int = super.read(buf, off, len).also { if (it > 0) n += it }
+        }
+        var refused = false
+        if (FileCopy.writeChecked(counted, data, path, known = true) {
+                refused = SaveCheck.isSave(path) && (!SaveCheck.possible(path, n) ||
+                    data.exists(path) && SaveCheck.look(data, path) == SaveCheck.Answer.Unknown)
+                !refused
+            }) return true
+        if (!refused) throw IOException("can't restore ${path.joinToString("/")}")
+        JLog.w(TAG, "${path.joinToString("/")}: left out ($n bytes in the backup): not a whole save, or the one here can't be read")
+        return false
+    }
+
     /** Brings back [parts] of the backup in [input]. The number of files written. */
     suspend fun restore(context: Context, data: FileSpace, parts: Set<BackupPart>, input: InputStream, onFile: (Int) -> Unit = {},
                         here: String = deviceModel()): Int {
@@ -310,10 +332,11 @@ object AppBackup {
                                     throw IOException("can't restore $name")
                                 onFile(++n)
                             } else if (BackupPart.Saves in parts) {
-                                if (!FileCopy.writeChecked(zip, data, seg.drop(1))) throw IOException("can't restore $name")
-                                // Its note goes: the next start keeps the restored copy as that start's pick's (GameBoyFiles.saveCopy).
-                                if (seg[3].endsWith(".srm")) File(context.filesDir, "transferpak/gb/${seg[3].removeSuffix(".srm")}.source").delete()
-                                onFile(++n)
+                                if (restoreData(zip, data, seg.drop(1))) {
+                                    // Its note goes: the next start keeps the restored copy as that start's pick's (GameBoyFiles.saveCopy).
+                                    if (seg[3].endsWith(".srm")) File(context.filesDir, "transferpak/gb/${seg[3].removeSuffix(".srm")}.source").delete()
+                                    onFile(++n)
+                                }
                             }
                         }
                         seg.size == 3 && seg[0] == "data" -> {
@@ -324,11 +347,7 @@ object AppBackup {
                                 DataKind.Cheats -> BackupPart.Settings
                                 else -> null
                             }
-                            // Through a checked temporary file: a damaged backup or a restore cut off keeps the old save whole.
-                            if (kind != null && part in parts) {
-                                if (!FileCopy.writeChecked(zip, data, listOf(kind.dir, seg[2]))) throw IOException("can't restore $name")
-                                onFile(++n)
-                            }
+                            if (kind != null && part in parts && restoreData(zip, data, listOf(kind.dir, seg[2]))) onFile(++n)
                         }
                         BackupPart.Settings !in parts -> {}
                         seg.size >= 3 && seg[0] == "files" && settingsFile(seg.drop(1).joinToString("/")) -> {

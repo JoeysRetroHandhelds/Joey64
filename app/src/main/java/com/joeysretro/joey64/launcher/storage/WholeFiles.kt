@@ -9,7 +9,8 @@ import java.security.MessageDigest
 /**
  * Small files (saves) read, replaced and removed so that no other copy of them is ever lost: a file is only read whole or not
  * at all, one that is there goes only while it is still the one that was read, and only after what comes in its place has been
- * read back under its own name. What a whole read is, and whether a file arrived, is [SaveCheck]'s to say.
+ * read back under its own name. What a whole read is, and whether a file arrived, is [SaveCheck]'s to say; where that can't be
+ * told, the new file and the old one both stay.
  */
 internal object WholeFiles {
     private const val TAG = "Joey64Storage"
@@ -19,16 +20,18 @@ internal object WholeFiles {
     /** A file as it was read: what the folder listed for it, and every byte. */
     class Whole(val path: List<String>, val entry: SpaceEntry, val bytes: ByteArray)
 
-    /** [bytes] for [path]. [was]: the file they replace; null: there must be none. [part]: a file beside it that holds them already. */
-    class Put(val path: List<String>, val bytes: ByteArray, val was: Whole?, val part: List<String>? = null)
+    /** [bytes] for [path]. [was]: the file they replace; null: there must be none. [part]: a file beside it that
+     * holds them already. [temp]: a copy beside a save that is still in place, so it goes when it can't be read back. */
+    class Put(val path: List<String>, val bytes: ByteArray, val was: Whole?, val part: List<String>? = null, val temp: Boolean = false)
 
     /**
-     * Reads [path], listed as [e], to its end; an IOException when it can't be told to be the whole file ([SaveCheck.whole],
-     * [kept] as there) or the folder lists another one afterwards.
+     * Reads [path], listed as [e], to its end; an IOException when it can't be told to be the whole file ([SaveCheck.judge],
+     * [kept] as there; one of a length no save has is read like any other) or the folder lists another one afterwards.
      */
     fun read(space: FileSpace, path: List<String>, e: SpaceEntry, max: Int = MAX, kept: List<String> = path): Whole {
         val b = bytes(space, path, max)
-        if (e.size > 0 && b.size.toLong() != e.size || !SaveCheck.whole(space, path, SaveCheck.Sum.of(b), kept)) throw IOException("can't read all of ${path.last()}")
+        if (e.size > 0 && b.size.toLong() != e.size ||
+            SaveCheck.judge(space, path, SaveCheck.Sum.of(b), kept, e.size) == SaveCheck.Answer.Unknown) throw IOException("can't read all of ${path.last()}")
         val now = space.entry(path)
         if (now == null || now.size != e.size || now.modified != e.modified) throw IOException("${path.last()} changed while it was read")
         return Whole(path, e, b)
@@ -56,7 +59,8 @@ internal object WholeFiles {
     fun printOf(space: FileSpace, path: List<String>): String? =
         try { print(bytes(space, path, MAX)) } catch (_: Exception) { null }
 
-    private fun holds(space: FileSpace, path: List<String>, b: ByteArray) = SaveCheck.arrived(space, path, SaveCheck.Sum.of(b))
+    private fun holds(space: FileSpace, path: List<String>, b: ByteArray) =
+        SaveCheck.readBack(space, path, SaveCheck.Sum.of(b)) == SaveCheck.Answer.Whole
 
     /** Whether [w]'s file is still the one that was read: size, time and every byte. */
     fun still(space: FileSpace, w: Whole): Boolean {
@@ -92,7 +96,10 @@ internal object WholeFiles {
     /**
      * All of [files], or none: each is written beside its place and read back first, then the files they replace are renamed
      * aside, and those go only once every new one has been read back under its own name. On any failure the files that were
-     * there are put back and only what this call wrote is removed. [together]: the files are one save, so a list of them is
+     * there are put back and only what this call wrote is removed; a new file that can't be told stays, with the old one aside
+     * ([back]).
+     *
+     * [together]: the files are one save, so a list of them is
      * written beside them first, and [restore] finishes or takes back all of them after a cut-off.
      */
     fun put(space: FileSpace, files: List<Put>, together: Boolean = false): Boolean {
@@ -137,8 +144,8 @@ internal object WholeFiles {
         } catch (e: Exception) {
             JLog.w(TAG, "not written: $e")
             runCatching {
-                back(space, parts, aside, placed)
-                list?.let { if (aside.all { (old, _) -> absent(space, old) } && !absent(space, it)) space.delete(it) }
+                val done = back(space, parts, aside, placed)
+                list?.let { if (done && !absent(space, it)) space.delete(it) }
             }.onFailure { JLog.e(TAG, "can't put everything back: $it") }
             return false
         }
@@ -149,15 +156,30 @@ internal object WholeFiles {
         return true
     }
 
-    private fun back(space: FileSpace, parts: List<List<String>>, aside: List<Pair<List<String>, Whole>>, placed: List<Put>) {
-        for (f in placed) {
-            val now = try { bytes(space, f.path, MAX) } catch (_: IOException) { null }
-            // As long as ours but not ours: another program has saved there since, and that stays.
-            if (now != null && now.size == f.bytes.size && !now.contentEquals(f.bytes)) JLog.w(TAG, "${f.path.last()} was written by something else and stays")
-            else space.delete(f.path)
+    /**
+     * Takes back a [put] that failed. A new file that can't be told stays: when all of them are in place nothing is touched, so
+     * that one save's files are never mixed; else the others go back and that one's old file stays aside. True when every file
+     * is as it was.
+     */
+    private fun back(space: FileSpace, parts: List<List<String>>, aside: List<Pair<List<String>, Whole>>, placed: List<Put>): Boolean {
+        val now = placed.map { it to SaveCheck.readBack(space, it.path, SaveCheck.Sum.of(it.bytes)) }
+        val unsure = now.filter { (f, answer) -> answer == SaveCheck.Answer.Unknown && !f.temp && !(absent(space, f.path) && space.knownAbsent(f.path)) }.map { it.first }
+        for (f in unsure) JLog.w(TAG, "${f.path.last()} can't be read back: it stays, and the file it replaces beside it")
+        if (unsure.isNotEmpty() && placed.size == parts.size) return false
+        for ((f, answer) in now) when (answer) {
+            SaveCheck.Answer.Whole -> space.delete(f.path)
+            SaveCheck.Answer.Damaged -> if (othersFile(space, f)) JLog.w(TAG, "${f.path.last()} was written by something else and stays") else space.delete(f.path)
+            SaveCheck.Answer.Unknown -> if (f.temp) space.delete(f.path)
         }
         for ((old, was) in aside) if (absent(space, was.path)) space.rename(old, was.path.last())
         for (p in parts) if (!absent(space, p)) space.delete(p)
+        return unsure.isEmpty() && aside.all { (old, _) -> absent(space, old) }
+    }
+
+    /** Whether the file at [f]'s place, which isn't [f]'s, can be one another program saved since: as long as ours, or a save of another length. */
+    private fun othersFile(space: FileSpace, f: Put): Boolean {
+        val now = try { bytes(space, f.path, MAX) } catch (_: IOException) { return true }
+        return now.size >= f.bytes.size || SaveCheck.possible(f.path, now.size.toLong())
     }
 
     /**

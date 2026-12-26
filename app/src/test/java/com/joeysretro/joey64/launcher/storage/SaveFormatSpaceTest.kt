@@ -782,4 +782,163 @@ class SaveFormatSpaceTest {
         assertArrayEquals(srm(2), bytes(d, "saves/$paperFla${FileCopy.PART_SUFFIX}"))
         assertArrayEquals(srm(1), rmg(d).save(paper))
     }
+
+    // ---- a file that can't be told whole or damaged ([SaveCheck.Answer.Unknown])
+
+    /** A folder where the files [which] names read short, or give nothing at [upTo] 0. */
+    private fun short(d: DirSpace, upTo: Int = 40, which: (String) -> Boolean) = object : FileSpace by d {
+        override fun openRead(path: List<String>) = d.openRead(path)?.let { i -> if (which(path.last())) i.use { it.readBytes() }.copyOf(upTo).inputStream() else i }
+    }
+
+    /** A folder where a file put under its last name [name] can't be read, while [on]. */
+    private inner class Blind(val d: DirSpace, val name: String) : FileSpace by d {
+        var on = true
+        private var put = false
+        override fun rename(path: List<String>, newName: String) = d.rename(path, newName).also { if (newName == name && FileCopy.PART_SUFFIX in path.last()) put = true }
+        override fun openRead(path: List<String>) = if (on && put && path.last() == name) throw IOException("i/o error") else d.openRead(path)
+    }
+
+    @Test fun aSaveThatCantBeToldIsNeverReplaced() {
+        for (upTo in listOf(0, 40)) for (format in SaveFormat.entries) for (file in listOf("$paper.srm" to srm(1), paperFla to flash(1))) {
+            val d = dir()
+            d.put("saves/${file.first}", file.second)
+            val s = SaveFormatSpace(short(d, upTo) { it == file.first }, format, { index() })
+            assertFalse(s.write(paper, srm(2)))
+            assertFalse(FileCopy.writeChecked(srm(2).inputStream(), s, listOf("saves", "$paper.srm"), known = true))
+            assertFalse(s.settle(paper) && s.settled(paper) && d.names("saves") != listOf(file.first))
+            assertArrayEquals("$format ${file.first}", file.second, bytes(d, "saves/${file.first}"))
+            assertEquals(listOf(file.first), d.names("saves"))
+            assertEquals(emptyList<String>(), d.names("backups"))
+        }
+        for (format in SaveFormat.entries) {
+            val name = if (format == SaveFormat.Rmg) paperFla else "$paper.srm"
+            val was = if (format == SaveFormat.Rmg) flash(1) else srm(1)
+            val from = dir(); val out = dir()
+            from.put("saves/$paper.srm", srm(2)); out.put(name, was)
+            val folder = short(out) { it == name }
+            val plan = SaveFormatWork.copyPlan(from, listOf(paper), format, folder, index())
+            assertEquals(listOf(paper), SaveFormatWork.copy(from, plan, replace = true).failed)
+            assertArrayEquals(was, bytes(out, name))
+            assertEquals(listOf(name), out.names(""))
+        }
+    }
+
+    @Test fun aWholeSaveIsntReplacedByADamagedOneButADamagedOneIs() {
+        for (format in SaveFormat.entries) for ((name, b) in listOf("$paper.srm" to srm(1), paperFla to flash(1))) {
+            val d = dir()
+            d.put("saves/$name", b)
+            val s = SaveFormatSpace(d, format, { index() })
+            assertFalse(s.write(paper, ByteArray(100) { 1 }))
+            assertArrayEquals(srm(1), s.save(paper))
+        }
+        val d = dir()
+        d.put("saves/$paper.srm", ByteArray(100) { 1 })
+        assertTrue(ra(d).write(paper, srm(2)))
+        assertArrayEquals(srm(2), ra(d).save(paper))
+        assertEquals(listOf("$paper.srm"), d.names("saves"))
+    }
+
+    @Test fun aNewSaveThatCantBeReadBackStaysBesideTheOldOne() {
+        val d = dir()
+        d.put("saves/$paper.srm", srm(1))
+        val card = Blind(d, "$paper.srm")
+        assertFalse(ra(card).write(paper, srm(2)))
+        fun both() {
+            assertArrayEquals(srm(2), bytes(d, "saves/$paper.srm"))
+            assertArrayEquals(srm(1), bytes(d, "saves/$paper.srm.joey64-old"))
+            assertEquals(2, d.names("saves").size)
+        }
+        both()
+        // Nothing goes over the two while it can't be told, however often it's tried.
+        ra(card).settleAll()
+        assertFalse(ra(card).write(paper, srm(3)))
+        both()
+        // Once it can, the new one is the save.
+        card.on = false
+        ra(card).settleAll()
+        assertEquals(listOf("$paper.srm"), d.names("saves"))
+        assertArrayEquals(srm(2), ra(d).save(paper))
+        assertTrue(ra(card).write(paper, srm(3)))
+        assertArrayEquals(srm(3), ra(d).save(paper))
+    }
+
+    @Test fun aNewFileInRmgsFormatThatCantBeReadBackLosesNothing() {
+        val d = dir()
+        d.put("saves/$paperFla", flash(1))
+        val card = Blind(d, paperFla)
+        assertTrue(rmg(card).write(paper, srm(2)))
+        // The whole new save is there under its own name, the old file beside the one that can't be told.
+        assertArrayEquals(srm(2), rmg(card).save(paper))
+        assertArrayEquals(flash(1), bytes(d, "saves/$paperFla.joey64-old"))
+        card.on = false
+        rmg(card).settleAll()
+        assertEquals(listOf(paperFla), d.names("saves"))
+        assertArrayEquals(srm(2), rmg(d).save(paper))
+        // When already the whole new one can't be told, the save in place is as it was; without one, the new one stays.
+        val new = "$paper.srm.joey64-new"
+        val e = dir()
+        e.put("saves/$paperFla", flash(1))
+        assertFalse(rmg(Blind(e, new)).write(paper, srm(2)))
+        assertEquals(listOf(paperFla), e.names("saves"))
+        assertArrayEquals(srm(1), rmg(e).save(paper))
+        val f = dir()
+        val blind = Blind(f, new)
+        assertFalse(rmg(blind).write(paper, srm(2)))
+        assertArrayEquals(srm(2), bytes(f, "saves/$new"))
+        blind.on = false
+        rmg(blind).settleAll()
+        assertArrayEquals(srm(2), rmg(f).save(paper))
+        assertEquals(listOf(paperFla), f.names("saves"))
+        // A change of format: the same.
+        val g = dir()
+        g.put("saves/$paper.srm", srm(1))
+        assertFalse(rmg(Blind(g, new)).settle(paper))
+        assertEquals(listOf("$paper.srm"), g.names("saves"))
+    }
+
+    @Test fun aCopyThatCantBeReadBackIsNeverHalfOfEach() {
+        val both = arrayOf(Part.Flash, Part.Eeprom)
+        for (blind in listOf(paperFla, paperEep)) {
+            val from = dir(); val out = dir()
+            from.put("saves/$paper.srm", srm(4, *both))
+            out.put(paperFla, SaveParts.region(srm(2, *both), Part.Flash)); out.put(paperEep, eep(srm(2, *both)))
+            val card = Blind(out, blind)
+            val plan = SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, card, index())
+            assertEquals(listOf(paper), SaveFormatWork.copy(from, plan, replace = true).failed)
+            fun save(d: DirSpace) = SaveParts.join(mapOf(Part.Flash to bytes(d, paperFla)!!, Part.Eeprom to bytes(d, paperEep)!!))
+            assertArrayEquals(blind, srm(4, *both), save(out))
+            assertEquals("the old files stay beside the new ones", 2, out.names("").count { it.endsWith(FileCopy.OLD_SUFFIX) })
+            assertTrue(out.names("").any { "joey64-group" in it })
+            // Still not: nothing moves. Then it can be read, and the copy is finished.
+            SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, card, index())
+            assertEquals(5, out.names("").size)
+            card.on = false
+            SaveFormatWork.copyPlan(from, listOf(paper), SaveFormat.Rmg, card, index())
+            assertEquals(listOf(paperEep, paperFla).sorted(), out.names(""))
+            assertArrayEquals(srm(4, *both), save(out))
+        }
+    }
+
+    @Test fun anEmptyFileInAPickedFolderIsLeftAlone() {
+        // A provider that says 0 may not know the size, and one that gives nothing may have failed.
+        val d = dir()
+        d.put("saves/$paper.srm", srm(1)); d.put("saves/$paperFla", ByteArray(0))
+        val card = object : FileSpace by d {}
+        val s = rmg(card)
+        assertTrue(s.settle(paper))
+        assertFalse(s.changed(paper))
+        assertTrue(s.write(paper, srm(2)))
+        assertArrayEquals(srm(2), bytes(d, "saves/$paper.srm"))
+        assertEquals(0, bytes(d, "saves/$paperFla")!!.size)
+        assertEquals(2, d.names("saves").size)
+        // Joey64's own storage does know.
+        assertTrue(rmg(d).settle(paper))
+        assertEquals(listOf(paperFla), d.names("saves"))
+        assertArrayEquals(srm(2), rmg(d).save(paper))
+    }
+
+    @Test fun aWholeNewSaveIsJudgedAsTheSaveItIs() {
+        assertFalse(SaveCheck.possible(listOf("saves", "$paper.srm.joey64-new"), 100))
+        assertTrue(SaveCheck.possible(listOf("saves", "$paper.srm.joey64-new"), FzSaves.SRM_SIZE.toLong()))
+    }
 }

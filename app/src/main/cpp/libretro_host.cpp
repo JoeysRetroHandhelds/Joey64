@@ -748,6 +748,8 @@ std::chrono::steady_clock::time_point g_loadStart;   // loadGame's start, for th
 std::atomic<double> g_firstFrameMs{-1};
 std::atomic<int> g_sessInterpreter{-1};             // the CPU core loadGame chose: 1 interpreter, 0 dynarec
 int g_sessStatWindows = 0;                          // stats windows since the load (the first two aren't counted)
+std::mutex g_sessSoundMutex;                         // written once per stats window, read by sessionStats
+soundstats::Session g_sessSound;
 
 // Every game starts its numbers at nothing. A quit to the library keeps the process (only a switch, a restart or a stuck
 // core starts a fresh one), and these were never reset: each later game in the process reported the totals of every game
@@ -761,6 +763,7 @@ void resetSessionStats() {
     g_sessLatSum = 0; g_sessLatMax = 0; g_sessHeadroomMax = -1;
     g_firstFrameMs = -1;
     g_sessStatWindows = 0;
+    { std::lock_guard<std::mutex> lk(g_sessSoundMutex); g_sessSound = {}; }
     hitch::sessionReset();
 }
 
@@ -1476,6 +1479,12 @@ void logStats() {
         g_sessGovernorDrops = Thermal::governorDrops();
     }
     double audioIn, audioOut; g_audio.takeRates(secs, audioIn, audioOut);
+    const double deviceMs = g_audio.outputLatencyMs();
+    {
+        const soundstats::Path path = g_audio.path();
+        std::lock_guard<std::mutex> lk(g_sessSoundMutex);
+        g_sessSound.window(targetMs, g_av.timing.fps > 0 ? 100 * g_statRuns / secs / g_av.timing.fps : 100, settled, deviceMs, path);
+    }
     char split[96] = "";
     char drew[48] = "";
     {
@@ -1516,7 +1525,7 @@ void logStats() {
          "audio in %.0f Hz, out %.0f Hz",
          g_statRuns / secs, g_statPresents / secs, g_statDupes / secs, g_lastW, g_lastH,
          g_statRunMs / g_statRuns, split, drew, g_statWaitMs / g_statRuns, cap, g_statAudioWaitMs / g_statRuns, fillMs,
-         targetMs, underruns, g_audio.outputLatencyMs(), lat, g_statSlowestMs, g_statSlowFrames,
+         targetMs, underruns, deviceMs, lat, g_statSlowestMs, g_statSlowFrames,
          gpuClockText().c_str(), Thermal::text().c_str(), audioIn, audioOut);
     if (silent) LOGI("audio: %d of the %d underruns with no sound handed over (the game's own silence, or a speed with its sound off)", silent, underruns);
     hitch::logStatus();
@@ -1714,6 +1723,9 @@ std::atomic<int64_t> g_saveFailedBytes{0};
 // device's own save with player 1's, so while a joiner is in a room its save RAM is never written; its own .srm
 // stays as it was before the room. Player 1 (the device whose save the room plays on) saves as usual.
 static std::atomic<bool> g_npRoomSave{false};
+// The save is there and couldn't be read at the game's start: this play runs without it and never writes that file, so the
+// progress in it stays (MainActivity says so: NativeBridge.saveHeld).
+static std::atomic<bool> g_saveHeld{false};
 
 // The 2 s check hands changed save RAM to a writer thread (save_writer.h); pause, exit and the GPU-lost stop write
 // before returning. g_diskPrint says what is on disk (the crash flush compares against it). g_queuedSave (emulation
@@ -1745,18 +1757,25 @@ static savewriter::Writer& saveWriter() {
 
 void loadSave() {
     saveWriter().drain();
+    g_saveHeld = false;
     auto* mem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!mem || !size) { LOGI("save: core exposes no save RAM"); return; }
-    FILE* f = fopen(g_savePath.c_str(), "rb");
-    const std::string& from = f ? g_savePath : g_saveFallbackPath;
-    if (!f && !g_saveFallbackPath.empty()) f = fopen(g_saveFallbackPath.c_str(), "rb");
-    if (f) {
-        size_t n = fread(mem, 1, size, f);
-        fclose(f);
-        LOGI("save: loaded %zu/%zu bytes from %s", n, size, from.c_str());
-    } else {
+    std::vector<uint8_t> data;
+    const std::string* from = &g_savePath;
+    auto got = savewriter::readSaveAgain(g_savePath, size, data);
+    if (got == savewriter::SaveRead::None && !g_saveFallbackPath.empty()) {
+        from = &g_saveFallbackPath;
+        got = savewriter::readSaveAgain(g_saveFallbackPath, size, data);
+    }
+    if (got == savewriter::SaveRead::Whole) {
+        std::copy(data.begin(), data.end(), mem);
+        LOGI("save: loaded %zu/%zu bytes from %s", data.size(), size, from->c_str());
+    } else if (got == savewriter::SaveRead::None) {
         LOGI("save: none yet (%s, %zu bytes)", g_savePath.c_str(), size);
+    } else {
+        g_saveHeld = true;
+        LOGE("save: can't read %s (%s): this play runs without it and won't write it", from->c_str(), strerror(errno));
     }
     g_diskPrint.store(savePrint(mem, size));
     g_queuedSave.assign(mem, mem + size);
@@ -1768,7 +1787,7 @@ void flushSave(bool async = false) {
     hitch::Span span(hitch::SAVE);
     auto* mem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     size_t size = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (!mem || !size || g_savePath.empty()) return;
+    if (!mem || !size || g_savePath.empty() || g_saveHeld) return;
     g_saveEmuTid = gettid();
     // Pause, exit, GPU lost: a write under way ends (written or failed) before deciding what is on disk. Taking the
     // failure first let a write that failed during the drain leave the old file while this returned as if current.
@@ -1808,6 +1827,20 @@ static char g_crashSrm[1024], g_crashTmp[1032], g_crashWriterTmp[1032]; // g_cra
 static uint8_t* g_crashMem = nullptr;
 static size_t g_crashSize = 0;
 static std::atomic<bool> g_crashArmed{false};
+// Netplay rollback and preemptive run-ahead put a few frames old state back, its save RAM too, and run those frames again. Until
+// that's done the memory is older than what may be on disk already, so a crash then writes the save RAM from before it.
+static std::vector<uint8_t> g_beforeBack;
+static std::atomic<const uint8_t*> g_crashKept{nullptr};
+static void saveGoesBack() {
+    if (!g_crashMem || !g_crashSize) return;
+    g_beforeBack.assign(g_crashMem, g_crashMem + g_crashSize);
+    g_crashKept.store(g_beforeBack.data(), std::memory_order_release);
+}
+// The frames ran again. [ran] false: they couldn't (the GPU was lost, the game stops), so the newer save RAM is what's written.
+static void saveIsBack(bool ran) {
+    const uint8_t* kept = g_crashKept.exchange(nullptr);
+    if (kept && !ran) memcpy(g_crashMem, kept, g_crashSize);
+}
 static std::atomic_flag g_crashOnce = ATOMIC_FLAG_INIT;
 static const int kCrashSignals[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
 static struct sigaction g_crashOld[NSIG];
@@ -1837,7 +1870,8 @@ static void crashWriteSave(int sig) {
     g_crashTid.store(gettid());
     struct Done { ~Done() { g_crashDone.store(true); } } done;
     crashLine("crash flush: signal ", sig, sig ? "" : " (an uncaught Java exception)");
-    uint8_t* mem = g_crashMem; size_t size = g_crashSize;
+    const uint8_t* mem = g_crashKept.load(std::memory_order_acquire); const size_t size = g_crashSize;
+    if (!mem) mem = g_crashMem;
     if (!mem || !size || !g_crashSrm[0]) return;
     // The writer renames nothing after this, so this copy is the last one renamed. Settled: no write was between its
     // rename and publishing it, so g_diskPrint is what is on disk; else write without comparing.
@@ -1939,9 +1973,10 @@ static void crashInstall() {
 // After loadSave: what a crash would write, and where.
 static void crashArm() {
     g_crashArmed.store(false);
+    g_crashKept.store(nullptr);
     g_crashMem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     g_crashSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (!g_crashMem || !g_crashSize || g_savePath.empty() || g_savePath.size() + 5 >= sizeof g_crashSrm) return;
+    if (g_saveHeld || !g_crashMem || !g_crashSize || g_savePath.empty() || g_savePath.size() + 5 >= sizeof g_crashSrm) return;
     snprintf(g_crashSrm, sizeof g_crashSrm, "%s", g_savePath.c_str());
     snprintf(g_crashTmp, sizeof g_crashTmp, "%s.crash", g_savePath.c_str());
     snprintf(g_crashWriterTmp, sizeof g_crashWriterTmp, "%s.tmp", g_savePath.c_str()); // as writeSaveFile names it
@@ -3169,13 +3204,14 @@ void runLoop() {
                 } else {
                     const uint32_t from = rbRing[best].frame;
                     auto l0 = clk::now();
+                    saveGoesBack();
                     g_rbState = true;
                     const bool loaded = core.unserialize(rbRing[best].st.data(), rbRing[best].st.size());
                     g_rbState = false;
                     if (!loaded) LOGE("netplay rollback: the state from frame %u didn't load", rbRing[best].frame);
                     auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
                     size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-                    if (sram && rbRing[best].sram.size() == sramSize) memcpy(sram, rbRing[best].sram.data(), sramSize);
+                    if (loaded && sram && rbRing[best].sram.size() == sramSize) memcpy(sram, rbRing[best].sram.data(), sramSize);
                     rbRestoreFn(rbRing[best].np);
                     auto l1 = clk::now();
                     rbs.loadMs += std::chrono::duration<double, std::milli>(l1 - l0).count();
@@ -3188,6 +3224,7 @@ void runLoop() {
                     }
                     g_raReplay = g_raMute = g_raHide = false; // g_raFresh stays: the shown frame below shows what they drew
                     rbReplayingFn(0);
+                    saveIsBack(g_running && !(g_vulkan && g_vk.lost()));
                     const int depth = (int)(rbFrame - from);
                     ++rbs.rollbacks; rbs.replayed += depth; rbs.deepest = std::max(rbs.deepest, depth);
                     extra += std::chrono::duration<double, std::milli>(l1 - l0).count();
@@ -3255,6 +3292,7 @@ void runLoop() {
                 else {
                     const uint32_t from = preRing[best].frame;
                     auto l0 = clk::now();
+                    saveGoesBack();
                     g_keptState = best;
                     const bool loaded = core.unserialize(preRing[best].st.data(), preRing[best].st.size());
                     g_keptState = -1;
@@ -3275,6 +3313,7 @@ void runLoop() {
                         }
                         g_raReplay = g_raMute = g_raHide = false; // g_raFresh stays: the frame below shows what they drew
                     }
+                    saveIsBack(g_running && !(g_vulkan && g_vk.lost()));
                     const double againMs = std::chrono::duration<double, std::milli>(clk::now() - a0).count();
                     prs.loadMs += loadMs; prs.againMs += againMs; extra = loadMs + againMs;
                     ++prs.back;
@@ -4239,8 +4278,8 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_ffKeepSync = idIn(kSyncRdpGames);
     // Per-GPU additions (GpuRules' N64_SYNC_GAMES: 3-character game ids, comma-separated; Mali: NPD, faster on smart sync
     // than async there). Not kept in fast-forward: these games play right async.
-    const bool gpuSync = [&]() {
-        const char* e = getenv("N64_SYNC_GAMES");
+    const auto idInEnv = [&](const char* name) {
+        const char* e = getenv(name);
         if (!e || id.size() < 3) return false;
         const std::string list(e);
         for (size_t p = 0; p < list.size();) {
@@ -4250,7 +4289,20 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
             p = q + 1;
         }
         return false;
-    }();
+    };
+    const bool gpuSync = idInEnv("N64_SYNC_GAMES");
+    // Per-GPU lists for single games, decided again for each game (Adreno 722: The New Tetris). N64_COPY_ALIAS_GAMES: the
+    // core's smart sync copy alias, which it reads at the game's start; N64_RDP_SMART_COPY_ALIAS wins.
+    // N64_IN_FLIGHT2_GAMES: two frames in flight; N64_FRAMES_IN_FLIGHT wins (VkContext::beginFrame).
+    {
+        static bool aliasOurs = false;
+        if (aliasOurs) { unsetenv("N64_RDP_SMART_COPY_ALIAS"); aliasOurs = false; }
+        if (idInEnv("N64_COPY_ALIAS_GAMES") && !getenv("N64_RDP_SMART_COPY_ALIAS")) {
+            setenv("N64_RDP_SMART_COPY_ALIAS", "1", 1); aliasOurs = true;
+            LOGI("smart sync copy alias: on for this game on this GPU");
+        }
+        g_vk.setGameFlightCap(idInEnv("N64_IN_FLIGHT2_GAMES") ? 2 : 0);
+    }
     auto syncOpt = g_optionOverrides.find("mupen64plus-parallel-rdp-synchronous");
     if (syncOpt != g_optionOverrides.end()) g_rdpSync = syncOpt->second == "True";
     else {
@@ -4674,6 +4726,12 @@ JNIEXPORT jintArray JNICALL JNI(rewindInfo)(JNIEnv* env, jobject) {
 // next opens (call before loadGame).
 JNIEXPORT void JNICALL JNI(audioDevicesChanged)(JNIEnv*, jobject) { g_audio.devicesChanged(); }
 JNIEXPORT void JNICALL JNI(setSpeakers)(JNIEnv*, jobject, jint a, jint b) { g_audio.setSpeakers((int)a, (int)b); }
+JNIEXPORT void JNICALL JNI(setOutputs)(JNIEnv* env, jobject, jintArray ids, jintArray kinds) {
+    const jsize n = std::min(env->GetArrayLength(ids), env->GetArrayLength(kinds));
+    std::vector<jint> i((size_t)n), k((size_t)n);
+    env->GetIntArrayRegion(ids, 0, n, i.data()); env->GetIntArrayRegion(kinds, 0, n, k.data());
+    g_audio.setOutputs(i.data(), k.data(), (int)n);
+}
 
 JNIEXPORT void JNICALL JNI(setAudio)(JNIEnv*, jobject, jint volume, jboolean mute, jboolean mono, jint ffSound, jboolean keepPitch, jint latency) {
     g_audio.setMix((int)volume, mute, mono);
@@ -4725,6 +4783,7 @@ JNIEXPORT jint JNICALL JNI(coreShutDown)(JNIEnv*, jobject) {
     return 1;
 }
 
+JNIEXPORT jboolean JNICALL JNI(saveHeld)(JNIEnv*, jobject) { return g_saveHeld.load(); }
 JNIEXPORT jlong JNICALL JNI(saveRamFailed)(JNIEnv*, jobject) { return (jlong)g_saveFailedBytes.load(); }
 
 // [in a room (1/0), hosting it (1/0), players joined (bit per player; the host only), status (bit 0 de-synced,
@@ -4788,6 +4847,8 @@ JNIEXPORT jint JNICALL JNI(sessionStats)(JNIEnv* env, jobject, jdoubleArray out)
     int lw = g_sessLatWindows.load();
     unsigned hangs = 0; double hangMaxMs = 0;
     hitch::sessionHangs(hangs, hangMaxMs);
+    soundstats::Session snd;
+    { std::lock_guard<std::mutex> lk(g_sessSoundMutex); snd = g_sessSound; }
     double v[] = {
         (double)g_sessUnderruns.load(), lw ? g_sessLatSum.load() / lw : -1, lw ? g_sessLatMax.load() : -1,
         (double)g_sessThermalMax.load(), (double)g_sessHeadroomMax.load(), (double)g_sessGovernorDrops.load(),
@@ -4795,6 +4856,9 @@ JNIEXPORT jint JNICALL JNI(sessionStats)(JNIEnv* env, jobject, jdoubleArray out)
         g_firstFrameMs.load(), (double)total, pct(0.95), pct(0.99), (double)g_sessSlowFrames.load(), g_sessionGpuUs.load() / 1000.0,
         (double)(g_audio.totalUnderruns() - g_audio.totalSilentUnderruns()), g_intervalHitchUs.exchange(0, std::memory_order_relaxed) / 1000.0,
         (double)hangs, hangMaxMs,
+        snd.start, snd.high, snd.low, snd.end, (double)snd.raised[0], (double)snd.raised[1], (double)snd.raised[2],
+        snd.device(), snd.deviceMax, (double)snd.path.mode, snd.path.burstMs, (double)snd.path.exclusive, (double)snd.path.out,
+        (double)snd.changes,
     };
     jsize n = std::min((jsize)(sizeof v / sizeof v[0]), env->GetArrayLength(out));
     env->SetDoubleArrayRegion(out, 0, n, v);

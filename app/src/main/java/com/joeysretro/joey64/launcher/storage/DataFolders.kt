@@ -110,6 +110,10 @@ object SrmSync {
     }
     /** [retire]'s data-folder side (unit tests). */
     internal fun retireIn(space: FileSpace, name: String) {
+        // Kept in the backups first: when it can't be read whole, this device may never have had what it holds.
+        if (space.exists(savePath(name)) && !com.joeysretro.joey64.saves.SaveBackups.keepAside(space, name)) {
+            JLog.w(TAG, "$name: moved, the data folder's copy can't be read and stays"); return
+        }
         try { space.delete(savePath(name)); JLog.i(TAG, "$name: moved, the data folder's copy removed") }
         catch (e: Exception) { JLog.e(TAG, "$name: can't remove the data folder's old copy: $e") }
     }
@@ -437,12 +441,14 @@ object SrmSync {
                 val expected = entry?.size?.takeIf { it > 0 }
                 if (entry?.isDir == true || size <= 0 || part.length() != size ||
                     (expected != null && size != expected) ||
-                    (expected == null && f.isFile && size < f.length()) ||
-                    !SaveCheck.whole(space, savePath(name), read)) {
+                    (expected == null && f.isFile && size < f.length())) {
                     throw IOException("incomplete save: $name")
                 }
+                val answer = SaveCheck.judge(space, savePath(name), read)
+                // Not even as a first copy: a play would go on from a cut one, and its save then go over the whole one.
+                if (answer == SaveCheck.Answer.Unknown) throw IOException("can't tell whether it's all of $name ($size bytes)")
                 // The folder can hold a damaged one of a size it knows. The working save is never swapped for that.
-                if (f.isFile && size < f.length() && !SaveCheck.possible(savePath(name), size))
+                if (answer == SaveCheck.Answer.Damaged && f.isFile && (size < f.length() || SaveCheck.possible(savePath(name), f.length())))
                     throw IOException("not a whole save: $name has $size bytes")
                 fs = entry?.takeIf { it.modified > 0 }?.let { it.size to it.modified }
                 fs?.let { part.setLastModified(it.second) }
@@ -499,6 +505,15 @@ object SrmSync {
                 JLog.e(TAG, "$name: can't compare with the data folder's copy: $e"); return false
             }
         }
+        // A damaged working copy goes only over a damaged one: else it's kept aside below, and the next start pulls the folder's.
+        if (st.get(key(name)) >= 0 && !SaveCheck.possible(savePath(name), size)) {
+            // Its size when they were last in step, which it still has ([folderMovedOn]).
+            val there = st.get("${key(name)}|size")
+            if (if (there > 0) SaveCheck.possible(savePath(name), there) else SaveCheck.look(space, savePath(name)) != SaveCheck.Answer.Damaged) {
+                JLog.w(TAG, "$name: $size bytes can't be a whole save; the data folder's copy stays")
+                st.put(key(name), -1L)
+            }
+        }
         // Never in step with the folder, and the folder has its own copy: the game started while the folder couldn't
         // be read, so this working copy began blank or old. It never goes over the folder's copy: when they differ it's
         // kept in the folder's backups (Restore a backup lists it), and the next start pulls the folder's copy back
@@ -534,7 +549,7 @@ object SrmSync {
             val sent = java.security.MessageDigest.getInstance("SHA-256")
             var published: String? = null
             val input = java.security.DigestInputStream(snapshot?.inputStream() ?: f.inputStream(), sent)
-            if (!input.use { FileCopy.writeChecked(it, space, savePath(name)) {
+            if (!input.use { FileCopy.writeChecked(it, space, savePath(name), known = true) {   // [folderMovedOn] has
                     // Another device can save while our .part is being written.
                     // Returning false here also cleans up the staged file.
                     val safe = try { !folderMovedOn(space, name, f, st, publishing = true) } catch (_: Exception) { false }

@@ -137,15 +137,16 @@ class DataMoverTest {
         from.put("saves/Zelda.srm" + FileCopy.OLD_SUFFIX, "old")
         from.put("saves/Zelda.srm" + FileCopy.PART_SUFFIX, "new")
         // A whole swap whose old copy wasn't removed: junk.
-        from.put("saves/Mario.srm", "mario")
-        from.put("saves/Mario.srm" + FileCopy.OLD_SUFFIX, "older")
+        val mario = "mario".padEnd(296960)
+        from.put("saves/Mario.srm", mario)
+        from.put("saves/Mario.srm" + FileCopy.OLD_SUFFIX, "older".padEnd(296960))
 
         val r = DataMover.move(from, to)
 
         assertTrue(r.complete)
         assertEquals(2, r.moved)
         assertEquals("old", to.read("saves/Zelda.srm"))
-        assertEquals("mario", to.read("saves/Mario.srm"))
+        assertEquals(mario, to.read("saves/Mario.srm"))
         assertEquals(null, to.read("saves/Mario.srm" + FileCopy.OLD_SUFFIX))
         assertEquals(null, to.read("saves/Zelda.srm" + FileCopy.PART_SUFFIX))
         assertFalse(File(from.root, "saves").exists())

@@ -44,7 +44,8 @@ internal class SaveFormatSpace(
 
     /**
      * One save's files. [behind]: files the ones in use hide (the core reads the first name it finds). [odd]: files under its
-     * names that are too large to be a save; nothing is ever written over one.
+     * names that are too large to be a save, or give no bytes where only Joey64's own storage would say that they are empty;
+     * nothing is ever written over one.
      */
     private class Found(val new: SpaceEntry?, val srm: SpaceEntry?, val parts: Map<Part, SpaceEntry>, val behind: List<SpaceEntry>, val odd: Map<Part, SpaceEntry>) {
         val any get() = new != null || srm != null || parts.isNotEmpty()
@@ -83,7 +84,7 @@ internal class SaveFormatSpace(
                     .sortedWith(compareBy<SpaceEntry> {
                         when (it.name.removeSuffix(".${p.ext}")) { name.legacy -> 0; name.base -> 1; else -> 2 }
                     }.thenByDescending { it.modified })
-            }.also { l -> l.firstOrNull { it.size > p.max }?.let { odd[p] = it } }.filter { partOf(it) == p && !dead(it) && filled(dir, it) }
+            }.also { l -> l.firstOrNull { it.size > p.max || it.size == 0L && inner !is DirSpace && !filled(dir, it) }?.let { odd[p] = it } }.filter { partOf(it) == p && !dead(it) && filled(dir, it) }
             all.firstOrNull()?.let { parts[p] = it }
             behind += all.drop(1)
         }
@@ -192,16 +193,16 @@ internal class SaveFormatSpace(
         val to = baseOf(path.dropLast(1) + newName)
         val from = baseOf(path)
         return when {
-            to != null && from == null -> synchronized(LOCK) { !find(path[0], to).any && publish(path, to, fresh = true) }
+            to != null && from == null -> synchronized(LOCK) { publish(path, to) { it == null } }
             from == null -> inner.rename(path, newName)
             // Nothing in Joey64 renames a save away; only a plain file could.
             else -> find(path[0], from).let { it.srm != null && it.new == null && it.parts.isEmpty() } && to == null && inner.rename(path, newName)
         }
     }
 
-    override fun replace(part: List<String>, name: String): Boolean? {
-        val base = baseOf(part.dropLast(1) + name) ?: return inner.replace(part, name)
-        return synchronized(LOCK) { publish(part, base, fresh = false) }
+    override fun replace(part: List<String>, name: String, may: (ByteArray?) -> Boolean): Boolean? {
+        val base = baseOf(part.dropLast(1) + name) ?: return inner.replace(part, name, may)
+        return synchronized(LOCK) { publish(part, base, may) }
     }
 
     override fun delete(path: List<String>): Boolean {
@@ -257,28 +258,31 @@ internal class SaveFormatSpace(
     private fun wanted(dir: String, base: String, f: Found): SaveFormat =
         if (f.odd.isNotEmpty() && f.parts.isEmpty()) SaveFormat.RetroArch else wanted(dir, base)
 
-    /** The checked copy [part] becomes [base]'s save. False: nothing changed. */
-    private fun publish(part: List<String>, base: String, fresh: Boolean): Boolean = try {
-        publishTo(part[0], part, base, fresh)
+    /** The checked copy [part] becomes [base]'s save, when [may] says so of the one there (null: none). False: that one stays. */
+    private fun publish(part: List<String>, base: String, may: (ByteArray?) -> Boolean): Boolean = try {
+        publishTo(part[0], part, base, may)
     } catch (e: IOException) {
         JLog.w(TAG, "$base: its save can't be written: $e"); false
     }
 
-    private fun publishTo(dir: String, part: List<String>, base: String, fresh: Boolean): Boolean {
-        if (!clearGone(dir, base)) return false
-        if (!fresh && dir == saves && !settle(base)) JLog.w(TAG, "$base: its save isn't in the chosen format yet")
+    private fun publishTo(dir: String, part: List<String>, base: String, may: (ByteArray?) -> Boolean): Boolean {
+        val path = listOf(dir, base + SRM)
+        val save = WholeFiles.read(inner, part, inner.entry(part) ?: return false, SRM_MAX, path).bytes
+        val whole = save.size == FzSaves.SRM_SIZE
+        if (!clearGone(dir, base) || !FileCopy.clearOld(inner, path, whole)) return false
+        if (dir == saves && !settle(base)) JLog.w(TAG, "$base: its save isn't in the chosen format yet")
         val f = find(dir, base)
         // Two saves whose loser couldn't be kept, or one half written: nothing goes over them.
         if (f.new != null || f.both) return false
-        val save = WholeFiles.read(inner, part, inner.entry(part) ?: return false, SRM_MAX, listOf(dir, base + SRM)).bytes
-        val whole = save.size == FzSaves.SRM_SIZE
+        val srm = f.srm?.let { srm(dir, it) }
+        val before = if (f.parts.isEmpty()) null else joined(dir, f.parts)
+        if (!may(srm?.bytes ?: before)) return false
         val target = if (f.srm != null) SaveFormat.RetroArch else if (f.parts.isNotEmpty()) SaveFormat.Rmg
             else if (whole) wanted(dir, base, f) else SaveFormat.RetroArch
         if (target == SaveFormat.RetroArch)
-            return WholeFiles.put(inner, listOf(Put(listOf(dir, base + SRM), save, f.srm?.let { srm(dir, it) }, part)))
+            return WholeFiles.put(inner, listOf(Put(path, save, srm, part)))
         if (!whole) return false
-        val before = if (f.parts.isEmpty()) null else joined(dir, f.parts)
-        if (!WholeFiles.put(inner, listOf(Put(listOf(dir, base + SRM + NEW), save, null, part)))) return false
+        if (!WholeFiles.put(inner, listOf(Put(listOf(dir, base + SRM + NEW), save, null, part, temp = f.any)))) return false
         // From here the new save is in place, whole; its parts can wait for the next time.
         if (!finish(dir, base, before)) JLog.w(TAG, "$base: saved, its files in the chosen format wait for the next time")
         return true
@@ -368,7 +372,7 @@ internal class SaveFormatSpace(
                         if (srm.size != FzSaves.SRM_SIZE) return true
                         // The files there now go to the backups first, then the new ones are written and read back.
                         if (!aside(base, srm, if (f.srm != null) SaveFormat.RetroArch else SaveFormat.Rmg)) return false
-                        if (!WholeFiles.put(inner, listOf(Put(listOf(saves, base + SRM + NEW), srm, null)))) return false
+                        if (!WholeFiles.put(inner, listOf(Put(listOf(saves, base + SRM + NEW), srm, null, temp = true)))) return false
                     }
                 }
             }
@@ -453,7 +457,7 @@ internal class SaveFormatSpace(
             override fun entry(path: List<String>) = if (path == file) SpaceEntry(path[1], false, srm.size.toLong(), 0) else outer.entry(path)
             override fun rename(path: List<String>, newName: String): Boolean {
                 val name = baseOf(listOf(path[0], newName)) ?: return outer.rename(path, newName)
-                return SaveFormatSpace(inner, format, { games }).let { path[0] == backups && !it.find(backups, name).any && it.publish(path, name, fresh = true) }
+                return SaveFormatSpace(inner, format, { games }).let { path[0] == backups && !it.find(backups, name).any && it.publish(path, name) { it == null } }
             }
         }
         return com.joeysretro.joey64.saves.SaveBackups.keepAside(view, base + SRM)
@@ -474,6 +478,6 @@ internal class SaveFormatSpace(
         private const val SRM_MAX = 2 shl 20
         private const val MAX_STEPS = 8
         /** A game's last push and the next one's start use a [SaveFormatSpace] each, on the same files. */
-        private val LOCK = Any()
+        private val LOCK = FileCopy.swapLock
     }
 }

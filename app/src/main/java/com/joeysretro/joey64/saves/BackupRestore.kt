@@ -22,7 +22,7 @@ internal object BackupRestore {
             val crc = CRC32()
             val length = source.use { input -> snapshot.outputStream().use { CheckedInputStream(input, crc).copyTo(it) } }
             if (length == 0L || (b.size > 0 && length != b.size) || snapshot.length() != length ||
-                !SaveCheck.whole(space, path, SaveCheck.Sum(length, crc.value)))
+                SaveCheck.judge(space, path, SaveCheck.Sum(length, crc.value)) == SaveCheck.Answer.Unknown)
                 throw IOException("incomplete backup")
             val expected = payload(snapshot, b) { input ->
                 val sum = DiskZip.sum(input)
@@ -30,6 +30,7 @@ internal object BackupRestore {
                 sum
             }
             if (expected.second == 0L) throw IOException("empty save")
+            if (!SaveCheck.possible(listOf(DataKind.Saves.dir, b.of), expected.second)) throw IOException("not a whole save: ${expected.second} bytes")
             payload(snapshot, b) { input ->
                 // Keep this handle open across rotation, even if Android evicts the cache file.
                 if (!keepCurrent()) throw IOException("could not back up current save")

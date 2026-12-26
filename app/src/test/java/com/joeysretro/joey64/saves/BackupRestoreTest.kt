@@ -13,9 +13,12 @@ import org.junit.rules.TemporaryFolder
 
 class BackupRestoreTest {
     @get:Rule val tmp = TemporaryFolder()
-    private val disk = "Game.ndd.disk_save"
+    private val disk = "Game.d64.disk_save"
 
-    private fun archive(vararg names: String, content: String = "earlier"): ByteArray {
+    /** [text] as a save of a length its kind can have. */
+    private fun real(text: String, zip: Boolean = true) = text.padEnd(if (zip) 1 shl 20 else 296960)
+
+    private fun archive(vararg names: String, content: String = real("earlier")): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
             for (name in names) {
@@ -47,22 +50,22 @@ class BackupRestoreTest {
         } catch (_: IOException) { false }
         assertEquals(valid && keep, ok)
         assertEquals(if (valid) 1 else 0, calls)
-        assertEquals(if (ok) "earlier" else "current", save.readText())
+        assertEquals(if (ok) "earlier" else "current", save.readText().trim())
         assertEquals(!ok, selected.exists())
         assertTrue(cache.list()!!.isEmpty())
     }
 
     @Test fun rotationCannotLoseTheSelection() {
         attempt(archive(disk), true)
-        attempt("earlier".toByteArray(), true, size = -1, zip = false)
+        attempt(real("earlier", zip = false).toByteArray(), true, size = -1, zip = false)
         attempt(archive(disk), true, keep = false)
     }
 
     @Test fun snapshotTruncatedDuringRotationCannotReplaceCurrentSave() {
         val cache = tmp.newFolder()
         val current = File(tmp.newFolder("saves"), "Game.srm").apply { writeText("current") }
-        File(tmp.newFolder("backups"), "old.srm").writeText("earlier")
-        val b = SaveManager.Backup("old.srm", "Game.srm", 0L, 7L)
+        File(tmp.newFolder("backups"), "old.srm").writeText(real("earlier", zip = false))
+        val b = SaveManager.Backup("old.srm", "Game.srm", 0L, 296960L)
         try {
             BackupRestore.restore(DirSpace(tmp.root), cache, b) {
                 cache.listFiles()!!.single().writeText("ear")
@@ -75,11 +78,13 @@ class BackupRestoreTest {
     }
 
     @Test fun rejectBeforeRetention() {
-        attempt(archive("Other.ndd.disk_save"), false)
+        attempt(archive("Other.d64.disk_save"), false)
         attempt(archive(disk, "extra"), false)
         attempt(archive(disk, content = ""), false)
         attempt(archive(disk).copyOf(50), false)
         attempt(archive(disk).apply { this[30 + disk.length + 2] = 0 }, false)
+        attempt(archive(disk, content = "earlier"), false)
+        attempt("earlier".toByteArray(), false, zip = false)
         attempt(byteArrayOf(), false, zip = false)
         attempt("ear".toByteArray(), false, size = 7, zip = false)
     }
