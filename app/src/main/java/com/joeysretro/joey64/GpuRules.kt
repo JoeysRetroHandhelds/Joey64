@@ -767,6 +767,12 @@ object GpuRules {
         // Pocket 5) and 252 -> 98 (Mangmi AIR X Pro), uncapped speed and RAM equal, the clock no higher in games that run
         // at the low one. Level on the 613, 722, 735, 740 and 830, which hold the clock longer with it: not there.
         if (adreno && f.model == 650) add(Setting("N64_PIN_CHECK", "1", false, "Adreno 650: short GPU clock tests"))
+        // The clock raised inside the frame that needs it, half a second at a time, in place of that rule and its tests (host
+        // gpu_clock_boost.h). Tony Hawk 2 at 2x: sound gaps a play 112-124 -> 38-47 and slowest frame 89 -> 70 ms on the
+        // Adreno 710 (TG4070, 2026-12-25), mean clock 492-505 -> 503-526 MHz.
+        // Not on the 830: no gaps to save there, and the clock went up (4x, 692 -> 732 MHz). Not on the 650 until its power is
+        // measured: 52-59 -> 14-17 gaps there (AIR X Pro, 2x), but the mean clock went from 377 to 482 MHz.
+        if (adreno && f.model == 710) add(Setting("N64_PIN_BOOST", "1", false, "Adreno 710: GPU clock raised inside the frame"))
     }
 
     /**

@@ -37,6 +37,9 @@ public:
     // underruns at full speed, as before), 1 Low (10 ms, never grows), 2 Safe (60 ms, grows to 150).
     void setLatencyMode(int mode) { latencyMode_ = mode; }
     void setPaused(bool p);
+    // The game went somewhere else (a loaded state, a reset, the end of a rewind; any thread): the sound the time stretch and
+    // Keep pitch hold back belongs to the last scene, so it is dropped before the next sound is written.
+    void discard() { discard_.store(true, std::memory_order_release); }
     // About once a second while the game is paused (emulation thread): an output that changed meanwhile (a headset gone
     // or back) is reopened then, so the resume starts a stream that is ready.
     void whilePaused();
@@ -300,6 +303,13 @@ private:
     double stAvg_ = -1;                // avgWrite_ when it turned on, put back when it turns off
     double stDrc_ = 0;                 // the rate control's integral part when it turned on, put back when it turns off
     void stretchReset();               // forgets the buffered sound
+    std::atomic<bool> discard_{false}; // discard() was called since the last sound
+    bool fresh_ = false;               // the next sound starts from its own first sample, not from prev_
+    long long soundNs_ = 0;            // when the last sound came (empty writes aren't sound), and at what speed
+    double soundSpeed_ = 1;
+    bool startsOver(double speed);     // before each sound: after a discard or a break of 250 ms nothing held is played
+    void clocksBack();                 // the frame wait and the rate control as they were before the stretch
+    void dropHeld();                   // stretch and Keep pitch off, what they hold isn't played
     // N64_AUDIO_CAPTURE=<file> (dev, 2026-11-18): the callback's output (after gain) for the first 30 s after the game's
     // first sound, written as raw float stereo at the device rate (a .f32 file) once full, from takeStats.
     std::vector<float> cap_buf_;
