@@ -4718,11 +4718,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun newPadSettings(settings: com.joeysretro.joey64.controls.ConnectSettings) = controlsStore.saveConnecting(settings)
         override fun closeNoSpace() { closeMenu() }
         override fun tvAnswered(show: Boolean) {
+            // A yes is for the screen the card named. Swapped for another meanwhile: that one gets its own card.
+            if (show && gameDisplay?.has(tvShownOf) != true) { JLog.i(TAG, "other screen: gone before the answer"); closeMenu(); return }
             com.joeysretro.joey64.video.OtherScreen.asked(this@MainActivity)
             JLog.i(TAG, "other screen: " + if (show) "the game goes there" else "left as it is")
             closeMenu()
             if (!show) return
-            if (gameDisplay?.has(tvAskedOf) != true) { JLog.i(TAG, "other screen: gone before the answer"); return }
             val store = com.joeysretro.joey64.video.VideoStore(this@MainActivity)
             store.saveAll(store.all() + (com.joeysretro.joey64.video.VideoKey.OtherScreen to com.joeysretro.joey64.video.OtherScreen.GAME))
             gameDisplay?.want = com.joeysretro.joey64.video.OtherScreen.GAME
@@ -5632,6 +5633,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var tvToAsk: String? = null
     /** Its display: the question is about that one, not whichever screen is there. */
     private var tvAskedOf = -1
+    /** The one the card on screen names. */
+    private var tvShownOf = -1
 
     private val gameDisplayHost = object : com.joeysretro.joey64.video.GameDisplay.Host {
         override fun gameMoved(holder: SurfaceHolder, display: android.view.Display) {
@@ -6460,6 +6463,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Unplugged again, or picked in the settings, while a menu was open.
             val there = gameDisplay?.takeIf { it.has(tvAskedOf) } ?: return@let
             if (!com.joeysretro.joey64.video.OtherScreen.asks(this, there.want)) return@let
+            tvShownOf = tvAskedOf
             JLog.i(TAG, "other screen: connected for the first time in play, asking")
             openMenu(force = true)
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.TvConnected(name)
