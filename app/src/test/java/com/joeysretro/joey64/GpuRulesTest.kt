@@ -216,8 +216,8 @@ class GpuRulesTest {
 
     @Test fun joey64TurnipFileByGpu() {
         fun at(name: String, d: GpuRules.Driver = GpuRules.Driver.JOEY64) = GpuRules.asset(d, GpuRules.family(adreno, name, null))
-        for (m in listOf(613, 710, 722, 740)) assertEquals("joey64/libvulkan_freedreno.so", at("Adreno (TM) $m"))
-        for (m in listOf(610, 619, 650, 720, 730, 735, 750, 830)) assertEquals("joey64-009/libvulkan_freedreno.so", at("Adreno (TM) $m"))
+        for (m in listOf(613, 650, 710, 722, 740)) assertEquals("joey64/libvulkan_freedreno.so", at("Adreno (TM) $m"))
+        for (m in listOf(610, 619, 640, 660, 680, 690, 720, 730, 735, 750, 830)) assertEquals("joey64-009/libvulkan_freedreno.so", at("Adreno (TM) $m"))
         assertEquals("libvulkan_freedreno.so", at("Adreno (TM) 650", GpuRules.Driver.TURNIP))
         assertEquals(null, at("Adreno (TM) 740", GpuRules.Driver.SYSTEM))
         // Auto: the 710 moves to it; the 735 stays on Gen8
