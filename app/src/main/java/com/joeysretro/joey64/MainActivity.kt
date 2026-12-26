@@ -204,6 +204,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // games and runs a 120 Hz vsync loop in our process (Duo: ~17 ms of CPU a second). The window's
         // views no longer draw, so the FPS counter is its own panel window (showFpsCounter).
         window.takeSurface(this)
+        if (devString("screen") == "other") gameOnOther(true) // dev: the game starts on the other screen
         // Fill the camera cutout Off: the cutout's insets as they come (a fold, a turn) go to the host (updateSafeArea).
         window.decorView.setOnApplyWindowInsetsListener { v, insets ->
             updateSafeArea(insets.displayCutout)
@@ -1931,8 +1932,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val restartAsked = HashMap<String, String>()
 
     /** The fastest of the screen's modes at its current size (null when it has only one rate). */
-    private fun topRefreshMode(): android.view.Display.Mode? {
-        @Suppress("DEPRECATION") val d = windowManager.defaultDisplay ?: return null
+    private fun topRefreshMode(other: android.view.Display? = null): android.view.Display.Mode? {
+        @Suppress("DEPRECATION") val d = other ?: windowManager.defaultDisplay ?: return null
         val now = d.mode
         val same = d.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
         // Dev (Run 3 row 4, 60 Hz panel mode against timed pacing on a 120 Hz screen): `--es env N64_REFRESH=60` asks
@@ -1958,7 +1959,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * On, or no cutout: zeros.
      */
     private fun updateSafeArea(cutout: android.view.DisplayCutout? = window.decorView.rootWindowInsets?.displayCutout) {
-        val c = if (video.on(com.joeysretro.joey64.video.VideoKey.Cutout)) null else cutout
+        val c = if (video.on(com.joeysretro.joey64.video.VideoKey.Cutout) || gameDisplay?.on != null) null else cutout
         val w = if (surfaceW > 0) surfaceW else window.decorView.width
         val h = if (surfaceH > 0) surfaceH else window.decorView.height
         val ins = if (c == null || w <= 0 || h <= 0) intArrayOf(0, 0, 0, 0)
@@ -2487,6 +2488,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** What is saved for this game and this screen. */
     private fun applyHdr() {
         val s = hdrScreen ?: return
+        if (gameDisplay?.on != null) return
         val p = com.joeysretro.joey64.video.HdrStore(this).of(s)
         showHdr(parallel && com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName()).on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.setting(this)),
             com.joeysretro.joey64.video.Hdr.peak(s, p), 0)
@@ -2769,8 +2771,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var prepared: Prepared? = null
     private var surfaceUp = false
 
+    /** The game screen's own surface while it is there, and its size: the game's again when the other screen goes. */
+    private var ownHolder: SurfaceHolder? = null
+    private var ownW = 0
+    private var ownH = 0
+
     override fun surfaceCreated(holder: SurfaceHolder) {
         if (!mine) return
+        ownHolder = holder
+        if (gameDisplay?.on == null) surfaceIs(holder)
+    }
+
+    /** The game draws to [holder] from here on. */
+    private fun surfaceIs(holder: SurfaceHolder) {
         NativeBridge.setSurface(holder.surface)
         surfaceUp = true
         swapStall.reset()
@@ -5501,6 +5514,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
         if (!mine) return
+        ownW = w; ownH = h
+        if (gameDisplay?.on == null) surfaceSize(holder, w, h)
+    }
+
+    private fun surfaceSize(holder: SurfaceHolder, w: Int, h: Int) {
         surfaceW = w; surfaceH = h
         swapStall.reset()
         presentHang.reset()
@@ -5538,7 +5556,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun voteRate(game: Float): Float {
         if (devString("env")?.contains("N64_FRAME_RATE_VOTE=game") == true) return game
-        @Suppress("DEPRECATION") val d = windowManager.defaultDisplay ?: return game
+        @Suppress("DEPRECATION") val d = gameDisplay?.on ?: windowManager.defaultDisplay ?: return game
         val now = d.mode
         val multiple = d.supportedModes
             .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
@@ -5548,7 +5566,52 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return multiple ?: game
     }
     // The vote belongs to the surface's layer, which is new when the surface comes back (Home and back): vote again then.
-    override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceUp = false; swapStall.reset(); presentHang.reset(); votedHolder = null; if (mine) NativeBridge.setSurface(null) }
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        ownHolder = null
+        if (gameDisplay?.on == null) surfaceGone()
+    }
+
+    private fun surfaceGone() { surfaceUp = false; swapStall.reset(); presentHang.reset(); votedHolder = null; if (mine) NativeBridge.setSurface(null) }
+
+    // The game on another screen (video/GameDisplay). Made only once it is asked for.
+    private var gameDisplay: com.joeysretro.joey64.video.GameDisplay? = null
+
+    private fun gameOnOther(want: Boolean) {
+        if (gameDisplay == null && !want) return
+        (gameDisplay ?: com.joeysretro.joey64.video.GameDisplay(this, gameDisplayHost).also { gameDisplay = it; it.front(resumed) }).want = want
+    }
+
+    private val gameDisplayHost = object : com.joeysretro.joey64.video.GameDisplay.Host {
+        override fun gameMoved(holder: SurfaceHolder, display: android.view.Display) {
+            if (!mine) return
+            if (ownHolder != null) NativeBridge.surfaceBlack() // or the last picture stays up on the screen it leaves
+            moveHdr(away = true)
+            placeForTouch()
+            surfaceIs(holder)
+            paceDeadline.other = display
+        }
+        override fun gameMovedSize(holder: SurfaceHolder, w: Int, h: Int) { if (mine) surfaceSize(holder, w, h) }
+        override fun gameCameBack() {
+            surfaceGone()
+            paceDeadline.other = null
+            val h = ownHolder ?: return
+            moveHdr(away = false)
+            placeForTouch()
+            surfaceIs(h)
+            if (ownW > 0) surfaceSize(h, ownW, ownH)
+        }
+        override fun modeFor(d: android.view.Display) = topRefreshMode(d)?.modeId ?: 0
+    }
+
+    /** HDR stays with the device's own screen: its numbers are that screen's. */
+    private fun moveHdr(away: Boolean) {
+        if (hdrScreen == null) return
+        if (!away) { applyHdr(); return }
+        window.decorView.removeCallbacks(hdrLook)
+        NativeBridge.setHdr(true, false, 0, 0, 0)
+        com.joeysretro.joey64.video.HdrDim.set(1f)
+        com.joeysretro.joey64.video.HdrGame.now = null
+    }
 
     /**
      * A ROM arrived while a game is loaded in this process (a frontend sending a second game). The core cannot load
@@ -5822,7 +5885,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Where a portrait picture sits: near the top, room for the touch controls under it, unless they're never shown. */
     private fun portraitTopFor(s: com.joeysretro.joey64.touch.TouchSettings) =
-        if (s.show == com.joeysretro.joey64.touch.TouchShow.Never) -1 else PORTRAIT_TOP_PER_MILLE
+        if (s.show == com.joeysretro.joey64.touch.TouchShow.Never || gameDisplay?.on != null) -1 else PORTRAIT_TOP_PER_MILLE
+
+    /** The touch controls take no room from the picture while it is on another screen. */
+    private fun placeForTouch() {
+        if (com.joeysretro.joey64.launcher.layout.Tv.hasTouch(this))
+            NativeBridge.setPortraitTop(portraitTopFor(com.joeysretro.joey64.touch.TouchStore(this).forGame(earlySaveName())))
+    }
 
     /** The touch controls for this game (All games, or its own): at the start ([fresh]), or after a change in the pause menu. */
     private fun applyTouch(fresh: Boolean) {
@@ -6861,6 +6930,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun onStop() {
         warmBoost(false) // off screen: nobody watches the wait (launchGame binds again when the surface is back)
         super.onStop()
+        gameDisplay?.front(false)
         held?.hide()
         if (mine && started && speed != null) { speedMeter.cut(); speedFlush(false); speed?.ended() }
         // Problems sent without a connection: the library sends them too, but someone who starts games from a frontend never sees it.
@@ -6890,6 +6960,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         session?.let { s -> s.foreground(); if (started) s.action("resume"); s.writeOpen() }
         session?.tick(false, NativeBridge.framesRun(), NativeBridge.framesDrawn(), android.os.SystemClock.elapsedRealtime())
         resumed = true
+        gameDisplay?.front(true)
         touch?.setActive(touchActive())
         netWifiLockSet(true)
         batteryWatch.start()
@@ -6997,6 +7068,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         debugRaEvent?.let { unregisterReceiver(it) }
         debugHardcore?.let { unregisterReceiver(it) }
         debugEnv?.let { unregisterReceiver(it) }
+        debugDisplay?.let { unregisterReceiver(it) }
         destroyed = true
         livePack?.end(); livePack = null
         stats?.destroy()
@@ -7052,6 +7124,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var debugRaEvent: BroadcastReceiver? = null
     private var debugHardcore: BroadcastReceiver? = null
     private var debugEnv: BroadcastReceiver? = null
+    private var debugDisplay: BroadcastReceiver? = null
 
     private fun registerDebugStick() {
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
@@ -7165,10 +7238,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 NativeBridge.setDevEnv(kvs)
             }
         }
+        // adb shell am broadcast -a com.joeysretro.joey64.DISPLAY --es game other|own  -> the game on another screen and back
+        debugDisplay = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, i: Intent) = gameOnOther(i.getStringExtra("game") == "other")
+        }
         for ((receiver, action) in listOf(debugStick to "com.joeysretro.joey64.STICK", debugButtons to "com.joeysretro.joey64.BUTTONS", debugDump to "com.joeysretro.joey64.DUMP",
                 debugLogs to "com.joeysretro.joey64.LOGS", debugRaEvent to "com.joeysretro.joey64.RA_EVENT",
                 debugProblem to "com.joeysretro.joey64.PROBLEM", debugHardcore to "com.joeysretro.joey64.HARDCORE",
-                debugEnv to "com.joeysretro.joey64.ENV")) {
+                debugEnv to "com.joeysretro.joey64.ENV", debugDisplay to "com.joeysretro.joey64.DISPLAY")) {
             val filter = IntentFilter(action)
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
             else registerReceiver(receiver, filter)

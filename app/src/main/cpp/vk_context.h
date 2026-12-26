@@ -99,6 +99,7 @@ public:
     void videoRefresh(const void* data, unsigned w, unsigned h); // from retro_video_refresh
     // Paused: shows the last picture again (the in-game Picture panel changed how it is drawn).
     void showAgain(bool paused = false);
+    void showBlack(); // one black picture: the game is about to leave this window
     void showPaused(); // with black frame insertion on: the picture again, with no black frame after it
     // Fast-forward: present without vsync. Applied (swapchain rebuilt) at the next beginFrame.
     void setUnthrottled(bool on) { wantUnthrottled_ = on; }

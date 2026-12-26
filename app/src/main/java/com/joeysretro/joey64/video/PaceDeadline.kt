@@ -25,6 +25,9 @@ class PaceDeadline(private val activity: Activity) {
     private val handler = Handler(Looper.getMainLooper())
     private var listener: DisplayManager.DisplayListener? = null
     private var stopped = false
+    /** The other screen the game is on (GameDisplay): the frame timelines are the device's own screen's, so its display says. */
+    var other: Display? = null
+        set(d) { if (field === d) return; field = d; if (listener != null) schedule(CHANGE_DELAY_MS) }
     private var lastUs = -1
     /** The lowest deadline measured this play per refresh rate (whole Hz). */
     private val lowest = HashMap<Int, Int>()
@@ -60,11 +63,11 @@ class PaceDeadline(private val activity: Activity) {
     }
 
     @Suppress("DEPRECATION")
-    private fun display(): Display? = if (Build.VERSION.SDK_INT >= 30) activity.display else activity.windowManager.defaultDisplay
+    private fun display(): Display? = other ?: if (Build.VERSION.SDK_INT >= 30) activity.display else activity.windowManager.defaultDisplay
 
     private fun measureNow() {
         if (stopped) return
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 33 && other == null) {
             samples.clear()
             sampleFrame()
         } else {
@@ -74,7 +77,7 @@ class PaceDeadline(private val activity: Activity) {
     }
 
     private fun sampleFrame() {
-        if (Build.VERSION.SDK_INT < 33 || stopped) return
+        if (Build.VERSION.SDK_INT < 33 || stopped || other != null) return
         Choreographer.getInstance().postVsyncCallback { data ->
             val t = data.preferredFrameTimeline
             val lead = t.expectedPresentationTimeNanos - t.deadlineNanos

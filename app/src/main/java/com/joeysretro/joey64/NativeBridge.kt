@@ -185,6 +185,9 @@ object NativeBridge {
     external fun slangPreviewClose()
 
     external fun setSurface(surface: Surface?)
+
+    /** The window in use gets a black picture before the next [setSurface] takes the game off it. */
+    external fun surfaceBlack()
     /** The surface set by setSurface changed size (e.g. once the system bars are hidden). */
     external fun surfaceResized(w: Int, h: Int)
     external fun start()

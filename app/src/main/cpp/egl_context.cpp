@@ -70,6 +70,15 @@ bool EglContext::attachWindow(ANativeWindow* win) {
     return true;
 }
 
+void EglContext::showBlack() {
+    if (window_ == EGL_NO_SURFACE || !makeCurrent()) return;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    eglSwapBuffers(display_, window_);
+}
+
 void EglContext::setSwapInterval(int interval) {
     swapInterval_ = interval;
     if (window_ != EGL_NO_SURFACE) eglSwapInterval(display_, interval);

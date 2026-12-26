@@ -1296,6 +1296,14 @@ void VkContext::showAgain(bool paused) {
     pausedShow_ = false;
 }
 
+void VkContext::showBlack() {
+    if (!hasWindow() || lost_ || !beginFrame(true)) return;
+    repaint_ = black_ = pausedShow_ = true;
+    present(false);
+    endFrame();
+    black_ = pausedShow_ = false;
+}
+
 void VkContext::showPaused() {
     if (Display::opts().bfi) showAgain(true);
 }

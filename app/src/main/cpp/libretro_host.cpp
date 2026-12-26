@@ -362,6 +362,7 @@ AudioOut g_audio;
 retro_audio_buffer_status_callback_t g_audioStatusCb = nullptr;
 std::mutex g_surfaceMutex;
 ANativeWindow* g_pendingWindow = nullptr;
+std::atomic<bool> g_surfaceBlack{false}; // the window the game is leaving gets a black picture first
 std::atomic<bool> g_surfaceChanged{false};
 std::atomic<bool> g_surfaceResized{false};
 // setSurface(null) waits (bounded) until the emulation thread has let go of the old window (code audit 3, p5 L2):
@@ -1401,6 +1402,8 @@ int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id)
 // main thread takes it in setSurface, and again after its 500 ms. The window keeps a reference until it is attached; the
 // surface made from it has its own.
 void attachPending() {
+    // The game moves to another screen: the last picture would stay up on the one it leaves.
+    if (g_surfaceBlack.exchange(false)) { if (g_vulkan) g_vk.showBlack(); else g_egl.showBlack(); }
     ANativeWindow* win;
     uint64_t asked;
     {
@@ -4471,6 +4474,8 @@ JNIEXPORT void JNICALL JNI(setSurface)(JNIEnv* env, jobject, jobject surface) {
     if (!g_surfaceCv.wait_for(lk, std::chrono::milliseconds(500), [&] { return g_surfaceDone >= asked; }))
         LOGI("surface: the game hadn't let go of the window after 500 ms");
 }
+
+JNIEXPORT void JNICALL JNI(surfaceBlack)(JNIEnv*, jobject) { g_surfaceBlack = true; }
 
 JNIEXPORT void JNICALL JNI(surfaceResized)(JNIEnv*, jobject, jint w, jint h) { g_vk.wantSize(w, h); g_surfaceResized = true; }
 
