@@ -11,6 +11,7 @@ package com.joeysretro.joey64.netplay
  *                  `GO <slot> <port> <key>`, `CLOSED`
  *    (key: 8 hex digits, made for this joiner and this place when the game starts; its game registers with it, and the
  *    game's room takes no other registration for that place: code audit 3, M21. A host without keys sends none.)
+ *  host -> joiner: `REMOVED` then `CLOSED`: the host removed this player, or they try to join that room again (older joiners read only the second)
  *  both ways: `PING <t>`, `PONG <t>` (t: the sender's clock in ms), and `BYE` from the joiner.
  * Over UDP the host sends a beacon to the Wi-Fi's broadcast address on [PlayTogether.DISCOVERY_PORT] every second,
  * `J64ROOM <proto> <port> <host name> <device> <game title> <md5> <players> <code>`, and answers `J64PING <t>` with
@@ -62,6 +63,18 @@ object LobbyLines {
             buf.write(b)
         }
     }
+
+    /** Someone who joined: the address they came from, and what their HELLO said. */
+    data class Who(val ip: String, val name: String, val device: String)
+
+    /**
+     * Whether [who] is the player the host removed ([removed]), from what the room sees of anyone who joins: on this Wi-Fi
+     * each device has its own address; from outside a household shares one, so the device must be the same too. Another
+     * name or a restart changes neither. From another network, the same name and device.
+     */
+    fun same(removed: Who, who: Who, thisWifi: Boolean): Boolean =
+        (removed.ip == who.ip && who.ip.isNotEmpty() && (thisWifi || removed.device == who.device)) ||
+            (removed.name == who.name && removed.device == who.device)
 
     data class Entry(val slot: Int, val name: String, val device: String, val where: String, val ping: Int?)
 

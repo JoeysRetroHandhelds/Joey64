@@ -3969,6 +3969,21 @@
     <!-- %1$s the host's name. -->
     <string name="netplay_closed_title">%1$s closed the room</string>
     <string name="netplay_closed_text">The room closed before the game started. You can join another room, or host one yourself.</string>
+    <string name="netplay_removed_title">You\'re out of %1$s\'s room</string>
+    <string name="netplay_removed_title_unnamed">You\'re out of the room</string>
+    <string name="netplay_removed_text">The host removed you. You can join another room, or host one yourself.</string>
+    <string name="netplay_removed_again">The host removed you from this room.</string>
+    <string name="netplay_remove">Remove</string>
+    <string name="netplay_remove_ask">Remove %1$s?</string>
+    <string name="netplay_remove_ask_text">%1$s leaves the room now, and can\'t join this room again.</string>
+    <string name="netplay_remove_keep">Keep %1$s</string>
+    <string name="netplay_remove_do">Remove %1$s</string>
+    <string name="netplay_share_code">Share the room code</string>
+    <string name="netplay_share_copy">Copy</string>
+    <string name="netplay_share_copy_detail">Paste it in a chat</string>
+    <string name="netplay_share_send">Share</string>
+    <string name="netplay_share_send_detail">Send it with another app</string>
+    <string name="netplay_share_message">Join my %1$s room in Joey64. Room code: %2$s\nOpen Netplay, then Join by code.</string>
     <string name="netplay_reach_looking">Opening a way in for players outside this Wi-Fi…</string>
     <string name="netplay_reach_anywhere">Players anywhere can join with the code.</string>
     <string name="netplay_reach_router_no">Only players on this Wi-Fi can join. Your router didn\'t let Joey64 open a way in.</string>

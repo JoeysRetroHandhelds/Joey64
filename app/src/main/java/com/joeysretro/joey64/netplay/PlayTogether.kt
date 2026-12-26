@@ -56,7 +56,8 @@ object PlayTogether {
     /** [places]: how many players the room takes, the game's most (2026-11-10: a 2-player game's room has 2). */
     data class Game(val title: String, val md5: String, val file: String, val places: Int = 4)
     enum class Reach { Looking, Anywhere, RouterSaidNo, SharedAddress, AllPortsTaken }
-    data class Player(val slot: Int, val name: String, val device: String, val pingMs: Int?, val you: Boolean, val host: Boolean, val thisWifi: Boolean)
+    data class Player(val slot: Int, val name: String, val device: String, val pingMs: Int?, val you: Boolean, val host: Boolean, val thisWifi: Boolean,
+                      /** The same for as long as they're in the room, whatever number they have (the host's list only). */ val id: Int = 0)
 
     sealed interface State
     data object Idle : State
@@ -73,6 +74,8 @@ object PlayTogether {
     data class Closed(val hostName: String?) : Ended
     data class Full(val hostName: String?, val again: Target) : Ended
     data class Mismatch(val hostName: String?, val hostGame: Game, val mine: Game) : Ended
+    /** The host removed this device: from the room ([wasIn]), or as it tried to join that room again. */
+    data class Removed(val hostName: String?, val wasIn: Boolean) : Ended
     /** [fromCode]: the player typed the room's code (else they picked it from a list). */
     data class Unreachable(val hostName: String?, val fromCode: Boolean = false) : Ended
 
@@ -201,7 +204,9 @@ object PlayTogether {
 
     // ---- hosting ----
 
-    private class Joiner(val socket: Socket, val out: PrintWriter, val name: String, val device: String, val thisWifi: Boolean) {
+    private class Joiner(val socket: Socket, val out: PrintWriter, val id: Int, val who: LobbyLines.Who, val thisWifi: Boolean) {
+        val name get() = who.name
+        val device get() = who.device
         val burst = PingBurst()
         val ping: Int? get() = burst.shown
         fun send(line: String) = synchronized(out) { out.print(line); out.print('\n'); out.flush(); !out.checkError() }
@@ -215,6 +220,9 @@ object PlayTogether {
     private var hostGame: Game? = null
     /** Who has which number: null = this device (the host). */
     private val slots = LinkedHashMap<Joiner?, Int>()
+    private val joinerIds = java.util.concurrent.atomic.AtomicInteger()
+    /** Who the host removed from this room; kept in memory only, and gone with the room. Under [lock]. */
+    private val removed = ArrayList<LobbyLines.Who>()
     private val lock = Any()
     private var lanCode: String? = null
     private var outsideCode: String? = null
@@ -241,7 +249,7 @@ object PlayTogether {
         }
         val s = server ?: run { JLog.e(TAG, "no room port free (45000-45007)"); return false }
         hostMe = me; hostGame = game
-        synchronized(lock) { slots.clear(); slots[null] = 1 }
+        synchronized(lock) { slots.clear(); slots[null] = 1; removed.clear() }
         lanCode = lanAddress()?.let { RoomCode.encode(it, hostPort) }
         outsideCode = null
         reach = Reach.Looking
@@ -322,9 +330,16 @@ object PlayTogether {
                 when (f[0]) {
                     "HELLO" -> {
                         if (joiner != null || f.size < 5) continue
+                        val who = LobbyLines.Who(sock.inetAddress?.hostAddress ?: "", f[2].ifEmpty { "Player" }, f[3])
+                        val thisWifi = isPrivate(sock.inetAddress)
+                        // Older versions don't know REMOVED, so CLOSED follows it.
+                        if (synchronized(lock) { removed.any { LobbyLines.same(it, who, thisWifi) } }) {
+                            synchronized(out) { out.print("REMOVED\nCLOSED\n"); out.flush() }
+                            JLog.i(TAG, "${who.name} turned away: removed from this room before"); break
+                        }
                         val md5 = f[4].lowercase()
                         if (md5 != game.md5.lowercase()) { synchronized(out) { out.print("MISMATCH\n"); out.flush() }; JLog.i(TAG, "${f[2]} has another copy"); break }
-                        val j = Joiner(sock, out, f[2].ifEmpty { "Player" }, f[3], isPrivate(sock.inetAddress))
+                        val j = Joiner(sock, out, joinerIds.incrementAndGet(), who, thisWifi)
                         val slot = synchronized(lock) { LobbyLines.freeSlot(slots.values, game.places)?.also { slots[j] = it } }
                         if (slot == null) { synchronized(out) { out.print("FULL\n"); out.flush() }; JLog.i(TAG, "${j.name} turned away: the room is full"); break }
                         joiner = j
@@ -345,9 +360,11 @@ object PlayTogether {
             stopWaiting(); deadline.cancel()
             val j = joiner
             if (j != null && !handingOver) {
-                synchronized(lock) { slots.remove(j) }
-                JLog.i(TAG, "${j.name} left the room")
-                publishHost(); sendPlayers()
+                // One the host removed is out of the list already ([remove]).
+                if (synchronized(lock) { slots.remove(j) } != null) {
+                    JLog.i(TAG, "${j.name} left the room")
+                    publishHost(); sendPlayers()
+                }
             }
             if (!handingOver) try { sock.close() } catch (e: Exception) { }
         }
@@ -414,7 +431,7 @@ object PlayTogether {
         val players = synchronized(lock) {
             slots.map { (j, s) ->
                 if (j == null) Player(s, hostMe?.name ?: "", hostMe?.device ?: "", null, you = true, host = true, thisWifi = true)
-                else Player(s, j.name, j.device, j.ping, you = false, host = false, thisWifi = j.thisWifi)
+                else Player(s, j.name, j.device, j.ping, you = false, host = false, thisWifi = j.thisWifi, id = j.id)
             }.sortedBy { it.slot }
         }
         _state.value = Hosting(game, (if (reach == Reach.Anywhere) outsideCode else null) ?: lanCode, reach, players, public)
@@ -446,6 +463,24 @@ object PlayTogether {
         return true
     }
 
+    /** The host removes the player with this [Player.id]: they leave now, and can't join this room again. */
+    fun remove(id: Int) {
+        val j = synchronized(lock) {
+            if (handingOver) return
+            val j = slots.keys.firstOrNull { it?.id == id } ?: return
+            slots.remove(j); removed += j.who
+            j
+        }
+        JLog.i(TAG, "${j.name} removed from the room")
+        publishHost()
+        // Called from the UI: socket writes go off the main thread.
+        scope.launch {
+            j.send("REMOVED"); j.send("CLOSED")
+            try { j.socket.close() } catch (e: Exception) { }
+            sendPlayers()
+        }
+    }
+
     @Volatile private var handingOver = false
 
     /**
@@ -461,8 +496,7 @@ object PlayTogether {
     fun startGame(): HostStart? {
         val s = server ?: return null
         val me = hostMe ?: return null
-        handingOver = true
-        val joiners = synchronized(lock) { slots.keys.filterNotNull().map { it to slots[it]!! } }
+        val joiners = synchronized(lock) { handingOver = true; slots.keys.filterNotNull().map { it to slots[it]!! } }
         val count = joiners.size + 1
         // One key each, for the place it's given with (code audit 3, M21: anyone who reached the room's port could take
         // a joiner's place by registering first). Never logged: the session logs can be shared.
@@ -494,7 +528,7 @@ object PlayTogether {
                 j.send(if (up) LobbyLines.line("GO", slot, port, keys[j]!!) else "CLOSED")
                 try { j.socket.close() } catch (e: Exception) { }
             }
-            synchronized(lock) { slots.clear() }
+            synchronized(lock) { slots.clear(); removed.clear() }
             handingOver = false
         }
         return HostStart("$port:$count:auto", "127.0.0.1:$port:$mySlot", me.name,
@@ -509,7 +543,7 @@ object PlayTogether {
         if (_state.value !is Idle) return
         _state.value = Hosting(game, "K7QM4XTP", Reach.Anywhere, listOf(
             Player(1, "You", android.os.Build.MODEL, null, you = true, host = true, thisWifi = true),
-            Player(2, "Sam", "Odin 3", 42, you = false, host = false, thisWifi = true)), public = false)
+            Player(2, "Sam", "Odin 3", 42, you = false, host = false, thisWifi = true, id = 1)), public = false)
     }
 
     /** Debug builds only (SHOW net-joining): "Joining Sam's room…" with no socket; B (Cancel, [leave]) takes it away. */
@@ -527,7 +561,7 @@ object PlayTogether {
             RoomList.hosting(null)
             JLog.i(TAG, "room closed")
         }
-        synchronized(lock) { slots.clear() }
+        synchronized(lock) { slots.clear(); removed.clear() }
         joinJob?.cancel(); joinJob = null
         val oldJoin = joinSocket
         joinSocket = null
@@ -650,6 +684,7 @@ object PlayTogether {
                             game?.let { g -> _state.value = InRoom(hostName ?: "", g, players.map { if (it.host) it.copy(pingMs = hostPing) else it }, hostPing) }
                         }
                         "FULL" -> { _state.value = Full(hostName, target.copy(hostName = hostName)); gone = false; break }
+                        "REMOVED" -> { JLog.i(TAG, "removed from $hostName's room"); _state.value = Removed(hostName, wasIn = slot > 0); gone = false; break }
                         "MISMATCH" -> { _state.value = Mismatch(hostName, hostGame, mine); gone = false; break }
                         "START" -> { JLog.i(TAG, "$hostName is starting the game"); startKey = LobbyLines.parseKey(f.getOrNull(1)); startedAt = System.currentTimeMillis(); sock.soTimeout = (SERVER_WAIT_MS + 5000).toInt() }
                         "GO" -> {

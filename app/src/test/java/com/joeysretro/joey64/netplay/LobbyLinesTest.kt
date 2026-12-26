@@ -1,7 +1,9 @@
 package com.joeysretro.joey64.netplay
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -65,5 +67,16 @@ class LobbyLinesTest {
         val line = LobbyLines.players(list)
         assertEquals(true, line.toByteArray(Charsets.UTF_8).size < LobbyLines.MAX_LINE)
         assertEquals(list, LobbyLines.parsePlayers(LobbyLines.readLine(input(line + "\n"))!!))
+    }
+
+    @Test fun aRemovedPlayerIsKnownAgain() {
+        val sam = LobbyLines.Who("192.168.1.20", "Sam", "Odin 3")
+        assertTrue("another name on this Wi-Fi", LobbyLines.same(sam, sam.copy(name = "Pat"), thisWifi = true))
+        assertFalse("the same model at another address", LobbyLines.same(sam, LobbyLines.Who("192.168.1.21", "Kim", "Odin 3"), thisWifi = true))
+        val out = LobbyLines.Who("203.0.113.7", "Sam", "Odin 3")
+        assertTrue("another name from outside", LobbyLines.same(out, out.copy(name = "Pat"), thisWifi = false))
+        assertFalse("someone else in that house", LobbyLines.same(out, out.copy(name = "Kim", device = "AYN Thor"), thisWifi = false))
+        assertTrue("from another network", LobbyLines.same(out, out.copy(ip = "198.51.100.4"), thisWifi = false))
+        assertFalse(LobbyLines.same(out, LobbyLines.Who("198.51.100.4", "Pat", "Odin 3"), thisWifi = false))
     }
 }
