@@ -189,7 +189,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         value = if (target == null) true else withContext(Dispatchers.IO) {
             try {
                 val game = com.joeysretro.joey64.launcher.data.LibraryDb.get(context).gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)
-                wideOwn = com.joeysretro.joey64.video.OwnWidescreen.where(game?.headerId) != null
+                wideOwn = com.joeysretro.joey64.video.OwnWidescreen.where(game?.headerId) != null && !com.joeysretro.joey64.video.AutoWide.overOwn(game?.md5)
                 wideCamera = com.joeysretro.joey64.video.AutoWide.offInHardcore(game?.md5)
                 wideOwn || com.joeysretro.joey64.video.AutoWide.listed(game?.md5)
             } catch (e: Exception) { false }

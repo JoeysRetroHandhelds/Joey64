@@ -180,12 +180,13 @@ data class ExtrasOn(val codeLines: List<String>, val shape: Pair<Int, Int>?, val
         /**
          * Widescreen's "When a game has one" for a game with a 16:9 mode of its own ([OwnWidescreen]) and no code picked:
          * no code, only the 16:9 picture for Aspect ratio's Auto (2026-11-10). The game's own option
-         * is still the player's to set in the game. Hardcore too (widescreen stays, 2026-11-16).
+         * is still the player's to set in the game. Hardcore too (widescreen stays, 2026-11-16). Not for a game automatic
+         * widescreen is used for all the same ([AutoWide.OVER_OWN], by [md5]).
          */
         @Suppress("UNUSED_PARAMETER")
-        fun withOwnMode(on: ExtrasOn, gameCode: String?, v: VideoSettings, hardcore: Boolean): ExtrasOn {
+        fun withOwnMode(on: ExtrasOn, gameCode: String?, v: VideoSettings, hardcore: Boolean, md5: String? = null): ExtrasOn {
             if (on.shape != null || AutoWide.rowOff(v[VideoKey.Widescreen])) return on
-            val where = OwnWidescreen.where(gameCode) ?: return on
+            val where = OwnWidescreen.where(gameCode)?.takeUnless { AutoWide.overOwn(md5) } ?: return on
             return on.copy(shape = 16 to 9, ownMode = true, log = on.log + ", the game's own 16:9 mode: 16:9 picture (set in the game: $where)")
         }
     }

@@ -12,6 +12,7 @@ class HeldShapeTest {
     private val listed = "a722f8161ff489943191330bf8416496" // Paper Mario
     private val camera = "b29599651a13f681c9923d69354bf4a3" // Banjo-Kazooie: off in Hardcore
     private val other = "0123456789abcdef0123456789abcdef"
+    private val bond = "70c525880240c1e838b8b1be35666c3b"
     private val key = "635A2BFF-8B022326-45"
     private val code = "8133B4D6 3FE3"
     private val lives = "8033B21E 0064"
@@ -27,13 +28,13 @@ class HeldShapeTest {
     private fun prepared(md5: String?, gameCode: String?, row: String, cheats: List<String>, room: Boolean, dev: Boolean, parallel: Boolean): ExtrasOn {
         val v = video(row)
         val from = if (cheats.isEmpty() && row == "off") ExtrasOn.NONE else ExtrasOn.of(GameExtras.from(lists, key), v, false)
-        val x = ExtrasOn.withOwnMode(from, gameCode, v, false)
+        val x = ExtrasOn.withOwnMode(from, gameCode, v, false, md5)
         return ExtrasOn.withUserCode(AutoWide.shaped(x, AutoWide.decide(md5, row, x, cheats, x.wideCodes, room, dev, false, parallel)), cheats)
     }
 
     @Test fun theSameShapeAsTheGameGets() {
         var n = 0
-        for (md5 in listOf(listed, camera, other, null)) for (gameCode in listOf("NMQE", "NGEE", null)) for (row in listOf(GameExtras.ALL, "auto", "off"))
+        for (md5 in listOf(listed, camera, bond, other, null)) for (gameCode in listOf("NMQE", "NGEE", null)) for (row in listOf(GameExtras.ALL, "auto", "off"))
             for (cheats in listOf(emptyList(), listOf(lives), listOf(lives, code))) for (room in listOf(false, true)) for (dev in listOf(false, true)) for (parallel in listOf(false, true)) {
                 val e = early(md5, gameCode, row, null, cheats, room, dev, parallel); val p = prepared(md5, gameCode, row, cheats, room, dev, parallel)
                 val at = "$md5 $gameCode $row $cheats room $room dev $dev parallel $parallel"
@@ -41,7 +42,7 @@ class HeldShapeTest {
                 for (a in listOf("auto", "4:3", "16:9", "stretch")) assertEquals(at, VideoApply.aspect(video(row, a), p.shape), VideoApply.aspect(video(row, a), e.shape))
                 n++
             }
-        assertEquals(4 * 3 * 3 * 3 * 8, n)
+        assertEquals(5 * 3 * 3 * 3 * 8, n)
     }
 
     private fun shown(e: ExtrasOn, mark: Int?) = if (HeldShape.flat(e, mark)) 4 to 3 else VideoApply.aspect(video(GameExtras.ALL), e.shape)
@@ -50,6 +51,11 @@ class HeldShapeTest {
         assertEquals(16 to 9, shown(early(listed, "NMQE", mark = 2), 2))
         assertEquals(4 to 3, shown(early(listed, "NMQE", mark = 1), 1))
         assertEquals(16 to 9, shown(early(camera, "NBKE", mark = 2), 2))
+    }
+    @Test fun goldenEyesPicturesGoByTheirMarkAsAnyWidenedGames() {
+        for (md5 in listOf(bond, null)) for ((mark, shape) in listOf(2 to (16 to 9), 1 to (4 to 3))) {
+            val e = early(md5, "NGEE", mark = mark); assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(shape, shown(e, mark))
+        }
     }
     @Test fun aStateFromBeforeOrSavedWithWidescreenOffIsA4by3Picture() = assertEquals(4 to 3, shown(early(listed, "NMQE"), null))
     @Test fun widescreenTurnedOffSinceTheSave() {

@@ -22,9 +22,30 @@ class AutoWideTest {
                       room: Boolean = false, devEnv: Boolean = false, gameCode: String? = "NSME", fps: String = "off", hardcore: Boolean = false): ExtrasOn {
         val v = VideoSettings(mapOf(VideoKey.Widescreen to row, VideoKey.Fps to fps))
         val x = if (row == "off" && fps == "off") ExtrasOn.NONE
-            else ExtrasOn.withOwnMode(ExtrasOn.of(GameExtras.from(lists(withCode), "635A2BFF-8B022326-45"), v, false), gameCode, v, false)
+            else ExtrasOn.withOwnMode(ExtrasOn.of(GameExtras.from(lists(withCode), "635A2BFF-8B022326-45"), v, false), gameCode, v, false, md5)
         val d = AutoWide.decide(md5, v[VideoKey.Widescreen], x, user, x.wideCodes, room, devEnv, hardcore)
         return ExtrasOn.withUserCode(AutoWide.shaped(x, d), user)
+    }
+
+    @Test fun goldenEyeGetsOursInsteadOfTheWatchsOption() {
+        assertEquals(5, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
+        for ((n, id) in AutoWide.OVER_OWN.withIndex()) {
+            assertTrue(AutoWide.QUALIFIED.getValue(id).startsWith("GoldenEye 007")); val code = "NGE" + "JEPJE"[n]
+            for (hardcore in listOf(false, true)) {
+                val e = start(id.uppercase(), GameExtras.ALL, withCode = true, gameCode = code, hardcore = hardcore)
+                assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape); assertTrue(AutoWide.cameraWords(e).isEmpty())
+                assertFalse(OwnWideNote.due(e, VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL)), emptyList(), room = false, hidden = false))
+            }
+            // Off, in a room or with GLideN64: 4:3, as any game on the list; a code left on in Cheats is the code's alone
+            for (e in listOf(start(id, "off", withCode = false, gameCode = code), start(id, GameExtras.ALL, withCode = false, room = true, gameCode = code))) {
+                assertFalse(e.autoWide); assertFalse(e.ownMode); assertNull(e.shape)
+            }
+            val user = start(id, GameExtras.ALL, withCode = true, user = listOf(wideCode), gameCode = code)
+            assertFalse(user.autoWide); assertFalse(user.ownMode); assertEquals(16 to 9, user.shape)
+        }
+        // A hack of it isn't on the list: the watch's option, as before. So are the other games with one of their own.
+        assertTrue(start(other, GameExtras.ALL, withCode = false, gameCode = "NGEE").ownMode)
+        for ((id, name) in AutoWide.QUALIFIED) if (!AutoWide.overOwn(id)) assertTrue(name, start(id, GameExtras.ALL, withCode = false, gameCode = "NB7E").ownMode)
     }
 
     // Launch

@@ -9,7 +9,7 @@ package com.joeysretro.joey64.video
  * turned on by hand), and a game not on [QUALIFIED] gets nothing from it.
  *
  * On only when all hold: a game on the working list ([QUALIFIED], by ROM MD5: checked on a device, 4:3 unchanged and the 2D in
- * proportion), the Widescreen row not Off, no 16:9 mode of the game's own, none of the user's cheats is one of the
+ * proportion), the Widescreen row not Off, no 16:9 mode of the game's own (but for [OVER_OWN]), none of the user's cheats is one of the
  * game's widescreen codes, not in a netplay room, parallel-RDP the renderer (GLideN64 runs the HLE RSP, which widens
  * nothing: a 4:3 picture would be stretched), and no N64_WIDE from --es env.
  */
@@ -67,6 +67,15 @@ object AutoWide {
         "ea0e3e6aefa58738a12906298373218b" to "GoldenEye 007 (USA, Europe) (Switch Online)",
     )
     const val PART_ENV = "N64_WIDE_PART"
+
+    /**
+     * Games with a 16:9 option of their own ([OwnWidescreen]) that automatic widescreen is used for all the same, by ROM
+     * MD5 (2026-12-26). GoldenEye: Widescreen alone is enough, nothing to turn on on the watch. With the watch's option on
+     * the core sees the game's camera is a widescreen one and stands down, so nothing is widened twice. Where automatic
+     * widescreen can't run (a netplay room, GLideN64) they are 4:3, as every game on the list.
+     */
+    val OVER_OWN = PART_GAMES.keys
+    fun overOwn(md5: String?): Boolean = md5 != null && md5.lowercase() in OVER_OWN
 
     /** Games that are still writing a picture's lists when it starts, by ROM MD5 (the core's N64_WIDE_LOAD). */
     val LOAD_GAMES = mapOf(

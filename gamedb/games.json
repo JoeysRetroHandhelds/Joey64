@@ -256,7 +256,7 @@
     {
       "id": "NGE", "title": "GoldenEye 007",
       "settings": [
-        {"what": "Widescreen's \"When a game has one\" gives the 16:9 picture (no code): the game has a 16:9 mode of its own, drawn squeezed for a widescreen TV; the player sets it in the game (Ratio 16:9 on the watch)", "where": "GameExtras.kt OwnWidescreen + ExtrasOn.withOwnMode (2026-11-10)", "why": "a 16:9 mode made for a stretched TV only needs the picture stretched; not in Hardcore"}
+        {"what": "Widescreen is automatic widescreen (the core's N64_WIDE, with N64_WIDE_PART for the texts of a split screen), not the 16:9 option on the watch: nothing to turn on in the game. With that option on, the core sees the game's camera is a widescreen one and widens nothing, so the picture is the game's own. A hack of it (another MD5) still gets the 16:9 picture for the option", "where": "AutoWide.OVER_OWN, PART_GAMES (2026-12-26)", "why": "the setting alone is enough; the option left the texts, the watch and the menus stretched"}
       ],
       "notes": ["VI filters off: +9% on the Flip", "Original frame rate since 2026-11-14: it was on smoother timing (CountPerOp=1) on Adreno 730+ 2026-11-06 to 11-14, which let it draw up to 60 frames a second", "Duo 2x upscaled: 59.9 fps on faux123 Turnip vs 50.7 on the bundled Gen8"]
     },

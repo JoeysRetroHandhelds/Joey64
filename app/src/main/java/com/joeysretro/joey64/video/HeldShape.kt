@@ -30,7 +30,8 @@ object HeldShape {
     fun extras(v: VideoSettings, game: Game, mark: Int?, cheats: List<String>, wideShapes: Map<String, Pair<Int, Int>>,
                room: Boolean, devEnvWide: Boolean, parallel: Boolean): ExtrasOn {
         val base = ExtrasOn.NONE.copy(wideCodes = wideShapes.keys.toList(), wideShapes = wideShapes)
-        val on = ExtrasOn.withOwnMode(base, game.gameCode, v, false)
+        // (A mark is only on a widened game's picture, so without the MD5 it says the own mode wasn't used.)
+        val on = if (game.md5 == null && mark != null) base else ExtrasOn.withOwnMode(base, game.gameCode, v, false, game.md5)
         // Only a game on the list has a marked picture, so the mark says so when nothing else does.
         val md5 = game.md5 ?: if (mark != null) AutoWide.QUALIFIED.keys.first() else null
         val d = AutoWide.decide(md5, v[VideoKey.Widescreen], on, cheats, on.wideCodes, room, devEnvWide, false, parallel)

@@ -1638,9 +1638,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * On [gameIo]: [rom]'s widescreen and 60 fps versions from its kept cheat lists (the scan downloads them; nothing is
      * fetched here), and the ones Video's rows pick. None while Hardcore is on.
      */
-    private fun gameExtras(rom: String, cheats: List<String>): com.joeysretro.joey64.video.ExtrasOn =
+    private fun gameExtras(rom: String, cheats: List<String>, md5: String?): com.joeysretro.joey64.video.ExtrasOn =
         com.joeysretro.joey64.video.ExtrasOn.withOwnMode(gameExtrasFromLists(rom, cheats), romGameCode(rom), videoAtStart,
-            com.joeysretro.joey64.achievements.RaHardcore.on())
+            com.joeysretro.joey64.achievements.RaHardcore.on(), md5)
 
     private fun gameExtrasFromLists(rom: String, cheats: List<String>): com.joeysretro.joey64.video.ExtrasOn {
         val keys = headerKeys(rom)
@@ -3079,7 +3079,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The cheats left on, here too: a picked data folder's file is a provider query and read (code audit 3, M19).
         val cheats = if (saveName.isEmpty()) emptyList() else try { com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines() }
             catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); emptyList() }
-        val extras0 = gameExtras(if (disk) ddCart ?: "" else rom, cheats)
+        val extras0 = gameExtras(if (disk) ddCart ?: "" else rom, cheats, if (disk) null else md5)
         // Automatic widescreen: never on top of a widescreen code, the game's own 16:9 mode or a code in Cheats.
         val wide = com.joeysretro.joey64.video.AutoWide.decide(if (disk) null else md5,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen], extras0, cheats, extras0.wideCodes, roomPlay,
