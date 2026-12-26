@@ -3288,7 +3288,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return false
         }
         if (warmSecondKickAt == 0L) {
-            if (main != null && File("/proc/${main.pid}").exists()) {
+            if (main != null && OwnProcess.alive(main.pid)) {
                 if (waited >= WARM2_MAIN_MS) return giveUp("the main warm-up still there")
             } else {
                 warmSecondKickAt = now

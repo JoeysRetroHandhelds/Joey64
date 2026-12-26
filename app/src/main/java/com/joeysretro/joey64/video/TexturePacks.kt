@@ -575,7 +575,7 @@ class TexPackStore(private val context: Context,
      * other way (Joey64 closed, the device off) goes on from its last save point ([TexRepack]), so its copy stays.
      */
     fun endStoppedRepack(p: TexPack) {
-        val now = TexRepack.after(repackMarker(p), TexRepack::converterRuns, { TexRepack.converterCrashed(context, it) }) { repackSaved(p) } ?: return
+        val now = TexRepack.after(repackMarker(p), { TexRepack.converterRuns(context, it) }, { TexRepack.converterCrashed(context, it) }) { repackSaved(p) } ?: return
         if (TexRepack.settled(now) || repackSaved(p) == 0L) dropRepackParts(p)
         JLog.i(TAG, "texture packs: the LZ4 pass of ${p.shown} was stopped before its end: $now")
         markRepacked(p, now)

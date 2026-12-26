@@ -80,9 +80,8 @@ object TexRepack {
 
     private fun number(marker: String) = marker.split(' ').getOrNull(1)?.toIntOrNull() ?: 1
 
-    /** [pid] is a converter process now (an app sees its own processes in /proc; a number used again by another isn't one). */
-    fun converterRuns(pid: Int): Boolean =
-        try { File("/proc/$pid/cmdline").readText().trimEnd('\u0000').endsWith(PROCESS) } catch (e: Exception) { false }
+    /** [pid] is a converter process now (a number used again by another isn't one). */
+    fun converterRuns(context: Context, pid: Int): Boolean = com.joeysretro.joey64.OwnProcess.named(context, pid, PROCESS)
 
     /** Android's record says the converter process [pid] ended in a crash (Android 11+; false when it can't say). */
     fun converterCrashed(context: Context, pid: Int): Boolean {

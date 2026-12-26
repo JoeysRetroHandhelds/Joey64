@@ -595,7 +595,7 @@ class TexConvertService : Service() {
         val f = store.playingFile
         val lines = try { if (f.isFile) f.readLines() else return null } catch (e: Exception) { return null }
         val pid = lines.firstOrNull()?.trim()?.toIntOrNull() ?: return null
-        if (!File("/proc/$pid").exists()) { f.delete(); return null }
+        if (!com.joeysretro.joey64.OwnProcess.alive(pid)) { f.delete(); return null }
         return lines.getOrNull(1)?.takeIf { it.isNotBlank() } ?: getString(R.string.texpack_playing_a_game)
     }
 

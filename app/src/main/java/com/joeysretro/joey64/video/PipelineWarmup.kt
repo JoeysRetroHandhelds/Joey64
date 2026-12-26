@@ -363,7 +363,7 @@ object PipelineWarmup {
     fun running(ctx: Context, now: Long = System.currentTimeMillis(), second: Boolean = false): Running? {
         val line = try { progressFile(ctx, second).readText().trim() } catch (_: Exception) { return null }
         val r = parseProgress(line, now) ?: return null
-        return r.takeIf { File("/proc/${it.pid}").exists() }?.copy(second = second)
+        return r.takeIf { com.joeysretro.joey64.OwnProcess.alive(it.pid) }?.copy(second = second)
     }
 
     fun parseProgress(line: String, now: Long): Running? {
@@ -413,7 +413,7 @@ object PipelineWarmup {
             var stoppedAt = -1L
             while (true) {
                 val ms = android.os.SystemClock.elapsedRealtime() - t0
-                when (checkpointStep(ms, File("/proc/${r.pid}").exists(), stoppedAt)) {
+                when (checkpointStep(ms, com.joeysretro.joey64.OwnProcess.alive(r.pid), stoppedAt)) {
                     CheckpointStep.WAIT -> {}
                     CheckpointStep.ENDED -> { JLog.i(TAG, "pipeline $what: ended ${if (stoppedAt < 0) "at its checkpoint" else "after the stop"} $ms ms after the ask"); return@Thread }
                     CheckpointStep.STOP -> { JLog.w(TAG, "pipeline $what: no checkpoint in $CHECKPOINT_GRACE_MS ms, stopped"); stop(app, r.second); stoppedAt = ms }
