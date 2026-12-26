@@ -672,10 +672,13 @@ object GpuRules {
         // And on the Adreno 6xx (2026-12-25), where blocks are compiled at once for 500 ms after a full invalidation (a state
         // load, N64_DRC_SETTLE_MS) so that second doesn't run in the interpreter. Tony Hawk 2, limit on, audio underruns while
         // it has sound, off -> on (medians): 650 2x 34 -> 2, 610 1x 142 -> 26; 613 1x 95 -> 68 over the whole play. Conker and
-        // The New Tetris level, speed the same. The Adreno 830 at 4x was level, and the 7xx were not measured, so off there.
-        if (adreno && f.model in 600..699) {
-            add(Setting("N64_DRC_THREAD", "1", false, "Adreno 6xx: recompiler compile thread"))
-            add(Setting("N64_DRC_SETTLE_MS", "500", false, "Adreno 6xx: blocks compiled at once after a state load"))
+        // The New Tetris level, speed the same. The Adreno 830 at 4x was level, so off there.
+        // The 7xx too (2026-12-26, same game, after the first 5 s): 710 2x 122 -> 53 (49 -> 6 with N64_PIN_BOOST in both),
+        // 735 2x 9 -> 0, 740 4x 10 -> 1; 722 4x at the scene change 35 s in 7-108 -> 0 (the rest there is GPU time). Conker
+        // level on all four. The 720-732 and 750 follow the measured ones, not measured themselves.
+        if (adreno && f.model in 600..799) {
+            add(Setting("N64_DRC_THREAD", "1", false, "Adreno 6xx-7xx: recompiler compile thread"))
+            add(Setting("N64_DRC_SETTLE_MS", "500", false, "Adreno 6xx-7xx: blocks compiled at once after a state load"))
         }
         // The recompiler's jump cache (core, on unless 0; work order item 13) stays on for Adreno only: Duo +1.6%
         // uncapped, 82/82 (duo-jc1, duo-jc-compat); Odin 3 flat (odin3-jc). The Flip lost Conker -5.8% and GoldenEye
