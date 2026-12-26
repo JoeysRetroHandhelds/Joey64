@@ -39,6 +39,7 @@ class ProblemReportsTest {
         val v = tmp.newFolder("video")
         for (f in listOf("slang/Some One/Other Title/retro glow.slangp", "slang/Some One/shader.slangp", "slang/RetroArch pack 1/crt-geom.slangp", "overlays/Bezels of mine/frame.cfg")) File(v, f).apply { parentFile!!.mkdirs(); writeText("x") }
         assertEquals("shader: slang:own takes the source size", ProblemReports.ownValues("shader: slang:Lee/a b.slangp takes the source size"))
+        assertEquals("shader: slang:own takes the source size", ProblemReports.ownValues("shader: slang:retro.cfg/Lee/a.slangp takes the source size"))
         assertEquals("shader: $pack on", ProblemReports.ownValues("shader: $pack on"))
         assertEquals("next shader hotkey: preset:own", ProblemReports.ownValues("next shader hotkey: preset:Lee's for this play"))
         assertEquals("I x: RetroArch overlay own: own, game at the middle", ProblemReports.ownValues("I x: RetroArch overlay Lee: Lee.png, game at the middle"))
