@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: claude/interp-core-rel-1225c
-commit: 2d386e668f152000b91d1bc082144c6ca086ed86 2026-12-25 23:01:39 -0600 Interpolation: with a texture pack, repeated pictures count as repeats
+commit: f819cf6cf7b7b43ed9ef8b12bf4b48ae117616be 2026-12-25 23:40:17 -0600 Interpolation: each generated picture is drawn with the scissor its real task began with
 uncommitted: none
-built: 2026-12-25 23:02
-md5: 8fce1889239f47dffed1599ebbb2c20f
+built: 2026-12-25 23:41
+md5: be92e33e8f92837141d217510fb1c696
