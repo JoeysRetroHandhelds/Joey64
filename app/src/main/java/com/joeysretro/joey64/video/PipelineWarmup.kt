@@ -150,10 +150,10 @@ object PipelineWarmup {
     const val AUTO_RAN = 4
     /**
      * [key]'s [AUTO_RAN] field. A driver that was only Auto's first pick ([first], the device pref driver_first) reads as
-     * [NOT_RUN]: the run takes the chain's first either way, and after an update that brings a new first pick the first
-     * game start changes both prefs, which would warm the same driver again.
+     * [NOT_RUN], as does one Auto no longer uses ([GpuRules.autoRan]): the run takes the chain's first
+     * either way, and after an update that brings a new first pick the first game start changes both prefs, which would warm the same driver again.
      */
-    fun ranField(driver: String?, first: String?): String = driver?.takeIf { it != first } ?: NOT_RUN
+    fun ranField(driver: String?, first: String?): String = driver?.takeIf { it != first && GpuRules.Driver.byId(it)?.auto != false } ?: NOT_RUN
     const val NOT_RUN = "-"
     const val TESTED = "tested"
     const val FIRST = "first:"
@@ -256,8 +256,8 @@ object PipelineWarmup {
     /**
      * The driver the warm-up builds for, as the game screen will pick it. [pickId]: Settings' pick ("bundled" already
      * made Auto's Turnip, else Gen8), null on Auto. A pick noted failed on this install ([failed]) or that this CPU or
-     * Android can't run is replaced as MainActivity does: the driver Auto last ran here ([autoRan]) unless it is the
-     * pick, else Auto's. Auto: our pick on the GPUs we test, elsewhere the one Auto last ran (in the chain) when the
+     * Android can't run is replaced as MainActivity does ([GpuRules.insteadOf]: the driver Auto last ran here, [autoRan],
+     * else Auto's). Auto: our pick on the GPUs we test, elsewhere the one Auto last ran (in the chain) when the
      * trial or the speed check moved there, else the chain's first: after an update that brings a new first pick, the
      * game drops a driver that was only the first pick then ([firstThen], [GpuRules.carryOver]).
      */
@@ -266,7 +266,7 @@ object PipelineWarmup {
         val pick = pickId?.let { GpuRules.Driver.byId(it) }
         val pickFailed = pickId != null && (failed[pickId] != null || pick?.let { !GpuRules.runsOnCpu(it, cpuLse) || !GpuRules.runsOnOs(it, sdk) } == true)
         if (pick != null && !pickFailed) return pick
-        if (pickFailed) return GpuRules.Driver.byId(autoRan)?.takeIf { it.id != pickId } ?: auto
+        if (pickFailed) return GpuRules.insteadOf(pickId, autoRan, auto, chain)
         return (if (tested) null else GpuRules.carryOver(GpuRules.Driver.byId(autoRan), firstThen, family)?.takeIf { it in chain }) ?: chain.firstOrNull() ?: GpuRules.Driver.SYSTEM
     }
 

@@ -815,7 +815,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.OS)).commit()
         val pickFailed = if (pickChecked) GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] else null
         val autoInstead = if (pickFailed == null) null else
-            GpuRules.Driver.byId(devicePrefs.getString("driver", null))?.takeIf { it.id != videoDriver } ?: auto.value
+            GpuRules.insteadOf(videoDriver, devicePrefs.getString("driver", null), auto.value, chain.value)
         // The start-up trial (GpuTrial) runs only on Auto's own choice: nothing in Settings, no dev driver or switch.
         val autoOnly = dev == null && devString("driver") == null && videoDriver == null && devString("renderer") == null &&
             video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "parallel"

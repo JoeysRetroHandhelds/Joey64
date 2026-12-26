@@ -367,11 +367,62 @@ class GpuRulesTest {
     }
 
     @Test fun speedSkipsMalisx2OnWeakMali() {
-        val chain = listOf(GpuRules.Driver.SYSTEM, GpuRules.Driver.MALISX2, GpuRules.Driver.PANVK)
+        val chain = listOf(GpuRules.Driver.SYSTEM, GpuRules.Driver.MALISX2)
         assertEquals(setOf(1), GpuRules.speedSkip(GpuRules.family(arm, "Mali-G57 MC2", null), chain))
         assertEquals(setOf(1), GpuRules.speedSkip(GpuRules.family(arm, "Mali-G52 MC2", null), chain))
         assertEquals(emptySet<Int>(), GpuRules.speedSkip(GpuRules.family(arm, "Mali-G615 MC6", null), chain))
         assertEquals(emptySet<Int>(), GpuRules.speedSkip(GpuRules.family(adreno, "Adreno (TM) 650", null), chain))
+    }
+
+    /** PanVK is a pick in Settings only: Auto has it on no Mali, at no resolution, on no Android. */
+    @Test fun autoNeverTriesPanvk() {
+        val names = listOf("Mali-G52 MC2", "Mali-G57 MC2", "Mali-G68 MC4", "Mali-G76", "Mali-G610 MC4", "Mali-G615 MC2", "Mali-G615 MC6",
+            "Mali-G710", "Mali-G720-Immortalis MC12", "Mali-T860", "Mali")
+        for (n in names) for (sdk in 29..37) for (x in 1..8) {
+            val f = GpuRules.family(arm, n, null)
+            val c = GpuRules.chain(f, sdk, x)
+            assertEquals("$n sdk $sdk ${x}x", setOf(GpuRules.Driver.SYSTEM, GpuRules.Driver.MALISX2), c.value.toSet())
+            assertEquals("$n sdk $sdk ${x}x", GpuRules.autoDriver(f, x).value, c.value.first())
+            assertFalse(c.rule, "PanVK" in c.rule)
+        }
+        for (d in GpuRules.Driver.entries) assertEquals(d.id, d != GpuRules.Driver.PANVK, d.auto)
+        // the players' reports' list can't bring it back
+        assertEquals(null, GpuOrder.pick(listOf("panvk"), GpuRules.chain(GpuRules.family(arm, "Mali-G68 MC4", null), 36).value, 0))
+    }
+
+    /** An install where Auto had settled on PanVK, or was trying it, starts over on Auto's driver after the update. */
+    @Test fun panvkRememberedByAutoIsDropped() {
+        for ((n, x, want) in listOf(Triple("Mali-G68 MC4", 1, GpuRules.Driver.SYSTEM), Triple("Mali-G615 MC2", 1, GpuRules.Driver.MALISX2),
+                Triple("Mali-G615 MC2", 2, GpuRules.Driver.SYSTEM))) for (half in listOf(false, true)) for (first in listOf(null, "system", "malisx2")) {
+            val f = GpuRules.family(arm, n, null); val key = GpuRules.trialKey(n, f, x); val st = MapStore()
+            // before the update: both others failed, PanVK the third level: good, or its start still under way
+            fun old() = GpuTrial(st, "1", key, 3, "aa")
+            repeat(2) { old().apply { decide(); begin(); assertTrue(fail(GpuTrial.NO_SWAPCHAIN, anyGame = true)) } }
+            old().apply { assertEquals(2, decide().level); begin(); if (!half) drew() }
+            // the game screen's start after it
+            val chain = GpuRules.chain(f, 36, x).value
+            val t = GpuTrial(st, "2", key, chain.size, "aa")
+            assertEquals(null, GpuRules.carryOver(GpuRules.Driver.PANVK, first, f))
+            GpuRules.carryOver(GpuRules.autoRan("panvk"), first, f)?.let { t.carry(chain.indexOf(it)) }
+            val p = t.decide()
+            assertEquals("$n ${x}x half $half", 0, p.level); assertFalse(p.good); assertEquals(emptyList<Pair<Int, String>>(), p.history)
+            assertEquals("$n ${x}x half $half", want, chain[p.level])
+        }
+        // a driver Auto still uses is carried over as before
+        assertEquals(GpuRules.Driver.MALISX2, GpuRules.carryOver(GpuRules.autoRan("malisx2"), "system", GpuRules.family(arm, "Mali-G68 MC4", null)))
+    }
+
+    /** A failed pick is replaced by Auto's driver: never PanVK, never the pick itself. */
+    @Test fun insteadOfAFailedPick() {
+        val g68 = GpuRules.family(arm, "Mali-G68 MC4", null); val g615 = GpuRules.family(arm, "Mali-G615 MC2", null)
+        fun instead(pick: String, ran: String?, f: GpuRules.Family) = GpuRules.insteadOf(pick, ran, GpuRules.autoDriver(f).value, GpuRules.chain(f, 36).value)
+        assertEquals(GpuRules.Driver.SYSTEM, instead("malisx2", "panvk", g68))
+        assertEquals(GpuRules.Driver.SYSTEM, instead("panvk", "panvk", g68))
+        assertEquals(GpuRules.Driver.MALISX2, instead("panvk", "malisx2", g68))
+        assertEquals(GpuRules.Driver.MALISX2, instead("panvk", "panvk", g615))
+        assertEquals(GpuRules.Driver.SYSTEM, instead("malisx2", "panvk", g615))
+        assertEquals(GpuRules.Driver.SYSTEM, instead("malisx2", null, g615))
+        assertEquals(GpuRules.Driver.SYSTEM, instead("user:abc", "panvk", g68))
     }
 
     @Test fun testedGpus() {

@@ -81,7 +81,12 @@ object GpuRules {
                        * others have them only in the compiler's __aarch64_* helpers, which check the CPU (report 528,
                        * AIR X, Adreno 610: Apex picked in Settings, SIGILL at its `ldsetal`).
                        */
-                      val needsLse: Boolean = false) {
+                      val needsLse: Boolean = false,
+                      /**
+                       * Auto may use it; false: a pick in Settings only. PanVK since 2026-12-26: 13 reported starts, one picture (a G57 on
+                       * Android 12); on Android 15 and up 8 starts on the G57, G615 and G68, no picture.
+                       */
+                      val auto: Boolean = true) {
         // faux123, R2, Balemuni Apex, Mr Purple T30, Turnip Duo and K11MCH1 were taken out 2026-12-05 ():
         // in 1,828 Auto sessions from 427 installs Auto never ran any of them (only players' own picks, 67 plays),
         // and they were ~87 MB of the APK. A Settings pick of one of them now runs as Auto (MainActivity.setupGpu).
@@ -95,7 +100,7 @@ object GpuRules {
         // to 2026-12-15; saved picks, order.json and switches.json may still say so ([LEGACY]).
         JOEY64("joey64", "joey64/libvulkan_freedreno.so", "Joey64 Turnip"),
         MALISX2("malisx2", "malisx2/libvulkan_malisx2.so", "malisx2", mali = true),
-        PANVK("panvk", "panvk/libvulkan_panfrost.so", "PanVK", minSdk = 35, mali = true),
+        PANVK("panvk", "panvk/libvulkan_panfrost.so", "PanVK", minSdk = 35, mali = true, auto = false),
         SYSTEM("system", null, "The phone's own driver");
 
         companion object {
@@ -206,10 +211,10 @@ object GpuRules {
             f.vendor == Vendor.ADRENO && (f.model in 700..799 || f.model == 0) ->
                 listOf(Driver.TURNIP, Driver.JOEY64, Driver.SYSTEM)
             f.vendor == Vendor.ADRENO -> listOf(Driver.SYSTEM)
-            f.vendor == Vendor.MALI -> listOf(Driver.SYSTEM, Driver.MALISX2, Driver.PANVK)
+            f.vendor == Vendor.MALI -> listOf(Driver.SYSTEM, Driver.MALISX2)
             else -> emptyList()
         }
-        val list = (listOf(first.value) + rest).distinct().filter { sdk >= it.minSdk && !(it.pages4k && pageSize > 4096) && runsOnCpu(it, lse) }
+        val list = (listOf(first.value) + rest).distinct().filter { it.auto && sdk >= it.minSdk && !(it.pages4k && pageSize > 4096) && runsOnCpu(it, lse) }
         return Pick(list, first.rule + if (list.size > 1) ", then " + list.drop(1).joinToString(", ") { it.shown } else "")
     }
 
@@ -247,8 +252,18 @@ object GpuRules {
             f.vendor == Vendor.MALI && f.model == 615 -> Driver.SYSTEM
             else -> autoDriver(f).value
         }
-        return prev.takeIf { it != first }
+        return prev.takeIf { it != first && it.auto }
     }
+
+    /** The driver Auto last ran here ([id], the `device` pref "driver"); null for one Auto doesn't use any more ([Driver.auto]). */
+    fun autoRan(id: String?): Driver? = Driver.byId(id)?.takeIf { it.auto }
+
+    /**
+     * What runs in place of Settings' pick [pickId] once it has failed here: the driver Auto last ran ([ranId]), else
+     * Auto's for the GPU ([auto]), else the next in its [chain]; never the pick itself while there is another.
+     */
+    fun insteadOf(pickId: String?, ranId: String?, auto: Driver, chain: List<Driver>): Driver =
+        (listOfNotNull(autoRan(ranId), auto) + chain).firstOrNull { it.id != pickId } ?: auto
 
     /** Auto's driver for the system GPU's family; [upscale] is the parallel-RDP Resolution the game starts at. */
     fun autoDriver(f: Family, upscale: Int = 1): Pick<Driver> = when {
