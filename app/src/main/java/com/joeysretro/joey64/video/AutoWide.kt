@@ -286,7 +286,7 @@ object AutoWide {
         "e3609fd12369c464e832c6d2a4d20790" to bugsLife(0xCA0), // Italy
         "b8085c2edb1c6d23e52ed8c06d92b4f8" to armyMen(0, 0x1430, 0x1E14), // Army Men - Sarge's Heroes (USA)
         "53e2872612760133ab7b2cc2e22b847c" to armyMen(0x2D0, 0x5E60, 0x6844), // Europe
-        "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC) + perfectDarkRooms(0x2D4D68, 0xCF10, 0x37C9D4) + perfectDarkGlow(0x2D2200), // Perfect Dark (USA)
+        "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC) + perfectDarkRooms(0x2D4D68, 0x37C9D4) + perfectDarkGlow(0x2D2200), // Perfect Dark (USA)
         "b67748b64a2cc7efd2f3ad4504561e0e" to doom64(0, 0x68A0), // Doom 64 (USA)
         "1b1378bb9ee819f740550f566745af73" to doom64(0xB0, 0x6960), // USA Rev 1
         "c7f1a43764a26da2e43f2a36a5f76e4c" to duke64(), // Duke Nukem 64 (USA)
@@ -296,9 +296,9 @@ object AutoWide {
         "7f919d2e35cbe561e139ae8fe93aca86" to rogueSquadron(0x03A53C, 0x01DEB8, 0xC422A818.toInt()), // Europe
         "a9dd498e6a28f55311ce4ef057e164b8" to rogueSquadron1(0x033F3C, -0x7E0), // Europe Rev 1
         "8603b180e70b2a72ef77d46c2bec2234" to rogueSquadron1(0x033F4C, -0x7D0), // Shutsugeki! Rogue Chuutai (Japan)
-        "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC) + perfectDarkRooms(0x2D4D68, 0xD150, 0x37CC18) + perfectDarkGlow(0x2D2200), // USA Rev 1
-        "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C) + perfectDarkRooms(0x2D5288, 0xE400, 0x37DB98) + perfectDarkGlow(0x2D2720), // Europe
-        "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC) + perfectDarkRooms(0x2D5DE8, 0xDE80, 0x37D028) + perfectDarkGlow(0x2D3280), // Japan
+        "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC) + perfectDarkRooms(0x2D4D68, 0x37CC18) + perfectDarkGlow(0x2D2200), // USA Rev 1
+        "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C) + perfectDarkRooms(0x2D5288, 0x37DB98) + perfectDarkGlow(0x2D2720), // Europe
+        "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC) + perfectDarkRooms(0x2D5DE8, 0x37D028) + perfectDarkGlow(0x2D3280), // Japan
     )
 
     private fun banjo(left: Int) = listOf(Poke(left, 0x4234AC8F), Poke(left + 4, 0x4234AC8F))
@@ -362,18 +362,14 @@ object AutoWide {
 
     /** Rooms, doors and things past the 4:3 picture's sides, which the game leaves out: a point of a doorway is put on the picture as the wide view
      *  shows it, and the sides of the view and of a doorway's box lie a third further out. A room is then cut to a box in the wide picture's own
-     *  coordinates, and its scissor carries the core's mark for that. [view], [scissor]: the code's places; [big]: a constant's address. */
-    private fun perfectDarkRooms(view: Int, big: Int, scissor: Int) = listOf(
-        Poke(view + 0x10, 0x46002032, 0x3C013F80), // lui at,0x3f80: 1
-        Poke(view + 0x14, 0x3C013F80, 0x44813000), // mtc1 at,f6
-        Poke(view + 0x18, 0x45020005, 0x46002032), // c.eq.s f4,f0: a point at the eye
-        Poke(view + 0x1C, 0x44813000, 0x3C017F1B), // lui at,0x7f1b
-        Poke(view + 0x20, 0x3C017F1B, 0x45010002), // bc1t +2
-        Poke(view + 0x24, 0x10000004, 0xC4220000.toInt() or big), // lwc1 f2,big(at): then a big number
-        Poke(view + 0x28, 0xC4220000.toInt() or big, 0x46003083), // div.s f2,f6,f0: else 1 / its depth
-        Poke(view + 0x2C, 0x44813000, 0x3C013F40), // lui at,0x3f40: 0.75
-        Poke(view + 0x30, 0, 0x44818000), // mtc1 at,f16
-        Poke(view + 0x34, 0x46003083, 0x46101002), // mul.s f0,f2,f16
+     *  coordinates, and its scissor carries the core's mark for that. [view], [scissor]: the code's places. */
+    private fun perfectDarkRooms(view: Int, scissor: Int) = listOf(
+        Poke(view + 0x18, 0x45020005, 0x44813000), // mtc1 at,f6: 1
+        Poke(view + 0x1C, 0x44813000, 0x3C083F40), // lui t0,0x3f40: 0.75
+        Poke(view + 0x24, 0x10000004, 0x45010002), // bc1t +2: a point at the eye takes the game's big number
+        Poke(view + 0x2C, 0x44813000, 0x46003083), // div.s f2,f6,f0: any other 1 / its depth
+        Poke(view + 0x30, 0, 0x44880000), // mtc1 t0,f0
+        Poke(view + 0x34, 0x46003083, 0x46001002), // mul.s f0,f2,f0
         Poke(view + 0x68, 0x46029202, 0x46009202), // mul.s f8,f18,f0: x takes three quarters, y all of it
         Poke(view + 0xBFC, 0, 0x3C08BFAB), // lui t0,0xbfab: -1.336
         Poke(view + 0xC1C, 0, 0x44887000), // mtc1 t0,f14

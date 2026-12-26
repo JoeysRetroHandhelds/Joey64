@@ -53,7 +53,7 @@ class AutoWideTest {
         assertEquals(AutoWide.QUALIFIED.filterValues { it.startsWith("Perfect Dark") }.keys, pd); assertEquals(4, pd.size)
         for (id in pd) for (code in listOf("NPDE", "NPDP", "NPDJ")) {
             val e = start(id, GameExtras.ALL, withCode = true, gameCode = code)
-            assertTrue(e.autoWide); assertFalse(e.ownMode); assertTrue(e.casualOnly); assertEquals(16 to 9, e.shape); assertEquals(47 * 3, AutoWide.cameraWords(e).size)
+            assertTrue(e.autoWide); assertFalse(e.ownMode); assertTrue(e.casualOnly); assertEquals(16 to 9, e.shape); assertEquals(43 * 3, AutoWide.cameraWords(e).size)
             // Hardcore (its lamps and rooms are changed in the game's memory), Off, a room: 4:3, and no pop-up about the game's own option
             for (x in listOf(e, start(id, GameExtras.ALL, withCode = false, gameCode = code, hardcore = true), start(id, "off", withCode = false, gameCode = code),
                              start(id, GameExtras.ALL, withCode = false, gameCode = code, room = true))) {
