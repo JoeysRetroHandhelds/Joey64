@@ -110,7 +110,9 @@ data class InGamePopup(
         /** A controller seen before connected (newpad3 mockup 2026-11-17, screen 7): its player, or not playing. */
         PadConnected,
         /** Hey You, Pikachu! without the microphone permission (vrudl mockup 2026-12-01, card 4). */
-        MicOff }
+        MicOff,
+        /** Report a problem (mockup 2026-12-26, screen 5): sent, or waiting for a connection. */
+        Reported }
 }
 
 /**
@@ -203,6 +205,7 @@ fun InGamePopupCard(p: InGamePopup) {
         InGamePopup.Kind.Leaderboard -> R.drawable.ic_flag
         InGamePopup.Kind.LeaderboardResult -> R.drawable.ic_trophy
         InGamePopup.Kind.MicOff -> R.drawable.ic_mic_off
+        InGamePopup.Kind.Reported -> R.drawable.ic_send
     }
     JoeyToast(icon, p.label, p.name, p.line, iconTint = when (p.kind) {
         InGamePopup.Kind.Problem, InGamePopup.Kind.ChallengeFailed -> JoeyTheme.colors.error

@@ -1,0 +1,74 @@
+package com.joeysretro.joey64.reports
+
+import com.joeysretro.joey64.LogFiles
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.zip.GZIPInputStream
+
+class ProblemReportsTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val md5 = "9feee5da895fb2e115bb15d1c4a9f906"
+    private val device = ReportJson.Device("AYN", "Thor", "SM8650", "Adreno 750", "x", 34, board = "pineapple", hardware = "qcom")
+    private fun games(keep: List<String>, hide: List<String>) = ProblemReports.GameNames(keep, hide)
+
+    @Test fun `the facts are what the server takes, and no more`() {
+        val o = ProblemReports.facts(ProblemReports.What.Slow, "0.2.19", "main a457ebbb", device, md5.uppercase(), "NMQE", "Paper\nMario (USA)", "parallel", 1.5, "system",
+            JSONObject().put("video.resolution", "1.5"))!!
+        assertEquals(setOf("format", "id", "what", "app", "core", "device", "md5", "header", "title", "renderer", "scale", "driverId", "settings"), o.keys().asSequence().toSet())
+        assertEquals("slow", o.getString("what")); assertEquals(md5, o.getString("md5")); assertEquals("Paper Mario (USA)", o.getString("title"))
+        assertEquals(1.5, o.getDouble("scale"), 0.0); assertTrue(o.getString("id").matches(Regex("[0-9a-f]{32}")))
+        assertNull(ProblemReports.facts(ProblemReports.What.Slow, "1", null, device, null, null, null, null, 1, null, JSONObject()))
+    }
+
+    @Test fun `other games go from a line, this one stays`() {
+        val g = games(listOf("Mario Kart 64 (USA)"), listOf("Mario Kart 64 (USA) Hooting Time", "Paper Mario (USA)", "F-1"))
+        assertEquals("cover: <another game> and mario kart 64 (usa).srm", g.clean("cover: paper mario (USA) and mario kart 64 (usa).srm"))
+        assertEquals("run <another game>.z64 F-1", g.clean("run Mario Kart 64 (USA) Hooting Time.z64 F-1"))
+        assertEquals("xPaper Mario (USA)", g.clean("xPaper Mario (USA)"))
+        assertEquals("", g.clean(""))
+    }
+
+    private fun write(app: String, header: Int, from: Int, sys: String = "", sysFrom: Int = 0): String {
+        val a = File(tmp.root, "a.log").apply { writeText(app) }
+        val s = File(tmp.root, "s.log").apply { writeText(sys) }
+        val out = File(tmp.root, "log.gz")
+        ProblemReports.writeLog(LogFiles.Play(a, header.toLong(), from.toLong(), s, sysFrom.toLong()), out, listOf("joeyplayer"), games(listOf("This Game"), listOf("That Game")))
+        assertTrue(out.length() <= ProblemReports.MAX_LOG)
+        return GZIPInputStream(out.inputStream()).bufferedReader().readText()
+    }
+
+    @Test fun `the log is the header and this play, cleaned`() {
+        val head = "device: Thor\n"; val before = "played Secret Game before\n"
+        val t = write(head + before + "This Game started by joeyplayer from /storage/emulated/0/x/This Game.z64\nThat Game waits\n", head.length, head.length + before.length, "old\nnew\n", 4)
+        assertTrue(t, t.startsWith("device: Thor\nThis Game started by <player> from <path>"))
+        assertTrue(t.contains("<another game> waits")); assertTrue(t.contains("new"))
+        for (no in listOf("Secret", "That Game", "joeyplayer", "/storage", "old")) assertFalse(no, t.contains(no))
+    }
+
+    @Test fun `a log too big to send keeps its start and end`() {
+        val r = java.util.Random(1)
+        val sb = StringBuilder("first line\n")
+        while (sb.length < 24 shl 20) { for (i in 0 until 8) sb.append(java.lang.Long.toString(r.nextLong(), 36)); sb.append('\n') }
+        sb.append("last line\n")
+        val t = write(sb.toString(), 0, 0)
+        assertTrue(t.startsWith("first line")); assertTrue(t.contains("last line")); assertTrue(t.contains("left out here"))
+    }
+
+    @Test fun `the outbox keeps the newest five, a month at most`() {
+        val now = 100L * 86_400_000L
+        fun item(at: Long, name: String = "$at-id") = File(tmp.root, name).apply { mkdirs(); File(this, "item.json").writeText("{}") }
+        val old = item(now - 31L * 86_400_000L)
+        val kept = (1..6).map { item(now - it) }
+        val half = item(0, "${now - 7_200_000L}-id.part"); val making = item(0, "${now - 1000}-id.part")
+        ProblemReports.tidy(tmp.root, now)
+        assertFalse(old.exists()); assertFalse(half.exists()); assertTrue(making.exists())
+        assertEquals(listOf(true, true, true, true, true, false), kept.map { it.exists() })
+    }
+}

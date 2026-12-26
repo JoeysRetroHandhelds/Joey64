@@ -438,6 +438,18 @@ class LibraryDb private constructor(context: Context) :
     fun gameIdByMd5(md5: String): Long? =
         readableDatabase.rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
 
+    /** A game's title (its file's name, never the user's own) and header code. */
+    fun titleAndHeader(md5: String): Pair<String?, String?>? =
+        readableDatabase.rawQuery("SELECT title, header_id FROM games WHERE md5 = ?", arrayOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getString(0) to c.getString(1) else null }
+
+    /** Every name in the library, for leaving out of what is sent: of [md5]'s game its own name only, of the others the title and file name too. */
+    fun namesToHide(md5: String): List<String> = buildList {
+        readableDatabase.rawQuery("SELECT own_name FROM games WHERE own_name IS NOT NULL", null).use { c -> while (c.moveToNext()) add(c.getString(0)) }
+        readableDatabase.rawQuery("SELECT title FROM games WHERE md5 != ? AND title IS NOT NULL", arrayOf(md5.lowercase())).use { c -> while (c.moveToNext()) add(c.getString(0)) }
+        readableDatabase.rawQuery("SELECT f.name FROM files f JOIN games g ON g.id = f.game_id WHERE g.md5 != ?", arrayOf(md5.lowercase()))
+            .use { c -> while (c.moveToNext()) c.getString(0)?.let { add(it.substringBeforeLast('.')) } }
+    }
+
     /** Adds a finished play session and keeps the game's total and last-played in step. */
     fun recordPlay(gameId: Long, startedAt: Long, seconds: Long) {
         if (seconds <= 0) return

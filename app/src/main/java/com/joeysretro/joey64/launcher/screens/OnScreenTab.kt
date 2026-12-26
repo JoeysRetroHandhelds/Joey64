@@ -228,7 +228,7 @@ private fun covers(words: Words, row: String): Pair<List<Pair<String, String>>, 
         w(R.string.onscreen_cover_held, R.string.onscreen_cover_held_eg), w(R.string.onscreen_cover_netplay, R.string.onscreen_cover_netplay_eg),
         w(R.string.onscreen_cover_hardcore, R.string.onscreen_cover_hardcore_eg), w(R.string.onscreen_cover_achievements, R.string.onscreen_cover_achievements_eg),
         w(R.string.onscreen_cover_driver_pack, R.string.onscreen_cover_driver_pack_eg), w(R.string.onscreen_cover_microphone, R.string.onscreen_cover_microphone_eg),
-        w(R.string.video_row_interp, R.string.onscreen_cover_interp_eg)) to null
+        w(R.string.video_row_interp, R.string.onscreen_cover_interp_eg), w(R.string.pause_report, R.string.problem_pop_sent)) to null
     else -> emptyList<Pair<String, String>>() to null
     }
 }

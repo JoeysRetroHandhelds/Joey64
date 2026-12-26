@@ -94,6 +94,8 @@ sealed interface PauseScreen {
                        val fresh: Boolean = false) : PauseScreen
     /** RetroAchievements' sign-in, from a tap on the Sign-in expired pop-up; closes back to the game. */
     data object SignIn : PauseScreen
+    /** Report a problem (report-problem mockup 2026-12-26), with the game's [picture] once it has been read. B on its list goes back to the menu. */
+    data class Report(val picture: ImageBitmap? = null) : PauseScreen
     /**
      * Controller disconnected (problem screens 2026-11-08, screen 4): [name]'s controller, [player]'s (0-3), went
      * and the game is paused until it comes back. [builtIn]: this device has built-in controls to play on instead.
@@ -221,7 +223,7 @@ internal fun boldParts(s: String, style: SpanStyle): AnnotatedString = buildAnno
 /** What the Controller disconnected popup's rows do. */
 enum class DisconnectChoice { BuiltIn, Touch, WithoutThem, Quit }
 
-enum class MenuRow { Resume, Save, Load, GameSettings, Paks, Cheats, Hardcore, Achievements }
+enum class MenuRow { Resume, Save, Load, GameSettings, Paks, Cheats, Report, Hardcore, Achievements }
 
 /** One cell of the slot picker. [savedAt] null: nothing in the slot. [picture]: the PNG beside the state, if any. */
 data class SlotView(val slot: Int, val name: String, val savedAt: Long?, val picture: ImageBitmap?,
@@ -263,6 +265,10 @@ interface PauseActions {
     fun openCheats()
     /** Back from Cheats to the menu; the cheats on now are what the game runs. */
     fun closeCheats()
+    /** Report a problem: whether this game can have the row, the row, Send, and back to the menu. */
+    val canReport: Boolean get() = false
+    fun openReport() {}
+    fun sendReport(what: com.joeysretro.joey64.reports.ProblemReports.What, picture: Boolean) {}
     fun openAchievements()
     fun closeAchievements()
     /** The sign-in popup closed (signed in, or B): back to the game. */
@@ -342,6 +348,10 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
     if (screen is PauseScreen.Cheats) {
         com.joeysretro.joey64.launcher.screens.InGameCheats(screen.game,
             com.joeysretro.joey64.launcher.screens.GameSharkRow(screen.gameSharkKeys) { actions.pressGameShark() }) { actions.closeCheats() }
+        return
+    }
+    if (screen is PauseScreen.Report) {
+        ReportProblemPopup(com.joeysretro.joey64.launcher.components.gameName(title), screen.picture, onSend = { what, picture -> actions.sendReport(what, picture) }) { actions.backToMenu(MenuRow.Report) }
         return
     }
     if (screen is PauseScreen.SignIn) {
@@ -487,6 +497,8 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 else if (hardcore == true) com.joeysretro.joey64.launcher.components.JoeyRow(cheats, Modifier.initialFocus(screen.from == MenuRow.Cheats),
                     value = "›", enabled = false, lock = true) {}
                 else JoeyOption(cheats, Modifier.initialFocus(screen.from == MenuRow.Cheats), value = "›") { actions.openCheats() }
+                if (androidx.compose.runtime.remember(screen) { actions.canReport })
+                    JoeyOption(stringResource(R.string.pause_report), Modifier.initialFocus(screen.from == MenuRow.Report), value = "›") { actions.openReport() }
                 // NEW in part B (option A): this play's Hardcore, only when it can be picked and outside a netplay room.
                 if (hardcore != null) JoeyOption(stringResource(R.string.pause_hardcore), Modifier.initialFocus(screen.from == MenuRow.Hardcore),
                     value = stringResource(if (hardcore) R.string.common_on else R.string.common_off) + "  ›") { actions.hardcoreRow() }
@@ -530,7 +542,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.pause_restart_later),
                     detail = stringResource(R.string.pause_restart_later_line)) { actions.restartLater() }
             }
-            is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn,
+            is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn, is PauseScreen.Report,
             is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, PauseScreen.OwnWide, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
             is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Recover, is PauseScreen.Preparing, is PauseScreen.Loading -> {}
         }

@@ -159,9 +159,9 @@ class OnScreenTest {
     // Queue 5m: every pop-up kind is on a switch or on the Always shown list (PopSwitch.of has no else), as drawn.
     @Test fun everyPopupKindHasASwitch() {
         val always = PopSwitch.always.toSet()
-        assertEquals(14, always.size)
+        assertEquals(15, always.size)
         assertEquals(setOf(K.Problem, K.Paused, K.Held, K.NetWait, K.NetBlocked, K.Hardcore, K.HardcoreOff, K.Account,
-            K.AchievementsOff, K.NoAchievements, K.TexPackNote, K.GpuNote, K.InterpOff, K.MicOff), always)
+            K.AchievementsOff, K.NoAchievements, K.TexPackNote, K.GpuNote, K.InterpOff, K.MicOff, K.Reported), always)
         assertEquals(PopSwitch.Hotkeys, PopSwitch.of(K.DPadSwap))
         assertEquals(PopSwitch.Speed, PopSwitch.of(K.Rewind))
         assertEquals(PopSwitch.Gpu, PopSwitch.of(K.GpuBack))

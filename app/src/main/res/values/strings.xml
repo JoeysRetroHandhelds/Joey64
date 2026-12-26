@@ -3720,6 +3720,35 @@
     <string name="pause_cheats">Cheats</string>
     <string name="pause_hardcore">Hardcore</string>
     <string name="pause_achievements">Achievements</string>
+    <string name="pause_report">Report a problem</string>
+    <!-- Report a problem's list: the game's name goes in. -->
+    <string name="problem_which">What\'s wrong in %1$s?</string>
+    <string name="problem_picture">The picture</string>
+    <string name="problem_picture_line">Missing, flickering or wrong colours</string>
+    <string name="problem_picture_title">The picture is wrong</string>
+    <string name="problem_sound">The sound</string>
+    <string name="problem_sound_line">Missing, crackling or late</string>
+    <string name="problem_sound_title">The sound is wrong</string>
+    <string name="problem_slow">Slow or stuttering</string>
+    <string name="problem_frozen">Froze or crashed</string>
+    <string name="problem_controls">Controls</string>
+    <string name="problem_other">Something else</string>
+    <string name="problem_send_picture">Send the picture</string>
+    <string name="problem_send">Send</string>
+    <string name="problem_sent_this">This problem</string>
+    <string name="problem_sent_pick">• What you picked, and the picture unless you turn it off</string>
+    <string name="problem_sent_game">• The game\'s name and its file\'s fingerprint</string>
+    <string name="problem_sent_device">• This device, its GPU and driver, the settings that differ from the defaults</string>
+    <string name="problem_sent_log">• This play\'s log</string>
+    <string name="problem_sent_never">Never</string>
+    <string name="problem_sent_never_line">• Your name, your accounts, your saves or your other games</string>
+    <string name="problem_sent_kept">Kept for 90 days, then deleted.</string>
+    <string name="problem_pop_sent">Sent. Thank you!</string>
+    <string name="problem_pop_offline">No internet</string>
+    <string name="problem_pop_offline_line">Goes when you\'re back online</string>
+    <string name="problem_pop_later">Couldn\'t send it now</string>
+    <string name="problem_pop_later_line">Goes the next time you open Joey64</string>
+    <string name="problem_pop_refused">Couldn\'t send it</string>
     <string name="pause_reset">Reset</string>
     <string name="pause_hardcore_load_locked">Loading a state is off while Hardcore is on. Saving still works.</string>
     <!-- B's word on the in-game Achievements page. -->

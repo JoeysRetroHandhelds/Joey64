@@ -62,6 +62,17 @@ object LogFiles {
     lateinit var session: String
         private set
 
+    /** Where in this process's logs its header ends and the play on screen starts: other games may have been played before it. */
+    class Play(val app: File, val headerEnd: Long, val appFrom: Long, val system: File, val systemFrom: Long)
+    @Volatile var play: Play? = null
+        private set
+    private var headerEnd = 0L
+
+    private fun playFrom(ctx: Context): Play {
+        val app = File(dir(ctx), "$session-app.log"); val system = File(dir(ctx), "$session-system.log")
+        return Play(app, headerEnd, app.length(), system, system.length())
+    }
+
     fun dir(ctx: Context) = File(ctx.filesDir, "logs").apply { mkdirs() }
 
     /** How many sessions are kept (one app log each). */
@@ -72,7 +83,7 @@ object LogFiles {
      * call (the game started from the launcher) adds only its intent line to the session already open.
      */
     fun start(ctx: Context, intent: Intent?) {
-        if (started) { logIntent(intent); return }
+        if (started) { play = playFrom(ctx); logIntent(intent); return }
         started = true
         val dir = dir(ctx)
         session = "${stamp.format(Date())}-${Process.myPid()}"
@@ -90,8 +101,11 @@ object LogFiles {
         NativeBridge.openLog(File(dir, "$session-app.log").absolutePath)
         captureLogcat(File(dir, "$session-system.log"))
         catchUncaught(ctx.applicationContext)
-        header(ctx, intent)
+        header(ctx)
+        headerEnd = File(dir, "$session-app.log").length()
         previousExits(ctx, dir)
+        play = playFrom(ctx)
+        logIntent(intent)
     }
 
     /** Reserve one slot for this process. Only consult the report queue on actual rollover. */
@@ -144,7 +158,7 @@ object LogFiles {
         }
     }
 
-    private fun header(ctx: Context, intent: Intent?) {
+    private fun header(ctx: Context) {
         val pkg = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
         @Suppress("DEPRECATION") val code = if (Build.VERSION.SDK_INT >= 28) pkg.longVersionCode else pkg.versionCode.toLong()
         JLog.i(TAG, "log: session $session")
@@ -174,7 +188,6 @@ object LogFiles {
         @Suppress("DEPRECATION") val display = (ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
         JLog.i(TAG, "display: ${display.mode.physicalWidth}x${display.mode.physicalHeight} at ${display.mode.refreshRate} Hz, modes " +
             display.supportedModes.joinToString { "%.0f".format(it.refreshRate) })
-        logIntent(intent)
     }
 
     private fun logIntent(intent: Intent?) {

@@ -4131,13 +4131,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return result
     }
 
-    private fun startSession(rom: String, saveName: String) {
-        // The device's own speed and fan modes (performance mode and the like), for the log and the report.
-        val modes = com.joeysretro.joey64.reports.DeviceModes.read(this)
-        JLog.i(TAG, "device modes: " + com.joeysretro.joey64.reports.DeviceModes.line(modes))
-        if (!com.joeysretro.joey64.reports.ReportPrefs.recording(this)) return
-        if (listOf("env", "opts", "renderer", "driver").any { intent?.hasExtra(it) == true }) { JLog.i(TAG, "reports: a dev start, not recorded"); return }
-        val md5 = gameMd5 ?: return
+    /** The settings of this play that differ from the defaults, for a report. */
+    private fun changedSettings(saveName: String, modes: Map<String, Any>): org.json.JSONObject {
         // Settings that differ from the defaults: Video's for this game (all of them count for speed), Audio's.
         val v = com.joeysretro.joey64.video.VideoStore(this).forGame(saveName.ifEmpty { null })
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName.ifEmpty { null })
@@ -4150,8 +4145,58 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         extrasOn.fpsName?.let { settings.put("on.fps", it) }
         for ((k, v) in modes) settings.put("device.$k", v)
         interpRun?.report()?.forEach { (k, v) -> settings.put(k, v) }
-        val scale: Number = if (parallel) com.joeysretro.joey64.video.ResStep.of(playUpscale)?.number ?: 1
+        return settings
+    }
+
+    private fun playScale(): Number = if (parallel) com.joeysretro.joey64.video.ResStep.of(playUpscale)?.number ?: 1
             else statsRenderer.substringAfter("GLideN64 ").removeSuffix("x").trim().toIntOrNull() ?: 1
+
+    /** The paused game's picture for Report a problem, while its card is up. */
+    private var problemPicture: ByteArray? = null
+
+    /** Report a problem's Send: kept, sent in the background, and a pop-up in the game says how it went. */
+    private fun sendProblem(what: com.joeysretro.joey64.reports.ProblemReports.What, picture: ByteArray?) {
+        val saveName = states?.saveName ?: return
+        val md5 = gameMd5 ?: return
+        val app = applicationContext
+        val play = LogFiles.play
+        val settings = changedSettings(saveName, com.joeysretro.joey64.reports.DeviceModes.read(this))
+        val device = com.joeysretro.joey64.reports.ReportJson.Device(Build.MANUFACTURER, Build.MODEL, if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null,
+            gpuName.replace("(TM) ", ""), if (driverIdNow == "user") "User driver" else statsDriver, Build.VERSION.SDK_INT, board = Build.BOARD, hardware = Build.HARDWARE)
+        val renderer = if (parallel) "parallel" else "gliden64"
+        val scale = playScale()
+        val driverId = driverIdNow
+        Thread({
+            val outcome = try {
+                val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(app)
+                val known = db.titleAndHeader(md5)
+                val title = known?.first ?: saveName
+                val facts = com.joeysretro.joey64.reports.ProblemReports.facts(what, com.joeysretro.joey64.launcher.update.AppUpdates.installedVersion(app),
+                    com.joeysretro.joey64.reports.ReportSender.core(app), device, md5, known?.second, title, renderer, scale, driverId, settings)
+                facts?.let { com.joeysretro.joey64.reports.ProblemReports.queue(app, it, picture, play, listOf(title, saveName), db.namesToHide(md5)) }
+                    ?.let { com.joeysretro.joey64.reports.ProblemReports.send(app, it) }
+            } catch (e: Exception) { JLog.w(TAG, "problem: not sent ($e)"); null } ?: com.joeysretro.joey64.reports.ProblemReports.Outcome.Refused
+            runOnUiThread {
+                val (name, line) = when (outcome) {
+                    com.joeysretro.joey64.reports.ProblemReports.Outcome.Sent -> R.string.problem_pop_sent to null
+                    com.joeysretro.joey64.reports.ProblemReports.Outcome.Offline -> R.string.problem_pop_offline to R.string.problem_pop_offline_line
+                    com.joeysretro.joey64.reports.ProblemReports.Outcome.Later -> R.string.problem_pop_later to R.string.problem_pop_later_line
+                    com.joeysretro.joey64.reports.ProblemReports.Outcome.Refused -> R.string.problem_pop_refused to null
+                }
+                pop("problem", InGamePopup.Kind.Reported, getString(R.string.pause_report), getString(name), line?.let { getString(it) }.orEmpty())
+            }
+        }, "joey64-problem").start()
+    }
+
+    private fun startSession(rom: String, saveName: String) {
+        // The device's own speed and fan modes (performance mode and the like), for the log and the report.
+        val modes = com.joeysretro.joey64.reports.DeviceModes.read(this)
+        JLog.i(TAG, "device modes: " + com.joeysretro.joey64.reports.DeviceModes.line(modes))
+        if (!com.joeysretro.joey64.reports.ReportPrefs.recording(this)) return
+        if (listOf("env", "opts", "renderer", "driver").any { intent?.hasExtra(it) == true }) { JLog.i(TAG, "reports: a dev start, not recorded"); return }
+        val md5 = gameMd5 ?: return
+        val settings = changedSettings(saveName, modes)
+        val scale = playScale()
         val base = org.json.JSONObject().apply {
             put("md5", md5.lowercase())
             // The version this play ran on: the report says the sender's, so a play sent after an update counted as the
@@ -4545,6 +4590,27 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             gameSharkButton(true)
             fpsHandler.removeCallbacks(gameSharkUp)
             fpsHandler.postDelayed(gameSharkUp, GAMESHARK_PRESS_MS)
+        }
+        override val canReport: Boolean get() = states != null && com.joeysretro.joey64.reports.ReportJson.md5(gameMd5) != null
+        override fun openReport() {
+            problemPicture = null
+            overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Report()
+            // Read while the first list is up; the menu is a window of its own, so it isn't in it.
+            stateHandler.post {
+                val png = com.joeysretro.joey64.reports.ProblemPicture.take()
+                val shown = png?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
+                runOnUiThread {
+                    val o = overlay
+                    if (shown != null && o?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Report) {
+                        problemPicture = png; o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Report(shown)
+                    }
+                }
+            }
+        }
+        override fun sendReport(what: com.joeysretro.joey64.reports.ProblemReports.What, picture: Boolean) {
+            sendProblem(what, if (picture) problemPicture else null)
+            problemPicture = null
+            resume()
         }
         override fun openPaks() {
             val st = states ?: return
@@ -6770,6 +6836,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onStop()
         held?.hide()
         if (mine && started && speed != null) { speedMeter.cut(); speedFlush(false); speed?.ended() }
+        // Problems sent without a connection: the library sends them too, but someone who starts games from a frontend never sees it.
+        if (mine) { val app = applicationContext; Thread({ com.joeysretro.joey64.reports.ProblemReports.sendWaiting(app) }, "joey64-problems").start() }
         if (!mine || isFinishing || quitting || !started) return
         session?.let { s -> s.background(System.currentTimeMillis()); s.action("background"); s.writeOpen() }
         val st = states ?: return

@@ -976,6 +976,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val playedMd5 = plays.getString("md5", null)
         viewModelScope.launch(Dispatchers.IO) { com.joeysretro.joey64.launcher.storage.SaveFormats.run { look(app); carryOn(app) } }
         viewModelScope.launch(Dispatchers.IO) {
+            // Problems sent from the pause menu without a connection.
+            com.joeysretro.joey64.reports.ProblemReports.sendWaiting(app)
             com.joeysretro.joey64.staterequest.StateUpload.maybeSend(app)
             // The wanted list kept (looked at again every 15 minutes, DataFeed) before any play, so a wanted game's first start already gets the
             // ring: it was only read after a play, so the first play after install never had one.
