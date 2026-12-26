@@ -41,7 +41,7 @@ object SlangPack {
 
     /** To move to a newer commit: these numbers (SlangPackTest checks them against the pack, see there) and devtools/make-slangpack-licences.py. */
     val CURRENT = Version("3f4b8a3570d77de3f954effe053f62e855350885", "303155aef77c30275537ff9051b336b984fc0330",
-        2026, 12, 13, presets = 2698, zip = 55_105_574, files = 5301, unpacked = 71_734_563, onDisk = 85_254_144, folders = 470, noLicence = 755, notCommercial = 26)
+        2026, 12, 13, presets = 2698, zip = 55_105_574, files = 5301, unpacked = 71_734_563, onDisk = 85_254_144, folders = 546, noLicence = 755, notCommercial = 26)
 
     /** For the preset and licence lists (under 0.5 MB), folders of more than one block and the storage's own records. */
     private const val SPARE = 4L shl 20
