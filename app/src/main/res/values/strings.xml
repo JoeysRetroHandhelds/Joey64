@@ -4229,6 +4229,38 @@
     <string name="library_filter_finished">Finished</string>
     <string name="library_filter_not_finished">Not finished</string>
     <string name="game_rename_title">Rename this game</string>
+    <!-- Settings › Saves › Storage: what Joey64 keeps on the device, by kind. -->
+    <string name="storage_title">Storage</string>
+    <string name="storage_help">What Joey64 keeps on this device and how much room it takes.</string>
+    <string name="storage_joey64">Joey64</string>
+    <string name="storage_free">Free on this device</string>
+    <string name="storage_states">Save states</string>
+    <string name="storage_box_art">Box art</string>
+    <string name="storage_shaders">Prepared shaders</string>
+    <string name="storage_badges">Achievement badges</string>
+    <string name="storage_backups">Save backups</string>
+    <string name="storage_saves">In-game saves</string>
+    <string name="storage_other">Everything else</string>
+    <string name="storage_texture_packs_help">Packs you added, and the copies Joey64 made to play them.</string>
+    <string name="storage_states_help">Your save states and their pictures. To delete some, open a game\'s options › Saves.</string>
+    <string name="storage_screenshots_help">Your screenshots. To delete some, open a game\'s options › Saves › Screenshots.</string>
+    <string name="storage_box_art_help">The covers in your library.</string>
+    <string name="storage_shaders_help">Joey64 gets a game\'s picture ready ahead of time, so it doesn\'t stutter while you play. This is where it keeps that work.</string>
+    <string name="storage_badges_help">The pictures of your achievements, kept so they show without a connection.</string>
+    <string name="storage_backups_help">The older copies of your in-game saves.</string>
+    <string name="storage_saves_help">The saves your games make themselves.</string>
+    <string name="storage_other_help">Settings, cheats, your library and Joey64\'s own files.</string>
+    <plurals name="storage_more_games">
+        <item quantity="one">%1$d more game</item>
+        <item quantity="other">%1$d more games</item>
+    </plurals>
+    <string name="storage_clear">Clear</string>
+    <string name="storage_clear_detail">Games may stutter a little until it\'s made again</string>
+    <string name="storage_clear_title">Clear prepared shaders?</string>
+    <!-- %1$s how much it is ("41 MB"). -->
+    <string name="storage_clear_sub">%1$s. Joey64 makes them again by itself. Until then games may stutter a little.</string>
+    <string name="storage_keep">Keep them</string>
+    <string name="storage_cleared">Cleared</string>
     <!-- A save state's name and pin (its options in the pause menu, and on the Saves page). -->
     <string name="state_name">Name</string>
     <string name="state_name_title">Name this save state</string>

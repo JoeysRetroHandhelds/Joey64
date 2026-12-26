@@ -78,7 +78,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modifier = Modifier, startRow: String = "quit",
              /** A row is working (a backup, restore or move): Settings holds Start: Reset tab meanwhile. */
-             onBusy: (Boolean) -> Unit = {}, onFzImport: () -> Unit = {}) {
+             onBusy: (Boolean) -> Unit = {}, onFzImport: () -> Unit = {}, onStorage: () -> Unit = {}) {
     val context = LocalContext.current
     val words = rememberWords()
     val landing = LocalFocusLanding.current
@@ -172,6 +172,11 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     }
 
     LaunchedEffect(busy) { onBusy(busy) }
+    // Storage (mockup 2026-12-26): counted once focus gets to its row, never for opening the tab.
+    val use by com.joeysretro.joey64.saves.StorageUse.use.collectAsState()
+    val useBefore = remember { com.joeysretro.joey64.saves.StorageUse.lastTotal(context) }
+    LaunchedEffect(focused == "storage") { if (focused == "storage") com.joeysretro.joey64.saves.StorageUse.count(context) }
+    val useTotal = (use?.takeIf { it.done }?.total ?: useBefore ?: use?.total)?.let { storageSize(it) }
     val hBack = stringResource(R.string.hint_back)
     val hints = if (busy && status?.first == focused) listOf(Hint("B", hBack)) else listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", hBack))
     // One list with the panel beside it (2026-11-11).
@@ -189,6 +194,8 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         "bk" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             lines = listOf(words.get(R.string.saves_line_when) to words.get(o.backups.label), words.get(R.string.saves_copies_to_keep) to "${o.backupsKeep}"))
         "fzimport" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = fzLastImport(context, words))
+        "storage" -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.storage_title), words.get(R.string.storage_help),
+            lines = listOfNotNull(useTotal?.let { words.get(R.string.storage_joey64) to it }, use?.let { words.get(R.string.storage_free) to storageSize(it.free) }))
         "format" -> formatPanel(context, words, title, text, format, folderTree == null, converted, wide)
         "copy" -> saidPanel(title, text, emptyList(), copied?.let { c -> c.done.failed.map { words.get(R.string.save_copy_failed_one, it) } + c.left.map { leftLine(words, it) } }
             ?.takeIf { it.isNotEmpty() }?.let { listOf(named(words, it)) }.orEmpty(), wide)
@@ -227,6 +234,8 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             JoeyRow(stringResource(R.string.save_copy_row), Modifier.initialFocus(focused == "copy"), value = status?.takeIf { it.first == "copy" }?.second ?: opens,
                 sideways = true, isNew = true, onFocused = { if (it) focused = "copy" }) { if (!busy) popup = "copy" }
             row("folder", stringResource(R.string.saves_row_data_folder), more(folderLabel(context, words, folderTree))) { popup = "folder" }
+            JoeyRow(stringResource(R.string.storage_title), Modifier.initialFocus(focused == "storage"), value = useTotal?.let { more(it) } ?: opens,
+                sideways = true, isNew = true, onFocused = { if (it) focused = "storage" }) { if (!busy) onStorage() }
             JoeyRow(stringResource(R.string.save_format_row), Modifier.initialFocus(focused == "format"),
                 value = if (folderTree == null) words.get(SaveFormat.RetroArch.label) else status?.takeIf { it.first == "format" }?.second ?: more(words.get(format.label)),
                 enabled = folderTree != null, sideways = true, isNew = true, onFocused = { if (it) focused = "format" }) { if (!busy && folderTree != null) popup = "format" }

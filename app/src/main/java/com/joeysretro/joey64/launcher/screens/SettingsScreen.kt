@@ -128,6 +128,10 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     var target by remember { mutableStateOf<String?>(startTarget?.first) }
     var targetTitle by remember { mutableStateOf<String?>(startTarget?.second) }
     var controls by remember { mutableStateOf<String?>(null) }
+    // Saves › Storage's page, opened over the tabs; [fromStorage]: its Texture packs row went to Video, B comes back to it.
+    var storage by remember { mutableStateOf(false) }
+    var fromStorage by remember { mutableStateOf(false) }
+    var savesRow by remember { mutableStateOf<String?>(null) }
     fun pick(row: SearchRow) {
         searching = false
         controls = if (row.tab == null) row.label else null
@@ -144,9 +148,19 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         }
         return
     }
+    if (storage) {
+        val packs = stringResource(R.string.video_row_texture_packs)
+        StorageScreen(if (fromStorage) com.joeysretro.joey64.saves.StorageUse.Kind.TexturePacks else null, onHints, onTexturePacks = {
+            storage = false; fromStorage = true; target = null; targetTitle = null
+            seek.seek(packs, emptyList()); cameFrom = SettingsTab.Saves; tab = SettingsTab.Video
+        }) { storage = false; fromStorage = false; savesRow = "storage" }
+        return
+    }
     BackHandler {
         val back = cameFrom
-        if (back != null) {
+        if (back != null && fromStorage) {
+            cameFrom = null; tab = SettingsTab.Saves; storage = true
+        } else if (back != null) {
             cameFrom = null
             searchedFrom?.let { returning = true; seek.seek(it) }
             searchedFrom = null
@@ -198,8 +212,8 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                 // Armed here, at the press: by the time LaunchedEffect(tab) runs, the old page's focused row is gone
                 // and focus may have fallen onto the tab row, which skipped the landing (outline left on the tabs).
                 // L2 / R2 too (2026-11-13): in the launcher L1 / R1 move along the top bar, so they are the tabs' keys.
-                Control.TabPrev, Control.PagePrev -> { if (!onTabs) landing?.arm(); cameFrom = null; tab = tabs[(tab.ordinal + tabs.size - 1) % tabs.size]; true }
-                Control.TabNext, Control.PageNext -> { if (!onTabs) landing?.arm(); cameFrom = null; tab = tabs[(tab.ordinal + 1) % tabs.size]; true }
+                Control.TabPrev, Control.PagePrev -> { if (!onTabs) landing?.arm(); cameFrom = null; fromStorage = false; tab = tabs[(tab.ordinal + tabs.size - 1) % tabs.size]; true }
+                Control.TabNext, Control.PageNext -> { if (!onTabs) landing?.arm(); cameFrom = null; fromStorage = false; tab = tabs[(tab.ordinal + 1) % tabs.size]; true }
                 Control.Options -> { if (tab in RESETTABLE && !(tab == SettingsTab.Saves && savesBusy)) resetAsk = true; true }
                 // Not inside a row's choices, where the hints have no Y (release audit 0.2.13, M4).
                 Control.Search -> { if (!insideChoices(words, pageHints)) { searchedFrom = rowActions?.focused?.title; searching = true }; true }
@@ -222,7 +236,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         }
         var focusedTab by remember { mutableIntStateOf(0) }
         SettingsTabs(SettingsTab.entries.map { stringResource(it.label) }, tab.ordinal, onFocused = { onTabs = it }, onTabFocused = { focusedTab = it },
-            entry = tabsEntry) { cameFrom = null; tab = SettingsTab.entries[it] }
+            entry = tabsEntry) { cameFrom = null; fromStorage = false; tab = SettingsTab.entries[it] }
         val tabHelp = if (onTabs) SettingsTab.entries[focusedTab].let { com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(it.label),
                 stringResource(R.string.settings_help_and_tab_row, stringResource(it.help), stringResource(TAB_ROW_HELP))) }
             // The All games chip's own help (2026-11-12); it showed the first row's.
@@ -241,7 +255,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                 SettingsTab.Audio -> AudioTab(target, hints, { tabControl = it }, Modifier.weight(1f))
                 SettingsTab.OnScreen -> OnScreenTab(hints, { tabControl = it }, Modifier.weight(1f))
                 SettingsTab.Saves -> SavesTab({ h -> onHints(if (tab in RESETTABLE && !savesBusy) withResetHint(words, h) else h) }, onImport, Modifier.weight(1f),
-                    startRow ?: "quit", onBusy = { savesBusy = it }, onFzImport = onFzImport)
+                    savesRow ?: startRow ?: "quit", onBusy = { savesBusy = it }, onFzImport = onFzImport, onStorage = { fromStorage = false; storage = true })
                 SettingsTab.Library -> LibraryTab(library, onHints, Modifier.weight(1f))
                 SettingsTab.RetroAchievements -> RaTab(onHints, Modifier.weight(1f))
                 SettingsTab.About -> AboutTab(updates, { onHints(it) }, Modifier.weight(1f))
