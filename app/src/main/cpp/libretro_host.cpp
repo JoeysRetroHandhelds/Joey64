@@ -13,7 +13,6 @@
 #include "rewind_test.h"
 #include "rewind.h"
 #include "pre_taps.h"
-#include "rom_patches.h"
 #include "state_ring.h"
 #include "utf16.h"
 #include "save_writer.h"
@@ -4376,15 +4375,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
             if (!g_tpakRoms[i].empty()) LOGI("Transfer Pak, port %d: Game Boy game %s, save %s", i + 1, g_tpakRoms[i].c_str(), g_tpakSaves[i].c_str());
         ok = core.load_game_special(2 /* RETRO_GAME_TYPE_TRANSFERPAK */, tp, 3);
     } else {
-        // A game in rom_patches.h gets its words in the copy the core takes (it copies the data in load_game),
-        // and buf gets its own back after, for the achievements' hash and the per-game rules below.
-        const RomPatches::Game* rp = buf.empty() ? nullptr : RomPatches::find(buf);
-        bool patched = rp && RomPatches::apply(buf, *rp, true);
-        if (rp) LOGI(patched ? "ROM patch: %zu words put in the core's copy (rom_patches.h)" : "ROM patch: the header matches but the words don't, left as it is (%zu words)", rp->count);
-        // "0" (or no value) is the per-game list's timing, which the changed data no longer finds; an overclock stays.
-        if (patched && rp->countPerOp) { auto& c = g_optionOverrides["mupen64plus-CountPerOp"]; if (c.empty() || c == "0") c = rp->countPerOp; }
         ok = !buf.empty() && core.load_game(&info);
-        if (patched) RomPatches::apply(buf, *rp, false);
     }
     env->ReleaseStringUTFChars(rom, p);
     if (!ok) { LOGE("retro_load_game failed"); return failed(); }

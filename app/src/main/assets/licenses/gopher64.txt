@@ -1,4 +1,4 @@
-The ROM word patches Joey64 puts in the core's copy of a few games (app/src/main/cpp/rom_patches.h: Pro Mahjong
+The ROM word patches Joey64's core puts in its copy of a few games (joey64-core, mupen64plus-core/src/main/rom.c: Pro Mahjong
 Kiwame 64) come from gopher64 (github.com/gopher64/gopher64, src/device/cart/patches.rs).
 
 gopher64
