@@ -25,12 +25,19 @@ class SlotSavesTest {
     private class Folder(val real: DirSpace) : FileSpace by real {
         var full = false; var gone = false; var killAt = -1; var changes = 0
         var beforeWrite: (String) -> Unit = {}
+        /** A rename to this name says it worked and leaves half the file. */
+        var cuts: String? = null
         private fun step() { changes++; if (killAt in 1..changes) throw Killed() }
         override fun list(dir: List<String>) = if (gone) emptyList() else real.list(dir)
         override fun exists(path: List<String>) = !gone && real.exists(path)
         override fun entry(path: List<String>) = if (gone) null else real.entry(path)
         override fun openRead(path: List<String>) = if (gone) null else real.openRead(path)
-        override fun rename(path: List<String>, newName: String): Boolean { step(); return !gone && real.rename(path, newName) }
+        override fun rename(path: List<String>, newName: String): Boolean {
+            step()
+            return !gone && real.rename(path, newName).also {
+                if (it && newName == cuts && path.last().endsWith(".part")) File(real.root, "states/$newName").let { f -> f.writeBytes(f.readBytes().copyOf(f.length().toInt() / 2)) }
+            }
+        }
         override fun delete(path: List<String>): Boolean { step(); return !gone && real.delete(path) }
         override fun setModified(path: List<String>, time: Long): Boolean { step(); return !gone && real.setModified(path, time) }
         override fun openWrite(path: List<String>): OutputStream {
@@ -203,6 +210,31 @@ class SlotSavesTest {
         folder.gone = true; s.commitAll(); folder.gone = false
         val back = s.undo()
         assertNotNull(back); assertEquals(1, shown(1)); s.commitAll(); assertEquals(1, inFolder(1))
+    }
+
+    @Test fun aStateCutByTheRenameIsNotInAndTheOldOneStays() {
+        for (slot in 1..2) {
+            if (slot == 1) { save(1, 1); assertTrue(s.commitAll()) }
+            save(slot, 2); folder.cuts = file(slot).name
+            val told = ArrayList<Int>()
+            assertFalse(s.commitAll { n, _ -> told += n })
+            assertEquals(listOf(slot), told)
+            assertEquals(2, shown(slot)); assertTrue(leftovers().isEmpty())
+            if (slot == 1) assertEquals(1, StateFormat.read(file(1).readBytes())!!.achv!!.first().toInt()) else assertFalse(file(2).exists())
+            // Also for the next start; then the storage works again.
+            restart(); assertEquals(2, shown(slot))
+            folder.cuts = null
+            assertTrue(s.commitAll()); assertEquals(2, inFolder(slot)); assertTrue(leftovers().isEmpty())
+        }
+    }
+
+    @Test fun undoCutByTheRenameKeepsTheNewSave() {
+        save(1, 1); s.commitAll(); save(1, 2); s.commitAll()
+        folder.cuts = file(1).name
+        assertNull(s.undo())
+        assertEquals(2, StateFormat.read(file(1).readBytes())!!.achv!!.first().toInt())
+        folder.cuts = null
+        assertNotNull(s.undo()); assertEquals(1, inFolder(1))
     }
 
     @Test fun oneSlotThatCannotGoInDoesNotStopTheOthers() {

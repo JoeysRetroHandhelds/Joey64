@@ -289,7 +289,7 @@ internal class SlotSaves(
                     // Taken while this one was written: the next try gives it another number.
                     if (s.next && then.size >= 0) { dropParts(s.slot); return@synchronized false }
                     if (!then.same(there)) throw IOException("$name changed while it was being replaced")
-                    place(name)
+                    place(name, bytes.size)
                 }
                 runCatching { space.delete(path(thumb)) }
                 if (pictureThere) runCatching { space.rename(path(thumb + PICTURE_NEXT), thumb) }
@@ -400,9 +400,9 @@ internal class SlotSaves(
                 val state = u.state
                 if (state == null) { space.delete(path(name)); space.delete(path(thumb)) }
                 else {
-                    writePart(name, state); place(name)
+                    writePart(name, state); place(name, state.size)
                     val picture = u.picture
-                    if (picture != null) { writePart(thumb, picture); place(thumb) } else space.delete(path(thumb))
+                    if (picture != null) { writePart(thumb, picture); place(thumb, picture.size) } else space.delete(path(thumb))
                     u.savedAt?.let { space.setModified(path(name), it); if (picture != null) space.setModified(path(thumb), it) }
                 }
                 at = u.savedAt
@@ -456,8 +456,11 @@ internal class SlotSaves(
         if (size != bytes.size.toLong()) throw IOException("$name.part is $size bytes, not ${bytes.size}")
     }
 
-    /** `<name>.part` takes [name]'s place; the old file goes only once the new one is in. */
-    private fun place(name: String) {
+    /**
+     * `<name>.part` takes [name]'s place; the old file goes only once the new one is in with all its [size] bytes (a rename can
+     * cut a file short and still say it worked), else it's put back.
+     */
+    private fun place(name: String, size: Int) {
         // Only `.old` is there after a write cut off half way: it stays until the new one is in.
         if (space.exists(path(name))) {
             space.delete(path("$name.old"))
@@ -466,6 +469,12 @@ internal class SlotSaves(
         if (!space.rename(path("$name.part"), name)) {
             space.rename(path("$name.old"), name)
             throw IOException("can't put $name in place")
+        }
+        space.invalidateListing(listOf(DataKind.States.dir))
+        val there = space.entry(path(name))?.size
+        if (there != size.toLong()) {
+            if (space.delete(path(name))) space.rename(path("$name.old"), name)
+            throw IOException("$name is $there bytes in place, not $size")
         }
         space.delete(path("$name.old"))
     }
