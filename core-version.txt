@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: claude/interp-pack-1226
-commit: fbbb96503dab6ff52c9d72f8eb888402c36ef7a5 2026-12-26 02:45:31 -0600 Interpolation: texture replacements never from before a state load, and the second processor 
+commit: 78704ee00b4f95ec348a131df4d45fd0eaa0e302 2026-12-26 03:01:17 -0600 vulkan: a descriptor pool without its sets isn't kept
 uncommitted: none
-built: 2026-12-26 02:46
-md5: 313aa75d9d1ec52ad5e0dd165e4f2056
+built: 2026-12-26 03:02
+md5: f1157cc22fb25274d8dc2b352f693864
