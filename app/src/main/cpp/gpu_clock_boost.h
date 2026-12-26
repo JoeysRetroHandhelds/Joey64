@@ -21,9 +21,10 @@
 //     busy past Android's stated deadline is no sign, such pictures often make their slot (Adreno 710, 2026-12-24).
 // The hold goes on while the frames' own GPU waits, scaled to the low clock, wouldn't fit the frame with the work around
 // them. How much the GPU draws doesn't count: the governor sees that work by itself; what it can't see is a CPU waiting on
-// short work. A wait that needs the clock again within a second of the last hold's end doubles the hold, to 8 s at most; a
-// late picture alone never holds longer than half a second. A frame starts one hold at most, and none once it has been open
-// for 100 ms (a load, a stuck GPU).
+// short work. But a late picture counts only just after a heavy frame, one the GPU drew for 60% of a frame's time or more: with
+// less, the clock isn't why it was late. A wait that needs the clock again within a second of the last hold's end doubles the
+// hold, to 8 s at most, when the last one had a heavy frame in it; a late picture alone never holds longer than half a second.
+// A frame starts one hold at most, and none once it has been open for 100 ms (a load, a stuck GPU).
 class GpuClockBoost : GpuClockPin {
 public:
     ~GpuClockBoost() { stop(); }
@@ -33,7 +34,7 @@ public:
     // The emulation thread: a frame starts (after its pacing) / is over: its time without the present and with what runs
     // between frames (a rewind moment), the GPU waits in it, and what a frame may take.
     void frameStart();
-    void frameEnd(double runMs, double waitMs, double frameMs);
+    void frameEnd(double runMs, double waitMs, double frameMs, double gpuMs);
     // Fast-forward, benchmarks, a pause: nothing is raised.
     void enable(bool on) { on_.store(on, std::memory_order_relaxed); }
     // For the stats: "" when nothing was raised since the last call.
@@ -53,6 +54,17 @@ private:
     std::atomic<int64_t> lastFrame_{0}; // the same, kept between frames
     std::atomic<int64_t> keepUntil_{0}; // the work still needs the clock (frameEnd)
     std::atomic<unsigned> kept_{0};     // frames that asked for it since the hold started
+    // The GPU's drawing in the last frames it is known for, ms (it comes 2-3 frames late).
+    static constexpr unsigned kGpu = 16;
+    std::atomic<float> gpu_[kGpu]{};
+    std::atomic<unsigned> gpuAt_{0};
+    std::string gpuText() const;
+    std::atomic<bool> gpuKnown_{false}; // this driver gives the GPU's time
+    // The last heavy frame: the GPU drew for gpuPct_ % of what a frame may take (N64_PIN_BOOST_GPU_PCT).
+    std::atomic<int64_t> heavyAt_{0};
+    bool heavySince(int64_t t) const;
+    int gpuPct_ = 60;
+    std::atomic<unsigned> nLight_{0}; // late pictures left alone
     std::atomic<int> why_{0};           // why it was started (kWhy) and when, for the stats
     std::atomic<int64_t> since_{0};
     std::atomic<bool> held_{false};

@@ -2319,7 +2319,7 @@ void runLoop() {
     // On by default since 2026-12-25; N64_PIN_BOOST=0: the rules above, as before.
     GpuClockBoost clockBoost;
     double betweenMs = 0; // what runs between two frames (a rewind moment, the state ring), smoothed over the frames
-    uint64_t boostWaitSeen = 0;
+    uint64_t boostWaitSeen = 0, boostGpuSeen = 0;
     bool boostOn = pinShort && g_vulkan && !(getenv("N64_PIN_BOOST") && *getenv("N64_PIN_BOOST") == '0');
     if (boostOn) {
         boostOn = clockBoost.start(pthread_self(), hitch::readyLate);
@@ -3076,7 +3076,10 @@ void runLoop() {
                     const uint64_t waited = g_rdpWaitNs ? g_rdpWaitNs() : 0; // since the last frame's end: a rewind moment's waits too
                     const double waitMs = (boostWaitSeen ? (waited - boostWaitSeen) / 1e6 : 0) + fenceInRunMs;
                     boostWaitSeen = waited;
-                    clockBoost.frameEnd(std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs + betweenMs, waitMs, 1e3 / g_av.timing.fps);
+                    const uint64_t drew = g_rdpGpuNs ? g_rdpGpuNs() : 0;
+                    const double gpuMs = boostGpuSeen && drew > boostGpuSeen ? (drew - boostGpuSeen) / 1e6 : 0;
+                    boostGpuSeen = drew;
+                    clockBoost.frameEnd(std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs + betweenMs, waitMs, 1e3 / g_av.timing.fps, gpuMs);
                     if (steadyMs() - boostLogAt >= 5000) {
                         boostLogAt = steadyMs();
                         if (const std::string b = clockBoost.take(); !b.empty()) LOGI("GPU clock boost: %s", b.c_str());
