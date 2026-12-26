@@ -351,6 +351,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 statsRenderer = "parallel-RDP ${upscaleLabel(up)}"; playUpscale = up
             }
         }
+        speedMeter = GpuSpeed.Meter(playUpscale)
         rg353pEligible.set(rg353pRenderer.eligible(firstLaunch,
             video[com.joeysretro.joey64.video.VideoKey.Resolution], vApply.coreOptions[UPSCALE_KEY], playUpscale,
             parallel && !native1x && !roomPlay))
@@ -1153,8 +1154,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var driverIdNow = "system"
     /** The user's added driver this start runs (queue 5k). */
     private var userDriverNow: com.joeysretro.joey64.video.UserDriver? = null
-    private var speedLast: DoubleArray? = null
-    private var speedAcc = GpuSpeed.Measure(0.0, 0, 0, 0)
+    /** Made once the start's resolution is known (onCreate). */
+    private var speedMeter = GpuSpeed.Meter(null)
     private var speedFlushAt = 0L
     private val speedSample = object : Runnable {
         override fun run() {
@@ -1163,10 +1164,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val now = android.os.SystemClock.elapsedRealtime()
             val run = NativeBridge.framesRun()
             val ok = sessionCounting && !slowMotion && !rewindHeld && !net.inRoom && (speedTry == null || speedDrew)
-            val last = speedLast
-            if (ok && last != null && speedBuf[1] >= last[1]) speedAcc += GpuSpeed.Measure(speedBuf[0] - last[0],
-                (speedBuf[1] - last[1]).toLong(), now - last[3].toLong(), (run - last[2].toInt()).toLong().coerceAtLeast(0))
-            speedLast = if (ok) doubleArrayOf(speedBuf[0], speedBuf[1], run.toDouble(), now.toDouble()) else null
+            speedMeter.sample(GpuSpeed.Measure(speedBuf[0], speedBuf[1].toLong(), now, run.toLong()), ok, playUpscale)
             if (now - speedFlushAt >= SPEED_FLUSH_MS) speedFlush(true)
             fpsHandler.postDelayed(this, SPEED_POLL_MS)
         }
@@ -1177,8 +1175,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         speedFlushAt = android.os.SystemClock.elapsedRealtime()
         val sp = speed ?: return
         val md5 = speedMd5 ?: return
-        val m = speedAcc; speedAcc = GpuSpeed.Measure(0.0, 0, 0, 0)
-        sp.measure(md5, speedLevel, m)
+        sp.measure(md5, speedLevel, speedMeter.take())
         val skip = trialInfo?.history?.map { it.first }?.toSet().orEmpty() + GpuRules.speedSkip(gpuFamily, trialChain)
         when (val v = sp.judge(md5, speedLevel, speedGood, NativeBridge.contentFps(), skip)) {
             is GpuSpeed.Verdict.Next -> JLog.i(TAG, "GPU speed: ${chainName(speedGood)} is slow in this game, ${chainName(v.level)} next start")
@@ -4662,6 +4659,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (i < 0) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_lowest), ""); return }
         val next = steps[i].label
         playUpscale = steps[i].option
+        speedMeter.cut() // Auto's speed check counts the start's resolution only
         NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY), arrayOf(steps[i].option))
         applyPicture() // Auto follows the resolution
         statsRenderer = "parallel-RDP $next"
@@ -6455,7 +6453,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         warmBoost(false) // off screen: nobody watches the wait (launchGame binds again when the surface is back)
         super.onStop()
         held?.hide()
-        if (mine && started && speed != null) { speedLast = null; speedFlush(false); speed?.ended() }
+        if (mine && started && speed != null) { speedMeter.cut(); speedFlush(false); speed?.ended() }
         if (!mine || isFinishing || quitting || !started) return
         session?.let { s -> s.background(System.currentTimeMillis()); s.action("background"); s.writeOpen() }
         val st = states ?: return

@@ -28,6 +28,38 @@ class GpuSpeedTest {
         assertEquals(GpuSpeed.Verdict.None, sp.judge("g", 0, 0, fps, emptySet()))
     }
 
+    /** A start at 2x on the G615 (its own key) leaves 1x's measures and tries, and the other way round. */
+    @Test fun bothKeysOfAGpuAreKept() {
+        val st = MapStore(); val gpu = "Mali-G615 MC2"; val high = "$gpu@system"
+        GpuSpeed(st, "1", gpu, 3).apply { start("g", 0, null); measure("g", 0, play(16.0, 190)); failed(1, false) }
+        GpuSpeed(st, "1", high, 3, 2).apply { start("g", 0, null); measure("g", 0, play(12.0, 60)) }
+        GpuSpeed(st, "1", gpu, 3).apply {
+            assertEquals(GpuSpeed.Start.None, start("g", 0, null))
+            assertEquals(16.0, measure("g", 0)!!.mean, 0.01); assertEquals(mapOf(1 to GpuSpeed.FAILED), tried())
+        }
+        assertEquals(12.0, GpuSpeed(st, "1", high, 3, 2).measure("g", 0)!!.mean, 0.01)
+        GpuSpeed(st, "2", gpu, 3).start("g", 0, null)
+        assertEquals(emptySet<String>(), st.keys())
+    }
+
+    /** The Upscale hotkey in play: only the stretches at the start's resolution are counted. */
+    @Test fun meterCountsTheStartsResolutionOnly() {
+        val m = GpuSpeed.Meter("1x")
+        fun at(sec: Int, work: Double) = GpuSpeed.Measure(work, sec * 60L, sec * 1000L, sec * 60L)
+        m.sample(at(0, 0.0), true, "1x"); m.sample(at(1, 480.0), true, "1x")
+        m.cut()                                                              // the hotkey, between two samples
+        m.sample(at(2, 1300.0), true, "2x"); m.sample(at(3, 2300.0), true, "2x")
+        m.cut()
+        m.sample(at(4, 3000.0), true, "1x")                                  // back: starts over, the mixed second isn't in it
+        m.sample(at(5, 3480.0), true, "1x"); m.sample(at(6, 9000.0), false, "1x")
+        val t = m.take()
+        assertEquals(GpuSpeed.Measure(960.0, 120, 2000, 120), t); assertEquals(8.0, t.mean, 0.001)
+        assertEquals(0L, m.take().frames)
+        val gl = GpuSpeed.Meter(null)                                        // GLideN64 has no step
+        gl.sample(at(0, 0.0), true, null); gl.sample(at(1, 600.0), true, null)
+        assertEquals(60L, gl.take().frames)
+    }
+
     @Test fun slowGameTriesNextKeepsFaster() {
         val st = MapStore()
         val sp = GpuSpeed(st, "1", "gpu", 6)

@@ -515,6 +515,30 @@ class GpuRulesTest {
         assertEquals(setOf("trial|2|Mali-G52 MC2", "gpend|2|Mali-G52 MC2", "gpendat|2|Mali-G52 MC2", "gpendpid|2|Mali-G52 MC2"), st.keys())
     }
 
+    /** A start at 2x on the G615 (its own key) leaves what 1x learned, and the other way round. */
+    @Test fun bothKeysOfAGpuAreKept() {
+        val gpu = "Mali-G615 MC2"; val high = "$gpu@system"
+        assertEquals(gpu, GpuRules.trialGpu(high)); assertEquals(gpu, GpuRules.trialGpu(gpu))
+        assertEquals("Odd @ GPU", GpuRules.trialGpu("Odd @ GPU"))
+        val st = MapStore()
+        fun t(key: String, install: String = "1") = GpuTrial(st, install, key, 3, "aa")
+        t(gpu).apply { decide(); fail("driver load", anyGame = true) }
+        t(gpu).apply { assertEquals(1, decide().level); begin(); fail(GpuTrial.NO_PICTURE) } // this game alone goes to level 2
+        val low = st.keys().associateWith { st.get(it) }
+        t(high).apply { assertEquals(0, decide().level); begin(); drew() }
+        for ((k, v) in low) assertEquals(k, v, st.get(k))
+        val p = t(gpu).decide()
+        assertEquals(2, p.level); assertEquals(listOf(0 to "driver load", 1 to GpuTrial.NO_PICTURE), p.history)
+        assertEquals(1, GpuTrial(st, "1", gpu, 3, "bb").decide().level)
+        assertEquals("known good at level 0", t(high).decide().what)
+        // Another GPU whose name starts the same, and a new install, still drop both.
+        val other = MapStore().also { it.m.putAll(st.m) }
+        GpuTrial(other, "1", "Mali-G615 MC6", 3).decide()
+        assertEquals(emptySet<String>(), other.keys())
+        t(high, "2").decide()
+        assertEquals(emptySet<String>(), st.keys())
+    }
+
     @Test fun aStartEndedForLowMemoryIsNotADriverFailure() {
         val st = MapStore()
         fun t() = GpuTrial(st, "1", "Mali-G52 MC2", 3)

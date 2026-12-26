@@ -17,7 +17,7 @@ package com.joeysretro.joey64
  * Measurements: the host's work a frame (acquire, emulation, present: not the speed cap's or audio's waits), taken
  * only over stretches of normal play ([measure]).
  */
-class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: String, private val levels: Int, res: Int = 1) {
+class GpuSpeed(private val store: GpuTrial.Store, private val install: String, private val systemGpu: String, private val levels: Int, res: Int = 1) {
     private val key = "speed|$install|$systemGpu"
     private val mPrefix = "spdm|$install|$systemGpu|"
     /** When the try last [begin]s (ms, [clock]), and the level whose last low-memory end wasn't counted. */
@@ -42,6 +42,30 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
         val mean get() = if (frames > 0) workMs / frames else 0.0
         fun speed(fps: Double) = if (playMs > 0 && fps > 0) runFrames / (playMs / 1000.0) / fps else 0.0
         operator fun plus(o: Measure) = Measure(workMs + o.workMs, frames + o.frames, playMs + o.playMs, runFrames + o.runFrames)
+    }
+
+    /**
+     * The play's stretches, from running totals sampled every second. Only play at [start], the resolution the game
+     * started at, counts: the measures are kept under that one, and the Upscale hotkeys can change it for the play.
+     */
+    class Meter(private val start: String?) {
+        private var last: Measure? = null
+        private var sum = Measure(0.0, 0, 0, 0)
+
+        /** [total]: the totals now (play: the clock); [normal]: normal play; [res]: the resolution the game runs at. */
+        fun sample(total: Measure, normal: Boolean, res: String?) {
+            val ok = normal && res == start
+            val l = last
+            if (ok && l != null && total.frames >= l.frames) sum += Measure(total.workMs - l.workMs, total.frames - l.frames,
+                total.playMs - l.playMs, (total.runFrames - l.runFrames).coerceAtLeast(0))
+            last = if (ok) total else null
+        }
+
+        /** The stretch under way ends here, uncounted since the last sample (a resolution changed, the game left the screen). */
+        fun cut() { last = null }
+
+        /** What was counted since the last take. */
+        fun take(): Measure = sum.also { sum = Measure(0.0, 0, 0, 0) }
     }
 
     /** [note]: a level whose try failed since the last start, for [Start.Gone]. */
@@ -90,8 +114,9 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
      * and never drew died ([GpuTrial.STOPPED]); [listLevel] (the reports' list's pick, ahead of [good]) starts a try.
      */
     fun start(md5: String?, good: Int, listLevel: Int?, memoryKillAt: Long? = null, killedPid: Int? = null): Start {
-        // Earlier installs' and system drivers' records never apply again (the key changed): drop them.
-        for (k in store.keys()) if ((k.startsWith("speed|") && k != key) || (k.startsWith("spdat|") && k != beganKey) || (k.startsWith("spdmem|") && k != memKey) || (k.startsWith("spdpid|") && k != pidKey) || (k.startsWith("spdm|") && !k.startsWith(mPrefix))) store.put(k, null)
+        // Earlier installs' and system drivers' records never apply again (the key changed): drop them. The same GPU's
+        // other key stays, as in GpuTrial.decide.
+        for (k in store.keys()) if (k.substringBefore('|') in RECORDS && !GpuTrial.sameRecords(k, install, systemGpu)) store.put(k, null)
         var s = read()
         s.now?.let { t ->
             if (t.level == good || t.level >= levels) { s = s.copy(now = null); write(s) }
@@ -219,6 +244,8 @@ class GpuSpeed(private val store: GpuTrial.Store, install: String, systemGpu: St
 
     companion object {
         const val ANY = "*"
+        /** What this class's store keys start with (GpuTrial.sameRecords). */
+        private val RECORDS = setOf("speed", "spdat", "spdmem", "spdpid", "spdm")
         /** Play on one game before it's judged (the mockup: 3 minutes). */
         const val PLAY_MS = 180_000L
         /** The driver in use needs this much of the same game to be compared with. */

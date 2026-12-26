@@ -222,6 +222,12 @@ object GpuRules {
         return if (first == autoDriver(f).value) gpuName else "$gpuName@${first.id}"
     }
 
+    /** The GPU's name in a [trialKey]. */
+    fun trialGpu(key: String): String {
+        val at = key.lastIndexOf('@')
+        return if (at > 0 && Driver.byId(key.substring(at + 1)) != null) key.substring(0, at) else key
+    }
+
     /**
      * The chain's driver for a start whose renderer the user picked with Driver on Auto: [trialLevel], the one the trial
      * settled on. Past the chain's end (no driver drew, Auto runs GLideN64) the first one, as Auto has none to give.
@@ -849,7 +855,7 @@ object GpuRules {
  * for the card and the reports. Only Auto's choice is tried: a driver or renderer picked in Settings or by a dev
  * switch is the user's.
  */
-class GpuTrial(private val store: Store, install: String, systemGpu: String, val top: Int = 2,
+class GpuTrial(private val store: Store, private val install: String, private val systemGpu: String, val top: Int = 2,
                /** This start's game (ROM MD5), for the second-game rule; null: every failure counts for every game. */
                private val game: String? = null) {
     /** SharedPreferences in the app; a map in the tests. Writes must be on disk before put returns (a crash follows). */
@@ -951,14 +957,9 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
      * ([leave]) counts only then: the driver crashed while the game was closing.
      */
     fun decide(memoryKillAt: Long? = null, killedPid: Int? = null, crashed: (pid: Int, since: Long) -> Boolean = { _, _ -> false }): Pick {
-        // Records of earlier installs or system drivers never apply again (the key changed): drop them.
-        for (k in store.keys()) {
-            val old = (k.startsWith("trial|") && k != key) || (k.startsWith("hist|") && k != histKey) ||
-                (k.startsWith("gpend|") && k != pendKey) || (k.startsWith("gpendat|") && k != pendAtKey) || (k.startsWith("gpendpid|") && k != pendPidKey) ||
-                (k.startsWith("gpquit|") && k != quitKey) || (k.startsWith("gmem|") && k != memKey) || (k.startsWith("gsus|") && k != susKey) ||
-                (k.startsWith("gtrial|") && !k.startsWith(gamePrefix))
-            if (old) store.put(k, null)
-        }
+        // Records of earlier installs or system drivers never apply again (the key changed): drop them. The same GPU's
+        // other key stays (GpuRules.trialKey: another resolution whose chain starts with another driver).
+        for (k in store.keys()) if (k.substringBefore('|') in RECORDS && !sameRecords(k, install, systemGpu)) store.put(k, null)
         var stepped = false
         var memoryKill = false
         val left = store.get(quitKey) != null
@@ -1091,5 +1092,13 @@ class GpuTrial(private val store: Store, install: String, systemGpu: String, val
         const val FAILS = 1
         const val STOPPED = "the emulator stopped"
         const val NO_PICTURE = "no picture"
+        /** What this class's store keys start with, before "|install|GPU key" (and "|game"). */
+        private val RECORDS = setOf("trial", "hist", "gpend", "gpendat", "gpendpid", "gpquit", "gmem", "gsus", "gtrial")
+
+        /** Whether the store key [k] is of [install] and of [systemGpu]'s GPU, under either of its keys ([GpuRules.trialKey]). */
+        fun sameRecords(k: String, install: String, systemGpu: String): Boolean {
+            val p = k.split('|')
+            return p.size >= 3 && p[1] == install && GpuRules.trialGpu(p[2]) == GpuRules.trialGpu(systemGpu)
+        }
     }
 }
