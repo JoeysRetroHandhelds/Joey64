@@ -1,4 +1,5 @@
 #pragma once
+#include "gpu_boost_rule.h"
 #include "gpu_clock_pin.h"
 #include <atomic>
 #include <condition_variable>
@@ -23,8 +24,9 @@
 // them. How much the GPU draws doesn't count: the governor sees that work by itself; what it can't see is a CPU waiting on
 // short work. But a late picture counts only just after a heavy frame, one the GPU drew for 60% of a frame's time or more: with
 // less, the clock isn't why it was late. A wait that needs the clock again within a second of the last hold's end doubles the
-// hold, to 8 s at most, when the last one had a heavy frame in it; a late picture alone never holds longer than half a second.
-// A frame starts one hold at most, and none once it has been open for 100 ms (a load, a stuck GPU).
+// hold, to 8 s at most, when a heavy frame came while the last one ran; a late picture alone never holds longer than half a second.
+// A frame starts one hold at most, and none once it has been open for 100 ms (a load, a stuck GPU). A driver that doesn't give
+// the GPU's time gets only the waits, half a second each (gpu_boost_rule.h).
 class GpuClockBoost : GpuClockPin {
 public:
     ~GpuClockBoost() { stop(); }
@@ -59,10 +61,8 @@ private:
     std::atomic<float> gpu_[kGpu]{};
     std::atomic<unsigned> gpuAt_{0};
     std::string gpuText() const;
-    std::atomic<bool> gpuKnown_{false}; // this driver gives the GPU's time
-    // The last heavy frame: the GPU drew for gpuPct_ % of what a frame may take (N64_PIN_BOOST_GPU_PCT).
+    // When the last heavy frame was known: the GPU drew for gpuPct_ % of what a frame may take (N64_PIN_BOOST_GPU_PCT).
     std::atomic<int64_t> heavyAt_{0};
-    bool heavySince(int64_t t) const;
     int gpuPct_ = 60;
     std::atomic<unsigned> nLight_{0}; // late pictures left alone
     std::atomic<int> why_{0};           // why it was started (kWhy) and when, for the stats
@@ -70,7 +70,7 @@ private:
     std::atomic<bool> held_{false};
     std::atomic<unsigned> nPresent_{0}, nFrame_{0}, nBehind_{0};
     std::atomic<int64_t> heldNs_{0};
-    int64_t holdMax_ = 8000000000; // the longest hold the doubling reaches (N64_PIN_BOOST_MAX_MS)
+    GpuBoostRule rule_; // the boost thread; its longest hold: N64_PIN_BOOST_MAX_MS
     int64_t look_ = 9000000; // nothing is raised this early in a frame, but for a late picture (N64_PIN_BOOST_LOOK_MS)
     double scale_ = 2.0; // how much longer the same wait takes at the clock it falls to (N64_PIN_BOOST_SCALE)
 };

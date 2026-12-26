@@ -13,10 +13,8 @@
 
 namespace {
 constexpr int64_t kMs = 1000000;
-constexpr int64_t kHoldMin = 500 * kMs;
+constexpr int64_t kHoldMin = GpuBoostRule::kHoldMin;
 constexpr int64_t kResubmit = 25 * kMs; // KGSL drops the constraint 80 ms after the last command
-constexpr int64_t kFrameOld = 100 * kMs; // a frame open this long is a load or a stuck GPU: nothing is raised for it
-constexpr int64_t kHeavyFor = 150 * kMs; // a late picture counts this long after a heavy frame (its GPU time comes 2-3 frames late)
 constexpr int64_t kLongHold = 1000 * kMs; // holds this long say in the log what they were for
 const char* const kWhy[] = {"", "asleep in present", "asleep in the frame", "by a late picture"};
 int64_t clockNs(clockid_t c) { timespec t{}; clock_gettime(c, &t); return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
@@ -34,10 +32,10 @@ bool GpuClockBoost::start(pthread_t emu, std::function<unsigned()> lateCount) {
     if (const char* e = getenv("N64_PIN_BOOST_PRIO")) priority_ = std::clamp(atoi(e), 0, 15);
     if (!open()) { close(); return false; }
     if (const char* e = getenv("N64_PIN_BOOST_SCALE"); e && atof(e) > 0) scale_ = atof(e);
-    if (const char* e = getenv("N64_PIN_BOOST_MAX_MS"); e && atoi(e) >= 500) holdMax_ = atoi(e) * kMs;
+    if (const char* e = getenv("N64_PIN_BOOST_MAX_MS"); e && atoi(e) >= 500) rule_.holdMax = atoi(e) * kMs;
     if (const char* e = getenv("N64_PIN_BOOST_GPU_PCT"); e && *e) gpuPct_ = atoi(e);
     if (const char* e = getenv("N64_PIN_BOOST_LOOK_MS"); e && atof(e) > 0) look_ = (int64_t)(std::clamp(atof(e), 1.0, 14.0) * kMs);
-    LOGI("GPU clock boost: holds of %d to %d ms, first look %.1f ms into a frame", (int)(kHoldMin / kMs), (int)(holdMax_ / kMs), look_ / 1e6);
+    LOGI("GPU clock boost: holds of %d to %d ms, first look %.1f ms into a frame", (int)(kHoldMin / kMs), (int)(rule_.holdMax / kMs), look_ / 1e6);
     emu_ = emu; lateCount_ = std::move(lateCount); quit_ = false;
     thread_ = std::thread([this] { loop(); });
     return true;
@@ -58,8 +56,7 @@ void GpuClockBoost::frameStart() {
 }
 
 void GpuClockBoost::frameEnd(double runMs, double waitMs, double frameMs, double gpuMs) {
-    if (gpuMs > 0) gpuKnown_.store(true, std::memory_order_relaxed);
-    if (gpuMs * 100 >= gpuPct_ * frameMs) heavyAt_.store(mono(), std::memory_order_relaxed);
+    if (gpuMs > 0 && gpuMs * 100 >= gpuPct_ * frameMs) heavyAt_.store(mono(), std::memory_order_relaxed);
     const unsigned i = gpuAt_.load(std::memory_order_relaxed);
     gpu_[i % kGpu].store((float)gpuMs, std::memory_order_relaxed);
     gpuAt_.store(i + 1, std::memory_order_release);
@@ -68,10 +65,6 @@ void GpuClockBoost::frameEnd(double runMs, double waitMs, double frameMs, double
         keepUntil_.store(mono() + kHoldMin, std::memory_order_relaxed);
         kept_.fetch_add(1, std::memory_order_relaxed);
     }
-}
-
-bool GpuClockBoost::heavySince(int64_t t) const {
-    return !gpuKnown_.load(std::memory_order_relaxed) || heavyAt_.load(std::memory_order_relaxed) >= t;
 }
 
 std::string GpuClockBoost::gpuText() const {
@@ -83,7 +76,7 @@ std::string GpuClockBoost::gpuText() const {
 
 // 1: asleep in present, 2: asleep in the frame's own work, 0: neither (or waiting for sound, a save, the next slot).
 int GpuClockBoost::asleepWhere(int64_t now, int64_t frame) {
-    if (!frame || now - frame < look_ || now - frame > kFrameOld) return 0;
+    if (!frame || now - frame < look_) return 0;
     auto act = [] { return hitch::g_emu.act.load(std::memory_order_acquire); };
     const uint32_t a = act();
     if (a != hitch::RUN && a != hitch::PRESENT) return 0;
@@ -99,10 +92,8 @@ int GpuClockBoost::asleepWhere(int64_t now, int64_t frame) {
 
 void GpuClockBoost::loop() {
     setpriority(PRIO_PROCESS, 0, -10); // late here is a late picture there
-    int64_t until = 0, since = 0, ended = 0, hold = kHoldMin, sent = 0;
-    int64_t startedIn = 0; // the frame the last hold started in: one frame starts one
-    int why = 0;           // why the hold that runs was started
-    int64_t startedAt = 0; // that hold's start
+    int64_t until = 0, since = 0, hold = kHoldMin, sent = 0;
+    int why = 0; // why the hold that runs was started
     // DEV (N64_PIN_BOOST_LOG=1): each start, with the clock before it and what it was over the next 80 ms.
     const char* logEnv = getenv("N64_PIN_BOOST_LOG");
     const bool logStarts = logEnv && *logEnv == '1';
@@ -124,20 +115,17 @@ void GpuClockBoost::loop() {
         const int64_t frame = frameAt_.load(std::memory_order_acquire), last = lastFrame_.load(std::memory_order_relaxed);
         const unsigned n = lateCount_ ? lateCount_() : 0;
         if (on && !since) {
-            why = frame && frame == startedIn ? 0 : asleepWhere(now, frame);
-            if (!why && n != late) why = 3;
-            if (why == 3 && !heavySince(now - kHeavyFor)) {
+            // One gate for both: a late picture is noticed in the running frame or just after the last one.
+            const bool ok = rule_.frameOk(now, last);
+            why = ok ? asleepWhere(now, frame) : 0;
+            if (ok && !why && n != late) why = 3;
+            if (why == 3 && !GpuBoostRule::lateCounts(now, heavyAt_.load(std::memory_order_relaxed))) {
                 if (logStarts) LOGI("GPU clock boost not started for a late picture: GPU ms%s", gpuText().c_str());
                 why = 0; nLight_.fetch_add(1, std::memory_order_relaxed);
             }
             now = mono();
             if (why) {
-                // Longer only where the last hold was of use: the GPU had a heavy frame from its start on. (Adreno 830, 4x: a
-                // hold every few seconds with never more than 9 ms of drawing kept the highest clock up for whole plays, +31%
-                // power for nothing; Adreno 710, 2x: 12-43 ms in the holds that saved the sound.)
-                const bool useful = why != 3 && startedAt && heavySince(startedAt);
-                hold = !useful ? kHoldMin : now - ended < 1000 * kMs ? std::min(hold * 2, holdMax_) : now - ended < 5000 * kMs ? hold : kHoldMin;
-                startedIn = frame; startedAt = now;
+                hold = rule_.start(now, last, (GpuBoostRule::Why)why);
                 until = now + hold; since = now; keepUntil_.store(0, std::memory_order_relaxed);
                 kept_.store(0, std::memory_order_relaxed);
                 why_.store(why, std::memory_order_relaxed); since_.store(now, std::memory_order_relaxed);
@@ -156,7 +144,7 @@ void GpuClockBoost::loop() {
             until = std::max(until, keepUntil_.load(std::memory_order_relaxed));
             if (!on || now >= until) {
                 over(now, on ? "" : ", ended early");
-                since = 0; ended = now; held_.store(false, std::memory_order_relaxed);
+                since = 0; rule_.end(now, heavyAt_.load(std::memory_order_relaxed)); held_.store(false, std::memory_order_relaxed);
             } else if (now - sent >= kResubmit) {
                 sent = now;
                 if (!submit() && ++failed == 1) LOGI("GPU clock boost: submit failed");
