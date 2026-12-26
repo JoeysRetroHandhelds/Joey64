@@ -6,7 +6,10 @@
 // row is at its default.
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
+#include <array>
 #include <functional>
+#include <utility>
+#include <vector>
 #include "display_opts.h"
 
 class VkLook {
@@ -45,7 +48,12 @@ private:
     VkDescriptorPool pool_ = VK_NULL_HANDLE;
     VkDescriptorSet sets_[kFrames] = {};
     VkShaderModule module_ = VK_NULL_HANDLE;
-    VkPipeline pipe_ = VK_NULL_HANDLE;
+    // One pipeline per combination of what is on (the push block's ids and mode, the shader's constants 0 to 6).
+    using Key = std::array<uint32_t, 7>;
+    static Key keyOf(const Display::LookPush& p) { return {p.ids[0], p.ids[1], p.ids[2], p.ids[3], p.mode[0], p.mode[1], p.mode[2]}; }
+    VkPipeline pipeline(const Key& key);
+    std::vector<std::pair<Key, VkPipeline>> pipes_;
+    bool ready_ = false;
 
     uint32_t w_ = 0, h_ = 0, cur_ = 0;
     Img out_[2];

@@ -2512,6 +2512,7 @@ void runLoop() {
         bool stepped = false;
         if (wasPaused) {
             flushSave(); hitch::unmeasured();
+            if (pinOn || lateHold) clockPin.stop(); // nothing runs: the clock isn't held through the pause
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
             if (g_vulkan) g_vk.showPaused();
         }
@@ -2550,7 +2551,10 @@ void runLoop() {
             }
         }
         if (!g_running) break;
-        if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
+        if (wasPaused && !g_paused) {
+            hitch::resumed(); logResume = true;
+            if ((pinOn || lateHold) && !clockPin.start()) { pinOn = lateHold = false; LOGI("GPU clock pin failed after the pause"); }
+        }
         serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
         // A controller given to a player mid-game. In a netplay room the change is dropped: plugging or unplugging a
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the

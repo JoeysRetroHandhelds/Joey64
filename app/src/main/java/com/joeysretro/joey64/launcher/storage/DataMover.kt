@@ -158,6 +158,9 @@ object DataMover {
 
         for (kind in kinds) {
             val root = listOf(kind.dir)
+            // A pack list or pack a cut-off replace set aside in the new place goes back under its name first: the moved
+            // list is joined with it (without it the source's list took its place and its packs lost their names).
+            if (kind == DataKind.Textures) try { FileCopy.settleSwaps(to, root) } catch (_: Exception) { }
             val hadEntries = walk(root)
             if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
@@ -217,6 +220,10 @@ object DataMover {
         }
     }
 
+    /** Whether [path] opens and holds nothing. Read, not listed: a provider can give a size of 0 for a file it doesn't know the size of. */
+    private fun isEmpty(space: FileSpace, path: List<String>): Boolean =
+        try { space.openRead(path)?.use { it.read() < 0 } ?: false } catch (e: java.io.IOException) { false }
+
     /**
      * After [move]: a save in `saves/` that the new place already had under the same name, with other content (code
      * audit 3, H1). Left as a conflict, Joey64's copy stayed in the old place, which for Joey64's own storage is the
@@ -258,6 +265,8 @@ object DataMover {
             val save = path[0] == DataKind.Saves.dir && (path.size == 2 && com.joeysretro.joey64.saves.SaveBackups.isSaveFile(path[1]) ||
                 path.size == 3 && path[1] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && path[2].endsWith(".srm"))
             val name = path.drop(1).joinToString("/")
+            // An empty one here holds no progress: the new place's save stays (its copy went to backups/ and the game started new).
+            if (save && isEmpty(from, path) && !isEmpty(to, path)) { joined++; removeSource(path, shown); continue }
             if (save && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
                 kept++
                 if (published(from, to, path, 0L)) removeSource(path, shown) else retained += shown

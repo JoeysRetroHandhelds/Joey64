@@ -289,7 +289,7 @@ object SrmSync {
             // Deleted outside Joey64: this device's copy goes in as new. Only when a listing that worked says so, with no
             // copy a cut-off replace set aside (that one goes back first, [oldPutBack]).
             if (publishing && name.endsWith(".disk_save") && st.get(k) >= 0 &&
-                !(space.knownAbsent(path) && space.knownAbsent(path.dropLast(1) + (path.last() + FileCopy.OLD_SUFFIX))))
+                !knownGone(space, name))
                 throw IOException("cannot verify previous disk save")
             return false
         }
@@ -358,6 +358,12 @@ object SrmSync {
         return space.openRead(path)
     }
 
+    /** A listing that worked shows neither [name] nor a copy a cut-off replace set aside. */
+    private fun knownGone(space: FileSpace, name: String): Boolean {
+        val path = savePath(name)
+        return space.knownAbsent(path) && space.knownAbsent(path.dropLast(1) + (path.last() + FileCopy.OLD_SUFFIX))
+    }
+
     fun pullFile(space: FileSpace, work: File, name: String, st: Stamps) {
         val f = File(work, name)
         val rec = st.get(key(name))
@@ -393,8 +399,9 @@ object SrmSync {
                 // No copy, or the folder can't be read now: told apart in the log; pushFile never writes over a copy
                 // this device didn't pull (code audit 4, B-H1).
                 if (space is TreeSpace && !space.readable()) JLog.w(TAG, "$name: the data folder can't be read now; the game starts without its copy")
-                // A disk save that was in step and is gone from the folder goes back even when nothing was played since.
-                if (f.isFile) pushFile(space, work, name, st, resend = rec >= 0 && name.endsWith(".disk_save")); return
+                // A save that was in step and is gone from the folder goes back even when nothing was played since. A disk
+                // save's push checks for itself that it is gone; save RAM only when a listing that worked says so.
+                if (f.isFile) pushFile(space, work, name, st, resend = rec >= 0 && (name.endsWith(".disk_save") || knownGone(space, name))); return
             }
             // Close the provider before publication. A short or failed read
             // must not replace progress or advance the synchronization stamp.
