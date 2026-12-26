@@ -92,4 +92,38 @@ class ImportBackupIntegrityTest {
         assertEquals("original", state.readText())
         assertEquals("picture", File(state.path + ".png").readText())
     }
+
+    private fun backups() = File(tmp.root,"backups").listFiles()!!.filter { it.name.endsWith(slot) }
+
+    @Test fun theSameStateIsKeptOnceHoweverOftenTheWriteAfterItFails() {
+        val real = setup()
+        repeat(3) { assertTrue(ImportStateBackup.keep(real,slot)) }
+        assertEquals(1, backups().size)
+    }
+
+    @Test fun aChangedStateOrPictureIsKeptAgain() {
+        val real = setup()
+        assertTrue(ImportStateBackup.keep(real,slot))
+        File(tmp.root,"states/$slot").writeText("changed!")
+        assertTrue(ImportStateBackup.keep(real,slot))
+        assertEquals(setOf("original","changed!"), backups().map { it.readText() }.toSet())
+        File(tmp.root,"states/$slot.png").writeText("picturE")
+        assertTrue(ImportStateBackup.keep(real,slot))
+        File(tmp.root,"states/$slot.png").delete()
+        assertTrue(ImportStateBackup.keep(real,slot))
+        assertEquals(4, backups().size)
+    }
+
+    @Test fun anotherSlotsCopyDoesNotCount() {
+        val real = setup()
+        assertTrue(ImportStateBackup.keep(real,slot))
+        for (end in listOf("","  .png".trim())) File(tmp.root,"states/$slot$end").copyTo(File(tmp.root,"states/My $slot$end"))
+        assertTrue(ImportStateBackup.keep(real,"My $slot"))
+        File(tmp.root,"backups").listFiles()!!.filter { it.name.contains("My ") }.forEach { assertTrue(it.name.startsWith(ImportStateBackup.PREFIX)) }
+        assertEquals(2, backups().size)
+        // The other way round: "My Game.state" ends in "Game.state", but it isn't its backup.
+        File(tmp.root,"backups").listFiles()!!.filter { it.name.endsWith(slot) && !it.name.contains("My ") }.forEach { it.delete() }
+        assertTrue(ImportStateBackup.keep(real,slot))
+        assertEquals(2, backups().size)
+    }
 }

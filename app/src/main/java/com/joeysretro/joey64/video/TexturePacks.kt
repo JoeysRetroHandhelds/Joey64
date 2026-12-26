@@ -594,6 +594,11 @@ class TexPackStore(private val context: Context,
     /** [p] can play now: read in place (a .hts still being copied in is read where it is meanwhile), or its copy is made. */
     fun playable(p: TexPack) = !p.converts || (p.copies && !isConverted(p)) || isConverted(p) || (p.png && isCopied(p))
 
+    /** There is room for [p]'s LZ4 pass now. */
+    fun roomToRepack(p: TexPack): Boolean = repackRoom(p).let { (need, free) -> free >= need }
+    private fun repackRoom(p: TexPack): Pair<Long, Long> =
+        (converted(p).let { f -> if (f == null) 0L else TexRepack.room(f.length(), TexRepack.copyOf(f).length()) } + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
+
     /** The room [p]'s conversion still needs (the PNGs not copied yet, then the .hts, about the pack's size; a .htc only
      *  the .hts, a little bigger than it; one in an archive also the .htc taken out first; a .hts in an archive itself)
      *  and the room free.
@@ -603,7 +608,7 @@ class TexPackStore(private val context: Context,
         if (needsKeep(p)) return 0L to 1L
         // The LZ4 pass writes a second copy beside the first (about as big, a little smaller) before replacing it;
         // what an unfinished pass left of it is there already.
-        if (needsRepack(p)) return (converted(p).let { f -> if (f == null) 0L else TexRepack.room(f.length(), TexRepack.copyOf(f).length()) } + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
+        if (needsRepack(p)) return repackRoom(p)
         if (p.copies) return (p.size + (64L shl 20)) to freeSpace()
         if (p.takenOut) return (p.size + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
         if (p.htc) return (p.size + p.size / 20 + (if (p.archiveUri != null) p.size else 0L) + (64L shl 20)) to dir.apply { mkdirs() }.usableSpace
@@ -787,8 +792,11 @@ class TexPackStore(private val context: Context,
     /** The made .hts's name and size, wherever it is (textures/ or conv/), or null before it's made. */
     fun made(p: TexPack): Pair<String, Long>? = p.kept?.let { it to p.size } ?: converted(p)?.takeIf { TexPacks.htsWhole(it) }?.let { it.name to it.length() }
 
-    /** [p] is made (and past its LZ4 pass) in conv/ while a data folder is picked: it moves to the folder's textures/. */
-    fun needsKeep(p: TexPack): Boolean = p.kept == null && p.converts && !needsRepack(p) &&
+    /**
+     * [p] is made (and past its LZ4 pass) in conv/ while a data folder is picked: it moves to the folder's textures/. One
+     * with no room for that pass moves without it: it stayed on the full storage for good.
+     */
+    fun needsKeep(p: TexPack): Boolean = p.kept == null && p.converts && (!needsRepack(p) || !roomToRepack(p)) &&
         converted(p)?.let { TexPacks.htsWhole(it) } == true && selectedTree() != null
 
     /** A free name in textures/ for [p]: `<pack name>_HIRESTEXTURES.hts`, else `... (2).hts` and on. */

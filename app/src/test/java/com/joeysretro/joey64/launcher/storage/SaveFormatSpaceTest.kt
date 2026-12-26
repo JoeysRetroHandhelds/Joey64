@@ -452,4 +452,27 @@ class SaveFormatSpaceTest {
         assertTrue(kept(to).any { it.contentEquals(srm(4)) })
         assertNotNull(rmg(to).entry(listOf("saves", "$paper.srm")))
     }
+
+    /** A save deleted outside Joey64 goes back at the next start, under the format's own name; one only in the other format isn't gone. */
+    @Test fun aSaveDeletedFromTheFolderGoesBackInEitherFormat() {
+        for (format in SaveFormat.entries) for (left in listOf("nothing", "the other format's")) {
+            val case = "$format $left"
+            val d = dir(); val space = SaveFormatSpace(d, format, { index() }, {})
+            val work = tmp.newFolder("work ${count++}"); val stamps = HashMap<String, Long>(); val texts = HashMap<String, String?>()
+            val st = object : SrmSync.Stamps {
+                override fun get(key: String) = stamps[key] ?: -1L
+                override fun put(key: String, at: Long) { stamps[key] = at }
+                override fun text(key: String): String? = texts[key]
+                override fun putText(key: String, value: String?) { texts[key] = value }
+            }
+            val mine = srm(1); val other = srm(2)
+            File(work, "$paper.srm").writeBytes(mine)
+            d.put("saves/Other.srm", srm(3))
+            assertTrue(case, SrmSync.pushFile(space, work, "$paper.srm", st))
+            for (n in d.names("saves")) if (n != "Other.srm") assertTrue(case, File(d.root, "saves/$n").delete())
+            if (left != "nothing") assertTrue(case, SaveFormatSpace(d, SaveFormat.entries.first { it != format }, { index() }, {}).write(paper, other))
+            SrmSync.pullFile(space, work, "$paper.srm", st)
+            assertArrayEquals(case, if (left == "nothing") mine else other, space.save(paper))
+        }
+    }
 }

@@ -98,6 +98,13 @@ class EmuSettingsTest {
         assertEquals(listOf("off", "1", "2", "3", "4"), EmuChoices.of(EmuKey.RunAhead).map { it.value })
         assertEquals("2 frames", EmuChoices.label(com.joeysretro.joey64.TestWords, EmuKey.RunAhead, "2"))
         assertTrue(EmuKey.RunAhead in EmuKey.AT_START)
+        // Its method: Standard by default, nothing sent while Run-ahead is off, Hardcore too.
+        assertEquals("standard", EmuKey.RunAheadMethod.default)
+        assertEquals(listOf("standard", "preemptive"), EmuChoices.of(EmuKey.RunAheadMethod).map { it.value })
+        assertNull(apply(EmuKey.RunAhead to "2").env["N64_RA_METHOD"])
+        assertNull(apply(EmuKey.RunAheadMethod to "preemptive").env["N64_RA_METHOD"])
+        assertEquals("1", apply(EmuKey.RunAhead to "2", EmuKey.RunAheadMethod to "preemptive").env["N64_RA_METHOD"])
+        assertEquals("1", EmuApply.of(EmuSettings(mapOf(EmuKey.RunAhead to "1", EmuKey.RunAheadMethod to "preemptive")), false, hardcore = true).env["N64_RA_METHOD"])
     }
 
     // Frame skip (frameskip mockup 2026-11-21): Off by default, the core's N64_FRAMESKIP 2 = when behind,

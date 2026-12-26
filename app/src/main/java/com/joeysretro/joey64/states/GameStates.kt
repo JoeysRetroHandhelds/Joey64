@@ -377,7 +377,7 @@ class GameStates(
         val name = StateSlots.fileName(saveName, StateSlots.AUTO)
         val thumb = StateSlots.thumbnailName(saveName, StateSlots.AUTO)
         val bytes: ByteArray
-        val install = AutoInstall(space,saveName,dir)
+        val install = AutoInstall(space,saveName,dir,(space as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.treeUri?.toString() ?: "internal")
         try {
             bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru(), wide = st.wide(), cheats = st.cheats())
             synchronized(viewLock(saveName)) {
