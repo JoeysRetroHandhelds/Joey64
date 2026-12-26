@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: claude/interp-core-rel-1225c
-commit: 7097fe52ce1d363a7a3fe19d1740f571795657f8 2026-12-25 21:33:16 -0600 Interpolation: the second parallel-RDP leaves the game's kept pictures, forwarded writes and 
+commit: 78bcc474bca3db2603909ccd5bf7607a3d628485 2026-12-25 22:11:24 -0600 Merge main 6b5bb2ee into interpolation
 uncommitted: none
-built: 2026-12-25 21:58
-md5: 5dbd7d1936d01802e5738a23664044dd
+built: 2026-12-25 22:12
+md5: d04241b1c74611408bb240360d33b842
