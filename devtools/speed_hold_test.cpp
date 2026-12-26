@@ -86,7 +86,7 @@ int main() {
         for (int i = 0; i < 601; ++i) { t += 16666667; if (w.frame(t, 60, n += 1) && w.whole()) ++wholes; }
         check(wholes == 9 || wholes == 10, "10 s hold 10 seconds that share nothing");
     }
-    { // Codex's case: 15 frames of 20 ms and one of 510 ms, over and over, after a hold has started
+    { // A game that stands still again and again: 15 frames of 20 ms and one of 510 ms, over and over, after a hold has started
         speedhold::Window w; speedhold::Rule r; int64_t t = 5000000000; unsigned n = 0; int heldS = 0;
         auto frame = [&](int64_t ms) {
             t += ms * 1000000;
