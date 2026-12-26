@@ -268,6 +268,7 @@ bool AudioOut::openStream(bool again) {
         const char* st = getenv("N64_AUDIO_STALL_TEST"); stallTestS_ = st ? atof(st) : 0;
         { const char* lt = getenv("N64_AUDIO_LOSE_TEST"); loseTestS_ = lt ? atof(lt) : 0; }
     }
+    ++opens_;
     cbNs_.store(0, std::memory_order_relaxed);
     startedNs_ = nowNs();
     // Reopened mid-play: the game doesn't wait for the new output to start either (a Bluetooth one can take a while).
@@ -340,6 +341,25 @@ void AudioOut::slowBuffer() {
     LOGI("audio: shorter queue: %d xruns, buffer now %d frames (%.1f bursts)%s", x - xruns_, size, slowBuf_.halves / 2.0,
          fed_.load(std::memory_order_relaxed) ? "" : ", before the first sound");
     xruns_ = x;
+}
+
+void AudioOut::setOutputs(const int* ids, const int* kinds, int n) {
+    std::lock_guard<std::mutex> lk(outputsMutex_);
+    outputs_.clear();
+    for (int i = 0; i < n; ++i) outputs_.push_back({ids[i], kinds[i]});
+}
+
+soundstats::Path AudioOut::path() {
+    soundstats::Path p;
+    if (!stream_) return p;
+    p.mode = AAudioStream_getPerformanceMode(stream_);
+    p.burstMs = dstRate_ > 0 ? AAudioStream_getFramesPerBurst(stream_) * 1000.0 / dstRate_ : -1;
+    p.exclusive = AAudioStream_getSharingMode(stream_) == AAUDIO_SHARING_MODE_EXCLUSIVE ? 1 : 0;
+    p.opens = opens_;
+    const int id = AAudioStream_getDeviceId(stream_);
+    std::lock_guard<std::mutex> lk(outputsMutex_);
+    for (const auto& [out, kind] : outputs_) if (out == id && id > 0) p.out = kind;
+    return p;
 }
 
 void AudioOut::waitForRoom() {

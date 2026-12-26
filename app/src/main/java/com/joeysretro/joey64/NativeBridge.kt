@@ -256,7 +256,11 @@ object NativeBridge {
      * 10 95th and 11 99th percentile frame time in whole ms (-1 none), 12 frames over 33 ms,
      * 13 average GPU draw ms per frame in the last stats window (-1 unavailable),
      * 14 raw audio underruns (process total; 0 and 14 leave out those in a silence, sound_silence.h), 15 longest frame over 33 ms since this call last ran (0 if none),
-     * 16 hangs (frames of 500 ms or more, the hang monitor), 17 the longest of them in ms (an open one as long as it has lasted).
+     * 16 hangs (frames of 500 ms or more, the hang monitor), 17 the longest of them in ms (an open one as long as it has lasted),
+     * 18-31 the sound (sound_stats.h; -1 unknown): 18 our target at the start in ms, 19 highest, 20 lowest, 21 now, 22-24 how
+     * often it was raised in a window under 97.5% speed, up to 99%, 99% and more, 25 the device's delay in ms, typical, 26 its
+     * highest, 27 AAudio performance mode, 28 burst in ms, 29 exclusive 1/0, 30 output (reports/SoundOut's codes, 0 unknown),
+     * 31 how often the path or output changed.
      */
     external fun sessionStats(out: DoubleArray): Int
 
@@ -359,6 +363,9 @@ object NativeBridge {
 
     /** The built-in speaker's device ids (AudioDeviceInfo.id, 0 none): before loadGame and when a device comes or goes. Any thread. */
     external fun setSpeakers(a: Int, b: Int)
+
+    /** Every sound output's id and kind (reports/SoundOut), for the report: before loadGame and when a device comes or goes. Any thread. */
+    external fun setOutputs(ids: IntArray, kinds: IntArray)
 
     /** Settings › Audio: volume 0-100, mute, mono, fast-forward sound (0 mute, 1 quieter, 2 full) apply at once;
      *  latency (0 auto, 1 low, 2 safe) when the audio stream opens, so call it before loadGame. Any thread. */
