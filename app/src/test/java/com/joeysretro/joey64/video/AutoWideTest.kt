@@ -252,7 +252,6 @@ class AutoWideTest {
             "9b2ffe72080b03a5f92eb87ea849cac4", // Turok - Rage Wars (USA) (Rev 1)
             "91d74621ddef6d37fb845b3bc7059a38", // Power Rangers - Lightspeed Rescue (USA)
             "25bafc84ba4d87854dc44df3ef8764ea", // Premier Manager 64 (Europe)
-            "28c2373f6d831eec81f6146a809e701b", // Road Rash 64 (USA)
             "4ff9589a3224aaa46e9877d6b25e68e3", // Monaco Grand Prix (USA)
             "aa57d69867f53456f351a289eba08c3d", // Racing Simulation 2 (Germany)
             "935dd85ad198bbde92161cdce47cbfb3", // Eikou no Saint Andrews (Japan)
@@ -270,7 +269,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(187, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(225, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {
@@ -279,7 +278,7 @@ class AutoWideTest {
         assertFalse(with(false).on); assertTrue(with(false).env.isEmpty()); assertNull(AutoWide.shaped(ExtrasOn.NONE, with(false)).shape)
     }
     @Test fun aTableEntryAloneWidensNothing() {
-        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys + AutoWide.BOARD_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
+        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys + AutoWide.PANEL_GAMES.keys + AutoWide.BOARD_GAMES.keys) if (id !in AutoWide.QUALIFIED) {
             assertFalse(AutoWide.listed(id)); assertEquals(0, AutoWide.cameraWords(start(id, GameExtras.ALL, withCode = false)).size)
         }
     }
@@ -294,7 +293,7 @@ class AutoWideTest {
             assertTrue(board, Regex("80[0-9a-f]{6}/80[0-9a-f]{6}/80[0-9a-f]{6}/(28|32)(/80[0-9a-f]{6}/80[0-9a-f]{6}/24)?").matches(board))
         }
         assertTrue(AutoWide.ENVS.contains(AutoWide.BOARD_ENV))
-        for (id in AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys) assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(id).keys))
+        for (id in AutoWide.BAR_GAMES.keys + AutoWide.WALL_GAMES.keys + AutoWide.PANEL_GAMES.keys) assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(id).keys))
     }
     @Test fun banjoIsOffInHardcoreRoomsAndWithTheRowOff() {
         org.junit.Assume.assumeTrue(banjo in AutoWide.QUALIFIED)
