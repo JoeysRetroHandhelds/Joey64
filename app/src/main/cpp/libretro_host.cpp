@@ -2591,12 +2591,12 @@ void runLoop() {
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
             if (g_vulkan) g_vk.showPaused();
         }
-        bool pausedSince = false;
         {
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             for (;;) {
-                // Paused only since the check above: round again, or the clock stays held and the save unwritten through it.
-                if (g_paused && !wasPaused) { pausedSince = true; break; }
+                // Paused only since the check above: not waited out here, or the clock stays held and the save unwritten
+                // through it. The next round sees it.
+                if (!wasPaused) break;
                 // Wakes once a second while paused so rc_client can keep the session alive (pings, retries).
                 if (!g_pauseCv.wait_for(lk, std::chrono::seconds(1), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_showAgain || g_surfaceChanged; })) {
                     lk.unlock(); Cheevos::idle(); g_audio.whilePaused(); lk.lock();
@@ -2629,7 +2629,6 @@ void runLoop() {
             }
         }
         if (!g_running) break;
-        if (pausedSince) continue;
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         if (boostOn && (g_statePending || g_surfaceChanged)) clockBoost.stopSpeed();
         serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
@@ -3491,7 +3490,7 @@ void runLoop() {
         // Recents. A frame advance step does break it.
         if (speedSample) {
             if (!g_vk.hasWindow()) clockBoost.enable(false);
-            else if (g_paused || g_statePending || g_surfaceChanged) clockBoost.stopSpeed();
+            else if (g_paused || g_statePending || g_surfaceChanged || pinOn || pinTesting) clockBoost.stopSpeed(); // the pin may have started in this frame
             else clockBoost.speedFrame(g_av.timing.fps, g_rdpWaits());
         }
         freeze::frame(ff || g_bench || stepped || rewinding || slow || catchUp || g_netplay);
