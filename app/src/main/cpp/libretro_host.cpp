@@ -260,6 +260,8 @@ static uint64_t (*g_rdpGpuNs)() = nullptr;
 // The core's pipeline compiles: running now (low 16 bits) and finished so far (joey64_rdp_compiling; null on an older
 // core), for the GPU trial: no picture while the driver still compiles isn't a failed driver (2026-12-01).
 static uint64_t (*g_rdpCompiling)() = nullptr;
+// Renderers the core has made so far (null on an older core): up by one, new threads wait to be moved (splitBigCores).
+static uint32_t (*g_rdpRenderers)() = nullptr;
 // The core's Preparing graphics wait (joey64_rdp_prepare: done, total, state; joey64_rdp_prepare_skip; null on an older
 // core), for the window over the game's first start after a shader-changing update (prepgfx mockup 2026-12-07).
 static uint64_t (*g_rdpPrepare)() = nullptr;
@@ -2514,6 +2516,7 @@ void runLoop() {
     g_lateInput = !(late && *late == '0');
     LOGI("late input %s", g_lateInput ? "on" : "off");
     int splitIn = 300; // frames: the core's threads exist by then
+    uint32_t renderersSeen = g_rdpRenderers ? g_rdpRenderers() : 0;
     int framesSinceSaveCheck = 0;
     bool ffApplied = false, benchApplied = false, catchUpApplied = false;
     int catchUps = 0, catchUpFrames = 0, catchUpLeft = 0, catchUpSinceLeft = 0; // netplay catch-up, logged every 5 s while it happens
@@ -3757,6 +3760,14 @@ void runLoop() {
             if (!hintPowerAsked) { hintPowerAsked = true; perfHint.preferPowerEfficiency(); }
         }
         if (split && checkSplitCore()) splitIn = 30; // back on cpu 7 alone once it's up again
+        // A new renderer (the resolution changed in play) brings new threads, which start on this thread's one core and took
+        // turns with it until the next look, up to 10 s: RG DDS 4x to 3.5x, longest frame 1122 ms, 511 with no split. Moved
+        // before the next frame.
+        const uint32_t renderers = g_rdpRenderers ? g_rdpRenderers() : 0;
+        if (renderers != renderersSeen) {
+            renderersSeen = renderers;
+            if (split && g_splitInit) splitIn = 1;
+        }
         if (split && --splitIn == 0) {
             splitIn = splitBigCores() ? 600 : 30; // a parked fastest core: again in half a second
             if (hintMode == 2 && !hintThreadsAdded) { perfHint.addThreads(coreWorkerThreads()); hintThreadsAdded = true; }
@@ -4014,6 +4025,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_gpuNoteWrite = reinterpret_cast<int (*)(char*, int, int)>(dlsym(core.handle, "joey64_gpu_note_write"));
     g_vk.noteSubmit = reinterpret_cast<void (*)(char, int)>(dlsym(core.handle, "joey64_gpu_note_submit"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
+    g_rdpRenderers = reinterpret_cast<uint32_t (*)()>(dlsym(core.handle, "joey64_rdp_renderers"));
     freeze::cpuProbe = reinterpret_cast<int (*)(uint32_t*, int)>(dlsym(core.handle, "joey64_cpu_probe"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));
     g_rdpPrepareSkip = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_prepare_skip"));
