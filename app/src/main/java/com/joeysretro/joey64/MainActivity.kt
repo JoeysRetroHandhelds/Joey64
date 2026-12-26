@@ -226,7 +226,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             warmSecondFor = ruleDriver; warmSecondMain = mainBefore
             JLog.i(TAG, "launch handoff: smooth start: the game's rule runs $ruleDriver; the main warm-up stops at its checkpoint, then the $ruleDriver warm-up is waited for")
         }
-        warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver)
+        warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver, ownSetup(pack = false))
         // A start that didn't come through the library (a frontend, a shortcut) never had the library's kick: when the main
         // warm-up hasn't run for this build and driver, nothing is warming and it builds for this start's setup, it is
         // started here and waited for as a running one is (warmKickGate). N64_WARM_KICK=0 in --es env: not started.
@@ -3245,6 +3245,55 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /**
+     * This start's setup as the warm-up can build it (PipelineWarmup.Own): the game's renderer, driver (a per-game rule's
+     * when both are on Auto) and resolution, and whether it plays a texture pack. Null when nothing can be built ahead:
+     * GLideN64, a driver the user added, a room (its other players don't wait), a dev start that picks for itself.
+     */
+    private fun ownSetup(pack: Boolean): com.joeysretro.joey64.video.PipelineWarmup.Own? {
+        if (devString("driver") != null || devString("renderer") != null || devFlag("nocap") || roomPlay) return null
+        if (devString("opts")?.contains(UPSCALE_KEY) == true) return null
+        val md5 = launcherString(EXTRA_MD5)
+        if (md5 != null && GpuRules.gameRenderer(md5) != null) return null
+        val family = com.joeysretro.joey64.video.PipelineWarmup.ruleFamily(
+            getSharedPreferences("device", MODE_PRIVATE).getString("gpu_family", null), com.joeysretro.joey64.video.PipelineWarmup.family(this))
+        return com.joeysretro.joey64.video.PipelineWarmup.ownOf(video, startStep(), pack, GpuRules.gameDriverByKey(md5, family)?.id)
+    }
+
+    /** Whether this start plays a texture pack, as [setUpTexPack] will pick it; dev: one given in --es env. */
+    private fun playsPack(rom: String): Boolean = try {
+        if (devString("env")?.contains("N64_RDP_TEXPACK=") == true) true
+        else {
+            val store = com.joeysretro.joey64.video.TexPackStore(this)
+            val index = store.index()
+            val name = if (index.isNullOrEmpty()) null else romPackName(rom)
+            name != null && com.joeysretro.joey64.video.TexPacks.pick(index!!, name, video[com.joeysretro.joey64.video.VideoKey.TexPack], store::playable) != null
+        }
+    } catch (e: Exception) { JLog.w(TAG, "launch handoff: texture packs: $e"); false }
+
+    private var warmOwnLooked = false
+
+    /**
+     * After [warmGate], with the game unpacked: a start whose setup isn't Global's (the game's own renderer, driver or
+     * resolution, or a texture pack) is noted for the library's warm-ups ([PipelineWarmup.noteOwn]). When one for this
+     * setup is running, the start waits for it as for Global's; one for another setup is asked to end
+     * ([PipelineWarmup.handoff] had left it: the pack wasn't known). True: waiting (looked at again); false: load.
+     */
+    private fun warmOwnGate(p: Prepared): Boolean {
+        if (warmOwnLooked) return false
+        warmOwnLooked = true
+        if (devString("env")?.split(',')?.any { it.trim() == "N64_WARM_OWN=0" } == true) return false
+        val w = com.joeysretro.joey64.video.PipelineWarmup
+        val own = ownSetup(playsPack(if (RomFiles.isDiskName(p.rom)) p.ddCart ?: "" else p.rom))
+        if (own != null && (own.pack || !warmSameSetup())) w.noteOwn(this, own)
+        val r = w.running(this)?.takeIf { it.own != null } ?: return false
+        if (r.own != own) { w.stopAtCheckpoint(this, r); return false }
+        JLog.i(TAG, "launch handoff: this game's own setup ($own) is being built (${r.built} of ${r.queued}); waiting for it")
+        warmWait = r; warmWaitFrom = 0L; warmAskAt = 0L; warmKillAt = 0L
+        launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
+        return true
+    }
+
+    /**
      * The driver a per-game rule runs for this start (GpuRules.gameDriver, as setupGpu applies it: Global's Driver and
      * Renderer on Auto, on the GPU family the last game start noted), which only the second-driver warm-up builds; null
      * when no rule applies or the family isn't known yet (then the main warm-up is this start's, as before).
@@ -3581,7 +3630,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Back (or Leave the room) while the game was getting ready: nothing loads, and Auto's GPU trial isn't started
         // for a start that never ran (code audit 3, p1 L7).
         if (isFinishing) { JLog.i(TAG, "closed while the game was getting ready: not loaded"); reportGameState(loading = false); return }
-        if (warmGate(p)) { warmBoost(true); return }
+        if (warmGate(p) || warmOwnGate(p)) { warmBoost(true); return }
         warmBoost(false)
         // The state's picture first, on screen before loadGame holds the main thread.
         held?.let { h -> if (!h.ready) { launchLater(p) { h.whenDrawn(it) }; return } }
