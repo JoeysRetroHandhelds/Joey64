@@ -3,6 +3,7 @@ package com.joeysretro.joey64.saves
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileCopy
 import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.launcher.storage.SaveCheck
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -16,9 +17,12 @@ internal object BackupRestore {
     fun restore(space: FileSpace, cache: File, b: SaveManager.Backup, keepCurrent: () -> Boolean) {
         val snapshot = File.createTempFile("restore-", ".tmp", cache)
         try {
-            val source = space.openRead(listOf(DataKind.Backups.dir, b.name)) ?: throw IOException("missing backup")
-            val length = source.use { input -> snapshot.outputStream().use { input.copyTo(it) } }
-            if (length == 0L || (b.size > 0 && length != b.size) || snapshot.length() != length)
+            val path = listOf(DataKind.Backups.dir, b.name)
+            val source = space.openRead(path) ?: throw IOException("missing backup")
+            val crc = CRC32()
+            val length = source.use { input -> snapshot.outputStream().use { CheckedInputStream(input, crc).copyTo(it) } }
+            if (length == 0L || (b.size > 0 && length != b.size) || snapshot.length() != length ||
+                !SaveCheck.whole(space, path, SaveCheck.Sum(length, crc.value)))
                 throw IOException("incomplete backup")
             val expected = payload(snapshot, b) { input ->
                 val sum = DiskZip.sum(input)

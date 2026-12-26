@@ -125,7 +125,12 @@ object DataMover {
 
         // Preserve directories that were empty from the start.
         fun walk(dir: List<String>): Boolean {
-            val entries = from.list(dir)
+            var entries = from.list(dir)
+            // A save's replace cut off here is finished first: which of the two copies is the good one is told by both.
+            if (entries.any { it.name.endsWith(FileCopy.OLD_SUFFIX) && SaveCheck.isSave(dir + it.name) }) {
+                try { FileCopy.settleSwaps(from, dir) } catch (_: Exception) { }
+                entries = from.list(dir)
+            }
             val names = entries.mapTo(HashSet()) { it.name }
             for (e in entries) {
                 val path = dir + e.name
@@ -249,7 +254,8 @@ object DataMover {
      * working copies were pushed there first).
      *
      * One that can't be settled stays a conflict. When [from] is Joey64's own storage ([fromIsWorkingCopy]), its copy
-     * then goes to the old place's `backups/` instead, out of the working copies the next start would overwrite.
+     * then goes to the old place's `backups/` instead, out of the working copies the next start would overwrite. Only when
+     * the new place's can be read whole ([SaveCheck]): else no start can bring it in, and the working copy plays on.
      */
     fun settleSaves(from: FileSpace, to: FileSpace, res: MoveResult, fromIsWorkingCopy: Boolean, now: Long = System.currentTimeMillis()): MoveResult {
         var kept = 0
@@ -297,7 +303,8 @@ object DataMover {
                 continue
             }
             left += shown
-            if (save && fromIsWorkingCopy && com.joeysretro.joey64.saves.SaveBackups.keepAside(from, name, now)) from.delete(path)
+            if (save && fromIsWorkingCopy && SaveCheck.readsWhole(to, path) &&
+                com.joeysretro.joey64.saves.SaveBackups.keepAside(from, name, now)) from.delete(path)
         }
         if (kept == 0 && joined == 0) return res
         val saves = listOf(DataKind.Saves.dir)
