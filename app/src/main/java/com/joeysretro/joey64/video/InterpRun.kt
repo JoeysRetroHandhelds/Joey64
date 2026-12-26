@@ -45,6 +45,12 @@ internal class InterpRun(private val engine: String, private val asked: Int) {
         return now
     }
 
+    companion object {
+        /** The report of a play our engine was picked for and left out of because of the texture pack: the pack is why, not the game. */
+        fun packOn(engine: String, asked: Int): Map<String, Any> =
+            mapOf("interp.engine" to engine, "interp.asked" to asked, "interp.off" to "texturePack")
+    }
+
     /** For the session's settings. The rate is the one it ran at: 60 when 120 was picked but never ran, or was left and not gone back to. */
     fun report(): Map<String, Any> = buildMap {
         put("interp.engine", engine)

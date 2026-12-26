@@ -3289,6 +3289,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val devInterp get() = devString("env")?.let { "N64_FRAMEGEN=" in it || "N64_INTERP=" in it || "N64_LS_ACTIVE=" in it } == true
     /** Interpolation in this play; null when it isn't on. */
     private var interpRun: com.joeysretro.joey64.video.InterpRun? = null
+    /** Our engine was picked but the game plays with a texture pack: what the report says ([com.joeysretro.joey64.video.InterpRun.packOn]). */
+    private var interpPack: Map<String, Any>? = null
     private val interpWatch = object : Runnable {
         override fun run() {
             val run = interpRun ?: return
@@ -3303,12 +3305,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Settings › Video › Interpolation for this start: the engine it gets here, and its switches for the host and core. */
     private fun startInterpolation(gameCode: String?) {
         interpRun = null
+        interpPack = null
         val v = videoAtStart
         if (v[com.joeysretro.joey64.video.VideoKey.Interp] == "off") return
         fun on(k: String) = android.system.Os.getenv(k).let { it != null && it != "" && it != "0" }
         val st = Interpolation.of(v, parallel, roomPlay, on("N64_RUNAHEAD"), on("N64_FRAMESKIP"), extrasOn.fps,
             gameCode?.getOrNull(3)?.let { com.joeysretro.joey64.launcher.library.RomRegion.of(it).pal } == true, lsRunsHere, lsLoaded,
-            com.joeysretro.joey64.video.InterpList.of(this, gameMd5))
+            com.joeysretro.joey64.video.InterpList.of(this, gameMd5), pack = on("N64_RDP_TEXPACK")) // set just before, for a pack that's ready
         for ((k, value) in Interpolation.env(st.engine, st.target, extrasOn.fps)) {
             if (devString("env")?.contains("$k=") == true) continue
             android.system.Os.setenv(k, value, true)
@@ -3316,8 +3319,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         val pick = v[com.joeysretro.joey64.video.VideoKey.Interp]
         if (st.engine != FrameGeneration.Engine.OFF) interpRun = com.joeysretro.joey64.video.InterpRun(pick, st.target)
+        val byPack = st.pack && st.off == null && pick == Interpolation.OWN && pick !in st.notHere
+        if (byPack) {
+            interpPack = com.joeysretro.joey64.video.InterpRun.packOn(pick, st.target)
+            val p = InGamePopup("interp", InGamePopup.Kind.InterpOff, "", getString(R.string.ingame_interp_off), getString(R.string.ingame_interp_off_line))
+            overlay?.show(p) ?: earlyPops.add(p)
+        }
         JLog.i(TAG, if (interpRun != null) "interpolation: ${st.engine} to ${st.target}" else
-            "interpolation: off for this game (${st.off ?: if (pick in st.notHere) "listed as not filled by $pick" else if (!lsRunsHere) "the GPU driver can't run it" else "no file"})")
+            "interpolation: off for this game (${st.off ?: if (byPack) "a texture pack is on" else if (pick in st.notHere) "listed as not filled by $pick" else if (!lsRunsHere) "the GPU driver can't run it" else "no file"})")
     }
     private val lsRequest = 0x4c53
 
@@ -3885,7 +3894,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (extrasOn.autoWide) settings.put("on.widescreen", "automatic")
         extrasOn.fpsName?.let { settings.put("on.fps", it) }
         for ((k, v) in modes) settings.put("device.$k", v)
-        interpRun?.report()?.forEach { (k, v) -> settings.put(k, v) }
+        (interpRun?.report() ?: interpPack)?.forEach { (k, v) -> settings.put(k, v) }
         val scale: Number = if (parallel) com.joeysretro.joey64.video.ResStep.of(playUpscale)?.number ?: 1
             else statsRenderer.substringAfter("GLideN64 ").removeSuffix("x").trim().toIntOrNull() ?: 1
         val base = org.json.JSONObject().apply {
