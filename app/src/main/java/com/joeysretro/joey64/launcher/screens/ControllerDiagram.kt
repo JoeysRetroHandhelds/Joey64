@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -71,18 +72,35 @@ fun ControllerDiagram(player: Int, name: String, setup: PlayerSetup, face: AutoM
         // Block's 548 x 411 dp cut off the C buttons and the bottom line). The height left for it: the window less the
         // card's margins, its title and the hint row.
         BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            val k = minOf(1f, maxWidth / DRAW_W, (screen.heightDp.dp - 120.dp - LINE_H) / DRAW_H).coerceAtLeast(0.4f)
-            Box(Modifier.scaledTo(k)) { Drawing(setup, ::v, state) }
+            // The line under it gets the height of two where its longest text doesn't fit in one (a narrow screen, large text).
+            val longest = words.get(R.string.diagram_try_second, n64Wide(words), n64Wide(words))
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val style = JoeyTheme.type.row
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val one = remember(longest, style, density) {
+                measurer.measure(com.joeysretro.joey64.launcher.ingame.boldParts(longest, SpanStyle(fontWeight = FontWeight.Bold)), style, maxLines = 1, softWrap = false).size
+            }
+            val two = with(density) { one.width > (maxWidth - 24.dp).toPx() }
+            val lineH = if (two) with(density) { maxOf(LINE_H, (one.height * 2 + 2).toDp()) } else LINE_H
+            // A title of more lines (large text) leaves less than that.
+            val room = minOf(screen.heightDp.dp - 120.dp, maxHeight) - lineH
+            val k = minOf(1f, maxWidth / DRAW_W, room / DRAW_H).coerceAtLeast(0.4f)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.scaledTo(k)) { Drawing(setup, ::v, state) }
+                TryLine(state.line, cn, xbox, lineH, if (two) 2 else 1)
+            }
         }
-        TryLine(state.line, cn, xbox)
     }
 }
 
 private val LINE_H = 30.dp
 
+/** Two C buttons, the longest names a line has: "C-down + C-right". */
+private fun n64Wide(words: com.joeysretro.joey64.launcher.text.Words) = N64Button.CDown.fullLabel(words) + " + " + N64Button.CRight.fullLabel(words)
+
 /** What was pressed last. Its height stays the same, so nothing moves as it changes. */
 @Composable
-private fun TryLine(line: PadTry.Line, cn: Map<PadInput, N64Button>?, xbox: Boolean) {
+private fun TryLine(line: PadTry.Line, cn: Map<PadInput, N64Button>?, xbox: Boolean, height: Dp, lines: Int) {
     val c = JoeyTheme.colors
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     fun n(i: PadInput) = InputNames.of(words, i, null, cn, xbox)
@@ -105,9 +123,9 @@ private fun TryLine(line: PadTry.Line, cn: Map<PadInput, N64Button>?, xbox: Bool
             line.player?.let { words.get(R.string.diagram_try_other, name, it + 1) } ?: words.get(R.string.diagram_try_no_player, name)
         }
     }
-    Box(Modifier.fillMaxWidth().height(LINE_H).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().height(height).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
         Text(com.joeysretro.joey64.launcher.ingame.boldParts(text, SpanStyle(color = if (orange) c.tagMissable else c.value, fontWeight = FontWeight.Bold)),
-            style = JoeyTheme.type.row, color = c.text, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            style = JoeyTheme.type.row, color = c.text, textAlign = TextAlign.Center, maxLines = lines, overflow = TextOverflow.Ellipsis)
     }
 }
 
