@@ -47,6 +47,7 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.video.TexArchives
 import com.joeysretro.joey64.video.TexPack
+import com.joeysretro.joey64.video.LivePack
 import com.joeysretro.joey64.video.TexPackStore
 import com.joeysretro.joey64.video.TexPacks
 import com.joeysretro.joey64.video.TexConvert
@@ -92,7 +93,7 @@ fun readTexState(context: Context, target: String?, rescan: Boolean): TexState {
     val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)
     val library = try { db.libraryGames().filter { !it.packName.isNullOrEmpty() } } catch (e: Exception) { emptyList() }
     val games = library.groupBy({ it.packName!!.uppercase() }, { it.title })
-    val name = target?.let { t -> try { db.gameWithFile(t, com.joeysretro.joey64.states.GameStates::saveNameOf)?.packName } catch (e: Exception) { null } }
+    val name = LivePack.of(target)?.romName ?: target?.let { t -> try { db.gameWithFile(t, com.joeysretro.joey64.states.GameStates::saveNameOf)?.packName } catch (e: Exception) { null } }
     // PNG packs for library games are converted in the background (mockup texpacks4).
     TexConvert.kick(context)
     TexConvert.refresh(context)
@@ -303,7 +304,10 @@ fun texGamePanel(words: Words, context: Context, s: TexState, value: String, tar
     } ?: emptyList()
     val top: (@Composable () -> Unit)? = if (inUse == null) null else { { TexPictures(context, target, inUse) } }
     val bottom: (@Composable () -> Unit)? = if (inUse == null || !s.converting(inUse)) null else { { TexConvBar(s, inUse) } }
-    return PanelInfo(words.get(R.string.texpack_title_one), words.get(if (mine.isEmpty()) R.string.texpack_game_none_help else R.string.texpack_game_help), opts.map { it.second }, lines, onPick = { i -> onSet(opts[i].first) }, top = top, bottom = bottom)
+    return PanelInfo(words.get(R.string.texpack_title_one), words.get(if (mine.isEmpty()) R.string.texpack_game_none_help
+        // The game that is played (mockup texture-packs-1226): a pick shows at once.
+        else if (LivePack.of(target) != null) R.string.texpack_game_help_playing else R.string.texpack_game_help),
+        opts.map { it.second }, lines, onPick = { i -> onSet(opts[i].first) }, top = top, bottom = bottom)
 }
 
 /** Screen 3's two pictures: the game's newest screenshot and the frame kept with its pack, or the line before there are any. */
@@ -517,9 +521,9 @@ fun TexPacksPopup(info: PanelInfo, onDismiss: () -> Unit) {
 
 /**
  * Screen 4: pause menu › Game settings › Video › Texture pack, down the right over the paused game (as the Picture panel):
- * Auto · its pack (and each pack when there's more than one) and None. The pack is read when the game starts, so leaving
- * Game settings asks "Restart to use the new settings?" (VideoKey.AT_START). No folder rows: Android's folder picker
- * isn't offered over a paused game.
+ * Auto · its pack (and each pack when there's more than one) and None, shown on the paused picture at once
+ * (mockup texture-packs-1226). On GLideN64 the pack is read when the game starts, so leaving Game settings asks
+ * "Restart to use the new settings?" (VideoKey.AT_START).
  */
 @Composable
 internal fun TexPanel(saveName: String, onDone: () -> Unit) {
@@ -530,10 +534,12 @@ internal fun TexPanel(saveName: String, onDone: () -> Unit) {
     val cur = remember(version) { com.joeysretro.joey64.video.VideoSettings.resolve(store.all(), store.game(saveName))[com.joeysretro.joey64.video.VideoKey.TexPack] }
     // Null until the packs are read: rows drawn from an empty state took the landing first (Auto, or the first pack with None
     // picked), and the real rows came in under it (TV audit 2026-11-29).
+    val live = LivePack.of(saveName)
     val s by produceState<TexState?>(null, saveName) { value = withContext(Dispatchers.IO) { readTexState(context, saveName, rescan = false) } }
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val info = s?.let { st -> texGamePanel(words, context, st, cur, saveName) { v ->
         store.saveGame(saveName, (store.game(saveName) ?: emptyMap()) + (com.joeysretro.joey64.video.VideoKey.TexPack to v)); version++
+        live?.picked()
     } }
     val c = JoeyTheme.colors
     JoeyDialog(onDismiss = onDone, sidePanel = true, width = 300.dp, hints = listOf(Hint("A", stringResource(R.string.hint_pick)), Hint("B", stringResource(R.string.hint_done)))) {
@@ -543,7 +549,7 @@ internal fun TexPanel(saveName: String, onDone: () -> Unit) {
                 JoeyRow(ch.label, Modifier.initialFocus(ch.on), detail = ch.detail,
                     trailing = if (ch.on) { _ -> PickerTick() } else null) { info.onPick?.invoke(i) }
             }
-            Text(stringResource(R.string.texpack_panel_note),
+            Text(stringResource(if (live != null) R.string.texpack_game_help_playing else R.string.texpack_panel_note),
                 style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 8.dp))
         }
     }

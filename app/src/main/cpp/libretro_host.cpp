@@ -278,6 +278,13 @@ static void (*g_rdpSwitchWait)(int) = nullptr;
 static int (*g_rdpSwitchPending)() = nullptr;
 static uint32_t (*g_rdpSwitches)() = nullptr;
 static uint32_t (*g_rdpPictureScale)() = nullptr;
+// The texture pack while the game runs: another one, on or off, and how it stands (null on an older
+// core, where a pack changes only when a game starts). Each ask has a number; g_packAsked is the last one's.
+static uint32_t (*g_packSet)(const char*, const char*, unsigned) = nullptr;
+static uint32_t (*g_packShow)(int) = nullptr;
+static void (*g_packState)(uint32_t*) = nullptr;
+static std::atomic<uint32_t> g_packAsked{0};
+static std::atomic<bool> g_packRedraw{false}; // asked for while paused: the picture on screen is drawn again with it
 // The core's Preparing graphics wait (joey64_rdp_prepare: done, total, state; joey64_rdp_prepare_skip; null on an older
 // core), for the window over the game's first start after a shader-changing update (prepgfx mockup 2026-12-07).
 static uint64_t (*g_rdpPrepare)() = nullptr;
@@ -2165,6 +2172,76 @@ bool runUnseen(uint64_t ticket) {
     return g_running && !gpuLost() && !g_coreShutDown;
 }
 
+// Paused, with the texture pack changed: the game's next picture is drawn with it, unseen and silent as runUnseen's frames,
+// shown, and the state from before goes back, so nothing of the game moved. Again until the pack's textures are in, a big
+// pack's index takes a few seconds. What it can't be done for (a room, a disk, a state the core won't give now) gets its
+// pack's textures when the game goes on. False: the GPU or the core went, or the state didn't go back, so the game can't go on.
+// The cartridge's save memory is put back whatever ended it: it is what the next save writes.
+bool redrawPaused() {
+    using clk = std::chrono::steady_clock;
+    if (gpuLost() || g_coreShutDown) return false;
+    if (!g_packState || !g_vulkan || !g_vk.hasWindow() || g_netplay || g_ownFiles || g_vruGame || g_bench ||
+        g_framesRun < (uint32_t)stateReadyFrames() || (g_rewindHeld && g_rewindActive)) return true;
+    const auto from = clk::now();
+    std::vector<uint8_t> state(core.serialize_size()), cheats, kept;
+    if (state.empty() || !core.serialize(state.data(), state.size())) { LOGI("texture pack: no state to redraw the paused picture from"); return true; }
+    takeCheatOriginals(cheats);
+    auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
+    const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
+    if (sram && sramSize) kept.assign(sram, sram + sramSize);
+    const bool armed = g_crashArmed.exchange(false); // as in runUnseen
+    auto goOn = [] { return g_running && g_paused && !g_statePending && !g_surfaceChanged && g_stepFrames == 0 && !g_coreShutDown && !gpuLost(); };
+    // One frame; false: no swapchain. Its sound goes nowhere, so the audio isn't told of it: it isn't the game being silent.
+    auto frame = [] {
+        if (!g_vk.beginFrame(false)) return false;
+#ifdef JOEY64_LS_PILOT
+        armInterpolation(false);
+#endif
+        runCoreFrame();
+        g_vk.endFrame();
+        return true;
+    };
+    uint32_t st[5] = {};
+    int pictures = 0, frames = 0;
+    bool more = true, back = true;
+    auto idled = from;
+    while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
+        g_unseen = true;
+        bool ok = true;
+        // Until the change is taken in: it waits for a new picture, which a slow game draws every third or fourth frame.
+        for (int i = 0; ok && i < 12 && goOn() && (g_packState(st), st[1] != g_packAsked.load()); ++i, ++frames) ok = frame();
+        g_raFresh = false;
+        for (int i = 0; ok && i < 12 && goOn() && !g_raFresh; ++i, ++frames) ok = frame();
+        const bool drew = ok && g_raFresh;
+        g_unseen = false;
+        g_raFresh = false;
+        g_packState(st);
+        back = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
+        if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
+        if (!back) break;
+        giveCheatOriginals(cheats, RunAheadLoad);
+        if (drew) { g_vk.showAgain(true); ++pictures; }
+        // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
+        more = ok && (st[1] != g_packAsked.load() || st[0] == 1 || st[4] > 0);
+        if (more) {
+            // What the pause does once a second goes on.
+            if (clk::now() - idled >= std::chrono::seconds(1)) { idled = clk::now(); Cheevos::idle(); g_audio.whilePaused(); }
+            std::unique_lock<std::mutex> lk(g_pauseMutex);
+            g_pauseCv.wait_for(lk, std::chrono::milliseconds(st[0] == 1 ? 200 : 50), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_surfaceChanged; });
+        }
+    }
+    g_unseen = false;
+    g_crashArmed = armed;
+#ifdef JOEY64_LS_PILOT
+    g_vk.invalidateGeneration();
+#endif
+    freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
+    LOGI("texture pack: the paused picture drawn again %d times, %d frames, %.0f ms", pictures, frames,
+         std::chrono::duration<double, std::milli>(clk::now() - from).count());
+    if (!back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("texture pack: the game's state didn't go back after the paused picture: it stops");
+    return !gpuLost() && !g_coreShutDown;
+}
+
 // Serves a waiting request. [ready]: the core has run long enough. Too early, a request waits for a
 // later frame, unless [failEarly] (paused: no frame is coming), when it fails. True: a start's state was run unseen, so the
 // frame loop's own checks (stop, pause, a core or GPU that's gone) come before the next frame.
@@ -2877,6 +2954,7 @@ void runLoop() {
         const bool wasPaused = g_paused;
         // This frame is a frame advance step (the freeze check counts it as play at another speed, as before).
         bool stepped = false;
+        bool gone = false; // the paused picture's redraw lost the game: the checks above end it
         if (wasPaused) {
             restClocks(); // first: the save can take a while
             flushSave(); hitch::unmeasured();
@@ -2890,7 +2968,7 @@ void runLoop() {
                 // through it. The next round sees it.
                 if (!wasPaused) break;
                 // Wakes once a second while paused so rc_client can keep the session alive (pings, retries).
-                if (!g_pauseCv.wait_for(lk, std::chrono::seconds(1), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_showAgain || g_surfaceChanged; })) {
+                if (!g_pauseCv.wait_for(lk, std::chrono::seconds(1), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_showAgain || g_surfaceChanged || g_packRedraw; })) {
                     lk.unlock(); Cheevos::idle(); g_audio.whilePaused(); lk.lock();
                     continue;
                 }
@@ -2914,6 +2992,13 @@ void runLoop() {
                     lk.lock();
                     continue;
                 }
+                if (!g_statePending && g_packRedraw.exchange(false)) {
+                    lk.unlock();
+                    gone = !redrawPaused();
+                    lk.lock();
+                    if (gone) break;
+                    continue;
+                }
                 // Paused with a state request (the pause menu): served without running a frame.
                 lk.unlock();
                 serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), true);
@@ -2921,6 +3006,7 @@ void runLoop() {
             }
         }
         if (!g_running) break;
+        if (gone) continue;
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         if (wasPaused) speedDrop("a pause");
         if (g_statePending || g_surfaceChanged) { speedDrop("a state or another window size"); missSkip = 3; }
@@ -4310,6 +4396,10 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpSwitchPending = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_rdp_switch_pending"));
     g_rdpSwitches = reinterpret_cast<uint32_t (*)()>(dlsym(core.handle, "joey64_rdp_switches"));
     g_rdpPictureScale = reinterpret_cast<uint32_t (*)()>(dlsym(core.handle, "joey64_rdp_picture_scale"));
+    g_packSet = reinterpret_cast<uint32_t (*)(const char*, const char*, unsigned)>(dlsym(core.handle, "joey64_rdp_texpack_set"));
+    g_packShow = reinterpret_cast<uint32_t (*)(int)>(dlsym(core.handle, "joey64_rdp_texpack_show"));
+    g_packState = reinterpret_cast<void (*)(uint32_t*)>(dlsym(core.handle, "joey64_rdp_texpack_state"));
+    g_packRedraw = false;
     g_vk.onImage = g_rdpPictureScale ? noteImage : nullptr;
     freeze::cpuProbe = reinterpret_cast<int (*)(uint32_t*, int)>(dlsym(core.handle, "joey64_cpu_probe"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));
@@ -5084,7 +5174,7 @@ JNIEXPORT void JNICALL JNI(stepFrame)(JNIEnv*, jobject) {
 }
 
 JNIEXPORT void JNICALL JNI(pause)(JNIEnv*, jobject, jboolean p) {
-    if (!p) g_stepFrames = 0;
+    if (!p) { g_stepFrames = 0; g_packRedraw = false; }
     g_paused = p;
     if (g_netplay && g_npPausedNow.exchange(p) != (bool)p) g_npPauseCv.notify_all();
     g_audio.setPaused(p);
@@ -5148,6 +5238,42 @@ JNIEXPORT void JNICALL JNI(setOptionsLive)(JNIEnv* env, jobject, jobjectArray ke
         g_settledScale.ask();
     }
     g_liveOptionsChanged = true;
+}
+
+static void packAsked(uint32_t number) {
+    g_packAsked = number;
+    if (!g_paused) return;
+    { std::lock_guard<std::mutex> pl(g_pauseMutex); g_packRedraw = true; }
+    g_pauseCv.notify_all();
+}
+// The running game's texture pack: [dir] as N64_RDP_TEXPACK, its warm-up list
+// and the most memory it may take in MB. Taken in between frames; a paused game's picture is drawn again. False: not here.
+JNIEXPORT jboolean JNICALL JNI(setTexPack)(JNIEnv* env, jobject, jstring dir, jstring warm, jint mb) {
+    if (!g_packSet || !g_thread.joinable()) return JNI_FALSE;
+    const char* d = env->GetStringUTFChars(dir, nullptr);
+    const char* w = env->GetStringUTFChars(warm, nullptr);
+    const uint32_t n = g_packSet(d, w, (unsigned)mb);
+    env->ReleaseStringUTFChars(dir, d);
+    env->ReleaseStringUTFChars(warm, w);
+    packAsked(n);
+    return JNI_TRUE;
+}
+// The running game's texture pack on or off; off, it stays in memory.
+JNIEXPORT jboolean JNICALL JNI(showTexPack)(JNIEnv*, jobject, jboolean on) {
+    if (!g_packShow || !g_thread.joinable()) return JNI_FALSE;
+    packAsked(g_packShow(on ? 1 : 0));
+    return JNI_TRUE;
+}
+// How it stands: 0 none loaded, 1 its index is being read, 2 in, 3 couldn't be read; the last change is taken in (1) or not
+// yet (0); of the textures drawn now, how many come from the pack, and how many there are. Null on an older core.
+JNIEXPORT jintArray JNICALL JNI(texPackState)(JNIEnv* env, jobject) {
+    if (!g_packState || !g_thread.joinable()) return nullptr;
+    uint32_t s[5] = {};
+    g_packState(s);
+    const jint v[4] = {(jint)s[0], s[1] == g_packAsked.load() || g_packAsked == 0, (jint)s[2], (jint)s[3]};
+    jintArray out = env->NewIntArray(4);
+    if (out) env->SetIntArrayRegion(out, 0, 4, v);
+    return out;
 }
 
 // Automatic widescreen's changes to the game's memory (address, the game's own word, the wide one), before loadGame.

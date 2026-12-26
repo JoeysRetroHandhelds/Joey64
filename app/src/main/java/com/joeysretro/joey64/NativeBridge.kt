@@ -209,6 +209,17 @@ object NativeBridge {
     external fun setOptionsLive(keys: Array<String>, values: Array<String>)
 
     /**
+     * The running game's texture pack: another one. [dir] holds `<header name>_HIRESTEXTURES.hts`,
+     * [warm] is its warm-up list, [mb] the most memory it may take. Taken in between frames; a paused game's picture is
+     * drawn again with it. False on an older core.
+     */
+    external fun setTexPack(dir: String, warm: String, mb: Int): Boolean
+    /** The running game's texture pack on, or off with it kept in memory. False on an older core. */
+    external fun showTexPack(on: Boolean): Boolean
+    /** [0 none, 1 being read, 2 in, 3 couldn't be read; 1 once the last change is taken in; textures drawn now from the pack; textures drawn now], or null. */
+    external fun texPackState(): IntArray?
+
+    /**
      * The resolution the game is drawn at (across, + 16 x down), or 0 while one chosen in play isn't drawn yet: its shaders are
      * being built, or a fast-forward is below it. Lower than the chosen one when that didn't fit the memory.
      */

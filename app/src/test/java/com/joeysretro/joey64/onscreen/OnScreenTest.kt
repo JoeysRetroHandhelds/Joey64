@@ -22,7 +22,8 @@ class OnScreenTest {
         assertEquals(StatsMode.Off, o.stats)
         assertEquals(StatsCorner.TopRight, o.corner)
         assertEquals(StatsSize.Medium, o.size)
-        assertEquals(9, o.custom.size)
+        assertEquals(10, o.custom.size)
+        assertTrue(StatsLine.TexPack in o.custom)
         assertTrue(StatsLine.Game in o.custom)
         assertEquals(StatsBackground.Dimmed, o.background)
         assertEquals(StatsGraph.Line, o.graph)
@@ -97,6 +98,27 @@ class OnScreenTest {
         assertEquals(PopupSpot.TopLeft, OnScreen(stats = StatsMode.Full).popupSpot(PopupSpot.TopLeft))           // stats top right
         assertEquals(PopupSpot.TopLeft, OnScreen(corner = StatsCorner.TopLeft).popupSpot(PopupSpot.TopLeft))    // stats off
         assertEquals(PopupSpot.TopMiddle, OnScreen(stats = StatsMode.Full, corner = StatsCorner.TopLeft).popupSpot(PopupSpot.TopMiddle))
+    }
+
+    @Test fun texturePackLine() {
+        val w = com.joeysretro.joey64.TestWords
+        val on = sample.copy(game = game, texPack = 112 to 131)
+        val side = StatsText.sideRows(w, on, StatsLine.entries.toSet()).dropWhile { !it.heading }.drop(1)
+        assertEquals(listOf("Resolution" to "2x", "Texture pack" to "112 of 131", "Run-ahead" to "2"), side.take(3).map { it.text to it.value })
+        assertTrue(StatsText.rows(w, on, StatsLine.entries.toSet()).any { it.text == "Texture pack 112 of 131" })
+        // The only line of THIS GAME.
+        val alone = StatsText.sideRows(w, sample.copy(texPack = 0 to 40), StatsLine.entries.toSet()).dropWhile { !it.heading }
+        assertEquals("Texture pack" to "0 of 40", alone[1].text to alone[1].value)
+        // No pack on, or the line ticked off.
+        assertFalse(StatsText.sideRows(w, sample.copy(game = game), StatsLine.entries.toSet()).any { it.text == "Texture pack" })
+        assertFalse(StatsText.rows(w, on, StatsLine.entries.toSet() - StatsLine.TexPack).any { "Texture pack" in it.text })
+    }
+
+    @Test fun texturePackLineIsOnInChoicesSavedBeforeIt() {
+        val before = OnScreen.fromJson(org.json.JSONObject("""{"version":1,"custom":["Fps","Ram"]}"""))
+        assertEquals(setOf(StatsLine.Fps, StatsLine.Ram, StatsLine.TexPack), before.custom)
+        val off = OnScreen(custom = setOf(StatsLine.Fps))
+        assertEquals(off, OnScreen.fromJson(off.toJson()))
     }
 
     @Test fun savedAndReadBack() {

@@ -270,7 +270,7 @@ internal fun ChoiceList(title: String, choices: List<Triple<String, String?, Boo
     }
 }
 
-/** What it shows (mockup screen 5; Game settings from mockup 2): the eleven lines in two columns, A turns one on or off. */
+/** What it shows (mockup screen 5; Game settings from mockup 2): the lines in two columns, A turns one on or off. */
 @Composable
 private fun LinesPopup(on: Set<StatsLine>, onDismiss: () -> Unit, onToggle: (StatsLine) -> Unit) {
     val c = JoeyTheme.colors
@@ -284,7 +284,8 @@ private fun LinesPopup(on: Set<StatsLine>, onDismiss: () -> Unit, onToggle: (Sta
             val lines = StatsLine.entries
             val half = (lines.size + 1) / 2
             @Composable
-            fun line(l: StatsLine) = JoeyRow(stringResource(l.label), Modifier.initialFocus(l == lines.first()), value = if (l in on) onText else offText,
+            fun line(l: StatsLine) = JoeyRow(stringResource(l.label), Modifier.initialFocus(l == lines.first()),
+                detail = if (l == StatsLine.TexPack) stringResource(R.string.onscreen_line_texpack_detail) else null, value = if (l in on) onText else offText,
                 sideways = true) { onToggle(l) }
             TwoColumns(Modifier.weight(1f, fill = false), gap = 18.dp, left = { for (l in lines.take(half)) line(l) }) { for (l in lines.drop(half)) line(l) }
         }

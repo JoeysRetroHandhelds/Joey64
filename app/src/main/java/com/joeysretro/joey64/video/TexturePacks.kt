@@ -738,12 +738,13 @@ class TexPackStore(private val context: Context,
     /**
      * Gets [p] ready for the core, named after [romName] (the game's header name exactly: the core looks for
      * `<romName>_HIRESTEXTURES.hts` or `<romName>/` where case counts, while packs are matched without it). A .hts is
-     * opened through its folder's grant and linked as `run/<romName>_HIRESTEXTURES.hts` (the descriptor stays open for
-     * the process; the core reads the descriptor it points to), checked through the descriptor to load whole (else GLideN64
-     * would write an empty cache over it); a PNG pack runs from its conversion folder.
+     * opened through its folder's grant and linked as `run/<n>/<romName>_HIRESTEXTURES.hts` (the descriptor stays open while
+     * the core may read it; the core reads the descriptor it points to), checked through the descriptor to load whole (else GLideN64
+     * would write an empty cache over it); a PNG pack runs from its conversion folder. [more]: beside the one the core
+     * has now, which stays open and linked until [letGo].
      */
-    fun prepare(p: TexPack, romName: String): Prep {
-        release()
+    fun prepare(p: TexPack, romName: String, more: Boolean = false): Prep {
+        if (!more) letGo(null)
         // In the data folder's textures/: read there through a descriptor, as a pack read in place.
         p.kept?.let { name ->
             val pfd = try { DataFolders.current(context).openFd(DataKind.Textures, name, "r") } catch (e: Exception) {
@@ -771,19 +772,17 @@ class TexPackStore(private val context: Context,
         return linked(pfd, p, romName, p.file)
     }
 
-    /** [pfd] (held for the process) linked as `run/<romName>_HIRESTEXTURES.hts` and checked to load whole through it. */
+    /** [pfd] (held until [letGo]) linked as `run/<n>/<romName>_HIRESTEXTURES.hts` and checked to load whole through it. */
     private fun linked(pfd: android.os.ParcelFileDescriptor, p: TexPack, romName: String, shownFile: String): Prep {
-        val run = File(dir, "run")
+        val run = synchronized(held) { File(runs, "${++runNo}").also { held.add(it to pfd) } }
         run.deleteRecursively(); run.mkdirs()
-        heldFd = pfd
         val link = File(run, romName + TexPacks.SUFFIX)
         val why = try {
             android.system.Os.symlink("/proc/self/fd/${pfd.fd}", link.path)
             if (TexPacks.htsLoadable(pfd.fileDescriptor)) null else { JLog.w(TAG, "texture packs: $shownFile isn't a pack the core loads whole"); Why.NotAPack }
         } catch (e: Exception) { JLog.w(TAG, "texture packs: can't read $shownFile: $e"); Why.Unreachable }
         if (why == null) return Ready(run, p)
-        release()
-        run.deleteRecursively()
+        letGo { it == run }
         return NotReady(if (p.copies && p.kept == null) Why.NotCopied else why)
     }
 
@@ -856,9 +855,21 @@ class TexPackStore(private val context: Context,
         if (found.isNotEmpty()) JLog.i(TAG, "texture packs: found ${found.size} in the data folder's textures/: ${found.joinToString { it.shown }}")
     }
 
-    private fun release() {
-        heldFd?.let { try { it.close() } catch (e: Exception) {} }
-        heldFd = null
+    private val runs = File(dir, "run")
+
+    /** The core has [inUse] now (null: nothing): the files opened for the others are closed and their links go. */
+    fun letGo(inUse: File?) {
+        letGo { it != inUse }
+        if (inUse == null) runs.deleteRecursively()
+    }
+    /** [run], made ready, won't be given to the core. */
+    fun drop(run: File) = letGo { it == run }
+    private fun letGo(which: (File) -> Boolean) = synchronized(held) {
+        for (h in held.filter { which(it.first) }) {
+            h.first.deleteRecursively()
+            try { h.second.close() } catch (e: Exception) {}
+            held.remove(h)
+        }
     }
 
     /** [p]'s picture with it ("pack") or the game's own ("own"); taken in play (2026-11-15). By pack, so two packs for one game keep their own. */
@@ -876,7 +887,8 @@ class TexPackStore(private val context: Context,
 
     companion object {
         private const val TAG = "Joey64TexPacks"
-        /** The open .hts the core reads through /proc/self/fd (one game at a time). */
-        @Volatile private var heldFd: android.os.ParcelFileDescriptor? = null
+        /** The open .hts files the core reads through /proc/self/fd, by their links' folders (one game at a time; two while a pack changes). */
+        private val held = ArrayList<Pair<File, android.os.ParcelFileDescriptor>>()
+        private var runNo = 0
     }
 }

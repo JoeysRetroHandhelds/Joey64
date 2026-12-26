@@ -43,14 +43,14 @@ enum class StatsBackground(@StringRes val label: Int) { Dimmed(R.string.onscreen
 /** Graph (stats mockup 2): the frame times as a line (default) or bars. */
 enum class StatsGraph(@StringRes val label: Int) { Line(R.string.onscreen_choice_graph_line), Bars(R.string.onscreen_choice_graph_bars) }
 
-/** The eleven lines of What it shows (Full is Custom's default nine). Game settings: stats mockup 2, 2026-11-10. */
+/** The twelve lines of What it shows (Full is Custom's default ten). Game settings: stats mockup 2, 2026-11-10. */
 enum class StatsLine(@StringRes val label: Int) {
     Fps(R.string.onscreen_choice_line_fps), Vps(R.string.onscreen_choice_line_vps), Speed(R.string.onscreen_choice_line_speed), Graph(R.string.onscreen_choice_line_graph), Load(R.string.onscreen_choice_line_load),
     Battery(R.string.onscreen_choice_line_battery), Ram(R.string.onscreen_choice_line_ram), Device(R.string.onscreen_choice_line_device), Driver(R.string.onscreen_choice_line_driver),
-    Renderer(R.string.onscreen_choice_line_renderer), Game(R.string.onscreen_choice_line_game);
+    Renderer(R.string.onscreen_choice_line_renderer), Game(R.string.onscreen_choice_line_game), TexPack(R.string.ingame_texpack_label);
 
     companion object {
-        /** Custom's lines until changed, as the mockups show them (9 of 11). */
+        /** Custom's lines until changed, as the mockups show them (10 of 12). */
         val CUSTOM_DEFAULT: Set<StatsLine> = entries.toSet() - Ram - Driver
     }
 }
@@ -130,7 +130,7 @@ data class OnScreen(
     }
 
     fun toJson(): JSONObject = JSONObject().apply {
-        put("version", 1)
+        put("version", 2)
         put("stats", stats.name); put("corner", corner.name); put("size", size.name)
         put("background", background.name); put("graph", graph.name)
         put("custom", JSONArray(StatsLine.entries.filter { it in custom }.map { it.name }))
@@ -145,6 +145,8 @@ data class OnScreen(
             val d = OnScreen()
             fun <E : Enum<E>> pick(entries: List<E>, key: String, def: E) = entries.firstOrNull { it.name == o.optString(key) } ?: def
             val custom = o.optJSONArray("custom")?.let { a -> (0 until a.length()).mapNotNull { i -> StatsLine.entries.firstOrNull { it.name == a.optString(i) } }.toSet() }
+                // Saved before the Texture pack line: it's on there too, as in Full.
+                ?.let { if (o.optInt("version", 1) < 2) it + StatsLine.TexPack else it }
             return OnScreen(
                 stats = pick(StatsMode.entries, "stats", d.stats),
                 corner = pick(StatsCorner.entries, "corner", d.corner),
@@ -178,7 +180,7 @@ enum class PopSwitch {
                 K.Saved, K.Loaded, K.Slot, K.Undo -> States
                 K.Screenshot -> Screenshots
                 K.Reset -> Reset
-                K.Volume, K.Mute, K.Resolution, K.Shader, K.Turbo, K.TurboOff, K.Stats, K.DPadSwap -> Hotkeys
+                K.Volume, K.Mute, K.Resolution, K.Shader, K.TexPackToggle, K.Turbo, K.TurboOff, K.Stats, K.DPadSwap -> Hotkeys
                 K.SlowMotion, K.FastForward, K.Rewind -> Speed
                 K.PadConnected -> Pads
                 K.TexPack, K.Sides, K.PlayNote, K.NoSticks -> StartUp

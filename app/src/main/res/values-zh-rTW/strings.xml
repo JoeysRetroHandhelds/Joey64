@@ -668,6 +668,7 @@
     <string name="texpack_title_one">材質包</string>
     <string name="texpack_game_none_help">沒有適用於本遊戲的材質包。可在全域設定中新增。</string>
     <string name="texpack_game_help">實驗性功能。部分材質包可能顯示異常。使用為本遊戲製作的高畫質材質，將於下次啟動遊戲時生效。</string>
+    <string name="texpack_game_help_playing">為本遊戲製作的高畫質材質。變更會立即生效。</string>
     <string name="texpack_pictures_after">使用材質包遊玩後會顯示預覽圖</string>
     <string name="texpack_games_own">遊戲內建</string>
     <string name="texpack_no_screenshot">尚無截圖</string>
@@ -1498,6 +1499,7 @@
     <string name="hotkeys_action_upscale_down">降低渲染解析度</string>
     <string name="hotkeys_action_next_shader">下一個著色器</string>
     <string name="hotkeys_action_shader_toggle">切換著色器開關</string>
+    <string name="hotkeys_action_texpack_toggle">切換材質包開關</string>
     <string name="hotkeys_action_pause_menu">暫停選單</string>
     <string name="hotkeys_action_pause">暫停</string>
     <string name="hotkeys_action_frame_advance">逐幀推進</string>
@@ -1861,6 +1863,7 @@
     <string name="hotkeys_desc_d_pad_swap">方向鍵控制搖桿時，可在本次遊玩中臨時改為控制 N64 方向鍵，再按一次切回。</string>
     <string name="hotkeys_desc_next_shader">在著色器與預設集間切換，僅在本次遊玩中生效。</string>
     <string name="hotkeys_desc_shader_toggle">開啟或關閉著色器，僅在本次遊玩中生效。</string>
+    <string name="hotkeys_desc_texpack_toggle">使用遊戲的原版材質，再按一次恢復。僅本次遊玩有效。</string>
     <string name="hotkeys_line_save">儲存到目前存檔槽。</string>
     <string name="hotkeys_line_load">載入目前存檔槽。</string>
     <string name="hotkeys_line_next_slot">切換到下一個存檔槽。</string>
@@ -2554,6 +2557,7 @@
     <string name="onscreen_choice_line_driver">驅動程式與版本</string>
     <string name="onscreen_choice_line_renderer">渲染器與解析度</string>
     <string name="onscreen_choice_line_game">遊戲設定</string>
+    <string name="onscreen_line_texpack_detail">僅在使用材質包時顯示</string>
     <string name="library_choice_sort_name_detail">依字母 A 到 Z 排序</string>
     <string name="library_choice_sort_recently_played_detail">最近遊玩的遊戲排在最前</string>
     <string name="library_choice_sort_most_played_detail">遊玩時間最長的排在最前</string>
@@ -2691,6 +2695,8 @@
     <string name="ingame_mic_game">遊戲無法接收麥克風聲音</string>
     <string name="ingame_mic_allow">請在「Android 設定 › 應用程式 › Joey64 › 權限」中允許麥克風權限</string>
     <string name="ingame_texpack_label">材質包</string>
+    <string name="ingame_texpack_none">本遊戲沒有材質包</string>
+    <string name="ingame_texpack_gliden64">GLideN64 會在啟動遊戲時讀取此設定。可在「設定 › 畫面」中變更。</string>
     <string name="ingame_texpack_own_textures">正在使用遊戲原版材質</string>
     <string name="ingame_texpack_not_found">找不到材質包</string>
     <string name="ingame_texpack_removed">材質包已被移除。請在「設定 › 視訊 › 材質包」中重新選擇。</string>
@@ -3644,6 +3650,7 @@
     <string name="stats_name_battery">電量</string>
     <string name="stats_name_heat">溫度</string>
     <string name="stats_name_ram">記憶體</string>
+    <string name="stats_n_of">%1$d / %2$d</string>
     <string name="stats_this_game">目前遊戲</string>
     <string name="stats_game_setting">%1$s %2$s</string>
     <string name="stats_game_resolution">解析度</string>

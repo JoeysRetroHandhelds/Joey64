@@ -429,6 +429,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             it.renderer = statsRenderer
             it.game = ::statsGame
             it.sideBar = ::statsSideBar
+            it.texPack = { livePack?.counts() }
             it.apply(onScreen)
             if (resumed) it.start()
         }
@@ -1764,10 +1765,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         try { store.adoptKept() } catch (e: Exception) { JLog.w(TAG, "texture packs: reading the data folder's textures/: $e") }
         val index = store.index() ?: return
         val choice = video[com.joeysretro.joey64.video.VideoKey.TexPack]
-        val note = { title: String, line: String ->
-            InGamePopup("texpack", InGamePopup.Kind.TexPackNote, title, getString(R.string.ingame_texpack_own_textures), line)
-        }
-        val words = com.joeysretro.joey64.launcher.text.ContextWords(this)
         // A pack picked for this game that's gone (its folder removed, or moved on the SD card) falls back to Auto; with no
         // other pack for the game, the orange pop-up says so (Duo 2026-11-16: it started without a word).
         val gone = choice.startsWith(com.joeysretro.joey64.video.TexPacks.PICK) &&
@@ -1775,7 +1772,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (gone) JLog.w(TAG, "texture packs: the pack picked for $name isn't in your packs any more, using Auto's")
         val pick = com.joeysretro.joey64.video.TexPacks.pick(index, name, choice, store::playable) ?: run {
             if (gone) {
-                val p = note(getString(R.string.ingame_texpack_not_found), getString(R.string.ingame_texpack_removed))
+                val p = texPackNote(getString(R.string.ingame_texpack_not_found), getString(R.string.ingame_texpack_removed))
                 overlay?.show(p) ?: earlyPops.add(p)
             }
             return
@@ -1788,11 +1785,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // first frame); --es env N64_RDP_TEXPACK_WARM wins.
                 if (devString("env")?.contains("N64_RDP_TEXPACK_WARM=") != true)
                     android.system.Os.setenv("N64_RDP_TEXPACK_WARM", com.joeysretro.joey64.video.TexPacks.warmFile(filesDir, pick, name).path, true)
-                if (devString("env")?.contains("N64_RDP_TEXPACK_MB=") != true) {
-                    val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
-                    val mem = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem shr 20
-                    android.system.Os.setenv("N64_RDP_TEXPACK_MB", com.joeysretro.joey64.video.TexPacks.bufferMb(mem).toString(), true)
-                }
+                if (devString("env")?.contains("N64_RDP_TEXPACK_MB=") != true)
+                    android.system.Os.setenv("N64_RDP_TEXPACK_MB", texPackMb().toString(), true)
                 texPack = pick
                 val building = pick.png && !store.isConverted(pick)
                 val playsSize = if (pick.png) store.made(pick)?.second ?: pick.size else pick.size
@@ -1804,43 +1798,80 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     getString(if (building) R.string.ingame_texpack_getting_ready else R.string.ingame_texpack_hd_as_you_play),
                     stayMs = 4_000)
             }
-            is com.joeysretro.joey64.video.TexPackStore.NotReady -> when (ready.why) {
-                com.joeysretro.joey64.video.TexPackStore.Why.NotCopied -> {
-                    // Converting in the background, outside play (mockup texpacks4, screen 6): how far, or why it waits.
-                    val st = com.joeysretro.joey64.video.TexConvStatus.read(store)
-                    val room = st?.room?.get(pick.id)
-                    val why = st?.failed?.get(pick.id)
-                    val cur = st?.cur?.takeIf { st.fresh && it.id == pick.id }
-                    val doing = getString(if (pick.copies) R.string.ingame_texpack_doing_copying else if (pick.takenOut) R.string.ingame_texpack_doing_taking_out else R.string.ingame_texpack_doing_converting)
-                    JLog.w(TAG, "texture packs: ${pick.shown} isn't converted yet" + (cur?.let { " (${it.percent}%)" } ?: room?.let { " (waits for room)" }
-                        ?: why?.let { " ($it)" } ?: "") + ", playing without it")
-                    // It starts (or goes on) after this game: the conversion waits while a game is played.
-                    Thread { com.joeysretro.joey64.video.TexConvert.kick(applicationContext) }.start()
-                    when {
-                        room != null -> note(getString(R.string.ingame_texpack_waits_room), getString(R.string.ingame_texpack_needs_free,
-                            com.joeysretro.joey64.video.TexPacks.sizeLabel(room.first), com.joeysretro.joey64.video.TexPacks.sizeLabel(room.second)))
-                        why != null && why.cant -> note(getString(R.string.ingame_texpack_cant_use), why.short(words))
-                        why != null -> note(getString(R.string.ingame_texpack_cant_convert), why.text(words))
-                        cur != null -> note(getString(R.string.ingame_texpack_not_ready), getString(R.string.ingame_texpack_doing_percent, doing, cur.percent))
-                        else -> note(getString(R.string.ingame_texpack_not_ready), getString(R.string.ingame_texpack_doing_after, doing))
-                    }
-                }
-                com.joeysretro.joey64.video.TexPackStore.Why.NotAPack -> {
-                    JLog.w(TAG, "texture packs: ${pick.file} doesn't load, playing without it")
-                    note(getString(R.string.ingame_texpack_cant_read), getString(R.string.ingame_texpack_not_whole, pick.file))
-                }
-                com.joeysretro.joey64.video.TexPackStore.Why.Unreachable -> {
-                    JLog.w(TAG, "texture packs: ${pick.file} can't be read, playing without it")
-                    note(getString(R.string.ingame_texpack_folder_unreachable), getString(R.string.ingame_texpack_pick_again))
-                }
-            }
+            is com.joeysretro.joey64.video.TexPackStore.NotReady -> texPackNote(pick, ready, store)
         }
         overlay?.show(p) ?: earlyPops.add(p)
+    }
+
+    private fun texPackNote(title: String, line: String) =
+        InGamePopup("texpack", InGamePopup.Kind.TexPackNote, title, getString(R.string.ingame_texpack_own_textures), line)
+
+    /** Why [pick] can't play now: the game goes on with its own textures. */
+    private fun texPackNote(pick: com.joeysretro.joey64.video.TexPack, ready: com.joeysretro.joey64.video.TexPackStore.NotReady,
+                            store: com.joeysretro.joey64.video.TexPackStore): InGamePopup {
+        val words = com.joeysretro.joey64.launcher.text.ContextWords(this)
+        val note = { title: String, line: String -> texPackNote(title, line) }
+        return when (ready.why) {
+            com.joeysretro.joey64.video.TexPackStore.Why.NotCopied -> {
+                // Converting in the background, outside play (mockup texpacks4, screen 6): how far, or why it waits.
+                val st = com.joeysretro.joey64.video.TexConvStatus.read(store)
+                val room = st?.room?.get(pick.id)
+                val why = st?.failed?.get(pick.id)
+                val cur = st?.cur?.takeIf { st.fresh && it.id == pick.id }
+                val doing = getString(if (pick.copies) R.string.ingame_texpack_doing_copying else if (pick.takenOut) R.string.ingame_texpack_doing_taking_out else R.string.ingame_texpack_doing_converting)
+                JLog.w(TAG, "texture packs: ${pick.shown} isn't converted yet" + (cur?.let { " (${it.percent}%)" } ?: room?.let { " (waits for room)" }
+                    ?: why?.let { " ($it)" } ?: "") + ", playing without it")
+                // It starts (or goes on) after this game: the conversion waits while a game is played.
+                Thread { com.joeysretro.joey64.video.TexConvert.kick(applicationContext) }.start()
+                when {
+                    room != null -> note(getString(R.string.ingame_texpack_waits_room), getString(R.string.ingame_texpack_needs_free,
+                        com.joeysretro.joey64.video.TexPacks.sizeLabel(room.first), com.joeysretro.joey64.video.TexPacks.sizeLabel(room.second)))
+                    why != null && why.cant -> note(getString(R.string.ingame_texpack_cant_use), why.short(words))
+                    why != null -> note(getString(R.string.ingame_texpack_cant_convert), why.text(words))
+                    cur != null -> note(getString(R.string.ingame_texpack_not_ready), getString(R.string.ingame_texpack_doing_percent, doing, cur.percent))
+                    else -> note(getString(R.string.ingame_texpack_not_ready), getString(R.string.ingame_texpack_doing_after, doing))
+                }
+            }
+            com.joeysretro.joey64.video.TexPackStore.Why.NotAPack -> {
+                JLog.w(TAG, "texture packs: ${pick.file} doesn't load, playing without it")
+                note(getString(R.string.ingame_texpack_cant_read), getString(R.string.ingame_texpack_not_whole, pick.file))
+            }
+            com.joeysretro.joey64.video.TexPackStore.Why.Unreachable -> {
+                JLog.w(TAG, "texture packs: ${pick.file} can't be read, playing without it")
+                note(getString(R.string.ingame_texpack_folder_unreachable), getString(R.string.ingame_texpack_pick_again))
+            }
+        }
+    }
+
+    /** The pack while the game runs (mockup texture-packs-1226): null on GLideN64, a core that can't, or a ROM with no header name. */
+    private var livePack: com.joeysretro.joey64.video.LivePack? = null
+
+    private fun startLivePack(rom: String, saveName: String) {
+        if (!parallel || devString("env")?.contains("N64_RDP_TEXPACK=") == true || !com.joeysretro.joey64.video.LivePack.supported()) return
+        val name = romPackName(rom) ?: return
+        livePack = com.joeysretro.joey64.video.LivePack(this, saveName, name, texPack, texPackMb()) { s ->
+            val label = getString(R.string.ingame_texpack_label)
+            when (s) {
+                is com.joeysretro.joey64.video.LivePack.Said.On -> pop("texpack", InGamePopup.Kind.TexPackToggle, label, getString(R.string.common_on), s.pack.shown)
+                com.joeysretro.joey64.video.LivePack.Said.Off -> pop("texpack", InGamePopup.Kind.TexPackToggle, label, getString(R.string.common_off), getString(R.string.texpack_none_detail))
+                com.joeysretro.joey64.video.LivePack.Said.None -> popNoTexPack()
+                is com.joeysretro.joey64.video.LivePack.Said.NotReady -> (texPackNote(s.pack, s.why, com.joeysretro.joey64.video.TexPackStore(this))).let { p -> overlay?.show(p) ?: earlyPops.add(p) }
+            }
+        }
+    }
+
+    private fun popNoTexPack() = pop("texpack", InGamePopup.Kind.TexPackToggle, getString(R.string.ingame_texpack_label), getString(R.string.ingame_texpack_none), "", answer = true)
+
+    /** The most memory the core's replacement image may take here. */
+    private fun texPackMb(): Int {
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        return com.joeysretro.joey64.video.TexPacks.bufferMb(android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem shr 20)
     }
 
     /** Keeps this frame as [pack]'s picture with it, off the main thread; skipped while paused or in a menu. */
     private fun texShot(pack: com.joeysretro.joey64.video.TexPack) {
         if (destroyed || !gameLoaded || texPack == null) return
+        if (livePack != null && livePack?.pack?.id != pack.id) return // turned off or changed in play: not its picture
         if (!resumed || menuOpen || hotkeyPaused) { fpsHandler.postDelayed({ texShot(pack) }, 15_000); return }
         val f = com.joeysretro.joey64.video.TexPackStore(this).shot(pack, "pack")
         Thread {
@@ -1978,6 +2009,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val fresh = com.joeysretro.joey64.video.VideoStore(this).forGame(saveName)
         val atStart = com.joeysretro.joey64.video.VideoKey.AT_START
         val next = com.joeysretro.joey64.video.VideoSettings(fresh.values.filterKeys { it !in atStart } + videoAtStart.values.filterKeys { it in atStart })
+        livePack?.settingChanged()
         val before = video
         video = next
         applyVideoDisplay()
@@ -2004,6 +2036,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val v = com.joeysretro.joey64.video.VideoStore(this).forGame(saveName)
         for (k in com.joeysretro.joey64.video.VideoKey.entries) {
             if (k !in com.joeysretro.joey64.video.VideoKey.AT_START || v[k] == videoAtStart[k]) continue
+            if (k == com.joeysretro.joey64.video.VideoKey.TexPack && livePack != null) continue // changed at once
             out += Triple("v:" + k.name, startRowName(k.name), com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), k, v[k]))
         }
         // Shader applies live, but a change into or out of a RetroArch preset that takes the source size changes the
@@ -3719,6 +3752,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (speed != null && android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null) {
                 speedFlushAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(speedSample, SPEED_POLL_MS)
             } else { if (speedTry != null) speed?.cancel(); speed = null } // netplay: not measured, and the try's start doesn't count
+            startLivePack(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom, saveName)
             startStates(saveName)
             startSession(rom, saveName)
             // Android's compositor deadline: logged every game, used by the dev switch N64_PACE_DEADLINE=1 (video/PaceDeadline).
@@ -4661,6 +4695,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             HotkeyAction.DPadSwap -> swapDPad()
             HotkeyAction.NextShader -> nextShader()
             HotkeyAction.ShaderToggle -> toggleShader()
+            HotkeyAction.TexPackToggle -> livePack?.toggle() ?: if (parallel) popNoTexPack() else pop("texpack", InGamePopup.Kind.Problem,
+                getString(R.string.ingame_texpack_label), getString(R.string.ingame_resolution_cant_change), getString(R.string.ingame_texpack_gliden64))
         }
     }
 
@@ -6709,6 +6745,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         debugHardcore?.let { unregisterReceiver(it) }
         debugEnv?.let { unregisterReceiver(it) }
         destroyed = true
+        livePack?.end(); livePack = null
         stats?.destroy()
         netChip?.remove()
         raPopups?.stop()

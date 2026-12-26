@@ -99,6 +99,8 @@ data class InGamePopup(
         GpuFaster,
         /** Texture packs (mockup 2026-11-15, screen 5): the pack a game starts with, and its folder that can't be reached (orange). */
         TexPack, TexPackNote,
+        /** The Texture pack on/off hotkey (mockup texture-packs-1226). */
+        TexPackToggle,
         /** RetroAchievements Hardcore (part B mockup 2026-11-16): what it keeps off (gold), and Hardcore off for this play (grey). */
         Hardcore, HardcoreOff,
         /** Leaderboards (2026-11-04, toast2.html): started (flag), the result (trophy). */
@@ -194,7 +196,7 @@ fun InGamePopupCard(p: InGamePopup) {
         InGamePopup.Kind.InterpOff -> R.drawable.ic_info
         InGamePopup.Kind.GpuFaster -> R.drawable.ic_bolt
         InGamePopup.Kind.GpuBack -> R.drawable.ic_arrow_back_up
-        InGamePopup.Kind.TexPack -> R.drawable.ic_hd
+        InGamePopup.Kind.TexPack, InGamePopup.Kind.TexPackToggle -> R.drawable.ic_hd
         InGamePopup.Kind.TexPackNote -> R.drawable.ic_alert
         InGamePopup.Kind.Hardcore -> R.drawable.ic_alert
         InGamePopup.Kind.HardcoreOff -> R.drawable.ic_trophy_off
@@ -209,7 +211,7 @@ fun InGamePopupCard(p: InGamePopup) {
         InGamePopup.Kind.Turbo, InGamePopup.Kind.TurboOff, InGamePopup.Kind.NetBlocked, InGamePopup.Kind.Hardcore,
         InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult, InGamePopup.Kind.MicOff -> JoeyTheme.colors.gold
         InGamePopup.Kind.NetWait, InGamePopup.Kind.GpuNote, InGamePopup.Kind.TexPackNote -> JoeyTheme.colors.tagMissable
-        InGamePopup.Kind.TexPack -> JoeyTheme.colors.accent
+        InGamePopup.Kind.TexPack, InGamePopup.Kind.TexPackToggle -> JoeyTheme.colors.accent
         InGamePopup.Kind.GpuOk -> JoeyTheme.colors.good
         InGamePopup.Kind.GpuBack, InGamePopup.Kind.HardcoreOff, InGamePopup.Kind.InterpOff -> JoeyTheme.colors.textDim
         else -> null

@@ -125,6 +125,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         // All games' Screen orientation turns the library at once (orient mockup 2026-12-07); in game it waits for the library.
         if (target == null && (VideoKey.Orientation in changes || VideoKey.OrientationUse in changes)) turnLibrary(context)
         if (VideoKey.Hdr in changes) com.joeysretro.joey64.video.HdrGame.now?.saved()
+        if (VideoKey.TexPack in changes) com.joeysretro.joey64.video.LivePack.of(target)?.picked()
     }
     fun set(k: VideoKey, value: String) = set(mapOf(k to value))
     // HDR (hdr-calibrate mockup 2026-12-25): its rows are there only on a screen that takes HDR10; the numbers are the screen's.

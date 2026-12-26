@@ -1353,7 +1353,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
             SectionLabel(stringResource(R.string.hotkeys_section_sound))
             for (a in listOf(HotkeyAction.VolumeUp, HotkeyAction.VolumeDown, HotkeyAction.Mute)) row(a)
             SectionLabel(stringResource(R.string.hotkeys_section_picture))
-            for (a in listOf(HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown, HotkeyAction.NextShader, HotkeyAction.ShaderToggle)) row(a)
+            for (a in listOf(HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown, HotkeyAction.NextShader, HotkeyAction.ShaderToggle, HotkeyAction.TexPackToggle)) row(a)
             SectionLabel(stringResource(R.string.hotkeys_section_game))
             for (a in listOf(HotkeyAction.PauseMenu, HotkeyAction.Pause, HotkeyAction.FrameAdvance, HotkeyAction.FastForward, HotkeyAction.FastForwardHold, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Turbo, HotkeyAction.DPadSwap, HotkeyAction.Screenshot, HotkeyAction.Stats,
                 HotkeyAction.Achievements, HotkeyAction.GameShark, HotkeyAction.Reset, HotkeyAction.Quit)) row(a)
@@ -1392,6 +1392,7 @@ private fun hotkeyDescription(a: HotkeyAction): Int? = when (a) {
     HotkeyAction.DPadSwap -> R.string.hotkeys_desc_d_pad_swap
     HotkeyAction.NextShader -> R.string.hotkeys_desc_next_shader
     HotkeyAction.ShaderToggle -> R.string.hotkeys_desc_shader_toggle
+    HotkeyAction.TexPackToggle -> R.string.hotkeys_desc_texpack_toggle
     else -> null
 }
 
@@ -1420,6 +1421,7 @@ private fun hotkeyPopupLine(a: HotkeyAction): Int? = when (a) {
     HotkeyAction.DPadSwap -> R.string.hotkeys_line_d_pad_swap
     HotkeyAction.NextShader -> R.string.hotkeys_line_next_shader
     HotkeyAction.ShaderToggle -> R.string.hotkeys_line_shader_toggle
+    HotkeyAction.TexPackToggle -> R.string.hotkeys_desc_texpack_toggle
     HotkeyAction.FastForward, HotkeyAction.FastForwardHold, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Quit -> null
 }
 

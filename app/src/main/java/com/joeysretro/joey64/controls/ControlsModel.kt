@@ -363,6 +363,8 @@ enum class HotkeyAction(@StringRes val label: Int, /** null: not set until the u
     NextShader(R.string.hotkeys_action_next_shader, null),
     /** The shader off for this play, and on again. Not set by default. */
     ShaderToggle(R.string.hotkeys_action_shader_toggle, null),
+    /** The game's own textures for this play, and its texture pack again. Not set by default. */
+    TexPackToggle(R.string.hotkeys_action_texpack_toggle, null),
     PauseMenu(R.string.hotkeys_action_pause_menu, KeyEvent.KEYCODE_BACK, aloneByDefault = true),
     /** Stops the game with no menu until pressed again. */
     Pause(R.string.hotkeys_action_pause, null),

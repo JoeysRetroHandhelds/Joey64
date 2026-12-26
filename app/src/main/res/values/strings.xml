@@ -806,6 +806,7 @@
     <string name="texpack_title_one">Texture pack</string>
     <string name="texpack_game_none_help">No pack for this game in your packs. Add one in Global.</string>
     <string name="texpack_game_help">Experimental: some packs don\'t show right yet. HD textures made for this game. Applies when the game next starts.</string>
+    <string name="texpack_game_help_playing">HD textures made for this game. A change shows at once.</string>
     <string name="texpack_pictures_after">Pictures after you play with it</string>
     <string name="texpack_games_own">The game\'s own</string>
     <string name="texpack_no_screenshot">No screenshot yet</string>
@@ -1974,6 +1975,7 @@
     <string name="hotkeys_action_upscale_down">Upscale down</string>
     <string name="hotkeys_action_next_shader">Next shader</string>
     <string name="hotkeys_action_shader_toggle">Shader on/off</string>
+    <string name="hotkeys_action_texpack_toggle">Texture pack on/off</string>
     <string name="hotkeys_action_pause_menu">Pause menu</string>
     <string name="hotkeys_action_pause">Pause</string>
     <string name="hotkeys_action_frame_advance">Frame advance</string>
@@ -2413,6 +2415,7 @@
     <string name="hotkeys_desc_d_pad_swap">When the D-pad moves the stick, makes it the N64 D-pad for this play, and back again. Controls › Stick keeps its own.</string>
     <string name="hotkeys_desc_next_shader">Steps through the shaders and your presets for this play. Settings › Video keeps its own.</string>
     <string name="hotkeys_desc_shader_toggle">Turns the shader off for this play, and on again. Settings › Video keeps its own.</string>
+    <string name="hotkeys_desc_texpack_toggle">The game\'s own textures until you press it again. For this play only.</string>
     <string name="hotkeys_line_save">Saves to the current slot.</string>
     <string name="hotkeys_line_load">Loads the current slot.</string>
     <string name="hotkeys_line_next_slot">The next save slot.</string>
@@ -3269,6 +3272,7 @@
     <string name="onscreen_choice_line_driver">Driver and version</string>
     <string name="onscreen_choice_line_renderer">Renderer and resolution</string>
     <string name="onscreen_choice_line_game">Game settings</string>
+    <string name="onscreen_line_texpack_detail">Only shown while a pack is on</string>
 
     <!-- Settings › Library › Sort by: each choice's line (SortBy; the names are library_sort_*). -->
     <string name="library_choice_sort_name_detail">A to Z</string>
@@ -3452,6 +3456,8 @@
 
     <!-- In game: texture packs at game start. -->
     <string name="ingame_texpack_label">Texture pack</string>
+    <string name="ingame_texpack_none">No texture pack for this game</string>
+    <string name="ingame_texpack_gliden64">GLideN64 reads it when the game starts: Settings › Video.</string>
     <string name="ingame_texpack_own_textures">Playing with the game\'s own textures</string>
     <string name="ingame_texpack_not_found">Texture pack not found</string>
     <string name="ingame_texpack_removed">It was removed. Pick another in Settings › Video › Texture pack.</string>
@@ -4712,6 +4718,7 @@
     <string name="stats_name_battery">Battery</string>
     <string name="stats_name_heat">Heat</string>
     <string name="stats_name_ram">RAM</string>
+    <string name="stats_n_of">%1$d of %2$d</string>
     <string name="stats_this_game">THIS GAME</string>
     <!-- In the corner, a game setting: %1$s its name, %2$s its value ("Run-ahead 2"). -->
     <string name="stats_game_setting">%1$s %2$s</string>

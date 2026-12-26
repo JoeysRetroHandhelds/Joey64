@@ -45,6 +45,8 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
     var renderer = ""
     var game: () -> List<GameSetting> = { emptyList() }
     var sideBar: () -> Int = { 0 }
+    /** How many of the textures drawn now come from the texture pack, and how many there are (null: no pack on). */
+    var texPack: () -> Pair<Int, Int>? = { null }
     private val app = "Joey64 ${versionName()} (${BuildConfig.GIT_COMMIT})"
     private val bench = android.system.Os.getenv("N64_BENCH") == "1"
     private val handler = Handler(Looper.getMainLooper())
@@ -151,7 +153,7 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             cpu = if (StatsLine.Load in lines) cpuBusy else null, gpu = if (StatsLine.Load in lines) gpu() else null,
             battery = bat.first, heatC = bat.second, ramUsedGb = mem?.first, ramTotalGb = mem?.second,
             device = device, driver = driver, renderer = renderer, app = app,
-            game = if (StatsLine.Game in lines) game() else emptyList())
+            game = if (StatsLine.Game in lines) game() else emptyList(), texPack = if (StatsLine.TexPack in lines) texPack() else null)
         val words = com.joeysretro.joey64.launcher.text.ContextWords(activity)
         val sideRows = StatsText.sideRows(words, s, lines)
         // Always one stat a line (statsbg mockup 2026-12-14: no Layout row). With a black bar the text is made

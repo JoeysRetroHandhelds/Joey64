@@ -18,6 +18,8 @@ data class StatsSample(
     val device: String = "", val driver: String = "", val renderer: String = "", val app: String = "",
     /** This game's settings that change how it runs, only those not at their default, as name to value ([GameSetting]). */
     val game: List<GameSetting> = emptyList(),
+    /** Of the textures drawn now, how many come from the texture pack, and how many there are; null while no pack is on. */
+    val texPack: Pair<Int, Int>? = null,
 )
 
 /**
@@ -73,6 +75,8 @@ object StatsText {
             val g = s.game.filter { !(it.key == GameSetting.RESOLUTION && StatsLine.Renderer in lines && s.renderer.isNotEmpty()) }
             if (g.isNotEmpty()) out += StatsRow(g.joinToString(dot) { w.get(R.string.stats_game_setting, it.name, it.value) })
         }
+        if (StatsLine.TexPack in lines && s.texPack != null)
+            out += StatsRow(w.get(R.string.stats_game_setting, w.get(R.string.ingame_texpack_label), w.get(R.string.stats_n_of, s.texPack.first, s.texPack.second)))
         if (StatsLine.Device in lines && s.device.isNotEmpty()) out += StatsRow(s.device, dim = true)
         val run = listOfNotNull(
             s.driver.takeIf { StatsLine.Driver in lines && it.isNotEmpty() },
@@ -104,7 +108,11 @@ object StatsText {
         }
         if (StatsLine.Ram in lines && s.ramUsedGb != null && s.ramTotalGb != null)
             r(w.get(R.string.stats_name_ram), w.get(R.string.stats_ram_side, f1(s.ramUsedGb), s.ramTotalGb.roundToInt()))
-        val game = if (StatsLine.Game in lines) s.game else emptyList()
+        val tex = if (StatsLine.TexPack in lines) s.texPack?.let { GameSetting(w.get(R.string.ingame_texpack_label), w.get(R.string.stats_n_of, it.first, it.second)) } else null
+        // After Resolution, which comes first.
+        val game = (if (StatsLine.Game in lines) s.game else emptyList()).let { g ->
+            if (tex == null) g else g.takeWhile { it.key == GameSetting.RESOLUTION }.let { r -> r + tex + g.drop(r.size) }
+        }
         if (game.isNotEmpty()) {
             out += StatsRow("", gap = true); out += StatsRow(w.get(R.string.stats_this_game), heading = true)
             for (g in game) r(g.name, g.value)
