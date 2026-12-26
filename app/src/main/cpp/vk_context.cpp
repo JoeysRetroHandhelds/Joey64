@@ -2073,7 +2073,13 @@ bool VkContext::capture(std::vector<uint8_t>& rgba, unsigned& w, unsigned& h) {
             std::lock_guard<std::mutex> lk(queueMutex_);
             if (vkQueueSubmit(queue_, 1, &si, fence) != VK_SUCCESS) break;
         }
-        if (vkWaitForFences(device_, 1, &fence, VK_TRUE, 2000000000ull) != VK_SUCCESS) {
+        // An early timeout waits again for the rest, as waitFrameFence does (a signal landing in the wait, Mali-G52): a save
+        // state's picture was given up 4 ms after it began.
+        const int64_t capEnd = monoNs() + 2000000000ll;
+        VkResult done;
+        do done = vkWaitForFences(device_, 1, &fence, VK_TRUE, (uint64_t)std::max<int64_t>(0, capEnd - monoNs()));
+        while (done == VK_TIMEOUT && monoNs() < capEnd);
+        if (done != VK_SUCCESS) {
             // The copy may still be running: wait it out before its buffer and command buffer are freed.
             LOGE("vulkan: capture: GPU didn't finish in 2 s, waiting for the queue");
             std::lock_guard<std::mutex> lk(queueMutex_);

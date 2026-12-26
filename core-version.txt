@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: claude/fine-dither-1225
-commit: a43e79c197f60605fba28618eb1701479146710a 2026-12-25 20:47:28 -0600 Merge main (7d40abd9) into the dither by sample
+commit: 6b5bb2ee5bac3973ba3a1c29e73b42a9feb42d66 2026-12-25 21:42:11 -0600 Merge main (f35e5dc9) into the dither by sample
 uncommitted: none
-built: 2026-12-25 20:50
-md5: 67d3f3209014c45d1810a16713be1f42
+built: 2026-12-25 21:42
+md5: 26561fea168650ca128aac276d5a7f1a

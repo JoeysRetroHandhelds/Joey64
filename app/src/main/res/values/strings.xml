@@ -310,6 +310,7 @@
     <string name="emulation_row_slow_speed">Slow motion speed</string>
     <string name="emulation_row_thermal">Thermal fallback</string>
     <string name="emulation_row_run_ahead">Run-ahead</string>
+    <string name="emulation_row_run_ahead_method">Run-ahead method</string>
     <string name="emulation_row_frame_skip">Frame skip</string>
     <string name="emulation_row_overclock">Overclock</string>
     <string name="emulation_row_cpu_core">CPU core</string>
@@ -1229,6 +1230,7 @@
     <string name="emulation_expansion_pak_help">The extra 4 MB of memory. Off can help speed in a few games.</string>
     <string name="emulation_thermal_help">Lowers the fast-forward speed as the device gets hot. Needs Android 11 or later. The same for every game.</string>
     <string name="emulation_run_ahead_help">Runs the game ahead in the background, so a press shows on screen sooner. Each frame is run once more for every frame ahead, so it needs a fast device. More frames than the game\'s own delay can make it skip. Off in netplay rooms.</string>
+    <string name="emulation_run_ahead_method_help">Both methods need spare processing time. Selecting a method alone leaves run-ahead off.</string>
     <string name="emulation_frame_skip_help">When the game can\'t keep full speed, leaves some pictures undrawn so the game and its sound stay at the right speed. The picture moves less smoothly. Works on parallel-RDP only.</string>
     <string name="emulation_row_vi_refresh">VI refresh</string>
     <string name="emulation_vi_hardcore_help">Hardcore uses Auto for VI refresh. Turn off Hardcore in Settings › RetroAchievements to change it. Your previous choice is kept for Casual play.</string>
@@ -2880,6 +2882,10 @@
     <string name="emu_choice_run_ahead_3_detail">About 50 ms less; strong devices only</string>
     <string name="emu_choice_run_ahead_4">4 frames</string>
     <string name="emu_choice_run_ahead_4_detail">About 67 ms less; strong devices only</string>
+    <string name="emu_choice_run_ahead_standard">Standard</string>
+    <string name="emu_choice_run_ahead_standard_detail">Run extra frames on every update.</string>
+    <string name="emu_choice_run_ahead_preemptive">Preemptive frames</string>
+    <string name="emu_choice_run_ahead_preemptive_detail">Replay recent frames only when input changes.</string>
     <string name="emu_choice_frame_skip_off_detail">Every picture drawn; a slow game runs slow.</string>
     <string name="emu_choice_frame_skip_behind">When behind</string>
     <string name="emu_choice_frame_skip_behind_detail">Skips only while the game falls behind.</string>
@@ -3281,6 +3287,7 @@
     <string name="ingame_restart_row_cpu_core">CPU core</string>
     <string name="ingame_restart_row_expansion_pak">Expansion Pak</string>
     <string name="ingame_restart_row_run_ahead">Run-ahead</string>
+    <string name="ingame_restart_row_run_ahead_method">Run-ahead method</string>
     <string name="ingame_restart_row_frame_skip">Frame skip</string>
     <string name="ingame_restart_row_resolution">Resolution</string>
     <string name="ingame_restart_row_renderer">Renderer</string>
@@ -3890,6 +3897,7 @@
     <string name="problem_why_md5">MD5</string>
     <string name="problem_why_what_happened">What happened</string>
     <string name="problem_why_unreadable">Joey64 couldn\'t read an N64 game in the file.</string>
+    <string name="problem_why_no_room">There isn\'t enough free space to get it ready.</string>
     <string name="problem_why_refused">The emulator couldn\'t load it.</string>
     <string name="problem_why_stopped">The emulator stopped while loading it.</string>
     <!-- A ROM folder that can't be reached. -->
