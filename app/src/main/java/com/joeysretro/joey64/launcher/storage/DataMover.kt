@@ -1,5 +1,7 @@
 package com.joeysretro.joey64.launcher.storage
 
+import com.joeysretro.joey64.JLog
+
 /**
  * The data Joey64 keeps, one subfolder each in the data folder (plan: Storage). [hiddenFromGallery]
  * folders get a `.nomedia` file, so covers and texture PNGs stay out of the photo gallery;
@@ -58,6 +60,7 @@ data class MoveResult(
  * Must not run while a game is running: the core writes saves while it plays.
  */
 object DataMover {
+    private const val TAG = "Joey64Storage"
     const val PART_SUFFIX = FileCopy.PART_SUFFIX
 
     // Only DirSpace has a non-recursive directory delete. A document provider can return
@@ -128,8 +131,12 @@ object DataMover {
         fun walk(dir: List<String>): Boolean {
             var entries = from.list(dir)
             // A save's replace cut off here is finished first: which of the two copies is the good one is told by both.
-            if (entries.any { it.name.endsWith(FileCopy.OLD_SUFFIX) && SaveCheck.isSave(dir + it.name) }) {
+            // So are files put here together, as one save; of those that can't be finished or taken back none moves.
+            var held = emptySet<String>()
+            val groups = entries.any { !it.isDir && WholeFiles.isGroup(it.name) }
+            if (groups || entries.any { it.name.endsWith(FileCopy.OLD_SUFFIX) && SaveCheck.isSave(dir + it.name) }) {
                 try { FileCopy.settleSwaps(from, dir) } catch (_: Exception) { }
+                if (groups) held = WholeFiles.settleGroups(from, dir)
                 entries = from.list(dir)
             }
             val names = entries.mapTo(HashSet()) { it.name }
@@ -143,6 +150,9 @@ object DataMover {
                     e.isDir -> {
                         if (walk(path)) directories.add(path)
                     }
+                    // A list of files put here together says something only beside them.
+                    WholeFiles.isGroup(e.name) -> Unit
+                    e.name in held -> failed += shown
                     // Not the player's file, and Android writes into it on shared storage: the new place gets an empty one of
                     // its own, and it's never counted.
                     e.name == DataKind.NO_MEDIA -> {
@@ -173,11 +183,26 @@ object DataMover {
             return entries.isNotEmpty()
         }
 
+        /** Every file under [dir] stays and is counted; only what [walk] never counts isn't. */
+        fun leave(dir: List<String>) {
+            for (e in from.list(dir)) when {
+                e.isDir -> leave(dir + e.name)
+                e.name != DataKind.NO_MEDIA && !WholeFiles.isGroup(e.name) -> failed += (dir + e.name).joinToString("/")
+            }
+        }
+
         for (kind in kinds) {
             val root = listOf(kind.dir)
             // A pack list or pack a cut-off replace set aside in the new place goes back under its name first: the moved
             // list is joined with it (without it the source's list took its place and its packs lost their names).
             if (kind == DataKind.Textures) try { FileCopy.settleSwaps(to, root) } catch (_: Exception) { }
+            // Files put together as one save and cut off there, here or in the new place, are finished or taken back first. While
+            // that can't be done, no save moves: which of their names mean the same save can't be told on both sides.
+            if (kind == DataKind.Saves && (saveOpen(from, root) || saveOpen(to, root))) {
+                JLog.w(TAG, "saves: a cut-off save can't be settled, all of them stay")
+                leave(root)
+                continue
+            }
             val hadEntries = walk(root)
             if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
@@ -241,6 +266,14 @@ object DataMover {
             MoveResult(moved, already, conflicts, failed)
         }
     }
+
+    /** Whether [dir] has a save cut off half way that can't be finished or taken back, or can't be looked at. */
+    private fun saveOpen(space: FileSpace, dir: List<String>): Boolean = try {
+        val files = space.raw()
+        files.list(dir).any { !it.isDir && WholeFiles.isGroup(it.name) } && synchronized(FileCopy.swapLock) {
+            WholeFiles.settleGroups(files, dir).isNotEmpty().also { open -> if (!open) FileCopy.settleSwaps(files, dir) }
+        }
+    } catch (e: Exception) { JLog.w(TAG, "saves: $e"); true }
 
     private enum class Content { Empty, Some, Unsure }
 

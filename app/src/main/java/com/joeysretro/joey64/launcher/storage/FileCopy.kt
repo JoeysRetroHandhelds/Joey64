@@ -56,21 +56,28 @@ object FileCopy {
     /**
      * Held by [swapIn]'s two renames and by [settleSwaps]: a new game's pull settling swaps could see the old screen's push
      * between its renames, take its ".joey64-old" for a crash's leftover and put the older save back (0.2.16 audit, low).
+     * [SaveFormatSpace] takes the same one: each calls the other with it held.
      */
-    private val swapLock = Any()
+    internal val swapLock = Any()
 
     /**
      * Finishes [swapIn]s in [dir] that were cut off (the app killed between its renames): an old copy set aside whose file
      * has no copy under its own name goes back under it. With both there, the old one goes when the file is whole and comes
      * back when the file is damaged and the old one whole; when it can't be told both stay for the next time ([settle]).
-     * A data folder move does the same (DataMover). The number put back.
+     * A data folder move does the same (DataMover). Files that were put there together come first, all finished or all taken
+     * back; of those that can't be, none is touched ([WholeFiles.settleGroups]). The number put back.
      */
     fun settleSwaps(space: FileSpace, dir: List<String>): Int = synchronized(swapLock) {
-        val entries = space.list(dir).filter { !it.isDir }
+        var entries = space.list(dir).filter { !it.isDir }
+        var held = emptySet<String>()
+        if (entries.any { WholeFiles.isGroup(it.name) }) {
+            held = WholeFiles.settleGroups(space, dir)
+            entries = space.list(dir).filter { !it.isDir }
+        }
         val names = entries.map { it.name }.toSet()
         var back = 0
         for (e in entries) {
-            if (!e.name.endsWith(OLD_SUFFIX)) continue
+            if (!e.name.endsWith(OLD_SUFFIX) || e.name in held) continue
             val real = e.name.removeSuffix(OLD_SUFFIX)
             if (real.isEmpty()) continue
             if (real in names) { if (settle(space, dir + real, dir + e.name) == Settled.OldBack) back++ }
@@ -92,6 +99,20 @@ object FileCopy {
                 SaveCheck.Answer.Damaged -> Settled.BothDamaged
                 SaveCheck.Answer.Unknown -> Settled.Both
             }
+        }
+    }
+
+    /**
+     * Settles the old copy an earlier replace left beside [path], if there is one. True once nothing is aside, so a new copy
+     * may go in; with both there damaged only a whole one ([good]) may. Held under [swapLock].
+     */
+    internal fun clearOld(space: FileSpace, path: List<String>, good: Boolean): Boolean {
+        val old = sibling(path, OLD_SUFFIX)
+        if (!space.exists(old)) return true
+        return when (settle(space, path, old)) {
+            Settled.OldGone -> true
+            Settled.BothDamaged -> good && space.delete(old)
+            else -> false
         }
     }
 
@@ -143,17 +164,13 @@ object FileCopy {
      */
     private fun swapIn(to: FileSpace, part: Part, toPath: List<String>, was: SaveCheck.Sum? = null, known: Boolean = false): Boolean = synchronized(swapLock) {
         val old = sibling(toPath, OLD_SUFFIX)
-        // One an earlier replace left is settled first. This copy goes in only once there's nothing aside, or a whole one when
-        // both there are damaged.
         val good = SaveCheck.possible(toPath, part.sum.length)
-        if (to.exists(old)) {
-            val clear = when (settle(to, toPath, old)) {
-                Settled.OldGone -> true
-                Settled.BothDamaged -> good && to.delete(old)
-                else -> false
-            }
-            if (!clear) { to.delete(part.path); return@synchronized false }
-        }
+        // A space with a step of its own asks the same of the save there, and reads its files back itself.
+        to.replace(part.path, toPath.last()) { there ->
+            if (was != null || there == null) there?.let { SaveCheck.Sum.of(it) } == was
+            else known || good || !SaveCheck.isSave(toPath) || !SaveCheck.possible(toPath, there.size.toLong())
+        }?.let { done -> if (!done) to.delete(part.path); return@synchronized done }
+        if (!clearOld(to, toPath, good)) { to.delete(part.path); return@synchronized false }
         if (!known && was == null && SaveCheck.isSave(toPath)) {
             val there = SaveCheck.look(to, toPath)
             if (there == SaveCheck.Answer.Unknown || there == SaveCheck.Answer.Whole && !good) { to.delete(part.path); return@synchronized false }

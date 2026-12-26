@@ -65,7 +65,7 @@ internal object SaveCheck {
     private fun kindOf(path: List<String>): Kind? {
         val dir = path.firstOrNull()
         if (path.size < 2) return null
-        val name = realName(path.last())
+        val name = realName(path.last()).removeSuffix(SaveFormatSpace.NEW)
         if (dir == DataKind.States.dir) return if (name == DataKind.NO_MEDIA) null else Kind.Other
         if (dir != DataKind.Saves.dir && dir != DataKind.Backups.dir) return null
         return when {

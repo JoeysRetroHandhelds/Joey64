@@ -50,6 +50,9 @@ import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataMover
 import com.joeysretro.joey64.launcher.storage.FolderNames
 import com.joeysretro.joey64.launcher.storage.RomFolders
+import com.joeysretro.joey64.launcher.storage.SaveFormat
+import com.joeysretro.joey64.launcher.storage.SaveFormatWork
+import com.joeysretro.joey64.launcher.storage.SaveFormats
 import com.joeysretro.joey64.launcher.storage.SaveTransfer
 import com.joeysretro.joey64.saves.AppBackup
 import com.joeysretro.joey64.saves.ManualArchive
@@ -93,6 +96,12 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     var folderTree by remember { mutableStateOf(DataFolders.treeUri(context)) }
     // What the last move did that the row's value can't say: the description line shows it while Data folder has focus, until the tab closes.
     var folderNote by remember { mutableStateOf<String?>(null) }
+    // Save format (mockup 2026-12-25): the folder's, what a change to it would do, and what the last one did (until the tab closes).
+    var format by remember { mutableStateOf(SaveFormats.current(context)) }
+    var change by remember { mutableStateOf<Pair<SaveFormat, SaveFormatWork.Survey>?>(null) }
+    var converted by remember { mutableStateOf<SaveFormats.State.Converted?>(null) }
+    var copied by remember { mutableStateOf<SaveFormats.State.Copied?>(null) }
+    val wide = !com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
     val busy = status != null && working
 
     fun set(next: SavesOptions) { store.save(next); o = next }
@@ -105,10 +114,30 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             is DataFolderMove.State.Moving -> show("folder", words.get(R.string.saves_moving_busy), busy = true)
             is DataFolderMove.State.Done -> DataFolderMove.take()?.let { d ->
                 folderTree = DataFolders.treeUri(context)
+                format = SaveFormats.current(context)
+                converted = null
                 show("folder", moveText(words, d.outcome))
                 folderNote = moveNote(words, d.outcome)
             }
             else -> {}
+        }
+    }
+
+    val jobs by SaveFormats.state.collectAsState()
+    LaunchedEffect(jobs) {
+        when (jobs) {
+            is SaveFormats.State.Converting -> show("format", words.get(R.string.save_format_converting), busy = true)
+            is SaveFormats.State.Copying -> show("copy", words.get(R.string.save_copy_copying), busy = true)
+            is SaveFormats.State.Idle -> {}
+            else -> SaveFormats.take()?.let { done ->
+                format = SaveFormats.current(context)
+                when (done) {
+                    is SaveFormats.State.Converted -> { status = null; working = false; converted = done }
+                    is SaveFormats.State.Failed -> show(if (done.copying) "copy" else "format",
+                        if (done.inPlay) words.get(R.string.saves_move_in_play) else if (done.copying) copiedText(words, done) else words.get(R.string.save_format_failed))
+                    else -> { copied = done as? SaveFormats.State.Copied; show("copy", copiedText(words, done)) }
+                }
+            }
         }
     }
 
@@ -160,6 +189,9 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         "bk" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             lines = listOf(words.get(R.string.saves_line_when) to words.get(o.backups.label), words.get(R.string.saves_copies_to_keep) to "${o.backupsKeep}"))
         "fzimport" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = fzLastImport(context, words))
+        "format" -> formatPanel(context, words, title, text, format, folderTree == null, converted, wide)
+        "copy" -> saidPanel(title, text, emptyList(), copied?.let { c -> c.done.failed.map { words.get(R.string.save_copy_failed_one, it) } + c.left.map { leftLine(words, it) } }
+            ?.takeIf { it.isNotEmpty() }?.let { listOf(named(words, it)) }.orEmpty(), wide)
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
     }
 
@@ -192,7 +224,12 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             row("restore", stringResource(R.string.saves_row_restore), opens) { openZip.launch(arrayOf("application/zip", "application/octet-stream")) }
             row("import", stringResource(R.string.saves_row_import_ra), opens) { onImport() }
             row("fzimport", stringResource(R.string.saves_row_import_fz), opens) { onFzImport() }
+            JoeyRow(stringResource(R.string.save_copy_row), Modifier.initialFocus(focused == "copy"), value = status?.takeIf { it.first == "copy" }?.second ?: opens,
+                sideways = true, isNew = true, onFocused = { if (it) focused = "copy" }) { if (!busy) popup = "copy" }
             row("folder", stringResource(R.string.saves_row_data_folder), more(folderLabel(context, words, folderTree))) { popup = "folder" }
+            JoeyRow(stringResource(R.string.save_format_row), Modifier.initialFocus(focused == "format"),
+                value = if (folderTree == null) words.get(SaveFormat.RetroArch.label) else status?.takeIf { it.first == "format" }?.second ?: more(words.get(format.label)),
+                enabled = folderTree != null, sideways = true, isNew = true, onFocused = { if (it) focused = "format" }) { if (!busy && folderTree != null) popup = "format" }
             SectionLabel(stringResource(R.string.saves_section_advanced))
             row("rec", stringResource(R.string.saves_row_recovery), more(recoveryLabel(words, o.recoveryMinutes))) { if (!panel.enter()) popup = "rec" }
             row("timed", stringResource(R.string.saves_row_timed), more(recoveryLabel(words, o.timedMinutes))) { if (!panel.enter()) popup = "timed" }
@@ -242,6 +279,20 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                 }
             }
         }
+        "copy" -> SaveCopyFlow(null, { text, working_ -> if (text == null) { status = null; working = false } else show("copy", text, busy = working_) }, close)
+        "format" -> SaveFormatPopup(format, close) { to ->
+            popup = null
+            if (to == format) return@SaveFormatPopup
+            show("format", words.get(R.string.save_format_looking), busy = true)
+            scope.launch {
+                val plan = withContext(Dispatchers.IO) { try { SaveFormats.survey(context, to) } catch (e: Exception) { JLog.e(TAG, "can't look at the saves: $e"); null } }
+                if (plan == null) { show("format", words.get(R.string.save_format_failed)); return@launch }
+                status = null; working = false
+                // Nothing there to convert or to leave out: nothing to ask.
+                if (plan.names.isEmpty() && plan.left.isEmpty()) SaveFormats.change(context, to) else { change = to to plan; popup = "change" }
+            }
+        }
+        "change" -> change?.let { (to, plan) -> ChangeFormatPopup(to, plan, close) { popup = null; SaveFormats.change(context, to) } }
         "folder" -> FolderPopup(folderTree == null, close) { pick ->
             popup = null
             if (pick) pickFolder.launch(pickerStart(folderTree))
@@ -251,6 +302,37 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
 }
 
 private const val TAG = "Joey64SavesTab"
+
+/** A panel with [said] under its lines; with no panel (a narrow screen) it goes with the help. */
+private fun saidPanel(title: String, help: String, lines: List<Pair<String, String>>, said: List<String>, wide: Boolean) =
+    com.joeysretro.joey64.launcher.components.PanelInfo(title, if (wide) help else (listOf(help) + said).joinToString("\n"), lines = lines,
+        bottom = if (!wide || said.isEmpty()) null else ({
+            for (s in said) androidx.compose.material3.Text(s, Modifier.padding(horizontal = com.joeysretro.joey64.launcher.theme.JoeyTheme.spacing.rowPadH).padding(top = 8.dp),
+                style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.note, color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.textDim)
+        }))
+
+/** Save format's panel (mockup A1, A4, A5): a save's name in the format, then what the last change did. */
+private fun formatPanel(context: android.content.Context, words: Words, title: String, help: String, format: SaveFormat, own: Boolean,
+                        done: SaveFormats.State.Converted?, wide: Boolean): com.joeysretro.joey64.launcher.components.PanelInfo {
+    if (own) return com.joeysretro.joey64.launcher.components.PanelInfo(title, help + "\n\n" + words.get(R.string.save_format_needs_folder))
+    val lines = ArrayList<Pair<String, String>>()
+    val said = ArrayList<String>()
+    if (done != null) {
+        lines += words.get(R.string.save_format_line_converted) to words.plural(R.plurals.save_format_games, done.done.names.size, done.done.names.size)
+        if (done.done.failed.isNotEmpty()) {
+            lines += words.get(R.string.save_format_line_failed) to words.plural(R.plurals.save_format_games, done.done.failed.size, done.done.failed.size)
+            said += named(words, done.done.failed.map { words.get(R.string.save_format_failed_one, it) })
+        }
+        if (done.left.isNotEmpty()) {
+            lines += words.get(R.string.save_format_line_left) to words.plural(R.plurals.save_format_files, done.left.size, done.left.size)
+            said += named(words, done.left.map { leftLine(words, it) })
+        }
+    }
+    // A game that had a save in both: never settled without saying so.
+    SaveFormats.kept(context).takeIf { it.isNotEmpty() }?.let { said += named(words, it.map { g -> words.get(R.string.save_format_kept_one, g) }) }
+    lines += words.get(R.string.save_format_example) to format.example
+    return saidPanel(title, help, lines, said, wide)
+}
 
 private fun recoveryLabel(words: Words, min: Int) = if (min == 0) words.get(R.string.common_off) else words.get(R.string.saves_recovery_every, min)
 
@@ -297,6 +379,8 @@ private fun describe(words: Words, row: String, o: SavesOptions): Pair<String, S
     "restore" -> words.get(R.string.saves_row_restore) to words.get(R.string.saves_restore_help)
     "import" -> words.get(R.string.saves_row_import_ra) to words.get(R.string.saves_import_ra_help)
     "fzimport" -> words.get(R.string.saves_row_import_fz) to words.get(R.string.saves_import_fz_help)
+    "copy" -> words.get(R.string.save_copy_row) to words.get(R.string.save_copy_help)
+    "format" -> words.get(R.string.save_format_row) to words.get(R.string.save_format_help)
     "folder" -> words.get(R.string.saves_row_data_folder) to words.get(R.string.saves_data_folder_help)
     "timed" -> words.get(R.string.saves_row_timed) to words.get(R.string.saves_timed_help)
     else -> words.get(R.string.saves_row_recovery) to words.get(R.string.saves_recovery_help)

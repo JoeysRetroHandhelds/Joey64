@@ -21,6 +21,20 @@ class SaveTransferTest {
         users.closeGame()
     }
 
+    @Test fun aGameMayStartWhileTheRestOfAChangeIsDoneAndAMoveMayNot() {
+        val users = GameFolderUsers()
+        assertTrue(users.beginTidy())
+        assertTrue(users.mayTidy())
+        assertFalse(users.beginMove())
+        assertTrue(users.openGame())
+        assertFalse(users.mayTidy())
+        users.endTidy()
+        assertFalse(users.beginTidy())
+        users.closeGame()
+        assertTrue(users.beginMove())
+        assertFalse(users.beginTidy())
+    }
+
     private fun checkOtherProcess(root: java.io.File, expected: String) {
         val cp = listOf(DestinationProbe::class.java, TextureDestination::class.java, Unit::class.java)
             .joinToString(java.io.File.pathSeparator) { java.io.File(it.protectionDomain.codeSource.location.toURI()).path }

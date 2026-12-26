@@ -46,4 +46,4 @@ The authors of Mupen64Plus-rsp-hle are:
 
 Mupen64Plus-Next (github.com/libretro/mupen64plus-libretro-nx), the libretro core Joey64's core is built from, by the libretro team and contributors, GPL 2.0. Joey64's core: github.com/JoeysRetroHandhelds/joey64-core.
 
-The pak table (which games use the Rumble Pak) is made from the core's mupen64plus.ini.
+The pak table (which games use the Rumble Pak) and the table of save names RMG and simple64 use are made from the core's mupen64plus.ini.

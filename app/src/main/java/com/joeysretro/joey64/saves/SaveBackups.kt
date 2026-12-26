@@ -5,6 +5,7 @@ import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.SaveCheck
 import com.joeysretro.joey64.launcher.storage.SrmSync
+import com.joeysretro.joey64.launcher.storage.raw
 import java.io.IOException
 import java.io.InputStream
 import java.text.SimpleDateFormat
@@ -50,7 +51,7 @@ object SaveBackups {
         if (mode == BackupWhen.Off || saveName.isEmpty()) return Run(emptyList(), emptyList())
         // Another handle may have written a conflict backup or changed the save
         // since the Restore screen listed it. Do not reuse a name or compare stale sizes.
-        (space as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
+        (space.raw() as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
         val made = ArrayList<String>()
         val failed = ArrayList<String>()
         for (file in SrmSync.names(saveName)) {

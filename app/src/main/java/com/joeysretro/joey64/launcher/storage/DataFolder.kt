@@ -48,7 +48,9 @@ class DataFolder private constructor(val space: FileSpace, val treeUri: Uri?) {
     companion object {
         fun internal(context: Context) = DataFolder(DirSpace(context.filesDir), null)
 
-        fun picked(context: Context, treeUri: Uri) = DataFolder(TreeSpace(context.contentResolver, treeUri), treeUri)
+        /** A folder that has a save format reads and writes its in-game saves in it ([SaveFormatSpace]). */
+        fun picked(context: Context, treeUri: Uri) =
+            DataFolder(SaveFormats.over(context, TreeSpace(context.contentResolver, treeUri), treeUri.toString()), treeUri)
 
         /** From the saved setting: a tree URI string, or null for Joey64's own storage. */
         fun of(context: Context, treeUri: String?) =
