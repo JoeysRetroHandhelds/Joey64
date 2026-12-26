@@ -2892,6 +2892,7 @@ void VkContext::setImage(void* h, const retro_vulkan_image* img, uint32_t n, con
     auto* self = static_cast<VkContext*>(h);
     self->image_ = *img; // create_info.pNext is not followed
     self->haveImage_ = true;
+    if (self->onImage) self->onImage();
     self->waitSems_.assign(sems, sems + n);
     self->srcQueueFamily_ = fam;
 }

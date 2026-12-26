@@ -269,6 +269,14 @@ inline void zoomCut(int w, int h, int winW, int winH, int zoom, Cut& c) {
     c.l += cx; c.r += cx; c.t += cy; c.b += cy;
 }
 
+// The scale the picture on screen was drawn at, and how often Supersampling halves it: only a factor that is even both ways.
+inline void notePicture(int across, int down, int superSteps) {
+    int halves = 0;
+    while (halves < superSteps && across % (2 << halves) == 0 && down % (2 << halves) == 0) halves++;
+    opts().upscale = down;
+    opts().downscale = 1 << halves;
+}
+
 // The picture's rows for one of the N64's lines. Not known, or a value that can't be it: the nearest whole number of
 // times 240.
 inline double lineScale(int h) {

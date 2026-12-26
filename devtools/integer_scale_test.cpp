@@ -40,6 +40,22 @@ int main() {
     r = run(2, 1920, 1080, 320, 480, 2); assert(r.c.t == 24 && r.h == 1080 && r.w == 1600 && r.step == 5);
     // Supersampled: 6x averaged to 3x.
     opts().downscale = 2; r = run(1, 1280, 600, 960, 720, 6); assert(r.h == 480); opts().downscale = 1;
+    // The scale goes with the picture (notePicture): one drawn at 2x keeps its cut and size while 3x, asked for already, waits
+    // for its shaders; read as a 3x one, Fill would cut it less and show it smaller.
+    for (int m = 2; m <= 3; ++m) {
+        notePicture(2, 2, 0);
+        const R shown = run(m, 1920, 1080, 640, 480, opts().upscale);
+        assert(shown.c.t == 24 && shown.h == 1080 && shown.w == 1600);
+        assert(run(m, 1920, 1080, 640, 480, 3).c.t != shown.c.t);
+        notePicture(3, 3, 0);
+        const R next = run(m, 1920, 1080, 960, 720, opts().upscale);
+        assert(next.x == shown.x && next.y == shown.y && next.w == shown.w && next.h == shown.h);
+    }
+    // Supersampling halves a factor that is even both ways, as often as asked and it can.
+    notePicture(4, 4, 1); assert(opts().upscale == 4 && opts().downscale == 2);
+    notePicture(4, 4, 3); assert(opts().downscale == 4);
+    notePicture(3, 3, 1); assert(opts().downscale == 1);
+    notePicture(1, 2, 1); assert(opts().upscale == 2 && opts().downscale == 1);
     // A game's own 480 lines: 1.5x on 720. Fill 2x (a quarter goes), Smart neither (75%, 67%).
     r = run(2, 1280, 720, 640, 480); assert(r.c.t == 60 && r.c.b == 60 && r.h == 720 && r.w == 1280 && r.step == 2);
     r = run(3, 1280, 720, 640, 480); assert(none(r.c) && r.h == 720 && r.w == 960);

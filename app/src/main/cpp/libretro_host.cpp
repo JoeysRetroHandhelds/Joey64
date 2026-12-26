@@ -265,6 +265,9 @@ static uint32_t (*g_rdpRenderers)() = nullptr;
 // 1: the core plays on at the resolution it has until a new one's shaders are built. 0: it changes at once, for
 // fast-forward's steps down, which measure the speed right after. Null on an older core, which always changes at once.
 static void (*g_rdpSwitchWait)(int) = nullptr;
+// Changes of resolution made so far, and the scale of the picture being handed over, across | down << 4 (null on an older core).
+static uint32_t (*g_rdpSwitches)() = nullptr;
+static uint32_t (*g_rdpPictureScale)() = nullptr;
 // The core's Preparing graphics wait (joey64_rdp_prepare: done, total, state; joey64_rdp_prepare_skip; null on an older
 // core), for the window over the game's first start after a shader-changing update (prepgfx mockup 2026-12-07).
 static uint64_t (*g_rdpPrepare)() = nullptr;
@@ -553,11 +556,14 @@ static UpscaleStep upscaleStep(const char* v) {
 }
 // Picture rows for each N64 line, and how far Supersampling averages them: it only halves a factor that is even both ways.
 static std::atomic<int> g_superSteps{0};
-static void noteUpscale(UpscaleStep s) {
-    int halves = 0;
-    while (halves < g_superSteps && s.across % (2 << halves) == 0 && s.down % (2 << halves) == 0) halves++;
-    Display::opts().upscale = s.down;
-    Display::opts().downscale = 1 << halves;
+static void noteUpscale(UpscaleStep s) { Display::notePicture(s.across, s.down, g_superSteps); }
+// The scale goes with each picture, not with the setting: while a new resolution waits for its shaders the pictures are still
+// the old one's, and Integer scaling's Fill and Smart cut and sized them for the new one already.
+static void noteImage() {
+    static uint32_t said = 0;
+    const uint32_t scale = g_rdpPictureScale();
+    if (scale != said) { said = scale; LOGI("picture: drawn at %ux%u", scale & 15u, scale >> 4); }
+    noteUpscale({(int)(scale & 15u), (int)(scale >> 4)});
 }
 static bool rg353pRead, rg353pInvalid;
 static bool rg353pExact() {
@@ -1056,7 +1062,7 @@ bool environment(unsigned cmd, void* data) {
         // Integer scaling's Fill and Smart count in the N64's lines (Display::lineScale).
         if (v->value && !strcmp(v->key, kUpscaleKey))
         {
-            if (g_vulkan) noteUpscale(upscaleStep(v->value));
+            if (g_vulkan) { if (!g_vk.onImage) noteUpscale(upscaleStep(v->value)); } // else noteImage
             else Display::opts().upscale = 0;
         }
         else if (v->value && !strcmp(v->key, "mupen64plus-parallel-rdp-downscaling"))
@@ -1064,7 +1070,7 @@ bool environment(unsigned cmd, void* data) {
             const int of = !strncmp(v->value, "1/", 2) ? atoi(v->value + 2) : 1;
             g_superSteps = of >= 8 ? 3 : of >= 4 ? 2 : of >= 2 ? 1 : 0;
             auto up = g_optionOverrides.find(kUpscaleKey);
-            if (g_vulkan) noteUpscale(g_netplay ? UpscaleStep{} : upscaleStep(up != g_optionOverrides.end() ? up->second.c_str() : "1x"));
+            if (g_vulkan && !g_vk.onImage) noteUpscale(g_netplay ? UpscaleStep{} : upscaleStep(up != g_optionOverrides.end() ? up->second.c_str() : "1x"));
         }
         return v->value != nullptr;
     }
@@ -2548,7 +2554,7 @@ void runLoop() {
     auto padWords = reinterpret_cast<void (*)(uint32_t*)>(dlsym(core.handle, "joey64_pad_words"));
     struct PreSlot { uint32_t frame = 0; bool ok = false; std::vector<uint8_t> st, sram, cheats; };
     std::vector<PreSlot> preRing(raPreempt ? runAhead : 0);
-    uint32_t preFrame = 0, prePad[4] = {}, preSeen = 0;
+    uint32_t preFrame = 0, prePad[4] = {}, preSeen = 0, preSwitches = 0;
     PreTaps preTaps; // a press the game was shown stays in at least one frame
     bool prePadKnown = false;
     struct { int frames = 0, back = 0, again = 0, refused = 0, noState = 0; double keepMs = 0, loadMs = 0, againMs = 0, worstMs = 0, worstKeepMs = 0; } prs;
@@ -3433,6 +3439,15 @@ void runLoop() {
             // A state loaded, a reset or a cheat since: the kept states are from before it.
             const uint32_t seen = freeze::changes.load(std::memory_order_relaxed);
             if (seen != preSeen || !g_preRan) { preSeen = seen; for (auto& s : preRing) s.ok = false; prePadKnown = false; }
+            // Another resolution since: the RDP's own part of the kept states (registers, hidden bits, TMEM) went with the
+            // renderer that had them. The next frames keep new ones.
+            const uint32_t switches = g_rdpSwitches ? g_rdpSwitches() : 0;
+            if (switches != preSwitches) {
+                int old = 0;
+                for (auto& s : preRing) { old += s.ok; s.ok = false; }
+                if (old) LOGI("run-ahead: %d kept states from before the resolution changed dropped", old);
+                preSwitches = switches;
+            }
             g_preRan = true;
             sampleButtons();
             g_pollPending = false;
@@ -4032,6 +4047,9 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     g_rdpRenderers = reinterpret_cast<uint32_t (*)()>(dlsym(core.handle, "joey64_rdp_renderers"));
     g_rdpSwitchWait = reinterpret_cast<void (*)(int)>(dlsym(core.handle, "joey64_rdp_switch_wait"));
+    g_rdpSwitches = reinterpret_cast<uint32_t (*)()>(dlsym(core.handle, "joey64_rdp_switches"));
+    g_rdpPictureScale = reinterpret_cast<uint32_t (*)()>(dlsym(core.handle, "joey64_rdp_picture_scale"));
+    g_vk.onImage = g_rdpPictureScale ? noteImage : nullptr;
     freeze::cpuProbe = reinterpret_cast<int (*)(uint32_t*, int)>(dlsym(core.handle, "joey64_cpu_probe"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));
     g_rdpPrepareSkip = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_prepare_skip"));

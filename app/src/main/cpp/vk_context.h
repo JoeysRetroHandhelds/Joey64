@@ -110,6 +110,8 @@ public:
     // 3, M12: the next frame waited for its fence for good, then the main thread's stop for the emulation thread).
     // beginFrame then refuses every frame; the host stops the game.
     bool lost() const { return lost_; }
+    // The core just handed over a picture (emulation thread, inside retro_run).
+    void (*onImage)() = nullptr;
     // The core gave up on the GPU in one of its own waits or submits (joey64_rdp_gpu_lost): the same end.
     // For the note about a lost GPU: every submit of ours ('p' a picture to the screen, 's' a frame that isn't shown) told to
     // the core's ring (joey64_gpu_note_submit; null in an older core), what gave the GPU up, and the driver's name.
