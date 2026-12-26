@@ -160,7 +160,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // Widescreen is automatic widescreen alone (2026-12-20): the row turns it on for games on AutoWide's list, and shows a
     // game with a 16:9 mode of its own at 16:9 (OwnWidescreen), so those two kinds have Off and On; any other has none.
     var wideOwn by remember(target) { androidx.compose.runtime.mutableStateOf(false) }
-    // A game widescreen changes the memory of (AutoWide.CAMERA_GAMES): Hardcore plays go without, this one or the next.
+    // A game widescreen changes the memory of (AutoWide.offInHardcore): Hardcore plays go without, this one or the next.
     var wideCamera by remember(target) { androidx.compose.runtime.mutableStateOf(false) }
     val hardcoreNext = remember { com.joeysretro.joey64.achievements.RaHardcore.on() || com.joeysretro.joey64.achievements.RaHardcore.wanted(context) }
     val wideListed by androidx.compose.runtime.produceState<Boolean?>(null, target) {
@@ -168,7 +168,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             try {
                 val game = com.joeysretro.joey64.launcher.data.LibraryDb.get(context).gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)
                 wideOwn = com.joeysretro.joey64.video.OwnWidescreen.where(game?.headerId) != null
-                wideCamera = com.joeysretro.joey64.video.AutoWide.cameraOf(game?.md5) != null
+                wideCamera = com.joeysretro.joey64.video.AutoWide.offInHardcore(game?.md5)
                 wideOwn || com.joeysretro.joey64.video.AutoWide.listed(game?.md5)
             } catch (e: Exception) { false }
         }
