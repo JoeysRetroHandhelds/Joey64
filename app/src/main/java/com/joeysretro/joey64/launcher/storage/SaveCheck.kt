@@ -120,6 +120,11 @@ internal object SaveCheck {
         return if (listed > 0 || space is DirSpace) possible(path, listed) else readsWhole(space, path)
     }
 
+    /** Whether the save in [from] is a damaged one (shorter, of a length no save has) and the one in [to] a whole one. */
+    fun damagedNextTo(from: FileSpace, to: FileSpace, path: List<String>): Boolean =
+        isSave(path) && (from.entry(path)?.size ?: 0L) < (to.entry(path)?.size?.takeIf { it > 0 } ?: Long.MAX_VALUE) &&
+            looksWhole(to, path) && !looksWhole(from, path)
+
     /** Whether the save at [path] can be read whole now. */
     fun readsWhole(space: FileSpace, path: List<String>): Boolean = try {
         val read = space.openRead(path)?.use { sum(it) }

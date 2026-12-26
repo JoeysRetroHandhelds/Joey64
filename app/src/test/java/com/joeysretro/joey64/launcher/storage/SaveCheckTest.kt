@@ -154,6 +154,26 @@ class SaveCheckTest {
         assertArrayEquals(good, to.bytes(to.files().single { it.startsWith("backups/") }))
     }
 
+    @Test fun aDamagedSaveNeverTakesAWholeOnesPlace() {
+        // The folder's copy was damaged, the working copy is whole: back to Joey64's own storage, and to another folder.
+        for (target in listOf(dir(), dir().let { Bad(it, noSize = true) })) {
+            val to = (target as? Bad)?.dir ?: target as DirSpace
+            val from = dir(); from.put("saves/Demo.srm", byteArrayOf(9))
+            to.put("saves/Demo.srm", good)
+            val r = DataMover.settleSaves(from, target, DataMover.move(from, target, listOf(DataKind.Saves)), fromIsWorkingCopy = false)
+            assertEquals(listOf("saves/Demo.srm"), r.conflicts)
+            assertArrayEquals(good, to.bytes("saves/Demo.srm"))
+            assertArrayEquals(byteArrayOf(9), from.bytes("saves/Demo.srm"))
+        }
+        // A damaged working copy: the folder's whole one plays, ours goes to the old place's backups.
+        val own = dir(); own.put("saves/Demo.srm", byteArrayOf(9))
+        val folder = dir(); folder.put("saves/Demo.srm", good)
+        DataMover.settleSaves(own, folder, DataMover.move(own, folder, listOf(DataKind.Saves)), fromIsWorkingCopy = true)
+        assertArrayEquals(good, folder.bytes("saves/Demo.srm"))
+        assertArrayEquals(byteArrayOf(9), own.bytes(own.files().single()))
+        assertTrue(own.files().single().startsWith("backups/"))
+    }
+
     @Test fun aBackupIsNeverMadeFromAShortRead() {
         val data = dir(); data.put("saves/Demo.srm", good)
         val run = SaveBackups.backUp(Bad(data, noSize = true, cut = 32), "Demo", BackupWhen.OnStart, 5)

@@ -253,7 +253,8 @@ object DataMover {
      * and leaves the old place. Joey64's copy is the one in use: the old place is the data folder it plays from (its
      * working copies were pushed there first).
      *
-     * One that can't be settled stays a conflict. When [from] is Joey64's own storage ([fromIsWorkingCopy]), its copy
+     * One that can't be settled stays a conflict, and so does a damaged one here when the new place's is whole
+     * ([SaveCheck.damagedNextTo]). When [from] is Joey64's own storage ([fromIsWorkingCopy]), its copy
      * then goes to the old place's `backups/` instead, out of the working copies the next start would overwrite. Only when
      * the new place's can be read whole ([SaveCheck]): else no start can bring it in, and the working copy plays on.
      */
@@ -297,7 +298,7 @@ object DataMover {
                     contentOf(from, path) == Content.Empty) { joined++; removeSource(path, shown) } else left += shown
                 continue
             }
-            if (save && here == Content.Some && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
+            if (save && here == Content.Some && !SaveCheck.damagedNextTo(from, to, path) && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
                 kept++
                 if (published(from, to, path, 0L)) removeSource(path, shown) else retained += shown
                 continue
