@@ -94,7 +94,7 @@ object ProblemReports {
         if ("RetroArch overlay " in s) s = s.replace(OWN_OVERLAY, "$1own: own$2")
         return s
     }
-    private val OWN_FILE = Regex("""\b(slang|raov):(?!${com.joeysretro.joey64.video.SlangPack.FOLDER})(?:.*(?:\.slangp|\.cfg)|.*$)""")
+    private val OWN_FILE = Regex("""\b(slang|raov):(?!${com.joeysretro.joey64.video.SlangPack.FOLDER})(?:.*(?i:\.slangp|\.cfg)|.*$)""")
     private val OWN_NAME = Regex("""\b(preset|match):\S.*$""")
     private val OWN_OVERLAY = Regex("""(RetroArch overlay ).*(, game at )""")
 
