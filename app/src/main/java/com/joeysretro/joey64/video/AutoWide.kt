@@ -232,7 +232,8 @@ object AutoWide {
      * a game that misses scenery without it, each version checked on a device. The host writes them ([NativeBridge.setWideCamera])
      * only while the memory holds every one of the game's own values, and a save state gets the game's own back. Either waits while the
      * game stands between two words that belong together (wide_words.h).
-     * They change the game's memory, so these games' widescreen is off in Hardcore, and as every game's in a netplay room.
+     * They change the game's memory, so these games' widescreen is off in Hardcore ([PLAIN_IN_HARDCORE] stay wide there, without
+     * the change), and as every game's in a netplay room.
      *
      * Banjo-Kazooie: the forward part (45.1685) of the left and the right side plane's normal (sideways 89.2178), which each
      * thing's box is tested against before it is drawn (8024CFD4 in the USA version). Found through Project64's
@@ -261,6 +262,9 @@ object AutoWide {
      * Star Wars - Rogue Squadron: the ground is drawn between the corners of a view 4 wide and 3 high (80041818 in the
      * LodgeNet copy), and a thing's sphere or point is tested against the view's sides with the camera's own width over
      * height (8001B9A4). That last number stays the game's where the camera itself is made.
+     * Super Mario 64: a thing's sphere is tested against the view's sides (8027D518) with half the angle from top to bottom
+     * plus 1 degree, times 32768 / 180: too narrow even at 4:3. With 112 in place of 180 it is 37.8 degrees for the usual 45,
+     * where the wide picture ends at 36.4.
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
@@ -297,9 +301,26 @@ object AutoWide {
         "a9dd498e6a28f55311ce4ef057e164b8" to rogueSquadron1(0x033F3C, -0x7E0), // Europe Rev 1
         "8603b180e70b2a72ef77d46c2bec2234" to rogueSquadron1(0x033F4C, -0x7D0), // Shutsugeki! Rogue Chuutai (Japan)
         "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC) + perfectDarkRooms(0x2D4D68, 0x37CC18) + perfectDarkGlow(0x2D2200), // USA Rev 1
+        "20b854b239203baf6c961b850a4a51a2" to mario64(0x27D564), // Super Mario 64 (USA)
+        "5c653198036c372df77289da22f790b8" to mario64(0x271214), // USA LodgeNet
+        "45676429ef6b90e65b517129b700308e" to mario64(0x26D460), // Europe
+        "85d61f5525af708c9f1e84dce6dc10e9" to mario64(0x27CFB4), // Japan
+        "2d727c3278aa232d94f2fb45aec4d303" to mario64(0x27599C), // Japan Rev 3 (Shindou Edition)
         "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C) + perfectDarkRooms(0x2D5288, 0x37DB98) + perfectDarkGlow(0x2D2720), // Europe
         "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC) + perfectDarkRooms(0x2D5DE8, 0x37D028) + perfectDarkGlow(0x2D3280), // Japan
     )
+
+    /**
+     * Of [CAMERA_GAMES], those that stay wide in Hardcore with the game's memory left alone: without the change only small things
+     * past the 4:3 picture's sides are missing, no scenery.
+     */
+    val PLAIN_IN_HARDCORE = setOf(
+        "20b854b239203baf6c961b850a4a51a2", "5c653198036c372df77289da22f790b8", "45676429ef6b90e65b517129b700308e",
+        "85d61f5525af708c9f1e84dce6dc10e9", "2d727c3278aa232d94f2fb45aec4d303", // Super Mario 64
+    )
+
+    /** lui at,0x4334 (180) to lui at,0x42e0 (112). */
+    private fun mario64(at: Int) = listOf(Poke(at, 0x3C014334, 0x3C0142E0))
 
     private fun banjo(left: Int) = listOf(Poke(left, 0x4234AC8F), Poke(left + 4, 0x4234AC8F))
 
@@ -465,7 +486,8 @@ object AutoWide {
     fun cameraOf(md5: String?): List<Poke>? = md5?.let { CAMERA_GAMES[it.lowercase()] }
 
     /** Widening writes the game's memory (its own values, or a board's tiles in the memory it doesn't use): off in Hardcore. */
-    fun offInHardcore(md5: String?): Boolean = cameraOf(md5) != null || md5?.lowercase() in BOARD_GAMES
+    fun offInHardcore(md5: String?): Boolean =
+        (cameraOf(md5) != null && md5?.lowercase() !in PLAIN_IN_HARDCORE) || md5?.lowercase() in BOARD_GAMES
 
     /** What the host writes in this play: address, the game's own value, the wide one; empty when not widened. */
     fun cameraWords(on: ExtrasOn): IntArray =
@@ -499,7 +521,8 @@ object AutoWide {
     /** The row's stored value is Off. Any other ("auto", or a code's name stored before 2026-12-20) means on. */
     fun rowOff(value: String): Boolean = value == "off" || value.isEmpty()
 
-    data class Decision(val on: Boolean, val why: String, val md5: String? = null) {
+    /** [plain]: widened without the change to the game's memory (Hardcore, [PLAIN_IN_HARDCORE]). */
+    data class Decision(val on: Boolean, val why: String, val md5: String? = null, val plain: Boolean = false) {
         /** The process environment to set for this start (empty when off: the core's default, nothing widened). */
         val env: Map<String, String> get() = if (on) envFor(md5) else emptyMap()
     }
@@ -527,13 +550,13 @@ object AutoWide {
         hardcore && offInHardcore(md5) -> Decision(false, "off in Hardcore (this game's sides are changed in its memory)")
         extras.shape != null -> Decision(false, "off (the game's own 16:9 mode)")
         userHasWideCode(userLines, wideCodes) -> Decision(false, "off (a widescreen code is on in Cheats: no stacking)")
-        else -> Decision(true, "on for ${QUALIFIED[md5.lowercase()]} (${envFor(md5).entries.joinToString(",")})", md5 = md5)
+        else -> Decision(true, "on for ${QUALIFIED[md5.lowercase()]} (${envFor(md5).entries.joinToString(",")})", md5 = md5, plain = hardcore)
     }
 
     /** Aspect ratio's Auto follows the widened picture: 16:9 while on. */
     fun shaped(on: ExtrasOn, d: Decision): ExtrasOn = when {
         !d.on -> on.copy(autoWide = false, casualOnly = false, log = on.log + ", automatic widescreen ${d.why}")
-        else -> on.copy(shape = 16 to 9, autoWide = true, camera = cameraOf(d.md5).orEmpty(), casualOnly = offInHardcore(d.md5), log = on.log + ", automatic widescreen ${d.why}")
+        else -> on.copy(shape = 16 to 9, autoWide = true, camera = if (d.plain) emptyList() else cameraOf(d.md5).orEmpty(), casualOnly = offInHardcore(d.md5), log = on.log + ", automatic widescreen ${d.why}")
     }
 
     /**

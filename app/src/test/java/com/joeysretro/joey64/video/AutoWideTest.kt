@@ -279,7 +279,20 @@ class AutoWideTest {
     @Test fun onlyGamesWhoseMemoryIsWrittenAreOffInHardcore() {
         assertFalse(AutoWide.offInHardcore(kart)); assertFalse(AutoWide.offInHardcore(null))
         assertFalse(start(kart, GameExtras.ALL, withCode = false).casualOnly)
-        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BOARD_GAMES.keys) assertTrue(AutoWide.offInHardcore(id.uppercase()))
+        for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BOARD_GAMES.keys - AutoWide.PLAIN_IN_HARDCORE) assertTrue(AutoWide.offInHardcore(id.uppercase()))
+    }
+    @Test fun superMario64StaysWideInHardcoreWithItsMemoryLeftAlone() {
+        assertEquals(5, AutoWide.PLAIN_IN_HARDCORE.size); assertTrue(AutoWide.CAMERA_GAMES.keys.containsAll(AutoWide.PLAIN_IN_HARDCORE))
+        for (id in AutoWide.PLAIN_IN_HARDCORE) {
+            assertFalse(AutoWide.offInHardcore(id)); assertEquals(listOf(0x3C0142E0), AutoWide.CAMERA_GAMES.getValue(id).map { it.wide(16 to 9) })
+        }
+        val sm64 = "20b854b239203baf6c961b850a4a51a2"
+        val casual = start(sm64, GameExtras.ALL, withCode = false)
+        assertTrue(casual.autoWide); assertFalse(casual.casualOnly)
+        assertEquals(listOf(0x27D564, 0x3C014334, 0x3C0142E0), AutoWide.cameraWords(casual).toList())
+        val hard = start(sm64, GameExtras.ALL, withCode = false, hardcore = true)
+        assertTrue(hard.autoWide); assertEquals(16 to 9, hard.shape); assertEquals(0, AutoWide.cameraWords(hard).size)
+        assertEquals(0, AutoWide.cameraWords(start(sm64, "off", withCode = false)).size); assertFalse(start(sm64, GameExtras.ALL, withCode = false, room = true).autoWide)
     }
     /** Right in a demo or title, wrong in real play (menus or HUD). */
     @Test fun gamesWrongInPlayStayOffTheList() {

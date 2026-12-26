@@ -681,8 +681,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * restarts the game (the host, at its next frame); macros, slow motion and rewind stop. Off: the pop-up.
      */
     private fun hardcoreMidGame(on: Boolean) {
-        // Automatic widescreen that changes the game's memory is off in Hardcore, and the core reads its part only when a game starts.
-        if (on && (overclockedPlay || extrasOn.casualOnly)) { restartInHardcore(); return }
+        // Automatic widescreen that changes the game's memory is off in Hardcore, or goes without the change, and the core reads its part only when a game starts.
+        if (on && (overclockedPlay || extrasOn.casualOnly || extrasOn.camera.isNotEmpty())) { restartInHardcore(); return }
         com.joeysretro.joey64.achievements.RaHardcore.setMidGame(on)
         if (on) {
             for (p in 0 until 4) NativeBridge.stopMacro(p, true)
@@ -2139,7 +2139,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         sessionMark(); menuOpen = false
         NativeBridge.pause(true)
         stateHandler.removeCallbacks(recoveryTick)
-        JLog.i(TAG, "Hardcore turned on mid-game in an overclocked or own-VI-refresh play, or in a widescreen that changes the game's memory: the game starts again at Normal speed, Auto VI refresh, 4:3")
+        JLog.i(TAG, "Hardcore turned on mid-game in an overclocked or own-VI-refresh play, or in a widescreen that changes the game's memory: the game starts again at Normal speed, Auto VI refresh, its memory unchanged")
         val next = gameStart(this).apply {
             carriedExtras()?.let { putExtras(it) }
             removeExtra("rom")
