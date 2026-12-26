@@ -464,7 +464,7 @@ class ControlsStore(private val dir: File) {
         fun restored(dir: File) { ControlsStore(dir).changeOver(); File(dir, BY_NAME_DONE).delete(); restores++ }
         fun idOf(d: DeviceChoice): String? = when (d) {
             DeviceChoice.BuiltIn -> BUILT_IN
-            DeviceChoice.None -> null
+            DeviceChoice.None, DeviceChoice.Second -> null
             is DeviceChoice.Pad -> d.descriptor.takeIf { it.isNotEmpty() }
         }
 

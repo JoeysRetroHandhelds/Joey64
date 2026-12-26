@@ -2134,6 +2134,27 @@
     <string name="controls_row_tap">Tap to hold</string>
     <string name="controls_row_turbo">Turbo</string>
     <string name="controls_row_macros">Macros</string>
+    <string name="second_pad">Second N64 controller</string>
+    <string name="second_pad_ge">In GoldenEye</string>
+    <string name="second_pad_ge_tip">Watch menu, control style: 2.2 Galore. Swap the two Z buttons there with 2.4 Goodhead.</string>
+    <string name="second_pad_pd">In Perfect Dark</string>
+    <string name="second_pad_pd_tip">Options, Control, control style: 2.2. Swap the two Z buttons there with 2.4.</string>
+    <string name="second_pad_robotron">In Robotron 64</string>
+    <string name="second_pad_robotron_tip">Give controller 1 the left stick: it walks, the other stick fires.</string>
+    <string name="second_pad_sub">Player 1 also plays as controller 2</string>
+    <string name="second_pad_help">For games in which one player holds two N64 controllers, such as GoldenEye and Perfect Dark: one stick to move, one to look.</string>
+    <string name="second_pad_stick1">Stick of controller 1</string>
+    <string name="second_pad_stick2">Stick of controller 2</string>
+    <string name="second_pad_look">Look and aim</string>
+    <string name="second_pad_move">Move</string>
+    <string name="second_pad_z1">Z of controller 1</string>
+    <string name="second_pad_z2">Z of controller 2</string>
+    <string name="second_pad_more">More buttons for controller 2</string>
+    <string name="second_pad_c_stick">The right stick had them</string>
+    <string name="second_pad_needs">Needs two sticks</string>
+    <string name="second_pad_player1s">Player 1\'s second</string>
+    <string name="second_pad_p2_title">Player 2 controller</string>
+    <string name="second_pad_p2_help">Player 1 plays with both. Turn it off in Player 1 › Extras to give Player 2 a controller.</string>
     <!-- The N64's D-pad and C buttons by name ("D-pad up", "C left"); the D-pad and C rows' own names ("Up"). -->
     <string name="controls_n64_dpad_up">D-pad up</string>
     <string name="controls_n64_dpad_down">D-pad down</string>

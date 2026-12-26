@@ -72,7 +72,7 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
 
     private fun who(words: Words, d: DeviceChoice) = when (d) {
         DeviceChoice.BuiltIn -> words.get(R.string.connecting_card_built_in)
-        DeviceChoice.None -> words.get(R.string.connecting_card_free)
+        DeviceChoice.None, DeviceChoice.Second -> words.get(R.string.connecting_card_free)
         is DeviceChoice.Pad -> d.name
     }
 

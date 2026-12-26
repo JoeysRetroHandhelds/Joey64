@@ -117,6 +117,7 @@ class OwnSettings(private val video: VideoStore, private val emu: EmuStore, priv
     private fun controlValue(s: PlayerSetup, row: String): String = when (row) {
         "Stick" -> words.get(s.stick.label); "DeadZone" -> pct(s.deadZone); "Pak" -> words.get(s.pak.label)
         "RumbleOn" -> words.get(s.rumbleOn.label); "RumbleStrength" -> pct(s.rumbleStrength)
+        "Second" -> words.get(if (s.second.on) R.string.common_on else R.string.common_off)
         "Tap" -> latchLabel(words, s.latch); "Turbo" -> turboLabel(words, s.turbo)
         "Macros" -> if (s.macros.isEmpty()) words.get(R.string.controls_none) else words.plural(R.plurals.controls_macros_count, s.macros.size, s.macros.size)
         "CHold" -> s.cHold?.let { InputNames.key(words, it.code, null, false) } ?: words.get(R.string.controls_none)

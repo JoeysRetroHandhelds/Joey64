@@ -109,6 +109,8 @@ sealed interface DeviceChoice {
     data object BuiltIn : DeviceChoice
     /** No controller in this port: the game sees it empty. */
     data object None : DeviceChoice
+    /** Player 1's own controller as controller 2 ([SecondPad]); only while a game plays ([ControlsSet.playing]), never saved. */
+    data object Second : DeviceChoice
     /** A controller by its [descriptor] (InputDevice.getDescriptor, kept across reconnects). */
     /** ([PadIds]: by its name when a handheld passed it on; with a number for the second of two identical ones); the [name] it's listed under doesn't tell two apart. */
     data class Pad(val descriptor: String, val name: String) : DeviceChoice {
@@ -150,6 +152,8 @@ data class PlayerSetup(
      * mockup A, 2026-11-17): up to [MAX_INPUTS] in all. Any of them presses it ("A or R2").
      */
     val extra: Map<N64Button, List<PadInput>> = emptyMap(),
+    /** Second N64 controller (Controls extras); Player 1's is the one that counts. */
+    val second: SecondPad = SecondPad(),
 ) {
     /** This setup for [p]'s player: the pak and its Game Boy game are the player's, everything else is the controller's. */
     fun withPlayersOwn(p: PlayerSetup) = copy(pak = p.pak, gbGame = p.gbGame, gbSave = p.gbSave)
@@ -219,6 +223,7 @@ data class PlayerSetup(
         if (macros != other.macros) add("Macros")
         if (turbo != other.turbo || turboSpeed != other.turboSpeed) add("Turbo")
         if (cHold != other.cHold) add("CHold")
+        if (second != other.second) add("Second")
     }
 
     /** This setup with [rows] ([differences]' names) as [from] has them: a game's own rows over All games'. */
@@ -233,6 +238,7 @@ data class PlayerSetup(
             "Macros" -> s.copy(macros = from.macros)
             "Turbo" -> s.copy(turbo = from.turbo, turboSpeed = from.turboSpeed)
             "CHold" -> s.copy(cHold = from.cHold)
+            "Second" -> s.copy(second = from.second)
             in StickFeel.ROWS -> s.copy(feel = s.feel.withRow(r, from.feel))
             else -> N64Button.entries.firstOrNull { it.name == r }?.let { s.withInputs(it, from.inputs(it)) } ?: s
         }
@@ -241,7 +247,7 @@ data class PlayerSetup(
     fun toJson(): JSONObject = JSONObject().apply {
         put("device", when (device) {
             DeviceChoice.BuiltIn -> JSONObject().put("kind", "builtin")
-            DeviceChoice.None -> JSONObject().put("kind", "none")
+            DeviceChoice.None, DeviceChoice.Second -> JSONObject().put("kind", "none")
             is DeviceChoice.Pad -> JSONObject().put("kind", "pad").put("descriptor", device.descriptor).put("name", device.name)
         })
         put("buttons", JSONObject().apply { for (b in N64Button.entries) put(b.name, buttons[b]?.encode() ?: "") })
@@ -256,6 +262,7 @@ data class PlayerSetup(
         put("rumbleOn", rumbleOn.name)
         put("rumbleStrength", rumbleStrength)
         put("cHold", cHold?.encode() ?: "")
+        put("second", second.toJson())
         if (extra.isNotEmpty()) put("extra", JSONObject().apply {
             for (b in N64Button.entries) extra[b]?.takeIf { it.isNotEmpty() }?.let { l -> put(b.name, JSONArray().apply { l.forEach { put(it.encode()) } }) }
         })
@@ -317,6 +324,7 @@ data class PlayerSetup(
                 rumbleOn = RumbleOn.entries.firstOrNull { it.name == o.optString("rumbleOn") } ?: fallback.rumbleOn,
                 rumbleStrength = o.optInt("rumbleStrength", fallback.rumbleStrength).takeIf { it in RUMBLE_STRENGTHS } ?: fallback.rumbleStrength,
                 cHold = if (o.has("cHold")) PadInput.decode(o.optString("cHold")) as? PadInput.Key else fallback.cHold,
+                second = o.optJSONObject("second")?.let { SecondPad.fromJson(it) } ?: fallback.second,
                 gbGame = if (o.has("gbGame")) found(o.optJSONObject("gbGame")) else fallback.gbGame,
                 gbSave = if (o.has("gbSave")) found(o.optJSONObject("gbSave")) else fallback.gbSave,
             )

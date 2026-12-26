@@ -122,6 +122,7 @@ class ControlsEditor(
             "Macros" -> cur.copy(macros = base.macros)
             "Turbo" -> cur.copy(turbo = base.turbo, turboSpeed = base.turboSpeed)
             "CHold" -> cur.copy(cHold = base.cHold)
+            "Second" -> cur.copy(second = base.second)
             // The page's Stick feel row: all of it; a row inside its popup: that one.
             "StickFeel" -> cur.copy(feel = base.feel)
             in StickFeel.ROWS -> cur.copy(feel = cur.feel.withRow(row, base.feel))
@@ -156,7 +157,7 @@ class ControlsEditor(
      */
     fun resetPlayer(player: Int) {
         // Tap to hold and macros stay: the popup names the rows it resets, and they aren't among them.
-        if (game == null) { val cur = all.players[player]; set(player, defaultsFor(cur).copy(latch = cur.latch, macros = cur.macros, turbo = cur.turbo, turboSpeed = cur.turboSpeed)); return }
+        if (game == null) { val cur = all.players[player]; set(player, defaultsFor(cur).copy(latch = cur.latch, macros = cur.macros, turbo = cur.turbo, turboSpeed = cur.turboSpeed, second = cur.second)); return }
         val o = own ?: return
         val next = o.with(player, all.players[player])
         if ((0..3).all { next.players[it].copy(device = all.players[it].device).differences(all.players[it]).isEmpty() }) removeGame(game)

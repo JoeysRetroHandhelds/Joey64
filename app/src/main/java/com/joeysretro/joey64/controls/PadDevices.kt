@@ -51,6 +51,16 @@ object PadDevices {
         d.hasKeys(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR).none { it }
 
     /**
+     * Whether [choice] has two sticks to play two N64 controllers with ([SecondPad]). A controller that isn't connected is
+     * taken to have them; this device's own controls need both stick buttons, as [noSticks] says why.
+     */
+    fun twoSticks(choice: DeviceChoice): Boolean {
+        val d = deviceFor(choice) ?: return choice is DeviceChoice.Pad
+        if (isBuiltIn(d) && d.hasKeys(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR).any { !it }) return false
+        return d.getMotionRange(android.view.MotionEvent.AXIS_X) != null && d.getMotionRange(android.view.MotionEvent.AXIS_Z) != null
+    }
+
+    /**
      * [set] with each player on this device's own pad moved to the stickless setup when that pad has no sticks and the
      * player still has the stick-pad defaults (left stick, C on the right stick, no Hold for C), or null when none is.
      * For sets made before stickless pads were known (2026-11-13).
@@ -151,7 +161,7 @@ object PadDevices {
 
     fun matches(choice: DeviceChoice, d: InputDevice): Boolean = when (choice) {
         DeviceChoice.BuiltIn -> isBuiltIn(d)
-        DeviceChoice.None -> false
+        DeviceChoice.None, DeviceChoice.Second -> false
         is DeviceChoice.Pad -> !isBuiltIn(d) && choice.descriptor == PadIds.of(d)
     }
 

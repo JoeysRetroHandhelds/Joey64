@@ -225,6 +225,7 @@ object SettingsSearch {
             row(null, R.string.controls_section_extras, R.string.controls_row_tap, perGame = true),
             row(null, R.string.controls_section_extras, R.string.controls_row_turbo, perGame = true),
             row(null, R.string.controls_section_extras, R.string.controls_row_macros, perGame = true),
+            row(null, R.string.controls_section_extras, R.string.second_pad, perGame = true),
 
         )
     }
