@@ -114,6 +114,7 @@ object SettingsSearch {
             r(SettingsTab.Emulation, R.string.emulation_section_speed, R.string.emulation_row_rewind_back),
             e(R.string.emulation_section_speed, R.string.emulation_row_thermal, EmuKey.Thermal, perGame = false),
             e(R.string.emulation_section_advanced, R.string.emulation_row_run_ahead, EmuKey.RunAhead),
+            e(R.string.emulation_section_advanced, R.string.emulation_row_run_ahead_method, EmuKey.RunAheadMethod),
             e(R.string.emulation_section_advanced, R.string.emulation_row_frame_skip, EmuKey.FrameSkip),
             e(R.string.emulation_section_advanced, R.string.emulation_row_overclock, EmuKey.Overclock),
             e(R.string.emulation_section_advanced, R.string.emulation_row_cpu_core, EmuKey.CpuCore),

@@ -59,6 +59,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val t0 = SystemClock.uptimeMillis()
         val resolver = context.contentResolver
         val found = ArrayList<FoundRom>()
+        // ROM patches, looked at once the ROMs are known, and the folder each file is in
+        val patches = ArrayList<FoundRom>()
+        val folderOf = HashMap<String, String>()
         val scanned = HashSet<String>()
         var skipped = 0
         val known = db.knownFiles()
@@ -73,9 +76,10 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             // Each listing notes its left-out files apart; only the one used counts (0.2.11 audit low: a folder listed
             // again counted them twice).
             var listSkips = RomFolders.Skips()
+            val listPatches = ArrayList<com.joeysretro.joey64.launcher.storage.RomFile>()
             fun list(): List<com.joeysretro.joey64.launcher.storage.RomFile>? = if (RomFolders.readableNow(context, tree)) {
-                listSkips = RomFolders.Skips()
-                try { val keep = HashSet<String>(); RomFolders.scan(resolver, tree, keep, listSkips).also { keepUnder += keep } } catch (e: Exception) { JLog.w(TAG, "can't list $tree" + "\n" + Log.getStackTraceString(e)); null }
+                listSkips = RomFolders.Skips(); listPatches.clear()
+                try { val keep = HashSet<String>(); RomFolders.scan(resolver, tree, keep, listSkips, listPatches).also { keepUnder += keep } } catch (e: Exception) { JLog.w(TAG, "can't list $tree" + "\n" + Log.getStackTraceString(e)); null }
             } else null
             var files = list()
             coroutineContext.ensureActive()
@@ -98,11 +102,14 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             // unreadable subtree. Only prune after a complete walk. Still process found rows.
             listSkips.includeCompleteTree(scanned, tree.toString())
             files.mapTo(found) { FoundRom(it.uri.toString(), tree.toString(), it.name, it.size, it.modified) }
+            listPatches.mapTo(patches) { FoundRom(it.uri.toString(), tree.toString(), it.name, it.size, it.modified) }
+            for (f in files + listPatches) folderOf[f.uri.toString()] = tree.toString() + "/" + f.path.dropLast(1).joinToString("/")
         }
         // Once after the 2026-12-16 ZIP name fix: zips an older scan kept as not ROMs get another read (ZIP_REREAD_KEY).
         val scanPrefs = context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
         val rereadZips = !scanPrefs.getBoolean(ZIP_REREAD_KEY, false)
-        val plan = ScanPlanner.plan(found, known, scanned, keepUnder, rereadZips)
+        val patchUris = patches.mapTo(HashSet()) { it.uri }
+        val plan = ScanPlanner.plan(found, known.filter { it.uri !in patchUris }, scanned, keepUnder, rereadZips)
         if (rereadZips) JLog.i(TAG, "looking again at the ${plan.recheck.size} zips kept as not ROMs (once, after the zip fix)")
         // Uptime, less any time a game was in front: read time was elapsed time, so a scan left behind a game or a
         // sleeping device reported the whole span (daily reports 2026-12-11: 25-31 minutes on a player's Duo)
@@ -238,6 +245,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 }
                 JLog.i(TAG, "read again: $ok of ${again.size}")
             }
+            // On the pool, so below the game's threads like the other reads; one at a time
+            if (patches.isNotEmpty()) pool.submit { scanPatches(patches, found, folderOf, known, now, job, skips) }.get()
         } catch (e: Throwable) {
             window.close()
             if (e !is kotlinx.coroutines.CancellationException && reporting) {
@@ -287,6 +296,39 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     bios = bios.size,
                     // Only a scan that read files: a quiet one's time changes every scan, and the record would be sent again every day
                     time = if (toRead.isEmpty()) null else com.joeysretro.joey64.reports.LibraryRecords.ScanTime("done", it.read, toRead.size, toRead.size, it.readMillis, sevenZ)))
+        }
+    }
+
+    /**
+     * The library's patches: a new or changed one is tried on the ROMs it could be for and becomes a game of its own; one
+     * whose ROM left is looked at again and leaves too when no other fits. One without a ROM isn't kept: it counts as a
+     * skipped file, and is looked at again once the ROMs are others.
+     */
+    private fun scanPatches(patches: List<FoundRom>, found: List<FoundRom>, folderOf: Map<String, String>, known: List<KnownFile>,
+                            now: Long, job: Job?, skips: RomFolders.Skips) {
+        val store = com.joeysretro.joey64.patch.RomPatches(context)
+        val crcs = db.crcOfFiles()
+        val roms = found.filter { it.uri in crcs && !RomReader.isDiskName(it.name) }
+            .map { com.joeysretro.joey64.patch.PatchBases.Rom(it.uri, folderOf[it.uri].orEmpty(), it.name, crcs[it.uri]) }
+        val library = roms.sortedBy { it.uri }.hashCode()
+        val byUri = roms.associateBy { it.uri }
+        val games = known.filter { it.gameId != null }.mapTo(HashSet()) { it.uri }
+        store.keepOnly(patches.mapTo(HashSet()) { it.uri })
+        for (p in patches) {
+            GameInFront.waitWhilePlaying { job?.isActive != false }
+            if (job?.isActive == false) return
+            val was = store.known(p.uri)?.takeIf { it.size == p.size && it.modified == p.modified }
+            if (was?.base != null && was.base in byUri && p.uri in games) { db.markSeen(listOf(p.uri), now); continue }
+            if (was != null && was.base == null && was.library == library) { skips.files += p.name; continue }
+            val made = try { store.find(p, folderOf[p.uri].orEmpty(), roms) }
+                catch (e: Exception) { JLog.w(TAG, "patch ${p.name}: can't be tried now: $e"); skips.files += p.name; continue }
+            if (made == null) { db.forgetFiles(listOf(p.uri)); skips.files += p.name }
+            else {
+                val name = com.joeysretro.joey64.patch.RomPatches.nameFor(p.name, made.base.name)
+                db.saveRead(p.copy(name = name), made.info, ScanPlanner.titleOf(name), now)
+                JLog.i(TAG, "patch ${p.name}: for ${made.base.name}, MD5 ${made.info.md5}")
+            }
+            store.keep(p.uri, com.joeysretro.joey64.patch.RomPatches.Known(p.size, p.modified, library, made?.base?.uri))
         }
     }
 

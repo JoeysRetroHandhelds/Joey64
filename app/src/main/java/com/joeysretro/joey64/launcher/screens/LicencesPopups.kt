@@ -99,6 +99,8 @@ val OSS_ENTRIES = listOf(
         listOf("libretro-common.txt")),
     OssEntry("Emulator", "ares", "ISC", "ISC", "ares-emu.net",
         listOf("ares.txt"), R.string.licences_note_ares),
+    OssEntry("Emulator", "gopher64", "GPL 3.0", "GPL 3.0", "github.com/gopher64/gopher64",
+        listOf("gopher64.txt", "gpl-3.0.txt")),
     OssEntry("Emulator", "rcheevos", "MIT", "MIT", "github.com/RetroAchievements/rcheevos",
         listOf("rcheevos.txt"), R.string.licences_note_rcheevos),
     OssEntry("Data", "Rosalie's Mupen GUI", "GPL 3.0", "GPL 3.0", "github.com/Rosalie241/RMG",

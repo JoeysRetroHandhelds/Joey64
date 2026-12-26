@@ -775,6 +775,15 @@ class GpuRulesTest {
         assertEquals("1", GpuSwitches.apply(list, mapOf("adreno 650" to mapOf(key to "1")), a650).first { it.key == key }.value)
     }
 
+    // The recompiler's compile thread: every Mali, and the Adreno 6xx with blocks compiled at once after a state load.
+    @Test fun recompilerThreadOnMaliAndAdreno6xx() {
+        fun drc(f: GpuRules.Family) = GpuRules.settings(f).associate { it.key to it.value }.let { it["N64_DRC_THREAD"] to it["N64_DRC_SETTLE_MS"] }
+        for (n in listOf(610, 613, 618, 640, 650, 660, 690)) for (d in listOf("Adreno", "Turnip Adreno"))
+            assertEquals("1" to "500", drc(GpuRules.family(adreno, "$d (TM) $n", null)))
+        for (n in listOf(710, 722, 735, 740, 750, 830)) assertEquals(null to null, drc(GpuRules.family(adreno, "Adreno (TM) $n", null)))
+        for (n in listOf("Mali-G52", "Mali-G57", "Mali-G615")) assertEquals("1" to null, drc(GpuRules.family(arm, n, null)))
+    }
+
     // The adaptive present lead is on for every GPU; the native side applies it under 65 Hz only.
     @Test fun adaptiveLeadOnEverywhere() {
         fun ad(f: GpuRules.Family, p: String?, hz: Float = 60f) = GpuRules.settings(f, platform = p, refreshHz = hz).associate { it.key to it.value }["N64_PACE_ADAPTIVE"]
