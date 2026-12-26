@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: join-1225
-commit: 2a9d70043192cd9608d9241e78499880b9da53f7 2026-12-25 19:28:00 -0600 Merge: kept RDP states for preemptive frames
+commit: 2537d52737cb80d889fc53df50f2901eb093892e 2026-12-25 20:19:22 -0600 Dynarec: LL and SC on RDRAM's last word run in the interpreter too
 uncommitted: none
-built: 2026-12-25 19:29
-md5: 83f6102eb5b2043348bade5a62f8809f
+built: 2026-12-25 20:20
+md5: 69d8cb67e49e8a5339ce2a2a28df74ea
