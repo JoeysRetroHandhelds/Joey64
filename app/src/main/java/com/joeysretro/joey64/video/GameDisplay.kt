@@ -71,8 +71,8 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
     init { manager.registerDisplayListener(listener, handler) }
     fun destroy() { manager.unregisterDisplayListener(listener); handler.removeCallbacksAndMessages(null); want = OtherScreen.OFF }
 
-    /** Whether there is another screen now. */
-    val connected: Boolean get() = others().isNotEmpty()
+    /** Whether that screen is there now. */
+    fun has(displayId: Int) = others().any { it.displayId == displayId }
 
     private fun others(): List<Display> {
         @Suppress("DEPRECATION") val own = (if (Build.VERSION.SDK_INT >= 30) activity.display else activity.windowManager.defaultDisplay)?.displayId ?: Display.DEFAULT_DISPLAY
