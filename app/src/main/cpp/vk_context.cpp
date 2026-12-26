@@ -523,14 +523,14 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
 }
 
 void VkContext::attachWindow(ANativeWindow* win) {
-    surfaceLost_ = false;
     swapFails_ = 0;
     if (surface_) {
-        waitIdle();
+        if (!waitIdle()) return; // nothing is drawn any more: destroy() lets go of it
         destroySwapchain();
         vkDestroySurfaceKHR(instance_, surface_, nullptr);
         surface_ = VK_NULL_HANDLE;
     }
+    surfaceLost_ = false; // the old one, whatever the present thread said about it
     window_ = win;
     if (!win) return;
     VkAndroidSurfaceCreateInfoKHR sci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
@@ -549,10 +549,13 @@ void VkContext::startSwapchain() {
 }
 
 void VkContext::resizeSwapchain() {
-    if (!surface_) return;
-    waitIdle();
+    if (surface_) rebuildSwapchain();
+}
+
+bool VkContext::rebuildSwapchain() {
+    if (!waitIdle()) return false;
     destroySwapchain();
-    startSwapchain();
+    return createSwapchain();
 }
 
 bool VkContext::createSwapchain() {
@@ -565,6 +568,7 @@ bool VkContext::createSwapchain() {
         swapchain_ = VK_NULL_HANDLE;
         return false;
     };
+    if (surfaceLost_) return false; // the run loop makes the surface again first
     // Dev: N64_SWAP_FAIL_TEST=1 fails every create, as PanVK's did on the RG477M (the game screen's swapWatch test).
     static const bool failTest = getenv("N64_SWAP_FAIL_TEST") != nullptr;
     if (failTest) return failed("N64_SWAP_FAIL_TEST", VK_ERROR_INITIALIZATION_FAILED);
@@ -680,7 +684,7 @@ bool VkContext::createSwapchain() {
     acquireSlot_ = 0;
     repaint_ = true; // the last image isn't on the new swapchain yet
     if (const uint32_t n = swapFails_.load()) LOGI("vulkan: swapchain made after %u failed tries", n);
-    swapFails_ = 0;
+    swapFails_ = 0; ++swapBuilds_;
     LOGI("vulkan: swapchain %ux%u, %u images, format %d, present mode %d", extent_.width, extent_.height,
          n, fmt.format, ci.presentMode);
     updateSwapInterval();
@@ -774,6 +778,10 @@ void VkContext::updateSwapInterval() {
 void VkContext::destroySwapchain() {
     if (!swapchain_) return;
     laterDone();
+    {
+        std::lock_guard<std::mutex> lk(laterMutex_);
+        if (laterResults_.swapchainGone()) surfaceLost_ = true;
+    }
     for (auto s : renderDone_) vkDestroySemaphore(device_, s, nullptr);
     for (auto s : acquireSems_) vkDestroySemaphore(device_, s, nullptr);
     sharpDraw_.dropTargets();
@@ -819,7 +827,7 @@ bool VkContext::waitFrameFence(uint32_t i) {
 }
 
 bool VkContext::beginFrame(bool show) {
-    if (!swapchain_ || lost_) return false;
+    if (!swapchain_ || laterLost()) return false;
     if (const bool b = Display::opts().bfi; b != bfiOn_) { // turned on or off mid-game (Game settings › Video)
         // Repeats must be presented while it's on, and the interval (2 at 120 Hz) and pacing change with it now,
         // not at the next 128-present re-read (5j, 2026-11-28: before, a skipped repeat put no black after it, so in a
@@ -831,8 +839,7 @@ bool VkContext::beginFrame(bool show) {
     }
     if (wantUnthrottled_ != unthrottled_ || hdr_.flipped()) { // a failed rebuild leaves no swapchain to acquire from (run loop retries)
         const int64_t t0 = monoNs();
-        waitIdle(); destroySwapchain();
-        const bool made = createSwapchain();
+        const bool made = rebuildSwapchain();
         ++modeRebuilds_; modeRebuildNs_ += monoNs() - t0;
         if (!made) return false;
     }
@@ -916,16 +923,15 @@ bool VkContext::beginFrame(bool show) {
 
 bool VkContext::acquireImage() {
     const uint64_t held = laterOn_ ? presentNs() : 0;
-    const VkResult p = laterDone();
+    if (!laterDone()) return false;
     if (laterOn_) {
         laterAhead_.held((int64_t)(presentNs() - held));
         laterWaited_ = 0;
     }
-    if (p == VK_ERROR_OUT_OF_DATE_KHR) {
-        waitIdle(); destroySwapchain(); createSwapchain();
-        return false;
-    } else if (p == VK_ERROR_SURFACE_LOST_KHR) { loseSurface("vkQueuePresentKHR"); return false; }
-    else if (p == VK_ERROR_DEVICE_LOST || p == VK_TIMEOUT) { markLost("vkQueuePresentKHR", p); return false; }
+    presentlater::Result p;
+    { std::lock_guard<std::mutex> lk(laterMutex_); p = laterResults_.take(); }
+    if (p == presentlater::Result::Rebuild) { rebuildSwapchain(); return false; }
+    if (p == presentlater::Result::SurfaceLost) { loseSurface("vkQueuePresentKHR"); return false; }
     currentAcquire_ = acquireSems_[acquireSlot_];
     acquireSlot_ = (acquireSlot_ + 1) % (uint32_t)acquireSems_.size();
     VkResult r;
@@ -936,10 +942,7 @@ bool VkContext::acquireImage() {
         int64_t a = monoNs() - a0;
         acqSumNs_ += a; acqMaxNs_ = std::max(acqMaxNs_, a); ++acqN_;
     }
-    if (r == VK_ERROR_OUT_OF_DATE_KHR) {
-        waitIdle(); destroySwapchain(); createSwapchain();
-        return false;
-    }
+    if (r == VK_ERROR_OUT_OF_DATE_KHR) { rebuildSwapchain(); return false; }
     if (r == VK_ERROR_SURFACE_LOST_KHR) { loseSurface("vkAcquireNextImageKHR"); return false; }
     if (r == VK_ERROR_DEVICE_LOST) { markLost("vkAcquireNextImageKHR", r); return false; }
     if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) { LOGE("vkAcquireNextImageKHR: %d", r); return false; }
@@ -1586,6 +1589,7 @@ void VkContext::laterLoop() {
     CPU_ZERO(&all);
     for (int i = 0; i < 16; ++i) CPU_SET(i, &all);
     sched_setaffinity(0, sizeof all, &all);
+    long pictures = 0;
     std::unique_lock<std::mutex> lk(laterMutex_);
     for (;;) {
         laterCv_.wait(lk, [&] { return laterBusy_ || laterQuit_; });
@@ -1596,7 +1600,8 @@ void VkContext::laterLoop() {
         VkResult r = VK_TIMEOUT;
         while (r == VK_TIMEOUT && monoNs() - t0 < 5000000000ll) r = vkWaitForFences(device_, 1, &frameFences_[p.fence], VK_TRUE, 1000000000ull);
         const int64_t t1 = monoNs();
-        if (r == VK_SUCCESS) {
+        const bool drawn = r == VK_SUCCESS;
+        if (drawn) {
             VkPresentTimeGOOGLE when{p.id, p.desired};
             VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE};
             times.swapchainCount = 1; times.pTimes = &when;
@@ -1609,8 +1614,25 @@ void VkContext::laterLoop() {
             r = vkQueuePresentKHR(queue_, &pi);
         }
         const int64_t t2 = monoNs();
+        // Dev N64_PRESENT_LATER_FAIL=<n>:<VkResult>/...: the n-th picture of this thread gives that result.
+        static const char* failTest = getenv("N64_PRESENT_LATER_FAIL");
+        ++pictures;
+        for (const char* p = failTest; p && *p;) {
+            char* e = nullptr;
+            const long n = strtol(p, &e, 10);
+            if (e == p || *e != ':') break;
+            const long give = strtol(e + 1, &e, 10);
+            if (n == pictures) { r = (VkResult)give; LOGI("present later: picture %ld gives %ld (N64_PRESENT_LATER_FAIL)", n, give); }
+            p = *e == '/' ? e + 1 : nullptr;
+        }
         lk.lock();
-        laterResult_ = r;
+        // Without its fence a picture never went out: as in waitFrameFence, whatever the reason.
+        const presentlater::Result kind = drawn ? laterResult(r) : presentlater::Result::GpuLost;
+        if (kind == presentlater::Result::GpuLost && !laterResults_.gpuLost()) {
+            laterWhat_ = drawn ? "vkQueuePresentKHR" : r == VK_TIMEOUT ? "a frame's GPU work wasn't done in 5 s" : "vkWaitForFences";
+            laterLostResult_ = r;
+        }
+        laterResults_.put(kind);
         laterGpuNs_ += t1 - t0; laterCallNs_ += t2 - t1;
         laterWorkNs_.fetch_add((uint64_t)(t2 - t0), std::memory_order_relaxed);
         if (++laterN_ == 300) {
@@ -1649,8 +1671,20 @@ void VkContext::laterWaitAhead() {
     presentNs_.fetch_add((uint64_t)d, std::memory_order_relaxed);
 }
 
-VkResult VkContext::laterDone() {
-    if (!laterThread_.joinable()) return VK_SUCCESS;
+presentlater::Result VkContext::laterResult(VkResult r) {
+    return r == VK_ERROR_DEVICE_LOST ? presentlater::Result::GpuLost : r == VK_ERROR_SURFACE_LOST_KHR ? presentlater::Result::SurfaceLost
+         : r == VK_ERROR_OUT_OF_DATE_KHR ? presentlater::Result::Rebuild : presentlater::Result::Ok; // as present() takes its own
+}
+
+bool VkContext::laterLost() {
+    if (lost_ || !laterThread_.joinable()) return lost_;
+    std::lock_guard<std::mutex> lk(laterMutex_);
+    if (laterResults_.gpuLost()) markLost(laterWhat_, laterLostResult_);
+    return lost_;
+}
+
+bool VkContext::laterDone() {
+    if (!laterThread_.joinable()) return !lost_;
     std::unique_lock<std::mutex> lk(laterMutex_);
     if (laterBusy_) {
         hitch::Span span(hitch::PRESENT);
@@ -1660,9 +1694,8 @@ VkResult VkContext::laterDone() {
         laterHeldNs_ += d;
         presentNs_.fetch_add((uint64_t)d, std::memory_order_relaxed);
     }
-    const VkResult r = laterResult_;
-    laterResult_ = VK_SUCCESS;
-    return r;
+    lk.unlock();
+    return !laterLost();
 }
 
 void VkContext::laterStop() {
@@ -1675,7 +1708,7 @@ void VkContext::laterStop() {
 }
 
 void VkContext::present(bool newImage) {
-    if (lost_) { presented_ = true; return; } // nothing more goes to a GPU that stopped answering
+    if (laterLost()) { presented_ = true; return; } // nothing more goes to a GPU that stopped answering
     if (skip_) { submitSkipped(newImage); return; }
 #ifdef JOEY64_LS_PILOT
     bool lsGenerated = false, lsReal = false;
@@ -2304,16 +2337,15 @@ void VkContext::present(bool newImage) {
     if ((presentId_ & 127) == 0) updateSwapInterval();
     // SUBOPTIMAL is returned every frame on Android when preTransform != currentTransform
     // (we pick identity on purpose), so only OUT_OF_DATE triggers a rebuild.
-    if (r == VK_ERROR_OUT_OF_DATE_KHR) {
-        waitIdle(); destroySwapchain(); createSwapchain();
-    } else if (r == VK_ERROR_SURFACE_LOST_KHR) loseSurface("vkQueuePresentKHR");
+    if (r == VK_ERROR_OUT_OF_DATE_KHR) rebuildSwapchain();
+    else if (r == VK_ERROR_SURFACE_LOST_KHR) loseSurface("vkQueuePresentKHR");
 }
 
 // The window's surface stopped working (presents to it were ignored before): no swapchain until the host makes the
 // surface again from the window it holds, every 250 ms while that fails (code audit 3, p5 L1).
 void VkContext::loseSurface(const char* where) {
     LOGE("vulkan: %s: the surface was lost, making it again", where);
-    waitIdle();
+    if (!waitIdle()) return;
     destroySwapchain();
     surfaceLost_ = true;
 }
@@ -2655,7 +2687,7 @@ std::string VkContext::takeCadence() {
 // Skipped frame: submit only what the core handed over (so its semaphores are consumed and the
 // sync index's fence signals), with no blit or present.
 void VkContext::submitSkipped(bool newImage) {
-    if (const VkResult p = laterDone(); p != VK_SUCCESS) { std::lock_guard<std::mutex> lk(laterMutex_); laterResult_ = p; } // for acquireImage
+    if (!laterDone()) { waitSems_.clear(); coreCmds_.clear(); signalSem_ = VK_NULL_HANDLE; presented_ = true; return; }
     vkResetFences(device_, 1, &frameFences_[sync_]);
     std::vector<VkSemaphore> waits;
     std::vector<VkCommandBuffer> cmds;
@@ -2683,7 +2715,11 @@ void VkContext::destroy() {
 #ifdef JOEY64_LS_PILOT
     if (lsMaker_.joinable()) lsMaker_.join();
 #endif
-    if (device_) waitIdle();
+    laterDone();
+    if (device_) {
+        std::lock_guard<std::mutex> lk(queueMutex_);
+        vkDeviceWaitIdle(device_); // a lost GPU too
+    }
     laterStop();
 #ifdef JOEY64_LS_PILOT
     delete lsNew_;
@@ -3035,10 +3071,12 @@ void VkContext::waitSyncIndex(void* h) {
 // its own thread under lock_queue: waiting without the lock raced those submits (found 2026-11-29 in the watch-list
 // sweep: RetroArch e37b011fa fixed the same race). Swapchain rebuilds (netplay catch-up, unthrottle, a lost surface) wait
 // here. Callers must not hold queueMutex_.
-void VkContext::waitIdle() {
-    laterDone();
-    std::lock_guard<std::mutex> lk(queueMutex_);
-    vkDeviceWaitIdle(device_);
+bool VkContext::waitIdle() {
+    if (!laterDone()) return false; // it might wait for good
+    VkResult r;
+    { std::lock_guard<std::mutex> lk(queueMutex_); r = vkDeviceWaitIdle(device_); }
+    if (r == VK_ERROR_DEVICE_LOST) markLost("vkDeviceWaitIdle", r);
+    return !lost_;
 }
 void VkContext::lockQueue(void* h) { static_cast<VkContext*>(h)->queueMutex_.lock(); }
 void VkContext::unlockQueue(void* h) { static_cast<VkContext*>(h)->queueMutex_.unlock(); }

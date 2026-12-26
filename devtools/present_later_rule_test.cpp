@@ -30,6 +30,16 @@ struct Play {
         if (st.tried) ++tries;
         if (st.changed) { if (r.on()) ++ons; else ++offs; }
     }
+    // A frame of [ms], whatever the two halves would give.
+    void at(double ms, double emu, double held) {
+        t += ms;
+        presentlater::Sample s;
+        s.now = (int64_t)(t * 1e6); s.fps = hz; s.emuNs = (int64_t)(emu * 1e6); s.heldNs = (int64_t)(held * 1e6);
+        s.laterNs = r.on() ? (int64_t)(held * 1e6) : 0;
+        const auto st = r.frame(s);
+        if (st.tried) ++tries;
+        if (st.changed) { if (r.on()) ++ons; else ++offs; }
+    }
     void run(double seconds, double emu, double gpu) { const double e = t + seconds * 1000; while (t < e) one(emu, gpu); }
 };
 
@@ -52,6 +62,32 @@ int main() {
       check(p.ons <= 6, "8 s heavy, 8 s light for 5 minutes: turns at most 6 times"); std::printf("     on %d, off %d, %d s needed\n", p.ons, p.offs, p.r.secondsNeeded()); }
     { Play p; for (int i = 0; i < 6; ++i) { p.run(10, 7, 14); p.run(60, 4, 6); }
       check(p.ons == 6 && p.offs == 6 && p.r.secondsNeeded() == presentlater::kEasy, "a slow place once a minute: off in between, the wait stays 5 s"); }
+    { Play p; p.run(4.2, 6, 17.21 - 6); p.share = 0; // 96.84% alone, 97.47% with it
+      check(p.ons == 1, "17.21 ms: on"); const double e = p.t + 400000; double on = 0;
+      while (p.t < e) { const double b = p.r.on() ? 17.10 : 17.21; p.at(b, 6, b - 6); on += p.r.on() ? b : 0; }
+      check(on < 60000, "17.21 -> 17.10 ms: no proof, off nearly all of 400 s"); std::printf("     on %.0f of 400 s\n", on / 1000); }
+    { Play p; // slow once, then 97.35% whether it is on or not
+      for (int i = 0; i < 400; ++i) p.at(p.r.on() ? 17.12 : 18.2, 6, 11); check(p.r.on(), "18.2 -> 17.12 ms: on");
+      for (int i = 0; i < 1500; ++i) p.at(17.12, 6, 11);
+      check(!p.r.on() && p.offs == 1 && p.tries == 0, "97.4% with it and without: tried without after 20 s, stays off"); }
+    { Play p; for (int i = 0; i < 24000; ++i) p.at(p.r.on() ? 17.0 : 18.2, 6, 11);
+      check(p.r.on() && p.tries == p.offs && p.tries >= 2 && p.tries <= 4, "98% with it, 92% without: kept, tried without now and then"); }
+    { Play p; p.run(8, 7, 14); while (p.r.on()) p.one(4, 6); for (int i = 0; i < 20; ++i) p.one(4, 6);
+      p.at(55, 55, 0); p.run(65, 4, 6);
+      check(!p.r.on() && p.tries == 0 && p.r.secondsNeeded() == presentlater::kEasy, "a 55 ms frame of the CPU's just after it ended: no reason to go on again"); }
+    { Play p; p.run(8, 7, 14); while (p.r.on()) p.one(4, 6); for (int i = 0; i < 20; ++i) p.one(4, 6);
+      p.at(55, 55, 0); for (int i = 0; i < 60 && !p.r.on(); ++i) p.one(7, 14);
+      check(p.r.on() && p.tries == 1, "the same stall, then slow by the present: on again within a second"); }
+    { Play p; p.run(8, 6, 40); check(p.r.on(), "40 ms: on"); for (int i = 0; i < 1000; ++i) p.at(120, 6, 110);
+      check(!p.r.on(), "then 2 minutes of 120 ms frames, no faster with it: off"); }
+    { Play p; p.run(8, 7, 14); for (int i = 0; i < 12; ++i) p.at(300, 6, 250); p.run(1, 7, 14); check(p.r.on() && p.offs == 0, "a load of 3.6 s while on: stays on"); }
+    { using presentlater::Result; presentlater::Results q;
+      check(q.take() == Result::Ok, "results: nothing");
+      q.put(Result::Rebuild); q.put(Result::Ok); check(q.take() == Result::Rebuild && q.take() == Result::Ok, "a rebuild: a good picture after it doesn't hide it, once");
+      q.put(Result::Rebuild); check(!q.swapchainGone() && q.take() == Result::Ok, "a rebuild, then a resize: done with it");
+      q.put(Result::SurfaceLost); q.put(Result::Rebuild); check(q.swapchainGone() && q.take() == Result::Ok, "a lost surface, then a resize: the surface has to go too");
+      q.put(Result::GpuLost); q.put(Result::Rebuild); check(!q.swapchainGone() && q.gpuLost(), "a lost GPU, then a resize: still lost");
+      check(q.take() == Result::GpuLost && q.take() == Result::GpuLost, "and however often it is asked"); }
     { Play p; p.share = 0.82; p.run(3.2, 4, 22); p.run(1, 12, 40); p.run(40, 4, 22); check(!p.r.on(), "nothing gained, but a slower second before it: off all the same"); }
     { Play p; p.run(2.5, 12, 18); p.run(30, 5, 8); check(p.ons == 0, "slow for the first 2.5 s only: never on"); }
     { Play p; p.run(5, 5, 8); p.one(5, 8, 140); p.run(20, 5, 8); check(p.ons == 0, "one frame of 150 ms: not slow"); }

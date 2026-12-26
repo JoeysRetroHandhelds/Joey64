@@ -1369,17 +1369,30 @@ int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id)
 
 // ---- run loop --------------------------------------------------------------
 
+// Attaching waits for the GPU and the present thread, seconds with a stuck one, so g_surfaceMutex isn't held through it: the
+// main thread takes it in setSurface, and again after its 500 ms. The window keeps a reference until it is attached; the
+// surface made from it has its own.
+void attachPending() {
+    ANativeWindow* win;
+    uint64_t asked;
+    {
+        std::lock_guard<std::mutex> lk(g_surfaceMutex);
+        g_surfaceChanged = false;
+        win = g_pendingWindow;
+        if (win) ANativeWindow_acquire(win);
+        asked = g_surfaceAsked;
+    }
+    if (g_vulkan) g_vk.attachWindow(win);
+    else g_egl.attachWindow(win);
+    if (win) ANativeWindow_release(win);
+    { std::lock_guard<std::mutex> lk(g_surfaceMutex); g_surfaceDone = asked; }
+    g_surfaceCv.notify_all();
+}
+
 void applySurfaceIfChanged() {
     bool resized = g_surfaceResized.exchange(false);
-    if (g_surfaceChanged.exchange(false)) { // attaching builds the swapchain at the current size
-        {
-            std::lock_guard<std::mutex> lk(g_surfaceMutex);
-            if (g_vulkan) g_vk.attachWindow(g_pendingWindow);
-            else g_egl.attachWindow(g_pendingWindow);
-            g_surfaceDone = g_surfaceAsked;
-        }
-        g_surfaceCv.notify_all();
-    } else if (resized && g_vulkan) {
+    if (g_surfaceChanged) attachPending(); // builds the swapchain at the current size
+    else if (resized && g_vulkan) {
         // Android doesn't report OUT_OF_DATE for a resized window (only SUBOPTIMAL, which we
         // ignore), so a swapchain built before the system bars were hidden kept their size and
         // was stretched to the screen (Retroid Pocket Duo: 1920x969 on 1920x1080). EGL follows the
@@ -1402,7 +1415,7 @@ void retrySwapchainIfDue() {
     const auto now = std::chrono::steady_clock::now();
     if (now < next) return;
     next = now + std::chrono::milliseconds(250);
-    if (g_vk.surfaceLost()) { std::lock_guard<std::mutex> lk(g_surfaceMutex); g_vk.attachWindow(g_pendingWindow); }
+    if (g_vk.surfaceLost()) attachPending();
     else g_vk.retrySwapchain();
 }
 
@@ -2513,12 +2526,26 @@ void runLoop() {
     const int runAheadAsked = getenv("N64_RUNAHEAD") ? std::clamp(atoi(getenv("N64_RUNAHEAD")), 0, 4) : 0;
     const int runAhead = netplay ? 0 : runAheadAsked;
     // N64_PRESENT_LATER: pictures presented by a thread of their own once drawn (VkContext::laterLoop). 1 always (dev), 2 while
-    // the game runs behind (present_later_rule.h).
-    const int laterMode = g_vulkan && getenv("N64_PRESENT_LATER") ? atoi(getenv("N64_PRESENT_LATER")) : 0;
+    // the game runs behind (present_later_rule.h). Not with pictures drawn in between (N64_INTERP, N64_LS_ACTIVE): two go out
+    // in one frame then, each with its own time.
+    const auto envOne = [](const char* key) { const char* v = getenv(key); return v && !strcmp(v, "1"); };
+    const bool laterPairs = envOne("N64_INTERP") || envOne("N64_LS_ACTIVE");
+    const int laterAsked = g_vulkan && getenv("N64_PRESENT_LATER") ? atoi(getenv("N64_PRESENT_LATER")) : 0;
+    const int laterMode = laterPairs ? 0 : laterAsked;
+    // Never in a room or with run-ahead: a picture more of delay is what those are there to avoid.
+    const bool laterNever = netplay || runAhead > 0;
+    uint32_t laterChanges = freeze::changes.load(std::memory_order_relaxed), laterBuilds = g_vk.swapBuilds();
     presentlater::Rule laterRule;
     uint64_t laterHeld = g_vk.presentNs(), laterWork = g_vk.laterWorkNs();
     g_vk.setPresentLater(laterMode == 1);
-    if (laterMode) LOGI("present thread: %s (N64_PRESENT_LATER=%d)", laterMode == 1 ? "always" : netplay || runAheadAsked ? "never: a room or run-ahead" : "while the game runs behind", laterMode);
+    if (laterAsked) LOGI("present thread: %s (N64_PRESENT_LATER=%d)", laterPairs ? "never: pictures drawn in between" : laterMode == 1 ? "always"
+                         : laterNever ? "never: a room or run-ahead" : "while the game runs behind", laterAsked);
+    // Before the frame it isn't for, and the seconds start over.
+    const auto laterStop = [&](const char* why) {
+        if (laterMode != 2 || !laterRule.stop()) return;
+        g_vk.setPresentLater(false);
+        LOGI("present thread off: %s", why);
+    };
     if (runAhead) LOGI("run-ahead: %d frame%s", runAhead, runAhead > 1 ? "s" : "");
     else if (runAheadAsked) LOGI("run-ahead: off in a netplay room");
     std::vector<uint8_t> raState;
@@ -2728,8 +2755,13 @@ void runLoop() {
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
+        // A state loaded or the game reset (also from the pause menu), the codes changed, another swapchain.
+        if (const uint32_t c = freeze::changes.load(std::memory_order_relaxed), b = g_vk.swapBuilds(); c != laterChanges || b != laterBuilds) {
+            laterStop(c != laterChanges ? "a state, a reset or codes" : "a new swapchain");
+            laterChanges = c; laterBuilds = b;
+        }
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
-        if (!hasWindow) { restClocks(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!hasWindow) { laterStop("no window"); restClocks(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
         if (!g_paused) wakeClocks();
         if (g_bench && !benchApplied) {
             benchApplied = true;
@@ -2742,6 +2774,7 @@ void runLoop() {
         if (g_rewindCfgChanged.exchange(false)) g_rewind.configure(g_rewindOnCfg, g_rewindEveryCfg, g_rewindMaxCfg);
         const bool rewinding = g_rewindHeld && g_rewind.on() && !g_paused && !g_bench && !Cheevos::hardcore();
         if (rewinding && boostOn) clockBoost.stopSpeed(); // may continue without running a frame
+        if (rewinding) laterStop("not normal play");
         if (rewinding != g_rewindActive) {
             g_rewindActive = rewinding;
             if (rewinding) { rewindTick = g_rewind.every(); rewindStepped = false; g_rewindBackFrames = 0; g_rewindAtOldest = false; rewindNext = std::chrono::steady_clock::now(); }
@@ -2793,6 +2826,9 @@ void runLoop() {
         const bool speedSample = boostOn && !pinOn && !pinTesting && !fgClock.held && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
                                  !rewinding && !stepped && !catchUp && stateWait <= 0 && !g_paused && !g_netplay;
         if (boostOn && !speedSample) clockBoost.stopSpeed();
+        const bool laterPlay = laterMode == 2 && !laterNever && !g_netplay && !ff && !g_bench && !slow && !devSlow && !rewinding && !stepped &&
+                               !catchUp && stateWait <= 0 && !Display::opts().bfi;
+        if (!laterPlay) laterStop("not normal play");
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
         static const int catchUpKeep = getenv("N64_CATCHUP_KEEPSWAP") ? atoi(getenv("N64_CATCHUP_KEEPSWAP")) : 1;
         if (catchUp != catchUpApplied) {
@@ -3621,21 +3657,17 @@ void runLoop() {
             else clockBoost.speedFrame(g_av.timing.fps, g_rdpWaits());
         }
         if (laterMode == 2) {
-            // Not in a netplay room or with run-ahead: a picture more of delay is what those are there to avoid.
             const uint64_t held = g_vk.presentNs(), work = g_vk.laterWorkNs();
             presentlater::Step st;
-            bool stopped = false;
-            if (ff || g_bench || slow || devSlow || rewinding || stepped || catchUp || stateWait > 0 || g_statePending || g_surfaceChanged ||
-                g_netplay || runAhead > 0 || Display::opts().bfi || !g_vk.hasWindow()) stopped = laterRule.stop();
-            else st = laterRule.frame({std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
-                                       g_av.timing.fps, emuNs, (int64_t)(held - laterHeld), (int64_t)(work - laterWork)});
+            if (laterPlay && g_vk.hasWindow())
+                st = laterRule.frame({std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                                      g_av.timing.fps, emuNs, (int64_t)(held - laterHeld), (int64_t)(work - laterWork)});
             laterHeld = held; laterWork = work;
-            if (st.changed || stopped) {
+            if (st.changed) {
                 g_vk.setPresentLater(laterRule.on());
-                if (stopped) LOGI("present thread off: not normal play");
-                else if (st.useless) LOGI("present thread off: no faster with it, %.1f%% speed against %.1f%% before (not again for %d s)", st.speed * 100,
-                                          laterRule.before() * 100, laterRule.secondsBlocked());
-                else if (st.tried) LOGI("present thread on again: not at full speed without it (next try after %d s)", laterRule.secondsToTry());
+                if (st.useless) LOGI("present thread off: no faster with it, %.1f%% speed against %.1f%% before (not again for %d s)", st.speed * 100,
+                                     laterRule.before() * 100, laterRule.secondsBlocked());
+                else if (st.tried) LOGI("present thread on again: slower without it (next try after %d s)", laterRule.secondsToTry());
                 else LOGI("present thread %s: %.1f%% speed, %.0f%% of the second in present, CPU and GPU in a row %.0f%% (ends after %d s of room, tried without after %d s)",
                           laterRule.on() ? "on" : "off", st.speed * 100, st.held * 100, st.serial * 100, laterRule.secondsNeeded(), laterRule.secondsToTry());
             }

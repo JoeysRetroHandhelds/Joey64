@@ -66,7 +66,8 @@ public:
     bool needsSwapchain() const { return surface_ != VK_NULL_HANDLE && swapchain_ == VK_NULL_HANDLE && !lost_; }
     bool surfaceLost() const { return surfaceLost_; }
     void retrySwapchain();
-    void waitIdle();                       // vkDeviceWaitIdle under queueMutex_ (never call holding it)
+    bool waitIdle();                       // vkDeviceWaitIdle under queueMutex_ (never call holding it); false: the GPU is lost
+    uint32_t swapBuilds() const { return swapBuilds_; } // swapchains made
     uint64_t refreshNs() const { return refreshNs_; } // panel refresh period (display timing), 0 = unknown
 #ifdef JOEY64_LS_PILOT
     unsigned beginInterpolation(bool show);
@@ -197,6 +198,8 @@ private:
     void startSwapchain();
     void destroySwapchain();
     void loseSurface(const char* where);
+    uint32_t swapBuilds_ = 0;
+    bool rebuildSwapchain();
     bool surfaceLost_ = false;
     // Failed creates in a row (their log lines are thinned out); read by the game screen (swapchainFails) to give up on
     // a picked driver whose swapchain never comes.
@@ -233,7 +236,9 @@ private:
     struct LaterPresent { uint32_t image = 0, fence = 0, id = 0; uint64_t desired = 0; };
     void presentLater(const LaterPresent& p);
     void laterLoop();
-    VkResult laterDone();   // waits until the picture handed over has been presented; its result, once
+    bool laterDone();       // waits until the picture handed over has been presented; false: the GPU is lost
+    bool laterLost();       // the GPU is lost, as far as is known without waiting
+    static presentlater::Result laterResult(VkResult r);
     void laterStop();
     bool laterOn_ = false; // emulation thread, like the next two
     presentlater::Ahead laterAhead_;
@@ -245,7 +250,9 @@ private:
     std::condition_variable laterCv_;
     LaterPresent later_;
     bool laterBusy_ = false, laterQuit_ = false;
-    VkResult laterResult_ = VK_SUCCESS;
+    presentlater::Results laterResults_; // under laterMutex_, like the next two
+    const char* laterWhat_ = "";
+    VkResult laterLostResult_ = VK_SUCCESS;
     int laterN_ = 0;
     int64_t laterHeldNs_ = 0, laterFrontNs_ = 0, laterGpuNs_ = 0, laterCallNs_ = 0;
     VkCommandPool pool_ = VK_NULL_HANDLE;
