@@ -176,7 +176,8 @@ object AutoWide {
      * Games that leave out the scenery past a 4:3 picture's sides, by ROM MD5: the words that say where the sides are. Our
      * own widescreen, not cheats. The camera itself stays the game's and is widened by the core as in every game. Only for
      * a game that misses scenery without it, each version checked on a device. The host writes them ([NativeBridge.setWideCamera])
-     * only while the memory holds every one of the game's own values, and a save state gets the game's own back.
+     * only while the memory holds every one of the game's own values, and a save state gets the game's own back. Either waits while the
+     * game stands between two words that belong together (wide_words.h).
      * They change the game's memory, so these games' widescreen is off in Hardcore, and as every game's in a netplay room.
      *
      * Banjo-Kazooie: the forward part (45.1685) of the left and the right side plane's normal (sideways 89.2178), which each
@@ -200,7 +201,7 @@ object AutoWide {
      * the depth buffer there to see whether it is in sight. X is made 3/4 as far from the middle in both places.
      * Doom 64: a wall, and the box around each part of the level, is left out past 45 degrees to either side (80024170,
      * 80024604). Each corner's sideways distance is made 3/4 where it is worked out, in the place of values loaded twice;
-     * no jump is added, so a save state taken anywhere in between plays on with either version.
+     * no jump is added.
      * Duke Nukem 64: walls are looked for up to 35 degrees to either side, 27 with more than two players (80059DEC).
      * Star Wars - Rogue Squadron: the ground is drawn between the corners of a view 4 wide and 3 high (80041818 in the
      * LodgeNet copy), and a thing's sphere or point is tested against the view's sides with the camera's own width over
