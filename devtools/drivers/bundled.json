@@ -15,28 +15,28 @@
       "bundled": "2026-11-02"
     },
     {
-      "name": "Joey64 Turnip 010: our build of bmdhacks' ARMSX2 Turnip",
+      "name": "Joey64 Turnip 011: our build of bmdhacks' ARMSX2 Turnip",
       "file": "joey64/libvulkan_freedreno.so",
       "used_on": "Auto first on Adreno 613, 710, 722 and 740",
       "repo": "bmdhacks/armsx2-turnip",
       "match": "",
-      "release": "ours010: armsx2-turnip cc5337883e (their axfl3-012) with no patches of ours: it has its own VK_EXT_external_memory_host on KGSL; NDK r29. Uncapped against the driver before it: 710 at 2x +9.9%, 722 at 4x +12.4%, 613 and 740 level",
-      "shown": "Joey64 Turnip 010",
-      "tag": "cc5337883e",
+      "release": "ours011: armsx2-turnip cc5337883e (their axfl3-012) plus eleven commits from Mesa: the nine of merge request 46978 (integer multiply-add in the shader compiler) and two for the 710, 720 and 722 from 47662 (no BV bin preamble, 32x16 tile alignment); 3da4d508938, NDK r29. Without a limit at 2x against ours010 (75fa6471): 613 +4.0 to +5.3%, 710 +2.4 to +3.5%, 722 +1.2 to +2.1%, 740 +0.7 to +2.2%, same pictures",
+      "shown": "Joey64 Turnip 011",
+      "tag": "cc5337883e+3da4d508938",
       "skip": {"axfl3-012": "this is its source, built by us"},
-      "md5": "75fa64716823db700035e11a94caecf2",
-      "bundled": "2026-12-24"
+      "md5": "8104ea7f4bbe3cd496ac949a48e8d0b7",
+      "bundled": "2026-12-25"
     },
     {
       "name": "Joey64 Turnip 009: our build of bmdhacks' ARMSX2 Turnip",
       "file": "joey64-009/libvulkan_freedreno.so",
-      "used_on": "Auto first on Adreno 610-640 except the 613, and 650-690; step-down on the GPUs 010 was not measured on",
+      "used_on": "Auto first on Adreno 610-640 except the 613, and 650-690; step-down on the GPUs 011 was not measured on",
       "repo": "bmdhacks/armsx2-turnip",
       "match": "",
       "release": "ours009: ours007 (armsx2-turnip e7de771b6a, their axfl3-007) plus our VK_EXT_external_memory_host on KGSL (host pointers imported with KGSL_USER_MEM_TYPE_ADDR, cached IO-coherent memory only; patch c8e90d24237, joey64-notes turnip/patches.md), NDK r29; replaced ours007 (6b8c1e98) 2026-12-11: parallel-RDP imports RDRAM instead of copying it, 1x +4-13% on the 613/650/722/740, pictures identical",
       "shown": "Joey64 Turnip 009",
       "tag": "e7de771b6a+c8e90d24237",
-      "skip": {"axfl3-012": "3.9% slower on the 650 at 1x; the GPUs that gain from it use Joey64 Turnip 010"},
+      "skip": {"axfl3-012": "3.9% slower on the 650 at 1x; the GPUs that gain from it use Joey64 Turnip 011"},
       "md5": "8320c584a786acaf54b61a3e0b5f2ff6",
       "bundled": "2026-12-11"
     },

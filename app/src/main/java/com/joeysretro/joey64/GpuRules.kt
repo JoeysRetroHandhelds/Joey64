@@ -90,8 +90,8 @@ object GpuRules {
         // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). 2026-11-16.
         // Mr Purple T19 and TurnipZ taken out 2026-12-10: since 0.2.14 Auto ran neither (our Turnip first on the
         // 610-690, 0 fallbacks); TurnipZ was only ever the fallback when the system driver drew black on a 619/630.
-        // Our own Turnip build: 010 (bmdhacks' armsx2-turnip axfl3-012, 2026-12-24) where it was measured, 009 (axfl3-007
-        // plus our host memory import, 2026-12-11) on the other GPUs: [asset]. Its id was "armsx2"
+        // Our own Turnip build: 011 (bmdhacks' armsx2-turnip axfl3-012 plus newer Mesa work, 2026-12-25) where it was
+        // measured, 009 (axfl3-007 plus our host memory import, 2026-12-11) on the other GPUs: [asset]. Its id was "armsx2"
         // to 2026-12-15; saved picks, order.json and switches.json may still say so ([LEGACY]).
         JOEY64("joey64", "joey64/libvulkan_freedreno.so", "Joey64 Turnip"),
         MALISX2("malisx2", "malisx2/libvulkan_malisx2.so", "malisx2", mali = true),
@@ -487,13 +487,14 @@ object GpuRules {
     val NO8_TURNIP_UP = setOf(710)
     /** The same for a Qualcomm driver that names no model: the G2 Gen 2's 735 calls itself "Adreno (TM) 22" (RG DDS). */
     val NO8_SYSTEM_NAMES = setOf("Adreno (TM) 22")
-    /** The Adrenos Joey64 Turnip 010 was measured on: as fast as 009 or faster, same pictures. The 650 lost 3.9% at 1x on
-     *  the release it is built from, and the 610 and the rest were not measured, so they keep 009. */
-    val TURNIP_010 = setOf(613, 710, 722, 740)
+    /** The Adrenos Joey64 Turnip 011 was measured on, 2026-12-25: faster than 010 at 2x without a limit on all four (613
+     *  +4.0 to +5.3%, 710 +2.4 to +3.5%, 722 +1.2 to +2.1%, 740 +0.7 to +2.2%), same pictures. The 650 is up to 43% slower
+     *  at 1x than on 009, and the 610 and the rest were not measured, so they keep 009. */
+    val TURNIP_011 = setOf(613, 710, 722, 740)
     const val TURNIP_009_ASSET = "joey64-009/libvulkan_freedreno.so"
     /** The file under assets/drivers that [d] is on the system GPU [f]; null for the phone's own driver. */
     fun asset(d: Driver, f: Family): String? =
-        if (d == Driver.JOEY64 && !(f.vendor == Vendor.ADRENO && f.model in TURNIP_010)) TURNIP_009_ASSET else d.asset
+        if (d == Driver.JOEY64 && !(f.vendor == Vendor.ADRENO && f.model in TURNIP_011)) TURNIP_009_ASSET else d.asset
 
     /** Environment a custom driver reads once, when it is first opened: set before its probe. Turnip on the Adreno 722
      *  (2026-12-23): its render passes drawn in tiles hang the GPU within seconds of an uncapped start or of fast-forward,
