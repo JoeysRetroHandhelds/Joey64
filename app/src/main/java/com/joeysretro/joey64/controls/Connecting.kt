@@ -39,9 +39,9 @@ data class ConnectSettings(val ask: AskWhen = AskWhen.Every, val builtIn: BuiltI
 /**
  * The new controller card's rows and what a pick does, for a controller ([pad]) that connected. [seen]: Joey64 has seen it
  * before (the card then says "<name> connected", Ask every time). [layout]: Auto map's name for it, or null (by position).
- * [builtInName]: the built-in player's name on the card ("Built-in controls").
+ * [own]: it had a player before, so its own buttons come with it (the card says so).
  */
-class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Boolean, val layout: String?, val settings: ConnectSettings) {
+class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Boolean, val layout: String?, val settings: ConnectSettings, val own: Boolean = false) {
     /** One player row: [player] 0-3, [who] has it now, [detail] what a pick does. */
     data class Row(val player: Int, val label: String, val who: String, val detail: String?)
 
@@ -109,8 +109,8 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
     }
 
     /**
-     * The set after this controller is given to [p] with [fresh] (Auto map's setup for it, kept for a new controller): what
-     * [p] had moves as [movesTo] says, with its setup; a swap swaps the two setups (as the Controls page's Controller row).
+     * The set after this controller is given to [p] with [fresh] (its own setup, or Auto map's for a new one): what [p] had
+     * moves as [movesTo] says, with its setup, as on the Controls page's Controller row. The paks stay the players'.
      */
     fun pick(p: Int, fresh: PlayerSetup): ControlsSet {
         // Kept its player: with Turn off, the built-in controls an earlier pick moved elsewhere go off now (2026-11-26:
@@ -121,11 +121,12 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
         val dest = movesTo(p)
         var out = set
         if (current >= 0) {
-            out = out.with(p, set.players[current]).with(current, if (dest == current) old else old.copy(device = DeviceChoice.None))
+            val had = set.players[current]
+            out = out.with(p, had.withPlayersOwn(old)).with(current, old.withPlayersOwn(had).let { if (dest == current) it else it.copy(device = DeviceChoice.None) })
             return out
         }
-        out = out.with(p, fresh.copy(device = pad))
-        if (dest >= 0) out = out.with(dest, old)
+        out = out.with(p, fresh.withPlayersOwn(old).copy(device = pad))
+        if (dest >= 0) out = out.with(dest, old.withPlayersOwn(set.players[dest]))
         return out
     }
 

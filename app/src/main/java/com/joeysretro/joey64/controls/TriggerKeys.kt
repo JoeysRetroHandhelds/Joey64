@@ -70,7 +70,7 @@ class TriggerKeys {
         private val STICK_AXES = intArrayOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ)
 
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) TriggerDepth.ui.key(event.deviceId, event.keyCode)
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) { TriggerDepth.ui.key(event.deviceId, event.keyCode); LastPad.note(event.deviceId) }
             if (t.key(event.deviceId, event.keyCode) && event.action == KeyEvent.ACTION_DOWN) return true
             return inner.dispatchKeyEvent(event)
         }
@@ -81,6 +81,7 @@ class TriggerKeys {
                 val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
                 val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
                 TriggerDepth.ui.axes(event)
+                if (event.getAxisValue(MotionEvent.AXIS_HAT_X) != 0f || event.getAxisValue(MotionEvent.AXIS_HAT_Y) != 0f) LastPad.note(event.deviceId)
                 for ((code, down) in t.axes(event.deviceId, lt, rt))
                     inner.dispatchKeyEvent(KeyEvent(event.eventTime, event.eventTime,
                         if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code, 0, 0, event.deviceId, 0, 0, InputDevice.SOURCE_GAMEPAD))

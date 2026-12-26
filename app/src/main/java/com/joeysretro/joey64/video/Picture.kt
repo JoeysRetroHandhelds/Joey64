@@ -145,7 +145,7 @@ object Picture {
      * Auto: Sharp pixels when the game is drawn at Native (1x), None otherwise. Also on a screen a whole number of times
      * 240 lines tall: None magnifies with a linear filter there too, and Trim makes the scale uneven anyway.
      */
-    fun autoSharp(resolution: Int): Boolean = resolution == 1
+    fun autoSharp(resolution: ResStep): Boolean = resolution.native
 
     /** What Auto gives here: "Sharp pixels" or "None". */
     fun autoGives(words: Words, autoSharp: Boolean) = words.get(if (autoSharp) Shaders.SHARP.label else R.string.picture_none)

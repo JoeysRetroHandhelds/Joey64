@@ -18,9 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalInputModeManager
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.controls.ControlBus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
@@ -60,8 +58,7 @@ fun JoeyPage(
     // A page can be opened by a tap, which leaves the window in touch mode, where Compose won't
     // focus a clickable. A page is a controller screen first, so it asks for keyboard mode on
     // open; opened from the pad it already is, and this does nothing.
-    val inputMode = LocalInputModeManager.current
-    LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
+    KeyboardModeOnceFocused()
 
     // A long press on a row: its key-only actions, run as the page's own buttons run them (review sheet M30).
     val latestHints by rememberUpdatedState(hints)

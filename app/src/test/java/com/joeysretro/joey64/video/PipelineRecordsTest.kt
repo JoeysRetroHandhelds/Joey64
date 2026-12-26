@@ -17,9 +17,9 @@ class PipelineRecordsTest {
 
     @Test fun classHasNoCoreBuild() {
         // The core writes programs by name tag, so lists outlive core builds: the class is scheme, driver, GPU and scale.
-        assertEquals("s1-joey64-adreno740-1x", PipelineRecords.gpuClass("joey64", a740, 1))
-        assertEquals("s1-malisx2-mali615-4x", PipelineRecords.gpuClass("malisx2", g615, 4))
-        assertEquals("s1-system-adreno740-1x", PipelineRecords.gpuClass("system", a740, 0))
+        assertEquals("s1-joey64-adreno740-1x", PipelineRecords.gpuClass("joey64", a740, ResStep.NATIVE))
+        assertEquals("s1-malisx2-mali615-4x", PipelineRecords.gpuClass("malisx2", g615, ResStep.of("4")!!))
+        assertEquals("s1-system-adreno740-1x2", PipelineRecords.gpuClass("system", a740, ResStep.of("1.5")!!))
     }
 
     @Test fun gameKeyIsTheCoresListName() {

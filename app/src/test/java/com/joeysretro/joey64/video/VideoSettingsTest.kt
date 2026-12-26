@@ -22,7 +22,7 @@ class VideoSettingsTest {
 
     @Test fun defaultsAreTodaysPicture() {
         val v = VideoSettings.DEFAULTS
-        assertEquals(1, v.int(VideoKey.Resolution))
+        assertEquals(ResStep.NATIVE, v.step)
         assertEquals("auto", v.look)
         val a = VideoApply.of(v, parallel = true)
         // Default Auto uses Sharp even at native resolution.
@@ -47,7 +47,7 @@ class VideoSettingsTest {
         val all = mapOf(VideoKey.Resolution to "2", VideoKey.Aspect to "4:3")
         val game = mapOf(VideoKey.Resolution to "4")
         val v = VideoSettings.resolve(all, game)
-        assertEquals(4, v.int(VideoKey.Resolution))
+        assertEquals("4x", v.step.option)
         assertEquals("4:3", v[VideoKey.Aspect])
         assertEquals("off", v[VideoKey.Integer])
     }

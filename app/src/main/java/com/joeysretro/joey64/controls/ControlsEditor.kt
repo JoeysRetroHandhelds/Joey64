@@ -20,7 +20,22 @@ class ControlsEditor(
 ) {
     var all: ControlsSet = store.all(); private set
     var own: ControlsSet? = game?.let { store.game(it) }; private set
+    /** Whose hotkeys the Hotkeys page shows: [ControlsStore.BUILT_IN] or a controller's id. */
+    var hotkeysOf: String = ControlsStore.BUILT_IN; private set
+    private var hotkeysName = ""
     var hotkeys: Hotkeys = store.hotkeys(); private set
+
+    fun showHotkeysOf(d: DeviceChoice) {
+        hotkeysOf = ControlsStore.idOf(d) ?: ControlsStore.BUILT_IN
+        hotkeysName = (d as? DeviceChoice.Pad)?.name ?: ""
+        hotkeys = store.hotkeysFor(hotkeysOf)
+    }
+    /** The controllers Hotkeys lists besides the built-in controls: the ones Joey64 knows, then [connected] new ones. */
+    fun hotkeyPads(connected: List<DeviceChoice.Pad>): List<DeviceChoice.Pad> = store.knownPads().let { k -> k + connected.filter { it !in k } }
+    fun hotkeysFor(d: DeviceChoice): Hotkeys = ControlsStore.idOf(d).let { if (it == null || it == hotkeysOf) hotkeys else store.hotkeysFor(it) }
+    /** The buttons and sticks [d] brings to a player, or null for a controller that never had one. */
+    fun ownSetup(d: DeviceChoice): PlayerSetup? = store.ownSetup(d)
+    fun padNames() = store.padNames()
 
     /** What the page shows: the game's own (or All games') with All games' controllers. */
     val shown: ControlsSet get() {
@@ -53,17 +68,18 @@ class ControlsEditor(
     }
 
     /**
-     * Gives [player] the controller [choice] with [setup] (Auto map's for a controller first picked);
-     * a player who had it gets [player]'s old one, with the setups swapped (mockup 2). Always All games'.
+     * Gives [player] the controller [choice] with its own buttons and sticks, or [setup] (Auto map's) for one that never
+     * had a player; a player who had it gets [player]'s old one, with its own too. The paks stay the players'. Always All games'.
      */
     fun setDevice(player: Int, choice: DeviceChoice, setup: PlayerSetup? = null) {
         val other = if (choice == DeviceChoice.None) -1 else all.players.indexOfFirst { it.device == choice }
         var a = all
         if (other >= 0 && other != player) {
-            val mine = a.players[player]
-            a = a.with(player, a.players[other]).with(other, mine)
+            val mine = a.players[player]; val theirs = a.players[other]
+            a = a.with(player, theirs.withPlayersOwn(mine)).with(other, mine.withPlayersOwn(theirs))
         } else {
-            a = a.with(player, (setup ?: a.players[player]).copy(device = choice))
+            val mine = a.players[player]
+            a = a.with(player, (store.ownSetup(choice) ?: setup ?: mine).withPlayersOwn(mine).copy(device = choice))
         }
         all = a; store.saveAll(a)
     }
@@ -162,5 +178,5 @@ class ControlsEditor(
 
     fun removeProfile(name: String) = store.removeProfile(name)
 
-    fun setHotkeys(h: Hotkeys) { hotkeys = h; store.saveHotkeys(h) }
+    fun setHotkeys(h: Hotkeys) { hotkeys = h; store.saveHotkeysFor(hotkeysOf, h, hotkeysName) }
 }

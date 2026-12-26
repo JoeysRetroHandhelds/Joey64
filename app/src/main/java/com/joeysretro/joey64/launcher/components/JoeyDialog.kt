@@ -289,13 +289,12 @@ private fun PopupWindowSetup(blur: Boolean) {
     // A new dialog window starts in touch mode, where Compose won't focus a clickable, so
     // nothing looked selected until a second press (found on device in JoeyOS and Chameleon).
     // Launched ahead of the content's effects, so it's in place before an item asks for focus.
-    val inputMode = LocalInputModeManager.current
     // Counted before the keyboard-mode request, so the windows under it keep their pressed element ([PressedFocus]).
     androidx.compose.runtime.DisposableEffect(Unit) {
         PressedFocus.popupWindows++
         onDispose { PressedFocus.popupWindows--; if (PressedFocus.keyed) PressedFocus.keyCloses++ }
     }
-    LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
+    KeyboardModeOnceFocused()
 }
 
 /**
@@ -418,7 +417,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     val okHold = remember { com.joeysretro.joey64.launcher.layout.RemoteKeys.OkHold() }
     // Each popup puts focus back on show (a popup in the shared window after a tap on the one under it, F2).
     val inputMode = LocalInputModeManager.current
-    LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
+    KeyboardModeOnceFocused()
     Box(
         modifier = Modifier
             .fillMaxSize()

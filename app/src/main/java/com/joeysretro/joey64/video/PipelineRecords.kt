@@ -39,7 +39,7 @@ object PipelineRecords {
     private const val MAX_INDEX = 4 * Capped.MB
     private const val MAX_LIST = 64 * 1024L
     private val KEY = Regex("[0-9a-f]{16}")
-    private val CLASS = Regex("s[0-9]+-[a-z0-9]+-[a-z0-9]+-[0-9]+x")
+    private val CLASS = Regex("s[0-9]+-[a-z0-9]+-[a-z0-9]+-[0-9]+x[0-9]?")
     private val MD5 = Regex("[0-9a-f]{32}")
 
     fun dir(ctx: Context) = File(PipelineWarmup.dir(ctx), "games")
@@ -57,9 +57,9 @@ object PipelineRecords {
      * game's records differ by driver and GPU (other subgroup sizes: Odin 3 830 on the system driver against the Mangmi 650
      * on Turnip, 68 of 490 records the same) and by scale (the rasterizer variants carry it), so each is its own class.
      */
-    fun gpuClass(driverId: String, family: GpuRules.Family, upscale: Int): String {
+    fun gpuClass(driverId: String, family: GpuRules.Family, step: ResStep): String {
         fun tidy(s: String) = s.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.ifEmpty { "x" }
-        return "s$SCHEME-${tidy(driverId)}-${tidy(family.vendor.name)}${family.model}-${upscale.coerceAtLeast(1)}x"
+        return "s$SCHEME-${tidy(driverId)}-${tidy(family.vendor.name)}${family.model}-${step.option}"
     }
 
     /** index.json's games: key -> (class -> md5), only well-formed entries; empty for another [SCHEME] or a bad file. */

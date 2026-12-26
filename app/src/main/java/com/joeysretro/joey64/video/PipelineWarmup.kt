@@ -50,7 +50,7 @@ object PipelineWarmup {
         // The picks noted as failed on this install (MainActivity's driver_failed): a pick failing after a warm-up moves
         // the game to Auto's driver, so the warm-up runs again for that one (Mobile 10).
         val failed = failedKey(ctx.getSharedPreferences("device", Context.MODE_PRIVATE).getString("driver_failed", null), install.toString())
-        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.int(VideoKey.Resolution)}|$autoRan|$system|${PipelineRecords.stamp(ctx)}|$failed"
+        return "$install|${v[VideoKey.Renderer]}|${v[VideoKey.Driver]}|${v.step.value}|$autoRan|$system|${PipelineRecords.stamp(ctx)}|$failed"
     }
 
     /**
@@ -561,7 +561,8 @@ open class PipelineWarmupService : Service() {
         fun none(why: String): Result { JLog.i(TAG, "pipeline warm-up: nothing to do ($why)"); return Result(null, 2, 0, why.replace(' ', '_')) }
         val video = VideoStore(ctx).forGame(null)
         if (video[VideoKey.Renderer] == "gliden64") return none("GLideN64 picked")
-        val upscale = video.int(VideoKey.Resolution)
+        val step = video.step
+        val upscale = step.whole
         // As MainActivity.setupGpu: the system driver's GPU, Auto's driver (or Settings' bundled pick), the same switches.
         for (st in GpuRules.beforeDriver(Build.MODEL)) if (!st.coreOption) android.system.Os.setenv(st.key, st.value, true)
         val kgsl = try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
@@ -628,19 +629,19 @@ open class PipelineWarmupService : Service() {
         val common = try { ctx.assets.open(PipelineWarmup.LIST_ASSET).use { i -> list.outputStream().use { i.copyTo(it) } }; list.absolutePath } catch (_: Exception) { null }
         // Then the library's per-game records for this GPU class (PipelineRecords): this class's lists of the library's
         // games are fetched here, where the driver, GPU and scale are known; a failed fetch warms with what is kept.
-        val active = GpuRules.effectiveUpscale(upscale, family, custom != null, driver, gpu.rangeMb)
+        val active = GpuRules.effectiveUpscale(step, family, custom != null, driver, gpu.rangeMb)
         val cls = PipelineRecords.gpuClass(driver.id, family, active)
         try { PipelineRecords.fetchFor(ctx, cls) } catch (e: Exception) { JLog.w(TAG, "pipeline records: $e") }
         val games = PipelineRecords.listsFor(ctx, cls)
         val listPath = (listOfNotNull(common) + games.map { it.absolutePath }).joinToString(":").ifEmpty { null }
-        warmDriver = driver.id; warmScale = active
+        warmDriver = driver.id; warmScale = active.packed
         // Debug: N64_WARM_HELPERS=<n> in files/dev_warm_env sets the helper count (thread-count sweep, shader-prep idea 4).
         val devHelpers = if (com.joeysretro.joey64.BuildConfig.DEBUG) android.system.Os.getenv("N64_WARM_HELPERS")?.toIntOrNull() else null
         val helpers = devHelpers?.coerceIn(0, 7) ?: (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 3)
-        JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.name}, ${active}x, requested=${upscale}x rangeMB=${gpu.rangeMb}, list ${if (common != null) list.length() / 88 else 0}, ${games.size} game lists ($cls, ${games.sumOf { it.length() }} bytes), $helpers helpers")
+        JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.name}, ${active.label}, requested=${step.label} rangeMB=${gpu.rangeMb}, list ${if (common != null) list.length() / 88 else 0}, ${games.size} game lists ($cls, ${games.sumOf { it.length() }} bytes), $helpers helpers")
         // force: a cache file already there (games played, or a warm-up at another resolution) is read and added to, not
         // left as it is: a resolution change after a warm-up found the file there and built nothing (Codex review 12-17).
-        val out = NativeBridge.warmPipelines(core.absolutePath, PipelineWarmup.cacheFolder(ctx).absolutePath, listPath, active, helpers, true)
+        val out = NativeBridge.warmPipelines(core.absolutePath, PipelineWarmup.cacheFolder(ctx).absolutePath, listPath, active.packed, helpers, true)
         val rc = out.substringBefore('|').toIntOrNull() ?: -99
         val what = out.substringAfter('|')
         val uuid = Regex("uuid=([0-9a-f]{32})").find(what)?.groupValues?.get(1)

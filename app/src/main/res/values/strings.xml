@@ -2039,6 +2039,8 @@
     <string name="controls_help_controller_stickless_hold">Built in. This device has no sticks, so the D-pad moves the N64 stick and %1$s held gives the C buttons.</string>
     <string name="controls_help_controller_stickless">Built in. This device has no sticks, so the D-pad moves the N64 stick.</string>
     <string name="controls_help_controller">Which controller this player uses: the built-in controls, a pad, or None.</string>
+    <string name="controls_own_buttons">These buttons are the %1$s\'s own.</string>
+    <string name="controls_own_buttons_built_in">\u0020The built-in controls keep theirs.</string>
     <string name="controls_help_dpad_stick">The D-pad moves the N64 stick (Stick), so it doesn\'t press the N64 D-pad.</string>
     <string name="controls_help_dpad">The N64 D-pad\'s four directions. A shows them one by one.</string>
     <string name="controls_help_c_hold">Hold %1$s, then the four face buttons are the C buttons, each in its own place. A opens them.</string>
@@ -2133,6 +2135,8 @@
     <string name="controls_controller_sub">The buttons and sticks Player %1$d plays with.</string>
     <string name="controls_device_built_in_detail">This device\'s own buttons and sticks</string>
     <string name="controls_device_connected">Connected</string>
+    <string name="controls_device_connected_own">Connected · its own buttons</string>
+    <string name="controls_device_connected_new">Connected · new, gets Auto map\'s buttons</string>
     <string name="controls_device_not_connected">Not connected</string>
     <string name="controls_controller_none_detail">Player %1$d isn\'t plugged in.</string>
 
@@ -2179,6 +2183,14 @@
     <string name="hotkeys_section_sound">Sound</string>
     <string name="hotkeys_section_picture">Picture</string>
     <string name="hotkeys_section_game">Game</string>
+    <string name="hotkeys_section_controller">Controller</string>
+    <string name="hotkeys_for">Hotkeys for</string>
+    <string name="hotkeys_for_sub">Every controller has its own hotkeys.</string>
+    <string name="hotkeys_for_help">Every controller has its own hotkeys. Opens on the one you hold.</string>
+    <string name="hotkeys_for_speeds">Fast-forward, slow motion and rewind keep one speed for all of them.</string>
+    <string name="hotkeys_for_built_in_detail">Hotkey button: %1$s</string>
+    <string name="hotkeys_for_connected_detail">Connected · hotkey button: %1$s</string>
+    <string name="hotkeys_for_not_connected_detail">Not connected · hotkey button: %1$s</string>
     <string name="hotkeys_button_title">Hotkey button</string>
     <string name="hotkeys_button_help">Hold it with another button for a hotkey. Pressed alone it does nothing in the game while it\'s the hotkey button.</string>
     <string name="hotkeys_line_now">Now</string>
@@ -2507,6 +2519,7 @@
 
     <!-- The new controller card -->
     <string name="newpad_seen_subtitle">Which player is it this time?</string>
+    <string name="newpad_seen_own_subtitle">Which player is it this time? Its own buttons and hotkeys come back.</string>
     <!-- %1$s the layout Auto map knows it by. -->
     <string name="newpad_known_subtitle">Auto map knows it: %1$s. Which player is it?</string>
     <string name="newpad_by_position_subtitle">Its buttons are set by where they sit. Which player is it?</string>
@@ -2640,9 +2653,7 @@
     <string name="video_choice_8x">8x</string>
     <string name="video_choice_res_native">Native (1x)</string>
     <string name="video_choice_res_native_detail">320 × 240 · the N64\'s own size: the most accurate and the fastest</string>
-    <string name="video_choice_res_2x_detail">640 × 480 · best for 720p screens</string>
-    <string name="video_choice_res_4x_detail">1280 × 960 · best for 1080p screens</string>
-    <string name="video_choice_res_8x_detail">2560 × 1920 · best for 4K screens, strong devices only</string>
+    <string name="video_choice_res_strong_detail">%1$s · strong devices only</string>
     <string name="video_choice_aspect_auto_detail">4:3, or 16:9 when Widescreen is on</string>
     <string name="video_choice_4_3">4:3</string>
     <string name="video_choice_aspect_4_3_detail">The N64\'s own shape</string>

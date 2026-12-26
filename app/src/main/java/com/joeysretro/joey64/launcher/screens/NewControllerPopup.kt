@@ -44,17 +44,17 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 @Composable
 fun NewControllerCard(card: NewPadCard, onSettings: (ConnectSettings) -> Unit, inGame: Boolean = true, onPick: (Int) -> Unit) {
     var settings by remember { mutableStateOf(card.settings) }
-    val view = remember(settings) { NewPadCard(card.set, card.pad, card.seen, card.layout, settings) }
+    val view = remember(settings) { NewPadCard(card.set, card.pad, card.seen, card.layout, settings, card.own) }
     fun change(s: ConnectSettings) { settings = s; onSettings(s) }
     JoeyDialog(onDismiss = { onPick(-1) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("◀▶", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_not_now))), width = 540.dp) {
         Column {
             val cardWords = com.joeysretro.joey64.launcher.text.rememberWords()
-            PopupTitle(view.title(cardWords), if (card.seen) stringResource(R.string.newpad_seen_subtitle)
+            PopupTitle(view.title(cardWords), if (card.seen) stringResource(if (card.own) R.string.newpad_seen_own_subtitle else R.string.newpad_seen_subtitle)
                 else card.layout?.let { stringResource(R.string.newpad_known_subtitle, it) } ?: stringResource(R.string.newpad_by_position_subtitle))
             val c = JoeyTheme.colors
             view.rows(cardWords).forEachIndexed { i, r ->
                 JoeyRow(r.label, if (i == 0) Modifier.initialFocus() else Modifier, detail = r.detail,
-                    trailing = { _ -> Text(r.who, style = JoeyTheme.type.note, color = c.textDim) }) { onPick(r.player) }
+                    trailing = { f -> Text(r.who, style = JoeyTheme.type.note, color = com.joeysretro.joey64.launcher.components.rowTextColor(c, f, c.textDim)) }) { onPick(r.player) }
             }
             JoeyRow(stringResource(R.string.newpad_not_now), detail = view.notNowDetail(cardWords, inGame)) { onPick(-1) }
             SectionLabel(stringResource(R.string.newpad_section_every))

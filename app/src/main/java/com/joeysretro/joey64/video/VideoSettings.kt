@@ -150,12 +150,17 @@ object VideoChoices {
     private val PACING_NAMES = mapOf("lowest" to R.string.video_choice_pacing_lowest, "steady" to R.string.video_choice_pacing_steady,
         "timed" to R.string.video_choice_pacing_timed)
     val resolution = listOf(
-        // Each line names the size most games draw at (320 x 240 at native) and the screen it suits: the biggest scale
-        // that still fits under that screen's height (2026-11-11).
+        // Each line is the size most games draw at (320 x 240 at native).
         VideoChoice("1", R.string.video_choice_res_native, R.string.video_choice_res_native_detail),
-        VideoChoice("2", R.string.video_choice_2x, R.string.video_choice_res_2x_detail),
-        VideoChoice("4", R.string.video_choice_4x, R.string.video_choice_res_4x_detail),
-        VideoChoice("8", R.string.video_choice_8x, R.string.video_choice_res_8x_detail))
+        step("1.5"), step("2"), step("2.5"), step("3"), step("3.5"), step("4"), step("5"), step("6"),
+        step("8", strong = true), step("9", strong = true))
+    /** [value]'s step by its own name ([ResStep.title]); its line is the size, and for the top steps that they need a [strong] device. */
+    private fun step(value: String, strong: Boolean = false): VideoChoice {
+        val s = ResStep.of(value)!!
+        val size = "${320 * s.across} × ${240 * s.down}"
+        return VideoChoice(value, 0, labelText = { s.title },
+            detailText = { words -> if (strong) words.get(R.string.video_choice_res_strong_detail, size) else size })
+    }
     val aspect = listOf(
         VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_aspect_auto_detail),
         VideoChoice("4:3", R.string.video_choice_4_3, R.string.video_choice_aspect_4_3_detail),
@@ -317,6 +322,8 @@ data class VideoSettings(val values: Map<VideoKey, String>) {
     fun on(k: VideoKey) = get(k) == "on"
     /** Auto follows Sharp at every resolution, including for individual rows of a custom Look. */
     fun filterOn(k: VideoKey) = (if (get(k) == AUTO) LOOKS.getValue("sharp")[k] else get(k)) == "on"
+    /** Resolution's step; one this version doesn't know plays at native. */
+    val step: ResStep get() = ResStep.of(get(VideoKey.Resolution)) ?: ResStep.NATIVE
     fun int(k: VideoKey) = get(k).toIntOrNull() ?: k.default.toInt()
 
     /** The Look preset these filter rows match, or "custom". */
@@ -373,7 +380,7 @@ data class VideoApply(
             val opts = LinkedHashMap<String, String>()
             fun tf(k: VideoKey) = if (v.filterOn(k)) "True" else "False"
             if (parallel) {
-                opts["mupen64plus-parallel-rdp-upscaling"] = "${v.int(VideoKey.Resolution)}x"
+                opts["mupen64plus-parallel-rdp-upscaling"] = v.step.option
                 opts["mupen64plus-parallel-rdp-vi-aa"] = tf(VideoKey.ViAa)
                 opts["mupen64plus-parallel-rdp-vi-bilinear"] = tf(VideoKey.ViBilinear)
                 opts["mupen64plus-parallel-rdp-dither-filter"] = tf(VideoKey.DitherFilter)
@@ -387,7 +394,7 @@ data class VideoApply(
                 // (deep dive idea 1: +17-21% uncapped at 2x, +8.6% at 4x). No effect at 1x.
                 opts["mupen64plus-parallel-rdp-super-sampled-read-back"] = "True"
             } else {
-                opts["mupen64plus-EnableNativeResFactor"] = v.int(VideoKey.Resolution).toString()
+                opts["mupen64plus-EnableNativeResFactor"] = v.step.whole.toString() // whole numbers only
             }
             val env = LinkedHashMap<String, String>()
             // Steady on a 120 Hz screen is auto (3): Steady until the swapchain queue backs up, then timed pacing

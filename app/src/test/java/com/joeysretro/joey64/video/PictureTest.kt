@@ -17,8 +17,8 @@ class PictureTest {
     private val noPresets: (String) -> ShaderPreset? = { null }
 
     @Test fun autoIsSharpPixelsAtNativeOnly() {
-        assertTrue(Picture.autoSharp(1))
-        for (x in listOf(2, 3, 4, 8)) assertFalse(Picture.autoSharp(x))  // upscaled: None
+        assertTrue(Picture.autoSharp(ResStep.NATIVE))
+        for (s in ResStep.ALL.drop(1)) assertFalse(Picture.autoSharp(s))  // upscaled: None
         assertEquals(listOf("sharp"), Picture.setup(VideoSettings.DEFAULTS, noPresets, autoSharp = true).stack)
         assertTrue(Picture.setup(VideoSettings.DEFAULTS, noPresets, autoSharp = false).stack.isEmpty())
         assertEquals("Sharp pixels on this screen", Picture.autoLabel(com.joeysretro.joey64.TestWords, true))

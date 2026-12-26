@@ -9,8 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.launcher.LibraryModel
@@ -48,11 +46,8 @@ internal fun rememberBiosPicker(initialTree: String? = null, onPicked: (Uri?) ->
 @Composable
 internal fun LandAgain() {
     val landing = LocalFocusLanding.current
-    val inputMode = LocalInputModeManager.current
-    LaunchedEffect(Unit) {
-        inputMode.requestInputMode(InputMode.Keyboard)
-        landing?.arm()
-    }
+    com.joeysretro.joey64.launcher.components.KeyboardModeOnceFocused()
+    LaunchedEffect(Unit) { landing?.arm() }
 }
 
 /** "Found 64DD BIOS: Japan v1.2, USA (prototype)". */

@@ -21,6 +21,7 @@ struct Opts {
     // What the core draws one N64 line with (Resolution over Supersampling, as it last asked for them): lineScale.
     // Upscale 0: not known. GLideN64 hands over 480 rows for 240 lines at its own native size, and a held picture is
     // placed before the core has asked.
+    // upscale counts the picture's rows for each N64 line, so 1.5x (1 across, 2 down) is 2.
     std::atomic<int> upscale{0}, downscale{1};
     // Automatic widescreen: the picture on screen is one the core drew for 4:3 (a title screen, a menu: joey64_wide_shape),
     // shown at 4:3 with black sides whatever the shape above says. Set with each picture the core gives.
@@ -301,6 +302,14 @@ inline void fillCut(int w, int h, int winW, int winH, Cut& c) {
 // Never below ~180 lines: a 1x picture taller than the room scales down as usual.
 inline int wholeUnit(int imgH, int room) {
     int u = imgH;
+    // Halving 3x, 5x, 6x, 9x or a half step can miss the N64's lines (5x: 1200, 600), so those take the most whole times
+    // that fit.
+    const int k = opts().upscale > 0 ? (int)std::lround(lineScale(imgH)) : 1; // rows a line, after Supersampling
+    if (k > 2 && (k & (k - 1)) && u > room) {
+        const double lines = imgH / lineScale(imgH);
+        const int n = lines > 0 ? (int)(room / lines + 1e-6) : 0;
+        if (n >= 1) return (int)std::lround(lines * n);
+    }
     while (u > room && u >= 360) u /= 2;
     return u;
 }

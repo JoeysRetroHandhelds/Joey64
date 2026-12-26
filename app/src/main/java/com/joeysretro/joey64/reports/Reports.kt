@@ -442,7 +442,8 @@ object ReportJson {
             put("md5", md5)
             header(header)?.let { put("header", it) }
             clean(stored.optString("renderer"), 16)?.let { put("renderer", it) }
-            stored.optInt("scale", 0).takeIf { it in 1..16 }?.let { put("scale", it) }
+            // 1.5, 2.5 and 3.5 are half steps; a whole one goes as a whole number.
+            stored.optDouble("scale", 0.0).takeIf { it in 1.0..16.0 && it * 2 % 1.0 == 0.0 }?.let { put("scale", if (it % 1.0 == 0.0) it.toInt() else it) }
             stored.optJSONObject("settings")?.let { put("settings", settings(it)) }
             put("seconds", stored.optLong("seconds").coerceIn(0, 7 * 24 * 3600))
             for (k in listOf("emuFps", "drawnFps", "dupes")) if (stored.has(k)) put(k, stored.getDouble(k).coerceIn(0.0, 1000.0))

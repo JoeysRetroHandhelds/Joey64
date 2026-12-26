@@ -102,6 +102,9 @@ object FramePicture {
         return null
     }
 
-    /** The 4:3 size the picture is shown at: the width kept, the height made to fit (640x240 -> 640x480). */
-    fun shownSize(w: Int, h: Int): Pair<Int, Int> = w to (w * 3 + 2) / 4
+    /**
+     * The 4:3 size the picture is shown at: the width kept, the height made to fit (640x240 -> 640x480). One as tall as it is
+     * wide or taller (a half Resolution step: 1.5x is 320x480) keeps its height, so none of its lines go.
+     */
+    fun shownSize(w: Int, h: Int): Pair<Int, Int> = if (h >= w) (h * 4 + 1) / 3 to h else w to (w * 3 + 2) / 4
 }
