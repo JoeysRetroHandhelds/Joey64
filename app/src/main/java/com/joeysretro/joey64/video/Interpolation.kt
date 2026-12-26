@@ -74,14 +74,18 @@ internal object Interpolation {
         return (v[0] > 1 || (v[0] == 1 && v[1] >= 3)) && (group == 0 || group >= LS_GROUP)
     }
 
-    /** What the host and core read, for the engine a game starts with: the set every check was run with. With [fps] the game draws 60 by itself: too heavy at 120, it goes off, not to 60. */
-    fun env(engine: FrameGeneration.Engine, target: Int, fps: Boolean = false): Map<String, String> = if (engine == FrameGeneration.Engine.OFF) emptyMap() else
+    /** What the host and core read, for the engine a game starts with: the set every check was run with. With [fps] the game draws 60 by itself: too heavy at 120, it goes off, not to 60.
+     *  [audioLow]: Settings › Audio's Latency is Low for this game; [highRefresh]: a screen of 120 Hz or more. */
+    fun env(engine: FrameGeneration.Engine, target: Int, fps: Boolean = false, audioLow: Boolean = false,
+            highRefresh: Boolean = VideoKey.highRefresh): Map<String, String> = if (engine == FrameGeneration.Engine.OFF) emptyMap() else
         linkedMapOf(
             "N64_LS_ACTIVE" to if (engine == FrameGeneration.Engine.LS) "1" else "0",
             "N64_INTERP" to if (engine == FrameGeneration.Engine.P2) "1" else "0",
             "N64_INTERP_TARGET" to target.toString(),
-            // Timed pacing: the extra pictures are shown on its grid.
-            "N64_SWAP_INTERVAL" to "2",
+            // Timed pacing: the extra pictures are shown on its grid. Low sound (10 ms, never grows) breaks up under it, so there it is
+            // Steady (auto), as VideoApply has it without interpolation; both pictures are shown there too. Odin 3 at 120 Hz, Banjo-Kazooie
+            // and Super Mario 64, to 60 and to 120: up to 68 gaps in 5 s timed, none after the start with this, every picture filled.
+            "N64_SWAP_INTERVAL" to if (audioLow && highRefresh) "3" else "2",
             "N64_INTERP_NOHOLD" to "1", "N64_INTERP_AUTOHOLD" to "1", "N64_INTERP_AUTOOFF" to "1", "N64_P2_WAIT_US" to "6000",
         ).apply {
             if (engine == FrameGeneration.Engine.P2) {

@@ -442,6 +442,7 @@ private:
     bool interpTimedPair_ = false;
     unsigned interpMask_ = 0, interpReal_ = 0, interpGenerated_ = 0, interpRepeat_ = 0;
     bool interpPair_ = false, interpEnabled_ = false, interpSecond_ = false, interpDouble_ = false;
+    bool interpIdle_ = false;     // the 60 fps setting is on and there is no second picture a refresh: nothing is made (beginInterpolation)
 #endif
     bool haveImage_ = false;
     unsigned imageW_ = 0, imageH_ = 0;

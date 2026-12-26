@@ -1377,12 +1377,32 @@ unsigned VkContext::beginInterpolation(bool show) {
         LOGI("link begin index=%u", unsigned(lsVideoN_));
     interpPair_ = interpSecond_ = false;
     interpMask_ = 0;
+    // Match the swap interval's 3% tolerance. Odin 3 reports 8.22 to 8.33 ms
+    // on the same 120 Hz display mode. A tighter gate drops every other slot.
+    constexpr auto near120 = [](uint64_t ns) {
+        return ns > 10000000000ull / 1236 && ns <= 10000000000ull / 1164;
+    };
+    static_assert(near120(8226628) && near120(8333333) && near120(8341667));
+    static_assert(!near120(0) && !near120(6944444) && !near120(10000000) &&
+                  !near120(11111111) && !near120(16666667));
+    const char* target = getenv("N64_INTERP_TARGET");
+    const bool screen120 = target && !strcmp(target, "120") && swapInterval_ == 2 && near120(refreshNs_) &&
+            !unthrottled_ && !slowed_ && !Display::opts().bfi;
+    const bool onGrid = swapMode_ == 2 && getPastTiming_ && !paceOff_;
+    static const bool only120 = getenv("N64_INTERP_ONLY120") && *getenv("N64_INTERP_ONLY120") == '1';
+    fill_.only120 = only120;
+    // The game draws 60 by itself (its 60 fps setting): without a second picture a refresh (another refresh rate, no display timing, timed pacing
+    // given up) nothing made is ever shown, so nothing is made until there is one.
+    const bool idle = fill_.idle(screen120 && (swapMode_ == 1 || onGrid), interpReal_, interpGenerated_);
+    if (idle != interpIdle_) {
+        interpIdle_ = idle;
+        if (idle) holdChoice_.reset();
+        LOGI("framegen: %s", idle ? "waits, no second picture a refresh here and the game draws 60 by itself" : "goes on, two pictures a refresh");
+    }
     // Dev N64_INTERP_AUTOOFF=1 (or the seconds before the first new try, 60): off in a game it cannot fill (framegen_hold.h).
     static const int autoOff = getenv("N64_INTERP_AUTOOFF") ? atoi(getenv("N64_INTERP_AUTOOFF")) : 0;
-    if (autoOff > 0 && show) {
+    if (autoOff > 0 && show && !idle) {
         if (autoOff > 1) fill_.firstWait = (unsigned)autoOff * 60;
-        static const bool only120 = getenv("N64_INTERP_ONLY120") && *getenv("N64_INTERP_ONLY120") == '1';
-        fill_.only120 = only120;
         // The first session's shaders take 0.1 to 0.6 s to make, 10 s on a Mali-G57: nothing to judge until then.
         const bool making = lsMaker_.joinable() && !ls_;
         const unsigned down = fill_.down;
@@ -1401,27 +1421,15 @@ unsigned VkContext::beginInterpolation(bool show) {
         interpState_.store((ls && *ls == '1' && lsFailed_ ? 3 : !fill_.off ? 0 : fill_.behind ? 2 : 1) | fill_.down << 4 | (ran120_ ? 256 : 0) | (gpuFull_ ? 512 : 0),
                            std::memory_order_relaxed);
     }
-    const bool filling = autoOff <= 0 || !fill_.off;
+    const bool filling = !idle && (autoOff <= 0 || !fill_.off);
     interpEnabled_ = show && filling && getenv("N64_INTERP") && !strcmp(getenv("N64_INTERP"), "1");
-    const char* target = getenv("N64_INTERP_TARGET");
     const char* active = getenv("N64_LS_ACTIVE");
     lsRequested_ = show && filling && !interpEnabled_ && active && !strcmp(active, "1") &&
                    !unthrottled_ && !slowed_ && !Display::opts().bfi;
-    // Match the swap interval's 3% tolerance. Odin 3 reports 8.22 to 8.33 ms
-    // on the same 120 Hz display mode. A tighter gate drops every other slot.
-    constexpr auto near120 = [](uint64_t ns) {
-        return ns > 10000000000ull / 1236 && ns <= 10000000000ull / 1164;
-    };
-    static_assert(near120(8226628) && near120(8333333) && near120(8341667));
-    static_assert(!near120(0) && !near120(6944444) && !near120(10000000) &&
-                  !near120(11111111) && !near120(16666667));
-    const bool doubleRate = target && !strcmp(target, "120") && !fill_.down &&
-            swapInterval_ == 2 && near120(refreshNs_) &&
-            !unthrottled_ && !slowed_ && !Display::opts().bfi;
+    const bool doubleRate = screen120 && !fill_.down;
     // Timed mode paces the VI once. Submit the other picture against its own
     // refresh on the same grid, never by pacing the game a second time.
-    interpTimedPair_ = doubleRate && (interpEnabled_ || lsRequested_) &&
-                       swapMode_ == 2 && getPastTiming_ && !paceOff_;
+    interpTimedPair_ = doubleRate && (interpEnabled_ || lsRequested_) && onGrid;
     const bool pair = doubleRate && (swapMode_ == 1 || interpTimedPair_);
     lsDouble_ = lsRequested_ && pair;
     if (show) interpDouble_ = pair;
