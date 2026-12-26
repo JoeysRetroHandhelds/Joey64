@@ -1,6 +1,6 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: texpack-play-1226
+branch: main
 commit: 704452080e5972f85f19d8cfe24459de4f491451 2026-12-26 13:56:45 -0600 parallel-RDP: change, reload or hide the texture pack while the game runs
 uncommitted: none
 built: 2026-12-26 13:57
