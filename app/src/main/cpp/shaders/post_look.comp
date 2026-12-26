@@ -19,13 +19,23 @@ layout(push_constant) uniform Push {
     uvec4 mode;
 } pc;
 
+// What is on, set per pipeline (vk_look.cpp makes one for each combination used): the driver drops the rest. With it in
+// push constants every pixel carried every shader's code and registers, which a small GPU pays for.
+layout(constant_id = 0) const uint ID0 = 0u;
+layout(constant_id = 1) const uint ID1 = 0u;
+layout(constant_id = 2) const uint ID2 = 0u;
+layout(constant_id = 3) const uint ID3 = 0u;
+layout(constant_id = 4) const uint SIDES = 0u;
+layout(constant_id = 5) const uint COLOUR_BLIND = 0u;
+layout(constant_id = 6) const uint OVERLAY = 0u;
+
 #define L_RECT pc.rect
 #define L_SRC pc.src
 #define L_MISC pc.misc
-#define L_IDS pc.ids
+#define L_IDS uvec4(ID0, ID1, ID2, ID3)
 #define L_PA pc.pa
 #define L_PB pc.pb
-#define L_MODE pc.mode
+#define L_MODE uvec4(SIDES, COLOUR_BLIND, OVERLAY, 0u)
 
 vec3 pictureAt(vec2 uv) { return textureLod(imgPicture, clamp(uv, 0.0, 1.0) * pc.misc.w, 0.0).rgb; }
 vec4 sidesAt(vec2 uv) { return textureLod(imgSides, uv, 0.0); }

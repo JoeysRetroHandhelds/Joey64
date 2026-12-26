@@ -259,6 +259,7 @@
     <string name="emulation_row_slow_speed">慢動作速度</string>
     <string name="emulation_row_thermal">過熱降頻</string>
     <string name="emulation_row_run_ahead">預先執行</string>
+    <string name="emulation_row_run_ahead_method">預先執行方式</string>
     <string name="emulation_row_frame_skip">跳幀</string>
     <string name="emulation_row_overclock">超頻</string>
     <string name="emulation_row_cpu_core">CPU 核心</string>
@@ -991,6 +992,7 @@
     <string name="emulation_expansion_pak_help">提供額外的 4 MB 記憶體。關閉後可能提升少數遊戲的速度。</string>
     <string name="emulation_thermal_help">裝置發熱時降低快轉速度。需要 Android 11 或更新版本。所有遊戲共用此設定。</string>
     <string name="emulation_run_ahead_help">在背景預先執行遊戲幀，讓按鍵回饋更早顯示在螢幕上。預先執行的幀數越多，對裝置效能的要求越高。超過遊戲本身的延遲可能導致畫面跳動。連線遊玩房間中關閉。</string>
+    <string name="emulation_run_ahead_method_help">兩種方式都需要裝置有充裕的效能。只選擇方式不會開啟預先執行。</string>
     <string name="emulation_frame_skip_help">遊戲無法全速執行時略過部分畫面的繪製，以維持遊戲和聲音的速度。畫面會變得較不流暢。僅在 parallel-RDP 中有效。</string>
     <string name="emulation_row_vi_refresh">VI 刷新率</string>
     <string name="emulation_vi_hardcore_help">硬核模式下，VI 刷新率使用自動設定。若要變更此設定，請前往「設定 › RetroAchievements」關閉硬核模式。休閒模式仍會使用先前的設定。</string>
@@ -2354,6 +2356,10 @@
     <string name="emu_choice_run_ahead_3_detail">減少約 50 毫秒延遲，需要效能較強的裝置。</string>
     <string name="emu_choice_run_ahead_4">4 幀</string>
     <string name="emu_choice_run_ahead_4_detail">減少約 67 毫秒延遲，需要效能較強的裝置。</string>
+    <string name="emu_choice_run_ahead_standard">標準</string>
+    <string name="emu_choice_run_ahead_standard_detail">每次更新都執行額外的幀。</string>
+    <string name="emu_choice_run_ahead_preemptive">搶先幀</string>
+    <string name="emu_choice_run_ahead_preemptive_detail">僅在輸入變化時重新執行最近的幀。</string>
     <string name="emu_choice_frame_skip_off_detail">繪製每一幀，裝置效能不足時遊戲會減速。</string>
     <string name="emu_choice_frame_skip_behind">執行落後時</string>
     <string name="emu_choice_frame_skip_behind_detail">只在遊戲跟不上目標速度時跳幀。</string>
@@ -2663,6 +2669,7 @@
     <string name="ingame_restart_row_cpu_core">CPU 核心</string>
     <string name="ingame_restart_row_expansion_pak">記憶體擴充卡</string>
     <string name="ingame_restart_row_run_ahead">預先執行</string>
+    <string name="ingame_restart_row_run_ahead_method">預先執行方式</string>
     <string name="ingame_restart_row_frame_skip">跳幀</string>
     <string name="ingame_restart_row_resolution">解析度</string>
     <string name="ingame_restart_row_renderer">渲染器</string>
@@ -3130,6 +3137,7 @@
     <string name="problem_why_md5">MD5</string>
     <string name="problem_why_what_happened">失敗詳情</string>
     <string name="problem_why_unreadable">Joey64 無法從這個檔案中讀取 N64 遊戲。</string>
+    <string name="problem_why_no_room">可用空間不足，無法準備遊戲。</string>
     <string name="problem_why_refused">模擬器無法載入此遊戲。</string>
     <string name="problem_why_stopped">模擬器在載入遊戲時停止。</string>
     <string name="problem_lost_title">無法存取 ROM 資料夾</string>

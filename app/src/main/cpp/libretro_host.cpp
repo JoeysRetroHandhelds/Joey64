@@ -12,6 +12,7 @@
 #include "libra.h"
 #include "rewind_test.h"
 #include "rewind.h"
+#include "pre_taps.h"
 #include "state_ring.h"
 #include "utf16.h"
 #include "save_writer.h"
@@ -463,6 +464,11 @@ bool g_raPrevShown = false;
 bool g_raState = false;
 // g_rbState: netplay rollback is taking or putting back one of its states (GET_SAVESTATE_CONTEXT answers ROLLBACK_NETPLAY).
 bool g_rbState = false;
+// Preemptive frames (run-ahead's other method, N64_RA_METHOD=1): g_keptState: one of its kept states is taken or put back,
+// the number of it (0-7), else -1. g_preSampled: the buttons and sticks of this step were read at its start and hold for all of it.
+int g_keptState = -1;
+constexpr int kKeptContext = 0x6400; // the core's KEPT_CONTEXT (libretro.c)
+bool g_preSampled = false, g_preRan = false;
 // g_rewindSave: the rewind recording is taking a moment. The core asks at each save (a call of our own with it): that one
 // doesn't wait for the GPU, being taken every few frames and never written to a file. Every other save does.
 bool g_rewindSave = false;
@@ -619,6 +625,7 @@ std::atomic<int> g_buttons[kPorts] = {};
 TapEdges g_tapEdges[kPorts]; // presses not yet seen by a poll, so sub-frame taps still register
 int g_polledButtons[kPorts] = {};       // emulation thread only
 std::atomic<int> g_analog[kPorts][2][2] = {};
+int16_t g_preAnalog[kPorts][2][2] = {};  // the sticks as g_preSampled read them (emulation thread only)
 // Controls extras' macros (mockup 2026-11-08): a run of presses per port, one step held for
 // its frames, counted in polls (sampleButtons). Its buttons are added to the player's; a step with a
 // stick direction takes over the N64 stick for its frames. Started and stopped from the UI thread.
@@ -1022,7 +1029,8 @@ bool environment(unsigned cmd, void* data) {
     case RETRO_ENVIRONMENT_GET_SAVESTATE_CONTEXT:
         // run-ahead's state goes back into this same core within the frame (the core may keep part of it itself)
         // (netplay rollback's states: many kept, any of them put back, so the core keeps none of them itself)
-        if (data) *static_cast<int*>(data) = g_rbState ? RETRO_SAVESTATE_CONTEXT_ROLLBACK_NETPLAY
+        if (data) *static_cast<int*>(data) = g_keptState >= 0 ? kKeptContext + g_keptState
+                                           : g_rbState ? RETRO_SAVESTATE_CONTEXT_ROLLBACK_NETPLAY
                                            : g_raState ? RETRO_SAVESTATE_CONTEXT_RUNAHEAD_SAME_INSTANCE : RETRO_SAVESTATE_CONTEXT_NORMAL;
         return true;
     case JOEY64_ENVIRONMENT_GET_REWIND_SAVE:
@@ -1197,7 +1205,7 @@ bool g_lateInput = true;
 bool g_pollPending = false;
 void sampleButtons();
 void input_poll() {
-    if (g_raReplay) return; // run-ahead's extra frames keep the real frame's buttons
+    if (g_raReplay || g_preSampled) return; // run-ahead's extra frames keep the real frame's buttons
     if (g_lateInput) { g_pollPending = true; return; }
     sampleButtons();
 }
@@ -1235,6 +1243,7 @@ static void readPressScript() {
 namespace freeze {
 constexpr int kLines = 16;
 std::atomic<uint32_t> frames{0}, skipped{0}, pictures{0}, readFrames{0}, presses{0}, disturbed{0}, viIgnored{0}, audioFrames{0};
+std::atomic<uint32_t> changes{0}; // as disturbed, never taken: preemptive frames drop their kept states at one
 std::atomic<bool> readThisFrame{false};
 std::mutex mu;                  // pcLine/pcCount/pcN/pcOther/pcSamples: the emulation thread once a frame, the probe once a second
 uint32_t pcLine[kLines], pcCount[kLines];
@@ -1333,14 +1342,14 @@ int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id)
     if (port >= (unsigned)kPorts) return 0;
     if (device == RETRO_DEVICE_JOYPAD) {
         freeze::readThisFrame.store(true, std::memory_order_relaxed); // the game read its controller (the PIF)
-        if (g_pollPending && !g_raReplay) { g_pollPending = false; sampleButtons(); }
+        if (g_pollPending && !g_raReplay && !g_preSampled) { g_pollPending = false; sampleButtons(); }
         int mask = g_polledButtons[port];
         if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return (int16_t)mask;
         return (mask >> id) & 1;
     }
     if (device == RETRO_DEVICE_ANALOG && index < 2 && id < 2) {
         if (index == 0 && g_macroStickOn[port]) return (int16_t)g_macroStick[port][id];
-        return (int16_t)g_analog[port][index][id].load();
+        return g_preSampled ? g_preAnalog[port][index][id] : (int16_t)g_analog[port][index][id].load();
     }
     return 0;
 }
@@ -2001,7 +2010,7 @@ void serveStateRequest(bool ready, bool failEarly) {
     } else if (r->reset) {
         core.reset();
         Cheevos::reset();
-        freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
+        freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
         r->ok = true;
         g_rewind.clear(); // rewind starts over from here
     } else if (r->capture) {
@@ -2035,7 +2044,7 @@ void serveStateRequest(bool ready, bool failEarly) {
         // retro_unserialize gives the load's own result: false for another ROM's state, another major version or
         // data cut short (core libretro.c); the core logs why.
         r->ok = core.unserialize(r->data.data(), r->data.size());
-        freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
+        freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
         if (r->ok && r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
@@ -2396,6 +2405,38 @@ void runLoop() {
     else if (runAheadAsked) LOGI("run-ahead: off in a netplay room");
     std::vector<uint8_t> raState;
     double raSaveMs = 0, raLoadMs = 0, raExtraMs = 0; int raFrames = 0, raRefused = 0, raSaveRamPutBack = 0; std::vector<uint8_t> raSaveRam, raCheats;
+    // Preemptive frames (N64_RA_METHOD=1): a state is kept before every frame and each frame runs once, with its sound. When
+    // what the game reads from the controllers changes, the state from [runAhead] frames back goes back and the frames
+    // since run again with the new buttons, hidden and silent, then this one. The press then shows as early as with
+    // the standard method, and a frame without a change costs one state. N64_RA_FORCE=<n> (dev): as if every nth changed.
+    const bool raPreempt = runAhead > 0 && getenv("N64_RA_METHOD") && atoi(getenv("N64_RA_METHOD")) == 1;
+    const int raForce = getenv("N64_RA_FORCE") ? atoi(getenv("N64_RA_FORCE")) : 0;
+    auto padWords = reinterpret_cast<void (*)(uint32_t*)>(dlsym(core.handle, "joey64_pad_words"));
+    struct PreSlot { uint32_t frame = 0; bool ok = false; std::vector<uint8_t> st, sram, cheats; };
+    std::vector<PreSlot> preRing(raPreempt ? runAhead : 0);
+    uint32_t preFrame = 0, prePad[4] = {}, preSeen = 0;
+    PreTaps preTaps; // a press the game was shown stays in at least one frame
+    bool prePadKnown = false;
+    struct { int frames = 0, back = 0, again = 0, refused = 0, noState = 0; double keepMs = 0, loadMs = 0, againMs = 0, worstMs = 0, worstKeepMs = 0; } prs;
+    auto preTake = [&](uint32_t frame) {
+        PreSlot& s = preRing[frame % preRing.size()];
+        auto k0 = std::chrono::steady_clock::now();
+        s.frame = frame;
+        const size_t n = core.serialize_size();
+        sizeState(s.st, n);
+        g_keptState = (int)(frame % preRing.size());
+        s.ok = n > 0 && core.serialize(s.st.data(), n);
+        g_keptState = -1;
+        if (s.ok) {
+            takeCheatOriginals(s.cheats);
+            auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
+            const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
+            if (sram && sramSize) s.sram.assign(sram, sram + sramSize); else s.sram.clear();
+        } else ++prs.refused;
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - k0).count();
+        prs.keepMs += ms; prs.worstKeepMs = std::max(prs.worstKeepMs, ms);
+    };
+    if (raPreempt) LOGI("run-ahead: preemptive frames, %d kept states%s", runAhead, padWords ? "" : ", but the core can't say what the game reads");
     // Netplay rollback prototype (dev N64_NETPLAY_ROLLBACK=<inputs> in a room, 2026-11-24): the
     // core guesses inputs not here yet (its l_hist). Each frame's state is kept here with the core's input counts; when
     // the core says a guess was wrong, the newest state from before that input goes back and the frames since run
@@ -2513,6 +2554,7 @@ void runLoop() {
         bool stepped = false;
         if (wasPaused) {
             flushSave(); hitch::unmeasured();
+            if (pinOn || lateHold) clockPin.stop(); // nothing runs: the clock isn't held through the pause
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
             if (g_vulkan) g_vk.showPaused();
         }
@@ -2551,13 +2593,16 @@ void runLoop() {
             }
         }
         if (!g_running) break;
-        if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
+        if (wasPaused && !g_paused) {
+            hitch::resumed(); logResume = true;
+            if ((pinOn || lateHold) && !clockPin.start()) { pinOn = lateHold = false; LOGI("GPU clock pin failed after the pause"); }
+        }
         serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
         // A controller given to a player mid-game. In a netplay room the change is dropped: plugging or unplugging a
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
         // start's ports either way.
         if (g_portsChanged.exchange(false) && !g_netplay) applyPorts();
-        if (g_cheatsChanged.exchange(false)) { applyCheats(); freeze::disturbed.fetch_add(1, std::memory_order_relaxed); } // the Cheats page, from the pause menu
+        if (g_cheatsChanged.exchange(false)) { applyCheats(); freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed); } // the Cheats page, from the pause menu
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
@@ -3179,7 +3224,80 @@ void runLoop() {
                      rbs.takeMs / rbs.frames, rbs.replayMs / rbs.frames, rbs.loadMs / rbs.frames, rbs.worstMs);
                 rbs = {};
             }
+        } else if (ahead && raPreempt && padWords) {
+            using clk = std::chrono::steady_clock;
+            if (g_vulkan) {
+                auto p0 = clk::now();
+                g_vk.paceAhead(); // timed pacing waits before the buttons are read, as below
+                g_vk.takePacedMs();
+                g_statWaitMs += std::chrono::duration<double, std::milli>(clk::now() - p0).count();
+            }
+            // A state loaded, a reset or a cheat since: the kept states are from before it.
+            const uint32_t seen = freeze::changes.load(std::memory_order_relaxed);
+            if (seen != preSeen || !g_preRan) { preSeen = seen; for (auto& s : preRing) s.ok = false; prePadKnown = false; }
+            g_preRan = true;
+            sampleButtons();
+            g_pollPending = false;
+            for (int p = 0; p < kPorts; ++p) for (int i = 0; i < 2; ++i) for (int a = 0; a < 2; ++a) g_preAnalog[p][i][a] = (int16_t)g_analog[p][i][a].load();
+            g_preSampled = true;
+            uint32_t pad[4] = {};
+            padWords(pad);
+            if (!prePadKnown) preTaps.reset(preFrame);
+            const bool other = prePadKnown && memcmp(pad, prePad, sizeof pad) != 0;
+            const bool changed = other || (raForce > 0 && preFrame % raForce == 0);
+            uint32_t ranFrom = preFrame;
+            memcpy(prePad, pad, sizeof pad); prePadKnown = true;
+            double extra = 0;
+            if (changed) {
+                // The oldest kept state (the core takes none while an RSP task runs) that leaves the last press a frame.
+                const int best = preTaps.pick(preRing, preFrame, other);
+                if (best < 0) ++prs.noState;
+                else {
+                    const uint32_t from = preRing[best].frame;
+                    auto l0 = clk::now();
+                    g_keptState = best;
+                    const bool loaded = core.unserialize(preRing[best].st.data(), preRing[best].st.size());
+                    g_keptState = -1;
+                    if (loaded) giveCheatOriginals(preRing[best].cheats, RunAheadLoad);
+                    else LOGE("run-ahead: a kept state didn't load");
+                    auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
+                    const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
+                    if (loaded && sram && preRing[best].sram.size() == sramSize) memcpy(sram, preRing[best].sram.data(), sramSize);
+                    const double loadMs = std::chrono::duration<double, std::milli>(clk::now() - l0).count();
+                    auto a0 = clk::now();
+                    if (loaded) {
+                        ranFrom = from;
+                        g_raReplay = g_raMute = g_raHide = true;
+                        for (uint32_t f = from; f != preFrame; ++f) {
+                            if (f != from) preTake(f);
+                            runOne(false);
+                            ++prs.again;
+                        }
+                        g_raReplay = g_raMute = g_raHide = false; // g_raFresh stays: the frame below shows what they drew
+                    }
+                    const double againMs = std::chrono::duration<double, std::milli>(clk::now() - a0).count();
+                    prs.loadMs += loadMs; prs.againMs += againMs; extra = loadMs + againMs;
+                    ++prs.back;
+                }
+            }
+            preTaps.ran(other, ranFrom);
+            auto k0 = clk::now();
+            preTake(preFrame);
+            extra += std::chrono::duration<double, std::milli>(clk::now() - k0).count();
+            const double ms = runOne(show);
+            g_preSampled = false;
+            g_raFresh = false;
+            ++preFrame;
+            if (ms < 0) { if (g_vulkan) g_vk.dropPaceAhead(); preRing[(preFrame - 1) % preRing.size()].ok = false; continue; }
+            prs.worstMs = std::max(prs.worstMs, ms + extra);
+            noteFrameTime(ms + extra);
+            if (++prs.frames >= 300) {
+                LOGI("run-ahead: preemptive, per frame: keep state %.2f ms (worst %.1f); %d of %d frames went back (put back %.2f ms, run again %.2f ms each), %d run again, %d states refused, %d times none kept, worst frame %.1f ms",
+                     prs.keepMs / std::max(1, prs.frames + prs.again), prs.worstKeepMs, prs.back, prs.frames, prs.loadMs / std::max(1, prs.back), prs.againMs / std::max(1, prs.back), prs.again, prs.refused, prs.noState, prs.worstMs);
+                prs = {};
+            }
         } else if (!ahead) {
+            g_preRan = false;
             double ms = runOne(show);
             if (ms < 0) continue;
             noteFrameTime(ms);
@@ -3289,7 +3407,7 @@ void runLoop() {
                 // rewind starts over.
                 core.reset();
                 Cheevos::reset();
-                freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
+                freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
                 g_rewind.clear();
                 g_gsButton = false;
                 applyCheats();
@@ -3320,7 +3438,7 @@ void runLoop() {
             }
             bool ok = !s.empty() && core.unserialize(s.data(), s.size());
             if (ok) giveCheatOriginals({}, PlayerLoad);
-            freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
+            freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
             LOGI("state %s: %s (%zu bytes)", statePath, ok ? "loaded" : "FAILED", s.size());
             if (probeAt >= 0) probeFrame = 0;
         }

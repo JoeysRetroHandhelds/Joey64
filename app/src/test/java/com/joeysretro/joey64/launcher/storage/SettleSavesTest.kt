@@ -26,6 +26,99 @@ class SettleSavesTest {
     private fun DirSpace.read(path: String) = File(root, path).takeIf { it.exists() }?.readText()
     private fun DirSpace.backups() = File(root, "backups").list().orEmpty().filter { it != ".nomedia" }.sorted()
 
+    @Test fun anEmptySaveNeverTakesARealOnesPlace() {
+        val from = space("internal")
+        val to = space("picked")
+        from.put("saves/Zelda.srm", "")
+        from.put("saves/Mario.srm", "mine")
+        to.put("saves/Zelda.srm", "progress")
+        to.put("saves/Mario.srm", "")
+        val moved = DataMover.move(from, to)
+        val r = DataMover.settleSaves(from, to, moved, fromIsWorkingCopy = true, now = now)
+        assertTrue(r.conflicts.isEmpty())
+        assertEquals("progress", to.read("saves/Zelda.srm"))
+        assertEquals("mine", to.read("saves/Mario.srm"))
+        assertFalse(to.backups().any { it.startsWith("Zelda") })
+        assertEquals("", from.read("backups/" + from.backups().single()))
+        assertNull(from.read("saves/Zelda.srm"))
+        assertNull(from.read("saves/Mario.srm"))
+    }
+
+    @Test fun anEmptySaveLeavesOneThatCantBeRead() {
+        val from = space("internal")
+        val to = space("picked")
+        from.put("saves/Zelda.srm", "")
+        to.put("saves/Zelda.srm", "progress")
+        val moved = DataMover.move(from, to)
+        val unreadable = object : FileSpace by to { override fun openRead(path: List<String>) = if (path.last() == "Zelda.srm") null else to.openRead(path) }
+        val r = DataMover.settleSaves(from, unreadable, moved, fromIsWorkingCopy = true, now = now)
+        assertEquals(listOf("saves/Zelda.srm"), r.conflicts)
+        assertEquals("progress", to.read("saves/Zelda.srm"))
+        assertEquals("", from.read("saves/Zelda.srm"))
+        // The same with one that opens and then fails.
+        val failing = object : FileSpace by to {
+            override fun openRead(path: List<String>) = if (path.last() == "Zelda.srm") object : java.io.InputStream() {
+                override fun read(): Int = throw java.io.IOException("denied")
+            } else to.openRead(path)
+        }
+        val r2 = DataMover.settleSaves(from, failing, moved, fromIsWorkingCopy = true, now = now)
+        assertEquals(listOf("saves/Zelda.srm"), r2.conflicts)
+        assertEquals("progress", to.read("saves/Zelda.srm"))
+        assertEquals("", from.read("saves/Zelda.srm"))
+    }
+
+    /** A provider that gives a real save's bytes at the move's comparison and nothing at the opens [emptyAt] picks (the first is 0); [listed] is the size it lists. */
+    private fun shortReads(space: DirSpace, listed: Long?, emptyAt: (Int) -> Boolean) = object : FileSpace by space {
+        var opens = 0
+        override fun openRead(path: List<String>): java.io.InputStream? =
+            if (path.last() == "Zelda.srm" && emptyAt(opens++)) "".byteInputStream() else space.openRead(path)
+        override fun entry(path: List<String>) = space.entry(path)?.let { if (listed != null && it.name == "Zelda.srm") it.copy(size = listed) else it }
+    }
+
+    @Test fun aSaveThatReadsAsNothingButListsASizeIsNeverRemoved() {
+        for (working in listOf(true, false)) {
+            val from = space("old$working")
+            val to = space("new$working")
+            from.put("saves/Zelda.srm", "newer progress")
+            to.put("saves/Zelda.srm", "older")
+            val provider = shortReads(from, null) { it >= 1 }
+            val moved = DataMover.move(provider, to)
+            assertEquals(listOf("saves/Zelda.srm"), moved.conflicts)
+            val r = DataMover.settleSaves(provider, to, moved, fromIsWorkingCopy = working, now = now)
+            assertEquals(listOf("saves/Zelda.srm"), r.conflicts)
+            assertEquals("newer progress", from.read("saves/Zelda.srm"))
+            assertEquals("older", to.read("saves/Zelda.srm"))
+        }
+    }
+
+    @Test fun aSaveOfUnknownSizeInAPickedFolderIsNeverRemoved() {
+        // No size listed, and one empty read or only empty ones after the move's comparison.
+        val patterns = listOf<(Int) -> Boolean>({ it == 1 }, { it >= 1 })
+        for ((n, emptyAt) in patterns.withIndex()) {
+            val from = space("old$n")
+            val to = space("new$n")
+            from.put("saves/Zelda.srm", "newer progress")
+            to.put("saves/Zelda.srm", "older")
+            val provider = shortReads(from, 0L, emptyAt)
+            val moved = DataMover.move(provider, to)
+            val r = DataMover.settleSaves(provider, to, moved, fromIsWorkingCopy = false, now = now)
+            assertEquals(listOf("saves/Zelda.srm"), r.conflicts)
+            assertEquals("newer progress", from.read("saves/Zelda.srm"))
+            assertEquals("older", to.read("saves/Zelda.srm"))
+        }
+    }
+
+    @Test fun anEmptySaveInAPickedFolderStaysThere() {
+        val from = space("picked")
+        val to = space("internal")
+        from.put("saves/Zelda.srm", "")
+        to.put("saves/Zelda.srm", "progress")
+        val r = DataMover.settleSaves(from, to, DataMover.move(from, to), fromIsWorkingCopy = false, now = now)
+        assertEquals(listOf("saves/Zelda.srm"), r.conflicts)
+        assertEquals("", from.read("saves/Zelda.srm"))
+        assertEquals("progress", to.read("saves/Zelda.srm"))
+    }
+
     @Test fun aTransferPakCopyIsSettledApartFromTheN64Game() {
         val from = space("internal")
         val to = space("picked")
