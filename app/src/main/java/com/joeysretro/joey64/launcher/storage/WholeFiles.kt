@@ -87,6 +87,18 @@ internal object WholeFiles {
         return space.entry(path) == null && !space.exists(path)
     }
 
+    /**
+     * Renames [path], which holds [print], to [name] beside it, where no file is, and reads it there once more. False when it
+     * holds anything else, before or after: it is under its own name then, or under [name] when that one was taken meanwhile.
+     */
+    private fun moved(space: FileSpace, path: List<String>, name: String, print: String): Boolean {
+        val there = path.dropLast(1) + name
+        if (!absent(space, there) || printOf(space, path) != print || !space.rename(path, name)) return false
+        if (printOf(space, there) == print) return true
+        if (absent(space, path)) space.rename(there, path.last())
+        return false
+    }
+
     /** [path] with [suffix], numbered when a file has that name: one that is there may not be ours. */
     private fun free(space: FileSpace, path: List<String>, suffix: String): List<String> {
         for (n in 1..99) (path.dropLast(1) + (path.last() + suffix + if (n == 1) "" else "-$n")).let { if (absent(space, it)) return it }
@@ -150,7 +162,7 @@ internal object WholeFiles {
             return false
         }
         var gone = true
-        for ((old, _) in aside) if (!space.delete(old)) { gone = false; JLog.w(TAG, "${old.last()} stays") }
+        for ((old, was) in aside) if (!holds(space, old, was.bytes) || !space.delete(old)) { gone = false; JLog.w(TAG, "${old.last()} stays") }
         // Last: with it, what is left of the old files is known for what it is.
         list?.let { if (gone) space.delete(it) }
         return true
@@ -159,27 +171,40 @@ internal object WholeFiles {
     /**
      * Takes back a [put] that failed. A new file that can't be told stays: when all of them are in place nothing is touched, so
      * that one save's files are never mixed; else the others go back and that one's old file stays aside. True when every file
-     * is as it was.
+     * is as it was. Whatever another program wrote since is never removed: a new file is renamed back to its temporary name and
+     * read there before it goes.
      */
     private fun back(space: FileSpace, parts: List<List<String>>, aside: List<Pair<List<String>, Whole>>, placed: List<Put>): Boolean {
         val now = placed.map { it to SaveCheck.readBack(space, it.path, SaveCheck.Sum.of(it.bytes)) }
         val unsure = now.filter { (f, answer) -> answer == SaveCheck.Answer.Unknown && !f.temp && !(absent(space, f.path) && space.knownAbsent(f.path)) }.map { it.first }
         for (f in unsure) JLog.w(TAG, "${f.path.last()} can't be read back: it stays, and the file it replaces beside it")
         if (unsure.isNotEmpty() && placed.size == parts.size) return false
-        for ((f, answer) in now) when (answer) {
-            SaveCheck.Answer.Whole -> space.delete(f.path)
-            SaveCheck.Answer.Damaged -> if (othersFile(space, f)) JLog.w(TAG, "${f.path.last()} was written by something else and stays") else space.delete(f.path)
-            SaveCheck.Answer.Unknown -> if (f.temp) space.delete(f.path)
+        // The temporary names that may go: of a file never put in place, or of one that came back as it was judged.
+        val ours = HashMap<List<String>, String?>()
+        for (p in parts.drop(placed.size)) ours[p] = null
+        for ((i, row) in now.withIndex()) {
+            val (f, answer) = row
+            val part = parts[i]
+            val print = when (answer) {
+                SaveCheck.Answer.Whole -> print(f.bytes)
+                SaveCheck.Answer.Damaged -> ownDamaged(space, f)
+                SaveCheck.Answer.Unknown -> { if (f.temp) space.delete(f.path); continue }
+            }
+            if (print != null && moved(space, f.path, part.last(), print)) ours[part] = print
+            else if (!absent(space, f.path)) JLog.w(TAG, "${f.path.last()} was written by something else and stays")
         }
         for ((old, was) in aside) if (absent(space, was.path)) space.rename(old, was.path.last())
-        for (p in parts) if (!absent(space, p)) space.delete(p)
-        return unsure.isEmpty() && aside.all { (old, _) -> absent(space, old) }
+        for ((p, print) in ours) if (!absent(space, p) && (print == null || printOf(space, p) == print)) space.delete(p)
+        return unsure.isEmpty() && aside.all { (old, _) -> absent(space, old) } && parts.all { absent(space, it) }
     }
 
-    /** Whether the file at [f]'s place, which isn't [f]'s, can be one another program saved since: as long as ours, or a save of another length. */
-    private fun othersFile(space: FileSpace, f: Put): Boolean {
-        val now = try { bytes(space, f.path, MAX) } catch (_: IOException) { return true }
-        return now.size >= f.bytes.size || SaveCheck.possible(f.path, now.size.toLong())
+    /**
+     * The print of the damaged file at [f]'s place, or null when it can be one another program saved since: as long as ours,
+     * or a save of another length.
+     */
+    private fun ownDamaged(space: FileSpace, f: Put): String? {
+        val now = try { bytes(space, f.path, MAX) } catch (_: IOException) { return null }
+        return if (now.size >= f.bytes.size || SaveCheck.possible(f.path, now.size.toLong())) null else print(now)
     }
 
     /**
@@ -208,7 +233,8 @@ internal object WholeFiles {
 
     /**
      * Finishes or takes back every group a cut-off [put] left in [dir]. What is left of one that can't be is not to be touched:
-     * the names of its files, or, when its list can't be read, of every file with a copy beside it.
+     * the names of its files, or, when its list can't be read, of every file with a copy beside it, and the list's own. Empty:
+     * no group is open.
      */
     fun settleGroups(space: FileSpace, dir: List<String>): Set<String> {
         val held = HashSet<String>()
@@ -224,6 +250,7 @@ internal object WholeFiles {
             val done = files != null && try { settleGroup(space, dir, at, files) } catch (x: Exception) { JLog.w(TAG, "${e.name}: $x"); false }
             if (done) continue
             JLog.w(TAG, "${e.name}: a cut-off copy that can't be finished or taken back stays")
+            held += e.name
             if (files != null) files.forEach { m -> held += listOfNotNull(m.path.last(), m.part.last(), m.old?.last()) }
             else {
                 val first = GROUP.matchEntire(e.name)!!.groupValues[1].substringBeforeLast('.')
@@ -244,14 +271,22 @@ internal object WholeFiles {
         }
     }
 
-    /** Finishes or takes back the [files] of the list [at]. False, with nothing changed or the list still there, when neither can be done. */
+    /**
+     * Finishes or takes back the [files] of the list [at]. Every file is looked at again right before it is touched, and none
+     * is removed under its own name: a new one is renamed back to its temporary name and read there first. False when neither
+     * can be done; the list stays then, and so does every file that isn't as the list has it.
+     */
     private fun settleGroup(space: FileSpace, dir: List<String>, at: List<String>, files: List<Member> = members(space, dir, at)): Boolean {
         space.invalidateListing(dir)
         fun has(path: List<String>, print: String?) = print != null && printOf(space, path) == print
+        fun gone(path: List<String>, print: String) = absent(space, path) || has(path, print)
+        fun drop(path: List<String>, print: String) = absent(space, path) || has(path, print) && space.delete(path)
+        // No temporary name holds anything but its own file.
+        if (!files.all { gone(it.part, it.new) && (it.old == null || gone(it.old, it.was!!)) }) return false
         val placed = files.map { has(it.path, it.new) }
         if (placed.all { it }) {
-            for (f in files) if (f.old != null && has(f.old, f.was) && !space.delete(f.old)) return false
-            return space.delete(at)
+            for (f in files) if (!has(f.path, f.new) || f.old != null && !drop(f.old, f.was!!)) return false
+            return files.all { drop(it.part, it.new) } && space.delete(at)
         }
         // Every old file is there, aside or under its name, and no name holds anything else.
         for ((i, f) in files.withIndex()) {
@@ -259,13 +294,13 @@ internal object WholeFiles {
             val ok = if (f.old == null) placed[i] || free else has(f.path, f.was) || (placed[i] || free) && has(f.old, f.was)
             if (!ok) return false
         }
-        for ((i, f) in files.withIndex()) {
+        for (f in files) {
             if (has(f.path, f.was)) continue
-            if (placed[i] && !space.delete(f.path)) return false
-            if (f.old != null && !(space.rename(f.old, f.path.last()) && has(f.path, f.was))) return false
+            if (!absent(space, f.path) && !(has(f.path, f.new) && drop(f.part, f.new) && moved(space, f.path, f.part.last(), f.new))) return false
+            if (f.old != null && !moved(space, f.old, f.path.last(), f.was!!)) return false
         }
-        for (f in files) if (has(f.part, f.new)) space.delete(f.part)
-        return space.delete(at)
+        if (!files.all { if (it.old == null) absent(space, it.path) else has(it.path, it.was) }) return false
+        return files.all { drop(it.part, it.new) } && space.delete(at)
     }
 
     /** The list of files that are one save, while they are put in place. */

@@ -1003,6 +1003,161 @@ class SaveFormatSpaceTest {
         assertArrayEquals(srm(1), bytes(to, "saves/$paper.srm"))
     }
 
+    private val bothParts = arrayOf(Part.Eeprom, Part.Flash)
+    private fun part(name: String, seed: Int) = SaveParts.region(srm(seed, *bothParts), if (name == paperFla) Part.Flash else Part.Eeprom)
+    private fun dump(d: DirSpace, sub: String = "saves") = d.names(sub).filter { File(d.root, "$sub/$it").isFile }.associateWith { bytes(d, "$sub/$it")!!.toList() }
+    private fun restored(files: Map<String, List<Byte>>) = dir().also { d -> files.forEach { (n, b) -> d.put("saves/$n", b.toByteArray()) } }
+
+    /** Every folder a two-file replace (seed 2 by seed 4) can be cut off in with its list there. */
+    private fun openGroups(): List<Map<String, List<Byte>>> {
+        val snaps = ArrayList<Map<String, List<Byte>>>()
+        val d = dir()
+        for (n in listOf(paperEep, paperFla)) d.put("saves/$n", part(n, 2))
+        fun snap() { dump(d).let { m -> if (m.keys.any(WholeFiles::isGroup)) snaps += m } }
+        val card = object : FileSpace by d {
+            override fun rename(path: List<String>, newName: String) = d.rename(path, newName).also { snap() }
+            override fun delete(path: List<String>) = d.delete(path).also { snap() }
+            override fun openWrite(path: List<String>): OutputStream = object : java.io.FilterOutputStream(d.openWrite(path)) {
+                override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+                override fun close() { super.close(); snap() }
+            }
+        }
+        assertTrue(WholeFiles.put(card, puts(d), together = true))
+        assertEquals(7, snaps.size)
+        return snaps
+    }
+
+    private fun puts(d: DirSpace) = listOf(paperEep, paperFla).map { n ->
+        val at = listOf("saves", n)
+        WholeFiles.Put(at, part(n, 4), WholeFiles.read(d, at, d.entry(at)!!))
+    }
+
+    /** A folder where another program writes [late] to [name], as long and as old as the file there, right before step [at]. */
+    private inner class Meddled(val d: DirSpace, val at: Int, val name: String, val late: ByteArray, val counts: (String, List<String>) -> Boolean = { _, _ -> true }) : FileSpace by d {
+        var n = 0
+        var done = false
+        private fun step(what: String, path: List<String>) {
+            if (!counts(what, path) || ++n != at) return
+            val f = File(d.root, "saves/$name")
+            val time = f.lastModified()
+            f.writeBytes(late)
+            if (time > 0) f.setLastModified(time)
+            done = true
+        }
+        override fun list(dir: List<String>) = step("list", dir).let { d.list(dir) }
+        override fun entry(path: List<String>) = step("entry", path).let { d.entry(path) }
+        override fun exists(path: List<String>) = step("exists", path).let { d.exists(path) }
+        override fun openRead(path: List<String>) = step("read", path).let { d.openRead(path) }
+        override fun rename(path: List<String>, newName: String) = step("rename", path).let { d.rename(path, newName) }
+        override fun delete(path: List<String>) = step("delete", path).let { d.delete(path) }
+    }
+
+    @Test fun whatAnotherProgramWritesWhileACutOffCopyIsSettledStays() {
+        var runs = 0
+        for ((i, group) in openGroups().withIndex()) for (name in group.keys + listOf(paperEep, paperFla)) {
+            if (WholeFiles.isGroup(name)) continue
+            val real = name == paperEep || name == paperFla
+            val late = part(if (name.startsWith(paperEep)) paperEep else paperFla, 7)
+            for (at in 1..400) {
+                val d = restored(group)
+                // Between its last look and the delete itself nothing can be told: only temporary names are ever deleted.
+                val card = Meddled(d, at, name, late) { what, path -> real || what != "delete" || path.last() != name }
+                val held = WholeFiles.settleGroups(card, listOf("saves"))
+                if (!card.done) break
+                runs++
+                val left = dump(d)
+                assertTrue("$i $name $at: ${left.keys}", left.values.any { it == late.toList() } || !real && name !in left && held.isEmpty())
+                if (real) assertTrue("$i $name $at", left[name] == late.toList() || left.values.count { it == late.toList() } == 1)
+                assertEquals("$i $name $at", left.keys.any(WholeFiles::isGroup), held.isNotEmpty())
+            }
+        }
+        assertTrue("$runs", runs > 500)
+    }
+
+    @Test fun whatAnotherProgramWritesDuringAReplaceStays() {
+        for (fails in listOf(false, true)) for (name in listOf(paperEep, paperFla)) {
+            val late = part(name, 7)
+            var runs = 0
+            for (at in 1..400) {
+                val d = dir()
+                for (n in listOf(paperEep, paperFla)) d.put("saves/$n", part(n, 2))
+                val files = puts(d)
+                val card = Meddled(d, at, name, late)
+                val space = object : FileSpace by card {
+                    override fun rename(path: List<String>, newName: String) =
+                        if (fails && newName == paperFla && FileCopy.PART_SUFFIX in path.last()) false else card.rename(path, newName)
+                }
+                val ok = WholeFiles.put(space, files, together = true)
+                if (!card.done) { assertEquals(!fails, ok); break }
+                runs++
+                assertTrue("$fails $name $at: ${d.names("saves")}", dump(d).values.any { it == late.toList() })
+            }
+            assertTrue(runs > 20)
+        }
+    }
+
+    @Test fun aChangedOldFileBesideAWholeCopyStaysWithItsList() {
+        // Both new files are in place, both old ones still aside; one of those was written since.
+        val group = openGroups().single { m -> m.keys.count { it.endsWith(FileCopy.OLD_SUFFIX) } == 2 && m.keys.none { FileCopy.PART_SUFFIX in it } }
+        val d = restored(group)
+        d.put("saves/$paperEep.joey64-old", part(paperEep, 7))
+        val before = dump(d)
+        assertTrue(WholeFiles.settleGroups(d, listOf("saves")).isNotEmpty())
+        FileCopy.settleSwaps(d, listOf("saves"))
+        rmg(d).settleAll()
+        assertEquals(before, dump(d))
+    }
+
+    @Test fun noSaveMovesWhileACutOffCopyCantBeSettled() {
+        for ((i, group) in openGroups().withIndex()) for (atTarget in listOf(false, true)) for (view in listOf(false, true)) {
+            val stuck = restored(group)
+            val file = group.keys.first { !WholeFiles.isGroup(it) }
+            stuck.put("saves/$file", part(paperEep, 7).copyOf(300))
+            val other = dir()
+            // The same game's save under the other name, and one that has nothing to do with it.
+            other.put("saves/$paper.srm", srm(5)); other.put("saves/$hack.srm", srm(6)); other.put("saves/transferpak/x.srm", srm(7))
+            other.put("states/$hack.state", byteArrayOf(1))
+            val from = if (atTarget) other else stuck.also { it.put("saves/$hack.srm", srm(6)); it.put("states/$hack.state", byteArrayOf(1)) }
+            val to = if (atTarget) stuck else dir()
+            val a = dump(from); val b = dump(to)
+            val res = DataMover.move(if (view) rmg(from) else from, if (view) rmg(to) else to, listOf(DataKind.Saves, DataKind.States))
+            val what = "$i $atTarget $view"
+            assertEquals(what, a, dump(from))
+            assertEquals(what, b, dump(to))
+            assertTrue(what, res.conflicts.isEmpty() && res.failed.isNotEmpty() && res.failed.all { it.startsWith("saves/") && !WholeFiles.isGroup(it) })
+            if (atTarget) { assertTrue(what, "saves/transferpak/x.srm" in res.failed); assertNotNull(what, bytes(from, "saves/transferpak/x.srm")) }
+            // Everything else goes.
+            assertEquals(what, 1, res.moved)
+            assertEquals(what, listOf("$hack.state"), to.names("states"))
+        }
+    }
+
+    @Test fun aSaveWrittenWhileTheFolderMovesIsInOneOfTheTwo() {
+        val group = openGroups()
+        for (view in listOf(false, true)) for (atTarget in listOf(false, true)) for (mode in listOf("before", "read", "normal", "between", "old")) {
+            val d = restored(if (mode == "old") group[4] else group[3])
+            val other = dir()
+            if (atTarget) other.put("saves/$paperFla", part(paperFla, 5))
+            val late = part(paperEep, 7)
+            val at = File(d.root, "saves/$paperEep" + if (mode == "old") FileCopy.OLD_SUFFIX else "")
+            var changed = false
+            fun alter() { val time = at.lastModified(); at.writeBytes(late); at.setLastModified(time); changed = true }
+            if (mode == "before" || mode == "old") alter()
+            val card = object : FileSpace by d {
+                override fun openRead(path: List<String>) = d.openRead(path).also { if (!changed && mode == "read" && path.last() == paperFla + FileCopy.OLD_SUFFIX) alter() }
+            }
+            val here = if (view) rmg(card) else card
+            val there = if (view) rmg(other) else other
+            val done = DataMover.prepare(if (atTarget) there else here, if (atTarget) here else there, listOf(DataKind.Saves))
+            if (mode == "between" && at.exists()) alter()
+            val res = done()
+            if (!changed) continue
+            val left = dump(d).values + dump(other).values
+            assertTrue("$view $atTarget $mode", left.any { it == late.toList() || it.size == FzSaves.SRM_SIZE && SaveParts.region(it.toByteArray(), Part.Eeprom).contentEquals(late) })
+            assertTrue("$view $atTarget $mode", res.failed.isNotEmpty() || res.conflicts.isNotEmpty() || mode == "between")
+        }
+    }
+
     @Test fun aWholeNewSaveIsJudgedAsTheSaveItIs() {
         assertFalse(SaveCheck.possible(listOf("saves", "$paper.srm.joey64-new"), 100))
         assertTrue(SaveCheck.possible(listOf("saves", "$paper.srm.joey64-new"), FzSaves.SRM_SIZE.toLong()))
