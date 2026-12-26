@@ -170,8 +170,8 @@ public:
     // All the time in present()'s submit + vkQueuePresentKHR, in ns. The core presents from inside retro_run
     // (video_refresh), so the stats line moves this out of "emulation" into "present" (the RG 55G1 waits 10-13 ms here).
     uint64_t presentNs() const { return presentNs_.load(std::memory_order_relaxed); }
-    // Emulation thread, between frames: pictures go to the present thread from the next one on, or no longer (what is still
-    // there is waited for at the next acquire).
+    // Emulation thread, before a frame's present: pictures go to the present thread from the next one on, or no longer (what is
+    // still there is waited for at the next acquire).
     void setPresentLater(bool on) { laterOn_ = on; laterAhead_.reset(); }
     uint64_t laterWorkNs() const { return laterWorkNs_.load(std::memory_order_relaxed); } // the thread's waits for the GPU and its calls
     // At most this many frames in flight in this game (0 = no cap) where N64_FRAMES_IN_FLIGHT is unset. Set before the

@@ -704,6 +704,12 @@ object GpuRules {
         // +7.5% over 8 games, 4x +4.7 and +6.8% (2 games); Flip 2x +1.4 to +2.9% (3 games). 1x is level on both, so it keeps them,
         // and so does the G615 on its own driver (2x +2.1%, 4x -1.7%).
         if (mali && f.model in setOf(52, 57) && upscale > 1) add(Setting("PARALLEL_RDP_SUBGROUP", "0", false, "Mali-G${f.model} above 1x: no subgroup shaders"))
+        // Pictures presented by a thread of their own while a game runs behind on the Mali-G57 (host N64_PRESENT_LATER=2,
+        // present_later_rule.h, 2026-12-26): its driver keeps the caller in vkQueuePresentKHR until the GPU is done, so the CPU's and the
+        // GPU's half of a frame only follow each other. RG 476H, limit on: The New Tetris 2x on the small cores (a slower phone's CPU)
+        // 51.8 -> 60.3 fps, sound gaps 2257 -> 1, the lag level; Episode I Racer 2x 49.5 -> 52.9. It turns itself off where it gains
+        // nothing and a game at full speed never starts it. Not the G52: its GPU alone was too slow in every scene tried.
+        if (mali && f.model == 57) add(Setting("N64_PRESENT_LATER", "2", false, "Mali-G57: a present thread while the game runs behind"))
         // Tiles hidden behind a nearer triangle of the same pass are not shaded (core N64_RDP_TILE_HIDE=1, 2026-12-22), on every
         // GPU at every Resolution: GoldenEye +10 to +29% on nearly every device, Perfect Dark and Ocarina of Time next, the
         // rest level. A game that gains nothing rests from it. Measured on the Adreno 6xx to 830 and the G52, G57 and G615.

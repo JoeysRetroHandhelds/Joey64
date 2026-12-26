@@ -2525,21 +2525,21 @@ void runLoop() {
     const bool netplay = (getenv("N64_NETPLAY") && *getenv("N64_NETPLAY")) || (getenv("N64_NETPLAY_SERVE") && *getenv("N64_NETPLAY_SERVE"));
     const int runAheadAsked = getenv("N64_RUNAHEAD") ? std::clamp(atoi(getenv("N64_RUNAHEAD")), 0, 4) : 0;
     const int runAhead = netplay ? 0 : runAheadAsked;
-    // N64_PRESENT_LATER: pictures presented by a thread of their own once drawn (VkContext::laterLoop). 1 always (dev), 2 while
-    // the game runs behind (present_later_rule.h). Not with pictures drawn in between (N64_INTERP, N64_LS_ACTIVE): two go out
-    // in one frame then, each with its own time.
+    // N64_PRESENT_LATER: pictures presented by a thread of their own once drawn (VkContext::laterLoop). 2 while the game runs
+    // behind (present_later_rule.h; GpuRules has the GPUs), 1 always (dev). Not while pictures are drawn in between: two can go
+    // out in one frame then, each with its own time. Interpolation turns itself off and on again in a play, so 2 asks each frame.
     const auto envOne = [](const char* key) { const char* v = getenv(key); return v && !strcmp(v, "1"); };
     const bool laterPairs = envOne("N64_INTERP") || envOne("N64_LS_ACTIVE");
     const int laterAsked = g_vulkan && getenv("N64_PRESENT_LATER") ? atoi(getenv("N64_PRESENT_LATER")) : 0;
-    const int laterMode = laterPairs ? 0 : laterAsked;
+    const int laterMode = laterPairs && laterAsked == 1 ? 0 : laterAsked;
     // Never in a room or with run-ahead: a picture more of delay is what those are there to avoid.
     const bool laterNever = netplay || runAhead > 0;
-    uint32_t laterChanges = freeze::changes.load(std::memory_order_relaxed), laterBuilds = g_vk.swapBuilds();
+    uint32_t laterChanges = freeze::changes.load(std::memory_order_relaxed), laterBuilds = g_vk.swapBuilds(), laterSwitches = g_rdpSwitches ? g_rdpSwitches() : 0;
     presentlater::Rule laterRule;
     uint64_t laterHeld = g_vk.presentNs(), laterWork = g_vk.laterWorkNs();
     g_vk.setPresentLater(laterMode == 1);
-    if (laterAsked) LOGI("present thread: %s (N64_PRESENT_LATER=%d)", laterPairs ? "never: pictures drawn in between" : laterMode == 1 ? "always"
-                         : laterNever ? "never: a room or run-ahead" : "while the game runs behind", laterAsked);
+    if (laterAsked) LOGI("present thread: %s (N64_PRESENT_LATER=%d)", laterNever ? "never: a room or run-ahead" : laterPairs && !laterMode ? "never: pictures drawn in between" : laterMode == 1 ? "always"
+                         : laterPairs ? "while the game runs behind and no pictures are drawn in between" : "while the game runs behind", laterAsked);
     // Before the frame it isn't for, and the seconds start over.
     const auto laterStop = [&](const char* why) {
         if (laterMode != 2 || !laterRule.stop()) return;
@@ -2755,10 +2755,11 @@ void runLoop() {
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
-        // A state loaded or the game reset (also from the pause menu), the codes changed, another swapchain.
-        if (const uint32_t c = freeze::changes.load(std::memory_order_relaxed), b = g_vk.swapBuilds(); c != laterChanges || b != laterBuilds) {
-            laterStop(c != laterChanges ? "a state, a reset or codes" : "a new swapchain");
-            laterChanges = c; laterBuilds = b;
+        // A state loaded or the game reset (also from the pause menu), the codes changed, another swapchain, another resolution.
+        if (const uint32_t c = freeze::changes.load(std::memory_order_relaxed), b = g_vk.swapBuilds(), w = g_rdpSwitches ? g_rdpSwitches() : 0;
+            c != laterChanges || b != laterBuilds || w != laterSwitches) {
+            laterStop(c != laterChanges ? "a state, a reset or codes" : b != laterBuilds ? "a new swapchain" : "another resolution");
+            laterChanges = c; laterBuilds = b; laterSwitches = w;
         }
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
         if (!hasWindow) { laterStop("no window"); restClocks(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
@@ -3084,6 +3085,7 @@ void runLoop() {
                         g_vk.offerNextPicture(next, state);
                     } : nullptr);
 #endif
+                if (g_vk.framegenOn()) laterStop("pictures are drawn in between"); // decided just now, before this frame's present
                 double delayedMs = 0;
                 if (delayOn && showIt) {
                     const double d = frameDelayMs();
@@ -3659,7 +3661,7 @@ void runLoop() {
         if (laterMode == 2) {
             const uint64_t held = g_vk.presentNs(), work = g_vk.laterWorkNs();
             presentlater::Step st;
-            if (laterPlay && g_vk.hasWindow())
+            if (laterPlay && g_vk.hasWindow() && !g_vk.framegenOn())
                 st = laterRule.frame({std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
                                       g_av.timing.fps, emuNs, (int64_t)(held - laterHeld), (int64_t)(work - laterWork)});
             laterHeld = held; laterWork = work;

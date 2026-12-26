@@ -352,6 +352,20 @@ class GpuRulesTest {
         assertEquals(null, GpuRules.settings(GpuRules.family(adreno, "Adreno (TM) 650", null), upscale = 2).firstOrNull { it.key == k })
     }
 
+    @Test fun presentThreadOnG57Only() {
+        val k = "N64_PRESENT_LATER"
+        fun list(vendor: Int, n: String, x: Int = 1) = GpuRules.settings(GpuRules.family(vendor, n, null), upscale = x)
+        fun v(vendor: Int, n: String, x: Int = 1) = list(vendor, n, x).singleOrNull { it.key == k }?.value
+        for (n in listOf("Mali-G57", "Mali-G57 MC2", "Mali-G57 MC3")) for (x in 1..4) assertEquals("$n ${x}x", "2", v(arm, n, x))
+        for (n in listOf("Mali-G31 MP2", "Mali-G51", "Mali-G52", "Mali-G52 MC2", "Mali-G68 MC4", "Mali-G76", "Mali-G77 MC9", "Mali-G610 MC4", "Mali-G615 MC2", "Mali-G615 MC6"))
+            for (x in 1..4) assertNull("$n ${x}x", v(arm, n, x))
+        for (m in listOf(610, 613, 650, 710, 722, 740, 830)) for (n in listOf("Adreno (TM) $m", "Turnip Adreno (TM) $m")) assertNull(n, v(adreno, n, 2))
+        // joey64-data's switches.json can turn it off without a release
+        val g57 = GpuRules.family(arm, "Mali-G57 MC2", null)
+        val off = GpuSwitches.apply(list(arm, "Mali-G57 MC2", 2), GpuSwitches.parse("""{"version":1,"gpus":{"mali-g57":{"$k":"0"}}}"""), g57)
+        assertEquals("0", off.single { it.key == k }.value)
+    }
+
     @Test fun speedSkipsMalisx2OnWeakMali() {
         val chain = listOf(GpuRules.Driver.SYSTEM, GpuRules.Driver.MALISX2, GpuRules.Driver.PANVK)
         assertEquals(setOf(1), GpuRules.speedSkip(GpuRules.family(arm, "Mali-G57 MC2", null), chain))
