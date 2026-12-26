@@ -32,18 +32,17 @@ internal object Interpolation {
 
     /**
      * [target]: the rate it runs at, 60 where 120 can't be used. [fps]: this game's 60 fps setting is on, which only
-     * 120 can go with. [notHere]: what this game is listed for ([InterpList]). [pack]: the game plays with a texture pack,
-     * which our engine can't draw; Lossless Scaling works from the finished pictures and stays.
+     * 120 can go with. [notHere]: what this game is listed for ([InterpList]).
      */
     data class State(val off: Off?, val engine: FrameGeneration.Engine, val target: Int, val no120: No120?,
                      val lsRuns: Boolean, val lsFile: Boolean, val fps: Boolean, val notHere: Set<String> = emptySet(),
                      /** Only 60 keeps an engine from running beside the 60 fps setting: the rows stay open for 120. */
-                     val fps120: Boolean = false, val pack: Boolean = false)
+                     val fps120: Boolean = false)
 
     /** [lsRuns]: the GPU driver can run Lossless Scaling's shaders; [lsFile]: the player's file is added; [bfi]: black frames work on this screen. */
     fun of(v: VideoSettings, parallel: Boolean, room: Boolean, runAhead: Boolean, frameSkip: Boolean, fps: Boolean,
            pal: Boolean, lsRuns: Boolean, lsFile: Boolean, notHere: Set<String> = emptySet(), screen120: Boolean = VideoKey.screen120,
-           screenAt120: Boolean = VideoKey.screenAt120, bfi: Boolean = VideoKey.bfiScreen, pack: Boolean = false): State {
+           screenAt120: Boolean = VideoKey.screenAt120, bfi: Boolean = VideoKey.bfiScreen): State {
         val never120 = when { !screen120 -> No120.Screen; !screenAt120 -> No120.SetLower; pal -> No120.Pal; else -> null }
         val no120 = never120 ?: No120.Game.takeIf { v[VideoKey.Interp] == OWN && OWN_120 in notHere }
         val target = if (v[VideoKey.InterpTo] == "120" && no120 == null) 120 else 60
@@ -60,10 +59,10 @@ internal object Interpolation {
         val engine = when {
             off != null || v[VideoKey.Interp] in notHere -> FrameGeneration.Engine.OFF
             ls -> if (lsRuns && lsFile) FrameGeneration.Engine.LS else FrameGeneration.Engine.OFF
-            v[VideoKey.Interp] == OWN && !pack -> FrameGeneration.Engine.P2
+            v[VideoKey.Interp] == OWN -> FrameGeneration.Engine.P2
             else -> FrameGeneration.Engine.OFF
         }
-        return State(off, engine, target, no120, lsRuns, lsFile, fps, notHere, off == Off.Fps && never120 == null, pack)
+        return State(off, engine, target, no120, lsRuns, lsFile, fps, notHere, off == Off.Fps && never120 == null)
     }
 
     /**

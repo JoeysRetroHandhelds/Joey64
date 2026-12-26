@@ -18,9 +18,9 @@ class InterpolationTest {
 
     private fun of(pick: String = "off", to: String = "60", more: Map<VideoKey, String> = emptyMap(), parallel: Boolean = true, room: Boolean = false,
                    runAhead: Boolean = false, frameSkip: Boolean = false, fps: Boolean = false, pal: Boolean = false, lsRuns: Boolean = true,
-                   lsFile: Boolean = true, screen120: Boolean = true, at120: Boolean = true, bfi: Boolean = true, notHere: Set<String> = emptySet(), pack: Boolean = false) =
+                   lsFile: Boolean = true, screen120: Boolean = true, at120: Boolean = true, bfi: Boolean = true, notHere: Set<String> = emptySet()) =
         Interpolation.of(VideoSettings.resolve(mapOf(VideoKey.Interp to pick, VideoKey.InterpTo to to) + more, null),
-            parallel, room, runAhead, frameSkip, fps, pal, lsRuns, lsFile, notHere, screen120, at120, bfi, pack)
+            parallel, room, runAhead, frameSkip, fps, pal, lsRuns, lsFile, notHere, screen120, at120, bfi)
 
     @Test fun offUntilPicked() {
         val v = VideoSettings.resolve(emptyMap(), null)
@@ -195,17 +195,6 @@ class InterpolationTest {
         assertEquals(Engine.OFF, of("own", notHere = setOf("own")).engine); assertNull(of("own", notHere = setOf("own")).off)
         assertEquals(Engine.LS, of("ls", notHere = setOf("own")).engine)
         assertEquals(Engine.OFF, of("ls", notHere = setOf("ls")).engine)
-    }
-
-    @Test fun aTexturePackKeepsOurEngineOutAndLosslessIn() {
-        for (to in listOf("60", "120")) {
-            val s = of("own", to, pack = true)
-            assertEquals(Engine.OFF, s.engine); assertNull(s.off); assertTrue(s.pack); assertTrue(Interpolation.env(s.engine, s.target).isEmpty())
-            assertEquals(Engine.LS, of("ls", to, pack = true).engine)
-            assertEquals(Engine.P2, of("own", to).engine) // the pick is still there once the pack is off
-        }
-        val r = InterpRun.packOn("own", 60)
-        assertEquals("texturePack", r["interp.off"]); assertEquals("own", r["interp.engine"]); assertFalse("texturePack" in InterpRun.Off.entries.map { it.report })
     }
 
     @Test fun theListIsByMd5AndEngine() {
