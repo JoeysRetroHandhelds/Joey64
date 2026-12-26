@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
 import com.joeysretro.joey64.controls.AxisPicker
 import com.joeysretro.joey64.controls.PadInput
 
@@ -94,8 +93,9 @@ object PadCapture {
 fun StickWatch(onAxes: (FloatArray) -> Unit) {
     val view = LocalView.current
     val current = rememberUpdatedState(onAxes)
+    val layers = com.joeysretro.joey64.launcher.components.LocalPopupLayers.current
     DisposableEffect(view) {
-        val window = (view.parent as? DialogWindowProvider)?.window
+        val window = com.joeysretro.joey64.launcher.components.popupKeys(view, layers)
         val original = window?.callback
         if (window != null && original != null) {
             window.callback = object : Window.Callback by original {
@@ -126,8 +126,9 @@ fun StickWatch(onAxes: (FloatArray) -> Unit) {
 fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput, KeyEvent?) -> Unit) {
     val view = LocalView.current
     val current = rememberUpdatedState(onInput)
+    val layers = com.joeysretro.joey64.launcher.components.LocalPopupLayers.current
     DisposableEffect(view, active, keysOnly) {
-        val window = (view.parent as? DialogWindowProvider)?.window
+        val window = com.joeysretro.joey64.launcher.components.popupKeys(view, layers)
         val original = window?.callback
         val picker = PadCapture.picker(keysOnly)
         // A stick held still sends no events: time moves the pick on (window, release wait).

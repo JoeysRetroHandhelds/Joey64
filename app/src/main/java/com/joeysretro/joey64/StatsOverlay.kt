@@ -39,7 +39,9 @@ import java.io.RandomAccessFile
  * (down the black bar beside the picture, one stat a line, or the corner), the line graph, and THIS GAME from [game].
  * [sideBar]: the width in px of the black bar each side of the picture (0: the picture fills the width).
  */
-class StatsOverlay(private val activity: Activity, private val wm: WindowManager) {
+class StatsOverlay(private val activity: Activity, private val wm: WindowManager, private val other: com.joeysretro.joey64.video.OtherWindow? = null) {
+    // [other]: on another screen's window, where there is nothing but the stats (Settings › Video › Other screen, Menu and
+    // stats): with Stats off they are Full there, since that is what the screen was given over to.
     var device = ""
     var driver = ""
     var renderer = ""
@@ -52,8 +54,8 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
     private val app = "Joey64 ${versionName()} (${BuildConfig.GIT_COMMIT})"
     private val bench = android.system.Os.getenv("N64_BENCH") == "1"
     private val handler = Handler(Looper.getMainLooper())
-    private val dp = activity.resources.displayMetrics.density
-    private val view = StatsView(activity)
+    private val dp = (other?.context ?: activity).resources.displayMetrics.density
+    private val view = StatsView(other?.context ?: activity)
     private var added = false
     private var settings = OnScreen()
     private var lastFrames = 0; private var lastDrawn = 0; private var lastTime = 0L
@@ -63,7 +65,8 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
     private fun versionName() = try { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
 
     /** Applies [o] (game start, and the hotkey); adds, moves or hides the window. Main thread. */
-    fun apply(o: OnScreen) {
+    fun apply(asked: OnScreen) {
+        val o = if (other != null && asked.stats == StatsMode.Off) asked.copy(stats = StatsMode.Full) else asked
         settings = o
         view.textSp = o.size.sp
         view.sideScale = 1f
@@ -80,11 +83,11 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             // tucked into the corner (2026-11-04); on a TV inside the safe area (TV audit 2026-11-29)
             val safe = com.joeysretro.joey64.launcher.layout.Tv.safePx(activity)
             x = (4 * dp).toInt() + safe.first; y = (2 * dp).toInt() + safe.second
-            token = activity.window.decorView.windowToken
+            token = other?.token ?: activity.window.decorView.windowToken
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         view.alignRight = !o.corner.left
-        if (added) wm.updateViewLayout(view, lp) else { wm.addView(view, lp); added = true; com.joeysretro.joey64.video.HdrDim.attach(view) }
+        if (added) wm.updateViewLayout(view, lp) else { wm.addView(view, lp); added = true; if (other == null) com.joeysretro.joey64.video.HdrDim.attach(view) }
         // The new layout's rows at once, from the last speeds measured (B5: the old rows stayed until the next tick, up
         // to 500 ms, at the new size, so a change grew or shrank the panel and then changed it again).
         if (measured && o.stats != StatsMode.Off) render()
@@ -93,7 +96,7 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
 
     fun start() { lastTime = 0L; handler.removeCallbacks(tick); handler.post(tick) }
     fun stop() { handler.removeCallbacks(tick) }
-    fun destroy() { stop(); if (added) { wm.removeViewImmediate(view); added = false } }   // Immediate: see GameOverlay.destroy
+    fun destroy() { stop(); if (added) { try { wm.removeViewImmediate(view) } catch (e: Exception) {}; added = false } }   // Immediate: see GameOverlay.destroy
 
     private val tick = object : Runnable {
         override fun run() {

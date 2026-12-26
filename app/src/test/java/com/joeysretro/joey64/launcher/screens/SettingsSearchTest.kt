@@ -160,5 +160,7 @@ class SettingsSearchTest {
         fun hdr(screen: Boolean, on: Boolean) = SettingsSearch.here(rows, screen, on).count { "HDR" in w(it.labelRes) || it.labelRes == R.string.video_row_hdr_peak || it.labelRes == R.string.video_row_hdr_white }
         assertEquals(listOf(0, 0, 1, 4), listOf(hdr(false, false), hdr(false, true), hdr(true, false), hdr(true, true)))
         assertEquals(rows, SettingsSearch.here(rows, hdr = true, on = true))
+        // Other screen's row is only there with a second screen or a TV, now or once.
+        assertEquals(1, rows.size - SettingsSearch.here(rows, hdr = true, on = true, otherScreen = false).size)
     }
 }

@@ -123,11 +123,18 @@ fun ControllerTextField(
     // A B / Back press that stopped typing: its key-up is eaten as well.
     var eatBackUp by remember { mutableStateOf(false) }
 
+    // In a popup on another screen Android's keyboard opens on the device's own: what's typed there shows here.
+    val far = LocalPopupLayers.current?.typing
+    val changed by androidx.compose.runtime.rememberUpdatedState(onValueChange)
+    val submit by androidx.compose.runtime.rememberUpdatedState(onSubmit)
+    if (far != null) DisposableEffect(far) { onDispose { if (typing) far.close() } }
+
     fun stopTyping(moveOn: Boolean) {
         val movedOn = moveOn && (if (onDone != null) onDone() else focusManager.moveFocus(FocusDirection.Down))
         if (!movedOn) backToBox.arm()
         keyboard?.hide()
         PadKeyboard.close(session); session = null
+        far?.close()
         typing = false
     }
 
@@ -148,7 +155,7 @@ fun ControllerTextField(
             override fun done() { latestSubmit?.invoke() ?: latestDone() }
             override fun android() { PadKeyboard.close(session); session = null; ours = false }
             override fun close() = latestStop()
-            override fun retire() { PadKeyboard.close(session); session = null; typing = false }
+            override fun retire() { PadKeyboard.close(session); session = null; far?.close(); typing = false }
         }
     }
     DisposableEffect(Unit) { onDispose { PadKeyboard.close(session); PadKeyboard.ends(keys) } }
@@ -171,9 +178,11 @@ fun ControllerTextField(
             // popup's window has focus (found on the Thor: the field had the cursor, no keyboard).
             androidx.compose.runtime.snapshotFlow { windowInfo.isWindowFocused }.first { it }
             fieldFocus.requestFocus()
-            if (!ours) keyboard?.show()
-            else session = PadKeyboard.Session(view, KeyboardModel(code, name, field.text.isEmpty()), keys, doneWord,
+            if (ours) session = PadKeyboard.Session(view, KeyboardModel(code, name, field.text.isEmpty()), keys, doneWord,
                 if (isPassword && onToggleShow != null) ({ latestShow?.invoke() }) else null).also(PadKeyboard::open)
+            else if (far == null) keyboard?.show()
+            else far.open(field.text, isPassword, code, { if (it != field.text) { field = TextFieldValue(it, TextRange(it.length)); changed(it) } },
+                onDone = { submit?.invoke() ?: stopTyping(moveOn = true) }, onClosed = { if (typing) stopTyping(moveOn = false) })
         }
     }
 

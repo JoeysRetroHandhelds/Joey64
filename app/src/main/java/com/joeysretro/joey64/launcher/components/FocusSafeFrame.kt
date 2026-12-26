@@ -16,7 +16,7 @@ import com.joeysretro.joey64.JLog
  * (reports 1532, 0.2.14, and 1493, 0.2.13). Compose 1.8's FocusRestorerNode makes that call itself, so the app can't
  * catch it any lower than here. Refusing matches [FocusLanding]: the next window focus or D-pad press lands focus.
  */
-class FocusSafeFrame(context: Context) : FrameLayout(context) {
+open class FocusSafeFrame(context: Context) : FrameLayout(context) {
     override fun onRequestFocusInDescendants(direction: Int, previouslyFocusedRect: Rect?): Boolean =
         try {
             super.onRequestFocusInDescendants(direction, previouslyFocusedRect)

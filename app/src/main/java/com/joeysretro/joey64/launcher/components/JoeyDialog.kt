@@ -59,8 +59,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -168,19 +166,10 @@ fun JoeyDialog(
     // it share one window above it, so one taking another's place there keeps it too. A card in its own window (no
     // host where it was called) keeps the old way: what it opens opens its own window.
     val inner = if (fullScreen || sidePanel || bare) remember { PopupHost() } else null
-    Dialog(
-        onDismissRequest = { entry.requestClose() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = true,
-            // The window fills the screen, so "outside" is our own dim: handled below.
-            dismissOnClickOutside = false,
-        ),
-    ) {
+    PopupWindow({ entry.requestClose() }) { top ->
         PopupWindowSetup(blur = !sidePanel && !bare)
         CompositionLocalProvider(LocalPopupHost provides inner) {
-            PopupFrame(listOf(entry))
+            PopupFrame(listOf(entry), top)
             if (inner != null) PopupHostWindow(inner)
         }
     }
@@ -233,18 +222,10 @@ internal class PopupEntry(initial: PopupSpec) {
 @Composable
 fun PopupHostWindow(host: PopupHost) {
     if (host.entries.isEmpty()) return
-    Dialog(
-        onDismissRequest = { host.entries.lastOrNull()?.requestClose() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-        ),
-    ) {
+    PopupWindow({ host.entries.lastOrNull()?.requestClose() }) { top ->
         PopupWindowSetup(blur = true)
         CompositionLocalProvider(LocalPopupHost provides host) {
-            PopupFrame(host.entries.toList())
+            PopupFrame(host.entries.toList(), top)
         }
     }
 }
@@ -302,10 +283,11 @@ private fun PopupWindowSetup(blur: Boolean) {
 
 /**
  * What a popup window draws: one dim above the hint row (a tap on it is the top popup's "outside"), each popup's
- * card over the ones before, and the top popup's hint row. [entries] bottom first; the last has focus and keys.
+ * card over the ones before, and the top popup's hint row. [entries] bottom first; the last has focus and keys, while its
+ * window is [inFront].
  */
 @Composable
-private fun PopupFrame(entries: List<PopupEntry>) {
+private fun PopupFrame(entries: List<PopupEntry>, inFront: Boolean = true) {
     val top = entries.lastOrNull() ?: return
     val ts = top.spec
     CompositionLocalProvider(LocalJoeyColors provides ts.colors, LocalJoeyType provides ts.type, LocalJoeySpacing provides ts.spacing) {
@@ -338,7 +320,7 @@ private fun PopupFrame(entries: List<PopupEntry>) {
                 for (e in entries) androidx.compose.runtime.key(e) {
                     val es = e.spec
                     CompositionLocalProvider(LocalJoeyColors provides es.colors, LocalJoeyType provides es.type, LocalJoeySpacing provides es.spacing) {
-                        PopupCard(e, active = e === top)
+                        PopupCard(e, active = inFront && e === top)
                     }
                 }
                 PadKeyboardBar(Modifier.align(Alignment.BottomCenter))
@@ -366,6 +348,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     }
     val isActive by rememberUpdatedState(active)
     val landing = remember { FocusLanding() }
+    val layered = LocalPopupLayers.current != null
+    val cardFocus = remember(layered) { if (layered) CardFocus() else null }
     val body = remember { FocusRequester() }
     // Whether focus is somewhere in this card now (read by the open step below, not drawn).
     val bodyHasFocus = remember { BooleanArray(1) }
@@ -472,7 +456,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                                 if (!wasBelow) landing.landedAt = landing.armedAt
                             }
                             // A popup window over this one (a tap here opened it): back to the row tapped, not the first.
-                            else if (!landing.pending && PressedFocus.popupWindows > 1) PressedFocus.restore(view)
+                            // Not with popups that share a window: the element pressed last may be another popup's.
+                            else if (!landing.pending && !layered && PressedFocus.popupWindows > 1) PressedFocus.restore(view)
                         }
                     }
                 }
@@ -561,7 +546,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                 },
         ) {
             CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides openSpec,
-                LocalDialogBack provides entry.backRegistry, LocalFocusLanding provides landing, LocalRowActions provides rowActions,
+                LocalDialogBack provides entry.backRegistry, LocalFocusLanding provides landing, LocalCardFocus provides cardFocus, LocalRowActions provides rowActions,
                 LocalPageHints provides null, LocalListPanel provides null,
                 LocalPopupBack provides (if (fullScreen && !bare) ({ entry.requestClose() }) else null)) {
                 sp.content()
@@ -591,6 +576,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
         else if (windowFocused && landing.pending && !bodyHasFocus[0]) body.requestFocus(FocusDirection.Enter)
         else if (windowFocused && wasBelow) {
             wasBelow = false
+            if (cardFocus?.restore() == true) return@LaunchedEffect
             // The popup over this one closed by a key after a tap: leave touch mode, or the row stays unlit ([PressedFocus.keyed]).
             // The row tapped to open it never had focus (touch mode), so the card's focusRestorer has nothing: go to
             // the row pressed last in this window (Flip 2026-12-21: Add to collection tapped, B, nothing lit).
@@ -605,7 +591,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
 }
 
 /** Notes whether a popup window's last press was a key or a touch ([PressedFocus.keyed]). */
-private class KeyOrTouch(private val inner: android.view.Window.Callback, private val tv: Boolean, private val root: android.view.View) :
+internal class KeyOrTouch(private val inner: android.view.Window.Callback, private val tv: Boolean, private val root: android.view.View) :
     android.view.Window.Callback by inner {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) PressedFocus.keyed = true

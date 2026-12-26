@@ -1,0 +1,40 @@
+package com.joeysretro.joey64.video
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OtherScreenTest {
+    private fun there(choice: String, second: Boolean = false, far: Boolean = false, touched: Boolean = false) =
+        OtherScreen.menuThere(choice, touchable = second, farPad = far, touched = touched)
+
+    @Test fun menuGoesToTheHandsThatPressed() {
+        assertFalse(there(OtherScreen.GAME))
+        assertFalse(there(OtherScreen.GAME, touched = true))
+        assertTrue(there(OtherScreen.GAME, far = true))
+        assertFalse(there(OtherScreen.GAME, second = true))
+    }
+
+    @Test fun menuAndStatsPutsTheMenuThere() {
+        assertTrue(there(OtherScreen.MENU))
+        assertTrue(there(OtherScreen.MENU, second = true, touched = true))
+        // A TV can't be touched: a finger on the phone gets the menu on the phone.
+        assertFalse(there(OtherScreen.MENU, touched = true))
+    }
+
+    @Test fun offIsNeverThere() {
+        for (f in listOf(false, true)) for (s in listOf(false, true)) assertFalse(there(OtherScreen.OFF, second = s, far = f))
+    }
+
+    @Test fun pictureNames() {
+        assertEquals("1080p, 60 Hz", OtherScreen.picture(1920, 1080, 59.94f))
+        assertEquals("4K, 120 Hz", OtherScreen.picture(3840, 2160, 120f))
+        assertEquals("960 x 720, 60 Hz", OtherScreen.picture(960, 720, 60.1f))
+    }
+
+    @Test fun rowIsOffUntilPicked() {
+        assertEquals(OtherScreen.OFF, VideoSettings.resolve(emptyMap(), null)[VideoKey.OtherScreen])
+        assertEquals(listOf(OtherScreen.OFF, OtherScreen.GAME, OtherScreen.MENU), VideoChoices.of(VideoKey.OtherScreen).map { it.value })
+    }
+}

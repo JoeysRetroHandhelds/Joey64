@@ -13,11 +13,14 @@ import android.view.SurfaceHolder
 import android.view.WindowManager
 import com.joeysretro.joey64.JLog
 
+/** Another screen's window as other windows are put on it: the pop-ups, the pause menu, the stats. */
+class OtherWindow(val display: Display, val context: Context, val windows: WindowManager, val token: android.os.IBinder?, val builtIn: Boolean)
+
 /**
- * The game's picture on another of the device's screens: a TV on HDMI or USB-C, or the second screen of a handheld with
- * two. A [Presentation] there gives its window's surface to the host, as the game screen gives its own; the game screen
- * keeps the controller, touch, the menus, the pop-ups and the stats. Nothing is made, and no display is watched, until
- * [want] is set. Main thread.
+ * Another of the device's screens while a game plays: a TV on HDMI or USB-C, or the second screen of a handheld with two
+ * ([want], [OtherScreen]'s choices). With the game on it, a [Presentation] there gives its window's surface to the host, as
+ * the game screen gives its own; with the menu on it, the window is black behind the menu and the stats. The game screen
+ * keeps the controller either way. No window is made while [want] is off. Main thread.
  */
 class GameDisplay(private val activity: Activity, private val host: Host) {
     interface Host {
@@ -26,64 +29,78 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         fun gameMovedSize(holder: SurfaceHolder, w: Int, h: Int)
         /** The other screen's surface is going: nothing may draw to it once this returns. */
         fun gameCameBack()
+        /** Windows can be put on the other screen ([w]), or must be off it now (null). */
+        fun windowsOn(w: OtherWindow?)
+        /** The screen the game was on is gone (the cable, or the TV off) while the game screen is in front. */
+        fun gameScreenLost()
+        /** A screen was connected in play. */
+        fun connected(d: Display)
         /** The mode to ask for on [d], 0 for none. */
         fun modeFor(d: Display): Int
     }
 
     private val manager = activity.getSystemService(DisplayManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
-    private var watching = false
     private var front = false
     private var shown: Screen? = null
-    /** Displays whose window went away before it had a surface: not tried again until the displays change. */
+    /** The display the game was last shown on in this stretch in front: gone without [want] changing, it was lost. */
+    private var gameOn = -1
+    /** Displays whose window went away before it was up: not tried again until the displays change. */
     private val refused = HashSet<Int>()
 
     /** The display the game is on now, null for the game screen's own. */
     var on: Display? = null
         private set
 
-    var want = false
-        set(v) { if (field == v) return; field = v; refused.clear(); update() }
+    /** [OtherScreen]'s choice. */
+    var want = OtherScreen.OFF
+        set(v) { if (field == v) return; field = v; refused.clear(); gameOn = -1; update() }
 
     /** The game screen is in front ([up]) or has gone: the other screen is given back while Joey64 isn't shown. */
-    fun front(up: Boolean) { front = up; update() }
+    fun front(up: Boolean) { front = up; if (!up) gameOn = -1; update() }
 
     private val listener = object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(id: Int) { refused.clear(); update() }
+        override fun onDisplayAdded(id: Int) {
+            refused.clear(); update()
+            if (front) others().firstOrNull { it.displayId == id }?.let { host.connected(it) }
+        }
         override fun onDisplayRemoved(id: Int) { refused.remove(id); update() }
         override fun onDisplayChanged(id: Int) = update()
     }
 
-    /** The screens the game could go to, other than its own: those Android lets an app show a window of its own on. */
-    fun others(): List<Display> {
+    init { manager.registerDisplayListener(listener, handler) }
+    fun destroy() { manager.unregisterDisplayListener(listener); handler.removeCallbacksAndMessages(null); want = OtherScreen.OFF }
+
+    private fun others(): List<Display> {
         @Suppress("DEPRECATION") val own = (if (Build.VERSION.SDK_INT >= 30) activity.display else activity.windowManager.defaultDisplay)?.displayId ?: Display.DEFAULT_DISPLAY
-        return manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
-            .filter { it.displayId != own && it.isValid && it.state != Display.STATE_OFF }
-            .sortedBy { if (builtIn(it)) 1 else 0 } // a TV before the device's own second screen
+        return OtherScreen.others(activity, own)
     }
 
     private fun update() {
-        if (want != watching) {
-            watching = want
-            if (want) manager.registerDisplayListener(listener, handler) else manager.unregisterDisplayListener(listener)
-        }
         val now = shown
-        val to = if (want && front) others().firstOrNull { it.displayId !in refused } else null
-        if (now != null && to != null && now.display.displayId == to.displayId && now.isShowing) return
+        val to = if (want != OtherScreen.OFF && front) others().firstOrNull { it.displayId !in refused } else null
+        val game = want == OtherScreen.GAME
+        if (now != null && to != null && now.display.displayId == to.displayId && now.game == game && now.isShowing) return
         if (now != null) { shown = null; now.dismiss() }
-        if (to == null || activity.isFinishing || activity.isDestroyed) return
-        val s = Screen(activity, to)
+        if (activity.isFinishing || activity.isDestroyed) return
+        if (gameOn != -1 && to?.displayId != gameOn) {
+            val lost = others().none { it.displayId == gameOn }
+            gameOn = -1
+            if (lost) host.gameScreenLost()
+        }
+        if (to == null) return
+        val s = Screen(activity, to, game)
         s.setOnDismissListener {
             // Android closes the window itself when its display goes or changes its mode.
             if (shown !== s) return@setOnDismissListener
             shown = null
-            if (!s.hadSurface) refused += to.displayId
+            if (!s.wasUp) refused += to.displayId
             handler.post { update() }
         }
         shown = s
         try {
             s.show()
-            JLog.i(TAG, "game display: ${describe(to)}")
+            JLog.i(TAG, "${if (game) "game" else "menu"} display: ${describe(to)}")
         } catch (e: RuntimeException) { // InvalidDisplayException, BadTokenException: it went away meanwhile
             shown = null
             refused += to.displayId
@@ -91,12 +108,14 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         }
     }
 
-    private fun describe(d: Display) = "${d.displayId}, ${if (builtIn(d)) "built in" else "connected"}, ${d.mode.physicalWidth}x${d.mode.physicalHeight} at " +
+    private fun describe(d: Display) = "${d.displayId}, ${if (OtherScreen.builtIn(d)) "built in" else "connected"}, ${d.mode.physicalWidth}x${d.mode.physicalHeight} at " +
         "${"%.2f".format(d.mode.refreshRate)} Hz, modes ${d.supportedModes.joinToString { "${it.physicalWidth}x${it.physicalHeight}@${"%.0f".format(it.refreshRate)}" }}, " +
         "HDR10 ${Hdr.read(d) != null}, deadline ${d.presentationDeadlineNanos / 1000} us"
 
-    private inner class Screen(ctx: Context, display: Display) : Presentation(ctx, display), SurfaceHolder.Callback2 {
-        var hadSurface = false
+    private inner class Screen(ctx: Context, display: Display, val game: Boolean) : Presentation(ctx, display), SurfaceHolder.Callback2 {
+        /** It got as far as showing something. */
+        var wasUp = false
+        private var windowsUp = false
 
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
@@ -105,10 +124,10 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
             w.attributes = w.attributes.apply {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                preferredDisplayModeId = host.modeFor(display)
+                if (game) preferredDisplayModeId = host.modeFor(display)
             }
-            w.setBackgroundDrawable(null)
-            w.takeSurface(this)
+            if (game) { w.setBackgroundDrawable(null); w.takeSurface(this) }
+            else w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
             if (Build.VERSION.SDK_INT >= 30) {
                 w.setDecorFitsSystemWindows(false)
                 w.decorView.windowInsetsController?.hide(android.view.WindowInsets.Type.systemBars())
@@ -118,13 +137,25 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             }
         }
 
-        override fun surfaceCreated(holder: SurfaceHolder) { hadSurface = true; on = display; host.gameMoved(holder, display) }
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            val w = window ?: return
+            if (!game) wasUp = true
+            windowsUp = true
+            host.windowsOn(OtherWindow(display, context, w.windowManager, w.decorView.windowToken, OtherScreen.builtIn(display)))
+        }
+
+        override fun surfaceCreated(holder: SurfaceHolder) { wasUp = true; on = display; gameOn = display.displayId; host.gameMoved(holder, display) }
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) = host.gameMovedSize(holder, w, h)
         override fun surfaceDestroyed(holder: SurfaceHolder) = letGo()
 
         // A window whose surface was taken isn't told that it goes when the window closes: the game leaves it first,
         // whoever closes it (Android does when the display goes).
-        override fun dismiss() { letGo(); super.dismiss() }
+        override fun dismiss() {
+            if (windowsUp) { windowsUp = false; host.windowsOn(null) }
+            letGo()
+            super.dismiss()
+        }
 
         private fun letGo() {
             if (on !== display) return
@@ -134,11 +165,5 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         override fun surfaceRedrawNeeded(holder: SurfaceHolder) {}
     }
 
-    companion object {
-        private const val TAG = "Joey64Display"
-
-        /** Part of the device, not plugged in, as far as Android says (12 and up). */
-        fun builtIn(d: Display): Boolean = Build.VERSION.SDK_INT >= 31 &&
-            d.deviceProductInfo?.connectionToSinkType == android.hardware.display.DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN
-    }
+    companion object { private const val TAG = "Joey64Display" }
 }

@@ -301,6 +301,26 @@
     <string name="video_row_60fps">60 fps</string>
     <string name="video_row_integer">Integer scaling</string>
     <string name="video_row_orientation">Screen orientation</string>
+    <string name="video_row_other">Other screen</string>
+    <string name="video_help_other">What a TV on the USB-C or HDMI port shows while you play, or the second screen of a handheld that has two.</string>
+    <string name="video_other_off_detail">As now: Android decides what is there</string>
+    <string name="video_other_game">The game</string>
+    <string name="video_other_game_detail">The game fills the other screen. Menus and touch buttons stay here</string>
+    <string name="video_other_menu">Menu and stats</string>
+    <string name="video_other_menu_detail">The game stays here. The pause menu and the stats are there</string>
+    <string name="video_other_connected">Connected now</string>
+    <string name="video_other_picture">Its picture</string>
+    <string name="video_other_second">Second screen</string>
+    <string name="video_other_tv">TV</string>
+    <string name="ingame_away_where">The game is on the other screen</string>
+    <string name="ingame_away_menu">Back opens the menu</string>
+    <!-- %1$s: the TV's name. -->
+    <string name="ingame_tv_title">%1$s connected</string>
+    <string name="ingame_tv_text">Show only the game there? Menus and touch buttons stay here.</string>
+    <string name="ingame_tv_show">Show the game there</string>
+    <string name="ingame_tv_keep">Keep it as it is</string>
+    <string name="ingame_tv_keep_line">Android repeats this screen on the TV</string>
+    <string name="ingame_tv_later">Change it later in Settings › Video › Other screen.</string>
     <string name="video_row_cutout">Fill the camera cutout</string>
     <string name="video_row_colour">Colour</string>
     <string name="video_row_sharpening">Sharpening</string>

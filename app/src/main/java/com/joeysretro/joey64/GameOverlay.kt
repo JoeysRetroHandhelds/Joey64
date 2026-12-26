@@ -72,7 +72,17 @@ import java.io.File
  * achievements a player is attempting right now) get a second such window at Badge place.
  */
 class GameOverlay(private val activity: Activity, private val actions: PauseActions) {
-    var screen by mutableStateOf<PauseScreen?>(null)
+    private var shownScreen by mutableStateOf<PauseScreen?>(null)
+    /** What is up over the paused game. Its screen is picked as it opens ([menuThere]) and kept until it closes. */
+    var screen: PauseScreen?
+        get() = shownScreen
+        set(v) {
+            if (v == null) moveMenu(false)
+            else if (shownScreen == null) moveMenu(farMenuOn != null && canBeFar(v) && menuThere())
+            shownScreen = v
+        }
+    /** Whether a menu opening now goes to the other screen (MainActivity: who pressed last, Settings › Video › Other screen). */
+    var menuThere: () -> Boolean = { false }
     var title by mutableStateOf("")
     /** Settings › On screen: pop-ups keep out of the stats' corner. */
     var onScreen = com.joeysretro.joey64.onscreen.OnScreen()
@@ -114,9 +124,17 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
         setViewTreeSavedStateRegistryOwner(owner)
         setViewTreeViewModelStoreOwner(owner)
         setContent {
+            if (!far) Menu()
+        }
+    }
+
+    /** The pause menu and every page and card of it, in the window it is called in. */
+    @Composable
+    private fun Menu() {
+            val context = androidx.compose.ui.platform.LocalContext.current
             val store = remember { SettingsStore(context) }
             val settings by store.settings.collectAsState(initial = null)
-            val s = screen
+            val s = shownScreen
             // The game screen's card popups share one window too (F2 step 2, 2026-11-12), as in the launcher:
             // the pause menu, the slot picker, Restart, the problem and netplay cards. A card that takes another's
             // place (NetPaused's B to the menu) keeps the window and its dim; full-screen pages keep their own.
@@ -129,10 +147,95 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
                     com.joeysretro.joey64.launcher.components.PopupHostWindow(popupHost)
                 }
             }
+    }
+
+    // The other screen (video/GameDisplay): the pop-ups go with the game, the menu where [menuThere] says.
+    private var farMenuOn: com.joeysretro.joey64.video.OtherWindow? = null
+    private var farMenu: FarMenu? = null
+    private var far by mutableStateOf(false)
+    /** The menu that is up is on the other screen: the game screen hands it the controller. */
+    val farOpen: FarMenu? get() = if (far && shownScreen != null) farMenu else null
+
+    private fun moveMenu(on: Boolean) {
+        val w = farMenuOn
+        if (on && w != null && farMenu == null) farMenu = FarMenu(activity, w, owner, { v ->
+            v.setViewTreeLifecycleOwner(owner)
+            v.setViewTreeSavedStateRegistryOwner(owner)
+            v.setViewTreeViewModelStoreOwner(owner)
+        }, bringHere = { handler.post { bringHere() } }) { if (far) Menu() }
+        far = on && farMenu?.show(true) == true
+        if (!far) farMenu?.show(false)
+    }
+
+    /** The menu that is up comes to the device's own screen, as it was opened. */
+    fun bringHere() { if (far) moveMenu(false) }
+
+    /** What the start of a game puts up stays on the device: the other screen may come and go meanwhile. */
+    private fun canBeFar(s: PauseScreen) = !(s is PauseScreen.Loading || s is PauseScreen.Preparing || s is PauseScreen.GpuTry || s is PauseScreen.GpuNone ||
+        s is PauseScreen.PickStart || s is PauseScreen.Recover)
+
+    /** The other screen's window is there ([w]) or going (null); [withGame]: the game is on it, and its pop-ups go along. */
+    fun otherScreen(w: com.joeysretro.joey64.video.OtherWindow?, withGame: Boolean) {
+        if (w !== farMenuOn) {
+            moveMenu(false)
+            farMenu?.destroy(); farMenu = null
+            farMenuOn = w
+        }
+        val pops = if (withGame) w else null
+        if (pops === popupsOn) return
+        removePopupWindows()
+        popupsOn = pops
+        popupView = makePopupView(pops?.context ?: activity)
+        badgeView = makeBadgeView(pops?.context ?: activity)
+        popup = popups.current
+        if (popup != null) placePopup()
+        setChallengeBadges(badgeIds, badgeFiles, badgeTimers)
+    }
+
+    /** The words on the device's own screen for a few seconds after the game went to the other one. */
+    private var awayView: ComposeView? = null
+    fun noteAway(on: Boolean) {
+        if (on == (awayView != null)) return
+        val old = awayView
+        if (old != null) {
+            awayView = null
+            try { activity.windowManager.removeViewImmediate(old) } catch (e: Exception) {}
+            return
+        }
+        // A window of its own: the game screen's surface is the game's, so Android draws none of its views.
+        val v = ComposeView(activity)
+        v.setViewTreeLifecycleOwner(owner)
+        v.setViewTreeSavedStateRegistryOwner(owner)
+        v.setViewTreeViewModelStoreOwner(owner)
+        v.setContent { AwayNote() }
+        try {
+            activity.windowManager.addView(v, WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT,
+            ).apply { gravity = Gravity.CENTER; token = activity.window.decorView.windowToken })
+            awayView = v
+        } catch (e: Exception) { JLog.w(MainActivity.TAG, "the other screen's note: can't place its window: $e") }
+    }
+
+    @Composable
+    private fun AwayNote() {
+        if (shownScreen != null && !far) return
+        // Counted from when it can be seen: a game that starts there has its loading screen here first.
+        androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(AWAY_NOTE_MS); handler.post { noteAway(false) } }
+        JoeyTheme(ThemeChoice.Dark) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                for (line in listOf(R.string.ingame_away_where, R.string.ingame_away_menu)) androidx.compose.material3.Text(
+                    androidx.compose.ui.res.stringResource(line), style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.row,
+                    color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.textDim, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 
-    private val popupView = ComposeView(activity).apply {
+    /** The other screen's window while the pop-ups are there, null: over the game screen. */
+    private var popupsOn: com.joeysretro.joey64.video.OtherWindow? = null
+    private var popupView = makePopupView(activity)
+    private fun makePopupView(context: android.content.Context) = ComposeView(context).apply {
         setViewTreeLifecycleOwner(owner)
         setViewTreeSavedStateRegistryOwner(owner)
         setViewTreeViewModelStoreOwner(owner)
@@ -150,7 +253,8 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
 
     private var badgeFiles by mutableStateOf<List<File?>>(emptyList())
     private var badgeTimers by mutableStateOf<List<String>>(emptyList())
-    private val badgeView = ComposeView(activity).apply {
+    private var badgeView = makeBadgeView(activity)
+    private fun makeBadgeView(context: android.content.Context) = ComposeView(context).apply {
         setViewTreeLifecycleOwner(owner)
         setViewTreeSavedStateRegistryOwner(owner)
         setViewTreeViewModelStoreOwner(owner)
@@ -181,6 +285,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
 
     /** The pop-up or the badge box under a tap at screen [x], [y], or null. Main thread. */
     fun tapAt(x: Float, y: Float): Tap? {
+        if (popupsOn != null) return null // the tap is on this screen, they are on the other
         fun hit(v: View, box: Rect?): Boolean {
             if (box == null || v.visibility != View.VISIBLE || !v.isAttachedToWindow) return false
             val at = IntArray(2).also { v.getLocationOnScreen(it) }
@@ -215,15 +320,18 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
     fun show(p: InGamePopup) {
         // Settings › On screen › Pop-ups: every pop-up goes through here (queue 5m).
         if (!onScreen.shows(p)) return
-        val o = RaSettings.current(activity)
-        popups.stayMs = o.popSeconds * 1_000L
-        val place = onScreen.popupSpot(o.popPlace)
-        placeWindow(popupView, popupAdded, popupSpot, place)?.let { popupAdded = it; if (it) popupSpot = place }
+        popups.stayMs = RaSettings.current(activity).popSeconds * 1_000L
+        placePopup()
         popups.add(p, SystemClock.uptimeMillis())
         announce(p)
         popup = popups.current
         handler.removeCallbacks(popupTick)
         handler.postAtTime(popupTick, popups.until)
+    }
+
+    private fun placePopup() {
+        val place = onScreen.popupSpot(RaSettings.current(activity).popPlace)
+        placeWindow(popupView, popupAdded, popupSpot, place)?.let { popupAdded = it; if (it) popupSpot = place }
     }
 
     /**
@@ -310,7 +418,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
             else -> Alignment.CenterStart
         }
         // On a TV, inside the safe area (TV audit 2026-11-29); the window itself spans the screen.
-        val pad = if (tv) Modifier.padding(horizontal = com.joeysretro.joey64.launcher.layout.Tv.SAFE_SIDES, vertical = com.joeysretro.joey64.launcher.layout.Tv.SAFE_ENDS) else Modifier
+        val pad = if (tv || popupsOn?.builtIn == false) Modifier.padding(horizontal = com.joeysretro.joey64.launcher.layout.Tv.SAFE_SIDES, vertical = com.joeysretro.joey64.launcher.layout.Tv.SAFE_ENDS) else Modifier
         // Out of the camera cutout whatever Fill the camera cutout says (Fold 8, 2026-12-07): pop-ups are UI, not picture.
         Box(Modifier.fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout).then(pad), contentAlignment = align) { content() }
     }
@@ -330,11 +438,12 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = gravityOf(spot)   // top left for pop-ups and bottom right for badges by default
-            token = activity.window.decorView.windowToken
+            token = popupsOn?.token ?: activity.window.decorView.windowToken
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         return try {
-            if (added) activity.windowManager.updateViewLayout(v, lp) else { activity.windowManager.addView(v, lp); com.joeysretro.joey64.video.HdrDim.attach(v) }
+            val wm = popupsOn?.windows ?: activity.windowManager
+            if (added) wm.updateViewLayout(v, lp) else { wm.addView(v, lp); if (popupsOn == null) com.joeysretro.joey64.video.HdrDim.attach(v) }
             true
         } catch (e: Exception) {
             JLog.e(MainActivity.TAG, "pop-ups: can't place their window: $e")
@@ -347,17 +456,29 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
         handler.removeCallbacks(popupTick)
         popups.clear()
         popup = null
-        // Immediate: removeView only queues it, and Android's leak check right after onDestroy still saw the
-        // window (WindowLeaked on every Quit to library, 2026-11-10).
-        if (popupAdded) try { activity.windowManager.removeViewImmediate(popupView) } catch (e: Exception) {}
-        popupAdded = false
+        noteAway(false)
+        farMenu?.destroy(); farMenu = null
+        farMenuOn = null
+        removePopupWindows()
         badgeFiles = emptyList()
         badgeTimers = emptyList()
         badgeIds = emptyList()
-        if (badgeAdded) try { activity.windowManager.removeViewImmediate(badgeView) } catch (e: Exception) {}
-        badgeAdded = false
         owner.destroy()
     }
+
+    // Immediate: removeView only queues it, and Android's leak check right after onDestroy still saw the
+    // window (WindowLeaked on every Quit to library, 2026-11-10).
+    private fun removePopupWindows() {
+        val wm = popupsOn?.windows ?: activity.windowManager
+        if (popupAdded) try { wm.removeViewImmediate(popupView) } catch (e: Exception) {}
+        popupAdded = false
+        popupSpot = null
+        if (badgeAdded) try { wm.removeViewImmediate(badgeView) } catch (e: Exception) {}
+        badgeAdded = false
+        badgeSpot = null
+    }
+
+    private companion object { const val AWAY_NOTE_MS = 5_000L }
 
     private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
         private val registry = LifecycleRegistry(this)

@@ -110,6 +110,8 @@ sealed interface PauseScreen {
     data class NoSpace(val text: String) : PauseScreen
     /** At game start, Widescreen stretching a game with a widescreen option of its own (2026-12-21): OK, or not again for this game. */
     data object OwnWide : PauseScreen
+    /** A TV ([name]) was connected in play for the first time: show only the game there? */
+    data class TvConnected(val name: String) : PauseScreen
     /**
      * The library's question about a recovery state, before a start from outside Joey64: [minutesBefore] the game closed
      * it was written, or [leftAt] > 0 when it was closed in the background.
@@ -284,6 +286,8 @@ interface PauseActions {
     fun closeNoSpace() {}
     /** The game's own widescreen option popup: OK or B, or [never] Don't show again for this game. */
     fun ownWideAnswered(never: Boolean) {}
+    /** [PauseScreen.TvConnected]'s answer: [show] = the game goes there, now and from now on. */
+    fun tvAnswered(show: Boolean) {}
     /** In a netplay room: the menu greys Save state, Load state, Cheats and Reset, and Quit is Leave the room. */
     val inRoom: Boolean get() = false
     /** In a netplay room: the menu's line under its title (screen 2), "Players 1 and 3 are waiting for you". */
@@ -405,6 +409,18 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             Column {
                 PopupTitle(stringResource(com.joeysretro.joey64.saves.NoSpace.TITLE), screen.text)
                 JoeyOption(stringResource(R.string.common_ok), Modifier.initialFocus()) { actions.closeNoSpace() }
+            }
+        }
+        return
+    }
+    if (screen is PauseScreen.TvConnected) {
+        JoeyDialog(onDismiss = { actions.tvAnswered(false) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back_to_game))), width = 470.dp) {
+            Column {
+                PopupTitle(stringResource(R.string.ingame_tv_title, screen.name), stringResource(R.string.ingame_tv_text))
+                com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.ingame_tv_show), Modifier.initialFocus()) { actions.tvAnswered(true) }
+                com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.ingame_tv_keep), detail = stringResource(R.string.ingame_tv_keep_line)) { actions.tvAnswered(false) }
+                androidx.compose.material3.Text(stringResource(R.string.ingame_tv_later), style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim,
+                    modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 6.dp))
             }
         }
         return
@@ -554,7 +570,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                     detail = stringResource(R.string.pause_restart_later_line)) { actions.restartLater() }
             }
             is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn, is PauseScreen.Report,
-            is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, PauseScreen.OwnWide, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
+            is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, PauseScreen.OwnWide, is PauseScreen.TvConnected, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
             is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Recover, is PauseScreen.Preparing, is PauseScreen.Loading -> {}
         }
     }

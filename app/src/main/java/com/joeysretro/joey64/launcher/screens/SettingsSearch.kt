@@ -88,6 +88,8 @@ object SettingsSearch {
             row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_ls_file, perGame = true),
             v(R.string.video_section_picture, R.string.video_row_integer, VideoKey.Integer),
             v(R.string.video_section_picture, R.string.video_row_orientation, VideoKey.Orientation),
+            row(SettingsTab.Video, R.string.video_section_picture, R.string.video_row_other, vk(words, VideoKey.OtherScreen),
+                video = { VideoChoices.label(words, VideoKey.OtherScreen, it[VideoKey.OtherScreen]) }),
             v(R.string.video_section_picture, R.string.video_row_cutout, VideoKey.Cutout),
             row(SettingsTab.Video, R.string.video_section_look, R.string.video_row_colour, listOf(t(R.string.video_brightness), t(R.string.video_contrast), t(R.string.video_saturation), t(R.string.video_gamma), t(R.string.video_colour_blind)), perGame = true,
                 video = { s -> t(if (COLOUR_ROW_KEYS.all { s[it] == it.default }) R.string.video_colour_default else R.string.video_colour_changed) }),
@@ -238,8 +240,8 @@ object SettingsSearch {
     private val HDR_ROWS = setOf(R.string.video_row_hdr, R.string.video_row_hdr_calibrate, R.string.video_row_hdr_peak, R.string.video_row_hdr_white)
 
     /** The rows there are now: HDR's only on a screen that takes it, and the three under it only while it's [on]. */
-    fun here(rows: List<SearchRow>, hdr: Boolean, on: Boolean): List<SearchRow> =
-        rows.filter { it.labelRes !in HDR_ROWS || (hdr && (on || it.labelRes == R.string.video_row_hdr)) }
+    fun here(rows: List<SearchRow>, hdr: Boolean, on: Boolean, otherScreen: Boolean = true): List<SearchRow> =
+        rows.filter { (it.labelRes !in HDR_ROWS || (hdr && (on || it.labelRes == R.string.video_row_hdr))) && (otherScreen || it.labelRes != R.string.video_row_other) }
 
     /** "Video › Look", or the tab alone for rows above any section. */
     fun place(words: Words, row: SearchRow) = if (row.section.isEmpty()) words.get(row.tab?.label ?: R.string.rail_controls)

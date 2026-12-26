@@ -319,7 +319,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
 
     val rowKeys: Map<String, List<VideoKey>> = mapOf(
         "res" to listOf(VideoKey.Resolution), "asp" to listOf(VideoKey.Aspect), "crop" to listOf(VideoKey.Crop, VideoKey.Trim, VideoKey.CropHow, VideoKey.Zoom), "int" to listOf(VideoKey.Integer),
-        "ori" to listOf(VideoKey.Orientation, VideoKey.OrientationUse), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
+        "ori" to listOf(VideoKey.Orientation, VideoKey.OrientationUse), "oth" to listOf(VideoKey.OtherScreen), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
         "sh" to SHADER_KEYS, "sd" to SIDES_KEYS, "ov" to OVERLAY_KEYS,
         "ws" to listOf(VideoKey.Widescreen), "fps" to listOf(VideoKey.Fps), "interp" to listOf(VideoKey.Interp), "interpto" to listOf(VideoKey.InterpTo),
         "shp" to listOf(VideoKey.Sharpen, VideoKey.SharpenStrength), "bfi" to listOf(VideoKey.Bfi), "hdr" to listOf(VideoKey.Hdr),
@@ -422,8 +422,24 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         .let { h -> if (focused != "drv") h else driverFailNote(words, v[VideoKey.Driver], failedDrivers)?.let { "$h $it" } ?: h }
         .let { h -> if (focused != "drv" || v[VideoKey.Driver] != "auto") h else speedLine(words, speedTried)?.let { "$h $it" } ?: h }
         .let { h -> if (focused == "res" && slangNative) words.get(R.string.video_res_slang_native, h, com.joeysretro.joey64.video.Slang.name(slangName ?: "")) else h }
+    // Other screen: the row with a second screen or a TV, now or once; what is connected, as it comes and goes.
+    val otherRow = remember { com.joeysretro.joey64.video.OtherScreen.rowShown(context) }
+    val otherNow by androidx.compose.runtime.produceState<com.joeysretro.joey64.video.OtherScreenInfo?>(null) {
+        fun read() = com.joeysretro.joey64.video.OtherScreen.others(context).firstOrNull()?.let { com.joeysretro.joey64.video.OtherScreen.info(it) }
+        value = read()
+        val manager = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+        val watch = object : android.hardware.display.DisplayManager.DisplayListener {
+            override fun onDisplayAdded(id: Int) { value = read() }
+            override fun onDisplayRemoved(id: Int) { value = read() }
+            override fun onDisplayChanged(id: Int) { value = read() }
+        }
+        manager.registerDisplayListener(watch, android.os.Handler(android.os.Looper.getMainLooper()))
+        awaitDispose { manager.unregisterDisplayListener(watch) }
+    }
+    val otherLines = otherNow?.let { listOf(words.get(R.string.video_other_connected) to (if (it.builtIn) words.get(R.string.video_other_second) else it.name ?: words.get(R.string.video_other_tv)),
+        words.get(R.string.video_other_picture) to it.picture) }.orEmpty()
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
-        "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "hdr" to VideoKey.Hdr, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
+        "oth" to VideoKey.OtherScreen, "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "hdr" to VideoKey.Hdr, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
         ?.takeIf { it != VideoKey.Bfi || VideoKey.bfiScreen } // greyed on a 60 Hz screen: its help only, no choices
     fun interpInfo(row: String, title: String, help: String) = interp.panel(row, title, help, onSet = { k, value -> set(k, value) },
         onChoose = { lsBad = false; lsPicker.launch(arrayOf("*/*")) },
@@ -470,7 +486,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         }
         choiceKey != null -> VideoChoices.of(choiceKey).let { chs ->
             com.joeysretro.joey64.launcher.components.PanelInfo(title, help, note = when (choiceKey) { VideoKey.Resolution -> resNote; VideoKey.Pacing -> paceNote; VideoKey.Hdr -> hdrNote; else -> null },
-                noteAction = sharpLink.takeIf { choiceKey == VideoKey.Resolution }, choices =
+                noteAction = sharpLink.takeIf { choiceKey == VideoKey.Resolution }, lines = if (choiceKey == VideoKey.OtherScreen) otherLines else emptyList(), choices =
                 chs.map { val bad = if (choiceKey == VideoKey.Driver) com.joeysretro.joey64.GpuRules.failedText(words, failedDrivers[it.value]) else null
                     val fastest = if (choiceKey == VideoKey.Driver && it.value == "auto") speedDetail(words, speedTried) else null
                     com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), bad ?: fastest ?: if (choiceKey == VideoKey.Pacing && it.value == "auto") paceDetail else it.detail(words),
@@ -539,6 +555,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 JoeyRow(stringResource(R.string.video_row_orientation), Modifier.initialFocus(startRow == "ori"),
                     value = orientValue(words, v, target == null), sideways = true, dot = dot(VideoKey.Orientation),
                     onFocused = { if (it) focused = "ori" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Orientation, row = "ori") }
+                if (target == null && otherRow) row("oth", stringResource(R.string.video_row_other), VideoKey.OtherScreen)
                 row("cut", stringResource(R.string.video_row_cutout), VideoKey.Cutout)
             }
             SectionLabel(stringResource(R.string.video_section_look))
@@ -736,6 +753,7 @@ private fun describe(words: Words, row: String, v: VideoSettings): Pair<String, 
     "crop" -> R.string.video_row_crop to R.string.video_help_crop
     "int" -> R.string.video_row_integer to R.string.video_help_integer
     "ori" -> R.string.video_row_orientation to R.string.video_help_orientation
+    "oth" -> R.string.video_row_other to R.string.video_help_other
     "cut" -> R.string.video_row_cutout to R.string.video_help_cutout
     "col" -> R.string.video_row_colour to R.string.video_help_colour
     "shp" -> R.string.video_row_sharpening to (if (com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader]))
@@ -784,6 +802,7 @@ private fun title(words: Words, k: VideoKey) = when (k) {
     VideoKey.Aspect -> words.get(R.string.video_row_aspect)
     VideoKey.Integer -> words.get(R.string.video_row_integer)
     VideoKey.Orientation -> words.get(R.string.video_row_orientation)
+    VideoKey.OtherScreen -> words.get(R.string.video_row_other)
     VideoKey.Cutout -> words.get(R.string.video_row_cutout)
     VideoKey.Bfi -> words.get(R.string.video_row_bfi)
     VideoKey.Hdr -> words.get(R.string.video_row_hdr)

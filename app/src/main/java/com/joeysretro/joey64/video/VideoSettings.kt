@@ -32,6 +32,8 @@ enum class VideoKey(val key: String, private val base: String) {
     Orientation("orientation", "landscape"),
     /** Screen orientation › Use it for (orient mockup 2026-12-07; video/ScreenTurn.kt): games, both, library. All games only. */
     OrientationUse("orientation_use", "games"),
+    /** What a TV or a second screen shows while a game plays ([com.joeysretro.joey64.video.OtherScreen]): off, game, menu. All games only. */
+    OtherScreen("other_screen", "off"),
     Cutout("cutout", "off"),
     Brightness("brightness", "0"),
     Contrast("contrast", "0"),
@@ -185,6 +187,10 @@ object VideoChoices {
         VideoChoice("both", R.string.video_orient_use_both, R.string.video_orient_use_both_detail),
         VideoChoice("games", R.string.video_orient_use_games, R.string.video_orient_use_games_detail),
         VideoChoice("library", R.string.video_orient_use_library, R.string.video_orient_use_library_detail))
+    val otherScreen = listOf(
+        VideoChoice(com.joeysretro.joey64.video.OtherScreen.OFF, R.string.common_off, R.string.video_other_off_detail),
+        VideoChoice(com.joeysretro.joey64.video.OtherScreen.GAME, R.string.video_other_game, R.string.video_other_game_detail),
+        VideoChoice(com.joeysretro.joey64.video.OtherScreen.MENU, R.string.video_other_menu, R.string.video_other_menu_detail))
     val sharpen = listOf(
         VideoChoice("off", R.string.common_off), VideoChoice("cas", R.string.video_choice_cas, R.string.video_choice_cas_detail),
         VideoChoice("fsr", R.string.video_choice_fsr, R.string.video_choice_fsr_detail),
@@ -282,6 +288,7 @@ object VideoChoices {
         VideoKey.Integer -> integer
         VideoKey.Orientation -> orientation
         VideoKey.OrientationUse -> orientationUse
+        VideoKey.OtherScreen -> otherScreen
         VideoKey.Sharpen -> sharpen
         VideoKey.Renderer -> renderer
         VideoKey.Driver -> driver

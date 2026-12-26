@@ -166,6 +166,8 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     }
 
     val showing: Boolean get() = added
+    /** They are up whenever nothing covers the game, so also while the pause menu has them put away. */
+    val inUse: Boolean get() = !hidden && settings.show != TouchShow.Never
 
     private fun hide(why: String) {
         hidden = true
@@ -193,7 +195,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     }
 
     private fun update() {
-        val want = active && !hidden && settings.show != TouchShow.Never
+        val want = active && inUse
         if (want == added) return
         if (want) {
             val lp = WindowManager.LayoutParams(
