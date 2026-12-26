@@ -262,6 +262,9 @@ static uint64_t (*g_rdpGpuNs)() = nullptr;
 static uint64_t (*g_rdpCompiling)() = nullptr;
 // Renderers the core has made so far (null on an older core): up by one, new threads wait to be moved (splitBigCores).
 static uint32_t (*g_rdpRenderers)() = nullptr;
+// 1: the core plays on at the resolution it has until a new one's shaders are built. 0: it changes at once, for
+// fast-forward's steps down, which measure the speed right after. Null on an older core, which always changes at once.
+static void (*g_rdpSwitchWait)(int) = nullptr;
 // The core's Preparing graphics wait (joey64_rdp_prepare: done, total, state; joey64_rdp_prepare_skip; null on an older
 // core), for the window over the game's first start after a shader-changing update (prepgfx mockup 2026-12-07).
 static uint64_t (*g_rdpPrepare)() = nullptr;
@@ -2517,6 +2520,7 @@ void runLoop() {
     LOGI("late input %s", g_lateInput ? "on" : "off");
     int splitIn = 300; // frames: the core's threads exist by then
     uint32_t renderersSeen = g_rdpRenderers ? g_rdpRenderers() : 0;
+    if (g_rdpSwitchWait) g_rdpSwitchWait(1);
     int framesSinceSaveCheck = 0;
     bool ffApplied = false, benchApplied = false, catchUpApplied = false;
     int catchUps = 0, catchUpFrames = 0, catchUpLeft = 0, catchUpSinceLeft = 0; // netplay catch-up, logged every 5 s while it happens
@@ -2830,6 +2834,7 @@ void runLoop() {
         if (slow || rewinding || ff) g_audioRefillWindows = 2; // and fast-forward: its end refills the emptied ring (Duo 2026-11-10: 257 underruns, target 20 -> 30 ms)
         if (ff != ffApplied) {
             ffApplied = ff;
+            if (g_rdpSwitchWait) g_rdpSwitchWait(ff ? 0 : 1);
             if (g_vulkan) g_vk.setUnthrottled(ff || g_bench);
             else g_egl.setSwapInterval(ff || g_bench ? 0 : 1);
             // Synchronous parallel-RDP caps fast-forward near 1.7x on the Thor; async reaches 4x. Sync
@@ -4026,6 +4031,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_vk.noteSubmit = reinterpret_cast<void (*)(char, int)>(dlsym(core.handle, "joey64_gpu_note_submit"));
     g_rdpCompiling = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_compiling"));
     g_rdpRenderers = reinterpret_cast<uint32_t (*)()>(dlsym(core.handle, "joey64_rdp_renderers"));
+    g_rdpSwitchWait = reinterpret_cast<void (*)(int)>(dlsym(core.handle, "joey64_rdp_switch_wait"));
     freeze::cpuProbe = reinterpret_cast<int (*)(uint32_t*, int)>(dlsym(core.handle, "joey64_cpu_probe"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));
     g_rdpPrepareSkip = reinterpret_cast<void (*)()>(dlsym(core.handle, "joey64_rdp_prepare_skip"));
