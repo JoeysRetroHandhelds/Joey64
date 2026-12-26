@@ -2009,6 +2009,9 @@ void serveStateRequest(bool ready, bool failEarly) {
         LOGE("state: %s asked for before the core was ready", what);
     } else if (r->reset) {
         core.reset();
+#ifdef JOEY64_LS_PILOT
+        g_vk.invalidateGeneration();
+#endif
         Cheevos::reset();
         freeze::disturbed.fetch_add(1, std::memory_order_relaxed);
         r->ok = true;

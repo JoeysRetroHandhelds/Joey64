@@ -23,29 +23,35 @@ class LosslessFile(private val dir: File, private val check: (File) -> Boolean) 
     /** When it was added, ms (0: none). */
     val addedAt: Long get() = file.lastModified()
 
-    /** Copies [from] in and keeps it only when it can be used; an earlier one stays until then. */
+    /** Copies [from] in and keeps it only when it can be used; an earlier one stays until then, and a Remove meanwhile wins. */
     fun add(from: InputStream): Boolean {
-        val part = File(dir, "new.part")
-        return try {
+        val began: Int
+        val part = synchronized(lock) {
             dir.mkdirs()
+            if (adding++ == 0) dir.listFiles { f -> f.name.endsWith(PART) }?.forEach { it.delete() } // left by a process that ended
+            began = removals
+            File(dir, "new${++parts}$PART")
+        }
+        return try {
             part.outputStream().use { out ->
                 val buf = ByteArray(64 * 1024)
                 var total = 0L
                 while (true) {
                     val n = from.read(buf)
                     if (n < 0) break
+                    if (n == 0) throw IOException("nothing read")
                     total += n
                     if (total > MAX) throw IOException("too big")
                     out.write(buf, 0, n)
                 }
                 out.fd.sync()
             }
-            check(part) && part.renameTo(file)
-        } catch (_: IOException) { false } finally { part.delete() }
+            check(part) && synchronized(lock) { began == removals && part.renameTo(file) }
+        } catch (_: IOException) { false } finally { synchronized(lock) { part.delete(); adding-- } }
     }
 
     /** True once nothing of it is left. */
-    fun remove(): Boolean { dir.deleteRecursively(); return !dir.exists() }
+    fun remove(): Boolean = synchronized(lock) { removals++; dir.deleteRecursively(); !dir.exists() }
 
     /** Gives the kept file to the host for the game about to start. Blocking. */
     fun load(): Boolean = file.isFile && open(file) { NativeBridge.importPlayerModules(it) }
@@ -53,6 +59,12 @@ class LosslessFile(private val dir: File, private val check: (File) -> Boolean) 
     companion object {
         private const val MAX = 64L shl 20
         private const val TAG = "Joey64Video"
+        private const val PART = ".part"
+        // One pick can still be copying while Remove or another pick runs.
+        private val lock = Any()
+        private var adding = 0
+        private var removals = 0
+        private var parts = 0
 
         private fun open(f: File, use: (Int) -> Boolean): Boolean = try {
             ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY).use { use(it.fd) }

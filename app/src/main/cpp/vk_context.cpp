@@ -436,9 +436,6 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
     VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
     ai.commandPool = pool_; ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount = kSyncFrames;
     vkAllocateCommandBuffers(device_, &ai, frameCmds_);
-#ifdef JOEY64_LS_PILOT
-    vkAllocateCommandBuffers(device_, &ai, lsCmds_);
-#endif
     VkFenceCreateInfo fci{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
     fci.flags = VK_FENCE_CREATE_SIGNALED_BIT;
     for (auto& f : frameFences_) vkCreateFence(device_, &fci, nullptr, &f);
@@ -1244,6 +1241,7 @@ void VkContext::showPaused() {
 
 #ifdef JOEY64_LS_PILOT
 bool VkContext::prepareLs() {
+    if (lsFailed_) return false;
     const VkExtent2D extent{imageW_, imageH_};
     if (ls_ && ls_->matches(extent)) return true;
     // A session works at one size. A game that changes its picture's size (a 480-line menu, 240 lines in play) gets one for each.
@@ -1254,7 +1252,6 @@ bool VkContext::prepareLs() {
             lsPending_ = lsIndex_ = lsNextN_ = 0;
             return true;
         }
-    if (lsFailed_) return false;
     // Too big or too small: this size alone, so a 480-line menu at 6x doesn't take it from the 240 lines played after it.
     if (!lsfg::Session::fits(extent)) {
         if (extent.width != lsWant_.width || extent.height != lsWant_.height)
@@ -1271,7 +1268,15 @@ bool VkContext::prepareLs() {
             lsFailed_ = !ls_;       // the device or the file; with one running it is this size alone
             return false;
         }
-        if (ls_) {
+        if (!ls_) {
+            // Command buffers for the generated pictures' own submit, only once there is something to generate them with.
+            VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+            ai.commandPool = pool_; ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount = kSyncFrames;
+            if (const VkResult e = vkAllocateCommandBuffers(device_, &ai, lsCmds_); e != VK_SUCCESS) {
+                for (auto& c : lsCmds_) c = VK_NULL_HANDLE;
+                LOGI("framegen LS: no command buffers of its own (%d), generated pictures go with the frame", (int)e);
+            }
+        } else {
             auto*& kept = !lsOther_[0] ? lsOther_[0] : lsOther_[1];
             if (kept) {
                 waitIdle();
@@ -1524,10 +1529,21 @@ void VkContext::present(bool newImage) {
     VkImage lsVideoImage = VK_NULL_HANDLE;
     // One generated picture is made at a time, the next one after this refresh's own picture is done, so no refresh waits for the ones
     // after it. Dev N64_LS_SPLIT=0: all of an interval's at its first refresh.
-    static const bool lsSplit = !(getenv("N64_LS_SPLIT") && *getenv("N64_LS_SPLIT") == '0') && !getenv("N64_LS_COST_ONLY");
+    static const bool lsSplitOn = !(getenv("N64_LS_SPLIT") && *getenv("N64_LS_SPLIT") == '0') && !getenv("N64_LS_COST_ONLY");
+    const bool lsSplit = lsSplitOn && lsCmds_[0];
     int lsMakeNext = -1;
     const bool lsShow = lsRequested_ && !pausedShow_ && !black_;
     const bool advance = !interpSecond_ || lsDouble_;
+    // The picture's size changed: generated pictures of the old size still waiting go, and so does the history they came from.
+    if (lsShow && ls_ && haveImage_ && !ls_->matches({imageW_, imageH_})) {
+        if (lsPending_ || lsNextN_) {
+            static int logged = 0;
+            if (++logged <= 20) LOGI("framegen LS: now %u x %u, the generated pictures still waiting are dropped", imageW_, imageH_);
+        }
+        ls_->reset();
+        lsPending_ = lsIndex_ = lsNextN_ = 0;
+        lsNextIn_ = lsNextKnown_ = false;
+    }
     if (lsShow && lsPending_) repaint_ = true;
     const bool early = wantsNextPicture() && lsShow && !holdChoice_.hold;
     const unsigned earlySlot = lsNextVi_ * (lsDouble_ ? 2u : 1u) + (lsDouble_ && interpSecond_ ? 1u : 0u);
@@ -1617,8 +1633,8 @@ void VkContext::present(bool newImage) {
             }
             lsNextStaged_ = false;
             // The picture whose time this refresh is; the last one stays when the game is late.
-            const unsigned at = lsNextN_ && lsNextSlots_ ? std::min(lsNextN_, earlySlot * (lsNextN_ + 1) / lsNextSlots_) : 0;
-            if (at < lsNextN_) lsMakeNext = (int)at;
+            const unsigned at = usable && lsNextN_ && lsNextSlots_ ? std::min(lsNextN_, earlySlot * (lsNextN_ + 1) / lsNextSlots_) : 0;
+            if (usable && at < lsNextN_) lsMakeNext = (int)at;
             if (at) {
                 ls_->make(cmd, at - 1);
                 auto& out = ls_->output(at - 1);
@@ -1929,12 +1945,19 @@ void VkContext::present(bool newImage) {
 #ifdef JOEY64_LS_PILOT
     VkSubmitInfo lsSubmit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     if (lsSplit && lsMakeNext >= 0 && ls_) {
-        vkResetCommandBuffer(lsCmds_[sync_], 0);
-        vkBeginCommandBuffer(lsCmds_[sync_], &bi);
-        ls_->make(lsCmds_[sync_], (unsigned)lsMakeNext);
-        vkEndCommandBuffer(lsCmds_[sync_]);
-        lsSubmit.commandBufferCount = 1;
-        lsSubmit.pCommandBuffers = &lsCmds_[sync_];
+        // Not begun: the picture is made in its own refresh's work instead. Not ended: what it recorded never runs, so the session's
+        // images aren't what it takes them for, and the engine stops for this play.
+        if (vkResetCommandBuffer(lsCmds_[sync_], 0) == VK_SUCCESS && vkBeginCommandBuffer(lsCmds_[sync_], &bi) == VK_SUCCESS) {
+            ls_->make(lsCmds_[sync_], (unsigned)lsMakeNext);
+            if (const VkResult e = vkEndCommandBuffer(lsCmds_[sync_]); e == VK_SUCCESS) {
+                lsSubmit.commandBufferCount = 1;
+                lsSubmit.pCommandBuffers = &lsCmds_[sync_];
+            } else {
+                LOGE("framegen LS: a generated picture couldn't be recorded (%d), off", (int)e);
+                lsFailed_ = true;
+                lsPending_ = lsIndex_ = lsNextN_ = 0;
+            }
+        }
     }
 #endif
     std::vector<VkPipelineStageFlags> stages(waits.size(), VK_PIPELINE_STAGE_TRANSFER_BIT);
@@ -2504,6 +2527,7 @@ void VkContext::destroy() {
         delete other;
         other = nullptr;
     }
+    for (auto& c : lsCmds_) c = VK_NULL_HANDLE; // freed with the pool
     lsWant_ = {};
     lsWantN_ = 0;
     lsFailed_ = lsRequested_ = lsDouble_ = false;

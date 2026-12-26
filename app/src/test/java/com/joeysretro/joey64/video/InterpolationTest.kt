@@ -136,6 +136,39 @@ class InterpolationTest {
         assertFalse(f.add(endless)); assertFalse(f.added)
     }
 
+    /** A pick whose bytes come in two halves, with [between] run after the first. */
+    private fun halves(text: String, between: () -> Unit) = object : java.io.InputStream() {
+        private var at = 0
+        override fun read() = throw UnsupportedOperationException()
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (at == 2) return -1
+            if (at == 1) between()
+            val half = if (at++ == 0) text.take(text.length / 2) else text.drop(text.length / 2)
+            half.toByteArray().copyInto(b, off); return half.length
+        }
+    }
+
+    @Test fun twoPicksAtOnceKeepTheirOwnBytes() {
+        val dir = File(tmp.root, "lossless"); val seen = mutableListOf<String>()
+        val f = LosslessFile(dir) { seen += it.readText(); true }
+        assertTrue(f.add(halves("first") { assertTrue(LosslessFile(dir) { seen += it.readText(); true }.add("second".byteInputStream())) }))
+        assertEquals(listOf("second", "first"), seen)
+        assertEquals("first", File(dir, "Lossless.dll").readText()); assertEquals(listOf("Lossless.dll"), dir.list()!!.toList())
+    }
+
+    @Test fun aRemoveWhileAPickIsCopyingWins() {
+        val dir = File(tmp.root, "lossless"); val f = LosslessFile(dir) { true }
+        assertFalse(f.add(halves("good") { f.remove() })); assertFalse(f.added)
+        assertFalse(File(dir, "Lossless.dll").exists())
+        dir.mkdirs(); File(dir, "new9.part").writeText("left by a process that ended")
+        assertTrue(f.add("good".byteInputStream())); assertEquals(listOf("Lossless.dll"), dir.list()!!.toList())
+    }
+
+    @Test fun aReadThatGivesNothingEnds() {
+        val stuck = object : java.io.InputStream() { override fun read() = 0; override fun read(b: ByteArray, off: Int, len: Int) = 0 }
+        assertFalse(LosslessFile(File(tmp.root, "lossless")) { true }.add(stuck))
+    }
+
     @Test fun removePutsLosslessBackToOff() {
         val store = VideoStore(File(tmp.root, "video"))
         store.saveAll(mapOf(VideoKey.Interp to "ls", VideoKey.InterpTo to "120"))
