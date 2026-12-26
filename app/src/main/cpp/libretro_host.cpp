@@ -2029,7 +2029,9 @@ static void crashArm() {
     g_crashKept.store(nullptr);
     g_crashMem = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     g_crashSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (g_saveHeld || !g_crashMem || !g_crashSize || g_savePath.empty() || g_savePath.size() + 5 >= sizeof g_crashSrm) return;
+    // Never in a room played on the host's save: that memory outlives the game, and a flush held up past the game's end
+    // would find the room's mark gone and write it over this device's own save.
+    if (g_saveHeld || g_npRoomSave || !g_crashMem || !g_crashSize || g_savePath.empty() || g_savePath.size() + 5 >= sizeof g_crashSrm) return;
     snprintf(g_crashSrm, sizeof g_crashSrm, "%s", g_savePath.c_str());
     snprintf(g_crashTmp, sizeof g_crashTmp, "%s.crash", g_savePath.c_str());
     snprintf(g_crashWriterTmp, sizeof g_crashWriterTmp, "%s.tmp", g_savePath.c_str()); // as writeSaveFile names it
@@ -5117,8 +5119,10 @@ JNIEXPORT jlong JNICALL JNI(coreStuckMs)(JNIEnv*, jobject) {
     // A paused room holds every other player's frame open until the pause ends (reports 4855, 4857, 4860: joiners who
     // left meanwhile were filed as stuck).
     // A picture that doesn't come back from the driver holds the game the same way, between frames too.
-    const int64_t shown = screencall::g_slots[screencall::GAME].since.load(std::memory_order_acquire);
-    const int64_t shownMs = shown ? (screencall::nowNs() - shown) / 1000000 : 0;
+    // The present thread's too: the next picture or state waits for it.
+    int64_t shownMs = 0;
+    for (const auto& s : screencall::g_slots)
+        if (const int64_t t = s.since.load(std::memory_order_acquire)) shownMs = std::max<int64_t>(shownMs, (screencall::nowNs() - t) / 1000000);
     if (g_netplay && g_netplayPausedBy) return shownMs;
     const int64_t since = g_runSince;
     return std::max<int64_t>(shownMs, since ? steadyMs() - since : 0);
@@ -5606,7 +5610,9 @@ JNIEXPORT jboolean JNICALL JNI(stop)(JNIEnv*, jobject) {
             g_thread.detach();
         }
     }
-    { std::lock_guard<std::mutex> lk(g_stateMutex); }
+    // So a waiting request can't miss the wake-up. Not for a thread left behind: it may hold this lock for good (a picture
+    // asked for while the driver hangs), and this is the main thread.
+    if (!g_coreStuck) std::lock_guard<std::mutex> lk(g_stateMutex);
     g_stateCv.notify_all();
     return g_coreStuck ? JNI_FALSE : JNI_TRUE;
 }

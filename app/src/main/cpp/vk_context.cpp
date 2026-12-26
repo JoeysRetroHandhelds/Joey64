@@ -287,7 +287,7 @@ bool VkContext::loadLibrary() {
 
 bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan* negotiation) {
     negotiation_ = negotiation;
-    lost_ = false;
+    lost_ = false; losing_ = false;
     autoTimed_ = false; autoSum_ = 0; autoN_ = 0; autoLogSum_ = 0; autoLogN_ = 0; autoFrom_ = 0; // auto pacing starts on Steady
     autoBack_ = false; autoP2dSum_ = 0; autoP2dN_ = 0; steadyP2d_ = 0; timedSeen_ = 0;
     fastPace_ = true; fastN_ = 0; fastLate_ = 0; missN_ = 0; fastWin_ = 0; fastT0_ = 0;
@@ -799,8 +799,9 @@ void VkContext::destroySwapchain() {
 }
 
 void VkContext::markLost(const char* what, VkResult r) {
-    if (lost_.exchange(true)) return;
+    if (losing_.exchange(true)) return;
     lostWhat_ = what; lostResult_ = (int)r;
+    lost_ = true; // after what it says: another thread than the reader's can come here (screenLost)
     LOGE("Vulkan: %s (%d): the GPU stopped answering, the game stops", what, (int)r);
 }
 

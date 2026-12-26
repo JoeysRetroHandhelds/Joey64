@@ -3837,17 +3837,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val presentHang = com.joeysretro.joey64.video.PresentHang()
     private val screenCalls = LongArray(2)
     /** The game's thread was left in the driver ([screenHangs]): this process runs no other game and writes no more saves. */
-    private var leftInDriver = false
+    @Volatile private var leftInDriver = false
 
     /**
      * The GPU driver never came back from showing a picture ([com.joeysretro.joey64.video.PresentHang]): the GPU stopped
      * answering in the one place nothing else watches. Its thread can't write the save RAM as it does for a lost GPU, so
      * that goes out here on a thread of its own: a storage that hangs too doesn't keep the game open. No state can be
-     * taken; the recovery state stays. Dev N64_PRESENT_WATCH=0: off.
+     * taken; the recovery state stays. Also while quitting: the quit's own save can wait for the same call. Dev N64_PRESENT_WATCH=0: off.
      */
     private fun screenHangs(): Boolean {
         NativeBridge.screenCalls(screenCalls)
-        val thread = presentHang.tick(android.os.SystemClock.uptimeMillis(), screenCalls, resumed && surfaceUp && !quitting)
+        val thread = presentHang.tick(android.os.SystemClock.uptimeMillis(), screenCalls, resumed && surfaceUp)
         if (thread < 0 || android.system.Os.getenv("N64_PRESENT_WATCH") == "0") return false
         JLog.e(TAG, "the GPU driver didn't come back from showing a picture: closing the game screen")
         leftInDriver = true
@@ -5381,7 +5381,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 keepRecovery = true
                 val keep = savesOpts.quitSaves
                 GameStates.writeLater(st.saveName) { if (st.writeQuit(shot, keep)) st.endRecovery() }
-            } else if (stuckMs <= STUCK_MS && !stuckNow && !roomPlay && freezeCheck?.frozen != true) st.endRecovery()
+            } else if (stuckMs <= STUCK_MS && !stuckNow && !leftInDriver && !roomPlay && freezeCheck?.frozen != true) st.endRecovery()
             recent?.let { RecentlyPlayed.record(this, it.copy(lastPlayed = System.currentTimeMillis())) }
             // Quit to: the library (or the frontend that started the game), or out of Joey64 altogether:
             // every screen of ours in this task closes, so Android shows the frontend or home screen.

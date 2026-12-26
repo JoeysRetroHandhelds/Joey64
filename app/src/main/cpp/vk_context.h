@@ -193,7 +193,7 @@ private:
     int lostResult_ = 0;
     std::string driverText_;
     bool waitFrameFence(uint32_t i);
-    std::atomic<bool> lost_{false};
+    std::atomic<bool> lost_{false}, losing_{false};
     std::atomic<uint64_t> fenceWaitNs_{0};
     std::atomic<uint64_t> presentNs_{0};
     bool createSwapchain();
