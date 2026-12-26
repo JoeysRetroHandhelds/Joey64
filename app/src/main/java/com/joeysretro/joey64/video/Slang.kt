@@ -231,7 +231,8 @@ object Slang {
             if (text == null) { missing.add("$from: $path"); return }
             files.add(path)
             val dir = folder(path)
-            val next = if (lower.endsWith(".slangp")) presetRefs(text) else includes(text)
+            // A .params file is read as a preset is: it can build on others and name textures (every Mega Bezel preset's does).
+            val next = if (lower.endsWith(".slangp") || lower.endsWith(".params")) presetRefs(text) else includes(text)
             for (r in next) {
                 val p = resolve(dir, r)
                 // In the folder as written: as before. Absolute, or leaving the folder, or not there as written but
@@ -330,6 +331,9 @@ class SlangStore(private val context: Context) {
     private val indexFile = File(dir, "index.json")
     private val recentFile = File(dir, "recent.json")
     private val failedFile = File(dir, "failed.json")
+    private val sourceFile = File(dir, "source.json")
+    /** RetroArch's shader pack, when it was downloaded ([SlangPack]). */
+    internal val pack = SlangPackStore(File(context.filesDir, PACK_DIR))
 
     data class Folder(val uri: String, val name: String)
 
@@ -341,12 +345,33 @@ class SlangStore(private val context: Context) {
     /** The picked folder (its read permission kept across restarts). */
     suspend fun setFolder(uri: Uri): Boolean {
         val saved = StoreFiles.selectFolder(context, uri, save = {
-            val name = displayName(uri) ?: "Shaders"
-            writeJson(folderFile, JSONObject().put("uri", uri.toString()).put("name", com.joeysretro.joey64.controls.ControlsStore.safe(name)))
+            val name = com.joeysretro.joey64.controls.ControlsStore.safe(displayName(uri) ?: "Shaders")
+            // Its name is the first folder of its presets' values, where the pack's begin with [SlangPack.FOLDER].
+            writeJson(folderFile, JSONObject().put("uri", uri.toString()).put("name", if (name.startsWith(SlangPack.FOLDER)) "_$name" else name))
         }, selected = { folder()?.uri })
-        if (saved) scans.selected()
+        if (saved) { scans.selected(); showPack(false) }
         return saved
     }
+
+    /** The pack when the lists show it: it's there, and no folder was picked since. */
+    internal fun shownPack(): SlangPackStore.Installed? =
+        pack.installed()?.takeIf { folder() == null || readJson(sourceFile)?.optBoolean("pack") == true }
+
+    /** The lists show the pack ([on]), or the picked folder. */
+    fun showPack(on: Boolean) = writeJson(sourceFile, JSONObject().put("pack", on))
+
+    /** Where [value] is copied from, and its path there; null when neither the pack nor the picked folder has it. */
+    private fun source(value: String): Pair<PresetFiles, String>? {
+        pack.installed()?.let { p -> p.relOf(value)?.let { return PackFiles(p.files) to it } }
+        val rel = relOf(value) ?: return null
+        val f = folder() ?: return null
+        return TreeReader(context, Uri.parse(f.uri)) to rel
+    }
+
+    /** Whether [value] can be used: it's in the lists' folder or pack, or Joey64 has a copy of a preset from the pack. */
+    internal fun usable(value: String, folder: Collection<String>?, packed: Set<String>, at: SlangPackStore.Installed?): Boolean =
+        at?.relOf(value)?.let { it in packed } == true || relOf(value)?.let { folder != null && it in folder } == true ||
+            (SlangPack.isFrom(value) && localFile(value).isFile)
 
     /** The presets found last time (paths in the folder), or null before a scan. */
     fun index(): List<String>? {
@@ -403,29 +428,23 @@ class SlangStore(private val context: Context) {
      * Null when done, else why not (also recorded as [failed]).
      */
     fun import(value: String): String? {
-        val rel = relOf(value) ?: return if (localFile(value).isFile) null else "the folder it was in isn't picked any more".also { fail(value, it) }
-        val f = folder() ?: return "no folder"
-        return copyPreset(f, rel, File(dir, f.name))?.also { fail(value, it) }
+        val (files, rel) = source(value) ?: return if (localFile(value).isFile) null else "the folder it was in isn't picked any more".also { fail(value, it) }
+        return copyPreset(files, rel, File(dir, value.removePrefix(Slang.PREFIX).removeSuffix("/$rel")))?.also { fail(value, it) }
     }
 
     /** Browsing an unselected preset must not populate the settings backup or change game failure marks. */
     internal fun <T> preview(value: String, draw: (File) -> T, error: (String) -> T): T =
         previewPreset(context.cacheDir, localFile(value), { root ->
-            val f = folder()
-            val prefix = f?.let { Slang.PREFIX + it.name + "/" }
-            if (f == null || prefix == null || !value.startsWith(prefix)) null
-            else {
-                val rel = value.removePrefix(prefix)
+            source(value)?.let { (files, rel) ->
                 if (Slang.resolve("", rel) != rel) null
                 else {
-                    val problem = copyPreset(f, rel, root)
+                    val problem = copyPreset(files, rel, root)
                     if (problem == null) File(root, rel) to null else null to problem
                 }
             }
         }, draw, error)
 
-    private fun copyPreset(f: Folder, rel: String, root: File): String? {
-        val tree = TreeReader(context, Uri.parse(f.uri))
+    private fun copyPreset(tree: PresetFiles, rel: String, root: File): String? {
         val deps = Slang.deps(rel, { tree.readText(it) }, { tree.exists(it) })
         if (deps.missing.isNotEmpty()) {
             val msg = "not in the picked folder: " + deps.missing.first()
@@ -455,7 +474,8 @@ class SlangStore(private val context: Context) {
     fun recent(): List<String> = readJson(recentFile)?.optJSONArray("recent")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
 
     fun used(value: String) {
-        val list = (listOf(value) + recent().filter { it != value }).take(5)
+        // The same preset from an older pack makes way for the one now picked.
+        val list = (listOf(value) + recent().filter { it != value && !(SlangPack.isFrom(it) && SlangPack.isFrom(value) && SlangPack.path(it) == SlangPack.path(value)) }).take(5)
         writeJson(recentFile, JSONObject().put("recent", JSONArray(list)))
     }
 
@@ -475,20 +495,23 @@ class SlangStore(private val context: Context) {
     private fun readJson(f: File): JSONObject? = StoreFiles.readJson(f)
     private fun writeJson(f: File, o: JSONObject) = StoreFiles.writeJson(f, o, TAG)
 
-    private companion object {
-        const val TAG = "Joey64Video"
+    internal companion object {
+        private const val TAG = "Joey64Video"
+        /** Under files/, and not in a settings folder: a backup doesn't have the pack. */
+        const val PACK_DIR = "slangpack"
         // Picker instances share one disk index, including a scan finishing after the popup reopens.
-        val scans = PickedIndex()
+        private val scans = PickedIndex()
     }
 }
 
-// A null or zero provider length is common. No preset, shader or overlay image can be empty.
-private fun completeAsset(actual: Long, expected: Long) =
-    actual > 0 && (expected <= 0 || actual == expected)
+// A null or zero provider length is common. No preset, shader or overlay image can be empty; a .params file can
+// (RetroArch's shader pack has ones that only stand for "nothing set here", and every Mega Bezel preset builds on them).
+private fun completeAsset(actual: Long, expected: Long, rel: String) =
+    (actual > 0 || rel.endsWith(".params", ignoreCase = true)) && (expected <= 0 || actual == expected)
 
 internal fun pickedText(input: java.io.InputStream, rel: String, expected: Long): String? =
     Capped.bytes(input, 4 * Capped.MB, rel)
-        .takeIf { completeAsset(it.size.toLong(), expected) }?.decodeToString()
+        .takeIf { completeAsset(it.size.toLong(), expected, rel) }?.decodeToString()
 
 // A failed refresh must leave the last offline copy playable. Finish relinking
 // before publishing and close the provider stream before committing the new file.
@@ -502,7 +525,7 @@ internal fun copyPickedAsset(out: File, rel: String, prepare: (File) -> Unit = {
             val size = (open() ?: return false).use { input ->
                 part.outputStream().use { Capped.copy(input, it, Capped.PICKED_FILE, rel) }
             }
-            if (!completeAsset(size, expected)) return false
+            if (!completeAsset(size, expected, rel)) return false
             prepare(part)
             java.nio.file.Files.move(part.toPath(), out.toPath(),
                 java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
@@ -514,7 +537,7 @@ internal fun copyPickedAsset(out: File, rel: String, prepare: (File) -> Unit = {
 }
 
 /** Reads a picked folder (a document tree) by paths inside it; folder listings are kept while it's used. */
-internal class TreeReader(private val context: Context, private val tree: Uri) {
+internal class TreeReader(private val context: Context, private val tree: Uri) : PresetFiles {
     private val listings = HashMap<String, Map<String, PickedEntry>>()
     private val rootId = DocumentsContract.getTreeDocumentId(tree)
 
@@ -544,9 +567,9 @@ internal class TreeReader(private val context: Context, private val tree: Uri) {
         return cur
     }
 
-    fun exists(rel: String) = find(rel)?.dir == false
+    override fun exists(rel: String) = find(rel)?.dir == false
 
-    fun readText(rel: String): String? {
+    override fun readText(rel: String): String? {
         val e = find(rel)?.takeIf { !it.dir } ?: return null
         return try {
             // Presets, .cfg files and shaders are text of a few hundred KB at most (code audit 3, p4 L7).
@@ -554,7 +577,7 @@ internal class TreeReader(private val context: Context, private val tree: Uri) {
         } catch (ex: Exception) { null }
     }
 
-    fun copy(rel: String, out: File, prepare: (File) -> Unit = {}): Boolean {
+    override fun copy(rel: String, out: File, prepare: (File) -> Unit): Boolean {
         val e = find(rel)?.takeIf { !it.dir } ?: return false
         return copyPickedAsset(out, rel, prepare, e.size) {
             context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, e.id))

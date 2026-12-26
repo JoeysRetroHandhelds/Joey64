@@ -48,6 +48,15 @@ class PickedAssetTest {
         assertTrue(copyPickedAsset(out, out.name) { "valid".byteInputStream() })
     }
 
+    @Test fun aParamsFileMayBeEmptyButNotCutShort() {
+        val out = java.io.File(tmp.root, "\$CORE\$.params")
+        assertFalse(copyPickedAsset(out, out.name, expected = 4) { ByteArray(0).inputStream() })
+        assertTrue(copyPickedAsset(out, out.name) { ByteArray(0).inputStream() })
+        assertEquals(0L, out.length())
+        assertEquals("", pickedText("".byteInputStream(), out.name, 0))
+        assertNull(pickedText("".byteInputStream(), out.name, 4))
+    }
+
     @Test fun dependencyScanChecksUtf8BytesBeforeDecode() {
         val content = "name=" + 0x00E9.toChar()
         val count = content.toByteArray().size.toLong()

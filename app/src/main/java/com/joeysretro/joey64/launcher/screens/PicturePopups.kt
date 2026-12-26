@@ -164,9 +164,10 @@ internal fun PicturePopups(page: PicPage, ctx: PictureCtx, onPage: (PicPage?) ->
     // The row each list (Shader, Sides, Advanced) was left from for a page over it: coming back lands there, not on
     // the current choice (found on the Odin 3 Portal 2026-11-11: Place the game's Done focused RetroArch overlay).
     val rows = remember { HashMap<PicPage, String>() }
+    val slangAt = remember { SlangAt() }
     when (page) {
         PicPage.Shader -> ShaderPopup(ctx, rows, onPage)
-        PicPage.Slang -> SlangPopup(ctx, onPage)
+        PicPage.Slang -> SlangPopup(ctx, slangAt, onPage)
         is PicPage.SlangAdjust -> SlangAdjustPopup(ctx, page.value) { onPage(PicPage.Slang) }
         is PicPage.Adjust -> Shaders.of(page.id)?.let { AdjustPopup(it, ctx) { onPage(PicPage.Shader) } } ?: onPage(PicPage.Shader)
         PicPage.Advanced -> AdvancedShaderPopup(ctx, rows, onPage)

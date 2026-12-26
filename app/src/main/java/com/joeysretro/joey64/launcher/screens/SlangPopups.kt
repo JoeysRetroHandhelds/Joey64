@@ -51,7 +51,10 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.video.ShaderSetup
 import com.joeysretro.joey64.video.Slang
+import com.joeysretro.joey64.video.SlangPack
+import com.joeysretro.joey64.video.SlangPackJob
 import com.joeysretro.joey64.video.SlangStore
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.video.VideoKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,18 +71,22 @@ private sealed class SlRow {
     data class Section(val title: String) : SlRow()
     data class Preset(val value: String, val folder: String, val recent: Boolean) : SlRow()
     data object Divider : SlRow()
+    /** RetroArch's shader pack: get it, or back to it. */
+    data object Get : SlRow()
     data object Pick : SlRow()
 }
 
 private fun rows(store: SlangStore, index: List<String>?, recent: List<String>, recentLabel: String): List<SlRow> = buildList {
     val f = store.folder()
+    val files = index?.toSet()
+    // With no folder too: a preset from a pack that was removed still works from Joey64's copy.
+    val here = recent.filter { store.usable(it, files, emptySet(), null) }
+    if (here.isNotEmpty()) {
+        add(SlRow.Section(recentLabel))
+        for (v in here) add(SlRow.Preset(v, Slang.folder(SlangPack.path(v)), true))
+        add(SlRow.Divider)
+    }
     if (f != null && index != null) {
-        val here = recent.filter { v -> store.relOf(v)?.let { it in index } == true }
-        if (here.isNotEmpty()) {
-            add(SlRow.Section(recentLabel))
-            for (v in here) add(SlRow.Preset(v, Slang.folder(store.relOf(v) ?: ""), true))
-            add(SlRow.Divider)
-        }
         var last: String? = null
         for (rel in index) {
             val folder = Slang.folder(rel)
@@ -88,11 +95,36 @@ private fun rows(store: SlangStore, index: List<String>?, recent: List<String>, 
         }
         if (index.isNotEmpty()) add(SlRow.Divider)
     }
+    add(SlRow.Get)
     add(SlRow.Pick)
 }
 
+/** Android's folder picker for a folder of presets of the player's own; [onPicked] once it's the one in use. */
+@Composable
+internal fun rememberSlangFolderPicker(store: SlangStore, onPicked: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val old = store.folder()?.uri
+                if (!store.setFolder(uri)) {
+                    android.widget.Toast.makeText(context, R.string.datafolder_failed_title, android.widget.Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                onPicked()
+                // The folder before gives its read grant back unless another setting still uses it (Android caps them).
+                if (old != null && old != uri.toString()) scope.launch(Dispatchers.IO) {
+                    com.joeysretro.joey64.launcher.storage.RomFolders.releaseIfUnused(context.applicationContext, old)
+                }
+            }
+        }
+    }
+    return { picker.launch(pickerStart(store.folder()?.uri)) }
+}
+
 /** Uses [value] (copying it in first, off the main thread); null when done, else why not. */
-private suspend fun use(store: SlangStore, ctx: PictureCtx, value: String): String? {
+internal suspend fun useSlang(store: SlangStore, ctx: PictureCtx, value: String): String? {
     val err = withContext(Dispatchers.IO) { store.import(value) }
     if (err != null) return err
     store.used(value)
@@ -100,10 +132,10 @@ private suspend fun use(store: SlangStore, ctx: PictureCtx, value: String): Stri
     return null
 }
 
+/** The list of a picked folder, or what to choose when there is neither a folder nor RetroArch's pack. */
 @Composable
-internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
+internal fun SlangFolderPopup(ctx: PictureCtx, store: SlangStore, at: SlangAt, onPage: (PicPage?) -> Unit) {
     val context = LocalContext.current
-    val store = remember { SlangStore(context) }
     var version by remember { mutableIntStateOf(0) }
     var folder by remember { mutableStateOf(store.folder()) }
     @Suppress("UNUSED_EXPRESSION") version
@@ -121,22 +153,9 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
     var focused by remember { mutableStateOf<SlRow?>(null) }
     var previewErr by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scope = rememberCoroutineScope()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch {
-                val old = store.folder()?.uri
-                if (!store.setFolder(uri)) {
-                    android.widget.Toast.makeText(context, R.string.datafolder_failed_title, android.widget.Toast.LENGTH_SHORT).show()
-                    return@launch
-                }
-                folder = store.folder(); version++
-                // The folder before gives its read grant back unless another setting still uses it (Android caps them).
-                if (old != null && old != uri.toString()) scope.launch(Dispatchers.IO) {
-                    com.joeysretro.joey64.launcher.storage.RomFolders.releaseIfUnused(context.applicationContext, old)
-                }
-            }
-        }
-    }
+    val picker = rememberSlangFolderPicker(store) { folder = store.folder(); version++ }
+    val packJob by SlangPackJob.state.collectAsStateWithLifecycle()
+    val hasPack = remember { store.pack.installed() }
     val state = rememberLazyListState()
     // L1 / R1's jump: the row takes focus itself once the list has composed it (FocusLanding, no frame wait).
     val jumpLanding = remember { com.joeysretro.joey64.launcher.components.FocusLanding(armed = false) }
@@ -146,9 +165,9 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
     // other presets of that folder are a press away; Recent stays above.
     fun rowOf(v: String?, inRecent: Boolean) =
         if (v == null) -1 else list.indexOfFirst { it is SlRow.Preset && it.recent == inRecent && it.value == v }
-    val start = rowOf(current, false).takeIf { it >= 0 } ?: rowOf(recent.firstOrNull(), false).takeIf { it >= 0 }
+    val start = list.indexOf(SlRow.Get).takeIf { at.row == SlangAt.GET } ?: rowOf(current, false).takeIf { it >= 0 } ?: rowOf(recent.firstOrNull(), false).takeIf { it >= 0 }
         ?: rowOf(current, true).takeIf { it >= 0 }
-        ?: list.indexOfFirst { it is SlRow.Preset }.takeIf { it >= 0 } ?: list.lastIndex
+        ?: list.indexOfFirst { it is SlRow.Preset }.takeIf { it >= 0 } ?: list.indexOf(SlRow.Get)
     LaunchedEffect(index != null) { if (start > 2) state.scrollToItem(start - 2) }
     val sections = list.withIndex().filter { (i, r) -> r is SlRow.Section && list.getOrNull(i + 1) is SlRow.Preset }.map { it.index + 1 }
     fun jump(dir: Int) {
@@ -164,13 +183,20 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
     val fv = (f as? SlRow.Preset)?.value
     val err = fv?.let { v -> failures[v] ?: previewErr?.takeIf { it.first == v }?.second }
     val hPickFolder = stringResource(R.string.hint_pick_a_folder)
+    val hSelect = stringResource(R.string.hint_select)
+    val hStop = stringResource(R.string.slangpack_hint_stop)
     val hUse = stringResource(R.string.hint_use)
     val hAdjust = stringResource(R.string.hint_adjust)
     val hFolders = stringResource(R.string.hint_folder_up_down)
     val hClose = stringResource(R.string.hint_close)
     JoeyDialog(onDismiss = { onPage(PicPage.Shader) }, width = 760.dp,
         hints = buildList {
-            if (f is SlRow.Pick) add(Hint("A", hPickFolder)) else add(Hint("A", hUse))
+            add(Hint("A", when {
+                f == SlRow.Get && packJob.running -> hStop
+                f == SlRow.Get || (f == SlRow.Pick && folder == null) -> hSelect
+                f == SlRow.Pick -> hPickFolder
+                else -> hUse
+            }))
             if (fv != null) add(Hint("X", hAdjust)) // as the shader list (review sheet L5; was "Settings")
             if (sections.size > 1) add(Hint("L1/R1", hFolders))
             add(Hint("B", hClose))
@@ -178,7 +204,7 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
         onPadButton = { code ->
             when (code) {
                 KeyEvent.KEYCODE_BUTTON_X -> if (fv != null) scope.launch {
-                    val e = use(store, ctx, fv)
+                    val e = useSlang(store, ctx, fv)
                     version++
                     if (e == null) onPage(PicPage.SlangAdjust(fv)) else previewErr = fv to e
                 }
@@ -203,8 +229,11 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                             when (r) {
                                 is SlRow.Section -> SectionLabel(r.title)
                                 SlRow.Divider -> PopupDivider()
+                                SlRow.Get -> if (hasPack != null) JoeyRow(stringResource(R.string.slangpack_title), m, detail = presetCount(hasPack.let { store.pack.known(it)?.size ?: SlangPack.CURRENT.presets }),
+                                    value = "›", sideways = true, onFocused = { if (it) focused = r }) { store.showPack(true); at.reset(); at.changed++ }
+                                else PackGetRow(at, m) { if (it) focused = r }
                                 SlRow.Pick -> JoeyRow(stringResource(R.string.picture_pick_a_folder), m, detail = stringResource(R.string.picture_folder_picker), value = "›", sideways = true,
-                                    onFocused = { if (it) focused = r }) { picker.launch(pickerStart(folder?.uri)) }
+                                    onFocused = { if (it) focused = r }) { picker() }
                                 is SlRow.Preset -> {
                                     val failed = r.value in failures
                                     JoeyRow(Slang.name(r.value), m,
@@ -212,7 +241,7 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                                         trailing = if (r.value == current && !failed) { _ -> PickerTick() } else null,
                                         onFocused = { if (it) focused = r }) {
                                         scope.launch {
-                                            val e = use(store, ctx, r.value)
+                                            val e = useSlang(store, ctx, r.value)
                                             version++
                                             if (e != null) previewErr = r.value to e
                                         }
@@ -226,7 +255,7 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                 val spec = if (fv != null && err == null) PreviewSpec(ShaderSetup(emptyList(), slang = fv,
                     slangParams = if (fv == current) Slang.paramsOf(ctx.v[VideoKey.SlangParams]) else emptyMap()), browsing = fv != current)
                     else PreviewSpec(ShaderSetup(emptyList()))
-                PicturePreview(spec, ctx.store, if (fv != null && err != null) stringResource(R.string.slang_shown_with_none) else fv?.let { Slang.name(it) }, 300.dp,
+                PicturePreview(spec, ctx.store, if (fv == null || err != null) stringResource(R.string.slang_shown_with_none) else Slang.name(fv), 300.dp,
                     // Shader audit 2026-12-06 (7): the preview is librashader's GLES runtime, the game mostly its Vulkan one, so
                     // the preview's answer is shown here only: it no longer marks the preset "Didn't load" in failed.json, nor
                     // clears a mark the game wrote.
@@ -240,6 +269,9 @@ internal fun SlangPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
             Spacer(Modifier.height(6.dp))
             when {
                 f is SlRow.Preset && err != null -> DescriptionLine(Slang.name(f.value), Slang.plainError(com.joeysretro.joey64.launcher.text.rememberWords(), err))
+                f == SlRow.Get && hasPack != null -> DescriptionLine(stringResource(R.string.slangpack_title), "")
+                f == SlRow.Get -> if (packJob.running) DescriptionLine(stringResource(R.string.slangpack_getting), stringResource(R.string.slangpack_getting_text))
+                    else DescriptionLine(stringResource(R.string.slangpack_get), stringResource(R.string.slangpack_get_text))
                 f is SlRow.Preset -> DescriptionLine(Slang.name(f.value),
                     if (f.folder.isEmpty()) stringResource(R.string.slang_uses_it) else stringResource(R.string.slang_uses_it_from, f.folder))
                 folder == null -> DescriptionLine(stringResource(R.string.picture_pick_a_folder), stringResource(R.string.slang_pick_text))

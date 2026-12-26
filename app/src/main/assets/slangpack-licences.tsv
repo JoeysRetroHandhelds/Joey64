@@ -1,0 +1,2159 @@
+none	stock.slang
+none	anti-aliasing/shaders/aa-shader-4.0.slang
+none	anti-aliasing/shaders/shock.slang
+none	bezel/Mega_Bezel/shaders/base/add-params-all.slang
+none	bezel/Mega_Bezel/shaders/base/add-params-glass.slang
+none	bezel/Mega_Bezel/shaders/base/add-params-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/base/add-params-potato.slang
+none	bezel/Mega_Bezel/shaders/base/bezel-images-over-crt.slang
+none	bezel/Mega_Bezel/shaders/base/bezel-images-under-crt.slang
+none	bezel/Mega_Bezel/shaders/base/cache-info-all-params.slang
+none	bezel/Mega_Bezel/shaders/base/cache-info-glass-params.slang
+none	bezel/Mega_Bezel/shaders/base/cache-info-no-reflect-params.slang
+none	bezel/Mega_Bezel/shaders/base/cache-info-potato-params.slang
+none	bezel/Mega_Bezel/shaders/base/cache-info-screen-scale-params.slang
+none	bezel/Mega_Bezel/shaders/base/combine-passes-hdr.slang
+none	bezel/Mega_Bezel/shaders/base/combine-passes-no-reflect-hdr.slang
+none	bezel/Mega_Bezel/shaders/base/combine-passes-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/base/combine-passes.slang
+none	bezel/Mega_Bezel/shaders/base/intro-potato.slang
+none	bezel/Mega_Bezel/shaders/base/intro.slang
+none	bezel/Mega_Bezel/shaders/base/linearize-crt-hdr.slang
+none	bezel/Mega_Bezel/shaders/base/linearize-crt.slang
+none	bezel/Mega_Bezel/shaders/base/output-sdr.slang
+none	bezel/Mega_Bezel/shaders/base/post-crt-prep-glass.slang
+none	bezel/Mega_Bezel/shaders/base/post-crt-prep-image-layers.slang
+none	bezel/Mega_Bezel/shaders/base/post-crt-prep-minimum-glass.slang
+none	bezel/Mega_Bezel/shaders/base/post-crt-prep-minimum-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/base/post-crt-prep-minimum-std.slang
+none	bezel/Mega_Bezel/shaders/base/post-crt-prep-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/base/post-crt-prep-potato-megatron.slang
+none	bezel/Mega_Bezel/shaders/base/post-crt-prep-potato.slang
+none	bezel/Mega_Bezel/shaders/base/post-crt-prep.slang
+none	bezel/Mega_Bezel/shaders/base/reflection-glass-hdr.slang
+none	bezel/Mega_Bezel/shaders/base/reflection-glass.slang
+none	bezel/Mega_Bezel/shaders/base/reflection.slang
+none	bezel/Mega_Bezel/shaders/base/stock.inc
+none	bezel/Mega_Bezel/shaders/base/stock.slang
+none	bezel/Mega_Bezel/shaders/base/text-adv-glass.slang
+none	bezel/Mega_Bezel/shaders/base/text-adv-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/base/text-adv.slang
+none	bezel/Mega_Bezel/shaders/base/text-potato.slang
+none	bezel/Mega_Bezel/shaders/base/text-std-glass.slang
+none	bezel/Mega_Bezel/shaders/base/text-std-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/base/text-std.slang
+none	bezel/Mega_Bezel/shaders/base/common/globals-and-all-params.inc
+none	bezel/Mega_Bezel/shaders/base/common/globals-and-bezel-params.inc
+none	bezel/Mega_Bezel/shaders/base/common/globals-and-glass-params.inc
+none	bezel/Mega_Bezel/shaders/base/common/globals-and-image-layers-params.inc
+none	bezel/Mega_Bezel/shaders/base/common/globals-and-potato-params.inc
+none	bezel/Mega_Bezel/shaders/base/common/globals-and-reflection-params.inc
+none	bezel/Mega_Bezel/shaders/base/common/globals-and-screen-scale-params.inc
+none	bezel/Mega_Bezel/shaders/easymode/hsm-crt-easymode-blur_horiz.slang
+none	bezel/Mega_Bezel/shaders/easymode/hsm-crt-easymode-blur_params.inc
+none	bezel/Mega_Bezel/shaders/easymode/hsm-crt-easymode-blur_vert.slang
+none	bezel/Mega_Bezel/shaders/easymode/hsm-crt-easymode-halation-basic-border.slang
+none	bezel/Mega_Bezel/shaders/easymode/hsm-crt-easymode-halation.slang
+none	bezel/Mega_Bezel/shaders/easymode/hsm-crt-easymode-threshold.slang
+none	bezel/Mega_Bezel/shaders/gtu/config.h
+none	bezel/Mega_Bezel/shaders/guest/hsm-crt-dariusg-gdv-mini-potato.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-crt-dariusg-gdv-mini.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced-ntsc-pass1.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced-ntsc-pass2-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced-ntsc-pass2-potato.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced-ntsc-pass2.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced-potato.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-custom-fast-sharpen-ntsc.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-custom-fast-sharpen.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence-potato.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-interlace-and-linearize.slang
+none	bezel/Mega_Bezel/shaders/guest/hsm-interlace.slang
+none	bezel/Mega_Bezel/shaders/guest/extras/hsm-drez-none.slang
+none	bezel/Mega_Bezel/shaders/guest/extras/hsm-fetch-drez-output.slang
+none	bezel/Mega_Bezel/shaders/guest/extras/hsm-screen-scale-g-sharp_resampler-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/guest/extras/hsm-screen-scale-g-sharp_resampler-potato.slang
+none	bezel/Mega_Bezel/shaders/guest/extras/hsm-screen-scale-g-sharp_resampler.slang
+none	bezel/Mega_Bezel/shaders/guest/ntsc/hsm-ntsc-pass1.slang
+none	bezel/Mega_Bezel/shaders/guest/ntsc/hsm-ntsc-pass1_orig.slang
+none	bezel/Mega_Bezel/shaders/guest/ntsc/hsm-ntsc-pass2.slang
+none	bezel/Mega_Bezel/shaders/guest/ntsc/hsm-ntsc-pass2_orig.slang
+none	bezel/Mega_Bezel/shaders/guest/ntsc/hsm-ntsc-pass3.slang
+none	bezel/Mega_Bezel/shaders/guest/ntsc/hsm-ntsc-pass3_orig.slang
+none	bezel/Mega_Bezel/shaders/hyllian/checkerboard-dedither/linearize.slang
+none	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/blur_horiz.slang
+none	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/blur_vert.slang
+none	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/custom-resolve.slang
+none	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/linearize.slang
+none	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/threshold.slang
+none	bezel/Mega_Bezel/shaders/lcd-cgwg/hsm-lcd-grid-v2-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/lcd-cgwg/hsm-lcd-grid-v2-potato.slang
+none	bezel/Mega_Bezel/shaders/lcd-cgwg/hsm-lcd-grid-v2.inc
+none	bezel/Mega_Bezel/shaders/lcd-cgwg/hsm-lcd-grid-v2.slang
+none	bezel/Mega_Bezel/shaders/mdapt/hsm-mdapt-pass0.slang
+none	bezel/Mega_Bezel/shaders/mdapt/hsm-mdapt-pass1.slang
+none	bezel/Mega_Bezel/shaders/mdapt/hsm-mdapt-pass2.slang
+none	bezel/Mega_Bezel/shaders/mdapt/hsm-mdapt-pass3.slang
+none	bezel/Mega_Bezel/shaders/mdapt/hsm-mdapt-pass4.slang
+none	bezel/Mega_Bezel/shaders/megatron/crt-sony-megatron-hdr-pass.slang
+none	bezel/Mega_Bezel/shaders/megatron/crt-sony-megatron-no-reflect.slang
+none	bezel/Mega_Bezel/shaders/megatron/crt-sony-megatron-potato.slang
+none	bezel/Mega_Bezel/shaders/megatron/crt-sony-megatron-source-pass.slang
+none	bezel/Mega_Bezel/shaders/megatron/crt-sony-megatron.inc
+none	bezel/Mega_Bezel/shaders/megatron/crt-sony-megatron.slang
+none	bezel/Mega_Bezel/shaders/megatron/hdr10.slang
+none	bezel/Mega_Bezel/shaders/megatron/inverse_tonemap.slang
+none	bezel/Mega_Bezel/shaders/megatron/include/colour_grade.h
+none	bezel/Mega_Bezel/shaders/megatron/include/gamma_correct.h
+none	bezel/Mega_Bezel/shaders/megatron/include/inverse_tonemap.h
+none	bezel/Mega_Bezel/shaders/megatron/include/parameters-hdr-color.h
+none	bezel/Mega_Bezel/shaders/megatron/include/parameters.h
+none	bezel/Mega_Bezel/shaders/megatron/include/scanline_generation.h
+none	bezel/Mega_Bezel/shaders/ps1dither/hsm-PS1-Undither-BoxBlur.slang
+none	bezel/Mega_Bezel/shaders/scalefx/hsm-scalefx.inc
+none	bezel/uborder/shaders/uborder.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt-nobody-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/crt-sines-bezel-reflections.h
+none	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/fakelottes-bezel-reflections.h
+none	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/phosphor-persistence/passthrough.h
+none	bezel/uborder/shaders/content_bezel_shaders/base_shaders/handheld/lcd-grid-v2-bezel-reflections.h
+none	bezel/uborder/shaders/content_bezel_shaders/base_shaders/vector/glow-trails0.h
+none	bezel/uborder/shaders/content_bezel_shaders/base_shaders/vector/stock.h
+none	bezel/uborder/shaders/content_bezel_shaders/crt/crt-aperture-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/crt-easymode-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/crt-gdv-mini-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/crt-geom-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/crt-hyllian-sinc-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/crt-lottes-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/crt-pi-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/crt-sines-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/fakelottes-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/guest/advanced/deconvergence-ntsc.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/guest/advanced/deconvergence.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/guest/hd/deconvergence-hd.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/newpixie/accumulate.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/newpixie/newpixie-crt-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/phosphor-persistence/passthrough.slang
+none	bezel/uborder/shaders/content_bezel_shaders/crt/phosphor-persistence/phosphor-apply.slang
+none	bezel/uborder/shaders/content_bezel_shaders/handheld/dot-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/handheld/lcd-grid-v2-bezel-reflections.slang
+none	bezel/uborder/shaders/content_bezel_shaders/include/rotation.inc
+none	bezel/uborder/shaders/content_bezel_shaders/include/uborder_bezel_reflections_common.inc
+none	bezel/uborder/shaders/content_bezel_shaders/include/uborder_bezel_reflections_global_declarations.inc
+none	bezel/uborder/shaders/content_bezel_shaders/include/uborder_bezel_reflections_main.inc
+none	bezel/uborder/shaders/content_bezel_shaders/include/uborder_bezel_reflections_params.inc
+none	bezel/uborder/shaders/content_bezel_shaders/include/uborder_bezel_reflections_user_static_params.inc
+none	bezel/uborder/shaders/content_bezel_shaders/vector/glow-trails0.slang
+none	bezel/uborder/shaders/content_bezel_shaders/vector/stock.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt-nobody.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/crt-aperture.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/crt-easymode.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/crt-gdv-mini.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/crt-geom.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/crt-hyllian-sinc.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/crt-lottes.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/crt-pi.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/crt-sines.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/fakelottes.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/guest/advanced/deconvergence-ntsc.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/guest/advanced/deconvergence.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/guest/hd/deconvergence-hd.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/newpixie/accumulate.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/newpixie/newpixie-crt.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/phosphor-persistence/passthrough.slang
+none	bezel/uborder/shaders/content_koko_ambi/crt/phosphor-persistence/phosphor-apply.slang
+none	bezel/uborder/shaders/content_koko_ambi/handheld/dot.slang
+none	bezel/uborder/shaders/content_koko_ambi/handheld/lcd-grid-v2.slang
+none	bezel/uborder/shaders/content_koko_ambi/vector/glow-trails0.slang
+none	bezel/uborder/shaders/content_koko_ambi/vector/stock.slang
+none	bezel/uborder/shaders/content_shaders/include/uborder_frame_params.inc
+none	bezel/uborder/shaders/content_shaders/include/uborder_params.inc
+none	bezel/uborder/shaders/support_shaders/noshame-blur.slang
+none	bezel/uborder/shaders/support_shaders/original.slang
+none	blurs/shaders/bilateral.slang
+none	blurs/shaders/blur-gauss-h.slang
+none	blurs/shaders/blur-gauss-v.slang
+none	blurs/shaders/dual_filter/bloom_blend.slang
+none	blurs/shaders/dual_filter/bloom_blend_fast.slang
+none	blurs/shaders/dual_filter/bloom_blend_fastest.slang
+none	blurs/shaders/dual_filter/downsample.slang
+none	blurs/shaders/dual_filter/downsample_bloom.slang
+none	blurs/shaders/dual_filter/moving_avg.slang
+none	blurs/shaders/dual_filter/naive_resample.slang
+none	blurs/shaders/dual_filter/parameters.inc
+none	blurs/shaders/dual_filter/parameters_bloom.inc
+none	blurs/shaders/dual_filter/tonemapping.inc
+none	blurs/shaders/dual_filter/upsample.slang
+none	blurs/shaders/gauss_4tap/gauss_2tap_h.slang
+none	blurs/shaders/gauss_4tap/gauss_2tap_v.slang
+none	blurs/shaders/gauss_4tap/parameters.inc
+none	blurs/shaders/kawase/delinearize.slang
+none	blurs/shaders/kawase/kawase0.slang
+none	blurs/shaders/kawase/kawase1.slang
+none	blurs/shaders/kawase/kawase2.slang
+none	blurs/shaders/kawase/kawase3.slang
+none	blurs/shaders/kawase/kawase4.slang
+none	blurs/shaders/kawase/kawase5.slang
+none	blurs/shaders/kawase/kawase6.slang
+none	blurs/shaders/kawase/kawase7.slang
+none	blurs/shaders/kawase/linearize.slang
+none	blurs/shaders/kawase/screen_combine.slang
+none	blurs/shaders/sunset_gaussian/sunset_horz.slang
+none	blurs/shaders/sunset_gaussian/sunset_vert.slang
+none	border/shaders/ambient-glow.slang
+none	border/shaders/imgborder-gbp.slang
+none	border/shaders/imgborder-sgb.slang
+none	border/shaders/imgborder-sgba.slang
+none	border/shaders/imgborder.slang
+none	border/shaders/lightgun-border.slang
+none	border/shaders/average_fill/crop_and_sample_bottom.slang
+none	border/shaders/average_fill/crop_and_sample_common.inc
+none	border/shaders/average_fill/crop_and_sample_left.slang
+none	border/shaders/average_fill/crop_and_sample_right.slang
+none	border/shaders/average_fill/crop_and_sample_top.slang
+none	border/shaders/average_fill/parameters.inc
+none	border/shaders/blur_fill/parameters.inc
+none	border/shaders/blur_fill/render_sampling_areas.slang
+none	cel/shaders/MMJ_Cel/MMJ_Cel_Shader.slang
+none	cel/shaders/MMJ_Cel/MMJ_Cel_Shader_MP_Blur_H.slang
+none	cel/shaders/MMJ_Cel/MMJ_Cel_Shader_MP_Blur_V.slang
+none	cel/shaders/MMJ_Cel/MMJ_Cel_Shader_MP_Color.slang
+none	cel/shaders/MMJ_Cel/MMJ_Cel_Shader_MP_Outline.slang
+none	crt/crt-effects/shaders/slotmask.slang
+none	crt/crt-effects/shaders/snes-hires-blend.slang
+none	crt/crt-effects/shaders/glow-trails/combine.slang
+none	crt/crt-effects/shaders/glow-trails/glow-trails0.slang
+none	crt/crt-effects/shaders/glow-trails/glow-trails1.slang
+none	crt/crt-effects/shaders/phosphor-persistence/passthrough.slang
+none	crt/crt-effects/shaders/phosphorlut/phosphorlut-pass0.slang
+none	crt/crt-effects/shaders/phosphorlut/phosphorlut-pass1.slang
+none	crt/crt-effects/shaders/rt_curvature/parameters.inc
+none	crt/crt-effects/shaders/rt_curvature/shared.inc
+none	crt/shaders/crt-frutbunn.slang
+none	crt/shaders/crt-mattias.slang
+none	crt/shaders/crt-nes-mini.slang
+none	crt/shaders/fake-crt-geom-potato.slang
+none	crt/shaders/fake-crt-geom.slang
+none	crt/shaders/fakelottes.slang
+none	crt/shaders/yee64.slang
+none	crt/shaders/yeetron.slang
+none	crt/shaders/cathode-retro/cathode-retro-crt-distort-coordinates.inc
+none	crt/shaders/cathode-retro/cathode-retro-util-box-filter.inc
+none	crt/shaders/cathode-retro/cathode-retro-util-lanczos.inc
+none	crt/shaders/cathode-retro/cathode-retro-util-language-helpers.inc
+none	crt/shaders/cathode-retro/cathode-retro-util-noise.inc
+none	crt/shaders/cathode-retro/cathode-retro-util-tracking-instability.inc
+none	crt/shaders/cathode-retro/slang_params.inc
+none	crt/shaders/crt-Ntap/shared.inc
+none	crt/shaders/crt-consumer/linear.slang
+none	crt/shaders/crt-consumer/linearize.slang
+none	crt/shaders/crt-easymode-halation/blur_horiz.slang
+none	crt/shaders/crt-easymode-halation/blur_params.inc
+none	crt/shaders/crt-easymode-halation/blur_vert.slang
+none	crt/shaders/crt-easymode-halation/linearize.slang
+none	crt/shaders/crt-easymode-halation/threshold.slang
+none	crt/shaders/crt-maximus-royale/src/ntsc_rgbyuv.inc
+none	crt/shaders/crt-potato/shader-files/ultra_potato.slang
+none	crt/shaders/crt-slangtest/common.inc
+none	crt/shaders/crt-slangtest/cubic.slang
+none	crt/shaders/crt-slangtest/linearize.slang
+none	crt/shaders/crt-slangtest/parameters.inc
+none	crt/shaders/crt-slangtest/scanline.slang
+none	crt/shaders/crt-slangtest/sinc.slang
+none	crt/shaders/crt-super-xbr/blur_horiz.slang
+none	crt/shaders/crt-super-xbr/blur_vert.slang
+none	crt/shaders/crt-super-xbr/custom-resolve.slang
+none	crt/shaders/crt-super-xbr/linearize.slang
+none	crt/shaders/crt-super-xbr/threshold.slang
+none	crt/shaders/crt-yah/blur.stage-f.h
+none	crt/shaders/crt-yah/blur.stage-v.h
+none	crt/shaders/crt-yah/crt-yah-single-pass.slang
+none	crt/shaders/crt-yah/crt-yah.layout.h
+none	crt/shaders/crt-yah/crt-yah.slang
+none	crt/shaders/crt-yah/crt-yah.stage-f.h
+none	crt/shaders/crt-yah/crt-yah.stage-v.h
+none	crt/shaders/crt-yah/deconverge.slang
+none	crt/shaders/crt-yah/halation-blur-horizontal.slang
+none	crt/shaders/crt-yah/halation-blur-vertical.slang
+none	crt/shaders/crt-yah/halation-blur.layout.h
+none	crt/shaders/crt-yah/lut.slang
+none	crt/shaders/crt-yah/ntsc-pass1-horizontal.slang
+none	crt/shaders/crt-yah/ntsc-pass1-vertical.slang
+none	crt/shaders/crt-yah/ntsc-pass1.layout.h
+none	crt/shaders/crt-yah/ntsc-pass1.stage-f.core.h
+none	crt/shaders/crt-yah/ntsc-pass1.stage-f.h
+none	crt/shaders/crt-yah/ntsc-pass1.stage-v.h
+none	crt/shaders/crt-yah/ntsc-pass2-horizontal.slang
+none	crt/shaders/crt-yah/ntsc-pass2-vertical.slang
+none	crt/shaders/crt-yah/ntsc-pass2.layout.h
+none	crt/shaders/crt-yah/ntsc-pass2.stage-f.core.h
+none	crt/shaders/crt-yah/ntsc-pass2.stage-f.h
+none	crt/shaders/crt-yah/ntsc-pass2.stage-v.h
+none	crt/shaders/crt-yah/offset.slang
+none	crt/shaders/crt-yah/parameters-single-pass.h
+none	crt/shaders/crt-yah/parameters.h
+none	crt/shaders/crt-yah/parameters.shared.h
+none	crt/shaders/crt-yah/phosphor.slang
+none	crt/shaders/crt-yah/sharp-blur-horizontal.slang
+none	crt/shaders/crt-yah/sharp-blur-vertical.slang
+none	crt/shaders/crt-yah/sharp-blur.layout.h
+none	crt/shaders/crt-yah/common/color-helper.h
+none	crt/shaders/crt-yah/common/colorspace-srgb.h
+none	crt/shaders/crt-yah/common/colorspace-yiq.h
+none	crt/shaders/crt-yah/common/constants.h
+none	crt/shaders/crt-yah/common/frame-helper.h
+none	crt/shaders/crt-yah/common/geometry-helper.h
+none	crt/shaders/crt-yah/common/interpolation-helper.h
+none	crt/shaders/crt-yah/common/math-helper.h
+none	crt/shaders/crt-yah/common/screen-helper.h
+none	crt/shaders/crt-yah/common/subpixel-color.h
+none	crt/shaders/crt-yo6/crt-yo6-flat-trinitron-tv.slang
+none	crt/shaders/crt-yo6/crt-yo6-native-resolution.slang
+none	crt/shaders/crt-yo6/crt-yo6-warp.slang
+none	crt/shaders/crtsim/crtbase.h
+none	crt/shaders/geom-deluxe/gaussx.slang
+none	crt/shaders/geom-deluxe/gaussy.slang
+none	crt/shaders/geom-deluxe/geom-deluxe-params.inc
+none	crt/shaders/geom-deluxe/phosphor_apply.slang
+none	crt/shaders/geom-deluxe/phosphor_update.slang
+none	crt/shaders/glow/blur_horiz.slang
+none	crt/shaders/glow/blur_params.inc
+none	crt/shaders/glow/blur_vert.slang
+none	crt/shaders/glow/gauss_horiz.slang
+none	crt/shaders/glow/gauss_vert.slang
+none	crt/shaders/glow/lanczos_horiz.slang
+none	crt/shaders/glow/linearize.slang
+none	crt/shaders/glow/resolve.slang
+none	crt/shaders/glow/threshold.slang
+none	crt/shaders/gtu-v050/config.h
+none	crt/shaders/guest/advanced/stock.slang
+none	crt/shaders/guest/advanced/ntsc/ntsc-pass1.slang
+none	crt/shaders/guest/advanced/ntsc/ntsc-pass2.slang
+none	crt/shaders/guest/advanced/ntsc/ntsc-pass3.slang
+none	crt/shaders/guest/advanced/pal/pal-pass1.slang
+none	crt/shaders/guest/advanced/pal/pal-pass2.slang
+none	crt/shaders/guest/advanced/pal/pal-pass3.slang
+none	crt/shaders/guest/fast/stock.slang
+none	crt/shaders/guest/hd/stock.slang
+none	crt/shaders/hyllian/support/delinearize.slang
+none	crt/shaders/hyllian/support/linearize.slang
+none	crt/shaders/hyllian/support/multiLUT-linear-fast.slang
+none	crt/shaders/hyllian/support/multiLUT-linear.slang
+none	crt/shaders/hyllian/support/multiLUT-modified.slang
+none	crt/shaders/hyllian/support/glow/blur-glow-mask-geom.slang
+none	crt/shaders/hyllian/support/glow/blur_horiz.slang
+none	crt/shaders/hyllian/support/glow/threshold.slang
+none	crt/shaders/hyllian/support/ntsc/shaders/ntsc-adaptive-lite/ntsc-lite-pass1.slang
+none	crt/shaders/hyllian/support/ntsc/shaders/ntsc-adaptive-lite/ntsc-lite-pass2.slang
+none	crt/shaders/mame_hlsl/shaders/mame_parameters.inc
+none	crt/shaders/mame_hlsl/shaders/mame_prescale.slang
+none	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_parameters.inc
+none	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_vector.slang
+none	crt/shaders/metacrt/Image.slang
+none	crt/shaders/metacrt/bufC.slang
+none	crt/shaders/metacrt/bufD.slang
+none	crt/shaders/simple-crt/simple-color-correction.slang
+none	crt/shaders/simple-crt/simple-crt.slang
+none	crt/shaders/torridgristle/Scanline-Interpolation.slang
+none	crt/shaders/vt220/vt220.slang
+none	crt/shaders/zfast_crt/zfast_crt_coarsemask.slang
+none	crt/shaders/zfast_crt/zfast_crt_finemask.slang
+none	denoisers/shaders/fast-bilateral-3d.slang
+none	denoisers/shaders/slow-bilateral.slang
+none	dithering/shaders/bayer-matrix-dithering.slang
+none	dithering/shaders/checkerboard-dedither/linearize.slang
+none	dithering/shaders/gdapt/gdapt-pass0.slang
+none	dithering/shaders/gdapt/gdapt-pass1.slang
+none	dithering/shaders/mdapt/passes/mdapt-pass0.slang
+none	dithering/shaders/mdapt/passes/mdapt-pass1.slang
+none	dithering/shaders/mdapt/passes/mdapt-pass2.slang
+none	dithering/shaders/mdapt/passes/mdapt-pass3.slang
+none	dithering/shaders/mdapt/passes/mdapt-pass4.slang
+none	dithering/shaders/ps1dither/PS1-Undither-AntiBayer.slang
+none	dithering/shaders/ps1dither/PS1-Undither-BoxBlur.slang
+none	dithering/shaders/ps1dither/PS1-Undither-Comparison-MkII.slang
+none	dithering/shaders/ps1dither/PS1-Undither-Comparison.slang
+none	dithering/shaders/sgenpt-mix/linearize.slang
+none	downsample/shaders/mixed-res/blur-gauss-h.slang
+none	downsample/shaders/mixed-res/blur-gauss-v.slang
+none	downsample/shaders/mixed-res/coder.slang
+none	downsample/shaders/mixed-res/multiLUT-linear-fast.slang
+none	downsample/shaders/mixed-res/multiLUT-modified.slang
+none	downsample/shaders/mixed-res/output.slang
+none	edge-smoothing/cleanEdge/shaders/cleanEdge-scale.slang
+none	edge-smoothing/ddt/shaders/3-point.slang
+none	edge-smoothing/scalehq/shaders/2xScaleHQ.slang
+none	edge-smoothing/scalenx/shaders/scale2xSFX.slang
+none	edge-smoothing/scalenx/shaders/scale3xSFX.slang
+none	edge-smoothing/xbr/other presets/shaders/2xBR-multipass/2xbr-lv1-c-pass0.slang
+none	edge-smoothing/xbr/other presets/shaders/2xBR-multipass/2xbr-lv1-c-pass1.slang
+none	edge-smoothing/xbr/shaders/support/delinearize.slang
+none	edge-smoothing/xbr/shaders/support/linearize.slang
+none	edge-smoothing/xbr/shaders/support/luma.slang
+none	edge-smoothing/xbr/shaders/support/stock.slang
+none	handheld/console-border/shader-files/3ds-pass.slang
+none	handheld/console-border/shader-files/border-auto-scale.slang
+none	handheld/console-border/shader-files/gb-pass-5.slang
+none	handheld/console-border/shader-files/nds-pass.slang
+none	handheld/console-border/shader-files/lcd-cgwg/lcd-grid-v2.slang
+none	handheld/console-border/shader-files/lcd-cgwg/lcd-grid.slang
+none	handheld/shaders/glare.slang
+none	handheld/shaders/mega-Tetrix.slang
+none	handheld/shaders/mega-blocks-brick.slang
+none	handheld/shaders/mega-blocks-dome.slang
+none	handheld/shaders/authentic_gbc/authentic_gbc_fast.slang
+none	handheld/shaders/authentic_gbc/authentic_gbc_single_pass.slang
+none	handheld/shaders/authentic_gbc/parameters.inc
+none	handheld/shaders/authentic_gbc/shared.inc
+none	handheld/shaders/authentic_gbc/to_lin.slang
+none	handheld/shaders/authentic_gbc/to_lin_fast.slang
+none	handheld/shaders/color/lut/GBA-LUT.slang
+none	handheld/shaders/color/lut/GBC-LUT.slang
+none	handheld/shaders/color/lut/GBM-LUT.slang
+none	handheld/shaders/gameboy/shader-files/gb-params.inc
+none	handheld/shaders/gameboy/shader-files/gb-shared.inc
+none	handheld/shaders/gb-palette/gb-palette.slang
+none	handheld/shaders/lcd-cgwg/lcd-grid-v2.slang
+none	handheld/shaders/lcd-cgwg/lcd-grid.slang
+none	handheld/shaders/mgba/agb001.slang
+none	handheld/shaders/mgba/ags001-light.slang
+none	handheld/shaders/mgba/ags001.slang
+none	handheld/shaders/pixel_transparency/pixel_transparency.inc
+none	handheld/shaders/pixel_transparency/pt-0-shadow-cache.slang
+none	handheld/shaders/pixel_transparency/pt-2-film-noise-cache.slang
+none	handheld/shaders/pixel_transparency/pt-3-light-cache.slang
+none	handheld/shaders/pixel_transparency/pt-grid-input.inc
+none	handheld/shaders/pixel_transparency/pt-grid-parameters.inc
+none	handheld/shaders/pixel_transparency/pt-params-sunlight.inc
+none	handheld/shaders/pixel_transparency/pt-params.inc
+none	handheld/shaders/pixel_transparency/sunlight_shimmer.inc
+none	handheld/shaders/pixel_transparency/grids/authentic_gbc_fast/cache_x.slang
+none	handheld/shaders/pixel_transparency/grids/authentic_gbc_fast/cache_y.slang
+none	handheld/shaders/pixel_transparency/grids/authentic_gbc_fast/grid.inc
+none	handheld/shaders/pixel_transparency/grids/authentic_gbc_fast/input.slang
+none	handheld/shaders/pixel_transparency/grids/authentic_gbc_fast/parameters.inc
+none	handheld/shaders/pixel_transparency/grids/authentic_gbc_fast/pixel_transparency.slang
+none	handheld/shaders/pixel_transparency/grids/authentic_gbc_fast/sunlight_shimmer.slang
+none	handheld/shaders/pixel_transparency/grids/lcd-grid-v2/cache_x.slang
+none	handheld/shaders/pixel_transparency/grids/lcd-grid-v2/cache_y.slang
+none	handheld/shaders/pixel_transparency/grids/lcd-grid-v2/input.slang
+none	handheld/shaders/pixel_transparency/grids/lcd-grid-v2/integral.inc
+none	handheld/shaders/pixel_transparency/grids/lcd-grid-v2/parameters.inc
+none	handheld/shaders/pixel_transparency/grids/lcd-grid-v2/pixel_transparency.slang
+none	handheld/shaders/pixel_transparency/grids/lcd-grid-v2/sunlight_shimmer.slang
+none	handheld/shaders/pixel_transparency/grids/lcd1x/input.slang
+none	handheld/shaders/pixel_transparency/grids/lcd1x/parameters.inc
+none	handheld/shaders/pixel_transparency/grids/lcd1x/pixel_transparency.slang
+none	handheld/shaders/pixel_transparency/grids/lcd1x/sunlight_shimmer.slang
+none	handheld/shaders/pixel_transparency/grids/lcd3x/input.slang
+none	handheld/shaders/pixel_transparency/grids/lcd3x/parameters.inc
+none	handheld/shaders/pixel_transparency/grids/lcd3x/pixel_transparency.slang
+none	handheld/shaders/pixel_transparency/grids/lcd3x/sunlight_shimmer.slang
+none	handheld/shaders/pixel_transparency/grids/simpletex_lcd/input.slang
+none	handheld/shaders/pixel_transparency/grids/simpletex_lcd/parameters.inc
+none	handheld/shaders/pixel_transparency/grids/simpletex_lcd/pixel_transparency.slang
+none	handheld/shaders/pixel_transparency/grids/simpletex_lcd/sunlight_shimmer.slang
+none	handheld/shaders/pixel_transparency/grids/zfast_lcd/input.slang
+none	handheld/shaders/pixel_transparency/grids/zfast_lcd/parameters.inc
+none	handheld/shaders/pixel_transparency/grids/zfast_lcd/pixel_transparency.slang
+none	handheld/shaders/pixel_transparency/grids/zfast_lcd/sunlight_shimmer.slang
+none	hdr/shaders/crt-sony-megatron-hdr-pass-v2-config.slang
+none	hdr/shaders/crt-sony-megatron-hdr-pass-v2.slang
+none	hdr/shaders/crt-sony-megatron-hdr-pass.slang
+none	hdr/shaders/crt-sony-megatron-source-pass-v2-config.slang
+none	hdr/shaders/crt-sony-megatron-source-pass-v2.slang
+none	hdr/shaders/crt-sony-megatron-source-pass.slang
+none	hdr/shaders/crt-sony-megatron-v2-config.slang
+none	hdr/shaders/crt-sony-megatron-v2.slang
+none	hdr/shaders/crt-sony-megatron.slang
+none	hdr/shaders/hdr.slang
+none	hdr/shaders/hdr10.slang
+none	hdr/shaders/hdr10_v2.slang
+none	hdr/shaders/hdr10_v2_config.slang
+none	hdr/shaders/hdr_config.slang
+none	hdr/shaders/hdr_inverse_tonemap.slang
+none	hdr/shaders/hdr_inverse_tonemap_config.slang
+none	hdr/shaders/inverse_tonemap.slang
+none	hdr/shaders/inverse_tonemap_v2.slang
+none	hdr/shaders/inverse_tonemap_v2_config.slang
+none	hdr/shaders/adamant/crt-adamant-hdr-pass.slang
+none	hdr/shaders/adamant/crt-adamant-source-pass.slang
+none	hdr/shaders/adamant/crt-adamant.slang
+none	hdr/shaders/adamant/hdr-config-adamant.slang
+none	hdr/shaders/adamant/include/colour_grade.h
+none	hdr/shaders/adamant/include/gamma_correct.h
+none	hdr/shaders/adamant/include/inverse_tonemap.h
+none	hdr/shaders/adamant/include/parameters.h
+none	hdr/shaders/adamant/include/scanline_generation.h
+none	hdr/shaders/include/colour_grade.h
+none	hdr/shaders/include/gamma_correct.h
+none	hdr/shaders/include/hdr_pass_v1.h
+none	hdr/shaders/include/hdr_pass_v2.h
+none	hdr/shaders/include/inverse_tonemap.h
+none	hdr/shaders/include/parameters.h
+none	hdr/shaders/include/parameters_v2.h
+none	hdr/shaders/include/parameters_v2_config.h
+none	hdr/shaders/include/scanline_generation.h
+none	hdr/shaders/include/sdr_pass_v1.h
+none	hdr/shaders/include/sdr_pass_v2.h
+none	hdr/shaders/include/sony_megatron_v1.h
+none	hdr/shaders/include/sony_megatron_v2.h
+none	include/compat_macros.inc
+none	include/img/black_lvl.h
+none	include/img/black_lvl_dogway.h
+none	include/img/border_mask.h
+none	include/img/bright_con.h
+none	include/img/channel_mix.h
+none	include/img/col_mangler.h
+none	include/img/col_tools.h
+none	include/img/corner.h
+none	include/img/exp_gamma.h
+none	include/img/film_grain.h
+none	include/img/gamma_srgb.h
+none	include/img/gristle_warp.h
+none	include/img/helper_macros.h
+none	include/img/image_flip.h
+none	include/img/lottes_warp.h
+none	include/img/lum_chrom.h
+none	include/img/lut1.h
+none	include/img/lut2.h
+none	include/img/moncurve.h
+none	include/img/param_floats.h
+none	include/img/sat_lum.h
+none	include/img/sharpening.h
+none	include/img/sigmoidal_con.h
+none	include/img/stretch_zoom_pan.h
+none	include/img/subpx_masks.h
+none	include/img/vignette.h
+none	include/img/white_point.h
+none	interpolation/shaders/bicubic-5-taps.slang
+none	interpolation/shaders/catmull-rom-4-taps.slang
+none	interpolation/shaders/catmull-rom-5-taps.slang
+none	interpolation/shaders/cubic-gamma-correct.slang
+none	interpolation/shaders/cubic.slang
+none	interpolation/shaders/hann-5-taps.slang
+none	interpolation/shaders/hermite.slang
+none	interpolation/shaders/lanczos2-5-taps.slang
+none	interpolation/shaders/quilez.slang
+none	interpolation/shaders/bicubic/bicubic-3-taps-x.slang
+none	interpolation/shaders/bicubic/bicubic-3-taps-y.slang
+none	interpolation/shaders/bicubic/catmull-rom-3-taps-x.slang
+none	interpolation/shaders/bicubic/catmull-rom-3-taps-y.slang
+none	interpolation/shaders/lanczos/lanczos2-3-taps-x.slang
+none	interpolation/shaders/lanczos/lanczos2-3-taps-y.slang
+none	interpolation/shaders/support/checkerboard-inverted.slang
+none	interpolation/shaders/support/linearize.slang
+none	interpolation/shaders/support/shift-half-pixel.slang
+none	linear/linear-gamma-correct.slang
+none	linear/linearize.slang
+none	misc/shaders/accessibility_mods.slang
+none	misc/shaders/chroma.slang
+none	misc/shaders/cmyk-halftone-dot.slang
+none	misc/shaders/cocktail-cabinet.slang
+none	misc/shaders/colorimetry.slang
+none	misc/shaders/convergence.slang
+none	misc/shaders/edge-detect.slang
+none	misc/shaders/ega.slang
+none	misc/shaders/natural-vision.slang
+none	misc/shaders/night_mode.slang
+none	misc/shaders/ntsc-colors.slang
+none	misc/shaders/retro-palettes.slang
+none	misc/shaders/simple_color_controls.slang
+none	misc/shaders/tonemapping.slang
+none	misc/shaders/white_point.slang
+none	misc/shaders/yiq-hue-adjustment.slang
+none	misc/shaders/coverage/coverage.inc
+none	misc/shaders/input_transform/parameters.inc
+none	misc/shaders/input_transform/rotation.inc
+none	misc/shaders/print-resolution/print-resolution-apply.slang
+none	misc/shaders/test-pattern/test-pattern-append.slang
+none	misc/shaders/test-pattern/test-pattern-prepend.slang
+none	misc/shaders/test-pattern/test-pattern.inc
+none	motion-interpolation/shaders/motion-interpolation.slang
+none	motionblur/shaders/feedback.slang
+none	motionblur/shaders/motionblur-blue.slang
+none	motionblur/shaders/motionblur-color.slang
+none	nes_raw_palette/shaders/nes-color-decoder.slang
+none	nes_raw_palette/shaders/cgwg-famicom-geom/adaptive-comb-decode.slang
+none	nes_raw_palette/shaders/cgwg-famicom-geom/composite-encode.slang
+none	nes_raw_palette/shaders/cgwg-famicom-geom/crt-geom-famicom.slang
+none	nes_raw_palette/shaders/cgwg-famicom-geom/int_stock.slang
+none	nes_raw_palette/shaders/cgwg-famicom-geom/lowpass-chroma.slang
+none	nes_raw_palette/shaders/cgwg-famicom-geom/lowpass-notch-decode-yiq.slang
+none	ntsc/shaders/ntsc-blastem.slang
+none	ntsc/shaders/artifact-colors/artifact-colors0.slang
+none	ntsc/shaders/artifact-colors/artifact-colors1.slang
+none	ntsc/shaders/artifact-colors/artifact-colors2.slang
+none	ntsc/shaders/blargg/blargg_params.inc
+none	ntsc/shaders/decoupled-guest/advanced/ntsc/ntsc-pass1.slang
+none	ntsc/shaders/decoupled-guest/advanced/ntsc/ntsc-pass2.slang
+none	ntsc/shaders/decoupled-guest/advanced/ntsc/ntsc-pass3.slang
+none	ntsc/shaders/maister/ntsc-decode-filter-2phase.inc
+none	ntsc/shaders/maister/ntsc-decode-filter-3phase.inc
+none	ntsc/shaders/maister/ntsc-gauss-pass.slang
+none	ntsc/shaders/maister/ntsc-param.inc
+none	ntsc/shaders/maister/ntsc-pass1-composite-2phase.slang
+none	ntsc/shaders/maister/ntsc-pass1-composite-3phase.slang
+none	ntsc/shaders/maister/ntsc-pass1-encode-demodulate.inc
+none	ntsc/shaders/maister/ntsc-pass1-svideo-2phase.slang
+none	ntsc/shaders/maister/ntsc-pass1-svideo-3phase.slang
+none	ntsc/shaders/maister/ntsc-pass1-vertex.inc
+none	ntsc/shaders/maister/ntsc-pass2-2phase-gamma.slang
+none	ntsc/shaders/maister/ntsc-pass2-2phase-linear.slang
+none	ntsc/shaders/maister/ntsc-pass2-2phase.slang
+none	ntsc/shaders/maister/ntsc-pass2-3phase-gamma.slang
+none	ntsc/shaders/maister/ntsc-pass2-3phase-linear.slang
+none	ntsc/shaders/maister/ntsc-pass2-3phase.slang
+none	ntsc/shaders/maister/ntsc-pass2-decode.inc
+none	ntsc/shaders/maister/ntsc-pass2-vertex.inc
+none	ntsc/shaders/maister/ntsc-rgbyuv.inc
+none	ntsc/shaders/maister/ntsc-stock.slang
+none	ntsc/shaders/mame-ntsc/constants.inc
+none	ntsc/shaders/mame-ntsc/mame-postproc.slang
+none	ntsc/shaders/mame-ntsc/ntsc-mame-singlepass.slang
+none	ntsc/shaders/mame-ntsc/old-ntsc-mame-pass0.slang
+none	ntsc/shaders/mame-ntsc/old-ntsc-mame-pass1.slang
+none	ntsc/shaders/mame-ntsc/old-ntsc-mame-singlepass.slang
+none	ntsc/shaders/ntsc-adaptive/ntsc-pass1.slang
+none	ntsc/shaders/ntsc-adaptive/ntsc-pass2.slang
+none	ntsc/shaders/ntsc-adaptive-tate/ntsc-tate-pass1.slang
+none	ntsc/shaders/ntsc-adaptive-tate/ntsc-tate-pass2.slang
+none	ntsc/shaders/ntsc-simple/kaizer-lp-small.slang
+none	ntsc/shaders/patchy-ntsc/afterglow0-update/afterglow0-update-pass1.slang
+none	pal/shaders/pal-r57shell-moire-only.slang
+none	pal/shaders/decoupled-guest/advanced/pal/pal-pass1.slang
+none	pal/shaders/decoupled-guest/advanced/pal/pal-pass2.slang
+none	pal/shaders/decoupled-guest/advanced/pal/pal-pass3.slang
+none	pixel-art-scaling/shaders/ControlledSharpness.slang
+none	pixel-art-scaling/shaders/SmuberStep.slang
+none	pixel-art-scaling/shaders/bilinear-adjustable.slang
+none	pixel-art-scaling/shaders/cleanEdge-rotate.slang
+none	pixel-art-scaling/shaders/edge1pixel.slang
+none	pixel-art-scaling/shaders/edgeNpixels.slang
+none	pixel-art-scaling/shaders/grid-blend-hybrid.slang
+none	pixel-art-scaling/shaders/pixellate.slang
+none	pixel-art-scaling/shaders/smootheststep.slang
+none	pixel-art-scaling/shaders/pixel_aa/parameters.inc
+none	pixel-art-scaling/shaders/pixel_aa/pixel_aa_fast.slang
+none	pixel-art-scaling/shaders/pixel_aa/pixel_aa_single_pass.slang
+none	pixel-art-scaling/shaders/pixel_aa/pixel_aa_xform.slang
+none	pixel-art-scaling/shaders/pixel_aa/shared.inc
+none	pixel-art-scaling/shaders/pixel_aa/to_lin.slang
+none	pixel-art-scaling/shaders/pixel_aa/to_lin_fast.slang
+none	procedural/2vs-pbr-test.slang
+none	procedural/bergi-cave-quest.slang
+none	procedural/ciberxtrem-portal-highquality.slang
+none	procedural/ciberxtrem-portal.slang
+none	procedural/dave_hoskins-galaxy-of-universes.slang
+none	procedural/dave_hoskins-ray-q-bert.slang
+none	procedural/dave_hoskins-ribbon-assault.slang
+none	procedural/dave_hoskins-skin-peeler.slang
+none	procedural/fabriceneyret2-skyline-3d.slang
+none	procedural/fizzer-kirby-jump.slang
+none	procedural/fizzer-power-coils.slang
+none	procedural/fizzer-the-popular-shader.slang
+none	procedural/greendestruction-ironicflux.slang
+none	procedural/hlorenzi-mariobros.slang
+none	procedural/hlorenzi-super-mario-bros.slang
+none	procedural/hlorenzi-zelda.slang
+none	procedural/kali-emerging.slang
+none	procedural/kali-generators.slang
+none	procedural/kali-rule34fractal.slang
+none	procedural/knarkowicz-bokeh-parallax.slang
+none	procedural/leon-mam-stairs.slang
+none	procedural/leon-smoke-rings.slang
+none	procedural/leon-spell-demons-souls.slang
+none	procedural/leon-tribute-to-marc-antoine-mathieu.slang
+none	procedural/mudlord-emeraldenvy4.slang
+none	procedural/mudlord-imsosorry.slang
+none	procedural/mudlord-poc.slang
+none	procedural/nimitz-somewhere-in-1993.slang
+none	procedural/nrx-voxel-pacman.slang
+none	procedural/reinder-alotofspheres.slang
+none	procedural/reinder-tokyo.slang
+none	procedural/reinder-wolfenstein3d.slang
+none	procedural/sdf-platform.slang
+none	procedural/shane-fractal-flythrough.slang
+none	procedural/shane-latticetutorial.slang
+none	procedural/shane-quasi-infinite-zoom-voronoi.slang
+none	procedural/shane-raymarched-reflections.slang
+none	procedural/shane-tunneltutorial.slang
+none	procedural/srtuss-industry.slang
+none	procedural/srtuss-relentless.slang
+none	procedural/srtuss-sound-digital-ambience.slang
+none	procedural/srtuss-star-swirl.slang
+none	procedural/srtuss-the-eye.slang
+none	procedural/stellabialek-moonlight-sillyness.slang
+none	procedural/xt9s-flame.slang
+none	reshade/shaders/FilmGrain.slang
+none	reshade/shaders/bloom-pass-sh1nra358.slang
+none	reshade/shaders/blur-haze-sh1nra358.slang
+none	reshade/shaders/scanlines.slang
+none	reshade/shaders/vibrance-pass-sh1nra358.slang
+none	reshade/shaders/LUT/LUT.slang
+none	reshade/shaders/LUT/multiLUT.slang
+none	reshade/shaders/NormalsDisplacement/NormalsDisplacement.slang
+none	reshade/shaders/blendoverlay/blendoverlay.slang
+none	reshade/shaders/bloom/BloomPass0.slang
+none	reshade/shaders/bloom/BloomPass1.slang
+none	reshade/shaders/bloom/BloomPass2.slang
+none	reshade/shaders/bloom/BloomPass3.slang
+none	reshade/shaders/bloom/BloomPass4.slang
+none	reshade/shaders/bloom/LensFlarePass0.slang
+none	reshade/shaders/bloom/LensFlarePass1.slang
+none	reshade/shaders/bloom/LensFlarePass2.slang
+none	reshade/shaders/bloom/LightingCombine.slang
+none	reshade/shaders/bloom/frag_funcs.inc
+none	reshade/shaders/bloom/params.inc
+none	reshade/shaders/magicbloom/magicbloom_blur_pass_1.slang
+none	reshade/shaders/magicbloom/magicbloom_blur_pass_2.slang
+none	reshade/shaders/magicbloom/magicbloom_blur_pass_3.slang
+none	reshade/shaders/magicbloom/magicbloom_blur_pass_4.slang
+none	reshade/shaders/magicbloom/magicbloom_blur_pass_5.slang
+none	reshade/shaders/magicbloom/magicbloom_blur_pass_6.slang
+none	reshade/shaders/magicbloom/magicbloom_blur_pass_7.slang
+none	reshade/shaders/magicbloom/magicbloom_blur_pass_8.slang
+none	scanlines/shaders/integer-scaling-scanlines.slang
+none	scanlines/shaders/ossc.slang
+none	scanlines/shaders/scanline.slang
+none	scanlines/shaders/scanlines-Modern.slang
+none	sharpen/shaders/anime4k/anime4k-compute-lum.slang
+none	stereoscopic-3d/shaders/shutter-to-anaglyph.slang
+none	stereoscopic-3d/shaders/fubax_vr/fubax_vr_params.inc
+none	stereoscopic-3d/shaders/fubax_vr/fubax_vr_shared_funcs.inc
+none	subframe-bfi/shaders/120hz-smart-BFI/bfi_flicker.slang
+none	test/decode-format.slang
+none	test/feedback-noncausal.slang
+none	test/feedback.slang
+none	test/format.slang
+none	test/frame_count.slang
+none	test/history.slang
+none	test/pragma-name.slang
+none	vhs/shaders/mudlord-pal-vhs.slang
+none	vhs/shaders/rewind.slang
+none	vhs/shaders/static.slang
+none	vhs/shaders/vhs.slang
+none	vhs/shaders/VHSPro/VHSPro_Clear.slang
+none	vhs/shaders/VHSPro/VHSPro_First.slang
+none	vhs/shaders/VHSPro/VHSPro_Forth.slang
+none	vhs/shaders/VHSPro/VHSPro_LastFrame.slang
+none	vhs/shaders/VHSPro/VHSPro_Second.slang
+none	vhs/shaders/VHSPro/VHSPro_Tape.slang
+none	vhs/shaders/VHSPro/VHSPro_Third.slang
+none	vhs/shaders/VHSPro/VHSPro_constants.inc
+none	vhs/shaders/VHSPro/VHSPro_functions.inc
+none	vhs/shaders/VHSPro/VHSPro_params.inc
+none	vhs/shaders/VHSPro/taps.inc
+none	vhs/shaders/gristleVHS/HorizontalSoften.slang
+none	vhs/shaders/gristleVHS/VHS.slang
+none	vhs/shaders/vhs_mpalko/vhs_mpalko.inc
+none	vhs/shaders/vhs_mpalko/vhs_mpalko_pass0.slang
+none	vhs/shaders/vhs_mpalko/vhs_mpalko_pass1.slang
+none	warp/shaders/smart-morph.slang
+Creative Commons, not for commercial use	border/shaders/effect-border-iq.slang
+Creative Commons, not for commercial use	handheld/console-border/shader-files/border.slang
+Creative Commons, not for commercial use	ntsc/shaders/mame-ntsc/mame-ntsc.slang
+Creative Commons, not for commercial use	procedural/dave_hoskins-frozen-wasteland.slang
+Creative Commons, not for commercial use	procedural/dave_hoskins-rolling-hills.slang
+Creative Commons, not for commercial use	procedural/davidbargo-sg15-midgar.slang
+Creative Commons, not for commercial use	procedural/dr2-blob-zoo.slang
+Creative Commons, not for commercial use	procedural/dr2-droplet.slang
+Creative Commons, not for commercial use	procedural/dr2-hexpo.slang
+Creative Commons, not for commercial use	procedural/dr2-ocean-structure.slang
+Creative Commons, not for commercial use	procedural/dr2-rainbow-cavern.slang
+Creative Commons, not for commercial use	procedural/dr2-river-flight.slang
+Creative Commons, not for commercial use	procedural/dr2-seabirds-at-sunset.slang
+Creative Commons, not for commercial use	procedural/dr2-stairway-to-the-stars.slang
+Creative Commons, not for commercial use	procedural/dr2-wavescape.slang
+Creative Commons, not for commercial use	procedural/dr2-white-folly.slang
+Creative Commons, not for commercial use	procedural/iq-image-audrey-hepburn.slang
+Creative Commons, not for commercial use	procedural/iq-julia-quaternion.slang
+Creative Commons, not for commercial use	procedural/mattz-gabor-to-the-power-of-2.slang
+Creative Commons, not for commercial use	procedural/tdm-mountain-peak.slang
+Creative Commons, not for commercial use	procedural/tdm-psx-rendering.slang
+Creative Commons, not for commercial use	procedural/tdm-seascape.slang
+Creative Commons, not for commercial use	procedural/tdm-wet-stone.slang
+Creative Commons, not for commercial use	stereoscopic-3d/shaders/fubax_vr/Chromatic.slang
+Creative Commons, not for commercial use	stereoscopic-3d/shaders/fubax_vr/FilmicSharpen.slang
+Creative Commons, not for commercial use	stereoscopic-3d/shaders/fubax_vr/VR.slang
+Creative Commons	bezel/koko-aio/shaders-ng/colortools_and_ntsc_pass.slang
+Creative Commons	border/shaders/effect-border-iq.slang
+Creative Commons	crt/shaders/crtsim/composite.slang
+Creative Commons	crt/shaders/crtsim/frame.slang
+Creative Commons	crt/shaders/crtsim/post-downsample.slang
+Creative Commons	crt/shaders/crtsim/post-upsample.slang
+Creative Commons	crt/shaders/crtsim/present.slang
+Creative Commons	crt/shaders/crtsim/screen.slang
+Creative Commons	film/shaders/film-grain.slang
+Creative Commons	handheld/console-border/shader-files/border.slang
+Creative Commons	ntsc/shaders/ntsc-xot.slang
+Creative Commons	procedural/dave_hoskins-frozen-wasteland.slang
+Creative Commons	procedural/dave_hoskins-rolling-hills.slang
+Creative Commons	procedural/davidbargo-sg15-midgar.slang
+Creative Commons	procedural/dr2-blob-zoo.slang
+Creative Commons	procedural/dr2-droplet.slang
+Creative Commons	procedural/dr2-hexpo.slang
+Creative Commons	procedural/dr2-ocean-structure.slang
+Creative Commons	procedural/dr2-rainbow-cavern.slang
+Creative Commons	procedural/dr2-river-flight.slang
+Creative Commons	procedural/dr2-seabirds-at-sunset.slang
+Creative Commons	procedural/dr2-stairway-to-the-stars.slang
+Creative Commons	procedural/dr2-wavescape.slang
+Creative Commons	procedural/dr2-white-folly.slang
+Creative Commons	procedural/iq-image-audrey-hepburn.slang
+Creative Commons	procedural/iq-julia-quaternion.slang
+Creative Commons	procedural/mattz-gabor-to-the-power-of-2.slang
+Creative Commons	procedural/tdm-mountain-peak.slang
+Creative Commons	procedural/tdm-psx-rendering.slang
+Creative Commons	procedural/tdm-seascape.slang
+Creative Commons	procedural/tdm-wet-stone.slang
+Creative Commons	stereoscopic-3d/shaders/fubax_vr/Chromatic.slang
+Creative Commons	stereoscopic-3d/shaders/fubax_vr/FilmicSharpen.slang
+Creative Commons	stereoscopic-3d/shaders/fubax_vr/VR.slang
+Creative Commons	stereoscopic-3d/shaders/fubax_vr/VR_nose.slang
+GNU LGPL	edge-smoothing/artcnn/shaders/artcnn-rgb-to-yuv.slang
+GNU LGPL	edge-smoothing/artcnn/shaders/artcnn-yuv-to-rgb-2x.slang
+GNU LGPL	edge-smoothing/hqx/shaders/hq2x.slang
+GNU LGPL	edge-smoothing/hqx/shaders/hq3x.slang
+GNU LGPL	edge-smoothing/hqx/shaders/hq4x.slang
+GNU LGPL	edge-smoothing/hqx/shaders/pass1.slang
+GNU LGPL	edge-smoothing/hqx/shaders/pass2.inc
+GNU LGPL	edge-smoothing/nedi/shaders/nedi-hybrid-pass0.slang
+GNU LGPL	edge-smoothing/nedi/shaders/nedi-hybrid-pass1.slang
+GNU LGPL	edge-smoothing/nedi/shaders/nedi-hybrid-pass2.slang
+GNU LGPL	edge-smoothing/nedi/shaders/nedi-pass0.slang
+GNU LGPL	edge-smoothing/nedi/shaders/nedi-pass1.slang
+GNU LGPL	edge-smoothing/nedi/shaders/nedi-pass2.slang
+GNU LGPL	edge-smoothing/nnedi3/shaders/rgb-to-yuv.slang
+GNU LGPL	edge-smoothing/nnedi3/shaders/yuv-to-rgb-2x.slang
+GNU LGPL	edge-smoothing/nnedi3/shaders/yuv-to-rgb-4x.slang
+GNU LGPL	misc/shaders/deband.slang
+GNU LGPL	ntsc/shaders/analog_overshoot.slang
+GNU LGPL	ntsc/shaders/blargg/blargg-0.slang
+GNU LGPL	ntsc/shaders/blargg/blargg-1.slang
+GNU LGPL	sharpen/shaders/diff.slang
+GNU LGPL	sharpen/shaders/super-res-ex.slang
+GNU GPL	anti-aliasing/shaders/advanced-aa.slang
+GNU GPL	anti-aliasing/shaders/aa-shader-4.0-level2/aa-shader-4.0-level2-pass1.slang
+GNU GPL	anti-aliasing/shaders/aa-shader-4.0-level2/aa-shader-4.0-level2-pass2.slang
+GNU GPL	bezel/Mega_Bezel/shaders/base/add-negative-crop-area.slang
+GNU GPL	bezel/Mega_Bezel/shaders/base/bezel-images.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/blur-outside-screen-horiz.slang
+GNU GPL	bezel/Mega_Bezel/shaders/base/blur-outside-screen-vert.slang
+GNU GPL	bezel/Mega_Bezel/shaders/base/blur-outside-screen.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/cache-info.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/combine-passes.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/delinearize.slang
+GNU GPL	bezel/Mega_Bezel/shaders/base/intro.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/linearize-crt.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/linearize.slang
+GNU GPL	bezel/Mega_Bezel/shaders/base/output-hdr.slang
+GNU GPL	bezel/Mega_Bezel/shaders/base/phosphor-persistence.slang
+GNU GPL	bezel/Mega_Bezel/shaders/base/post-crt-prep-minimum.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/post-crt-prep-potato.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/post-crt-prep.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/reflection.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/text.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/base-functions.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/common-functions-bezel.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/common-functions.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/globals.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/helper-functions.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/params-0-screen-scale.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/params-1-potato-only.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/params-2-bezel.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/params-2-reflection-mask.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/params-2-reflection.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/params-3-glass-only.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/params-4-image-layers.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/params-5-intro.inc
+GNU GPL	bezel/Mega_Bezel/shaders/base/common/royale-geometry-functions.inc
+GNU GPL	bezel/Mega_Bezel/shaders/dedither/dedither-gamma-prep-1-before.slang
+GNU GPL	bezel/Mega_Bezel/shaders/dedither/dedither-gamma-prep-2-after.slang
+GNU GPL	bezel/Mega_Bezel/shaders/dogway/grade_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/dogway/hsm-grade.slang
+GNU GPL	bezel/Mega_Bezel/shaders/easymode/hsm-crt-easymode-halation.inc
+GNU GPL	bezel/Mega_Bezel/shaders/gtu/hsm-gtu-pass1.slang
+GNU GPL	bezel/Mega_Bezel/shaders/gtu/hsm-gtu-pass2.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-afterglow0.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-afterglow0_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-avg-lum.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-avg-lum_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-bloom_horizontal.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-bloom_horizontal_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-bloom_vertical.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-bloom_vertical_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-crt-dariusg-gdv-mini.inc
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced-ntsc-pass1.inc
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced-ntsc-pass1_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced-ntsc-pass2.inc
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced-ntsc-pass2_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced.inc
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-crt-guest-advanced_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-custom-fast-sharpen copy.inc
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-custom-fast-sharpen.inc
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-custom-fast-sharpen_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence-ntsc_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence.inc
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-gaussian_horizontal.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-gaussian_horizontal_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-gaussian_vertical.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-gaussian_vertical_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-interlace-and-linearize.inc
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-linearize-ntsc_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-linearize_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-pre-shaders-afterglow.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/hsm-pre-shaders-afterglow_orig.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/extras/hsm-drez-g-sharp_resampler.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/extras/hsm-g-sharp_resampler.slang
+GNU GPL	bezel/Mega_Bezel/shaders/guest/extras/hsm-screen-scale-g-sharp_resampler.inc
+GNU GPL	bezel/Mega_Bezel/shaders/guest/extras/hsm-sharpsmoother.slang
+GNU GPL	bezel/koko-aio/shaders-ng/fxaa.slang
+GNU GPL	bezel/scanline-classic/shaders/3do-interpolation.slang
+GNU GPL	bezel/scanline-classic/shaders/beam-mask.slang
+GNU GPL	bezel/scanline-classic/shaders/beam.slang
+GNU GPL	bezel/scanline-classic/shaders/bezel-base.slang
+GNU GPL	bezel/scanline-classic/shaders/bezel-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/bezel-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/bezel-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/color-base.slang
+GNU GPL	bezel/scanline-classic/shaders/color-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/color-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/color-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/color.inc
+GNU GPL	bezel/scanline-classic/shaders/common.inc
+GNU GPL	bezel/scanline-classic/shaders/composite-demod.slang
+GNU GPL	bezel/scanline-classic/shaders/composite-iq.slang
+GNU GPL	bezel/scanline-classic/shaders/composite-mod.slang
+GNU GPL	bezel/scanline-classic/shaders/composite-prefilter.slang
+GNU GPL	bezel/scanline-classic/shaders/crt-linear.slang
+GNU GPL	bezel/scanline-classic/shaders/curve.slang
+GNU GPL	bezel/scanline-classic/shaders/dac.slang
+GNU GPL	bezel/scanline-classic/shaders/decimate.slang
+GNU GPL	bezel/scanline-classic/shaders/digital-chroma-subsample.slang
+GNU GPL	bezel/scanline-classic/shaders/digital-component.slang
+GNU GPL	bezel/scanline-classic/shaders/digital-svideo.slang
+GNU GPL	bezel/scanline-classic/shaders/digital-upsample.slang
+GNU GPL	bezel/scanline-classic/shaders/digital-ycc-filter.slang
+GNU GPL	bezel/scanline-classic/shaders/digital.inc
+GNU GPL	bezel/scanline-classic/shaders/display-component.slang
+GNU GPL	bezel/scanline-classic/shaders/display-rgb-bandlimit.slang
+GNU GPL	bezel/scanline-classic/shaders/display-svideo.slang
+GNU GPL	bezel/scanline-classic/shaders/famicom-rgb.slang
+GNU GPL	bezel/scanline-classic/shaders/famicom-special.slang
+GNU GPL	bezel/scanline-classic/shaders/filter.h
+GNU GPL	bezel/scanline-classic/shaders/filter.slang
+GNU GPL	bezel/scanline-classic/shaders/frame.slang
+GNU GPL	bezel/scanline-classic/shaders/frameh.slang
+GNU GPL	bezel/scanline-classic/shaders/framev.slang
+GNU GPL	bezel/scanline-classic/shaders/geometry.inc
+GNU GPL	bezel/scanline-classic/shaders/iq-demod.slang
+GNU GPL	bezel/scanline-classic/shaders/iq-filter.slang
+GNU GPL	bezel/scanline-classic/shaders/iq-noise.slang
+GNU GPL	bezel/scanline-classic/shaders/limiter.slang
+GNU GPL	bezel/scanline-classic/shaders/mask.slang
+GNU GPL	bezel/scanline-classic/shaders/modulation.inc
+GNU GPL	bezel/scanline-classic/shaders/phosphor-chroma.slang
+GNU GPL	bezel/scanline-classic/shaders/phosphor-luma.slang
+GNU GPL	bezel/scanline-classic/shaders/phosphor-trichrome.slang
+GNU GPL	bezel/scanline-classic/shaders/stock.slang
+GNU GPL	bezel/scanline-classic/shaders/svideo.slang
+GNU GPL	bezel/scanline-classic/shaders/sys-component.slang
+GNU GPL	bezel/scanline-classic/shaders/sys-display-rgb-bandlimit.slang
+GNU GPL	bezel/scanline-classic/shaders/sys-rgb-amp.slang
+GNU GPL	bezel/scanline-classic/shaders/sys-rgb-bandlimit.slang
+GNU GPL	bezel/scanline-classic/shaders/sys-yc.slang
+GNU GPL	bezel/scanline-classic/shaders/yc-composite.slang
+GNU GPL	bezel/scanline-classic/shaders/yc-svideo.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-base.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-composite-direct-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-composite-direct-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-composite-direct-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-composite-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-composite-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-composite-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-composite-yc-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-composite-yc-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-composite-yc-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-composite-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-composite-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-composite-upsample-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-composite-upsample-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-composite-upsample-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-composite-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-rf-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-rf-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-rf-upsample-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-rf-upsample-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-rf-upsample-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-rf-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-video-subupsample-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-video-subupsample-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-video-upsample-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-video-upsample-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-digital-video-upsample-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-famicom-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-famicom-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-famicom-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-rf-direct-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-rf-direct-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-rf-direct-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-rf-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-rf-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-rf-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-rf-yc-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-rf-yc-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-rf-yc-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-svideo-direct-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-svideo-direct-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-svideo-direct-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-svideo-hdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-svideo-sdr.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-svideo-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/menus/menu-wcg.slang
+GNU GPL	bezel/scanline-classic/shaders/tools/zebra.inc
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/crt-aperture-bezel-reflections.h
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/crt-easymode-bezel-reflections.h
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/crt-gdv-mini-bezel-reflections.h
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/crt-geom-bezel-reflections.h
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/crt-pi-bezel-reflections.h
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/advanced/deconvergence-ntsc.h
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/advanced/deconvergence.h
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/hd/deconvergence-hd.h
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/phosphor-persistence/phosphor-apply.h
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/crt/guest/advanced/afterglow0.slang
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/crt/guest/advanced/crt-guest-advanced-ntsc-pass2.slang
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/crt/guest/advanced/crt-guest-advanced.slang
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/crt/guest/hd/afterglow0.slang
+GNU GPL	bezel/uborder/shaders/content_bezel_shaders/crt/guest/hd/crt-guest-advanced-hd-pass2.slang
+GNU GPL	bezel/uborder/shaders/content_shaders/crt-aperture.slang
+GNU GPL	bezel/uborder/shaders/content_shaders/crt-easymode.slang
+GNU GPL	bezel/uborder/shaders/content_shaders/crt-gdv-mini.slang
+GNU GPL	bezel/uborder/shaders/content_shaders/crt-geom.slang
+GNU GPL	bezel/uborder/shaders/content_shaders/crt-lottes.slang
+GNU GPL	bezel/uborder/shaders/content_shaders/crt-nobody.slang
+GNU GPL	bezel/uborder/shaders/support_shaders/g-sharp2_resampler/g-sharp2_resampler-horizontal.slang
+GNU GPL	bezel/uborder/shaders/support_shaders/g-sharp2_resampler/g-sharp2_resampler-vertical.slang
+GNU GPL	blurs/shaders/gizmo-blur.slang
+GNU GPL	blurs/shaders/sharpsmoother.slang
+GNU GPL	blurs/shaders/gaussian_blur_filtering/gaussian-sharp.slang
+GNU GPL	blurs/shaders/gaussian_blur_filtering/gaussian.slang
+GNU GPL	blurs/shaders/gaussian_blur_filtering/gaussian_horizontal-sharp.slang
+GNU GPL	blurs/shaders/gaussian_blur_filtering/gaussian_horizontal.slang
+GNU GPL	blurs/shaders/gaussian_blur_filtering/gaussian_vertical-sharp.slang
+GNU GPL	blurs/shaders/gaussian_blur_filtering/gaussian_vertical.slang
+GNU GPL	border/shaders/autocrop-koko/autocrop0_precut.slang
+GNU GPL	border/shaders/autocrop-koko/autocrop1_compute.slang
+GNU GPL	border/shaders/autocrop-koko/autocrop2_display.slang
+GNU GPL	border/shaders/autocrop-koko/autocrop_config.inc
+GNU GPL	cel/shaders/advcartoon.slang
+GNU GPL	crt/crt-effects/shaders/crt-resswitch-glitch-koko.slang
+GNU GPL	crt/crt-effects/shaders/dotmask.slang
+GNU GPL	crt/crt-effects/shaders/royale-curve-append.slang
+GNU GPL	crt/crt-effects/shaders/crt-black-crush-koko/crt-black_crush-koko.slang
+GNU GPL	crt/crt-effects/shaders/crt-black-crush-koko/crt-black_crush_avglum-koko.slang
+GNU GPL	crt/crt-effects/shaders/phosphor-persistence/phosphor-apply.slang
+GNU GPL	crt/crt-effects/shaders/phosphor-persistence/phosphor-update.slang
+GNU GPL	crt/crt-effects/shaders/raster_bloom/avg-lum.slang
+GNU GPL	crt/crt-effects/shaders/raster_bloom/raster_bloom.slang
+GNU GPL	crt/shaders/Advanced_CRT_shader_whkrmrgks0.slang
+GNU GPL	crt/shaders/crt-Cyclon.slang
+GNU GPL	crt/shaders/crt-aperture.slang
+GNU GPL	crt/shaders/crt-caligari.slang
+GNU GPL	crt/shaders/crt-cgwg-fast.slang
+GNU GPL	crt/shaders/crt-consumer.slang
+GNU GPL	crt/shaders/crt-easymode.slang
+GNU GPL	crt/shaders/crt-gdv-mini-ultra.slang
+GNU GPL	crt/shaders/crt-gdv-mini.slang
+GNU GPL	crt/shaders/crt-geom-mini.slang
+GNU GPL	crt/shaders/crt-geom.slang
+GNU GPL	crt/shaders/crt-pi.slang
+GNU GPL	crt/shaders/crt-pocket.slang
+GNU GPL	crt/shaders/crt-simple.slang
+GNU GPL	crt/shaders/crt-sines.slang
+GNU GPL	crt/shaders/gizmo-crt.slang
+GNU GPL	crt/shaders/gizmo-slotmask-crt.slang
+GNU GPL	crt/shaders/tvout-tweaks.slang
+GNU GPL	crt/shaders/CreativeForce/crt-CreativeForce-Arcade.slang
+GNU GPL	crt/shaders/CreativeForce/crt-CreativeForce-SharpSmooth.slang
+GNU GPL	crt/shaders/crt-consumer/crt-consumer-1w.slang
+GNU GPL	crt/shaders/crt-consumer/ntsc_module.slang
+GNU GPL	crt/shaders/crt-consumer/ntsc_module_XL.slang
+GNU GPL	crt/shaders/crt-consumer/reflect_blur.slang
+GNU GPL	crt/shaders/crt-easymode-halation/crt-easymode-halation.slang
+GNU GPL	crt/shaders/crt-interlaced-halation/crt-interlaced-halation-pass0.slang
+GNU GPL	crt/shaders/crt-interlaced-halation/crt-interlaced-halation-pass1.slang
+GNU GPL	crt/shaders/crt-interlaced-halation/crt-interlaced-halation-pass2.slang
+GNU GPL	crt/shaders/crt-maximus-royale/src/BGcolor_pass1.slang
+GNU GPL	crt/shaders/crt-maximus-royale/src/BGcolor_pass2.slang
+GNU GPL	crt/shaders/crt-maximus-royale/src/H_blur.slang
+GNU GPL	crt/shaders/crt-maximus-royale/src/crt_reflect.slang
+GNU GPL	crt/shaders/crt-maximus-royale/src/horizontal_ringing.slang
+GNU GPL	crt/shaders/crt-maximus-royale/src/imgborder.slang
+GNU GPL	crt/shaders/crt-maximus-royale/src/ntsc_pass1.slang
+GNU GPL	crt/shaders/crt-maximus-royale/src/ntsc_pass2.slang
+GNU GPL	crt/shaders/crt-maximus-royale/src/resize.slang
+GNU GPL	crt/shaders/crt-maximus-royale/src/tv_reflection.slang
+GNU GPL	crt/shaders/crt-potato/shader-files/crt-potato.slang
+GNU GPL	crt/shaders/crt-royale/src/bind-shader-params.h
+GNU GPL	crt/shaders/crt-royale/src/bloom-functions.h
+GNU GPL	crt/shaders/crt-royale/src/crt-royale-bloom-approx.h
+GNU GPL	crt/shaders/crt-royale/src/crt-royale-bloom-horizontal-reconstitute.slang
+GNU GPL	crt/shaders/crt-royale/src/crt-royale-bloom-vertical.slang
+GNU GPL	crt/shaders/crt-royale/src/crt-royale-brightpass.slang
+GNU GPL	crt/shaders/crt-royale/src/crt-royale-first-pass-linearize-crt-gamma-bob-fields.slang
+GNU GPL	crt/shaders/crt-royale/src/crt-royale-geometry-aa-last-pass.h
+GNU GPL	crt/shaders/crt-royale/src/crt-royale-mask-resize-horizontal.slang
+GNU GPL	crt/shaders/crt-royale/src/crt-royale-mask-resize-vertical.slang
+GNU GPL	crt/shaders/crt-royale/src/crt-royale-scanlines-horizontal-apply-mask.h
+GNU GPL	crt/shaders/crt-royale/src/crt-royale-scanlines-vertical-interlacing.slang
+GNU GPL	crt/shaders/crt-royale/src/derived-settings-and-constants.h
+GNU GPL	crt/shaders/crt-royale/src/geometry-functions.h
+GNU GPL	crt/shaders/crt-royale/src/phosphor-mask-resizing.h
+GNU GPL	crt/shaders/crt-royale/src/scanline-functions.h
+GNU GPL	crt/shaders/crt-royale/src/tex2Dantialias.h
+GNU GPL	crt/shaders/crt-royale/src-fast/bind-shader-params.h
+GNU GPL	crt/shaders/crt-royale/src-fast/crt-royale-bloom-horizontal-reconstitute.slang
+GNU GPL	crt/shaders/crt-royale/src-fast/crt-royale-bloom-vertical.slang
+GNU GPL	crt/shaders/crt-royale/src-fast/crt-royale-brightpass.slang
+GNU GPL	crt/shaders/crt-royale/src-fast/crt-royale-first-pass-linearize-crt-gamma-bob-fields.slang
+GNU GPL	crt/shaders/crt-royale/src-fast/crt-royale-mask-resize-horizontal.slang
+GNU GPL	crt/shaders/crt-royale/src-fast/crt-royale-mask-resize-vertical.slang
+GNU GPL	crt/shaders/crt-royale/src-fast/crt-royale-scanlines-horizontal-apply-mask.slang
+GNU GPL	crt/shaders/crt-royale/src-fast/crt-royale-scanlines-vertical-interlacing.slang
+GNU GPL	crt/shaders/crt-royale/src-fast/phosphor-mask-resizing.h
+GNU GPL	crt/shaders/crt-royale/src-fast/scanline-functions.h
+GNU GPL	crt/shaders/geom-deluxe/crt-geom-deluxe.slang
+GNU GPL	crt/shaders/gtu-v050/pass1.slang
+GNU GPL	crt/shaders/gtu-v050/pass2.slang
+GNU GPL	crt/shaders/gtu-v050/pass3.slang
+GNU GPL	crt/shaders/guest/advanced/afterglow0.slang
+GNU GPL	crt/shaders/guest/advanced/avg-lum-ntsc.slang
+GNU GPL	crt/shaders/guest/advanced/avg-lum.slang
+GNU GPL	crt/shaders/guest/advanced/bloom_horizontal.slang
+GNU GPL	crt/shaders/guest/advanced/bloom_vertical.slang
+GNU GPL	crt/shaders/guest/advanced/crt-guest-advanced-ntsc-pass1.slang
+GNU GPL	crt/shaders/guest/advanced/crt-guest-advanced-ntsc-pass2.slang
+GNU GPL	crt/shaders/guest/advanced/crt-guest-advanced.slang
+GNU GPL	crt/shaders/guest/advanced/custom-fast-sharpen-pal.slang
+GNU GPL	crt/shaders/guest/advanced/custom-fast-sharpen.slang
+GNU GPL	crt/shaders/guest/advanced/deconvergence-ntsc.slang
+GNU GPL	crt/shaders/guest/advanced/deconvergence.slang
+GNU GPL	crt/shaders/guest/advanced/gaussian_horizontal.slang
+GNU GPL	crt/shaders/guest/advanced/gaussian_vertical.slang
+GNU GPL	crt/shaders/guest/advanced/interlace-ntsc.slang
+GNU GPL	crt/shaders/guest/advanced/linearize-ntsc-new.slang
+GNU GPL	crt/shaders/guest/advanced/linearize-ntsc.slang
+GNU GPL	crt/shaders/guest/advanced/linearize.slang
+GNU GPL	crt/shaders/guest/advanced/pre-shaders-afterglow.slang
+GNU GPL	crt/shaders/guest/advanced/grade/pre-shaders-afterglow-grade.slang
+GNU GPL	crt/shaders/guest/fast/bloom_horizontal.slang
+GNU GPL	crt/shaders/guest/fast/bloom_vertical.slang
+GNU GPL	crt/shaders/guest/fast/crt-guest-advanced-pass1.slang
+GNU GPL	crt/shaders/guest/fast/crt-guest-advanced-pass1f.slang
+GNU GPL	crt/shaders/guest/fast/crt-guest-advanced-pass2.slang
+GNU GPL	crt/shaders/guest/fast/crt-guest-advanced-pass2f.slang
+GNU GPL	crt/shaders/guest/fast/deconvergence-f.slang
+GNU GPL	crt/shaders/guest/fast/linearize.slang
+GNU GPL	crt/shaders/guest/fast/linearizef.slang
+GNU GPL	crt/shaders/guest/fast/perf-pass.slang
+GNU GPL	crt/shaders/guest/fast/pre-shaders.slang
+GNU GPL	crt/shaders/guest/fast/pre-shadersf.slang
+GNU GPL	crt/shaders/guest/hd/afterglow0.slang
+GNU GPL	crt/shaders/guest/hd/bloom_horizontal.slang
+GNU GPL	crt/shaders/guest/hd/bloom_vertical.slang
+GNU GPL	crt/shaders/guest/hd/crt-guest-advanced-hd-pass1.slang
+GNU GPL	crt/shaders/guest/hd/crt-guest-advanced-hd-pass2.slang
+GNU GPL	crt/shaders/guest/hd/deconvergence-hd.slang
+GNU GPL	crt/shaders/guest/hd/gaussian_horizontal.slang
+GNU GPL	crt/shaders/guest/hd/gaussian_vertical.slang
+GNU GPL	crt/shaders/guest/hd/linearize-hd.slang
+GNU GPL	crt/shaders/guest/hd/pre-shaders-afterglow.slang
+GNU GPL	crt/shaders/zfast_crt/zfast_crt_composite.slang
+GNU GPL	crt/shaders/zfast_crt/zfast_crt_curvature.slang
+GNU GPL	crt/shaders/zfast_crt/zfast_crt_geo.slang
+GNU GPL	crt/shaders/zfast_crt/zfast_crt_geo_svideo.slang
+GNU GPL	crt/shaders/zfast_crt/zfast_crt_impl.inc
+GNU GPL	deblur/shaders/deblur-luma.slang
+GNU GPL	deblur/shaders/deblur.slang
+GNU GPL	deinterlacing/shaders/deinterlace.slang
+GNU GPL	deinterlacing/shaders/gtu-pass1-deinterlaced.slang
+GNU GPL	deinterlacing/shaders/nnedi3-deinterlacing/nnedi3-deint-pass2.slang
+GNU GPL	denoisers/shaders/bilateral-horizontal.slang
+GNU GPL	denoisers/shaders/bilateral-vertical.slang
+GNU GPL	denoisers/shaders/bilateral.slang
+GNU GPL	dithering/shaders/bayer_4x4.slang
+GNU GPL	dithering/shaders/blue_noise.slang
+GNU GPL	dithering/shaders/blue_noise_dynamic.slang
+GNU GPL	dithering/shaders/g-sharp_resampler.slang
+GNU GPL	dithering/shaders/gendither.slang
+GNU GPL	dithering/shaders/jinc2-dedither.slang
+GNU GPL	downsample/shaders/drez-g-sharp_resampler.slang
+GNU GPL	edge-smoothing/artcnn/shaders/artcnn-jinc2-on-yuv.slang
+GNU GPL	edge-smoothing/ddt/shaders/ddt-jinc.slang
+GNU GPL	edge-smoothing/eagle/shaders/2xsai.slang
+GNU GPL	edge-smoothing/eagle/shaders/super-2xsai.slang
+GNU GPL	edge-smoothing/eagle/shaders/supereagle.slang
+GNU GPL	edge-smoothing/nnedi3/shaders/jinc2-cshift-luma.slang
+GNU GPL	edge-smoothing/nnedi3/shaders/jinc2-cshift-rgb.slang
+GNU GPL	edge-smoothing/nnedi3/shaders/jinc2-on-passoutput0.slang
+GNU GPL	edge-smoothing/nnedi3/shaders/jinc2-on-passoutput3.slang
+GNU GPL	edge-smoothing/sabr/shaders/sabr-hybrid-deposterize.slang
+GNU GPL	edge-smoothing/sabr/shaders/sabr-hybrid.slang
+GNU GPL	edge-smoothing/sabr/shaders/sabr-v3.0.slang
+GNU GPL	edge-smoothing/scalehq/shaders/4xScaleHQ.slang
+GNU GPL	edge-smoothing/scalenx/shaders/epx.slang
+GNU GPL	edge-smoothing/scalenx/shaders/scale2x.slang
+GNU GPL	edge-smoothing/scalenx/shaders/scale2xplus.slang
+GNU GPL	edge-smoothing/scalenx/shaders/scale3x.slang
+GNU GPL	edge-smoothing/xbr/other presets/shaders/4xbr-hybrid-crt.slang
+GNU GPL	edge-smoothing/xbr/other presets/shaders/super-xbr/custom-jinc2-sharper.slang
+GNU GPL	edge-smoothing/xbr/other presets/shaders/xbr-hybrid/2xbr-hybrid-v5-gamma.slang
+GNU GPL	edge-smoothing/xbr/shaders/jinc2-bilateral-xbr.slang
+GNU GPL	edge-smoothing/xbr/shaders/super-xbr/custom-jinc2-sharper.slang
+GNU GPL	edge-smoothing/xbr/shaders/support/deblur-fast.slang
+GNU GPL	edge-smoothing/xbr/shaders/support/spline16-x.slang
+GNU GPL	edge-smoothing/xbr/shaders/support/spline16-y.slang
+GNU GPL	edge-smoothing/xbrz/shaders/2xbrz.slang
+GNU GPL	edge-smoothing/xbrz/shaders/4xbrz.slang
+GNU GPL	edge-smoothing/xbrz/shaders/5xbrz.slang
+GNU GPL	edge-smoothing/xbrz/shaders/6xbrz.slang
+GNU GPL	edge-smoothing/xbrz/shaders/xbrz-freescale.slang
+GNU GPL	edge-smoothing/xbrz/shaders/xbrz-freescale-multipass/xbrz-crisp-pass0.slang
+GNU GPL	edge-smoothing/xbrz/shaders/xbrz-freescale-multipass/xbrz-freescale-pass0.slang
+GNU GPL	edge-smoothing/xbrz/shaders/xbrz-freescale-multipass/xbrz-freescale-pass1.slang
+GNU GPL	edge-smoothing/xbrz/shaders/xbrz-freescale-multipass/xbrz-freescale-resolve.slang
+GNU GPL	edge-smoothing/xsal/shaders/2xsal-level2-hq.slang
+GNU GPL	edge-smoothing/xsal/shaders/2xsal-level2-pass2.slang
+GNU GPL	edge-smoothing/xsal/shaders/2xsal-level2-xbr.slang
+GNU GPL	edge-smoothing/xsal/shaders/2xsal-level2.slang
+GNU GPL	edge-smoothing/xsal/shaders/2xsal.slang
+GNU GPL	edge-smoothing/xsoft/shaders/4xsoft.slang
+GNU GPL	edge-smoothing/xsoft/shaders/4xsoftSdB.slang
+GNU GPL	gpu/shaders/powervr2.slang
+GNU GPL	gpu/shaders/3dfx/3dfx_pass_0.slang
+GNU GPL	gpu/shaders/3dfx/3dfx_pass_1.slang
+GNU GPL	gpu/shaders/3dfx/3dfx_pass_2.slang
+GNU GPL	gpu/shaders/3dfx/old/3dfx_pass_0.slang
+GNU GPL	gpu/shaders/3dfx/old/3dfx_pass_1.slang
+GNU GPL	gpu/shaders/3dfx/old/3dfx_pass_2.slang
+GNU GPL	handheld/console-border/shader-files/gb-pass0.slang
+GNU GPL	handheld/console-border/shader-files/gb-pass1.slang
+GNU GPL	handheld/console-border/shader-files/gb-pass2.slang
+GNU GPL	handheld/console-border/shader-files/gb-pass3.slang
+GNU GPL	handheld/console-border/shader-files/gb-pass4.slang
+GNU GPL	handheld/shaders/bevel.slang
+GNU GPL	handheld/shaders/lcd1x.slang
+GNU GPL	handheld/shaders/lcd1x_nds.slang
+GNU GPL	handheld/shaders/lcd1x_psp.slang
+GNU GPL	handheld/shaders/retro-v2.slang
+GNU GPL	handheld/shaders/retro-v3.slang
+GNU GPL	handheld/shaders/zfast_lcd.slang
+GNU GPL	handheld/shaders/gameboy/shader-files/gb-0-prep.slang
+GNU GPL	handheld/shaders/gameboy/shader-files/gb-1-match.slang
+GNU GPL	handheld/shaders/gameboy/shader-files/gb-2-dot.slang
+GNU GPL	handheld/shaders/gameboy/shader-files/gb-3-blend.slang
+GNU GPL	handheld/shaders/gameboy/shader-files/gb-4-shadow-horizontal.slang
+GNU GPL	handheld/shaders/gameboy/shader-files/gb-5-shadow-vertical.slang
+GNU GPL	handheld/shaders/gameboy/shader-files/gb-6-composite.slang
+GNU GPL	handheld/shaders/gameboy/shader-files/gb-7-border.slang
+GNU GPL	handheld/shaders/lcd-shader/lcd-pass-0.slang
+GNU GPL	handheld/shaders/lcd-shader/lcd-pass-1.slang
+GNU GPL	handheld/shaders/lcd-shader/lcd-pass-2.slang
+GNU GPL	handheld/shaders/lcd-shader/lcd-pass-3.slang
+GNU GPL	handheld/shaders/pixel_transparency/pt-grid.inc
+GNU GPL	handheld/shaders/simpletex_lcd/simpletex_lcd+gba-color-4k.slang
+GNU GPL	handheld/shaders/simpletex_lcd/simpletex_lcd+gba-color.slang
+GNU GPL	handheld/shaders/simpletex_lcd/simpletex_lcd+gbc-color-4k.slang
+GNU GPL	handheld/shaders/simpletex_lcd/simpletex_lcd+gbc-color.slang
+GNU GPL	handheld/shaders/simpletex_lcd/simpletex_lcd-4k.slang
+GNU GPL	handheld/shaders/simpletex_lcd/simpletex_lcd.slang
+GNU GPL	handheld/shaders/simpletex_lcd/simpletex_lcd_720p+gba-color.slang
+GNU GPL	handheld/shaders/simpletex_lcd/simpletex_lcd_720p+gbc-color.slang
+GNU GPL	handheld/shaders/simpletex_lcd/simpletex_lcd_720p.slang
+GNU GPL	hdr/shaders/crt-guest-advanced-ntsc-pass1a.slang
+GNU GPL	include/colorspace-tools.h
+GNU GPL	include/img/cgwg_warp.h
+GNU GPL	include/img/curvature.h
+GNU GPL	interpolation/shaders/Bicubic-Custom-B-Blur.slang
+GNU GPL	interpolation/shaders/EWA-Cubics.slang
+GNU GPL	interpolation/shaders/EWA-Custom-B-Blur.slang
+GNU GPL	interpolation/shaders/bicubic.slang
+GNU GPL	interpolation/shaders/jinc2.slang
+GNU GPL	interpolation/shaders/lanczos16-AR.slang
+GNU GPL	interpolation/shaders/lanczos2.slang
+GNU GPL	interpolation/shaders/lanczos/lanczos2-x.slang
+GNU GPL	interpolation/shaders/lanczos/lanczos2-y.slang
+GNU GPL	interpolation/shaders/lanczos/lanczos3-x.slang
+GNU GPL	interpolation/shaders/lanczos/lanczos3-y.slang
+GNU GPL	interpolation/shaders/lanczos/lanczos4-x.slang
+GNU GPL	interpolation/shaders/lanczos/lanczos4-y.slang
+GNU GPL	interpolation/shaders/lanczos/lanczos6-x.slang
+GNU GPL	interpolation/shaders/lanczos/lanczos6-y.slang
+GNU GPL	interpolation/shaders/lanczos/lanczos8-x.slang
+GNU GPL	interpolation/shaders/lanczos/lanczos8-y.slang
+GNU GPL	interpolation/shaders/spline/spline100-x.slang
+GNU GPL	interpolation/shaders/spline/spline100-y.slang
+GNU GPL	interpolation/shaders/spline/spline144-x.slang
+GNU GPL	interpolation/shaders/spline/spline144-y.slang
+GNU GPL	interpolation/shaders/spline/spline16-x.slang
+GNU GPL	interpolation/shaders/spline/spline16-y.slang
+GNU GPL	interpolation/shaders/spline/spline256-x.slang
+GNU GPL	interpolation/shaders/spline/spline256-y.slang
+GNU GPL	interpolation/shaders/spline/spline36-x.slang
+GNU GPL	interpolation/shaders/spline/spline36-y.slang
+GNU GPL	interpolation/shaders/spline/spline64-x.slang
+GNU GPL	interpolation/shaders/spline/spline64-y.slang
+GNU GPL	misc/shaders/chromaticity.slang
+GNU GPL	misc/shaders/deband.slang
+GNU GPL	misc/shaders/geom.slang
+GNU GPL	misc/shaders/glass.slang
+GNU GPL	misc/shaders/grade-no-LUT.slang
+GNU GPL	misc/shaders/grade.slang
+GNU GPL	misc/shaders/ss-gamma-ramp.slang
+GNU GPL	misc/shaders/deposterize/deposterize-pass0.slang
+GNU GPL	misc/shaders/deposterize/deposterize-pass1.slang
+GNU GPL	misc/shaders/print-resolution/print-resolution-generate-and-cache.slang
+GNU GPL	motionblur/shaders/braid-rewind.slang
+GNU GPL	motionblur/shaders/mix_frames.slang
+GNU GPL	motionblur/shaders/mix_frames_smart.slang
+GNU GPL	motionblur/shaders/motionblur-simple.slang
+GNU GPL	motionblur/shaders/response-time.slang
+GNU GPL	nes_raw_palette/shaders/gtu-famicom/DAC.slang
+GNU GPL	nes_raw_palette/shaders/gtu-famicom/DAC_LUT.slang
+GNU GPL	nes_raw_palette/shaders/gtu-famicom/combFilter.slang
+GNU GPL	nes_raw_palette/shaders/gtu-famicom/lowPass.slang
+GNU GPL	nes_raw_palette/shaders/gtu-famicom/scaleX.slang
+GNU GPL	nes_raw_palette/shaders/gtu-famicom/scaleY.slang
+GNU GPL	ntsc/shaders/decoupled-guest/advanced/afterglow0.slang
+GNU GPL	ntsc/shaders/decoupled-guest/advanced/crt-guest-advanced-ntsc-pass1.slang
+GNU GPL	ntsc/shaders/decoupled-guest/advanced/custom-fast-sharpen.slang
+GNU GPL	ntsc/shaders/decoupled-guest/advanced/interlace-ntsc.slang
+GNU GPL	ntsc/shaders/decoupled-guest/advanced/linearize-ntsc-new.slang
+GNU GPL	ntsc/shaders/decoupled-guest/advanced/pre-shaders-afterglow-sega.slang
+GNU GPL	ntsc/shaders/ntsc-simple/ntsc_simple.slang
+GNU GPL	ntsc/shaders/ntsc-simple/tiny_ntsc.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/linear-to-srgb.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/patchy-color.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/patchy-ntsc-combine-y-c.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/patchy-ntsc-decode-y-rmy-bmy.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/patchy-ntsc-encode-y-c.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/patchy-ntsc-eotf.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/patchy-ntsc-inc-filters.inc
+GNU GPL	ntsc/shaders/patchy-ntsc/patchy-ntsc-inc-params.inc
+GNU GPL	ntsc/shaders/patchy-ntsc/patchy-ntsc-noise.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/patchy-ntsc-separate-y-c.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/trilinearLUT-switchable.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/afterglow0-update/afterglow0-update-pass2.slang
+GNU GPL	ntsc/shaders/patchy-ntsc/afterglow0-update/afterglow0-update-pass3.slang
+GNU GPL	pal/shaders/decoupled-guest/advanced/afterglow0.slang
+GNU GPL	pal/shaders/decoupled-guest/advanced/crt-guest-advanced-ntsc-pass1.slang
+GNU GPL	pal/shaders/decoupled-guest/advanced/custom-fast-sharpen-pal.slang
+GNU GPL	pal/shaders/decoupled-guest/advanced/interlace-ntsc.slang
+GNU GPL	pal/shaders/decoupled-guest/advanced/linearize-ntsc-new.slang
+GNU GPL	pal/shaders/decoupled-guest/advanced/pre-shaders-afterglow-sega.slang
+GNU GPL	pixel-art-scaling/shaders/soft-pixel-art.slang
+GNU GPL	pixel-art-scaling/shaders/uniform-nearest.slang
+GNU GPL	quad/shaders/biquad.slang
+GNU GPL	sharpen/shaders/fast-sharpen.slang
+GNU GPL	subframe-bfi/shaders/adaptive_strobe-koko.slang
+MIT	anamorphic/shaders/anamorphic.slang
+MIT	anti-aliasing/shaders/reverse-aa-post3x/reverse-aa-post3x-pass0.slang
+MIT	anti-aliasing/shaders/reverse-aa-post3x/reverse-aa-post3x-pass1.slang
+MIT	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence-ntsc_orig.slang
+MIT	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence.inc
+MIT	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence_orig.slang
+MIT	bezel/Mega_Bezel/shaders/guest/hsm-interlace-and-linearize.inc
+MIT	bezel/Mega_Bezel/shaders/hyllian/checkerboard-dedither/checkerboard-dedither-pass1.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/checkerboard-dedither/checkerboard-dedither-pass2.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/checkerboard-dedither/checkerboard-dedither-pass3.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/crt-hyllian-sinc-curvature.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/custom-bicubic-x.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/custom-bicubic-y.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/super-xbr-pass0.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/super-xbr-pass1.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/crt-super-xbr/super-xbr-pass2.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/cubic/hsm-drez-b-spline-x.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/cubic/hsm-drez-b-spline-y.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/sgenpt-mix/sgenpt-mix-pass1.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/sgenpt-mix/sgenpt-mix-pass2.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/sgenpt-mix/sgenpt-mix-pass3.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/sgenpt-mix/sgenpt-mix-pass4.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/sgenpt-mix/sgenpt-mix-pass5.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/sgenpt-mix-old/hsm-sgenpt-mix-pass2.slang
+MIT	bezel/Mega_Bezel/shaders/hyllian/sgenpt-mix-old/hsm-sgenpt-mix.slang
+MIT	bezel/Mega_Bezel/shaders/megatron/include/hdr10.h
+MIT	bezel/Mega_Bezel/shaders/newpixie/hsm-newpixie-accumulate.slang
+MIT	bezel/Mega_Bezel/shaders/newpixie/hsm-newpixie-blur-horiz.slang
+MIT	bezel/Mega_Bezel/shaders/newpixie/hsm-newpixie-blur-vert.slang
+MIT	bezel/Mega_Bezel/shaders/newpixie/hsm-newpixie-crt.slang
+MIT	bezel/Mega_Bezel/shaders/scalefx/hsm-scalefx-pass0.slang
+MIT	bezel/Mega_Bezel/shaders/scalefx/hsm-scalefx-pass1.slang
+MIT	bezel/Mega_Bezel/shaders/scalefx/hsm-scalefx-pass2.slang
+MIT	bezel/Mega_Bezel/shaders/scalefx/hsm-scalefx-pass3.slang
+MIT	bezel/Mega_Bezel/shaders/scalefx/hsm-scalefx-pass4-hybrid.slang
+MIT	bezel/Mega_Bezel/shaders/scalefx/hsm-scalefx-pass4.slang
+MIT	bezel/koko-aio/shaders-ng/fxaa.slang
+MIT	bezel/uborder/shaders/uborder-bezel-reflections.slang
+MIT	bezel/uborder/shaders/uborder-koko-ambi.slang
+MIT	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt-nobody-bezel-reflections.h
+MIT	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/crt-hyllian-sinc-bezel-reflections.h
+MIT	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/advanced/deconvergence-ntsc.h
+MIT	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/advanced/deconvergence.h
+MIT	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/hd/deconvergence-hd.h
+MIT	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/newpixie/accumulate.h
+MIT	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/newpixie/newpixie-crt-bezel-reflections.h
+MIT	bezel/uborder/shaders/content_shaders/crt-nobody.slang
+MIT	blurs/shaders/smart-blur.slang
+MIT	blurs/shaders/royale/blur10x10shared-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur10x10shared-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur10x10shared-last-pass.slang
+MIT	blurs/shaders/royale/blur10x10shared.slang
+MIT	blurs/shaders/royale/blur11fast-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur11fast-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur11fast-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur11fast-horizontal.slang
+MIT	blurs/shaders/royale/blur11fast-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur11fast-vertical.slang
+MIT	blurs/shaders/royale/blur11resize-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur11resize-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur11resize-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur11resize-horizontal.slang
+MIT	blurs/shaders/royale/blur11resize-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur11resize-vertical.slang
+MIT	blurs/shaders/royale/blur12x12shared-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur12x12shared-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur12x12shared-last-pass.slang
+MIT	blurs/shaders/royale/blur12x12shared.slang
+MIT	blurs/shaders/royale/blur3fast-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur3fast-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur3fast-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur3fast-horizontal.slang
+MIT	blurs/shaders/royale/blur3fast-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur3fast-vertical.slang
+MIT	blurs/shaders/royale/blur3resize-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur3resize-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur3resize-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur3resize-horizontal.slang
+MIT	blurs/shaders/royale/blur3resize-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur3resize-vertical.slang
+MIT	blurs/shaders/royale/blur3x3-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur3x3-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur3x3-last-pass.slang
+MIT	blurs/shaders/royale/blur3x3.slang
+MIT	blurs/shaders/royale/blur3x3resize-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur3x3resize-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur3x3resize-last-pass.slang
+MIT	blurs/shaders/royale/blur3x3resize.slang
+MIT	blurs/shaders/royale/blur43fast-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur43fast-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur43fast-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur43fast-horizontal.slang
+MIT	blurs/shaders/royale/blur43fast-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur43fast-vertical.slang
+MIT	blurs/shaders/royale/blur5fast-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur5fast-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur5fast-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur5fast-horizontal.slang
+MIT	blurs/shaders/royale/blur5fast-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur5fast-vertical.slang
+MIT	blurs/shaders/royale/blur5resize-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur5resize-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur5resize-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur5resize-horizontal.slang
+MIT	blurs/shaders/royale/blur5resize-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur5resize-vertical.slang
+MIT	blurs/shaders/royale/blur5x5-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur5x5-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur5x5-last-pass.slang
+MIT	blurs/shaders/royale/blur5x5.slang
+MIT	blurs/shaders/royale/blur7fast-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur7fast-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur7fast-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur7fast-horizontal.slang
+MIT	blurs/shaders/royale/blur7fast-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur7fast-vertical.slang
+MIT	blurs/shaders/royale/blur7resize-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur7resize-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur7resize-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur7resize-horizontal.slang
+MIT	blurs/shaders/royale/blur7resize-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur7resize-vertical.slang
+MIT	blurs/shaders/royale/blur7x7-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur7x7-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur7x7-last-pass.slang
+MIT	blurs/shaders/royale/blur7x7.slang
+MIT	blurs/shaders/royale/blur9fast-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur9fast-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur9fast-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur9fast-horizontal.slang
+MIT	blurs/shaders/royale/blur9fast-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur9fast-vertical.slang
+MIT	blurs/shaders/royale/blur9resize-horizontal-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur9resize-horizontal-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur9resize-horizontal-last-pass.slang
+MIT	blurs/shaders/royale/blur9resize-horizontal.slang
+MIT	blurs/shaders/royale/blur9resize-vertical-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur9resize-vertical.slang
+MIT	blurs/shaders/royale/blur9x9-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur9x9-last-pass-gamma-encode-every-fbo.slang
+MIT	blurs/shaders/royale/blur9x9-last-pass.slang
+MIT	blurs/shaders/royale/blur9x9.slang
+MIT	blurs/shaders/royale/vertex-shader-blur-fast-horizontal.h
+MIT	blurs/shaders/royale/vertex-shader-blur-fast-vertical.h
+MIT	blurs/shaders/royale/vertex-shader-blur-one-pass-resize.h
+MIT	blurs/shaders/royale/vertex-shader-blur-one-pass-shared-sample.h
+MIT	blurs/shaders/royale/vertex-shader-blur-one-pass.h
+MIT	blurs/shaders/royale/vertex-shader-blur-resize-horizontal.h
+MIT	blurs/shaders/royale/vertex-shader-blur-resize-vertical.h
+MIT	crt/crt-effects/shaders/royale-curve-append.slang
+MIT	crt/shaders/crt-blurPi.slang
+MIT	crt/shaders/crt-nobody.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-crt-generate-masks.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-crt-generate-screen-texture.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-crt-rgb-to-crt.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-crt-rgb-to-crt_no-signal.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-decoder-composite-to-svideo.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-decoder-filter-rgb.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-decoder-svideo-to-modulated-chroma.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-decoder-svideo-to-rgb.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-generator-apply-artifacts.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-generator-gen-phase.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-generator-rgb-to-svideo-or-composite.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-util-copy.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-util-downsample-2x-horz.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-util-downsample-2x-vert.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-util-gaussian-blur-horz.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-util-gaussian-blur-vert.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-util-tonemap-and-downsample-horz.slang
+MIT	crt/shaders/cathode-retro/cathode-retro-util-tonemap-and-downsample-vert.slang
+MIT	crt/shaders/crt-beans/bilinear_upsample.slang
+MIT	crt/shaders/crt-beans/blur_horizontal.slang
+MIT	crt/shaders/crt-beans/blur_vertical.slang
+MIT	crt/shaders/crt-beans/composite_output.slang
+MIT	crt/shaders/crt-beans/cubic_downsample.slang
+MIT	crt/shaders/crt-beans/mask.inc
+MIT	crt/shaders/crt-beans/parameters_common.inc
+MIT	crt/shaders/crt-beans/parameters_fast.inc
+MIT	crt/shaders/crt-beans/scanline_horizontal.inc
+MIT	crt/shaders/crt-beans/scanline_horizontal.slang
+MIT	crt/shaders/crt-beans/scanline_horizontal_zoh.slang
+MIT	crt/shaders/crt-beans/scanline_vertical.inc
+MIT	crt/shaders/crt-beans/scanline_vertical.slang
+MIT	crt/shaders/crt-beans/scanline_vertical_output.slang
+MIT	crt/shaders/crt-beans/analog/chroma_carrier.inc
+MIT	crt/shaders/crt-beans/analog/filter.inc
+MIT	crt/shaders/crt-beans/analog/linearize.slang
+MIT	crt/shaders/crt-beans/analog/ntsc_decode_chroma_filter.slang
+MIT	crt/shaders/crt-beans/analog/ntsc_decode_comb.slang
+MIT	crt/shaders/crt-beans/analog/ntsc_decode_filter.slang
+MIT	crt/shaders/crt-beans/analog/ntsc_encode.slang
+MIT	crt/shaders/crt-beans/analog/ntsc_encode_filter.slang
+MIT	crt/shaders/crt-beans/analog/parameters_ntsc.inc
+MIT	crt/shaders/crt-beans/analog/rgb.slang
+MIT	crt/shaders/crt-beans/analog/svideo.slang
+MIT	crt/shaders/crt-beans/analog/to_yuv.slang
+MIT	crt/shaders/crt-beans/colorspace/conversions.inc
+MIT	crt/shaders/crt-royale/src-fast/special-functions.h
+MIT	crt/shaders/crt-super-xbr/crt-custom.slang
+MIT	crt/shaders/crt-super-xbr/custom-bicubic-x.slang
+MIT	crt/shaders/crt-super-xbr/custom-bicubic-y.slang
+MIT	crt/shaders/crt-super-xbr/super-xbr-pass0.slang
+MIT	crt/shaders/crt-super-xbr/super-xbr-pass1.slang
+MIT	crt/shaders/crt-super-xbr/super-xbr-pass2.slang
+MIT	crt/shaders/crt-yah/crt-yah.stage-f.core.h
+MIT	crt/shaders/crt-yah/crt-yah.stage-v.core.h
+MIT	crt/shaders/guest/advanced/deconvergence-ntsc.slang
+MIT	crt/shaders/guest/advanced/deconvergence.slang
+MIT	crt/shaders/guest/fast/deconvergence-f.slang
+MIT	crt/shaders/guest/hd/deconvergence-hd.slang
+MIT	crt/shaders/hyllian/crt-hyllian-3d.slang
+MIT	crt/shaders/hyllian/crt-hyllian-base.slang
+MIT	crt/shaders/hyllian/crt-hyllian-fast.slang
+MIT	crt/shaders/hyllian/crt-hyllian-pass0.slang
+MIT	crt/shaders/hyllian/crt-hyllian-pass1.slang
+MIT	crt/shaders/hyllian/crt-hyllian-sinc-pass0.slang
+MIT	crt/shaders/newpixie/accumulate.slang
+MIT	crt/shaders/newpixie/blur_horiz.slang
+MIT	crt/shaders/newpixie/blur_vert.slang
+MIT	crt/shaders/newpixie/newpixie-crt.slang
+MIT	crt/shaders/newpixie-mini/newpixie-mini.slang
+MIT	denoisers/shaders/fast-bilateral.slang
+MIT	dithering/shaders/sgenpt-mix.slang
+MIT	dithering/shaders/checkerboard-dedither/checkerboard-dedither-pass1.slang
+MIT	dithering/shaders/checkerboard-dedither/checkerboard-dedither-pass2.slang
+MIT	dithering/shaders/checkerboard-dedither/checkerboard-dedither-pass3.slang
+MIT	dithering/shaders/sgenpt-mix/sgenpt-mix-pass1.slang
+MIT	dithering/shaders/sgenpt-mix/sgenpt-mix-pass2.slang
+MIT	dithering/shaders/sgenpt-mix/sgenpt-mix-pass3.slang
+MIT	dithering/shaders/sgenpt-mix/sgenpt-mix-pass4.slang
+MIT	dithering/shaders/sgenpt-mix/sgenpt-mix-pass5.slang
+MIT	downsample/shaders/mixed-res/cheap-sharpen-tweaked.slang
+MIT	downsample/shaders/mixed-res/hires-tagger.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-conv2d-1.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-conv2d-2.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-conv2d-3.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-conv2d-4.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-conv2d-5.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-conv2d-6.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-conv2d.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-depth-to-space.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-dn-conv2d-1.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-dn-conv2d-2.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-dn-conv2d-3.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-dn-conv2d-4.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-dn-conv2d-5.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-dn-conv2d-6.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-dn-conv2d.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-dn-depth-to-space.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-ds-conv2d-1.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-ds-conv2d-2.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-ds-conv2d-3.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-ds-conv2d-4.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-ds-conv2d-5.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-ds-conv2d-6.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-ds-conv2d.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f16-ds-depth-to-space.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-conv2d-1.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-conv2d-2.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-conv2d-3.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-conv2d-4.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-conv2d-5.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-conv2d-6.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-conv2d.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-depth-to-space.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-dn-conv2d-1.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-dn-conv2d-2.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-dn-conv2d-3.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-dn-conv2d-4.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-dn-conv2d-5.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-dn-conv2d-6.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-dn-conv2d.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-dn-depth-to-space.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-ds-conv2d-1.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-ds-conv2d-2.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-ds-conv2d-3.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-ds-conv2d-4.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-ds-conv2d-5.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-ds-conv2d-6.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-ds-conv2d.slang
+MIT	edge-smoothing/artcnn/shaders/artcnn-c4f32-ds-depth-to-space.slang
+MIT	edge-smoothing/ddt/shaders/cut.slang
+MIT	edge-smoothing/ddt/shaders/ddt-extended.slang
+MIT	edge-smoothing/ddt/shaders/ddt-waterpaint.slang
+MIT	edge-smoothing/ddt/shaders/ddt-xbr-lv1.slang
+MIT	edge-smoothing/ddt/shaders/ddt.slang
+MIT	edge-smoothing/fsr/shaders/ffx_a.h
+MIT	edge-smoothing/fsr/shaders/ffx_fsr1.h
+MIT	edge-smoothing/hqx/shaders/hq2x-halphon.slang
+MIT	edge-smoothing/mwsr/shaders/mwsr-smartscale.slang
+MIT	edge-smoothing/nedi/shaders/nedi-jinc.slang
+MIT	edge-smoothing/nis/shaders/nis-coef.slang
+MIT	edge-smoothing/nis/shaders/nis-luma.slang
+MIT	edge-smoothing/nis/shaders/nis-scaler.slang
+MIT	edge-smoothing/omniscale/shaders/omniscale-legacy.slang
+MIT	edge-smoothing/omniscale/shaders/omniscale.slang
+MIT	edge-smoothing/scalefx/shaders/scalefx-pass0.slang
+MIT	edge-smoothing/scalefx/shaders/scalefx-pass1.slang
+MIT	edge-smoothing/scalefx/shaders/scalefx-pass2.slang
+MIT	edge-smoothing/scalefx/shaders/scalefx-pass3.slang
+MIT	edge-smoothing/scalefx/shaders/scalefx-pass4-hybrid.slang
+MIT	edge-smoothing/scalefx/shaders/scalefx-pass4.slang
+MIT	edge-smoothing/scalefx/shaders/old/scalefx-pass0.slang
+MIT	edge-smoothing/scalefx/shaders/old/scalefx-pass1.slang
+MIT	edge-smoothing/scalefx/shaders/old/scalefx-pass2.slang
+MIT	edge-smoothing/scalefx/shaders/old/scalefx-pass3.slang
+MIT	edge-smoothing/scalefx/shaders/old/scalefx-pass7.slang
+MIT	edge-smoothing/scalenx/shaders/mmpx-ADV-pass2.slang
+MIT	edge-smoothing/scalenx/shaders/mmpx-ADV.slang
+MIT	edge-smoothing/scalenx/shaders/mmpx.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-2xbr-3d-pass0.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-2xbr-3d-pass1.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-2xbr-3d-pass2.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-4xbr-3d-pass0.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-4xbr-3d-pass1.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-4xbr-3d-pass1f.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-4xbr-3d-pass2.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-4xbr-3d-pass3.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-4xbr-3d-pass3f.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-8xbr-3d-pass0.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-8xbr-3d-pass1.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-8xbr-3d-pass2.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-8xbr-3d-pass3.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-8xbr-3d-pass4.slang
+MIT	edge-smoothing/xbr/other presets/shaders/super-xbr/super-8xbr-3d-pass5.slang
+MIT	edge-smoothing/xbr/shaders/xbr-lv1-standalone.slang
+MIT	edge-smoothing/xbr/shaders/xbr-lv2-hd.slang
+MIT	edge-smoothing/xbr/shaders/xbr-lv2-standalone.slang
+MIT	edge-smoothing/xbr/shaders/xbr-lv3-standalone.slang
+MIT	edge-smoothing/xbr/shaders/super-xbr/super-xbr-fast-pass0.slang
+MIT	edge-smoothing/xbr/shaders/super-xbr/super-xbr-fast-pass1.slang
+MIT	edge-smoothing/xbr/shaders/super-xbr/super-xbr-fast-pass2.slang
+MIT	edge-smoothing/xbr/shaders/super-xbr/super-xbr-pass0.slang
+MIT	edge-smoothing/xbr/shaders/super-xbr/super-xbr-pass1.slang
+MIT	edge-smoothing/xbr/shaders/super-xbr/super-xbr-pass1b.slang
+MIT	edge-smoothing/xbr/shaders/super-xbr/super-xbr-pass2.slang
+MIT	edge-smoothing/xbr/shaders/support/b-spline-x.slang
+MIT	edge-smoothing/xbr/shaders/support/b-spline-y.slang
+MIT	edge-smoothing/xbr/shaders/support/bicubic-x.slang
+MIT	edge-smoothing/xbr/shaders/support/bicubic-y.slang
+MIT	edge-smoothing/xbr/shaders/xbr-lv2-multipass/xbr-lv2-pass0.slang
+MIT	edge-smoothing/xbr/shaders/xbr-lv2-multipass/xbr-lv2-pass1.slang
+MIT	edge-smoothing/xbr/shaders/xbr-lv3-multipass/xbr-lv3-pass0.slang
+MIT	edge-smoothing/xbr/shaders/xbr-lv3-multipass/xbr-lv3-pass1.slang
+MIT	edge-smoothing/xbr/shaders/xbr-lv3-multipass/xbr-lv3-pass1b.slang
+MIT	edge-smoothing/xbr/shaders/xbr-mlv4-multipass/xbr-mlv4-pass1.slang
+MIT	edge-smoothing/xbr/shaders/xbr-mlv4-multipass/xbr-mlv4-pass2.slang
+MIT	edge-smoothing/xbr/shaders/xbr-mlv4-multipass/xbr-mlv4-pass3.slang
+MIT	edge-smoothing/xbr/shaders/xbr-mlv4-multipass/xbr-mlv4-pass4.slang
+MIT	edge-smoothing/xbrz/shaders/2xbrz.slang
+MIT	edge-smoothing/xbrz/shaders/4xbrz.slang
+MIT	edge-smoothing/xbrz/shaders/5xbrz.slang
+MIT	edge-smoothing/xbrz/shaders/6xbrz.slang
+MIT	edge-smoothing/xbrz/shaders/xbrz-freescale.slang
+MIT	edge-smoothing/xbrz/shaders/xbrz-freescale-multipass/xbrz-crisp-pass0.slang
+MIT	edge-smoothing/xbrz/shaders/xbrz-freescale-multipass/xbrz-freescale-pass0.slang
+MIT	edge-smoothing/xbrz/shaders/xbrz-freescale-multipass/xbrz-freescale-pass1.slang
+MIT	edge-smoothing/xbrz/shaders/xbrz-freescale-multipass/xbrz-freescale-resolve.slang
+MIT	handheld/shaders/retro-tiles.slang
+MIT	handheld/shaders/sameboy-lcd.slang
+MIT	hdr/shaders/adamant/include/hdr10.h
+MIT	hdr/shaders/include/hdr10.h
+MIT	include/blur-functions.h
+MIT	include/cleanEdge.inc
+MIT	include/gamma-management.h
+MIT	include/quad-pixel-communication.h
+MIT	include/special-functions.h
+MIT	interpolation/shaders/b-spline-4-taps.slang
+MIT	interpolation/shaders/catmull-rom.slang
+MIT	interpolation/shaders/bicubic/b-spline-2-taps-x.slang
+MIT	interpolation/shaders/bicubic/b-spline-2-taps-y.slang
+MIT	interpolation/shaders/bicubic/b-spline-x.slang
+MIT	interpolation/shaders/bicubic/b-spline-y.slang
+MIT	interpolation/shaders/bicubic/bicubic-x.slang
+MIT	interpolation/shaders/bicubic/bicubic-y.slang
+MIT	interpolation/shaders/bicubic/catmull-rom-x.slang
+MIT	interpolation/shaders/bicubic/catmull-rom-y.slang
+MIT	misc/shaders/ascii.slang
+MIT	misc/shaders/pixel-weave-4x2.slang
+MIT	misc/shaders/pixel-weave-sync.slang
+MIT	misc/shaders/relief.slang
+MIT	pixel-art-scaling/shaders/aann.slang
+MIT	pixel-art-scaling/shaders/bandlimit-pixel.slang
+MIT	procedural/iq-raymarching-primitives.slang
+MIT	reshade/shaders/magicbloom/magicbloom_blend.slang
+MIT	reshade/shaders/magicbloom/magicbloom_blur.inc
+MIT	reshade/shaders/magicbloom/magicbloom_get_adapt.slang
+MIT	reshade/shaders/magicbloom/magicbloom_get_small_luma.slang
+MIT	sharpen/shaders/cheap-sharpen.slang
+MIT	sharpen/shaders/rcas.slang
+MIT	sharpen/shaders/anime4k/anime4k-compute-gradient.slang
+MIT	sharpen/shaders/anime4k/anime4k-push.slang
+MIT	sharpen/shaders/anime4k/anime4k-pushgrad-weak.slang
+MIT	subframe-bfi/shaders/crt-beam-simulator.slang
+MIT	warp/shaders/dilation.slang
+MIT	warp/shaders/erosion.slang
+BSD, ISC or Apache	anti-aliasing/shaders/reverse-aa.slang
+BSD, ISC or Apache	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence-ntsc_orig.slang
+BSD, ISC or Apache	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence.inc
+BSD, ISC or Apache	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence_orig.slang
+BSD, ISC or Apache	bezel/Mega_Bezel/shaders/guest/hsm-interlace-and-linearize.inc
+BSD, ISC or Apache	bezel/scanline-classic/shaders/tools/hdr-test.slang
+BSD, ISC or Apache	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/advanced/deconvergence-ntsc.h
+BSD, ISC or Apache	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/advanced/deconvergence.h
+BSD, ISC or Apache	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/hd/deconvergence-hd.h
+BSD, ISC or Apache	crt/shaders/guest/advanced/deconvergence-ntsc.slang
+BSD, ISC or Apache	crt/shaders/guest/advanced/deconvergence.slang
+BSD, ISC or Apache	crt/shaders/guest/fast/deconvergence-f.slang
+BSD, ISC or Apache	crt/shaders/guest/hd/deconvergence-hd.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/mame_chroma.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/mame_color.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/mame_deconverge.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/mame_defocus.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/mame_distortion.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/mame_ntsc_decode.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/mame_ntsc_encode.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/mame_phosphor.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/mame_post.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/mame_scanline.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_bloom.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_chroma.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_color.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_deconverge.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_distortion.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_downsample.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_focus.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_ntsc.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_phosphor.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_post.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/mame_scanline.slang
+BSD, ISC or Apache	crt/shaders/mame_hlsl/shaders/old/shaders/mame_hlsl/shaders/primary.slang
+BSD, ISC or Apache	denoisers/shaders/median_3x3.slang
+BSD, ISC or Apache	denoisers/shaders/median_5x5.slang
+BSD, ISC or Apache	dithering/shaders/cbod-v1/cbod-v1-pass1.slang
+BSD, ISC or Apache	dithering/shaders/cbod-v1/cbod-v1-pass2.slang
+BSD, ISC or Apache	edge-smoothing/fsr/shaders/ffx_a.h
+BSD, ISC or Apache	edge-smoothing/xbr/other presets/shaders/4xbr-hybrid-crt.slang
+BSD, ISC or Apache	edge-smoothing/xbr/other presets/shaders/xbr-hybrid/2xbr-hybrid-v5-gamma.slang
+BSD, ISC or Apache	pal/shaders/pal-singlepass.slang
+BSD, ISC or Apache	sharpen/shaders/adaptive-sharpen-pass1.slang
+BSD, ISC or Apache	sharpen/shaders/adaptive-sharpen-pass2.slang
+BSD, ISC or Apache	sharpen/shaders/adaptive-sharpen.slang
+Public domain	annotated_passthru.slang
+Public domain	anti-aliasing/shaders/ewa_curvature.slang
+Public domain	anti-aliasing/shaders/smaa/smaa-pass0.slang
+Public domain	anti-aliasing/shaders/smaa/smaa-pass1.slang
+Public domain	anti-aliasing/shaders/smaa/smaa-pass2.slang
+Public domain	auto-box/box-center.slang
+Public domain	auto-box/box-max.slang
+Public domain	auto-box/box.slang
+Public domain	bezel/Mega_Bezel/shaders/base/post-crt-prep.inc
+Public domain	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence-ntsc_orig.slang
+Public domain	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence.inc
+Public domain	bezel/Mega_Bezel/shaders/guest/hsm-deconvergence_orig.slang
+Public domain	bezel/Mega_Bezel/shaders/guest/hsm-interlace-and-linearize.inc
+Public domain	bezel/Mega_Bezel/shaders/lcd-cgwg/hsm-gba-color.slang
+Public domain	bezel/Mega_Bezel/shaders/newpixie/hsm-newpixie-accumulate.slang
+Public domain	bezel/Mega_Bezel/shaders/newpixie/hsm-newpixie-blur-horiz.slang
+Public domain	bezel/Mega_Bezel/shaders/newpixie/hsm-newpixie-blur-vert.slang
+Public domain	bezel/Mega_Bezel/shaders/newpixie/hsm-newpixie-crt.slang
+Public domain	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt-nobody-bezel-reflections.h
+Public domain	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/crt-lottes-bezel-reflections.h
+Public domain	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/advanced/deconvergence-ntsc.h
+Public domain	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/advanced/deconvergence.h
+Public domain	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/guest/hd/deconvergence-hd.h
+Public domain	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/newpixie/accumulate.h
+Public domain	bezel/uborder/shaders/content_bezel_shaders/base_shaders/crt/newpixie/newpixie-crt-bezel-reflections.h
+Public domain	bezel/uborder/shaders/content_bezel_shaders/base_shaders/handheld/dot-bezel-reflections.h
+Public domain	bezel/uborder/shaders/content_shaders/crt-lottes.slang
+Public domain	blurs/shaders/dual_filter/dual_filter.inc
+Public domain	blurs/shaders/gauss_4tap/common.inc
+Public domain	border/shaders/bigblur.slang
+Public domain	border/shaders/imgborder.inc
+Public domain	border/shaders/average_fill/compose.slang
+Public domain	border/shaders/blur_fill/compose.slang
+Public domain	crt/crt-effects/shaders/analog-service-menu.slang
+Public domain	crt/crt-effects/shaders/dotmask.slang
+Public domain	crt/crt-effects/shaders/energy_conservation_mask.h
+Public domain	crt/crt-effects/shaders/energy_conservation_scanlines.h
+Public domain	crt/crt-effects/shaders/phosphorlut/scanlines-interlace-linearize.slang
+Public domain	crt/crt-effects/shaders/rt_curvature/rt_curvature.slang
+Public domain	crt/shaders/crt-lottes-fast.slang
+Public domain	crt/shaders/crt-lottes.slang
+Public domain	crt/shaders/lottesRVM.slang
+Public domain	crt/shaders/moire-resolve.slang
+Public domain	crt/shaders/monoCRT.slang
+Public domain	crt/shaders/GritsScanlines/GritsScanlines.slang
+Public domain	crt/shaders/crt-Ntap/crt-1tap.slang
+Public domain	crt/shaders/crt-Ntap/crt-2tap.slang
+Public domain	crt/shaders/crt-lottes-multipass/bloompass-glow.slang
+Public domain	crt/shaders/crt-lottes-multipass/bloompass.slang
+Public domain	crt/shaders/crt-lottes-multipass/scanpass-glow.slang
+Public domain	crt/shaders/crt-lottes-multipass/scanpass.slang
+Public domain	crt/shaders/crtsim/composite.slang
+Public domain	crt/shaders/crtsim/frame.slang
+Public domain	crt/shaders/crtsim/post-downsample.slang
+Public domain	crt/shaders/crtsim/post-upsample.slang
+Public domain	crt/shaders/crtsim/present.slang
+Public domain	crt/shaders/crtsim/screen.slang
+Public domain	crt/shaders/guest/advanced/deconvergence-ntsc.slang
+Public domain	crt/shaders/guest/advanced/deconvergence.slang
+Public domain	crt/shaders/guest/advanced/grade/pre-shaders-afterglow-grade-old.slang
+Public domain	crt/shaders/guest/fast/deconvergence-f.slang
+Public domain	crt/shaders/guest/hd/deconvergence-hd.slang
+Public domain	crt/shaders/newpixie/accumulate.slang
+Public domain	crt/shaders/newpixie/blur_horiz.slang
+Public domain	crt/shaders/newpixie/blur_vert.slang
+Public domain	crt/shaders/newpixie/newpixie-crt.slang
+Public domain	crt/shaders/newpixie-mini/newpixie-mini.slang
+Public domain	crt/shaders/torridgristle/Brighten.slang
+Public domain	crt/shaders/torridgristle/Candy-Bloom.slang
+Public domain	crt/shaders/torridgristle/ScanlineSimple.slang
+Public domain	crt/shaders/torridgristle/sunset-gaussian-horiz.slang
+Public domain	crt/shaders/torridgristle/sunset-gaussian-vert.slang
+Public domain	deinterlacing/shaders/bob-deinterlacing.slang
+Public domain	deinterlacing/shaders/interpolation-deinterlacer.slang
+Public domain	deinterlacing/shaders/motion-adaptive-deinterlacing.slang
+Public domain	deinterlacing/shaders/reinterlacing.slang
+Public domain	deinterlacing/shaders/nnedi3-deinterlacing/bob-deinterlacing-lite.slang
+Public domain	edge-smoothing/fsr/shaders/ffx_a.h
+Public domain	edge-smoothing/fsr/shaders/fsr-pass0.slang
+Public domain	edge-smoothing/fsr/shaders/fsr-pass1.slang
+Public domain	film/shaders/film_noise.slang
+Public domain	handheld/shaders/dot.slang
+Public domain	handheld/shaders/ds-hybrid-view.slang
+Public domain	handheld/shaders/frontlit-reflective.slang
+Public domain	handheld/shaders/gbc_pokemon_modernizer.slang
+Public domain	handheld/shaders/lcd1x.slang
+Public domain	handheld/shaders/lcd1x_nds.slang
+Public domain	handheld/shaders/lcd1x_psp.slang
+Public domain	handheld/shaders/lcd3x.slang
+Public domain	handheld/shaders/authentic_gbc/authentic_gbc.slang
+Public domain	handheld/shaders/color/NSO-gba-color.slang
+Public domain	handheld/shaders/color/NSO-gbc-color.slang
+Public domain	handheld/shaders/color/SwitchOLED-color.slang
+Public domain	handheld/shaders/color/dslite-color.slang
+Public domain	handheld/shaders/color/gbMicro-color.slang
+Public domain	handheld/shaders/color/gba-color-old.slang
+Public domain	handheld/shaders/color/gba-color.slang
+Public domain	handheld/shaders/color/gba-fast-color-fix.slang
+Public domain	handheld/shaders/color/gbc-color.slang
+Public domain	handheld/shaders/color/gbc-dev.slang
+Public domain	handheld/shaders/color/gbc-gambatte-color.slang
+Public domain	handheld/shaders/color/nds-color.slang
+Public domain	handheld/shaders/color/palm-color.slang
+Public domain	handheld/shaders/color/psp-color.slang
+Public domain	handheld/shaders/color/sp101-color.slang
+Public domain	handheld/shaders/color/vba-color.slang
+Public domain	handheld/shaders/pixel_transparency/pt-compositor.inc
+Public domain	handheld/shaders/pixel_transparency/pt-grid.inc
+Public domain	handheld/shaders/simpletex_lcd/simpletex_lcd+gba-color-4k.slang
+Public domain	handheld/shaders/simpletex_lcd/simpletex_lcd+gba-color.slang
+Public domain	handheld/shaders/simpletex_lcd/simpletex_lcd+gbc-color-4k.slang
+Public domain	handheld/shaders/simpletex_lcd/simpletex_lcd+gbc-color.slang
+Public domain	handheld/shaders/simpletex_lcd/simpletex_lcd_720p+gba-color.slang
+Public domain	handheld/shaders/simpletex_lcd/simpletex_lcd_720p+gbc-color.slang
+Public domain	handheld/shaders/simpletex_lcd/simpletex_lcd_720p.slang
+Public domain	include/subpixel_masks.h
+Public domain	include/img/hyllian_warp.h
+Public domain	include/img/int_ar.h
+Public domain	misc/shaders/anti-flicker.slang
+Public domain	misc/shaders/bead.slang
+Public domain	misc/shaders/color-mangler.slang
+Public domain	misc/shaders/glass.slang
+Public domain	misc/shaders/image-adjustment.slang
+Public domain	misc/shaders/img_mod.slang
+Public domain	misc/shaders/input_transform/input_transform.inc
+Public domain	pal/shaders/pal-r57shell.slang
+Public domain	pixel-art-scaling/shaders/sharp-bilinear-scanlines.slang
+Public domain	pixel-art-scaling/shaders/sharp-bilinear-simple.slang
+Public domain	pixel-art-scaling/shaders/sharp-bilinear.slang
+Public domain	pixel-art-scaling/shaders/sharp-shimmerless.slang
+Public domain	pixel-art-scaling/shaders/box_filter_aa/box_filter_aa_xform.slang
+Public domain	pixel-art-scaling/shaders/pixel_aa/pixel_aa.slang
+Public domain	quad/shaders/quad_interp.slang
+Public domain	scanlines/shaders/res-independent-scanlines.slang
+Public domain	scanlines/shaders/scanline-fract.slang
+Public domain	scanlines/shaders/scanlines-rere.slang
+Public domain	scanlines/shaders/scanlines-sine-abs.slang
+Public domain	stereoscopic-3d/shaders/anaglyph-to-interlaced.slang
+Public domain	stereoscopic-3d/shaders/anaglyph-to-side-by-side.slang
+Public domain	stereoscopic-3d/shaders/sbs-to-interlaced.slang
+Public domain	stereoscopic-3d/shaders/sbs-to-shutter.slang
+Public domain	stereoscopic-3d/shaders/shutter-to-side-by-side.slang
+Public domain	stereoscopic-3d/shaders/side-by-side-simple.slang
+Public domain	subframe-bfi/shaders/120hz-safe-BFI.slang
+Public domain	subframe-bfi/shaders/bfi-simple.slang
+Public domain	subframe-bfi/shaders/120hz-smart-BFI/calculations.slang
+Public domain	subframe-bfi/shaders/motionblur_test/shaders/motionblur_test.slang
+Public domain	vhs/shaders/vhs_and_crt_godot.slang
+Public domain	vhs/shaders/vhs_font.slang
+The licence file in its folder	bezel/koko-aio/config/config-static.inc
+The licence file in its folder	bezel/koko-aio/shaders-ng/ambi_temporal_pass.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/avglum_pass.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/bloom_pass_1.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/bloom_pass_2.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/bloom_pass_3.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/bloom_pass_4.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/config.globals.inc
+The licence file in its folder	bezel/koko-aio/shaders-ng/config.inc
+The licence file in its folder	bezel/koko-aio/shaders-ng/final_pass.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/halo.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/halo_pre_gamma.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/helper_pass.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/in_glow_x.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/in_glow_y.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/reflection_blur.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/reflection_blur_pre.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/shift_and_bleed.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/includes/blooms.include.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/includes/pack_unpack.include.slang
+The licence file in its folder	bezel/koko-aio/shaders-ng/includes/pixel_glows.include.slang
+The licence file in its folder	bezel/scanline-classic/shaders/bandlimit.inc
+The licence file in its folder	bezel/scanline-classic/shaders/texture.inc
+The licence file in its folder	bezel/scanline-classic/shaders/window.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/colorimetry.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/composite.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/debug-common.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/digital-chroma-subsample.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/digital-component.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/digital-upsample.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/display-rgb.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/factory-geometry.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/famicom.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/limiter.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/mask.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/output-bezel.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/output-color-sdr.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/output-color-wcg.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/output-color.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/output-curve.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/output-tonemap-hdr.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/output-tonemap-sdr.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/output-tonemap-wcg.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/output-tonemap.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/phosphor.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/rf.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/scanraster.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/service-geometry.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/svideo.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/sys-component.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/sys-encode.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/sys-rgb.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/sys-timing.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/sys-yc.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/user-common.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/user-uncommon.inc
+The licence file in its folder	bezel/scanline-classic/shaders/menus/parameters/user-video.inc
+The licence file in its folder	bezel/uborder/shaders/support_shaders/koko-ambi-standalone/0_koko-ambi-stock.slang
+The licence file in its folder	bezel/uborder/shaders/support_shaders/koko-ambi-standalone/1_koko-ambi-avglum.slang
+The licence file in its folder	bezel/uborder/shaders/support_shaders/koko-ambi-standalone/2_koko-ambi-temporal.slang
+The licence file in its folder	bezel/uborder/shaders/support_shaders/koko-ambi-standalone/3_koko-ambi-viewport.slang
+The licence file in its folder	crt/shaders/crt-royale/user-settings.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-default-ati-clean.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-default-ati.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-default-intel-clean.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-default-intel.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-default-nvidia-clean.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-default-nvidia.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-fast-ati.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-fast-intel.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-fast-nvidia.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-fast-static-ati.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-fast-static-intel.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-fast-static-nvidia.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-royale-with-cheese-ati.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings-royale-with-cheese-nvidia.h
+The licence file in its folder	crt/shaders/crt-royale/crt-royale-settings-files/user-settings.h
+The licence file in its folder	crt/shaders/crt-royale/src/crt-royale-bloom-approx-fake-bloom-intel.slang
+The licence file in its folder	crt/shaders/crt-royale/src/crt-royale-bloom-approx-fake-bloom.slang
+The licence file in its folder	crt/shaders/crt-royale/src/crt-royale-bloom-approx-intel.slang
+The licence file in its folder	crt/shaders/crt-royale/src/crt-royale-bloom-approx.slang
+The licence file in its folder	crt/shaders/crt-royale/src/crt-royale-geometry-aa-last-pass-intel.slang
+The licence file in its folder	crt/shaders/crt-royale/src/crt-royale-geometry-aa-last-pass.slang
+The licence file in its folder	crt/shaders/crt-royale/src/crt-royale-scanlines-horizontal-apply-mask-fake-bloom-intel.slang
+The licence file in its folder	crt/shaders/crt-royale/src/crt-royale-scanlines-horizontal-apply-mask-fake-bloom.slang
+The licence file in its folder	crt/shaders/crt-royale/src/crt-royale-scanlines-horizontal-apply-mask-intel.slang
+The licence file in its folder	crt/shaders/crt-royale/src/crt-royale-scanlines-horizontal-apply-mask.slang
+The licence file in its folder	crt/shaders/crt-royale/src/user-cgp-constants.h
+The licence file in its folder	crt/shaders/crt-royale/src-fast/derived-settings-and-constants.h
+The licence file in its folder	crt/shaders/crt-royale/src-fast/user-cgp-constants.h
+The licence file in its folder	crt/shaders/crt-royale/src-fast/user-settings.h
+The licence file in its folder	edge-smoothing/artcnn/shaders/artcnn-color-common.inc
+The licence file in its folder	edge-smoothing/artcnn/shaders/artcnn-common.inc
+The licence file in its folder	edge-smoothing/artcnn/shaders/artcnn-header-common.inc
+The licence file in its folder	edge-smoothing/artcnn/shaders/artcnn-jinc-math.inc
+The licence file in its folder	edge-smoothing/artcnn/shaders/artcnn-planar-common.inc
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-3x12-nvl-conv1.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-3x12-nvl-conv2.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-3x12-nvl-conv3.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-3x12-nvl-in.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-3x12-nvl-out-rgb.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x12-nvl-conv1.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x12-nvl-conv2.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x12-nvl-conv3.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x12-nvl-conv4.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x12-nvl-in.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x12-nvl-out-rgb.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x16-nvl-conv1.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x16-nvl-conv2.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x16-nvl-conv3.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x16-nvl-conv4.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x16-nvl-in.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x16-nvl-out-rgb.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x24-nvl-conv1.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x24-nvl-conv2.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x24-nvl-conv3.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x24-nvl-conv4.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x24-nvl-in.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x24-nvl-out-rgb.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x32-nvl-conv1.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x32-nvl-conv2.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x32-nvl-conv3.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x32-nvl-conv4.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x32-nvl-in.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-4x32-nvl-out-rgb.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-8x32-nvl-conv1.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-8x32-nvl-conv2.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-8x32-nvl-conv3.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-8x32-nvl-conv4.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-8x32-nvl-conv5.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-8x32-nvl-conv6.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-8x32-nvl-conv7.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-8x32-nvl-conv8.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-8x32-nvl-in.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-8x32-nvl-out-rgb.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-fast-nvl-conv1.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-fast-nvl-conv2.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-fast-nvl-in.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-fast-nvl-out-rgb.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-faster-nvl-conv1.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-faster-nvl-conv2.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-faster-nvl-in.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-faster-nvl-out-rgb.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-rgb-common.inc
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-rgb-input-copy.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-veryfast-nvl-conv1.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-veryfast-nvl-conv2.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-veryfast-nvl-in.slang
+The licence file in its folder	edge-smoothing/cunny/shaders/CuNNy-veryfast-nvl-out-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-combine-common.inc
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-combine-h-prev1.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-combine-h-prev3.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-combine-h-prev5.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-combine-v-original.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-combine-v-pass0.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-combine-v-pass3.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-combine-v-prev2.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-combine-v-prev4.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns128-win8x4-kernel.inc
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns128-win8x4-predict-h-luma.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns128-win8x4-predict-h-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns128-win8x4-predict-v-luma.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns128-win8x4-predict-v-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns16-win8x4-kernel.inc
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns16-win8x4-predict-h-luma.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns16-win8x4-predict-h-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns16-win8x4-predict-v-luma.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns16-win8x4-predict-v-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns256-win8x4-kernel.inc
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns256-win8x4-predict-h-luma.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns256-win8x4-predict-h-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns256-win8x4-predict-v-luma.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns256-win8x4-predict-v-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns32-win8x4-kernel.inc
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns32-win8x4-predict-h-luma.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns32-win8x4-predict-h-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns32-win8x4-predict-v-luma.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns32-win8x4-predict-v-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns64-win8x4-kernel.inc
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns64-win8x4-predict-h-luma.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns64-win8x4-predict-h-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns64-win8x4-predict-v-luma.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-nns64-win8x4-predict-v-rgb.slang
+The licence file in its folder	edge-smoothing/nnedi3/shaders/nnedi3-predict-common.inc
+The licence file in its folder	edge-smoothing/vectorscale/shaders/active-cell-mask.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/bake-neighbor-endpoints.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/cell-graph.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/cell-rasterizer-multi-aa.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/cell-rasterizer-single-aa.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/gradient-correction.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/init-positions.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/optimize-energy-simple.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/optimize-energy.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/pack-positions.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/resolve-crossings.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/similarity-graph.slang
+The licence file in its folder	edge-smoothing/vectorscale/shaders/update-tjunction.slang
+Only says all rights reserved	anti-aliasing/shaders/fxaa.slang
+Only says all rights reserved	bezel/Mega_Bezel/shaders/fxaa/fxaa.slang
+Only says all rights reserved	bezel/koko-aio/shaders-ng/includes/functions.include.slang
+Only says all rights reserved	bezel/koko-aio/shaders-ng/includes/functions.include_new.slang
+Only says all rights reserved	crt/shaders/simple-crt/simple-fxaa.slang
+Only says all rights reserved	downsample/shaders/mixed-res/support/fxaa-plus-alpha.slang

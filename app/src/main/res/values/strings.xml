@@ -1055,7 +1055,7 @@
     <string name="picture_preset_text">%1$s, with your settings. Start: Rename or Delete.</string>
     <string name="picture_own_text">RetroArch preset. X shows its own settings, A picks another.</string>
     <string name="picture_own_text_from">RetroArch preset, from %1$s. X shows its own settings, A picks another.</string>
-    <string name="picture_own_pick_text">A RetroArch shader preset (.slangp) from a folder you pick, drawn by librashader.</string>
+    <string name="picture_own_pick_text">A RetroArch shader preset (.slangp) from RetroArch\'s shader pack or a folder you pick, drawn by librashader.</string>
     <string name="picture_own_no_librashader_text">A RetroArch shader preset (.slangp). This build doesn\'t have librashader, which draws them.</string>
     <string name="picture_advanced_text">Up to four shaders one after the other, and the size the shaders draw at.</string>
     <string name="picture_your_presets">Your presets</string>
@@ -1150,6 +1150,68 @@
     <string name="slang_uses_it_from">From %1$s. A uses it, X shows its own settings.</string>
     <string name="slang_pick_text">Pick RetroArch\'s shaders_slang folder or any folder of .slangp presets. Joey64 only reads it and copies each preset you use, with the files it needs.</string>
     <string name="slang_pick_another_text">Another folder of .slangp presets. Joey64 only reads it.</string>
+    <!-- RetroArch's shader pack, downloaded from its GitHub (SlangPackPopups.kt) -->
+    <string name="slangpack_get">Get RetroArch\'s shader pack</string>
+    <!-- "2,698 presets, 55 MB, from RetroArch's GitHub" -->
+    <string name="slangpack_get_detail">%1$s presets, %2$d MB, from RetroArch\'s GitHub</string>
+    <string name="slangpack_get_text">Downloads the pack RetroArch itself uses, so you don\'t need a folder of your own.</string>
+    <string name="slangpack_ask_title">Get RetroArch\'s shader pack?</string>
+    <string name="slangpack_ask_text">Straight from github.com/libretro/slang-shaders. Joey64 doesn\'t host or change it.</string>
+    <string name="slangpack_download">Download</string>
+    <string name="slangpack_on_device">On this device</string>
+    <string name="slangpack_room">Free space needed meanwhile</string>
+    <string name="slangpack_free">Free now</string>
+    <string name="slangpack_mobile">You are on mobile data.</string>
+    <string name="slangpack_mobile_text">This uses about %1$d MB of it.</string>
+    <string name="slangpack_licence_line">The shaders are by many people, each with its own licence. About %1$d files name none, and about %2$d may not be used commercially.</string>
+    <string name="slangpack_no_space">Not enough space: %1$d MB more needed</string>
+    <string name="slangpack_cancel">Cancel</string>
+    <string name="slangpack_getting">Getting the shader pack</string>
+    <string name="slangpack_getting_text">After this Joey64 unpacks it and checks every file. The list opens by itself if you\'re still here.</string>
+    <string name="slangpack_checking">Unpacking and checking</string>
+    <string name="slangpack_stop">Stop</string>
+    <string name="slangpack_stop_title">Stop the download?</string>
+    <string name="slangpack_stop_text">What was downloaded so far isn\'t kept.</string>
+    <string name="slangpack_stop_keep">Keep downloading</string>
+    <string name="slangpack_offline">No connection. Try again when you\'re online</string>
+    <string name="slangpack_broke_off">The download broke off. A starts it again</string>
+    <string name="slangpack_damaged">The download was damaged. A tries again</string>
+    <string name="slangpack_gone">RetroArch\'s pack can\'t be reached</string>
+    <string name="slangpack_full">Not enough space</string>
+    <string name="slangpack_title">RetroArch\'s shader pack</string>
+    <!-- "Paper Mario · RetroArch's shader pack" -->
+    <string name="slangpack_sub">%1$s · RetroArch\'s shader pack</string>
+    <plurals name="slangpack_presets"><item quantity="one">%1$s preset</item><item quantity="other">%1$s presets</item></plurals>
+    <plurals name="slangpack_folder_text"><item quantity="one">%1$s preset.</item><item quantity="other">%1$s presets.</item></plurals>
+    <plurals name="slangpack_passes"><item quantity="one">%1$d pass</item><item quantity="other">%1$d passes</item></plurals>
+    <!-- %1$s: "12 passes" -->
+    <string name="slangpack_uses_it">%1$s. More passes need a faster device. A uses it, X shows its own settings.</string>
+    <string name="slangpack_search">Search</string>
+    <string name="slangpack_search_field">Part of a preset\'s name</string>
+    <string name="slangpack_search_none">No presets match</string>
+    <string name="slangpack_search_text">Finds part of a name in the whole pack.</string>
+    <string name="slangpack_hint_stop">Stop</string>
+    <string name="slangpack_hint_folders">Folders</string>
+    <!-- "From December 13, 2026 · 72 MB" -->
+    <string name="slangpack_page_sub">From %1$s · %2$d MB</string>
+    <string name="slangpack_page_text">Update it, see its licences or remove it.</string>
+    <string name="slangpack_update">Update</string>
+    <string name="slangpack_update_detail">The pack of %1$s. %2$d MB to download</string>
+    <string name="slangpack_licences">Licences</string>
+    <string name="slangpack_licences_detail">Which shader is under which licence, and which name none</string>
+    <string name="slangpack_licences_sub">What each shader file says, found by searching its text. A file can be under more than one.</string>
+    <string name="slangpack_own_folder">Use a folder of your own</string>
+    <string name="slangpack_own_folder_detail">The pack stays on the device</string>
+    <string name="slangpack_remove">Remove the pack</string>
+    <string name="slangpack_remove_detail">The presets you used keep working: Joey64 has its own copy of those</string>
+    <string name="slangpack_remove_failed">Couldn\'t remove it</string>
+    <plurals name="slangpack_files"><item quantity="one">%1$s file</item><item quantity="other">%1$s files</item></plurals>
+    <string name="slangpack_lic_none">No licence named</string>
+    <string name="slangpack_lic_nc">Creative Commons, not for commercial use</string>
+    <string name="slangpack_lic_bsd">BSD, ISC or Apache</string>
+    <string name="slangpack_lic_public">Public domain</string>
+    <string name="slangpack_lic_folder">The licence file in its folder</string>
+    <string name="slangpack_lic_reserved">Only says all rights reserved</string>
     <!-- The settings page's subtitle with the count: "Super Mario 64 · Adjust · 12 settings". -->
     <string name="slang_adjust_sub_count">%1$s · Adjust · %2$d settings</string>
     <string name="slang_reading">Reading its settings</string>

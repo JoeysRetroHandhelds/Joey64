@@ -97,6 +97,8 @@ fun JoeyRow(
     centeredStepper: Boolean = false,
     /** The gold New tag after the label (triggers mockup 2026-12-22): a choice an update added. */
     isNew: Boolean = false,
+    /** A bar between the label and [detail] (which it needs), 0 to 1: how far what the row runs is. */
+    progress: Float? = null,
     onClick: () -> Unit = {},
 ) {
     val c = JoeyTheme.colors
@@ -181,6 +183,9 @@ fun JoeyRow(
                 if (experimental) ExperimentalTag()
                 if (isNew) NewTag(enabled)
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
+            }
+            if (progress != null) Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(4.dp).background(c.track, RoundedCornerShape(2.dp))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.dp).background(c.value, RoundedCornerShape(2.dp)))
             }
             if (detailLead != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 val gold = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused)

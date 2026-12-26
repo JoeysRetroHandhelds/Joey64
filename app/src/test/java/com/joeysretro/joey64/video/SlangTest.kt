@@ -126,6 +126,14 @@ class SlangTest {
         assertEquals(listOf("a.slangp", "a.slang", "b.h"), Slang.deps("a.slangp", { files[it] }).files)
     }
 
+    @Test fun aParamsFileBuildsOnOthersAsAPresetDoes() {
+        val files = mapOf("a.slangp" to "#reference \"v/base.params\"\nshaders = 1\nshader0 = a.slang", "a.slang" to "void main() {}",
+            "v/base.params" to "#reference \"../w/\$CORE\$.params\"\nX = 1.0", "w/\$CORE\$.params" to "Y = 2.0\nLUT = \"t.png\"", "w/t.png" to "")
+        val d = Slang.deps("a.slangp", { files[it] })
+        assertEquals(emptyList<String>(), d.missing)
+        assertEquals(files.keys, d.files.toSet())
+    }
+
     @Test fun valuesAndNames() {
         val v = "slang:shaders_slang/crt/crt-geom.slangp"
         assertTrue(Slang.isSlang(v))
