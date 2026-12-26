@@ -83,6 +83,15 @@ int main() {
             play(l, tone(440, 0.5, 4.0), 1.0f, cb);
             check(!l.on(1.0f), "off again within 4 s", l.held());
         }
+        for (const float gain : {1.0f, 0.81f}) { // the same with sound that stays at full scale: it still lets go
+            Limiter l; l.setRate(kRate);
+            play(l, tone(440, 1.0, 0.5), 4.0f, cb);
+            const auto in = tone(440, 1.0, 5.0), out = play(l, in, gain, cb);
+            check(!l.on(gain), "off again within 5 s of full-scale sound", l.held());
+            size_t changed = 0;
+            for (size_t i = in.size() - kRate * 2; i < in.size(); ++i) changed += out[i] != in[i] * gain;
+            check(changed == 0, "and the last second is untouched", (double)changed);
+        }
     }
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

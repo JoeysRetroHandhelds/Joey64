@@ -38,12 +38,14 @@ public:
     bool on(float gain) const { return gain > 1.0f || held_ < 1.0f; }
     // [s]: [frames] stereo frames, made [gain] times louder in place. [nextPeak]: the highest value (before the gain) of the
     // kBlock frames that follow, 0 when they aren't there yet.
+    // At 100% or less nothing passes full scale: what is still held back only comes up again, however loud the sound is.
     void process(float* s, size_t frames, float gain, float nextPeak) {
+        const bool louder = gain > 1.0f;
         const size_t blocks = (frames + kBlock - 1) / kBlock; // of the same length, so none is only a few frames long
         for (size_t b = 0; b < blocks; ++b) {
             const size_t at = b * frames / blocks, n = (b + 1) * frames / blocks - at, left = frames - at - n;
-            const float here = fits(peak(s + at * 2, n) * gain);
-            const float then = fits((left ? peak(s + (at + n) * 2, std::min(kBlock, left)) : nextPeak) * gain);
+            const float here = louder ? fits(peak(s + at * 2, n) * gain) : 1.0f;
+            const float then = louder ? fits((left ? peak(s + (at + n) * 2, std::min(kBlock, left)) : nextPeak) * gain) : 1.0f;
             // Down at once to what both blocks take, up by the release's step for a block this long.
             float to = std::min(here, then);
             if (to > held_) to = std::min(to, held_ + (1.0f - held_) * up_ * (float)n / (float)kBlock);
@@ -51,7 +53,7 @@ public:
             const float step = (to - held_) / (float)n;
             for (size_t i = 0; i < n; ++i) {
                 const float g = gain * (held_ + step * (float)(i + 1));
-                for (float* p = s + (at + i) * 2, *e = p + 2; p < e; ++p) *p = bend(*p * g);
+                for (float* p = s + (at + i) * 2, *e = p + 2; p < e; ++p) *p = louder ? bend(*p * g) : *p * g;
             }
             held_ = to;
         }
