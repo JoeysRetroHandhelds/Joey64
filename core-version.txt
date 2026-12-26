@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: main
-commit: c730174176107d61574c155fe2e4a1134f4b6214 2026-12-26 19:26:10 -0600 new_dynarec: the block list's walk is spread over frames, its text is made on the writer thre
+branch: cover-main-1226c
+commit: c21d49cf65be37f59187522937945950e90644d6 2026-12-26 22:12:07 -0600 parallel-RDP: tile cover: rests 64 passes at a time, not up to 2048
 uncommitted: none
-built: 2026-12-26 19:28
-md5: d91573ed6a5591f20167ae86035d0c81
+built: 2026-12-26 22:16
+md5: c73a95e6466904489cc76dffaa6cc7fc
