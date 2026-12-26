@@ -7,6 +7,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include "lump_room.h"
 #include "rate_control.h"
 #include "slow_path.h"
 #include "sound_stats.h"
@@ -202,7 +203,7 @@ private:
     size_t lastW_ = 0;       // write index at the last waitForRoom
     double avgWrite_ = -1;   // running average of samples written per frame (-1 = none yet)
     double excess_ = 0;      // fading sum of (written - average), samples
-    double peak_ = 0;        // the most written in one frame lately, fading (~1%/frame), samples: see waitForRoom
+    LumpRoom lump_;          // the most written in one frame lately, fading (~1%/frame), samples: see waitForRoom
     double step_ = 1.0;      // source frames per output frame
     double pos_ = 0.0;       // position between prev_ and the next source frame
     int16_t prev_[2] = {0, 0};

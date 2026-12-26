@@ -247,7 +247,7 @@ bool AudioOut::openStream(bool again) {
     cap_ = (size_t)dstRate * 2 * 2 / 5; // ~400 ms stereo: room for a game's 100 ms lump on top of the wait's ceiling
     ring_.assign(cap_, 0);
     r_ = w_ = 0;
-    lastW_ = 0; avgWrite_ = -1; excess_ = 0; peak_ = 0;
+    lastW_ = 0; avgWrite_ = -1; excess_ = 0; lump_.reset();
     { const char* sm = getenv("N64_AUDIO_SMOOTH"); smoothMode_ = sm && *sm == '1' ? 1 : sm && *sm == '0' ? 0 : -1; }
     smooth_ = smoothMode_ == 1;
     if (smoothMode_ >= 0) LOGI("audio: smoothed audio wait forced %s (N64_AUDIO_SMOOTH)", smooth_ ? "on" : "off");
@@ -387,8 +387,7 @@ void AudioOut::waitForRoom() {
     // sixth frame and nothing between. Waiting down to target + a frame after a lump left too little for the empty
     // frames after it (Odin 3 Portal: 174 + 147 underruns in its first 10 s). The ceiling is raised by the largest
     // frame's audio lately above a normal frame's; it fades by 1% a frame (~3 s back to normal once the lumps stop).
-    peak_ = std::max(wrote, peak_ * 0.99);
-    const size_t lump = peak_ > 2.0 * frameAudio ? (size_t)(peak_ - frameAudio) : 0;
+    const size_t lump = (size_t)lump_.add(wrote, (double)frameAudio, smooth_); // lump_room.h
     // With the smoothed wait (fast panels) the fading excess below covers a lump, its waits spread over the empty
     // frames (this rule alone bunched them: one 38-50 ms wait after each lump), now the ring lets it reach 100 ms.
     // The excess fades 3% a frame, so it ends a little below zero by the next lump: two frames more while lumps come
@@ -741,7 +740,7 @@ void AudioOut::clocksBack() {
     // The smoothed wait goes on from the average it had before the stretch, not the stretch's lumps. It isn't learned again
     // from the next write: a game that gives two frames' sound every other frame then had double the average, the ceiling
     // fell to nothing, and frames waited 30 ms with the ring dry.
-    lastW_ = w_.load(std::memory_order_relaxed); avgWrite_ = stAvg_ > 0 ? stAvg_ : 2.0 * dstRate_ / frameRate_; excess_ = 0; peak_ = 0;
+    lastW_ = w_.load(std::memory_order_relaxed); avgWrite_ = stAvg_ > 0 ? stAvg_ : 2.0 * dstRate_ / frameRate_; excess_ = 0; lump_.reset();
 }
 
 // What the stretch and Keep pitch hold isn't played: it belongs to a scene that is over, or to the far side of a long break.
