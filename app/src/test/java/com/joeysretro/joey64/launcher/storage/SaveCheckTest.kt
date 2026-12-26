@@ -95,13 +95,16 @@ class SaveCheckTest {
         val to = dir()
         val r = DataMover.move(Bad(from, noSize = true), Bad(to, noSize = true), listOf(DataKind.Saves, DataKind.States))
         // No size and no length a save can have: it stays where it is.
-        assertEquals(listOf("saves/Odd.srm"), r.failed)
-        assertEquals(4, r.moved)
-        assertEquals(listOf("saves/Odd.srm"), from.files())
+        // One whose length other such saves have too is copied, and stays as well: nothing says the copy is all of it.
+        val kept = listOf("saves/Odd.srm", "saves/transferpak/Crystal.srm", "saves/transferpak/Red.srm", "states/Demo.state")
+        assertEquals(kept, r.failed.sorted())
+        assertEquals(1, r.moved)
+        assertEquals(kept, from.files())
         assertEquals(listOf("saves/Demo.srm", "saves/transferpak/Crystal.srm", "saves/transferpak/Red.srm", "states/Demo.state"), to.files())
         // With a size it moves as it is, whatever its length.
         assertTrue(DataMover.move(from, to, listOf(DataKind.Saves)).complete)
         assertEquals(1000, to.bytes("saves/Odd.srm")!!.size)
+        assertEquals(listOf("states/Demo.state"), from.files())
     }
 
     @Test fun aKnownSizeCostsNoSecondRead() {
@@ -357,7 +360,7 @@ class SaveCheckTest {
     @Test fun aBackupFileStopsAtAShortSave() {
         val data = dir(); data.put("saves/Demo.srm", good)
         fun add(space: FileSpace) = ZipOutputStream(ByteArrayOutputStream()).use { zip ->
-            AppBackup.appendFile(zip, ZipEntry("data/saves/Demo.srm"), space.openRead(path), space.entry(path)!!.size) { SaveCheck.whole(space, path, it) }
+            AppBackup.appendFile(zip, ZipEntry("data/saves/Demo.srm"), space.openRead(path), space.entry(path)!!.size) { SaveCheck.judge(space, path, it) != SaveCheck.Answer.Unknown }
         }
         add(data)
         add(Bad(data, noSize = true))

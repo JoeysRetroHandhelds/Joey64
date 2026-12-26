@@ -22,44 +22,49 @@ object FileCopy {
      */
     fun copyChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L,
                     readBack: Boolean = wantsReadBack(toPath)): Boolean {
-        val part = writePart(from, fromPath, to, toPath, expected) ?: return false
+        val part = writePart(from, fromPath, to, toPath, expected, fresh = true) ?: return false
         return putNew(to, part, toPath, readBack)
     }
 
     /**
      * Puts a checked copy of [fromPath] in place of the file at [toPath]. The old file is
      * renamed aside first and removed only once the new one is in place; if that fails it's put
-     * back. Used only after the user chose to replace that file. [expected] as in [copyChecked].
+     * back. Used only after the user chose to replace that file. [expected] as in [copyChecked]. False, with both left as they
+     * are, when either can't be told whole or a damaged save would replace a whole one ([SaveCheck.mayReplace]).
      */
     fun replaceChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L): Boolean {
         if (!to.exists(toPath)) return copyChecked(from, fromPath, to, toPath, expected)
-        val part = writePart(from, fromPath, to, toPath, expected) ?: return false
-        return swapIn(to, part, toPath)
+        if (SaveCheck.isSave(toPath) && !SaveCheck.mayReplace(from, fromPath, to, toPath, expected)) return false
+        val part = writePart(from, fromPath, to, toPath, expected, fresh = false) ?: return false
+        return swapIn(to, part, toPath, known = true)
     }
 
     /**
      * Puts the rest of [input] (read to its end, left open: a zip entry) at [toPath], a new file or in place
-     * of the one there, the same checked way: a restore or a folder copy cut off leaves the old file whole.
+     * of the one there, the same checked way: a restore or a folder copy cut off leaves the old file whole. A save that can't
+     * be told, or a whole one this would replace with a damaged one, stays (false) ([swapIn]). [known]: the caller has looked
+     * at the one there itself.
      */
-    fun writeChecked(input: InputStream, to: FileSpace, toPath: List<String>, stillGood: (() -> Boolean)? = null): Boolean {
+    fun writeChecked(input: InputStream, to: FileSpace, toPath: List<String>, known: Boolean = false, stillGood: (() -> Boolean)? = null): Boolean {
         val part = writePartFrom(input, to, toPath) ?: return false
         // [stillGood]: asked once the copy is written and read back; false (its source changed while it was read) drops it.
         if (stillGood != null && !stillGood()) { to.delete(part.path); return false }
         if (!to.exists(toPath)) return putNew(to, part, toPath)
-        return swapIn(to, part, toPath)
+        return swapIn(to, part, toPath, known = known)
     }
 
-    /**
-     * Finishes [swapIn]s in [dir] that were cut off (the app killed between its renames): an old copy set aside whose file
-     * has no copy under its own name goes back under it; one whose file is there is junk (the swap was whole). The same
-     * rule as a data folder move (DataMover). The number put back.
-     */
     /**
      * Held by [swapIn]'s two renames and by [settleSwaps]: a new game's pull settling swaps could see the old screen's push
      * between its renames, take its ".joey64-old" for a crash's leftover and put the older save back (0.2.16 audit, low).
      */
     private val swapLock = Any()
 
+    /**
+     * Finishes [swapIn]s in [dir] that were cut off (the app killed between its renames): an old copy set aside whose file
+     * has no copy under its own name goes back under it. With both there, the old one goes when the file is whole and comes
+     * back when the file is damaged and the old one whole; when it can't be told both stay for the next time ([settle]).
+     * A data folder move does the same (DataMover). The number put back.
+     */
     fun settleSwaps(space: FileSpace, dir: List<String>): Int = synchronized(swapLock) {
         val entries = space.list(dir).filter { !it.isDir }
         val names = entries.map { it.name }.toSet()
@@ -68,15 +73,27 @@ object FileCopy {
             if (!e.name.endsWith(OLD_SUFFIX)) continue
             val real = e.name.removeSuffix(OLD_SUFFIX)
             if (real.isEmpty()) continue
-            if (real in names && !damagedSwap(space, dir + real, dir + e.name)) space.delete(dir + e.name)
-            else if ((real !in names || space.delete(dir + real)) && space.rename(dir + e.name, real)) back++
+            if (real in names) { if (settle(space, dir + real, dir + e.name) == Settled.OldBack) back++ }
+            else if (space.rename(dir + e.name, real)) back++
         }
         back
     }
 
-    /** A save a replace put in place damaged, cut off before that was seen: the [old] one set aside is the good one. */
-    private fun damagedSwap(space: FileSpace, path: List<String>, old: List<String>) =
-        SaveCheck.isSave(path) && !SaveCheck.looksWhole(space, path) && SaveCheck.looksWhole(space, old)
+    private enum class Settled { OldGone, OldBack, BothDamaged, Both }
+
+    /** The file at [path] and the [old] one a replace set aside, both there: which one stays. Files that aren't saves keep the new one. */
+    private fun settle(space: FileSpace, path: List<String>, old: List<String>): Settled {
+        val now = if (SaveCheck.isSave(path)) SaveCheck.look(space, path) else SaveCheck.Answer.Whole
+        return when (now) {
+            SaveCheck.Answer.Whole -> if (space.delete(old)) Settled.OldGone else Settled.Both
+            SaveCheck.Answer.Unknown -> Settled.Both
+            SaveCheck.Answer.Damaged -> when (SaveCheck.look(space, old)) {
+                SaveCheck.Answer.Whole -> if (space.delete(path) && space.rename(old, path.last())) Settled.OldBack else Settled.Both
+                SaveCheck.Answer.Damaged -> Settled.BothDamaged
+                SaveCheck.Answer.Unknown -> Settled.Both
+            }
+        }
+    }
 
     /**
      * For [WholeFile]: [bytes] as a new file at [path] ([was] null; never over one there), or in place of the file there while
@@ -93,10 +110,9 @@ object FileCopy {
     /** For [WholeFile]: removes the file at [path] while it still holds [was]. */
     internal fun deleteStill(space: FileSpace, path: List<String>, was: SaveCheck.Sum): Boolean = synchronized(swapLock) {
         val old = sibling(path, OLD_SUFFIX)
-        if (!space.exists(path)) return@synchronized false
-        space.delete(old)
+        if (!space.exists(path) || space.exists(old) && settle(space, path, old) != Settled.OldGone) return@synchronized false
         if (!space.rename(path, old.last())) return@synchronized false
-        if (SaveCheck.arrived(space, old, was) && space.delete(old)) return@synchronized true
+        if (SaveCheck.readBack(space, old, was) == SaveCheck.Answer.Whole && space.delete(old)) return@synchronized true
         space.rename(old, path.last())
         false
     }
@@ -105,32 +121,45 @@ object FileCopy {
     private class Part(val path: List<String>, val sum: SaveCheck.Sum)
 
     /** Whether a new file at [path] is read back under its name: saves and save states, the ones a player can't get again. */
-    private fun wantsReadBack(path: List<String>) = SaveCheck.isSave(path) || path.firstOrNull() == DataKind.States.dir
+    private fun wantsReadBack(path: List<String>) = SaveCheck.isSave(path)
 
-    /** The checked copy [part] under its name, where there is no file yet. [readBack]: read again there ([SaveCheck.arrived]). */
+    /**
+     * The checked copy [part] under its name, where there is no file yet. [readBack]: read again there ([SaveCheck.readBack]);
+     * a damaged one goes, one that can't be told stays there, not counted.
+     */
     private fun putNew(to: FileSpace, part: Part, toPath: List<String>, readBack: Boolean = wantsReadBack(toPath)): Boolean {
         if (!to.rename(part.path, toPath.last())) { to.delete(part.path); return false }
-        if (!readBack || SaveCheck.arrived(to, toPath, part.sum)) return true
-        to.delete(toPath)
-        return false
+        val there = if (readBack) SaveCheck.readBack(to, toPath, part.sum) else SaveCheck.Answer.Whole
+        if (there == SaveCheck.Answer.Damaged) to.delete(toPath)
+        return there == SaveCheck.Answer.Whole
     }
 
     /**
      * The checked copy [part] in place of the file at [toPath]: the old one aside first, put back if that fails or if the new
-     * one doesn't read back whole under its name ([SaveCheck.arrived]). [was]: what the old one must still hold; looked at
-     * once it's aside, so nothing can write to it between the look and the swap.
+     * one is damaged under its name ([SaveCheck.readBack]). When that can't be told both stay, for the next [settle]. [was]:
+     * what the old one must still hold; looked at once it's aside, so nothing can write to it between the look and the swap.
+     * Without it, and unless the caller has looked ([known]), a save there that can't be told stays, and a whole one isn't
+     * replaced by one of a length no save has.
      */
-    private fun swapIn(to: FileSpace, part: Part, toPath: List<String>, was: SaveCheck.Sum? = null): Boolean = synchronized(swapLock) {
+    private fun swapIn(to: FileSpace, part: Part, toPath: List<String>, was: SaveCheck.Sum? = null, known: Boolean = false): Boolean = synchronized(swapLock) {
         val old = sibling(toPath, OLD_SUFFIX)
-        // One an earlier replace left: junk, unless that replace left a damaged save.
-        if (SaveCheck.isSave(toPath) && to.exists(old) && damagedSwap(to, toPath, old)) {
-            to.delete(part.path)
-            if (to.delete(toPath)) to.rename(old, toPath.last())
-            return@synchronized false
+        // One an earlier replace left is settled first. This copy goes in only once there's nothing aside, or a whole one when
+        // both there are damaged.
+        val good = SaveCheck.possible(toPath, part.sum.length)
+        if (to.exists(old)) {
+            val clear = when (settle(to, toPath, old)) {
+                Settled.OldGone -> true
+                Settled.BothDamaged -> good && to.delete(old)
+                else -> false
+            }
+            if (!clear) { to.delete(part.path); return@synchronized false }
         }
-        to.delete(old)
+        if (!known && was == null && SaveCheck.isSave(toPath)) {
+            val there = SaveCheck.look(to, toPath)
+            if (there == SaveCheck.Answer.Unknown || there == SaveCheck.Answer.Whole && !good) { to.delete(part.path); return@synchronized false }
+        }
         if (!to.rename(toPath, old.last())) { to.delete(part.path); return@synchronized false }
-        if (was != null && !SaveCheck.arrived(to, old, was)) {
+        if (was != null && SaveCheck.readBack(to, old, was) != SaveCheck.Answer.Whole) {
             to.rename(old, toPath.last())
             to.delete(part.path)
             return@synchronized false
@@ -140,23 +169,24 @@ object FileCopy {
             to.delete(part.path)
             return@synchronized false
         }
-        if (!SaveCheck.arrived(to, toPath, part.sum)) {
-            if (to.delete(toPath)) to.rename(old, toPath.last())
-            return@synchronized false
+        when (SaveCheck.readBack(to, toPath, part.sum)) {
+            SaveCheck.Answer.Whole -> { to.delete(old); true }
+            SaveCheck.Answer.Damaged -> { if (to.delete(toPath)) to.rename(old, toPath.last()); false }
+            SaveCheck.Answer.Unknown -> false
         }
-        to.delete(old)
-        true
     }
 
-    private fun writePart(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long): Part? {
+    /** [fresh]: nothing is at [toPath] yet, so a source that can't be told whole may go there when it still can be one. */
+    private fun writePart(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long, fresh: Boolean): Part? {
         return try {
             val listed = from.entry(fromPath)?.size ?: 0L
             // It changed since the caller's listing.
             if (expected > 0 && listed > 0 && listed != expected) return null
             val size = maxOf(expected, listed)
             val part = from.openRead(fromPath)?.use { writePartFrom(it, to, toPath, size) } ?: return null
-            val whole = try { SaveCheck.whole(from, fromPath, part.sum, toPath, expected) } catch (_: Exception) { false }
-            if (whole) part else { to.delete(part.path); null }
+            val good = SaveCheck.judge(from, fromPath, part.sum, toPath, expected) != SaveCheck.Answer.Unknown ||
+                fresh && SaveCheck.plausible(from, fromPath, part.sum, toPath, expected)
+            if (good) part else { to.delete(part.path); null }
         } catch (_: Exception) { null }
     }
 
@@ -227,6 +257,7 @@ object FileCopy {
 
     private fun sibling(path: List<String>, suffix: String) = path.dropLast(1) + (path.last() + suffix)
 
+    /** Whether [a]'s file was read to its end and [b]'s holds the same: enough to remove [a]'s ([SaveCheck.judge] isn't Unknown). */
     fun sameContent(a: FileSpace, pathA: List<String>, b: FileSpace, pathB: List<String>): Boolean {
         val source = a.openRead(pathA) ?: return false
         return source.use { x ->
@@ -238,7 +269,7 @@ object FileCopy {
                 if (sizeA > 0 && sizeB > 0 && sizeA != sizeB) return false
                 // Nor are two reads of a save that ended at the same place: [a] is the one the caller may remove.
                 val read = streamsEqual(x, y, maxOf(sizeA, sizeB)) ?: return false
-                SaveCheck.whole(a, pathA, read, pathB)
+                SaveCheck.judge(a, pathA, read, pathB) != SaveCheck.Answer.Unknown
             }
         }
     }

@@ -136,7 +136,7 @@ object AppBackup {
         knownEmpty(listed, { data.openFd(path, "r")?.use { it.statSize } }, { data.openRead(path) })
             .also { if (it) JLog.w(TAG, "${path.joinToString("/")}: empty, left out of the backup") }
 
-    /** [whole]: asked about what was read (a save whose storage gives no size: [SaveCheck.whole]). */
+    /** [whole]: asked about what was read (a save whose storage gives no size: [SaveCheck.judge]). */
     internal fun appendFile(zip: ZipOutputStream, file: ZipEntry, input: InputStream?, expected: Long,
                             whole: (SaveCheck.Sum) -> Boolean = { true }) {
         if (input == null) throw IOException("Missing backup source")
@@ -194,7 +194,7 @@ object AppBackup {
                 onFile(++n)
             }
             fun putData(path: List<String>, size: Long) =
-                putStream("data/" + path.joinToString("/"), size, data.openRead(path)) { SaveCheck.whole(data, path, it) }
+                putStream("data/" + path.joinToString("/"), size, data.openRead(path)) { SaveCheck.judge(data, path, it) != SaveCheck.Answer.Unknown }
             put(MANIFEST, info.toJson().toString(1).toByteArray())
             for ((k, files) in saveFiles) for (f in files) putData(listOf(k.dir, f.name), f.size)
             // The Transfer Pak's Game Boy copies, in their own folder in saves/ (GameBoyFiles.COPY_DIR).
@@ -273,7 +273,8 @@ object AppBackup {
 
     /**
      * One of a backup's data files, through a checked temporary file: a damaged backup or a restore cut off keeps the old one
-     * whole. False for a save of a length no such save has ([SaveCheck.possible]): it isn't written, and the one here stays.
+     * whole. False for a save of a length no such save has ([SaveCheck.possible]), or when the save here can't be told: it isn't
+     * written, and the one here stays.
      */
     internal fun restoreData(zip: InputStream, data: FileSpace, path: List<String>): Boolean {
         var n = 0L
@@ -282,9 +283,13 @@ object AppBackup {
             override fun read(buf: ByteArray, off: Int, len: Int): Int = super.read(buf, off, len).also { if (it > 0) n += it }
         }
         var refused = false
-        if (FileCopy.writeChecked(counted, data, path) { SaveCheck.possible(path, n).also { refused = !it } }) return true
+        if (FileCopy.writeChecked(counted, data, path, known = true) {
+                refused = SaveCheck.isSave(path) && (!SaveCheck.possible(path, n) ||
+                    data.exists(path) && SaveCheck.look(data, path) == SaveCheck.Answer.Unknown)
+                !refused
+            }) return true
         if (!refused) throw IOException("can't restore ${path.joinToString("/")}")
-        JLog.w(TAG, "${path.joinToString("/")}: not a whole save in the backup ($n bytes), left out")
+        JLog.w(TAG, "${path.joinToString("/")}: left out ($n bytes in the backup): not a whole save, or the one here can't be read")
         return false
     }
 

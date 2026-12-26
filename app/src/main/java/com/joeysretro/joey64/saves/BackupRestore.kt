@@ -22,7 +22,7 @@ internal object BackupRestore {
             val crc = CRC32()
             val length = source.use { input -> snapshot.outputStream().use { CheckedInputStream(input, crc).copyTo(it) } }
             if (length == 0L || (b.size > 0 && length != b.size) || snapshot.length() != length ||
-                !SaveCheck.whole(space, path, SaveCheck.Sum(length, crc.value)))
+                SaveCheck.judge(space, path, SaveCheck.Sum(length, crc.value)) == SaveCheck.Answer.Unknown)
                 throw IOException("incomplete backup")
             val expected = payload(snapshot, b) { input ->
                 val sum = DiskZip.sum(input)

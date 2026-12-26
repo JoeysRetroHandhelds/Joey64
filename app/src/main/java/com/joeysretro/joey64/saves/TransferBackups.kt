@@ -52,7 +52,7 @@ internal object TransferBackups {
         if (copy.size > MAX_BYTES) return false
         val data = bytes(space, backups + copy.name) ?: return false
         if (data.isEmpty() || (copy.size > 0 && data.size.toLong() != copy.size) ||
-            !SaveCheck.whole(space, backups + copy.name, SaveCheck.Sum.of(data))) return false
+            SaveCheck.judge(space, backups + copy.name, SaveCheck.Sum.of(data)) == SaveCheck.Answer.Unknown) return false
         val pick = copy.pick
         val path = SrmSync.savePath(pick.path)
         if (!SaveCheck.possible(path, data.size.toLong())) return false

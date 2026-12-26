@@ -18,8 +18,8 @@ class DiskBackupsTest {
     @get:Rule val tmp = TemporaryFolder()
     private fun at(s: String) = SimpleDateFormat("yyyy-MM-dd HHmm", Locale.US).parse(s)!!.time
     private val game = "SimCity 64 (Japan)"
-    private val disk = "$game.ndd.disk_save"
-    private val ext = ".ndd.disk_save.zip"
+    private val disk = "$game.d64.disk_save"
+    private val ext = ".d64.disk_save.zip"
 
     @Test fun unreadableSourceNeverCountsAsKept() {
         val dir = setup(byteArrayOf(1))
