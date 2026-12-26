@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: claude/interp-pack-1226
-commit: e50f1499032384ab7ee4411ae0f1b5d474d2b318 2026-12-26 00:52:35 -0600 Merge remote-tracking branch 'origin/main' into claude/interp-pack-1226
+commit: 1fcf4961832bfa62a9129bf0f92fa8643ecc93b0 2026-12-26 01:35:34 -0600 Interpolation: a texture's replacement is found by its place in the task, and an ended pack's
 uncommitted: none
-built: 2026-12-26 00:54
-md5: e44a3b79087f8253270895be313b694d
+built: 2026-12-26 01:37
+md5: 01169406e3c490de94dc68cab6aef650
