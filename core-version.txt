@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: duo722-switch-joined2-1226
-commit: f499ca3914674d3dd2a32585983b0c5a49dbb2c1 2026-12-26 04:26:55 -0600 Resolution change in play: the shaders-only processor's fence worker isn't the game's
+branch: claude/smart-words-1226
+commit: 7cc77551c9fe46f1e0595568b5d1ce05f611b539 2026-12-26 05:38:45 -0600 Smart sync: an access counts in whole 32-bit words, so one beside a drawing that ends inside 
 uncommitted: none
-built: 2026-12-26 04:27
-md5: d7edc48d1dda1c0de056f1adf5cacafd
+built: 2026-12-26 05:39
+md5: c4b8161d504e445fdbc07ae25e783ae4
