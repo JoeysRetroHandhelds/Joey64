@@ -504,18 +504,20 @@ object GpuRules {
     /** Adrenos whose passes stay at 256 triangles at 4x (the rest take 512). */
     val PRIMS_256_4X = setOf(722, 830)
 
-    /** Where parallel-RDP sorts triangles into tiles with the lean binning and takes up to 992 a pass: by GPU, the
-     *  Resolutions it gained at least 2% at. Resolutions not listed weren't measured or gained less. */
-    val LEAN_ADRENO = mapOf(722 to setOf(4), 735 to setOf(4), 740 to setOf(4), 830 to setOf(4), 650 to setOf(2, 4), 613 to setOf(1), 610 to setOf(1))
-    val LEAN_MALI = mapOf(615 to setOf(4))
+    /** The Resolutions parallel-RDP's lean tile binning with up to 992 triangles a pass gained at least 2% at, by GPU. Whole
+     *  steps only; one not listed (1.5x, 2.5x and 3.5x too) wasn't measured or gained less, and stays as it was. */
+    val LEAN_ADRENO = mapOf(722 to listOf(4), 735 to listOf(4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2, 4), 613 to listOf(1), 610 to listOf(1))
+    val LEAN_MALI = mapOf(615 to listOf(4))
     /** 992 a pass takes 2 / 8 / 30 MB more than 512 at 1x / 2x / 4x: not with less than 6 GB of memory (which reads as 5.3 to
      *  5.7 GB; 4 GB as 3.5 to 3.8). */
     const val LEAN_MIN_RAM_MB = 5000L
-    fun lean(f: Family, upscale: Int, ramMb: Long): Boolean = ramMb >= LEAN_MIN_RAM_MB && upscale in when (f.vendor) {
-        Vendor.ADRENO -> LEAN_ADRENO[f.model]
-        Vendor.MALI -> LEAN_MALI[f.model]
+    /** The core's N64_RDP_LEAN_AT ("2_4": 2x and 4x), or null where it isn't used. */
+    fun leanAt(f: Family, ramMb: Long): String? = when {
+        ramMb < LEAN_MIN_RAM_MB -> null
+        f.vendor == Vendor.ADRENO -> LEAN_ADRENO[f.model]
+        f.vendor == Vendor.MALI -> LEAN_MALI[f.model]
         else -> null
-    }.orEmpty()
+    }?.joinToString("_")
 
     fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false, ramMb: Long = Long.MAX_VALUE): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
@@ -620,26 +622,23 @@ object GpuRules {
         // +4.9%, Flip 2x +2.6-4.9%, Pocket Block short list 91/92 same and no game below -1%. The G615 stays at 512 until its
         // own short check. The Adreno 722 and 830 at 4x take 256 again (2026-12-15): there the GPU's shading is the limit and a
         // 512 pass gives each tile a longer list; 14 short-list games uncapped, Auto driver: Odin 3 Portal +1.2%, Duo +0.7%.
-        // Lean binning with 992 (N64_RDP_LEAN_BIN=2, N64_RDP_IDLE_PRIMS=256: a pass ends at 256 while the GPU has nothing to do,
-        // so a picture doesn't wait for a pass to fill; 2026-12-25): frame time uncapped against
-        // the passes before, Tony Hawk 2 / Gauntlet Legends / Star Road, 3 plays an arm: 735 4x -15/-20/-18%, 830 4x -9/-18/-9%, 740
-        // 4x -7/-13/-13%, 650 2x -4/-5/-6% (4x Gauntlet -5%, Majora -5%), 610 1x Tony Hawk -4%, Gauntlet -5%, G615 4x -2/-3/-3%,
-        // 613 1x -2/-3/-3%; Duo 4x +3/+5% fps, Last Impact +6% (992 without the lean binning is 2-5% slower in the first two
-        // there). Left as before, under 2% on average or not steady: 710, 735, 830, G52 and G57 at 1x, G52 at 2x.
-        // N64_RDP_TIGHT_BIN isn't set: 1% at most, and its shaders are new to every saved list (pauses of 0.7-1.3 s on a
-        // first play).
-        val lean = lean(f, upscale, ramMb)
         val prims = when {
-            lean -> "992"
             mali && f.model != 615 -> "992"
             adreno && f.model in PRIMS_256_4X && upscale >= 4 -> "256"
             else -> "512"
         }
         add(Setting("N64_RDP_MAX_PRIMS", prims, false, if (prims == "256") "triangles a pass (Adreno ${f.model} at 4x)" else "triangles a pass"))
-        if (lean) {
-            add(Setting("N64_RDP_LEAN_BIN", "2", false, "lean tile binning on this GPU at ${upscale}x"))
-            add(Setting("N64_RDP_IDLE_PRIMS", "256", false, "a pass ends early while the GPU is idle"))
-        }
+        // Lean binning with 992 a pass (N64_RDP_LEAN_AT=<Resolutions>; a pass ends at 256 while the GPU has nothing to do, so a
+        // picture doesn't wait for a pass to fill; 2026-12-25). The core decides by the Resolution it draws at, each time it
+        // makes its renderer, so a netplay room, a native shader, a cap, the resolution hotkeys and fast-forward's step down all
+        // get their own; elsewhere N64_RDP_MAX_PRIMS above counts. Frame time uncapped against
+        // the passes before, Tony Hawk 2 / Gauntlet Legends / Star Road, 3 plays an arm: 735 4x -15/-20/-18%, 830 4x -9/-18/-9%, 740
+        // 4x -7/-13/-13%, 650 2x -4/-5/-6% (4x Gauntlet -5%, Majora -5%), 610 1x -4/-6/-5%, G615 4x -2/-3/-3%,
+        // 613 1x -2/-3/-3%; Duo 4x +3/+5/+3% fps, Last Impact +6% (992 without the lean binning is 2-5% slower in those three
+        // there). Left as before, under 2% on average or not steady: 710, 735, 830, G52 and G57 at 1x, G52 at 2x.
+        // N64_RDP_TIGHT_BIN isn't set: 1% at most, and its shaders are new to every saved list (pauses of 0.7-1.3 s on a
+        // first play).
+        leanAt(f, ramMb)?.let { add(Setting("N64_RDP_LEAN_AT", it, false, "lean tile binning, 992 triangles a pass at ${it.replace("_", "x and ")}x")) }
         // Thread items 1-3 (2026-12-12, reviews/thread-items-2026-12-11.md). 1: the core's GPU waits poll up to 3 ms (with
         // sched_yield, core spin mode 2) before sleeping, only while frames run short of time (uncapped, fast-forward, 3+
         // long frames a second), so the CPU and GPU governors don't read the waits as idle: uncapped Odin 2 Portal New

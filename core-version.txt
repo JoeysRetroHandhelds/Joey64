@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: duo722-edge-lean-1225
-commit: ed51d1211816723b090cc62230a5223289deece3 2026-12-25 23:42:14 -0600 parallel-RDP: the lean binning's programs are built at load and named in the pipeline lists
+commit: 2334ea9aa584185476fe698ff1d85c4d979ae9ce 2026-12-26 00:09:06 -0600 parallel-RDP: pass size and lean binning by the scale a renderer draws at
 uncommitted: none
-built: 2026-12-25 23:42
-md5: 1a413b1441be7c5a27aa67d6287e2360
+built: 2026-12-26 00:08
+md5: d64b6b4e64745b607acf663a6c9e75e6
