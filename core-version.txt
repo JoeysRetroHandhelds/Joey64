@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 8f36c3ca369e39592e2b1c94a01d9b6480d879ce 2026-12-26 11:23:53 -0600 Automatic widescreen: such a backdrop's triangles use nine of its corners or more, and one that is none leaves the picture's own alone
+commit: a457ebbb8e321e3ca6324f92e08d9b0053072db8 2026-12-26 11:39:19 -0600 parallel-RDP: without memory for the extra render pass slots, 32 of them
 uncommitted: none
-built: 2026-12-26 11:25
-md5: 846974357303211e7e0d8137e8cd0f9d
+built: 2026-12-26 11:40
+md5: ca65e3221b23cafbc0d7fe3c085e821e
