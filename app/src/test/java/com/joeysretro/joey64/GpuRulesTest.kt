@@ -274,11 +274,11 @@ class GpuRulesTest {
         for (x in 1..8) assertEquals("Mali-G57", GpuRules.trialKey("Mali-G57", GpuRules.family(arm, "Mali-G57", null), x))
     }
 
-    @Test fun subgroupsOffOnTheG57() {
+    @Test fun subgroupsOffAbove1x() {
         val k = "PARALLEL_RDP_SUBGROUP"
         fun v(n: String, x: Int) = GpuRules.settings(GpuRules.family(arm, n, null), upscale = x).firstOrNull { it.key == k }?.value
-        for (n in listOf("Mali-G57", "Mali-G57 MC2")) { assertEquals(null, v(n, 1)); for (x in 2..4) assertEquals("0", v(n, x)) }
-        for (n in listOf("Mali-G52", "Mali-G615 MC6", "Mali-G76", "Mali-G68")) for (x in 1..4) assertEquals(null, v(n, x))
+        for (n in listOf("Mali-G57", "Mali-G57 MC2", "Mali-G52", "Mali-G52 MC2")) { assertEquals(null, v(n, 1)); for (x in 2..4) assertEquals("0", v(n, x)) }
+        for (n in listOf("Mali-G615 MC6", "Mali-G76", "Mali-G68")) for (x in 1..4) assertEquals(null, v(n, x))
         assertEquals(null, GpuRules.settings(GpuRules.family(adreno, "Adreno (TM) 650", null), upscale = 2).firstOrNull { it.key == k })
     }
 

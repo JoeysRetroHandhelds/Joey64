@@ -662,9 +662,10 @@ object GpuRules {
         val turnip = f.name.contains("Turnip")
         if (adreno && ((turnip && (f.model in NO8_TURNIP || (upscale > 1 && f.model in NO8_TURNIP_UP))) || (!turnip && (f.model in NO8_SYSTEM || f.name in NO8_SYSTEM_NAMES))))
             add(Setting("PARALLEL_RDP_NO_STORAGE_8BIT", "1", false, if (turnip) "Adreno ${f.model} on Turnip: 32-bit storage path" else "Adreno ${f.model}: 32-bit storage path"))
-        // Subgroup shaders off above 1x on the Mali-G57 (RG 476H, uncapped, same pictures, 2026-12-22 and 12-25): 2x +1.4 to
-        // +5.0% over 5 games in each of three runs, 4x +4.7 and +6.8% (2 games). 1x is level there, and so is the G52, so they keep them.
-        if (mali && f.model == 57 && upscale > 1) add(Setting("PARALLEL_RDP_SUBGROUP", "0", false, "Mali-G57 above 1x: no subgroup shaders"))
+        // Subgroup shaders off above 1x on the Mali-G57 and G52 (uncapped, same pictures, 2026-12-22 to 12-26): RG 476H 2x +1.4 to
+        // +7.5% over 8 games, 4x +4.7 and +6.8% (2 games); Flip 2x +1.4 to +2.9% (3 games). 1x is level on both, so it keeps them,
+        // and so does the G615 on its own driver (2x +2.1%, 4x -1.7%).
+        if (mali && f.model in setOf(52, 57) && upscale > 1) add(Setting("PARALLEL_RDP_SUBGROUP", "0", false, "Mali-G${f.model} above 1x: no subgroup shaders"))
         // Tiles hidden behind a nearer triangle of the same pass are not shaded (core N64_RDP_TILE_HIDE=1, 2026-12-22), on every
         // GPU at every Resolution: GoldenEye +10 to +29% on nearly every device, Perfect Dark and Ocarina of Time next, the
         // rest level. A game that gains nothing rests from it. Measured on the Adreno 6xx to 830 and the G52, G57 and G615.
