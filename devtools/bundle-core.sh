@@ -8,6 +8,14 @@ SRC=${1:-$CORE/libretro/libs/arm64-v8a/libretro.so}
 APP=$(cd "$(dirname "$0")/.." && pwd)
 DST=$APP/app/src/main/jniLibs/arm64-v8a/libjoey64_libretro_android.so
 [ -f "$SRC" ] || { echo "no core at $SRC"; exit 1; }
+# The core names its own commit (retro_get_system_info: "3.0 <id>"). One built on top of another commit's objects keeps the old
+# id, and logs and reports then name the wrong core.
+head=$(git -C "$CORE" rev-parse HEAD)
+id=$(grep -a -o -E '3\.0[ -~]{0,20} [0-9a-f]{7,40}' "$SRC" | head -1 | sed 's/.* //')
+case "$head" in
+  "${id:-none}"*) ;;
+  *) echo "$SRC says it is ${id:-no commit}, $CORE is at ${head:0:8}: build it again from an empty libretro/obj"; exit 1 ;;
+esac
 mkdir -p "$(dirname "$DST")"
 cp "$SRC" "$DST"
 rm -f "$(dirname "$DST")/libmupen64plus_next_libretro_android.so" # upstream's file name, used before the Joey64 rename

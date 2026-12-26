@@ -286,7 +286,8 @@ Android Studio's JDK and the NDK (27.3); from the repo root:
 The core is built separately from [JoeysRetroHandhelds/joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core)
 (a fork of [libretro/mupen64plus-libretro-nx](https://github.com/libretro/mupen64plus-libretro-nx)).
 `devtools/bundle-core.sh` copies a core build into `app/src/main/jniLibs/arm64-v8a/` and records the core
-commit it came from in `core-version.txt`. Release builds: `docs/releasing.md`.
+commit it came from in `core-version.txt`. A build stops when the commit id inside the core isn't the one recorded there
+(`-PanyCore` packs a test core all the same). Release builds: `docs/releasing.md`.
 
 ## Layout
 
