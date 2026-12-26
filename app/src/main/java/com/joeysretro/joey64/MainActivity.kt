@@ -6114,7 +6114,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Whether [scr] may still write the controls. The pause menu itself and the pages that never do let a controller back in. */
     private fun holdsControls(scr: com.joeysretro.joey64.launcher.ingame.PauseScreen?): Boolean = when (scr) {
         null, is com.joeysretro.joey64.launcher.ingame.PauseScreen.Disconnected, is com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu,
-        is com.joeysretro.joey64.launcher.ingame.PauseScreen.Picker, is com.joeysretro.joey64.launcher.ingame.PauseScreen.Report -> false
+        is com.joeysretro.joey64.launcher.ingame.PauseScreen.Picker, is com.joeysretro.joey64.launcher.ingame.PauseScreen.Report,
+        is com.joeysretro.joey64.launcher.ingame.PauseScreen.TvConnected -> false
         else -> true
     }
 
