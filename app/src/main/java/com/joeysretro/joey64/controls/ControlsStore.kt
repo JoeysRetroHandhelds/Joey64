@@ -164,7 +164,7 @@ class ControlsStore(private val dir: File) {
         val to = ids.map { player(it) }.filter { it >= 0 }.minOrNull()
         val out = LinkedHashMap<String, PadEntry>()
         for ((k, e) in b) if (k !in ids) out[k] = e else if (id !in out)
-            out[id] = PadEntry(name, to?.let { own?.withPlayersOwn(players[it]) } ?: own, ids.firstNotNullOfOrNull { b[it]?.hotkeys }, was = was)
+            out[id] = PadEntry(name, to?.let { own?.staysWith(players[it]) } ?: own, ids.firstNotNullOfOrNull { b[it]?.hotkeys }, was = was)
         seenSet()  // started, if there was none
         if (!writePads(out)) return false
         changeOver()
@@ -173,6 +173,9 @@ class ControlsStore(private val dir: File) {
             (to?.let { ", player ${it + 1}" } ?: ", no player"))
         return true
     }
+
+    /** This controller's buttons for the player who had it as [p]: their pak and their second N64 controller stay as they were. */
+    private fun PlayerSetup.staysWith(p: PlayerSetup) = withPlayersOwn(p).copy(second = p.second)
 
     /**
      * all.json's players [a] with each controller under the id it has now ([PadEntry.was]): the first player that had it under
@@ -185,7 +188,7 @@ class ControlsStore(private val dir: File) {
             if (out.players.none { idOf(it.device) == was }) continue
             val to = out.players.indexOfFirst { idOf(it.device).let { d -> d == was || d == id } }
             out = ControlsSet(out.players.mapIndexed { i, p -> val d = idOf(p.device)
-                if (d != was && d != id) p else if (i != to) p.copy(device = DeviceChoice.None) else (e.setup ?: p).withPlayersOwn(p).copy(device = DeviceChoice.Pad(id, e.name)) })
+                if (d != was && d != id) p else if (i != to) p.copy(device = DeviceChoice.None) else (e.setup ?: p).staysWith(p).copy(device = DeviceChoice.Pad(id, e.name)) })
         }
         return out
     }

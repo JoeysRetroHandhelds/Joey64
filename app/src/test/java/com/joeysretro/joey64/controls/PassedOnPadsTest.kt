@@ -209,6 +209,15 @@ class PassedOnPadsTest {
             assertEquals(two, s.all().players[0].second)
             assertEquals(listOf(b, DeviceChoice.Second), s.all().playing().players.take(2).map { it.device })
         }
+        // Saved twice, each with a player: whichever's buttons it keeps, Player 1's second controller is Player 1's.
+        for ((a, b) in listOf(copy to real, real to copy)) for (first in listOf(a, b)) {
+            dir().deleteRecursively()
+            val s = ControlsStore(dir()); val two = SecondPad(on = true)
+            s.saveAll(set(setup(if (first == a) a else b, 25).copy(second = two), setup(if (first == a) b else a, 40)))
+            assertTrue(s.connect(b)); s.onlyOne(b)
+            assertEquals(two, s.all().players[0].second)
+            assertEquals(DeviceChoice.Second, s.all().playing().players[1].device)
+        }
     }
 
     @Test fun oneThatHadNoPlayerHasItsButtonsAndStillNone() {
