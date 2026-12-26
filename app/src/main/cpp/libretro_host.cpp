@@ -5,6 +5,7 @@
 #include <adrenotools/driver.h>
 #include "perf_hint.h"
 #include "gpu_clock_pin.h"
+#include "gpu_clock_boost.h"
 #include "gpu_counters.h"
 #include "rumble_hold.h"
 #include "thermal.h"
@@ -2313,6 +2314,18 @@ void runLoop() {
     bool lateHold = false; unsigned lateSeen = 0; int64_t lateUntil = 0, lateEnded = 0; int lateHoldS = 60;
     auto pinStart = [&] { return lateHold || clockPin.start(); };
     auto pinStop = [&] { if (!lateHold) clockPin.stop(); };
+    // The clock goes up inside the frame that needs it, half a second at a time (gpu_clock_boost.h), in place of the rules
+    // above, whose tests let it go for a second or two in games that need it; fast-forward and benchmarks keep those rules.
+    // On by default since 2026-12-25; N64_PIN_BOOST=0: the rules above, as before.
+    GpuClockBoost clockBoost;
+    double betweenMs = 0; // what runs between two frames (a rewind moment, the state ring), smoothed over the frames
+    uint64_t boostWaitSeen = 0;
+    bool boostOn = pinShort && g_vulkan && !(getenv("N64_PIN_BOOST") && *getenv("N64_PIN_BOOST") == '0');
+    if (boostOn) {
+        boostOn = clockBoost.start(pthread_self(), hitch::readyLate);
+        LOGI("GPU clock boost %s", boostOn ? "on" : "failed: the pin's rules stay");
+    }
+    int64_t boostLogAt = 0;
     if (pinCheck || pinLate) LOGI("GPU clock pin: early test end %s, hold on late pictures %s, from %d%% GPU", pinCheck ? "on" : "off", pinLate ? "on" : "off", pinGpuMin);
     // Thread item 1, DEV N64_SPIN_SHORT=<us> (2026-12-11; research/thread-placement-2026-12-11.md, ARMSX2 WaitPolicy): the
     // core's GPU waits spin up to <us> before sleeping only while frames run short of time (uncapped, fast-forward, or 3+
@@ -2555,6 +2568,7 @@ void runLoop() {
         if (wasPaused) {
             flushSave(); hitch::unmeasured();
             if (pinOn || lateHold) clockPin.stop(); // nothing runs: the clock isn't held through the pause
+            clockBoost.enable(false); // nothing runs: the next frame turns it on again
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
             if (g_vulkan) g_vk.showPaused();
         }
@@ -2930,6 +2944,7 @@ void runLoop() {
                 const int presentsBefore = g_statPresents;
                 const uint64_t presentNsBefore = g_vk.presentNs(), fenceNsBefore = g_vk.fenceWaitNs();
                 const uint64_t pinWaitNsBefore = pinCheck && g_rdpWaitNs ? g_rdpWaitNs() : 0;
+                if (boostOn) { clockBoost.enable(!ff && !g_bench && !rewinding && !g_paused); clockBoost.frameStart(); }
                 runCoreFrame();
                 auto t3 = std::chrono::steady_clock::now();
                 // The core's own present (video_refresh inside retro_run) is present time, not emulation.
@@ -2997,7 +3012,9 @@ void runLoop() {
                         spinLong = 0; spinFrames = 0;
                     }
                 }
-                if (pinShort && g_rdpWaits) {
+                const bool boosting = boostOn && !ff && !g_bench;
+                if (boosting && pinOn) { pinStop(); pinOn = false; pinTesting = 0; pinQuiet = 0; }
+                if (pinShort && g_rdpWaits && !boosting) {
                     const int64_t nowMs = steadyMs();
                     if (nowMs - pinCheckAt >= 1000) {
                         if ((pinCheck || pinLate) && pinGpuMin > 0) {
@@ -3029,7 +3046,7 @@ void runLoop() {
                             LOGI("GPU clock pin %s: %u GPU waits, %d long frames in the last second", pinOn ? "on" : "failed", d, longFrames);
                         } else if (d >= 10) pinQuiet = 0;
                     }
-                } else if (pinOnWaits && g_rdpWaits) {
+                } else if (pinOnWaits && g_rdpWaits && !boosting) {
                     const int64_t nowMs = steadyMs();
                     if (nowMs - pinCheckAt >= 1000) {
                         pinCheckAt = nowMs;
@@ -3051,6 +3068,16 @@ void runLoop() {
                     ffLastShown = ffFrameAt; ffSinceShown = 0;
                 }
                 g_vk.endFrame();
+                if (boostOn) {
+                    const uint64_t waited = g_rdpWaitNs ? g_rdpWaitNs() : 0; // since the last frame's end: a rewind moment's waits too
+                    const double waitMs = (boostWaitSeen ? (waited - boostWaitSeen) / 1e6 : 0) + fenceInRunMs;
+                    boostWaitSeen = waited;
+                    clockBoost.frameEnd(std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs + betweenMs, waitMs, 1e3 / g_av.timing.fps);
+                    if (steadyMs() - boostLogAt >= 5000) {
+                        boostLogAt = steadyMs();
+                        if (const std::string b = clockBoost.take(); !b.empty()) LOGI("GPU clock boost: %s", b.c_str());
+                    }
+                }
                 {
                     auto t4 = std::chrono::steady_clock::now();
                     g_statEmuMs += std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs;
@@ -3398,6 +3425,7 @@ void runLoop() {
             }
             ++probeFrame;
         }
+        const auto betweenFrom = std::chrono::steady_clock::now();
         if (Cheevos::waitingForRam())
             Cheevos::ramReady(static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)), core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM));
         if (!rewinding) {
@@ -3424,6 +3452,7 @@ void runLoop() {
         { hitch::Span span(hitch::STATE);
         g_stateRing.frame(!rewinding && !ff && !g_bench && !g_paused && stateWait <= 0, g_av.timing.fps,
                           [] { return core.serialize_size(); }, [](void* d, size_t n) { return serializeOwn(d, n); }); }
+        betweenMs += (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - betweenFrom).count() - betweenMs) / 8;
         // Not g_paused: a pause (the pause menu, the background) runs no frames, and the frame it lands in ran at normal
         // speed, so the pause neither counts nor breaks the freeze check: a FROZEN play stays frozen through the menu and
         // Recents. A frame advance step does break it.

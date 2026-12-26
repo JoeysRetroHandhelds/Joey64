@@ -1,0 +1,59 @@
+#pragma once
+#include "gpu_clock_pin.h"
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <functional>
+#include <mutex>
+#include <pthread.h>
+#include <string>
+#include <thread>
+
+// With N64_GPU_TURBO=3, the Adreno default (N64_PIN_BOOST=0: off): the GPU clock raised inside the frame that needs it,
+// for half a second, instead of the pin's seconds-long holds and its tests that let go. KGSL raises the clock as the constrained command is
+// handed to the GPU and drops the constraint 80 ms after the last one (kgsl_pwrctrl.c), so a short hold is enough.
+//
+// A thread of its own looks two or three times a frame, never per draw. It raises the clock when
+//   - the emulation thread is asleep in vkQueuePresentKHR 9 ms into the frame or later (Android's queue waits there for the
+//     GPU; a sleep earlier in the frame mostly ends in time: Tony Hawk 2's quiet parts on the Adreno 710, 2026-12-25),
+//   - it is asleep inside the emulated frame then (a wait on the GPU the core's counter may not have: kgsl_syncobj_wait),
+//   - a picture was shown late and the CPU's work wasn't why (hitch::readyLate). Told from the picture itself: a GPU still
+//     busy past Android's stated deadline is no sign, such pictures often make their slot (Adreno 710, 2026-12-24).
+// The hold goes on while the frames' own GPU waits, scaled to the low clock, wouldn't fit the frame with the work around
+// them. How much the GPU draws doesn't count: the governor sees that work by itself; what it can't see is a CPU waiting on
+// short work. A boost needed again within a second of the last one's end doubles the hold, to 8 s at most.
+class GpuClockBoost : GpuClockPin {
+public:
+    ~GpuClockBoost() { stop(); }
+    // [lateCount]: pictures shown late so far.
+    bool start(pthread_t emu, std::function<unsigned()> lateCount);
+    void stop();
+    // The emulation thread: a frame starts (after its pacing) / is over: its time without the present and with what runs
+    // between frames (a rewind moment), the GPU waits in it, and what a frame may take.
+    void frameStart();
+    void frameEnd(double runMs, double waitMs, double frameMs);
+    // Fast-forward, benchmarks, a pause: nothing is raised.
+    void enable(bool on) { on_.store(on, std::memory_order_relaxed); }
+    // For the stats: "" when nothing was raised since the last call.
+    std::string take();
+
+private:
+    void loop();
+    int asleepWhere(int64_t now, int64_t frame);
+    pthread_t emu_{};
+    std::function<unsigned()> lateCount_;
+    std::thread thread_;
+    std::mutex m_;
+    std::condition_variable cv_;
+    bool quit_ = false; // m_
+    std::atomic<bool> on_{false};
+    std::atomic<int64_t> frameAt_{0};   // CLOCK_MONOTONIC ns, 0 between frames
+    std::atomic<int64_t> lastFrame_{0}; // the same, kept between frames
+    std::atomic<int64_t> keepUntil_{0}; // the work still needs the clock (frameEnd)
+    std::atomic<bool> held_{false};
+    std::atomic<unsigned> nPresent_{0}, nFrame_{0}, nBehind_{0};
+    std::atomic<int64_t> heldNs_{0};
+    int64_t holdMax_ = 8000000000; // the longest hold the doubling reaches (N64_PIN_BOOST_MAX_MS)
+    int64_t look_ = 9000000; // nothing is raised this early in a frame, but for a late picture (N64_PIN_BOOST_LOOK_MS)
+    double scale_ = 2.0; // how much longer the same wait takes at the clock it falls to (N64_PIN_BOOST_SCALE)
+};
