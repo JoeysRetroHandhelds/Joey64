@@ -35,5 +35,8 @@ int main() {
     assert(slow.silent());
     slow.reset();
     assert(!slow.silent());
+    // Zeros and a DC step of a few units are no sound; one sample past the line is, either way.
+    int16_t quiet[8] = {0, 0, 3, -3, 64, -64, 1, 0}, loud[4] = {0, 0, 0, -65};
+    assert(!soundHeard(quiet, 8) && !soundHeard(quiet, 0) && soundHeard(loud, 4) && !soundHeard(loud, 3));
     puts("Sound silence tests passed");
 }

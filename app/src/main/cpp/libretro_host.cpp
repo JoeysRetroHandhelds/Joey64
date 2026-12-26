@@ -1556,7 +1556,7 @@ void logStats() {
          g_statRunMs / g_statRuns, split, drew, g_statWaitMs / g_statRuns, cap, g_statAudioWaitMs / g_statRuns, fillMs,
          targetMs, underruns, deviceMs, lat, g_statSlowestMs, g_statSlowFrames,
          gpuClockText().c_str(), Thermal::text().c_str(), audioIn, audioOut);
-    if (silent) LOGI("audio: %d of the %d underruns with no sound handed over (the game's own silence, or a speed with its sound off)", silent, underruns);
+    if (silent) LOGI("audio: %d of the %d underruns with no sound handed over (the game's own silence, before its first sound, or a speed with its sound off)", silent, underruns);
     hitch::logStatus();
     if (g_statSlowFrames > 0) {
         std::string list;

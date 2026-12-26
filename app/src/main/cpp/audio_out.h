@@ -76,7 +76,7 @@ public:
     // whose frames sometimes miss a vsync need more queued), up to kMaxTargetMs.
     void takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs = -1.0, bool tooSlow = false);
     // A frame has run (each one, at any speed): underruns while nothing is handed over are the game's own silence, or a
-    // muted fast-forward (sound_silence.h).
+    // muted fast-forward (sound_silence.h). So are those before the first sound of the play that can be heard.
     void frameRan() { silent_.store(silence_.frame(), std::memory_order_relaxed); }
     // How many of the underruns came in such a silence: since the last call, and since the process started. takeStats and
     // totalUnderruns still have them in theirs (the target's growth and the time stretch go by those).
@@ -170,7 +170,11 @@ private:
     std::atomic<bool> silent_{false};
     std::atomic<int> silentUnderruns_{0};
     std::atomic<unsigned> silentTotal_{0};    // never reset, as underrunsTotal_
-    void soundWritten() { silence_.sound(); silent_.store(false, std::memory_order_relaxed); }
+    std::atomic<bool> heard_{false};          // the play has had a sound that can be heard
+    void soundWritten(const int16_t* s, size_t frames) {
+        silence_.sound(); silent_.store(false, std::memory_order_relaxed);
+        if (!heard_.load(std::memory_order_relaxed) && soundHeard(s, frames * 2)) heard_.store(true, std::memory_order_relaxed);
+    }
     unsigned dryAsked_ = 0;
     // The game has put sound in the ring since open(). Before that the stream plays silence that isn't an
     // underrun (Paper Mario on the Portal 2026-11-14: 80-210 counted in every start's first 5 s).

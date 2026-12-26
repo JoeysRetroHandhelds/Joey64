@@ -1,4 +1,13 @@
 #pragma once
+#include <cstddef>
+#include <cstdint>
+
+// Whether any of this can be heard (over -54 dB): a game that boots hands over zeros for a while, and an empty ring among
+// them is no gap.
+inline bool soundHeard(const int16_t* s, size_t n) {
+    for (size_t i = 0; i < n; ++i) if (s[i] > 64 || s[i] < -64) return true;
+    return false;
+}
 
 // Whether an empty audio ring is the game's own silence or a gap the player hears. A game that starts no sound for a
 // while (a loading screen, a stopped sound engine), and a fast-forward or slow motion with its sound off, hand nothing to
