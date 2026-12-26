@@ -136,9 +136,18 @@ internal object SlangPackZip {
     /** Git's hash of the tree that holds [files] (path to blob). */
     fun treeHash(files: Map<String, Blob>): String = hex(tree(files))
 
+    /** The order of two byte strings as git has it: each byte 0 to 255, a start of a longer one first (Arrays.compareUnsigned is API 33). */
+    internal fun compareBytes(a: ByteArray, b: ByteArray): Int {
+        for (i in 0 until minOf(a.size, b.size)) {
+            val d = (a[i].toInt() and 0xFF) - (b[i].toInt() and 0xFF)
+            if (d != 0) return d
+        }
+        return a.size - b.size
+    }
+
     private fun tree(files: Map<String, Blob>): ByteArray {
         // Git sorts a tree's entries by their bytes, a folder as if its name ended in "/".
-        val entries = TreeMap<ByteArray, Triple<String, String, ByteArray>> { a, b -> java.util.Arrays.compareUnsigned(a, b) }
+        val entries = TreeMap<ByteArray, Triple<String, String, ByteArray>> (::compareBytes)
         val dirs = LinkedHashMap<String, LinkedHashMap<String, Blob>>()
         for ((p, b) in files) {
             val at = p.indexOf('/')
@@ -296,10 +305,15 @@ internal class SlangPackStore(private val root: File) {
     /** From here on there is no pack; its files are left for [sweep]. False when it's still there. */
     fun remove(): Boolean = !current.exists() || current.delete()
 
-    /** Deletes what a download that ended with the app left. Only while none runs. */
+    /**
+     * Deletes what a download that ended with the app left. Only while none runs. With a `current.json` that can't be read,
+     * or whose folder isn't there, nothing goes: one of the folders can be the pack in use.
+     */
     fun sweep(): Int {
+        val all = root.listFiles() ?: return 0
         val keep = installed()?.dir?.name
-        return root.listFiles()?.filter { it.name != keep && it.name != current.name }?.count { it.deleteRecursively() } ?: 0
+        if (keep == null && (current.exists() || all.any { it.name == current.name })) return 0
+        return all.filter { it.name != keep && it.name != current.name }.count { it.deleteRecursively() }
     }
 
     companion object {

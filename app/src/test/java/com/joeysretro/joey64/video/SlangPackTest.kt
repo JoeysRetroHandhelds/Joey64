@@ -72,6 +72,24 @@ class SlangPackTest {
         for (e in good) assertEquals(e.text, File(dir, e.name).readText())
     }
 
+    @Test fun bytesAreOrderedAsGitHasThem() {
+        fun b(vararg n: Int) = ByteArray(n.size) { n[it].toByte() }
+        // In order: every one is before all that follow.
+        val inOrder = listOf(b(), b(0), b(0, 0), b(0, 255), b(1), b(127), b(127, 255), b(128), b(128, 0), b(200), b(255), b(255, 0), b(255, 255))
+        for (i in inOrder.indices) for (j in inOrder.indices)
+            assertEquals("$i $j", Integer.signum(i.compareTo(j)), Integer.signum(SlangPackZip.compareBytes(inOrder[i], inOrder[j])))
+    }
+
+    /** git write-tree on these files: names past ASCII, and files beside a folder whose name starts the same. */
+    @Test fun aTreeWithOtherLettersHasGitsHash() {
+        fun blob(sha: String) = SlangPackZip.Blob("100644", ByteArray(20) { sha.substring(it * 2, it * 2 + 2).toInt(16).toByte() })
+        assertEquals("cc98258469f3e16601595de73574a07a68acc083", SlangPackZip.treeHash(mapOf(
+            "\u00e9/y" to blob("35e4f7e725d6c12189008eb5df597ed03b0cbd3a"), "\u00e9.slang" to blob("80801841c4d9a82546ed686f0d0df3a62338bd40"),
+            "z" to blob("0f137124110a2cc080e70794f98f7c8e5fd87e75"), "ab/x" to blob("b3f752281b2377b6893c55e3906617f46a2f94da"),
+            "ab.c" to blob("9251be201da7b7184cffb47c17560201584edb7f"), "a.slang" to blob("b4a2f2d66c412cf4f9da68abb2c77d4eb681f7bd"),
+            "a" to blob("2e65efe2a145dda7ee51d1741299f848e5bf752e"))))
+    }
+
     @Test fun anythingElseThanThatPackIsRefused() {
         assertTrue(refused(good.map { if (it.name == "crt.txt") it.copy(text = "y") else it }).startsWith("tree"))
         assertTrue(refused(good.map { if (it.name == "run.sh") it.copy(mode = 0) else it }).startsWith("tree"))
@@ -163,6 +181,35 @@ class SlangPackTest {
         store.sweep()
         assertEquals("one", File(store.installed()!!.files, "a.slangp").readText())
         assertEquals(2, root.list()!!.size)
+    }
+
+    /** `current.json` cut off, unreadable for a moment, or its folder away: nothing is removed, and the pack is there again after. */
+    @Test fun nothingGoesWhileThePackInUseCantBeTold() {
+        val root = temp.newFolder()
+        val store = SlangPackStore(root)
+        store.take(ready(store, "one"), v)
+        val current = File(root, "current.json"); val good = current.readBytes()
+        val dir = store.installed()!!.dir
+        File(store.workDir(), "pack.zip").writeText("half")
+        fun all() = root.walkTopDown().map { it.relativeTo(root).path }.toSet()
+        val before = all()
+        for (bad in listOf(ByteArray(0), good.copyOf(good.size / 2), "[]".toByteArray(), "{}".toByteArray())) {
+            current.writeBytes(bad)
+            assertEquals(0, store.sweep())
+            assertEquals(before, all())
+        }
+        // Opening it fails: a folder in its place.
+        assertTrue(current.delete()); assertTrue(current.mkdir())
+        assertEquals(0, store.sweep())
+        assertTrue(File(dir, "files/a.slangp").isFile)
+        assertTrue(current.delete()); current.writeBytes(good)
+        val away = File(root.parentFile, root.name + "-away")
+        assertTrue(dir.renameTo(away))
+        assertEquals(0, store.sweep())
+        assertTrue(away.renameTo(dir))
+        assertEquals("one", File(store.installed()!!.files, "a.slangp").readText())
+        store.sweep()
+        assertEquals(setOf("current.json", dir.name), root.list()!!.toSet())
     }
 
     @Test fun aSettingsFileThatNamesAnotherFolderIsNoPack() {
