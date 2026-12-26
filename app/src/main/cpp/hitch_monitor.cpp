@@ -5,6 +5,7 @@
 // VK_GOOGLE_display_timing instead of hakuX's swap chain stages.
 #include "hitch_monitor.h"
 #include "frame_starts.h"
+#include "long_frame.h"
 #include "joeylog.h"
 #include <android/log.h>
 #include <dirent.h>
@@ -63,7 +64,20 @@ struct Snap {
     uint64_t rdpNs = 0;
     unsigned rdpN = 0;
     long minflt = 0, majflt = 0, nvcsw = 0, nivcsw = 0;
+    uint64_t prep[3] = {}, slotNs = 0;
+    unsigned gaps = 0;
 };
+
+// The longest freeze of the stats window (long_frame.h). Emulation thread only, but the finished one: the watchdog writes
+// its line, so the frame loop never makes text or waits for the log file.
+LongFrameSources g_long;
+bool g_longOn = false;
+longframe::Longest g_longest;
+double g_longFrameMs = 0;             // the open window's noteFrameTime
+bool g_longCounts = false, g_longStart = false, g_longAfter = false; // the open window: counted, and its two marks
+bool g_longDue = false;               // the stats window ended with this frame
+longframe::Times g_longOut;
+std::atomic<bool> g_longReady{false}; // g_longOut is the watchdog's to log
 
 Snap take() {
     Snap s;
@@ -73,6 +87,11 @@ Snap take() {
     if (g_haveCpuClock) { timespec ts; clock_gettime(g_cpuClock, &ts); s.cpuNs = ts.tv_sec * 1000000000ll + ts.tv_nsec; }
     if (g_rdpNs) s.rdpNs = g_rdpNs();
     if (g_rdpN) s.rdpN = g_rdpN();
+    if (g_longOn) {
+        if (g_long.prepareNs) g_long.prepareNs(s.prep);
+        if (g_long.slotWaitNs) s.slotNs = g_long.slotWaitNs();
+        if (g_long.soundGaps) s.gaps = g_long.soundGaps();
+    }
     rusage ru{};
     if (getrusage(RUSAGE_THREAD, &ru) == 0) { s.minflt = ru.ru_minflt; s.majflt = ru.ru_majflt; s.nvcsw = ru.ru_nvcsw; s.nivcsw = ru.ru_nivcsw; }
     return s;
@@ -443,11 +462,21 @@ static void logOtherThreads() {
     LOGI("HANG threads: %d others, busy or GPU-waiting: %s", seen, out.empty() ? "none" : out.c_str());
 }
 
+void logLongest() {
+    if (!g_longReady.load(std::memory_order_acquire)) return;
+    const longframe::Times t = g_longOut;
+    g_longReady.store(false, std::memory_order_release);
+    char line[256];
+    longframe::text(t, line, sizeof line);
+    LOGI("%s", line);
+}
+
 void watchdog() {
     pthread_setname_np(pthread_self(), "joey64.hitch");
     uint64_t hangId = ~0ull;
     int64_t hangLogAt = 0;
     for (;;) {
+        logLongest();
         const bool warm = g_winWarm.load(std::memory_order_acquire);
         if (!g_winOpen.load(std::memory_order_acquire) || (g_winSkip.load(std::memory_order_acquire) && !warm)) {
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -545,6 +574,44 @@ static void logJitCode(uint64_t id) {
 #else
     (void)id;
 #endif
+}
+
+// The frame between two readings, if it is the longest so far.
+void noteLongest(const Snap& a, const Snap& b) {
+    const double loop = tMs(b.t - a.t), pace = tMs(b.acc[PACE] - a.acc[PACE]);
+    if (!g_longest.wants(loop - pace)) return;
+    const auto act = [&](int i) { return tMs(b.acc[i] - a.acc[i]); };
+    longframe::Times t;
+    t.loop = loop;
+    t.pace = pace;
+    t.frame = g_longFrameMs;
+    if (g_haveCpuClock) t.cpu = (b.cpuNs - a.cpuNs) / 1e6;
+    t.gpu = act(FENCE) + (b.rdpNs - a.rdpNs) / 1e6;
+    if (g_long.slotWaitNs) t.slots = (b.slotNs - a.slotNs) / 1e6;
+    t.picture = act(ACQUIRE) + act(PRESENT);
+    t.saving = act(SAVE) + act(STATE);
+    t.sound = act(AUDIO);
+    if (g_long.prepareNs) {
+        t.code = (b.prep[0] - a.prep[0]) / 1e6;
+        t.shaders = (b.prep[1] - a.prep[1]) / 1e6;
+        t.otherShaders = (b.prep[2] - a.prep[2]) / 1e6;
+    }
+    t.gaps = b.gaps - a.gaps;
+    t.atS = g_long.seconds ? g_long.seconds() : 0;
+    t.starting = g_longStart;
+    t.after = g_longAfter;
+    g_longest.keep(t);
+}
+
+// The stats window is over: its longest freeze, if there was one, goes to the watchdog.
+void endLongest() {
+    g_longDue = false;
+    if (!g_longest.any) return;
+    if (!g_longReady.load(std::memory_order_acquire)) {
+        g_longOut = g_longest.t;
+        g_longReady.store(true, std::memory_order_release);
+    }
+    g_longest = {};
 }
 
 void closeWindow(uint64_t id, const Snap& a, const Snap& b, const Samples& smp) {
@@ -658,9 +725,30 @@ void rates(double gameFps) {
     if (gameFps > 1) g_frameMs = 1000.0 / gameFps;
 }
 
+void longFrames(const LongFrameSources& from) {
+    const char* off = getenv("N64_LONG_FRAME");
+    g_long = from;
+    g_longOn = !(off && *off == '0');
+    g_longest = {};
+    g_longCounts = g_longStart = g_longAfter = g_longDue = false;
+    g_longFrameMs = 0;
+}
+
+void worked(double ms) { g_longFrameMs = std::max(g_longFrameMs, ms); }
+
+void statsWindowEnd() { g_longDue = g_longOn; }
+
 void frame(bool skip) {
     if (!t_emu || !g_on.load(std::memory_order_relaxed)) return;
     const Snap s = take();
+    if (g_longOn) {
+        if (g_havePrev && g_longCounts) noteLongest(g_prev, s);
+        if (g_longDue) endLongest();
+        g_longAfter = g_havePrev && (!g_longCounts || g_settle > 0);
+        g_longCounts = !skip;
+        g_longStart = g_frames < kWarmFrames;
+        g_longFrameMs = 0;
+    }
     const bool warm = ++g_frames <= kWarmFrames && !skip; // not when the caller skips it (pause, fast-forward...)
     if (warm) skip = true;
     if (g_settle > 0) { --g_settle; skip = true; }
@@ -683,6 +771,8 @@ void unmeasured() {
     // watches warm windows even when skipped, so a pause in the first 180 frames logged "HANG while starting" every 5 s
     // for as long as it lasted (code review 2026-12-05 of f5a6506a).
     if (!t_emu) return;
+    g_longCounts = false;
+    if (g_longDue) endLongest();
     g_winWarm.store(false, std::memory_order_release);
     g_winSkip.store(true, std::memory_order_release);
 }
@@ -694,6 +784,7 @@ void resumed() {
 void threadEnd() {
     if (!t_emu) return;
     g_settle = 0;
+    if (g_longOn) endLongest(); // a freeze just before the game ended
     {
         std::lock_guard<std::mutex> lk(g_pthMu);
         g_on = false;

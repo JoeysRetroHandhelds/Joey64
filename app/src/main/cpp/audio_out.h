@@ -78,10 +78,11 @@ public:
     // A frame has run (each one, at any speed): underruns while nothing is handed over are the game's own silence, or a
     // muted fast-forward (sound_silence.h). So are those before the first sound of the play that can be heard.
     void frameRan() { silent_.store(silence_.frame(), std::memory_order_relaxed); }
-    // How many of the underruns came in such a silence: since the last call, and since the process started. takeStats and
-    // totalUnderruns still have them in theirs (the target's growth and the time stretch go by those).
+    // How many of the underruns came in such a silence since the last call, and how many did not (the ones that can be heard)
+    // since the process started: a count of its own, as a total less the silent ones could be read halfway through an
+    // underrun. takeStats and totalUnderruns have both kinds (the target's growth and the time stretch go by those).
     int takeSilentUnderruns() { return silentUnderruns_.exchange(0); }
-    unsigned totalSilentUnderruns() const { return silentTotal_.load(std::memory_order_relaxed); }
+    unsigned totalHeardUnderruns() const { return heardTotal_.load(std::memory_order_relaxed); }
     // Underruns since the last takeStats (N64_FRAME_TRACE).
     int underrunsNow() const { return underruns_.load(std::memory_order_relaxed); }
     // Audio frames per second since the last call: from the game (write) and taken by the device's callbacks. The
@@ -169,7 +170,7 @@ private:
     SoundSilence silence_;                    // emulation thread
     std::atomic<bool> silent_{false};
     std::atomic<int> silentUnderruns_{0};
-    std::atomic<unsigned> silentTotal_{0};    // never reset, as underrunsTotal_
+    std::atomic<unsigned> heardTotal_{0};     // never reset, as underrunsTotal_
     std::atomic<bool> heard_{false};          // the play has had a sound that can be heard
     void soundWritten(const int16_t* s, size_t frames) {
         silence_.sound(); silent_.store(false, std::memory_order_relaxed);

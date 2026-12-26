@@ -256,6 +256,10 @@ std::string g_diskHash; // a 64DD disk's RetroAchievements hash (NativeBridge.se
 static unsigned (*g_rdpWaits)() = nullptr;
 // Nanoseconds the core has waited for the GPU so far (joey64_rdp_wait_ns; null on an older core), for the stats line.
 static uint64_t (*g_rdpWaitNs)() = nullptr;
+// Nanoseconds the game has waited for code and shaders to be prepared so far (joey64_prepare_ns; null on an older core).
+static void (*g_prepareNs)(uint64_t out[3]) = nullptr;
+// The part of g_rdpWaitNs spent waiting for a free render pass slot (joey64_rdp_slot_wait_ns; null on an older core).
+static uint64_t (*g_slotWaitNs)() = nullptr;
 // The GPU's own time on the RDP's render passes so far (joey64_rdp_gpu_ns, counted while N64_GPU_TIME=1, which the
 // host sets where the driver has hostQueryReset unless the env says otherwise, audit 0.2.13 S4; null on an older core). Low-end work 2026-12-05: the stats line says
 // how long the GPU took to draw a frame, so a player's log tells a GPU-bound device (Mali-G52, Adreno 610: one 24 ms
@@ -797,6 +801,7 @@ std::atomic<uint32_t> g_workFrames{0};
 static double g_lastFrameWorkMs = 0; // the emu thread's last noteFrameTime (DEV N64_PERF_HINT_WALL)
 void noteFrameTime(double ms) {
     g_lastFrameWorkMs = ms;
+    hitch::worked(ms);
     uint32_t n = g_frameRingCount.load(std::memory_order_relaxed);
     if (!g_fastForward.load(std::memory_order_relaxed)) {
         g_workSum.store(g_workSum.load(std::memory_order_relaxed) + ms, std::memory_order_relaxed);
@@ -1558,6 +1563,7 @@ void logStats() {
          gpuClockText().c_str(), Thermal::text().c_str(), audioIn, audioOut);
     if (silent) LOGI("audio: %d of the %d underruns with no sound handed over (the game's own silence, before its first sound, or a speed with its sound off)", silent, underruns);
     hitch::logStatus();
+    hitch::statsWindowEnd();
     if (g_statSlowFrames > 0) {
         std::string list;
         char one[40];
@@ -2492,6 +2498,8 @@ void runLoop() {
     setEmuThreadPriority();
     // Stutter and hang monitor (hitch_monitor.h, hakuX's): on unless N64_HITCH=0.
     hitch::emuThread(g_rdpWaitNs, g_rdpWaits);
+    hitch::longFrames({g_prepareNs, g_slotWaitNs, [] { return g_audio.totalHeardUnderruns(); },
+                       [] { return (unsigned)std::max(0.0, std::chrono::duration<double>(std::chrono::steady_clock::now() - g_loadStart).count()); }});
     // DEV (N64_GPU_TURBO=2): Adreno GPU clock pinned by a KGSL power constraint held by a keep-alive context
     // (DroidDeck's way, gpu_clock_pin.cpp); kept for the Portal slow-mode check (GPU stuck at 220 MHz). Mode 1
     // (adrenotools max clocks) was removed 2026-11-05 : no fps gain on the Odin 3 or Duo, more heat.
@@ -2914,7 +2922,10 @@ void runLoop() {
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         if (wasPaused) speedDrop("a pause");
         if (g_statePending || g_surfaceChanged) { speedDrop("a state or another window size"); missSkip = 3; }
-        if (serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false)) continue;
+        if (serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false)) {
+            hitch::unmeasured(); // a start's unseen run is up to 0.7 s of loading, not the longest freeze
+            continue;
+        }
         // A controller given to a player mid-game. In a netplay room the change is dropped: plugging or unplugging a
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
         // start's ports either way.
@@ -4262,6 +4273,8 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpWaits = reinterpret_cast<unsigned (*)()>(dlsym(core.handle, "joey64_rdp_waits"));
     g_rdpWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_wait_ns"));
     g_rewind.setGpu({reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_rdp_drawing")), g_rdpWaitNs});
+    g_prepareNs = reinterpret_cast<void (*)(uint64_t*)>(dlsym(core.handle, "joey64_prepare_ns"));
+    g_slotWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_slot_wait_ns"));
     rg353pLaunch = reinterpret_cast<void (*)(unsigned)>(dlsym(core.handle, "joey64_rg353p_launch"));
     g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
 #ifdef JOEY64_LS_PILOT
@@ -5332,7 +5345,7 @@ JNIEXPORT jint JNICALL JNI(sessionStats)(JNIEnv* env, jobject, jdoubleArray out)
         (double)g_sessThermalMax.load(), (double)g_sessHeadroomMax.load(), (double)g_sessGovernorDrops.load(),
         g_rdpSync ? 1.0 : 0.0, (double)g_sessInterpreter.load(),
         g_firstFrameMs.load(), (double)total, pct(0.95), pct(0.99), (double)g_sessSlowFrames.load(), g_sessionGpuUs.load() / 1000.0,
-        (double)(g_audio.totalUnderruns() - g_audio.totalSilentUnderruns()), g_intervalHitchUs.exchange(0, std::memory_order_relaxed) / 1000.0,
+        (double)g_audio.totalHeardUnderruns(), g_intervalHitchUs.exchange(0, std::memory_order_relaxed) / 1000.0,
         (double)hangs, hangMaxMs,
         snd.start, snd.high, snd.low, snd.end, (double)snd.raised[0], (double)snd.raised[1], (double)snd.raised[2],
         snd.device(), snd.deviceMax, (double)snd.path.mode, snd.path.burstMs, (double)snd.path.exclusive, (double)snd.path.out,

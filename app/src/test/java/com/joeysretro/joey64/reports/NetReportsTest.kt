@@ -86,6 +86,26 @@ class NetReportsTest {
         assertTrue(x.length <= ReportJson.MAX_RAW_LOG)
     }
 
+    @Test fun excerptKeepsTheLongestFreezeOfEarlierDips() {
+        val freeze = "I joey64host: longest freeze: 350 ms at 123 s, graphics chip: processor 28, graphics chip 298, slots 12, code 0, shaders 0, " +
+            "picture 4, saving 0, sound 0, other 8 ms; loop 360, frame 349, 3 sound gaps; starting"
+        val lines = (1..600).map { i ->
+            when (i) {
+                40 -> "I joey64host: stats: 59.0 emu fps, run 30.1 ms"
+                41 -> "I joey64host: slow frames: 12.0 s 45.0 ms"
+                42 -> "I joey64host: clocks: cpu 1843/3187, gpu 401/680"
+                44 -> freeze
+                // One without a slow frames line before it.
+                90 -> freeze.replace("350 ms at 123 s", "41 ms at 128 s")
+                else -> "line $i"
+            }
+        }
+        val x = ReportSender.excerpt(lines, listOf("Player One"))
+        assertTrue(x.startsWith("I joey64host: stats: 59.0 emu fps, run 30.1 ms\nI joey64host: slow frames: 12.0 s 45.0 ms\n" +
+            "I joey64host: clocks: cpu 1843/3187, gpu 401/680\n$freeze\n" + freeze.replace("350 ms at 123 s", "41 ms at 128 s") + "\n...\nline 201"))
+        assertTrue(x.length <= ReportJson.MAX_RAW_LOG)
+    }
+
     @Test fun excerptKeepsEarlierDipsAndFitsWithThemFirst() {
         // 600 long lines: the tail alone is far over 16,000 characters, so the head must survive the cut.
         val pad = "x".repeat(120)

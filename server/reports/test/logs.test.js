@@ -141,3 +141,19 @@ test("the storage cap and the day's cap read the kept counts", async () => {
   e.DB.raw.prepare("UPDATE days SET logs = ?").run(DAY_LOGS - 1);
   assert.equal((await worker.fetch(post(ID), e)).status, 204);
 });
+
+test("a report with a longest freeze line and one without both arrive, their logs unchanged", async () => {
+  const old = "I joey64host: stats: 59.0 emu fps, run 30.1 ms\nI joey64host: slow frames: 12.0 s 45.0 ms\nI joey64host: clocks: cpu 1843/3187, gpu 401/680\n...\nline 201";
+  const line = "I joey64host: longest freeze: 350 ms at 123 s, graphics chip: processor 28, graphics chip 310, code ?, shaders ?, picture 4, " +
+    "saving 0, sound 0, other 8 ms; loop 360, frame 349, 3 sound gaps; starting; just resumed";
+  const db = d1();
+  for (const [ip, log] of [["203.0.113.7", old], ["203.0.114.8", old.replace("\n...", `\n${line}\n...`)]]) {
+    const session = { ...good().events[0], log };
+    const r = await worker.fetch(new Request("https://x/v1/report", {
+      method: "POST", body: JSON.stringify(good([session])), headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+    }), { DB: db, LOGS: fakeR2() });
+    assert.equal(r.status, 204);
+  }
+  const logs = db.raw.prepare("SELECT log FROM sessions ORDER BY report").all().map((x) => x.log);
+  assert.deepEqual(logs, [old, old.replace("\n...", `\n${line}\n...`)]);
+});

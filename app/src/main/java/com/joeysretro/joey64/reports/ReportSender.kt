@@ -392,7 +392,7 @@ object ReportSender {
     private const val LOG_TAIL = 400
     private const val LOG_NET = 150
     /** Earlier dip lines kept (slow frames, with their stats and clocks lines: 20 dips' worth). */
-    private const val LOG_DIPS = 60
+    private const val LOG_DIPS = 80
     /** The most the earlier lines take of the excerpt's [ReportJson.MAX_RAW_LOG] characters; the tail gets the rest. */
     private const val HEAD_MAX = 12_000
 
@@ -438,7 +438,8 @@ object ReportSender {
         val tailFrom = maxOf(0, lines.size - LOG_TAIL)
         val early = lines.subList(0, tailFrom)
         // Before the tail: the room's lines, and each earlier dip (its "slow frames:" line with the stats line before it
-        // and the clocks line after it: where the time went, and the clocks then).
+        // and the clocks line after it: where the time went, and the clocks then), with its "longest freeze:" line, which
+        // comes a few lines later.
         val keep = sortedSetOf<Int>()
         early.indices.filter { early[it].contains("netplay", true) || early[it].contains("playtogether", true) }.takeLast(LOG_NET).forEach { keep += it }
         val dips = sortedSetOf<Int>()
@@ -446,7 +447,7 @@ object ReportSender {
             dips += i
             ((i - 1) downTo maxOf(0, i - 4)).firstOrNull { early[it].contains("stats:") }?.let { dips += it }
             if (i + 1 < early.size && early[i + 1].contains("clocks:")) dips += i + 1
-        }
+        } else if (early[i].contains("longest freeze:")) dips += i
         dips.toList().takeLast(LOG_DIPS).forEach { keep += it }
         val head = clean(keep.map { early[it] }.joinToString("\n"), names).let { h ->
             if (h.length <= HEAD_MAX) h else h.substring(h.indexOf('\n', h.length - HEAD_MAX).let { if (it < 0) h.length - HEAD_MAX else it + 1 })

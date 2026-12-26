@@ -993,7 +993,8 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
                 self->underrunsTotal_.fetch_add(1, std::memory_order_relaxed);
                 if (self->silent_.load(std::memory_order_relaxed) || !self->heard_.load(std::memory_order_relaxed)) {
                     self->silentUnderruns_.fetch_add(1, std::memory_order_relaxed);
-                    self->silentTotal_.fetch_add(1, std::memory_order_relaxed);
+                } else {
+                    self->heardTotal_.fetch_add(1, std::memory_order_relaxed);
                 }
             }
             if (self->fed_.load(std::memory_order_relaxed))

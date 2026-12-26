@@ -86,6 +86,19 @@ struct Span {
 
 // The emulation thread, at its start. The core's GPU-wait counters (null on a core without them).
 void emuThread(uint64_t (*rdpWaitNs)(), unsigned (*rdpWaits)());
+// The longest freeze of each stats window (long_frame.h), logged as "longest freeze:"; N64_LONG_FRAME=0 turns it off.
+// What it reads besides the monitor's own numbers, each null when there is none. Before the first frame().
+struct LongFrameSources {
+    void (*prepareNs)(uint64_t out[3]) = nullptr; // the core's joey64_prepare_ns
+    uint64_t (*slotWaitNs)() = nullptr;           // the core's joey64_rdp_slot_wait_ns, part of its joey64_rdp_wait_ns
+    unsigned (*soundGaps)() = nullptr;            // callbacks without sound so far, a game's own silence left out
+    unsigned (*seconds)() = nullptr;              // since the game started loading, asked only for a long frame
+};
+void longFrames(const LongFrameSources& from);
+// The frame's work as the stats line counts it.
+void worked(double ms);
+// The stats line was written: the window's longest freeze follows once this frame is over.
+void statsWindowEnd();
 // The game's frame rate (retro_get_system_av_info), for the thresholds.
 void rates(double gameFps);
 // The open window isn't measured after all (the swapchain was rebuilt in it, the game is paused, or the loop waits
