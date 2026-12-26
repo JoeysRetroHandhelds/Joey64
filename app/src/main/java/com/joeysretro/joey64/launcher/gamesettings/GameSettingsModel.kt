@@ -142,6 +142,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
                 EmuKey.Overclock -> R.string.emulation_row_overclock; EmuKey.CpuCore -> R.string.emulation_row_cpu_core
                 EmuKey.ExpansionPak -> R.string.emulation_row_expansion_pak; EmuKey.Thermal -> R.string.emulation_row_thermal
                 EmuKey.RunAhead -> R.string.emulation_row_run_ahead; EmuKey.FrameSkip -> R.string.emulation_row_frame_skip
+                EmuKey.RunAheadMethod -> R.string.emulation_row_run_ahead_method
                 EmuKey.ViRefresh -> R.string.emulation_row_vi_refresh
                 EmuKey.SaveType -> R.string.emulation_row_save_type
             }), EmuChoices.label(words, k, own.getValue(k)), EmuChoices.label(words, k, all[k]), k.name)
