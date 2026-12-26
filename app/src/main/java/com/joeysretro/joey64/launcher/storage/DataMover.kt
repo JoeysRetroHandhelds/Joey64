@@ -232,8 +232,11 @@ object DataMover {
                 if (mergedList != null && !listMatches()) conflicts += PackMetadata.path.joinToString("/")
                 else retire(PackMetadata.path, metadata)
             }
-            // One beside files that stay keeps them out of the gallery.
-            for (path in markers) runCatching { if (from.list(path.dropLast(1)).all { it.name == DataKind.NO_MEDIA }) from.delete(path) }
+            // In a picked folder they stay: a provider deletes by document id, and another app may have renamed that document
+            // to a save's name meanwhile. By path only a file still named so and empty goes; one beside files that stay
+            // keeps them out of the gallery.
+            if (from is DirSpace) for (path in markers)
+                if (from.entry(path)?.size == 0L && from.list(path.dropLast(1)).all { it.name == DataKind.NO_MEDIA }) from.delete(path)
             directories.forEach { from.pruneEmpty(it) }
             MoveResult(moved, already, conflicts, failed)
         }

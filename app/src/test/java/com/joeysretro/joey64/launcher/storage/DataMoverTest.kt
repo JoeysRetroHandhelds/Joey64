@@ -86,9 +86,33 @@ class DataMoverTest {
             val r = DataMover.move(sizeless, b)
             assertEquals(listOf(1, 0), listOf(r.moved, r.alreadyThere))
             assertEquals(listOf("boxart/two.jpg"), r.conflicts); assertTrue(r.failed.isEmpty())
-            for (d in listOf("boxart", "textures/pack")) assertEquals(new ?: "", b.read("$d/.nomedia"))
-            // The cover that stays is still hidden; the marker alone in its folder goes.
-            assertEquals(old, a.read("boxart/.nomedia")); assertEquals(null, a.read("textures/pack/.nomedia"))
+            // A picked folder keeps its markers.
+            for (d in listOf("boxart", "textures/pack")) { assertEquals(new ?: "", b.read("$d/.nomedia")); assertEquals(old, a.read("$d/.nomedia")) }
+            // In plain storage the cover that stays is still hidden, and an empty marker alone in its folder goes.
+            val own = DataMover.move(a, b)
+            assertEquals(0, own.moved); assertTrue(own.failed.isEmpty())
+            assertEquals(old, a.read("boxart/.nomedia")); assertEquals(old.ifEmpty { null }, a.read("textures/pack/.nomedia"))
+        }
+    }
+
+    @Test fun aMarkerRenamedToASaveDuringTheMoveIsNotDeleted() {
+        val a = space("from"); val b = space("to")
+        a.put("backups/.nomedia", ""); a.put("saves/a.srm", "aaaa")
+        val marker = File(a.root, "backups/.nomedia"); val save = File(a.root, "backups/Game 2026-12-26 0100.srm")
+        // As a picked folder: a path listed once stays the same document, whatever its name is by now.
+        val listed = mutableMapOf<List<String>, List<SpaceEntry>>()
+        val picked = object : FileSpace by a {
+            override fun list(path: List<String>) = listed.getOrPut(path) { a.list(path) }
+            override fun entry(path: List<String>) = list(path.dropLast(1)).find { it.name == path.last() }
+            override fun delete(path: List<String>) = if (path.last() == ".nomedia" && save.exists()) save.delete() else a.delete(path)
+        }
+        for (from in listOf(picked, a)) {
+            if (save.exists()) save.renameTo(marker); marker.writeText("")
+            val finish = DataMover.prepare(from, b, DataKind.entries)
+            assertTrue(marker.renameTo(save)); save.writeText("progress")
+            val r = finish()
+            assertEquals("progress", save.readText())
+            assertTrue(r.complete)
         }
     }
 
