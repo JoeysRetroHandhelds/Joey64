@@ -214,6 +214,15 @@ object GpuRules {
     }
 
     /**
+     * The name the trial and the speed check keep [gpuName]'s levels under at [upscale]. A level is a place in the chain, so
+     * a resolution whose chain starts with another driver than 1x's keeps its own.
+     */
+    fun trialKey(gpuName: String, f: Family, upscale: Int): String {
+        val first = autoDriver(f, upscale).value
+        return if (first == autoDriver(f).value) gpuName else "$gpuName@${first.id}"
+    }
+
+    /**
      * The chain's driver for a start whose renderer the user picked with Driver on Auto: [trialLevel], the one the trial
      * settled on. Past the chain's end (no driver drew, Auto runs GLideN64) the first one, as Auto has none to give.
      */
@@ -244,12 +253,17 @@ object GpuRules {
         // +15% uncapped; compat duo-armsx2 and o2p-armsx2 82/82; Mario Party 2's text boxes drawn as faux123 draws them),
         // malisx2 on the Mali-G615 (0.6.1 since 2026-11-30, : 1.07x the stock driver over 14 games
         // uncapped, where the 0.5.0 bundled before had fallen to 0.81x, mxg615a-477m; 0.5.0 measured 113% when picked). On the Mali-G52 malisx2 was ~14% slower.
+        // 0.8.1 from source since 2026-12-26, with subgroup arithmetic not offered: level with 0.6.1 at 1x over 4 games, +1 to
+        // +4% at 2x, same pictures; as released it was 11 to 30% slower above 1x, where the core then picked its subgroup shaders.
         // 4x on the Adreno 722 too since Turnip 010 (2026-12-24): +12.4% over 22 games uncapped against Qualcomm's driver,
         // which was the faster there against 009 (2026-12-09).
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.JOEY64, "Adreno 722: Joey64 Turnip (fastest measured)")
         f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.JOEY64, "Adreno 740: Joey64 Turnip (fastest measured)")
         // The 710 since Turnip 010 (2026-12-24): +9.9% over 7 games at 2x uncapped against Turnip Gen8 V38, same pictures.
         f.vendor == Vendor.ADRENO && f.model == 710 -> Pick(Driver.JOEY64, "Adreno 710: Joey64 Turnip (fastest measured)")
+        // Above 1x the phone's own driver (RG477M, 2026-12-25, uncapped against malisx2 0.6.1, same pictures): 2x +2 to +14% over 4 games,
+        // 3x +27 to +35%, 4x +27 to +43%. 1x stays with malisx2, 4 to 75% faster there.
+        f.vendor == Vendor.MALI && f.model == 615 && upscale > 1 -> Pick(Driver.SYSTEM, "Mali-G615 above 1x: system driver (fastest measured)")
         f.vendor == Vendor.MALI && f.model == 615 -> Pick(Driver.MALISX2, "Mali-G615: malisx2 (fastest measured)")
         // The stock Adreno 740 driver (676.53) fails to compile a parallel-RDP shader; Turnip runs it. Turnip Gen8's
         // device table knows every Adreno 6xx-8xx part (README item 38, offline coverage).
@@ -679,6 +693,10 @@ object GpuRules {
         val turnip = f.name.contains("Turnip")
         if (adreno && ((turnip && (f.model in NO8_TURNIP || (upscale > 1 && f.model in NO8_TURNIP_UP))) || (!turnip && (f.model in NO8_SYSTEM || f.name in NO8_SYSTEM_NAMES))))
             add(Setting("PARALLEL_RDP_NO_STORAGE_8BIT", "1", false, if (turnip) "Adreno ${f.model} on Turnip: 32-bit storage path" else "Adreno ${f.model}: 32-bit storage path"))
+        // Subgroup shaders off above 1x on the Mali-G57 and G52 (uncapped, same pictures, 2026-12-22 to 12-26): RG 476H 2x +1.4 to
+        // +7.5% over 8 games, 4x +4.7 and +6.8% (2 games); Flip 2x +1.4 to +2.9% (3 games). 1x is level on both, so it keeps them,
+        // and so does the G615 on its own driver (2x +2.1%, 4x -1.7%).
+        if (mali && f.model in setOf(52, 57) && upscale > 1) add(Setting("PARALLEL_RDP_SUBGROUP", "0", false, "Mali-G${f.model} above 1x: no subgroup shaders"))
         // Tiles hidden behind a nearer triangle of the same pass are not shaded (core N64_RDP_TILE_HIDE=1, 2026-12-22), on every
         // GPU at every Resolution: GoldenEye +10 to +29% on nearly every device, Perfect Dark and Ocarina of Time next, the
         // rest level. A game that gains nothing rests from it. Measured on the Adreno 6xx to 830 and the G52, G57 and G615.

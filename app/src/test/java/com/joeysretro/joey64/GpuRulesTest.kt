@@ -328,6 +328,28 @@ class GpuRulesTest {
         assertEquals(615, f.model)
         assertEquals(GpuRules.Driver.MALISX2, GpuRules.autoDriver(f).value)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(GpuRules.family(arm, "Mali-G52 MC2", null)).value)
+        // above 1x the phone's own driver, with malisx2 next
+        for (x in 2..8) {
+            assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f, x).value)
+            assertEquals(listOf(GpuRules.Driver.SYSTEM, GpuRules.Driver.MALISX2), GpuRules.chain(f, 34, x).value.take(2))
+        }
+    }
+
+    /** A level is a place in the chain: a resolution with another first driver keeps its levels apart. */
+    @Test fun trialKeyByChain() {
+        val g615 = GpuRules.family(arm, "Mali-G615 MC2", null)
+        assertEquals("Mali-G615 MC2", GpuRules.trialKey("Mali-G615 MC2", g615, 1))
+        assertEquals("Mali-G615 MC2@system", GpuRules.trialKey("Mali-G615 MC2", g615, 2))
+        assertEquals("Mali-G615 MC2@system", GpuRules.trialKey("Mali-G615 MC2", g615, 4))
+        for (x in 1..8) assertEquals("Mali-G57", GpuRules.trialKey("Mali-G57", GpuRules.family(arm, "Mali-G57", null), x))
+    }
+
+    @Test fun subgroupsOffAbove1x() {
+        val k = "PARALLEL_RDP_SUBGROUP"
+        fun v(n: String, x: Int) = GpuRules.settings(GpuRules.family(arm, n, null), upscale = x).firstOrNull { it.key == k }?.value
+        for (n in listOf("Mali-G57", "Mali-G57 MC2", "Mali-G52", "Mali-G52 MC2")) { assertEquals(null, v(n, 1)); for (x in 2..4) assertEquals("0", v(n, x)) }
+        for (n in listOf("Mali-G615 MC6", "Mali-G76", "Mali-G68")) for (x in 1..4) assertEquals(null, v(n, x))
+        assertEquals(null, GpuRules.settings(GpuRules.family(adreno, "Adreno (TM) 650", null), upscale = 2).firstOrNull { it.key == k })
     }
 
     @Test fun speedSkipsMalisx2OnWeakMali() {
