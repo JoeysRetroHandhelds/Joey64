@@ -63,6 +63,7 @@
 #include "upnp.h"
 #include <sys/system_properties.h>
 #include "hitch_monitor.h"
+#include "speed_hold.h"
 #include "tap_hold.h"
 #include "wide_words.h"
 
@@ -2406,8 +2407,8 @@ void runLoop() {
     };
     // The clock goes up inside the frame that needs it, half a second at a time (gpu_clock_boost.h), in place of the rules
     // above, whose tests let it go for a second or two in games that need it; fast-forward and benchmarks keep those rules.
-    // N64_PIN_BOOST=1 (GpuRules: the Adreno 710): all of that. Unset: only GpuSpeedRule's half seconds after a slow
-    // second, beside the rules above and only while they neither hold the clock nor test without it. 0: the rules above alone.
+    // N64_PIN_BOOST=1 (GpuRules: the Adreno 710): all of that. Unset: only the speed hold (below), beside the rules above. 0: the
+    // rules above alone.
     GpuClockBoost clockBoost;
     double betweenMs = 0; // what runs between two frames (a rewind moment, the state ring), smoothed over the frames
     uint64_t boostWaitSeen = 0, boostGpuSeen = 0;
@@ -2416,7 +2417,7 @@ void runLoop() {
     const bool boostFrames = boostEnv && *boostEnv == '1';
     if (boostOn) {
         boostOn = clockBoost.start(pthread_self(), hitch::readyLate, boostFrames);
-        LOGI("GPU clock boost %s", !boostOn ? "failed: the pin's rules stay" : boostFrames ? "on" : "on, after slow seconds only");
+        LOGI("GPU clock boost %s", !boostOn ? "failed: the pin's rules stay" : boostFrames ? "on" : "on, for the speed hold only");
     }
     int64_t boostLogAt = 0;
     // No frames run (a pause, no window, the GPU lost, the core shut down): no clock is held through it. Both threads would go
@@ -2459,6 +2460,29 @@ void runLoop() {
     int64_t spinHoldUntil = 0;
     if (spinShortUs) LOGI("GPU wait spin %u us while short of time %s (N64_SPIN_SHORT)", spinShortUs, g_rdpSetSpin ? "ready" : "not in this core");
     else if (fixedSpin && spinShortEnv > 0) LOGI("GPU wait spin: N64_RDP_WAIT_SPIN_US=%s set, so N64_SPIN_SHORT is off", eFixedSpin);
+    // The speed hold (speed_hold.h): the game runs under 97% of its speed while the core waits on the GPU, whatever makes its
+    // frames long. The rules above only see a long retro_run, and a rewind moment and a picture's shader are outside it: Super
+    // Mario 64 with both ran at 49 fps for 45 s with the big cores at 890 of 2400 MHz, pin and spin off (Adreno 642L). It keeps
+    // the GPU's clock up through clockBoost and turns the wait spin on, which keeps the CPU's up, except where the GPU's own
+    // drawing fills the frames. While it holds or tests, the pin's rule rests; it doesn't start while the pin holds, nor on a
+    // hot device. N64_SPEED_HOLD=0: off.
+    const char* eSpeedHold = getenv("N64_SPEED_HOLD");
+    const bool speedHoldOn = boostOn && !(eSpeedHold && *eSpeedHold == '0');
+    speedhold::Rule speedHold;
+    speedhold::Window speedWindow;
+    bool spinBase = false; // what the spin's own rule says
+    auto speedApply = [&] {
+        clockBoost.speedHold(speedHold.on());
+        if (!spinShortUs || !g_rdpSetSpin) return;
+        const bool want = spinBase || (speedHold.on() && !spinGpuBound);
+        if (want != spinOn) { g_rdpSetSpin(want ? spinShortUs : 0); spinOn = want; ++spinChanges; }
+    };
+    auto speedDrop = [&](const char* why) {
+        speedWindow.stop();
+        if (!speedHold.stop()) return;
+        speedApply();
+        LOGI("speed hold off: %s", why);
+    };
     // DEV (N64_GPU_COUNTERS=1): Adreno GPU clock and busy % every 5 s, read through a KGSL context of our own
     GpuCounters gpuCounters;
     // Dev (item 31 heat runs): N64_FF_START=1 starts in fast-forward, as if R3 had been pressed
@@ -2744,7 +2768,8 @@ void runLoop() {
         }
         if (!g_running) break;
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
-        if (boostOn && (g_statePending || g_surfaceChanged)) clockBoost.stopSpeed();
+        if (wasPaused) speedDrop("a pause");
+        if (g_statePending || g_surfaceChanged) speedDrop("a state or another window size");
         serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
         // A controller given to a player mid-game. In a netplay room the change is dropped: plugging or unplugging a
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
@@ -2762,7 +2787,7 @@ void runLoop() {
             laterChanges = c; laterBuilds = b; laterSwitches = w;
         }
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
-        if (!hasWindow) { laterStop("no window"); restClocks(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!hasWindow) { speedDrop("no window"); laterStop("no window"); restClocks(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
         if (!g_paused) wakeClocks();
         if (g_bench && !benchApplied) {
             benchApplied = true;
@@ -2774,7 +2799,7 @@ void runLoop() {
         // one moment every [every] frames, each shown by running one frame from it, the picture held between.
         if (g_rewindCfgChanged.exchange(false)) g_rewind.configure(g_rewindOnCfg, g_rewindEveryCfg, g_rewindMaxCfg);
         const bool rewinding = g_rewindHeld && g_rewind.on() && !g_paused && !g_bench && !Cheevos::hardcore();
-        if (rewinding && boostOn) clockBoost.stopSpeed(); // may continue without running a frame
+        if (rewinding) speedDrop("going back"); // may continue without running a frame
         if (rewinding) laterStop("not normal play");
         if (rewinding != g_rewindActive) {
             g_rewindActive = rewinding;
@@ -2824,9 +2849,9 @@ void runLoop() {
         // Count real play only. A rewind snapshot between frames is normal
         // work, but actually moving backwards isn't.
         // Not in a netplay room: a frame that waits for the others, or that a rollback holds, takes its time whatever the clock.
-        const bool speedSample = boostOn && !pinOn && !pinTesting && !fgClock.held && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
+        const bool speedSample = speedHoldOn && !pinOn && !pinTesting && !fgClock.held && Thermal::status() < 2 && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
                                  !rewinding && !stepped && !catchUp && stateWait <= 0 && !g_paused && !g_netplay;
-        if (boostOn && !speedSample) clockBoost.stopSpeed();
+        if (!speedSample) speedDrop("fast-forward, another speed, a room, heat, or the clock is held for something else");
         const bool laterPlay = laterMode == 2 && !laterNever && !g_netplay && !ff && !g_bench && !slow && !devSlow && !rewinding && !stepped &&
                                !catchUp && stateWait <= 0 && !Display::opts().bfi;
         if (!laterPlay) laterStop("not normal play");
@@ -3176,12 +3201,13 @@ void runLoop() {
                         // a window much over a second had a pause or a load in it: its rate says nothing
                         const bool behind = windowMs <= 1500 && spinFrames < 0.97 * g_av.timing.fps * windowMs / 1000.0;
                         if (spinLong >= 3 && !spinGpuBound && (behind || !spinBehindRule)) spinHoldUntil = nowMs + (spinBehindRule ? 10000 : 0);
-                        const bool want = g_bench || ff || (spinBehindRule ? nowMs < spinHoldUntil : spinLong >= 3 && !spinGpuBound);
+                        spinBase = g_bench || ff || (spinBehindRule ? nowMs < spinHoldUntil : spinLong >= 3 && !spinGpuBound);
+                        const bool want = spinBase || (speedHold.on() && !spinGpuBound);
                         if (want != spinOn || spinChanges == 0) {
                             g_rdpSetSpin(want ? spinShortUs : 0);
                             if (++spinChanges <= 20 || spinChanges % 100 == 0)
                                 LOGI("GPU wait spin %s: %d long frames, %d run in the last second%s%s (%d changes)", want ? "on" : "off", spinLong,
-                                     spinFrames, g_bench ? ", uncapped" : ff ? ", fast-forward" : "",
+                                     spinFrames, g_bench ? ", uncapped" : ff ? ", fast-forward" : speedHold.on() ? ", below full speed" : "",
                                      spinLong >= 3 && spinGpuBound ? ", the GPU's drawing fills them" : "", spinChanges);
                             spinOn = want;
                         }
@@ -3209,7 +3235,9 @@ void runLoop() {
                         const unsigned w = g_rdpWaits(), d = w - pinWaitsBefore;
                         pinWaitsBefore = w;
                         const int longFrames = pinLong; pinLong = 0;
-                        if (pinTesting == 2) {
+                        if (speedHold.busy()) {
+                            // the speed hold has the clock, or tests without it: a pin now would spoil both
+                        } else if (pinTesting == 2) {
                             pinTesting = 1; // the clock is still coming down: this second doesn't count
                         } else if (pinTesting == 1) {
                             pinTesting = 0;
@@ -3654,9 +3682,20 @@ void runLoop() {
         // speed, so the pause neither counts nor breaks the freeze check: a FROZEN play stays frozen through the menu and
         // Recents. A frame advance step does break it.
         if (speedSample) {
-            if (!g_vk.hasWindow()) clockBoost.enable(false);
-            else if (g_paused || g_statePending || g_surfaceChanged || pinOn || pinTesting || fgClock.held) clockBoost.stopSpeed(); // the pin may have started in this frame
-            else clockBoost.speedFrame(g_av.timing.fps, g_rdpWaits());
+            if (!g_vk.hasWindow()) { speedDrop("no window"); clockBoost.enable(false); }
+            else if (g_paused || g_statePending || g_surfaceChanged || pinOn || pinTesting || fgClock.held) speedDrop("a pause, a state, or the clock is held for something else"); // the pin may have started in this frame
+            else if (const int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                     speedWindow.frame(ns, g_av.timing.fps, g_rdpWaits()) && (speedHold.busy() ? speedWindow.whole() : speedWindow.still())) {
+                using E = speedhold::Event;
+                const double fps = speedWindow.speed() * g_av.timing.fps;
+                const E e = speedHold.second(ns / 1000000, speedWindow.speed(), speedWindow.waits());
+                if (e != E::None) { speedWindow.fresh(); speedApply(); }
+                if (e == E::On || e == E::BackOn) LOGI("speed hold %s: %.1f of %.1f fps with %u GPU waits (for %d s)", e == E::On ? "on" : "back on", fps, g_av.timing.fps, speedWindow.waits(), speedHold.holdS());
+                else if (e == E::LetGo) LOGI("speed hold let go for a test: %.0f%% speed with it", speedHold.with() * 100);
+                else if (e == E::StaysOff) LOGI("speed hold stays off: %.1f of %.1f fps without it", fps, g_av.timing.fps);
+                else if (e == E::NoHelp) LOGI("speed hold stays off: %.0f%% speed with it, %.0f%% without (next try in %d s)", speedHold.with() * 100, speedHold.without() * 100, speedHold.awayS());
+                else if (e == E::Ended) LOGI("speed hold off: no GPU waits for 5 s");
+            }
         }
         if (laterMode == 2) {
             const uint64_t held = g_vk.presentNs(), work = g_vk.laterWorkNs();
@@ -4049,6 +4088,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     core.load_game_special = reinterpret_cast<decltype(core.load_game_special)>(dlsym(core.handle, "retro_load_game_special"));
     g_rdpWaits = reinterpret_cast<unsigned (*)()>(dlsym(core.handle, "joey64_rdp_waits"));
     g_rdpWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_wait_ns"));
+    g_rewind.setGpu({reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_rdp_drawing")), g_rdpWaitNs});
     rg353pLaunch = reinterpret_cast<void (*)(unsigned)>(dlsym(core.handle, "joey64_rg353p_launch"));
     g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
 #ifdef JOEY64_LS_PILOT

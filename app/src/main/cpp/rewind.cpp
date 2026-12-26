@@ -20,7 +20,11 @@ void encode(const uint8_t* a, const uint8_t* b, size_t n, std::vector<uint8_t>& 
     while (i < nw) {
         size_t z = i;
         uint64_t x, y;
-        while (z < nw) { memcpy(&x, a + z * 8, 8); memcpy(&y, b + z * 8, 8); if (x != y) break; ++z; }
+        while (z < nw) {
+            if (z % 512 == 0 && z + 512 <= nw && !memcmp(a + z * 8, b + z * 8, 4096)) { z += 512; continue; } // most pages
+            memcpy(&x, a + z * 8, 8); memcpy(&y, b + z * 8, 8); if (x != y) break;
+            ++z;
+        }
         size_t l = z;
         while (l < nw) { memcpy(&x, a + l * 8, 8); memcpy(&y, b + l * 8, 8); if (x == y) break; ++l; }
         putU32(rle, (uint32_t)(z - i));
@@ -174,9 +178,10 @@ void Rewind::logStats() {
     if (now - statAt_ < std::chrono::seconds(10)) return;
     std::lock_guard<std::mutex> lk(m_);
     joeyLog(ANDROID_LOG_INFO, "joey64host",
-            "rewind: %d moments kept (%.1f MB), last 10 s: %d taken (%.2f ms each), %d skipped (worker busy), packed %d (%.1f ms, %.0f KB each)",
-            (int)moments_.size(), heldBytes_ / 1048576.0, statSnaps_, statSnaps_ ? statSnapMs_ / statSnaps_ : 0.0, statSkipped_,
+            "rewind: %d moments kept (%.1f MB), last 10 s: %d taken (%.2f ms each, %.2f of it waiting for the GPU), %d a frame later (it was drawing), %d skipped (worker busy), packed %d (%.1f ms, %.0f KB each)",
+            (int)moments_.size(), heldBytes_ / 1048576.0, statSnaps_, statSnaps_ ? statSnapMs_ / statSnaps_ : 0.0,
+            statSnaps_ ? statWaitMs_ / statSnaps_ : 0.0, statLater_, statSkipped_,
             statPacked_, statPacked_ ? statPackMs_ / statPacked_ : 0.0, statPacked_ ? statBytes_ / 1024.0 / statPacked_ : 0.0);
-    statSnaps_ = statSkipped_ = statPacked_ = 0; statSnapMs_ = statPackMs_ = 0; statBytes_ = 0;
+    statSnaps_ = statSkipped_ = statPacked_ = statLater_ = 0; statSnapMs_ = statPackMs_ = statWaitMs_ = 0; statBytes_ = 0;
     statAt_ = now;
 }

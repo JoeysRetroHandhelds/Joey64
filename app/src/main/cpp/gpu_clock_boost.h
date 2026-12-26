@@ -30,11 +30,11 @@
 // gets only the waits inside the frame and those three (gpu_boost_rule.h).
 //
 // Other Adrenos keep the pin's rules: on the 830 at 4x the starts above still took the clock up (Tony Hawk 2: 692 to 732 MHz)
-// and saved nothing. They get only GpuSpeedRule's half second after a slow second with many GPU waits.
+// and saved nothing. They get only speedHold: the clock up while a game below full speed waits on the GPU (speed_hold.h).
 class GpuClockBoost : GpuClockPin {
 public:
     ~GpuClockBoost() { stop(); }
-    // [lateCount]: pictures shown late so far. [frames]: starts inside the frame too, not only speedFrame's.
+    // [lateCount]: pictures shown late so far. [frames]: starts inside the frame too, not only speedHold's.
     bool start(pthread_t emu, std::function<unsigned()> lateCount, bool frames);
     void stop();
     // The emulation thread: a frame starts (after its pacing) / is over: its time without the present and with what runs
@@ -43,13 +43,11 @@ public:
     void frameEnd(double runMs, double waitMs, double frameMs, double gpuMs);
     // Fast-forward, benchmarks, a pause: nothing is raised.
     void enable(bool on) {
-        if (!on) stopSpeed();
+        if (!on) speedHold(false);
         on_.store(on, std::memory_order_relaxed);
     }
-    // One real VI, once all its state work is done. A qualifying second
-    // requests 500 ms independently of the frame holds above.
-    void speedFrame(double fps, unsigned waits);
-    void stopSpeed() { speed_.stop(); }
+    // The clock up until it is let go again, beside the holds above, by the same thread.
+    void speedHold(bool on);
     // For the stats: "" when nothing was raised since the last call.
     std::string take();
 
@@ -84,8 +82,7 @@ private:
     std::atomic<unsigned> nPresent_{0}, nFrame_{0}, nBehind_{0};
     std::atomic<int64_t> heldNs_{0};
     GpuBoostRule rule_; // the boost thread
-    GpuSpeedRule speed_;
-    std::atomic<unsigned> nSpeed_{0};
+    std::atomic<bool> speedHeld_{false};
     int64_t look_ = 9000000; // nothing is raised this early in a frame, but for a late picture (N64_PIN_BOOST_LOOK_MS)
     double scale_ = 2.0; // how much longer the same wait takes at the clock it falls to (N64_PIN_BOOST_SCALE)
 };

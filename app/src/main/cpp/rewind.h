@@ -20,6 +20,14 @@
 
 class Rewind {
 public:
+    /**
+     * The core's GPU, for when a moment is taken: a state waits until the game's last drawing is in RDRAM, and that is queued
+     * behind the last picture's shader. A moment due while the GPU still draws is taken one frame later, when it is mostly done,
+     * and the next one is due when it was before, so they stay [every] frames apart on average (not with a moment every
+     * frame). Either may be null.
+     */
+    struct Gpu { int (*drawing)() = nullptr; uint64_t (*waitedNs)() = nullptr; };
+    void setGpu(Gpu gpu) { gpu_ = gpu; }
     ~Rewind();
     /** Recording on or off, a moment every [every] frames, at most [maxMoments] kept. Starts over. */
     void configure(bool on, int every, int maxMoments);
@@ -49,6 +57,7 @@ private:
     bool pack(const uint8_t* older, const uint8_t* newer, size_t n, std::vector<uint8_t>& dst);
     /** XORs a [pack]ed difference into [dst]. */
     bool unpack(const std::vector<uint8_t>& packed, uint8_t* dst, size_t n);
+    Gpu gpu_;
     bool on_ = false;
     int every_ = 2, max_ = 1800, tick_ = 0;
     // The packed moments' memory, at most an eighth of the device's memory and 1 GB (code audit 3, M15: 5 minutes at
@@ -70,8 +79,8 @@ private:
     std::mutex m_;
     std::condition_variable cv_, idle_;
     // Stats, logged every 10 s while recording.
-    int statSnaps_ = 0, statSkipped_ = 0, statPacked_ = 0;
-    double statSnapMs_ = 0, statPackMs_ = 0;
+    int statSnaps_ = 0, statSkipped_ = 0, statPacked_ = 0, statLater_ = 0;
+    double statSnapMs_ = 0, statPackMs_ = 0, statWaitMs_ = 0;
     uint64_t statBytes_ = 0, heldBytes_ = 0;
     std::chrono::steady_clock::time_point statAt_ = std::chrono::steady_clock::now();
     void logStats();
@@ -81,12 +90,14 @@ template <class Size, class Ser, class Progress>
 void Rewind::record(Size sizeFn, Ser serFn, Progress progressFn) {
     if (!on_) return;
     if (++tick_ < every_) return;
-    tick_ = 0;
+    if (tick_ == every_ && every_ > 1 && gpu_.drawing && gpu_.drawing()) { statLater_++; return; }
+    tick_ -= every_;
     {
         std::lock_guard<std::mutex> lk(m_);
         if (has_) { statSkipped_++; return; } // the worker is behind: this moment is skipped
     }
     auto t0 = std::chrono::steady_clock::now();
+    const uint64_t waited = gpu_.waitedNs ? gpu_.waitedNs() : 0;
     size_t n = sizeFn();
     sizeState(snap_, n);
     if (n == 0 || !serFn(snap_.data(), n)) return;
@@ -98,6 +109,7 @@ void Rewind::record(Size sizeFn, Ser serFn, Progress progressFn) {
     {
         std::lock_guard<std::mutex> lk(m_);
         statSnaps_++; statSnapMs_ += ms;
+        if (gpu_.waitedNs) statWaitMs_ += (gpu_.waitedNs() - waited) / 1e6;
         pending_.swap(snap_); pendingProg_.swap(snapProg_);
         has_ = true;
         if (!worker_.joinable()) worker_ = std::thread([this] { work(); });
@@ -114,7 +126,8 @@ bool Rewind::stepBack(Unser unser) {
     const size_t held = moments_.back().packed.size() + moments_.back().progress.size();
     // A failed unpack has XORed part of the moment into base_, which every newer moment is the difference from: start
     // the recording over (code audit 3, p5 L4).
-    if (!unpackInto(moments_.back())) { moments_.clear(); count_ = 0; heldBytes_ = 0; hasBase_ = false; return false; }
+    // Its bytes go too: the core leaves what a buffer already has of a moment where it is (its TLB tables).
+    if (!unpackInto(moments_.back())) { moments_.clear(); count_ = 0; heldBytes_ = 0; hasBase_ = false; base_.clear(); return false; }
     heldBytes_ -= held;
     moments_.pop_back();
     count_ = (int)moments_.size();
