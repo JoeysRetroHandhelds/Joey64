@@ -78,14 +78,18 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.components.pressable
 import com.joeysretro.joey64.launcher.components.rememberFocusState
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import com.joeysretro.joey64.controls.HotkeyAction
 import com.joeysretro.joey64.touch.Placed
+import com.joeysretro.joey64.touch.TouchActions
 import com.joeysretro.joey64.touch.TouchControl
 import com.joeysretro.joey64.touch.TouchDraw
+import com.joeysretro.joey64.touch.TouchDraw.Companion.touchIcon
 import com.joeysretro.joey64.touch.TouchEditMarks
 import com.joeysretro.joey64.touch.TouchKind
 import com.joeysretro.joey64.touch.TouchLayouts
 import com.joeysretro.joey64.touch.TouchMath
 import com.joeysretro.joey64.touch.TouchSettings
+import com.joeysretro.joey64.touch.TouchShows
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.hypot
@@ -257,6 +261,8 @@ internal fun TouchEditor(
     var grid by remember { mutableStateOf(true) }
     var adding by remember { mutableStateOf(false) }
     var macroPick by remember { mutableStateOf(false) }
+    var actionPick by remember { mutableStateOf(false) }
+    val words = rememberWords()
     var makingMacro by remember { mutableStateOf(false) }
     val draw = remember { TouchDraw(context) }
     // In game the paused frame (the Controls page is under this window, not the game); in the launcher the newest screenshot.
@@ -365,6 +371,7 @@ internal fun TouchEditor(
                 val low = p.cy + p.h / 2 + oy > wh - with(density) { 190.dp.toPx() } && kotlin.math.abs(p.cx + ox - ww / 2) < half + p.w / 2
                 Box(Modifier.align(if (low) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (low) 64.dp else 0.dp, bottom = 14.dp)) {
                     ControlSheet(list[sel], opacity,
+                        onShows = { set(sel, list[sel].showing(it, words.get(list[sel].hotkey?.label ?: list[sel].kind.label))) },
                         onSize = { set(sel, list[sel].copy(size = it)) },
                         onOpacity = { set(sel, list[sel].copy(opacity = it)) },
                         onHide = { set(sel, list[sel].copy(hidden = !list[sel].hidden)) },
@@ -375,9 +382,16 @@ internal fun TouchEditor(
             if (adding) AddControlPopup(onDismiss = { adding = false }) { kind ->
                 adding = false
                 if (kind == TouchKind.Macro) { macroPick = true; return@AddControlPopup }
+                if (kind == TouchKind.Action) { actionPick = true; return@AddControlPopup }
                 val have = list.indexOfFirst { it.kind == kind }
                 if (have >= 0) { set(have, list[have].copy(hidden = false)); selected = have }
                 else { stored = list + TouchLayouts.newControl(kind, aw, ah, portrait); selected = list.size }
+            }
+            if (actionPick) ActionButtonPopup(onDismiss = { actionPick = false; adding = true }) { a ->
+                actionPick = false
+                val have = list.indexOfFirst { it.kind == TouchKind.Action && it.action == a }
+                if (have >= 0) { set(have, list[have].copy(hidden = false)); selected = have }
+                else { stored = list + TouchLayouts.newControl(TouchKind.Action, aw, ah, portrait, action = a); selected = list.size }
             }
             if (macroPick) MacroButtonPopup(macros, onDismiss = { macroPick = false }, onMake = { makingMacro = true }) { m ->
                 macroPick = false
@@ -401,9 +415,9 @@ private fun BarButton(text: String, primary: Boolean = false, on: Boolean = fals
     }
 }
 
-/** The picked control's sheet (screen 3): Size, Opacity, Hide, Same size for all. */
+/** The picked control's sheet (screen 3): Shows for a button with an icon, Size, Opacity, Hide, Same size for all. */
 @Composable
-private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onSize: (Int) -> Unit, onOpacity: (Int) -> Unit, onHide: () -> Unit, onSameSize: () -> Unit) {
+private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onShows: (TouchShows) -> Unit, onSize: (Int) -> Unit, onOpacity: (Int) -> Unit, onHide: () -> Unit, onSameSize: () -> Unit) {
     val c = JoeyTheme.colors
     Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().background(c.surface, RoundedCornerShape(12.dp))
         .border(1.5.dp, c.border, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -412,11 +426,34 @@ private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onSize: (Int) -> U
             Spacer(Modifier.weight(1f))
             Text(stringResource(R.string.touch_sheet_drag), style = JoeyTheme.type.note, color = c.textDim)
         }
+        ctl.face?.let { now ->
+            val other = if (now == TouchShows.Icon) TouchShows.Name else TouchShows.Icon
+            SheetChoice(stringResource(R.string.touch_sheet_shows), stringResource(if (now == TouchShows.Icon) R.string.touch_shows_icon else R.string.touch_shows_name)) { onShows(other) }
+        }
         SheetSlider(stringResource(R.string.touch_sheet_size), ctl.size, TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX, 10, onSize)
         SheetSlider(stringResource(R.string.touch_sheet_opacity), ctl.opacity ?: pageOpacity, 10, 100, 10, onOpacity)
         Row(Modifier.padding(start = 70.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BarButton(stringResource(if (ctl.hidden) R.string.touch_sheet_show else R.string.touch_sheet_hide), onClick = onHide)
             BarButton(stringResource(R.string.touch_sheet_same_size), onClick = onSameSize)
+        }
+    }
+}
+
+/** A choice of two in the sheet: a tap, A or ◀ ▶ gives the other. */
+@Composable
+private fun SheetChoice(label: String, value: String, onOther: () -> Unit) {
+    val c = JoeyTheme.colors
+    val (source, focused) = rememberFocusState()
+    val other by rememberUpdatedState(onOther)
+    Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = JoeyTheme.type.rowValue, color = c.textSecondary, modifier = Modifier.width(70.dp))
+        Box(Modifier.coverSelection(focused, corner = 6.dp).onPreviewKeyEvent { e ->
+            val n = e.nativeKeyEvent
+            if (n.keyCode != KeyEvent.KEYCODE_DPAD_LEFT && n.keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
+            if (n.action == KeyEvent.ACTION_DOWN && n.repeatCount == 0) other()
+            true
+        }.pressable(source) { other() }.padding(horizontal = 10.dp, vertical = 5.dp)) {
+            Text("◀ $value ▶", style = JoeyTheme.type.rowValue, color = c.text)
         }
     }
 }
@@ -460,7 +497,8 @@ private fun SheetSlider(label: String, value: Int, min: Int, max: Int, step: Int
 /** Add a control (screen 4). */
 @Composable
 private fun AddControlPopup(onDismiss: () -> Unit, onPick: (TouchKind) -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.touch_hint_add)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
+    var more by remember { mutableStateOf(false) } // Another action opens its own list
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(if (more) R.string.hint_select else R.string.touch_hint_add)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
             PopupTitle(stringResource(R.string.touch_add_title), stringResource(R.string.touch_add_subtitle))
             JoeyRow(stringResource(R.string.touch_kind_dpad), Modifier.initialFocus(), detail = stringResource(R.string.touch_add_dpad_detail)) { onPick(TouchKind.DPad) }
@@ -469,6 +507,35 @@ private fun AddControlPopup(onDismiss: () -> Unit, onPick: (TouchKind) -> Unit) 
             JoeyRow(stringResource(R.string.touch_kind_load_state), detail = stringResource(R.string.touch_add_load_state_detail)) { onPick(TouchKind.LoadState) }
             JoeyRow(stringResource(R.string.touch_kind_screenshot)) { onPick(TouchKind.Screenshot) }
             JoeyRow(stringResource(R.string.touch_kind_macro), detail = stringResource(R.string.touch_add_macro_detail)) { onPick(TouchKind.Macro) }
+            JoeyRow(stringResource(R.string.touch_kind_action), value = "›", detail = stringResource(R.string.touch_add_action_detail), onFocused = { more = it }) { onPick(TouchKind.Action) }
+        }
+    }
+}
+
+/** Another action (touch-actions mockup 2026-12-26, screens 2 and 3): the hotkeys' groups and names, each with its button's icon. */
+@Composable
+private fun ActionButtonPopup(onDismiss: () -> Unit, onPick: (HotkeyAction) -> Unit) {
+    val c = JoeyTheme.colors
+    val across = if (com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings) 1 else 2
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.touch_hint_add)), Hint("B", stringResource(R.string.hint_back))), width = 600.dp) {
+        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+            PopupTitle(stringResource(R.string.touch_kind_action), stringResource(R.string.touch_action_subtitle))
+            TouchActions.groups.forEachIndexed { g, (label, actions) ->
+                com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(label))
+                actions.chunked(across).forEachIndexed { r, row ->
+                    Row(Modifier.fillMaxWidth()) {
+                        row.forEachIndexed { i, a ->
+                            Box(Modifier.weight(1f)) {
+                                JoeyRow(stringResource(a.label), if (g == 0 && r == 0 && i == 0) Modifier.initialFocus() else Modifier,
+                                    detail = if (TouchActions.held(a)) stringResource(R.string.touch_action_hold) else null, sideways = across > 1,
+                                    leading = a.touchIcon?.let { id -> { _ -> androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(id), null,
+                                        tint = c.gold, modifier = Modifier.padding(end = 10.dp).size(18.dp)) } }) { onPick(a) }
+                            }
+                        }
+                        repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
         }
     }
 }

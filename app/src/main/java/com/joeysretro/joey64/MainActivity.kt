@@ -494,6 +494,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         onScreen = onScreenStore.update { it.copy(stats = it.nextStats) }
         overlay?.onScreen = onScreen
         stats?.apply(onScreen)
+        showActionsOn()
         overlay?.show(InGamePopup("stats", InGamePopup.Kind.Stats, getString(R.string.ingame_stats_label), getString(onScreen.stats.label), getString(onScreen.stats.detail), stayMs = 2_000))
     }
 
@@ -645,6 +646,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN))
         else overlay?.hide("slow", waiting = true)
         JLog.i(TAG, "slow motion ${if (on) "on, ${hotkeys.slowSpeed}%" else "off"}")
+        showActionsOn()
     }
 
     /** The slow motion hotkey went down or up (only the press counts for Toggle). */
@@ -1844,6 +1846,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val name = romPackName(rom) ?: return
         livePack = com.joeysretro.joey64.video.LivePack(this, saveName, name, texPack, texPackMb()) { s ->
             val label = getString(R.string.ingame_texpack_label)
+            showActionsOn()
             when (s) {
                 is com.joeysretro.joey64.video.LivePack.Said.On -> pop("texpack", InGamePopup.Kind.TexPackToggle, label, getString(R.string.common_on), s.pack.shown)
                 com.joeysretro.joey64.video.LivePack.Said.Off -> pop("texpack", InGamePopup.Kind.TexPackToggle, label, getString(R.string.common_off), getString(R.string.texpack_none_detail))
@@ -2281,6 +2284,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val setup = if (shaderOff && v == null) com.joeysretro.joey64.video.ShaderSetup(emptyList())
             else com.joeysretro.joey64.video.Picture.setup(s, store::preset, autoSharp(s))
         lastPictureV = v
+        shaderShown = setup.label(com.joeysretro.joey64.launcher.text.ContextWords(this)) != getString(R.string.common_off)
+        showActionsOn()
         val n = com.joeysretro.joey64.video.Picture.native(s, setup, raOverlayFor(s))
         NativeBridge.setLook(n.ids, n.params, n.scale, n.sides, n.colourBlind, n.overlay, n.placeX, n.placeY, n.placeW)
         handLookImage(0, n.sidesImage, store)
@@ -4518,6 +4523,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (resumed && !quitting) NativeBridge.pause(false)
         if (resumed && !quitting && !hotkeyPaused) setRumbling(NativeBridge.rumble())
         touch?.setActive(touchActive())
+        showActionsOn()
         // The next controller card waiting (newpad3 mockup): never over another card, so after this one.
         if (goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty() || ownWideWaiting) fpsHandler.post { showNextCard() }
     }
@@ -4896,6 +4902,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyAudioNow(saveName: String): com.joeysretro.joey64.audio.AudioSettings {
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
         val start = audioAtStart ?: a
+        muted = a.on(com.joeysretro.joey64.audio.AudioKey.Mute)
+        showActionsOn()
         NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.on(com.joeysretro.joey64.audio.AudioKey.KeepPitch), start.latencyMode)
         return a
     }
@@ -4991,6 +4999,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (resumed) { NativeBridge.pause(false); setRumbling(NativeBridge.rumble()) }
         }
         JLog.i(TAG, "pause hotkey: ${if (hotkeyPaused) "paused" else "going on"}")
+        showActionsOn()
     }
 
     /** The Paused pop-up's line: how to go on (Pause has no button by default: then the pause menu's Resume), and Frame advance when it has one. */
@@ -5162,6 +5171,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         turboOn = !turboOn
         NativeBridge.setTurboOn(turboOn)
         JLog.i(TAG, "turbo " + if (turboOn) "on" else "off")
+        showActionsOn()
         if (turboOn) pop("turbo", InGamePopup.Kind.Turbo, "", getString(R.string.ingame_turbo_on), com.joeysretro.joey64.controls.turboNames(com.joeysretro.joey64.launcher.text.ContextWords(this), all))
         else pop("turbo", InGamePopup.Kind.TurboOff, "", getString(R.string.ingame_turbo_off),
             resources.getQuantityString(R.plurals.ingame_turbo_press_normally, all.size, com.joeysretro.joey64.controls.turboNames(com.joeysretro.joey64.launcher.text.ContextWords(this), all, and = true)))
@@ -5183,6 +5193,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyDPadSwap()
         for (i in who) push(i)
         JLog.i(TAG, "swap D-pad: " + if (dpadSwapped) "N64 D-pad" else "stick")
+        showActionsOn()
         if (dpadSwapped) pop("dpadswap", InGamePopup.Kind.DPadSwap, "", getString(R.string.ingame_dpad_n64), getString(R.string.ingame_dpad_again_stick))
         else pop("dpadswap", InGamePopup.Kind.DPadSwap, "", getString(R.string.ingame_dpad_stick), getString(R.string.ingame_dpad_again_n64))
     }
@@ -5782,6 +5793,40 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var touchSettings = com.joeysretro.joey64.touch.TouchSettings()
     private var touchFfDown = 0L
     private var touchFfWasOn = false
+    /**
+     * A touch button for a hotkey's action: what the hotkey does, with its notes (Hardcore, a room). Rewind, the cheat
+     * device's button and the volume follow the finger; Reset and Quit come here once held long enough ([down]); the rest on release.
+     */
+    private fun touchHotkey(a: HotkeyAction, down: Boolean) {
+        if (com.joeysretro.joey64.touch.TouchActions.edges(a)) {
+            // A room that opened under a held button blocks the next press, never the release.
+            if (down && netBlocked(a)) return
+            when (a) {
+                HotkeyAction.Rewind -> rewindKey(down)
+                HotkeyAction.GameShark -> if (down) { fpsHandler.removeCallbacks(gameSharkUp); gameSharkButton(true) } else gameSharkRelease()
+                else -> volumeKey(if (a == HotkeyAction.VolumeUp) 5 else -5, down)
+            }
+        } else if (down == com.joeysretro.joey64.touch.TouchActions.held(a)) hotkey(a)
+    }
+
+    /** What the touch buttons draw as on ([com.joeysretro.joey64.touch.TouchLayer.Host.touchActionsOn]). */
+    private fun actionsOn(): Set<HotkeyAction> = buildSet {
+        if (slowMotion) add(HotkeyAction.SlowMotion)
+        if (muted) add(HotkeyAction.Mute)
+        if (hotkeyPaused) add(HotkeyAction.Pause)
+        if (shaderShown) add(HotkeyAction.ShaderToggle)
+        if (livePack?.pack != null) add(HotkeyAction.TexPackToggle)
+        if (turboOn && (0..3).any { controls.players[it].device != DeviceChoice.None && players[it].setup.let { s -> s.turbo - s.latch }.isNotEmpty() }) add(HotkeyAction.Turbo)
+        if (dpadSwapped) add(HotkeyAction.DPadSwap)
+        if (onScreen.stats != com.joeysretro.joey64.onscreen.StatsMode.Off) add(HotkeyAction.Stats)
+    }
+    /** The sound is off, as last given to the host. */
+    private var muted = false
+    /** A shader is on the picture now. */
+    private var shaderShown = false
+    /** After anything [actionsOn] tells about. */
+    private fun showActionsOn() { touch?.actionsChanged() }
+
     private val touchHost = object : com.joeysretro.joey64.touch.TouchLayer.Host {
         override fun onTouchInput(bits: Int, stick: Pair<Float, Float>?) {
             players[0].touchBits = bits; players[0].touchStick = stick
@@ -5789,6 +5834,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             push(0)
         }
         override fun onTouchTakenBack(bits: Int) = NativeBridge.forgetTaps(0, bits)
+        override fun touchActionsOn() = actionsOn()
         override fun onTouchAction(c: com.joeysretro.joey64.touch.TouchControl, down: Boolean) {
             if (quitting) return
             when (c.kind) {
@@ -5798,6 +5844,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 com.joeysretro.joey64.touch.TouchKind.LoadState -> if (!down) hotkey(HotkeyAction.Load)
                 com.joeysretro.joey64.touch.TouchKind.Screenshot -> if (down) hotkey(HotkeyAction.Screenshot)
                 com.joeysretro.joey64.touch.TouchKind.Macro -> touchMacro(c, down)
+                com.joeysretro.joey64.touch.TouchKind.Action -> c.action?.let { touchHotkey(it, down) }
                 else -> {}
             }
         }
@@ -5809,6 +5856,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 com.joeysretro.joey64.touch.TouchKind.Menu -> {}
                 com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom && ff.switched != touchFfWasOn) { ff.switch(touchFfWasOn, hotkeys); applyFastForward() }
                 com.joeysretro.joey64.touch.TouchKind.Macro -> touchMacro(c, false)
+                // Rewind, the cheat device's button and a held volume are let go; the rest act on a whole tap.
+                com.joeysretro.joey64.touch.TouchKind.Action -> c.action?.takeIf { com.joeysretro.joey64.touch.TouchActions.edges(it) }?.let { touchHotkey(it, false) }
                 else -> {}
             }
         }
@@ -6699,6 +6748,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyAudio(saveName: String?) {
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
         audioAtStart = a
+        muted = a.on(com.joeysretro.joey64.audio.AudioKey.Mute)
         tellSpeakers()
         tellOutputs()
         audioApps = a.on(com.joeysretro.joey64.audio.AudioKey.Apps)

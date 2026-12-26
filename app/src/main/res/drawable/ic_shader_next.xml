@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A television with an arrow on: the next shader (touch buttons for the hotkeys' actions). A line icon drawn here; tinted where it's used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="0" android:translateY="6" android:scaleX="0.72" android:scaleY="0.72">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M5,7h14a2,2 0,0 1,2 2v9a2,2 0,0 1,-2 2h-14a2,2 0,0 1,-2 -2v-9a2,2 0,0 1,2 -2z M16,3l-4,4l-4,-4M15,7v13M18,15v0.01M18,12v0.01"/>
+    </group>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M19,8l3.5,4l-3.5,4"/>
+</vector>

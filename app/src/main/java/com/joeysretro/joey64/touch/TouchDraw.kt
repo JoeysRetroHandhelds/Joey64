@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import com.joeysretro.joey64.R
+import com.joeysretro.joey64.controls.HotkeyAction
 import com.joeysretro.joey64.controls.N64Button
 import kotlin.math.cos
 import kotlin.math.min
@@ -22,6 +23,10 @@ data class TouchDrawState(
     val knobs: Map<Int, Pair<Float, Float>> = emptyMap(),
     /** Stick index to where its base is drawn while held (Anywhere on the left half). */
     val bases: Map<Int, Pair<Float, Float>> = emptyMap(),
+    /** The actions that are on: their buttons are yellow. */
+    val on: Set<HotkeyAction> = emptySet(),
+    /** How far a button that goes off after a second is filled, 0 to 1. */
+    val fill: Map<HotkeyAction, Float> = emptyMap(),
 )
 
 /** The editor's marks: every control outlined, the picked one with handles, hidden ones faint. */
@@ -32,7 +37,7 @@ data class TouchEditMarks(val selected: Int = -1, val grid: Boolean = true)
  * Start red, macros light blue; an octagon-gated stick). Shared by the game screen's layer and the layout editor.
  * At the page's default Opacity (60%) the colours are the mockup's; other opacities scale them.
  */
-class TouchDraw(context: Context) {
+class TouchDraw(private val context: Context) {
     private val words = com.joeysretro.joey64.launcher.text.ContextWords(context)
     private val font: Typeface = try {
         Typeface.create(ResourcesCompat.getFont(context, R.font.rubik_variable) ?: Typeface.DEFAULT, 700, false)
@@ -52,6 +57,7 @@ class TouchDraw(context: Context) {
         TouchKind.Start -> Look(0xE24840, .9f, .22f, WHITE, 11f, 1f)
         TouchKind.Macro -> Look(0x9FC4FF, .9f, .18f, 0xCFE0FF, 11f, .5f)
         TouchKind.SaveState, TouchKind.LoadState -> Look(0xF0F3FA, .42f, .10f, WHITE, 11f, 1f)
+        TouchKind.Action -> Look(0xF0F3FA, .42f, .10f, WHITE, 12f, .2f)
         else -> Look(0xF0F3FA, .42f, .10f, WHITE, 14f, .5f)
     }
 
@@ -112,6 +118,7 @@ class TouchDraw(context: Context) {
     private fun drawOne(canvas: Canvas, p: Placed, u: Float, m: Float, on: Boolean, state: TouchDrawState, i: Int) {
         val c = p.c
         val lk = look(c.kind)
+        if (c.face == TouchShows.Icon || c.kind == TouchKind.Action) { drawAction(canvas, p, lk, u, m, on, state); return }
         when (c.shape) {
             TouchShape.Stick -> drawStick(canvas, p, u, m, state.knobs[i])
             TouchShape.Diamond -> for ((b, xy) in TouchLayouts.cCentres(p)) {
@@ -141,6 +148,37 @@ class TouchDraw(context: Context) {
         }
     }
 
+    /** An action's button: its icon or its name; yellow while the action is on, filling up while one that waits a second is pressed. */
+    private fun drawAction(canvas: Canvas, p: Placed, lk: Look, u: Float, m: Float, held: Boolean, state: TouchDrawState) {
+        val a = p.c.hotkey ?: return
+        val icon = p.c.face == TouchShows.Icon
+        val lit = a in state.on
+        val full = state.fill[a]
+        face(canvas, p.cx, p.cy, p.w, p.h, icon, if (lit) ON else lk, m, u, held && full == null && !lit)
+        fun top(color: Int) { if (icon) icon(canvas, a, p, color) else label(canvas, p, words.get(a.label), lk, u, m, color) }
+        top(if (lit) argb(NAVY, 1f) else argb(WHITE, min(1f, m * 1.4f)))
+        if (full == null || full <= 0f) return
+        // The part already filled: yellow with the icon or name dark on it, from the bottom up, or from the left for a name.
+        val l = p.cx - p.w / 2; val t = p.cy - p.h / 2
+        canvas.save()
+        if (icon) canvas.clipRect(l - u, t + p.h * (1 - full), l + p.w + u, t + p.h + u) else canvas.clipRect(l - u, t - u, l + p.w * full, t + p.h + u)
+        rect.set(l, t, l + p.w, t + p.h)
+        fill.color = argb(YELLOW, 1f)
+        canvas.drawRoundRect(rect, p.h / 2, p.h / 2, fill)
+        top(argb(NAVY, 1f))
+        canvas.restore()
+    }
+
+    private val icons = HashMap<HotkeyAction, android.graphics.drawable.Drawable?>()
+
+    private fun icon(canvas: Canvas, a: HotkeyAction, p: Placed, color: Int) {
+        val d = icons.getOrPut(a) { a.touchIcon?.let { androidx.core.content.ContextCompat.getDrawable(context, it)?.mutate() } } ?: return
+        val s = p.w * 0.27f
+        d.setBounds((p.cx - s).toInt(), (p.cy - s).toInt(), (p.cx + s).toInt(), (p.cy + s).toInt())
+        d.setTint(color or (0xFF shl 24)); d.alpha = color ushr 24
+        d.draw(canvas)
+    }
+
     /** A button's body: the see-through fill and its rim; held, brighter with a glow (mockup screen 1's A). */
     private fun face(canvas: Canvas, cx: Float, cy: Float, w: Float, h: Float, round: Boolean, lk: Look, m: Float, u: Float, on: Boolean, corner: Float? = null) {
         rect.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
@@ -156,14 +194,14 @@ class TouchDraw(context: Context) {
         canvas.drawRoundRect(rect, rr, rr, stroke)
     }
 
-    private fun label(canvas: Canvas, p: Placed, s: String, lk: Look, u: Float, m: Float) {
+    private fun label(canvas: Canvas, p: Placed, s: String, lk: Look, u: Float, m: Float, color: Int? = null) {
         text.textSize = lk.font * u
         text.letterSpacing = if (lk.font > 0) lk.spacing / lk.font else 0f
         // Fit long macro names inside the pill.
         val room = p.w - 12 * u
         if (text.measureText(s) > room && s.isNotEmpty()) text.textSize *= room / text.measureText(s)
-        text.color = argb(lk.textRgb, min(1f, m * 1.4f))
-        text.setShadowLayer(2 * u, 0f, u, argb(0, 0.6f * min(1f, m)))
+        text.color = color ?: argb(lk.textRgb, min(1f, m * 1.4f))
+        if (color == null || color and 0xFFFFFF != NAVY) text.setShadowLayer(2 * u, 0f, u, argb(0, 0.6f * min(1f, m)))
         val fm = text.fontMetrics
         canvas.drawText(s, p.cx, p.cy - (fm.ascent + fm.descent) / 2, text)
         text.clearShadowLayer()
@@ -241,5 +279,41 @@ class TouchDraw(context: Context) {
         canvas.drawLine(p.cx + s * 0.3f, p.cy - s * 0.9f, p.cx + s * 0.45f, p.cy - s * 0.65f, stroke)
     }
 
-    companion object { private const val WHITE = 0xF2F4FA }
+    companion object {
+        private const val WHITE = 0xF2F4FA
+        private const val YELLOW = 0xF9D036
+        private const val NAVY = 0x0B1128
+        /** A button whose action is on. */
+        private val ON = Look(YELLOW, 1f, .92f, NAVY, 12f, .2f)
+
+        /** The icon of an action's button: the pop-ups' own where they have one. */
+        val HotkeyAction.touchIcon: Int? get() = when (this) {
+            HotkeyAction.Save -> R.drawable.ic_state_save
+            HotkeyAction.Load -> R.drawable.ic_state_load
+            HotkeyAction.NextSlot -> R.drawable.ic_slot_next
+            HotkeyAction.PrevSlot -> R.drawable.ic_slot_previous
+            HotkeyAction.UndoLoad -> R.drawable.ic_arrow_back_up
+            HotkeyAction.UndoSave -> R.drawable.ic_state_save_undo
+            HotkeyAction.VolumeUp -> R.drawable.ic_volume_up
+            HotkeyAction.VolumeDown -> R.drawable.ic_volume_down
+            HotkeyAction.Mute -> R.drawable.ic_volume_off
+            HotkeyAction.UpscaleUp -> R.drawable.ic_zoom_in
+            HotkeyAction.UpscaleDown -> R.drawable.ic_zoom_out
+            HotkeyAction.NextShader -> R.drawable.ic_shader_next
+            HotkeyAction.ShaderToggle -> R.drawable.ic_device_tv_old
+            HotkeyAction.TexPackToggle -> R.drawable.ic_hd
+            HotkeyAction.Stats -> R.drawable.ic_stats
+            HotkeyAction.Pause -> R.drawable.ic_pause
+            HotkeyAction.FrameAdvance -> R.drawable.ic_frame_advance
+            HotkeyAction.SlowMotion -> R.drawable.ic_clock
+            HotkeyAction.Rewind -> R.drawable.ic_rewind
+            HotkeyAction.Turbo -> R.drawable.ic_bolt
+            HotkeyAction.DPadSwap -> R.drawable.ic_dpad
+            HotkeyAction.GameShark -> R.drawable.ic_gameshark
+            HotkeyAction.Achievements -> R.drawable.ic_trophy
+            HotkeyAction.Reset -> R.drawable.ic_reset
+            HotkeyAction.Quit -> R.drawable.ic_quit
+            else -> null
+        }
+    }
 }

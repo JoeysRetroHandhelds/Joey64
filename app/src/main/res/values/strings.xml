@@ -2832,6 +2832,13 @@
     <string name="touch_add_save_state_detail">Saves to the current slot, like the Save state hotkey.</string>
     <string name="touch_add_load_state_detail">Loads the current slot, like the Load state hotkey.</string>
     <string name="touch_add_macro_detail">One of Player 1\'s macros, as its own button</string>
+    <string name="touch_kind_action">Another action</string>
+    <string name="touch_add_action_detail">Anything a hotkey can do</string>
+    <string name="touch_action_subtitle">Its button shows this icon, or the name if you like that better.</string>
+    <string name="touch_action_hold">Keep it pressed for one second</string>
+    <string name="touch_sheet_shows">Shows</string>
+    <string name="touch_shows_icon">Icon</string>
+    <string name="touch_shows_name">Name</string>
     <string name="touch_macro_title">Macro button</string>
     <string name="touch_macro_subtitle">Pick one of Player 1\'s macros. Its button shows the macro\'s name.</string>
     <string name="touch_macro_none">Player 1 has no macros yet.</string>

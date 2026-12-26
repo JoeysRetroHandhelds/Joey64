@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.controls.HotkeyAction
 
 /**
  * The touch controls over the game (mockup 2026-11-09). The game draws straight into the activity's
@@ -29,6 +30,8 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         fun onTouchAction(c: TouchControl, down: Boolean)
         /** [c]'s press was taken away (TouchInput.Listener.onCancelled). */
         fun onTouchCancelled(c: TouchControl) = onTouchAction(c, false)
+        /** The actions that are on now: their buttons stay yellow. */
+        fun touchActionsOn(): Set<HotkeyAction> = emptySet()
         /** A closing lid's touch was taken back (LidTouch): [bits], the buttons it pressed, must not reach the game. */
         fun onTouchTakenBack(bits: Int)
         /** One finger came down and went up on no control, at these screen points. */
@@ -53,13 +56,49 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     } catch (e: Exception) { null }
 
     private val input = TouchInput(object : TouchInput.Listener {
-        override fun onAction(c: TouchControl, down: Boolean) = host.onTouchAction(c, down)
-        override fun onCancelled(c: TouchControl) = host.onTouchCancelled(c)
+        override fun onAction(c: TouchControl, down: Boolean) {
+            if (TouchActions.held(c.action)) hold(c, down) else host.onTouchAction(c, down)
+        }
+        override fun onCancelled(c: TouchControl) {
+            if (TouchActions.held(c.action)) hold(c, false) else host.onTouchCancelled(c)
+        }
         override fun onPress() {
             if (!settings.haptics) return
             try { vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) } catch (e: Exception) {}
         }
     })
+
+    /** Reset game and Quit game: when each one's press began; it goes off once [TouchActions.HOLD_MS] have passed. */
+    private val holdSince = HashMap<HotkeyAction, Long>()
+    private val holdDone = HashMap<HotkeyAction, Runnable>()
+
+    private fun hold(c: TouchControl, down: Boolean) {
+        val a = c.action ?: return
+        holdDone.remove(a)?.let { handler.removeCallbacks(it) }
+        holdSince.remove(a)
+        if (down) {
+            holdSince[a] = android.os.SystemClock.uptimeMillis()
+            val done = Runnable { holdDone.remove(a); holdSince.remove(a); view.invalidate(); host.onTouchAction(c, true) }
+            holdDone[a] = done
+            handler.postDelayed(done, TouchActions.HOLD_MS)
+        }
+        view.invalidate()
+    }
+
+    /** How full each held button is, 0 to 1. */
+    private fun holdFill(): Map<HotkeyAction, Float> {
+        val now = android.os.SystemClock.uptimeMillis()
+        return holdSince.mapValues { ((now - it.value).toFloat() / TouchActions.HOLD_MS).coerceIn(0f, 1f) }
+    }
+
+    private var on: Set<HotkeyAction> = emptySet()
+
+    /** Something an action switches may have changed: the buttons of what's on are drawn yellow. */
+    fun actionsChanged() {
+        if (!added) return
+        val now = host.touchActionsOn()
+        if (now != on) { on = now; view.invalidate() }
+    }
 
     private val fadeOut = Runnable { if (!input.holding) hide("not touched") else touched() }
 
@@ -67,7 +106,10 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         val draw = TouchDraw(activity)
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { setupInput() }
         override fun onDraw(canvas: Canvas) {
-            draw.draw(canvas, controls, width.toFloat(), height.toFloat(), portrait(), settings.opacity, input.drawState())
+            on = host.touchActionsOn()
+            draw.draw(canvas, controls, width.toFloat(), height.toFloat(), portrait(), settings.opacity,
+                input.drawState().copy(on = on, fill = holdFill()))
+            if (holdSince.isNotEmpty()) postInvalidateOnAnimation()
         }
         @SuppressLint("ClickableViewAccessibility")
         val lid = com.joeysretro.joey64.controls.LidTouch()

@@ -65,7 +65,9 @@ class TouchInput(private val listener: Listener) {
 
     // LidTouch can retract the first finger of a closing lid. Save/load cannot be undone
     // by sending a cancellation after they have already fired.
-    private fun waitForRelease(c: TouchControl) = c.kind == TouchKind.SaveState || c.kind == TouchKind.LoadState
+    // An action's tap waits the same way; the ones that work while held, or after a second of it, start on the press.
+    private fun waitForRelease(c: TouchControl) = c.kind == TouchKind.SaveState || c.kind == TouchKind.LoadState ||
+        c.kind == TouchKind.Action && !TouchActions.edges(c.action) && !TouchActions.held(c.action)
 
     fun down(id: Int, x: Float, y: Float) {
         val hd = pick(x, y, buttonsOnly = false)

@@ -2208,6 +2208,13 @@
     <string name="touch_add_save_state_detail">儲存至目前欄位，與即時存檔快捷鍵相同。</string>
     <string name="touch_add_load_state_detail">讀取目前欄位，與讀取即時存檔快捷鍵相同。</string>
     <string name="touch_add_macro_detail">將玩家 1 的某個巨集設為獨立按鍵</string>
+    <string name="touch_kind_action">其他操作</string>
+    <string name="touch_add_action_detail">快捷鍵能做的都可以</string>
+    <string name="touch_action_subtitle">按鍵顯示此圖示，也可改為顯示名稱。</string>
+    <string name="touch_action_hold">需按住一秒</string>
+    <string name="touch_sheet_shows">顯示內容</string>
+    <string name="touch_shows_icon">圖示</string>
+    <string name="touch_shows_name">名稱</string>
     <string name="touch_macro_title">巨集按鍵</string>
     <string name="touch_macro_subtitle">選擇玩家 1 的一個巨集，按鍵上會顯示該巨集的名稱。</string>
     <string name="touch_macro_none">玩家 1 尚未建立任何巨集。</string>
