@@ -581,18 +581,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val ff = com.joeysretro.joey64.controls.FastForwardState()
     /** The latest trigger depths (L2, R2), so Adaptive starts at the right speed on the press. */
     private var triggerDepth = floatArrayOf(0f, 0f)
-    // Two controllers can have different hotkeys: the speed is the one's that switched it on, holds it, or holds Hold to
-    // fast-forward, whichever sent the last input.
-    private var ffSwitchKeys = Hotkeys()
-    private var ffHeldKeys = Hotkeys()
-    private var ffHoldKeys = Hotkeys()
-    /** How far the trigger of the one holding Fast-forward is pressed. */
-    private var ffDepth = 0f
 
     private fun applyFastForward() {
         val on = ff.on
-        val keys = if (ff.hold) ffHoldKeys else if (ff.held && !ff.switched) ffHeldKeys else ffSwitchKeys
-        val percent = if (ff.byTrigger && keys.ffAdaptive) Hotkeys.adaptiveSpeed(ffDepth, keys.ffSpeed) else keys.ffSpeed
+        val percent = ff.percent
         NativeBridge.setFastForwardSpeed(percent)
         if (on != fastForward) { sessionMark(); fastForward = on; NativeBridge.setFastForward(on) }
         if (on && slowMotion) setSlowMotion(false) // straight to fast-forward
@@ -600,7 +592,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // 2026-11-14); Adaptive's speed follows the trigger, so the same chip is shown again with each new speed (an id
         // already showing is updated in place, as Rewind's).
         // With No limit it shows the speed the game reaches, once a second.
-        val shown = if (!on) 0 else if (keys.ffSpeed == Hotkeys.FF_NO_LIMIT) FF_REAL else percent
+        val shown = if (!on) 0 else if (ff.keys.ffSpeed == Hotkeys.FF_NO_LIMIT) FF_REAL else percent
         if (shown == ffShown) return
         ffShown = shown
         fpsHandler.removeCallbacks(ffReached)
@@ -761,18 +753,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         overlay?.hide("rewind", waiting = true)
     }
 
-    private fun toggleFastForward() { ff.toggle(); if (ff.switched) ffSwitchKeys = hotkeys; applyFastForward() }
+    private fun toggleFastForward() { ff.toggle(hotkeys); applyFastForward() }
 
     /** The fast-forward hotkey went down or up (only the press counts for Toggle). */
     private fun fastForwardKey(down: Boolean) {
         if (hotkeys.ffMode == FastForwardMode.Toggle) { if (down) toggleFastForward(); return }
-        ff.modeKey(hotkeyDevice, down)
-        if (down) { ffHeldKeys = hotkeys; ffDepth = triggerDepth[ffTrigger()] }
+        ff.modeKey(hotkeyDevice, down, hotkeys, triggerDepth[ffTrigger()])
         applyFastForward()
     }
 
     /** Hold to fast-forward went down or up. */
-    private fun fastForwardHoldKey(down: Boolean) { ff.holdKey(hotkeyDevice, down); if (down) ffHoldKeys = hotkeys; applyFastForward() }
+    private fun fastForwardHoldKey(down: Boolean) { ff.holdKey(hotkeyDevice, down, hotkeys); applyFastForward() }
 
     /** Hold, Adaptive and Hold to fast-forward stop when the game loses focus. */
     private fun fastForwardRelease() {
@@ -783,7 +774,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The hotkey button was let go: so do the ones this controller held with it, not the ones on their own. */
     private fun fastForwardHotkeyUp() {
         if (!ff.held && !ff.hold) return
-        ff.hotkeyUp(hotkeyDevice, hotkeys.isAlone(HotkeyAction.FastForward), hotkeys.isAlone(HotkeyAction.FastForwardHold))
+        ff.hotkeyUp(hotkeyDevice, hotkeys)
         applyFastForward()
     }
 
@@ -4628,7 +4619,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         hotkeyPads.clear(); hotkeyPadOf.clear()
         val dev = controls.players[0].device.takeIf { it is DeviceChoice.Pad }?.let { PadDevices.deviceFor(it) }
         useHotkeys(dev, dev?.id ?: -1)
-        ffSwitchKeys = hotkeys; ffHeldKeys = hotkeys; ffHoldKeys = hotkeys
+        ff.reload(hotkeys)
     }
 
     private val oldHotkeyRelease by lazy { devString("env")?.contains("N64_HOTKEY_RELEASE=0") == true }
@@ -5586,7 +5577,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (quitting) return
             when (c.kind) {
                 com.joeysretro.joey64.touch.TouchKind.Menu -> {}
-                com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom && ff.switched != touchFfWasOn) { ff.switched = touchFfWasOn; applyFastForward() }
+                com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom && ff.switched != touchFfWasOn) { ff.switch(touchFfWasOn, hotkeys); applyFastForward() }
                 com.joeysretro.joey64.touch.TouchKind.Macro -> touchMacro(c, false)
                 else -> {}
             }
@@ -5620,7 +5611,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun touchFastForward(down: Boolean) {
         val now = android.os.SystemClock.uptimeMillis()
         if (down) { touchFfWasOn = ff.switched; touchFfDown = now; toggleFastForward(); return }
-        if (!touchFfWasOn && now - touchFfDown >= TOUCH_HOLD_MS) { ff.switched = false; applyFastForward() }
+        if (!touchFfWasOn && now - touchFfDown >= TOUCH_HOLD_MS) { ff.switch(false, hotkeys); applyFastForward() }
     }
 
     /** A macro button: one of Player 1's macros by name, played as its own button would (held, a repeating one repeats). */
@@ -6401,8 +6392,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Adaptive fast-forward: the speed follows the trigger, which the game doesn't see while it's the hotkey.
         val ffAdaptive = ff.heldBy(event.deviceId) && hotkeys.ffAdaptive
         if (ffAdaptive) {
-            ffDepth = triggerDepth[ffTrigger()]
-            if (ff.byTrigger) NativeBridge.setFastForwardSpeed(Hotkeys.adaptiveSpeed(ffDepth, hotkeys.ffSpeed))
+            ff.trigger(event.deviceId, triggerDepth[ffTrigger()])
+            NativeBridge.setFastForwardSpeed(ff.percent)
         }
         val lHot = KeyEvent.KEYCODE_BUTTON_L2 in hotkeyPad.axis.keys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in hotkeyPad.axis.keys
         val l = if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt; val r = if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt
