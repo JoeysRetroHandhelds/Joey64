@@ -505,7 +505,24 @@ object GpuRules {
     /** Adrenos whose passes stay at 256 triangles at 4x (the rest take 512). */
     val PRIMS_256_4X = setOf(722, 830)
 
-    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false): List<Setting> = buildList {
+    /** The Resolutions parallel-RDP's lean tile binning with up to 992 triangles a pass gained at least 2% at, by GPU. Whole
+     *  steps only; one not listed (1.5x, 2.5x and 3.5x too) wasn't measured or gained less, and stays as it was. */
+    val LEAN_ADRENO = mapOf(722 to listOf(4), 735 to listOf(4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2, 4), 613 to listOf(1), 610 to listOf(1))
+    val LEAN_MALI = mapOf(615 to listOf(4))
+    /** Adrenos that space the tiles' words for the triangles a pass has, at the Resolutions above only (N64_RDP_TIGHT_BIN). */
+    val LEAN_TIGHT = setOf(722)
+    /** 992 a pass takes 2 / 8 / 30 MB more than 512 at 1x / 2x / 4x: not with less than 6 GB of memory (which reads as 5.3 to
+     *  5.7 GB; 4 GB as 3.5 to 3.8). */
+    const val LEAN_MIN_RAM_MB = 5000L
+    /** The core's N64_RDP_LEAN_AT ("2_4": 2x and 4x), or null where it isn't used. */
+    fun leanAt(f: Family, ramMb: Long): String? = when {
+        ramMb < LEAN_MIN_RAM_MB -> null
+        f.vendor == Vendor.ADRENO -> LEAN_ADRENO[f.model]
+        f.vendor == Vendor.MALI -> LEAN_MALI[f.model]
+        else -> null
+    }?.joinToString("_")
+
+    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false, ramMb: Long = Long.MAX_VALUE): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
         val adreno = f.vendor == Vendor.ADRENO
         // Preparing graphics (prepgfx mockup 2026-12-07): the first frame waits for the
@@ -614,6 +631,20 @@ object GpuRules {
             else -> "512"
         }
         add(Setting("N64_RDP_MAX_PRIMS", prims, false, if (prims == "256") "triangles a pass (Adreno ${f.model} at 4x)" else "triangles a pass"))
+        // Lean binning with 992 a pass (N64_RDP_LEAN_AT=<Resolutions>; a pass ends at 256 while the GPU has nothing to do, so a
+        // picture doesn't wait for a pass to fill; 2026-12-25). The core decides by the Resolution it draws at, each time it
+        // makes its renderer, so a netplay room, a native shader, a cap, the resolution hotkeys and fast-forward's step down all
+        // get their own; elsewhere N64_RDP_MAX_PRIMS above counts. Frame time uncapped against
+        // the passes before, Tony Hawk 2 / Gauntlet Legends / Star Road, 3 plays an arm: 735 4x -15/-20/-18%, 830 4x -9/-18/-9%, 740
+        // 4x -7/-13/-13%, 650 2x -4/-5/-6% (4x Gauntlet -5%, Majora -5%), 610 1x -4/-6/-5%, G615 4x -2/-3/-3%,
+        // 613 1x -2/-3/-3%; Duo 4x +3/+5/+3% fps, Last Impact +6% (992 without the lean binning is 2-5% slower in those three
+        // there). Left as before, under 2% on average or not steady: 710, 735, 830, G52 and G57 at 1x, G52 at 2x.
+        // N64_RDP_TIGHT_BIN on the 722 only (2026-12-26): Tony Hawk 2 has passes of 84 triangles there that lost 4% spaced for
+        // 992; 77.7 -> 79.7 fps with it at 4x, 0.29 s of shaders in a first play. The others: 1% at most, and pauses of 0.7-1.3 s.
+        leanAt(f, ramMb)?.let {
+            add(Setting("N64_RDP_LEAN_AT", it, false, "lean tile binning, 992 triangles a pass at ${it.replace("_", "x and ")}x"))
+            if (adreno && f.model in LEAN_TIGHT) add(Setting("N64_RDP_TIGHT_BIN", "1", false, "tile words spaced for the triangles a pass has, there"))
+        }
         // Thread items 1-3 (2026-12-12, reviews/thread-items-2026-12-11.md). 1: the core's GPU waits poll up to 3 ms (with
         // sched_yield, core spin mode 2) before sleeping, only while frames run short of time (uncapped, fast-forward, 3+
         // long frames a second), so the CPU and GPU governors don't read the waits as idle: uncapped Odin 2 Portal New
@@ -714,8 +745,8 @@ object GpuRules {
         if (mali) add(Setting("N64_SYNC_GAMES", "NPD", false, "Mali: Perfect Dark on smart sync"))
         if (mali || (adreno && f.model in 600..649)) add(Setting("N64_RDP_SMART_COPY_ALIAS", "1", false, if (mali) "Mali: smart sync copy alias" else "Adreno 610-640: smart sync copy alias"))
         // The New Tetris on the 722: the copy alias and two frames in flight, at every Resolution (host N64_COPY_ALIAS_GAMES and
-        // N64_IN_FLIGHT2_GAMES, 2026-12-25). Duo, 4x capped: 55.3 -> 60.0 fps, 1288 -> 0 sound gaps a play, poll->display
-        // 33.5 -> 40.9 ms (49.5 with the alias alone: the CPU no longer waits inside the frame and runs ahead of a GPU that is
+        // N64_IN_FLIGHT2_GAMES, 2026-12-25). Duo, 4x capped, 3 plays: 57.2 -> 60.0 fps, 881 -> 0 sound gaps a play, poll->display
+        // 32.1 -> 33.5 ms (longer with the alias alone: the CPU no longer waits inside the frame and runs ahead of a GPU that is
         // nearly full); 60 fps before and after at 2x (21.0 -> 19.8 ms) and 1x (21.2 -> 15.9 ms).
         if (adreno && f.model == 722) {
             add(Setting("N64_COPY_ALIAS_GAMES", "NRI", false, "Adreno 722: smart sync copy alias in The New Tetris"))
