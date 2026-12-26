@@ -374,6 +374,7 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
             // Added 2026-12-09 (server migrations/0018-session-freezes.sql): hangs and the longest.
             at(16)?.let { o.put("hangs", it.toLong()) }
             at(17)?.takeIf { it > 0 }?.let { o.put("hangMaxMs", it.toLong()) }
+            SoundReport.of(v)?.let { o.put("sound", it) }
             val timed = at(9) ?: 0.0
             if (timed > 0) {
                 at(10)?.let { o.put("p95Ms", it.toInt()) }
@@ -439,6 +440,7 @@ object ReportJson {
             put("type", "session")
             md5(stored.optString("eventId"))?.let { put("eventId", it) }
             stored.optJSONObject("diagnostics")?.let { put("diagnostics", it) }
+            stored.optJSONObject("sound")?.let(SoundReport::clean)?.let { put("sound", it) }
             put("md5", md5)
             header(header)?.let { put("header", it) }
             clean(stored.optString("renderer"), 16)?.let { put("renderer", it) }
