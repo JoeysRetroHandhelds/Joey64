@@ -2560,6 +2560,7 @@
     <string name="onscreen_choice_line_graph">帧时间图表</string>
     <string name="onscreen_choice_line_load">CPU 与 GPU 负载</string>
     <string name="onscreen_choice_line_battery">电量与温度</string>
+    <string name="onscreen_choice_line_clock">时钟</string>
     <string name="onscreen_choice_line_ram">内存</string>
     <string name="onscreen_choice_line_device">设备、芯片与 GPU</string>
     <string name="onscreen_choice_line_driver">驱动与版本</string>
@@ -3644,6 +3645,8 @@
     <string name="stats_cpu">CPU %1$d%%</string>
     <string name="stats_gpu">GPU %1$d%%</string>
     <string name="stats_battery">电量 %1$d%%</string>
+    <string name="stats_time_left">剩余 %1$s</string>
+    <string name="stats_charging">充电中</string>
     <string name="stats_heat">%1$d°C</string>
     <string name="stats_ram">内存 %1$s / %2$d GB</string>
     <string name="stats_ram_side">%1$s/%2$d GB</string>
@@ -3656,6 +3659,8 @@
     <string name="stats_name_cpu">CPU</string>
     <string name="stats_name_gpu">GPU</string>
     <string name="stats_name_battery">电量</string>
+    <string name="stats_name_time_left">剩余时间</string>
+    <string name="stats_name_clock">时钟</string>
     <string name="stats_name_heat">温度</string>
     <string name="stats_name_ram">内存</string>
     <string name="stats_n_of">%1$d / %2$d</string>

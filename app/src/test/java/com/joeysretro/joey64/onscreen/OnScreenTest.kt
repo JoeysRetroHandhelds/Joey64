@@ -81,6 +81,19 @@ class OnScreenTest {
         assertEquals(listOf("FPS" to "20", "VPS" to "60", "Speed" to "100%"), StatsText.sideRows(com.joeysretro.joey64.TestWords, sample, OnScreen(stats = StatsMode.Simple).lines).map { it.text to it.value })
     }
 
+    @Test fun batteryTimeAndClock() {
+        val s = sample.copy(minutesLeft = 190, clock = "9:12 PM")
+        val on = setOf(StatsLine.Battery, StatsLine.Clock)
+        assertEquals(listOf("Battery" to "78%", "Time left" to "3 h 10 min", "Heat" to "36°C", "Clock" to "9:12 PM"),
+            StatsText.sideRows(com.joeysretro.joey64.TestWords, s, on).map { it.text to it.value })
+        assertEquals(listOf("Battery 78% · 3 h 10 min left · 36°C", "9:12 PM"), StatsText.rows(com.joeysretro.joey64.TestWords, s, on).map { it.text })
+        assertEquals(listOf("Battery" to "78% · charging", "Heat" to "36°C"),
+            StatsText.sideRows(com.joeysretro.joey64.TestWords, s.copy(charging = true), setOf(StatsLine.Battery)).map { it.text to it.value })
+        // Full has the time left, not the clock; a Custom saved before has no clock either.
+        assertFalse(StatsLine.Clock in OnScreen(stats = StatsMode.Full).lines)
+        assertFalse(StatsLine.Clock in OnScreen().custom)
+    }
+
     @Test fun unknownValuesLeaveTheirPartOut() {
         val rows = StatsText.rows(com.joeysretro.joey64.TestWords, sample.copy(gpu = null, heatC = null, ramUsedGb = null), StatsLine.entries.toSet())
         assertTrue(rows.any { it.text == "CPU 38%" })

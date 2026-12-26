@@ -19,6 +19,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
+/** A line at the right end of the hint row after its first one ([HintRow]'s end), [dim] for the quieter ones. */
+@Immutable
+data class HintEnd(val text: String, val dim: Boolean = false)
+
 /** Which hints fit on one line and the gap between them (pure, so HintFitTest checks it). */
 object HintFit {
     data class Fit(val indices: List<Int>, val gap: Int)
@@ -31,6 +35,13 @@ object HintFit {
         val shown = all.toMutableList()
         while (total(shown, tight) > max && shown.size > 2) shown.removeAt(shown.size - 2)
         return Fit(shown, tight)
+    }
+
+    /** How many of the lines at the right end, [widths] with [gap] between them, fit in [room]: the last go first. */
+    fun ends(widths: List<Int>, room: Int, gap: Int): Int {
+        var n = widths.size
+        while (n > 0 && widths.take(n).sum() + gap * (n - 1) > room) n--
+        return n
     }
 }
 
@@ -50,6 +61,7 @@ data class Hint(val key: String, val action: String, val search: Boolean = false
  */
 @Composable
 fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = null,
+            /** More lines after [end], each shown only when it fits whole. */ endMore: List<HintEnd> = emptyList(),
             /** A tap on a hint, by its key: for a page with nothing else to tap (HDR's two steps). */ onTap: ((String) -> Unit)? = null) {
     ReportPageHints(hints) // a page's long press offers its X / Y / Start (review sheet M30)
     // A TV remote has OK and Back, not a controller's buttons (Android TV mockup 2026-11-09, screen 4).
@@ -82,10 +94,13 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = nul
                     Text(end, style = JoeyTheme.type.hint, color = c.bars.hintText, maxLines = 1, softWrap = false,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
+                if (end != null) for (m in endMore) Box(Modifier.heightIn(min = s.hintRow), contentAlignment = Alignment.CenterEnd) {
+                    Text(m.text, style = JoeyTheme.type.hint, color = if (m.dim) c.textDim else c.bars.hintText, maxLines = 1, softWrap = false)
+                }
             },
         ) { measurables, constraints ->
             val loose = constraints.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity)
-            val hintMeasurables = if (end != null) measurables.dropLast(1) else measurables
+            val hintMeasurables = measurables.take(hints.size)
             val placeables = hintMeasurables.map { it.measure(loose) }
             // The hints come first; [end] gets what's left and ends in "…" when it's longer (a long line, or a
             // translation, was drawn over the hints: the library's tile line in en-XA, 2026-12-06). No room, no line.
@@ -94,11 +109,16 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = nul
             val used = shown.indices.sumOf { placeables[it].width } + shown.gap * (shown.indices.size - 1).coerceAtLeast(0)
             val left = constraints.maxWidth - used - (if (shown.indices.isEmpty()) 0 else gapEnd)
             val endText = if (end != null && left >= 48.dp.roundToPx())
-                measurables.last().measure(constraints.copy(minWidth = 0, maxWidth = left)) else null
+                measurables[hints.size].measure(constraints.copy(minWidth = 0, maxWidth = left)) else null
+            val gapMore = 14.dp.roundToPx()
+            val more = if (endText == null) emptyList() else measurables.drop(hints.size + 1).map { it.measure(loose) }
+                .let { m -> m.take(HintFit.ends(m.map { it.width + gapMore }, left - endText.width, 0)) }
             // At least the bar's height; taller only if a font scale makes the words taller (review sheet L1).
             val h = maxOf(constraints.minHeight, placeables.maxOfOrNull { it.height } ?: 0, endText?.height ?: 0)
             layout(constraints.maxWidth, h) {
-                endText?.placeRelative(constraints.maxWidth - endText.width, (h - endText.height) / 2)
+                var right = constraints.maxWidth
+                for (m in more.asReversed()) { right -= m.width; m.placeRelative(right, (h - m.height) / 2); right -= gapMore }
+                endText?.placeRelative(right - endText.width, (h - endText.height) / 2)
                 var x = 0
                 for (ix in shown.indices) {
                     val p = placeables[ix]

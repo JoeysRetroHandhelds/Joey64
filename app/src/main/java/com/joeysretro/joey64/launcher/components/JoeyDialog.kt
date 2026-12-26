@@ -132,6 +132,8 @@ fun JoeyDialog(
     sidePanel: Boolean = false,
     /** A line on the right of the hint row (the screenshot viewer's game, date and "1 of 8"). */
     hintEnd: String? = null,
+    /** More after [hintEnd], each shown only when it fits (the pause menu's battery). */
+    hintMore: List<HintEnd> = emptyList(),
     /**
      * The whole window is the content's, with nothing of the popup's own: no dim, blur, card or hint row
      * (the touch controls' layout editor, mockup 2026-11-09 screen 3, draws its own over the game).
@@ -147,7 +149,7 @@ fun JoeyDialog(
     content: @Composable () -> Unit,
 ) {
     val spec = PopupSpec(onDismiss, hints, dismissible, tapOutsideCloses, onOptions, interceptBack, onPadButton, onPadButtonUp, width,
-        fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, bare, wrap, rowHandlesShoulders,
+        fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, hintMore, bare, wrap, rowHandlesShoulders,
         JoeyTheme.colors, JoeyTheme.type, JoeyTheme.spacing, content)
     val entry = remember { PopupEntry(spec) }
     // Handed over while composing, not after: a popup whose contents follow its own state (Options turning into
@@ -198,7 +200,7 @@ internal class PopupSpec(
     val onDismiss: () -> Unit, val hints: List<Hint>, val dismissible: Boolean, val tapOutsideCloses: Boolean,
     val onOptions: (() -> Unit)?, val interceptBack: (() -> Boolean)?, val onPadButton: ((Int) -> Unit)?, val onPadButtonUp: ((Int) -> Unit)?,
     val width: Dp, val fullScreen: Boolean, val atTop: Boolean, val riseWithKeyboard: Boolean, val sidePanel: Boolean,
-    val hintEnd: String?, val bare: Boolean, val wrap: Boolean, val rowHandlesShoulders: Boolean,
+    val hintEnd: String?, val hintMore: List<HintEnd>, val bare: Boolean, val wrap: Boolean, val rowHandlesShoulders: Boolean,
     val colors: com.joeysretro.joey64.launcher.theme.JoeyColors, val type: com.joeysretro.joey64.launcher.theme.JoeyType,
     val spacing: com.joeysretro.joey64.launcher.theme.JoeySpacing, val content: @Composable () -> Unit,
 )
@@ -340,7 +342,7 @@ private fun PopupFrame(entries: List<PopupEntry>) {
                     }
                 }
             }
-            if (!bare) CompositionLocalProvider(LocalPageHints provides null) { HintRow(ts.hints, end = ts.hintEnd) }
+            if (!bare) CompositionLocalProvider(LocalPageHints provides null) { HintRow(ts.hints, end = ts.hintEnd, endMore = ts.hintMore) }
         }
         } } }
     }

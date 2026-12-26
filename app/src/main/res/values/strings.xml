@@ -3296,6 +3296,7 @@
     <string name="onscreen_choice_line_graph">Frame times graph</string>
     <string name="onscreen_choice_line_load">CPU and GPU load</string>
     <string name="onscreen_choice_line_battery">Battery and heat</string>
+    <string name="onscreen_choice_line_clock">Clock</string>
     <string name="onscreen_choice_line_ram">RAM</string>
     <string name="onscreen_choice_line_device">Device, chip and GPU</string>
     <string name="onscreen_choice_line_driver">Driver and version</string>
@@ -4812,6 +4813,9 @@
     <string name="stats_cpu">CPU %1$d%%</string>
     <string name="stats_gpu">GPU %1$d%%</string>
     <string name="stats_battery">Battery %1$d%%</string>
+    <!-- After the battery's percentage: %1$s is a time, "3 h 10 min". -->
+    <string name="stats_time_left">%1$s left</string>
+    <string name="stats_charging">charging</string>
     <string name="stats_heat">%1$d°C</string>
     <!-- %1$s GB used, %2$d GB in all. -->
     <string name="stats_ram">RAM %1$s of %2$d GB</string>
@@ -4826,6 +4830,8 @@
     <string name="stats_name_cpu">CPU</string>
     <string name="stats_name_gpu">GPU</string>
     <string name="stats_name_battery">Battery</string>
+    <string name="stats_name_time_left">Time left</string>
+    <string name="stats_name_clock">Clock</string>
     <string name="stats_name_heat">Heat</string>
     <string name="stats_name_ram">RAM</string>
     <string name="stats_n_of">%1$d of %2$d</string>

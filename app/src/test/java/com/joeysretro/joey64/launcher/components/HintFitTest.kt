@@ -20,4 +20,10 @@ class HintFitTest {
     @Test fun neverFewerThanFirstAndLast() {
         assertEquals(listOf(0, 3), HintFit.fit(listOf(200, 200, 200, 200), 100, 18, 10).indices)
     }
+
+    @Test fun theEndsLastLinesGoFirst() {
+        assertEquals(2, HintFit.ends(listOf(60, 200), 280, 14))
+        assertEquals(1, HintFit.ends(listOf(60, 200), 270, 14))
+        assertEquals(0, HintFit.ends(listOf(60, 200), 50, 14))
+    }
 }

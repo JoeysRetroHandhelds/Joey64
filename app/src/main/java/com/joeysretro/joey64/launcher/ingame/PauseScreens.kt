@@ -45,6 +45,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.components.Hint
+import com.joeysretro.joey64.launcher.components.HintEnd
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyOption
 import com.joeysretro.joey64.launcher.components.LocalFocusLanding
@@ -314,6 +315,9 @@ interface PauseActions {
      * locked and the hint row says why (2026-11-04).
      */
     val hardcore: Boolean? get() = null
+    /** The hint row's right end in the menu: the time of day, and the battery (none: no battery line). */
+    fun clock(): String = ""
+    fun battery() = com.joeysretro.joey64.onscreen.BatteryNow()
     /** The Hardcore row: On goes Off at once (back to the game with a pop-up), Off asks first ([PauseScreen.HardcoreOn]). */
     fun hardcoreRow() {}
     /** The question's answer: Restart in Hardcore ([restart]), or Cancel / B back to the menu. */
@@ -441,6 +445,13 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
         else -> listOf(Hint("A", if (picker.save) hSave else hLoad), Hint("D-pad", hMove), Hint("B", hBack))
     }
     val hardcoreHint = stringResource(R.string.pause_hardcore_load_locked)
+    // The time and the battery (clock-battery mockup 2026-12-26, picture 2), read again while the menu is up.
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    var status by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(actions.clock() to actions.battery()) }
+    LaunchedEffect(Unit) { while (true) { status = actions.clock() to actions.battery(); kotlinx.coroutines.delay(2_000) } }
+    val statusEnds = listOfNotNull(status.first.takeIf { it.isNotEmpty() }?.let { HintEnd(it) },
+        com.joeysretro.joey64.onscreen.BatteryLeft.line(words, status.second)?.let { HintEnd(it, dim = true) })
+    val menuEnds = if (screen !is PauseScreen.Menu) emptyList() else if (hardcore == true) listOf(HintEnd(hardcoreHint)) + statusEnds else statusEnds
     JoeyDialog(
         onDismiss = { if (restart != null) actions.restartLater() else actions.resume() },
         hints = hints,
@@ -450,7 +461,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
         width = when { restart != null -> 470.dp; picker == null -> 300.dp; picker.slots.size > 12 -> 564.dp; else -> 454.dp },
         wrap = screen is PauseScreen.Menu,
         // Hardcore on: the hint row says why Load state and Cheats are locked (2026-11-04).
-        hintEnd = if (screen is PauseScreen.Menu && hardcore == true) hardcoreHint else null,
+        hintEnd = menuEnds.firstOrNull()?.text, hintMore = menuEnds.drop(1),
     ) {
         val landing = LocalFocusLanding.current
         LaunchedEffect(screen) { landing?.arm() }

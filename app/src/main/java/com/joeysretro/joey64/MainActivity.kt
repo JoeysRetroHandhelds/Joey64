@@ -375,6 +375,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // ---- Stats overlay (Settings › On screen, mockup 2026-11-07) ---------------------------
     private val fpsHandler = Handler(Looper.getMainLooper())
     private var stats: StatsOverlay? = null
+    private val batteryWatch by lazy { com.joeysretro.joey64.onscreen.BatteryWatch(applicationContext) { NativeBridge.framesRun().toLong() } }
     private val onScreenStore by lazy { com.joeysretro.joey64.onscreen.OnScreenStore(this) }
     private var onScreen = com.joeysretro.joey64.onscreen.OnScreen()
     private var statsDriver = ""
@@ -430,6 +431,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             it.game = ::statsGame
             it.sideBar = ::statsSideBar
             it.texPack = { livePack?.counts() }
+            it.batteryNow = batteryWatch::now
             it.apply(onScreen)
             if (resumed) it.start()
         }
@@ -4626,6 +4628,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun backToMenu(from: com.joeysretro.joey64.launcher.ingame.MenuRow) {
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu(from)
         }
+        override fun clock() = com.joeysretro.joey64.onscreen.clockNow(this@MainActivity)
+        override fun battery() = batteryWatch.now()
         // On: always (its locks, and the row to turn it off). Off: the row only where it can be turned on, signed in.
         override val hardcore: Boolean? get() = when {
             com.joeysretro.joey64.achievements.RaHardcore.on() -> true
@@ -6813,6 +6817,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         com.joeysretro.joey64.launcher.library.GameInFront.set(false)
         if (!mine) return
         netWifiLockSet(false)
+        batteryWatch.stop()
         session?.note("lifecycle", "paused")
         sessionMark()
         session?.interruptPlay()
@@ -6876,6 +6881,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         resumed = true
         touch?.setActive(touchActive())
         netWifiLockSet(true)
+        batteryWatch.start()
         stats?.start()
         if (!menuOpen && !hotkeyPaused && !quitting) setRumbling(NativeBridge.rumble())
         if (!rumbleWatcher.isAlive) rumbleWatcher.start()
