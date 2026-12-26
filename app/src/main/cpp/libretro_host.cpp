@@ -2626,7 +2626,7 @@ void runLoop() {
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
-        if (!hasWindow) { clockBoost.stopSpeed(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!hasWindow) { clockBoost.enable(false); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
         if (g_bench && !benchApplied) {
             benchApplied = true;
             if (g_vulkan) g_vk.setUnthrottled(true);
@@ -2679,6 +2679,7 @@ void runLoop() {
         static DevEnv eDevSlow("N64_SLOW_PCT");
         static DevEnv eBfiRewind("N64_BFI_REWIND");
         const bool devSlow = eDevSlow.get() && atoi(eDevSlow.get()) < 100;
+        if (boostOn && (slow || devSlow)) clockBoost.enable(false); // before the longer pacing wait
         if (g_vulkan) g_vk.setSlowed(slow || devSlow || (rewinding && !eBfiRewind.is('0')));
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
         // Count real play only. A rewind snapshot between frames is normal
@@ -2956,7 +2957,7 @@ void runLoop() {
                 const int presentsBefore = g_statPresents;
                 const uint64_t presentNsBefore = g_vk.presentNs(), fenceNsBefore = g_vk.fenceWaitNs();
                 const uint64_t pinWaitNsBefore = pinCheck && g_rdpWaitNs ? g_rdpWaitNs() : 0;
-                if (boostOn) { clockBoost.enable(!ff && !g_bench && !rewinding && !g_paused); clockBoost.frameStart(); }
+                if (boostOn) { clockBoost.enable(!ff && !g_bench && !rewinding && !slow && !devSlow && !g_paused); clockBoost.frameStart(); }
                 runCoreFrame();
                 auto t3 = std::chrono::steady_clock::now();
                 // The core's own present (video_refresh inside retro_run) is present time, not emulation.
@@ -3472,7 +3473,8 @@ void runLoop() {
         // speed, so the pause neither counts nor breaks the freeze check: a FROZEN play stays frozen through the menu and
         // Recents. A frame advance step does break it.
         if (speedSample) {
-            if (g_paused || g_statePending || g_surfaceChanged || !g_vk.hasWindow()) clockBoost.stopSpeed();
+            if (!g_vk.hasWindow()) clockBoost.enable(false);
+            else if (g_paused || g_statePending || g_surfaceChanged) clockBoost.stopSpeed();
             else clockBoost.speedFrame(g_av.timing.fps, g_rdpWaits());
         }
         freeze::frame(ff || g_bench || stepped || rewinding || slow || catchUp || g_netplay);
