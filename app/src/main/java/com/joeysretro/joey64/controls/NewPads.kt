@@ -16,10 +16,10 @@ object NewPads {
     /** How long a controller that just connected is left to settle before it's asked about (AYN adds a short-lived copy). */
     const val SETTLE_MS = 400L
 
-    /** Keep Carry on without them until reconnect, even when a settings edit reloads all players. */
+    /** Keep Carry on without them until reconnect, even when a settings edit reloads all players. Not of player 1's second controller. */
     internal fun reloadedPorts(set: ControlsSet, leftOut: Set<Int>): Int {
         var ports = 1
-        for (i in 1..3) if (i !in leftOut && set.players[i].plugged) ports = ports or (1 shl i)
+        for (i in 1..3) if ((i !in leftOut || set.players[i].device == DeviceChoice.Second) && set.players[i].plugged) ports = ports or (1 shl i)
         return ports
     }
 

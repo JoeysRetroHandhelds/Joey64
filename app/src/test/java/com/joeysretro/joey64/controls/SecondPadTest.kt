@@ -39,6 +39,12 @@ class SecondPadTest {
         assertEquals("A stays where it was", base.players[0].buttons[N64Button.A], a.buttons[N64Button.A])
     }
 
+    @Test fun aPlayer2LeftOutDoesNotTakeItsPortAway() {
+        assertEquals(3, NewPads.reloadedPorts(on().playing(), setOf(1)))
+        val two = base.with(1, base.players[1].copy(device = DeviceChoice.Pad("d", "Pad")))
+        assertEquals("off again: still left out", 1, NewPads.reloadedPorts(two.playing(), setOf(1)))
+    }
+
     @Test fun bothPlayFromOneController() {
         val p = on().playing()
         val a = PlayerInput(p.players[0]); val b = PlayerInput(p.players[1])

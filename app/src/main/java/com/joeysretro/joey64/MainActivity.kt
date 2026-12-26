@@ -5840,7 +5840,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val scr = overlay?.screen
         if (scr != null && scr !is com.joeysretro.joey64.launcher.ingame.PauseScreen.Disconnected || !PadDevices.samePads(controlsStore)) return
         if (gameLoaded) { reloadControls(); return }
-        controls = controlsStore.forGame(currentSaveName.ifEmpty { null })
+        controls = asPlayed(controlsStore.forGame(currentSaveName.ifEmpty { null }))
+        if (secondOn && portsPresent and 2 == 0) { portsPresent = portsPresent or 2; NativeBridge.setPortsPresent(portsPresent) }
         loadHotkeys()
         for (i in 0..3) players[i].setup = controls.players[i]
         playerOfDevice.clear()
@@ -5877,11 +5878,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         controlsStore.saveAll(all.with(free, setup))
         controls = controlsStore.forGame(currentSaveName.ifEmpty { null }).let { if (free == 0) asPlayed(it) else controls.with(free, it.players[free]) }
         players[free].setup = controls.players[free]
-        if (free == 0) players[1].setup = controls.players[1]
+        // Controller 2 may be this one's too: its port, and whose controllers play what, are worked out again.
+        if (secondOn && gameLoaded) reloadControls()
+        else if (free == 0) players[1].setup = controls.players[1]
         configureTrain()
         applyTurbo()
-        if (portsPresent and (1 shl free) == 0) {
-            portsPresent = portsPresent or (1 shl free)
+        val ports = (1 shl free) or (if (secondOn) 2 else 0)
+        if (portsPresent and ports != ports) {
+            portsPresent = portsPresent or ports
             NativeBridge.setPortsPresent(portsPresent)
         }
         JLog.i(TAG, "controls: new controller ${dev.name} given to player ${free + 1}")
@@ -5901,6 +5905,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyRewind()
         if (slowMotion) NativeBridge.setSlowMotion(hotkeys.slowSpeed)
         if (fastForward) applyFastForward()
+        // Player 1 has controller 2 now: whoever played on it with the built-in controls for now is left out until it's given back.
+        if (secondOn && onBuiltIn.remove(1)) {
+            if (builtInFor == 1) builtInFor = -1
+            leftOut += 1; unplugged += 1
+        }
         val connected = PadDevices.pads()
         val builtIn = connected.firstOrNull { PadDevices.isBuiltIn(it) }
         for (i in 0..3) {
