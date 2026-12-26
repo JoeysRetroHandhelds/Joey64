@@ -150,7 +150,7 @@ bool VkHdr::makeImage(uint32_t w, uint32_t h, VkFormat format, VkImageUsageFlags
     VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     mai.allocationSize = req.size; mai.memoryTypeIndex = type;
     if (type == UINT32_MAX || vkAllocateMemory(device_, &mai, nullptr, &img.mem) != VK_SUCCESS) { img.mem = VK_NULL_HANDLE; freeImage(img); return false; }
-    vkBindImageMemory(device_, img.image, img.mem, 0);
+    if (vkBindImageMemory(device_, img.image, img.mem, 0) != VK_SUCCESS) { freeImage(img); return false; }
     VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
     vi.image = img.image; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = ci.format; vi.subresourceRange = kWhole;
     if (vkCreateImageView(device_, &vi, nullptr, &img.view) != VK_SUCCESS) { img.view = VK_NULL_HANDLE; freeImage(img); return false; }

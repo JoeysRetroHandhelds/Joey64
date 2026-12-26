@@ -615,6 +615,7 @@ bool VkContext::createSwapchain() {
     for (auto a : {VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR})
         if (caps.supportedCompositeAlpha & a) { alpha = a; break; }
 
+    if (hdr_.on() && !hdr_.prepare(extent_.width, extent_.height)) fmt = plain;
     VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     ci.surface = surface_;
     ci.minImageCount = count;
@@ -1331,7 +1332,9 @@ void VkContext::present(bool newImage) {
     VkCommandBuffer cmd = frameCmds_[sync_];
     VkImage dst = images_[index_];
     VkExtent2D dstExtent = extent_;
+    const bool pq = hdr_.on(); // the swapchain is HDR10
     const bool hdr = hdr_.prepare(extent_.width, extent_.height); // drawn into its SDR image first
+    const bool noPicture = black_ || (pq && !hdr); // the normal picture's numbers would be wrong light on an HDR10 swapchain
     if (hdr) dst = hdr_.source();
     vkResetFences(device_, 1, &frameFences_[sync_]);
     vkResetCommandBuffer(cmd, 0);
@@ -1345,9 +1348,9 @@ void VkContext::present(bool newImage) {
     // With a picture to draw, the whole-image clear is left out; the bars are filled below (or nothing, when the
     // Picture pass copies the whole window in). N64_CLEAR_BARS=0 clears the whole image every time.
     static const bool barsOnly = [] { const char* e = getenv("N64_CLEAR_BARS"); return !(e && e[0] == '0'); }();
-    const bool clearBarsOnly = barsOnly && haveImage_ && imageW_ && imageH_ && !black_ && ensureBarsImage();
+    const bool clearBarsOnly = barsOnly && haveImage_ && imageW_ && imageH_ && !noPicture && ensureBarsImage();
     VkClearColorValue black{};
-    const bool picture = haveImage_ && imageW_ && imageH_ && !black_;
+    const bool picture = haveImage_ && imageW_ && imageH_ && !noPicture;
     if (!picture) vkCmdClearColorImage(cmd, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &kColorRange);
 
     if (picture) {

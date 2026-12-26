@@ -118,7 +118,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
         when (stage) {
             HdrStage.Sun -> { if (white != whiteNow) whiteTo(whiteNow); plain = false; stage = HdrStage.White }
             HdrStage.White -> {
-                save(Hdr.withWhite(screen, pick, setting, whiteNow).copy(peak = if (still) 0 else sun, gone = !still, done = true, failed = false))
+                save(Hdr.calibrated(screen, pick, setting, if (still) 0 else sun, whiteNow).copy(gone = !still, done = true, failed = false))
                 JLog.i("Joey64Video", "HDR calibrated: peak $peak nits (${if (still) "the sun stayed" else "the sun went"}), normal white $whiteNow, the screen reports $reported")
                 onPicked()
                 plain = false

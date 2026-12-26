@@ -54,6 +54,35 @@ class HdrTest {
         assertEquals(p.white, Hdr.withWhite(s, HdrPick(), 0.25f, Hdr.follow(s, p, 0.25f)).white, 0.01f)
     }
 
+    private fun kept(p: HdrPick) = HdrStore.fromJson(HdrStore.toJson(p))
+
+    @Test fun theWhiteOnScreenIsTheOneSaved() {
+        val s = screen(800f)
+        // 300 nits at half brightness on a peak of 300; at full brightness the old peak holds it at 300, the new one wouldn't.
+        val old = Hdr.withWhite(s, HdrPick(peak = 300), 0.5f, 300)
+        val shown = Hdr.white(s, old, 1f)
+        assertEquals(300, shown)
+        for (peak in listOf(0, 300, 400, 600, 800)) assertEquals("peak $peak", 300, Hdr.white(s, kept(Hdr.calibrated(s, old, 1f, peak, shown)), 1f))
+        // Nothing changed, nothing rounded.
+        assertEquals(old, Hdr.calibrated(s, old, 0.5f, 300, 300))
+        assertEquals(1f, Hdr.calibrated(s, HdrPick(), 0.02f, 500, Hdr.white(s, HdrPick(), 0.02f)).white, 0f)
+        // Every old peak, new peak and brightness.
+        for (from in 100..800 step 100) for (to in 100..800 step 100) for (b in listOf(1, 10, 128, 255)) for (white in 5..to step 45) {
+            val p = Hdr.calibrated(s, old.copy(peak = from), b / 255f, to, white)
+            assertEquals("$from to $to, $white at $b", white, Hdr.white(s, kept(p), b / 255f))
+        }
+    }
+
+    @Test fun everyWhiteComesBackFromTheFile() {
+        for (nits in listOf(60f, 100f, 425f, 800f, 2000f)) for (ratio in listOf(false, true)) {
+            val s = screen(nits, ratio)
+            for (b in listOf(1, 2, 3, 5, 25, 128, 255)) for (white in listOf(1) + (5..Hdr.reported(s) step 5))
+                assertEquals("$white of $nits at $b", white, Hdr.white(s, kept(Hdr.withWhite(s, HdrPick(), b / 255f, white)), b / 255f))
+        }
+        val dim = screen(100f, true)
+        assertEquals(2000, Hdr.white(dim, kept(Hdr.calibrated(dim, HdrPick(), 1 / 255f, 2000, 2000)), 1 / 255f))
+    }
+
     @Test fun stepsStayInRange() {
         assertEquals(125, Hdr.whiteStep(123, 1, 1, 400)); assertEquals(120, Hdr.whiteStep(123, -1, 1, 400))
         assertEquals(400, Hdr.whiteStep(398, 1, 5, 400)); assertEquals(5, Hdr.whiteStep(10, -1, 5, 400))

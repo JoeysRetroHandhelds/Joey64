@@ -33,6 +33,8 @@ object Hdr {
     const val WHITE_STEP = 5
     /** The most HDR10 can say: the white round the sun, and the metadata's peak while the sun is up. */
     const val TOP = 10000
+    /** [HdrPick.white]'s range: 1 nit on the brightest screen at full brightness, [HIGH] on the dimmest at the lowest. */
+    val WHITES = 0.0001f..10000f
     val PEAKS = (LOW..1000 step PEAK_STEP).toList() + (1050..HIGH step 50)
     /** The answers of the question at the end, as the reports send them. */
     val ANSWERS = listOf("right", "bright", "dark", "washed", "same")
@@ -65,7 +67,10 @@ object Hdr {
     fun white(s: HdrScreen, p: HdrPick, setting: Float): Int = (whiteBySetting(s, setting) * p.white).roundToInt().coerceIn(1, peak(s, p))
 
     /** [nits] picked as normal white at the brightness [setting]; the number it already is changes nothing (rounded, at a low setting far off). */
-    fun withWhite(s: HdrScreen, p: HdrPick, setting: Float, nits: Int): HdrPick = if (nits == white(s, p, setting)) p else p.copy(white = nits / whiteBySetting(s, setting).coerceAtLeast(0.5f))
+    fun withWhite(s: HdrScreen, p: HdrPick, setting: Float, nits: Int): HdrPick = if (nits == white(s, p, setting)) p else p.copy(white = nits / whiteBySetting(s, setting).coerceAtLeast(0.01f))
+
+    /** Both steps done at the brightness [setting]: [peak] (0: what the screen reports) and [nits] as normal white, compared under that peak, not the old one. */
+    fun calibrated(s: HdrScreen, p: HdrPick, setting: Float, peak: Int, nits: Int): HdrPick = withWhite(s, p.copy(peak = peak), setting, nits)
 
     /** Where the normal white of [p] sits once the brightness setting is [setting], while its peak is still being picked. */
     fun follow(s: HdrScreen, p: HdrPick, setting: Float): Int = white(s, p.copy(peak = HIGH), setting)
@@ -135,7 +140,7 @@ class HdrStore(private val file: File) {
             .put("done", p.done).put("failed", p.failed).also { o -> p.gone?.let { o.put("gone", it) } }
 
         fun fromJson(o: JSONObject) = HdrPick(o.optInt("peak").let { if (it > 0) it.coerceIn(Hdr.LOW, Hdr.HIGH) else 0 },
-            o.optDouble("white", 1.0).toFloat().let { if (it.isFinite() && it > 0f) it.coerceIn(0.01f, 100f) else 1f },
+            o.optDouble("white", 1.0).toFloat().let { if (it.isFinite() && it > 0f) it.coerceIn(Hdr.WHITES) else 1f },
             if (o.has("gone")) o.optBoolean("gone") else null, o.optString("answer").takeIf { it in Hdr.ANSWERS } ?: "", o.optBoolean("asked"),
             o.optBoolean("done"), o.optBoolean("failed"))
     }

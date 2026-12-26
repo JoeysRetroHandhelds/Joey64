@@ -25,6 +25,8 @@ public:
     void madeSwapchain(VkSwapchainKHR swapchain);
     void setDevice(VkDevice device, const VkPhysicalDeviceMemoryProperties& mem, PFN_vkGetDeviceProcAddr gdpa, bool colourSpace,
                    bool metadata, std::function<void()> idle);
+    // Makes the pass and its images. Called before an HDR10 swapchain is made, so one that can't be filled never is; the
+    // presents after it find everything there.
     bool prepare(uint32_t w, uint32_t h);
     VkImage source() const { return in_.image; }
     // source() in TRANSFER_DST_OPTIMAL (written by copies) -> the HDR picture on [dst], also TRANSFER_DST_OPTIMAL.
