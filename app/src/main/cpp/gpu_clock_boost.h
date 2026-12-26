@@ -39,7 +39,14 @@ public:
     void frameStart();
     void frameEnd(double runMs, double waitMs, double frameMs, double gpuMs);
     // Fast-forward, benchmarks, a pause: nothing is raised.
-    void enable(bool on) { on_.store(on, std::memory_order_relaxed); }
+    void enable(bool on) {
+        if (!on) stopSpeed();
+        on_.store(on, std::memory_order_relaxed);
+    }
+    // One real VI, once all its state work is done. A qualifying second
+    // requests 500 ms independently of the frame holds above.
+    void speedFrame(double fps, unsigned waits);
+    void stopSpeed() { speed_.stop(); }
     // For the stats: "" when nothing was raised since the last call.
     std::string take();
 
@@ -73,6 +80,8 @@ private:
     std::atomic<unsigned> nPresent_{0}, nFrame_{0}, nBehind_{0};
     std::atomic<int64_t> heldNs_{0};
     GpuBoostRule rule_; // the boost thread
+    GpuSpeedRule speed_;
+    std::atomic<unsigned> nSpeed_{0};
     int64_t look_ = 9000000; // nothing is raised this early in a frame, but for a late picture (N64_PIN_BOOST_LOOK_MS)
     double scale_ = 2.0; // how much longer the same wait takes at the clock it falls to (N64_PIN_BOOST_SCALE)
 };

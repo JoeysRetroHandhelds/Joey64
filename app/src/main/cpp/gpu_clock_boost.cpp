@@ -48,6 +48,10 @@ void GpuClockBoost::stop() {
     close();
 }
 
+void GpuClockBoost::speedFrame(double fps, unsigned waits) {
+    if (speed_.frame(mono(), fps, waits)) nSpeed_.fetch_add(1, std::memory_order_relaxed);
+}
+
 void GpuClockBoost::frameStart() {
     const int64_t t = mono();
     lastFrame_.store(t, std::memory_order_relaxed);
@@ -149,10 +153,15 @@ void GpuClockBoost::loop() {
             if (!on || now >= until) {
                 over(now, on ? "" : ", ended early");
                 since = 0; rule_.end(now, heavyAt_.load(std::memory_order_relaxed)); held_.store(false, std::memory_order_relaxed);
-            } else if (now - sent >= kResubmit) {
-                sent = now;
-                if (!submit() && ++failed == 1) LOGI("GPU clock boost: submit failed");
             }
+        }
+        // One command stream for both reasons. A speed request never sets held_
+        // or keepUntil_, so a long frame cannot renew the speed deadline.
+        const int64_t speedUntil = speed_.deadline();
+        const bool speed = on && now < speedUntil;
+        if ((since || speed) && now - sent >= kResubmit) {
+            sent = now;
+            if (!submit() && ++failed == 1) LOGI("GPU clock boost: submit failed");
         }
         if (watchFrom) {
             if (const int c = clockMhz(); c != watchLast) {
@@ -173,6 +182,7 @@ void GpuClockBoost::loop() {
             next = in < look_ ? last + look_ : in < look_ + 4 * kMs ? last + look_ + 4 * kMs : frame ? now + 3 * kMs
                  : in < 15 * kMs ? last + 15 * kMs : now + 5 * kMs;
         }
+        if (speed) next = std::min(next, std::min(speedUntil, sent + kResubmit));
         const int64_t wait = std::max<int64_t>(next - now, kMs / 2);
         lk.lock();
         cv_.wait_for(lk, std::chrono::nanoseconds(wait), [&] { return quit_; });
@@ -190,9 +200,12 @@ std::string GpuClockBoost::take() {
     char light[64] = "";
     const float most = mostMs_.exchange(0);
     if (const unsigned l = nLight_.exchange(0)) snprintf(light, sizeof light, "%u left alone (%.1f ms GPU work at most)", l, most);
-    if (!(a | b | c) && !h) return *on && *light ? std::string(on) + ", " + light : *on ? on : light;
-    char s[352];
-    snprintf(s, sizeof s, "%u started (asleep in present %u, in the frame %u, picture late %u), %.0f ms held in the ended ones%s%s%s%s", a + b + c, a, b, c,
-             h / 1e6, *on ? ", " : "", on, *light ? ", " : "", light);
+    const unsigned speed = nSpeed_.exchange(0);
+    if (!(a | b | c | speed) && !h) return *on && *light ? std::string(on) + ", " + light : *on ? on : light;
+    char slow[64] = "";
+    if (speed) snprintf(slow, sizeof slow, ", %u slow seconds requested 500 ms", speed);
+    char s[416];
+    snprintf(s, sizeof s, "%u started (asleep in present %u, in the frame %u, picture late %u), %.0f ms held in the ended ones%s%s%s%s%s", a + b + c, a, b, c,
+             h / 1e6, *on ? ", " : "", on, *light ? ", " : "", light, slow);
     return s;
 }

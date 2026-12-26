@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <atomic>
 
 // When the GPU clock boost (gpu_clock_boost.h) starts a hold: no threads and no clock of its own, so
 // devtools/gpu_boost_rule_test.cpp checks it on the PC. Times are CLOCK_MONOTONIC ns.
@@ -39,4 +40,41 @@ private:
     int64_t startedIn_ = 0, startedAt_ = 0, heavySeen_ = 0;
     Why why_ = None;
     int light_ = 0; // holds for waits in present since the last heavy frame
+};
+
+// Emulation thread: one sample per displayed or repeated VI, including time
+// between retro_run calls. Only the boost worker reads the published deadline.
+// A slow second can cover half of the next one. No partial sample extends it.
+struct GpuSpeedRule {
+    static constexpr int64_t kSecond = 1000 * GpuBoostRule::kMs;
+    void stop() {
+        start_ = 0;
+        frames_ = 0;
+        until_.store(0, std::memory_order_relaxed);
+    }
+    bool frame(int64_t now, double fps, unsigned waits) {
+        const int64_t elapsed = now - start_;
+        if (!start_ || elapsed < 0 || elapsed > kSecond * 3 / 2 || waits < before_ || fps != rate_) {
+            stop();
+            start_ = now;
+            before_ = waits;
+            rate_ = fps;
+            return false;
+        }
+        ++frames_;
+        if (elapsed < kSecond) return false;
+        const bool slow = waits - before_ >= 10 && frames_ * double(kSecond) < 0.97 * fps * elapsed;
+        start_ = now;
+        before_ = waits;
+        frames_ = 0;
+        until_.store(slow ? now + GpuBoostRule::kHold : 0, std::memory_order_relaxed);
+        return slow;
+    }
+    int64_t deadline() const { return until_.load(std::memory_order_relaxed); }
+
+private:
+    int64_t start_ = 0;
+    unsigned frames_ = 0, before_ = 0;
+    double rate_ = 0;
+    std::atomic<int64_t> until_{0};
 };

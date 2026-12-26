@@ -2615,6 +2615,7 @@ void runLoop() {
             hitch::resumed(); logResume = true;
             if ((pinOn || lateHold) && !clockPin.start()) { pinOn = lateHold = false; LOGI("GPU clock pin failed after the pause"); }
         }
+        if (boostOn && (g_statePending || g_surfaceChanged)) clockBoost.stopSpeed();
         serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false);
         // A controller given to a player mid-game. In a netplay room the change is dropped: plugging or unplugging a
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
@@ -2625,7 +2626,7 @@ void runLoop() {
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
         applySurfaceIfChanged();
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
-        if (!hasWindow) { hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!hasWindow) { clockBoost.stopSpeed(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
         if (g_bench && !benchApplied) {
             benchApplied = true;
             if (g_vulkan) g_vk.setUnthrottled(true);
@@ -2636,6 +2637,7 @@ void runLoop() {
         // one moment every [every] frames, each shown by running one frame from it, the picture held between.
         if (g_rewindCfgChanged.exchange(false)) g_rewind.configure(g_rewindOnCfg, g_rewindEveryCfg, g_rewindMaxCfg);
         const bool rewinding = g_rewindHeld && g_rewind.on() && !g_paused && !g_bench && !Cheevos::hardcore();
+        if (rewinding && boostOn) clockBoost.stopSpeed(); // may continue without running a frame
         if (rewinding != g_rewindActive) {
             g_rewindActive = rewinding;
             if (rewinding) { rewindTick = g_rewind.every(); rewindStepped = false; g_rewindBackFrames = 0; g_rewindAtOldest = false; rewindNext = std::chrono::steady_clock::now(); }
@@ -2679,6 +2681,12 @@ void runLoop() {
         const bool devSlow = eDevSlow.get() && atoi(eDevSlow.get()) < 100;
         if (g_vulkan) g_vk.setSlowed(slow || devSlow || (rewinding && !eBfiRewind.is('0')));
         const bool catchUp = g_netplay && g_catchUpAsked && !ff && !slow && !rewinding && !g_bench && !g_paused;
+        // Count real play only. A rewind snapshot between frames is normal
+        // work, but actually moving backwards isn't.
+        const bool speedSample = boostOn && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
+                                 !rewinding && !stepped && !catchUp && stateWait <= 0 && !g_paused &&
+                                 !(g_netplay && (g_netplayPausedBy || g_npPausedNow));
+        if (boostOn && !speedSample) clockBoost.stopSpeed();
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
         static const int catchUpKeep = getenv("N64_CATCHUP_KEEPSWAP") ? atoi(getenv("N64_CATCHUP_KEEPSWAP")) : 1;
         if (catchUp != catchUpApplied) {
@@ -3463,6 +3471,10 @@ void runLoop() {
         // Not g_paused: a pause (the pause menu, the background) runs no frames, and the frame it lands in ran at normal
         // speed, so the pause neither counts nor breaks the freeze check: a FROZEN play stays frozen through the menu and
         // Recents. A frame advance step does break it.
+        if (speedSample) {
+            if (g_paused || g_statePending || g_surfaceChanged || !g_vk.hasWindow()) clockBoost.stopSpeed();
+            else clockBoost.speedFrame(g_av.timing.fps, g_rdpWaits());
+        }
         freeze::frame(ff || g_bench || stepped || rewinding || slow || catchUp || g_netplay);
         g_audio.frameRan();
         logStats();
