@@ -30,17 +30,21 @@ object SlangPack {
      */
     data class Version(val commit: String, val tree: String, val year: Int, val month: Int, val day: Int, val presets: Int,
                        val zip: Long, val files: Int, val unpacked: Long, /** With each file rounded up to 4 KB. */ val onDisk: Long,
+                       /** Folders in it, its own included. */ val folders: Int,
                        /** Files in slangpack-licences.tsv that name no licence, and that are not for commercial use. */ val noLicence: Int = 0, val notCommercial: Int = 0) {
         val zipMax: Long get() = zip + zip / 4
-        /** The zip and the unpacked files are there at the same time. */
-        val room: Long get() = zip + onDisk
+        /** The most there can be at once: the biggest download that is taken, every unpacked file and folder, and [SPARE]. */
+        val room: Long get() = zipMax + onDisk + folders * 4096L + SPARE
         /** The first folder of its Shader values, [FOLDER] and the commit: presets of two versions are never mixed. */
         val folder: String get() = FOLDER + commit.take(8)
     }
 
     /** To move to a newer commit: these numbers (SlangPackTest checks them against the pack, see there) and devtools/make-slangpack-licences.py. */
     val CURRENT = Version("3f4b8a3570d77de3f954effe053f62e855350885", "303155aef77c30275537ff9051b336b984fc0330",
-        2026, 12, 13, presets = 2698, zip = 55_105_574, files = 5301, unpacked = 71_734_563, onDisk = 85_254_144, noLicence = 755, notCommercial = 26)
+        2026, 12, 13, presets = 2698, zip = 55_105_574, files = 5301, unpacked = 71_734_563, onDisk = 85_254_144, folders = 470, noLicence = 755, notCommercial = 26)
+
+    /** For the preset and licence lists (under 0.5 MB), folders of more than one block and the storage's own records. */
+    private const val SPARE = 4L shl 20
 
     const val HOST = "https://codeload.github.com/libretro/slang-shaders/zip/"
 
@@ -54,6 +58,9 @@ object SlangPack {
 
     /** The first folder of [rel], "" for one at the top. */
     fun top(rel: String): String = rel.substringBefore('/', "")
+
+    /** Whether a download from [asked] that ended at [got] was https all along, if it began as https. */
+    fun keepsHttps(asked: URL, got: URL): Boolean = asked.protocol != "https" || got.protocol == "https"
 
     /** "55" for 55,105,574 bytes. */
     fun mb(bytes: Long): Long = (bytes + 500_000) / 1_000_000
@@ -415,16 +422,22 @@ internal class SlangPackRun(private val store: SlangPackStore, private val v: Sl
 
     private class Stop(val why: PackState.Why) : IOException(why.name)
 
-    /** Only what the network side does is "broke off" or "gone"; a write that fails is the storage. */
+    /**
+     * Only what the network side does is "broke off" or "gone"; a write that fails is the storage. A redirect is followed
+     * by HttpURLConnection, which never leaves https for http ([SlangPack.keepsHttps] checks where it ended). Wherever the
+     * zip came from, it's taken only when the unpacked files have the version's tree hash ([SlangPackZip.unpack]).
+     */
     private fun download(zip: File) {
         val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: IOException) { throw Stop(PackState.Why.Gone) }
         connection = c
         try {
             c.connectTimeout = 15_000; c.readTimeout = 30_000
+            c.instanceFollowRedirects = true
             c.setRequestProperty("User-Agent", "Joey64")
             if (stopped) throw PackStopped()
             val code = try { c.responseCode } catch (e: IOException) { note("no answer: $e"); throw Stop(if (online()) PackState.Why.Gone else PackState.Why.Offline) }
             if (code != 200) { note("the server answered $code"); throw Stop(PackState.Why.Gone) }
+            if (!SlangPack.keepsHttps(URL(url), c.url)) { note("sent on to an address without https"); throw Stop(PackState.Why.Gone) }
             onState(PackState.Getting(0))
             val input = try { c.inputStream } catch (e: IOException) { throw Stop(PackState.Why.BrokeOff) }
             input.use { i -> zip.outputStream().use { o ->

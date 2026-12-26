@@ -33,7 +33,7 @@ class SlangPackTest {
         E("run.sh", "#!/bin/sh\n", 0x81ED),
     )
     private val v = SlangPack.Version("0123456789abcdef0123456789abcdef01234567", TREE, 2026, 1, 2, presets = 2, zip = 2000, files = 7,
-        unpacked = good.sumOf { it.text.length }.toLong(), onDisk = 7 * 4096)
+        unpacked = good.sumOf { it.text.length }.toLong(), onDisk = 7 * 4096, folders = 3)
 
     private fun zip(entries: List<E>, top: String = "pack-x/", raw: Boolean = false): ByteArray {
         val out = java.io.ByteArrayOutputStream()
@@ -292,6 +292,46 @@ class SlangPackTest {
         check(PackState.Why.Damaged, run(store, serve(ByteArray(v.zipMax.toInt() + 1))).run())
     }
 
+    @Test fun theRoomAskedForHoldsTheBiggestDownloadBesideThePack() {
+        for (x in listOf(v, SlangPack.CURRENT)) {
+            assertTrue(x.zipMax > x.zip)
+            // The zip at its biggest, every file and folder, the two lists.
+            assertTrue(x.room >= x.zipMax + x.onDisk + x.folders * 4096L + 500_000)
+        }
+    }
+
+    @Test fun aRedirectKeepsHttpsAndThePackIsStillChecked() {
+        fun u(s: String) = java.net.URL(s)
+        assertTrue(SlangPack.HOST.startsWith("https://"))
+        assertTrue(SlangPack.keepsHttps(u("https://a.example/x"), u("https://b.example/y")))
+        assertFalse(SlangPack.keepsHttps(u("https://a.example/x"), u("http://a.example/x")))
+        /** Answers /x with a redirect to [to], anything else with [body]. */
+        fun moved(to: String, body: ByteArray): String {
+            val s = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).also { server = it }
+            Thread {
+                while (true) try { s.accept().use { c ->
+                    val lines = c.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    val asked = lines.readLine().orEmpty()
+                    while (!lines.readLine().isNullOrEmpty()) { }
+                    val o = c.getOutputStream()
+                    if (" /x " in asked) o.write("HTTP/1.1 302 X\r\nLocation: $to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    else { o.write("HTTP/1.1 200 X\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray()); o.write(body) }
+                    o.flush()
+                } } catch (e: java.io.IOException) { if (s.isClosed) return@Thread }
+            }.start()
+            return "http://127.0.0.1:${s.localPort}/x"
+        }
+        val store = SlangPackStore(temp.newFolder())
+        // Another file than the pack at the end of the redirect.
+        assertEquals(PackState.Why.Damaged, why(run(store, moved("/y", zip(good.dropLast(1)))).run()))
+        assertNull(store.installed()); server?.close()
+        // To the other protocol: not followed, so there is no pack to get.
+        assertEquals(PackState.Why.Gone, why(run(store, moved("https://127.0.0.1:1/y", zip(good))).run()))
+        assertNull(store.installed()); server?.close()
+        assertNull(run(store, moved("/y", zip(good))).run())
+        assertEquals(v.commit, store.installed()!!.commit)
+    }
+
     @Test fun aStopWhileItWaitsEndsItAtOnceAndASecondStartsBesideIt() {
         val store = SlangPackStore(temp.newFolder())
         val sent = CountDownLatch(1); val go = CountDownLatch(1)
@@ -341,6 +381,7 @@ class SlangPackTest {
         SlangPackZip.unpack(zip!!, dir, now, { true })
         val sizes = dir.walkTopDown().filter { it.isFile }.map { it.length() }.toList()
         assertEquals(now.onDisk, sizes.sumOf { (it + 4095) / 4096 * 4096 })
+        assertEquals(now.folders, dir.walkTopDown().count { it.isDirectory })
         assertEquals(now.zip, zip.length())
         val list = SlangPackStore.index(dir)
         assertEquals(now.presets, list.size)
