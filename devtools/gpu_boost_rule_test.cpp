@@ -44,6 +44,22 @@ int main() {
         r.start(ms(0), ms(-9), R::InFrame); r.end(ms(500), ms(100));
         check(len(r.start(ms(600), ms(599), R::LatePicture)) == 500, "a late picture never gets a longer hold");
     }
+    { // waits in present: three holds on trust, then only after a heavy frame
+        R r;
+        int64_t t = 0;
+        int n = 0;
+        for (int i = 0; i < 10; ++i, t += 700) if (r.presentCounts(0)) { ++n; r.start(ms(t), ms(t - 9), R::InPresent); r.end(ms(t + 500), 0); }
+        check(n == 3, "waits in present with no heavy frame: three holds, then none");
+        check(r.presentCounts(ms(t)), "a heavy frame: they count again");
+        for (int i = 0; i < 10; ++i, t += 700) if (r.presentCounts(ms(7000))) { ++n; r.start(ms(t), ms(t - 9), R::InPresent); r.end(ms(t + 500), ms(7000)); }
+        check(n == 7, "one hold with it in and three without, then none again");
+        n = 0;
+        for (int i = 0; i < 10; ++i, t += 700) if (r.presentCounts(ms(t - 300))) { ++n; r.start(ms(t), ms(t - 9), R::InPresent); r.end(ms(t + 500), ms(t + 40)); }
+        check(n == 10, "a heavy frame in every hold: every one starts");
+        R w;
+        for (int i = 0; i < 10; ++i) { w.start(ms(i * 700), ms(i * 700 - 9), R::InFrame); w.end(ms(i * 700 + 500), 0); }
+        check(w.presentCounts(0), "holds for waits inside the frame don't use them up");
+    }
     { // the doubling's end and its way back
         R r;
         int64_t t = 0, h = 0;

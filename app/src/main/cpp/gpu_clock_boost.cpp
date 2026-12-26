@@ -56,6 +56,7 @@ void GpuClockBoost::frameStart() {
 }
 
 void GpuClockBoost::frameEnd(double runMs, double waitMs, double frameMs, double gpuMs) {
+    if (gpuMs > mostMs_.load(std::memory_order_relaxed)) mostMs_.store((float)gpuMs, std::memory_order_relaxed);
     if (gpuMs > 0 && gpuMs * 100 >= gpuPct_ * frameMs) heavyAt_.store(mono(), std::memory_order_relaxed);
     const unsigned i = gpuAt_.load(std::memory_order_relaxed);
     gpu_[i % kGpu].store((float)gpuMs, std::memory_order_relaxed);
@@ -94,6 +95,7 @@ void GpuClockBoost::loop() {
     setpriority(PRIO_PROCESS, 0, -10); // late here is a late picture there
     int64_t until = 0, since = 0, hold = kHoldMin, sent = 0;
     int why = 0; // why the hold that runs was started
+    int64_t leftAlone = 0; // the last frame whose wait in present started nothing
     // DEV (N64_PIN_BOOST_LOG=1): each start, with the clock before it and what it was over the next 80 ms.
     const char* logEnv = getenv("N64_PIN_BOOST_LOG");
     const bool logStarts = logEnv && *logEnv == '1';
@@ -119,9 +121,12 @@ void GpuClockBoost::loop() {
             const bool ok = rule_.frameOk(now, last);
             why = ok ? asleepWhere(now, frame) : 0;
             if (ok && !why && n != late) why = 3;
-            if (why == 3 && !GpuBoostRule::lateCounts(now, heavyAt_.load(std::memory_order_relaxed))) {
-                if (logStarts) LOGI("GPU clock boost not started for a late picture: GPU ms%s", gpuText().c_str());
-                why = 0; nLight_.fetch_add(1, std::memory_order_relaxed);
+            const int64_t heavy = heavyAt_.load(std::memory_order_relaxed);
+            if ((why == 3 && !GpuBoostRule::lateCounts(now, heavy)) || (why == 1 && !rule_.presentCounts(heavy))) {
+                if (logStarts && (why == 3 || leftAlone != last)) LOGI("GPU clock boost not started, why %d: GPU ms%s", why, gpuText().c_str());
+                if (why == 3 || leftAlone != last) nLight_.fetch_add(1, std::memory_order_relaxed); // a wait is seen every 3 ms
+                if (why == 1) leftAlone = last;
+                why = 0;
             }
             now = mono();
             if (why) {
@@ -184,7 +189,8 @@ std::string GpuClockBoost::take() {
         snprintf(on, sizeof on, "held on for %.1f s, started %s, kept by %u frames' GPU waits", (mono() - since_.load(std::memory_order_relaxed)) / 1e9,
                  kWhy[why_.load(std::memory_order_relaxed)], kept_.load(std::memory_order_relaxed));
     char light[64] = "";
-    if (const unsigned l = nLight_.exchange(0)) snprintf(light, sizeof light, "%u late with little GPU work, left alone", l);
+    const float most = mostMs_.exchange(0);
+    if (const unsigned l = nLight_.exchange(0)) snprintf(light, sizeof light, "%u left alone (%.1f ms GPU work at most)", l, most);
     if (!(a | b | c) && !h) return *on && *light ? std::string(on) + ", " + light : *on ? on : light;
     char s[352];
     snprintf(s, sizeof s, "%u started (asleep in present %u, in the frame %u, picture late %u), %.0f ms held in the ended ones%s%s%s%s", a + b + c, a, b, c,

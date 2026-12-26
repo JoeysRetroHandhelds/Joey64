@@ -22,11 +22,11 @@
 //     busy past Android's stated deadline is no sign, such pictures often make their slot (Adreno 710, 2026-12-24).
 // The hold goes on while the frames' own GPU waits, scaled to the low clock, wouldn't fit the frame with the work around
 // them. How much the GPU draws doesn't count: the governor sees that work by itself; what it can't see is a CPU waiting on
-// short work. But a late picture counts only just after a heavy frame, one the GPU drew for 60% of a frame's time or more: with
-// less, the clock isn't why it was late. A wait that needs the clock again within a second of the last hold's end doubles the
+// short work. But a late picture counts only just after a heavy frame, one the GPU drew for 90% of a frame's time or more: with
+// less, the clock isn't why it was late. Waits in present start nothing after three holds without one, until the next. A wait that needs the clock again within a second of the last hold's end doubles the
 // hold, to 8 s at most, when a heavy frame came while the last one ran; a late picture alone never holds longer than half a second.
 // A frame starts one hold at most, and none once it has been open for 100 ms (a load, a stuck GPU). A driver that doesn't give
-// the GPU's time gets only the waits, half a second each (gpu_boost_rule.h).
+// the GPU's time gets only the waits inside the frame and those three, half a second each (gpu_boost_rule.h).
 class GpuClockBoost : GpuClockPin {
 public:
     ~GpuClockBoost() { stop(); }
@@ -63,8 +63,9 @@ private:
     std::string gpuText() const;
     // When the last heavy frame was known: the GPU drew for gpuPct_ % of what a frame may take (N64_PIN_BOOST_GPU_PCT).
     std::atomic<int64_t> heavyAt_{0};
-    int gpuPct_ = 60;
-    std::atomic<unsigned> nLight_{0}; // late pictures left alone
+    int gpuPct_ = 90;
+    std::atomic<float> mostMs_{0}; // the GPU's heaviest frame since the last take()
+    std::atomic<unsigned> nLight_{0}; // late pictures and waits in present left alone
     std::atomic<int> why_{0};           // why it was started (kWhy) and when, for the stats
     std::atomic<int64_t> since_{0};
     std::atomic<bool> held_{false};
