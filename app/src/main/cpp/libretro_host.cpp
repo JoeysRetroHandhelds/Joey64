@@ -4275,8 +4275,8 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_ffKeepSync = idIn(kSyncRdpGames);
     // Per-GPU additions (GpuRules' N64_SYNC_GAMES: 3-character game ids, comma-separated; Mali: NPD, faster on smart sync
     // than async there). Not kept in fast-forward: these games play right async.
-    const bool gpuSync = [&]() {
-        const char* e = getenv("N64_SYNC_GAMES");
+    const auto idInEnv = [&](const char* name) {
+        const char* e = getenv(name);
         if (!e || id.size() < 3) return false;
         const std::string list(e);
         for (size_t p = 0; p < list.size();) {
@@ -4286,7 +4286,20 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
             p = q + 1;
         }
         return false;
-    }();
+    };
+    const bool gpuSync = idInEnv("N64_SYNC_GAMES");
+    // Per-GPU lists for single games, decided again for each game (Adreno 722: The New Tetris). N64_COPY_ALIAS_GAMES: the
+    // core's smart sync copy alias, which it reads at the game's start; N64_RDP_SMART_COPY_ALIAS wins.
+    // N64_IN_FLIGHT2_GAMES: two frames in flight; N64_FRAMES_IN_FLIGHT wins (VkContext::beginFrame).
+    {
+        static bool aliasOurs = false;
+        if (aliasOurs) { unsetenv("N64_RDP_SMART_COPY_ALIAS"); aliasOurs = false; }
+        if (idInEnv("N64_COPY_ALIAS_GAMES") && !getenv("N64_RDP_SMART_COPY_ALIAS")) {
+            setenv("N64_RDP_SMART_COPY_ALIAS", "1", 1); aliasOurs = true;
+            LOGI("smart sync copy alias: on for this game on this GPU");
+        }
+        g_vk.setGameFlightCap(idInEnv("N64_IN_FLIGHT2_GAMES") ? 2 : 0);
+    }
     auto syncOpt = g_optionOverrides.find("mupen64plus-parallel-rdp-synchronous");
     if (syncOpt != g_optionOverrides.end()) g_rdpSync = syncOpt->second == "True";
     else {
