@@ -1,0 +1,10 @@
+Frame generation (app/src/main/cpp/framegen)
+From DroidDeck, https://github.com/Droid-Deck/DroidDeck, revision 31a17fa3f07c7de8b734057510c8ec7f7203968d,
+app/src/main/cpp/framegen/lsfg. GPL-3.0, see gpl-3.0.txt.
+Modified by Joey64, December 2026: the player's file is read with a bounded in-memory reader, nothing made from it is kept,
+and the NPU bridge and reader diagnostics are left out.
+
+Thanks to Camille LaVey and the Eden Emulator Project, PancakeTAS, Max (@maxjivi05), WinNative, Bannerlator and
+DroidDeck contributors.
+
+Lossless Scaling is a separate, paid program by THS. Joey64 includes none of it: a player who owns it picks their own file.

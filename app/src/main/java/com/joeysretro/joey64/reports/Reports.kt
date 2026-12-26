@@ -242,6 +242,12 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
     /** The host's numbers so far (NativeBridge.sessionStats), taken with each tick. */
     @Synchronized fun native(v: DoubleArray, n: Int) { stats = v.copyOf(n) }
 
+    /** Settings learned while playing (interpolation's), beside the ones the play started with. */
+    @Synchronized fun settings(more: Map<String, Any>) {
+        val o = base.optJSONObject("settings") ?: JSONObject().also { base.put("settings", it) }
+        for ((k, v) in more) o.put(k, v)
+    }
+
     /** A fixed field that can change while playing (cheats turned on in the pause menu). */
     @Synchronized fun put(key: String, value: Any) { base.put(key, value) }
 

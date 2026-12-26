@@ -301,3 +301,13 @@ test("hdr: known names only, null without, bad values refused", () => {
     assert.throws(() => validate(b), `${JSON.stringify(bad)}`);
   }
 });
+
+test("a session with interpolation's settings is kept whole", () => {
+  const b = good();
+  const interp = { "interp.engine": "own", "interp.asked": 120, "interp.rate": 60, "interp.to60": "waits", "interp.to60At": 5,
+    "interp.off": "notFilled", "interp.offAt": 31, "interp.retry": "offAgain", "video.interp": "own", "video.interp_to": "120" };
+  const others = Object.fromEntries(Array.from({ length: 60 - Object.keys(interp).length }, (_, i) => [`video.other${i}`, "x".repeat(64)]));
+  b.events[0].settings = { ...others, ...interp };
+  const kept = JSON.parse(validate(b).events[0].settings);
+  for (const [k, v] of Object.entries(interp)) assert.equal(kept[k], v);
+});

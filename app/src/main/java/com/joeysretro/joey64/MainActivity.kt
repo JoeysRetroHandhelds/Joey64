@@ -1,6 +1,10 @@
 package com.joeysretro.joey64
 
 import kotlinx.coroutines.flow.catch
+import com.joeysretro.joey64.video.FrameGeneration
+import com.joeysretro.joey64.video.Interpolation
+import com.joeysretro.joey64.video.PlayerFile
+
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import com.joeysretro.joey64.launcher.storage.openChannel
@@ -761,7 +765,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Picks and installs the Vulkan driver; returns the renderer, "parallel" or "gliden64". */
     private fun setupGpu(): String {
-        val system = parseGpu(NativeBridge.probeVulkan(false))
+        var probed = NativeBridge.probeVulkan(false)
+        val system = parseGpu(probed)
         val kgsl = kgslModel()
         val systemFamily = GpuRules.family(system?.vendor ?: 0, system?.name.orEmpty(), kgsl)
         // For Settings › Video › Resolution's note (the launcher doesn't open Vulkan).
@@ -876,7 +881,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 android.system.Os.setenv(k, v, true)
                 JLog.i(TAG, "GPU driver setting $k=$v (Adreno ${systemFamily.model})")
             }
-            custom = parseGpu(NativeBridge.probeVulkan(true))
+            val probe = NativeBridge.probeVulkan(true)
+            custom = parseGpu(probe)
+            if (custom != null) probed = probe
             if (custom == null) JLog.w(TAG, "Driver ${lib.name} has no usable GPU, using the system driver")
         }
         // Settings' pick, tried for the first time on this install: it didn't load, or can't run parallel-RDP. Noted, and
@@ -940,6 +947,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gpuFamily = GpuRules.family(gpu?.vendor ?: 0, gpuName, kgsl)
         storageRangeMb = gpu?.storageRangeMb ?: 0
         customDriverInUse = custom != null
+        // Settings › Video › Interpolation: Lossless Scaling needs more than some GPUs report.
+        val groupLimit = NativeBridge.computeGroupLimit(custom != null)
+        lsRunsHere = Interpolation.lsRuns(probed.split('|').getOrNull(1).orEmpty(), groupLimit)
+        if (dev == null && devString("driver") == null)
+            com.joeysretro.joey64.video.InterpGpu.remember(this, video[com.joeysretro.joey64.video.VideoKey.Driver], probed, groupLimit)
         // which bundled driver it is (a dev or user driver: null), for the upscale cap
         bundledDriverInUse = if (custom != null && dev == null && userDriver == null) stepDriver else null
         statsDriver = if (userDriver != null && custom != null) "Your driver ${userDriver.name} ${userDriver.version}".trim().take(96)
@@ -1953,6 +1965,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         "Driver" -> R.string.ingame_restart_row_driver; "Pacing" -> R.string.ingame_restart_row_pacing; "Thermal" -> R.string.ingame_restart_row_thermal
         "Supersample" -> R.string.ingame_restart_row_supersample; "NativeTexLod" -> R.string.ingame_restart_row_native_tex_lod
         "NativeTexRect" -> R.string.ingame_restart_row_native_tex_rect; "Apps" -> R.string.ingame_restart_row_apps; "Fps" -> R.string.ingame_restart_row_fps
+        "Interp" -> R.string.ingame_restart_row_interp; "InterpTo" -> R.string.ingame_restart_row_interp_to
         "CpuCore" -> R.string.ingame_restart_row_cpu_core; "ExpansionPak" -> R.string.ingame_restart_row_expansion_pak; "RunAhead" -> R.string.ingame_restart_row_run_ahead
         "RunAheadMethod" -> R.string.ingame_restart_row_run_ahead_method; "FrameSkip" -> R.string.ingame_restart_row_frame_skip; "Resolution" -> R.string.ingame_restart_row_resolution; "Renderer" -> R.string.ingame_restart_row_renderer
         "Widescreen" -> R.string.ingame_restart_row_widescreen; "TexPack" -> R.string.ingame_restart_row_tex_pack; "Overclock" -> R.string.ingame_restart_row_overclock
@@ -2649,7 +2662,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // or the game stays black behind the menu until Resume (Thor 2026-11-08). Running, the next frame does.
         if (started) { NativeBridge.showAgain(); return }
         prepared?.let { launchGame(it); return }
-        if (preparing || pickingStart) return
+        if (preparing || pickingStart || lsWaiting != null) return
         if (outsideStart && !outsideChecked) { checkOutsideStart(); return }
         beginStart()
     }
@@ -3026,6 +3039,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             devString("env")?.contains("N64_WIDE=") == true, com.joeysretro.joey64.achievements.RaHardcore.on(), parallel)
         val extras = com.joeysretro.joey64.video.ExtrasOn.withUserCode(com.joeysretro.joey64.video.AutoWide.shaped(extras0, wide), cheats)
         try { keepHeldGame(saveName, md5, if (disk) ddCart ?: "" else rom) } catch (e: Exception) { JLog.w(TAG, "held picture: can't keep the game's keys: $e") }
+        lsLoaded = !devInterp && parallel && !roomPlay && lsRunsHere && videoAtStart[com.joeysretro.joey64.video.VideoKey.Interp] == Interpolation.LS &&
+            com.joeysretro.joey64.video.LosslessFile(this).load()
         return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, cheats)
     }
 
@@ -3334,6 +3349,68 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         com.joeysretro.joey64.video.PipelineWarmup.askStop(this, r.second)
     }
 
+    private var lsWaiting: Prepared? = null
+    private var lsAsked = false
+    private var lsReady = false
+    /** The GPU driver can run Lossless Scaling's shaders ([Interpolation.lsRuns]). */
+    private var lsRunsHere = false
+    /** The player's kept file is loaded for this start (prepareGame). */
+    @Volatile private var lsLoaded = false
+    /** The dev switches pick interpolation themselves; Settings' rows are left out. */
+    private val devInterp get() = devString("env")?.let { "N64_FRAMEGEN=" in it || "N64_INTERP=" in it || "N64_LS_ACTIVE=" in it } == true
+    /** Interpolation in this play; null when it isn't on. */
+    private var interpRun: com.joeysretro.joey64.video.InterpRun? = null
+    private val interpWatch = object : Runnable {
+        override fun run() {
+            val run = interpRun ?: return
+            if (isFinishing || quitting) return
+            val off = run.sample(NativeBridge.interpolationState(), session?.seconds ?: 0)
+            session?.settings(run.report())
+            if (off != null) pop("interp", InGamePopup.Kind.InterpOff, "", getString(R.string.ingame_interp_off), getString(off.line)) // once a play
+            fpsHandler.postDelayed(this, INTERP_POLL_MS)
+        }
+    }
+
+    /** Settings › Video › Interpolation for this start: the engine it gets here, and its switches for the host and core. */
+    private fun startInterpolation(gameCode: String?) {
+        interpRun = null
+        val v = videoAtStart
+        if (v[com.joeysretro.joey64.video.VideoKey.Interp] == "off") return
+        fun on(k: String) = android.system.Os.getenv(k).let { it != null && it != "" && it != "0" }
+        val st = Interpolation.of(v, parallel, roomPlay, on("N64_RUNAHEAD"), on("N64_FRAMESKIP"), extrasOn.fps,
+            gameCode?.getOrNull(3)?.let { com.joeysretro.joey64.launcher.library.RomRegion.of(it).pal } == true, lsRunsHere, lsLoaded,
+            com.joeysretro.joey64.video.InterpList.of(this, gameMd5))
+        for ((k, value) in Interpolation.env(st.engine, st.target, extrasOn.fps)) {
+            if (devString("env")?.contains("$k=") == true) continue
+            android.system.Os.setenv(k, value, true)
+            settingsEnvKeys.add(k)
+        }
+        val pick = v[com.joeysretro.joey64.video.VideoKey.Interp]
+        if (st.engine != FrameGeneration.Engine.OFF) interpRun = com.joeysretro.joey64.video.InterpRun(pick, st.target)
+        JLog.i(TAG, if (interpRun != null) "interpolation: ${st.engine} to ${st.target}" else
+            "interpolation: off for this game (${st.off ?: if (pick in st.notHere) "listed as not filled by $pick" else if (!lsRunsHere) "the GPU driver can't run it" else "no file"})")
+    }
+    private val lsRequest = 0x4c53
+
+    private fun importLs(uri: android.net.Uri?, scratch: Boolean = false) {
+        val p = lsWaiting ?: return
+        Thread({
+            val ok = try {
+                if (scratch) {
+                    val file = java.io.File(noBackupFilesDir, "ls-pilot.bin")
+                    android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                        .use { NativeBridge.importPlayerModules(it.fd) }
+                } else kotlinx.coroutines.runBlocking { PlayerFile.selected(contentResolver, uri) }
+            } catch (_: Exception) { false } catch (_: UnsatisfiedLinkError) { false }
+            runOnUiThread {
+                if (destroyed || isFinishing || lsWaiting !== p) return@runOnUiThread
+                lsWaiting = null
+                lsReady = ok
+                if (surfaceUp) launchGame(p) else prepared = p
+            }
+        }, "player-import").start()
+    }
+
     /** This start goes on by itself when the wait it is in looks again ([launchLater]). */
     private val startTurn = StartTurn()
 
@@ -3344,6 +3421,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun launchGame(p: Prepared) {
         prepared = null
         if (!startTurn.free(started)) { JLog.i(TAG, "a second start of the same game ignored"); return }
+        if (!lsAsked && devBuild && !isFinishing &&
+            devString("env")?.split(',')?.any { it.trim() == "N64_FRAMEGEN=ls" } == true) {
+            lsAsked = true
+            lsWaiting = p
+            if (devString("lsPilot") == "private") importLs(null, true)
+            else try { startActivityForResult(PlayerFile.picker(), lsRequest) }
+            catch (_: Exception) { importLs(null) }
+            return
+        }
         // Back (or Leave the room) while the game was getting ready: nothing loads, and Auto's GPU trial isn't started
         // for a start that never ran (code audit 3, p1 L7).
         if (isFinishing) { JLog.i(TAG, "closed while the game was getting ready: not loaded"); reportGameState(loading = false); return }
@@ -3512,6 +3598,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (devString("env")?.contains("N64_RDP_TEXPACK_WARM=") != true) android.system.Os.unsetenv("N64_RDP_TEXPACK_WARM")
             if (parallel) setUpTexPack(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
         }
+        if (!devInterp) startInterpolation(code)
+        else if (devBuild) {
+            val engine = FrameGeneration.route(true, devString("env"), p.md5, parallel, roomPlay,
+                extrasOn.fps, lsReady = lsReady,
+                targetHz = if (android.system.Os.getenv("N64_INTERP_TARGET") == "120") 120 else 60)
+            android.system.Os.setenv("N64_LS_ACTIVE", if (engine == FrameGeneration.Engine.LS) "1" else "0", true)
+            android.system.Os.setenv("N64_INTERP", if (engine == FrameGeneration.Engine.P2) "1" else "0", true)
+            JLog.i(TAG, "framegen requested route resolved to $engine")
+        }
         trial?.begin()
         if (speedTry != null) speed?.begin()
         NativeBridge.workTotals(workBase)
@@ -3528,6 +3623,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             prepStartedAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(prepareWatch, PREP_POLL_MS)
             if (swapPickFailed != null) fpsHandler.postDelayed(swapWatch, SWAP_POLL_MS)
             if (micOffWatch) fpsHandler.postDelayed(micOffCheck, MIC_POLL_MS)
+            if (interpRun != null) fpsHandler.postDelayed(interpWatch, INTERP_POLL_MS)
             if (speed != null && android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null) {
                 speedFlushAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(speedSample, SPEED_POLL_MS)
             } else { if (speedTry != null) speed?.cancel(); speed = null } // netplay: not measured, and the try's start doesn't count
@@ -3862,6 +3958,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (extrasOn.autoWide) settings.put("on.widescreen", "automatic")
         extrasOn.fpsName?.let { settings.put("on.fps", it) }
         for ((k, v) in modes) settings.put("device.$k", v)
+        interpRun?.report()?.forEach { (k, v) -> settings.put(k, v) }
         val scale: Number = if (parallel) com.joeysretro.joey64.video.ResStep.of(playUpscale)?.number ?: 1
             else statsRenderer.substringAfter("GLideN64 ").removeSuffix("x").trim().toIntOrNull() ?: 1
         val base = org.json.JSONObject().apply {
@@ -6284,6 +6381,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        if (devBuild && requestCode == lsRequest && lsWaiting != null) {
+            importLs(if (resultCode == RESULT_OK) data?.data else null)
+            return
+        }
         if (requestCode == REQ_FILE_FOLDER) { fileFolderPicked(resultCode, data); return }
         // A picker opened from the pause menu (GameOverlay.results).
         if (overlay?.results?.dispatchResult(requestCode, resultCode, data) != true) super.onActivityResult(requestCode, resultCode, data)
@@ -6678,6 +6779,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
          * 2026-11-06). Null while no game is loaded, when any instance may set the surface.
          */
         private var owner: MainActivity? = null
+        /** A game is being played in a netplay room (its Settings pages grey what a room can't have). */
+        val playingInRoom: Boolean get() = owner?.roomPlay == true
+        private const val INTERP_POLL_MS = 1_000L
         /** A game is up in this process (the launcher offers no recovery while one is). */
         val gameRunning get() = owner != null
         /** A game was loaded in this process; the core cannot load a second one, so a new ROM restarts the process. */

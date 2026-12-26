@@ -9,6 +9,7 @@
 #include "gpu_counters.h"
 #include "rumble_hold.h"
 #include "thermal.h"
+#include "framegen_clock.h"
 #include "display_opts.h"
 #include "libra.h"
 #include "rewind_test.h"
@@ -322,6 +323,12 @@ std::atomic<bool> g_optionsDirty{true};
 
 EglContext g_egl;
 VkContext g_vk;
+#ifdef JOEY64_LS_PILOT
+using InterpPair = unsigned (*)(unsigned, void (*)(const retro_vulkan_image*, unsigned));
+static InterpPair configureInterp = nullptr;
+static int (*interpGpuFull)() = nullptr;
+static void (*nextPicture)(void (*)(const retro_vulkan_image*, unsigned)) = nullptr;
+#endif
 AudioOut g_audio;
 // The core's RETRO_ENVIRONMENT_SET_AUDIO_BUFFER_STATUS_CALLBACK (its automatic frame skip, N64_FRAMESKIP=2): told the
 // audio ring's fill each frame after the audio wait; not called while fast-forwarding, benchmarking, paused or rewinding,
@@ -710,6 +717,9 @@ std::string gameSharkHeld(const std::string& line) {
 
 // Gives the core the cheats in g_cheats, replacing what it had. On the emulation thread (or before it starts).
 void applyCheats() {
+#ifdef JOEY64_LS_PILOT
+    g_vk.invalidateGeneration();
+#endif
     std::lock_guard<std::mutex> lk(g_cheatsMutex);
     core.cheat_reset();
     // A netplay room (settings audit 2026-12-10, N1/P1): no cheats, codes or GameShark button for any player, so every
@@ -2072,6 +2082,9 @@ void serveStateRequest(bool ready, bool failEarly) {
         LOGE("state: %s asked for before the core was ready", what);
     } else if (r->reset) {
         core.reset();
+#ifdef JOEY64_LS_PILOT
+        g_vk.invalidateGeneration();
+#endif
         g_audio.discard();
         Cheevos::reset();
         freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
@@ -2115,6 +2128,9 @@ void serveStateRequest(bool ready, bool failEarly) {
         // data cut short (core libretro.c); the core logs why.
         r->ok = core.unserialize(r->data.data(), r->data.size());
         freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
+#ifdef JOEY64_LS_PILOT
+        g_vk.invalidateGeneration();
+#endif
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
         if (r->ok && r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
@@ -2383,8 +2399,16 @@ void runLoop() {
     int pinGpuPct = 0; uint64_t pinGpuNsBefore = 0; bool pinHeavy = pinGpuMin <= 0;
     int pinTestLong = 0; int64_t pinTestAt = 0;
     bool lateHold = false; unsigned lateSeen = 0; int64_t lateUntil = 0, lateEnded = 0; int lateHoldS = 60;
-    auto pinStart = [&] { return lateHold || clockPin.start(); };
-    auto pinStop = [&] { if (!lateHold) clockPin.stop(); };
+    // Frame generation: held too while a game falls behind with it (framegen_clock.h). Dev N64_INTERP_CLOCK=0: not.
+    FramegenClock fgClock;
+    bool fgClockOn = pinOnWaits && g_vulkan && !(getenv("N64_INTERP_CLOCK") && *getenv("N64_INTERP_CLOCK") == '0');
+    int64_t fgClockAt = 0; int fgFrames = 0;
+    auto pinStart = [&] { return lateHold || fgClock.held || clockPin.start(); };
+    auto pinStop = [&] { if (!lateHold && !fgClock.held) clockPin.stop(); };
+    auto fgLetGo = [&](const char* why) {
+        if (!pinOn && !lateHold) clockPin.stop();
+        LOGI("framegen: GPU clock let go, %s (held %u of %u s with it on, %u times)", why, fgClock.heldS, fgClock.onS, fgClock.holds);
+    };
     // The clock goes up inside the frame that needs it, half a second at a time (gpu_clock_boost.h), in place of the rules
     // above, whose tests let it go for a second or two in games that need it; fast-forward and benchmarks keep those rules.
     // N64_PIN_BOOST=1 (GpuRules: the Adreno 710): all of that. Unset: only GpuSpeedRule's half seconds after a slow
@@ -2405,6 +2429,8 @@ void runLoop() {
     bool clocksRest = false;
     auto restClocks = [&] {
         clockBoost.enable(false);
+        if (fgClock.drop() == FramegenClock::LetGo) fgLetGo("no frames run"); // it starts over by itself
+        fgClockAt = 0;
         if (!clocksRest && (pinAlways || pinOn || lateHold)) LOGI("GPU clock pin let go: no frames run");
         clocksRest = true;
         clockPin.stop(); // every time: a frame advance step can start it in the middle of a pause
@@ -2772,7 +2798,7 @@ void runLoop() {
         // Count real play only. A rewind snapshot between frames is normal
         // work, but actually moving backwards isn't.
         // Not in a netplay room: a frame that waits for the others, or that a rollback holds, takes its time whatever the clock.
-        const bool speedSample = boostOn && !pinOn && !pinTesting && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
+        const bool speedSample = boostOn && !pinOn && !pinTesting && !fgClock.held && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
                                  !rewinding && !stepped && !catchUp && stateWait <= 0 && !g_paused && !g_netplay;
         if (boostOn && !speedSample) clockBoost.stopSpeed();
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
@@ -3026,6 +3052,19 @@ void runLoop() {
                     g_vk.takePacedMs(); // its pacing sleep isn't the next frame's
                     return -1;
                 }
+#ifdef JOEY64_LS_PILOT
+                if (configureInterp) {
+                    const unsigned hz = g_vk.beginInterpolation(showIt);
+                    if (interpGpuFull && interpGpuFull()) g_vk.interpolationGpuFull();
+                    g_vk.interpolationRate(hz, configureInterp(hz, [](const retro_vulkan_image* extra, unsigned mask) {
+                        g_vk.stageInterpolation(extra, mask);
+                    }));
+                }
+                if (nextPicture)
+                    nextPicture(g_vk.wantsNextPicture() ? +[](const retro_vulkan_image* next, unsigned state) {
+                        g_vk.offerNextPicture(next, state);
+                    } : nullptr);
+#endif
                 double delayedMs = 0;
                 if (delayOn && showIt) {
                     const double d = frameDelayMs();
@@ -3074,10 +3113,29 @@ void runLoop() {
                         LOGI("GPU clock hold on late pictures %s: %u late so far (for %d s)", started ? "on" : "failed", late, lateHoldS);
                     } else if (lateHold && nowMs >= lateUntil) {
                         lateHold = false; lateEnded = nowMs;
-                        if (!pinOn) clockPin.stop();
+                        if (!pinOn && !fgClock.held) clockPin.stop();
                         LOGI("GPU clock hold on late pictures over after %d s", lateHoldS);
                     }
                     lateSeen = late;
+                }
+                if (fgClockOn) {
+                    ++fgFrames;
+                    const int64_t nowMs = steadyMs(), windowMs = nowMs - fgClockAt;
+                    if (windowMs >= 1000) {
+                        const bool on = !ff && g_vk.framegenOn(), hot = Thermal::status() >= 2 || Thermal::fastForwardSpeed() < 4;
+                        // a window much over a second had a pause or a load in it: its rate says nothing
+                        const double speed = windowMs <= 1500 ? fgFrames * 1000.0 / (g_av.timing.fps * windowMs) : -1;
+                        fgClockAt = nowMs; fgFrames = 0;
+                        const auto step = fgClock.second(on, hot, speed);
+                        if (step == FramegenClock::Hold) {
+                            if (clockPin.start()) {
+                                g_vk.framegenFresh(); // what it took at the low clock doesn't count
+                                LOGI("framegen: GPU clock held, the game ran at %.0f%% with it (for %d s)", speed * 100, fgClock.holdS);
+                            } else { fgClock.drop(); fgClockOn = false; LOGI("framegen: the GPU clock can't be held"); }
+                        } else if (step == FramegenClock::LetGo) fgLetGo(!on ? "off" : hot ? "the device is hot" : "the game kept up");
+                        else if (fgClock.held && fgClock.heldS % 30 == 0)
+                            LOGI("framegen: GPU clock held %u of %u s with it on", fgClock.heldS, fgClock.onS);
+                    }
                 }
                 if (spinShortUs && g_rdpSetSpin) {
                     if (!ff && std::chrono::duration<double, std::milli>(t3 - t1).count() - presentInRunMs > 0.85e3 / g_av.timing.fps) ++spinLong;
@@ -3566,7 +3624,7 @@ void runLoop() {
         // Recents. A frame advance step does break it.
         if (speedSample) {
             if (!g_vk.hasWindow()) clockBoost.enable(false);
-            else if (g_paused || g_statePending || g_surfaceChanged || pinOn || pinTesting) clockBoost.stopSpeed(); // the pin may have started in this frame
+            else if (g_paused || g_statePending || g_surfaceChanged || pinOn || pinTesting || fgClock.held) clockBoost.stopSpeed(); // the pin may have started in this frame
             else clockBoost.speedFrame(g_av.timing.fps, g_rdpWaits());
         }
         freeze::frame(ff || g_bench || stepped || rewinding || slow || catchUp || g_netplay);
@@ -3938,6 +3996,12 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_rdpWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_wait_ns"));
     rg353pLaunch = reinterpret_cast<void (*)(unsigned)>(dlsym(core.handle, "joey64_rg353p_launch"));
     g_rdpGpuNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_gpu_ns"));
+#ifdef JOEY64_LS_PILOT
+    configureInterp = reinterpret_cast<InterpPair>(dlsym(core.handle, "joey64_interp_pair"));
+    interpGpuFull = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_interp_gpu_full"));
+    nextPicture = reinterpret_cast<decltype(nextPicture)>(dlsym(core.handle, "joey64_next_picture"));
+    g_vk.setLsFeatures(reinterpret_cast<VkContext::LsFeatures>(dlsym(core.handle, "joey64_ls_features")));
+#endif
     g_wideShape = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_wide_shape"));
     g_wideShapeSet = reinterpret_cast<void (*)(int)>(dlsym(core.handle, "joey64_wide_shape_set"));
     g_codeChanged = reinterpret_cast<void (*)(uint32_t, unsigned)>(dlsym(core.handle, "joey64_code_changed"));
@@ -4660,6 +4724,16 @@ JNIEXPORT void JNICALL JNI(corePrepareSkip)(JNIEnv*, jobject) {
 // Vulkan: failed swapchain creates in a row (0 once one is made, and on GLES).
 JNIEXPORT jint JNICALL JNI(swapchainFails)(JNIEnv*, jobject) {
     return g_vulkan ? (jint)g_vk.swapchainFails() : 0;
+}
+
+// Interpolation as it runs in this play (VkContext::interpolationState).
+JNIEXPORT jint JNICALL JNI(interpolationState)(JNIEnv*, jobject) {
+    return g_vulkan ? (jint)g_vk.interpolationState() : 0;
+}
+
+// The probed GPU's maxComputeWorkGroupInvocations (0: not probed).
+JNIEXPORT jint JNICALL JNI(computeGroupLimit)(JNIEnv*, jobject, jboolean custom) {
+    return (jint)VkContext::computeGroupLimit(custom == JNI_TRUE);
 }
 
 // Paused: draws the last picture again with the display settings as they are now. Does nothing if running.

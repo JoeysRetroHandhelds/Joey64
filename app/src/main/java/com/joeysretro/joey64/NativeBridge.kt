@@ -6,6 +6,18 @@ import android.view.Surface
 object NativeBridge {
     init { System.loadLibrary("joey64host") }
 
+    /** Blocking, caller owns the read-only descriptor. -1 clears the pending import. */
+    external fun importPlayerModules(fd: Int): Boolean
+
+    /** Whether the file behind [fd] (read-only, the caller's) is one interpolation can use. Blocking; keeps nothing. */
+    external fun checkPlayerModules(fd: Int): Boolean
+
+    /** The most compute invocations in one group the GPU reported at the last [probeVulkan] (0: not probed). */
+    external fun computeGroupLimit(custom: Boolean): Int
+
+    /** Interpolation as it runs in this play ([com.joeysretro.joey64.video.InterpRun]): bits 0-1 why it is off, 4-5 why 120 became 60, 8 it ran at 120, 9 the GPU was too busy. */
+    external fun interpolationState(): Int
+
     /** The session log file every native log line is also written to (LogFiles); null closes it. */
     external fun openLog(path: String?)
 

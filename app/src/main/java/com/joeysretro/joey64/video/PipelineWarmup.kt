@@ -586,7 +586,8 @@ open class PipelineWarmupService : Service() {
         // As MainActivity.setupGpu: the system driver's GPU, Auto's driver (or Settings' bundled pick), the same switches.
         for (st in GpuRules.beforeDriver(Build.MODEL)) if (!st.coreOption) android.system.Os.setenv(st.key, st.value, true)
         val kgsl = try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
-        val system = parse(NativeBridge.probeVulkan(false)) ?: return none("no Vulkan")
+        var probed = NativeBridge.probeVulkan(false)
+        val system = parse(probed) ?: return none("no Vulkan")
         val systemFamily = GpuRules.family(system.vendor, system.name, kgsl)
         // Written whole (temp file + rename): the game screen may read it in another process meanwhile.
         PipelineWarmup.noteFamilyIn(PipelineWarmup.familyFile(ctx), GpuRules.familyKey(systemFamily))
@@ -624,8 +625,10 @@ open class PipelineWarmupService : Service() {
             val lib = BundledDriverFile.get(ctx, asset) ?: return none("driver not bundled")
             val tmp = File(ctx.cacheDir, "gpu_tmp_warm").apply { mkdirs() }
             NativeBridge.setVulkanDriver("${lib.parent}/", lib.name, "${ctx.applicationInfo.nativeLibraryDir}/", "${tmp.absolutePath}/")
-            custom = parse(NativeBridge.probeVulkan(true)) ?: return none("driver does not load")
+            probed = NativeBridge.probeVulkan(true)
+            custom = parse(probed) ?: return none("driver does not load")
         }
+        InterpGpu.remember(ctx, video[VideoKey.Driver], probed, NativeBridge.computeGroupLimit(custom != null))
         val gpu = custom ?: system
         val family = GpuRules.family(gpu.vendor, gpu.name, kgsl)
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (_: Exception) { null }

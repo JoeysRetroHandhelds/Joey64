@@ -27,12 +27,16 @@ object ScreenRefresh {
         // phone plays at 60 Hz, not 144.
         val game = gameRate(modes?.map { it.refreshRate } ?: emptyList(), hz)
         VideoKey.highRefresh = game >= 100f
+        VideoKey.screen120 = rates.any { is120(it) }
+        VideoKey.screenAt120 = is120(game)
         if (game > 0f) VideoKey.refreshHz = Math.round(game)
         if (hz > 0f) VideoKey.refreshRate = hz
         // The screen this activity is on (a TV has numbers of its own), not always the first one.
         val on = if (android.os.Build.VERSION.SDK_INT >= 30) try { ctx.display } catch (e: UnsupportedOperationException) { null } else null
         Hdr.update(on ?: d)
     }
+
+    private fun is120(hz: Float) = kotlin.math.abs(hz - 120f) < 1f
 
     /** The fastest of [rates] that is a whole multiple of 60 Hz (as the game window picks), else [fastest]. */
     fun gameRate(rates: List<Float>, fastest: Float): Float =

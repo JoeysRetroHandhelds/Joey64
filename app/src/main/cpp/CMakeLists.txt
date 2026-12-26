@@ -61,6 +61,17 @@ target_compile_options(natpmp PRIVATE -O2 -w)
 
 target_include_directories(joey64host PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(joey64host android log EGL GLESv3 aaudio dl adrenotools rcheevos miniupnpc natpmp z)
+
+# Interpolation (Settings > Video): every build type has it, as its rows are in every build.
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+    add_subdirectory(framegen/dxbc)
+    target_sources(joey64host PRIVATE framegen/lsfg_dll.cpp framegen/lsfg_dxbc.cpp framegen/player_modules.cpp
+        framegen/lsfg_alpha.cpp framegen/lsfg_beta.cpp framegen/lsfg_gamma.cpp framegen/lsfg_delta.cpp
+        framegen/lsfg_mipmaps.cpp framegen/lsfg_generate.cpp framegen/lsfg_chain.cpp framegen/lsfg_common.cpp
+        framegen/lsfg_shaders.cpp framegen/lsfg_vkd.cpp framegen/session.cpp)
+    target_link_libraries(joey64host dxbc)
+    target_compile_definitions(joey64host PRIVATE JOEY64_LS_PILOT=1)
+endif()
 # Optimized even in debug builds (the only kind so far): at -O0 the host's audio resampler and
 # ring took 4-7% of all CPU on the Retroid Flip.
 target_compile_options(joey64host PRIVATE -O2)

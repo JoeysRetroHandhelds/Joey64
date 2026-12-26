@@ -16,6 +16,13 @@ static bool near(double a, double b, double tol = 1.0) { return std::fabs(a - b)
 using namespace pacelead;
 
 int main() {
+    { // hold and decay by frame time: a 20 fps picture (3 steps) falls back as fast as three 60 fps ones
+        Tuning tt; Adaptive slow, fast;
+        slow.grow(16666667, tt); fast.grow(16666667, tt);
+        for (int i = 0; i < 200; ++i) slow.onTime(tt, 3);
+        for (int i = 0; i < 600; ++i) fast.onTime(tt);
+        check(slow.extraNs == fast.extraNs && slow.decays == fast.decays && slow.decays == 300, "3 steps = 3 pictures, across the hold");
+    }
     const uint64_t r60 = 16666667, r61 = 16393443, r90 = 11111111, r120 = 8333333;
 
     // Floor = deadline + 1.5 ms; none without a deadline.

@@ -3,6 +3,10 @@
 #include "dev_env.h"
 #include "vk_context.h"
 #include "one_compile.h"
+#ifdef JOEY64_LS_PILOT
+#include "framegen/session.h"
+#include "framegen/player_modules.h"
+#endif
 #include "display_opts.h"
 #include "hitch_monitor.h"
 #include "pace_aside.h"
@@ -42,6 +46,8 @@ void* g_customLib = nullptr;
 bool g_customFailed = false;
 // hostQueryReset from the last probe of the system [0] and the custom [1] driver: 1 yes, 0 no, -1 not probed.
 int g_hostReset[2] = {-1, -1};
+// maxComputeWorkGroupInvocations from the last probe of the system [0] and the custom [1] driver, 0 not probed.
+std::atomic<uint32_t> g_groupLimit[2]{};
 
 void* systemLibrary() {
     if (!g_sysLib) g_sysLib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
@@ -138,8 +144,11 @@ int VkContext::hostQueryReset() {
     return g_customLib && !g_customFailed ? g_hostReset[1] : g_hostReset[0];
 }
 
+uint32_t VkContext::computeGroupLimit(bool custom) { return g_groupLimit[custom ? 1 : 0].load(std::memory_order_relaxed); }
+
 std::string VkContext::probe(bool custom) {
     g_hostReset[custom ? 1 : 0] = -1;
+    g_groupLimit[custom ? 1 : 0].store(0, std::memory_order_relaxed);
     void* lib = custom ? customLibrary() : systemLibrary();
     if (!lib) return "";
     auto gipa = custom && g_customGipa ? g_customGipa : reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib, "vkGetInstanceProcAddr"));
@@ -238,6 +247,7 @@ std::string VkContext::probe(bool custom) {
                 g_customFailed = true; g_customLib = nullptr; g_customGipa = nullptr;
                 return "";
             }
+            g_groupLimit[custom ? 1 : 0].store(props.limits.maxComputeWorkGroupInvocations, std::memory_order_relaxed);
             char buf[640];
             // The 4th field, maxStorageBufferRange in MB, caps parallel-RDP's upscaling (MainActivity.capUpscaling).
             snprintf(buf, sizeof buf, "%u|%u.%u|%d|%u|%s|%s", props.vendorID, VK_VERSION_MAJOR(props.apiVersion),
@@ -655,6 +665,10 @@ bool VkContext::createSwapchain() {
     vkGetSwapchainImagesKHR(device_, swapchain_, &n, nullptr);
     images_.resize(n);
     vkGetSwapchainImagesKHR(device_, swapchain_, &n, images_.data());
+#ifdef JOEY64_LS_PILOT
+    if (getenv("N64_INTERP_CONTROL"))
+        LOGI("framegen images min=%u request=%u actual=%u",caps.minImageCount,count,n);
+#endif
 
     VkSemaphoreCreateInfo sci{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
     renderDone_.resize(n); acquireSems_.resize(n + 1);
@@ -1257,13 +1271,228 @@ void VkContext::showPaused() {
     if (Display::opts().bfi) showAgain(true);
 }
 
+#ifdef JOEY64_LS_PILOT
+bool VkContext::prepareLs() {
+    if (lsFailed_) return false;
+    const VkExtent2D extent{imageW_, imageH_};
+    if (ls_ && ls_->matches(extent)) return true;
+    // A session works at one size. A game that changes its picture's size (a 480-line menu, 240 lines in play) gets one for each.
+    for (auto*& other : lsOther_)
+        if (other && other->matches(extent)) {
+            std::swap(ls_, other);
+            ls_->reset();
+            lsPending_ = lsIndex_ = lsNextN_ = 0;
+            return true;
+        }
+    // Too big or too small: this size alone, so a 480-line menu at 6x doesn't take it from the 240 lines played after it.
+    if (!lsfg::Session::fits(extent)) {
+        if (extent.width != lsWant_.width || extent.height != lsWant_.height)
+            LOGI("framegen LS: no session at %u x %u", extent.width, extent.height);
+        lsWant_ = extent;
+        lsWantN_ = 0;
+        return false;
+    }
+    // One is being made (0.1 to 0.6 s of shader compiling, on its own thread; the game goes on without generated pictures meanwhile).
+    if (lsMaker_.joinable()) {
+        if (!lsMade_.load(std::memory_order_acquire)) return false;
+        lsMaker_.join();
+        if (!lsNew_) {
+            lsFailed_ = !ls_;       // the device or the file; with one running it is this size alone
+            return false;
+        }
+        if (!ls_) {
+            // Command buffers for the generated pictures' own submit, only once there is something to generate them with.
+            VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+            ai.commandPool = pool_; ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount = kSyncFrames;
+            if (const VkResult e = vkAllocateCommandBuffers(device_, &ai, lsCmds_); e != VK_SUCCESS) {
+                for (auto& c : lsCmds_) c = VK_NULL_HANDLE;
+                LOGI("framegen LS: no command buffers of its own (%d), generated pictures go with the frame", (int)e);
+            }
+        } else {
+            auto*& kept = !lsOther_[0] ? lsOther_[0] : lsOther_[1];
+            if (kept) {
+                waitIdle();
+                delete kept;
+            }
+            kept = ls_;
+            lsPending_ = lsIndex_ = lsNextN_ = 0;
+        }
+        ls_ = lsNew_;
+        lsNew_ = nullptr;
+        return ls_->matches(extent);
+    }
+    if (extent.width != lsWant_.width || extent.height != lsWant_.height) {
+        lsWant_ = extent;
+        lsWantN_ = 0;
+    }
+    // The first one at once; another size only when it stays, not for a picture or two between scenes.
+    if (++lsWantN_ != (ls_ ? 15u : 1u)) return false;
+    const auto fallback = [this](const char* reason) {
+        LOGI("framegen LS fallback=%s width=%u height=%u", reason, imageW_, imageH_);
+        lsFailed_ = !ls_;
+        return false;
+    };
+    try {
+        auto modules = lsfg::playerModules();
+        if (!modules) return fallback("no-input");
+        const bool half = modules->variant == lsfg::Variant::SpirvFp16;
+        if (!lsFeatures_ || !lsFeatures_(device_, half)) return fallback("enabled-features");
+        VkPhysicalDeviceProperties props{};
+        vkGetPhysicalDeviceProperties(gpu_, &props);
+        if (props.apiVersion < VK_API_VERSION_1_3) return fallback("api");
+        // Its largest group is 1024 invocations; a GPU that reports less (Mali-G57: 512) loses the device running it.
+        if (props.limits.maxComputeWorkGroupInvocations < 1024) return fallback("group-limit");
+        uint32_t n = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(gpu_, &n, nullptr);
+        std::vector<VkQueueFamilyProperties> families(n);
+        vkGetPhysicalDeviceQueueFamilyProperties(gpu_, &n, families.data());
+        if (queueFamily_ >= n || !(families[queueFamily_].queueFlags & VK_QUEUE_COMPUTE_BIT) ||
+            !lsfgVkdInit(instance_, device_, gipa_, vkGetDeviceProcAddr)) return fallback("queue-or-dispatch");
+        lsMade_ = false;
+        lsMaker_ = std::thread([this, modules, extent, half] {
+            pthread_setname_np(pthread_self(), "joey64-framegen");
+            const int64_t began = monoNs();
+            const char* stage = "session";
+            try {
+                auto session = std::make_unique<lsfg::Session>(device_, gpu_);
+                if (session->init(*modules, extent, stage)) {
+                    // The game's black border is looked for in its pictures. Dev N64_LS_EDGES=<left:top:right:bottom> pixels gives it, 0:0:0:0 none.
+                    int l = 0, t = 0, r = 0, b = 0;
+                    const char* edges = getenv("N64_LS_EDGES");
+                    if (edges && sscanf(edges, "%d:%d:%d:%d", &l, &t, &r, &b) == 4) session->border(l, t, r, b);
+                    lsNew_ = session.release();
+                }
+            } catch (...) { stage = "initialization"; }
+            if (lsNew_) LOGI("framegen LS ready width=%u height=%u variant=%s in %.1f ms", extent.width, extent.height,
+                             half ? "fp16" : modules->variant == lsfg::Variant::SpirvFp32 ? "fp32" : "translated", (monoNs() - began) / 1e6);
+            else LOGI("framegen LS fallback=%s width=%u height=%u", stage, extent.width, extent.height);
+            lsMade_.store(true, std::memory_order_release);
+        });
+        return false;
+    } catch (...) { return fallback("initialization"); }
+}
+
+unsigned VkContext::beginInterpolation(bool show) {
+    if (getenv("N64_P2_LINK_TRACE") && getenv("N64_INTERP_CONTROL") && getenv("N64_LS_VIDEO"))
+        LOGI("link begin index=%u", unsigned(lsVideoN_));
+    interpPair_ = interpSecond_ = false;
+    interpMask_ = 0;
+    // Dev N64_INTERP_AUTOOFF=1 (or the seconds before the first new try, 60): off in a game it cannot fill (framegen_hold.h).
+    static const int autoOff = getenv("N64_INTERP_AUTOOFF") ? atoi(getenv("N64_INTERP_AUTOOFF")) : 0;
+    if (autoOff > 0 && show) {
+        if (autoOff > 1) fill_.firstWait = (unsigned)autoOff * 60;
+        static const bool only120 = getenv("N64_INTERP_ONLY120") && *getenv("N64_INTERP_ONLY120") == '1';
+        fill_.only120 = only120;
+        // The first session's shaders take 0.1 to 0.6 s to make, 10 s on a Mali-G57: nothing to judge until then.
+        const bool making = lsMaker_.joinable() && !ls_;
+        const unsigned down = fill_.down;
+        fill_.two = interpDouble_ && !down;
+        if (unthrottled_ || slowed_ || pausedShow_ || making || Display::opts().bfi) fill_.skip(interpReal_, interpGenerated_);
+        else if (fill_.refresh(interpDouble_ ? 2 : 1, interpReal_, interpGenerated_)) {
+            holdChoice_.reset();
+            LOGI("framegen: %s", fill_.down != down ? (fill_.down ? "60 from here, not filled at 120" : "120 tried again") : fill_.off ? "off, this game's refreshes are not being filled" : "tried again");
+        } else if (fill_.paced(monoNs(), contentHz_)) {
+            holdChoice_.reset();
+            LOGI("framegen: %s, the game fell behind its speed with it", fill_.off ? "off" : "60 from here");
+        }
+        if (fill_.down != down) lsReset_ = true;
+        const char* ls = getenv("N64_LS_ACTIVE");
+        ran120_ |= interpDouble_;
+        interpState_.store((ls && *ls == '1' && lsFailed_ ? 3 : !fill_.off ? 0 : fill_.behind ? 2 : 1) | fill_.down << 4 | (ran120_ ? 256 : 0) | (gpuFull_ ? 512 : 0),
+                           std::memory_order_relaxed);
+    }
+    const bool filling = autoOff <= 0 || !fill_.off;
+    interpEnabled_ = show && filling && getenv("N64_INTERP") && !strcmp(getenv("N64_INTERP"), "1");
+    const char* target = getenv("N64_INTERP_TARGET");
+    const char* active = getenv("N64_LS_ACTIVE");
+    lsRequested_ = show && filling && !interpEnabled_ && active && !strcmp(active, "1") &&
+                   !unthrottled_ && !slowed_ && !Display::opts().bfi;
+    // Match the swap interval's 3% tolerance. Odin 3 reports 8.22 to 8.33 ms
+    // on the same 120 Hz display mode. A tighter gate drops every other slot.
+    constexpr auto near120 = [](uint64_t ns) {
+        return ns > 10000000000ull / 1236 && ns <= 10000000000ull / 1164;
+    };
+    static_assert(near120(8226628) && near120(8333333) && near120(8341667));
+    static_assert(!near120(0) && !near120(6944444) && !near120(10000000) &&
+                  !near120(11111111) && !near120(16666667));
+    const bool doubleRate = target && !strcmp(target, "120") && !fill_.down &&
+            swapInterval_ == 2 && near120(refreshNs_) &&
+            !unthrottled_ && !slowed_ && !Display::opts().bfi;
+    // Timed mode paces the VI once. Submit the other picture against its own
+    // refresh on the same grid, never by pacing the game a second time.
+    interpTimedPair_ = doubleRate && (interpEnabled_ || lsRequested_) &&
+                       swapMode_ == 2 && getPastTiming_ && !paceOff_;
+    const bool pair = doubleRate && (swapMode_ == 1 || interpTimedPair_);
+    lsDouble_ = lsRequested_ && pair;
+    if (show) interpDouble_ = pair;
+    const bool resetHistory = lsReset_.exchange(false);
+    if (resetHistory || !interpEnabled_) p2SourcePoll_ = 0;
+    if (resetHistory || (!lsRequested_ && ls_)) {
+        if (ls_) ls_->reset();
+        lsPending_ = lsIndex_ = lsGap_ = 0;
+        lsNextStaged_ = lsNextIn_ = lsNextKnown_ = lsNextNew_ = false;
+        lsNextVi_ = lsNextHold_ = lsNextN_ = 0;
+    }
+    if (lsRequested_ && lsGap_ < 5) ++lsGap_;
+    if (!filling) return 0;
+    return interpEnabled_ && pair ? 120 : 60;
+}
+
+void VkContext::interpolationRate(unsigned asked, unsigned used) {
+    if (asked != 120 || used != 60 || fill_.down || fill_.off) return;
+    fill_.to60(FramegenFill::Waits);
+    LOGI("framegen: %s, the real pictures wait", fill_.off ? "off" : "60 from here");
+}
+
+void VkContext::stageInterpolation(const retro_vulkan_image* extra, unsigned mask) {
+    interpMask_ = mask;
+    interpPair_ = extra != nullptr;
+    if (extra) interpExtra_ = *extra;
+}
+#endif
+
+#ifdef JOEY64_LS_PILOT
+bool VkContext::wantsNextPicture() const {
+    static const bool on = getenv("N64_INTERP_NOHOLD") && !strcmp(getenv("N64_INTERP_NOHOLD"), "1");
+    return on && lsRequested_;
+}
+
+void VkContext::offerNextPicture(const retro_vulkan_image* next, unsigned state) {
+    // Dev N64_INTERP_AUTOHOLD=1 (with N64_INTERP_NOHOLD=1): games that never finish a picture before its swap get the hold instead.
+    static const bool autoHold = getenv("N64_INTERP_AUTOHOLD") && *getenv("N64_INTERP_AUTOHOLD") == '1';
+    if (state) {
+        if (autoHold && holdChoice_.picture((lsNextVi_ + 1) * (lsDouble_ ? 2 : 1), state == 1)) {
+            LOGI("framegen: real pictures %s", holdChoice_.hold ? "wait for the generated ones (none is ready before its swap)"
+                                                               : "on their own refresh again");
+            if (ls_) ls_->reset();
+            lsPending_ = lsIndex_ = 0;
+            lsGap_ = std::min(lsNextVi_ + 1, 5u);
+            lsNextIn_ = lsNextKnown_ = false;
+        }
+        lsNextHold_ = lsNextVi_ + 1;
+        lsNextVi_ = 0;
+        lsNextNew_ = true;
+        lsNextKnown_ = state == 1 && lsNextIn_;
+        lsNextIn_ = false;
+        lsNextN_ = 0;
+    } else if (lsNextVi_ < 60) ++lsNextVi_;
+    lsNextStaged_ = next != nullptr;
+    if (next) lsNext_ = *next;
+}
+#endif
+
 void VkContext::endFrame() {
     bool begun = acquired_;
     if (acquired_ && !presented_) present(false); // an acquired image must be presented
     // Black frame insertion (Settings › Video): on a screen at a whole multiple of the game's rate, the
     // frame's spare refreshes are presented black, for less motion blur. Off while unthrottled.
     bool bfi = Display::opts().bfi && swapInterval_ >= 2 && !unthrottled_ && !slowed_ && !pausedShow_; // not in slow motion or paused
-    bool shown = begun && !skip_ && (swapMode_ == 1 || bfi) && !needAcquire_; // not a skipped repeat
+    bool extraTimed = false;
+#ifdef JOEY64_LS_PILOT
+    extraTimed = interpTimedPair_ && !pausedShow_ && !bfi &&
+                 ((interpEnabled_ && interpPair_) || (lsDouble_ && (lsPending_ || lsNextN_)));
+#endif
+    bool shown = begun && !skip_ && (swapMode_ == 1 || bfi || extraTimed) && !needAcquire_;
     acquired_ = false;
     needAcquire_ = false;
     // Swap interval: present the frame again, so with FIFO each one is shown for swapInterval_
@@ -1272,12 +1501,19 @@ void VkContext::endFrame() {
     int64_t poll = pollNs_;
     pollNs_ = 0; // latency is measured on the frame's first present
     for (uint32_t k = 1; k < swapInterval_; ++k) {
-        bfiRepeat_ = bfi ? k : 0;
+        bfiRepeat_ = (bfi || extraTimed) ? k : 0; // paceFrame only, black_ remains separate
         bool ok = beginFrame(true);
         bfiRepeat_ = 0;
         if (!ok) break;
         repaint_ = true; // the repeat is the point here
         black_ = bfi;
+#ifdef JOEY64_LS_PILOT
+        interpSecond_ = true;
+        if (interpEnabled_ && interpPair_ && !bfi && k == 1 && !pausedShow_) {
+            image_ = interpExtra_;
+            present(true);
+        } else
+#endif
         present(false);
         black_ = false;
         acquired_ = false;
@@ -1320,6 +1556,32 @@ void VkContext::gpuTimeEnd(VkCommandBuffer cmd) {
 void VkContext::present(bool newImage) {
     if (lost_) { presented_ = true; return; } // nothing more goes to a GPU that stopped answering
     if (skip_) { submitSkipped(newImage); return; }
+#ifdef JOEY64_LS_PILOT
+    bool lsGenerated = false, lsReal = false;
+    VkImage lsVideoImage = VK_NULL_HANDLE;
+    // One generated picture is made at a time, the next one after this refresh's own picture is done, so no refresh waits for the ones
+    // after it. Dev N64_LS_SPLIT=0: all of an interval's at its first refresh.
+    static const bool lsSplitOn = !(getenv("N64_LS_SPLIT") && *getenv("N64_LS_SPLIT") == '0') && !getenv("N64_LS_COST_ONLY");
+    const bool lsSplit = lsSplitOn && lsCmds_[0];
+    int lsMakeNext = -1;
+    const bool lsShow = lsRequested_ && !pausedShow_ && !black_;
+    const bool advance = !interpSecond_ || lsDouble_;
+    // The picture's size changed: generated pictures of the old size still waiting go, and so does the history they came from.
+    if (lsShow && ls_ && haveImage_ && !ls_->matches({imageW_, imageH_})) {
+        if (lsPending_ || lsNextN_) {
+            static int logged = 0;
+            if (++logged <= 20) LOGI("framegen LS: now %u x %u, the generated pictures still waiting are dropped", imageW_, imageH_);
+        }
+        ls_->reset();
+        lsPending_ = lsIndex_ = lsNextN_ = 0;
+        lsNextIn_ = lsNextKnown_ = false;
+    }
+    if (lsShow && lsPending_) repaint_ = true;
+    const bool early = wantsNextPicture() && lsShow && !holdChoice_.hold;
+    const unsigned earlySlot = lsNextVi_ * (lsDouble_ ? 2u : 1u) + (lsDouble_ && interpSecond_ ? 1u : 0u);
+    if (early && !interpSecond_ && lsNextStaged_) repaint_ = true;
+    if (early && lsNextN_) repaint_ = true;
+#endif
     if (needAcquire_) {
         // N64_SKIP_DUPES: a repeat frame leaves the last image up (FIFO keeps showing it); presenting
         // it again was a blit, a submit and a present per refresh while games draw 20-30 frames a second.
@@ -1362,6 +1624,108 @@ void VkContext::present(bool newImage) {
         bool transfer = newImage && srcQueueFamily_ != VK_QUEUE_FAMILY_IGNORED && srcQueueFamily_ != queueFamily_;
         uint32_t fromFam = transfer ? srcQueueFamily_ : VK_QUEUE_FAMILY_IGNORED;
         uint32_t toFam = transfer ? queueFamily_ : VK_QUEUE_FAMILY_IGNORED;
+        VkImageView sourceView = image_.image_view;
+#ifdef JOEY64_LS_PILOT
+        bool lsMeasured = false;
+        const auto lsMeasure = [&](VkCommandBuffer c, VkImage from) {
+            if (lsMeasured) return;
+            lsMeasured = true;
+            if (!ls_->measure(c, from, sync_)) return;
+            static int logged = 0;
+            const int* e = ls_->borderNow();
+            if (++logged <= 40) LOGI("framegen LS border: left %d top %d right %d bottom %d", e[0], e[1], e[2], e[3]);
+        };
+        if (early) {
+            // The real picture is shown on its own VI. It only goes into the history when it was not there already.
+            const auto feed = [&](const retro_vulkan_image& from, unsigned count) -> unsigned {
+                VkImageSubresourceRange r = from.create_info.subresourceRange;
+                r.levelCount = r.layerCount = 1;
+                imageBarrier(cmd, from.create_info.image, r, from.image_layout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                             VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
+                             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+                lsMeasure(cmd, from.create_info.image);
+                const unsigned made = ls_->input(cmd, from.create_info.image, count);
+                imageBarrier(cmd, from.create_info.image, r, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, from.image_layout,
+                             VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_MEMORY_READ_BIT,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+                return made;
+            };
+            const bool usable = !transfer && image_.create_info.format == VK_FORMAT_R8G8B8A8_UNORM &&
+                                !range.baseMipLevel && !range.baseArrayLayer && prepareLs();
+            if (newImage && lsNextNew_) {
+                lsSourcePoll_ = pollNs_;
+                lsReal = true;
+                if (usable && !lsNextKnown_) feed(image_, 0);
+                lsNextNew_ = false;
+            }
+            if (usable && lsNextStaged_ && !lsNextIn_) {
+                // As long as the one before was up, or as long as this one is up already: a game between 30 and 60 fps (GoldenEye, 48)
+                // mixes one and two refreshes, and its spare ones nearly always follow a picture that had none.
+                const unsigned earlySlots = lsNextSlots_ = std::max(lsNextHold_, lsNextVi_ + 1) * (lsDouble_ ? 2u : 1u);
+                const unsigned count = earlySlots > 1 && earlySlots <= 6 ? std::min((unsigned)lsfg::LSFG_MAX_GENERATIONS, earlySlots - 1) : 0;
+                lsNextN_ = feed(lsNext_, count);
+                lsNextIn_ = true;
+                for (unsigned i = 0; !lsSplit && i < lsNextN_; ++i) ls_->make(cmd, i);
+            }
+            lsNextStaged_ = false;
+            // The picture whose time this refresh is; the last one stays when the game is late.
+            const unsigned at = usable && lsNextN_ && lsNextSlots_ ? std::min(lsNextN_, earlySlot * (lsNextN_ + 1) / lsNextSlots_) : 0;
+            if (usable && at < lsNextN_) lsMakeNext = (int)at;
+            if (at) {
+                ls_->make(cmd, at - 1);
+                auto& out = ls_->output(at - 1);
+                src = out.Handle();
+                sourceView = out.View();
+                layout = VK_IMAGE_LAYOUT_GENERAL;
+                range = kColorRange;
+                lsGenerated = true;
+                lsReal = false;
+                lsVideoImage = src;
+            }
+        } else if (lsShow && newImage) {
+            lsSourcePoll_ = pollNs_;
+            // A new source always supersedes the previous prediction. Never queue work
+            // for more than one real interval. Keep the core's actual image for the last tick.
+            lsPending_ = lsIndex_ = 0;
+            const unsigned slots = lsGap_ * (lsDouble_ ? 2u : 1u);
+            lsGap_ = 0;
+            if (!transfer && image_.create_info.format == VK_FORMAT_R8G8B8A8_UNORM &&
+                !range.baseMipLevel && !range.baseArrayLayer && prepareLs()) {
+                imageBarrier(cmd, src, range, layout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                             VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
+                             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+                lsMeasure(cmd, src);
+                const unsigned generated = ls_->input(cmd, src, slots && slots <= 6 ? std::min((unsigned)lsfg::LSFG_MAX_GENERATIONS, slots - 1) : 0);
+                for (unsigned i = 0; !lsSplit && i < generated; ++i) ls_->make(cmd, i);
+                imageBarrier(cmd, src, range, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, layout,
+                             VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_MEMORY_READ_BIT,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+                // Timing control. Showing the older samples after the source would reverse motion.
+                if (generated && getenv("N64_INTERP_CONTROL") && getenv("N64_LS_COST_ONLY")) {
+                    static bool logged = false;
+                    if (!logged) LOGI("framegen LS cost control discards %u older samples", generated);
+                    logged = true;
+                } else if (generated) lsPending_ = generated + 1;
+            } else if (ls_) ls_->reset();
+        }
+        if (lsShow && lsPending_) {
+            const unsigned index = advance ? lsIndex_++ : (lsIndex_ ? lsIndex_ - 1 : 0);
+            if (index + 1 < lsPending_) {
+                ls_->make(cmd, index);
+                if (index + 2 < lsPending_) lsMakeNext = (int)index + 1;
+                auto& out = ls_->output(index);
+                src = out.Handle();
+                sourceView = out.View();
+                layout = VK_IMAGE_LAYOUT_GENERAL;
+                range = kColorRange;
+                lsGenerated = advance;
+                if (advance) lsVideoImage = src;
+            } else if (advance) {
+                lsReal = true;
+                lsPending_ = lsIndex_ = 0;
+            }
+        }
+#endif
         // Crop edges (Settings › Video): the kept part of the picture is copied into cropImage_ first, and from
         // there on it is the picture (pic, picView, cropW x cropH), so the shape, shaders, sides and colour all
         // see the cropped one. Paused, showAgain draws it again with a new amount at once.
@@ -1375,7 +1739,7 @@ void VkContext::present(bool newImage) {
         uint32_t cropW = crop ? imageW_ - cut0.l - cut0.r : imageW_, cropH = crop ? imageH_ - cut0.t - cut0.b : imageH_;
         double shape = crop ? Display::cutShape((int)imageW_, (int)imageH_, cut0) : 1.0;
         VkImage pic = crop ? cropImage_ : src;
-        VkImageView picView = crop ? cropView_ : image_.image_view;
+        VkImageView picView = crop ? cropView_ : sourceView;
         VkFormat picFormat = image_.create_info.format;
         // Settings › Video: the shape (4:3, 16:9, stretch) and integer scaling, as the GLES path
         // (display_opts.h). Dev switch N64_ASPECT=W:H still wins.
@@ -1430,10 +1794,10 @@ void VkContext::present(bool newImage) {
         static const bool sharpOneOk = [] { const char* e = getenv("N64_SHARP_ONE"); return !(e && e[0] == '0'); }();
         const bool sharpOne = sharpOneOk && (kx > 1 || ky > 1) && dstW == (int32_t)(cropW * kx) && dstH == (int32_t)(cropH * ky) &&
                               x >= 0 && y >= 0 && x + dstW <= winW && y + dstH <= winH;
-        // At any other size the two blits give what one render pass can work out (vk_sharp.h): the core's picture, the crop
+        // At any other size the two blits give what one render pass can work out (vk_sharp.h): the shown picture (the core's, or a generated one), the crop
         // too, straight to the screen. N64_SHARP_ONE=0 leaves this out as well.
         const VkFormat srcView = image_.create_info.format;
-        const bool sharpPass = !hdr && sharpOneOk && !sharpOne && (kx > 1 || ky > 1) && !sampled && image_.image_view && dstW > 0 && dstH > 0 &&
+        const bool sharpPass = !hdr && sharpOneOk && !sharpOne && (kx > 1 || ky > 1) && !sampled && sourceView && dstW > 0 && dstH > 0 &&
                                (srcView == VK_FORMAT_R8G8B8A8_UNORM || srcView == VK_FORMAT_B8G8R8A8_UNORM) &&
                                (format_ == VK_FORMAT_R8G8B8A8_UNORM || format_ == VK_FORMAT_B8G8R8A8_UNORM) &&
                                sharpDraw_.prepare(dst, format_, (uint32_t)winW, (uint32_t)winH);
@@ -1574,7 +1938,7 @@ void VkContext::present(bool newImage) {
         } else if (sharpOne) {
             vkCmdBlitImage(cmd, pic, blitLayout, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
         } else if (sharpPass) {
-            sharpDraw_.record(cmd, sync_, image_.image_view, srcLayout, {x, y, dstW, dstH, crop ? (uint32_t)cut0.l : 0, crop ? (uint32_t)cut0.t : 0,
+            sharpDraw_.record(cmd, sync_, sourceView, srcLayout, {x, y, dstW, dstH, crop ? (uint32_t)cut0.l : 0, crop ? (uint32_t)cut0.t : 0,
                                                                          cropW, cropH, imageW_, imageH_, kx, ky});
         } else if ((kx > 1 || ky > 1) && ensureSharpImage(cropW * kx, cropH * ky, picFormat)) {
             VkImageSubresourceRange whole{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
@@ -1620,6 +1984,24 @@ void VkContext::present(bool newImage) {
         if (coreCmds_.empty()) waits.insert(waits.end(), waitSems_.begin(), waitSems_.end());
     }
     submitCmds.push_back(cmd);
+#ifdef JOEY64_LS_PILOT
+    VkSubmitInfo lsSubmit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    if (lsSplit && lsMakeNext >= 0 && ls_) {
+        // Not begun: the picture is made in its own refresh's work instead. Not ended: what it recorded never runs, so the session's
+        // images aren't what it takes them for, and the engine stops for this play.
+        if (vkResetCommandBuffer(lsCmds_[sync_], 0) == VK_SUCCESS && vkBeginCommandBuffer(lsCmds_[sync_], &bi) == VK_SUCCESS) {
+            ls_->make(lsCmds_[sync_], (unsigned)lsMakeNext);
+            if (const VkResult e = vkEndCommandBuffer(lsCmds_[sync_]); e == VK_SUCCESS) {
+                lsSubmit.commandBufferCount = 1;
+                lsSubmit.pCommandBuffers = &lsCmds_[sync_];
+            } else {
+                LOGE("framegen LS: a generated picture couldn't be recorded (%d), off", (int)e);
+                lsFailed_ = true;
+                lsPending_ = lsIndex_ = lsNextN_ = 0;
+            }
+        }
+    }
+#endif
     std::vector<VkPipelineStageFlags> stages(waits.size(), VK_PIPELINE_STAGE_TRANSFER_BIT);
     std::vector<VkSemaphore> signals{renderDone_[index_]};
     if (signalSem_) signals.push_back(signalSem_);
@@ -1655,10 +2037,34 @@ void VkContext::present(bool newImage) {
     VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE};
     if (getPastTiming_) {
         presentPollNs_[presentId_ % kTimingRing] = pollNs_;
+#ifdef JOEY64_LS_PILOT
+        // Attribute a delayed real frame to its source VI, including second presents.
+        const bool measureSource = getenv("N64_INTERP_CONTROL") && !interpEnabled_ && !pausedShow_ && !black_;
+        lsRealPoll_[presentId_ % kTimingRing] = !measureSource ? 0 :
+                lsReal ? lsSourcePoll_ : newImage && !lsGenerated ? pollNs_ : 0;
+        lsFirstPoll_[presentId_ % kTimingRing] = measureSource && newImage ? pollNs_ : 0;
+        if (interpEnabled_ && getenv("N64_INTERP_CONTROL") && !pausedShow_ && !black_ && newImage) {
+            // A P2 batch spans VIs. The second present may close it.
+            const bool generated = (interpMask_ & (interpSecond_ ? 2u : 1u)) != 0;
+            if (!p2SourcePoll_ && !interpSecond_ && !(generated && getenv("N64_P2_PREDICT60"))) {
+                p2SourcePoll_ = pollNs_;
+                lsFirstPoll_[presentId_ % kTimingRing] = pollNs_;
+            }
+            static const bool nohold = getenv("N64_INTERP_NOHOLD") && !strcmp(getenv("N64_INTERP_NOHOLD"), "1");
+            if (nohold && !(interpMask_ & 4u) && !generated && !interpSecond_) {
+                // The real picture goes out on the VI the game swaps to it: its own poll, as with interpolation off.
+                lsRealPoll_[presentId_ % kTimingRing] = pollNs_;
+                p2SourcePoll_ = 0;
+            } else if (!generated) {
+                lsRealPoll_[presentId_ % kTimingRing] = p2SourcePoll_;
+                p2SourcePoll_ = 0;
+            }
+        }
+#endif
         presentCallNs_[presentId_ % kTimingRing] = monoNs();
         aimOdd_[presentId_ % kTimingRing] = (uint8_t)(aimNext_ + 1);
-        behindAt_[presentId_ % kTimingRing] = behind_;
-        bfiPicAt_[presentId_ % kTimingRing] = (uint8_t)(desired && desired != (uint64_t)INT64_MIN && !black_ && Display::opts().bfi);
+        behindAt_[presentId_ % kTimingRing] = behind_ && !genLead();
+        bfiPicAt_[presentId_ % kTimingRing] = (uint8_t)(desired && desired != (uint64_t)INT64_MIN && !black_ && (Display::opts().bfi || genLead()));
         aimNext_ = -1;
         times.swapchainCount = 1; times.pTimes = &when;
         pi.pNext = &times;
@@ -1686,7 +2092,12 @@ void VkContext::present(bool newImage) {
         std::lock_guard<std::mutex> lk(queueMutex_);
         const int64_t p2 = monoNs();
         // A failed submit signals neither the fence nor the semaphore the present would wait for.
+#ifdef JOEY64_LS_PILOT
+        const VkSubmitInfo both[2] = {si, lsSubmit};
+        VkResult s = vkQueueSubmit(queue_, lsSubmit.commandBufferCount ? 2 : 1, both, frameFences_[sync_]);
+#else
         VkResult s = vkQueueSubmit(queue_, 1, &si, frameFences_[sync_]);
+#endif
         const int64_t p3 = monoNs();
         if (noteSubmit) noteSubmit('p', (int)s);
         if (s != VK_SUCCESS) { markLost("vkQueueSubmit", s); r = s; }
@@ -1712,6 +2123,56 @@ void VkContext::present(bool newImage) {
             }
         }
     }
+#ifdef JOEY64_LS_PILOT
+    if ((interpEnabled_ || lsRequested_ || fill_.off || getenv("N64_INTERP_CONTROL")) && !pausedShow_ &&
+        (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR)) {
+        if (lsGenerated) ++interpGenerated_;
+        else if (lsReal) ++interpReal_;
+        else if (!newImage) ++interpRepeat_;
+        else if (interpMask_ & (interpSecond_ ? 2u : 1u)) ++interpGenerated_;
+        else ++interpReal_;
+        // Private visual run only. Capture the game layer, never the OS display.
+        const bool p2Sample = interpEnabled_ && newImage;
+        const bool synthetic = lsGenerated || (p2Sample && (interpMask_ & (interpSecond_ ? 2u : 1u)));
+        const unsigned videoLimit = (lsDouble_ || (p2Sample && interpPair_)) ? 360u : 180u;
+        const bool linkTrace = p2Sample && getenv("N64_P2_LINK_TRACE") && getenv("N64_INTERP_CONTROL");
+        // N64_LS_VIDEO_AT=<n>: from the n-th real picture on.
+        const char* at = getenv("N64_LS_VIDEO_AT");
+        const unsigned videoAt = at && *at ? unsigned(atoi(at)) : linkTrace ? 184u : 210u;
+        if (((lsShow && (lsGenerated || lsReal)) || p2Sample) && interpReal_ >= videoAt &&
+            imageW_ == 640 && (imageH_ == 240 || imageH_ == 480) && lsVideoN_ < videoLimit &&
+            getenv("N64_LS_VIDEO")) {
+            std::vector<uint8_t> pixels;
+            unsigned w=0, h=0;
+            bool ok = capture(pixels,w,h,lsVideoImage) && pixels.size()==size_t(640)*imageH_*4;
+            if (ok && h == 480) { // line pairs averaged, so each picture has one size and a missing field shows
+                for (unsigned i = 0; i < 240*2560; ++i) {
+                    const uint8_t* from = &pixels[i/2560*2*2560 + i%2560];
+                    pixels[i] = uint8_t((from[0] + from[2560] + 1) / 2);
+                }
+                pixels.resize(640*240*4);
+            }
+            char pkg[128] = "";
+            if (FILE* c = fopen("/proc/self/cmdline", "rb")) { if (!fread(pkg, 1, sizeof(pkg) - 1, c)) pkg[0] = 0; fclose(c); }
+            if (char* colon = strchr(pkg, ':')) *colon = 0;
+            FILE* f = ok ? fopen((std::string("/data/data/") + pkg + "/no_backup/movie.raw").c_str(),
+                                 lsVideoN_ ? "ab" : "wb") : nullptr;
+            if (f) {
+                ok = fputc(synthetic ? 'G' : 'R', f) != EOF &&
+                     fwrite(pixels.data(),1,pixels.size(),f)==pixels.size();
+                if (fclose(f)) ok=false;
+            } else ok=false;
+            if (ok && linkTrace)
+                LOGI("link stored index=%u synthetic=%u", unsigned(lsVideoN_), unsigned(synthetic));
+            if (!ok) lsVideoN_=360;
+            else if (++lsVideoN_ == videoLimit) LOGI("framegen video complete n=%u",lsVideoN_);
+        }
+        if ((interpReal_ + interpGenerated_ + interpRepeat_) % 300 == 0)
+            LOGI("framegen engine=%s real=%u generated=%u repeats=%u refreshNs=%llu",
+                 interpEnabled_ ? "P2" : ls_ && lsRequested_ ? "LS" : "Off", interpReal_, interpGenerated_, interpRepeat_,
+                 (unsigned long long)refreshNs_);
+    }
+#endif
     if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) hitch::presented(when.presentID, newImage, monoNs(), desired == (uint64_t)INT64_MIN ? 0 : (int64_t)desired);
     if (r == VK_ERROR_DEVICE_LOST && !lost_) markLost("vkQueuePresentKHR", r);
     waitSems_.clear(); coreCmds_.clear(); signalSem_ = VK_NULL_HANDLE;
@@ -1739,6 +2200,18 @@ void VkContext::retrySwapchain() {
     if (needsSwapchain() && !surfaceLost_) createSwapchain();
 }
 
+// Without generated pictures most refreshes repeat the last one, so a present that is dropped or behind its slot often shows nothing
+// wrong, and a dropped one has no timing for the lead to learn from. With them every refresh has a picture of its own: each dropped or
+// late one is a visible miss and grows the lead. Dev N64_INTERP_LEAD=0: as without them.
+bool VkContext::genLead() const {
+#ifdef JOEY64_LS_PILOT
+    static const bool off = getenv("N64_INTERP_LEAD") && *getenv("N64_INTERP_LEAD") == '0';
+    return !off && (interpEnabled_ || lsRequested_);
+#else
+    return false;
+#endif
+}
+
 void VkContext::collectTiming() {
     if (!getPastTiming_ || !swapchain_) return;
     std::lock_guard<std::mutex> lk(timingMutex_);
@@ -1751,6 +2224,29 @@ void VkContext::collectTiming() {
         else if (past[i].desiredPresentTime && desiredShiftNs_) past[i].desiredPresentTime += desiredShiftNs_; // N64_PACE_DESIRED_US
     for (uint32_t i = 0; i < n; ++i) {
         hitch::shown(past[i].presentID, (int64_t)past[i].actualPresentTime, (int64_t)past[i].earliestPresentTime, refreshNs_);
+#ifdef JOEY64_LS_PILOT
+        // Track every presentation, including second presents with no new poll.
+        // A gap in feedback IDs is unknown, never a successful display sample.
+        if (getenv("N64_INTERP_CONTROL") && refreshNs_) {
+            const uint64_t time = past[i].actualPresentTime;
+            if (!fgLastTime_ || past[i].presentID != fgLastId_ + 1 || time <= fgLastTime_) {
+                ++fgMissing_;
+            } else {
+                const auto gap = (time - fgLastTime_ + refreshNs_/2) / refreshNs_;
+                if (gap == 1) ++fgOne_;
+                else if (gap == 2) ++fgTwo_;
+                else if (gap > 2) ++fgLong_;
+                else ++fgMissing_;
+            }
+            fgLastTime_=time;
+            fgLastId_=past[i].presentID;
+            if (++fgIntervals_ == 300) {
+                LOGI("framegen feedback last=%u one=%u two=%u longer=%u unknown=%u",
+                     fgLastId_,fgOne_,fgTwo_,fgLong_,fgMissing_);
+                fgIntervals_=fgOne_=fgTwo_=fgLong_=fgMissing_=0;
+            }
+        }
+#endif
         // Black frame insertion: a picture that missed its slot isn't shown late, it's dropped (the black one queued
         // behind it is due at the same refresh, and SurfaceFlinger shows the newest), so no timing comes back for it and
         // the lead never grew: SM64's intro at 4x dropped every new picture for ~3 s (Odin 3 Portal, 2026-11-28). A timed
@@ -1765,8 +2261,12 @@ void VkContext::collectTiming() {
                     if (missN_ < 8) missNotes_[missN_++] = {k, fastT0_ ? (float)((monoNs() - fastT0_) / 1e9) : 0.f, 0.f, 0.f, 0.f, true};
                     if (holdB && k <= leadHoldId_) continue;
                     leadHoldId_ = presentId_;
-                    extraLeadNs_ = std::min(extraLeadNs_ + refreshNs_ / 2.0, 2.0 * refreshNs_);
-                    if (paceAdaptiveOn_.load()) { pacelead::Tuning tu; tu.maxRefreshes = 2.0; adapt_.growBy(refreshNs_ / 2.0, refreshNs_, tu); extraLeadNs_ = adapt_.extraNs; }
+                    static DevEnv eMax("N64_PACE_LEAD_MAX");
+                    const bool gen = genLead(), slow = refreshNs_ > 14000000;
+                    const double step = gen && slow ? refreshNs_ / 4.0 : refreshNs_ / 2.0;
+                    const double most = !gen ? 2.0 : eMax.get() ? atof(eMax.get()) : slow ? 1.0 : 2.0;
+                    extraLeadNs_ = std::min(extraLeadNs_ + step, most * refreshNs_);
+                    if (paceAdaptiveOn_.load()) { pacelead::Tuning tu; tu.maxRefreshes = most; adapt_.growBy(step, refreshNs_, tu); extraLeadNs_ = adapt_.extraNs; }
                 }
             }
             lastSeenId_ = id;
@@ -1838,6 +2338,35 @@ void VkContext::collectTiming() {
             }
         }
         if (presentId_ - past[i].presentID >= kTimingRing) { ++dbgOld_; continue; } // too old for the ring
+#ifdef JOEY64_LS_PILOT
+        const auto observe = [&](int64_t& stamp, int64_t& sum, unsigned& count, const char* kind) {
+            const int64_t age = int64_t(past[i].actualPresentTime) - stamp;
+            const bool ok = stamp && age > 0 && age <= 500000000;
+            stamp = 0;
+            if (!ok) return;
+            sum += age;
+            if (++count == 150) {
+                LOGI("framegen source-%s n=150 meanMs=%.3f", kind, sum / 150e6);
+                count = 0;
+                sum = 0;
+            }
+        };
+        const unsigned sourceSlot = past[i].presentID % kTimingRing;
+        const int64_t source = lsRealPoll_[sourceSlot], call = presentCallNs_[sourceSlot];
+        const int64_t display = int64_t(past[i].actualPresentTime);
+        if (source && call >= source && display >= call && display-source <= 500000000) {
+            realWorkSum_ += call-source;
+            realQueueSum_ += display-call;
+            if (++realParts_ == 150) {
+                LOGI("framegen real breakdown n=150 pollToCallMs=%.3f callToDisplayMs=%.3f",
+                     realWorkSum_/150e6, realQueueSum_/150e6);
+                realWorkSum_=realQueueSum_=0;
+                realParts_=0;
+            }
+        }
+        observe(lsRealPoll_[sourceSlot], lsRealSum_, lsRealN_, "real");
+        observe(lsFirstPoll_[sourceSlot], lsFirstSum_, lsFirstN_, "first");
+#endif
         int64_t poll = presentPollNs_[past[i].presentID % kTimingRing];
         if (!poll || !past[i].actualPresentTime) { ++dbgNoPoll_; continue; }
         double ms = ((int64_t)past[i].actualPresentTime - poll) / 1e6;
@@ -1914,7 +2443,7 @@ void VkContext::collectTiming() {
             // Conker 50.1 -> 42.6), smoothness the same. Faster screens keep 0.5 / 0.995 (not measured there).
             static DevEnv eLeadMax("N64_PACE_LEAD_MAX"), eLeadStep("N64_PACE_LEAD_STEP"), eLeadDecay("N64_PACE_LEAD_DECAY");
             const bool sixty = refreshNs_ > 14000000;
-            const double leadMax = eLeadMax.get() ? atof(eLeadMax.get()) : 2.0;
+            const double leadMax = eLeadMax.get() ? atof(eLeadMax.get()) : sixty && genLead() ? 1.0 : 2.0;
             const double leadStep = eLeadStep.get() ? atof(eLeadStep.get()) : (sixty ? 0.25 : 0.5);
             const double leadDecay = eLeadDecay.get() && atof(eLeadDecay.get()) > 0 ? atof(eLeadDecay.get()) : (sixty ? 0.98 : 0.995);
             if (paceAdaptiveOn_.load()) {
@@ -1927,7 +2456,13 @@ void VkContext::collectTiming() {
                 tu.stepRefreshes = leadStep; tu.maxRefreshes = leadMax;
                 if (eAdDecay.get() && atof(eAdDecay.get()) > 0 && atof(eAdDecay.get()) <= 1) tu.decay = atof(eAdDecay.get());
                 if (eAdHold.get()) tu.holdFrames = std::max(0, atoi(eAdHold.get()));
-                if (late) adapt_.grow(refreshNs_, tu); else adapt_.onTime(tu);
+                // N64_PACE_ADAPTIVE_TIME=1 (dev, 2026-12-21): the hold and the decay count frame times, not pictures. Counted by
+                // pictures, a 20 fps game kept a grown lead three times as long as the same game with interpolation on.
+                static DevEnv eAdTime("N64_PACE_ADAPTIVE_TIME");
+                int steps = 1;
+                if (eAdTime.is('1') && lastActual_ && past[i].actualPresentTime > lastActual_)
+                    steps = (int)std::clamp(std::lround((double)(past[i].actualPresentTime - lastActual_) * contentHz_ / 1e9), 1L, 4L);
+                if (late) adapt_.grow(refreshNs_, tu); else adapt_.onTime(tu, steps);
                 extraLeadNs_ = adapt_.extraNs;
             } else
                 extraLeadNs_ = late ? std::min(extraLeadNs_ + refreshNs_ * leadStep, leadMax * refreshNs_) : extraLeadNs_ * leadDecay;
@@ -2021,7 +2556,31 @@ void VkContext::submitSkipped(bool newImage) {
 
 void VkContext::destroy() {
     if (!instance_) return;
+#ifdef JOEY64_LS_PILOT
+    if (lsMaker_.joinable()) lsMaker_.join();
+#endif
     if (device_) waitIdle();
+#ifdef JOEY64_LS_PILOT
+    delete lsNew_;
+    lsNew_ = nullptr;
+    delete ls_;
+    ls_ = nullptr;
+    for (auto*& other : lsOther_) {
+        delete other;
+        other = nullptr;
+    }
+    for (auto& c : lsCmds_) c = VK_NULL_HANDLE; // freed with the pool
+    lsWant_ = {};
+    lsWantN_ = 0;
+    lsFailed_ = lsRequested_ = lsDouble_ = false;
+    lsNextStaged_ = lsNextIn_ = lsNextKnown_ = lsNextNew_ = false;
+    lsNextVi_ = lsNextHold_ = lsNextN_ = 0;
+    lsPending_ = lsIndex_ = lsGap_ = 0;
+    holdChoice_.reset();
+    fill_ = {};
+    ran120_ = gpuFull_ = false;
+    interpState_ = 0;
+#endif
     post_.destroy();
     look_.destroy();
     sharpDraw_.destroy();
@@ -2049,7 +2608,7 @@ void VkContext::destroy() {
 
 // ---- screenshots ------------------------------------------------------------
 
-bool VkContext::capture(std::vector<uint8_t>& rgba, unsigned& w, unsigned& h) {
+bool VkContext::capture(std::vector<uint8_t>& rgba, unsigned& w, unsigned& h, VkImage generated) {
     if (!device_ || !haveImage_ || !imageW_ || !imageH_) return false;
     VkFormat fmt = image_.create_info.format;
     bool bgra = fmt == VK_FORMAT_B8G8R8A8_UNORM || fmt == VK_FORMAT_B8G8R8A8_SRGB;
@@ -2089,9 +2648,9 @@ bool VkContext::capture(std::vector<uint8_t>& rgba, unsigned& w, unsigned& h) {
         VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
         bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         vkBeginCommandBuffer(cmd, &bi);
-        VkImage src = image_.create_info.image;
-        VkImageLayout layout = image_.image_layout;
-        VkImageSubresourceRange range = image_.create_info.subresourceRange;
+        VkImage src = generated ? generated : image_.create_info.image;
+        VkImageLayout layout = generated ? VK_IMAGE_LAYOUT_GENERAL : image_.image_layout;
+        VkImageSubresourceRange range = generated ? kColorRange : image_.create_info.subresourceRange;
         range.levelCount = 1; range.layerCount = 1;
         VkImageLayout copyLayout = layout == VK_IMAGE_LAYOUT_GENERAL ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         // The queue already ran the frame's present (same queue, in order); the barrier orders the copy after it.
