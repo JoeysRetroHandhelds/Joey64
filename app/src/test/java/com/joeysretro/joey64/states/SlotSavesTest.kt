@@ -27,6 +27,8 @@ class SlotSavesTest {
         var beforeWrite: (String) -> Unit = {}
         /** A rename to this name says it worked and leaves half the file. */
         var cuts: String? = null
+        /** A rename to this name says it worked and changes one byte. */
+        var changes1: String? = null
         private fun step() { changes++; if (killAt in 1..changes) throw Killed() }
         override fun list(dir: List<String>) = if (gone) emptyList() else real.list(dir)
         override fun exists(path: List<String>) = !gone && real.exists(path)
@@ -36,6 +38,9 @@ class SlotSavesTest {
             step()
             return !gone && real.rename(path, newName).also {
                 if (it && newName == cuts && path.last().endsWith(".part")) File(real.root, "states/$newName").let { f -> f.writeBytes(f.readBytes().copyOf(f.length().toInt() / 2)) }
+                if (it && newName == changes1 && path.last().endsWith(".part")) File(real.root, "states/$newName").let { f ->
+                    f.writeBytes(f.readBytes().also { b -> b[b.size / 2] = (b[b.size / 2] + 1).toByte() })
+                }
             }
         }
         override fun delete(path: List<String>): Boolean { step(); return !gone && real.delete(path) }
@@ -226,6 +231,27 @@ class SlotSavesTest {
             folder.cuts = null
             assertTrue(s.commitAll()); assertEquals(2, inFolder(slot)); assertTrue(leftovers().isEmpty())
         }
+    }
+
+    @Test fun aStateChangedByTheRenameIsNotInAndTheOldOneStays() {
+        save(1, 1); assertTrue(s.commitAll())
+        for (slot in 1..2) {
+            val before = file(slot).takeIf { it.exists() }?.readBytes()
+            save(slot, 2); folder.changes1 = file(slot).name
+            repeat(2) {
+                assertFalse(s.commitAll()); assertEquals(2, shown(slot)); assertTrue(leftovers().isEmpty())
+                if (before != null) assertArrayEquals(before, file(slot).readBytes()) else assertFalse(file(slot).exists())
+                restart(); assertEquals(2, shown(slot))
+            }
+            folder.changes1 = null
+            assertTrue(s.commitAll()); assertEquals(2, inFolder(slot)); assertTrue(leftovers().isEmpty())
+            assertArrayEquals(mem(2), StateFormat.read(file(slot).readBytes())!!.mem)
+        }
+        // Undo writes the same way: changed on its way back, the newer save stays.
+        save(1, 3); s.commitAll(); folder.changes1 = file(1).name
+        assertNull(s.undo()); assertEquals(3, inFolder(1)); assertTrue(leftovers().isEmpty())
+        folder.changes1 = null
+        assertNotNull(s.undo()); assertEquals(2, inFolder(1))
     }
 
     @Test fun undoCutByTheRenameKeepsTheNewSave() {
