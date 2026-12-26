@@ -97,6 +97,25 @@ test("an address block, the day and the storage have their limits", async () => 
   assert.equal(rows(f).length, 1);
 });
 
+test("posts at the same moment can't pass a limit together", async () => {
+  const e = env();
+  for (let i = 0; i < BLOCK_DAY_PROBLEMS - 1; i++) assert.equal((await worker.fetch(post(facts(i + 1)), e)).status, 204);
+  const both = await Promise.all([50, 51, 52].map((n) => worker.fetch(post(facts(n)), e)));
+  assert.deepEqual(both.map((r) => r.status).sort(), [204, 429, 429]);
+  assert.equal(rows(e).length, BLOCK_DAY_PROBLEMS); assert.equal(e.LOGS.objects.size, 2 * BLOCK_DAY_PROBLEMS);
+  assert.equal(total(e), BLOCK_DAY_PROBLEMS * (PNG.length + LOG.length));
+});
+
+test("a body in chunks is stopped at the limit", async () => {
+  const e = env();
+  let sent = 0;
+  const body = new ReadableStream({ pull(c) { sent++; c.enqueue(new Uint8Array(256 * 1024)); } });
+  const no = await worker.fetch(new Request("https://x/v1/problem", { method: "POST", body, duplex: "half",
+    headers: { "content-type": "multipart/form-data; boundary=x", "cf-connecting-ip": "203.0.113.7" } }), e);
+  assert.equal(no.status, 413); assert.ok(sent < 20);
+  assert.equal((await worker.fetch(post(facts(1, { settings: Object.fromEntries([...Array(50)].map((_, i) => ["k" + i, "\u00e9".repeat(60)])) })), e)).status < 500, true);
+});
+
 test("a database that refuses keeps no files, and the app hears to try again", async () => {
   const e = env();
   e.DB.refuse = (sql) => (/INSERT INTO problems/.test(sql) ? "D1_ERROR: over the daily limit" : null);

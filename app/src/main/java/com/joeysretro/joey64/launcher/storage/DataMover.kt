@@ -131,6 +131,13 @@ object DataMover {
         // A state's name and pin go with it: looked at after the states.
         val labels = ArrayList<Pair<List<String>, Long>>()
         fun moveLabels(states: Set<String>) {
+            fun stay(state: List<String>) { if (copies.remove(state) != null) failed += state.joinToString("/") }
+            val moving = copies.keys.filter { it.size == 2 && it[0] == DataKind.States.dir && StateLabels.slotIn(it[1]) != null }
+            // Which of them have a label can't be told: they stay with it.
+            if (moving.isNotEmpty() && from.listKnown(StateLabels.DIR) == null) moving.forEach(::stay)
+            // One without a label takes over none that was there without a state.
+            else for (state in moving) if (copies[state] == false && labels.none { StateLabels.stateOf(it.first.last()) == state[1] } &&
+                !StateLabels.replaced(to, state[1])) stay(state)
             for ((path, modified) in labels) {
                 val shown = path.joinToString("/")
                 val state = listOf(DataKind.States.dir, StateLabels.stateOf(path.last()))
@@ -145,7 +152,7 @@ object DataMover {
                 }
                 moveFile(path, shown, modified)
                 // Not taken over: the state here stays with it, and what's there is as it was.
-                if (path !in copies) copies.remove(state)?.let { failed += state.joinToString("/") }
+                if (path !in copies) stay(state)
             }
             labels.clear()
         }

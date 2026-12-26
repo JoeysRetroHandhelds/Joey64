@@ -643,13 +643,22 @@ object ReportJson {
     private val WHOLE = setOf("frames", "framesTimed", "firstFrameMs", "p95Ms", "p99Ms", "slowFrames", "underruns", "thermalMax", "thermalDrops", "refreshHz", "cheats",
         "hangs", "hangMaxMs", "stillMaxSeconds", "frozenSeconds")
 
+    /** A setting's value without what the player named: their own shader, preset, overlay or picture is only said to be one. */
+    internal fun kind(key: String, value: String): String = when {
+        value.isEmpty() || com.joeysretro.joey64.video.SlangPack.isFrom(value) -> value
+        key == "video.sides_image" || key == "video.overlay_image" -> "own"
+        else -> OWN.firstOrNull { value.startsWith(it) }?.let { it + "own" } ?: value
+    }
+    private val OWN = listOf(com.joeysretro.joey64.video.Slang.PREFIX, com.joeysretro.joey64.video.Picture.PRESET,
+        com.joeysretro.joey64.video.RaOverlay.PREFIX, com.joeysretro.joey64.video.RaOverlay.MATCH)
+
     /** At most 60 settings, names up to 48 characters, string values up to 64. */
     fun settings(o: JSONObject): JSONObject = JSONObject().apply {
         for (k in o.keys().asSequence().sorted().take(60)) {
             val name = clean(k, 48) ?: continue
             when (val v = o.get(k)) {
                 is Boolean, is Int, is Long, is Double -> put(name, v)
-                else -> clean(v.toString(), 64)?.let { put(name, it) }
+                else -> clean(kind(k, v.toString()), 64)?.let { put(name, it) }
             }
         }
     }

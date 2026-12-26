@@ -75,7 +75,7 @@ object ProblemReports {
         return try {
             part.mkdirs()
             picture?.takeIf { it.size <= MAX_PICTURE }?.let { File(part, "picture").writeBytes(it) }
-            play?.let { writeLog(it, File(part, "log.gz"), ReportPrefs.maskNames(ctx), GameNames(keep, hide)) }
+            play?.let { writeLog(it, File(part, "log.gz"), ReportPrefs.maskNames(ctx), GameNames(keep, hide + ownFiles(File(ctx.filesDir, "video")))) }
             File(part, "item.json").writeText(JSONObject().put("facts", facts).put("tries", 0).put("next", 0L).toString())
             if (!part.renameTo(item)) throw IOException("can't keep ${item.name}")
             tidy(box)
@@ -84,6 +84,16 @@ object ProblemReports {
             JLog.w(TAG, "problem: not kept ($e)"); part.deleteRecursively(); null
         }
     }
+
+    /** The player's own shaders, overlays, pictures and presets, by file and folder name: the log says them when one is on. */
+    internal fun ownFiles(video: File): List<String> = listOf("slang", "overlays", "images", "presets").flatMap { d ->
+        val root = File(video, d)
+        root.walkTopDown().onEnter { it == root || !it.name.startsWith(com.joeysretro.joey64.video.SlangPack.FOLDER) }.filter { it != root }.take(20_000)
+            .filter { it.isDirectory || it.extension.lowercase() in NAMED }.map { if (it.isDirectory) it.name else it.name.substringBeforeLast('.') }.toList()
+    }.distinct().filterNot { it.lowercase() in LOG_WORDS }
+    private val NAMED = setOf("slangp", "cfg", "json", "png", "jpg", "jpeg", "webp")
+    /** The log's own words, whatever a file is called. */
+    private val LOG_WORDS = setOf("shader", "shaders", "overlay", "overlays", "preset", "presets", "image", "images", "frame", "border", "borders", "picture", "index", "video", "retroarch", "joey64")
 
     /** The oldest past [MAX_WAITING], those kept too long, and what a process that ended left half made. */
     internal fun tidy(box: File, now: Long = System.currentTimeMillis()) {
@@ -179,12 +189,20 @@ object ProblemReports {
     }
 
     /** Sends [item] now. It stays kept unless the server has it or will never take it. */
-    @Synchronized fun send(ctx: Context, item: File): Outcome {
+    fun send(ctx: Context, item: File): Outcome = send(item) { facts -> post(ctx, item, facts) } ?: Outcome.Later
+
+    /** [dueOnly]: null before its next try (two sweeps at once both saw it due). [post]: the facts to the answer's code and Retry-After. */
+    @Synchronized internal fun send(item: File, dueOnly: Boolean = false, post: (String) -> Pair<Int, Long?>): Outcome? {
+        // Sent meanwhile by the other one.
+        if (!item.isDirectory) return Outcome.Sent
         val file = File(item, "item.json")
-        val meta = try { JSONObject(file.readText()) } catch (e: Exception) { item.deleteRecursively(); return Outcome.Refused }
+        // One that can't be read now stays, until it's too old; one that isn't JSON never goes.
+        val meta = try { JSONObject(file.readText()) } catch (e: IOException) { JLog.w(TAG, "problem: can't read ${item.name}"); return Outcome.Later }
+            catch (e: org.json.JSONException) { item.deleteRecursively(); return Outcome.Refused }
         val tries = meta.optInt("tries")
         val now = System.currentTimeMillis()
-        val (code, retryAfter) = post(ctx, item, meta.optJSONObject("facts")?.toString().orEmpty())
+        if (dueOnly && meta.optLong("next") > now) return null
+        val (code, retryAfter) = post(meta.optJSONObject("facts")?.toString().orEmpty())
         // 409: an earlier try reached the server without its answer reaching us.
         val r = if (code == 409) StateUpload.Result.Sent else StateUpload.resultOf(code, retryAfter, tries, now)
         JLog.i(TAG, "problem: HTTP $code, try ${tries + 1}")
@@ -192,7 +210,8 @@ object ProblemReports {
             StateUpload.Result.Sent -> { item.deleteRecursively(); Outcome.Sent }
             is StateUpload.Result.Drop -> { item.deleteRecursively(); Outcome.Refused }
             is StateUpload.Result.Later -> {
-                ReportFiles.write(file, meta.put("tries", tries + 1).put("next", r.at).toString())
+                try { ReportFiles.write(file, meta.put("tries", tries + 1).put("next", r.at).toString()) }
+                catch (e: IOException) { JLog.w(TAG, "problem: the next try isn't noted ($e)") }
                 if (code == -1) Outcome.Offline else Outcome.Later
             }
         }
@@ -204,9 +223,8 @@ object ProblemReports {
         if (!box.isDirectory) return
         tidy(box)
         for (item in box.listFiles().orEmpty().filter { it.isDirectory && !it.name.endsWith(".part") }.sortedBy { it.name }) {
-            val next = try { JSONObject(File(item, "item.json").readText()).optLong("next") } catch (e: Exception) { 0L }
-            if (next > System.currentTimeMillis()) continue
-            when (send(ctx, item)) { Outcome.Offline, Outcome.Later -> return; else -> {} }
+            val r = try { send(item, dueOnly = true) { post(ctx, item, it) } } catch (e: Exception) { JLog.w(TAG, "problem: not sent ($e)"); return }
+            when (r) { Outcome.Offline, Outcome.Later -> return; else -> {} }
         }
     }
 

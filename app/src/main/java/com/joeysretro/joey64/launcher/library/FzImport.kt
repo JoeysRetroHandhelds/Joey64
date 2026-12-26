@@ -279,9 +279,9 @@ object FzImport {
     fun writeWhy(fz: FileSpace, joey: FileSpace, item: FzItem, replace: Boolean): String? = try {
         val space = fz as? ReadOnlySpace ?: ReadOnlySpace(fz)
         // A pinned state stays: FZ's goes to another slot.
-        val beside = if (item.kind == DataKind.States && replace) com.joeysretro.joey64.states.StateLabels.insteadOf(joey, item.name) else null
-        val target = if (beside == null) item.target else item.target.dropLast(1) + beside
-        val exists = joey.exists(target)
+        val place = if (item.kind == DataKind.States && replace) com.joeysretro.joey64.states.StateLabels.placeFor(joey, item.name) else null
+        val target = if (place == null) item.target else item.target.dropLast(1) + place.fileName
+        val exists = place?.create != true && joey.exists(target)
         if (exists && !replace) "already there"
         else {
             val bytes = if (item.kind == DataKind.Saves) {
@@ -305,7 +305,7 @@ object FzImport {
                 // A state Joey64 had here had its own picture; it isn't of this moment.
                 if (item.kind == DataKind.States) runCatching {
                     joey.delete(target.dropLast(1) + (target.last() + ".png"))
-                    if (exists) com.joeysretro.joey64.states.StateLabels.replaced(joey, target.last())
+                    com.joeysretro.joey64.states.StateLabels.replaced(joey, target.last())
                 }
                 null
             }

@@ -179,13 +179,11 @@ object PipelineWarmup {
     fun kick(ctx: Context, md5s: Collection<String>? = null) {
         if (com.joeysretro.joey64.BuildConfig.DEBUG && File(ctx.filesDir, "dev_no_warmup").exists()) return
         val app = ctx.applicationContext
-        // The next kick finds them gone and makes them again.
-        if (com.joeysretro.joey64.saves.StorageUse.clearing) return
         try {
             if (md5s != null) noteRuleGames(app, GpuRules.ruleGames(md5s))
             if (!done(app)) {
                 // Never two warm-ups at once: a second one still running finishes first (the next kick starts this one).
-                if (running(app, second = true) == null) app.startService(Intent(app, PipelineWarmupService::class.java))
+                if (running(app, second = true) == null) start(app, PipelineWarmupService::class.java)
                 return
             }
             kickSecond(app)
@@ -279,11 +277,27 @@ object PipelineWarmup {
     /** The warm-up's [key] into [f] when it doesn't already read as it. */
     fun noteFamilyIn(f: File, key: String) { if (readFamily(f) != key) writeWhole(f, "$key\n") }
 
+    /** Held while a warm-up is started, and while Settings' Clear begins: one or the other. */
+    val starts = Any()
+    @Volatile private var startedAt = 0L
+
+    private fun start(app: Context, service: Class<*>) = synchronized(starts) {
+        // The next kick finds them gone and makes them again.
+        if (com.joeysretro.joey64.saves.StorageUse.clearing) return@synchronized
+        startedAt = android.os.SystemClock.elapsedRealtime()
+        app.startService(Intent(app, service))
+        Unit
+    }
+
+    /** A warm-up was just started, or its process is there, with no progress to read yet. */
+    fun starting(ctx: Context) = startedAt.let { it > 0 && android.os.SystemClock.elapsedRealtime() - it < KICK_REFUSED_MS } ||
+        processUp(ctx) || processUp(ctx, second = true)
+
     /** The second-driver warm-up, when the library has rule games and it hasn't run for them on this setup. */
     fun kickSecond(ctx: Context) {
         val app = ctx.applicationContext
         if (ruleGames(app).isEmpty() || done(app, secondKey(app), second = true)) return
-        try { app.startService(Intent(app, PipelineWarmup2Service::class.java)) }
+        try { start(app, PipelineWarmup2Service::class.java) }
         catch (e: Exception) { JLog.w(TAG, "second-driver warm-up not started: $e") }
     }
 

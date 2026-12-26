@@ -188,7 +188,7 @@ object StorageUse {
     /** Whether the prepared shaders can go now: not under a game (one may run behind the library), and not while they're being made. */
     fun canClear(ctx: Context): Clear = when {
         MainActivity.gameRunning -> Clear.InPlay
-        PipelineWarmup.running(ctx) != null || PipelineWarmup.running(ctx, second = true) != null -> Clear.Preparing
+        PipelineWarmup.running(ctx) != null || PipelineWarmup.running(ctx, second = true) != null || PipelineWarmup.starting(ctx) -> Clear.Preparing
         else -> Clear.Done
     }
 
@@ -198,24 +198,32 @@ object StorageUse {
         canClear(app).let { if (it != Clear.Done) return@withContext it to 0L }
         // No game starts while they go.
         if (!DataFolderMove.beginChange()) return@withContext Clear.InPlay to 0L
-        clearing = true
+        synchronized(PipelineWarmup.starts) { clearing = true }
         try {
             canClear(app).let { if (it != Clear.Done) return@withContext it to 0L }
             var freed = 0L
-            for (f in PipelineWarmup.cacheFolder(app).listFiles().orEmpty())
+            val pipelines = own(app, PipelineWarmup.cacheFolder(app))
+            for (f in pipelines)
                 if (f.isFile && isShaders(listOf("files", "system", "Mupen64plus", f.name))) { val n = f.length(); if (f.delete()) freed += n }
-            val libra = File(app.cacheDir, "librashader")
+            val libra = File(app.cacheDir, "librashader").takeIf { inPlace(app, it) } ?: File(app.cacheDir, "none")
             // Files only, never through a link; the folders stay.
             walk(libra) { path, size -> if (File(libra, path.joinToString("/")).delete()) freed += size }
             // What's left is counted, not taken for nothing.
             var left = 0L
-            for (f in PipelineWarmup.cacheFolder(app).listFiles().orEmpty()) if (isShaders(listOf("files", "system", "Mupen64plus", f.name))) left += f.length()
+            for (f in pipelines) if (isShaders(listOf("files", "system", "Mupen64plus", f.name))) left += f.length()
             walk(libra) { _, size -> left += size }
             JLog.i(TAG, "prepared shaders cleared: ${freed shr 10} KB, ${left shr 10} KB left")
             _use.value = _use.value?.let { u -> u.copy(sizes = u.sizes + (Kind.Shaders to left), free = app.filesDir.usableSpace) }
             Clear.Done to freed
         } finally { clearing = false; DataFolderMove.endChange() }
     }
+
+    /** Whether [dir] is where its name says, inside the app's own storage: no link on the way. */
+    private fun inPlace(ctx: Context, dir: File): Boolean = try {
+        dir.canonicalFile == File(ctx.dataDir.canonicalFile, dir.relativeTo(ctx.dataDir).path)
+    } catch (_: Exception) { false }
+
+    private fun own(ctx: Context, dir: File) = if (inPlace(ctx, dir)) dir.listFiles().orEmpty().filter { !java.nio.file.Files.isSymbolicLink(it.toPath()) } else emptyList()
 
     /** While they're deleted nothing makes new ones ([PipelineWarmup.kick]). */
     @Volatile var clearing = false

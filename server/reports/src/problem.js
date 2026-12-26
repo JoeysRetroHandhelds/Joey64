@@ -48,6 +48,21 @@ async function starts(f, magic) {
   return head.length === magic.length && magic.every((b, i) => head[i] === b);
 }
 
+/** The request's body, read to its end; null past [max] bytes, whatever its content-length says (the app sends it in chunks). */
+async function bodyUpTo(request, max) {
+  const parts = [];
+  let n = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  return new Blob(parts);
+}
+
 export async function handleProblem(request, env, text) {
   if (request.method !== "POST") return text(405, "POST only");
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
@@ -56,14 +71,20 @@ export async function handleProblem(request, env, text) {
     if (!success) return text(429, "slow down", { "retry-after": "60" });
   }
   const length = Number(request.headers.get("content-length") || "0");
-  if (length > MAX_FACTS + MAX_PICTURE + MAX_PROBLEM_LOG + 16 * 1024) return text(413, "too big");
-  if (!(request.headers.get("content-type") || "").startsWith("multipart/form-data")) return text(400, "multipart only");
+  const most = MAX_FACTS + MAX_PICTURE + MAX_PROBLEM_LOG + 16 * 1024;
+  if (length > most) return text(413, "too big");
+  const type = request.headers.get("content-type") || "";
+  if (!type.startsWith("multipart/form-data")) return text(400, "multipart only");
 
   let form;
-  try { form = await request.formData(); } catch { return text(400, "bad form"); }
+  try {
+    const body = await bodyUpTo(request, most);
+    if (!body) return text(413, "too big");
+    form = await new Response(await body.arrayBuffer(), { headers: { "content-type": type } }).formData();
+  } catch { return text(400, "bad form"); }
   const facts = form.get("facts"), picture = form.get("picture"), log = form.get("log");
   if (typeof facts !== "string") return text(400, "no facts");
-  if (facts.length > MAX_FACTS) return text(413, "facts too big");
+  if (new TextEncoder().encode(facts).length > MAX_FACTS) return text(413, "facts too big");
   let p;
   try { p = problem(JSON.parse(facts)); } catch (e) {
     if (e instanceof SyntaxError) return text(400, "facts not JSON");
@@ -104,13 +125,21 @@ export async function handleProblem(request, env, text) {
   try {
     if (ext) await env.LOGS.put(row.picture_key, await picture.arrayBuffer(), { httpMetadata: { contentType: ext === "png" ? "image/png" : "image/jpeg" } });
     if (log) await env.LOGS.put(row.log_key, await log.arrayBuffer(), { httpMetadata: { contentType: "application/gzip" } });
+    // The limits again, in the insert itself: posts at the same moment all passed the look above.
     await env.DB.batch([
-      env.DB.prepare(`INSERT INTO problems (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map(() => "?").join(", ")})`).bind(...COLUMNS.map((c) => row[c] ?? null)),
-      env.DB.prepare("UPDATE totals SET value = value + ? WHERE name = 'problem_bytes'").bind(bytes),
+      env.DB.prepare(`INSERT INTO problems (${COLUMNS.join(", ")}) SELECT ${COLUMNS.map(() => "?").join(", ")}
+        WHERE (SELECT count(*) FROM problems WHERE day = ?) < ? AND (SELECT count(*) FROM problems WHERE who = ? AND day = ?) < ?
+          AND (SELECT value FROM totals WHERE name = 'problem_bytes') + ? <= ?`)
+        .bind(...COLUMNS.map((c) => row[c] ?? null), day, DAY_PROBLEMS, who, day, BLOCK_DAY_PROBLEMS, bytes, MAX_TOTAL_PROBLEM_BYTES),
+      env.DB.prepare("UPDATE totals SET value = value + ? WHERE name = 'problem_bytes' AND EXISTS (SELECT 1 FROM problems WHERE problem_id = ?)").bind(bytes, p.problem_id),
       // An address block's hash is only for its own day's count (the day's salt is deleted with it).
       env.DB.prepare("UPDATE problems SET who = NULL WHERE who IS NOT NULL AND day < ?").bind(day),
       env.DB.prepare("UPDATE days SET written = written + ? WHERE day = ?").bind(PROBLEM_ROWS, day),
     ]);
+    if (!(await env.DB.prepare("SELECT 1 AS n FROM problems WHERE problem_id = ?").bind(p.problem_id).first("n"))) {
+      if (files.length) await env.LOGS.delete(files);
+      return text(429, "a limit was reached meanwhile", full);
+    }
   } catch (e) {
     // No row, no files: nothing would ever delete them before their 90 days.
     if (files.length) await env.LOGS.delete(files);

@@ -63,13 +63,12 @@ object StateLabels {
     }
 
     private fun one(space: FileSpace, listed: List<List<String>>, slot: Int, size: Long, saveName: String): Label? {
-        var bad = false
-        for (p in listed.ifEmpty { listOf(path(saveName, slot)) }) try {
+        // The copy a replace set aside says something only while there's no other.
+        val p = listed.firstOrNull() ?: path(saveName, slot)
+        return try {
             val bytes = space.openRead(p)?.use { it.readBytes() }
-            if (bytes != null) return parse(String(bytes), size)
-            if (listed.isNotEmpty()) bad = true
-        } catch (e: Exception) { JLog.w(TAG, "label of ${StateSlots.logName(slot)}: ${e.javaClass.simpleName}"); bad = true }
-        return if (bad) UNKNOWN else null
+            if (bytes != null) parse(String(bytes), size) else if (listed.isNotEmpty()) UNKNOWN else null
+        } catch (e: Exception) { JLog.w(TAG, "label of ${StateSlots.logName(slot)}: ${e.javaClass.simpleName}"); UNKNOWN }
     }
 
     /** Gives the state in [slot], [size] bytes, this label; an empty one goes. False when it can't be written: the old one stays. */
@@ -95,22 +94,30 @@ object StateLabels {
         return StateSlots.slotOf(save, fileName)?.let { save to it }
     }
 
+    /** Where an import puts a state: [create], only where nothing is. */
+    data class Place(val fileName: String, val create: Boolean)
+
     /**
-     * An import never replaces a pinned state: when the state [fileName] is pinned, or that can't be told, the file name of the
-     * next empty slot, or of the one after the newest when Slots 1-10 are all taken. Null when it isn't pinned.
+     * An import never replaces a pinned state: when the state [fileName] is pinned, or that can't be told, it goes to the next
+     * empty slot, or the one after the newest when Slots 1-10 are all taken. An IOException when it can't be told what's there.
      */
-    fun insteadOf(space: FileSpace, fileName: String): String? {
-        val (save, slot) = slotIn(fileName) ?: return null
-        val size = space.entry(listOf(DataKind.States.dir, fileName))?.size ?: return null
-        if (read(space, save, slot, size)?.held != true) return null
-        space.invalidateListing(listOf(DataKind.States.dir))
-        val used = space.list(listOf(DataKind.States.dir)).mapNotNull { StateSlots.slotOf(save, it.name.removeSuffix(".old")) }
+    fun placeFor(space: FileSpace, fileName: String): Place {
+        val (save, slot) = slotIn(fileName) ?: return Place(fileName, create = false)
+        val dir = listOf(DataKind.States.dir)
+        space.invalidateListing(dir)
+        val there = space.listKnown(dir) ?: throw java.io.IOException("the states can't be listed")
+        val size = there.firstOrNull { it.name == fileName }?.size ?: return Place(fileName, create = true)
+        if (read(space, save, slot, size)?.held != true) return Place(fileName, create = false)
+        val used = there.mapNotNull { StateSlots.slotOf(save, it.name.removeSuffix(".old").removeSuffix(FileCopy.OLD_SUFFIX)) }
         val to = nextEmpty(slot, used) ?: StateSlots.nextNumbered(used) ?: throw java.io.IOException("no free slot")
-        return StateSlots.fileName(save, to)
+        return Place(StateSlots.fileName(save, to), create = true)
     }
 
-    /** The state [fileName] was replaced by an import: its name was the old one's. */
-    fun replaced(space: FileSpace, fileName: String) { slotIn(fileName)?.let { (save, slot) -> drop(space, save, slot) } }
+    /** Another state is at [fileName] now: a label there was the old one's, or of none. True when none is left. */
+    fun replaced(space: FileSpace, fileName: String): Boolean {
+        val (save, slot) = slotIn(fileName) ?: return true
+        return drop(space, save, slot).also { if (!it) JLog.w(TAG, "the old label of ${StateSlots.logName(slot)} is still there") }
+    }
 
     /** The first empty one of Slots 1-10 after [slot], then from the start; null when none is. */
     fun nextEmpty(slot: Int, used: Collection<Int>): Int? {

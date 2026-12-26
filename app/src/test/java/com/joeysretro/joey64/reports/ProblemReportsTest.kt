@@ -27,6 +27,37 @@ class ProblemReportsTest {
         assertNull(ProblemReports.facts(ProblemReports.What.Slow, "1", null, device, null, null, null, null, 1, null, JSONObject()))
     }
 
+    @Test fun `the player's own names stay out of the settings and the log`() {
+        val o = ReportJson.settings(JSONObject().put("video.shader", "slang:Some One/Other Title/retro.slangp").put("video.sides_ra", "raov:Some One/frame.cfg")
+            .put("video.sides_ra_other", "blur").put("video.overlay_image", "holiday.png").put("video.sides_image", "")
+            .put("video.resolution", "ntsc+crt_heavy").put("audio.volume", 80))
+        assertEquals("slang:own", o.getString("video.shader")); assertEquals("raov:own", o.getString("video.sides_ra")); assertEquals("own", o.getString("video.overlay_image"))
+        assertEquals("blur", o.getString("video.sides_ra_other")); assertEquals("ntsc+crt_heavy", o.getString("video.resolution")); assertEquals(80, o.getInt("audio.volume"))
+        assertEquals("preset:own", ReportJson.kind("video.shader", "preset:My look")); assertEquals("match:own", ReportJson.kind("video.sides_ra", "match:Some One"))
+        val pack = "slang:RetroArch pack 1234abcd/crt/crt-geom.slangp"
+        assertEquals(pack, ReportJson.kind("video.shader", pack))
+        val v = tmp.newFolder("video")
+        for (f in listOf("slang/Some One/Other Title/retro glow.slangp", "slang/Some One/shader.slangp", "slang/RetroArch pack 1/crt-geom.slangp", "overlays/Bezels of mine/frame.cfg")) File(v, f).apply { parentFile!!.mkdirs(); writeText("x") }
+        val g = games(emptyList(), ProblemReports.ownFiles(v))
+        assertEquals("shader: slang:<another game>/<another game>/<another game>.slangp", g.clean("shader: slang:Some One/Other Title/retro glow.slangp"))
+        assertEquals("RetroArch overlay frame from <another game>, crt-geom", g.clean("RetroArch overlay frame from bezels of mine, crt-geom"))
+    }
+
+    @Test fun `a file error keeps the problem, and it isn't sent twice`() {
+        val item = tmp.newFolder("item"); val f = File(item, "item.json")
+        f.writeText(JSONObject().put("facts", JSONObject()).put("tries", 0).put("next", 0L).toString())
+        var posts = 0
+        assertEquals(ProblemReports.Outcome.Later, ProblemReports.send(item, dueOnly = true) { posts++; 503 to 86_400L })
+        assertNull("not due again", ProblemReports.send(item, dueOnly = true) { posts++; 204 to null })
+        assertEquals(1, posts)
+        assertTrue(f.delete() && f.mkdir()) // there, and can't be read
+        assertEquals(ProblemReports.Outcome.Later, ProblemReports.send(item) { posts++; 204 to null })
+        assertTrue(item.isDirectory); assertEquals(1, posts)
+        assertTrue(f.delete()); f.writeText("{}")
+        assertEquals(ProblemReports.Outcome.Sent, ProblemReports.send(item) { 409 to null }); assertFalse(item.exists())
+        assertEquals("the other one sent it", ProblemReports.Outcome.Sent, ProblemReports.send(item) { error("no") })
+    }
+
     @Test fun `other games go from a line, this one stays`() {
         val g = games(listOf("Mario Kart 64 (USA)"), listOf("Mario Kart 64 (USA) Hooting Time", "Paper Mario (USA)", "F-1"))
         assertEquals("cover: <another game> and mario kart 64 (usa).srm", g.clean("cover: paper mario (USA) and mario kart 64 (usa).srm"))

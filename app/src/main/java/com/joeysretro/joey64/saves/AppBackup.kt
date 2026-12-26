@@ -302,6 +302,53 @@ object AppBackup {
         return false
     }
 
+    /**
+     * The save states of a backup and their labels, in whatever order they come. A label is brought back only with its own
+     * state, and a state brought back without one loses the label of the state it replaced.
+     */
+    internal class StateRestore(private val data: FileSpace) {
+        private val back = HashSet<String>()
+        private val labels = HashMap<String, ByteArray>()
+
+        /** The state [fileName]. False when it was left out. */
+        fun state(zip: InputStream, fileName: String): Boolean {
+            val path = listOf(DataKind.States.dir, fileName)
+            val slot = com.joeysretro.joey64.states.StateLabels.slotIn(fileName) != null
+            // The same state again keeps the label it has here.
+            val sum = java.util.zip.CRC32()
+            val before = if (slot) here(path) else null
+            if (!restoreData(java.util.zip.CheckedInputStream(zip, sum), data, path)) return false
+            if (!slot) return true
+            if (before == null || before != sum.value) com.joeysretro.joey64.states.StateLabels.replaced(data, fileName)
+            back += fileName
+            labels.remove(fileName)?.let { put(fileName, it) }
+            return true
+        }
+
+        private fun here(path: List<String>): Long? = try {
+            data.openRead(path)?.use { i ->
+                val sum = java.util.zip.CRC32(); val buf = ByteArray(1 shl 16)
+                while (true) { val n = i.read(buf); if (n < 0) break; sum.update(buf, 0, n) }
+                sum.value
+            }
+        } catch (_: Exception) { null }
+
+        fun label(zip: InputStream, fileName: String) {
+            val bytes = ByteArray(MOST_LABEL + 1).let { buf -> buf.copyOf(with(FileCopy) { zip.readNBytesCompat(buf) }) }
+            if (bytes.size > MOST_LABEL) return
+            val state = com.joeysretro.joey64.states.StateLabels.stateOf(fileName)
+            if (state in back) put(state, bytes) else labels[state] = bytes
+        }
+
+        /** Not worth ending the restore for: the state is back. */
+        private fun put(state: String, bytes: ByteArray) {
+            val (save, slot) = com.joeysretro.joey64.states.StateLabels.slotIn(state) ?: return
+            val ok = try { FileCopy.writeChecked(bytes.inputStream(), data, com.joeysretro.joey64.states.StateLabels.path(save, slot), known = true) } catch (_: Exception) { false }
+            if (!ok) JLog.w(TAG, "a save state's name wasn't brought back")
+        }
+        private companion object { const val MOST_LABEL = 64 shl 10 }
+    }
+
     /** Brings back [parts] of the backup in [input]. The number of files written. */
     suspend fun restore(context: Context, data: FileSpace, parts: Set<BackupPart>, input: InputStream, onFile: (Int) -> Unit = {},
                         here: String = deviceModel()): Int {
@@ -321,6 +368,7 @@ object AppBackup {
         var padsIn = false
         var launcher: JSONObject? = null
         var library: JSONObject? = null
+        val states = StateRestore(data)
         ZipInputStream(input.buffered()).use { zip ->
             var e = zip.nextEntry
             while (e != null) {
@@ -340,7 +388,7 @@ object AppBackup {
                                 (it.startsWith(CONTROLS_GAMES) && seg.size == 4) } -> {
                             heldControls[seg.drop(1).joinToString("/")] = zip.readBytes()
                         }
-                        isLabel(seg) -> if (BackupPart.Saves in parts && restoreData(zip, data, seg.drop(1))) onFile(++n)
+                        isLabel(seg) -> if (BackupPart.Saves in parts) states.label(zip, seg[3])
                         // The Transfer Pak's Game Boy copies (data/saves/transferpak/<game>.srm).
                         isGbCopy(seg) -> {
                             if (BackupPart.Saves in parts && seg[3] == com.joeysretro.joey64.controls.GameBoyFiles.PORTS) {
@@ -364,7 +412,8 @@ object AppBackup {
                                 DataKind.Cheats -> BackupPart.Settings
                                 else -> null
                             }
-                            if (kind != null && part in parts && restoreData(zip, data, listOf(kind.dir, seg[2]))) onFile(++n)
+                            if (kind != null && part in parts &&
+                                (if (kind == DataKind.States) states.state(zip, seg[2]) else restoreData(zip, data, listOf(kind.dir, seg[2])))) onFile(++n)
                         }
                         BackupPart.Settings !in parts -> {}
                         seg.size >= 3 && seg[0] == "files" && settingsFile(seg.drop(1).joinToString("/")) -> {

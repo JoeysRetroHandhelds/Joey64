@@ -239,9 +239,15 @@ object RetroArchImport {
         fun besidePinned(f: RaFile): Boolean? {
             if (!replace || f.kind != DataKind.States) return null
             return synchronized(elsewhere) {
-                val name = try { StateLabels.insteadOf(joey, f.name) } catch (_: Exception) { return false } ?: return null
+                val place = try { StateLabels.placeFor(joey, f.name) } catch (_: Exception) { return false }
+                if (!place.create) return null
                 val dir = target(f).dropLast(1)
-                attempt(f, false, dir + name).also { if (it) f.thumbnail?.let { t -> attempt(t, true, dir + "$name.png") } }
+                attempt(f, false, dir + place.fileName).also { ok ->
+                    if (!ok) return@also
+                    StateLabels.replaced(joey, place.fileName)
+                    val picture = dir + "${place.fileName}.png"
+                    if (f.thumbnail?.let { attempt(it, true, picture) } != true) runCatching { joey.delete(picture) }
+                }
             }
         }
 
@@ -254,7 +260,7 @@ object RetroArchImport {
                 // A state's picture follows its state (a missing one is no failure). The picture already
                 // in Joey64 under that name was of another moment: RetroArch's replaces it, or it goes.
                 if (f.kind == DataKind.States) {
-                    if (replace) StateLabels.replaced(joey, f.name)
+                    StateLabels.replaced(joey, f.name)
                     val t = f.thumbnail
                     if (t == null || !attempt(t, true)) {
                         runCatching { joey.delete(target(f).dropLast(1) + (f.name + ".png")) }

@@ -385,6 +385,15 @@ class DataMoverTest {
         assertFalse(File(a.root, "states/labels/A.state6.json").exists())
     }
 
+    @Test fun aStateWithoutALabelTakesOverNone() {
+        val a = space("a"); val b = space("b"); val of = StateLabels.Label("Of none", true)
+        a.put("states/A.state2", "a state"); assertTrue(StateLabels.write(b, "A", 3, 7, of))
+        // The same state is on both sides: its label there stays.
+        a.put("states/A.state3", "a state"); b.put("states/A.state3", "a state"); assertTrue(StateLabels.write(b, "A", 4, 7, of))
+        DataMover.move(a, b)
+        assertEquals(mapOf(4 to of), StateLabels.all(b, "A", mapOf(3 to 7L, 4 to 7L))); assertEquals("a state", b.read("states/A.state2"))
+    }
+
     @Test fun aLabelThatCantBeCopiedKeepsItsStateHere() {
         val a = space("a"); val b = space("b")
         a.put("states/A.state2", "a state"); assertTrue(StateLabels.write(a, "A", 3, 7, StateLabels.Label("Mine", true)))
