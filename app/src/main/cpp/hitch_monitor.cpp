@@ -4,6 +4,7 @@
 // the core, acquires, presents and paces), the core's smart-sync GPU-wait counter, and the present timings come from
 // VK_GOOGLE_display_timing instead of hakuX's swap chain stages.
 #include "hitch_monitor.h"
+#include "frame_starts.h"
 #include "joeylog.h"
 #include <android/log.h>
 #include <dirent.h>
@@ -94,6 +95,7 @@ struct Win {
     Samples smp;
 };
 Win g_wins[8];
+FrameStarts g_starts; // the emulation thread's, as g_wins
 
 // The open window, shared with the watchdog.
 std::atomic<uint64_t> g_winId{0};
@@ -550,6 +552,7 @@ void closeWindow(uint64_t id, const Snap& a, const Snap& b, const Samples& smp) 
     w.id = id;
     w.ms = tMs(b.t - a.t);
     for (int i = 0; i < ACT_N; ++i) { w.act[i] = tMs(b.acc[i] - a.acc[i]); w.n[i] = b.n[i] - a.n[i]; }
+    g_starts.add(id, w.ms, w.act[PACE]);
     w.rdpMs = (b.rdpNs - a.rdpNs) / 1e6;
     w.rdpN = b.rdpN - a.rdpN;
     w.cpuMs = (b.cpuNs - a.cpuNs) / 1e6;
@@ -771,7 +774,10 @@ void shown(uint32_t presentId, int64_t actualNs, int64_t earliestNs, uint64_t re
     if (worst && worst->ms >= 1.5 * g_frameMs.load() && worst->act[PACE] < 0.4 * worst->ms) snprintf(why, sizeof why, "a slow frame (%.1f ms): %s", worst->ms, explain(*worst).c_str());
     else if (earliestNs && earliestNs - prev.actualNs > (dueR + 0.5) * refresh) {
         if (!worst || worst->act[RUN] < 0.7 * g_frameMs.load()) ++g_readyLate;
-        snprintf(why, sizeof why, "the picture was ready late (GPU or queue): could show %.1f ms after the last", (earliestNs - prev.actualNs) / 1e6);
+        double gap, wait;
+        if (g_starts.between(prev.win, r.win, gap, wait) && FrameStarts::ourWait(gap, wait, dueR * refresh / 1e6, g_frameMs.load()))
+            snprintf(why, sizeof why, "its frame started late, our own wait: %.1f ms after the last picture's frame, %.1f of them waited", gap, wait);
+        else snprintf(why, sizeof why, "the picture was ready late (GPU or queue): could show %.1f ms after the last", (earliestNs - prev.actualNs) / 1e6);
     }
     else if (earliestNs && actualNs - earliestNs > 0.5 * refresh)
         snprintf(why, sizeof why, "shown %.1f ms after it could have been (compositor or pacing)", (actualNs - earliestNs) / 1e6);
