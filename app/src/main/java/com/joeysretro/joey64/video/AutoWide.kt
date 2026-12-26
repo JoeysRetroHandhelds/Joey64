@@ -60,6 +60,12 @@ object AutoWide {
     )
     const val WALL_ENV = "N64_WIDE_WALL"
 
+    /** Games whose flat panels and gauges are drawn the way their 3D is, by ROM MD5: told by the projection in use (the core's N64_WIDE_PANEL). */
+    val PANEL_GAMES = mapOf(
+        "db7a03b77d44db81b8a3fcdfc4b72d8c" to "Cruis'n Exotica (USA)",
+    )
+    const val PANEL_ENV = "N64_WIDE_PANEL"
+
     /**
      * Games with painted boards the camera moves over, by ROM MD5: the core draws the painting on at the sides (its
      * N64_WIDE_BOARD). Unpack routine, painting, unpacked tiles, how many; where the painting ends it goes on mirrored. Mario Party 3 has two paintings.
@@ -127,6 +133,8 @@ object AutoWide {
         "5b4c268422469f50b94779e655f2b798" to "John Romero's Daikatana (USA)",
         "d51506edb0a941a00eb45850703b32cb" to "Monopoly (USA)",
         "ed1378bc12115f71209a77844965ba50" to "Pokemon Stadium (USA)",
+        "6dc6820cef755fc1253d06df45c9bd2a" to "Pokemon Stadium (USA) (Rev 2)",
+        "31ee2de8e65e30f5934c450dbaa924f0" to "Pokemon Stadium (Europe) (Rev 1)",
         "cecab8df02c02f38c9cf1bdd57b1da00" to "Tamiya Racing 64 (USA) (Proto)",
         "a0657bc99e169153fd46aeccfde748f3" to "Tsumi to Batsu - Hoshi no Keishousha (Japan)",
         "1e9fead701fe5aaaa248d4713891775d" to "WCW Nitro (USA)",
@@ -138,6 +146,7 @@ object AutoWide {
         "fda57f65eb159278223eb9d03267c27f" to "Jikkyou Powerful Pro Yakyuu 4 (Japan)",
         "dff0efe2b35fcde506d21b0c0bd373a5" to "Kakutou Denshou - F-Cup Maniax (Japan)",
         "84ff2eb492778fdc3b734ad18bab38c6" to "Pilotwings 64 (USA) (LodgeNet)",
+        "8b346182730ceaffe5e2ccf6d223c5ef" to "Pilotwings 64 (USA)",
     )
     const val INK_ENV = "N64_WIDE_INK"
 
@@ -193,6 +202,9 @@ object AutoWide {
      * 80024604). Each corner's sideways distance is made 3/4 where it is worked out, in the place of values loaded twice;
      * no jump is added, so a save state taken anywhere in between plays on with either version.
      * Duke Nukem 64: walls are looked for up to 35 degrees to either side, 27 with more than two players (80059DEC).
+     * Star Wars - Rogue Squadron: the ground is drawn between the corners of a view 4 wide and 3 high (80041818 in the
+     * LodgeNet copy), and a thing's sphere or point is tested against the view's sides with the camera's own width over
+     * height (8001B9A4). That last number stays the game's where the camera itself is made.
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
@@ -219,8 +231,15 @@ object AutoWide {
         "b8085c2edb1c6d23e52ed8c06d92b4f8" to armyMen(0, 0x1430, 0x1E14), // Army Men - Sarge's Heroes (USA)
         "53e2872612760133ab7b2cc2e22b847c" to armyMen(0x2D0, 0x5E60, 0x6844), // Europe
         "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC, 0x5858), // Perfect Dark (USA)
-        "b67748b64a2cc7efd2f3ad4504561e0e" to doom64(), // Doom 64 (USA)
+        "b67748b64a2cc7efd2f3ad4504561e0e" to doom64(0, 0x68A0), // Doom 64 (USA)
+        "1b1378bb9ee819f740550f566745af73" to doom64(0xB0, 0x6960), // USA Rev 1
         "c7f1a43764a26da2e43f2a36a5f76e4c" to duke64(), // Duke Nukem 64 (USA)
+        "47cac4e2a6309458342f21a9018ffbf0" to rogueSquadron(0x03A51C, 0x01DE98, 0xC422A840.toInt()), // Star Wars - Rogue Squadron (USA)
+        "2e458d7cc355d7918493b0e0362c9a20" to rogueSquadron1(0x03161C, 0), // USA Rev 1
+        "9adbbb596860db244490eb77e53a8df6" to rogueSquadron(0x03836C, 0x01BC08, 0xC4229288.toInt()), // USA LodgeNet
+        "7f919d2e35cbe561e139ae8fe93aca86" to rogueSquadron(0x03A53C, 0x01DEB8, 0xC422A818.toInt()), // Europe
+        "a9dd498e6a28f55311ce4ef057e164b8" to rogueSquadron1(0x033F3C, -0x7E0), // Europe Rev 1
+        "8603b180e70b2a72ef77d46c2bec2234" to rogueSquadron1(0x033F4C, -0x7D0), // Shutsugeki! Rogue Chuutai (Japan)
         "e03b088b6ac9e0080440efed07c1e40f" to perfectDark(0x35CBDC, 0x59C8), // USA Rev 1
         "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C, 0x6CE8), // Europe
         "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC, 0x66A8), // Japan
@@ -293,34 +312,59 @@ object AutoWide {
         Poke(0x059E98, 0x3C0141D8, 0x3C014214), // lui at,0x4214: 37
     )
 
-    private fun doom64() = listOf(
-        Poke(0x024284, 0x02026823, 0x02024023), // subu t0,s0,v0: a box's first corner
-        Poke(0x024288, 0x8FA40068.toInt(), 0x00080883), // sra at,t0,2
-        Poke(0x024294, 0xAFAD0054.toInt(), 0x01014023), // subu t0,t0,at
-        Poke(0x0242DC, 0x8FA4006C.toInt(), 0xAFA80054.toInt()), // sw t0,0x54(sp)
-        Poke(0x02430C, 0x8FA40068.toInt(), 0x00070883), // sra at,a3,2: its second
-        Poke(0x024318, 0xAFA7004C.toInt(), 0x00E13823), // subu a3,a3,at
-        Poke(0x024338, 0x8FA7004C.toInt(), 0xAFA7004C.toInt()), // sw a3,0x4c(sp)
-        Poke(0x024680, 0xAFA20018.toInt(), 0x00403021), // move a2,v0: a wall's first corner
-        Poke(0x024684, 0x8FA60018.toInt(), 0x8FA30020.toInt()), // lw v1,0x20(sp)
-        Poke(0x024688, 0x8FA30020.toInt(), 0x00C23823), // subu a3,a2,v0
-        Poke(0x02468C, 0x00C23823, 0x00070883), // sra at,a3,2
-        Poke(0x024690, 0xAFA70044.toInt(), 0x00E13823), // subu a3,a3,at
-        Poke(0x024694, 0xAC670008.toInt(), 0xAFA70044.toInt()), // sw a3,0x44(sp)
-        Poke(0x024698, 0x3C04800A, 0xAC670008.toInt()), // sw a3,8(v1)
-        Poke(0x02469C, 0x8C8468A0.toInt(), 0x3C04800A), // lui a0,0x800a
-        Poke(0x0246A0, 0x8FA5004C.toInt(), 0x8C8468A0.toInt()), // lw a0,0x68a0(a0)
-        Poke(0x0246A8, 0, 0x8FA5004C.toInt()), // lw a1,0x4c(sp)
-        Poke(0x02475C, 0xAFA20018.toInt(), 0x00403021), // move a2,v0: its second
-        Poke(0x024760, 0x8FA60018.toInt(), 0x8FAF001C.toInt()), // lw t7,0x1c(sp)
-        Poke(0x024764, 0x8FAF001C.toInt(), 0x00C23823), // subu a3,a2,v0
-        Poke(0x024768, 0x00C23823, 0x00070883), // sra at,a3,2
-        Poke(0x02476C, 0xAFA70040.toInt(), 0x00E13823), // subu a3,a3,at
-        Poke(0x024770, 0xADE70008.toInt(), 0xAFA70040.toInt()), // sw a3,0x40(sp)
-        Poke(0x024774, 0x3C04800A, 0xADE70008.toInt()), // sw a3,8(t7)
-        Poke(0x024778, 0x8C8468A0.toInt(), 0x3C04800A), // lui a0,0x800a
-        Poke(0x02477C, 0x8FA5004C.toInt(), 0x8C8468A0.toInt()), // lw a0,0x68a0(a0)
-        Poke(0x024784, 0, 0x8FA5004C.toInt()), // lw a1,0x4c(sp)
+    /** [by]: how far this version's code lies past the first USA one's; [low]: the low half of a variable's address. */
+    private fun doom64(by: Int, low: Int) = listOf(
+        Poke(0x024284 + by, 0x02026823, 0x02024023), // subu t0,s0,v0: a box's first corner
+        Poke(0x024288 + by, 0x8FA40068.toInt(), 0x00080883), // sra at,t0,2
+        Poke(0x024294 + by, 0xAFAD0054.toInt(), 0x01014023), // subu t0,t0,at
+        Poke(0x0242DC + by, 0x8FA4006C.toInt(), 0xAFA80054.toInt()), // sw t0,0x54(sp)
+        Poke(0x02430C + by, 0x8FA40068.toInt(), 0x00070883), // sra at,a3,2: its second
+        Poke(0x024318 + by, 0xAFA7004C.toInt(), 0x00E13823), // subu a3,a3,at
+        Poke(0x024338 + by, 0x8FA7004C.toInt(), 0xAFA7004C.toInt()), // sw a3,0x4c(sp)
+        Poke(0x024680 + by, 0xAFA20018.toInt(), 0x00403021), // move a2,v0: a wall's first corner
+        Poke(0x024684 + by, 0x8FA60018.toInt(), 0x8FA30020.toInt()), // lw v1,0x20(sp)
+        Poke(0x024688 + by, 0x8FA30020.toInt(), 0x00C23823), // subu a3,a2,v0
+        Poke(0x02468C + by, 0x00C23823, 0x00070883), // sra at,a3,2
+        Poke(0x024690 + by, 0xAFA70044.toInt(), 0x00E13823), // subu a3,a3,at
+        Poke(0x024694 + by, 0xAC670008.toInt(), 0xAFA70044.toInt()), // sw a3,0x44(sp)
+        Poke(0x024698 + by, 0x3C04800A, 0xAC670008.toInt()), // sw a3,8(v1)
+        Poke(0x02469C + by, 0x8C840000.toInt() or low, 0x3C04800A), // lui a0,0x800a
+        Poke(0x0246A0 + by, 0x8FA5004C.toInt(), 0x8C840000.toInt() or low), // lw a0,low(a0)
+        Poke(0x0246A8 + by, 0, 0x8FA5004C.toInt()), // lw a1,0x4c(sp)
+        Poke(0x02475C + by, 0xAFA20018.toInt(), 0x00403021), // move a2,v0: its second
+        Poke(0x024760 + by, 0x8FA60018.toInt(), 0x8FAF001C.toInt()), // lw t7,0x1c(sp)
+        Poke(0x024764 + by, 0x8FAF001C.toInt(), 0x00C23823), // subu a3,a2,v0
+        Poke(0x024768 + by, 0x00C23823, 0x00070883), // sra at,a3,2
+        Poke(0x02476C + by, 0xAFA70040.toInt(), 0x00E13823), // subu a3,a3,at
+        Poke(0x024770 + by, 0xADE70008.toInt(), 0xAFA70040.toInt()), // sw a3,0x40(sp)
+        Poke(0x024774 + by, 0x3C04800A, 0xADE70008.toInt()), // sw a3,8(t7)
+        Poke(0x024778 + by, 0x8C840000.toInt() or low, 0x3C04800A), // lui a0,0x800a
+        Poke(0x02477C + by, 0x8FA5004C.toInt(), 0x8C840000.toInt() or low), // lw a0,low(a0)
+        Poke(0x024784 + by, 0, 0x8FA5004C.toInt()), // lw a1,0x4c(sp)
+    )
+
+    /** [corner]: the ground's -4; [side]: where the first test of a thing loads the camera's shape, in two words, the second [load]. */
+    private fun rogueSquadron(corner: Int, side: Int, load: Int) = listOf(
+        Poke(corner, 0xC0800000.toInt()),
+        Poke(side, 0x3C018012, 0x3C013FE4), // lui at,0x3fe4: 1.78
+        Poke(side + 4, load, 0x44811000), // mtc1 at,f2
+        Poke(side + 0x2C8, 0x3C018012, 0x3C013FE4),
+        Poke(side + 0x2CC, load, 0x44811000),
+    )
+
+    /** The later versions keep the shape beside the view's size and load it in one word: 1.78 goes in the place of a constant's
+     *  second lui, and of the fix-up of a height below 0, which there is none of. [by]: how far the code lies past USA Rev 1's. */
+    private fun rogueSquadron1(corner: Int, by: Int) = listOf(
+        Poke(corner, 0xC0800000.toInt()),
+        Poke(0x017A5C + by, 0xC4820008.toInt(), 0x3C013FE4), // lui at,0x3fe4
+        Poke(0x017A60 + by, 0x46020102, 0x44811000), // mtc1 at,f2
+        Poke(0x017A70 + by, 0x3C018000, 0x46020102), // mul.s f4,f0,f2
+        Poke(0x017CF0 + by, 0x04410004, 0x46002103), // div.s f4,f4,f0
+        Poke(0x017CF4 + by, 0x46002103, 0x3C013FE4), // lui at,0x3fe4
+        Poke(0x017CF8 + by, 0x3C018000, 0x44816000), // mtc1 at,f12
+        Poke(0x017CFC + by, 0xD42008A8.toInt(), 0),
+        Poke(0x017D00 + by, 0x46203180, 0),
+        Poke(0x017D34 + by, 0x46020002, 0x460C0002), // mul.s f0,f0,f12
     )
 
     fun cameraOf(md5: String?): List<Poke>? = md5?.let { CAMERA_GAMES[it.lowercase()] }
@@ -333,7 +377,7 @@ object AutoWide {
         if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, BOARD_ENV, KEEP_ENV, INK_ENV, OWN_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, PANEL_ENV, BOARD_ENV, KEEP_ENV, INK_ENV, OWN_ENV)
 
     /** The process environment of a widened start of this game. */
     fun envFor(md5: String?): Map<String, String> = buildMap {
@@ -343,6 +387,7 @@ object AutoWide {
         if (id in LONG_EDGE_GAMES) put(EDGE_ENV, "2")
         if (id in BAR_GAMES) put(BAR_ENV, "1")
         if (id in WALL_GAMES) put(WALL_ENV, "1")
+        if (id in PANEL_GAMES) put(PANEL_ENV, "1")
         BOARD_GAMES[id]?.let { put(BOARD_ENV, it) }
         KEEP_GAMES[id]?.let { put(KEEP_ENV, it) }
         if (id in INK_GAMES) put(INK_ENV, "1")
