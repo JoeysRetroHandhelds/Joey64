@@ -42,6 +42,26 @@ int main() {
     volatile int n = 0;
     for (int i = 0; i < 50; ++i) n = n + wideBetween(ram.data(), ram.size(), s, away, 3);
     printf("%.2f ms a look, 2 groups\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count() / 50);
+    // SaveWait: looks until the save goes. [step]: a frame of the game runs every so many looks (0: none).
+    auto looks = [](int step, int clearAt, bool still, long long msALook) {
+        SaveWait w;
+        uint32_t frame = 100;
+        for (int look = 1; look < 2000; ++look) {
+            if (!w.hold(!clearAt || look < clearAt, still, frame, (look - 1) * msALook)) return look;
+            if (step && look % step == 0) ++frame;
+        }
+        return 0;
+    };
+    CHECK(looks(1, 2, false, 16) == 2);   // the game is out of the group a frame later
+    CHECK(looks(1, 0, false, 16) == 11);  // never out: 10 frames
+    CHECK(looks(2, 0, false, 16) == 21);  // Rewind, a frame every other look: 10 frames still
+    CHECK(looks(4, 5, false, 16) == 5);
+    CHECK(looks(0, 0, true, 16) == 1);    // paused, Rewind at its oldest moment, no window: at once
+    CHECK(looks(0, 0, false, 16) == 64);  // no frame for any other reason: a second
+    CHECK(looks(4, 0, false, 40) == 26);  // slow frames: a second too
+    CHECK(looks(1, 1, false, 16) == 1);   // not in a group: no wait
+    { SaveWait timedOut; for (int i = 0; i < 9; ++i) CHECK(timedOut.hold(true, false, 7 + i, i)); }
+    CHECK(looks(1, 0, false, 16) == 11);  // a request after one that timed out has its own 10
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }
