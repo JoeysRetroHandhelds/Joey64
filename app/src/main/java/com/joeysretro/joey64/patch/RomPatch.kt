@@ -32,15 +32,28 @@ object RomPatch {
     /** The biggest result written, as a game file handed over ([com.joeysretro.joey64.RomFiles.MAX_FILE]). */
     private const val MAX_OUT = com.joeysretro.joey64.RomFiles.MAX_FILE
 
-    /** What a patch says of the ROM it is for. [crc32] and [size]: a BPS. [source]: the file name in an xdelta's header. */
-    data class About(val kind: Kind, val crc32: Long? = null, val size: Long? = null, val source: String? = null)
+    // Far past what the tools write, so a made-up patch can't take the memory or the time of a scan.
+    /** xdelta3's smallest window is 16 KB: [MAX_OUT] in twice as many. */
+    private const val MAX_WINDOWS = 16384
+    /** The names in an xdelta's header. */
+    private const val MAX_HEADER = 64 * 1024
+    /** One packed section, unpacked on the heap (xdelta3's windows are 8 MB unless asked otherwise), and a packed section's dictionary. */
+    private const val MAX_SECTION = 64 * 1024 * 1024
+    private const val CHECK_EVERY = 0xfff
+
+    /**
+     * What a patch says of the ROM it is for. [crc32] and [size]: a BPS. [source]: the file name in an xdelta's header.
+     * [checked]: the patch itself tells its own ROM from another (a BPS; an xdelta that keeps a checksum of every window
+     * it takes from the ROM).
+     */
+    data class About(val kind: Kind, val crc32: Long? = null, val size: Long? = null, val source: String? = null, val checked: Boolean = kind == Kind.BPS)
 
     /** [patch] read for [About]; [PatchException] when it isn't one. */
     fun about(kind: Kind, patch: File): About = map(patch).let { p ->
         when (kind) {
             Kind.BPS -> bpsHead(p).let { About(kind, it.sourceCrc, it.sourceSize) }
             Kind.IPS -> { if (p.remaining() < 8 || ascii(p, 5) != "PATCH") bad("not an IPS"); About(kind) }
-            Kind.XDELTA -> About(kind, source = Vcdiff(p).source)
+            Kind.XDELTA -> Vcdiff(p).let { About(kind, source = it.source, checked = it.checked()) }
         }
     }
 
@@ -56,13 +69,15 @@ object RomPatch {
                 f.setLength(0)
                 when (kind) {
                     Kind.BPS -> bps(p, b, f, check)
-                    Kind.IPS -> ips(p, b, f)
+                    Kind.IPS -> ips(p, b, f, check)
                     Kind.XDELTA -> Vcdiff(p).apply(b, f, check)
                 }
             }
             done = true
         } catch (e: RuntimeException) {   // reads past an end: BufferUnderflow, IndexOutOfBounds, IllegalArgument
             throw PatchException("damaged: ${e.javaClass.simpleName}")
+        } catch (e: OutOfMemoryError) {
+            throw PatchException("too big to unpack")
         } finally { if (!done) out.delete() }
     }
 
@@ -72,9 +87,15 @@ object RomPatch {
         if (r.length() > MAX_OUT) bad("too big") else r.channel.map(FileChannel.MapMode.READ_ONLY, 0, r.length())
     }
 
-    private fun target(f: RandomAccessFile, size: Long): ByteBuffer {
+    /**
+     * The result's file, mapped. Its [size] bytes are written first: a file only made longer has no room of its own yet,
+     * and storage that fills up while a mapping is written ends the app instead of failing the write.
+     */
+    private fun target(f: RandomAccessFile, size: Long, check: () -> Unit): ByteBuffer {
         if (size <= 0 || size > MAX_OUT) bad("result of $size bytes")
-        f.setLength(size)
+        val zeros = ByteArray(256 * 1024)
+        var left = size
+        while (left > 0) { check(); val n = minOf(left, zeros.size.toLong()).toInt(); f.write(zeros, 0, n); left -= n }
         return f.channel.map(FileChannel.MapMode.READ_WRITE, 0, size)
     }
 
@@ -135,11 +156,11 @@ object RomPatch {
         val h = bpsHead(patch)
         if (h.sourceSize != base.capacity().toLong() || h.sourceCrc != crc(base)) throw PatchException("made for another ROM", wrongBase = true)
         val p = patch.duplicate().apply { position(h.start); limit(h.end) }
-        val t = target(f, h.targetSize)
+        val t = target(f, h.targetSize, check)
         var fromSource = 0L; var fromTarget = 0L; var n = 0
         fun signed(): Long = bpsNumber(p).let { if (it and 1 != 0L) -(it shr 1) else it shr 1 }
         while (p.hasRemaining()) {
-            if (n++ and 0xfff == 0) check()
+            if (n++ and CHECK_EVERY == 0) check()
             val x = bpsNumber(p)
             val len = (x shr 2) + 1
             when ((x and 3).toInt()) {
@@ -154,7 +175,7 @@ object RomPatch {
 
     // ---- IPS, with run-length records and the three-byte length some tools write after "EOF"
 
-    private fun ips(patch: ByteBuffer, base: ByteBuffer, f: RandomAccessFile) {
+    private fun ips(patch: ByteBuffer, base: ByteBuffer, f: RandomAccessFile, check: () -> Unit) {
         if (patch.capacity() < 8 || ascii(patch, 5) != "PATCH") bad("not an IPS")
         fun u8(at: Int) = patch.get(at).toInt() and 0xff
         fun u16(at: Int) = (u8(at) shl 8) or u8(at + 1)
@@ -162,8 +183,9 @@ object RomPatch {
         val end = patch.capacity()
         // Once for the size, once to write
         fun walk(each: (at: Int, len: Int, data: Int, run: Boolean) -> Unit): Int {
-            var i = 5
+            var i = 5; var n = 0
             while (true) {
+                if (n++ and CHECK_EVERY == 0) check()
                 if (i + 3 > end) bad("cut off")
                 val at = u24(i)
                 // "EOF" is also an offset; it ends the file only as its last three bytes, or before a length
@@ -176,7 +198,7 @@ object RomPatch {
         var size = base.capacity()
         val tail = walk { at, len, _, _ -> size = maxOf(size, at + len) }
         if (tail + 3 == end) u24(tail).let { cut -> if (cut in 1 until size) size = cut }
-        val t = target(f, size.toLong())
+        val t = target(f, size.toLong(), check)
         put(t, base, 0, minOf(size, base.capacity()).toLong())
         walk { at, len, data, run ->
             val n = minOf(len, size - at)   // the rest is past the length the patch cuts it to
@@ -209,6 +231,7 @@ object RomPatch {
             source = if (flags and 4 == 0) null else {
                 val n = number(c)
                 if (n > c.remaining()) bad("cut off")
+                if (n > MAX_HEADER) bad("a header of $n bytes")
                 val b = ByteArray(n.toInt()).also { c.get(it) }
                 String(b, Charsets.UTF_8).split("//").getOrNull(1)?.removeSuffix("/")?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotBlank() }
             }
@@ -242,6 +265,7 @@ object RomPatch {
             val next = c.position() + length
             if (next > p.capacity()) bad("cut off")
             val size = number(c)
+            if (size > MAX_OUT) bad("a window of $size bytes")
             val packed = c.get().toInt() and 0xff
             if (packed and 7 != packed || (packed != 0 && !lzma)) bad("packed sections without a way to unpack them")
             val lens = LongArray(3) { number(c) }
@@ -255,22 +279,30 @@ object RomPatch {
                 else {
                     val d = p.duplicate().apply { position(s) }
                     val plain = number(d)
-                    if (plain > MAX_OUT || d.position() > end) bad("a section of $plain bytes")
+                    if (plain > MAX_SECTION || d.position() > end) bad("a section of $plain bytes")
                     Section(d.position(), end - d.position(), true, plain.toInt()).also { s = end }
                 }
             }
             return Window(flags and 3, segment, segmentAt, size, adler, sections, next.toInt())
         }
 
-        fun apply(base: ByteBuffer, f: RandomAccessFile, check: () -> Unit) {
-            val windows = ArrayList<Window>()
+        private fun windows(): List<Window> {
+            val l = ArrayList<Window>()
             var at = start
-            while (at < p.capacity()) windows += window(at).also { at = it.next }
+            while (at < p.capacity()) { if (l.size == MAX_WINDOWS) bad("over $MAX_WINDOWS windows"); l += window(at).also { at = it.next } }
+            return l
+        }
+
+        /** Every window that takes from the ROM has a checksum of what it makes. */
+        fun checked(): Boolean = windows().filter { it.from == 1 }.let { l -> l.isNotEmpty() && l.all { it.adler != null } }
+
+        fun apply(base: ByteBuffer, f: RandomAccessFile, check: () -> Unit) {
+            val windows = windows()
             // A ROM this patch reads past the end of isn't its own
             if (windows.any { it.from == 1 && it.segmentAt + it.segment > base.capacity() }) throw PatchException("made for another ROM", wrongBase = true)
-            val t = target(f, windows.sumOf { it.size })
+            val t = target(f, windows.sumOf { it.size }, check)
             // Each section kind is one LZMA stream through all windows. Its window needs no more memory than it unpacks.
-            val unpackers = Array(3) { i -> windows.sumOf { w -> if (w.sections[i].packed) w.sections[i].plain.toLong() else 0L }.let { if (it > 0) Unpacker(it) else null } }
+            val unpackers = Array(3) { i -> windows.sumOf { w -> if (w.sections[i].packed) w.sections[i].plain.toLong() else 0L }.let { if (it > 2 * MAX_OUT) bad("sections of $it bytes"); if (it > 0) Unpacker(it) else null } }
             for (w in windows) {
                 check()
                 val s = Array(3) { i -> w.sections[i].let { x ->
@@ -367,7 +399,9 @@ object RomPatch {
             val bits = block[3].toInt() and 0x3f
             if (bits > 40) bad("a packed section's dictionary")
             val dict = if (bits == 40) 0xffffffffL else (2L or (bits and 1).toLong()) shl (bits / 2 + 11)
-            return LZMA2InputStream(feed, minOf(dict, maxOf(total, LZMA2InputStream.DICT_SIZE_MIN.toLong())).toInt())
+            val need = minOf(dict, maxOf(total, LZMA2InputStream.DICT_SIZE_MIN.toLong()))
+            if (need > MAX_SECTION) bad("a dictionary of $need bytes")
+            return LZMA2InputStream(feed, need.toInt())
         }
     }
 

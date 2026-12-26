@@ -55,6 +55,8 @@ class RomPatchTest {
         assertEquals("the samples are of these two", "f6b82ae23db0df89de1801963e1045c0", md5(hack))
         for (n in listOf("plain", "lzma", "windows", "nocheck")) assertArrayEquals(n, hack, apply(RomPatch.Kind.XDELTA, sample("$n.xdelta")))
         assertEquals("base.z64", RomPatch.about(RomPatch.Kind.XDELTA, sample("lzma.xdelta")).source)
+        for (n in listOf("plain", "lzma", "windows")) assertTrue(n, RomPatch.about(RomPatch.Kind.XDELTA, sample("$n.xdelta")).checked)
+        assertFalse(RomPatch.about(RomPatch.Kind.XDELTA, sample("nocheck.xdelta")).checked)
     }
 
     @Test fun xdeltaForAnotherRom() {
@@ -76,6 +78,50 @@ class RomPatchTest {
             val got = try { apply(kind, file("d", b)) } catch (e: java.io.IOException) { null }
             // An xdelta cut between two windows is a whole, shorter patch
             if (got != null && !(kind == RomPatch.Kind.XDELTA && i % 2 == 0)) assertArrayEquals("$kind $i", hack, got)
+        }
+    }
+
+    private val head = byteArrayOf(0xd6.toByte(), 0xc3.toByte(), 0xc4.toByte(), 0)
+    private fun number(v: Long): ByteArray {
+        var d = v shr 7; val o = ArrayList<Byte>(); o += (v and 0x7f).toByte()
+        while (d > 0) { o += ((d and 0x7f) or 0x80).toByte(); d = d shr 7 }
+        return o.reversed().toByteArray()
+    }
+
+    /** Patches made to take the memory or the time are refused, not tried. */
+    @Test fun tooMuch() {
+        // Windows of nothing, five bytes of content each
+        val none = byteArrayOf(0, 5) + number(0) + byteArrayOf(0, 0, 0, 0)
+        val many = ByteArray(none.size * 20000) { none[it % none.size] }
+        assertTrue(refused(RomPatch.Kind.XDELTA, file("many", head + byteArrayOf(0) + many)).message!!.contains("windows"))
+        val names = head + byteArrayOf(4) + number(70000) + ByteArray(70000) { 'a'.code.toByte() }
+        assertTrue(refused(RomPatch.Kind.XDELTA, file("names", names)).message!!.contains("header"))
+        val huge = byteArrayOf(0) + number(5L + number(1L shl 40).size - 1) + number(1L shl 40) + byteArrayOf(0, 0, 0, 0)
+        assertTrue(refused(RomPatch.Kind.XDELTA, file("huge", head + byteArrayOf(0) + huge)).message!!.contains("window"))
+        // One packed data section said to be 100 MB
+        val plain = number(100L shl 20)
+        val body = number(1000) + byteArrayOf(1, plain.size.toByte(), 0, 0) + plain
+        val packed = byteArrayOf(0) + number(body.size.toLong()) + body
+        assertTrue(refused(RomPatch.Kind.XDELTA, file("packed", head + byteArrayOf(1, 2) + packed)).message!!.contains("section"))
+    }
+
+    /** Given up while an IPS is walked, and while the result's room is written; nothing stays behind. */
+    @Test fun givenUp() {
+        class Stop : java.io.IOException()
+        val recs = java.io.ByteArrayOutputStream().also { o -> repeat(20000) { o.write(byteArrayOf(0, 0x10, 0, 0, 1, 7)) } }.toByteArray()
+        val ips = file("a.ips", "PATCH".toByteArray() + recs + "EOF".toByteArray())
+        for ((kind, patch) in listOf(RomPatch.Kind.IPS to ips, RomPatch.Kind.BPS to file("a.bps", bps(base, hack)), RomPatch.Kind.XDELTA to sample("plain.xdelta"))) {
+            var checks = 0
+            val out = file("out.z64", ByteArray(0))
+            RomPatch.apply(kind, patch, file("base", base), out) { checks++ }
+            assertTrue("$kind", checks >= if (kind == RomPatch.Kind.IPS) 8 else 2)
+            for (at in 1..checks) {
+                var n = 0
+                val o = File(dir, "${made++}-stopped"); o.deleteOnExit()
+                try { RomPatch.apply(kind, patch, file("base", base), o) { if (++n == at) throw Stop() }; throw AssertionError("went on") } catch (e: Stop) { }
+                // (Windows can't delete a file while it is mapped)
+                if (at == 1) assertFalse(o.exists())
+            }
         }
     }
 

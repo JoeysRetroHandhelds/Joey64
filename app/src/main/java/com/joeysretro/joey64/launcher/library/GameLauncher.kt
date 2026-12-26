@@ -36,12 +36,16 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
                    /** What such an archive held, now that it is unpacked: true when it is another game ([LibraryScanner.checkedAs]). */
                    private val checkedAs: (String, RomInfo?) -> Boolean = { _, _ -> false }) {
 
+    /** The last [intentFor] gave null because there was no room for the unpacked or patched game. */
+    @Volatile var full = false; private set
+
     /**
      * The intent that starts [picked], or null when none of its files could be opened. Runs off the
      * main thread (unpacking reads the whole zip); the screen starts it from its activity. [read]: how far it is, for the
      * loading screen; given up there, this throws [GameRead.Cancelled].
      */
     fun intentFor(picked: LibraryGame, loadState: String? = null, read: GameRead? = null): Intent? {
+        full = false
         val files = readableFiles(picked)
         for (f in files) {
             // A file taken for this game that turns out to be another ROM plays as itself ([EXTRA_MD5] says which)
@@ -56,6 +60,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
                 }
             } catch (e: IOException) {
                 read?.check()
+                if (com.joeysretro.joey64.patch.RomPatches.noRoom(e)) full = true
                 JLog.w(TAG, "can't open ${f.name}" + "\n" + Log.getStackTraceString(e)); null
             } catch (e: SecurityException) {
                 JLog.w(TAG, "can't open ${f.name}" + "\n" + Log.getStackTraceString(e)); null

@@ -3137,6 +3137,7 @@
     <string name="problem_why_md5">MD5</string>
     <string name="problem_why_what_happened">失败详情</string>
     <string name="problem_why_unreadable">Joey64 无法从这个文件中读取 N64 游戏。</string>
+    <string name="problem_why_no_room">可用空间不足，无法准备游戏。</string>
     <string name="problem_why_refused">模拟器无法加载此游戏。</string>
     <string name="problem_why_stopped">模拟器在加载游戏时停止。</string>
     <string name="problem_lost_title">无法访问 ROM 文件夹</string>

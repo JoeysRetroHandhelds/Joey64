@@ -55,14 +55,15 @@ class RomPatches(private val context: Context) {
             val out = File(dir, "out")
             try { patched(kind, file, rom.uri.toUri(), rom.name, dir, out, null) }
             catch (e: PatchException) { JLog.i(TAG, "${patch.name} on ${rom.name}: ${e.message}"); if (e.wrongBase) continue else return@work null }
-            catch (e: IOException) { JLog.w(TAG, "${patch.name} on ${rom.name}: $e"); unread = e; continue }
+            catch (e: IOException) { JLog.w(TAG, "${patch.name} on ${rom.name}: $e"); if (noRoom(e)) throw e; unread = e; continue }
             val info = out.inputStream().buffered(256 * 1024).use { RomReader.read(it) }
             out.delete()
             if (info != null) return@work Made(rom, info)
             JLog.i(TAG, "${patch.name} on ${rom.name}: the result isn't an N64 ROM")
         }
         unread?.let { throw it }
-        if (fits.isEmpty()) JLog.i(TAG, "${patch.name}: the ROM it is for isn't in the library")
+        if (fits.isEmpty()) JLog.i(TAG, "${patch.name}: left out, " + if (about.checked) "the ROM it is for isn't in the library"
+            else "it can't tell which ROM it is for, and no ROM beside it has its name")
         null
     }
 
@@ -137,6 +138,9 @@ class RomPatches(private val context: Context) {
             return if (title.equals(ScanPlanner.titleOf(base), ignoreCase = true)) "$title $MARK.${patch.substringAfterLast('.')}" else patch
         }
         const val MARK = "(patched)"
+
+        /** [e] says the storage is full. */
+        fun noRoom(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(8).any { it.message.orEmpty().let { m -> "ENOSPC" in m || "No space left" in m } }
     }
 }
 
@@ -150,8 +154,8 @@ object PatchBases {
 
     /**
      * The ROMs to try, the likeliest first. A BPS names its ROM by checksum: that one, wherever it is. Others: ROMs in the
-     * patch's own folder, by name. An xdelta is checked as it is applied, so names only give the order; an IPS isn't, so
-     * only a ROM whose name says so counts, or the only one there is.
+     * patch's own folder, by name. One that is checked as it is applied (an xdelta with its checksums) may try them all,
+     * names only give the order. An IPS or an xdelta without them would take any ROM, so only one whose name says so counts.
      */
     fun of(about: RomPatch.About, patch: String, folder: String, roms: List<Rom>): List<Rom> {
         if (about.kind == RomPatch.Kind.BPS) {
@@ -160,12 +164,12 @@ object PatchBases {
         }
         val beside = roms.filter { it.folder == folder }
         val title = ScanPlanner.titleOf(patch)
-        if (about.kind == RomPatch.Kind.IPS) {
-            val named = beside.filter { title.startsWith(ScanPlanner.titleOf(it.name), ignoreCase = true) }.maxByOrNull { it.name.length }
-            return listOfNotNull(named ?: beside.singleOrNull())
+        val source = about.source?.let(ScanPlanner::titleOf)
+        if (!about.checked) {
+            val named = beside.filter { r -> ScanPlanner.titleOf(r.name).let { it.isNotBlank() && (title.startsWith(it, ignoreCase = true) || it.equals(source, ignoreCase = true)) } }
+            return listOfNotNull(named.maxByOrNull { it.name.length })
         }
         val words = words(title)
-        val source = about.source?.let(ScanPlanner::titleOf)
         fun likely(r: Rom): Int {
             val t = ScanPlanner.titleOf(r.name)
             if (t.equals(title, ignoreCase = true) || t.equals(source, ignoreCase = true)) return 1000

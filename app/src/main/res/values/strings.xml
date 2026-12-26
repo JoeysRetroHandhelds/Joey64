@@ -3897,6 +3897,7 @@
     <string name="problem_why_md5">MD5</string>
     <string name="problem_why_what_happened">What happened</string>
     <string name="problem_why_unreadable">Joey64 couldn\'t read an N64 game in the file.</string>
+    <string name="problem_why_no_room">There isn\'t enough free space to get it ready.</string>
     <string name="problem_why_refused">The emulator couldn\'t load it.</string>
     <string name="problem_why_stopped">The emulator stopped while loading it.</string>
     <!-- A ROM folder that can't be reached. -->

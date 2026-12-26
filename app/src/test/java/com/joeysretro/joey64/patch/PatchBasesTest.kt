@@ -23,10 +23,10 @@ class PatchBasesTest {
     }
 
     @Test fun xdeltaTriesTheLikeliestFirst() {
-        val a = About(Kind.XDELTA, source = "J2.n64")
+        val a = About(Kind.XDELTA, source = "J2.n64", checked = true)
         assertEquals("n64/Wave Race 64 - Kawasaki Jet Ski (Japan) (Rev 2) (Shindou Edition).z64", names(a, "[2025.04.28] Wave Race 64 (USA) (Rev B) (Shindou Edition).xdelta").first())
         assertEquals("all of its folder are tried, none of another", 5, names(a, "Star Road.xdelta").size)
-        assertEquals("the name in the patch", "n64/Banjo-Kazooie (USA) (Rev 1).z64", names(About(Kind.XDELTA, source = "Banjo-Kazooie (USA) (Rev 1).z64"), "Hack.xdelta").first())
+        assertEquals("the name in the patch", "n64/Banjo-Kazooie (USA) (Rev 1).z64", names(About(Kind.XDELTA, source = "Banjo-Kazooie (USA) (Rev 1).z64", checked = true), "Hack.xdelta").first())
         assertEquals(PatchBases.MAX_TRIES, names(a, "x.xdelta", of = List(40) { rom("Game $it.z64") }).size)
     }
 
@@ -35,7 +35,19 @@ class PatchBasesTest {
         assertEquals(listOf("n64/Super Mario 64 (USA).z64"), names(a, "super mario 64 (usa).ips"))
         assertEquals("the longest", listOf("n64/Banjo-Kazooie (USA) (Rev 1).z64"), names(a, "Banjo-Kazooie (USA) (Rev 1) 60fps.ips"))
         assertEquals(emptyList<String>(), names(a, "Star Road.ips"))
-        assertEquals("the only ROM there", listOf("backup/Super Mario 64 (USA).z64"), names(a, "Star Road.ips", "backup"))
+        assertEquals("not even the only ROM there", emptyList<String>(), names(a, "Star Road.ips", "backup"))
+    }
+
+    @Test fun xdeltaWithoutChecksumsNeedsAName() {
+        assertEquals(emptyList<String>(), names(About(Kind.XDELTA, source = "J2.n64"), "Star Road.xdelta"))
+        assertEquals(emptyList<String>(), names(About(Kind.XDELTA), "Star Road.xdelta", "backup"))
+        assertEquals(listOf("n64/Super Mario 64 (USA).z64"), names(About(Kind.XDELTA), "Super Mario 64 (USA) - Star Road.xdelta"))
+        assertEquals("the name in the patch", listOf("n64/Banjo-Kazooie (USA) (Rev 1).z64"), names(About(Kind.XDELTA, source = "Banjo-Kazooie (USA) (Rev 1).z64"), "Hack.xdelta"))
+    }
+
+    @Test fun noRoom() {
+        assertEquals(true, RomPatches.noRoom(java.io.IOException("write failed", RuntimeException("write failed: ENOSPC (No space left on device)"))))
+        assertEquals(false, RomPatches.noRoom(java.io.IOException("the ROM can't be read")))
     }
 
     @Test fun ownNameAndSave() {
