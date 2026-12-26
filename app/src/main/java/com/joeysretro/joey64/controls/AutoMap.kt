@@ -104,6 +104,14 @@ object AutoMap {
     fun passedOn(vendor: Int, product: Int, name: String): Boolean =
         retroidPassThrough(vendor, product, name) || aynPassThrough(vendor, product, name)
 
+    /**
+     * Whether a pad has a Back button to open the pause menu with. [listed] is InputDevice.hasKeys for Back, which isn't
+     * trusted for a pad passed on by the handheld ([passedOn]): the copy lists the handheld's own keys, Back among them,
+     * whatever the pad has (Odin 3 Portal 2026-12-26, an Xbox pad as 2020:0111). Such a pad has one once it was [pressed].
+     */
+    fun hasBackButton(vendor: Int, product: Int, name: String, listed: Boolean, pressed: Boolean): Boolean =
+        pressed || listed && !passedOn(vendor, product, name)
+
     /** A layout fits when the pad has every key it uses (the D-pad aside: hats don't count as keys). */
     private fun fits(l: Layout, hasKeys: (IntArray) -> BooleanArray): Boolean {
         val keys = l.buttons.filterKeys { it !in N64Button.DPAD }.values.filterIsInstance<PadInput.Key>().map { it.code }.distinct().toIntArray()

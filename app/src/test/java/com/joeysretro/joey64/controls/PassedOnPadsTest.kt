@@ -380,4 +380,17 @@ class PassedOnPadsTest {
         // This handheld's own pad, saved before it counted as built in.
         assertEquals(sha(":2022:3001:"), PadIds.current(sha(":2022:3001:"), "Retroid Pocket Controller"))
     }
+
+    @Test fun aPassedOnPadsBackKeyCountsOncePressed() {
+        fun has(v: Int, p: Int, n: String, listed: Boolean, pressed: Boolean = false) = AutoMap.hasBackButton(v, p, n, listed, pressed)
+        // Copies list the handheld's Back, whatever the pad has.
+        assertFalse(has(0x2020, 0x0111, "Xbox Wireless Controller", listed = true))
+        assertTrue(has(0x2020, 0x0111, "Xbox Wireless Controller", listed = true, pressed = true))
+        assertFalse(has(0x2022, 0x3001, "8BitDo 64 BT", listed = true))
+        assertTrue(has(0x2022, 0x3001, "8BitDo 64 BT", listed = false, pressed = true))
+        // The handhelds' own pads and a pad Android sees itself: as listed.
+        assertTrue(has(0x2020, 0x0111, "Odin Controller", listed = true)); assertTrue(has(0x2020, 0x0112, "Xbox Wireless Controller", listed = true))
+        assertTrue(has(0x2022, 0x3001, "Retroid Pocket Controller", listed = true))
+        assertTrue(has(0x045e, 0x0b13, "Xbox Wireless Controller", listed = true)); assertFalse(has(0x045e, 0x0b13, "Xbox Wireless Controller", listed = false))
+    }
 }

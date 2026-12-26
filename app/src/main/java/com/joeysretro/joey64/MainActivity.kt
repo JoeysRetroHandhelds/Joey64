@@ -6486,22 +6486,27 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         macroKeys.clear()
     }
 
-    /** Pads already logged by [pauseByY], by descriptor. */
+    /** Pads already logged by [pauseByY], by their id. */
     private val noBackLogged = HashSet<String>()
 
+    /** Pads whose Back button was pressed in this game screen, by their id ([AutoMap.hasBackButton]). */
+    private val backPressed = HashSet<String>()
+
     /**
-     * Whether hotkey button + Y opens the pause menu on [device] (queue 5n): it has no Back key ([InputDevice.hasKeys]),
+     * Whether hotkey button + Y opens the pause menu on [device] (queue 5n): it has no Back key ([AutoMap.hasBackButton]),
      * the Pause menu hotkey is still its default (Back on its own), and no hotkey is on hotkey button + Y.
      */
     private fun pauseByY(device: InputDevice?): Boolean {
-        if (device == null || device.hasKeys(KeyEvent.KEYCODE_BACK)[0]) return false
+        if (device == null || com.joeysretro.joey64.controls.AutoMap.hasBackButton(device.vendorId, device.productId, device.name ?: "",
+                device.hasKeys(KeyEvent.KEYCODE_BACK)[0], PadIds.of(device) in backPressed)) return false
         if (!hotkeys.isAlone(HotkeyAction.PauseMenu) || hotkeys.keys[HotkeyAction.PauseMenu] != KeyEvent.KEYCODE_BACK) return false
         if (hotkeys.actionFor(KeyEvent.KEYCODE_BUTTON_Y, alone = false) != null) return false
-        if (noBackLogged.add(device.descriptor)) JLog.i(TAG, "pad ${device.name}: no Back key, hotkey button + Y opens the pause menu")
+        if (noBackLogged.add(PadIds.of(device))) JLog.i(TAG, "pad ${device.name}: no Back key, hotkey button + Y opens the pause menu")
         return true
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN) event.device?.let { backPressed.add(PadIds.of(it)) }
         // The release of a button the Controls remap popup took (it closed on the press).
         if (com.joeysretro.joey64.launcher.controls.PadCapture.swallowRelease(event)) return true
         val inGame = states != null && overlay != null && mine
