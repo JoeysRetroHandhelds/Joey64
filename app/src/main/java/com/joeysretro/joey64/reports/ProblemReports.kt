@@ -29,6 +29,8 @@ object ProblemReports {
 
     internal const val MAX_WAITING = 5
     internal const val KEEP_DAYS = 30
+    /** The try whose wait is the longest (17 hours): every later one waits as long. */
+    private const val LONGEST_WAIT = 10
     /** The server's limits (problem.js). */
     const val MAX_PICTURE = 1 shl 20
     internal const val MAX_LOG = 1 shl 20
@@ -225,8 +227,9 @@ object ProblemReports {
         val now = System.currentTimeMillis()
         if (dueOnly && meta.optLong("next") > now) return null
         val (code, retryAfter) = post(meta.optJSONObject("facts")?.toString().orEmpty())
-        // 409: an earlier try reached the server without its answer reaching us.
-        val r = if (code == 409) StateUpload.Result.Sent else StateUpload.resultOf(code, retryAfter, tries, now)
+        // 409: an earlier try reached the server without its answer reaching us. No number of tries drops one: no connection, or a
+        // server without this route yet (404), waits, and [KEEP_DAYS] ends it.
+        val r = if (code == 409) StateUpload.Result.Sent else StateUpload.resultOf(code, retryAfter, minOf(tries, LONGEST_WAIT), now)
         JLog.i(TAG, "problem: HTTP $code, try ${tries + 1}")
         return when (r) {
             StateUpload.Result.Sent -> { item.deleteRecursively(); Outcome.Sent }

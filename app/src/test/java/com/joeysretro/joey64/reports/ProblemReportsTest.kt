@@ -64,6 +64,18 @@ class ProblemReportsTest {
         assertEquals("the other one sent it", ProblemReports.Outcome.Sent, ProblemReports.send(item) { error("no") })
     }
 
+    @Test fun `a server without the route yet keeps it, however many tries`() {
+        val item = tmp.newFolder("early"); val f = File(item, "item.json")
+        f.writeText(JSONObject().put("facts", JSONObject()).put("tries", 0).put("next", 0L).toString())
+        repeat(40) {
+            assertEquals(ProblemReports.Outcome.Later, ProblemReports.send(item) { 404 to null })
+            assertEquals(ProblemReports.Outcome.Offline, ProblemReports.send(item) { -1 to null })
+        }
+        assertEquals(80, JSONObject(f.readText()).getInt("tries"))
+        assertTrue("waits a day at most", JSONObject(f.readText()).getLong("next") - System.currentTimeMillis() <= 86_400_000L)
+        assertEquals(ProblemReports.Outcome.Refused, ProblemReports.send(item) { 400 to null }); assertFalse(item.exists())
+    }
+
     @Test fun `other games go from a line, this one stays`() {
         val g = games(listOf("Mario Kart 64 (USA)"), listOf("Mario Kart 64 (USA) Hooting Time", "Paper Mario (USA)", "F-1"))
         assertEquals("cover: <another game> and mario kart 64 (usa).srm", g.clean("cover: paper mario (USA) and mario kart 64 (usa).srm"))
