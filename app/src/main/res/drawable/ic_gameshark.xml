@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The letters GS: the cheat device's button (touch buttons for the hotkeys' actions). A line icon drawn here; tinted where it's used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M10.5,8.8A3.6,3.6 0 0 0 7.2,6.8C4.7,6.8 3,9 3,12S4.7,17.2 7.2,17.2C9,17.2 10.5,16 10.5,14V12.6H7.8"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M20.6,8.8C20,7.5 18.8,6.8 17.4,6.8C15.6,6.8 14.3,7.8 14.3,9.3C14.3,12.8 21,11 21,14.6C21,16.2 19.5,17.2 17.6,17.2C15.9,17.2 14.5,16.4 14,15"/>
+</vector>

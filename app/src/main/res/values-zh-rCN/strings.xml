@@ -2208,6 +2208,13 @@
     <string name="touch_add_save_state_detail">保存到当前槽位，与即时存档快捷键相同。</string>
     <string name="touch_add_load_state_detail">读取当前槽位，与读取即时存档快捷键相同。</string>
     <string name="touch_add_macro_detail">将玩家 1 的某个宏设为独立按键</string>
+    <string name="touch_kind_action">其他操作</string>
+    <string name="touch_add_action_detail">快捷键能做的都可以</string>
+    <string name="touch_action_subtitle">按键显示此图标，也可改为显示名称。</string>
+    <string name="touch_action_hold">需按住一秒</string>
+    <string name="touch_sheet_shows">显示内容</string>
+    <string name="touch_shows_icon">图标</string>
+    <string name="touch_shows_name">名称</string>
     <string name="touch_macro_title">宏按键</string>
     <string name="touch_macro_subtitle">选择玩家 1 的一个宏，按键上会显示该宏的名称。</string>
     <string name="touch_macro_none">玩家 1 还没有创建任何宏。</string>
