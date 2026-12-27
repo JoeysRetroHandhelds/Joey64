@@ -47,6 +47,7 @@ fun SearchScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: ()
     StartFailedPopup(model)
     NetEndedPopup(model)
     LostFolderPopup(model)
+    DataLostPopup(model, onlyGame = true)
     NeedsCartPopup(model) { ctx.startActivity(it) }
     NeedsVoicePopup(model) { ctx.startActivity(it) }
     // Kept in the model while a game's page is over Search: the page takes Search's place, and Search's own state went

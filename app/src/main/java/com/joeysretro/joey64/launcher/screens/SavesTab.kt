@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.lifecycle.repeatOnLifecycle
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -98,6 +99,14 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     var backupParts by remember { mutableStateOf(BackupChoice.Everything.parts) }
     var restoring by remember { mutableStateOf<Pair<Uri, BackupInfo>?>(null) }
     var folderTree by remember { mutableStateOf(DataFolders.treeUri(context)) }
+    // Looked at again on every return to the page (a card put back, a folder renamed back).
+    var folderLost by remember { mutableStateOf(false) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(folderTree, owner) {
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            folderLost = withContext(Dispatchers.IO) { com.joeysretro.joey64.launcher.storage.DataFolderLost.now(context, folderTree) != null }
+        }
+    }
     // What the last move did that the row's value can't say: the description line shows it while Data folder has focus, until the tab closes.
     var folderNote by remember { mutableStateOf<String?>(null) }
     // Save format (mockup 2026-12-25): the folder's, what a change to it would do, and what the last one did (until the tab closes).
@@ -243,7 +252,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                     PageRow(SettingsPage.Backup, nav, focused) { focused = it }
                     PageRow(SettingsPage.ImportExport, nav, focused) { focused = it }
                     SectionLabel(stringResource(R.string.settings_section_kept))
-                    row("folder", stringResource(R.string.saves_row_data_folder), more(folderLabel(context, words, folderTree))) { popup = "folder" }
+                    row("folder", stringResource(R.string.saves_row_data_folder), more(if (folderLost) stringResource(R.string.data_lost_value) else folderLabel(context, words, folderTree))) { popup = "folder" }
                     JoeyRow(stringResource(R.string.storage_title), Modifier.initialFocus(focused == "storage"), value = useTotal?.let { more(it) } ?: opens,
                         sideways = true, isNew = true, onFocused = { if (it) focused = "storage" }) { if (!busy) onStorage() }
                 }

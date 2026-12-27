@@ -4113,4 +4113,16 @@
     <string name="hotkeys_page_picture_help">改变声音与画面的快捷键。</string>
     <string name="hotkeys_page_other">其他按键</string>
     <string name="hotkeys_page_other_help">其余的按键。</string>
+    <string name="data_lost_title">无法访问数据文件夹</string>
+    <string name="data_lost_access">Android 已不再允许 Joey64 访问 &lt;b&gt;%1$s&lt;/b&gt;。</string>
+    <string name="data_lost_missing">Joey64 找不到 &lt;b&gt;%1$s&lt;/b&gt;。它可能已被重命名、移动或删除。</string>
+    <string name="data_lost_card">Joey64 找不到你的 SD 卡。请将其插回，然后选择“重试”。</string>
+    <string name="data_lost_safe">你的存档仍安全保存在 Joey64 中，重新选择文件夹后就会复制过去。在此之前请勿卸载 Joey64。</string>
+    <string name="data_lost_game_open">Joey64 无法打开 &lt;b&gt;%1$s&lt;/b&gt;。</string>
+    <string name="data_lost_game_text">Joey64 自身没有 &lt;b&gt;%1$s&lt;/b&gt; 的存档。如果存档在该文件夹中，游戏将在没有存档的情况下启动。</string>
+    <string name="data_lost_play_anyway">仍然游玩</string>
+    <string name="data_lost_your_folder">你的数据文件夹</string>
+    <string name="data_lost_value">无法访问</string>
+    <string name="data_lost_state_kept">%1$s已保存在 Joey64 中</string>
+    <string name="data_lost_state_kept_line">数据文件夹恢复后就会复制过去。</string>
 </resources>

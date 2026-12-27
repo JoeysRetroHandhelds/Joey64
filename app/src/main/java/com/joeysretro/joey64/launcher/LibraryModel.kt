@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher
 
+import com.joeysretro.joey64.launcher.storage.DataFolderLost
 import com.joeysretro.joey64.launcher.storage.withChannel
 import com.joeysretro.joey64.launcher.storage.openChannel
 import com.joeysretro.joey64.launcher.library.ArchiveReader
@@ -791,23 +792,138 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     val recovery: StateFlow<RecoveryOffer?> = _recovery
 
     /** Looks again for a recovery state; each time the launcher comes to the front. */
-    private fun checkStates() {
+    private fun checkStates(afterGame: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
+            // The library is in front before the game has finished closing.
+            if (afterGame) for (i in 0 until 60) { if (!com.joeysretro.joey64.MainActivity.gameRunning) break; kotlinx.coroutines.delay(250) }
             if (com.joeysretro.joey64.MainActivity.gameRunning) return@launch
+            var waits = false
             // A crash can flush SRAM even with recovery states disabled. Check working copies on IO
             // before deciding whether there is a recovery card to show.
-            try { com.joeysretro.joey64.launcher.storage.SrmSync.pushAll(app) } catch (e: Exception) { JLog.e(TAG, "recovery: can't push the saves: $e") }
+            try { com.joeysretro.joey64.launcher.storage.SrmSync.pushAll(app).also { waits = !it } } catch (e: Exception) { waits = true; JLog.e(TAG, "recovery: can't push the saves: $e") }
             // Quit saves the data folder couldn't take: it may be back while this process lived on.
             GameStates.commitAllLater(app)
+            val lost = dataLostNow()
+            val ask = dataAsk.now(lost != null, afterGame, waits || (lost != null && GameStates.waiting(app).isNotEmpty()))
+            try { checkRecovery(app) } finally {
+                // One before a game is that start's own question: it stays.
+                _dataLost.update { up -> if (up?.game != null) up else if (ask) lost else if (lost == null) null else up }
+                if (lost != null) JLog.w(TAG, "the data folder can't be reached (${lost.why})${if (ask) ", saying so" else ""}")
+            }
+        }
+    }
+
+    private fun checkRecovery(app: Application) {
             // One of a game that isn't in the library (a frontend started it, or its folder was removed) can't be started from
             // here: it waits for the next start from outside, which asks (MainActivity.checkOutsideStart).
             val (r, game) = GameStates.Recovery.toOffer(GameStates.Recovery.all(app)) { db.gameWithFile(it, GameStates::saveNameOf) }
-                ?: run { _recovery.value = null; return@launch }
+                ?: run { _recovery.value = null; return }
             _recovery.value = RecoveryOffer(game, RecoveryClose.minutesBefore(app, r.saveName, r.playedFrom), r.saveName, r.savedAt,
                 if (r.closedInBackground) r.savedAt else 0L)
             InputTrace.mark("recovery card up for ${game.title} (Continue focused)")
+    }
+
+    // ---- The data folder can't be reached ------------------------------------------------------------
+
+    /**
+     * [path]: "Internal storage › Joey64". [game], [name] and [intent]: a game about to start with no save of its own in
+     * Joey64. Not a data class: an answer that comes late is for the popup it was asked from and no other.
+     */
+    class DataLost(val why: DataFolderLost.Why, val path: String, val tree: String, val game: LibraryGame? = null, val name: String = "", val intent: Intent? = null) {
+        fun before(game: LibraryGame?, name: String, intent: Intent?) = DataLost(why, path, tree, game, name, intent)
+    }
+    private val _dataLost = MutableStateFlow<DataLost?>(null)
+    /** The Can't reach your data folder popup, or null. */
+    val dataLost: StateFlow<DataLost?> = _dataLost
+    private val dataAsk = DataFolderLost.Ask()
+    /** The popup whose Try again or Choose the folder again is at work. */
+    private var dataBusy: DataLost? = null
+    private var dataJob: Job? = null
+    /** It is a picked folder's move: a second pick meanwhile waits for nothing and changes nothing. */
+    private var dataMoving = false
+
+    /** Blocks: off the main thread. */
+    private fun dataLostNow(): DataLost? {
+        val app = getApplication<Application>()
+        val tree = com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(app) ?: return null
+        val why = DataFolderLost.now(app, tree) ?: return null
+        return DataLost(why, DataFolderLost.path(app, com.joeysretro.joey64.launcher.text.ContextWords(app), tree), tree)
+    }
+
+    /** True when [game] would start without a save that may be in the folder: the popup asks, and [intent] waits for its answer. */
+    private suspend fun askBeforeGame(game: LibraryGame, intent: Intent): Boolean {
+        val lost = withContext(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val lost = dataLostNow() ?: return@withContext null
+            val name = launcher.saveNameFor(game) ?: return@withContext null
+            val sync = com.joeysretro.joey64.launcher.storage.SrmSync
+            val files = sync.names(name).map { java.io.File(sync.workDir(app), it).length() }
+            lost.takeIf { DataFolderLost.startsWithout(files, name in GameStates.waiting(app)) }
+        } ?: return false
+        JLog.w(TAG, "${game.title}: the data folder can't be reached (${lost.why}) and Joey64 has no save of it: asking")
+        val s = settings.settings.first()
+        _dataLost.value = lost.before(game, com.joeysretro.joey64.launcher.library.LibraryArrange.title(game, s.nameStyle, s.tidyNames), intent)
+        return true
+    }
+
+    /** B: in the library as Not now; before a game it doesn't start. */
+    fun dataLostClosed() { _dataLost.value = null }
+
+    /** The last button: Not now, or Play anyway. */
+    fun dataLostCarryOn(start: (Intent) -> Unit) {
+        val ask = _dataLost.value ?: return
+        _dataLost.value = null
+        if (ask.game != null && ask.intent != null) { JLog.i(TAG, "${ask.game.title}: played anyway"); startAfter(ask, start) }
+    }
+
+    /** Try again: what waits goes in when the folder is back, and a game that waited starts; else the popup stays, with today's reason. */
+    fun dataLostTryAgain(start: (Intent) -> Unit) = dataLostWork { ask ->
+        val lost = withContext(Dispatchers.IO) { dataLostNow() }
+        if (lost != null) { JLog.i(TAG, "the data folder still can't be reached (${lost.why})"); dataStill(ask, lost); return@dataLostWork }
+        withContext(Dispatchers.IO) { com.joeysretro.joey64.launcher.storage.DataFolderMove.sendWaiting(getApplication()) }
+        dataBack(ask, start)
+    }
+
+    /** Choose the folder again: as Settings › Saves › Data folder; a pick that can't be used leaves the popup up. */
+    fun dataLostChosen(uri: Uri, start: (Intent) -> Unit) = dataLostWork(picked = true) { ask ->
+        val move = com.joeysretro.joey64.launcher.storage.DataFolderMove
+        if (!move.start(getApplication(), uri.toString())) return@dataLostWork
+        move.state.first { it is com.joeysretro.joey64.launcher.storage.DataFolderMove.State.Done }
+        val outcome = move.take()?.outcome
+        val lost = withContext(Dispatchers.IO) { dataLostNow() }
+        JLog.i(TAG, "data folder chosen again: ${outcome?.javaClass?.simpleName}, ${lost?.why ?: "reached"}")
+        if (lost != null) dataStill(ask, lost) else dataBack(ask, start)
+    }
+
+    /** [picked]: a folder just chosen goes ahead of a Try again still waiting on the old one, whose answer no longer counts. */
+    private fun dataLostWork(picked: Boolean = false, work: suspend (DataLost) -> Unit) {
+        val ask = _dataLost.value ?: return
+        if (dataBusy === ask) { if (picked && !dataMoving) dataJob?.cancel() else return }
+        dataBusy = ask; dataMoving = picked
+        viewModelScope.launch {
+            // Set in here: the work can be over before launch returns.
+            val mine = coroutineContext[Job]
+            dataJob = mine
+            try { work(ask) } finally { if (dataJob === mine) { dataBusy = null; dataJob = null } }
         }
+    }
+
+    private fun dataStill(ask: DataLost, lost: DataLost) {
+        if (_dataLost.value === ask) _dataLost.value = lost.before(ask.game, ask.name, ask.intent)
+    }
+
+    private fun dataBack(ask: DataLost, start: (Intent) -> Unit) {
+        JLog.i(TAG, "the data folder is back: ${ask.path}")
+        // Closed or played anyway meanwhile, or another game's question is up: nothing starts from here.
+        if (_dataLost.value !== ask) return
+        _dataLost.value = null
+        if (ask.game != null && ask.intent != null) startAfter(ask, start)
+    }
+
+    private fun startAfter(ask: DataLost, start: (Intent) -> Unit) {
+        val game = ask.game ?: return; val intent = ask.intent ?: return
+        viewModelScope.launch { if (!askForBios(game, intent)) go(game, intent, start) }
     }
 
     /**
@@ -1002,14 +1118,14 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         p.edit().clear().apply()
         val ms = android.os.SystemClock.uptimeMillis() - up
         // Negative: the device restarted since (uptime begins again), so the length isn't known.
-        if (ms <= 0) { playWritten(id, null); checkStates(); return }
+        if (ms <= 0) { playWritten(id, null); checkStates(afterGame = true); return }
         viewModelScope.launch(Dispatchers.IO) {
             db.recordPlay(id, wall, ms / 1000)
             JLog.i(TAG, "played game $id for ${ms / 1000} s")
             // The list takes the play as written (and earlier ones the list hadn't read yet), then drops [_playing]'s.
             playWritten(id, db.libraryGames())
             // After the play is recorded: Continue is the game just played.
-            checkStates()
+            checkStates(afterGame = true)
         }
     }
 
@@ -1612,13 +1728,10 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             try {
                 val intent = readIntent(game, loadState)
                     ?.apply { if (casual) putExtra(com.joeysretro.joey64.MainActivity.EXTRA_CASUAL_STATE, true) }
-                val app = getApplication<Application>()
-                if (intent != null && intent.getBooleanExtra(GameLauncher.EXTRA_IS_DISK, false) &&
-                    !withContext(Dispatchers.IO) { com.joeysretro.joey64.launcher.storage.BiosImport.ready(app) }) {
-                    JLog.i(TAG, "${game.title} is a 64DD disk and there's no 64DD BIOS: asking for it")
-                    _needsBios.value = NeedsBios(game, intent)
-                } else if (intent != null) go(startedAs(game, intent), intent, start)
-                else {
+                if (intent != null) {
+                    val played = startedAs(game, intent)
+                    if (!askBeforeGame(played, intent) && !askForBios(game, intent)) go(played, intent, start)
+                } else {
                     // Said (a damaged zip known by its directory's checksum is in the library, and only unpacking finds out)
                     JLog.w(TAG, "no readable file for ${game.title}")
                     netStartFailed(game)
@@ -1630,6 +1743,16 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 loadingOver()
             }
         }
+    }
+
+    /** True when [intent] starts a 64DD disk and there's no BIOS for it: the popup asks. */
+    private suspend fun askForBios(game: LibraryGame, intent: Intent): Boolean {
+        val app = getApplication<Application>()
+        if (!intent.getBooleanExtra(GameLauncher.EXTRA_IS_DISK, false) ||
+            withContext(Dispatchers.IO) { com.joeysretro.joey64.launcher.storage.BiosImport.ready(app) }) return false
+        JLog.i(TAG, "${game.title} is a 64DD disk and there's no 64DD BIOS: asking for it")
+        _needsBios.value = NeedsBios(game, intent)
+        return true
     }
 
     /** The game [intent] starts: [game], unless its file turned out to be another ROM (LibraryScanner.checkBeforePlay), whose play it is. */

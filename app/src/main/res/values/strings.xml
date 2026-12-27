@@ -5063,4 +5063,17 @@
     <string name="hotkeys_page_picture_help">Hotkeys that change what you hear and see.</string>
     <string name="hotkeys_page_other">Other buttons</string>
     <string name="hotkeys_page_other_help">The rest.</string>
+    <!-- The data folder can't be reached: the popup in the library and before a game, Settings › Saves › Data folder's value, and the pop-up of a save by hand. data_lost_your_folder: when the folder can't be named (bold in the texts). -->
+    <string name="data_lost_title">Can\'t reach your data folder</string>
+    <string name="data_lost_access">Android stopped letting Joey64 open &lt;b&gt;%1$s&lt;/b&gt;.</string>
+    <string name="data_lost_missing">Joey64 can\'t find &lt;b&gt;%1$s&lt;/b&gt;. It may have been renamed, moved or deleted.</string>
+    <string name="data_lost_card">Joey64 can\'t find your SD card. Put it back, then choose Try again.</string>
+    <string name="data_lost_safe">Your saves are safe in Joey64 and are copied once you choose the folder again. Don\'t uninstall Joey64 until then.</string>
+    <string name="data_lost_game_open">Joey64 can\'t open &lt;b&gt;%1$s&lt;/b&gt;.</string>
+    <string name="data_lost_game_text">&lt;b&gt;%1$s&lt;/b&gt; has no save in Joey64 itself. If its save is in that folder, the game starts without it.</string>
+    <string name="data_lost_play_anyway">Play anyway</string>
+    <string name="data_lost_your_folder">your data folder</string>
+    <string name="data_lost_value">Can\'t be reached</string>
+    <string name="data_lost_state_kept">%1$s saved in Joey64</string>
+    <string name="data_lost_state_kept_line">It\'s copied once your data folder is back.</string>
 </resources>

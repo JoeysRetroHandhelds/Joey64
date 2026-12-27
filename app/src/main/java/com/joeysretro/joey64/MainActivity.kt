@@ -4174,7 +4174,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         states = st
         st.opened()
         // A save the data folder couldn't take: it's kept and tried again, and the player hears it once.
-        saveWaits = { game, slot, need -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) popSaved(slot, false, need = need) } }
+        saveWaits = { game, slot, need -> if (game == saveName) {
+            val lost = com.joeysretro.joey64.launcher.storage.DataFolderLost.now(this) != null
+            runOnUiThread { if (!destroyed && states === st) { if (lost) popKept(slot) else popSaved(slot, false, need = need) } }
+        } }
         GameStates.onSaveWaits = saveWaits
         // An incremented save whose number was taken in the data folder: the pop-up again, with the slot it went to.
         saveMoved = { game, slot -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) { overlay?.saveSlotName = slotName(currentSlot()); popSaved(slot, true, twoLines = true) } } }
@@ -5564,6 +5567,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (ok) pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(slot)), line ?: if (twoLines) "" else overlay?.title ?: "")
         else pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_not_saved, slotName(slot)), getString(R.string.ingame_log_details))
     }
+
+    /** Saved, and waiting in Joey64: the data folder can't be reached. */
+    private fun popKept(slot: Int) = pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label),
+        getString(R.string.data_lost_state_kept, slotName(slot)), getString(R.string.data_lost_state_kept_line))
 
     private fun popLoaded(slot: Int, ok: Boolean, savedAt: Long?) {
         if (ok) pop("state", InGamePopup.Kind.Loaded, getString(R.string.ingame_load_state_label), getString(R.string.ingame_state_loaded, slotName(slot)),

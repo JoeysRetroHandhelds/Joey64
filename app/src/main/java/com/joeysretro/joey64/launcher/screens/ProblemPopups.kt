@@ -211,6 +211,39 @@ private fun openPlay(context: android.content.Context) {
 private fun AnnotatedStringOf(s: String) = androidx.compose.ui.text.AnnotatedString(s)
 
 /**
+ * The data folder can't be reached (its card is out, Android took the permission away, or it was renamed or deleted): why,
+ * that the saves are safe, and what to do. Before a game with no save in Joey64 it says that instead, Play anyway starts it
+ * and B doesn't. [onlyGame]: on pages other than the library, which says the rest.
+ */
+@Composable
+internal fun DataLostPopup(model: LibraryModel, onlyGame: Boolean = false) {
+    val ask = model.dataLost.collectAsStateWithLifecycle().value ?: return
+    if (onlyGame && ask.game == null) return
+    val context = LocalContext.current
+    fun start(i: android.content.Intent) = context.startActivity(i)
+    val picker = rememberBiosPicker(ask.tree) { uri -> uri?.let { model.dataLostChosen(it, ::start) } }
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    fun w(id: Int, vararg args: Any) = words.get(id, *args)
+    val game = ask.game
+    JoeyDialog(onDismiss = { model.dataLostClosed() },
+        hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(if (game != null) R.string.hint_back else R.string.hint_not_now))), width = 470.dp) {
+        // Built again only for another question: a new reason after Try again keeps the focus where it is.
+        key(game?.id) { Column {
+            LandAgain()
+            val bold = SpanStyle(fontWeight = FontWeight.Bold, color = JoeyTheme.colors.text)
+            PopupTitle(w(R.string.data_lost_title))
+            PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(
+                com.joeysretro.joey64.launcher.storage.DataFolderLost.text(words, ask.why, boldName(ask.path), game != null), bold))
+            PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(
+                if (game != null) w(R.string.data_lost_game_text, boldName(ask.name)) else w(R.string.data_lost_safe), bold))
+            JoeyOption(w(R.string.problem_lost_try_again), Modifier.initialFocus()) { model.dataLostTryAgain(::start) }
+            JoeyOption(w(R.string.problem_lost_choose_again)) { picker() }
+            JoeyOption(w(if (game != null) R.string.data_lost_play_anyway else R.string.problem_lost_not_now)) { model.dataLostCarryOn(::start) }
+        } }
+    }
+}
+
+/**
  * Screen 3: a ROM folder that can't be reached (the SD card is out, or Android took the permission away). Its games are
  * greyed; this asks once when the library opens, and again on A on a greyed game. Try again reads the folder; Choose the
  * folder again opens Android's folder picker; Not now (and B) closes it.

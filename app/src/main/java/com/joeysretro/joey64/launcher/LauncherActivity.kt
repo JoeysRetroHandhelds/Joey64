@@ -611,6 +611,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                             onPlay = { which, casual -> model.playWith(savesFor!!.game, which, casual) { intent -> context.startActivity(intent) } },
                                             tabs = tabs) { backFromGamePage { model.closeSaves(back = true) } }
                                     }
+                                    com.joeysretro.joey64.launcher.screens.DataLostPopup(model, onlyGame = true)
                                 }
                                 screenshotsFor != null -> androidx.compose.runtime.key(screenshotsFor) {
                                     com.joeysretro.joey64.launcher.screens.SavesTabsHost(screenshotsFor!!, 1, { model.savesTab(it) }, { settingsHints = it }) { hints, tabs ->

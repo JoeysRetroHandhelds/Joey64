@@ -130,11 +130,18 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     val lost = model.lostFolder.collectAsStateWithLifecycle().value
     var offlineUp by remember { mutableStateOf(false) }
     var lostUp by remember { mutableStateOf(false) }
-    LaunchedEffect(offline, lost, cardsOpen) {
+    // The data folder's: at once before a game, which was just asked for; else after the others.
+    val dataLost = model.dataLost.collectAsStateWithLifecycle().value
+    var dataUp by remember { mutableStateOf(false) }
+    val recovering = model.recovery.collectAsStateWithLifecycle().value != null
+    LaunchedEffect(offline, lost, cardsOpen, dataLost, recovering) {
         if (!offline) offlineUp = false
         if (lost == null) lostUp = false
+        if (dataLost == null) dataUp = false
+        else if (dataLost.game != null) dataUp = true
         if (cardsOpen == 0 && offline && !offlineUp) offlineUp = true
         else if (cardsOpen == 0 && lost != null && !lostUp && !offlineUp) lostUp = true
+        else if (cardsOpen == 0 && dataLost != null && !dataUp && !offlineUp && !lostUp && !recovering) dataUp = true
     }
     if (offline && offlineUp) OfflinePopup(model::offlineSeen)
     model.recovery.collectAsStateWithLifecycle().value?.let { offer ->
@@ -154,7 +161,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     // never over another question: it waits for the updater, the offline note, a lost folder, recovery and Continue.
     val askingSomething = model.recovery.collectAsStateWithLifecycle().value != null || model.askContinue.collectAsStateWithLifecycle().value != null ||
         model.askHardcoreState.collectAsStateWithLifecycle().value != null ||
-        updateAsking || model.offline.collectAsStateWithLifecycle().value || model.lostFolder.collectAsStateWithLifecycle().value != null
+        updateAsking || model.offline.collectAsStateWithLifecycle().value || model.lostFolder.collectAsStateWithLifecycle().value != null || dataLost != null
     if (model.askReports.collectAsStateWithLifecycle().value && !askingSomething) AskReportsPopup(model::reportsAnswered)
     // A save state of a game on the wanted list (mockup 2026-11-12): after reports' question, never over another.
     val askState = model.askState.collectAsStateWithLifecycle().value
@@ -177,6 +184,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     StartFailedPopup(model)
     NetEndedPopup(model)
     if (lostUp) LostFolderPopup(model)
+    if (dataUp) DataLostPopup(model)
     var showing by remember { mutableStateOf(false) }
     if (showing) ShowPopup(model) { showing = false }
     var sorting by remember { mutableStateOf(false) }
