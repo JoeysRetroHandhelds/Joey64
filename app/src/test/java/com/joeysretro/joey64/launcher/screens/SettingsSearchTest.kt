@@ -27,7 +27,7 @@ class SettingsSearchTest {
     private val before = """
         appearance_row_language appearance_row_keyboard appearance_row_theme appearance_row_colours appearance_row_popups video_row_resolution
         video_row_aspect video_row_crop video_row_widescreen video_row_60fps video_row_interp video_row_interp_to
-        video_row_ls_file video_row_integer video_row_orientation video_row_other video_row_cutout video_row_colour
+        video_row_ls_file video_row_integer video_row_orientation video_row_tv video_row_companion video_row_swap video_row_cutout video_row_colour
         video_row_sharpening video_row_shader video_row_texture_packs video_row_sides video_row_overlay video_row_hdr
         video_row_hdr_calibrate video_row_hdr_peak video_row_hdr_white video_row_bfi video_row_renderer video_row_driver
         video_row_pacing video_row_filters emulation_row_expansion_pak emulation_row_save_type emulation_row_ff_speed emulation_row_ff_mode
@@ -53,7 +53,7 @@ class SettingsSearchTest {
     """.trim().split(Regex("\\s+"))
 
     @Test fun everyRowThereWasIsStillThereAndFound() {
-        assertEquals(145, before.size)
+        assertEquals(147, before.size)
         for (key in before) {
             val row = rows.firstOrNull { name(it.labelRes) == key }
             assertTrue("$key is gone", row != null)
@@ -224,6 +224,8 @@ class SettingsSearchTest {
         assertEquals(listOf(0, 0, 1, 4), listOf(hdr(false, false), hdr(false, true), hdr(true, false), hdr(true, true)))
         assertEquals(rows, SettingsSearch.here(rows, hdr = true, on = true))
         // Other screen's row is only there with a second screen or a TV, now or once.
-        assertEquals(1, rows.size - SettingsSearch.here(rows, hdr = true, on = true, otherScreen = false).size)
+        assertEquals(1, rows.size - SettingsSearch.here(rows, hdr = true, on = true, tvRow = false).size)
+        assertEquals(1, rows.size - SettingsSearch.here(rows, hdr = true, on = true, pages = false).size)
+        assertEquals(2, rows.size - SettingsSearch.here(rows, hdr = true, on = true, twoScreens = false).size)
     }
 }

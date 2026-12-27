@@ -8,32 +8,63 @@ import android.view.Display
 /** A screen besides the device's own as the settings name it: its name, and "1080p, 60 Hz". */
 data class OtherScreenInfo(val name: String?, val builtIn: Boolean, val picture: String)
 
+/** What a window on another screen is for: the game, or a page from the game. */
+enum class ScreenRole { Game, Page }
+
+/** Settings › Video › Screens as a play uses it: [tv]: [OtherScreen.TV], [OtherScreen.INFO] or [OtherScreen.MIRROR]. */
+data class ScreenWants(val tv: String = OtherScreen.TV, val companion: Boolean = false, val swap: Boolean = false) {
+    companion object {
+        fun of(v: VideoSettings) = ScreenWants(v[VideoKey.TvOutput], v.on(VideoKey.CompanionScreen), v.on(VideoKey.SwapScreens))
+        /** Debug builds, `--es screen tv|info|mirror|companion|swap`. */
+        fun dev(s: String) = when (s) {
+            "companion" -> ScreenWants(OtherScreen.MIRROR, companion = true)
+            "swap" -> ScreenWants(swap = true)
+            else -> ScreenWants(s)
+        }
+    }
+}
+
 /**
- * Settings › Video › Other screen ([VideoKey.OtherScreen], All games only): what a TV on the USB-C or HDMI port shows while
- * a game plays, or the second screen of a handheld with two. The row is there on a device with two screens, or once a TV
- * was connected ([noteSeen]).
+ * Settings › Video › Screens' TV output, Companion screen and Swap screens (all games only): what a TV on the USB-C or HDMI
+ * port and the second screen of a handheld with two show while a game plays. TV output's row is there once a TV was
+ * connected ([noteTv]), the other two on a device with a second screen.
  */
 object OtherScreen {
-    const val OFF = "off"
-    const val GAME = "game"
-    const val MENU = "menu"
+    const val TV = "tv"
+    const val INFO = "info"
+    const val MIRROR = "mirror"
 
-    private const val SEEN = "other_screen_seen"
-    private const val ASKED = "other_screen_asked"
+    /** The pages from the game are in the app: Companion screen and TV + Game info are offered. */
+    @Volatile var pages = false
+        private set
+
+    /**
+     * What goes on which screen: [tv] and [second], display ids, null when there is none. A TV that takes the game decides
+     * alone, and Swap screens rests while any TV is connected.
+     */
+    fun plan(want: ScreenWants, tv: Int?, second: Int?, pages: Boolean = this.pages): Map<Int, ScreenRole> = when {
+        tv != null && want.tv != MIRROR -> buildMap {
+            put(tv, ScreenRole.Game)
+            if (pages && want.tv == INFO && second != null) put(second, ScreenRole.Page)
+        }
+        second == null -> emptyMap()
+        tv == null && want.swap -> mapOf(second to ScreenRole.Game)
+        pages && want.companion -> mapOf(second to ScreenRole.Page)
+        else -> emptyMap()
+    }
+
+    private const val TV_SEEN = "tv_seen"
     private fun prefs(c: Context) = c.getSharedPreferences("device", Context.MODE_PRIVATE)
 
-    /** The screens Android lets an app show a window of its own on besides [own], those plugged in before a second one of the device's. */
+    /** The screens Android lets an app show a window of its own on besides [own]. */
     fun others(c: Context, own: Int = Display.DEFAULT_DISPLAY): List<Display> =
         c.getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
             .filter { it.displayId != own && it.isValid && it.state != Display.STATE_OFF && (seen(it) || anyDisplay(c)) }
-            .sortedBy { if (builtIn(it)) 1 else 0 }.also { second = it.isNotEmpty() && builtIn(it.first()) }
+            .also { if (anyDisplay(c, "dev_live_pages")) pages = true }
 
-    /**
-     * The other screen is the device's own second one, as last looked ([others]): [OFF] is called Off then. Android repeats
-     * the picture on a TV by itself, so there the same choice is Mirror this screen.
-     */
-    @Volatile var second = false
-        private set
+    /** The TV there is, not the device's own second screen; [second]: that one, not a TV. */
+    fun tv(c: Context): Display? = others(c).firstOrNull { !builtIn(it) }
+    fun second(c: Context): Display? = others(c).firstOrNull { builtIn(it) }
 
     /**
      * Whether somebody can look at a screen of this kind: a panel of the device, a TV on a cable or over Wi-Fi. Android also
@@ -55,7 +86,7 @@ object OtherScreen {
     private val getType by lazy { try { Display::class.java.getMethod("getType") } catch (_: Exception) { null } }
 
     /** Debug builds with `files/dev_any_display`: simulated displays count too, for checks without a TV. */
-    private fun anyDisplay(c: Context) = com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(c.filesDir, "dev_any_display").exists()
+    private fun anyDisplay(c: Context, file: String = "dev_any_display") = com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(c.filesDir, file).exists()
 
     /** Part of the device, as far as Android says, or a small screen on its cable port: one clipped to the device, not a TV. */
     fun builtIn(d: Display): Boolean = typeOf(d) == INTERNAL || Build.VERSION.SDK_INT >= 31 &&
@@ -101,26 +132,16 @@ object OtherScreen {
         return "$size, ${Math.round(hz)} Hz"
     }
 
-    /** Whether the row is shown: a screen is there now, or was once. */
-    fun rowShown(c: Context): Boolean = prefs(c).getBoolean(SEEN, false) || others(c).isNotEmpty().also { if (it) noteSeen(c) }
+    /** Whether TV output's row is shown: a TV is there now, or was once. */
+    fun tvRow(c: Context): Boolean = prefs(c).getBoolean(TV_SEEN, false) || (tv(c) != null).also { if (it) noteTv(c) }
 
-    fun noteSeen(c: Context) { if (!prefs(c).getBoolean(SEEN, false)) prefs(c).edit().putBoolean(SEEN, true).apply() }
-
-    /** Whether the card asks about a TV connected in play: once per install, and only while the row was left alone. */
-    fun asks(c: Context, row: String): Boolean = row == OFF && !prefs(c).getBoolean(ASKED, false)
-    fun asked(c: Context) = prefs(c).edit().putBoolean(ASKED, true).apply()
+    fun noteTv(c: Context) { if (!prefs(c).getBoolean(TV_SEEN, false)) prefs(c).edit().putBoolean(TV_SEEN, true).apply() }
 
     /**
-     * Where the pause menu opens. [choice]: the row's; [touchable]: the other screen is the device's own second one;
-     * [farPad]: the last press came from a controller that isn't part of the device; [touched]: it was a finger.
+     * Whether the pause menu opens on the screen the game went to ([away]) and not on the device: only for a separate
+     * controller ([farPad]: the last press came from one).
      */
-    fun menuThere(choice: String, touchable: Boolean, farPad: Boolean, touched: Boolean): Boolean = when (choice) {
-        // The menu's place is the other screen; a TV can't be touched, so a finger on the device gets it on the device.
-        MENU -> touchable || !touched
-        // With the game on the other screen the menu is in the player's hands, unless the hands hold another controller.
-        GAME -> farPad
-        else -> false
-    }
+    fun menuThere(away: Boolean, farPad: Boolean): Boolean = away && farPad
 
     /**
      * Where the stats are while the other screen has the game: there while a separate controller plays, else on the device.

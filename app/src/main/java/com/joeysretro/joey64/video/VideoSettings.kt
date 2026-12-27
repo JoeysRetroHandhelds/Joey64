@@ -32,8 +32,12 @@ enum class VideoKey(val key: String, private val base: String) {
     Orientation("orientation", "landscape"),
     /** Screen orientation › Use it for (orient mockup 2026-12-07; video/ScreenTurn.kt): games, both, library. All games only. */
     OrientationUse("orientation_use", "games"),
-    /** What a TV or a second screen shows while a game plays ([com.joeysretro.joey64.video.OtherScreen]): off, game, menu. All games only. */
-    OtherScreen("other_screen", "off"),
+    /** What a connected TV shows while a game plays: tv, info or mirror ([com.joeysretro.joey64.video.OtherScreen]). All games only, as the two below. */
+    TvOutput("tv_output", "tv"),
+    /** The device's second screen shows a page from the game, without a TV or with Mirror. */
+    CompanionScreen("companion_screen", "off"),
+    /** The game on the device's second screen, without a TV. */
+    SwapScreens("swap_screens", "off"),
     Cutout("cutout", "off"),
     Brightness("brightness", "0"),
     Contrast("contrast", "0"),
@@ -138,6 +142,8 @@ enum class VideoKey(val key: String, private val base: String) {
         val LIVE_PARALLEL = setOf(Resolution, Supersample, NativeTexLod, NativeTexRect)
         /** Those for this play: none with GLideN64, or where the play's 1x isn't the setting's ([fixed]: a room, a RetroArch preset). */
         fun live(parallel: Boolean, fixed: Boolean): Set<VideoKey> = if (parallel && !fixed) LIVE_PARALLEL else emptySet()
+        /** Every game's: a game has none of its own. */
+        val ALL_GAMES = setOf(OrientationUse, TvOutput, CompanionScreen, SwapScreens)
         /** Rows read when the game starts, not while it runs. */
         val AT_START = setOf(Resolution, Renderer, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, Interp, InterpTo, TexPack)
     }
@@ -191,12 +197,10 @@ object VideoChoices {
         VideoChoice("both", R.string.video_orient_use_both, R.string.video_orient_use_both_detail),
         VideoChoice("games", R.string.video_orient_use_games, R.string.video_orient_use_games_detail),
         VideoChoice("library", R.string.video_orient_use_library, R.string.video_orient_use_library_detail))
-    val otherScreen = listOf(
-        VideoChoice(com.joeysretro.joey64.video.OtherScreen.OFF, R.string.common_off, R.string.video_other_off_detail,
-            labelText = { it.get(if (com.joeysretro.joey64.video.OtherScreen.second) R.string.common_off else R.string.video_other_mirror) },
-            detailText = { it.get(if (com.joeysretro.joey64.video.OtherScreen.second) R.string.video_other_off_detail else R.string.video_other_mirror_detail) }),
-        VideoChoice(com.joeysretro.joey64.video.OtherScreen.GAME, R.string.video_other_game, R.string.video_other_game_detail),
-        VideoChoice(com.joeysretro.joey64.video.OtherScreen.MENU, R.string.video_other_menu, R.string.video_other_menu_detail))
+    val tvOutput get() = listOfNotNull(
+        VideoChoice(com.joeysretro.joey64.video.OtherScreen.TV, R.string.video_tv_only, R.string.video_tv_only_detail),
+        VideoChoice(com.joeysretro.joey64.video.OtherScreen.INFO, R.string.video_tv_info, R.string.video_tv_info_detail).takeIf { com.joeysretro.joey64.video.OtherScreen.pages },
+        VideoChoice(com.joeysretro.joey64.video.OtherScreen.MIRROR, R.string.video_tv_mirror, R.string.video_tv_mirror_detail))
     val sharpen = listOf(
         VideoChoice("off", R.string.common_off), VideoChoice("cas", R.string.video_choice_cas, R.string.video_choice_cas_detail),
         VideoChoice("fsr", R.string.video_choice_fsr, R.string.video_choice_fsr_detail),
@@ -294,7 +298,8 @@ object VideoChoices {
         VideoKey.Integer -> integer
         VideoKey.Orientation -> orientation
         VideoKey.OrientationUse -> orientationUse
-        VideoKey.OtherScreen -> otherScreen
+        VideoKey.TvOutput -> tvOutput
+        VideoKey.CompanionScreen, VideoKey.SwapScreens -> onOff
         VideoKey.Sharpen -> sharpen
         VideoKey.Renderer -> renderer
         VideoKey.Driver -> driver

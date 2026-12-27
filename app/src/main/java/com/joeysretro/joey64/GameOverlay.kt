@@ -174,19 +174,18 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
     private fun canBeFar(s: PauseScreen) = !(s is PauseScreen.Loading || s is PauseScreen.Preparing || s is PauseScreen.GpuTry || s is PauseScreen.GpuNone ||
         s is PauseScreen.PickStart || s is PauseScreen.Recover)
 
-    /** The other screen's window is there ([w]) or going (null); [withGame]: the game is on it, and its pop-ups go along. */
-    fun otherScreen(w: com.joeysretro.joey64.video.OtherWindow?, withGame: Boolean) {
+    /** The window of the screen the game went to is there ([w]) or going (null): the pop-ups go along. */
+    fun otherScreen(w: com.joeysretro.joey64.video.OtherWindow?) {
         if (w !== farMenuOn) {
             moveMenu(false)
             farMenu?.destroy(); farMenu = null
             farMenuOn = w
         }
-        val pops = if (withGame) w else null
-        if (pops === popupsOn) return
+        if (w === popupsOn) return
         removePopupWindows()
-        popupsOn = pops
-        popupView = makePopupView(pops?.context ?: activity)
-        badgeView = makeBadgeView(pops?.context ?: activity)
+        popupsOn = w
+        popupView = makePopupView(w?.context ?: activity)
+        badgeView = makeBadgeView(w?.context ?: activity)
         popup = popups.current
         if (popup != null) placePopup()
         setChallengeBadges(badgeIds, badgeFiles, badgeTimers)

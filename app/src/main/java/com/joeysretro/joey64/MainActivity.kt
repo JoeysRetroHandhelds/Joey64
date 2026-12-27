@@ -429,14 +429,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private val statsPlace = com.joeysretro.joey64.video.OtherScreen.StatsPlace()
-    /** The other screen, when the stats belong there: Menu and stats, or Only the game while a separate controller plays. */
-    private fun statsWindow() = otherWindow?.takeIf {
-        if (it === statsRefused) false else when (gameDisplay?.want) {
-            com.joeysretro.joey64.video.OtherScreen.MENU -> true
-            com.joeysretro.joey64.video.OtherScreen.GAME -> statsPlace.there
-            else -> false
-        }
-    }
+    /** The screen the game went to, when the stats belong there: while a separate controller plays. */
+    private fun statsWindow() = otherWindow?.takeIf { it !== statsRefused && statsPlace.there }
     private var statsOn: com.joeysretro.joey64.video.OtherWindow? = null
     /** A window the stats couldn't be placed on (its screen was going): they are on the device until there is another. */
     private var statsRefused: com.joeysretro.joey64.video.OtherWindow? = null
@@ -448,13 +442,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         stats?.destroy()
         val there = statsWindow()
         statsOn = there
-        val withGame = there != null && gameDisplay?.want == com.joeysretro.joey64.video.OtherScreen.GAME
-        stats = StatsOverlay(this, there?.windows ?: windowManager, there, withGame).also {
+        stats = StatsOverlay(this, there?.windows ?: windowManager, there).also {
             it.device = statsDevice()
             it.driver = statsDriverShown
             it.renderer = statsRenderer
             it.game = ::statsGame
-            it.sideBar = if (there != null && !withGame) ({ 0 }) else ::statsSideBar
+            it.sideBar = ::statsSideBar
             it.texPack = { livePack?.counts() }
             it.batteryNow = batteryWatch::now
             it.gone = { fpsHandler.post { if (!destroyed && there != null && statsOn === there) { statsRefused = there; makeStats() } } }
@@ -2040,7 +2033,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         livePack?.settingChanged()
         val before = video
         video = next
-        if (devString("screen") == null) gameDisplay?.want = next[com.joeysretro.joey64.video.VideoKey.OtherScreen]
+        if (devString("screen") == null) gameDisplay?.want = com.joeysretro.joey64.video.ScreenWants.of(next)
         applyVideoDisplay()
         applyPicture()
         applyWindowVideo()
@@ -4592,7 +4585,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** The next controller card waiting (newpad3 mockup): never over another card, so after the one that went. */
     private fun nextCardSoon() {
-        if (lostPause.owed || goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty() || ownWideWaiting || tvToAsk != null) fpsHandler.post { showNextCard() }
+        if (lostPause.owed || goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty() || ownWideWaiting) fpsHandler.post { showNextCard() }
     }
 
     /** The picker's cells: each slot's date and its picture, shrunk for a 100 x 75 dp cell. */
@@ -4770,17 +4763,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun newPadPick(player: Int) = newPadAnswer(player)
         override fun newPadSettings(settings: com.joeysretro.joey64.controls.ConnectSettings) = controlsStore.saveConnecting(settings)
         override fun closeNoSpace() { closeMenu() }
-        override fun tvAnswered(show: Boolean) {
-            // A yes is for the screen the card named. Swapped for another meanwhile: that one gets its own card.
-            if (show && gameDisplay?.has(tvShownOf) != true) { JLog.i(TAG, "other screen: gone before the answer"); closeMenu(); return }
-            com.joeysretro.joey64.video.OtherScreen.asked(this@MainActivity)
-            JLog.i(TAG, "other screen: " + if (show) "the game goes there" else "left as it is")
-            closeMenu()
-            if (!show) return
-            val store = com.joeysretro.joey64.video.VideoStore(this@MainActivity)
-            store.saveAll(store.all() + (com.joeysretro.joey64.video.VideoKey.OtherScreen to com.joeysretro.joey64.video.OtherScreen.GAME))
-            gameDisplay?.want = com.joeysretro.joey64.video.OtherScreen.GAME
-        }
         override fun ownWideAnswered(never: Boolean) {
             if (never) com.joeysretro.joey64.video.OwnWideNote.hide(this@MainActivity, ownWideKey())
             JLog.i(TAG, "own widescreen option popup: " + if (never) "not again for this game" else "OK")
@@ -5667,27 +5649,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun surfaceGone() { surfaceUp = false; swapStall.reset(); presentHang.reset(); votedHolder = null; if (mine) NativeBridge.setSurface(null) }
 
-    // The game on another screen (video/GameDisplay). Made only once it is asked for.
+    // The game on another screen (video/GameDisplay).
     private var gameDisplay: com.joeysretro.joey64.video.GameDisplay? = null
 
-    /** Settings › Video › Other screen, for this play's start. A TV itself has no other screen. */
+    /** Settings › Video › Screens, for this play's start. A TV itself has no other screen. */
     private fun startOtherScreen() {
         if (com.joeysretro.joey64.launcher.layout.Tv.isTv(this)) return
         gameDisplay = com.joeysretro.joey64.video.GameDisplay(this, gameDisplayHost).also {
-            it.want = devString("screen") ?: video[com.joeysretro.joey64.video.VideoKey.OtherScreen] // dev: --es screen off|game|menu
+            it.want = devString("screen")?.let { s -> com.joeysretro.joey64.video.ScreenWants.dev(s) } ?: com.joeysretro.joey64.video.ScreenWants.of(video)
             it.front(resumed)
         }
     }
 
-    /** The other screen's window while it is up, for the pop-ups, the menu and the stats. */
+    /** The window the game has on another screen while it is up, for the pop-ups, the menu and the stats. */
     private var otherWindow: com.joeysretro.joey64.video.OtherWindow? = null
 
     private fun newOverlay() = GameOverlay(this, pauseActions).also {
-        it.menuThere = {
-            com.joeysretro.joey64.video.OtherScreen.menuThere(gameDisplay?.want ?: com.joeysretro.joey64.video.OtherScreen.OFF,
-                touchable = otherWindow?.builtIn == true, farPad = lastPress == Press.FarPad, touched = lastPress == Press.Touch)
-        }
-        it.otherScreen(otherWindow, withGame = gameDisplay?.want == com.joeysretro.joey64.video.OtherScreen.GAME)
+        it.menuThere = { com.joeysretro.joey64.video.OtherScreen.menuThere(away = otherWindow != null, farPad = lastPress == Press.FarPad) }
+        it.otherScreen(otherWindow)
         it.noteAway(gameDisplay?.on != null && touch?.inUse != true)
     }
 
@@ -5708,13 +5687,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** What played the game itself last, not its menus. */
     private var gameBy: Press? = null
 
-    /** A TV connected in play for the first time, still to ask about ([showNextCard]). */
-    private var tvToAsk: String? = null
-    /** Its display: the question is about that one, not whichever screen is there. */
-    private var tvAskedOf = -1
-    /** The one the card on screen names. */
-    private var tvShownOf = -1
-
     private val gameDisplayHost = object : com.joeysretro.joey64.video.GameDisplay.Host {
         override fun gameMoved(holder: SurfaceHolder, display: android.view.Display) {
             if (!mine) return
@@ -5730,7 +5702,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun windowsOn(w: com.joeysretro.joey64.video.OtherWindow?) {
             otherWindow = w
             statsPlace.reset(farPlays()); statsRefused = null
-            overlay?.otherScreen(w, withGame = gameDisplay?.want == com.joeysretro.joey64.video.OtherScreen.GAME)
+            overlay?.otherScreen(w)
             if (stats != null && !destroyed) makeStats()
         }
         override fun gameScreenLost() {
@@ -5741,11 +5713,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             pauseIfLost()
         }
         override fun connected(d: android.view.Display) {
-            com.joeysretro.joey64.video.OtherScreen.noteSeen(this@MainActivity)
-            if (com.joeysretro.joey64.video.OtherScreen.builtIn(d) || !com.joeysretro.joey64.video.OtherScreen.asks(this@MainActivity, gameDisplay?.want ?: return)) return
-            tvToAsk = com.joeysretro.joey64.video.OtherScreen.info(d).name ?: getString(R.string.video_other_tv)
-            tvAskedOf = d.displayId
-            showNextCard()
+            if (!com.joeysretro.joey64.video.OtherScreen.builtIn(d)) com.joeysretro.joey64.video.OtherScreen.noteTv(this@MainActivity)
         }
         override fun gameCameBack() {
             if (!mine) return // another game screen has the window now
@@ -6249,8 +6217,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Whether [scr] may still write the controls. The pause menu itself and the pages that never do let a controller back in. */
     private fun holdsControls(scr: com.joeysretro.joey64.launcher.ingame.PauseScreen?): Boolean = when (scr) {
         null, is com.joeysretro.joey64.launcher.ingame.PauseScreen.Disconnected, is com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu,
-        is com.joeysretro.joey64.launcher.ingame.PauseScreen.Picker, is com.joeysretro.joey64.launcher.ingame.PauseScreen.Report,
-        is com.joeysretro.joey64.launcher.ingame.PauseScreen.TvConnected -> false
+        is com.joeysretro.joey64.launcher.ingame.PauseScreen.Picker, is com.joeysretro.joey64.launcher.ingame.PauseScreen.Report -> false
         else -> true
     }
 
@@ -6593,17 +6560,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             JLog.i(TAG, "own widescreen option popup: the game has one and Widescreen stretches its picture")
             openMenu(force = true)
             o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.OwnWide
-            return true
-        }
-        tvToAsk?.let { name ->
-            tvToAsk = null
-            // Unplugged again, or picked in the settings, while a menu was open.
-            val there = gameDisplay?.takeIf { it.has(tvAskedOf) } ?: return@let
-            if (!com.joeysretro.joey64.video.OtherScreen.asks(this, there.want)) return@let
-            tvShownOf = tvAskedOf
-            JLog.i(TAG, "other screen: connected for the first time in play, asking")
-            openMenu(force = true)
-            o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.TvConnected(name)
             return true
         }
         return false
@@ -7477,7 +7433,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         debugDisplay = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, i: Intent) {
                 i.getStringExtra("press")?.let { lastPress = if (it == "far") Press.FarPad else Press.Own; playedBy(lastPress) }
-                i.getStringExtra("show")?.let { gameDisplay?.want = it }
+                i.getStringExtra("show")?.let { gameDisplay?.want = com.joeysretro.joey64.video.ScreenWants.dev(it) }
             }
         }
         for ((receiver, action) in listOf(debugStick to "com.joeysretro.joey64.STICK", debugButtons to "com.joeysretro.joey64.BUTTONS", debugDump to "com.joeysretro.joey64.DUMP",

@@ -136,8 +136,10 @@ object SettingsSearch {
             r(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_hdr_calibrate),
             r(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_hdr_peak),
             r(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_hdr_white),
-            row(SettingsTab.Video, SettingsPage.Screens, R.string.video_row_other, vk(words, VideoKey.OtherScreen),
-                video = { VideoChoices.label(words, VideoKey.OtherScreen, it[VideoKey.OtherScreen]) }),
+            // Every game's, on a game's page too.
+            v(SettingsPage.Screens, R.string.video_row_tv, VideoKey.TvOutput),
+            v(SettingsPage.Screens, R.string.video_row_companion, VideoKey.CompanionScreen),
+            v(SettingsPage.Screens, R.string.video_row_swap, VideoKey.SwapScreens),
             v(SettingsPage.Screens, R.string.video_row_orientation, VideoKey.Orientation),
             v(SettingsPage.Screens, R.string.video_row_cutout, VideoKey.Cutout),
             v(SettingsPage.VideoAdvanced, R.string.video_row_renderer, VideoKey.Renderer),
@@ -277,7 +279,9 @@ object SettingsSearch {
         R.string.hotkeys_action_upscale_up to R.string.was_hotkeys_action_upscale_up,
         R.string.hotkeys_action_upscale_down to R.string.was_hotkeys_action_upscale_down,
         R.string.video_row_cutout to R.string.was_video_row_cutout,
-        R.string.video_row_other to R.string.was_video_row_other,
+        R.string.video_row_tv to R.string.was_video_row_other,
+        R.string.video_row_companion to R.string.was_video_row_other,
+        R.string.video_row_swap to R.string.was_video_row_other,
         R.string.video_row_crop to R.string.was_video_row_crop,
         R.string.emulation_row_overclock to R.string.was_emulation_row_overclock,
         R.string.audio_row_keep_pitch to R.string.was_audio_row_keep_pitch,
@@ -311,8 +315,9 @@ object SettingsSearch {
 
     /** The rows there are now: HDR's only on a screen that takes it, and the three under it only while it's [on]; no phone rows on a
      * [tv], no Touch rows without a touchscreen, no update check in a [play] build. */
-    fun here(rows: List<SearchRow>, hdr: Boolean, on: Boolean, otherScreen: Boolean = true, tv: Boolean = false, touch: Boolean = true, play: Boolean = false): List<SearchRow> =
-        rows.filter { (it.labelRes !in HDR_ROWS || (hdr && (on || it.labelRes == R.string.video_row_hdr))) && (otherScreen || it.labelRes != R.string.video_row_other) &&
+    fun here(rows: List<SearchRow>, hdr: Boolean, on: Boolean, tvRow: Boolean = true, twoScreens: Boolean = true, pages: Boolean = true, tv: Boolean = false, touch: Boolean = true, play: Boolean = false): List<SearchRow> =
+        rows.filter { (it.labelRes !in HDR_ROWS || (hdr && (on || it.labelRes == R.string.video_row_hdr))) && (tvRow || it.labelRes != R.string.video_row_tv) &&
+            (twoScreens || it.labelRes != R.string.video_row_swap) && (twoScreens && pages || it.labelRes != R.string.video_row_companion) &&
             !(tv && it.labelRes in NOT_ON_TV) && (touch || it.controls?.tab != ControlsPlace.TOUCH) && !(play && it.labelRes == R.string.about_row_check) }
 
     /**

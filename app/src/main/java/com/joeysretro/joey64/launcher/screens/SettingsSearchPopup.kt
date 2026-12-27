@@ -60,7 +60,8 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
     }
     val words = rememberWords()
     val rows = remember(words) { SettingsSearch.here(SettingsSearch.rows(words), com.joeysretro.joey64.video.Hdr.screen != null,
-        values.first.on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.OtherScreen.rowShown(context),
+        values.first.on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.OtherScreen.tvRow(context),
+        com.joeysretro.joey64.video.OtherScreen.second(context) != null, com.joeysretro.joey64.video.OtherScreen.pages,
         tv = com.joeysretro.joey64.launcher.layout.Tv.isTv(context), touch = com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context), play = com.joeysretro.joey64.BuildConfig.PLAY) }
     val hints = if (onResult) listOf(Hint("A", stringResource(R.string.hint_go_there)), Hint("Y", stringResource(R.string.hint_edit_search), search = true), Hint("B", stringResource(R.string.hint_close)))
         else listOf(Hint("A", stringResource(R.string.hint_type)), Hint("▼", stringResource(R.string.hint_results)), Hint("B", stringResource(R.string.hint_close)))

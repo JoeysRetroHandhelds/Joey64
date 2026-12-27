@@ -156,9 +156,13 @@ class LauncherActivity : ComponentActivity() {
 
     // A picked data folder holds a copy of the settings (SettingsMirror): a changed copy comes in
     // when the launcher comes up, and changes (Settings, a game's pause menu or hotkeys) go out.
+    /** The logo on a connected TV. */
+    val libraryTv by lazy { com.joeysretro.joey64.video.LibraryTv(this) }
+
     override fun onStart() {
         super.onStart()
         started = true
+        libraryTv.start()
         // Settings that came in: every screen starts again, so none keeps (and later saves) the old ones.
         com.joeysretro.joey64.saves.SettingsMirror.sync(this) { runOnUiThread { if (!isFinishing && !isDestroyed) recreate() } }
         com.joeysretro.joey64.video.DriverMirror.syncSoon(this)
@@ -214,6 +218,7 @@ class LauncherActivity : ComponentActivity() {
         model.loadingCovered()
         super.onStop()
         started = false
+        libraryTv.stop()
     }
 
     override fun onDestroy() {

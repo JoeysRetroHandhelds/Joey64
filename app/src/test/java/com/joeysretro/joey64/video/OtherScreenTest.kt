@@ -6,21 +6,50 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OtherScreenTest {
-    private fun there(choice: String, second: Boolean = false, far: Boolean = false, touched: Boolean = false) =
-        OtherScreen.menuThere(choice, touchable = second, farPad = far, touched = touched)
+    private val tv = 5
+    private val second = 2
+    private fun plan(want: ScreenWants, tv: Int? = null, second: Int? = null, pages: Boolean = true) = OtherScreen.plan(want, tv, second, pages)
 
-    @Test fun menuGoesToTheHandsThatPressed() {
-        assertFalse(there(OtherScreen.GAME))
-        assertFalse(there(OtherScreen.GAME, touched = true))
-        assertTrue(there(OtherScreen.GAME, far = true))
-        assertFalse(there(OtherScreen.GAME, second = true))
+    @Test fun theGameGoesToATvByItself() {
+        val on = ScreenWants()
+        assertEquals(mapOf(tv to ScreenRole.Game), plan(on, tv = tv))
+        // The device's second screen isn't a TV, and a TV isn't the second screen.
+        assertEquals(emptyMap<Int, ScreenRole>(), plan(on, second = second))
+        assertEquals(mapOf(tv to ScreenRole.Game), plan(on, tv, second))
+        assertEquals(emptyMap<Int, ScreenRole>(), plan(ScreenWants(OtherScreen.MIRROR), tv = tv))
+        assertEquals(on, ScreenWants.of(VideoSettings.resolve(emptyMap(), null)))
     }
 
-    @Test fun menuAndStatsPutsTheMenuThere() {
-        assertTrue(there(OtherScreen.MENU))
-        assertTrue(there(OtherScreen.MENU, second = true, touched = true))
-        // A TV can't be touched: a finger on the phone gets the menu on the phone.
-        assertFalse(there(OtherScreen.MENU, touched = true))
+    @Test fun aTvAndTheSecondScreenWorkAtTheSameTime() {
+        assertEquals(mapOf(tv to ScreenRole.Game, second to ScreenRole.Page), plan(ScreenWants(OtherScreen.INFO), tv, second))
+        // On a device with one screen the page is the device's own to show.
+        assertEquals(mapOf(tv to ScreenRole.Game), plan(ScreenWants(OtherScreen.INFO), tv))
+        // Until the pages are there it is TV only.
+        assertEquals(mapOf(tv to ScreenRole.Game), plan(ScreenWants(OtherScreen.INFO), tv, second, pages = false))
+    }
+
+    @Test fun companionIsForNoTvOrMirror() {
+        assertEquals(mapOf(second to ScreenRole.Page), plan(ScreenWants(companion = true), second = second))
+        assertEquals(mapOf(second to ScreenRole.Page), plan(ScreenWants(OtherScreen.MIRROR, companion = true), tv, second))
+        // With the game on a TV, TV output alone decides.
+        assertEquals(mapOf(tv to ScreenRole.Game), plan(ScreenWants(companion = true), tv, second))
+        assertEquals(emptyMap<Int, ScreenRole>(), plan(ScreenWants(companion = true), second = second, pages = false))
+    }
+
+    @Test fun swapRestsWhileATvIsConnected() {
+        assertEquals(mapOf(second to ScreenRole.Game), plan(ScreenWants(swap = true), second = second))
+        assertEquals(mapOf(second to ScreenRole.Game), plan(ScreenWants(companion = true, swap = true), second = second))
+        assertEquals(mapOf(tv to ScreenRole.Game), plan(ScreenWants(swap = true), tv, second))
+        // Mirror: the game stays on the main screen.
+        assertEquals(emptyMap<Int, ScreenRole>(), plan(ScreenWants(OtherScreen.MIRROR, swap = true), tv, second))
+        assertEquals(emptyMap<Int, ScreenRole>(), plan(ScreenWants(swap = true)))
+    }
+
+    @Test fun theMenuIsWhereItsControllerIs() {
+        assertFalse(OtherScreen.menuThere(away = true, farPad = false))
+        assertTrue(OtherScreen.menuThere(away = true, farPad = true))
+        // The game is on the device: so is its menu.
+        assertFalse(OtherScreen.menuThere(away = false, farPad = true))
     }
 
     @Test fun theStatsFollowWhoPlays() {
@@ -65,16 +94,11 @@ class OtherScreenTest {
         assertFalse(small(1920, 1080, 160f, 90f)); assertFalse(small(1280, 800, 160f, 100f))
     }
 
-    @Test fun offIsMirrorOnATv() {
-        assertFalse(OtherScreen.second)
+    @Test fun theChoicesWithoutPages() {
         val w = com.joeysretro.joey64.TestWords
-        assertEquals("Mirror this screen", VideoChoices.label(w, VideoKey.OtherScreen, OtherScreen.OFF))
-        assertEquals("Only the game", VideoChoices.label(w, VideoKey.OtherScreen, OtherScreen.GAME))
-        assertEquals("Menu and stats", VideoChoices.label(w, VideoKey.OtherScreen, OtherScreen.MENU))
-    }
-
-    @Test fun offIsNeverThere() {
-        for (f in listOf(false, true)) for (s in listOf(false, true)) assertFalse(there(OtherScreen.OFF, second = s, far = f))
+        assertFalse(OtherScreen.pages)
+        assertEquals(listOf("TV only", "Mirror"), VideoChoices.of(VideoKey.TvOutput).map { it.label(w) })
+        assertEquals("tv", VideoKey.TvOutput.default)
     }
 
     @Test fun onlyScreensSomebodyCanSee() {
@@ -89,11 +113,6 @@ class OtherScreenTest {
         assertEquals("1080p, 60 Hz", OtherScreen.picture(1920, 1080, 59.94f))
         assertEquals("4K, 120 Hz", OtherScreen.picture(3840, 2160, 120f))
         assertEquals("960 x 720, 60 Hz", OtherScreen.picture(960, 720, 60.1f))
-    }
-
-    @Test fun rowIsOffUntilPicked() {
-        assertEquals(OtherScreen.OFF, VideoSettings.resolve(emptyMap(), null)[VideoKey.OtherScreen])
-        assertEquals(listOf(OtherScreen.OFF, OtherScreen.GAME, OtherScreen.MENU), VideoChoices.of(VideoKey.OtherScreen).map { it.value })
     }
 
     @Test fun aScreenBackBeforeTheSaveEndsStillLeavesThePauseOwed() {
