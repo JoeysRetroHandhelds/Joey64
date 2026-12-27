@@ -31,6 +31,9 @@ object AutoWide {
      */
     val EDGE_GAMES = mapOf(
         "fc3c9329b7cdd67cf7650abf63b9a580" to "Pokemon Snap (USA)",
+        "f2a8106403d2bf9350bfeab08689d54a" to "Pokemon Snap (Europe)",
+        "e9028f9ccc307806695dd81742d05d5d" to "Pokemon Snap (France)",
+        "a45d7115be5a06fd1567f9f913c3bdf8" to "Pokemon Snap (Spain)",
     )
     const val EDGE_ENV = "N64_WIDE_EDGE"
 
@@ -47,6 +50,9 @@ object AutoWide {
         "96ca36d474e82c270a129d775c63167a" to "Ganbare Goemon - Dero Dero Douchuu Obake Tenkomori (Japan)",
         "29bc5c1a24d3979d376ad421000ac9cb" to "Goemon's Great Adventure (USA)",
         "e6b5c17b7bbbb7c432b3506c085d16c4" to "Mystical Ninja 2 Starring Goemon (Europe)",
+        "91cf1982f309bd73822165087dad4371" to "Operation WinBack (Europe) (En,Fr,De,Es,It)",
+        "48da6cdcab838153caa2ecc3dd592a65" to "WinBack - Covert Operations (USA)",
+        "ee3d3550acc463ca57408bf14e541f68" to "WinBack (Japan)",
     )
     const val BAR_ENV = "N64_WIDE_BAR"
 
@@ -153,10 +159,16 @@ object AutoWide {
         "8e62ec6fbe3cc9ff6284191c9c88e68f" to "800ce080/$PARTY_3/114", // Mario Party 3 (Europe)
         "ed99f330ce7a2638ab13351012eeb86b" to "800c39a0/$PARTY_3/113", // Mario Party 3 (Japan)
         "c7f1a43764a26da2e43f2a36a5f76e4c" to "802aabf4/3-4", // Duke Nukem 64 (USA): the number of players
+        "8657cba95c409b74c1f5632cbc36643f" to "802aac24/3-4", // Europe
+        "e2e79c7167bdb26e176d220904739c91" to "802ab174/3-4", // France
         "e8b666a429fedb2a1a1228cd450cd4fc" to "800bd268/7/18", // Stunt Racer 64 (USA): the start and the menus, whose backdrop ends at the 4:3 sides
         "5b127e6b090a0b3f68a114d4d89323d4" to "800c6d14/96", // San Francisco Rush (USA) (Rev 1): the menus, whose frame is drawn in pieces
         "f015fc28e1d62a36b4ebf4c79ca8f285" to "800c5a4c/96", // USA
         "81b1122ee15f7b50a341ae62e9c5716b" to "800c5b1c/96", // Europe
+        // Paper Mario's file select (screen 14): the painted sky behind it ends just past the 4:3 picture
+        "a722f8161ff489943191330bf8416496" to "800a08f0/917504", // Paper Mario (USA)
+        "3b5c99f5e7dba06bf8237e58f6d4196b" to "8009f050/917504", // Paper Mario (Europe)
+        "df54f17fb84fb5b5bcf6aa9af65b0942" to "8009e700/917504", // Mario Story (Japan)
     )
     const val KEEP_ENV = "N64_WIDE_KEEP"
 
@@ -191,6 +203,15 @@ object AutoWide {
         "dff0efe2b35fcde506d21b0c0bd373a5" to "Kakutou Denshou - F-Cup Maniax (Japan)",
         "84ff2eb492778fdc3b734ad18bab38c6" to "Pilotwings 64 (USA) (LodgeNet)",
         "8b346182730ceaffe5e2ccf6d223c5ef" to "Pilotwings 64 (USA)",
+        "78d5f8a98a5ed21d0817856bcd2ad750" to "Castlevania - Legacy of Darkness (Europe) (En,Fr,De)",
+        "3fcd4969f9a080bd2bcb913ec5d7a3bd" to "Pilotwings 64 (Europe) (En,Fr,De)",
+        "e8e6ec0692009009f5dca6827b21f59a" to "Pilotwings 64 (Japan)",
+        "2859090d78581e0925a3af8045e81e4b" to "Pokemon Stadium (Europe)",
+        "0e85a098d0f0e8a7eb572a69612a6873" to "Pokemon Stadium (France)",
+        "24be2ccb0dea0755908c02bf67e22fe5" to "Pokemon Stadium (Germany)",
+        "7853f02dc66a35bc8c2bc33d03b8f0ca" to "Automobili Lamborghini (Europe)",
+        "59eb5646fa079bcbd7a340d7a10196dd" to "Carmageddon 64 (Europe) (En,Fr,Es,It)",
+        "ca19a4b2bae3b4950ff967ee9e0857ae" to "Tsumi to Batsu - Hoshi no Keishousha (Japan) (patched)",
     )
     const val INK_ENV = "N64_WIDE_INK"
 
@@ -265,6 +286,8 @@ object AutoWide {
      * Super Mario 64: a thing's sphere is tested against the view's sides (8027D518) with half the angle from top to bottom
      * plus 1 degree, times 32768 / 180: too narrow even at 4:3. With 112 in place of 180 it is 37.8 degrees for the usual 45,
      * where the wide picture ends at 36.4.
+     * Spider-Man: a thing's sphere is tested against five sides (800CDD0C) made from the four far corners of the view (800CBF14).
+     * Both sideways values are made 1.336 times as large there, in the place of a distance loaded again for each corner.
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
@@ -282,6 +305,7 @@ object AutoWide {
         "9b929e0bf8d63e62820f2fa6257cc5cf" to goemonPause(0x21C690), // Ganbare Goemon - Neo Momoyama Bakufu no Odori (Japan)
         "759358fad1ed5ae31dcb2001a07f2fe5" to marioTennis(0x03471C), // Mario Tennis (USA)
         "fff9b3e22abb9b60215dafb13ad5a4de" to marioTennis(0x0347D0), // Europe
+        "d40fb0e87996af902eff9c194027fc3b" to marioTennis(0x0347D0), // Europe (Wii Virtual Console)
         "8eb1c2443d0b2e6eda52a4eea66d6c35" to marioTennis(0x02D31C), // Mario Tennis 64 (Japan)
         "7fd6bffb80f920e01ef869829d485ea3" to bugsLife(0), // A Bug's Life (USA)
         "ed3e962653a1cd56aab175deee6ee52a" to bugsLife(0xA40), // Europe
@@ -293,7 +317,10 @@ object AutoWide {
         "7f4171b0c8d17815be37913f535e4e93" to perfectDark(0x35C9AC) + perfectDarkRooms(0x2D4D68, 0x37C9D4) + perfectDarkGlow(0x2D2200), // Perfect Dark (USA)
         "b67748b64a2cc7efd2f3ad4504561e0e" to doom64(0, 0x68A0), // Doom 64 (USA)
         "1b1378bb9ee819f740550f566745af73" to doom64(0xB0, 0x6960), // USA Rev 1
+        "190ccca6526dc4a1f611e3b40f5131c0" to doom64(0xE0, 0x6B00), // Europe
         "c7f1a43764a26da2e43f2a36a5f76e4c" to duke64(), // Duke Nukem 64 (USA)
+        "8657cba95c409b74c1f5632cbc36643f" to duke64(), // Europe
+        "e2e79c7167bdb26e176d220904739c91" to duke64(-0x100), // France
         "47cac4e2a6309458342f21a9018ffbf0" to rogueSquadron(0x03A51C, 0x01DE98, 0xC422A840.toInt()), // Star Wars - Rogue Squadron (USA)
         "2e458d7cc355d7918493b0e0362c9a20" to rogueSquadron1(0x03161C, 0), // USA Rev 1
         "9adbbb596860db244490eb77e53a8df6" to rogueSquadron(0x03836C, 0x01BC08, 0xC4229288.toInt()), // USA LodgeNet
@@ -306,6 +333,7 @@ object AutoWide {
         "45676429ef6b90e65b517129b700308e" to mario64(0x26D460), // Europe
         "85d61f5525af708c9f1e84dce6dc10e9" to mario64(0x27CFB4), // Japan
         "2d727c3278aa232d94f2fb45aec4d303" to mario64(0x27599C), // Japan Rev 3 (Shindou Edition)
+        "7f1991b8861e7e532ec21ecf2af82191" to spiderMan(), // Spider-Man (USA)
         "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C) + perfectDarkRooms(0x2D5288, 0x37DB98) + perfectDarkGlow(0x2D2720), // Europe
         "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC) + perfectDarkRooms(0x2D5DE8, 0x37D028) + perfectDarkGlow(0x2D3280), // Japan
     )
@@ -317,10 +345,25 @@ object AutoWide {
     val PLAIN_IN_HARDCORE = setOf(
         "20b854b239203baf6c961b850a4a51a2", "5c653198036c372df77289da22f790b8", "45676429ef6b90e65b517129b700308e",
         "85d61f5525af708c9f1e84dce6dc10e9", "2d727c3278aa232d94f2fb45aec4d303", // Super Mario 64
+        "7f1991b8861e7e532ec21ecf2af82191", // Spider-Man
     )
 
     /** lui at,0x4334 (180) to lui at,0x42e0 (112). */
     private fun mario64(at: Int) = listOf(Poke(at, 0x3C014334, 0x3C0142E0))
+
+    private fun spiderMan() = listOf(
+        Poke(0x0CBF4C, 0xE6640218.toInt(), 0x3C013FAB), // lui at,0x3fab (1.336)
+        Poke(0x0CBF50, 0xE44A0004.toInt(), 0x44810000), // mtc1 at,f0
+        Poke(0x0CBF54, 0xE4420008.toInt(), 0x46002102), // mul.s f4,f4,f0: the right side
+        Poke(0x0CBF58, 0xC6600174.toInt(), 0x46003182), // mul.s f6,f6,f0: the left side
+        Poke(0x0CBF5C, 0x26620224, 0xE6640218.toInt()), // the first two corners' stores, by the camera's own address
+        Poke(0x0CBF60, 0xE6640224.toInt(), 0xE66A021C.toInt()),
+        Poke(0x0CBF64, 0xE4480004.toInt(), 0xE6620220.toInt()),
+        Poke(0x0CBF68, 0x46000007, 0xE6640224.toInt()),
+        Poke(0x0CBF6C, 0xE4400008.toInt(), 0xE6680228.toInt()),
+        Poke(0x0CBF70, 0xC6600174.toInt(), 0xE662022C.toInt()),
+        Poke(0x0CBF80, 0x46000007, 0x46001006), // mov.s f0,f2: the distance, negative already
+    )
 
     private fun banjo(left: Int) = listOf(Poke(left, 0x4234AC8F), Poke(left + 4, 0x4234AC8F))
 
@@ -423,9 +466,10 @@ object AutoWide {
         Poke(glow + 0x1FC, 0x00021880, 0x24030BFF), // addiu v1,zero,0xbff: the right side at 767 pixels
     )
 
-    private fun duke64() = listOf(
-        Poke(0x059E48, 0x3C01420C, 0x3C014238), // lui at,0x4238: 46 degrees
-        Poke(0x059E98, 0x3C0141D8, 0x3C014214), // lui at,0x4214: 37
+    /** [by]: how far this version's code lies past the USA one's. */
+    private fun duke64(by: Int = 0) = listOf(
+        Poke(0x059E48 + by, 0x3C01420C, 0x3C014238), // lui at,0x4238: 46 degrees
+        Poke(0x059E98 + by, 0x3C0141D8, 0x3C014214), // lui at,0x4214: 37
     )
 
     /** [by]: how far this version's code lies past the first USA one's; [low]: the low half of a variable's address. */
