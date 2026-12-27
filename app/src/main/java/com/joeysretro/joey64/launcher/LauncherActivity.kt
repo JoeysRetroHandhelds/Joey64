@@ -332,7 +332,7 @@ class LauncherActivity : ComponentActivity() {
                     else if (what.startsWith("net-reach-")) com.joeysretro.joey64.netplay.PlayTogether.debugRouterState = what.removePrefix("net-reach-").toIntOrNull()
                     else if (what == "net-room") model.debugRoom()
                     else if (what.startsWith("net-turned")) model.debugRoom(com.joeysretro.joey64.netplay.PlayTogether.Turned("Taylor", what.removePrefix("net-turned").removePrefix("-")))
-                    else if (what.startsWith("net-version")) model.netOtherVersion("Alex", what.removePrefix("net-version").removePrefix("-"))
+                    else if (what.startsWith("net-version")) model.netOtherVersion("Alex", what.removePrefix("net-version").removePrefix("-").removePrefix("older"))
                     else if (what == "net-joining") com.joeysretro.joey64.netplay.PlayTogether.debugJoining()
                     else if (what.startsWith("net-")) model.debugNetEnded(what)
                     else if (what.startsWith("update")) updates.debugShow(what) else model.debugSetupPage(what.takeIf { it == "first-run" || it == "data" || it == "import" || it == "ra-setup" })

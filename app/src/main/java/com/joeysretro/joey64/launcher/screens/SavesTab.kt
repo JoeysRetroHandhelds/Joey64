@@ -182,7 +182,8 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     LaunchedEffect(focused == "storage") { if (focused == "storage") com.joeysretro.joey64.saves.StorageUse.count(context) }
     val useTotal = (use?.takeIf { it.done }?.total ?: useBefore ?: use?.total)?.let { storageSize(it) }
     val hBack = stringResource(R.string.hint_back)
-    val hints = if (navRow(focused)) navHints(words, focused)!! else if (busy && status?.first == focused) listOf(Hint("B", hBack)) else listOf(Hint("A", words.get(R.string.hint_change)), Hint("B", hBack))
+    val hints = if (navRow(focused)) navHints(words, focused)!! else if (busy && status?.first == focused) listOf(Hint("B", hBack))
+        else listOf(Hint("A", words.get(if (focused in ACTIONS) R.string.hint_select else R.string.hint_change)), Hint("B", hBack))
     // One list with the panel beside it (2026-11-11).
     val panel = remember(nav.page) { com.joeysretro.joey64.launcher.components.ListPanelState() }
     val (title, text) = describe(words, focused, o).let { d -> folderNote?.takeIf { focused == "folder" }?.let { d.first to it } ?: d }
@@ -520,3 +521,5 @@ private fun IncrementKeepPopup(start: Int, onDone: () -> Unit, onSet: (Int) -> U
     }
 }
 
+/** Rows that do something instead of changing a setting: A is Select there. */
+private val ACTIONS = setOf("backup", "restore", "import", "fzimport", "copy")
