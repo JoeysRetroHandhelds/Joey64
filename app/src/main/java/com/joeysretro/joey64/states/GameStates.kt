@@ -787,8 +787,11 @@ class GameStates(
                 val file = File(dir, RECOVERY_STATE)
                 val part = File(dir, "$RECOVERY_STATE.part")
                 part.writeBytes(packed)
-                // An interruption after publishing the state must never leave the last save's preview beside it.
+                // An interruption after publishing the state must never leave the last save's preview beside it, nor its
+                // details: an answer to the old one would keep the new one from being offered. A stop before the rename asks
+                // about the old one once more.
                 File(dir, RECOVERY_PICTURE).delete()
+                File(dir, RECOVERY_INFO).delete()
                 if (!part.renameTo(file)) throw IOException("can't rename ${part.name}")
                 // The state is whole and counts without its details; an earlier one's never stand beside it.
                 try {
@@ -828,8 +831,6 @@ class GameStates(
                     if (r.trigger != null) setProperty("trigger", r.trigger)
                     if (r.backAt > 0L) setProperty("back_at", r.backAt.toString())
                     if (r.answered) setProperty("answered", "true")
-                    // The state these belong to: one put in its place since doesn't have them.
-                    setProperty("state_at", File(dir, RECOVERY_STATE).lastModified().toString())
                 }
                 val infoPart = File(dir, "$RECOVERY_INFO.part")
                 infoPart.outputStream().use { info.store(it, null) }
@@ -878,8 +879,6 @@ class GameStates(
                 // Its details are written after it: older ones (the app killed in between) are an earlier state's.
                 if (info.lastModified() + 2000 >= state.lastModified())
                     try { info.inputStream().use { p.load(it) } } catch (e: IOException) { p.clear() }
-                // The date alone can't tell a state written right after them.
-                if (p.getProperty("state_at")?.toLongOrNull()?.let { it != state.lastModified() } == true) p.clear()
                 // Without them, what the file itself says: whose folder it's in, and when it was written.
                 val name = p.getProperty("save_name") ?: return Recovery(dir.name, state.lastModified(), state.length())
                 return Recovery(name, p.getProperty("saved_at")?.toLongOrNull() ?: 0L, state.length(), p.getProperty("trigger"),

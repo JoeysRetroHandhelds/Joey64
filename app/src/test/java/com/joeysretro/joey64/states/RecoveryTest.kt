@@ -4,6 +4,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,10 +81,18 @@ class RecoveryTest {
         GameStates.Recovery.write(dir, "DKR", byteArrayOf(1), "timer") { null }
         GameStates.Recovery.answered(dir)
         assertTrue(GameStates.Recovery.findIn(root, "DKR")!!.answered)
-        // The next one is in place and the app ends before its details are: right after the answer, or with a clock set back.
-        for (later in listOf(1L, 1500L, -60_000L)) {
-            state.writeBytes(byteArrayOf(1, 2))
-            assertTrue(state.setLastModified(info.lastModified() + later))
+        // The next one is in place and the app ends before its details are: the old ones are gone by then, whatever the dates
+        // say, those the version before wrote too.
+        val lines = info.readText()
+        for (old in listOf(lines, "save_name=DKR\nsaved_at=7\nanswered=true\n")) for (later in listOf(0L, 1L, 1500L, -60_000L)) {
+            state.writeBytes(byteArrayOf(1)); info.writeText(old)
+            assertTrue(GameStates.Recovery.findIn(root, "DKR")!!.answered)
+            // Stopped at the new state's last step, here by something in its place.
+            val at = info.lastModified()
+            state.delete(); File(state, "x").mkdirs()
+            assertThrows(java.io.IOException::class.java) { GameStates.Recovery.write(dir, "DKR", byteArrayOf(2), "timer") { null } }
+            state.deleteRecursively()
+            state.writeBytes(byteArrayOf(2)); assertTrue(state.setLastModified(at + later))
             val r = GameStates.Recovery.findIn(root, "DKR")!!
             assertFalse("$later ms later", r.answered); assertNull(r.trigger)
             assertEquals(state.lastModified(), r.savedAt)

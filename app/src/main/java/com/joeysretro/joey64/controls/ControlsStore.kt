@@ -92,7 +92,9 @@ class ControlsStore(private val dir: File) {
         if (had.isEmpty()) return emptyMap()
         val keep = File(dir, OLD_DIR)
         // Without pads.json the copy may have been cut off: what is missing, or there in part, is copied then.
-        if (!padsFile.exists()) try { for (f in had) keepOld(f, File(keep, f.name)) } catch (e: Exception) { JLog.e(TAG, "can't copy the controls from before: $e") }
+        val kept = padsFile.exists() || had.map { f ->
+            try { keepOld(f, File(keep, f.name)); true } catch (e: Exception) { JLog.e(TAG, "can't copy ${f.name} from before: $e"); false }
+        }.all { it }
         val b = LinkedHashMap<String, PadEntry>()
         val hk = hotkeys()
         if (all.isFile) for (p in rawAll().players) {
@@ -101,6 +103,8 @@ class ControlsStore(private val dir: File) {
         }
         // Known by ID only: named, and listed, once they connect again.
         for (id in seenSet()) if (id !in b) b[id] = PadEntry("", null, hk)
+        // One that couldn't be copied is tried again at every look, until something is changed ([openBook]).
+        if (!kept) return b
         writePads(b)
         JLog.i(TAG, "controls: buttons and hotkeys are each controller's own now, ${b.size} known")
         return b
@@ -117,7 +121,8 @@ class ControlsStore(private val dir: File) {
 
     /** Before the first file is written: a fresh install has no controls from before to take over or copy. */
     @Synchronized private fun openBook() {
-        if (listOf(padsFile, all, hotkeysFile, seenFile).none { it.isFile }) writePads(emptyMap()) else book()
+        if (listOf(padsFile, all, hotkeysFile, seenFile).none { it.isFile }) writePads(emptyMap())
+        else book().let { if (!padsFile.isFile) writePads(it) }
     }
 
     private fun nameIn(b: Map<String, PadEntry>, d: DeviceChoice) = (d as? DeviceChoice.Pad)?.let { PadIds.name(it.descriptor, it.name, b.mapValues { e -> e.value.name }) } ?: ""

@@ -70,6 +70,38 @@ class PadsTest {
         }
     }
 
+    @Test fun aCopyThatFailedIsTriedAgainBeforeAnythingChanges() {
+        val was = set(setup(bitdo, 25), setup(DeviceChoice.BuiltIn, 15, Pak.Rumble))
+        for (change in listOf("start", "controls", "hotkeys")) {
+            dir().deleteRecursively()
+            val s = before(was, Hotkeys().withButton(l3))
+            val old = listOf("all.json", "hotkeys.json", "seen.txt").associateWith { File(dir(), it).readText() }
+            // Something is in the way of the last file, for one start.
+            val block = File(dir(), "before-pads/seen.txt.part").apply { mkdirs() }
+            File(block, "x").writeText("x")
+            assertEquals(was, s.all()); assertTrue(s.knownPads().isNotEmpty())
+            assertFalse(change, File(dir(), "before-pads/seen.txt").exists())
+            block.deleteRecursively()
+            val t = ControlsStore(dir())
+            when (change) {
+                "start" -> t.knownPads()
+                "controls" -> t.saveAll(set(setup(bitdo, 40)))
+                else -> t.saveHotkeys(Hotkeys())
+            }
+            assertEquals(change, old, File(dir(), "before-pads").listFiles()!!.associate { it.name to it.readText() })
+            assertTrue(change, File(dir(), "pads.json").isFile)
+        }
+    }
+
+    @Test fun controlsCanBeChangedWhileTheCopyFails() {
+        val s = before(set(setup(bitdo, 25)))
+        File(dir(), "before-pads").writeText("in the way")
+        val new = set(setup(bitdo, 40))
+        s.saveAll(new)
+        assertEquals(new, ControlsStore(dir()).all())
+        assertTrue(File(dir(), "pads.json").isFile)
+    }
+
     @Test fun theCopyOfTheOldControlsStaysAsItWasTaken() {
         val s = before(set(setup(bitdo, 25)))
         s.knownPads()
