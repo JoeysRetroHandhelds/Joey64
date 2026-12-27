@@ -558,6 +558,10 @@ object GpuRules {
     /** Malis whose processor is slow beside the GPU at these Resolutions, so the core does less there to find what is painted
      *  over (N64_RDP_TILE_COVER_SLOW_AT). At 2x the G52 was measured, and stays, without it. */
     val COVER_SLOW_MALI = mapOf(52 to listOf(1))
+    /** Where 2D and backgrounds blend on a path of their own above 1x (N64_RDP_SIMPLE_BLEND_AT), by GPU: only Resolutions it
+     *  was measured to gain at. */
+    val SIMPLE_BLEND_ADRENO = mapOf(722 to listOf(4), 740 to listOf(4), 650 to listOf(2))
+    val SIMPLE_BLEND_MALI = mapOf(615 to listOf(4))
     /** 992 a pass takes 2 / 8 / 30 MB more than 512 at 1x / 2x / 4x: past [LEAN_ANY_RAM_AT] not with less than 6 GB of memory
      *  (which reads as 5.3 to 5.7 GB; 4 GB as 3.5 to 3.8). */
     const val LEAN_MIN_RAM_MB = 5000L
@@ -578,6 +582,13 @@ object GpuRules {
         Vendor.MALI -> COVER_MALI[f.model]
         else -> null
     }, ramMb)
+
+    /** The core's N64_RDP_SIMPLE_BLEND_AT, or null where it isn't used. */
+    fun simpleBlendAt(f: Family): String? = when (f.vendor) {
+        Vendor.ADRENO -> SIMPLE_BLEND_ADRENO[f.model]
+        Vendor.MALI -> SIMPLE_BLEND_MALI[f.model]
+        else -> null
+    }?.joinToString("_")
 
     fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false, ramMb: Long = Long.MAX_VALUE,
                  malisx2: Boolean = false): List<Setting> = buildList {
@@ -704,6 +715,13 @@ object GpuRules {
         leanAt(f, ramMb)?.let {
             add(Setting("N64_RDP_LEAN_AT", it, false, "lean tile binning, 992 triangles a pass at ${it.replace("_", "x and ")}x"))
             if (adreno && f.model in LEAN_TIGHT) add(Setting("N64_RDP_TIGHT_BIN", "1", false, "tile words spaced for the triangles a pass has, there"))
+        }
+        // The two blends most 2D and backgrounds are drawn with skip the general blender above 1x (N64_RDP_SIMPLE_BLEND_AT,
+        // 2026-12-27). Uncapped, same pictures and console memory; Yoshi's Story / Tony Hawk 2 / The New Tetris / a 3D scene of
+        // Majora's Mask, 3 plays an arm: 722 4x +9/+5/+4/0%, 740 4x +8/+2/+4/0%, 650 2x +5/+4/+2/0% (4x: +4/+1/+1%, left out),
+        // G615 4x +9/+4/+3/-1% (its slowest 5 s 0%).
+        simpleBlendAt(f)?.let {
+            add(Setting("N64_RDP_SIMPLE_BLEND_AT", it, false, "2D and backgrounds blend on their own path at ${it.replace("_", "x and ")}x"))
         }
         // What a pass surely paints over later is left out of its binning (N64_RDP_TILE_COVER_AT, 2026-12-26). Uncapped, same
         // pictures and console memory; F-Zero X / Super Mario 64 / Mario Kart 64 / Star Road, 3 plays an arm: 722 4x
