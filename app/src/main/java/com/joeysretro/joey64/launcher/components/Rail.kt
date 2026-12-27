@@ -1,6 +1,10 @@
 package com.joeysretro.joey64.launcher.components
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -141,6 +145,7 @@ private fun TopItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: M
             .then(look)
             .focusProperties { canFocus = enabled }
             .pressable(source, onClick = onClick)
+            .semantics { role = Role.Tab; selected = on }
             .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -167,7 +172,7 @@ private fun BottomItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier
     val b = JoeyTheme.colors.bars
     val (source, focused) = rememberFocusState()
     val shape = RoundedCornerShape(8.dp)
-    Box(modifier.fillMaxSize().focusProperties { canFocus = enabled }.pressable(source, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize().focusProperties { canFocus = enabled }.pressable(source, onClick = onClick).semantics { role = Role.Tab; selected = on }, contentAlignment = Alignment.Center) {
         val look = if (on) Modifier.background(b.selected, shape).then(if (focused) Modifier.border(2.dp, b.selectedRing, shape) else Modifier)
             else Modifier.barFocus(focused, shape)
         androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.note, maxLines = 1, softWrap = false,

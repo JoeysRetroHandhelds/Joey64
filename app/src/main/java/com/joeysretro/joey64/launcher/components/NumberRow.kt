@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -207,7 +208,7 @@ private fun PadKeyCap(key: Any, height: androidx.compose.ui.unit.Dp, enabled: Bo
         .then(if (done || focused && !c.isDark) Modifier.background(c.accent, shape) else Modifier.joeyFill(c.chip, shape))
         .then(if (focused) Modifier.border(3.dp, if (done || !c.isDark) c.text else c.accent, shape) else Modifier)
         .pressable(source, onClick = onPress)
-        .semantics { if (key == PadKey.Sign) contentDescription = minus else if (key == PadKey.Point) contentDescription = point },
+        .semantics { if (!enabled) disabled(); if (key == PadKey.Sign) contentDescription = minus else if (key == PadKey.Point) contentDescription = point },
         contentAlignment = Alignment.Center) {
         Text(word, style = if (key is Int || key == PadKey.Point || key == PadKey.Sign) JoeyTheme.type.row else JoeyTheme.type.rowValue, maxLines = 1,
             fontWeight = if (done) FontWeight.Bold else null,

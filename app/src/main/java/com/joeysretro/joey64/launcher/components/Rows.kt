@@ -22,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -92,8 +95,8 @@ fun JoeyRow(
     labelMatch: IntRange? = null,
     detailMatch: IntRange? = null,
     detailMaxLines: Int = 2,
-    /** The choice that is set: the row filled, its name bold in the value's colour. */
-    set: Boolean = false,
+    /** One choice of several, and whether it's the one that is set: that row filled, its name bold in the value's colour. Null: not a choice. */
+    set: Boolean? = null,
     /** The gold New tag after the label (triggers mockup 2026-12-22): a choice an update added. */
     isNew: Boolean = false,
     /** A bar between the label and [detail] (which it needs), 0 to 1: how far what the row runs is. */
@@ -153,20 +156,22 @@ fun JoeyRow(
             .focusRequester(self)
             .then(if (panel != null && panel.tappedRow === self) Modifier.landFocus(panel.rowLanding) else Modifier)
             .then(if (lit) Modifier.background(c.accent.copy(alpha = 0.22f), shape) else Modifier)
-            .rowSet(set, focused, shape)
-            .rowSelection(focused, shape, set)
+            .rowSet(set == true, focused, shape)
+            .rowSelection(focused, shape, set == true)
             // Locked rows stay a focus stop (enabled = true) but ignore the press.
             .pressable(source, onLongClick = if (onLongClick != null) { if (enabled) onLongClick else null } else actions, onClick = tap)
             // TalkBack (code audit 3, M33): a locked row is read as disabled, the yellow dot as the row's state.
-            .semantics { if (!enabled) disabled(); if (set) selected = true; if (lock) stateDescription = lockedWord else if (dot) stateDescription = ownSetting }
+            .semantics { if (!enabled) disabled(); if (set != null) { role = Role.RadioButton; selected = set }
+                if (progress != null) progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
+                if (lock) stateDescription = lockedWord else if (dot) stateDescription = ownSetting }
             .padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = JoeyTheme.spacing.rowPadV)
     val line: @Composable RowScope.() -> Unit = {
         val labelColor = when {
             !enabled -> if (!focused) c.textFaint else if (c.isDark) c.textDim else c.greyedFocused
-            set -> rowValueColor(c, focused)
+            set == true -> rowValueColor(c, focused)
             else -> rowTextColor(c, focused, c.text)
         }
-        val labelType = if (set) JoeyTheme.type.row.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else JoeyTheme.type.row
+        val labelType = if (set == true) JoeyTheme.type.row.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else JoeyTheme.type.row
         leading?.invoke(this, focused)
         val lit = rowValueColor(c, focused)
         fun marked(text: String, at: IntRange?) = androidx.compose.ui.text.buildAnnotatedString {

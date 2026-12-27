@@ -29,17 +29,18 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  * focused, it's blue with the yellow outline, as a button is.
  */
 @Composable
-fun PageChip(text: String, modifier: Modifier = Modifier, on: Boolean = false, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
+fun PageChip(text: String, modifier: Modifier = Modifier, /** One of several, and whether it's the one in use; null: a button. */ on: Boolean? = null, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     if (onFocused != null) androidx.compose.runtime.LaunchedEffect(focused) { onFocused(focused) }
     val shape = RoundedCornerShape(7.dp)
-    val blue = on || focused
+    val blue = on == true || focused
     Row(
         modifier = modifier
             .coverSelection(focused, corner = 7.dp)
             .joeyFill(if (blue) c.buttonPrimary else c.chip, shape)
             .pressable(source, onClick = onClick)
+            .semantics { if (on != null) { role = Role.RadioButton; selected = on } }
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
