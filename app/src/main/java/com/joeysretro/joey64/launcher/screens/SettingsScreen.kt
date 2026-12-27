@@ -156,7 +156,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         if (destination in PER_GAME && tab !in PER_GAME) { target = null; targetTitle = null }
         val (label, also) = SettingsSearch.landsOn(words, row, target != null, continueFromShown(context))
         seek.seek(label, also)
-        if (destination != tab || row.page != pages.page) { cameFrom = tab to pages.page; tab = destination; pages.go(row.page) }
+        if (destination != tab || row.page != pages.page) { cameFrom = tab to pages.page; fromStorage = false; tab = destination; pages.go(row.page) }
     }
     if (controls != null) {
         ControlsScreen(onHints, onSearchPick = ::pick, start = controls, game = target, gameTitle = targetTitle) {
@@ -236,7 +236,8 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                 // Not inside a row's choices, where the hints have no Y (release audit 0.2.13, M4).
                 Control.Search -> { if (!insideChoices(words, pageHints)) { searchedFrom = rowActions?.focused?.title; searching = true }; true }
                 // The tabs still read their reset as Control.Search; X is that button now.
-                Control.Extra -> tabControl?.invoke(Control.Search) ?: false
+                // Not inside a row's choices, as Y: the hints there have no X.
+                Control.Extra -> insideChoices(words, pageHints) || tabControl?.invoke(Control.Search) ?: false
                 else -> tabControl?.invoke(ctl) ?: false
             }
         }

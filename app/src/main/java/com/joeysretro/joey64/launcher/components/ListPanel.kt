@@ -105,6 +105,19 @@ class ListPanelState {
      * back to it. The list's focusRestorer didn't (A8 2026-11-12, Thor: focus went to the tab's first row).
      */
     internal var lastRow: FocusRequester? = null
+    internal var lastLabel: String? = null
+    /** The row focus goes back to after the layout changed between one column and two: its rows are all new then. */
+    internal var returnTo by mutableStateOf<String?>(null)
+    private var laidOut = false
+
+    internal fun lay(wide: Boolean) {
+        if (laidOut && wide != this.wide) {
+            if (inside || listFocused) returnTo = lastLabel
+            inside = false
+        }
+        laidOut = true
+        this.wide = wide
+    }
     /** The row tapped last, and focus waiting to go to it: touch mode refuses it, the first key press lands it ([landFocus]). */
     internal var tappedRow by mutableStateOf<FocusRequester?>(null)
     internal val rowLanding = FocusLanding(armed = false)
@@ -142,7 +155,7 @@ class ListPanelState {
     internal fun leave() {
         val row = lastRow
         if (row != null && row === tappedRow) rowLanding.arm()
-        if (row == null || runCatching { row.requestFocus() }.isFailure) runCatching { list.requestFocus() }
+        if (row == null || !runCatching { row.requestFocus() }.getOrDefault(false)) runCatching { list.requestFocus() }
         inside = false
     }
 }
@@ -236,9 +249,8 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
               own: com.joeysretro.joey64.launcher.gamesettings.OwnLine? = null,
               list: @Composable ColumnScope.() -> Unit) {
     val wide = !com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
-    state.wide = wide
+    state.lay(wide)
     state.info = info
-    if (!wide && state.inside) state.inside = false
     val inside = state.inside
     val shownInfo = LocalPanelHelp.current ?: info
     val shownOwn = own.takeIf { shownInfo === info }

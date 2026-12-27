@@ -118,7 +118,7 @@ fun JoeyRow(
     val actions = rememberRowLongPress(label, self, tap)
     ReportFocusedRow(focused, label, self, tap)
     // In a ListPanel's list: ◀ / B from the panel come back to this row.
-    if (panel != null && focused) androidx.compose.runtime.SideEffect { panel.lastRow = self }
+    if (panel != null && focused) androidx.compose.runtime.SideEffect { panel.lastRow = self; panel.lastLabel = label }
     // Settings search (setsearch mockup screen 5): the row it went to takes focus after the tab's own landing
     // (two frames), then is lit for a second.
     val seek = LocalRowSeek.current
@@ -135,6 +135,14 @@ fun JoeyRow(
             if (seek.tryFocus(label) { self.requestFocus() }) { pageLanding?.settle(); return@LaunchedEffect }
             if (attempt < 3) androidx.compose.runtime.withFrameNanos { }
         }
+    }
+    if (panel != null && panel.returnTo == label) androidx.compose.runtime.LaunchedEffect(panel, label) {
+        if (hostView.isInTouchMode) { panel.lastRow = self; panel.tappedRow = self; panel.rowLanding.arm() }
+        else for (attempt in 0 until 4) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (runCatching { self.requestFocus() }.getOrDefault(false)) { pageLanding?.settle(); break }
+        }
+        panel.returnTo = null
     }
     val lockedWord = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked)
     val ownSetting = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_game_own_setting)

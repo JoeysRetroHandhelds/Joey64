@@ -55,10 +55,10 @@ private const val REDRAW_CANT = 3
 /**
  * Game settings › Video in game (see-the-game mockup 2026-12-26): one row's choices down the right with no dim, over the paused
  * game, which shows each of them at once. [onChanged] applies what is saved now; its argument is the row that was
- * picked. [onCalibrate]: HDR's first On on a screen needs its two steps.
+ * picked. [onCalibrate]: HDR's first On on a screen needs its two steps; its argument says whose On it is, Global's or this game's.
  */
 @Composable
-internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) -> Unit, onCalibrate: () -> Unit, start: String? = null, onDone: () -> Unit) {
+internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) -> Unit, onCalibrate: (allGames: Boolean) -> Unit, start: String? = null, onDone: () -> Unit) {
     val words = rememberWords()
     val context = LocalContext.current
     val store = remember { VideoStore(context) }
@@ -80,7 +80,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
         onChanged(changes.keys.firstOrNull())
     }
     fun pick(k: VideoKey, value: String) {
-        if (k == VideoKey.Hdr && value == "on" && !(com.joeysretro.joey64.video.Hdr.screen?.let { HdrStore(context).of(it) } ?: HdrPick()).done) onCalibrate()
+        if (k == VideoKey.Hdr && value == "on" && !(com.joeysretro.joey64.video.Hdr.screen?.let { HdrStore(context).of(it) } ?: HdrPick()).done) onCalibrate(allGames)
         else set(mapOf(k to value))
     }
     LaunchedEffect(version) {

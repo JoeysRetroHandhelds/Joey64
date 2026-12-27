@@ -79,14 +79,16 @@ fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, videoRo
     var back by remember { mutableStateOf<String?>(null) }
     panel?.let { row ->
         if (row.startsWith(LIVE)) row.removePrefix(LIVE).split(':').let { at ->
-            VideoPanel(game.saveName, at[0], onVideoChanged, onCalibrate = { panel = "hdr" }, start = at.getOrNull(1)) { back = AT + at[0]; panel = null }
+            VideoPanel(game.saveName, at[0], onVideoChanged, onCalibrate = { allGames -> panel = if (allGames) "hdr:all" else "hdr" }, start = at.getOrNull(1)) { back = AT + at[0]; panel = null }
         }
         else if (row == "crop") CropPanel(game.saveName) { back = row; panel = null }
-        else if (row == "hdr" || row == "hdrcal") HdrCalibration(onPicked = {
+        else if (row == "hdr" || row == "hdr:all" || row == "hdrcal") HdrCalibration(onPicked = {
             val store = com.joeysretro.joey64.video.VideoStore(context)
-            if (!store.forGame(game.saveName).on(com.joeysretro.joey64.video.VideoKey.Hdr))
+            // Turned on where it was picked: Global's list, else this game's own.
+            if (row == "hdr:all") store.saveAll(store.all() + (com.joeysretro.joey64.video.VideoKey.Hdr to "on"))
+            else if (!store.forGame(game.saveName).on(com.joeysretro.joey64.video.VideoKey.Hdr))
                 store.saveGame(game.saveName, (store.game(game.saveName) ?: emptyMap()) + (com.joeysretro.joey64.video.VideoKey.Hdr to "on"))
-        }) { back = row; panel = null }
+        }) { back = row.removeSuffix(":all"); panel = null }
         else if (row == "tex") TexPanel(game.saveName) { back = row; panel = null }
         else PicturePanel(game.saveName, row, onPictureChanged) { back = row; panel = null }
         return
@@ -206,7 +208,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
             else -> when {
                 controls != null -> { inner.onControl(ctl); true }
                 ctl == Control.Search -> { if (!inChoices && tab != GsTab.Changed) searching = true; true }
-                ctl == Control.Extra -> tabControl?.invoke(Control.Search) ?: false
+                ctl == Control.Extra -> inChoices || tabControl?.invoke(Control.Search) ?: false
                 else -> tabControl?.invoke(ctl) ?: false
             }
         }

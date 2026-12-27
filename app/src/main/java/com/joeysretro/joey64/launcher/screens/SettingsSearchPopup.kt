@@ -82,7 +82,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
                         .focusProperties { if (hits.isNotEmpty()) down = firstResult }
                         .padding(horizontal = JoeyTheme.spacing.rowPadH),
                     startTyping = true,
-                    onDone = { hits.isNotEmpty() && runCatching { firstResult.requestFocus() }.isSuccess })
+                    onDone = { hits.isNotEmpty() && runCatching { firstResult.requestFocus() }.getOrDefault(false) })
             }
             if (query.isNotBlank()) {
                 Text(if (hits.isEmpty()) stringResource(R.string.settings_search_no_match) else pluralStringResource(R.plurals.settings_search_count, hits.size, hits.size),
