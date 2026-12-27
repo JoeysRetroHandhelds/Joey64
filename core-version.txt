@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: main
-commit: aaa8f40d854bc5a41396e28be1729cc89ddc50aa 2026-12-26 17:54:09 -0600 Texture packs: a cut-off or damaged PNG is refused
+branch: texpack-interp-1226
+commit: 688745c102164ed540718caf92c0136bbb3d6f22 2026-12-26 20:01:37 -0600 Interpolation: textures from an earlier picture only with the same whole palette
 uncommitted: none
-built: 2026-12-26 17:55
-md5: 9cd03b92810c2759124634c8ae4d23c4
+built: 2026-12-26 20:08
+md5: 9e9a7f6ee049d7d941811ee91efeb7e0
