@@ -41,6 +41,7 @@ public:
     // The driver a game start would use (the custom one set by setCustomDriver, else the system's): its
     // vkGetInstanceProcAddr, for the pipeline warm-up (NativeBridge.warmPipelines). Null when none loads.
     static PFN_vkGetInstanceProcAddr instanceProcAddr();
+    static bool customDriver(); // the driver in use is a custom one (it loaded and probed)
     // Whether the driver init() will use has hostQueryReset (Vulkan 1.2 core or VK_EXT_host_query_reset), from the
     // probes: 1 yes, 0 no, -1 not probed. parallel-RDP's GPU timestamps need it (audit 0.2.13 S4).
     static int hostQueryReset();

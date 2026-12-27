@@ -26,9 +26,9 @@ int clockMhz() {
 }
 }
 
-bool GpuClockBoost::start(pthread_t emu, std::function<unsigned()> lateCount, bool frames) {
+bool GpuClockBoost::start(pthread_t emu, std::function<unsigned()> lateCount, bool frames, int gamePriority) {
     if (thread_.joinable()) return true;
-    priority_ = 1; // a ring of its own, or the clock waits for the game's long draw (gpu_clock_pin.cpp); 0 = the kernel's default
+    priority_ = GpuBoostRule::priority(frames, gamePriority);
     if (const char* e = getenv("N64_PIN_BOOST_PRIO")) priority_ = std::clamp(atoi(e), 0, 15);
     if (!open()) { close(); return false; }
     if (const char* e = getenv("N64_PIN_BOOST_SCALE"); e && atof(e) > 0) scale_ = atof(e);

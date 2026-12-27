@@ -143,6 +143,8 @@ void VkContext::setCustomDriver(const char* driverDir, const char* libName, cons
     g_customLib = nullptr; g_customFailed = false; g_customGipa = nullptr;
 }
 
+bool VkContext::customDriver() { return g_customLib && !g_customFailed; }
+
 int VkContext::hostQueryReset() {
     // the library init() will use: the custom driver when it loaded and probed, else the system's
     return g_customLib && !g_customFailed ? g_hostReset[1] : g_hostReset[0];

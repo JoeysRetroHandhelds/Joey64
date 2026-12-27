@@ -2736,7 +2736,8 @@ void runLoop() {
     bool boostOn = pinShort && g_vulkan && !(boostEnv && *boostEnv == '0');
     const bool boostFrames = boostEnv && *boostEnv == '1';
     if (boostOn) {
-        boostOn = clockBoost.start(pthread_self(), hitch::readyLate, boostFrames);
+        const char* prio = getenv("N64_KGSL_PRIO");
+        boostOn = clockBoost.start(pthread_self(), hitch::readyLate, boostFrames, prio && *prio && VkContext::customDriver() ? std::clamp(atoi(prio), 0, 15) : 0);
         LOGI("GPU clock boost %s", !boostOn ? "failed: the pin's rules stay" : boostFrames ? "on" : "on, for the speed hold only");
     }
     int64_t boostLogAt = 0;
