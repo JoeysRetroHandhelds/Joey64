@@ -2174,7 +2174,7 @@ bool serializeOwn(void* d, size_t n) {
 }
 
 // The game reads and writes files of its own while it runs, which no state holds: a 64DD disk, a Transfer Pak's Game Boy
-// save. Set in loadGame.
+// save. Set in loadGame, from what the core has (joey64_own_files).
 bool g_ownFiles = false;
 bool g_vruGame = false; // the core gives it the Voice Recognition Unit (port 4), which asks for the microphone. Set in loadGame.
 bool g_startLoaded = false; // a start's state is in: N64_HASH_RAM counts its frames from here
@@ -5134,9 +5134,16 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     }
     env->ReleaseStringUTFChars(rom, p);
     if (!ok) { LOGE("retro_load_game failed"); return failed(); }
+    // The core knows better than the way the game was started: it also takes a disk or a Game Boy game lying beside the
+    // cartridge, and a cartridge that doesn't take a Transfer Pak never writes to the Game Boy game set for all games.
+    if (auto own = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_own_files"))) g_ownFiles = own() != 0;
     // Run-ahead's extra frames are taken back, but what they write to a disk or a Game Boy save stays, in memory and in its
-    // file. Unset for everything that reads it: the frame loop, the sound's start, the stats' game line.
-    if (g_ownFiles && getenv("N64_RUNAHEAD")) { unsetenv("N64_RUNAHEAD"); LOGI("run-ahead: off, the game writes a disk or a Game Boy save of its own"); }
+    // file, and so does what they tell the Voice Recognition Unit (its words, the microphone). Unset for everything that
+    // reads it: the frame loop, the sound's start, the stats' game line.
+    if ((g_ownFiles || g_vruGame) && getenv("N64_RUNAHEAD")) {
+        unsetenv("N64_RUNAHEAD");
+        LOGI("run-ahead: off, %s", g_ownFiles ? "the game writes a disk or a Game Boy save of its own" : "the game listens to the microphone");
+    }
     // The core copied the ROM (libretro.c retro_load_game): the user's own bytes come back for the save name's hash and
     // RetroAchievements' hash below, so a cartridge fix changes neither (code review 2026-12-05 of 17073145).
     for (const auto& u : cartUndo) buf[u.first] = u.second;
