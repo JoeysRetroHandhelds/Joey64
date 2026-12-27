@@ -387,6 +387,11 @@ static int64_t steadyMs() {
 static void (*rg353pLaunch)(unsigned) = nullptr;
 static std::atomic<bool> rg353pPending{false};
 static bool rg353pExact();
+// The core asked to shut down (RETRO_ENVIRONMENT_SHUTDOWN): it could not start the game; MainActivity polls it.
+std::atomic<bool> g_coreShutDown{false};
+// Emulation thread, reset at load. Frame counters can include a previous game. A refused
+// start returns from retro_run with shutdown set and no CPU frame to inspect.
+bool g_coreRan = false;
 namespace freeze { extern int (*cpuProbe)(uint32_t*, int); } // the core's joey64_cpu_probe, below
 // Automatic widescreen's changes to the game's memory (setWideCamera, before the game starts): all of them, and only while
 // the memory holds the value each is changed from. Put back word by word (wide_words.h, WideSet).
@@ -404,7 +409,7 @@ static uint32_t* wideRam() {
 // The words are about to change ([own]: ours back to the game's) and the game stands between two that belong together
 // (wide_words.h): the change waits. [live]: the CPU itself stands there.
 static bool wideWait(bool own, bool* live = nullptr) {
-    if (g_wideCamera.spans.empty()) return false;
+    if (!g_coreRan || g_coreShutDown || g_wideCamera.spans.empty()) return false;
     const uint32_t* ram = wideRam();
     if (!ram || !(own ? g_wideCamera.anyOurs(ram) : g_wideCamera.allOwn(ram))) return false;
     uint32_t v[6] = {}; // PC, Status, two of the MI's, return address, exception address (an older core gives four)
@@ -424,7 +429,7 @@ static std::vector<size_t> wideWords(bool own, bool quiet = false) {
     return which;
 }
 static int (*g_wideDown)() = nullptr; // the core's joey64_wide_down: the game draws a wide picture itself (an option of its own)
-static void runCoreFrame() {
+static bool runCoreFrame() {
     g_runSince = steadyMs();
     static bool said = false;
     // While the game's own widescreen camera is on, nothing is widened, so the game has its own words back.
@@ -458,6 +463,10 @@ static void runCoreFrame() {
     core.run();
     if (rg353p) rg353pLaunch(0);
     g_runSince = 0;
+    if (!g_coreRan) {
+        if (g_coreShutDown) return false;
+        g_coreRan = true;
+    }
     // Dev (2026-12-06, texture pack check layer 2): N64_PAUSE_AT=<frame> pauses after that many frames from boot, the
     // picture left on screen, so GLideN64 and parallel-RDP can be screenshotted at the same emulated frame (with
     // N64_PRESS_SCRIPT for presses on fixed frames).
@@ -467,6 +476,7 @@ static void runCoreFrame() {
         static bool done = false;
         if (!done) { done = true; g_paused = true; LOGI("pause at frame %ld (N64_PAUSE_AT)", pauseAt); }
     }
+    return true;
 }
 // Frame advance (the hotkey): frames still to run while paused, one per press.
 std::atomic<int> g_stepFrames{0};
@@ -874,8 +884,6 @@ void noteDrawn() {
     if (g_framesDrawn.fetch_add(1) == 0)
         g_firstFrameMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - g_loadStart).count();
 }
-// The core asked to shut down (RETRO_ENVIRONMENT_SHUTDOWN): it could not start the game; MainActivity polls it.
-std::atomic<bool> g_coreShutDown{false};
 // The core said it could not load the 64DD IPL (its region's file, else IPL.n64, is missing): why a disk didn't start,
 // as against a disk or disk save it could not read.
 std::atomic<bool> g_ddIplMissing{false};
@@ -2113,9 +2121,9 @@ std::atomic<bool> g_showAgain{false};
 // mupen64plus-next can't serialize before its emulation has started, so a request waits for the first
 // frame. 1 frame (2026-11-06, was 30 like the dev N64_STATE load, which keeps 30): the Thor's
 // 14-game test loaded all 56 Continues either way, done ~400 ms sooner. Dev env N64_STATE_READY=<frames>.
-int stateReadyFrames() {
+bool stateReady() {
     static const int n = getenv("N64_STATE_READY") && *getenv("N64_STATE_READY") ? atoi(getenv("N64_STATE_READY")) : 1;
-    return n;
+    return g_coreRan && g_framesRun >= (uint32_t)n;
 }
 
 // A save state gets the game's own values where automatic widescreen changed them, so it loads the same with widescreen
@@ -2224,7 +2232,7 @@ bool redrawPaused() {
     using clk = std::chrono::steady_clock;
     if (gpuLost() || g_coreShutDown) return false;
     if (!g_packState || !g_vulkan || !g_vk.hasWindow() || g_netplay || g_ownFiles || g_vruGame || g_bench ||
-        g_framesRun < (uint32_t)stateReadyFrames() || (g_rewindHeld && g_rewindActive)) return true;
+        !stateReady() || (g_rewindHeld && g_rewindActive)) return true;
     const auto from = clk::now();
     std::vector<uint8_t> state(core.serialize_size()), cheats, kept;
     if (state.empty() || !core.serialize(state.data(), state.size())) { LOGI("texture pack: no state to redraw the paused picture from"); return true; }
@@ -3003,9 +3011,9 @@ void runLoop() {
         // The core shut down (RETRO_ENVIRONMENT_SHUTDOWN: the game didn't start, or stopped): it runs no more frames,
         // so neither does this loop; it waits for the stop the game screen sends once it has polled coreShutDown
         // (release audit 2026-11-22: a core that never started left stop() waiting its whole 3 s, then the process was
-        // ended as stuck). N64_SHUTDOWN_RUN=1 keeps running frames as before.
+        // ended as stuck). N64_SHUTDOWN_RUN=1 can continue only a game that actually started.
         static const bool shutRun = getenv("N64_SHUTDOWN_RUN") && *getenv("N64_SHUTDOWN_RUN") == '1';
-        if (g_coreShutDown && !shutRun) {
+        if (g_coreShutDown && (!g_coreRan || !shutRun)) {
             restClocks();
             // The window is still let go of at once (stopt-rp5 2026-11-22: without this, surfaceDestroyed waited its
             // whole 500 ms for a thread that no longer passed the frame loop's surface step).
@@ -3074,7 +3082,7 @@ void runLoop() {
                 // advance that ended between two words that belong together.
                 lk.unlock();
                 if (wideSteps.left && saveAsked() && wideSteps.step(wideWait(true))) { lk.lock(); stepped = true; break; }
-                serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), true);
+                serveStateRequest(stateReady(), true);
                 lk.lock();
             }
         }
@@ -3084,7 +3092,7 @@ void runLoop() {
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         if (wasPaused) speedDrop("a pause");
         if (g_statePending || g_surfaceChanged) { speedDrop("a state or another window size"); missSkip = 3; }
-        if (serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false)) {
+        if (serveStateRequest(stateReady(), false)) {
             hitch::unmeasured(); // a start's unseen run is up to 0.7 s of loading, not the longest freeze
             continue;
         }
@@ -3451,7 +3459,10 @@ void runLoop() {
                 const uint64_t presentNsBefore = g_vk.presentNs(), fenceNsBefore = g_vk.fenceWaitNs();
                 const uint64_t pinWaitNsBefore = pinCheck && g_rdpWaitNs ? g_rdpWaitNs() : 0;
                 if (boostOn) { clockBoost.enable(!ff && !g_bench && !rewinding && !slow && !devSlow && !g_paused); clockBoost.frameStart(); }
-                runCoreFrame();
+                if (!runCoreFrame()) {
+                    g_vk.endFrame(); // release any acquired image, then go straight to the shutdown wait
+                    return -1;
+                }
                 auto t3 = std::chrono::steady_clock::now();
                 // The core's own present (video_refresh inside retro_run) is present time, not emulation.
                 const double presentInRunMs = (g_vk.presentNs() - presentNsBefore) / 1e6;
@@ -3626,7 +3637,7 @@ void runLoop() {
             }
             auto t0 = std::chrono::steady_clock::now();
             glBindFramebuffer(GL_FRAMEBUFFER, g_egl.fbo());
-            runCoreFrame(); // includes the swap, so the vsync wait lands here
+            if (!runCoreFrame()) return -1; // includes the swap, so the vsync wait lands here
             double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             g_statRunMs += ms;
             return ms;
@@ -3634,10 +3645,10 @@ void runLoop() {
         // Run-ahead: not while fast-forwarding, rewinding, stepping paused, before the core can take a state, or in the
         // frames before N64_STATE loads.
         const bool ahead = runAhead > 0 && !ff && !rewinding && !g_paused && stateWait <= 0 &&
-                           g_framesRun >= (uint32_t)stateReadyFrames();
+                           stateReady();
         if (probeAt >= 0 && probeFrame >= 0) g_probeMask = probePress && probeFrame >= probeAt && probeFrame < probeAt + 20 ? 1 : 0;
         const int rbWindow = rbHave ? rbWindowFn() : 0;
-        const bool rb = rbWindow > 0 && !rewinding && !g_paused && g_framesRun >= (uint32_t)stateReadyFrames();
+        const bool rb = rbWindow > 0 && !rewinding && !g_paused && stateReady();
         if (!ahead && rb) {
             using clk = std::chrono::steady_clock;
             if (rbRing.empty()) {
@@ -4886,6 +4897,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_startScale.reset();
     g_loadStart = std::chrono::steady_clock::now();
     vruGameLoading();   // Hey You, Pikachu!'s speech model, off this thread
+    g_coreRan = false;
     g_coreShutDown = false;
     g_gpuLost = false;
     g_ddIplMissing = false;
