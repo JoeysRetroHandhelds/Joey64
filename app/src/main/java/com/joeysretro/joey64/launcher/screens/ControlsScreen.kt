@@ -351,7 +351,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     var touchVer by remember { mutableIntStateOf(0) }
     val touchNow = remember(target, touchVer) { touchStore.forGame(target) }
     val touchBase = remember(target, touchVer) { if (target == null) com.joeysretro.joey64.touch.TouchSettings() else touchStore.all() }
-    fun setTouch(t: com.joeysretro.joey64.touch.TouchSettings) { touchStore.save(target, t); touchVer++ }
+    fun setTouch(t: com.joeysretro.joey64.touch.TouchSettings, vararg drop: String) { touchStore.save(target, t, drop.toSet()); touchVer++ }
+    val touchOwn = remember(target, touchVer) { target?.let { touchStore.ownRows(it) }.orEmpty() }
     // Renames and deletes made while the layout editor is open, for the layout it saves at Done.
     var macroRenames by remember { mutableStateOf(mapOf<String, String>()) }
     var macroRemoved by remember { mutableStateOf(setOf<String>()) }
@@ -478,9 +479,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     "tResetLayouts", PageNav.FOR, "tabs", "tChipEdit" -> {}
                     "tPresetLand", "tPresetPort" -> {
                         val vertical = row == "tPresetPort"
-                        setTouch(touchNow.withPreset(vertical, touchBase.preset(vertical)))
+                        setTouch(touchNow.withPreset(vertical, touchBase.preset(vertical)), row)
                     }
-                    else -> setTouch(touchNow.rowFrom(row, touchBase))
+                    else -> setTouch(touchNow.rowFrom(row, touchBase), row)
                 }
                 true
             }
@@ -602,7 +603,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             val upright = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
             chips { PageChip(stringResource(R.string.touch_row_edit_layout), Modifier.focusRequester(firstChip).initialFocus(focused == "tChipEdit"),
                 onFocused = { if (it) focused = "tChipEdit" }) { touchEdit = upright } }
-            TouchControlsPage(touchNow, shown.players[0], nav, if (target == null) emptySet() else touchNow.changedFrom(touchBase),
+            TouchControlsPage(touchNow, shown.players[0], nav, touchOwn,
                 editor.changed(0), focused, onFocused = { focused = it },
                 onEdit = { touchEdit = it },
                 onPopup = { row -> popup = when (row) { "Tap" -> Popup.Tap; "Macros" -> Popup.Macros; "tResetLayouts" -> Popup.TouchResetLayouts
@@ -969,14 +970,14 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         Popup.TouchResetLayouts -> ResetTabPopup(words.get(R.string.controls_touch_reset_layouts_title),
             words.get(if (target == null) R.string.controls_touch_reset_layouts_text_all else R.string.controls_touch_reset_layouts_text_game),
             words.get(R.string.controls_touch_keep_layouts), words.get(R.string.controls_touch_reset_layouts), close) {
-            setTouch(touchNow.rowFrom("tLandscape", touchBase).rowFrom("tPortrait", touchBase)); close()
+            setTouch(touchNow.rowFrom("tLandscape", touchBase).rowFrom("tPortrait", touchBase), "tLandscape", "tPortrait"); close()
         }
         Popup.TouchResetPage -> {
             val g = targetTitle ?: target
             if (target == null) ResetTabPopup(words.get(R.string.controls_touch_reset_title), words.get(R.string.controls_touch_reset_text),
                 words.get(R.string.settings_reset_keep_mine), words.get(R.string.settings_reset_to_defaults), close) {
                 setTouch(com.joeysretro.joey64.touch.TouchSettings()); JLog.i(TAG, "reset page: touch controls, All games"); close()
-            } else if (touchNow.changedFrom(touchBase).isEmpty()) NothingToResetPopup(words.get(R.string.controls_touch_nothing_title, g ?: ""),
+            } else if (touchOwn.isEmpty()) NothingToResetPopup(words.get(R.string.controls_touch_nothing_title, g ?: ""),
                 words.get(R.string.controls_touch_nothing_text), close)
             else ResetTabPopup(words.get(R.string.controls_touch_use_global_title), words.get(R.string.controls_touch_use_global_text, g ?: ""),
                 words.get(R.string.settings_reset_keep_its), words.get(R.string.settings_reset_use_global), close) {
@@ -1013,7 +1014,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 com.joeysretro.joey64.Controllers.xboxLetters(PadDevices.deviceFor(editor.shown.players[0].device))) }) { edited, reset ->
             touchEdit = null
             if (edited == null) {
-                if (reset) setTouch(touchNow.rowFrom(if (portrait) "tPortrait" else "tLandscape", touchBase))
+                if (reset) (if (portrait) "tPortrait" else "tLandscape").let { setTouch(touchNow.rowFrom(it, touchBase), it) }
                 macroRenames = emptyMap(); macroRemoved = emptySet()
                 return@TouchEditor
             }

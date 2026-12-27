@@ -339,10 +339,19 @@ class ControlsStore(private val dir: File) {
         List(4) { i -> ownOf(g.players[i], o.optJSONArray("own"), i, base.players[i]) }
     } ?: List(4) { emptySet() }
 
-    /** Saves [set] as [saveName]'s: its own rows are the ones that differ from All games; none, and the file goes. */
-    fun saveGame(saveName: String, set: ControlsSet) {
+    /**
+     * Saves [set] as [saveName]'s: its own rows are the ones that differ from All games and the ones it had that [set]
+     * leaves as they were, the same as All games' now or not, without [drop] (rows put back on All games', by player);
+     * none, and the file goes. [from]: the game [set] comes from, whose own rows count (a copy to another game).
+     */
+    fun saveGame(saveName: String, set: ControlsSet, drop: Map<Int, Set<String>> = emptyMap(), from: String = saveName) {
         val a = all()
-        val own = List(4) { i -> set.players[i].copy(device = a.players[i].device).differences(a.players[i]) }
+        val had = ownRows(from); val old = game(from)
+        val own = List(4) { i ->
+            val mine = set.players[i].copy(device = a.players[i].device)
+            val kept = if (old == null) emptySet() else had[i] - mine.differences(old.players[i].copy(device = mine.device)) - drop[i].orEmpty()
+            mine.differences(a.players[i]) + kept
+        }
         if (own.all { it.isEmpty() }) { removeGame(saveName); return }
         write(gameFile(saveName), set.toJson().put("own", org.json.JSONArray().apply { own.forEach { put(org.json.JSONArray(it.sorted())) } }))
     }

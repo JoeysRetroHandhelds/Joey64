@@ -20,6 +20,9 @@ class ControlsEditor(
 ) {
     var all: ControlsSet = store.all(); private set
     var own: ControlsSet? = game?.let { store.game(it) }; private set
+    /** The game's own rows, by player ([ControlsStore.ownRows]). */
+    private var rows: List<Set<String>> = readRows()
+    private fun readRows() = game?.let { store.ownRows(it) } ?: List(4) { emptySet() }
     /** Whose hotkeys the Hotkeys page shows: [ControlsStore.BUILT_IN] or a controller's id. */
     var hotkeysOf: String = ControlsStore.BUILT_IN; private set
     private var hotkeysName = ""
@@ -27,7 +30,7 @@ class ControlsEditor(
 
     /** The files changed under the page: a controller took over what its other id had ([ControlsStore.samePad]). */
     fun reload() {
-        all = store.all(); own = game?.let { store.game(it) }
+        all = store.all(); own = game?.let { store.game(it) }; rows = readRows()
         // The hotkeys shown were the other id's.
         val known = store.knownPads()
         val now = if (known.any { it.descriptor == hotkeysOf }) null else known.firstOrNull { PadIds.plain(it.name) == PadIds.plain(hotkeysName) }
@@ -52,27 +55,24 @@ class ControlsEditor(
         return ControlsSet(List(4) { i -> g.players[i].copy(device = all.players[i].device) })
     }
 
-    /** The rows of [player] that differ from All games (yellow dots); empty on All games. */
-    fun changed(player: Int): Set<String> = if (game == null || own == null) emptySet()
-        else shown.players[player].differences(all.players[player])
+    /** The rows of [player] the game has of its own (yellow dots), the same as All games' now or not; empty on All games. */
+    fun changed(player: Int): Set<String> = rows[player]
 
     /** How many rows a game's own controls change, over all players ("3 changes"). */
-    fun changeCount(saveName: String): Int {
-        val g = store.game(saveName) ?: return 0
-        return (0..3).sumOf { g.players[it].copy(device = all.players[it].device).differences(all.players[it]).size }
-    }
+    fun changeCount(saveName: String): Int = store.ownRows(saveName).sumOf { it.size }
 
     /**
      * Saves [setup]'s buttons, stick, dead zone and pak for [player]: to All games, or the game's own
-     * (made from All games on its first change). The controller is [setDevice]'s.
+     * (made from All games on its first change). The controller is [setDevice]'s. [drop]: rows that go back to All
+     * games', also where the game's value is the same.
      */
-    fun set(player: Int, setup: PlayerSetup) {
+    fun set(player: Int, setup: PlayerSetup, drop: Set<String> = emptySet()) {
         if (game == null) {
             all = all.with(player, setup.copy(device = all.players[player].device)); store.saveAll(all)
         } else {
             val base = own ?: all
             val o = base.with(player, setup.copy(device = all.players[player].device))
-            own = o; store.saveGame(game, o)
+            own = o; store.saveGame(game, o, mapOf(player to drop)); rows = readRows()
         }
     }
 
@@ -99,14 +99,18 @@ class ControlsEditor(
 
     /** X: Reset to default (All games) / Use All games (a game) for one row: an N64 button's name, "Stick", "DeadZone", "Pak", "StickFeel" or one of [StickFeel.ROWS]. */
     fun resetRow(player: Int, row: String) {
-        set(player, resetOf(player, row) ?: return)
+        set(player, resetOf(player, row) ?: return, dropped(row))
     }
 
+    /** The own rows [resetRow] puts back for [row]. */
+    private fun dropped(row: String): Set<String> = if (row == "StickFeel") StickFeel.ROWS.toSet() else setOf(row)
+    private fun dropped(group: List<N64Button>): Set<String> = group.map { it.name }.toSet() + if (group == N64Button.C) setOf("CHold") else emptySet()
+
     /** Whether [row] already has its default (Auto map's on All games, All games' on a game): X then clears it (queue 39). */
-    fun rowAtBase(player: Int, row: String): Boolean = resetOf(player, row)?.let { it == shown.players[player] } ?: true
+    fun rowAtBase(player: Int, row: String): Boolean = rows[player].none { it in dropped(row) } && (resetOf(player, row)?.let { it == shown.players[player] } ?: true)
 
     /** [resetGroup]'s check: the whole group (with Hold for C buttons on the C row) has its default. */
-    fun groupAtBase(player: Int, group: List<N64Button>): Boolean = groupReset(player, group) == shown.players[player]
+    fun groupAtBase(player: Int, group: List<N64Button>): Boolean = rows[player].none { it in dropped(group) } && groupReset(player, group) == shown.players[player]
 
     /** [player]'s setup with [row] put back on its default, or null for a row that has none. */
     private fun resetOf(player: Int, row: String): PlayerSetup? {
@@ -132,7 +136,7 @@ class ControlsEditor(
 
     /** Resets a whole group of buttons (the D-pad or C buttons row). */
     fun resetGroup(player: Int, group: List<N64Button>) {
-        set(player, groupReset(player, group))
+        set(player, groupReset(player, group), dropped(group))
     }
 
     private fun groupReset(player: Int, group: List<N64Button>): PlayerSetup {
@@ -160,14 +164,14 @@ class ControlsEditor(
         if (game == null) { val cur = all.players[player]; set(player, defaultsFor(cur).copy(latch = cur.latch, macros = cur.macros, turbo = cur.turbo, turboSpeed = cur.turboSpeed, second = cur.second)); return }
         val o = own ?: return
         val next = o.with(player, all.players[player])
-        if ((0..3).all { next.players[it].copy(device = all.players[it].device).differences(all.players[it]).isEmpty() }) removeGame(game)
-        else { own = next; store.saveGame(game, next) }
+        store.saveGame(game, next, mapOf(player to rows[player])); rows = readRows()
+        own = if (rows.all { it.isEmpty() }) null else next
     }
 
     /** X on the game chooser: the game goes back to All games. */
     fun removeGame(saveName: String) {
         store.removeGame(saveName)
-        if (saveName == game) own = null
+        if (saveName == game) { own = null; rows = readRows() }
     }
 
     fun gamesWithOwn(): List<String> = store.gamesWithOwn()

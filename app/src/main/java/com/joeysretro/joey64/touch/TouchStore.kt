@@ -49,9 +49,13 @@ class TouchStore(private val dir: File) {
     } ?: emptySet()
     fun forGame(saveName: String?): TouchSettings = saveName?.let { game(it) } ?: all()
 
-    /** A game's settings: removed when they're All games' again. */
-    fun saveGame(saveName: String, t: TouchSettings) {
-        val own = t.changedFrom(all())
+    /**
+     * A game's settings: the rows that differ from All games' and the ones the game had that [t] leaves as they were,
+     * without [drop] (rows put back on All games'); none, and the file goes. [from]: the game [t] comes from (a copy).
+     */
+    fun saveGame(saveName: String, t: TouchSettings, drop: Set<String> = emptySet(), from: String = saveName) {
+        val kept = game(from)?.let { ownRows(from) - t.changedFrom(it) - drop }.orEmpty()
+        val own = t.changedFrom(all()) + kept
         if (own.isEmpty()) removeGame(saveName) else write(gameFile(saveName), t.toJson().put("own", org.json.JSONArray(own.sorted())))
     }
     fun removeGame(saveName: String) { val f = gameFile(saveName); if (!f.delete() && f.exists()) JLog.e(TAG, "can't remove $saveName's touch controls") }
@@ -59,10 +63,10 @@ class TouchStore(private val dir: File) {
     fun gamesWithOwn(): List<String> = games.listFiles { f -> f.isFile && f.name.endsWith(".json") }
         ?.map { it.name.removeSuffix(".json") }?.sorted() ?: emptyList()
 
-    fun changeCount(saveName: String): Int = game(saveName)?.changedFrom(all())?.size ?: 0
+    fun changeCount(saveName: String): Int = ownRows(saveName).size
 
     /** Save for [saveName] (null: All games). */
-    fun save(saveName: String?, t: TouchSettings) = if (saveName == null) saveAll(t) else saveGame(saveName, t)
+    fun save(saveName: String?, t: TouchSettings, drop: Set<String> = emptySet()) = if (saveName == null) saveAll(t) else saveGame(saveName, t, drop)
 
     private fun gameFile(saveName: String) = File(games, ControlsStore.safe(saveName) + ".json")
 

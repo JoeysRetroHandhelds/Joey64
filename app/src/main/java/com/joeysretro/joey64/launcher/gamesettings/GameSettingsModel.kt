@@ -82,8 +82,8 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         if (GamePart.Video in parts) video.saveGame(to, video.game(from).orEmpty())
         if (GamePart.Emulation in parts) emu.saveGame(to, emu.game(from).orEmpty())
         if (GamePart.Audio in parts) audio.saveGame(to, audio.game(from).orEmpty())
-        if (GamePart.Controls in parts) controls.game(from)?.let { controls.saveGame(to, it) } ?: controls.removeGame(to)
-        if (GamePart.Controls in parts) touch.game(from)?.let { touch.saveGame(to, it) } ?: touch.removeGame(to)
+        if (GamePart.Controls in parts) controls.game(from)?.let { controls.saveGame(to, it, from = from) } ?: controls.removeGame(to)
+        if (GamePart.Controls in parts) touch.game(from)?.let { touch.saveGame(to, it, from = from) } ?: touch.removeGame(to)
     }
 
     // ---- what changed ----
