@@ -201,4 +201,15 @@ class VideoSettingsTest {
         assertTrue(VideoKey.live(parallel = false, fixed = false).isEmpty())
         assertTrue(VideoKey.live(parallel = true, fixed = true).isEmpty())
     }
+
+    /** Use Global on a game's Screen orientation takes the game's own away and leaves Global's Which way and Use it for. */
+    @Test fun useGlobalOnAGameLeavesGlobal() {
+        assertEquals(setOf(VideoKey.Orientation), VideoKey.resetOnGame(listOf(VideoKey.Orientation, VideoKey.OrientationUse)))
+        assertEquals(setOf(VideoKey.Sharpen, VideoKey.SharpenStrength), VideoKey.resetOnGame(listOf(VideoKey.Sharpen, VideoKey.SharpenStrength)))
+        // A row that is only every game's goes back to its default.
+        assertEquals(setOf(VideoKey.SwapScreens), VideoKey.resetOnGame(listOf(VideoKey.SwapScreens)))
+        // Every other row is all the game's or all Global's.
+        val mixed = com.joeysretro.joey64.launcher.screens.VIDEO_ROW_KEYS.filterValues { k -> k.any { it in VideoKey.ALL_GAMES } && k.any { it !in VideoKey.ALL_GAMES } }.keys
+        assertEquals(setOf("ori"), mixed)
+    }
 }

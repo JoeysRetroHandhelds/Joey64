@@ -144,6 +144,11 @@ enum class VideoKey(val key: String, private val base: String) {
         fun live(parallel: Boolean, fixed: Boolean): Set<VideoKey> = if (parallel && !fixed) LIVE_PARALLEL else emptySet()
         /** Every game's: a game has none of its own. */
         val ALL_GAMES = setOf(OrientationUse, TvOutput, CompanionScreen, SwapScreens)
+        /**
+         * A row's [keys] put back on a game's page: those that are the game's own. A row with none of those is every game's
+         * and goes back to its default there too ([ALL_GAMES]); one with both leaves every game's as it is.
+         */
+        fun resetOnGame(keys: Collection<VideoKey>): Set<VideoKey> = (keys - ALL_GAMES).ifEmpty { keys }.toSet()
         /** Rows read when the game starts, not while it runs. */
         val AT_START = setOf(Resolution, Renderer, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, Interp, InterpTo, TexPack)
     }

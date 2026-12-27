@@ -112,6 +112,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         start == "adv:pacing" -> "pace"
         start.startsWith(AT) -> start.removePrefix(AT)
         start.startsWith("adv:") || start.startsWith("filters:") -> "filt"
+        // A game's own HDR on a screen that has no HDR row: the page's first row.
+        start == "hdr" && com.joeysretro.joey64.video.Hdr.screen == null -> "col"
         else -> start
     }
     // Where focus lands as the tab or a page opens: the row asked for on the page it opened at, else the first one or the page just left.
@@ -177,7 +179,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     fun calibrate(row: String) { if (onPicturePanel != null) onPicturePanel(row) else popup = VPopup.HdrSteps }
     /** Y: the focused row back to All games (a game) or to its default (All games). */
     fun reset(keys: Collection<VideoKey>) {
-        if (target == null || keys.any { it in VideoKey.ALL_GAMES }) store.saveAll(store.all() - keys.toSet()) else store.saveGame(target, (store.game(target) ?: emptyMap()) - keys.toSet())
+        val back = if (target == null) keys.toSet() else VideoKey.resetOnGame(keys)
+        if (target == null || back.any { it in VideoKey.ALL_GAMES }) store.saveAll(store.all() - back) else store.saveGame(target, (store.game(target) ?: emptyMap()) - back)
         version++
         if (VideoKey.TvOutput in keys) launcher(context)?.libraryTv?.update()
         if (target == null && (VideoKey.Orientation in keys || VideoKey.OrientationUse in keys)) turnLibrary(context)
