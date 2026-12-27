@@ -527,7 +527,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 val code = GameLauncher.cartCode(game)
                 if (failed.need == GameStartFailed.Need.Cart && code != null) {
                     JLog.i(TAG, "${game.title} didn't start (its $code cartridge didn't unpack): asking for it")
-                    _needsCart.value = NeedsCart(game, code, failed.intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_LOAD_STATE))
+                    _needsCart.value = NeedsCart(game, code, failed.intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_LOAD_STATE),
+                        failed.intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_SOURCE_NAME)?.let(GameStates::saveNameOf))
                 } else if (failed.need == GameStartFailed.Need.Bios) {
                     JLog.i(TAG, "${game.title} didn't start (no IPL for " + (if (failed.development) "a development disk" else "its region") + "): asking for the 64DD BIOS")
                     _needsBios.value = NeedsBios(game, failed.intent, failedStart = true, development = failed.development)
@@ -856,7 +857,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val lost = withContext(Dispatchers.IO) {
             val app = getApplication<Application>()
             val lost = dataLostNow() ?: return@withContext null
-            val name = launcher.saveNameFor(game) ?: return@withContext null
+            val name = intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_SOURCE_NAME)?.let(GameStates::saveNameOf) ?: return@withContext null
             val sync = com.joeysretro.joey64.launcher.storage.SrmSync
             val files = sync.names(name).map { java.io.File(sync.workDir(app), it).length() }
             lost.takeIf { DataFolderLost.startsWithout(files, name in GameStates.waiting(app)) }
@@ -933,7 +934,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun recoveryAnswered(carryOn: Boolean?, start: (Intent) -> Unit) {
         val offer = _recovery.value ?: return
         _recovery.value = null
-        if (carryOn == true) { play(offer.game, com.joeysretro.joey64.MainActivity.STATE_RECOVERY, start); return }
+        if (carryOn == true) { playWith(offer.game, com.joeysretro.joey64.MainActivity.STATE_RECOVERY, false, offer.saveName, start); return }
         viewModelScope.launch(Dispatchers.IO) {
             if (carryOn == null) GameStates.Recovery.notNow(getApplication(), offer.saveName, offer.savedAt)
             else GameStates.Recovery.clear(getApplication(), offer.saveName)
@@ -1062,7 +1063,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             // Cancel: back to the popup, focus on the slot the card came from (popups F2).
             null -> _askContinue.value = a.ask.copy(focus = a.slot)
             com.joeysretro.joey64.launcher.screens.HardcoreStart.Casual ->
-                playWith(a.ask.game, com.joeysretro.joey64.MainActivity.STATE_SLOT + a.slot, true, go)
+                playWith(a.ask.game, com.joeysretro.joey64.MainActivity.STATE_SLOT + a.slot, true, start = go)
             com.joeysretro.joey64.launcher.screens.HardcoreStart.Fresh -> play(a.ask.game, null, start = go)
         }
     }
@@ -1452,9 +1453,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /**
      * Play on an add-on 64DD disk (F-Zero X Expansion Kit, Dezaemon DD) whose cartridge, header game [code], isn't in
-     * the library (2026-11-07, popup A); [missed]: the last folder picked didn't have it.
+     * the library (2026-11-07, popup A); [saveName]: the disk's copy that was started; [missed]: the last folder picked didn't have it.
      */
-    data class NeedsCart(val game: LibraryGame, val code: String, val loadState: String?, val missed: Boolean = false)
+    data class NeedsCart(val game: LibraryGame, val code: String, val loadState: String?, val saveName: String?, val missed: Boolean = false)
     private val _needsCart = MutableStateFlow<NeedsCart?>(null)
     /** "This disk needs F-Zero X (Japan)", or null. */
     val needsCart: StateFlow<NeedsCart?> = _needsCart
@@ -1464,7 +1465,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val code = intent.getStringExtra(GameLauncher.EXTRA_NEEDS_CART)
         if (code != null) {
             JLog.i(TAG, "${game.title} needs the $code cartridge, which isn't in the library: asking for it")
-            _needsCart.value = NeedsCart(game, code, intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_LOAD_STATE))
+            _needsCart.value = NeedsCart(game, code, intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_LOAD_STATE),
+                intent.getStringExtra(com.joeysretro.joey64.MainActivity.EXTRA_SOURCE_NAME)?.let(GameStates::saveNameOf))
         } else voiceThen(game, intent, start)
     }
 
@@ -1650,7 +1652,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 } catch (e: Exception) { JLog.e(TAG, "can't read the picked folder: $e") }
                 // The start itself decides: it opens the cartridge's file, where a library row alone can be stale
                 // (2026-11-07: a cartridge moved out of a granted folder still counted as found).
-                val found = try { launcher.intentFor(ask.game, ask.loadState) } catch (e: Exception) { JLog.e(TAG, "can't start ${ask.game.title}: $e"); null }
+                val found = try { launcher.intentFor(ask.game, ask.loadState, saveName = ask.saveName) } catch (e: Exception) { JLog.e(TAG, "can't start ${ask.game.title}: $e"); null }
                     ?.takeIf { it.getStringExtra(GameLauncher.EXTRA_NEEDS_CART) == null }
                 if (found != null) {
                     if (!listed) { settings.addRomFolder(tree); JLog.i(TAG, "ROM folder added for the ${ask.code} cartridge") }
@@ -1674,7 +1676,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** Gets [game] ready and hands [start] its intent. One at a time: a second press while a zip unpacks does nothing. */
     /** [casual]: a state the user chose to play in Casual with Hardcore wanted ("Play from this state?"). */
-    fun play(game: LibraryGame, loadState: String? = null, start: (Intent) -> Unit) = playWith(game, loadState, false, start)
+    fun play(game: LibraryGame, loadState: String? = null, start: (Intent) -> Unit) = playWith(game, loadState, false, start = start)
 
     /** The loading screen over the library ([com.joeysretro.joey64.launcher.components.LoadingGame]): a start's file is read here from slow storage. */
     data class Loading(val title: String, val progress: com.joeysretro.joey64.launcher.library.Progress?)
@@ -1691,7 +1693,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /** [GameLauncher.intentFor] off the main thread, with the loading screen when it takes long. Throws [com.joeysretro.joey64.GameRead.Cancelled] after Back. */
-    private suspend fun readIntent(game: LibraryGame, loadState: String? = null): Intent? {
+    private suspend fun readIntent(game: LibraryGame, loadState: String? = null, saveName: String? = null): Intent? {
         val read = com.joeysretro.joey64.GameRead()
         startRead = read; leaving = false
         val watch = viewModelScope.launch {
@@ -1704,7 +1706,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             }
         }
         try {
-            return withContext(Dispatchers.IO) { launcher.intentFor(game, loadState, read).also { read.check() } }
+            return withContext(Dispatchers.IO) { launcher.intentFor(game, loadState, read, saveName).also { read.check() } }
         } finally {
             watch.cancel()
             startRead = null
@@ -1720,13 +1722,14 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     fun loadingCovered() { if (startRead == null) _loading.value = null }
 
-    fun playWith(game: LibraryGame, loadState: String?, casual: Boolean, start: (Intent) -> Unit) {
+    /** [saveName]: the copy whose save goes by that name, when the game has more than one. */
+    fun playWith(game: LibraryGame, loadState: String?, casual: Boolean, saveName: String? = null, start: (Intent) -> Unit) {
         if (game.id in _greyed.value) { askAboutFolderOf(game); return }
         if (starting) return
         starting = true
         viewModelScope.launch {
             try {
-                val intent = readIntent(game, loadState)
+                val intent = readIntent(game, loadState, saveName)
                     ?.apply { if (casual) putExtra(com.joeysretro.joey64.MainActivity.EXTRA_CASUAL_STATE, true) }
                 if (intent != null) {
                     val played = startedAs(game, intent)

@@ -42,11 +42,12 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
     /**
      * The intent that starts [picked], or null when none of its files could be opened. Runs off the
      * main thread (unpacking reads the whole zip); the screen starts it from its activity. [read]: how far it is, for the
-     * loading screen; given up there, this throws [GameRead.Cancelled].
+     * loading screen; given up there, this throws [GameRead.Cancelled]. [saveName]: only the copy whose save and states go by
+     * that name (the same ROM can be there under two): the state to load is that one's.
      */
-    fun intentFor(picked: LibraryGame, loadState: String? = null, read: GameRead? = null): Intent? {
+    fun intentFor(picked: LibraryGame, loadState: String? = null, read: GameRead? = null, saveName: String? = null): Intent? {
         full = false
-        val files = readableFiles(picked)
+        val files = copiesNamed(readableFiles(picked), saveName)
         for (f in files) {
             // A file taken for this game that turns out to be another ROM plays as itself ([EXTRA_MD5] says which)
             var game = picked
@@ -308,3 +309,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
         private const val TAG = "Joey64Launch"
     }
 }
+
+/** [files] whose save goes by [saveName], all of them when that is null. */
+internal fun copiesNamed(files: List<GameFile>, saveName: String?): List<GameFile> =
+    if (saveName == null) files else files.filter { com.joeysretro.joey64.states.GameStates.saveNameOf(it.name) == saveName }
