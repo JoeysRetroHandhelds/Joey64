@@ -269,7 +269,7 @@ private fun ActionCard(title: String, line: String, modifier: Modifier = Modifie
     LaunchedEffect(focused) { if (focused) onFocused() }
     val shape = RoundedCornerShape(8.dp)
     Row(modifier.then(if (focused) Modifier else Modifier.joeyFill(c.surface, shape)).rowSelection(focused, shape).pressable(source, onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        .padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column {
             Text(title, style = JoeyTheme.type.row, color = rowTextColor(c, focused, c.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(line, style = JoeyTheme.type.small, color = rowTextColor(c, focused, c.textDim), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -590,8 +590,8 @@ fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDism
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center) {
                 for (i in 0 until RoomCode.LENGTH) {
                     if (i == 4) Box(Modifier.width(12.dp))
-                    Box(Modifier.padding(horizontal = 3.dp).size(36.dp, 46.dp).joeyFill(c.page, RoundedCornerShape(6.dp)).border(1.dp, c.border, RoundedCornerShape(6.dp))
-                        .then(if (i == code.length.coerceAtMost(RoomCode.LENGTH - 1) && !bad) Modifier.rowSelection(true, RoundedCornerShape(6.dp)) else Modifier),
+                    Box(Modifier.padding(horizontal = 3.dp).size(36.dp, 46.dp).joeyFill(c.page, RoundedCornerShape(6.dp))
+                        .then(if (i == code.length.coerceAtMost(RoomCode.LENGTH - 1) && !bad) Modifier.rowSelection(true, RoundedCornerShape(6.dp)) else Modifier.border(1.dp, c.border, RoundedCornerShape(6.dp))),
                         contentAlignment = Alignment.Center) {
                         Text(code.getOrNull(i)?.toString() ?: "", style = JoeyTheme.type.roomCode.copy(letterSpacing = TextUnit.Unspecified), color = c.text)
                     }

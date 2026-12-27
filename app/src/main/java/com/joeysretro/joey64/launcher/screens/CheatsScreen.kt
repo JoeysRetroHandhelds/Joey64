@@ -241,7 +241,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
         })
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 6.dp, bottom = 6.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 2.dp, bottom = 6.dp)) {
         // As a page inside Settings: where it goes back to, then its name. A folder goes back to the list it is in.
         PageCrumb(if (path.isEmpty()) stringResource(from) else path.dropLast(1).lastOrNull() ?: stringResource(R.string.cheats_title),
             path.lastOrNull() ?: stringResource(R.string.cheats_title), com.joeysretro.joey64.launcher.components.gameName(game.title),

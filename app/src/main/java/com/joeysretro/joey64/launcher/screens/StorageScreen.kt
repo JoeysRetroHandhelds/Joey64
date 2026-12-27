@@ -113,9 +113,9 @@ fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks:
         Kind.Shaders -> if (info.choices.isNotEmpty()) listOf(Hint("A", stringResource(R.string.hint_select)), back) else listOf(back)
         else -> listOf(back)
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = JoeyTheme.spacing.margin).padding(top = 6.dp, bottom = 8.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = JoeyTheme.spacing.margin).padding(top = 2.dp, bottom = 8.dp)) {
         PageCrumb(stringResource(SettingsTab.Saves.label), stringResource(R.string.storage_title), null) { onClose() }
-        ListPanel(panel, info, hints, onHints, Modifier.weight(1f).padding(top = 6.dp)) {
+        ListPanel(panel, info, hints, onHints, Modifier.weight(1f)) {
             for (k in order) androidx.compose.runtime.key(k) {
                 val bytes = use?.sizes?.get(k)
                 val value = if (bytes == null) "" else storageSize(bytes)

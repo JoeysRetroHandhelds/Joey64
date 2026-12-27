@@ -393,7 +393,8 @@ fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, 
     var tall by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(title, text, lead, scroll.maxValue) {
         scroll.scrollTo(0)
-        while (scroll.maxValue > 0 && step > 0) {
+        // Once through, then its start again: nothing goes on moving.
+        if (scroll.maxValue > 0 && step > 0) {
             kotlinx.coroutines.delay(HELP_READ)
             while (scroll.canScrollForward) { scroll.animateScrollTo((scroll.value + step).coerceAtMost(scroll.maxValue)); kotlinx.coroutines.delay(HELP_LINE) }
             kotlinx.coroutines.delay(HELP_LINE)

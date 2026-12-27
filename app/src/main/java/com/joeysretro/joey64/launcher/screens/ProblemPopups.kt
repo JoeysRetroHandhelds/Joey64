@@ -102,7 +102,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
         hints = when {
             details -> listOf(Hint("A", w(R.string.hint_ok)), Hint("B", w(R.string.hint_back)))
             turned -> listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_close)))
-            else -> listOf(Hint("A", w(if (n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetMismatch) R.string.hint_select else R.string.hint_ok)))
+            else -> listOf(Hint("A", w(if (n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetMismatch) R.string.hint_select else R.string.hint_ok)), Hint("B", w(R.string.hint_close)))
         },
         interceptBack = { if (details) { details = false; true } else false },
         width = 470.dp,

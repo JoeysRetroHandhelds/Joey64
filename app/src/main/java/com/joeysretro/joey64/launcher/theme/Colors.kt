@@ -82,7 +82,7 @@ data class JoeyColors(
     /** The name and value of that choice: the value's colour where it reads on [setFill], else another of the palette's. */
     val setText: Color = readingOn(setFill, listOf(value, text, navy, onButtonPrimary, page, surface), navy)
     /** The grey line of that choice. */
-    val setDetail: Color = if (contrast(textDim, setFill) >= READS) textDim else setText
+    val setDetail: Color = listOf(textDim, textSecondary).firstOrNull { contrast(it, setFill) >= READS } ?: setText
     /** On the yellow of [gold]. */
     val onGold: Color = if (ownBars != null || !isDark) page else navy
     /** A greyed row's name while focused in light mode: it stands on the highlight. */
