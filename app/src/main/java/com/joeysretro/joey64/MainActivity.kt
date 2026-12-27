@@ -5657,8 +5657,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (d == null || !PadDevices.isPad(d)) null else (if (PadDevices.isBuiltIn(d)) Press.Own else Press.FarPad).also { lastPress = it }
     /** Input for the game itself, by a finger or a player's controller: the stats go where it is played ([followStats]). */
     private fun playedBy(p: Press?) {
-        statsPlace.press((p ?: return) == Press.FarPad, android.os.SystemClock.uptimeMillis()); followStats()
+        gameBy = p ?: return
+        statsPlace.press(p == Press.FarPad, android.os.SystemClock.uptimeMillis()); followStats()
     }
+
+    /** A controller that isn't part of the device plays: it was the last in the game, or it is a player's and nothing was pressed yet. */
+    private fun farPlays(): Boolean = (gameBy ?: lastPress) == Press.FarPad ||
+        gameBy == null && PadDevices.pads().any { !PadDevices.isBuiltIn(it) && playerOfDevice[it.id] != null }
+    /** What played the game itself last, not its menus. */
+    private var gameBy: Press? = null
 
     /** A TV connected in play for the first time, still to ask about ([showNextCard]). */
     private var tvToAsk: String? = null
@@ -5681,7 +5688,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun gameMovedSize(holder: SurfaceHolder, w: Int, h: Int) { if (mine) surfaceSize(holder, w, h) }
         override fun windowsOn(w: com.joeysretro.joey64.video.OtherWindow?) {
             otherWindow = w
-            statsPlace.reset(); statsRefused = null
+            statsPlace.reset(farPlays()); statsRefused = null
             overlay?.otherScreen(w, withGame = gameDisplay?.want == com.joeysretro.joey64.video.OtherScreen.GAME)
             if (stats != null && !destroyed) makeStats()
         }

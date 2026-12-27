@@ -40,6 +40,31 @@ class OtherScreenTest {
         s.press(farPad = true, now = 10_800); assertTrue(s.there)
     }
 
+    @Test fun aSeparateControllerThatPlaysHasTheStatsThereAtOnce() {
+        val s = OtherScreen.StatsPlace()
+        s.reset(far = true); assertTrue(s.there)
+        // The device's own controls take them back with their first press: that controller hasn't been used here yet.
+        s.press(farPad = false, now = 20_000); assertFalse(s.there)
+    }
+
+    @Test fun aSmallScreenOnACableIsTheDevicesOwnSecondOne() {
+        fun dpi(px: Int, mm: Float) = px / (mm / 25.4f)
+        fun small(w: Int, h: Int, wMm: Float, hMm: Float) = OtherScreen.clipOn(w, h, dpi(w, wMm), dpi(h, hMm))
+        assertTrue(small(1920, 1080, 121.8f, 68.5f))  // 5.5 inches
+        assertTrue(small(1080, 1920, 68.5f, 121.8f))  // the same, built upright
+        assertTrue(small(1240, 1080, 74f, 64f))       // 3.9 inches
+        assertTrue(small(1920, 1200, 193.8f, 121.1f)) // 9.0 inches
+        assertFalse(small(1920, 1080, 222f, 125f))    // 10 inches
+        assertFalse(small(1920, 1080, 344f, 194f))    // 15.6 inches
+        assertFalse(small(3840, 2160, 1210f, 680f))   // 55 inches
+        // No size: a TV, also with the round density Android gives such a screen, which would make it 7 inches.
+        for (d in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY)) assertFalse(OtherScreen.clipOn(1920, 1080, d, d))
+        assertFalse(OtherScreen.clipOn(1920, 1080, 320f, 320f)); assertFalse(OtherScreen.clipOn(1280, 720, 213f, 213f))
+        assertFalse(OtherScreen.clipOn(3840, 2160, 640f, 640f)); assertFalse(OtherScreen.clipOn(0, 0, 400f, 400f))
+        // Its shape instead of its size, as some TVs give it.
+        assertFalse(small(1920, 1080, 160f, 90f)); assertFalse(small(1280, 800, 160f, 100f))
+    }
+
     @Test fun offIsMirrorOnATv() {
         assertFalse(OtherScreen.second)
         val w = com.joeysretro.joey64.TestWords

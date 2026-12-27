@@ -57,9 +57,30 @@ object OtherScreen {
     /** Debug builds with `files/dev_any_display`: simulated displays count too, for checks without a TV. */
     private fun anyDisplay(c: Context) = com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(c.filesDir, "dev_any_display").exists()
 
-    /** Part of the device, not plugged in, as far as Android says. */
+    /** Part of the device, as far as Android says, or a small screen on its cable port: one clipped to the device, not a TV. */
     fun builtIn(d: Display): Boolean = typeOf(d) == INTERNAL || Build.VERSION.SDK_INT >= 31 &&
-        d.deviceProductInfo?.connectionToSinkType == android.hardware.display.DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN
+        d.deviceProductInfo?.connectionToSinkType == android.hardware.display.DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN || typeOf(d) == CABLE && clippedOn(d)
+
+    private fun clippedOn(d: Display): Boolean {
+        val m = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION") d.getRealMetrics(m) // xdpi and ydpi are the panel's as it is built, like its mode
+        return clipOn(d.mode.physicalWidth, d.mode.physicalHeight, m.xdpi, m.ydpi)
+    }
+
+    /**
+     * Whether a screen of [w] x [h] pixels with these dots per inch is 9 inches or less across. Not known counts as a TV: a screen
+     * that doesn't say its size gets one of Android's round densities, and some TVs give their shape for it, 16 x 9 cm.
+     */
+    fun clipOn(w: Int, h: Int, xdpi: Float, ydpi: Float): Boolean {
+        if (w <= 0 || h <= 0 || !(xdpi > 0f) || !(ydpi > 0f) || xdpi.isInfinite() || ydpi.isInfinite()) return false
+        if (xdpi == ydpi && xdpi in ROUND_DPI) return false
+        val wide = maxOf(w / xdpi, h / ydpi) * 25.4f
+        val high = minOf(w / xdpi, h / ydpi) * 25.4f
+        if (Math.round(wide) in 159..161 && (Math.round(high) in 89..91 || Math.round(high) in 99..101)) return false
+        return Math.hypot(wide.toDouble(), high.toDouble()) <= SMALL_INCHES * 25.4
+    }
+    private const val SMALL_INCHES = 9.0
+    private val ROUND_DPI = setOf(120f, 160f, 213f, 240f, 320f, 480f, 640f)
 
     fun info(d: Display): OtherScreenInfo {
         val product = if (Build.VERSION.SDK_INT >= 31) d.deviceProductInfo?.name else null
@@ -114,8 +135,8 @@ object OtherScreen {
         fun press(farPad: Boolean, now: Long) {
             if (farPad) { farAt = now; there = true } else if (there && now - farAt >= FAR_QUIET_MS) there = false
         }
-        /** The other screen came or went: who played before doesn't count for it. */
-        fun reset() { there = false; farAt = 0L }
+        /** The other screen came or went, or was picked: [far] when a separate controller plays, so the stats are there from the start. */
+        fun reset(far: Boolean = false) { there = far; farAt = 0L }
     }
     /** How long a separate controller has been quiet before the device's own controls take the stats back. */
     const val FAR_QUIET_MS = 5_000L
