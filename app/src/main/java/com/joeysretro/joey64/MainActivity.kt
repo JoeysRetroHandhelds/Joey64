@@ -2238,6 +2238,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = states ?: return
         val rom = startRom ?: return
         if (quitting) return
+        val ended = sessionEnd
         sessionEnd = "next"
         quitting = true
         overlay?.screen = null
@@ -2248,8 +2249,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // Always saved, Save on quit or not: the restart loads it straight back. As the recovery state, so the quit
             // saves stay as they were (code audit 3, M1: each restart pushed the oldest kept one out); the restarted
             // game replaces or clears it as any play does.
-            val saved = !fresh && !startLoadFailed && !roomPlay && freezeCheck?.frozen != true && stateAction("recovery") { st.saveRecovery(GameStates.Recovery.RESTART) }
+            val saved = !fresh && !startLoadFailed && !roomPlay && !devRestartFails && freezeCheck?.frozen != true && stateAction("recovery") { st.saveRecovery(GameStates.Recovery.RESTART) }
             val failed = startLoadFailed
+            if (com.joeysretro.joey64.states.StartLoad.staysInGame(fresh, saved, failed, roomPlay)) {
+                runOnUiThread { restartGivenUp(ended) }
+                return@post
+            }
             if (saved || (failed && !fresh)) keepRecovery = true
             runOnUiThread {
                 val load = com.joeysretro.joey64.states.StartLoad.afterRestart(fresh, saved, failed, startLoad(), STATE_RECOVERY)
@@ -2276,6 +2281,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 stopThenRestart(next)
             }
         }
+    }
+
+    /** The debug broadcast's Restart now without a state written. */
+    private var devRestartFails = false
+
+    /**
+     * Restart now couldn't write where the player is: the game stays, paused with the message over it, and the recovery state
+     * from before is kept. The settings are saved already and apply at the next start.
+     */
+    private fun restartGivenUp(ended: String) {
+        if (destroyed) return
+        JLog.w(TAG, "game settings: no restart, the state couldn't be written: the game goes on")
+        sessionEnd = ended
+        quitting = false
+        if (!menuOpen) openMenu(force = true)
+        overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NotRestarted
     }
 
     /**
@@ -5255,8 +5276,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (drawn == null) { fpsHandler.postDelayed(this, LOOK_POLL_MS); return }
             lookUpscale = drawn.option.takeIf { it != playUpscale }
             applyPicture()
+            resolutionReady?.let { resolutionReady = null; it() }
         }
     }
+    /** The Resolution pop-up for when the new one is drawn. */
+    private var resolutionReady: (() -> Unit)? = null
 
     /** The play's resolution was changed to [option] (the Upscale hotkeys, Game settings). */
     private fun upscaleChanged(option: String) {
@@ -5293,8 +5317,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val kept = com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), com.joeysretro.joey64.video.VideoKey.Resolution,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Resolution])
         JLog.i(TAG, "upscale hotkey: ${at.label} -> $next for this play")
-        pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), if (i == 0) getString(R.string.ingame_resolution_native) else next,
-            getString(R.string.ingame_resolution_this_play, kept))
+        val name = if (i == 0) getString(R.string.ingame_resolution_native) else next
+        // Its shaders are built while the game goes on at the one before, for up to 8 s: until then it says so.
+        pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), name, getString(R.string.ingame_resolution_getting_ready), stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN)
+        resolutionReady = {
+            pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), name, getString(R.string.ingame_resolution_this_play, kept))
+        }
     }
 
     /** Stopped by the Pause hotkey: no menu, the pop-up stays until it's pressed again (or the menu's Resume). */
@@ -5567,10 +5595,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** [answer]: it answers a press with nothing done (Nothing to undo), shown with its On screen switch off. */
-    private fun pop(key: String, kind: InGamePopup.Kind, label: String, name: String, line: String, bar: Float? = null, answer: Boolean = false, off: Boolean = false, barMark: Float? = null) {
+    private fun pop(key: String, kind: InGamePopup.Kind, label: String, name: String, line: String, bar: Float? = null, answer: Boolean = false, off: Boolean = false, barMark: Float? = null, stayMs: Long? = null) {
         if (destroyed) return
         // Settings › On screen › Pop-ups: read in GameOverlay.show (OnScreen.shows), and here for the ones held until it's up.
-        val p = InGamePopup(key, kind, label, name, line, bar = bar, answer = answer, off = off, barMark = barMark)
+        val p = InGamePopup(key, kind, label, name, line, bar = bar, answer = answer, off = off, barMark = barMark, stayMs = stayMs)
         if (!onScreen.shows(p)) return
         // Before the game is up (a RetroArch preset that didn't load at start): shown once the overlay is there.
         overlay?.show(p) ?: earlyPops.add(p)
@@ -7681,6 +7709,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     "nospace" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, 4 * mb, slotName(currentSlot()), devFree = mb)
                     "nospace-shot" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.Screenshot, 900 * 1024L, devFree = mb / 2)
                     "nospace-save" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.GameSave, 290 * 1024L, devFree = 100 * 1024L)
+                    "resolution" -> stepUpscale(i.getIntExtra("step", 1))
+                    "restart-fails" -> { devRestartFails = true; restartForSettings(); stateHandler.post { devRestartFails = false } }
                     // The crash flush's Java path: an uncaught exception on the main thread (the log shows the flush).
                     "crash-java" -> throw RuntimeException("PROBLEM crash-java (debug)")
                     // Black frame insertion turned on / off mid-game, as Game settings › Video does (5j), nothing saved.

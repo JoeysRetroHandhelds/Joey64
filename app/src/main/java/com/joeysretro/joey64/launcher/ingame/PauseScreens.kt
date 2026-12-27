@@ -108,6 +108,8 @@ sealed interface PauseScreen {
     data class NewPad(val card: com.joeysretro.joey64.controls.NewPadCard) : PauseScreen
     /** Not enough space to save (screen 5): [text] says what wasn't saved and how much room there is. OK goes back to the game. */
     data class NoSpace(val text: String) : PauseScreen
+    /** Restart now couldn't keep where the player is, so the game goes on: OK or B, as [NoSpace]. */
+    data object NotRestarted : PauseScreen
     /** At game start, Widescreen stretching a game with a widescreen option of its own (2026-12-21): OK, or not again for this game. */
     data object OwnWide : PauseScreen
     /**
@@ -407,10 +409,11 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
         com.joeysretro.joey64.launcher.screens.PickStartPopup(screen.gameTitle, screen.states, null, cover) { slot, always -> actions.pickStartAnswered(slot, always) }
         return
     }
-    if (screen is PauseScreen.NoSpace) {
+    if (screen is PauseScreen.NoSpace || screen == PauseScreen.NotRestarted) {
         JoeyDialog(onDismiss = { actions.closeNoSpace() }, hints = listOf(Hint("A", stringResource(R.string.hint_ok)), Hint("B", stringResource(R.string.hint_back_to_game))), width = 470.dp) {
             Column {
-                PopupTitle(stringResource(com.joeysretro.joey64.saves.NoSpace.TITLE), screen.text)
+                if (screen is PauseScreen.NoSpace) PopupTitle(stringResource(com.joeysretro.joey64.saves.NoSpace.TITLE), screen.text)
+                else PopupTitle(stringResource(R.string.ingame_not_restarted_title), stringResource(R.string.ingame_not_restarted_text))
                 JoeyOption(stringResource(R.string.common_ok), Modifier.initialFocus()) { actions.closeNoSpace() }
             }
         }
@@ -559,7 +562,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                     detail = stringResource(R.string.pause_restart_later_line)) { actions.restartLater() }
             }
             is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn, is PauseScreen.Report,
-            is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, PauseScreen.OwnWide, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
+            is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, PauseScreen.NotRestarted, PauseScreen.OwnWide, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
             is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Recover, is PauseScreen.Preparing, is PauseScreen.Loading -> {}
         }
     }

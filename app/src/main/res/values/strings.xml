@@ -3627,6 +3627,8 @@
     <string name="ingame_resolution_lowest">Already the lowest</string>
     <string name="ingame_resolution_native">Native (1x)</string>
     <!-- %1$s Settings › Video's resolution. -->
+    <!-- Under the new resolution's name until the game is drawn at it. -->
+    <string name="ingame_resolution_getting_ready">Getting ready…</string>
     <string name="ingame_resolution_this_play">This play only. Settings › Video keeps %1$s.</string>
     <string name="ingame_paused_label">Paused</string>
     <string name="ingame_paused_press_pause">Press Pause again to go on.</string>
@@ -3711,6 +3713,8 @@
     <string name="ingame_nospace_screenshot">The screenshot wasn\'t saved. Your data folder %1$s has %2$s free, and a screenshot needs about %3$s. Free some space, or change the data folder in Settings › Saves.</string>
     <!-- %1$s the storage's name. -->
     <string name="ingame_nospace_game_save">The game\'s own save wasn\'t written. %1$s has %2$s free, and the save needs about %3$s. Free some space: Joey64 tries again every few seconds.</string>
+    <string name="ingame_not_restarted_title">The game didn\'t restart</string>
+    <string name="ingame_not_restarted_text">Joey64 couldn\'t save where you are, so the game goes on from here. The new settings apply when the game next starts.</string>
     <string name="ingame_nospace_title">Not enough space to save</string>
 
     <!-- Hint row words used in game (the pause menu and its cards). -->

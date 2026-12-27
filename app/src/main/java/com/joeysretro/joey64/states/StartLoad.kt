@@ -77,6 +77,12 @@ object StartLoad {
     }
 
     /**
+     * Restart now with nothing written ([saved] false): the next start would run from power-on, so the game stays. Not for
+     * Restart fresh ([fresh]), a play whose state never loaded ([failed]: that one is asked for again), or a room ([room]).
+     */
+    fun staysInGame(fresh: Boolean, saved: Boolean, failed: Boolean, room: Boolean): Boolean = !fresh && !saved && !failed && !room
+
+    /**
      * What the next start loads after a restart for new settings: the state just written ([saved], as [recovery]); when this
      * play never got the state it [asked] for ([failed], so nothing was written), that one again, or the next start would run
      * from power-on and write over it. Null: from the beginning, also for Restart fresh ([fresh]).
