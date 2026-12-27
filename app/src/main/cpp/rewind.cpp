@@ -2,7 +2,9 @@
 #include "joeylog.h"
 #include <android/log.h>
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
+#include <sys/resource.h>
 #include <unistd.h>
 #include <zlib.h>
 
@@ -118,6 +120,14 @@ void Rewind::clear() {
 }
 
 void Rewind::work() {
+    // Nine steps below the emulation thread, which starts it and whose nice it would inherit (-19, so -10). Packing takes
+    // about 10 ms a moment on a small core, a quarter of one: at the same priority it took the emulation thread's core for
+    // that long wherever the fast cores are shared and the other one was busy (Flip, 2x, shaders still being built). A moment
+    // it can't pack in time is skipped, as before. Dev: N64_REWIND_NICE=<n> sets another value (-19: as before).
+    const char* e = getenv("N64_REWIND_NICE");
+    const int nice = std::min(19, e && *e ? atoi(e) : getpriority(PRIO_PROCESS, 0) + 9);
+    const int r = setpriority(PRIO_PROCESS, 0, nice);
+    joeyLog(ANDROID_LOG_INFO, "joey64host", "rewind: worker priority %d (%s)", nice, r == 0 ? "ok" : "refused");
     std::vector<uint8_t> cur, curProg;
     for (;;) {
         {
