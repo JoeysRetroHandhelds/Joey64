@@ -177,9 +177,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             switching = true
             lateClose.claim() // before the wait: a stuck core's own end doesn't take the process from this start
             // A start before this one that still reads its file ends here, before this one reads: they share the ROM cache.
+            // So does a restart for settings that waits for its core ([stopThenRestart]).
             switchTurn.begin(this) { it.isFinishing || it.isDestroyed }?.let { old ->
                 JLog.i(TAG, "a newer start: the one still getting its game ready is given up")
                 old.startRead.cancel()
+                old.keepRecovery = true // the newer one decides, once its game is there
                 if (old.folderPickedInSwitch != null) old.finishActivity(REQ_FILE_FOLDER)
                 old.finish()
             }
@@ -2919,6 +2921,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
         reportGameState(loading = true)
         gameIo.execute {
+            // The next process may read the ROM cache already, and this one ends in a moment.
+            if (RestartActivity.underWay) { JLog.i(TAG, "a restart is on its way: this start's file isn't read"); return@execute }
             val p = try { prepareGame() } catch (e: Exception) { JLog.e(TAG, "can't get the game ready: $e"); null }
             runOnUiThread {
                 preparing = false
@@ -6074,11 +6078,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return false
     }
 
-    /** A restart of this game in a fresh process: right away, or once a core that's still closing has written its save. */
+    /**
+     * A restart of this game in a fresh process: right away, or once a core that's still closing has written its save. A start
+     * from a frontend that comes meanwhile takes over ([switchTurn]): its file goes into the ROM cache this one's is in.
+     */
     private fun stopThenRestart(next: Intent) {
+        if (owner !== this) { JLog.i(TAG, "a newer start closed this game: not restarted"); return }
+        // One came first and closes this game in a moment, unless it is given up.
+        val over = { s: MainActivity -> s.isFinishing || s.isDestroyed }
+        if (!switchTurn.free(over)) { fpsHandler.postDelayed({ stopThenRestart(next) }, 50); return }
         lateClose.claim()
-        if (owner === this) { stopCore(startSave); owner = null }
-        lateClose.whenClosed { runOnUiThread { finish(); RestartActivity.restart(this, next) } }
+        switchTurn.begin(this, waits = true, over = over)
+        val late = !stopCore(startSave); owner = null
+        switchTurn.closed = ClosedGame(startSave, states, late)
+        lateClose.whenClosed { runOnUiThread {
+            if (switchTurn.replaced(this)) { JLog.i(TAG, "a newer start came: not restarted"); lateClose.release() }
+            else { finish(); RestartActivity.restart(this, next) }
+        } }
     }
 
     /**
@@ -6149,7 +6165,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
             // Another start's file is on its way to the next process, which this one ends for: that file stays as it is.
-            if (switchTurn.handedOver || startRead.cancelled) { runOnUiThread { lateClose.release() }; return@execute }
+            if (RestartActivity.underWay || startRead.cancelled) { runOnUiThread { lateClose.release() }; return@execute }
             val got = try { resolveRom() } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
             val md5 = got?.let { knownMd5() ?: romMd5(it.first) }
@@ -6194,7 +6210,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (!clearTask) finish()
                 // A staged quit save going into the data folder waits for the new process (GameStates.commitAllLater).
                 GameStates.stopCommits()
-                switchTurn.handedOver = true
                 RestartActivity.restart(this, next)
             } }
         }
