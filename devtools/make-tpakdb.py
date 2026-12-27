@@ -9,6 +9,9 @@ GPLv2+) marks Transferpak=Yes get their group from their GoodName; the partner g
 and ones not in the table (Densha de Go! 64's patch) are left out: the list shows every game for them. No-Intro copies
 the ini doesn't list (assets/boxart/n64-names.tsv) join by short title when every listed copy of that title has one group.
 
+And app/src/main/assets/tpakgames.txt: the MD5 of every ROM the core gives a Transfer Pak, Transferpak=Yes in its list, whatever
+Game Boy games it takes.
+
   python devtools/make-tpakdb.py [path/to/mupen64plus.ini]
 """
 import os, re, sys
@@ -62,8 +65,8 @@ def group_of(name):
     return None
 
 groups = {}
-for md5 in entries:
-    if field(md5, "Transferpak") != "Yes": continue
+takes = sorted(md5 for md5 in entries if field(md5, "Transferpak") == "Yes")
+for md5 in takes:
     g = group_of(field(md5, "GoodName") or "")
     if g: groups[md5] = g
 
@@ -90,5 +93,9 @@ for md5, name in nointro:
 with open(out, "w", newline="\n") as f:
     f.write("# Transfer Pak games and the Game Boy games they take: made by devtools/make-tpakdb.py from mupen64plus.ini (GPLv2+)\n")
     for md5 in sorted(groups): f.write(md5 + "\t" + groups[md5] + "\n")
+with open(os.path.join(os.path.dirname(out), "tpakgames.txt"), "w", newline="\n") as f:
+    f.write("# Every ROM the core gives a Transfer Pak: made by devtools/make-tpakdb.py from mupen64plus.ini (GPLv2+)\n")
+    for md5 in takes: f.write(md5 + "\n")
+print(f"{len(takes)} ROMs with a Transfer Pak")
 print(f"{len(groups)} Transfer Pak games ({added} No-Intro copies by title) -> {out}")
 for g in sorted(set(groups.values())): print(f"  {g}: {sum(1 for v in groups.values() if v == g)}")
