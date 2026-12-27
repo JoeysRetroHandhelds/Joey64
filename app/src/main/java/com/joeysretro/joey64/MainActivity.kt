@@ -6128,7 +6128,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
         // Unpacking the new ROM (up to 64 MB, or a zip / 7z) runs on gameIo, as prepareGame does for the first game: on
         // the main thread it risked an ANR, and a missing file or a full disk crashed the app (code audit 3, H2).
-        gameIo.execute {
+        // [asked]: its folder was asked for and picked, so a file still in no folder is one that can't be read.
+        fun readNew(asked: Boolean): Unit = gameIo.execute {
             // The process restarts for the new game: a quit save still being written ([quitToLibrary]) is finished first.
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             // RestartActivity can kill this process before onDestroy's asynchronous push runs.
@@ -6142,6 +6143,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // A core still closing (this game's, or one quit just before) writes its save first: the restart ends the process.
             lateClose.whenClosed { runOnUiThread {
                 if (isDestroyed || isFinishing || startRead.cancelled) { lateClose.release(); return@runOnUiThread }
+                if (got == null && fileNeedsFolder != null && !asked) {
+                    // As for a first game. A stuck core's own end still leaves the process to this start while the picker is up.
+                    folderPickedInSwitch = { readNew(asked = true) }
+                    fpsHandler.removeCallbacks(loadingTick); loadingDown(afterFrames = false)
+                    askFileFolder(fileNeedsFolder!!)
+                    return@runOnUiThread
+                }
                 val (rom, saveName) = got ?: run {
                     JLog.e(TAG, "No N64 ROM in the new intent")
                     // Started from the library: it says "<game> won't start", as for a first game.
@@ -6176,6 +6184,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 RestartActivity.restart(this, next)
             } }
         }
+        readNew(asked = false)
     }
     override fun surfaceRedrawNeeded(holder: SurfaceHolder) {}
 
@@ -7323,6 +7332,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** A file:// game in no granted folder (set on [gameIo] by [resolveRom]). */
     @Volatile private var fileNeedsFolder: String? = null
+    /** [switchGame] asked for that folder: how it goes on with it. It has [lateClose]'s claim, given back when this screen goes without that. */
+    private var folderPickedInSwitch: (() -> Unit)? = null
 
     /**
      * Asks once for the folder of a file:// game (GammaOS Nano; 2026-11-30): Android's folder
@@ -7349,6 +7360,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 held = { contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission } },
                 take = { contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) })
             if (retained) {
+                folderPickedInSwitch?.let { goOn ->
+                    JLog.i(TAG, "ROM folder granted: going on with the new game")
+                    folderPickedInSwitch = null; fileNeedsFolder = null
+                    fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
+                    goOn(); return
+                }
                 JLog.i(TAG, "ROM folder granted: starting the game again")
                 sessionEnd = "next"; endSession()
                 finish()
@@ -7538,6 +7555,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        if (folderPickedInSwitch != null) { folderPickedInSwitch = null; lateClose.release() }
         startRead.cancel() // a start left while its file is read: the next one doesn't wait for the rest of it
         warmBoost(false)
         if (warmHandedOff) { warmHandedOff = false; com.joeysretro.joey64.video.PipelineWarmup.gameEnded(applicationContext) }
