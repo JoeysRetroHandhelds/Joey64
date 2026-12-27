@@ -39,6 +39,10 @@ class GameRead(private val now: () -> Long = android.os.SystemClock::elapsedReal
         override fun skip(n: Long): Long { check(); return super.skip(n).also { done += it } }
     }
 
+    /** [block] on [context]. [Cancelled] also for Back between its end and its result getting here. */
+    suspend fun <T> on(context: kotlin.coroutines.CoroutineContext, block: () -> T): T =
+        kotlinx.coroutines.withContext(context) { block().also { check() } }.also { check() }
+
     fun check() { if (cancelled) throw Cancelled() }
 
     /**

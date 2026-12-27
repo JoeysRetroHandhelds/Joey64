@@ -1,5 +1,6 @@
 package com.joeysretro.joey64
 
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -99,5 +100,26 @@ class GameReadTest {
             assertEquals(name, emptyList<String>(), dir.list()!!.toList())
         }
         dir.deleteRecursively()
+    }
+
+    /** The file was read and its last check passed; Back comes before the library hears of it. */
+    @Test fun backBeforeTheResultArrivesGivesTheStartUp() {
+        val main = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        val onMain = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { main.put(block) }
+        }
+        for (back in listOf(true, false)) {
+            val r = GameRead { now }
+            var got: Any? = null
+            val job = kotlinx.coroutines.CoroutineScope(onMain).launch {
+                got = try { r.on(kotlinx.coroutines.Dispatchers.IO) { "the game" } } catch (e: GameRead.Cancelled) { "given up" }
+            }
+            main.poll(10, java.util.concurrent.TimeUnit.SECONDS)!!.run()
+            val result = main.poll(10, java.util.concurrent.TimeUnit.SECONDS)!!
+            if (back) r.cancel()
+            result.run()
+            assertTrue(job.isCompleted)
+            assertEquals(if (back) "given up" else "the game", got)
+        }
     }
 }

@@ -853,7 +853,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /** True when [game] would start without a save that may be in the folder: the popup asks, and [intent] waits for its answer. */
-    private suspend fun askBeforeGame(game: LibraryGame, intent: Intent): Boolean {
+    private suspend fun askBeforeGame(game: LibraryGame, intent: Intent, read: com.joeysretro.joey64.GameRead): Boolean {
         val lost = withContext(Dispatchers.IO) {
             val app = getApplication<Application>()
             val lost = dataLostNow() ?: return@withContext null
@@ -864,6 +864,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         } ?: return false
         JLog.w(TAG, "${game.title}: the data folder can't be reached (${lost.why}) and Joey64 has no save of it: asking")
         val s = settings.settings.first()
+        read.check()
         _dataLost.value = lost.before(game, com.joeysretro.joey64.launcher.library.LibraryArrange.title(game, s.nameStyle, s.tidyNames), intent)
         return true
     }
@@ -1693,8 +1694,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /** [GameLauncher.intentFor] off the main thread, with the loading screen when it takes long. Throws [com.joeysretro.joey64.GameRead.Cancelled] after Back. */
-    private suspend fun readIntent(game: LibraryGame, loadState: String? = null, saveName: String? = null): Intent? {
-        val read = com.joeysretro.joey64.GameRead()
+    private suspend fun readIntent(game: LibraryGame, loadState: String? = null, saveName: String? = null, read: com.joeysretro.joey64.GameRead = com.joeysretro.joey64.GameRead()): Intent? {
         startRead = read; leaving = false
         val watch = viewModelScope.launch {
             while (true) {
@@ -1706,7 +1706,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             }
         }
         try {
-            return withContext(Dispatchers.IO) { launcher.intentFor(game, loadState, read, saveName).also { read.check() } }
+            return read.on(Dispatchers.IO) { launcher.intentFor(game, loadState, read, saveName) }
         } finally {
             watch.cancel()
             startRead = null
@@ -1727,13 +1727,16 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (game.id in _greyed.value) { askAboutFolderOf(game); return }
         if (starting) return
         starting = true
+        val read = com.joeysretro.joey64.GameRead()
         viewModelScope.launch {
             try {
-                val intent = readIntent(game, loadState, saveName)
+                val intent = readIntent(game, loadState, saveName, read)
                     ?.apply { if (casual) putExtra(com.joeysretro.joey64.MainActivity.EXTRA_CASUAL_STATE, true) }
                 if (intent != null) {
+                    // The loading screen is still up while these look: Back gives the start up until the game goes.
+                    startRead = read
                     val played = startedAs(game, intent)
-                    if (!askBeforeGame(played, intent) && !askForBios(game, intent)) go(played, intent, start)
+                    if (!askBeforeGame(played, intent, read) && !askForBios(game, intent, read)) { read.check(); go(played, intent, start) }
                 } else {
                     // Said (a damaged zip known by its directory's checksum is in the library, and only unpacking finds out)
                     JLog.w(TAG, "no readable file for ${game.title}")
@@ -1743,16 +1746,18 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 JLog.i(TAG, "${game.title}: not started")
             } finally {
                 starting = false
+                if (startRead === read) startRead = null
                 loadingOver()
             }
         }
     }
 
     /** True when [intent] starts a 64DD disk and there's no BIOS for it: the popup asks. */
-    private suspend fun askForBios(game: LibraryGame, intent: Intent): Boolean {
+    private suspend fun askForBios(game: LibraryGame, intent: Intent, read: com.joeysretro.joey64.GameRead? = null): Boolean {
         val app = getApplication<Application>()
         if (!intent.getBooleanExtra(GameLauncher.EXTRA_IS_DISK, false) ||
             withContext(Dispatchers.IO) { com.joeysretro.joey64.launcher.storage.BiosImport.ready(app) }) return false
+        read?.check()
         JLog.i(TAG, "${game.title} is a 64DD disk and there's no 64DD BIOS: asking for it")
         _needsBios.value = NeedsBios(game, intent)
         return true
