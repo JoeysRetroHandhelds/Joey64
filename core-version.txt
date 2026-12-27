@@ -1,6 +1,6 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: thps2-start-1226
+branch: main
 commit: c730174176107d61574c155fe2e4a1134f4b6214 2026-12-26 19:26:10 -0600 new_dynarec: the block list's walk is spread over frames, its text is made on the writer thre
 uncommitted: none
 built: 2026-12-26 19:28
