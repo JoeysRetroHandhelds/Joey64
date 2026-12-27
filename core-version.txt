@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: texpack-interp-1226
-commit: b4b53425e8d9c03ee2e2f0df791ca0930eb9d97e 2026-12-26 22:40:14 -0600 Merge remote-tracking branch 'origin/main' into texpack-interp-1226
+commit: 5f52edfa92113d75cfbf59aba92086c247c6466c 2026-12-26 22:51:21 -0600 Merge remote-tracking branch 'origin/main' into texpack-interp-1226
 uncommitted: none
-built: 2026-12-26 22:41
-md5: 48bbcdfaf63d78ae54d271d966a7ade1
+built: 2026-12-26 22:52
+md5: f4378a06acaa8933fb35cd04e84ed833

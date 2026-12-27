@@ -520,8 +520,14 @@ std::atomic<int> g_audioRefillWindows{0};
 // frames); g_raMute drops their sound; g_raHide: the real frame's picture isn't shown.
 bool g_raReplay = false, g_raMute = false, g_raHide = false;
 // The unseen, silent frames a Continue runs before it starts for real (runUnseen): not shown, not heard, no rumble, no
-// press taken. The core isn't told (GET_AUDIO_VIDEO_ENABLE says a normal frame), so it does all a shown frame does.
+// press taken. The core is told only that nobody hears them (soundDropped), so it draws all a shown frame does.
 bool g_unseen = false;
+// This frame's sound goes nowhere: a frame advance step while paused, going back, run-ahead's extra frames, a Continue's
+// unseen ones, and muted fast-forward or slow motion. The core reads it with GET_AUDIO_VIDEO_ENABLE. Not a benchmark's
+// dropped sound: there the core does all its work.
+bool soundDropped() {
+    return g_paused || g_rewindActive || g_raMute || g_unseen || ((g_fastForward || g_slowNow.load() > 0) && g_ffSound.load() == 0);
+}
 // A frame of this run-ahead step that wasn't shown drew a new picture. If the shown one is then a repeat of it
 // (repeat frames are skipped), that picture is the one to show: else games that draw 20-30 a second froze
 // (Pokemon Snap showed nothing new, Mario Kart 64 7 frames a second; Thor 2026-11-09).
@@ -1079,8 +1085,9 @@ bool environment(unsigned cmd, void* data) {
         if (data) *static_cast<int*>(data) = g_rewindSave;
         return true;
     case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
-        // bit 0 video, bit 1 audio, bit 3 (hard disable audio): run-ahead's extra frames, which are rolled back
-        if (data) *static_cast<int*>(data) = (g_raHide ? 0 : 1) | (g_raMute ? 0 : 2) | (g_raReplay ? 8 : 0);
+        // bit 0 video, bit 1 audio (clear: the core knows nobody heard this frame), bit 3 (hard disable audio):
+        // run-ahead's extra frames, which are rolled back
+        if (data) *static_cast<int*>(data) = (g_raHide ? 0 : 1) | (soundDropped() ? 0 : 2) | (g_raReplay ? 8 : 0);
         return true;
     case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
         *static_cast<bool*>(data) = g_optionsDirty.exchange(false); return true;
