@@ -183,6 +183,12 @@ void Rewind::work() {
             packed = true;
         }
         double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        // Moments that go are only moved aside under the lock and freed after it, like the line about the cap: a rewind press,
+        // a load or quitting takes the lock before it can raise this thread's priority.
+        std::vector<Moment> dropped;
+        dropped.reserve(4);
+        std::deque<Moment> all;
+        unsigned long long capMb = 0; int capAt = 0, capOf = 0; // copies: once this one is idle the game may set new limits
         {
             std::lock_guard<std::mutex> lk(m_);
             if (packed) {
@@ -192,14 +198,14 @@ void Rewind::work() {
                 while ((int)moments_.size() > max_ || (heldBytes_ > capBytes_ && moments_.size() > 1)) {
                     if (heldBytes_ > capBytes_ && (int)moments_.size() <= max_ && !capHit_) {
                         capHit_ = true;
-                        joeyLog(ANDROID_LOG_INFO, "joey64host", "rewind: %llu MB reached, keeping %d moments, not %d",
-                                (unsigned long long)(capBytes_ >> 20), (int)moments_.size() - 1, max_);
+                        capMb = capBytes_ >> 20; capAt = (int)moments_.size() - 1; capOf = max_;
                     }
                     heldBytes_ -= moments_.front().packed.size() + moments_.front().progress.size();
+                    dropped.push_back(std::move(moments_.front()));
                     moments_.pop_front();
                 }
             } else if (hasBase_) {
-                moments_.clear(); heldBytes_ = 0; // a size change or a failed pack breaks the chain
+                all.swap(moments_); heldBytes_ = 0; // a size change or a failed pack breaks the chain
             }
             base_.swap(cur); baseProg_.swap(curProg);
             hasBase_ = true;
@@ -207,6 +213,7 @@ void Rewind::work() {
             busy_ = false;
         }
         idle_.notify_all();
+        if (capOf) joeyLog(ANDROID_LOG_INFO, "joey64host", "rewind: %llu MB reached, keeping %d moments, not %d", capMb, capAt, capOf);
     }
 }
 
