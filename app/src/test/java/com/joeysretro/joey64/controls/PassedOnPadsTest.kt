@@ -55,6 +55,21 @@ class PassedOnPadsTest {
         assertEquals("8BitDo 64 BT (2)", PadIds.name("name:8BitDo 64 BT#2", "8BitDo 64 BT", mapOf("name:8BitDo 64 BT" to "8BitDo 64 BT")))
     }
 
+    @Test fun oneSetToNoneBeforeTakesNoPlayerUnasked() {
+        // 0.2.19: given player 2, then None. Only the shared id is left, in seen.txt.
+        File(dir(), "all.json").writeText(set(setup(DeviceChoice.BuiltIn, 15)).toJson().toString())
+        File(dir(), "seen.txt").writeText("$ayn\n")
+        val s = ControlsStore(dir())
+        assertFalse(s.padSeen(bitdo.descriptor)); assertTrue(s.padMaybeSeen(bitdo.descriptor))
+        // One that goes by its own id was never under the shared one.
+        assertFalse(s.padMaybeSeen("xbox"))
+        s.markPadSeen(bitdo.descriptor, bitdo.name)
+        assertTrue(ControlsStore(dir()).padSeen(bitdo.descriptor))
+        // A list without the shared id: a new controller is new.
+        File(dir(), "seen.txt").writeText("xbox\n")
+        assertFalse(ControlsStore(dir()).padMaybeSeen(sony.descriptor))
+    }
+
     @Test fun aSavedOneKeepsWhatItHadAndAnotherIsNew() {
         // 0.2.19: all.json, hotkeys.json and seen.txt, no pads.json.
         val was = set(setup(sony, 25), setup(DeviceChoice.BuiltIn, 15))

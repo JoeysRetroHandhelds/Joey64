@@ -6539,6 +6539,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             offerNewPad(dev.id, event = false)
             return -1
         }
+        // Nobody is asked from here on: one that may be in the list from before by its old id stays unused, as it was.
+        if (controlsStore.padMaybeSeen(PadIds.of(dev))) return -1
         val free = controls.players.indexOfFirst { it.device == DeviceChoice.None }
         if (free < 0) return -1
         val choice = PadDevices.choiceFor(dev, controlsStore.padNames())

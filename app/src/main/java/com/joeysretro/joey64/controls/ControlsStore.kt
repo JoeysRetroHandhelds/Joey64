@@ -286,6 +286,11 @@ class ControlsStore(private val dir: File) {
     }
     // One that goes by its name since the update is in seen.txt by its old id.
     fun padSeen(descriptor: String): Boolean = descriptor in seenSet() || descriptor.startsWith(PadIds.BY_NAME) && descriptor in book()
+    /**
+     * Whether [descriptor] may be one seen before: a controller a handheld passes on, and seen.txt has the id all of those shared
+     * until 0.2.19. Which of them that was isn't known, and its player may have been set to None, so it takes no player unasked.
+     */
+    fun padMaybeSeen(descriptor: String): Boolean = padSeen(descriptor) || descriptor.startsWith(PadIds.BY_NAME) && seenSet().any { PadIds.shared(it) }
     /** [name]: what it's listed under from now on. A controller met now starts with a copy of the built-in controls' hotkeys. */
     fun markPadSeen(descriptor: String, name: String = "") {
         if (descriptor.isEmpty()) return
