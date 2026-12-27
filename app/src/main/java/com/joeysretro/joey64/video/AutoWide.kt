@@ -122,6 +122,13 @@ object AutoWide {
     )
     const val PANEL_ENV = "N64_WIDE_PANEL"
 
+    /** Games that keep an item waiting just beside the 4:3 picture, by ROM MD5: it stays out of sight (the core's N64_WIDE_PARK). */
+    val PARK_GAMES = mapOf(
+        "3b8585ed03e8ddb89d7de456317545e7" to "Body Harvest (USA)", // (an empty gauge at the left)
+        "b27fa5e9ad0cb47bb3a74ffac7bc8edf" to "Body Harvest (Europe) (En,Fr,De)",
+    )
+    const val PARK_ENV = "N64_WIDE_PARK"
+
     /**
      * Games with painted boards the camera moves over, by ROM MD5: the core draws the painting on at the sides (its
      * N64_WIDE_BOARD). Unpack routine, painting, unpacked tiles, how many; where the painting ends it goes on mirrored. Mario Party 3 has two paintings.
@@ -219,6 +226,7 @@ object AutoWide {
         "a06d2e83cf2628915e8847f609474661" to "Custom Robo (Japan)",
         "a45f7200537c0d928a88cbba2dfeb680" to "Jeopardy! (USA)",
         "fda57f65eb159278223eb9d03267c27f" to "Jikkyou Powerful Pro Yakyuu 4 (Japan)",
+        "04dd2a319f4f5c22569b612cfdf9f00c" to "Fighter Destiny 2 (USA)",
         "dff0efe2b35fcde506d21b0c0bd373a5" to "Kakutou Denshou - F-Cup Maniax (Japan)",
         "84ff2eb492778fdc3b734ad18bab38c6" to "Pilotwings 64 (USA) (LodgeNet)",
         "8b346182730ceaffe5e2ccf6d223c5ef" to "Pilotwings 64 (USA)",
@@ -635,7 +643,7 @@ object AutoWide {
         if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, PANEL_ENV, BOARD_ENV, KEEP_ENV, INK_ENV, OWN_ENV, PART_ENV, LOAD_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, PANEL_ENV, PARK_ENV, BOARD_ENV, KEEP_ENV, INK_ENV, OWN_ENV, PART_ENV, LOAD_ENV)
 
     /** The process environment of a widened start of this game. */
     fun envFor(md5: String?): Map<String, String> = buildMap {
@@ -649,6 +657,7 @@ object AutoWide {
         if (id in LOAD_GAMES) put(LOAD_ENV, "1")
         if (id in WALL_GAMES) put(WALL_ENV, "1")
         if (id in PANEL_GAMES) put(PANEL_ENV, "1")
+        if (id in PARK_GAMES) put(PARK_ENV, "1")
         BOARD_GAMES[id]?.let { put(BOARD_ENV, it) }
         KEEP_GAMES[id]?.let { put(KEEP_ENV, it) }
         if (id in INK_GAMES) put(INK_ENV, "1")

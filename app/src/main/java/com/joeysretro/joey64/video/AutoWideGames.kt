@@ -4,6 +4,11 @@ package com.joeysretro.joey64.video
 internal object AutoWideGames {
     /** Right beside 4:3 in play, menus and pause, with no text broken at Native. */
     val RELEASE = mapOf(
+        "00327e0b5df6dce6decc31353f33a3d3" to "Chameleon Twist 2 (USA)",
+        "45d1d039ab7926adc748de640afd986a" to "Chameleon Twist 2 (Europe)",
+        "740ad4db03952bbe997db09947a41e62" to "Chameleon Twist 2 (Japan)",
+        "3b8585ed03e8ddb89d7de456317545e7" to "Body Harvest (USA)",
+        "b27fa5e9ad0cb47bb3a74ffac7bc8edf" to "Body Harvest (Europe) (En,Fr,De)",
         "772cc6eab2620d2d3cdc17bbc26c4f68" to "Jet Force Gemini (USA)",
         "c1384f3637d7a381b29341fed3ef3ceb" to "WCW-nWo Revenge (USA)",
         "ae5107efdd3c210e1edd4acd9b3cac31" to "Turok - Dinosaur Hunter (USA)",
@@ -282,6 +287,10 @@ internal object AutoWideGames {
 
     /** Right but for a few thin letters at Native (a pause menu, the title logo's small lines); right at 2x and up. */
     val THIN_TEXT = mapOf(
+        "26b5eaa13dc5b5e35307fe8c0cf5b6ba" to "LEGO Racers (USA) (En,Fr,De,Es,It,Nl,Sv,No,Da,Fi)",
+        "6310c7173385ed2b06020f3b90158e9e" to "LEGO Racers (Europe) (En,Fr,De,Es,It,Nl,Sv,No,Da,Fi)",
+        "3cb88b934572e7520f35e5458798775b" to "Star Wars Episode I - Battle for Naboo (USA)",
+        "0bd1f7bb9f4b02520e4e9285c809f099" to "Star Wars Episode I - Battle for Naboo (Europe)",
         "73c6d87dbe50f73f3b44e0f237a546d7" to "Wipeout 64 (USA)",
         "5783373634b11f81c86908c3d81ca988" to "Wipeout 64 (Europe)",
         "2a0a8acb61538235bc1094d297fb6556" to "Legend of Zelda, The - Majora's Mask (USA)",
@@ -316,6 +325,12 @@ internal object AutoWideGames {
      * a digit can read as another). Those the letters drawn by column help are in [AutoWide.INK_GAMES] too.
      */
     val ROUGH_TEXT = mapOf(
+        "5cdee5503a57d14533c66b35a5848899" to "Forsaken 64 (USA)",
+        "8286ded701dfa22436d311bd5b93bd29" to "Forsaken (Europe) (En,Fr,Es,It)",
+        "74650f7154e0b2dd7c364f511b0d6a77" to "Forsaken (Germany)",
+        "29974692808c112b306fbd259273dc96" to "Tony Hawk's Pro Skater 2 (USA)",
+        "6be030475c4db52f273ef8a02b4dafa8" to "Tony Hawk's Pro Skater 2 (Europe)",
+        "04dd2a319f4f5c22569b612cfdf9f00c" to "Fighter Destiny 2 (USA)",
         "aff424a1883dc7bb92c7b2ebe9342f85" to "Tony Hawk's Pro Skater (USA) (Rev 1)",
         "5ed7e392198a5fa56ee37ea9e93a8d50" to "Tony Hawk's Pro Skater (USA)",
         "05056045447bf1fba8f9878a7f6009f3" to "AeroGauge (Europe) (En,Fr,De)",

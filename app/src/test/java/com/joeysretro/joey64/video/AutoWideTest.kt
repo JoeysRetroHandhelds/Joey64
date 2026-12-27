@@ -412,7 +412,6 @@ class AutoWideTest {
             "4ff9589a3224aaa46e9877d6b25e68e3", // Monaco Grand Prix (USA)
             "aa57d69867f53456f351a289eba08c3d", // Racing Simulation 2 (Germany)
             "935dd85ad198bbde92161cdce47cbfb3", // Eikou no Saint Andrews (Japan)
-            "3b8585ed03e8ddb89d7de456317545e7", // Body Harvest (USA)
             "5e8539e037eea88c5a2746f60e431c8d", // Heiwa Pachinko World 64 (Japan)
             "50c10082d0c077fdb5658ef5a6e3f54f", // Nushi Zuri 64 (Japan)
             "c93a17d130b96fba27a0e959cab2a450", // Monaco Grand Prix - Racing Simulation 2 (Europe) (En,Fr,Es,It)
@@ -423,7 +422,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(382, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(397, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {
@@ -445,8 +444,9 @@ class AutoWideTest {
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_LOAD" to "1", "N64_WIDE_OWN" to "1.533"), AutoWide.envFor("9cb963e8b71f18568f78ec1af120362e"))
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_INK" to "3"), AutoWide.envFor("965ad2fa317f0644e49a89a3219719cb"))
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_KEEP" to "800bd268/7/18"), AutoWide.envFor("e8b666a429fedb2a1a1228cd450cd4fc"))
+        assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_PARK" to "1"), AutoWide.envFor("3b8585ed03e8ddb89d7de456317545e7"))
         assertTrue(AutoWide.LOAD_GAMES.keys.all { it in AutoWide.OWN_GAMES })
-        for (own in listOf(AutoWide.STRIP_GAMES, AutoWide.PART_GAMES, AutoWide.LOAD_GAMES, AutoWide.DIGIT_GAMES)) for ((id, name) in own) {
+        for (own in listOf(AutoWide.STRIP_GAMES, AutoWide.PART_GAMES, AutoWide.LOAD_GAMES, AutoWide.DIGIT_GAMES, AutoWide.PARK_GAMES)) for ((id, name) in own) {
             assertEquals(name, AutoWide.QUALIFIED[id]); assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(id).keys))
         }
         for ((id, own) in AutoWide.OWN_GAMES) assertEquals(own, AutoWide.envFor(id)[AutoWide.OWN_ENV])
