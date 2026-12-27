@@ -761,4 +761,70 @@ class MoveKeepsEverySaveTest {
             assertTrue("$picture", "states/G.state" in taken(a, b)!!.conflicts)
         }
     }
+
+    @Test fun theNewestStateCountsAlsoWhereItsPictureIsAnotherOne() {
+        for (dates in listOf(true, false)) {
+            val a = dir(); val d = dir()
+            a.put("states/G.state", byteArrayOf(1), t0); a.put("states/G.state1", byteArrayOf(3), t0 + 60_000); a.put("states/G.state1.png", byteArrayOf(30), t0 + 60_000)
+            // The same state is there from before, with an earlier date and another picture.
+            d.put("states/G.state1", byteArrayOf(3), t0 - 60_000); d.put("states/G.state1.png", byteArrayOf(8), t0 - 60_000)
+            val b = object : FileSpace by d { override fun setModified(path: List<String>, time: Long) = dates && d.setModified(path, time) }
+            val waits = DataMover.pause
+            DataMover.pause = { Thread.sleep(20) }
+            val r = try { taken(a, b)!! } finally { DataMover.pause = waits }
+            assertEquals(setOf("states/G.state1", "states/G.state1.png"), r.conflicts.toSet())
+            assertEquals("dates $dates", "G.state1", continues(d))
+            assertEquals(listOf<Byte>(3), bytes(d, "states/G.state1"))
+            assertEquals(listOf<Byte>(8), bytes(d, "states/G.state1.png"))
+            assertEquals(listOf<Byte>(3), bytes(a, "states/G.state1"))
+        }
+    }
+
+    @Test fun aStateThatCantBeReadInTheNewFolderStopsTheSwitch() {
+        for (bad in listOf("new", "old")) {
+            val a = dir(); val b = dir()
+            a.put("states/G.state", byteArrayOf(1), t0); a.put("states/G.state1", byteArrayOf(3), t0 + 60_000)
+            b.put("states/G.state1", byteArrayOf(3), t0 - 60_000)
+            assertEquals(bad, null, taken(if (bad == "old") Fault(a, "G.state1", "read") else a, if (bad == "new") Fault(b, "G.state1", "read") else b))
+            assertEquals(2, a.all().size)
+            assertTrue(taken(a, b)!!.complete)
+            assertEquals("G.state1", continues(b))
+        }
+    }
+
+    @Test fun aStateThereUnderANameOfOtherCaseStopsTheSwitch() {
+        val a = dir(); val d = dir()
+        a.put("states/G.state", byteArrayOf(1), t0); a.put("states/G.state1", byteArrayOf(3), t0 + 60_000)
+        // The game asks for the exact name and wouldn't find it.
+        val b = object : FileSpace by d { override fun list(path: List<String>) = d.list(path) + if (path == listOf("states")) listOf(SpaceEntry("g.state1", false, 1, t0)) else emptyList() }
+        assertEquals(null, taken(a, b))
+        assertEquals(2, a.all().size)
+    }
+
+    @Test fun onlyANewerStateOfTheNewFoldersOwnComesBeforeTheOneInUse() {
+        for (dates in listOf(true, false)) for (own in listOf(-60_000L, 60_000L)) {
+            val a = dir(); val d = dir()
+            a.put("states/G.state1", byteArrayOf(1), t0)
+            d.put("states/G.state", byteArrayOf(4), t0 + own)
+            // Without dates of its own every file written there says one date, the old one's too.
+            val b = object : FileSpace by d {
+                override fun setModified(path: List<String>, time: Long) = dates && d.setModified(path, time)
+                override fun rename(path: List<String>, newName: String) = d.rename(path, newName).also { if (!dates) File(d.root, "states/$newName").setLastModified(t0 + own) }
+            }
+            val waits = DataMover.pause
+            DataMover.pause = { }
+            val r = try { taken(a, b) } finally { DataMover.pause = waits }
+            if (own < 0 && !dates) assertEquals(null, r)
+            else { assertTrue(r!!.complete); assertEquals(if (own > 0) "G.state" else "G.state1", continues(d)) }
+        }
+    }
+
+    @Test fun anotherStateOfTheSameNameIsNeverWrittenOverForItsDate() {
+        val a = dir(); val b = dir()
+        a.put("states/G.state", byteArrayOf(1), t0); a.put("states/G.state1", byteArrayOf(3), t0 + 60_000)
+        b.put("states/G.state1", byteArrayOf(9), t0 - 60_000)
+        assertEquals(listOf("states/G.state1"), taken(a, b)!!.conflicts)
+        assertEquals(listOf<Byte>(9), bytes(b, "states/G.state1"))
+        assertEquals(listOf<Byte>(3), bytes(a, "states/G.state1"))
+    }
 }

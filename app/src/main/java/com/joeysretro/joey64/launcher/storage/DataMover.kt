@@ -175,8 +175,10 @@ object DataMover {
         val pictures = HashMap<List<String>, List<String>>()
         /** Each game's newest date among the states handled so far, as the new place has it. */
         val newest = HashMap<String, Long>()
-        /** Each game's states the player saved, in the order handled, oldest first, with their dates in the old place. */
+        /** Each game's states the player saved, all there are in the old place, with their dates there. */
         val slots = LinkedHashMap<String, MutableList<Pair<List<String>, Long>>>()
+        /** Those of them the new place has too, the same byte for byte. */
+        val inBoth = HashSet<List<String>>()
         /**
          * The folders there are before anything is copied, and the files in them, when the move can still be stopped: one that
          * turns up on the way was made by it, so the new place is inside the old one.
@@ -258,13 +260,39 @@ object DataMover {
             val pic = itsPicture?.takeUnless { from.raw() !is DirSpace && SaveCheck.empty(from, picture) }
             if (pic == null && itsPicture != null) failed += shownPic
             fun same(p: List<String>) = try { FileCopy.sameContent(from, p, to, p) } catch (_: Exception) { false }
+            val game = e.name.substringBeforeLast(".state")
+            if (SLOT.containsMatchIn(e.name)) slots.getOrPut(game) { mutableListOf() } += path to e.modified
             val there = to.exists(path)
+            /**
+             * Where the new place takes no dates, a state it had already can have a later or an earlier date than it should: the
+             * states come oldest first, so one dated before the last is written once more.
+             */
+            fun has() {
+                inBoth += path
+                fun date() = to.entry(path)?.modified ?: 0L
+                var at = date()
+                val last = newest[game] ?: 0L
+                if (there && at in 1 until last) {
+                    if (!FileCopy.replaceChecked(from, path, to, path)) missing(path)
+                    at = date()
+                }
+                newest[game] = maxOf(at, last)
+            }
             val picThere = to.exists(picture)
             if (there && !same(path) || picThere && (if (pic == null) !there else !same(picture))) {
                 conflicts += shown
                 if (pic != null) conflicts += shownPic
-                // Only another state's picture is there: the game would have no state in the new place.
-                if (!there) missing(path)
+                when {
+                    // Only another state's picture is there: the game would have no state in the new place.
+                    !there -> missing(path)
+                    // The state is the same, its picture isn't: both places keep theirs, and the state counts for Continue.
+                    arrived(path) -> {
+                        if (e.modified > 0) try { to.setModified(path, e.modified) } catch (_: Exception) { /* optional metadata */ }
+                        has()
+                    }
+                    // Not known to be another state.
+                    !SaveCheck.readable(from, path) || !SaveCheck.readable(to, path) -> halt(shown)
+                }
                 return
             }
             if (pic != null) {
@@ -281,31 +309,29 @@ object DataMover {
                 return
             }
             if (pic != null) pictures[path] = picture
-            // Where the new place takes no dates, one it had already can have a later or an earlier date than it should: the
-            // states come oldest first, so one dated before the last is written once more.
-            val game = e.name.substringBeforeLast(".state")
-            fun date() = to.entry(path)?.modified ?: 0L
-            var at = date()
-            val last = newest[game] ?: 0L
-            if (there && at in 1 until last) {
-                if (!FileCopy.replaceChecked(from, path, to, path)) missing(path)
-                at = date()
-            }
-            newest[game] = maxOf(at, last)
-            if (SLOT.containsMatchIn(e.name)) slots.getOrPut(game) { mutableListOf() } += path to e.modified
+            has()
         }
 
         /**
          * Continue takes the game's newest state, of those with one date the first slot's (LibraryModel's alwaysSlot): it must
          * take the same one in the new place. Where that takes no dates, or rounds them, it can be another: the right one is then
          * written once more, a step of the clock later. When that doesn't make it the newest either, the move stops.
+         * A newer state only the new place has comes first there, and so may any where another state has that one's name: that
+         * one is never written over, both stay and it's counted.
          */
         fun newestLast() {
-            fun taken(states: List<Pair<List<String>, Long>>) =
-                states.sortedBy { it.first.last().substringAfterLast(".state").toIntOrNull() ?: 0 }.maxByOrNull { it.second }!!.first
+            val dir = listOf(DataKind.States.dir)
+            fun taken(states: List<Pair<List<String>, Long>>?) =
+                states?.sortedBy { it.first.last().substringAfterLast(".state").toIntOrNull() ?: 0 }?.maxByOrNull { it.second }
             fun wrong(): List<List<String>> {
-                to.invalidateListing(listOf(DataKind.States.dir))
-                return slots.values.mapNotNull { l -> taken(l).takeIf { it != taken(l.map { (p, _) -> p to (to.entry(p)?.modified ?: 0L) }) } }
+                to.invalidateListing(dir)
+                val there = to.list(dir).filter { !it.isDir && SLOT.containsMatchIn(it.name) }.map { (dir + it.name) to it.modified }
+                    .groupBy { it.first.last().substringBeforeLast(".state") }
+                return slots.mapNotNull { (game, all) ->
+                    val (path, at) = taken(all)!!
+                    val now = taken(there[game])
+                    path.takeIf { it in inBoth && now?.first != it && (now == null || now.first in inBoth || now.second <= at) }
+                }
             }
             val again = wrong()
             if (again.isEmpty()) return
@@ -357,7 +383,8 @@ object DataMover {
                 val shown = path.joinToString("/")
                 when {
                     e.name in pics -> Unit
-                    e.name in states -> if (clash(e.name)) { conflicts += shown; pics[e.name + PICTURE]?.let { conflicts += (dir + it.name).joinToString("/") } }
+                    // The game asks for the exact name, and wouldn't find it there.
+                    e.name in states -> if (clash(e.name)) { conflicts += shown; pics[e.name + PICTURE]?.let { conflicts += (dir + it.name).joinToString("/") }; halt(shown) }
                         else moveState(dir, e, pics[e.name + PICTURE])
                     // The host's state ring (states/ring/<md5>, ~84 MB each) is Joey64's own scratch, never the player's:
                     // it stays in files/ and doesn't move (code audit 4, C-M4).
