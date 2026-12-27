@@ -668,12 +668,14 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                     }
                 }
                 // A TV is always landscape and has no camera hole (Android TV mockup 2026-11-09, screen 7).
-                SettingsPage.Screens -> if (!onTv) {
-                    for ((id, label, key) in screenRows) row(id, stringResource(label), key)
-                    JoeyRow(stringResource(R.string.video_row_orientation), land("ori"),
+                // There only the rows a game has its own of (set on another device): opened from Changed, to look at or reset.
+                SettingsPage.Screens -> {
+                    val here = remember(target) { videoRowIds(SettingsPage.Screens).filterTo(HashSet()) { id -> !onTv || dot(*VIDEO_ROW_KEYS[id].orEmpty().toTypedArray()) } }
+                    for ((id, label, key) in screenRows) if (id in here) row(id, stringResource(label), key)
+                    if ("ori" in here) JoeyRow(stringResource(R.string.video_row_orientation), land("ori"),
                         value = orientValue(words, v, target == null), sideways = true, dot = dot(VideoKey.Orientation),
                         choices = true, onFocused = { if (it) focused = "ori" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Orientation, row = "ori") }
-                    row("cut", stringResource(R.string.video_row_cutout), VideoKey.Cutout)
+                    if ("cut" in here) row("cut", stringResource(R.string.video_row_cutout), VideoKey.Cutout)
                 }
                 else -> {
                     for ((id, k, label) in listOf(Triple("rend", VideoKey.Renderer, stringResource(R.string.video_row_renderer)), Triple("drv", VideoKey.Driver, stringResource(R.string.video_row_driver)),

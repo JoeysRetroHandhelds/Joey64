@@ -203,15 +203,15 @@ fun ControlsScreen(onHints: (List<Hint>) -> Unit, onSearchPick: ((SearchRow) -> 
 }
 
 /**
- * One page of Controls inside Game settings, whose tabs and Settings for row it leaves out: [page] a player's or Touch's,
- * set to the game [saveName] or, null, to every game. [inGame]: over the paused game (the pause menu's Game settings), so
+ * One page of Controls inside Game settings, whose tabs and Settings for row it leaves out, under its own name: [at] a
+ * player's or Touch's, or from a search Hotkeys' (and its page) or New controllers', set to the game [saveName] or, null, to every game. [inGame]: over the paused game (the pause menu's Game settings), so
  * the touch editor shows the paused frame.
  */
 @Composable
-fun GameControlsPage(saveName: String?, title: String, page: Int, sink: ControlsSink, onHints: (List<Hint>) -> Unit, inGame: Boolean = false,
+fun GameControlsPage(saveName: String?, title: String, at: ControlsPlace, sink: ControlsSink, onHints: (List<Hint>) -> Unit, inGame: Boolean = false,
                      onSearch: (() -> Unit)? = null) =
-    ControlsContent(game = saveName, gameTitle = title.takeIf { saveName != null }, inGame = inGame, sink = sink, onHints = onHints, start = ControlsPlace(page), onSearch = onSearch,
-        startRow = if (page == ControlsPlace.TOUCH) com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW else "Controller", onePage = true)
+    ControlsContent(game = saveName, gameTitle = title.takeIf { saveName != null }, inGame = inGame, sink = sink, onHints = onHints, start = at, onSearch = onSearch,
+        startRow = when (at.tab) { ControlsPlace.TOUCH -> com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW; ControlsPlace.HOTKEYS -> null; ControlsPlace.CONNECTING -> "cnAsk"; else -> "Controller" }, onePage = true)
 
 private sealed interface Popup {
     data object Controller : Popup
@@ -588,11 +588,12 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             }
         }
         // A focus stop too (2026-11-09): Up from the chips, ◀ ▶, A picks the tab.
-        if (!onePage) SettingsTabs(tabs.map { tabName(words, it) },
+        if (!onePage) SettingsTabs(tabs.map { controlsTabName(words, it) },
                 tabs.indexOf(tab), onFocused = { if (it) focused = "tabs" }, onTabFocused = { focusedTab = it }, down = if (connectingOpen || hotkeysOpen) null else chipsEntry) { if (tabs[it] != tab || hkPage != null) openTab(tabs[it]) }
-        hkPage?.let { PageHeading(stringResource(it.label)) }
+        val heading = hkPage?.let { stringResource(it.label) } ?: if (onePage) controlsTabName(words, tab) else null
+        if (heading != null) PageHeading(heading)
         // While a tab has focus the panel is about that tab, as on Settings.
-        val tabHelp = if (focused == "tabs" && !onePage) tabs[focusedTab.coerceIn(tabs.indices)].let { t -> com.joeysretro.joey64.launcher.components.PanelInfo(tabName(words, t),
+        val tabHelp = if (focused == "tabs" && !onePage) tabs[focusedTab.coerceIn(tabs.indices)].let { t -> com.joeysretro.joey64.launcher.components.PanelInfo(controlsTabName(words, t),
                 stringResource(R.string.settings_help_and_tab_row, tabLine(words, t), stringResource(TAB_ROW_HELP))) }
             else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
         androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp) {
@@ -1426,7 +1427,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
     }
 }
 
-private fun tabName(words: Words, tab: Int) = when (tab) {
+internal fun controlsTabName(words: Words, tab: Int) = when (tab) {
     ControlsPlace.TOUCH -> words.get(R.string.controls_tab_touch)
     ControlsPlace.HOTKEYS -> words.get(R.string.controls_tab_hotkeys)
     ControlsPlace.CONNECTING -> words.get(R.string.controls_tab_connecting)

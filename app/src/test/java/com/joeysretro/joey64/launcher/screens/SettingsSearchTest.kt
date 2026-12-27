@@ -81,10 +81,36 @@ class SettingsSearchTest {
 
     @Test fun rowsThatArentThereAreNotListed() {
         fun here(tv: Boolean = false, touch: Boolean = true, play: Boolean = false) = SettingsSearch.here(rows, hdr = true, on = true, tv = tv, touch = touch, play = play)
-        assertEquals(setOf(R.string.video_row_orientation, R.string.video_row_cutout), (rows - here(tv = true).toSet()).map { it.labelRes }.toSet())
+        // The whole Screens page and its own row, TV output seen once or not.
+        assertEquals(rows.filter { it.page == SettingsPage.Screens || it.labelRes == SettingsPage.Screens.label }.toSet(), (rows - here(tv = true).toSet()).toSet())
+        assertEquals(6, (rows - here(tv = true).toSet()).size)
         assertTrue((rows - here(touch = false).toSet()).let { gone -> gone.isNotEmpty() && gone.all { it.controls?.tab == ControlsPlace.TOUCH } })
         assertEquals(listOf(R.string.about_row_check), (rows - here(play = true).toSet()).map { it.labelRes })
         assertEquals(ControlsPlace.tabs(touch = true) - ControlsPlace.TOUCH, ControlsPlace.tabs(touch = false))
+    }
+
+    /** A page is found by its name and leads to the row that opens it; Game settings only finds the ones a game has. */
+    @Test fun pagesAreFoundByName() {
+        for (p in SettingsPage.entries)
+            assertTrue(p.name, SettingsSearch.search(w(p.label), rows).any { it.row.labelRes == p.label && it.row.tab == p.tab && it.row.page == null && it.labelMatch != null })
+        for (p in HotkeyPage.entries)
+            assertTrue(p.name, SettingsSearch.search(w(p.label), rows).any { it.row.labelRes == p.label && it.row.controls?.tab == ControlsPlace.HOTKEYS && it.row.controls?.hotkeys == null })
+        assertEquals(SettingsPage.entries.filter { it.tab == SettingsTab.Video } + SettingsPage.EmulationAdvanced,
+            SettingsPage.entries.filter { p -> rows.any { it.labelRes == p.label && it.tab == p.tab && it.perGame } })
+    }
+
+    @Test fun everyFilterIsFound() {
+        for (id in listOf(R.string.video_filter_aa, R.string.video_filter_bil, R.string.video_filter_dith, R.string.video_filter_div, R.string.video_filter_gd,
+                R.string.video_filter_di, R.string.video_filter_ss, R.string.video_filter_lod, R.string.video_filter_tr))
+            assertTrue(name(id), SettingsSearch.search(w(id), rows, gameOnly = true).any { it.row.labelRes == R.string.video_row_filters })
+    }
+
+    /** A hotkey keeps the page it is on: Game settings opens that one (it took only the tab, so Frame advance wasn't there). */
+    @Test fun aHotkeyResultHasItsPage() {
+        val at = SettingsSearch.search(w(com.joeysretro.joey64.controls.HotkeyAction.FrameAdvance.label), rows, gameOnly = true).first().row.controls!!
+        assertEquals(ControlsPlace.HOTKEYS to HotkeyPage.Speed, at.tab to at.hotkeys)
+        assertEquals(w(R.string.controls_tab_hotkeys), controlsTabName(TestWords, at.tab))
+        assertEquals(w(R.string.controls_tab_connecting), controlsTabName(TestWords, ControlsPlace.CONNECTING))
     }
 
     /** A row that isn't there for what's chosen: the result goes to the row it depends on. */
@@ -108,7 +134,8 @@ class SettingsSearchTest {
 
     @Test fun everyRowIsStillOnItsTab() {
         // A renamed or moved row fails here instead of going missing from search.
-        val missing = rows.filter { r -> "R.string.${name(r.labelRes)}" !in src(r) }.map { "${it.tab} › ${it.where} › ${it.label}" }
+        val pages = SettingsPage.entries.map { it.label } + HotkeyPage.entries.map { it.label } // drawn from the lists themselves
+        val missing = rows.filter { r -> r.labelRes !in pages && "R.string.${name(r.labelRes)}" !in src(r) }.map { "${it.tab} › ${it.where} › ${it.label}" }
         assertEquals(emptyList<String>(), missing)
     }
 
@@ -220,7 +247,7 @@ class SettingsSearchTest {
     }
 
     @Test fun theHdrRowsAreFoundOnlyWhenTheyAreThere() {
-        fun hdr(screen: Boolean, on: Boolean) = SettingsSearch.here(rows, screen, on).count { "HDR" in w(it.labelRes) || it.labelRes == R.string.video_row_hdr_peak || it.labelRes == R.string.video_row_hdr_white }
+        fun hdr(screen: Boolean, on: Boolean) = SettingsSearch.here(rows, screen, on).count { it.labelRes != SettingsPage.Colour.label && ("HDR" in w(it.labelRes) || it.labelRes == R.string.video_row_hdr_peak || it.labelRes == R.string.video_row_hdr_white) }
         assertEquals(listOf(0, 0, 1, 4), listOf(hdr(false, false), hdr(false, true), hdr(true, false), hdr(true, true)))
         assertEquals(rows, SettingsSearch.here(rows, hdr = true, on = true))
         // Other screen's row is only there with a second screen or a TV, now or once.

@@ -76,7 +76,7 @@ object SettingsSearch {
         fun c(at: ControlsPlace, place: String, label: Int, choices: List<String> = emptyList()) =
             SearchRow(null, null, label, t(label), place, choices, was = listOfNotNull(WAS[label]?.let { t(it) }), controls = at)
 
-        return listOf(
+        val rows = listOf(
             r(SettingsTab.General, null, R.string.appearance_row_language,
                 listOf(t(R.string.appearance_choice_language_system)) +
                     com.joeysretro.joey64.launcher.text.AppLanguage.choices().drop(1).map { com.joeysretro.joey64.launcher.text.AppLanguage.name(it) }),
@@ -130,7 +130,9 @@ object SettingsSearch {
             row(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_colour, listOf(t(R.string.video_brightness), t(R.string.video_contrast), t(R.string.video_saturation), t(R.string.video_gamma), t(R.string.video_colour_blind)), perGame = true,
                 video = { s -> t(if (COLOUR_ROW_KEYS.all { s[it] == it.default }) R.string.video_colour_default else R.string.video_colour_changed) }),
             row(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_sharpening, vk(words, VideoKey.Sharpen), perGame = true, video = { VideoChoices.label(words, VideoKey.Sharpen, it[VideoKey.Sharpen]) }),
-            row(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_filters, VideoChoices.look.map { it.label(words) } + listOf(t(R.string.settings_search_choice_deinterlace), t(R.string.video_filter_ss)),
+            row(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_filters, VideoChoices.look.map { it.label(words) } + listOf(t(R.string.settings_search_choice_deinterlace)) +
+                    listOf(R.string.video_filter_aa_row, R.string.video_filter_bil_row, R.string.video_filter_dith, R.string.video_filter_div, R.string.video_filter_gd, R.string.video_filter_di,
+                        R.string.video_filter_ss, R.string.video_filter_lod, R.string.video_filter_tr_row).map { t(it) },
                 perGame = true, video = { it.lookLabel(words) }),
             v(SettingsPage.Colour, R.string.video_row_hdr, VideoKey.Hdr),
             r(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_hdr_calibrate),
@@ -264,14 +266,15 @@ object SettingsSearch {
             c(ControlsPlace(ControlsPlace.CONNECTING), t(R.string.controls_tab_connecting), R.string.connecting_row_ask, com.joeysretro.joey64.controls.AskWhen.entries.map { t(it.label) }),
             c(ControlsPlace(ControlsPlace.CONNECTING), t(R.string.controls_tab_connecting), R.string.connecting_row_builtin, com.joeysretro.joey64.controls.BuiltInTaken.entries.map { t(it.label) }),
         )
+        // The rows that open a page, by the page's name.
+        return rows + SettingsPage.entries.map { p -> row(p.tab, null, p.label, perGame = rows.any { it.page == p && it.perGame }) } +
+            HotkeyPage.entries.map { c(ControlsPlace(ControlsPlace.HOTKEYS), t(R.string.controls_tab_hotkeys), it.label) }
     }
 
     /** The tabs a game can have its own of (the chip's tabs). */
     val GAME_TABS = setOf(SettingsTab.Video, SettingsTab.Emulation, SettingsTab.Audio)
 
     private val TOUCH_AT = ControlsPlace(ControlsPlace.TOUCH)
-
-    private val NOT_ON_TV = setOf(R.string.video_row_orientation, R.string.video_row_cutout)
 
     /** Renamed rows' names before that. */
     val WAS: Map<Int, Int> = mapOf(
@@ -313,12 +316,12 @@ object SettingsSearch {
 
     private val HDR_ROWS = setOf(R.string.video_row_hdr, R.string.video_row_hdr_calibrate, R.string.video_row_hdr_peak, R.string.video_row_hdr_white)
 
-    /** The rows there are now: HDR's only on a screen that takes it, and the three under it only while it's [on]; no phone rows on a
+    /** The rows there are now: HDR's only on a screen that takes it, and the three under it only while it's [on]; no Screens page on a
      * [tv], no Touch rows without a touchscreen, no update check in a [play] build. */
     fun here(rows: List<SearchRow>, hdr: Boolean, on: Boolean, tvRow: Boolean = true, twoScreens: Boolean = true, pages: Boolean = true, tv: Boolean = false, touch: Boolean = true, play: Boolean = false): List<SearchRow> =
         rows.filter { (it.labelRes !in HDR_ROWS || (hdr && (on || it.labelRes == R.string.video_row_hdr))) && (tvRow || it.labelRes != R.string.video_row_tv) &&
             (twoScreens || it.labelRes != R.string.video_row_swap) && (twoScreens && pages || it.labelRes != R.string.video_row_companion) &&
-            !(tv && it.labelRes in NOT_ON_TV) && (touch || it.controls?.tab != ControlsPlace.TOUCH) && !(play && it.labelRes == R.string.about_row_check) }
+            !(tv && (it.page == SettingsPage.Screens || it.labelRes == SettingsPage.Screens.label)) && (touch || it.controls?.tab != ControlsPlace.TOUCH) && !(play && it.labelRes == R.string.about_row_check) }
 
     /**
      * The row name a result goes to, and the other names that row can have: its own, or the row it depends on while it isn't
