@@ -76,6 +76,68 @@ int main() {
     CHECK(looks(1, 1, false, 16) == 1);   // not in a group: no wait
     { SaveWait timedOut; for (int i = 0; i < 9; ++i) CHECK(timedOut.hold(true, false, 7 + i, i)); }
     CHECK(looks(1, 0, false, 16) == 11);  // a request after one that timed out has its own 10
+    // ChangeWait: a leftover address holds a change 60 frames, the CPU itself as long as it stands there.
+    { ChangeWait w; int f = 0; while (w.hold(false, true)) ++f; CHECK(f == 60); }
+    { ChangeWait w; for (int i = 0; i < 1000; ++i) CHECK(w.hold(true, true)); CHECK(!w.hold(false, false)); }
+    { ChangeWait w; CHECK(!w.hold(false, false)); CHECK(w.frames == 0); }
+    CHECK(wideLive(wideSpans(rogue), 0x8001DE9Cu, 0, 0));
+    CHECK(!wideLive(wideSpans(rogue), 0x80001000u, 0x8001DE9Cu, 0xFF01)); // no exception: an old place
+    CHECK(wideLive(wideSpans(rogue), 0x80000180u, 0x8001DE9Cu, 0xFF03));
+    CHECK(wideLive(wideSpans({{0x2D4D78, 1, 2}, {0x2D4D9C, 1, 2}}), 0x7F0B4D9Cu, 0, 0, 0x7F000000u - 0x220000u));
+
+    // WideSet: a save gives the game's own values whatever the game changed since, and puts back only what it took.
+    {
+        const std::vector<WideWord> words = {{0x100, 11, 21}, {0x104, 12, 0}, {0x108, 13, 0}, {0x10C, 14, 14}, {0x400, 15, 25}, {0x900, 16, 26}};
+        const size_t bytes = 0x1000;
+        auto fresh = [&] { std::vector<uint32_t> m(bytes / 4, 7); for (const auto& w : words) m[w.addr >> 2] = w.own; return m; };
+        auto save = [&](WideSet& set, std::vector<uint32_t>& m) { // serializeOwn's three steps
+            const auto took = set.pick(m.data(), true);
+            set.write(m.data(), took, true);
+            const std::vector<uint32_t> state = m;
+            set.write(m.data(), took, false);
+            return state;
+        };
+        const auto own = fresh();
+        for (size_t hit = 0; hit <= words.size(); ++hit)
+            for (uint32_t with : {0xDEADBEEFu, 0u, words[hit % words.size()].own}) {
+                WideSet set; set.set(words);
+                auto m = fresh();
+                CHECK(set.fits(bytes));
+                CHECK(!set.anyOurs(m.data()));
+                set.write(m.data(), set.pick(m.data(), false), false);
+                CHECK(set.allWide(m.data()));
+                CHECK(set.pick(m.data(), false).empty());
+                auto want = own;
+                if (hit < words.size()) m[words[hit].addr >> 2] = want[words[hit].addr >> 2] = with;
+                // The game writing 0 where ours is 0 can't be told from ours: its own instruction goes in the state.
+                if (hit < words.size() && with == 0 && words[hit].wide == 0) want[words[hit].addr >> 2] = words[hit].own;
+                const auto before = m;
+                CHECK(save(set, m) == want);
+                CHECK(m == before);
+                // Back for good (the game's own wide mode): the same words, once
+                set.write(m.data(), set.pick(m.data(), true), true);
+                CHECK(m == want);
+                CHECK(set.pick(m.data(), true).empty());
+            }
+        // Memory the game cleared: nothing of ours in it, the words changed to 0 included
+        WideSet set; set.set(words);
+        auto m = fresh();
+        set.write(m.data(), set.pick(m.data(), false), false);
+        for (auto& w : m) w = 0;
+        CHECK(save(set, m) == std::vector<uint32_t>(bytes / 4, 0));
+        // One word that isn't the game's own: none is written
+        for (const auto& w : words) { m = fresh(); m[w.addr >> 2] ^= 1; CHECK(set.pick(m.data(), false).empty()); }
+        // Rewind's moment from a play, loaded where nothing was written yet: whole, so it is told
+        WideSet later; later.set(words);
+        m = fresh();
+        for (const auto& w : words) m[w.addr >> 2] = w.wide;
+        CHECK(save(later, m) == own);
+        CHECK(!later.fits(0x900) && later.fits(0x904));
+        WideSet odd; odd.set({{0x102, 1, 2}});
+        CHECK(!odd.fits(bytes));
+        WideSet none; none.set({});
+        CHECK(!none.fits(bytes));
+    }
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

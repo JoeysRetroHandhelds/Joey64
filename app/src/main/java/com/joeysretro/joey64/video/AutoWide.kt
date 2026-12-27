@@ -583,6 +583,9 @@ object AutoWide {
         return wide.any { user.containsAll(it) }
     }
 
+    /** Whether a start whose MD5 was [given] (the library's, from when it last read the file) reads the ROM for it before [decide]. */
+    fun readsRom(given: String?, widescreenRow: String): Boolean = given != null && given.lowercase() in QUALIFIED && !rowOff(widescreenRow)
+
     fun decide(md5: String?, widescreenRow: String, extras: ExtrasOn, userLines: List<String>,
                wideCodes: List<String>, room: Boolean, devEnvWide: Boolean, hardcore: Boolean = false,
                parallel: Boolean = true): Decision = when {

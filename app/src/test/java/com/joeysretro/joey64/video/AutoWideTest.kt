@@ -380,6 +380,14 @@ class AutoWideTest {
         // Only the release list widens; the switch goes with a widened start and nothing else
         for (md5 in AutoWide.EDGE_GAMES.keys) assertEquals(md5 in AutoWide.QUALIFIED, AutoWide.listed(md5))
     }
+    @Test fun aStartReadsTheRomOfAGameItWouldWiden() {
+        assertTrue(AutoWide.readsRom(kart, GameExtras.ALL))
+        assertTrue(AutoWide.readsRom(kart.uppercase(), GameExtras.ALL))
+        assertFalse(AutoWide.readsRom(kart, "off"))
+        assertFalse(AutoWide.readsRom(other, GameExtras.ALL))
+        assertFalse(AutoWide.readsRom(null, GameExtras.ALL)) // hashed anyway
+        for (md5 in AutoWide.QUALIFIED.keys) assertTrue(AutoWide.readsRom(md5, GameExtras.ALL))
+    }
     @Test fun codeMatchIgnoresCaseSpacingAndSplits() {
         assertTrue(AutoWide.userHasWideCode(listOf("8133b4d6  3fe3,80000000 0000"), listOf("8133B4D6 3FE3")))
         assertFalse(AutoWide.userHasWideCode(listOf("8133B4D6 3FE4"), listOf("8133B4D6 3FE3")))

@@ -388,40 +388,38 @@ static std::atomic<bool> rg353pPending{false};
 static bool rg353pExact();
 namespace freeze { extern int (*cpuProbe)(uint32_t*, int); } // the core's joey64_cpu_probe, below
 // Automatic widescreen's changes to the game's memory (setWideCamera, before the game starts): all of them, and only while
-// the memory holds the value each is changed from. [own]: the game's values back. True when they were written.
-static std::vector<WideWord> g_wideCamera;
-static std::vector<WideSpan> g_wideSpans; // the ones among them that belong together
+// the memory holds the value each is changed from. Put back word by word (wide_words.h, WideSet).
+static WideSet g_wideCamera;
 static uint32_t g_wideBase = 0x80000000u; // where the game runs the memory's first byte from (loadGame)
+static ChangeWait g_wideWait;             // a change in play that waits for the game to leave the code it changes
 static void (*g_codeChanged)(uint32_t, unsigned) = nullptr; // the core's joey64_code_changed: instructions among them
-// The memory when every word holds the value it is changed from ([own]: the wide one), else null: words in the host's order.
-static uint32_t* wideRam(bool own) {
-    if (g_wideCamera.empty() || !g_codeChanged) return nullptr;
+// The memory as words in the host's order, when there are words to change in it.
+static uint32_t* wideRam() {
+    if (g_wideCamera.words.empty() || !g_codeChanged) return nullptr;
     auto* ram = static_cast<uint32_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
-    const size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
-    if (!ram) return nullptr;
-    for (const auto& w : g_wideCamera)
-        if ((w.addr & 3) || w.addr + 4 > size || ram[w.addr >> 2] != (own ? w.wide : w.own)) return nullptr;
-    return ram;
+    return ram && g_wideCamera.fits(core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM)) ? ram : nullptr;
 }
-// The words are about to change and the game stands between two that belong together (wide_words.h): the change waits.
-static bool wideWait(bool own) {
-    if (g_wideSpans.empty()) return false;
-    const uint32_t* ram = wideRam(own);
-    if (!ram) return false;
+// The words are about to change ([own]: ours back to the game's) and the game stands between two that belong together
+// (wide_words.h): the change waits. [live]: the CPU itself stands there.
+static bool wideWait(bool own, bool* live = nullptr) {
+    if (g_wideCamera.spans.empty()) return false;
+    const uint32_t* ram = wideRam();
+    if (!ram || !(own ? g_wideCamera.anyOurs(ram) : g_wideCamera.allOwn(ram))) return false;
     uint32_t v[6] = {}; // PC, Status, two of the MI's, return address, exception address (an older core gives four)
     const int n = freeze::cpuProbe ? freeze::cpuProbe(v, 6) : 0;
     const uint32_t regs[3] = {v[0], n >= 6 ? v[4] : 0, n >= 6 ? v[5] : 0};
-    return wideBetween(ram, core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM) / 4, g_wideSpans, regs, 3, g_wideBase);
+    if (live) *live = n >= 1 && wideLive(g_wideCamera.spans, v[0], regs[2], n >= 2 ? v[1] : 0, g_wideBase);
+    return wideBetween(ram, core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM) / 4, g_wideCamera.spans, regs, 3, g_wideBase);
 }
-// [quiet]: the game doesn't run before they are changed back, so compiled code stays.
-static bool wideWords(bool own, bool quiet = false) {
-    uint32_t* ram = wideRam(own);
-    if (!ram) return false;
-    for (const auto& w : g_wideCamera) {
-        ram[w.addr >> 2] = own ? w.own : w.wide;
-        if (!quiet) g_codeChanged(w.addr, 4);
-    }
-    return true;
+// The words changed; none when there was nothing to change. [quiet]: the game doesn't run before they are changed back, so
+// compiled code stays.
+static std::vector<size_t> wideWords(bool own, bool quiet = false) {
+    uint32_t* ram = wideRam();
+    if (!ram) return {};
+    const std::vector<size_t> which = g_wideCamera.pick(ram, own);
+    g_wideCamera.write(ram, which, own);
+    if (!quiet) for (size_t i : which) g_codeChanged(g_wideCamera.words[i].addr, 4);
+    return which;
 }
 static int (*g_wideDown)() = nullptr; // the core's joey64_wide_down: the game draws a wide picture itself (an option of its own)
 static void runCoreFrame() {
@@ -429,16 +427,18 @@ static void runCoreFrame() {
     static bool said = false;
     // While the game's own widescreen camera is on, nothing is widened, so the game has its own words back.
     const bool own = g_wideDown && g_wideDown();
-    // At most a second: a thread that hasn't moved by then isn't one that draws, or the word is an old one on a stack.
-    static int wideWaited = 0;
-    static bool wideOwn = false; // which words the waiting is for: the other ones wait their own second
-    if (own != wideOwn) { wideOwn = own; wideWaited = 0; }
-    if (wideWaited < 60 && wideWait(own)) ++wideWaited;
-    else if (wideWords(own)) {
-        if (wideWaited) LOGI("automatic widescreen: the change waited %d frames, the game was in the code it changes", wideWaited);
-        wideWaited = 0;
-        if (own) LOGI("automatic widescreen: the game's own camera is wide, its own words are back");
-        else if (!said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", g_wideCamera.size()); }
+    static bool wideOwn = false; // which words the waiting is for: the other ones wait their own time
+    if (own != wideOwn) { wideOwn = own; g_wideWait = {}; }
+    bool live = false;
+    const bool between = wideWait(own, &live);
+    if (!g_wideWait.hold(live, between)) {
+        const size_t changed = wideWords(own).size();
+        if (changed) {
+            if (g_wideWait.frames) LOGI("automatic widescreen: the change waited %d frames, the game was in the code it changes", g_wideWait.frames);
+            if (own) LOGI("automatic widescreen: the game's own camera is wide, its own words are back");
+            else if (!said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", changed); }
+        }
+        g_wideWait = {};
     }
     // Dev: N64_HANG_TEST=<frames> spins in the frame once that many have run, as a stuck core does (the stop time limit's
     // check). Read through DevEnv, so the debug ENV broadcast can start it mid-game in a play that is recorded (an --es env
@@ -1471,7 +1471,7 @@ void logLostGpu(int runAhead) {
         switches += ' '; switches += *e + 4;
     }
     LOGE("lost GPU: resolution %s, widescreen %s, run-ahead %d, black frames %s, texture pack %s; switches:%s", option(kUpscaleKey).c_str(),
-         (g_wideShape && g_wideShape()) || !g_wideCamera.empty() ? "automatic" : "off", runAhead, Display::opts().bfi ? "on" : "off", getenv("N64_RDP_TEXPACK") ? "yes" : "no",
+         (g_wideShape && g_wideShape()) || !g_wideCamera.words.empty() ? "automatic" : "off", runAhead, Display::opts().bfi ? "on" : "off", getenv("N64_RDP_TEXPACK") ? "yes" : "no",
          switches.empty() ? " none" : switches.c_str());
     long freeMb = -1;
     if (FILE* f = fopen("/proc/meminfo", "re")) {
@@ -2094,11 +2094,11 @@ int stateReadyFrames() {
 }
 
 // A save state gets the game's own values where automatic widescreen changed them, so it loads the same with widescreen
-// off (the wide ones are back before the next frame). Not for rewind, which stays in the same play.
+// off (the wide ones are back before the next frame), also when the game changed some of them since. Not for rewind, which stays in the same play.
 bool serializeOwn(void* d, size_t n) {
-    const bool wide = wideWords(true, true);
+    const std::vector<size_t> wide = wideWords(true, true);
     const bool ok = core.serialize(d, n);
-    if (wide) wideWords(false, true);
+    if (!wide.empty()) g_wideCamera.write(wideRam(), wide, false); // these alone: the game may have changed others itself
     return ok;
 }
 
@@ -2347,6 +2347,7 @@ bool serveStateRequest(bool ready, bool failEarly) {
             r->ok = ok && g_running; // stopped while it loaded: nothing starts from it
         }
         if (r->ok && r->start) g_startLoaded = true;
+        if (r->ok) g_wideWait = {}; // another moment of the game: a wait starts over
         freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
 #ifdef JOEY64_LS_PILOT
         g_vk.invalidateGeneration();
@@ -5320,9 +5321,10 @@ JNIEXPORT void JNICALL JNI(setWideCamera)(JNIEnv* env, jobject, jintArray pokes)
     const jsize n = env->GetArrayLength(pokes);
     std::vector<jint> v((size_t)n);
     if (n) env->GetIntArrayRegion(pokes, 0, n, v.data());
-    g_wideCamera.clear();
-    for (jsize i = 0; i + 2 < n; i += 3) g_wideCamera.push_back({(uint32_t)v[i], (uint32_t)v[i + 1], (uint32_t)v[i + 2]});
-    g_wideSpans = wideSpans(g_wideCamera);
+    std::vector<WideWord> words;
+    for (jsize i = 0; i + 2 < n; i += 3) words.push_back({(uint32_t)v[i], (uint32_t)v[i + 1], (uint32_t)v[i + 2]});
+    g_wideCamera.set(std::move(words));
+    g_wideWait = {};
 }
 
 // Replaces every cheat; a running game takes them between frames (a paused one when it resumes).

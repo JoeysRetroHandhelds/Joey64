@@ -4,6 +4,7 @@
 // one set and the second of the other: a wrong number, or a load from a wrong address.
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 struct WideWord { uint32_t addr, own, wide; };          // offset in RDRAM, the game's own word, the wide one
@@ -28,6 +29,85 @@ inline std::vector<WideSpan> wideSpans(const std::vector<WideWord>& words) {
     return out;
 }
 
+// The words of a set that are ours to put back: written here ([written], one flag a word) and still holding what was
+// written. A game that loads its code again, or writes one of the words itself, changes some of a set and leaves the rest,
+// so each word is told on its own; what the game wrote stays. A word changed to 0 is only ours beside another of ours:
+// memory the game cleared holds 0 too. [ram]: words in the host's order, [bytes] of them.
+struct WideSet {
+    std::vector<WideWord> words;
+    std::vector<WideSpan> spans;   // the ones among them that belong together
+    std::vector<uint8_t> written;
+
+    void set(std::vector<WideWord> w) {
+        words = std::move(w);
+        spans = wideSpans(words);
+        written.assign(words.size(), 0);
+    }
+    bool fits(size_t bytes) const {
+        for (const auto& w : words)
+            if ((w.addr & 3) || (size_t)w.addr + 4 > bytes) return false;
+        return !words.empty();
+    }
+    // Every word holds the game's own value: the only memory the wide ones are written to.
+    bool allOwn(const uint32_t* ram) const {
+        for (const auto& w : words)
+            if (ram[w.addr >> 2] != w.own) return false;
+        return true;
+    }
+    bool allWide(const uint32_t* ram) const {
+        for (const auto& w : words)
+            if (ram[w.addr >> 2] != w.wide) return false;
+        return true;
+    }
+    bool ours(const uint32_t* ram, size_t i, bool whole) const {
+        const WideWord& w = words[i];
+        if (w.own == w.wide || ram[w.addr >> 2] != w.wide) return false;
+        if (whole) return true;    // a state taken with the wide words in (Rewind's), loaded before they were written here
+        if (!written[i]) return false;
+        if (w.wide) return true;
+        for (size_t k = 0; k < words.size(); ++k) {
+            const uint32_t far = words[k].addr > w.addr ? words[k].addr - w.addr : w.addr - words[k].addr;
+            if (far && far <= 0x60 && words[k].wide && written[k] && ram[words[k].addr >> 2] == words[k].wide) return true;
+        }
+        return false;
+    }
+    bool anyOurs(const uint32_t* ram) const {
+        const bool whole = allWide(ram);
+        for (size_t i = 0; i < words.size(); ++i)
+            if (ours(ram, i, whole)) return true;
+        return false;
+    }
+    // The words' indices that [own] would change: all of them to the wide values, or ours back to the game's.
+    std::vector<size_t> pick(const uint32_t* ram, bool own) const {
+        std::vector<size_t> out;
+        if (!own && !allOwn(ram)) return out;
+        const bool whole = own && allWide(ram);
+        for (size_t i = 0; i < words.size(); ++i)
+            if (own ? ours(ram, i, whole) : true) out.push_back(i);
+        return out;
+    }
+    void write(uint32_t* ram, const std::vector<size_t>& which, bool own) {
+        for (size_t i : which) {
+            ram[words[i].addr >> 2] = own ? words[i].own : words[i].wide;
+            if (!own) written[i] = 1;
+        }
+    }
+};
+
+inline bool wideIn(uint32_t v, const std::vector<WideSpan>& spans, uint32_t base) {
+    for (const auto& s : spans) {
+        const uint32_t d = v - base - s.first;
+        if (!(d & 3) && d <= s.last - s.first) return true;
+    }
+    return false;
+}
+
+// The CPU stands in a group: its PC, or the place an exception being handled goes back to ([status]: the CP0 Status
+// register, EXL in bit 1; without an exception EPC is an old one). Never a leftover, so nothing is changed while it holds.
+inline bool wideLive(const std::vector<WideSpan>& spans, uint32_t pc, uint32_t epc, uint32_t status, uint32_t base = 0x80000000u) {
+    return wideIn(pc, spans, base) || ((status & 2) && wideIn(epc, spans, base));
+}
+
 // True when a place to go on from lies in a group: [regs] (the CPU's PC, return address and exception address), or any
 // word of memory (a stopped thread's PC and return address, return addresses on the stacks). Addresses the game runs from,
 // [base] being that of the memory's first byte (KSEG0, or where the game's TLB puts its code: Perfect Dark), and multiples
@@ -36,15 +116,8 @@ inline std::vector<WideSpan> wideSpans(const std::vector<WideWord>& words) {
 inline bool wideBetween(const uint32_t* ram, size_t words, const std::vector<WideSpan>& spans, const uint32_t* regs, size_t nregs,
                         uint32_t base = 0x80000000u) {
     if (spans.empty()) return false;
-    const auto in = [&](uint32_t v) {
-        for (const auto& s : spans) {
-            const uint32_t d = v - base - s.first;
-            if (!(d & 3) && d <= s.last - s.first) return true;
-        }
-        return false;
-    };
     for (size_t i = 0; i < nregs; ++i)
-        if (in(regs[i])) return true;
+        if (wideIn(regs[i], spans, base)) return true;
     const uint32_t lo = base + spans.front().first, len = spans.back().last - spans.front().first; // (in order: wideSpans)
     for (size_t i = 0; i < words; i += 64) {
         const size_t end = i + 64 < words ? i + 64 : words;
@@ -52,10 +125,22 @@ inline bool wideBetween(const uint32_t* ram, size_t words, const std::vector<Wid
         for (size_t k = i; k < end; ++k) near |= (uint32_t)(ram[k] - lo <= len);
         if (near)
             for (size_t k = i; k < end; ++k)
-                if (in(ram[k])) return true;
+                if (wideIn(ram[k], spans, base)) return true;
     }
     return false;
 }
+
+// How long a change in play waits for the game to leave a group: 60 frames when only an address in memory or the return
+// address says so, which may be an old one on a stack (a thread that hasn't moved by then isn't one that draws); as long
+// as it takes while the CPU itself stands there ([live]).
+struct ChangeWait {
+    int frames = 0;
+    bool hold(bool live, bool between) {
+        if (!live && (!between || frames >= 60)) return false;
+        ++frames;
+        return true;
+    }
+};
 
 // How long a save state waits for the game to leave a group: 10 frames of the game at most, counted for this request alone
 // and only when a frame ran since the last look (going back in Rewind holds a picture for several looks). [still]: no frame
