@@ -67,7 +67,33 @@ internal object SaveFormats {
             val g = games[id] ?: return@mapNotNull null
             RmgIndex.Game(GameStates.saveNameOf(file), g.md5, g.headerKey?.split('-')?.take(2)?.joinToString("").orEmpty(), g.packName ?: return@mapNotNull null)
         }
-        return RmgIndex(names(context), files, owners)
+        return RmgIndex(names(context), known(context, files), owners)
+    }
+
+    /** Every game seen on this device, in a file of its own: a frontend starts games that aren't in the library. */
+    private const val GAMES = "save_format_games"
+    @Volatile private var seen: List<RmgIndex.Game>? = null
+    private val seenLock = Any()
+
+    /** [RmgIndex.merged] with [now], kept for the next time. */
+    private fun known(context: Context, now: List<RmgIndex.Game>): List<RmgIndex.Game> = synchronized(seenLock) {
+        val p = context.getSharedPreferences(GAMES, Context.MODE_PRIVATE)
+        val before = seen ?: try {
+            JSONArray(p.getString("games", null) ?: "[]").let { a -> List(a.length()) { i -> a.getJSONArray(i).let { RmgIndex.Game(it.getString(0), it.getString(1), it.getString(2), it.getString(3)) } } }
+        } catch (e: Exception) { JLog.w(TAG, "can't read the games seen before: $e"); emptyList() }
+        RmgIndex.merged(before, now).also { all ->
+            if (all != before) p.edit().putString("games", JSONArray(all.map { JSONArray(listOf(it.saveName, it.md5, it.crc, it.header)) }).toString()).commit()
+            seen = all
+        }
+    }
+
+    /** Whether the data folder in use has a save format of its own, so a game's MD5 is needed to find its save. */
+    fun needsGame(context: Context): Boolean = DataFolders.treeUri(context)?.let { setup(context, it) } != null
+
+    /** A game about to start, in the library or not, before its save is looked for. [rom]: in any byte order. Blocks. */
+    fun started(context: Context, saveName: String, md5: String, rom: java.io.File) {
+        val h = rom.inputStream().use { com.joeysretro.joey64.launcher.library.RomReader.readHeader(it) } ?: return
+        known(context, listOf(RmgIndex.Game(saveName, md5, "%08X%08X".format(h.crc1.toInt(), h.crc2.toInt()), h.packName)))
     }
 
     private fun noteKept(context: Context, tree: String, name: String) = synchronized(this) {
@@ -183,17 +209,27 @@ internal object SaveFormats {
         finally { DataFolderMove.endTidy(); _state.value = end }
     }
 
-    /** The games with a save to copy; [only]: this one. Blocks. */
+    /** The save names of the working copies that can't go to the data folder now; null when that can't be told. */
+    private fun waiting(context: Context): Set<String>? {
+        val left = ArrayList<java.io.File>()
+        val ok = SrmSync.pushAll(context, skipEmpty = true, left = left)
+        return if (ok) emptySet() else if (left.isEmpty()) null
+            else left.filter { it.name.endsWith(".srm") && it.parentFile == SrmSync.workDir(context) }.mapTo(HashSet()) { it.name.removeSuffix(".srm") }
+    }
+
+    /** The games with a save to copy; [only]: this one. One whose newest save isn't in the data folder counts too. Blocks. */
     fun saved(context: Context, only: String? = null): List<String> {
-        if (only == null) SrmSync.pushAll(context, skipEmpty = true) else SrmSync.push(context, only)
-        return SaveFormatWork.saved(DataFolders.current(context).space, only)
+        val waiting = waiting(context).orEmpty().filter { only == null || it == only }
+        return (SaveFormatWork.saved(DataFolders.current(context).space, only) + waiting).distinct()
     }
 
     fun copyPlan(context: Context, names: List<String>, format: SaveFormat, tree: Uri): SaveFormatWork.CopyPlan =
         SaveFormatWork.copyPlan(DataFolders.current(context).space, names, format, TreeSpace(context.contentResolver, tree), index(context))
 
     fun copy(context: Context, plan: SaveFormatWork.CopyPlan, replace: Boolean) = start(context, State.Copying, copying = true, exclusive = false) { app ->
-        State.Copied(SaveFormatWork.copy(DataFolders.current(app).space, plan, replace), plan.left)
+        val stale = waiting(app) ?: plan.names.toSet()
+        if (stale.isNotEmpty()) JLog.w(TAG, "not copied, the newest save can't go to the data folder: $stale")
+        State.Copied(SaveFormatWork.copy(DataFolders.current(app).space, plan, replace, stale), plan.left)
     }
 
     private fun start(context: Context, now: State, copying: Boolean, exclusive: Boolean, job: (Context) -> State?) {

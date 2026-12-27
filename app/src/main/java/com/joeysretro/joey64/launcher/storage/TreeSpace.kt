@@ -279,6 +279,15 @@ class TreeSpace(
         return rows.isNotEmpty() && rows.none { it.entry.name == path.last() } && direct(parent, path.last()) == null
     }
 
+    override fun knownAbsent(dir: List<String>, names: Collection<String>): Boolean {
+        if (names.isEmpty()) return true
+        val parent = dirId(dir, create = false) ?: return false
+        // Android's own storage finds a file by its path, whatever the listing left out. Any other is listed once more.
+        val byPath = treeUri.authority == "com.android.externalstorage.documents"
+        val rows = (if (byPath) childrenOrNull(parent) else query(parent, recovering = true)) ?: return false
+        return (byPath || rows.isNotEmpty()) && rows.none { it.entry.name in names } && names.all { direct(parent, it) == null }
+    }
+
     override fun unlisted(dir: List<String>): Boolean {
         if (dir.isEmpty()) return query(rootDocId, recovering = true) == null
         val parent = dirId(dir.dropLast(1), create = false) ?: return !absent(dir.dropLast(1))

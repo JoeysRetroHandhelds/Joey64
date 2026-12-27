@@ -3137,6 +3137,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A picked data folder: its copy of the save RAM comes into files/saves, where the core reads it.
         // The folder's save format first: another device can have changed it.
         com.joeysretro.joey64.launcher.storage.SaveFormats.look(this)
+        // In RMG's format a save is found by the ROM's MD5, and a frontend's game needn't be in the library.
+        var hashed: String? = null
+        if (!disk && saveName.isNotEmpty() && com.joeysretro.joey64.launcher.storage.SaveFormats.needsGame(this)) try {
+            hashed = knownMd5()?.takeUnless { TrainController.matches(it) } ?: romMd5(rom)
+            hashed?.let { com.joeysretro.joey64.launcher.storage.SaveFormats.started(this, saveName, it, File(rom)) }
+        } catch (e: Exception) { JLog.e(TAG, "saves: can't read the ROM's name: $e") }
         com.joeysretro.joey64.launcher.storage.SrmSync.pull(this, saveName)
         com.joeysretro.joey64.saves.SaveBackups.maybeBackUp(com.joeysretro.joey64.launcher.storage.DataFolders.current(this).space,
             saveName, opts.backups, opts.backupsKeep)
@@ -3160,12 +3166,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // the picture, and some games' memory, by it, so for a game it would widen the ROM about to run is read.
         val md5 = if (!disk && com.joeysretro.joey64.video.AutoWide.readsRom(given, videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen])) {
             val t0 = android.os.SystemClock.uptimeMillis()
-            romMd5(rom).also {
+            (hashed.takeIf { given == null } ?: romMd5(rom)).also {
                 val ms = android.os.SystemClock.uptimeMillis() - t0
                 if (it.equals(given, ignoreCase = true)) JLog.i(TAG, "automatic widescreen: the ROM is the library's, read in $ms ms")
                 else JLog.w(TAG, "automatic widescreen: the ROM isn't the one the library knows ($given), its MD5 is $it, read in $ms ms")
             }
-        } else given ?: diskMd5 ?: romMd5(rom, disk)
+        } else given ?: diskMd5 ?: hashed ?: romMd5(rom, disk)
         // The cheats left on, here too: a picked data folder's file is a provider query and read (code audit 3, M19).
         val cheats = if (saveName.isEmpty()) emptyList() else try { com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines() }
             catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); emptyList() }

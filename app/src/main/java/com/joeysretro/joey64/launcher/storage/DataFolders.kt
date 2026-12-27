@@ -74,7 +74,7 @@ object SrmSync {
         override fun text(key: String): String? = p.getString(key, null)
         override fun putText(key: String, value: String?) { p.edit().putString(key, value).commit() }
     }
-    private fun workDir(context: Context) = File(context.filesDir, DataKind.Saves.dir)
+    internal fun workDir(context: Context) = File(context.filesDir, DataKind.Saves.dir)
 
     /**
      * A game's save files in `saves/`: its save RAM, and for a 64DD disk the core's disk save (the whole disk,

@@ -92,6 +92,23 @@ internal class SaveFormatSpace(
         return Found(named(base + SRM + NEW), named(base + SRM)?.takeIf { !dead(it) && (parts.isEmpty() || filled(dir, it)) }, parts, behind, odd)
     }
 
+    /** The names a file of [base]'s save can have in [dir] that aren't listed there. */
+    private fun missing(dir: String, base: String): List<String> {
+        val stems = if (dir == backups) listOf(base) else games.owned(base)?.let { listOfNotNull(it.base, it.legacy) }.orEmpty()
+        val all = stems.flatMap { s -> Part.entries.map { "$s.${it.ext}" } } + (base + SRM) + (base + SRM + NEW)
+        val listed = inner.list(listOf(dir)).mapTo(HashSet()) { it.name }
+        return all.filter { if (listed.isEmpty()) inner.entry(listOf(dir, it)) == null else it !in listed }
+    }
+
+    /**
+     * Throws unless [f] is all there is of [base]'s save: a kind the listing left out, or one that can't be opened, would be
+     * taken for never saved, and go into the joined save erased.
+     */
+    private fun sure(dir: String, base: String, f: Found) {
+        for (e in f.odd.values) if (e.size == 0L && inner.openRead(listOf(dir, e.name))?.use { it.read(); true } != true) throw IOException("can't open ${e.name}")
+        if (!inner.knownAbsent(listOf(dir), missing(dir, base))) throw IOException("can't tell whether these are all of $base's files")
+    }
+
     private fun part(dir: String, p: Part, e: SpaceEntry): Whole =
         WholeFiles.read(inner, listOf(dir, e.name), e, p.max).also { if (it.bytes.isEmpty()) throw IOException("${e.name} is empty") }
     private fun srm(dir: String, e: SpaceEntry): Whole = WholeFiles.read(inner, listOf(dir, e.name), e, SRM_MAX, listOf(dir, e.name.removeSuffix(NEW)))
@@ -117,12 +134,13 @@ internal class SaveFormatSpace(
         fun file(e: SpaceEntry) = e.copy(name = base + SRM) to { inner.openRead(listOf(dir, e.name)) ?: throw IOException("can't open ${e.name}") }
         if (f.new == null && f.both) {
             val srm = f.srm!!
+            sure(dir, base, f)
             val b = joined(dir, f.parts)
             return if (partsWin(srm, f.parts, srmBytes(dir, srm), b)) ofParts() to { ByteArrayInputStream(b) } else file(srm)
         }
         return when {
             whole != null -> file(whole)
-            f.parts.isNotEmpty() -> ofParts() to { ByteArrayInputStream(joined(dir, f.parts)) }
+            f.parts.isNotEmpty() -> ofParts() to { sure(dir, base, f); ByteArrayInputStream(joined(dir, f.parts)) }
             else -> null
         }
     }
@@ -156,7 +174,11 @@ internal class SaveFormatSpace(
     }
 
     override fun exists(path: List<String>): Boolean = baseOf(path)?.let { find(path[0], it).any } ?: inner.exists(path)
-    override fun knownAbsent(path: List<String>): Boolean = inner.knownAbsent(path) && !exists(path)
+    override fun knownAbsent(path: List<String>): Boolean {
+        val base = baseOf(path) ?: return inner.knownAbsent(path) && !exists(path)
+        return inner.knownAbsent(path) && inner.knownAbsent(path.dropLast(1), missing(path[0], base)) && !exists(path)
+    }
+    override fun knownAbsent(dir: List<String>, names: Collection<String>): Boolean = names.all { knownAbsent(dir + it) }
     override fun entry(path: List<String>): SpaceEntry? {
         val base = baseOf(path) ?: return inner.entry(path)
         return read(path[0], base)?.first
@@ -233,6 +255,7 @@ internal class SaveFormatSpace(
     private fun hidden(dir: String, base: String): List<Pair<ByteArray, SaveFormat>> {
         val f = find(dir, base)
         if (f.behind.isEmpty() && (if (f.new != null) f.srm == null && f.parts.isEmpty() else !f.both)) return emptyList()
+        sure(dir, base, f)
         val used = read(dir, base)!!.second().use { it.readBytes() }
         val out = ArrayList<Pair<ByteArray, SaveFormat>>()
         fun parts(files: Map<Part, SpaceEntry>) {
@@ -267,6 +290,7 @@ internal class SaveFormatSpace(
         inner.invalidateListing(listOf(saves))
         for (base in list(listOf(saves)).mapNotNull { baseOf(listOf(saves, it.name)) }) try {
             val f = find(saves, base)
+            if (f.new != null || f.parts.isNotEmpty()) sure(saves, base, f)
             if (f.new == null && !f.both && f.behind.isEmpty()) continue
             if ((f.new != null || f.both) && !settle(base) || !keepHidden(base)) { all = false; continue }
             // Kept, or the same as the one in use: gone from here, they can't come back as the game's save.
@@ -318,6 +342,8 @@ internal class SaveFormatSpace(
         val f = find(dir, base)
         // Two saves whose loser couldn't be kept, or one half written: nothing goes over them.
         if (f.new != null || f.both) return false
+        // Nor over one the listing left out.
+        if (f.parts.isNotEmpty() || dir == saves && games.owned(base) != null) sure(dir, base, f)
         val srm = f.srm?.let { srm(dir, it) }
         val before = if (f.parts.isEmpty()) null else joined(dir, f.parts)
         if (!may(srm?.bytes ?: before)) return false
@@ -341,6 +367,7 @@ internal class SaveFormatSpace(
         val new = srm(dir, f.new ?: throw IOException("nothing to finish"))
         val save = new.bytes
         if (save.size != FzSaves.SRM_SIZE) throw IOException("incomplete save")
+        sure(dir, base, f)
         val old = f.srm?.let { srm(dir, it) }
         val parts = whole(dir, f.parts)
         if (dir == saves) for ((b, kind) in listOf(old?.bytes to SaveFormat.RetroArch, (if (parts.isEmpty()) null else join(parts)) to SaveFormat.Rmg)) {
@@ -395,6 +422,7 @@ internal class SaveFormatSpace(
                         } else if (!finish(saves, base)) return false
                     }
                     f.both -> {
+                        sure(saves, base, f)
                         val old = srm(saves, f.srm!!)
                         val parts = whole(saves, f.parts)
                         val a = old.bytes
@@ -411,6 +439,7 @@ internal class SaveFormatSpace(
                     !f.any -> return true
                     (if (f.srm != null) SaveFormat.RetroArch else SaveFormat.Rmg) == wanted(saves, base, f) -> return true
                     else -> {
+                        sure(saves, base, f)
                         val srm = f.srm?.let { srmBytes(saves, it) } ?: joined(saves, f.parts)
                         // Another core's save of another size: only RetroArch's format holds it.
                         if (srm.size != FzSaves.SRM_SIZE) return true
@@ -472,6 +501,7 @@ internal class SaveFormatSpace(
             val f = find(saves, base)
             // Another Joey64's folder, with a save half way: that one finishes it.
             if (f.new != null) return false
+            if (f.any || f.odd.isNotEmpty()) sure(saves, base, f)
             val name = games.owned(base)?.base ?: return false
             val files = SaveParts.split(save, f.parts.keys + f.odd.keys).map { (p, b) ->
                 // The name read first, as the programs do; a file that isn't a save counts as well.
