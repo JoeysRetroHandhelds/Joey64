@@ -49,8 +49,8 @@ class AutoWideTest {
     }
 
     private val rare = mapOf("772cc6eab2620d2d3cdc17bbc26c4f68" to "NJFE", "0bf64427cf68e49c70e9ec2c9d815209" to "NMLE", "7818696426c0a429fbfccc4efe8d5570" to "NRCE",
-        "00e2920665f2329b95797a7eaabc2390" to "NFUE", "05194d49c14e52055df72a54d40791e1" to "NFUP", "40e98faa24ac3ebe1d25cb5e5ddf49e4" to "NB7E",
-        "1730119b0455ef89c4e495dec8e950a5" to "NDTE")
+        "00e2920665f2329b95797a7eaabc2390" to "NFUE", "05194d49c14e52055df72a54d40791e1" to "NFUP", "40e98faa24ac3ebe1d25cb5e5ddf49e4" to "NB7E")
+    private val southPark = "1730119b0455ef89c4e495dec8e950a5"
     @Test fun gamesWithAnOptionOfTheirOwnGetOursInstead() {
         for ((id, code) in rare) for (hardcore in listOf(false, true)) {
             val e = start(id, GameExtras.ALL, withCode = false, gameCode = code, hardcore = hardcore)
@@ -96,6 +96,18 @@ class AutoWideTest {
         }
     }
 
+    @Test fun southParkDrawsItsCloudsAndSceneryToTheWideSides() {
+        val e = start(southPark, GameExtras.ALL, withCode = false, gameCode = "NDTE")
+        assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape)
+        val w = AutoWide.cameraWords(e).toList().chunked(3); assertEquals(4, w.size)
+        assertTrue(w.take(3).all { it[1] == 0 }) // idle instructions, which empty memory looks like too: the fourth word shows the code is there
+        assertEquals(0x4616C542, w[3][1]); assertEquals(w[3][1], w[3][2]); assertEquals(0x05C114, w[3][0])
+        // the loaded register is the one the shape is multiplied by, from the address the first two make
+        assertEquals(0x0A94EC, ((w[0][2] shl 16) + w[1][2].toShort()) and 0x7FFFFF); assertEquals(w[1][2] ushr 16 and 31, w[2][2] ushr 16 and 31)
+        val h = start(southPark, GameExtras.ALL, withCode = false, gameCode = "NDTE", hardcore = true)
+        assertTrue(AutoWide.offInHardcore(southPark)); assertFalse(h.autoWide); assertFalse(h.ownMode); assertNull(h.shape)
+    }
+
     private val bond = listOf("9d58996a8aa91263b5cd45c385f45fe4", "34ab1dea3111a233a8b5c5679de22e83")
     @Test fun theWorldIsNotEnoughGetsOursInsteadOfItsOptionButNotInHardcore() {
         for ((id, at) in bond.zip(listOf(0x0381C0, 0x0385A0))) {
@@ -109,7 +121,7 @@ class AutoWideTest {
     }
 
     @Test fun perfectDarkGetsOursInsteadOfItsOptionButNotInHardcore() {
-        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys - rare.keys - turok2.keys - kong.keys - bond.toSet(); val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
+        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys - rare.keys - turok2.keys - kong.keys - bond.toSet() - southPark; val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
         assertEquals(AutoWide.QUALIFIED.filterValues { it.startsWith("Perfect Dark") }.keys, pd); assertEquals(4, pd.size)
         for (id in pd) for (code in listOf("NPDE", "NPDP", "NPDJ")) {
             val e = start(id, GameExtras.ALL, withCode = true, gameCode = code)

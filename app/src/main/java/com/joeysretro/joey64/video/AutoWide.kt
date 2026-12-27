@@ -79,7 +79,7 @@ object AutoWide {
      * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Jet Force Gemini, Mickey's Speedway USA, Top Gear Overdrive, Turok 2, Donkey Kong 64, Conker, Banjo-Tooie, South Park: Widescreen alone is enough, nothing to turn on in the game. With the
      * game's option on the core sees the game's camera is a widescreen one and stands down, so nothing is widened twice (and
      * the host gives the game's memory its own words back: Perfect Dark's in [CAMERA_GAMES]). Where automatic widescreen
-     * can't run (a netplay room, GLideN64, Perfect Dark, The World Is Not Enough, Turok 2 and Donkey Kong 64 in Hardcore) they are 4:3, as every game on the list.
+     * can't run (a netplay room, GLideN64, Perfect Dark, The World Is Not Enough, Turok 2, Donkey Kong 64 and South Park in Hardcore) they are 4:3, as every game on the list.
      */
     val OVER_OWN = PART_GAMES.keys + setOf(
         "d9b5cd305d228424891ce38e71bc9213", "538d2b75945eae069b29c46193e74790", // Perfect Dark (Europe), (Japan)
@@ -311,6 +311,8 @@ object AutoWide {
      * than 1.5 to the side for each 1 forward (80002110 in Revenge, 80002510 in No Mercy), so a rope ended in the air beside it. It is 2 instead.
      * Donkey Kong 64: rooms are looked for from opening to opening inside the camera's window, 10 to 309 of 320 pixels, and an opening's
      * corners are held to it (80653AF8 and on). Those loads give -40 and 360 instead.
+     * South Park: scenery and the sky's strip of clouds end at the sides of a cone made from the camera's angle and shape (8005C114).
+     * The shape is made 4/3 as wide just before, in three idle instructions; the camera's own is worked out earlier and stays.
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
@@ -366,6 +368,7 @@ object AutoWide {
         "9ec41abf2519fc386cadd0731f6e868c" to donkeyKong(0x653AF8, 0x658680, 0x62A954, 0x65C154), // Donkey Kong 64 (USA)
         "118e9ce360b97a6f8dab2c9f30660bf5" to donkeyKong(0x64CF18, 0x651AA0, 0x623C74, 0x655574), // Europe
         "5b677f4bf93d6578252fcad2c8ceb637" to donkeyKong(0x651918, 0x6565E4, 0x628454, 0x65A0C4, 0x294, 0x84580274.toInt(), 0x24180168), // Japan
+        "1730119b0455ef89c4e495dec8e950a5" to southPark(), // South Park (USA)
         "9d58996a8aa91263b5cd45c385f45fe4" to notEnough(0x0381C0), // The World Is Not Enough (USA)
         "34ab1dea3111a233a8b5c5679de22e83" to notEnough(0x0385A0), // Europe
         "c1384f3637d7a381b29341fed3ef3ceb" to ring(0x03B0A8), // WCW-nWo Revenge (USA)
@@ -425,6 +428,13 @@ object AutoWide {
         Poke(view + 52, 0x46204020, 0x46087382), // mul.s f14,f14,f8
         Poke(light, 0x3C013F80, 0x3C013F40), // a light's cone is made by the same code: 0.75 of its own width there
         Poke(view - 0x8C, 0x11000007, 0x10000007), // Screen size Widescreen, on in a save: its cameras stay as Normal has them
+    )
+
+    private fun southPark() = listOf(
+        Poke(0x05C0C0, 0, 0x3C01800B), // lui at,0x800b
+        Poke(0x05C0E4, 0, 0xC43794EC.toInt()), // lwc1 f23,-0x6b14(at): the game's own 4/3 (800A94EC); f23 is loaded anew before its next use
+        Poke(0x05C108, 0, 0x4617B582), // mul.s f22,f22,f23
+        Poke(0x05C114, 0x4616C542, 0x4616C542), // mul.s f21,f24,f22, the angle times the shape: stays, and shows that the code is there
     )
 
     private fun spiderMan() = listOf(
