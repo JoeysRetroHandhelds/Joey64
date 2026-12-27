@@ -73,8 +73,6 @@ class PanelInfo(val title: String, val help: String, val choices: List<PanelChoi
                 val top: (@Composable () -> Unit)? = null,
                 /** Drawn after the lines (a texture pack's conversion bar, mockup texpacks4 screen 2). */
                 val bottom: (@Composable () -> Unit)? = null,
-                /** A row inside the [note]'s box, above the choices (8 Gen 2's "Use 2x and the Sharp look", resnote2 A). */
-                val noteAction: Pair<String, () -> Unit>? = null,
                 /** The row's "▶ ..." hint (null: "Choices"; a button's "Add more", multimap mockup A1). */
                 val enterLabel: String? = null,
                 /** The hints while inside, by the focused choice (a button's inputs: A Change, X Remove, ◀ Back). */
@@ -436,13 +434,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.jo
         if (info.help.isNotEmpty()) Text(info.help, style = JoeyTheme.type.note, color = c.textDim,
             modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 2.dp, bottom = 8.dp))
         own?.let { OwnNote(it) }
-        val noteAction = info.noteAction.takeIf { info.note != null }
-        info.note?.let { n ->
-            DeviceNote(n, action = noteAction?.let { (label, act) -> {
-                JoeyRow(label, Modifier.focusProperties { canFocus = inside; up = FocusRequester.Cancel },
-                    trailing = { _ -> Text("›", style = JoeyTheme.type.row, color = c.textDim) }) { act(); state.leave() }
-            } })
-        }
+        info.note?.let { DeviceNote(it) }
         info.top?.invoke()
         val firstAt = info.landAt?.takeIf { shown.getOrNull(it)?.enabled == true }
             ?: shown.indexOfFirst { it.on && it.enabled }.takeIf { it >= 0 } ?: shown.indexOfFirst { it.enabled }.coerceAtLeast(0)
@@ -454,7 +446,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.jo
                     .then(if (i == shown.lastIndex) Modifier.onGloballyPositioned { lastRowY = it.positionInParent().y.toInt() } else Modifier)
                     .focusProperties {
                         canFocus = inside
-                        if (i == 0 && noteAction == null) up = FocusRequester.Cancel
+                        if (i == 0) up = FocusRequester.Cancel
                         if (i == shown.lastIndex) down = FocusRequester.Cancel
                     },
                 detail = ch.detail, detailMaxLines = ch.detailMaxLines, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental, lock = ch.lock, isNew = ch.isNew,

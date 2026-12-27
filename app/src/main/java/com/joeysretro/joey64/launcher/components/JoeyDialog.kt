@@ -721,19 +721,14 @@ fun PopupInfoNote(text: String) {
  * mockup A 2026-11-16): the same box in the settings panel and in the choice popup.
  */
 @Composable
-fun DeviceNote(text: String, modifier: Modifier = Modifier,
-               /** One row inside the box under the text (8 Gen 2's "Use 2x and the Sharp look", resnote2 A 2026-11-17). */
-               action: (@Composable () -> Unit)? = null) {
+fun DeviceNote(text: String, modifier: Modifier = Modifier) {
     val c = JoeyTheme.colors
     androidx.compose.foundation.layout.Row(
         modifier.padding(horizontal = 6.dp).padding(top = 2.dp, bottom = 6.dp).fillMaxWidth()
             .joeyFill(c.chip, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        androidx.compose.foundation.layout.Column {
-            Text(text, style = JoeyTheme.type.note, color = c.text)
-            action?.invoke()
-        }
+        Text(text, style = JoeyTheme.type.note, color = c.text)
     }
 }
 

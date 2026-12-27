@@ -2,98 +2,58 @@ package com.joeysretro.joey64.video
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ResNoteTest {
-    @org.junit.Test
-    fun twoGbGetsTheMemoryNote() {
-        val block = 1934L shl 20
-        assertTrue("Pocket Block", ResNote.lowRam(block))
-        assertFalse(ResNote.lowRam(4L shl 30))
-        assertFalse("unknown memory", ResNote.lowRam(0))
-        org.junit.Assert.assertEquals(ResNote.RAM, ResNote.text(block, "mali52"))
-    }
-
     private val mb = 1024L * 1024
 
-    @Test fun lowerTierGpus() {
-        assertFalse("Duo: middle tier since 2026-12-09", ResNote.lowGpu("adreno722"))
-        assertTrue(ResNote.lowGpu("adreno720"))
-        assertTrue(ResNote.lowGpu("adreno650"))
-        assertTrue("Flip", ResNote.lowGpu("mali52"))
-        assertTrue(ResNote.lowGpu("mali57"))
-        assertTrue("older Malis below the G610", ResNote.lowGpu("mali76"))
-        assertTrue(ResNote.lowGpu("mali78"))
-        assertFalse("Mali-G610", ResNote.lowGpu("mali610"))
-        assertFalse("Thor / Odin 2 Portal", ResNote.lowGpu("adreno740"))
-        assertFalse("Odin 3", ResNote.lowGpu("adreno830"))
-        // The 8x note: the 830, 840 and 850 (2026-11-30), not an unmeasured 8xx.
-        org.junit.Assert.assertEquals(ResNote.GPU8X_HEAVIER, ResNote.text(12L shl 30, "adreno830"))
-        for (k in listOf("adreno840", "adreno850")) org.junit.Assert.assertEquals(k, ResNote.GPU8X_HEAVIER, ResNote.text(12L shl 30, k))
-        org.junit.Assert.assertEquals(null, ResNote.text(12L shl 30, "adreno825"))
-        assertFalse(ResNote.lowGpu("adreno730"))
-        assertFalse("RG477M", ResNote.lowGpu("mali615"))
-        assertFalse("model not known", ResNote.lowGpu("adreno0"))
-        assertFalse(ResNote.lowGpu("other0"))
-        assertFalse(ResNote.lowGpu(null))
-    }
-
-    @Test fun recommendNativeOnlyFor610And613() {
-        for (key in listOf("adreno610", "adreno613")) {
-            val note = ResNote.text(4000 * mb, key)
-            assertEquals(key, ResNote.GPU1X, note)
-            assertEquals(key, ResNote.RAM, ResNote.text(1934 * mb, key))
-            assertEquals(key, ResNote.RUN_AHEAD, ResNote.runAhead(note, key))
-            assertFalse(ResNote.sharpLink(note, "1", "original"))
-        }
-        for (key in listOf("adreno609", "adreno612", "adreno619", "adreno710", "mali52"))
-            assertEquals(key, ResNote.GPU, ResNote.text(4000 * mb, key))
-        assertNull(ResNote.text(4000 * mb, "mali610"))
-    }
-
-    @Test fun whichText() {
-        assertEquals("Pocket Block", ResNote.RAM, ResNote.text(1934 * mb, "adreno740"))
-        assertEquals("2 GB wins over the GPU", ResNote.RAM, ResNote.text(1934 * mb, "mali52"))
+    @Test fun twoGbGetsTheMemoryNote() {
+        assertTrue("Pocket Block", ResNote.lowRam(1934 * mb))
+        assertFalse(ResNote.lowRam(4096 * mb))
+        assertFalse("unknown memory", ResNote.lowRam(0))
+        for (key in listOf("mali52", "adreno610", "adreno722", "adreno740", null))
+            assertEquals("2 GB wins over the GPU: $key", ResNote.RAM, ResNote.text(1934 * mb, key))
         assertEquals(ResNote.RAM, ResNote.text(2200 * mb, null))
-        assertEquals("Duo", ResNote.GPU4X, ResNote.text(7600 * mb, "adreno722"))
-        assertEquals("Duo's 2 GB rule still wins", ResNote.RAM, ResNote.text(1934 * mb, "adreno722"))
-        assertEquals("Odin 2 Portal / Thor", ResNote.GPU4X, ResNote.text(11_000 * mb, "adreno740"))
-        assertEquals("8 Gen 1", ResNote.GPU4X, ResNote.text(8_000 * mb, "adreno730"))
-        assertNull("8 Gen 3 not measured", ResNote.text(12_000 * mb, "adreno750"))
-        assertEquals("Odin 3", ResNote.GPU8X_HEAVIER, ResNote.text(12_000 * mb, "adreno830"))
-        assertEquals("840 (2026-11-30)", ResNote.GPU8X_HEAVIER, ResNote.text(12_000 * mb, "adreno840"))
-        assertFalse("no Sharp link with the 8x note", ResNote.sharpLink(ResNote.GPU8X_HEAVIER, "8", "original"))
-        assertNull("no run-ahead note on the 830", ResNote.runAhead(ResNote.GPU8X_HEAVIER))
-        assertEquals("2 GB wins over the 740", ResNote.RAM, ResNote.text(1934 * mb, "adreno740"))
         assertNull(ResNote.text(2201 * mb, null))
         assertNull("memory not known", ResNote.text(0, null))
     }
 
-    @Test fun sharpLine() {
-        assertTrue(ResNote.midGpu("adreno740"))
-        assertTrue("Duo", ResNote.midGpu("adreno722"))
-        assertFalse(ResNote.midGpu("adreno720"))
-        assertFalse(ResNote.midGpu("mali52"))
-        assertTrue("4x, Original", ResNote.sharpLink(ResNote.GPU4X, "4", "original"))
-        assertTrue("2x, Original", ResNote.sharpLink(ResNote.GPU4X, "2", "original"))
-        assertFalse("already 2x + Sharp", ResNote.sharpLink(ResNote.GPU4X, "2", "sharp"))
-        assertFalse("the lower tier's note has none", ResNote.sharpLink(ResNote.GPU, "1", "original"))
-        assertTrue("Duo", ResNote.sharpLink(ResNote.text(7600 * mb, "adreno722"), "4", "original"))
-        assertFalse(ResNote.sharpLink(null, "4", "original"))
+    /** Every GPU's text (2026-12-27): the step is the first one with a game below 58 fps for 5 seconds. */
+    @Test fun whichText() {
+        fun of(key: String?) = ResNote.text(8000 * mb, key)
+        for (key in listOf("adreno610", "adreno613")) assertEquals(key, ResNote.GPU1X, of(key))
+        assertEquals("Flip", ResNote.GPU2X_MANY, of("mali52"))
+        assertEquals("Duo", ResNote.GPU4X_FEW, of("adreno722"))
+        val steps = mapOf("mali57" to "2.5", "adreno710" to "2.5", "adreno650" to "2.5", "mali615" to "5",
+            "adreno830" to "8", "adreno840" to "8", "adreno850" to "8",
+            // Not measured: the step they had
+            "adreno609" to "2", "adreno612" to "2", "adreno619" to "2", "adreno690" to "2", "adreno720" to "2", "adreno729" to "2",
+            "mali31" to "2", "mali51" to "2", "mali76" to "2", "mali78" to "2", "adreno730" to "4", "adreno732" to "4")
+        for ((key, step) in steps) assertEquals(key, ResNote.from(step), of(key))
+        for (key in listOf("adreno735", "adreno740", "adreno750", "adreno825", "adreno0", "mali610", "other0", null))
+            assertNull("$key", of(key))
     }
 
-    // Run-ahead's note: the lower tier and 2 GB only (runahead mockup screen 2).
+    /** Each first step is one Resolution has, and the string takes it as it is shown there. */
+    @Test fun stepsAreOnOffer() {
+        for (key in listOf("mali57", "adreno710", "adreno650", "mali615", "adreno830", "adreno840", "adreno850", "adreno619", "adreno730")) {
+            val step = ResNote.slowFrom(key)
+            assertNotNull(key, ResStep.ALL.firstOrNull { it.value == step })
+            assertEquals(key, "${step}x", ResNote.from(step!!).words { _, args -> args.single().toString() })
+        }
+        assertEquals("a text without a step takes nothing", 0, ResNote.RAM.words { _, args -> args.size.toString() }.toInt())
+    }
+
+    // Run-ahead's note goes by its own list: the slower chips and 2 GB, whatever Resolution's note says.
     @Test fun runAheadNote() {
-        assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.GPU))
-        assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.RAM))
-        assertNull(ResNote.runAhead(ResNote.GPU4X))
-        assertNull(ResNote.runAhead(null))
-        // The Duo left the lower tier but keeps run-ahead's note; the rest of the middle tier doesn't get it
-        assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.text(7600 * mb, "adreno722"), "adreno722"))
-        assertNull(ResNote.runAhead(ResNote.GPU4X, "adreno740"))
-        assertNull(ResNote.runAhead(ResNote.GPU8X_HEAVIER, "adreno830"))
-        assertEquals(ResNote.RUN_AHEAD, ResNote.runAhead(ResNote.GPU, "mali52"))
+        for (key in listOf("adreno610", "adreno613", "adreno619", "adreno650", "adreno710", "adreno720", "adreno722", "mali52", "mali57", "mali76", "mali78"))
+            assertEquals(key, ResNote.RUN_AHEAD, ResNote.runAhead(8000 * mb, key))
+        for (key in listOf("adreno730", "adreno735", "adreno740", "adreno830", "adreno840", "adreno850", "mali610", "mali615", "adreno0", "other0", null))
+            assertNull("$key", ResNote.runAhead(8000 * mb, key))
+        assertEquals("2 GB", ResNote.RUN_AHEAD, ResNote.runAhead(1934 * mb, "adreno740"))
+        assertNull("memory not known", ResNote.runAhead(0, null))
     }
 }

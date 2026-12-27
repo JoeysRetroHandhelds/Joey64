@@ -2994,13 +2994,11 @@
     <string name="slang_model_couldnt_load">librashader couldn\'t load it.</string>
 
     <!-- Resolution's note when this device is slow at higher resolutions, and Run-ahead's (video/ResNote.kt). -->
-    <string name="resnote_gpu1x">On this device, most games run below full speed at 2x or higher. We recommend 1x.</string>
-    <string name="resnote_gpu">On this device 2x and higher can run below full speed in heavier games.</string>
-    <string name="resnote_ram">This device has 2 GB of memory: 4x and 8x will run out of memory and close the game, and 2x runs below full speed in most games.</string>
-    <string name="resnote_gpu4x">On this device 4x and higher can run below full speed in heavier games. 2x with the Sharp look is almost as crisp.</string>
-    <string name="resnote_gpu8x">On this device 8x runs below full speed in most games. 4x holds full speed.</string>
-    <string name="resnote_gpu8x_heavier">On this device 8x can run below full speed in heavier games.</string>
-    <string name="resnote_sharp_link">Use 2x and the Sharp look</string>
+    <string name="resnote_gpu1x">On this device most games run below full speed at 2x and higher, and heavier ones at 1.5x too. We recommend Native (1x).</string>
+    <string name="resnote_gpu2x_many">On this device 2x and higher run below full speed in many games.</string>
+    <string name="resnote_from">On this device %1$s and higher can run below full speed in heavier games.</string>
+    <string name="resnote_ram">This device has 2 GB of memory. 4x and higher can run out of memory and close the game, and 2x runs below full speed in many games.</string>
+    <string name="resnote_gpu4x_few">On this device 4x can run below full speed in a few heavy games.</string>
     <string name="resnote_run_ahead">On this device run-ahead can run below full speed.</string>
     <!-- A Resolution this GPU, or the driver in use, can't draw (video/ResTop.kt). %n$s: steps ("8x"), or a size in the choice lines. -->
     <string name="restop_note">This GPU goes up to %1$s.</string>
