@@ -63,17 +63,38 @@ class OtherScreenTest {
         // It is quiet: the device's own controls take them back, and the controller takes them again at once.
         s.press(farPad = false, now = 10_500); assertFalse(s.there)
         s.press(farPad = true, now = 10_600); assertTrue(s.there)
-        // Unplugged: the next one starts with the stats on the device, also right after that controller played.
-        s.reset(); assertFalse(s.there)
+        // The controller went: the next screen starts with the stats on the device, also right after that controller played.
+        s.farGone(); assertFalse(s.there)
+        s.reset(far = false, now = 10_650); assertFalse(s.there)
         s.press(farPad = false, now = 10_700); assertFalse(s.there)
         s.press(farPad = true, now = 10_800); assertTrue(s.there)
     }
 
     @Test fun aSeparateControllerThatPlaysHasTheStatsThereAtOnce() {
         val s = OtherScreen.StatsPlace()
-        s.reset(far = true); assertTrue(s.there)
+        s.reset(far = true, now = 19_000); assertTrue(s.there)
         // The device's own controls take them back with their first press: that controller hasn't been used here yet.
         s.press(farPad = false, now = 20_000); assertFalse(s.there)
+    }
+
+    @Test fun aNewWindowKeepsTheQuietTime() {
+        val s = OtherScreen.StatsPlace()
+        s.press(farPad = true, now = 19_000)
+        s.reset(far = true, now = 19_500)
+        s.press(farPad = false, now = 20_000); assertTrue(s.there)
+        // Two players, the device's own controls were last: the separate one was used a moment ago.
+        s.reset(far = false, now = 21_000); assertTrue(s.there)
+        s.press(farPad = false, now = 24_000); assertFalse(s.there)
+        s.reset(far = false, now = 24_100); assertFalse(s.there)
+    }
+
+    @Test fun onlyAPlayersControllerThatIsThereCounts() {
+        assertFalse(OtherScreen.farPlays(OtherScreen.NOBODY, emptyList())) // one left out has no player
+        assertTrue(OtherScreen.farPlays(OtherScreen.NOBODY, listOf(7)))
+        assertTrue(OtherScreen.farPlays(7, listOf(7)))
+        assertFalse(OtherScreen.farPlays(7, emptyList()))                  // it went
+        assertTrue(OtherScreen.farPlays(7, listOf(9)))                     // another player's is still there
+        assertFalse(OtherScreen.farPlays(OtherScreen.OWN, listOf(7)))
     }
 
     @Test fun aSmallScreenOnACableIsTheDevicesOwnSecondOne() {
@@ -92,6 +113,8 @@ class OtherScreenTest {
         assertFalse(OtherScreen.clipOn(3840, 2160, 640f, 640f)); assertFalse(OtherScreen.clipOn(0, 0, 400f, 400f))
         // Its shape instead of its size, as some TVs give it.
         assertFalse(small(1920, 1080, 160f, 90f)); assertFalse(small(1280, 800, 160f, 100f))
+        assertFalse(small(1600, 1200, 40f, 30f)); assertFalse(small(1600, 1200, 10f, 10f)); assertFalse(small(1920, 1080, 16f, 9f))
+        assertTrue(small(640, 480, 64f, 48f))         // 3.1 inches
     }
 
     @Test fun theChoicesWithoutPages() {

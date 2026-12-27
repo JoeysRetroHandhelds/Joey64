@@ -99,8 +99,8 @@ object OtherScreen {
     }
 
     /**
-     * Whether a screen of [w] x [h] pixels with these dots per inch is 9 inches or less across. Not known counts as a TV: a screen
-     * that doesn't say its size gets one of Android's round densities, and some TVs give their shape for it, 16 x 9 cm.
+     * Whether a screen of [w] x [h] pixels with these dots per inch is 3 to 9 inches across. Not known counts as a TV: a screen
+     * that doesn't say its size gets one of Android's round densities, and some TVs give their shape for it, 16 x 9 cm or 4 x 3.
      */
     fun clipOn(w: Int, h: Int, xdpi: Float, ydpi: Float): Boolean {
         if (w <= 0 || h <= 0 || !(xdpi > 0f) || !(ydpi > 0f) || xdpi.isInfinite() || ydpi.isInfinite()) return false
@@ -108,8 +108,9 @@ object OtherScreen {
         val wide = maxOf(w / xdpi, h / ydpi) * 25.4f
         val high = minOf(w / xdpi, h / ydpi) * 25.4f
         if (Math.round(wide) in 159..161 && (Math.round(high) in 89..91 || Math.round(high) in 99..101)) return false
-        return Math.hypot(wide.toDouble(), high.toDouble()) <= SMALL_INCHES * 25.4
+        return Math.hypot(wide.toDouble(), high.toDouble()) / 25.4 in LEAST_INCHES..SMALL_INCHES
     }
+    private const val LEAST_INCHES = 3.0
     private const val SMALL_INCHES = 9.0
     private val ROUND_DPI = setOf(120f, 160f, 213f, 240f, 320f, 480f, 640f)
 
@@ -151,14 +152,30 @@ object OtherScreen {
         /** On the other screen, with the game. */
         var there = false
             private set
-        private var farAt = 0L
+        private var farAt: Long? = null
+        private fun farLately(now: Long) = farAt.let { it != null && now - it < FAR_QUIET_MS }
         /** A press by a controller that isn't part of the device ([farPad]), or by the device's own controls or a finger. */
         fun press(farPad: Boolean, now: Long) {
-            if (farPad) { farAt = now; there = true } else if (there && now - farAt >= FAR_QUIET_MS) there = false
+            if (farPad) { farAt = now; there = true } else if (there && !farLately(now)) there = false
         }
-        /** The other screen came or went, or was picked: [far] when a separate controller plays, so the stats are there from the start. */
-        fun reset(far: Boolean = false) { there = far; farAt = 0L }
+        /**
+         * The other screen came or went, or was picked: [far] when a separate controller plays, so the stats are there from the
+         * start. One used a moment ago still counts: a new window changes nothing about who plays.
+         */
+        fun reset(far: Boolean, now: Long) { there = far || farLately(now) }
+        /** The last separate controller of a player went. */
+        fun farGone() { there = false; farAt = null }
     }
+
+    /** What played the game last, for [farPlays]: nothing yet, or the device's own controls or a finger; else a controller's id. */
+    const val NOBODY = -2
+    const val OWN = -1
+    /**
+     * Whether a separate controller plays: [last] is one of the players' ([players]: the connected ones that have a player), or
+     * nothing was pressed yet, or by one that is gone, and a player has one.
+     */
+    fun farPlays(last: Int, players: Collection<Int>): Boolean = last != OWN && players.isNotEmpty()
+
     /** How long a separate controller has been quiet before the device's own controls take the stats back. */
     const val FAR_QUIET_MS = 5_000L
 }

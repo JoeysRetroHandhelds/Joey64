@@ -92,7 +92,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         val (seconds, tvs) = all.partition { OtherScreen.builtIn(it) }
         fun pick(l: List<Display>) = (l.firstOrNull { it.displayId !in refused } ?: l.firstOrNull())?.displayId
         val plan = if (front) OtherScreen.plan(want, pick(tvs), pick(seconds)).filterKeys { it !in refused } else emptyMap()
-        for ((id, s) in shown.toList()) if (plan[id] != s.role || !s.isShowing) { shown.remove(id); s.dismiss() }
+        for ((id, s) in shown.toList()) if (plan[id] != s.role || !s.isShowing || seconds.any { it.displayId == id } != s.builtIn) { shown.remove(id); s.dismiss() }
         if (activity.isFinishing || activity.isDestroyed) return
         if (gameOn != -1 && plan[gameOn] != ScreenRole.Game) {
             val lost = all.none { it.displayId == gameOn }
@@ -129,6 +129,8 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
 
     private inner class Screen(ctx: Context, display: Display, val role: ScreenRole) : Presentation(ctx, display), SurfaceHolder.Callback2 {
         private val game = role == ScreenRole.Game
+        /** What it counted as when the window was made: the size it says can come later, and then it gets a new one. */
+        val builtIn = OtherScreen.builtIn(display)
         /** It got as far as showing something. */
         var wasUp = false
         private var windowsUp = false
@@ -141,6 +143,11 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             w.attributes = w.attributes.apply {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 if (game) preferredDisplayModeId = host.modeFor(display)
+            }
+            // A TV's game mode (HDMI's low latency or content type), only while the game is on it.
+            if (game && !builtIn && Build.VERSION.SDK_INT >= 30) {
+                w.setPreferMinimalPostProcessing(true)
+                JLog.i(TAG, "game mode: asked for, the screen has one: ${display.isMinimalPostProcessingSupported}")
             }
             if (game) { w.setBackgroundDrawable(null); w.takeSurface(this) }
             else w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
@@ -158,7 +165,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             val w = window ?: return
             if (!game) { wasUp = true; return }
             windowsUp = true
-            host.windowsOn(OtherWindow(display, context, w.windowManager, w.decorView.windowToken, OtherScreen.builtIn(display)))
+            host.windowsOn(OtherWindow(display, context, w.windowManager, w.decorView.windowToken, builtIn))
         }
 
         override fun surfaceCreated(holder: SurfaceHolder) { wasUp = true; on = display; gameOn = display.displayId; host.gameMoved(holder, display) }

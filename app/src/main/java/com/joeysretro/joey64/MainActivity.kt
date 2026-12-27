@@ -4512,7 +4512,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val lidTouch = com.joeysretro.joey64.controls.LidTouch()
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-            lastPress = Press.Touch; playedBy(Press.Touch)
+            lastPress = Press.Touch; playedBy(com.joeysretro.joey64.video.OtherScreen.OWN)
             // The menu is on a TV, which can't be touched: a finger here asks for it here (the controller may be gone).
             if (overlay?.farOpen != null && otherWindow?.builtIn == false) { overlay?.bringHere(); return true }
         }
@@ -5731,19 +5731,26 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** What the player pressed last: the device's own controls, a controller that isn't part of it, or the touchscreen. */
     private enum class Press { Own, FarPad, Touch }
     private var lastPress = Press.Own
-    private fun pressedOn(d: InputDevice?): Press? =
-        if (d == null || !PadDevices.isPad(d)) null else (if (PadDevices.isBuiltIn(d)) Press.Own else Press.FarPad).also { lastPress = it }
+    /** The controller of the last press, for one that goes ([padGone]). */
+    private var lastPad = com.joeysretro.joey64.video.OtherScreen.NOBODY
+    /** The id of the controller [d], [OtherScreen.OWN] for the device's own controls, null for no controller. */
+    private fun pressedOn(d: InputDevice?): Int? {
+        if (d == null || !PadDevices.isPad(d)) return null
+        val own = PadDevices.isBuiltIn(d)
+        lastPress = if (own) Press.Own else Press.FarPad
+        lastPad = d.id
+        return if (own) com.joeysretro.joey64.video.OtherScreen.OWN else d.id
+    }
     /** Input for the game itself, by a finger or a player's controller: the stats go where it is played ([followStats]). */
-    private fun playedBy(p: Press?) {
-        gameBy = p ?: return
-        statsPlace.press(p == Press.FarPad, android.os.SystemClock.uptimeMillis()); followStats()
+    private fun playedBy(id: Int?) {
+        gameBy = id ?: return
+        statsPlace.press(id != com.joeysretro.joey64.video.OtherScreen.OWN, android.os.SystemClock.uptimeMillis()); followStats()
     }
 
-    /** A controller that isn't part of the device plays: it was the last in the game, or it is a player's and nothing was pressed yet. */
-    private fun farPlays(): Boolean = (gameBy ?: lastPress) == Press.FarPad ||
-        gameBy == null && PadDevices.pads().any { !PadDevices.isBuiltIn(it) && playerOfDevice[it.id] != null }
+    /** The connected controllers that aren't part of the device and have a player; one left out (-1) has none. */
+    private fun farPlayers(): List<Int> = PadDevices.pads().filter { !PadDevices.isBuiltIn(it) && (playerOfDevice[it.id] ?: -1) >= 0 }.map { it.id }
     /** What played the game itself last, not its menus. */
-    private var gameBy: Press? = null
+    private var gameBy = com.joeysretro.joey64.video.OtherScreen.NOBODY
 
     private val gameDisplayHost = object : com.joeysretro.joey64.video.GameDisplay.Host {
         override fun gameMoved(holder: SurfaceHolder, display: android.view.Display) {
@@ -5759,7 +5766,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun gameMovedSize(holder: SurfaceHolder, w: Int, h: Int) { if (mine) surfaceSize(holder, w, h) }
         override fun windowsOn(w: com.joeysretro.joey64.video.OtherWindow?) {
             otherWindow = w
-            statsPlace.reset(farPlays()); statsRefused = null
+            statsPlace.reset(com.joeysretro.joey64.video.OtherScreen.farPlays(gameBy, farPlayers()), android.os.SystemClock.uptimeMillis()); statsRefused = null
             overlay?.otherScreen(w)
             if (stats != null && !destroyed) makeStats()
         }
@@ -6439,6 +6446,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun padGone(id: Int) {
+        padWent(id)
+        // After its card, which is where its player looks: from now on it isn't what was pressed last.
+        if (lastPad == id) { lastPad = com.joeysretro.joey64.video.OtherScreen.NOBODY; lastPress = Press.Own }
+        if (gameBy == id) gameBy = com.joeysretro.joey64.video.OtherScreen.NOBODY
+        if (farPlayers().isEmpty()) { statsPlace.farGone(); followStats() }
+    }
+
+    private fun padWent(id: Int) {
         if (ff.held || ff.hold) { ff.gone(id); applyFastForward() }
         hotkeyPadOf.remove(id)?.let { hotkeyPads[it] }?.let { h -> h.held = false; h.presses.clear(); h.axis.clear() }
         hotkeyPadOf.clear()  // an identical one may have a lower number now, if it had only just connected
@@ -7491,7 +7506,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // adb shell am broadcast -a com.joeysretro.joey64.DISPLAY --es show off|game|menu -> Other screen for this play; --es press far|own: as if that controller was pressed last
         debugDisplay = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, i: Intent) {
-                i.getStringExtra("press")?.let { lastPress = if (it == "far") Press.FarPad else Press.Own; playedBy(lastPress) }
+                i.getStringExtra("press")?.let { lastPress = if (it == "far") Press.FarPad else Press.Own; playedBy(if (it == "far") -99 else com.joeysretro.joey64.video.OtherScreen.OWN) }
                 i.getStringExtra("show")?.let { gameDisplay?.want = com.joeysretro.joey64.video.ScreenWants.dev(it) }
             }
         }
