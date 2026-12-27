@@ -28,7 +28,7 @@ class AutoWideTest {
     }
 
     @Test fun goldenEyeGetsOursInsteadOfTheWatchsOption() {
-        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(17, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
+        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(24, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
         for ((n, id) in AutoWide.PART_GAMES.keys.withIndex()) {
             assertTrue(AutoWide.overOwn(id)); assertTrue(AutoWide.QUALIFIED.getValue(id).startsWith("GoldenEye 007")); val code = "NGE" + "JEPJE"[n]
             for (hardcore in listOf(false, true)) {
@@ -48,8 +48,10 @@ class AutoWideTest {
         for ((id, name) in AutoWide.QUALIFIED) if (!AutoWide.overOwn(id)) assertTrue(name, start(id, GameExtras.ALL, withCode = false, gameCode = "NB7E").ownMode)
     }
 
-    private val rare = mapOf("772cc6eab2620d2d3cdc17bbc26c4f68" to "NJFE", "0bf64427cf68e49c70e9ec2c9d815209" to "NMLE", "7818696426c0a429fbfccc4efe8d5570" to "NRCE")
-    @Test fun jetForceGeminiMickeyAndTopGearGetOursInsteadOfTheirOption() {
+    private val rare = mapOf("772cc6eab2620d2d3cdc17bbc26c4f68" to "NJFE", "0bf64427cf68e49c70e9ec2c9d815209" to "NMLE", "7818696426c0a429fbfccc4efe8d5570" to "NRCE",
+        "00e2920665f2329b95797a7eaabc2390" to "NFUE", "05194d49c14e52055df72a54d40791e1" to "NFUP", "40e98faa24ac3ebe1d25cb5e5ddf49e4" to "NB7E",
+        "1730119b0455ef89c4e495dec8e950a5" to "NDTE")
+    @Test fun gamesWithAnOptionOfTheirOwnGetOursInstead() {
         for ((id, code) in rare) for (hardcore in listOf(false, true)) {
             val e = start(id, GameExtras.ALL, withCode = false, gameCode = code, hardcore = hardcore)
             assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape); assertEquals(0, AutoWide.cameraWords(e).size)
@@ -71,6 +73,22 @@ class AutoWideTest {
         }
     }
 
+    private val kong = mapOf("9ec41abf2519fc386cadd0731f6e868c" to "NDOE", "118e9ce360b97a6f8dab2c9f30660bf5" to "NDOP", "5b677f4bf93d6578252fcad2c8ceb637" to "NDOJ")
+    @Test fun donkeyKong64LooksForRoomsAsFarAsTheWidePictureGoes() {
+        for ((id, code) in kong) {
+            val e = start(id, GameExtras.ALL, withCode = false, gameCode = code)
+            assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape)
+            val w = AutoWide.cameraWords(e).toList().chunked(3); assertEquals(9, w.size)
+            for ((at, own, wide) in w) {                        // lh rt,0x270 / 0x274(camera) to addiu rt,zero,-40 / 360: the same register, the same side
+                assertEquals(0, at and 3); assertEquals(0x21, own ushr 26); assertEquals(0x09, wide ushr 26); assertEquals(0, wide ushr 21 and 31)
+                assertEquals(own ushr 16 and 31, wide ushr 16 and 31)
+                assertEquals(if (own and 0xFFFF == 0x270) -40 else 360, wide.toShort().toInt()); assertTrue(own and 0xFFFF in listOf(0x270, 0x274))
+            }
+            val h = start(id, GameExtras.ALL, withCode = false, gameCode = code, hardcore = true)
+            assertTrue(AutoWide.offInHardcore(id)); assertFalse(h.autoWide); assertFalse(h.ownMode); assertNull(h.shape)
+        }
+    }
+
     private val bond = listOf("9d58996a8aa91263b5cd45c385f45fe4", "34ab1dea3111a233a8b5c5679de22e83")
     @Test fun theWorldIsNotEnoughGetsOursInsteadOfItsOptionButNotInHardcore() {
         for ((id, at) in bond.zip(listOf(0x0381C0, 0x0385A0))) {
@@ -84,7 +102,7 @@ class AutoWideTest {
     }
 
     @Test fun perfectDarkGetsOursInsteadOfItsOptionButNotInHardcore() {
-        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys - rare.keys - turok2.keys - bond.toSet(); val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
+        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys - rare.keys - turok2.keys - kong.keys - bond.toSet(); val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
         assertEquals(AutoWide.QUALIFIED.filterValues { it.startsWith("Perfect Dark") }.keys, pd); assertEquals(4, pd.size)
         for (id in pd) for (code in listOf("NPDE", "NPDP", "NPDJ")) {
             val e = start(id, GameExtras.ALL, withCode = true, gameCode = code)

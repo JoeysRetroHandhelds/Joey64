@@ -76,10 +76,10 @@ object AutoWide {
 
     /**
      * Games with a 16:9 option of their own ([OwnWidescreen]) that automatic widescreen is used for all the same, by ROM
-     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Jet Force Gemini, Mickey's Speedway USA, Top Gear Overdrive, Turok 2: Widescreen alone is enough, nothing to turn on in the game. With the
+     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Jet Force Gemini, Mickey's Speedway USA, Top Gear Overdrive, Turok 2, Donkey Kong 64, Conker, Banjo-Tooie, South Park: Widescreen alone is enough, nothing to turn on in the game. With the
      * game's option on the core sees the game's camera is a widescreen one and stands down, so nothing is widened twice (and
      * the host gives the game's memory its own words back: Perfect Dark's in [CAMERA_GAMES]). Where automatic widescreen
-     * can't run (a netplay room, GLideN64, Perfect Dark, The World Is Not Enough and Turok 2 in Hardcore) they are 4:3, as every game on the list.
+     * can't run (a netplay room, GLideN64, Perfect Dark, The World Is Not Enough, Turok 2 and Donkey Kong 64 in Hardcore) they are 4:3, as every game on the list.
      */
     val OVER_OWN = PART_GAMES.keys + setOf(
         "d9b5cd305d228424891ce38e71bc9213", "538d2b75945eae069b29c46193e74790", // Perfect Dark (Europe), (Japan)
@@ -90,6 +90,10 @@ object AutoWide {
         "7818696426c0a429fbfccc4efe8d5570", // Top Gear Overdrive (USA)
         "fad4da8e17ce12f68cdf29180cdd4a90", "166221365db70d446c4206083d422dd1", // Turok 2 (USA), (USA) (Rev 1)
         "c3005d76af42e929e5c67421a19f8235", // Violence Killer - Turok New Generation (Japan)
+        "9ec41abf2519fc386cadd0731f6e868c", "118e9ce360b97a6f8dab2c9f30660bf5", "5b677f4bf93d6578252fcad2c8ceb637", // Donkey Kong 64 (USA), (Europe), (Japan)
+        "00e2920665f2329b95797a7eaabc2390", "05194d49c14e52055df72a54d40791e1", // Conker's Bad Fur Day (USA), (Europe)
+        "40e98faa24ac3ebe1d25cb5e5ddf49e4", // Banjo-Tooie (USA) (the 50 Hz copies are drawn for a 16:9 letterbox)
+        "1730119b0455ef89c4e495dec8e950a5", // South Park (USA)
     )
     fun overOwn(md5: String?): Boolean = md5 != null && md5.lowercase() in OVER_OWN
 
@@ -305,6 +309,8 @@ object AutoWide {
      * 160 pixels to the left and right of its middle (800381C0). It begins with 214 instead.
      * WCW-nWo Revenge, WrestleMania 2000 and No Mercy: a piece of the ring (a post, a buckle) is left out once its middle is more
      * than 1.5 to the side for each 1 forward (80002110 in Revenge, 80002510 in No Mercy), so a rope ended in the air beside it. It is 2 instead.
+     * Donkey Kong 64: rooms are looked for from opening to opening inside the camera's window, 10 to 309 of 320 pixels, and an opening's
+     * corners are held to it (80653AF8 and on). Those loads give -40 and 360 instead.
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
@@ -357,6 +363,9 @@ object AutoWide {
         "fad4da8e17ce12f68cdf29180cdd4a90" to turok2(0x0A99C0), // Turok 2 - Seeds of Evil (USA)
         "166221365db70d446c4206083d422dd1" to turok2(0x0ABC70), // USA Rev 1
         "c3005d76af42e929e5c67421a19f8235" to turok2(0x0ACBB8), // Violence Killer - Turok New Generation (Japan)
+        "9ec41abf2519fc386cadd0731f6e868c" to donkeyKong(0x653AF8, 0x658680), // Donkey Kong 64 (USA)
+        "118e9ce360b97a6f8dab2c9f30660bf5" to donkeyKong(0x64CF18, 0x651AA0), // Europe
+        "5b677f4bf93d6578252fcad2c8ceb637" to donkeyKong(0x651918, 0x6565E4, 0x294, 0x84580274.toInt(), 0x24180168), // Japan
         "9d58996a8aa91263b5cd45c385f45fe4" to notEnough(0x0381C0), // The World Is Not Enough (USA)
         "34ab1dea3111a233a8b5c5679de22e83" to notEnough(0x0385A0), // Europe
         "c1384f3637d7a381b29341fed3ef3ceb" to ring(0x03B0A8), // WCW-nWo Revenge (USA)
@@ -392,6 +401,22 @@ object AutoWide {
 
     /** lw v0,0x50(s2) and lw v1,0x54(s2) to lui v0,0xc356 (-214) and lui v1,0x4356 (214). */
     private fun notEnough(at: Int) = listOf(Poke(at, 0x8E420050.toInt(), 0x3C02C356), Poke(at + 4, 0x8E430054.toInt(), 0x3C034356))
+
+    /**
+     * The window's left and right side, lh from the camera's 0x270 and 0x274, to addiu with -40 and 360: for the room the camera is in ([room]),
+     * for what is looked for from there ([from] further on, the right side in another register in Japan's) and for an opening's corners ([corner]).
+     */
+    private fun donkeyKong(room: Int, corner: Int, from: Int = 0x264, right: Int = 0x844B0274.toInt(), wide: Int = 0x240B0168) = listOf(
+        Poke(room, 0x854D0270.toInt(), 0x240DFFD8), // t5
+        Poke(room + 0x48, 0x85D80274.toInt(), 0x24180168), // t8
+        Poke(room + from, right, wide),
+        Poke(room + from + 8, 0x84460270.toInt(), 0x2406FFD8), // a2
+        Poke(corner, 0x872A0274.toInt(), 0x240A0168), // t2
+        Poke(corner + 0x58, 0x858B0270.toInt(), 0x240BFFD8), // t3
+        Poke(corner + 0xF8, 0x84870270.toInt(), 0x2407FFD8), // a3
+        Poke(corner + 0x144, 0x84820274.toInt(), 0x24020168), // v0
+        Poke(corner + 0x154, 0x84820274.toInt(), 0x24020168),
+    )
 
     private fun spiderMan() = listOf(
         Poke(0x0CBF4C, 0xE6640218.toInt(), 0x3C013FAB), // lui at,0x3fab (1.336)
