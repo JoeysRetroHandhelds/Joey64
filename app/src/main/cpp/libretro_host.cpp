@@ -2262,8 +2262,10 @@ bool redrawPaused() {
             LOGI("texture pack: the last round's picture wasn't shown: the one on screen is kept");
         }
     } host{state, cheats, kept, sram, from, from};
+    const ChangeWait waited = g_wideWait; // these frames aren't the game's: a widescreen change that waits goes on from here
     PausedRedraw round; // which frame's picture (paused_redraw.h)
     const PausedRounds r = pausedRounds(round, host);
+    g_wideWait = waited;
     g_vk.dropKeptPicture();
     g_crashArmed = armed;
 #ifdef JOEY64_LS_PILOT
