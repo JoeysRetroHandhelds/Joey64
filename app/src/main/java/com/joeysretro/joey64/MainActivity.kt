@@ -238,7 +238,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             JLog.i(TAG, "launch handoff: smooth start: the game's rule runs $ruleDriver; the main warm-up stops at its checkpoint, then the $ruleDriver warm-up is waited for")
         }
         warmKey = com.joeysretro.joey64.video.PipelineWarmup.key(this)
-        warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver, ownSetup(pack = false), warmKey) { warmReplace(it, ruleDriver) }
+        warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver, ownSetup(pack = false), warmKey) { old, stopping -> warmReplace(old, stopping, ruleDriver) }
         warmHandedOff = true
         // A start that didn't come through the library (a frontend, a shortcut) never had the library's kick: when the main
         // warm-up hasn't run for this build and driver, nothing is warming and it builds for this start's setup, it is
@@ -3393,7 +3393,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return false
         }
         if (warmSecondKickAt == 0L) {
-            if (main != null && OwnProcess.alive(main.pid)) {
+            if (main != null && (OwnProcess.alive(main.pid) || warmStopping?.over(false) == false)) {
                 if (waited >= WARM2_MAIN_MS) return giveUp("the main warm-up still there")
             } else {
                 warmSecondKickAt = now
@@ -3530,11 +3530,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var warmStale: com.joeysretro.joey64.video.PipelineWarmup.Running? = null
     private var warmStaleAt = 0L
     private var warmReplaced = false
+    /** The old one's stop, which ends whatever runs in that service: nothing is started there before it is through. */
+    private var warmStopping: com.joeysretro.joey64.video.PipelineWarmup.Stopping? = null
 
     /** [old] is stopping, its setup isn't this start's any more: another one is started in its place ([warmStaleGate], [warmSecondGate]), once a start. */
-    private fun warmReplace(old: com.joeysretro.joey64.video.PipelineWarmup.Running, ruleDriver: String?) {
+    private fun warmReplace(old: com.joeysretro.joey64.video.PipelineWarmup.Running, stopping: com.joeysretro.joey64.video.PipelineWarmup.Stopping, ruleDriver: String?) {
         if (warmReplaced || devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } == true) return
-        warmReplaced = true
+        warmReplaced = true; warmStopping = stopping
         if (ruleDriver != null) { warmSecondFor = ruleDriver; warmSecondMain = old; warmSecondKickAt = 0L }
         else { warmStale = old; warmStaleAt = android.os.SystemClock.elapsedRealtime() }
     }
@@ -3544,7 +3546,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val old = warmStale ?: return false
         val w = com.joeysretro.joey64.video.PipelineWarmup
         val now = android.os.SystemClock.elapsedRealtime(); val waited = now - warmStaleAt
-        if (OwnProcess.alive(old.pid)) {
+        if (warmStopping?.over(OwnProcess.alive(old.pid)) != true) {
             if (waited < WARM2_MAIN_MS) {
                 val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
                 if (!menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading))
@@ -3576,8 +3578,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (warmReplaced) return@let // once a start: this one gets its time to go below, then the game loads
                 // One the library asked for just before the setup changed, seen only now.
                 JLog.i(TAG, "launch handoff: the warm-up that came is for the setup before (${r.key}, now $warmKey)")
-                com.joeysretro.joey64.video.PipelineWarmup.stopAtCheckpoint(this, r)
-                warmKickAt = 0L; warmReplace(r, null)
+                val stopping = com.joeysretro.joey64.video.PipelineWarmup.stopAtCheckpoint(this, r)
+                warmKickAt = 0L; warmReplace(r, stopping, null)
                 return warmKickGate(p)
             }
             JLog.i(TAG, "launch handoff: the kicked warm-up is running after ${now - warmKickAt} ms (${r.driver} ${r.scale}x, ${r.built} of ${r.queued}); waiting for it")

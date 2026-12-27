@@ -677,7 +677,7 @@ object PipelineWarmup {
      * warm-up that would be this start's but began before the setup changed ([sameSetup]): stopped like any other, the start
      * then has its own built.
      */
-    fun handoff(ctx: Context, same: Boolean, ruleDriver: String? = null, base: Own? = null, now: String = key(ctx), onStale: (Running) -> Unit = {}): Running? {
+    fun handoff(ctx: Context, same: Boolean, ruleDriver: String? = null, base: Own? = null, now: String = key(ctx), onStale: (Running, Stopping) -> Unit = { _, _ -> }): Running? {
         val asked = libraryKicks.gameStarts()
         if (!gameMark(ctx).begin()) JLog.w(TAG, "pipeline warm-up: a warm-up that comes late can't see this game")
         // One the library asked for that has written nothing yet: from here on it finds the game up as it comes. One that was
@@ -702,7 +702,7 @@ object PipelineWarmup {
                 Call.WAIT -> { wait = r; continue }
                 Call.STALE -> {
                     JLog.i(TAG, "pipeline ${if (second) "second-driver " else ""}warm-up: asked to stop at its checkpoint, the setup changed since it began (${r.key}, now $now)")
-                    stopAtCheckpoint(ctx, r); onStale(r); continue
+                    onStale(r, stopAtCheckpoint(ctx, r)); continue
                 }
                 Call.OTHER -> {}
             }
@@ -723,30 +723,51 @@ object PipelineWarmup {
      * for it: a watcher stops the service after [CHECKPOINT_GRACE_MS] if the same process is still there (no core loaded
      * yet, a core without the stop, a stuck build), and kills it [CHECKPOINT_KILL_MS] later, as before. If this process
      * goes first (Quit), the ask stays in the stop file and the warm-up still ends at its first checkpoint.
+     * The service's stop names no process, so it would end one started since: who starts another waits for [Stopping.over].
      */
-    fun stopAtCheckpoint(ctx: Context, r: Running) {
+    fun stopAtCheckpoint(ctx: Context, r: Running): Stopping {
         val app = ctx.applicationContext
         askStop(app, r.second)
-        Thread({
-            val what = if (r.second) "second-driver warm-up" else "warm-up"
-            val process = if (r.second) ":warm2" else ":warm"
-            val t0 = android.os.SystemClock.elapsedRealtime()
-            var stoppedAt = -1L
-            while (true) {
-                val ms = android.os.SystemClock.elapsedRealtime() - t0
-                when (checkpointStep(ms, com.joeysretro.joey64.OwnProcess.named(app, r.pid, process), stoppedAt)) {
-                    CheckpointStep.WAIT -> {}
-                    CheckpointStep.ENDED -> { JLog.i(TAG, "pipeline $what: ended ${if (stoppedAt < 0) "at its checkpoint" else "after the stop"} $ms ms after the ask"); return@Thread }
-                    CheckpointStep.STOP -> { JLog.w(TAG, "pipeline $what: no checkpoint in $CHECKPOINT_GRACE_MS ms, stopped"); stop(app, r.second); stoppedAt = ms }
-                    CheckpointStep.KILL -> {
-                        val killed = com.joeysretro.joey64.OwnProcess.kill(app, r.pid, process)
-                        JLog.w(TAG, "pipeline $what: still there $CHECKPOINT_KILL_MS ms after the stop, ${if (killed) "killed" else "left: Android doesn't name it"}")
-                        return@Thread
-                    }
+        val what = if (r.second) "second-driver warm-up" else "warm-up"
+        val process = if (r.second) ":warm2" else ":warm"
+        val stopping = Stopping()
+        val watcher = Thread({
+            stopping.watch(android.os.SystemClock::elapsedRealtime, { com.joeysretro.joey64.OwnProcess.named(app, r.pid, process) }, object : Stopping.Acts {
+                override fun ended(ms: Long, stopped: Boolean) { JLog.i(TAG, "pipeline $what: ended ${if (stopped) "after the stop" else "at its checkpoint"} $ms ms after the ask") }
+                override fun stop() { JLog.w(TAG, "pipeline $what: no checkpoint in $CHECKPOINT_GRACE_MS ms, stopped"); stop(app, r.second) }
+                override fun kill() {
+                    val killed = com.joeysretro.joey64.OwnProcess.kill(app, r.pid, process)
+                    JLog.w(TAG, "pipeline $what: still there $CHECKPOINT_KILL_MS ms after the stop, ${if (killed) "killed" else "left: Android doesn't name it"}")
                 }
-                try { Thread.sleep(50) } catch (_: InterruptedException) { return@Thread }
-            }
-        }, "j64-warm-ckpt").apply { isDaemon = true; start() }
+            })
+        }, "j64-warm-ckpt").apply { isDaemon = true }
+        try { watcher.start() } catch (e: Throwable) { stopping.none(); throw e }
+        return stopping
+    }
+
+    /** The watcher of a warm-up asked to stop ([stopAtCheckpoint]), and whether it may still act. */
+    class Stopping {
+        interface Acts { fun ended(ms: Long, stopped: Boolean); fun stop(); fun kill() }
+        @Volatile private var watched = true
+        /** Another warm-up may be started in this one's service: its process is gone, and so is the stop that would end the new one. */
+        fun over(alive: Boolean) = !alive && !watched
+        fun none() { watched = false }
+
+        fun watch(now: () -> Long, alive: () -> Boolean, acts: Acts, nap: () -> Unit = { Thread.sleep(50) }) {
+            try {
+                val t0 = now(); var stoppedAt = -1L
+                while (true) {
+                    val ms = now() - t0
+                    when (checkpointStep(ms, alive(), stoppedAt)) {
+                        CheckpointStep.WAIT -> {}
+                        CheckpointStep.ENDED -> { acts.ended(ms, stoppedAt >= 0); return }
+                        CheckpointStep.STOP -> { acts.stop(); stoppedAt = ms }
+                        CheckpointStep.KILL -> { acts.kill(); return }
+                    }
+                    nap()
+                }
+            } catch (_: InterruptedException) {} finally { watched = false }
+        }
     }
 
     enum class CheckpointStep { WAIT, ENDED, STOP, KILL }

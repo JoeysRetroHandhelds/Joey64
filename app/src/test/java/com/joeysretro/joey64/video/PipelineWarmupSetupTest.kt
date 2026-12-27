@@ -94,4 +94,45 @@ class PipelineWarmupSetupTest {
         assertEquals(1, Regex("PipelineWarmup\\.picked\\(").findAll(service).count())
         for (again in listOf("VideoStore(", "getSharedPreferences(", "lastUpdateTime", "PipelineWarmup.warmDriver(")) assertFalse(again, again in service)
     }
+
+    /** The old run ends while its stop is on the way: nothing is started in that service until the stop is through. */
+    @Test fun noReplacementWhileTheOldOnesStopIsOnItsWay() {
+        var now = 0L; val up = java.util.concurrent.atomic.AtomicBoolean(true)
+        val atStop = java.util.concurrent.CountDownLatch(1); val go = java.util.concurrent.CountDownLatch(1)
+        var ended = ""
+        val s = PipelineWarmup.Stopping()
+        val watcher = Thread {
+            s.watch({ now }, { up.get() }, object : PipelineWarmup.Stopping.Acts {
+                override fun ended(ms: Long, stopped: Boolean) { ended = "stopped=$stopped" }
+                override fun stop() { atStop.countDown(); go.await() }
+                override fun kill() { ended = "killed" }
+            }) { now += PipelineWarmup.CHECKPOINT_GRACE_MS }
+        }.apply { start() }
+        assertTrue(atStop.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertFalse(s.over(alive = true))
+        up.set(false)
+        assertFalse(s.over(alive = false)) // the process is gone, its stop isn't
+        go.countDown(); watcher.join(5_000)
+        assertEquals("stopped=true", ended); assertTrue(s.over(alive = false)); assertFalse(s.over(alive = true))
+    }
+
+    /** However the watcher ends, it is through: at the checkpoint, by the kill, or broken off. */
+    @Test fun theWatcherAlwaysEnds() {
+        fun run(alive: () -> Boolean, onStop: () -> Unit = {}): Pair<PipelineWarmup.Stopping, String> {
+            var now = 0L; var end = "none"; val s = PipelineWarmup.Stopping()
+            assertFalse(s.over(alive = false))
+            try {
+                s.watch({ now }, alive, object : PipelineWarmup.Stopping.Acts {
+                    override fun ended(ms: Long, stopped: Boolean) { end = "ended" }
+                    override fun stop() = onStop()
+                    override fun kill() { end = "killed" }
+                }) { now += 500 }
+            } catch (_: IllegalStateException) { end = "broken" }
+            return s to end
+        }
+        for ((r, want) in listOf(run({ false }) to "ended", run({ true }) to "killed", run({ true }) { throw IllegalStateException() } to "broken")) {
+            assertEquals(want, r.second); assertTrue(want, r.first.over(alive = false))
+        }
+        assertTrue(PipelineWarmup.Stopping().apply { none() }.over(alive = false))
+    }
 }
