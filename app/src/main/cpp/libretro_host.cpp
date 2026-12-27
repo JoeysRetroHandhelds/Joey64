@@ -2214,15 +2214,20 @@ bool redrawPaused() {
     };
     uint32_t st[5] = {};
     int pictures = 0, frames = 0;
-    bool more = true, back = true;
+    bool more = true, back = true, again = false;
     auto idled = from;
     while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
         g_unseen = true;
         bool ok = true;
+        const int first = frames;
         // Until the change is taken in: it waits for a new picture, which a slow game draws every third or fourth frame.
         for (int i = 0; ok && i < 12 && goOn() && (g_packState(st), st[1] != g_packAsked.load()); ++i, ++frames) ok = frame();
+        // The state went back: the first frame shows the picture from before the pause once more, which isn't the last one the
+        // renderer showed, so it counts as new there though it was drawn before the pick. Not the one to show.
+        if (again && ok && frames == first && goOn()) { ok = frame(); ++frames; }
         g_raFresh = false;
-        for (int i = 0; ok && i < 12 && goOn() && !g_raFresh; ++i, ++frames) ok = frame();
+        // As many frames as the first time had with the wait: the same ones, so its picture comes again, with more textures in.
+        for (int i = 0; ok && i < (again ? 23 : 12) && goOn() && !g_raFresh; ++i, ++frames) ok = frame();
         const bool drew = ok && g_raFresh;
         g_unseen = false;
         g_raFresh = false;
@@ -2230,6 +2235,7 @@ bool redrawPaused() {
         back = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
         if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
         if (!back) break;
+        again = true;
         giveCheatOriginals(cheats, RunAheadLoad);
         if (drew) { g_vk.showAgain(true); ++pictures; }
         // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
