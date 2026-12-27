@@ -47,6 +47,7 @@ if 'SAVE_TEST_HOOK(' not in header:  # the header from before its hook (cand-121
     header = header.replace(old, '    SAVE_TEST_HOOK(3);\n' + old)
 
 head = r'''
+#include "rumble_ahead.h"
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
@@ -133,6 +134,9 @@ static void release() { std::lock_guard<std::mutex> lk(hm); released = true; hcv
 ahead = r'''
 static bool g_raState, g_raReplay, g_raMute, g_raHide, g_raFresh, g_raPrevShown;
 static const bool g_vulkan = true;
+static RumbleAhead g_rumbleAhead;   // no motor here: what a frame taken back asked for only has to compile
+static void rumbleWaits() { const uint16_t now[4][2] = {}; g_rumbleAhead.begin(now); }
+static void giveRumble(int, int, uint16_t) {}
 static unsigned g_lastW, g_lastH;
 static struct { bool bottom_left_origin; } g_hw;
 static struct {
