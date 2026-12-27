@@ -5134,6 +5134,9 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     }
     env->ReleaseStringUTFChars(rom, p);
     if (!ok) { LOGE("retro_load_game failed"); return failed(); }
+    // Run-ahead's extra frames are taken back, but what they write to a disk or a Game Boy save stays, in memory and in its
+    // file. Unset for everything that reads it: the frame loop, the sound's start, the stats' game line.
+    if (g_ownFiles && getenv("N64_RUNAHEAD")) { unsetenv("N64_RUNAHEAD"); LOGI("run-ahead: off, the game writes a disk or a Game Boy save of its own"); }
     // The core copied the ROM (libretro.c retro_load_game): the user's own bytes come back for the save name's hash and
     // RetroAchievements' hash below, so a cartridge fix changes neither (code review 2026-12-05 of 17073145).
     for (const auto& u : cartUndo) buf[u.first] = u.second;
