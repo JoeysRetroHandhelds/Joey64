@@ -86,7 +86,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
              /** In game: Shader, Sides and Overlay open the Picture panel over the game ("sh", "sd", "ov"), Crop edges its own ("crop"), instead of their popups. */
              onPicturePanel: ((String) -> Unit)? = null,
              /** In game: the rows whose choices open over the game ([VideoPanel]) through [onVideoPanel]. */
-             panelRows: Set<String> = emptySet(), onVideoPanel: (String) -> Unit = {}, nav: PageNav = PageNav.none) {
+             panelRows: Set<String> = emptySet(), onVideoPanel: (String) -> Unit = {}, nav: PageNav = PageNav.none,
+             /** In game: Resolution, this game's or Global's, changes the running play, so its steps go by the driver that play has. */
+             resLive: Boolean = false) {
     val context = LocalContext.current
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val store = remember { VideoStore(context) }
@@ -421,7 +423,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val slangWantsNative = remember(slangName) { com.joeysretro.joey64.video.SlangStore(context).wantsNative(slangName) }
     val slangNative = playsParallel && slangWantsNative
     // The steps this GPU can't draw are greyed, and a saved one says what it plays at (above-4x mockup A, 2026-12-27).
-    val resTop = remember(v, version) { com.joeysretro.joey64.video.ResTop.here(context, v) }
+    val resTop = remember(v, version) { com.joeysretro.joey64.video.ResTop.here(context, v, live = resLive) }
     val resNote = com.joeysretro.joey64.video.ResTop.join(resTop?.let { com.joeysretro.joey64.video.ResTop.note(words, it, v[VideoKey.Resolution], !slangNative) }, resNoteId?.let { stringResource(it) })
     // 8 Gen 2's note: "Use 2x and the Sharp look" sets both (resnote2 A, 2026-11-17), hidden once they're set.
     val sharpLink = if (com.joeysretro.joey64.video.ResNote.sharpLink(resNoteId, v[VideoKey.Resolution], v.look))

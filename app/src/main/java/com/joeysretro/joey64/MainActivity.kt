@@ -1040,6 +1040,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.video.InterpGpu.remember(this, video[com.joeysretro.joey64.video.VideoKey.Driver], probed, groupLimit)
         // which bundled driver it is (a dev or user driver: null), for the upscale cap
         bundledDriverInUse = if (custom != null && dev == null && userDriver == null) stepDriver else null
+        // For Resolution over this game: the driver it plays with.
+        com.joeysretro.joey64.video.ResTop.running = if (devFlag("nocap")) null
+            else com.joeysretro.joey64.video.ResTop.Running(gpuFamily, custom != null, bundledDriverInUse, storageRangeMb)
         // For Settings' Resolution: how far this driver goes. Auto's own pick only when no game rule or failed pick stood in for it.
         if (dev == null && devString("driver") == null)
             com.joeysretro.joey64.video.ResTop.remember(this, if (custom == null) GpuRules.Driver.SYSTEM.id else userDriver?.value ?: stepDriver.id, gpuFamily, storageRangeMb,

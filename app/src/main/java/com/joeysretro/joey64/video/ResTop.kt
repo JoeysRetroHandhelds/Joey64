@@ -18,6 +18,12 @@ internal object ResTop {
     /** [autoId]: the driver Auto last ran, at a Resolution of [autoWhole]; [gpus]: by driver id ("system", a bundled one's, "user:<key>"). */
     data class Kept(val autoId: String? = null, val autoWhole: Int = 1, val gpus: Map<String, Gpu> = emptyMap())
 
+    /** The driver the running game plays with, as its start took it: [custom] for any but the system's, [driver] null for one of the user's. */
+    data class Running(val family: GpuRules.Family, val custom: Boolean, val driver: GpuRules.Driver?, val rangeMb: Int)
+
+    /** Set at each game start; only the pages over that game read it ([here]). */
+    @Volatile var running: Running? = null
+
     /** [plays]: what each step plays at. [top]: the highest that plays as it is. [byDriver]: the driver stops there, not the GPU. */
     class Here(val top: ResStep, val byDriver: Boolean, private val plays: Map<ResStep, ResStep>) {
         fun playsAt(s: ResStep): ResStep = plays[s] ?: s
@@ -52,6 +58,17 @@ internal object ResTop {
         val id = driverFor(kept, pick, over)
         val g = kept.gpus[id]
         return Here(top, g != null && byDriver(GpuRules.Family(g.vendor, g.model, ""), id != SYSTEM, GpuRules.Driver.byId(id), g.rangeMb), plays)
+    }
+
+    /** As [of] for the running game: its driver stays until the next start, whatever Settings has now. */
+    fun of(kept: Kept, r: Running): Here? {
+        val plays = ResStep.ALL.associateWith { GpuRules.effectiveUpscale(it, r.family, r.custom, r.driver, r.rangeMb) }
+        if (plays.all { (s, p) -> s == p }) return null
+        val top = highest(r.family, r.custom, r.driver, r.rangeMb)
+        // Another driver seen here goes further: then it isn't the GPU that stops.
+        val further = kept.gpus.any { (id, g) -> g.rangeMb > 0 &&
+            highest(GpuRules.Family(g.vendor, g.model, ""), id != SYSTEM, GpuRules.Driver.byId(id), g.rangeMb).samples > top.samples }
+        return Here(top, further || byDriver(r.family, r.custom, r.driver, r.rangeMb), plays)
     }
 
     /** Whether the driver stops below what the GPU's storage range has room for (other Turnip builds on an Adreno 8xx). */
@@ -92,8 +109,12 @@ internal object ResTop {
         return words.get(R.string.restop_row, s.label, here!!.playsAt(s).label)
     }
 
-    /** What is known for these settings on this device; null on GLideN64, which has its own scale. */
-    fun here(context: Context, v: VideoSettings): Here? {
+    /**
+     * What is known for these settings on this device; null on GLideN64, which has its own scale. [live]: a pick changes the
+     * running game at once, so its own driver counts, not the one saved for the next start.
+     */
+    fun here(context: Context, v: VideoSettings, live: Boolean = false): Here? {
+        if (live) running?.let { return of(read(context), it) }
         val prefs = context.getSharedPreferences("device", Context.MODE_PRIVATE)
         val gl = when (v[VideoKey.Renderer]) { "parallel" -> false; "gliden64" -> true; else -> prefs.getString("auto_renderer", null) == "gliden64" }
         if (gl) return null
