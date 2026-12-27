@@ -97,6 +97,9 @@ class PlayerInput(setup: PlayerSetup) {
     /** Lets go of everything (the pause menu opened, focus lost), buttons held by a tap too. */
     fun release() { held.clear(); hatKeys = 0; triggerKeys = 0; stickL = 0f; stickR = 0f; axes.fill(0f); latchedOn = 0; lastRaw = 0; touchBits = 0; touchStick = null }
 
+    /** Lets go of what a controller holds (its release may go elsewhere); Tap to hold's buttons and the touch controls stay. */
+    fun releasePad() { held.clear(); hatKeys = 0; triggerKeys = 0; stickL = 0f; stickR = 0f; axes.fill(0f) }
+
     /** Lets go of the buttons Tap to hold keeps held (a save state, quitting); buttons pressed now stay pressed. */
     fun releaseLatches() { latchedOn = 0 }
 
