@@ -154,12 +154,12 @@ object GameBoyFiles {
     } catch (e: Exception) { JLog.w(TAG, "can't list $docId in $tree: $e"); null }
 
     private fun zipHasGame(context: Context, uri: Uri): Boolean = try {
-        context.contentResolver.openInputStream(uri)?.use { s ->
-            ZipInputStream(s.buffered(), ZipNames).use { z ->
-                generateSequence { z.nextEntry }.any { !it.isDirectory && it.name.substringAfterLast('.', "").lowercase() in GAME_EXTENSIONS }
-            }
-        } ?: false
+        context.contentResolver.openInputStream(uri)?.use { hasGame(it) } ?: false
     } catch (e: Exception) { false }
+
+    private fun hasGame(zip: java.io.InputStream) = ZipInputStream(zip.buffered(), ZipNames).use { z ->
+        generateSequence { z.nextEntry }.any { !it.isDirectory && it.name.substringAfterLast('.', "").lowercase() in GAME_EXTENSIONS }
+    }
 
     /**
      * Copies the game at [uri] to [out] (the .gb/.gbc inside a .zip); returns the file written, named as the game
@@ -175,6 +175,26 @@ object GameBoyFiles {
             } else File(outDir, leaf(name)).also { f -> f.outputStream().use { Capped.copy(s, it, Capped.PICKED_FILE, "The Game Boy game") } }
         }
     } catch (e: Exception) { JLog.e(TAG, "can't copy the Game Boy game $name: $e"); null }
+
+    /**
+     * Whether a start would put the Game Boy game [game] in the Transfer Pak, without copying anything: the game opens, and so does
+     * the picked [save] when no copy of it ([copy]) is here yet. A start whose copy fails plays with the pak empty.
+     */
+    internal fun goesIn(game: String, name: String, save: String?, copy: File, open: (String) -> java.io.InputStream?): Boolean {
+        fun opens(uri: String, check: (java.io.InputStream) -> Boolean) = try { open(uri)?.use(check) ?: false } catch (e: Exception) { false }
+        return opens(game) { !name.endsWith(".zip", true) || hasGame(it) } && (save == null || copy.exists() || opens(save) { true })
+    }
+
+    /** Whether any player's Transfer Pak gets a Game Boy game at the next start ([goesIn]). Reads files: off the main thread. */
+    fun anyGoesIn(context: Context, players: List<PlayerSetup>): Boolean {
+        val tags = tagsFor(players, keptTags(context))
+        return players.withIndex().any { (i, p) ->
+            val game = p.gbGame
+            p.pak == Pak.Transfer && game != null && goesIn(game.uri, game.name, p.gbSave?.uri, File(File(context.filesDir, "saves"), saveFileFor(game.name, tags[i]))) {
+                context.contentResolver.openInputStream(Uri.parse(it))
+            }
+        }
+    }
 
     /**
      * The last part of [name] (from the controls file, or a zip entry's), so the copy stays in its folder: a hand-edited

@@ -68,10 +68,10 @@ class InterpolationTest {
     }
 
     @Test fun whichGamesRunWithoutRunAhead() {
-        fun runs(disk: Boolean = false, code: String? = "NSME", takesPak: Boolean = false, gameBoy: Boolean = false) =
-            Interpolation.runAheadRuns(disk, code, takesPak, gameBoy)
-        assertTrue(runs()); assertTrue(runs(code = null)); assertTrue(runs(code = "")); assertTrue(runs(takesPak = true)); assertTrue(runs(gameBoy = true))
-        assertFalse(runs(disk = true, code = null)); assertFalse(runs(takesPak = true, gameBoy = true))
+        fun runs(disk: Boolean = false, code: String? = "NSME", gameBoyGame: Boolean = false) =
+            Interpolation.runAheadRuns(disk, code, gameBoyGame)
+        assertTrue(runs()); assertTrue(runs(code = null)); assertTrue(runs(code = ""));
+        assertFalse(runs(disk = true, code = null)); assertFalse(runs(gameBoyGame = true))
         for (c in listOf("NPGE", "NPGJ", "ND6J")) assertFalse(c, runs(code = c))
     }
 

@@ -28,6 +28,20 @@ object TransferPakDb {
     /** The Game Boy group of the N64 game with [md5]; null: any Game Boy game. */
     fun groupOf(table: Map<String, String>, md5: String?): String? = md5?.let { table[it.lowercase()] }
 
+    @Volatile private var pakGames: Set<String>? = null
+
+    /** The ROMs the core gives a Transfer Pak (`assets/tpakgames.txt`), the ones that take any Game Boy game too. */
+    fun loadPakGames(context: Context): Set<String> = pakGames ?: try {
+        context.assets.open("tpakgames.txt").bufferedReader().useLines { parsePakGames(it) }
+    } catch (e: Exception) {
+        JLog.e("Joey64Controls", "can't read tpakgames.txt: $e"); emptySet()
+    }.also { pakGames = it }
+
+    internal fun parsePakGames(lines: Sequence<String>): Set<String> = lines.map { it.trim().lowercase() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
+
+    /** Whether the N64 game with [md5] can use a Transfer Pak. Not [groupOf], which only says what its Game Boy list is narrowed to. */
+    fun takesPak(games: Set<String>, md5: String?) = md5 != null && md5.lowercase() in games
+
     /** The file name's words, lower case, accents dropped: "Pokémon - Gelbe Edition" -> pokemon, gelbe, edition. */
     internal fun words(name: String): List<String> {
         val base = GameBoyFiles.title(name.substringAfterLast('/'))
