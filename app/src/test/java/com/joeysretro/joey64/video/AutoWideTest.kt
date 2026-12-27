@@ -188,15 +188,15 @@ class AutoWideTest {
         }
     }
     @Test fun envOnlyWhenOn() {
-        assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.decide(paper, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false).env)
+        assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.decide(kart, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false).env)
         assertTrue(AutoWide.decide(other, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false).env.isEmpty())
     }
     @Test fun onlySnapMovesItsCounterToTheSide() {
         val snap = "fc3c9329b7cdd67cf7650abf63b9a580"
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_EDGE" to "1"), AutoWide.envFor(snap))
         assertEquals(AutoWide.envFor(snap), AutoWide.envFor(snap.uppercase()))
-        for (md5 in listOf(kart, paper, other, null)) assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.envFor(md5))
-        assertEquals(setOf(snap), AutoWide.EDGE_GAMES.keys)
+        for (md5 in listOf(kart, other, null)) assertEquals(mapOf("N64_WIDE" to "1"), AutoWide.envFor(md5))
+        assertEquals(setOf(snap, "f2a8106403d2bf9350bfeab08689d54a", "e9028f9ccc307806695dd81742d05d5d", "a45d7115be5a06fd1567f9f913c3bdf8"), AutoWide.EDGE_GAMES.keys)
         assertTrue(AutoWide.ENVS.containsAll(AutoWide.envFor(snap).keys)) // all unset again at the next start
     }
     // Banjo-Kazooie: the core widens the picture as in every game, and the game's own test for what is in view is widened to match
@@ -243,6 +243,7 @@ class AutoWideTest {
         val doom = AutoWide.CAMERA_GAMES.getValue("b67748b64a2cc7efd2f3ad4504561e0e")
         assertTrue("Doom 64: no jump or branch added or moved", doom.none { p -> listOf(p.own, p.wide(16 to 9)).any { it ushr 26 in 1..7 } })
         assertEquals(listOf(0x3C014238, 0x3C014214), AutoWide.CAMERA_GAMES.getValue("c7f1a43764a26da2e43f2a36a5f76e4c").map { it.wide(16 to 9) })
+        assertEquals(listOf(0x59D48, 0x59D98), AutoWide.CAMERA_GAMES.getValue("e2e79c7167bdb26e176d220904739c91").map { it.address }) // France
         assertEquals(0x3F888889, AutoWide.CAMERA_GAMES.getValue("29bc5c1a24d3979d376ad421000ac9cb").single().wide(16 to 9))
     }
     @Test fun theListIsSound() {
@@ -254,8 +255,11 @@ class AutoWideTest {
         assertEquals(13, AutoWideGames.PARTS_43.size)
         val menus = setOf("e8b666a429fedb2a1a1228cd450cd4fc", "5b127e6b090a0b3f68a114d4d89323d4", "f015fc28e1d62a36b4ebf4c79ca8f285", "81b1122ee15f7b50a341ae62e9c5716b") // (Stunt Racer 64 and San Francisco Rush: menus at 4:3)
         val duke = "c7f1a43764a26da2e43f2a36a5f76e4c" // (its views stay at 4:3 with three or four players)
-        assertEquals("802aabf4/3-4", AutoWide.envFor(duke)[AutoWide.KEEP_ENV])
-        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys - duke - menus); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
+        assertEquals("802aabf4/3-4", AutoWide.envFor(duke)[AutoWide.KEEP_ENV]); val dukes = mapOf("8657cba95c409b74c1f5632cbc36643f" to "802aac24/3-4", "e2e79c7167bdb26e176d220904739c91" to "802ab174/3-4")
+        for ((id, keep) in dukes) assertEquals(keep, AutoWide.envFor(id)[AutoWide.KEEP_ENV])
+        val fileSelects = mapOf(paper to "800a08f0/917504", "3b5c99f5e7dba06bf8237e58f6d4196b" to "8009f050/917504", "df54f17fb84fb5b5bcf6aa9af65b0942" to "8009e700/917504", "15a3b3f671c2161ee8c9ab18adf37eb0" to "800a08f0/917504", "8310f2c30486d07c0cd5c40eadcae428" to "800a08f0/917504") // (Paper Mario: screen 14 in the word's first half)
+        assertEquals(14 shl 16, 917504); for ((id, keep) in fileSelects) assertEquals(keep, AutoWide.envFor(id)[AutoWide.KEEP_ENV])
+        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys - duke - dukes.keys - menus - fileSelects.keys); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
         assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.BOARD_GAMES.keys - hotel); assertFalse(AutoWide.listed(hotel))
         fun parts(id: String) = AutoWide.KEEP_GAMES.getValue(id).split("/").drop(1).flatMap { r -> r.split("-").map { it.toInt() }.let { it.first()..it.last() } }
         for ((id, name) in AutoWideGames.PARTS_43) {
@@ -282,8 +286,11 @@ class AutoWideTest {
         for (id in AutoWide.CAMERA_GAMES.keys + AutoWide.BOARD_GAMES.keys - AutoWide.PLAIN_IN_HARDCORE) assertTrue(AutoWide.offInHardcore(id.uppercase()))
     }
     @Test fun superMario64StaysWideInHardcoreWithItsMemoryLeftAlone() {
-        assertEquals(5, AutoWide.PLAIN_IN_HARDCORE.size); assertTrue(AutoWide.CAMERA_GAMES.keys.containsAll(AutoWide.PLAIN_IN_HARDCORE))
-        for (id in AutoWide.PLAIN_IN_HARDCORE) {
+        val spider = "7f1991b8861e7e532ec21ecf2af82191"
+        assertEquals(8, AutoWide.PLAIN_IN_HARDCORE.size); assertTrue(AutoWide.CAMERA_GAMES.keys.containsAll(AutoWide.PLAIN_IN_HARDCORE))
+        assertFalse(AutoWide.offInHardcore(spider)); assertEquals(0, AutoWide.cameraWords(start(spider, GameExtras.ALL, withCode = false, hardcore = true)).size)
+        assertEquals(11 * 3, AutoWide.cameraWords(start(spider, GameExtras.ALL, withCode = false)).size)
+        for (id in AutoWide.PLAIN_IN_HARDCORE - spider) {
             assertFalse(AutoWide.offInHardcore(id)); assertEquals(listOf(0x3C0142E0), AutoWide.CAMERA_GAMES.getValue(id).map { it.wide(16 to 9) })
         }
         val sm64 = "20b854b239203baf6c961b850a4a51a2"
@@ -320,7 +327,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(273, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(357, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {
@@ -372,6 +379,14 @@ class AutoWideTest {
     @Test fun theCounterSwitchNeverWidensAGameByItself() {
         // Only the release list widens; the switch goes with a widened start and nothing else
         for (md5 in AutoWide.EDGE_GAMES.keys) assertEquals(md5 in AutoWide.QUALIFIED, AutoWide.listed(md5))
+    }
+    @Test fun aStartReadsTheRomOfAGameItWouldWiden() {
+        assertTrue(AutoWide.readsRom(kart, GameExtras.ALL))
+        assertTrue(AutoWide.readsRom(kart.uppercase(), GameExtras.ALL))
+        assertFalse(AutoWide.readsRom(kart, "off"))
+        assertFalse(AutoWide.readsRom(other, GameExtras.ALL))
+        assertFalse(AutoWide.readsRom(null, GameExtras.ALL)) // hashed anyway
+        for (md5 in AutoWide.QUALIFIED.keys) assertTrue(AutoWide.readsRom(md5, GameExtras.ALL))
     }
     @Test fun codeMatchIgnoresCaseSpacingAndSplits() {
         assertTrue(AutoWide.userHasWideCode(listOf("8133b4d6  3fe3,80000000 0000"), listOf("8133B4D6 3FE3")))
