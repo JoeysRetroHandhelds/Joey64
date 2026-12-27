@@ -4,6 +4,8 @@ import java.io.File
 import java.io.FileOutputStream
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.launcher.storage.TreeSpace
+import com.joeysretro.joey64.launcher.storage.raw
 
 /** Under the game's view lock. Keep the outgoing tail until the new Auto reads back intact.
  * A refused rollback leaves the old bytes in place for recovery, never overwritten on retry. */
@@ -14,8 +16,11 @@ internal class AutoInstall(private val space: FileSpace, private val game: Strin
     private fun name(n: Int) = StateSlots.fileName(game, StateSlots.auto(n))
     private fun picture(n: Int) = StateSlots.thumbnailName(game, StateSlots.auto(n))
 
-    private fun matches(name: String, bytes: ByteArray): Boolean {
-        val input = space.openRead(path(name)) ?: return false
+    private fun matches(name: String, bytes: ByteArray): Boolean = holds(name, bytes) == true
+
+    /** Whether the folder has [name] with exactly [bytes]; null when it couldn't be opened just now and isn't known to be gone. */
+    private fun holds(name: String, bytes: ByteArray): Boolean? {
+        val input = space.openRead(path(name)) ?: return if (gone(name)) false else null
         input.use {
             val buffer = ByteArray(65536)
             var pos = 0
@@ -27,6 +32,17 @@ internal class AutoInstall(private val space: FileSpace, private val game: Strin
             }
             return it.read() == -1
         }
+    }
+
+    /** A listing that worked shows no [name], or a folder with nothing in it yet; never a look that failed. */
+    private fun gone(name: String): Boolean {
+        if (space.knownAbsent(path(name))) return true
+        val names = when (val raw = space.raw()) {
+            is TreeSpace -> raw.freshNames(DataKind.States.dir)
+            else -> if (space.unlisted(listOf(DataKind.States.dir))) null else space.list(listOf(DataKind.States.dir)).map { it.name }
+        }
+        // Some providers list a folder that has files as empty: asked by name too.
+        return names != null && names.isEmpty() && !space.exists(path(name))
     }
 
     // A private, per-stage record of rename intents. Never take provider paths from disk.
@@ -75,14 +91,18 @@ internal class AutoInstall(private val space: FileSpace, private val game: Strin
         val file = journal ?: return false
         if (!file.exists()) return false
         return try {
-            if (ofAnotherFolder()) return if (file.delete()) false else null
-            if (file.length() > StateSlots.AUTO_MAX * 2 + 3) return null
-            val undo = file.readBytes().map { moves.getOrNull(it.toInt()) ?: return null }
-            if (undo.lastOrNull() == moves.last() && !space.exists(path(name(1)+".new")) &&
-                matches(name(1),expected)) {
+            // This very save still waits beside the slots, written whole before the first move: the same folder, picked again
+            // under another name, whose moves are undone as ever.
+            val other = ofAnotherFolder() && !(holds(name(1)+".new",expected) ?: return null)
+            val undo = if (file.length() > StateSlots.AUTO_MAX * 2 + 3) null
+                else file.readBytes().map { moves.getOrNull(it.toInt()) }.takeIf { null !in it }?.filterNotNull()
+            // Every move made and Auto is this very save: the same folder, also when it was picked again under another name.
+            if (undo != null && undo.lastOrNull() == moves.last() && !space.exists(path(name(1)+".new")) &&
+                (if (other) holds(name(1),expected) ?: return null else matches(name(1),expected))) {
                 finish(keep,undo)
                 true
-            } else if (rollback(undo)) false else null
+            } else if (other) { if (file.delete()) false else null }
+            else if (undo != null && rollback(undo)) false else null
         } catch (_: Exception) { null }
     }
 

@@ -205,6 +205,28 @@ class LateSaveJoinTest {
 
     @Test fun autoHistoryResumesAfterInstallBeforeStageClear() = autoHistory("same", listOf(2, 3), listOf(3, 2, 1))
 
+    /** The same card under another id: the one already in isn't put in twice, which pushed the oldest kept one out. */
+    @Test fun aQuitSaveAlreadyInIsNotPutInAgainWhenTheFolderIsPickedAgain() = autoHistory("remounted", listOf(2, 3), listOf(3, 2, 1))
+
+    /** A journal that is whole, but the folder picked since has another Auto: nothing there is touched for it, and the save goes in. */
+    @Test fun aQuitSaveThatWentInAnotherFolderGoesInTheNewOneToo() {
+        val stage = tmp.newFolder()
+        val auto = StateSlots.fileName(game, StateSlots.auto(1))
+        val second = StateSlots.fileName(game, StateSlots.auto(2))
+        fun auto(space: FileSpace, n: String) = StateFormat.unwrap(File((space as DirSpace).root, "${DataKind.States.dir}/$n").readBytes())!!.single().toInt()
+        val a = DirSpace(tmp.newFolder()); val b = DirSpace(tmp.newFolder())
+        val data = StateFormat.wrap(byteArrayOf(2))
+        StateWriter.write(a, "$auto.new", data)
+        assertTrue(AutoInstall(a, game, stage, "a").install(3, data))
+        StateWriter.write(b, auto, StateFormat.wrap(byteArrayOf(7)))
+        val again = AutoInstall(b, game, stage, "b")
+        assertEquals(false, again.recover(3, data))
+        assertEquals(7, auto(b, auto))
+        StateWriter.write(b, "$auto.new", data)
+        assertTrue(again.install(3, data))
+        assertEquals(listOf(2, 7), listOf(auto(b, auto), auto(b, second)))
+    }
+
     private fun autoHistory(reopenedAs: String, expectedInstalls: List<Int>, expectedSlots: List<Int>) {
         val picked = DirSpace(tmp.newFolder())
         val dir = File(tmp.newFolder(), game)
