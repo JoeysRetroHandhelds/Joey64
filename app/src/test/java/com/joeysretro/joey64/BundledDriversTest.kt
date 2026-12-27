@@ -20,8 +20,9 @@ class BundledDriversTest {
         }
         // Turnip Gen8 and ARMSX2 (Auto's Adreno picks); faux123 is gone since 2026-12-05.
         assertNotNull(BundledDrivers.shownName(json, "libvulkan_freedreno.so"))
-        assertEquals("Joey64 Turnip 012", BundledDrivers.shownName(json, "joey64/libvulkan_freedreno.so"))
+        assertEquals("Joey64 Turnip 013", BundledDrivers.shownName(json, "joey64/libvulkan_freedreno.so"))
         assertEquals("Joey64 Turnip 009", BundledDrivers.shownName(json, GpuRules.TURNIP_009_ASSET))
+        assertEquals("malisx2 0.8.1 (Joey64 build 2)", BundledDrivers.shownName(json, GpuRules.Driver.MALISX2.asset!!))
         assertNull(BundledDrivers.shownName(json, "faux123/libvulkan_freedreno.so"))
     }
 

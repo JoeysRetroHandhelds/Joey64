@@ -216,8 +216,8 @@ class GpuRulesTest {
 
     @Test fun joey64TurnipFileByGpu() {
         fun at(name: String, d: GpuRules.Driver = GpuRules.Driver.JOEY64) = GpuRules.asset(d, GpuRules.family(adreno, name, null))
-        for (m in listOf(613, 650, 710, 722, 740)) assertEquals("joey64/libvulkan_freedreno.so", at("Adreno (TM) $m"))
-        for (m in listOf(610, 619, 640, 660, 680, 690, 720, 730, 735, 750, 830)) assertEquals("joey64-009/libvulkan_freedreno.so", at("Adreno (TM) $m"))
+        for (m in listOf(610, 613, 650, 710, 722, 740)) assertEquals("joey64/libvulkan_freedreno.so", at("Adreno (TM) $m"))
+        for (m in listOf(615, 618, 619, 640, 660, 680, 690, 720, 730, 735, 750, 830)) assertEquals("joey64-009/libvulkan_freedreno.so", at("Adreno (TM) $m"))
         assertEquals("libvulkan_freedreno.so", at("Adreno (TM) 650", GpuRules.Driver.TURNIP))
         assertEquals(null, at("Adreno (TM) 740", GpuRules.Driver.SYSTEM))
         // Auto: the 710 moves to it; the 735 stays on Gen8
@@ -941,12 +941,14 @@ class GpuRulesTest {
         assertEquals(2_000L, w.buildingMs)
     }
     // Preparing graphics only where every CPU core is a little one (2026-12-07).
-    // GPU spin 60 on the MT6768 only (Pocket Block, 2026-12-10).
+    // GPU spin 60 on the MT6768 only (Pocket Block, 2026-12-10), 22 there with malisx2 (2026-12-27).
     @Test fun gpuSpinOnlyOnMt6768() {
-        fun spin(f: GpuRules.Family, p: String?) = GpuRules.settings(f, platform = p).associate { it.key to it.value }["N64_RDP_GPU_SPIN"]
+        fun spin(f: GpuRules.Family, p: String?, m: Boolean = false) = GpuRules.settings(f, platform = p, malisx2 = m).associate { it.key to it.value }["N64_RDP_GPU_SPIN"]
         val mali = GpuRules.family(arm, "Mali-G52 MC2", null)
         assertEquals("60", spin(mali, "mt6768"))
         assertEquals("60", spin(mali, "MT6768"))
+        assertEquals("22", spin(mali, "mt6768", true))
+        assertEquals(null, spin(mali, "ums512", true))
         assertEquals(null, spin(mali, "ums512"))
         assertEquals(null, spin(mali, "rk356x"))
         assertEquals(null, spin(mali, null))

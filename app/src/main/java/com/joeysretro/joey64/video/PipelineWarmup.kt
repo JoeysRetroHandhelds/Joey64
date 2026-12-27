@@ -954,7 +954,8 @@ open class PipelineWarmupService : Service() {
         val renderer = GpuRules.autoRenderer(system.vk11, system.parallel, custom != null, family, GpuRules.littleCoresOnly(cpuinfo), upscale)
         if (renderer.value != "parallel" && pickedRenderer != "parallel") return none("GLideN64 on this GPU")
         val settings = GpuSwitches.apply(GpuRules.settings(family, GpuRules.littleCoresOnly(cpuinfo), GammaOsNano.prop("ro.board.platform"),
-            VideoKey.refreshRate, upscale, GpuRules.equalCores(cpuinfo), com.joeysretro.joey64.DeviceMemory.totalMb(ctx)), GpuSwitches.cached(ctx), family)
+            VideoKey.refreshRate, upscale, GpuRules.equalCores(cpuinfo), com.joeysretro.joey64.DeviceMemory.totalMb(ctx),
+            custom != null && driver == GpuRules.Driver.MALISX2), GpuSwitches.cached(ctx), family)
         for (st in settings) if (!st.coreOption) android.system.Os.setenv(st.key, st.value, true)
         // With a texture pack every draw goes through the pack's own rasterizers: the core builds those instead.
         if (own?.pack == true) android.system.Os.setenv("N64_WARM_TEXPACK", "1", true)

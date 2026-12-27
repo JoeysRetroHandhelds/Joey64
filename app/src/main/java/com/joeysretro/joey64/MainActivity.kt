@@ -317,7 +317,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }
         applyGpuSettings(GpuSwitches.apply(GpuRules.settings(gpuFamily, GpuRules.littleCoresOnly(cpuinfo),
             GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, startStep().whole,
-            GpuRules.equalCores(cpuinfo), DeviceMemory.totalMb(this)), GpuSwitches.cached(this), gpuFamily))
+            GpuRules.equalCores(cpuinfo), DeviceMemory.totalMb(this), bundledDriverInUse == GpuRules.Driver.MALISX2), GpuSwitches.cached(this), gpuFamily))
         // Settings › Emulation's Overclock popup says what Auto gives here: smoother timing on this device or not.
         getSharedPreferences("device", MODE_PRIVATE).edit().putBoolean("smoother", android.system.Os.getenv("N64_SMOOTHER") == "1").apply()
         // Settings › Video: resolution and the N64 video filters (core options), the picture's shape, integer
@@ -798,9 +798,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // Until M3's profile DB:
     //  - Adreno 6xx-8xx: bundled Turnip. The stock Adreno 740 driver (676.53) fails to compile a
     //    parallel-RDP shader; Turnip renders it at 60 fps.
-    //  - Mali: the system driver (Mali-G52 runs parallel-RDP at full speed on it). malisx2
-    //    (bmdhacks' Mali driver) isn't bundled: on the G52 it measured ~14% slower than stock, and
-    //    no device we have lacks a Vulkan 1.1 system driver. It can still be dropped in (below).
+    //  - Mali: the system driver, but malisx2 (bundled, our build) on the Mali-G615 at 1x; elsewhere malisx2 is what
+    //    Auto steps down to, and a pick in Settings (GpuRules.autoDriver has the numbers).
     //  - parallel-RDP when the driver in use is known good (a custom one, or stock Mali), else GLideN64.
     // A driver dropped into <external files>/drivers/ (or files/drivers/) overrides the choice.
     // Dev: --es driver system|turnip

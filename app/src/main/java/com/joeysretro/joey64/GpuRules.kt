@@ -95,7 +95,7 @@ object GpuRules {
         // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). 2026-11-16.
         // Mr Purple T19 and TurnipZ taken out 2026-12-10: since 0.2.14 Auto ran neither (our Turnip first on the
         // 610-690, 0 fallbacks); TurnipZ was only ever the fallback when the system driver drew black on a 619/630.
-        // Our own Turnip build: 012 (bmdhacks' armsx2-turnip axfl3-012 plus newer Mesa work, 2026-12-26) where it was
+        // Our own Turnip build: 013 (bmdhacks' armsx2-turnip axfl3-012 plus newer Mesa work, 2026-12-27) where it was
         // measured, 009 (axfl3-007 plus our host memory import, 2026-12-11) on the other GPUs: [asset]. Its id was "armsx2"
         // to 2026-12-15; saved picks, order.json and switches.json may still say so ([LEGACY]).
         JOEY64("joey64", "joey64/libvulkan_freedreno.so", "Joey64 Turnip"),
@@ -273,9 +273,12 @@ object GpuRules {
         // ARMSX2's Turnip on the 722 and the 740 (smoke bench 102% / 105% of faux123 / Gen8, Odin 2 Portal A/B up to
         // +15% uncapped; compat duo-armsx2 and o2p-armsx2 82/82; Mario Party 2's text boxes drawn as faux123 draws them),
         // malisx2 on the Mali-G615 (0.6.1 since 2026-11-30, : 1.07x the stock driver over 14 games
-        // uncapped, where the 0.5.0 bundled before had fallen to 0.81x, mxg615a-477m; 0.5.0 measured 113% when picked). On the Mali-G52 malisx2 was ~14% slower.
+        // uncapped, where the 0.5.0 bundled before had fallen to 0.81x, mxg615a-477m; 0.5.0 measured 113% when picked).
         // 0.8.1 from source since 2026-12-26, with subgroup arithmetic not offered: level with 0.6.1 at 1x over 4 games, +1 to
         // +4% at 2x, same pictures; as released it was 11 to 30% slower above 1x, where the core then picked its subgroup shaders.
+        // Build 2 since 2026-12-27: level on the G615; without a limit against build 1, same pictures, the G57 at 2x +34 and +39%
+        // and the G52 at 1x +24 to +48% on three devices. The phone's own driver is still 1.10 to 1.24x faster on the G52 and
+        // level to 1.05x on the G57, so it stays first there.
         // 4x on the Adreno 722 too since Turnip 010 (2026-12-24): +12.4% over 22 games uncapped against Qualcomm's driver,
         // which was the faster there against 009 (2026-12-09).
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.JOEY64, "Adreno 722: Joey64 Turnip (fastest measured)")
@@ -307,7 +310,7 @@ object GpuRules {
         // An Adreno with no model known (a marketing name not in the table: A32, A33...): Turnip Gen8 first
         f.vendor == Vendor.ADRENO && f.model == 0 -> Pick(Driver.TURNIP, "Adreno, model not known: bundled Turnip")
         f.vendor == Vendor.ADRENO -> Pick(Driver.SYSTEM, "Adreno outside 6xx-8xx: system driver")
-        // Mali-G52 runs parallel-RDP at full speed on the system driver; malisx2 measured ~14% slower there.
+        // The phone's own driver on the other Malis: on the G52 1.10 to 1.24x malisx2 build 2, on the G57 up to 1.05x (2026-12-27).
         f.vendor == Vendor.MALI -> Pick(Driver.SYSTEM, "Mali: system driver")
         else -> Pick(Driver.SYSTEM, "other GPU: system driver")
     }
@@ -355,7 +358,7 @@ object GpuRules {
 
     /**
      * Chain levels the speed check never tries on [f] (2026-11-30): malisx2 on a Mali with a
-     * model number under 600 (G52/G57 class), where it is slower than stock (~14% on the G52) and a try froze 5 s once
+     * model number under 600 (G52/G57 class), where it isn't faster than stock (the G52's 1.10 to 1.24x, 2026-12-27) and a try froze 5 s once
      * per game. It stays in [chain] as the trial's fallback when the system driver fails.
      */
     fun speedSkip(f: Family, chain: List<Driver>): Set<Int> =
@@ -522,15 +525,15 @@ object GpuRules {
     val NO8_TURNIP_UP = setOf(710)
     /** The same for a Qualcomm driver that names no model: the G2 Gen 2's 735 calls itself "Adreno (TM) 22" (RG DDS). */
     val NO8_SYSTEM_NAMES = setOf("Adreno (TM) 22")
-    /** The Adrenos Joey64 Turnip 012 was measured on, without a limit and with the same pictures. It is 011 (at 2x the 613
-     *  +4.0 to +5.3%, 710 +2.4 to +3.5%, 722 +1.2 to +2.1%, 740 +0.7 to +2.2% over 010) without its submit thread on
-     *  Adreno 6xx, which took up to 43% from the 650 at 1x. 650 against 009: 1x -0.5 to +1.6%, 2x +0.7 to +2.8%, 4x +1.4 to
-     *  +2.5%. The others are level with 011. The 610 and the rest were not measured, so they keep 009. */
-    val TURNIP_012 = setOf(613, 650, 710, 722, 740)
+    /** The Adrenos Joey64 Turnip 013 was measured on, without a limit and with the same pictures. It is 012 with four-word
+     *  buffer reads done as one on the Adreno 6xx that lack isam.v: 650 +5 to +7% at 4x and +6 to +7% at 2x, 613 -1 to +5%,
+     *  both over 012; 610 +0.5 to +5.7% at 1x over 009. The 710, 722 and 740 get the same shaders as from 012. The other 6xx
+     *  were not measured, so they keep 009. */
+    val TURNIP_013 = setOf(610, 613, 650, 710, 722, 740)
     const val TURNIP_009_ASSET = "joey64-009/libvulkan_freedreno.so"
     /** The file under assets/drivers that [d] is on the system GPU [f]; null for the phone's own driver. */
     fun asset(d: Driver, f: Family): String? =
-        if (d == Driver.JOEY64 && !(f.vendor == Vendor.ADRENO && f.model in TURNIP_012)) TURNIP_009_ASSET else d.asset
+        if (d == Driver.JOEY64 && !(f.vendor == Vendor.ADRENO && f.model in TURNIP_013)) TURNIP_009_ASSET else d.asset
 
     /** Environment a custom driver reads once, when it is first opened: set before its probe. Turnip on the Adreno 722
      *  (2026-12-23): its render passes drawn in tiles hang the GPU within seconds of an uncapped start or of fast-forward,
@@ -573,7 +576,8 @@ object GpuRules {
         else -> null
     }, ramMb)
 
-    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false, ramMb: Long = Long.MAX_VALUE): List<Setting> = buildList {
+    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false, ramMb: Long = Long.MAX_VALUE,
+                 malisx2: Boolean = false): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
         val adreno = f.vendor == Vendor.ADRENO
         // Preparing graphics (prepgfx mockup 2026-12-07): the first frame waits for the
@@ -614,7 +618,9 @@ object GpuRules {
         // unplugged, brightness 1, 3 rotated rounds: Snap 52.4 -> 58.9 fps, frames over 33 ms 695 -> 92, 1.77 -> 1.92 W
         // (7.6 -> 7.0 h from 100%); Cruis'n 59.0 -> 60.2, 163 -> 24, 1.83 -> 1.88 W; the big cores' limit didn't fall;
         // poll->display +1.5-2.3 ms. Measured on that chip only.
-        if (mali && platform?.lowercase() == "mt6768") add(Setting("N64_RDP_GPU_SPIN", "60", false, "mt6768: GPU spin 60"))
+        // 22 with malisx2 ([malisx2]: the driver this start runs): one round takes about three times as long there. With the
+        // 60 fps limit, 1x (2026-12-27): 53.6 fps at 60, 60.0 at 22; the phone's driver 60.0 at 60.
+        if (mali && platform?.lowercase() == "mt6768") (if (malisx2) "22" else "60").let { add(Setting("N64_RDP_GPU_SPIN", it, false, "mt6768: GPU spin $it")) }
         // Adaptive present lead on every GPU (N64_PACE_ADAPTIVE=1, 2026-12-10, reviews/adaptive-lead-results-2026-12-10.md):
         // the compositor's deadline as the floor plus the extra lead from missed slots, held and decaying back toward it. At
         // full speed it cut stutters 2-14x on the Flip, Pocket Block, RG353P and Adreno 610 for 0-8 ms more poll->display.
