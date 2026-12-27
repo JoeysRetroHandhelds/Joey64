@@ -55,13 +55,15 @@ private:
 // A finished round's picture that couldn't be put on screen (the window went) is the right one all the same: it stays the host's,
 // for the next time it is drawn, and the rounds end there.
 // [host]: goOn (not cut short), inTime (another round), taken (the pack asked for last), frame (runs one; false: it couldn't), begin / end (around a
-// round's frames), back (the state from before; false: the game can't go on), show (false: it didn't get on screen),
+// round's frames), back (the state from before; false: the game can't go on), beside / besideBack (what the frames change that
+// isn't in the state: taken once, and back with it after every round, or a later round isn't the same moment of the game), show (false: it didn't get on screen),
 // waiting (textures or the index), rest (between two rounds), keep (a copy of the picture on screen; false: there is none), putBack
 // (that copy is the host's picture again).
 struct PausedRounds { int pictures = 0, frames = 0; bool waiting = true, back = true, copied = true, shown = true; };
 template <class Host> PausedRounds pausedRounds(PausedRedraw& round, Host& host) {
     PausedRounds r;
     bool seen = true; // the host's picture is the one on screen
+    const auto beside = host.beside();
     r.copied = host.keep();
     while (r.copied && r.shown && r.waiting && host.goOn() && host.inTime()) {
         bool ok = true;
@@ -77,6 +79,7 @@ template <class Host> PausedRounds pausedRounds(PausedRedraw& round, Host& host)
         const bool drew = round.end(ok);
         host.end();
         r.back = host.back();
+        host.besideBack(beside);
         if (!r.back) break;
         if (drew) { r.shown = host.show(); seen = true; r.pictures += r.shown; }
         r.waiting = ok && host.waiting();

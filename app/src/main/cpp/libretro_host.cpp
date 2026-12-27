@@ -427,9 +427,7 @@ static void runCoreFrame() {
     g_runSince = steadyMs();
     static bool said = false;
     // While the game's own widescreen camera is on, nothing is widened, so the game has its own words back.
-    const bool own = g_wideDown && g_wideDown();
-    static bool wideOwn = false; // which words the waiting is for: the other ones wait their own time
-    if (own != wideOwn) { wideOwn = own; g_wideWait = {}; }
+    const bool own = g_wideWait.towards(g_wideDown && g_wideDown());
     bool live = false;
     const bool between = wideWait(own, &live);
     if (!g_wideWait.hold(live, between)) {
@@ -439,7 +437,7 @@ static void runCoreFrame() {
             if (own) LOGI("automatic widescreen: the game's own camera is wide, its own words are back");
             else if (!said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", changed); }
         }
-        g_wideWait = {};
+        g_wideWait.done();
     }
     // Dev: N64_HANG_TEST=<frames> spins in the frame once that many have run, as a stuck core does (the stop time limit's
     // check). Read through DevEnv, so the debug ENV broadcast can start it mid-game in a play that is recorded (an --es env
@@ -2242,6 +2240,9 @@ bool redrawPaused() {
             if (ok) giveCheatOriginals(cheats, RunAheadLoad);
             return ok;
         }
+        // A widescreen change that waits for the game: every round starts with it as the pause left it, and so does the game.
+        ChangeWait beside() { return g_wideWait.kept(g_wideDown && g_wideDown()); }
+        void besideBack(const ChangeWait& was) { g_wideWait = was; }
         bool show() { return g_vk.showAgain(true); }
         // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
         bool waiting() { return st[1] != g_packAsked.load() || st[0] == 1 || st[4] > 0; }
@@ -2262,10 +2263,8 @@ bool redrawPaused() {
             LOGI("texture pack: the last round's picture wasn't shown: the one on screen is kept");
         }
     } host{state, cheats, kept, sram, from, from};
-    const ChangeWait waited = g_wideWait; // these frames aren't the game's: a widescreen change that waits goes on from here
     PausedRedraw round; // which frame's picture (paused_redraw.h)
     const PausedRounds r = pausedRounds(round, host);
-    g_wideWait = waited;
     g_vk.dropKeptPicture();
     g_crashArmed = armed;
 #ifdef JOEY64_LS_PILOT

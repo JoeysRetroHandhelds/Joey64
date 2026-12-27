@@ -134,10 +134,27 @@ inline bool wideBetween(const uint32_t* ram, size_t words, const std::vector<Wid
 
 // How long a change in play waits for the game to leave a group: 60 frames when only an address in memory or the return
 // address says so, which may be an old one on a stack (a thread that hasn't moved by then isn't one that draws); as long
-// as it takes while the CPU itself stands there ([live]), which doesn't count towards the 60.
+// as it takes while the CPU itself stands there ([live]), which doesn't count towards the 60. The words to the wide values and
+// back to the game's own wait their own time. All of it in one value, so that frames run unseen can be undone in it too.
 struct ChangeWait {
-    int frames = 0; // waited in all
-    int old = 0;    // of them, those on such an address alone
+    int frames = 0;   // waited in all
+    int old = 0;      // of them, those on such an address alone
+    bool own = false; // which words it is for: the game's own (the core's signal, joey64_wide_down), or the wide ones
+    int said = -1;    // what the signal said when a state was taken that went back since; -1: ask the core
+
+    // Before each frame, with the core's signal: which words this frame is for.
+    bool towards(bool signal) {
+        if (said >= 0) { signal = said; said = -1; }
+        if (signal != own) { frames = old = 0; own = signal; }
+        return own;
+    }
+    // To go back with a state taken now. The core's signal isn't in the state: the next frame gets the one from here.
+    ChangeWait kept(bool signal) const {
+        ChangeWait k = *this;
+        if (k.said < 0) k.said = signal;
+        return k;
+    }
+    void done() { frames = old = 0; }
     bool hold(bool live, bool between) {
         if (!live && (!between || old >= 60)) return false;
         if (!live) ++old;

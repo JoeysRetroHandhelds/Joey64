@@ -3,7 +3,9 @@
 // Exit code 0 when every check passes.
 #include <cstdio>
 #include <functional>
+#include <vector>
 #include "paused_redraw.h"
+#include "wide_words.h"
 static int bad = 0;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); ++bad; } } while (0)
 
@@ -66,7 +68,33 @@ struct Screen {
     void rest() {}
     bool keep() { if (++copies == noCopy) { kept = -99; return false; } kept = *image; return true; }
     void putBack() { static int copy; copy = kept; image = &copy; }
+    int beside() { return 0; }
+    void besideBack(int) {}
     int again() { return *image; }     // the Picture panel, or the window back
+};
+
+// The same with a widescreen change that waits (wide_words.h, ChangeWait) on an old address: the frames unseen count too, and
+// the core's signal, which isn't in the state, stays as the last of them left it.
+struct Wide : Screen {
+    ChangeWait wait;
+    bool signal = false;
+    int turnsAt = 0;                   // the signal turns in that frame of every round
+    std::vector<std::vector<int>> did; // per round and frame: 0 waits, 1 the wide words, 2 the game's own
+    int step() {
+        const bool own = wait.towards(signal);
+        if (wait.hold(false, true)) return 0;
+        wait.done();
+        return own ? 2 : 1;
+    }
+    void begin() { Screen::begin(); did.push_back({}); }
+    bool frame(bool& picture) {
+        did.back().push_back(step());
+        const bool ok = Screen::frame(picture);
+        if (at == turnsAt) signal = !signal;
+        return ok;
+    }
+    ChangeWait beside() { return wait.kept(signal); }
+    void besideBack(const ChangeWait& was) { wait = was; }
 };
 
 int main() {
@@ -103,6 +131,32 @@ int main() {
     { // the state didn't go back: it ends there, nothing shown
         Screen s; s.over = true; PausedRedraw r; const PausedRounds e = pausedRounds(r, s);
         CHECK(!e.back); CHECK(!e.pictures); CHECK(s.shown == -1); CHECK(s.again() == -1);
+    }
+    for (int old : {0, 30, 55, 57, 59, 60}) for (bool own : {false, true}) for (int turnsAt = 0; turnsAt <= 6; ++turnsAt)
+        for (int cut = 0; cut <= 6; ++cut) {
+            // a widescreen change waits: every round does what the first did, frame by frame, and then the game does too, though
+            // the signal turned unseen or a round was cut short
+            Wide s; s.rounds = 4; s.turnsAt = turnsAt; s.signal = s.wait.own = own; s.wait.frames = 70; s.wait.old = old;
+            s.cutRound = cut ? 3 : 0; s.cutAt = cut;
+            Wide game = s; std::vector<int> plays; // the game itself from here, no redraw
+            for (int f = 1; f <= 6; ++f) { plays.push_back(game.step()); if (f == turnsAt) game.signal = !game.signal; }
+            PausedRedraw r; pausedRounds(r, s);
+            CHECK(s.did.size() == (cut ? 3u : 4u));
+            for (size_t i = 0; i < s.did.size(); ++i) {
+                CHECK(s.did[i].size() == (i == 2 && cut ? (size_t)cut : 6u));
+                // the frame after a turn asks the core again, and the core's signal is the unseen frames' until it draws
+                const size_t same = turnsAt && i ? 1 : s.did[i].size();
+                for (size_t f = 0; f < same; ++f) CHECK(s.did[i][f] == plays[f]);
+            }
+            CHECK(s.wait.old == old); CHECK(s.wait.frames == 70); CHECK(s.wait.own == own);
+            // another pack picked in the same pause: still the signal from before the first
+            CHECK(s.wait.kept(!own).said == own);
+            CHECK(s.step() == plays[0]);
+        }
+    { // the case from the review: 59 of the 60, and the first frame of every round waits, as the game's own next frame does
+        Wide s; s.every = s.first = 1; s.rounds = 3; s.wait.frames = s.wait.old = 59; PausedRedraw r; pausedRounds(r, s);
+        CHECK(s.did.size() == 3); for (const auto& d : s.did) CHECK(d[0] == 0);
+        CHECK(s.wait.old == 59); CHECK(s.step() == 0); CHECK(s.step() == 1);
     }
     for (int every = 1; every <= 8; ++every) for (int first = 1; first <= every; ++first) {
         // every game: each round shows the first one's picture, never one from before the change or the pause
