@@ -723,10 +723,15 @@ std::string gameSharkHeld(const std::string& line) {
     return out;
 }
 
+uint32_t g_cheatLists = 0; // lists the core was given
 // Gives the core the cheats in g_cheats, replacing what it had. On the emulation thread (or before it starts). False: not
 // yet, one of them writes memory automatic widescreen has changed, which goes back first (WideAside); [now]: whatever is there.
+// The list before it stays meanwhile, its button codes following the GameShark button.
 bool applyCheats(bool now) {
+    static std::vector<std::string> had; // the last list the core took, as the player has it, and the button then
+    static bool hadHeld = false;
     std::lock_guard<std::mutex> lk(g_cheatsMutex);
+    const bool held = g_gsButton.load(); // once: the whole list goes by one state of the button
     // A netplay room (settings audit 2026-12-10, N1/P1): no cheats, codes or GameShark button for any player, so every
     // player runs the same game. N64_ROOM_CHEATS=1 gives the old way (each player's own).
     const bool room = g_netplay && !(getenv("N64_ROOM_CHEATS") && atoi(getenv("N64_ROOM_CHEATS")) == 1);
@@ -734,11 +739,15 @@ bool applyCheats(bool now) {
     const bool hardcore = !room && Cheevos::hardcore();
     std::vector<std::string> give;
     if (hardcore) give = g_hcCheats;
-    else if (!room) for (const auto& c : g_cheats) give.push_back(g_gsButton.load() ? gameSharkHeld(c) : c);
+    else if (!room) give = g_cheats;
     const bool coded = wideCoded(g_wideCamera.words, give), was = g_wideAside.aside;
     const uint32_t* ram = coded ? wideRam() : nullptr;
-    if (!g_wideAside.take(coded, ram && g_wideCamera.anyOurs(ram), now)) return false;
-    if (coded && !was) {
+    const bool take = g_wideAside.take(coded, ram && g_wideCamera.anyOurs(ram), now);
+    if (!take) {
+        if (had.empty() || held == hadHeld || hardcore) return false;
+        give = had;
+    }
+    if (take && coded && !was) {
         g_rewind.clear(); // its moments have the wide words in
         LOGI("automatic widescreen: a cheat changes the same memory, the game's sides stay as they are");
     }
@@ -746,18 +755,22 @@ bool applyCheats(bool now) {
     g_vk.invalidateGeneration();
 #endif
     core.cheat_reset();
+    ++g_cheatLists;
+    had = hardcore ? std::vector<std::string>() : give;
+    hadHeld = held;
     if (room) {
         LOGI("cheats: %zu not used in a netplay room", g_cheats.size());
         return true;
     }
     for (size_t i = 0; i < give.size(); ++i) {
-        core.cheat_set((unsigned)i, true, give[i].c_str());
-        if (hardcore) LOGI("Hardcore keeps widescreen code: %s", give[i].c_str());
-        else LOGI("cheat %zu: %s", i, give[i].c_str());
+        const std::string line = held && !hardcore ? gameSharkHeld(give[i]) : give[i];
+        core.cheat_set((unsigned)i, true, line.c_str());
+        if (hardcore) LOGI("Hardcore keeps widescreen code: %s", line.c_str());
+        else LOGI("cheat %zu: %s", i, line.c_str());
     }
     if (hardcore) LOGI("cheats: %zu not used in Hardcore", g_cheats.size() > g_hcCheats.size() ? g_cheats.size() - g_hcCheats.size() : 0);
-    else if (g_cheats.empty()) LOGI("cheats: none");
-    return true;
+    else if (give.empty()) LOGI("cheats: none");
+    return take;
 }
 
 void applyPorts() {
@@ -3062,8 +3075,9 @@ void runLoop() {
         // start's ports either way.
         if (g_portsChanged.exchange(false) && !g_netplay) applyPorts();
         if (g_cheatsChanged.exchange(false)) { // the Cheats page, from the pause menu
-            if (applyCheats(false)) { freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed); }
-            else g_cheatsChanged = true; // looked at again after the next frame
+            const uint32_t lists = g_cheatLists;
+            if (!applyCheats(false)) g_cheatsChanged = true; // looked at again after the next frame
+            if (g_cheatLists != lists) { freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed); }
         }
         settleResolution();
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
