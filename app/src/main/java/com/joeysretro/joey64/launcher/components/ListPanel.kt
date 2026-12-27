@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.components
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -305,7 +308,7 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
         Column(modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).fillMaxWidth().then(tracked).focusRequester(state.list).focusRestorer().focusGroup()
                 .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
-            Spacer(Modifier.height(6.dp))
+            MoreBelow(listScroll.canScrollForward)
             DescriptionLine(shownInfo.title, shownInfo.help, lead = shownOwn?.text)
         }
         return
@@ -325,6 +328,28 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
         Panel(state, shownInfo, shownOwn, Modifier.weight(0.44f).fillMaxHeight().padding(top = 8.dp, bottom = 6.dp))
     }
 }
+
+/** The gap between a list and the line under it, with an arrow while more rows follow (as the tab row's at its ends). */
+@Composable
+internal fun MoreBelow(more: Boolean) {
+    val c = JoeyTheme.colors
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+        if (!more) return@Canvas
+        val w = 6.dp.toPx(); val h = 5.dp.toPx(); val x = size.width / 2; val y = (size.height - h) / 2
+        for (side in listOf(-w, w)) drawLine(c.value, androidx.compose.ui.geometry.Offset(x + side, y), androidx.compose.ui.geometry.Offset(x, y + h),
+            2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+/** What runs on past the lower edge fades out there. Not while [off] (inside: the focused choice can be the last one in view). */
+private fun Modifier.fadeBelow(scroll: androidx.compose.foundation.ScrollState, off: Boolean): Modifier =
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        if (off || !scroll.canScrollForward) return@drawWithContent
+        val tall = 40.dp.toPx().coerceAtMost(size.height / 3)
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - tall, size.height),
+            androidx.compose.ui.geometry.Offset(0f, size.height - tall), androidx.compose.ui.geometry.Size(size.width, tall), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }
 
 /** The box under the help on Global: "Paper Mario has its own: 16:9". Not a focus stop. */
 @Composable
@@ -395,6 +420,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.jo
         .then(if (reading) Modifier.border(2.dp, c.accent, RoundedCornerShape(10.dp)) else Modifier)
         .focusable(reading)
         .focusGroup()
+        .fadeBelow(panelScroll, off = inside && !reading)
         .verticalScroll(panelScroll)
         .padding(horizontal = 6.dp, vertical = 10.dp)) {
         Text(info.title, style = JoeyTheme.type.popupTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -413,8 +439,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.jo
         val firstAt = info.landAt?.takeIf { shown.getOrNull(it)?.enabled == true }
             ?: shown.indexOfFirst { it.on && it.enabled }.takeIf { it >= 0 } ?: shown.indexOfFirst { it.enabled }.coerceAtLeast(0)
         shown.forEachIndexed { i, ch ->
-            ch.section?.let { Text(it.uppercase(), style = JoeyTheme.type.small, color = c.textDim, maxLines = 1,
-                modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 8.dp, bottom = 2.dp)) }
+            ch.section?.let { SectionLabel(it) }
             JoeyRow(ch.label,
                 Modifier
                     .landFocus(state.landing, enabled = inside && i == firstAt)
