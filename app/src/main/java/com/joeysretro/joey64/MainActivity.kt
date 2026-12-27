@@ -5847,7 +5847,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** A macro button: one of Player 1's macros by name, played as its own button would (held, a repeating one repeats). */
     private fun touchMacro(c: com.joeysretro.joey64.touch.TouchControl, down: Boolean) {
         val m = players[0].setup.macros.firstOrNull { it.name == c.macro }
-        if (m == null) { if (down) JLog.i(TAG, "touch: no macro named ${c.macro} for Player 1"); return }
+        if (m == null) { if (down) JLog.i(TAG, "touch: Player 1 doesn't have this button's macro"); return }
         if (down) playMacro(0, m) else if (m.repeat) NativeBridge.stopMacro(0, false)
     }
 
@@ -6486,7 +6486,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             IntArray(steps.size) { PlayerInput.toRetroStick(steps[it].stickXY().first) },
             IntArray(steps.size) { PlayerInput.toRetroStick(steps[it].stickXY().second) },
             IntArray(steps.size) { steps[it].frames }, m.repeat)
-        JLog.i(TAG, "macro: P${p + 1} ${m.name}, ${steps.size} steps${if (m.repeat) ", repeating" else ""}")
+        JLog.i(TAG, "macro: P${p + 1}, ${steps.size} steps${if (m.repeat) ", repeating" else ""}")
     }
 
     /** A macro's button let go: a repeating one stops after its pass; a Once one plays to its end. */

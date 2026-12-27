@@ -481,7 +481,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     suspend fun newCollection(name: String, game: LibraryGame?): Boolean {
         val id = withContext(Dispatchers.IO) { db.newCollection(name)?.also { id -> game?.let { db.setInCollection(id, it.id, true) } } }
             ?: return false
-        JLog.i(TAG, "new collection ${name.trim()}" + (game?.let { " with ${it.title}" } ?: ""))
+        JLog.i(TAG, "new collection $id" + (game?.let { " with ${it.title}" } ?: ""))
         reloadCollections()
         return true
     }

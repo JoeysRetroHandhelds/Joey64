@@ -893,7 +893,7 @@ struct Room {
                 size_t l = std::min<size_t>(d[9], (size_t)n - 10);
                 std::string nm((const char*)d + 10, l);
                 for (char& ch : nm) if (ch == '|' || ch == ';' || (unsigned char)ch < 32) ch = ' ';
-                if (nm != rosterName[p]) { rosterName[p] = nm; NLOGI("netplay server: player %d is %s", p + 1, nm.c_str()); }
+                if (nm != rosterName[p]) { rosterName[p] = nm; NLOGI("netplay server: player %d gave a name", p + 1); }
                 rosterAddr[p] = from; rosterAddrLen[p] = len;
             }
             uint8_t bit = (uint8_t)(1 << d[1]), was = pausedMask;

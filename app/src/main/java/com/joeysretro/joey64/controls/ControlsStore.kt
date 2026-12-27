@@ -358,7 +358,7 @@ class ControlsStore(private val dir: File) {
 
     fun removeProfile(name: String) {
         val f = profileFile(name)
-        if (!f.delete() && f.exists()) JLog.e(TAG, "can't remove profile $name")
+        if (!f.delete() && f.exists()) JLog.e(TAG, "can't remove a controls profile")
     }
 
     /** Renames a profile; the saved time stays. False when it doesn't exist or [new] is taken by another. */

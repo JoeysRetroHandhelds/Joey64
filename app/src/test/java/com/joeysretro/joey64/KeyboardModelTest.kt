@@ -124,4 +124,25 @@ class KeyboardModelTest {
         assertEquals("the one that typed, not the one that had ended", 2, user.retired)
         pad.ends(password)
     }
+
+    /** A button is held per controller, and a press never goes on in the field after the one it was made in. */
+    @Test fun aHeldButtonStaysWithItsField() {
+        val h = com.joeysretro.joey64.launcher.components.HeldPresses()
+        fun down(d: Int, s: Int?) = h.swallows(d, 96, up = false, again = false, session = s)
+        fun again(d: Int, s: Int?) = h.swallows(d, 96, up = false, again = true, session = s)
+        fun up(d: Int, s: Int?) = h.swallows(d, 96, up = true, again = false, session = s)
+        assertFalse(down(1, 7)); h.take(1, 96, 7)
+        assertFalse("held in its own field", again(1, 7))
+        assertTrue("the field after it", again(1, 8)); assertTrue("closed", again(1, null))
+        // Another controller's press on a card over the page is the card's, the first one's release isn't.
+        assertFalse(down(2, null)); assertFalse(up(2, null))
+        assertTrue(up(1, null)); assertFalse(up(1, null))
+        // Two hold it, the keyboard closes, both let go.
+        down(1, 9); h.take(1, 96, 9); down(2, 9); h.take(2, 96, 9)
+        assertTrue(up(2, null)); assertTrue(up(1, null))
+        // A release that never came: the next press starts over.
+        h.take(1, 96, 9); assertFalse(down(1, null)); assertFalse(again(1, null)); assertFalse(up(1, null))
+        // Volume and typed letters are never taken, so their repeats go on to the field.
+        assertFalse(h.swallows(1, 24, up = false, again = true, session = 9))
+    }
 }

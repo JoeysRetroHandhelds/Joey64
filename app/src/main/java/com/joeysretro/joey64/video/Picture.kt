@@ -314,7 +314,7 @@ class PictureStore(private val dir: File) {
         write(file(p.name), p.setup.toJson(p.name))
     }
 
-    fun remove(name: String) { val f = file(name); if (!f.delete() && f.exists()) JLog.e(TAG, "can't remove preset $name") }
+    fun remove(name: String) { val f = file(name); if (!f.delete() && f.exists()) JLog.e(TAG, "can't remove a shader preset") }
 
     /**
      * Deletes a preset (the Delete card: "Games that use it go back to Auto"): every Shader row set to it is set to Auto, as

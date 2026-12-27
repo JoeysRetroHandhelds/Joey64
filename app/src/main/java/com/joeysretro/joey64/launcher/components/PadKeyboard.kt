@@ -61,6 +61,25 @@ interface KeyboardField {
 }
 
 /**
+ * The presses a keyboard took, by controller and button: two can hold the same one. A press belongs to the time the keyboard
+ * was open when it came ([session]): held on into another field it does nothing there, and its release is nobody else's.
+ */
+class HeldPresses {
+    private val held = HashMap<Pair<Int, Int>, Int>()
+
+    /** True when this event only goes on with a press of an earlier [session] (null: closed now), or lets go of one it took. */
+    fun swallows(device: Int, code: Int, up: Boolean, again: Boolean, session: Int?): Boolean {
+        val key = device to code
+        if (up) return held.remove(key) != null
+        if (again) return held[key].let { it != null && it != session }
+        held -= key // a new press: the one before was let go unseen
+        return false
+    }
+    fun take(device: Int, code: Int, session: Int) { held[device to code] = session }
+    fun has(device: Int, code: Int) = device to code in held
+}
+
+/**
  * Joey64's own keyboard (keyboard drawing 2026-12-26, issue 26): one for every text field, worked with a controller or a
  * remote. A field that starts typing opens it ([open]) and closes it; the window the field is in draws it above the hint
  * row ([PadKeyboardBar]) and offers it every key first ([key]). Focus stays in the field, so its cursor shows and a real
@@ -69,6 +88,7 @@ interface KeyboardField {
 object PadKeyboard {
     class Session(val view: View, val model: KeyboardModel, val field: KeyboardField, /** Done's word: Done, Save, Sign in. */ val doneWord: Int,
                   /** Select shows or hides a password; null elsewhere. */ val show: (() -> Unit)?) {
+        internal val id = ++opened
         // The device a letter was typed on: its arrows and Enter are the field's from then on.
         internal var typedOn = Int.MIN_VALUE
         internal var fieldBottom by mutableFloatStateOf(0f)
@@ -102,14 +122,14 @@ object PadKeyboard {
     /** The keyboard's session when it's up in [view]'s window. */
     fun on(view: View): Session? = session?.takeIf { it.view === view }
 
-    // Presses it took: their releases are its too, also when the press closed it.
-    private val held = HashSet<Int>()
+    private var opened = 0
+    private val held = HeldPresses()
 
     /** Offered every key of the window with [root] before that window: true when it was the keyboard's. */
     fun key(e: KeyEvent, tv: Boolean, root: View): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && e.keyCode !in VOLUME) tapped = false
         val s = session?.takeIf { it.view.rootView === root }
-        if (e.action == KeyEvent.ACTION_UP && held.remove(e.keyCode)) return true
+        if (held.swallows(e.deviceId, e.keyCode, e.action == KeyEvent.ACTION_UP, e.repeatCount > 0, s?.id)) return true
         if (s == null) return false
         if (e.keyCode in VOLUME || e.isSystem && e.keyCode != KeyEvent.KEYCODE_BACK && e.keyCode != KeyEvent.KEYCODE_MENU) return false
         val pad = RemoteKeys.fromPad(e)
@@ -119,8 +139,8 @@ object PadKeyboard {
         RemoteKeys.note(e, tv)
         if (e.action != KeyEvent.ACTION_DOWN) return true
         // A button already down when the keyboard opened does nothing until it's pressed again.
-        if (e.repeatCount > 0 && e.keyCode !in held) return true
-        held.add(e.keyCode)
+        if (e.repeatCount > 0 && !held.has(e.deviceId, e.keyCode)) return true
+        held.take(e.deviceId, e.keyCode, s.id)
         press(s, e.keyCode, e.repeatCount > 0, e.eventTime)
         return true
     }

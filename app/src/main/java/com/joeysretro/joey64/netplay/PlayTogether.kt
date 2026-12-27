@@ -189,7 +189,7 @@ object PlayTogether {
     private fun upsertRoom(ip: String, b: LobbyLines.Beacon, now: Long) {
         val old = _rooms.value.firstOrNull { it.ip == ip && it.port == b.port }
         val r = FoundRoom(ip, b.port, b.hostName, b.device, b.game, b.md5, b.players, b.code, old?.pingMs, now)
-        if (old == null) JLog.i(TAG, "a room on this Wi-Fi: ${b.hostName}'s, ${b.game}, ${b.players} players")
+        if (old == null) JLog.i(TAG, "a room on this Wi-Fi: ${b.game}, ${b.players} players")
         _rooms.value = listOf(r) + _rooms.value.filter { !(it.ip == ip && it.port == b.port) }
     }
 
@@ -335,17 +335,17 @@ object PlayTogether {
                         // Older versions don't know REMOVED, so CLOSED follows it.
                         if (synchronized(lock) { removed.any { LobbyLines.same(it, who, thisWifi) } }) {
                             synchronized(out) { out.print("REMOVED\nCLOSED\n"); out.flush() }
-                            JLog.i(TAG, "${who.name} turned away: removed from this room before"); break
+                            JLog.i(TAG, "a player turned away: removed from this room before"); break
                         }
                         val md5 = f[4].lowercase()
-                        if (md5 != game.md5.lowercase()) { synchronized(out) { out.print("MISMATCH\n"); out.flush() }; JLog.i(TAG, "${f[2]} has another copy"); break }
+                        if (md5 != game.md5.lowercase()) { synchronized(out) { out.print("MISMATCH\n"); out.flush() }; JLog.i(TAG, "a player turned away: another copy"); break }
                         val j = Joiner(sock, out, joinerIds.incrementAndGet(), who, thisWifi)
                         val slot = synchronized(lock) { LobbyLines.freeSlot(slots.values, game.places)?.also { slots[j] = it } }
-                        if (slot == null) { synchronized(out) { out.print("FULL\n"); out.flush() }; JLog.i(TAG, "${j.name} turned away: the room is full"); break }
+                        if (slot == null) { synchronized(out) { out.print("FULL\n"); out.flush() }; JLog.i(TAG, "a player turned away: the room is full"); break }
                         joiner = j
                         stopWaiting(); deadline.cancel()
                         j.send(LobbyLines.line("WELCOME", slot))
-                        JLog.i(TAG, "${j.name} (${j.device}) joined as player $slot" + if (j.thisWifi) ", this Wi-Fi" else ", from outside")
+                        JLog.i(TAG, "player $slot (${j.device}) joined" + if (j.thisWifi) ", this Wi-Fi" else ", from outside")
                         publishHost(); sendPlayers()
                     }
                     "PING" -> joiner?.send(LobbyLines.line("PONG", f.getOrElse(1) { "" })) ?: synchronized(out) { out.print(LobbyLines.line("PONG", f.getOrElse(1) { "" }) + "\n"); out.flush() }
@@ -355,14 +355,15 @@ object PlayTogether {
             }
         } catch (e: Exception) {
             // A socket this room closed itself (Close the room, a missed PING) ends the read as expected: not logged.
-            if (joiner != null && !sock.isClosed) JLog.i(TAG, "${joiner.name}: $e")
+            if (joiner != null && !sock.isClosed) JLog.i(TAG, "a player's connection: $e")
         } finally {
             stopWaiting(); deadline.cancel()
             val j = joiner
             if (j != null && !handingOver) {
                 // One the host removed is out of the list already ([remove]).
-                if (synchronized(lock) { slots.remove(j) } != null) {
-                    JLog.i(TAG, "${j.name} left the room")
+                val was = synchronized(lock) { slots.remove(j) }
+                if (was != null) {
+                    JLog.i(TAG, "player $was left the room")
                     publishHost(); sendPlayers()
                 }
             }
@@ -468,10 +469,9 @@ object PlayTogether {
         val j = synchronized(lock) {
             if (handingOver) return
             val j = slots.keys.firstOrNull { it?.id == id } ?: return
-            slots.remove(j); removed += j.who
+            JLog.i(TAG, "player ${slots.remove(j)} removed from the room"); removed += j.who
             j
         }
-        JLog.i(TAG, "${j.name} removed from the room")
         publishHost()
         // Called from the UI: socket writes go off the main thread.
         scope.launch {
@@ -616,7 +616,7 @@ object PlayTogether {
         leave()
         _state.value = Connecting(target.hostName)
         // Another player's public address stays out of the session log (Share logs; code audit 3, p1 L4).
-        JLog.i(TAG, com.joeysretro.joey64.LogMask.addresses("joining ${target.hostName ?: "a room"} at ${target.ip}:${target.port}"))
+        JLog.i(TAG, com.joeysretro.joey64.LogMask.addresses("joining a room at ${target.ip}:${target.port}"))
         joinJob = scope.launch {
             val sock = Socket()
             joinSocket = sock
@@ -664,14 +664,14 @@ object PlayTogether {
                             hostGame = Game(f[4], f[5].lowercase(), f[6])
                             val have = findGame(hostGame.md5)
                             if (have == null) {
-                                JLog.i(TAG, "$hostName's room plays ${hostGame.title} (${hostGame.md5}), not in this library")
+                                JLog.i(TAG, "the room plays ${hostGame.title} (${hostGame.md5}), not in this library")
                                 _state.value = Mismatch(hostName, hostGame, mine)
                                 gone = false; break
                             }
                             game = have
                             send(LobbyLines.line("HELLO", LobbyLines.PROTO, me.name, me.device, have.md5))
                         }
-                        "WELCOME" -> { slot = f.getOrNull(1)?.toIntOrNull() ?: 0; JLog.i(TAG, "in $hostName's room as player $slot") }
+                        "WELCOME" -> { slot = f.getOrNull(1)?.toIntOrNull() ?: 0; JLog.i(TAG, "in the room as player $slot") }
                         "PLAYERS" -> {
                             players = LobbyLines.parsePlayers(f.getOrElse(1) { "" }).map { e ->
                                 Player(e.slot, e.name, e.device, if (e.where == "host") hostPing else null, you = e.slot == slot, host = e.where == "host", thisWifi = e.where == "wifi")
@@ -684,9 +684,9 @@ object PlayTogether {
                             game?.let { g -> _state.value = InRoom(hostName ?: "", g, players.map { if (it.host) it.copy(pingMs = hostPing) else it }, hostPing) }
                         }
                         "FULL" -> { _state.value = Full(hostName, target.copy(hostName = hostName)); gone = false; break }
-                        "REMOVED" -> { JLog.i(TAG, "removed from $hostName's room"); _state.value = Removed(hostName, wasIn = slot > 0); gone = false; break }
+                        "REMOVED" -> { JLog.i(TAG, "removed from the room"); _state.value = Removed(hostName, wasIn = slot > 0); gone = false; break }
                         "MISMATCH" -> { _state.value = Mismatch(hostName, hostGame, mine); gone = false; break }
-                        "START" -> { JLog.i(TAG, "$hostName is starting the game"); startKey = LobbyLines.parseKey(f.getOrNull(1)); startedAt = System.currentTimeMillis(); sock.soTimeout = (SERVER_WAIT_MS + 5000).toInt() }
+                        "START" -> { JLog.i(TAG, "the host is starting the game"); startKey = LobbyLines.parseKey(f.getOrNull(1)); startedAt = System.currentTimeMillis(); sock.soTimeout = (SERVER_WAIT_MS + 5000).toInt() }
                         "GO" -> {
                             val s = f.getOrNull(1)?.toIntOrNull() ?: slot
                             // It goes to the game as the player number: only 1 to 4 (code audit 3, p3 L7).
@@ -705,7 +705,7 @@ object PlayTogether {
                     }
                 }
                 if (gone && startedAt > 0 && !closed && joinSocket === sock && goWhenRoomOpens(me, target, slot, game, startKey)) gone = false
-                if (gone && joinSocket === sock) { JLog.i(TAG, "${hostName ?: "the host"} closed the room"); _state.value = Closed(hostName) }
+                if (gone && joinSocket === sock) { JLog.i(TAG, "the host closed the room"); _state.value = Closed(hostName) }
             } catch (e: Exception) {
                 if (joinSocket !== sock) return@launch // left
                 if (startedAt > 0 && !closed && goWhenRoomOpens(me, target, slot, game, startKey)) return@launch

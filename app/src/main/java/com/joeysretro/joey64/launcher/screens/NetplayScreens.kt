@@ -565,6 +565,7 @@ fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDism
     fun delete() { if (code.isNotEmpty()) { code = code.dropLast(1); bad = false } }
     fun join() { if (code.length == RoomCode.LENGTH) bad = !model.netplayJoinCode(code) else bad = code.isNotEmpty() }
     val c = JoeyTheme.colors
+    DisposableEffect(Unit) { com.joeysretro.joey64.launcher.InputTrace.quiet++; onDispose { com.joeysretro.joey64.launcher.InputTrace.quiet-- } }
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_type)), Hint("X", stringResource(R.string.hint_delete)), Hint("Start", stringResource(R.string.hint_join)), Hint("B", stringResource(R.string.hint_close))), width = 560.dp,
         onOptions = { join() },
         onPadButton = { k -> if (k == KeyEvent.KEYCODE_BUTTON_X) delete() }) {
