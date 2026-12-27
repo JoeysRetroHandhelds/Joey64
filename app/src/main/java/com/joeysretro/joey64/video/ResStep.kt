@@ -12,6 +12,8 @@ data class ResStep(val value: String, val across: Int, val down: Int, val name: 
     val option: String get() = if (across == down) "${across}x" else "${across}x$down"
     /** As it is shown while playing: "1.5x". */
     val label: String get() = if ('x' in value) value else "${value}x"
+    /** As the pop-up names it, [name1x] for native. */
+    fun shown(name1x: String): String = if (native) name1x else label
     /** As the choices show it: "3x 720p". */
     val title: String get() = if (name == null) label else "$label $name"
     /** One number for the core and for what is kept per step: the factor itself, or across + 16 x down. */

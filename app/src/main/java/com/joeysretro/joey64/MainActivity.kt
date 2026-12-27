@@ -5282,11 +5282,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (drawn == null) { fpsHandler.postDelayed(this, LOOK_POLL_MS); return }
             lookUpscale = drawn.option.takeIf { it != playUpscale }
             applyPicture()
-            resolutionReady?.let { resolutionReady = null; it() }
+            resolutionReady?.let { resolutionReady = null; it(drawn) }
         }
     }
-    /** The Resolution pop-up for when the new one is drawn. */
-    private var resolutionReady: (() -> Unit)? = null
+    /** The Resolution pop-up for when the new one is drawn: with the step drawn, a lower one than asked for where the memory was short. */
+    private var resolutionReady: ((com.joeysretro.joey64.video.ResStep) -> Unit)? = null
 
     /** The play's resolution was changed to [option] (the Upscale hotkeys, Game settings). */
     private fun upscaleChanged(option: String) {
@@ -5323,11 +5323,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val kept = com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), com.joeysretro.joey64.video.VideoKey.Resolution,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Resolution])
         JLog.i(TAG, "upscale hotkey: ${at.label} -> $next for this play")
-        val name = if (i == 0) getString(R.string.ingame_resolution_native) else next
+        val native = getString(R.string.ingame_resolution_native)
         // Its shaders are built while the game goes on at the one before, for up to 8 s: until then it says so.
-        pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), name, getString(R.string.ingame_resolution_getting_ready), stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN)
-        resolutionReady = {
-            pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), name, getString(R.string.ingame_resolution_this_play, kept))
+        pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), steps[i].shown(native), getString(R.string.ingame_resolution_getting_ready), stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN)
+        resolutionReady = { drawn ->
+            statsRenderer = "parallel-RDP ${drawn.label}"
+            stats?.renderer = statsRenderer
+            pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), drawn.shown(native), getString(R.string.ingame_resolution_this_play, kept))
         }
     }
 

@@ -80,4 +80,11 @@ class ResStepTest {
     @Test fun reportsCarryHalfSteps() {
         assertEquals(1.5, ResStep.of("1x2")!!.number); assertEquals(3.5, ResStep.of("3.5")!!.number); assertEquals(4, ResStep.of("4")!!.number)
     }
+
+    /** 8x asked for, 4x drawn for lack of memory: the pop-up names what is drawn. */
+    @Test fun thePopupNamesTheStepDrawn() {
+        assertEquals("4x", ResStep.drawn(4 or (4 shl 4))!!.shown("Native"))
+        assertEquals("1.5x", ResStep.drawn(1 or (2 shl 4))!!.shown("Native"))
+        assertEquals("Native", ResStep.drawn(1 or (1 shl 4))!!.shown("Native"))
+    }
 }
