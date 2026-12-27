@@ -4,6 +4,8 @@
 // one set and the second of the other: a wrong number, or a load from a wrong address.
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -139,12 +141,14 @@ inline bool wideBetween(const uint32_t* ram, size_t words, const std::vector<Wid
 struct ChangeWait {
     int frames = 0;   // waited in all
     int old = 0;      // of them, those on such an address alone
-    bool own = false; // which words it is for: the game's own (the core's signal, joey64_wide_down), or the wide ones
+    bool own = false; // the game's own words (wide camera or a pending code), or the wide ones
     int said = -1;    // what the signal said when a state was taken that went back since; -1: ask the core
 
     // Before each frame, with the core's signal: which words this frame is for.
-    bool towards(bool signal) {
+    bool towards(bool signal, bool back = false) {
         if (said >= 0) { signal = said; said = -1; }
+        // Only the camera signal comes from the saved frame. A code can be added or cancelled while paused.
+        signal = signal || back;
         if (signal != own) { frames = old = 0; own = signal; }
         return own;
     }
@@ -187,6 +191,59 @@ struct SaveWait {
         if (looked && framesRun != at && ++frames >= 10) return false;
         looked = true;
         at = framesRun;
+        return true;
+    }
+};
+
+// True when one of [codes] (GameShark codes, "81234567 0001" with any separators, read as the core reads them) writes a byte
+// of one of [words], whether its button is held or its condition true or not.
+inline bool wideCoded(const std::vector<WideWord>& words, const std::vector<std::string>& codes) {
+    auto hit = [&](uint32_t a) {
+        for (const auto& w : words)
+            if (w.addr >> 2 == (a & 0xFFFFFF) >> 2) return true;
+        return false;
+    };
+    auto writes = [&](uint32_t a) {
+        switch (a >> 24) {
+            case 0x80: case 0x88: case 0xA0: case 0xA8: case 0xF0: return hit(a);
+            case 0x81: case 0x89: case 0xA1: case 0xA9: case 0xF1: return hit(a ^ 2) || hit((a ^ 2) + 1);
+            case 0xEE: return hit(0x318);
+            default: return false;
+        }
+    };
+    if (words.empty()) return false;
+    for (const auto& line : codes) {
+        std::vector<uint32_t> parts;
+        for (size_t i = 0; i < line.size();) {
+            const size_t end = line.find_first_not_of("0123456789abcdefABCDEF", i), n = (end == std::string::npos ? line.size() : end) - i;
+            if (n) parts.push_back((uint32_t)strtoul(line.substr(i, n).c_str(), nullptr, 16));
+            i += n ? n : 1;
+        }
+        const size_t codesIn = parts.size() / 2;
+        for (size_t c = 0; c < codesIn; ++c) {
+            const uint32_t a = parts[2 * c];
+            if ((a & 0xFFFF0000) == 0x50000000 && c + 1 < codesIn) { // the next one, so many times, so far apart
+                const uint32_t next = parts[2 * ++c];
+                for (uint32_t k = 0; k < (a >> 8 & 0xFF); ++k)
+                    if (writes(next + k * (a & 0xFF))) return true;
+            } else if (writes(a)) return true;
+        }
+    }
+    return false;
+}
+
+// A code that writes one of the words has them to itself. The core keeps what a code replaced and puts it back when the code
+// is off, also in a state: that has to be the game's own value, never a wide one. So the words go back before the core gets
+// the code, and stay the game's while it has it.
+struct WideAside {
+    bool aside = false; // the core has such a code: nothing is widened
+    bool back = false;  // one waits: ours go back
+    // New codes, [coded] with such a one among them, [ours]: words of ours are in. True when the core may have them; false:
+    // ask again after the next frame. [now]: they can't wait (the game isn't running yet).
+    bool take(bool coded, bool ours, bool now) {
+        back = coded && ours && !now;
+        if (back) return false;
+        aside = coded;
         return true;
     }
 };

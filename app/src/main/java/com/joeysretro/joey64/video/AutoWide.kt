@@ -76,14 +76,18 @@ object AutoWide {
 
     /**
      * Games with a 16:9 option of their own ([OwnWidescreen]) that automatic widescreen is used for all the same, by ROM
-     * MD5 (2026-12-26). GoldenEye and Perfect Dark: Widescreen alone is enough, nothing to turn on in the game. With the
+     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Jet Force Gemini, Mickey's Speedway USA, Top Gear Overdrive: Widescreen alone is enough, nothing to turn on in the game. With the
      * game's option on the core sees the game's camera is a widescreen one and stands down, so nothing is widened twice (and
      * the host gives the game's memory its own words back: Perfect Dark's in [CAMERA_GAMES]). Where automatic widescreen
-     * can't run (a netplay room, GLideN64, Perfect Dark in Hardcore) they are 4:3, as every game on the list.
+     * can't run (a netplay room, GLideN64, Perfect Dark and The World Is Not Enough in Hardcore) they are 4:3, as every game on the list.
      */
     val OVER_OWN = PART_GAMES.keys + setOf(
         "d9b5cd305d228424891ce38e71bc9213", "538d2b75945eae069b29c46193e74790", // Perfect Dark (Europe), (Japan)
         "7f4171b0c8d17815be37913f535e4e93", "e03b088b6ac9e0080440efed07c1e40f", // (USA), (USA) (Rev 1)
+        "772cc6eab2620d2d3cdc17bbc26c4f68", // Jet Force Gemini (USA)
+        "0bf64427cf68e49c70e9ec2c9d815209", // Mickey's Speedway USA (USA)
+        "9d58996a8aa91263b5cd45c385f45fe4", "34ab1dea3111a233a8b5c5679de22e83", // The World Is Not Enough (USA), (Europe)
+        "7818696426c0a429fbfccc4efe8d5570", // Top Gear Overdrive (USA)
     )
     fun overOwn(md5: String?): Boolean = md5 != null && md5.lowercase() in OVER_OWN
 
@@ -143,8 +147,13 @@ object AutoWide {
      * parts. Mario Party's mini-games whose scene ends at the 4:3 picture's sides, those not seen in play, the scene before a board
      * where the players roll for the order (98, 77 and 83), Mario Party 2's opening puppet show (97 to 99) and Mario Party 3's results page.
      * Duke Nukem 64 with three or four players: the four small views would stand apart with the health cut off.
+     * Bomberman 64 - The Second Attack!, Killer Instinct Gold and Top Gear Overdrive: titles, menus and select pages whose
+     * background or fighter is made of pieces for the 4:3 picture.
      */
     val KEEP_GAMES = mapOf(
+        "aec1fdb0f1caad86c9f457989a4ce482" to "800a6818/1-2/29", // Bomberman 64 - The Second Attack! (USA)
+        "dd0a82fcc10397afb37f12bb7f94e67a" to "8000b6b4/0/6-7", // Killer Instinct Gold (USA) (Rev 2)
+        "7818696426c0a429fbfccc4efe8d5570" to "800f877c/1/11", // Top Gear Overdrive (USA)
         "8bc2712139fbf0c56c8ea835802c52dc" to "800f09f4/$PARTY_1", // Mario Party (USA)
         "9773150709bd804b8e57e35f1d6b0eed" to "800fd1e4/$PARTY_1", // Mario Party (Europe)
         "3f556cc3b3a996cd2f471fa0d992d529" to "800efe54/$PARTY_1", // Mario Party (Japan)
@@ -290,12 +299,15 @@ object AutoWide {
      * where the wide picture ends at 36.4.
      * Spider-Man: a thing's sphere is tested against five sides (800CDD0C) made from the four far corners of the view (800CBF14).
      * Both sideways values are made 1.336 times as large there, in the place of a distance loaded again for each corner.
+     * The World Is Not Enough: rooms are looked for from opening to opening inside a window that begins as the view's own sides,
+     * 160 pixels to the left and right of its middle (800381C0). It begins with 214 instead.
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
         "b11f476d4bc8e039355241e871dc08cf" to banjo(0x27683C), // USA Rev 1
         "06a43bacf5c0687f596df9b018ca6d7f" to banjo(0x27773C), // Europe
         "3d3855a86fd5a1b4d30beb0f5a4a85af" to banjo(0x27683C), // Japan
+        "7a688e9898b6ee98dcf3904cf1094d04" to banjo(0x277A0C), // The Gruntch (hack)
         "41417fce2b37eaae787c5a845a0015c4" to buck(0x048258), // Buck Bumble (USA)
         "a2e4be02876cb0f0d1e925ff95090c96" to buck(0x04A6B8), // Europe
         "aee981977d8f069003574cd10a268d47" to buck(0x048268), // Japan
@@ -338,6 +350,8 @@ object AutoWide {
         "9feee5da895fb2e115bb15d1c4a9f906" to mario64(0x27D564), // Super Mario Land 64 (hack)
         "70059d4d7ba7ac0f0741b44aec8b44dc" to mario64(0x27D564), // SM64 Last Impact (hack)
         "7f1991b8861e7e532ec21ecf2af82191" to spiderMan(), // Spider-Man (USA)
+        "9d58996a8aa91263b5cd45c385f45fe4" to notEnough(0x0381C0), // The World Is Not Enough (USA)
+        "34ab1dea3111a233a8b5c5679de22e83" to notEnough(0x0385A0), // Europe
         "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C) + perfectDarkRooms(0x2D5288, 0x37DB98) + perfectDarkGlow(0x2D2720), // Europe
         "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC) + perfectDarkRooms(0x2D5DE8, 0x37D028) + perfectDarkGlow(0x2D3280), // Japan
     )
@@ -355,6 +369,9 @@ object AutoWide {
 
     /** lui at,0x4334 (180) to lui at,0x42e0 (112). */
     private fun mario64(at: Int) = listOf(Poke(at, 0x3C014334, 0x3C0142E0))
+
+    /** lw v0,0x50(s2) and lw v1,0x54(s2) to lui v0,0xc356 (-214) and lui v1,0x4356 (214). */
+    private fun notEnough(at: Int) = listOf(Poke(at, 0x8E420050.toInt(), 0x3C02C356), Poke(at + 4, 0x8E430054.toInt(), 0x3C034356))
 
     private fun spiderMan() = listOf(
         Poke(0x0CBF4C, 0xE6640218.toInt(), 0x3C013FAB), // lui at,0x3fab (1.336)
