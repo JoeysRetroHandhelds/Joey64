@@ -2727,6 +2727,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun resolveRom(): Pair<String, String>? {
         // Handed over by switchGame from the process before this one: the ROM is already unpacked.
         if (launcherString(EXTRA_ROM_PATH) != null) return handedRom()
+        RestartActivity.unpacking(this)
+        RestartActivity.romCache.tidy(cacheDir)
+        romCache = RestartActivity.romCache.place(cacheDir, "current", ".rom")
         intent?.data?.let { given ->
             // A file:// path (GammaOS Nano's intent template): read through a granted folder that holds it, else ask
             // for that folder once (fileNeedsFolder, after prepareGame).
@@ -2774,7 +2777,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun placeDisk(name: String?, saveName: String): String {
         if (!RomFiles.isDiskName(name) || saveName.isEmpty()) return romCache.absolutePath
-        val dir = File(cacheDir, "dd").apply { mkdirs() }
+        val dir = RestartActivity.romCache.place(cacheDir, "dd").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         // The extension in lower case (settings audit 2026-12-10, DF6): "X.NDD" gave saves/X.NDD.disk_save, which the data
         // folder sync, backups and the Saves page (lower-case names only) never saw. A save made under the old name moves once.
@@ -2875,7 +2878,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         else com.joeysretro.joey64.launcher.data.LibraryDb.get(this).fileRow((grantedDocument(uri) ?: uri).toString())
     } catch (e: Exception) { JLog.w(TAG, "patch: $e"); null }
 
-    private val romCache get() = File(cacheDir, "current.rom")
+    /** Where this start unpacks its ROM: not a file a restart from this process hands over ([RomCache]). Set as [resolveRom] begins. */
+    private var romCache = File("")
 
     /**
      * Copies the ROM behind [uri] to [romCache], unpacking a zip or 7z (RomFiles). Returns the ROM's own name inside an
@@ -2949,8 +2953,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
         reportGameState(loading = true)
         gameIo.execute {
-            // The next process may read the ROM cache already, and this one ends in a moment.
-            if (RestartActivity.underWay) { JLog.i(TAG, "a restart is on its way: this start's file isn't read"); return@execute }
             val p = try { prepareGame() } catch (e: Exception) { JLog.e(TAG, "can't get the game ready: $e"); null }
             runOnUiThread {
                 preparing = false
@@ -3296,7 +3298,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             DiskFixes.fixFor(f, knownMd5())?.let { (m, fix) ->
                 diskMd5 = m
                 val work = if (f.canonicalPath.startsWith(cacheDir.canonicalPath + File.separator)) f
-                    else File(File(cacheDir, "dd").apply { mkdirs(); listFiles()?.forEach { it.delete() } }, f.name).also { f.copyTo(it, true); rom = it.absolutePath }
+                    else File(RestartActivity.romCache.place(cacheDir, "dd").apply { mkdirs(); listFiles()?.forEach { it.delete() } }, f.name).also { f.copyTo(it, true); rom = it.absolutePath }
                 JLog.i(TAG, DiskFixes.apply(fix, work, File(File(filesDir, "saves"), "${f.name}.disk_save")))
             }
         } catch (e: Exception) { JLog.e(TAG, "64DD: disk fix failed: $e") }
@@ -4039,6 +4041,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (NativeBridge.loadGame(rom, saveName, rg353pEligible.getAndSet(false) && playUpscale == "1x")) {
             drawnAtStart = NativeBridge.framesDrawn()
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
+            RestartActivity.gameStarted(this)
             for (line in RumbleTo.sayAll(this)) JLog.i(TAG, "motors: $line")
             if (notStartedYet === this) notStartedYet = null
             // No Vulkan GPU: the reports name the chip by the GL context's renderer (Android 10-11 has no SoC name).
@@ -6205,8 +6208,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 try { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, save) }
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
-            // Another start's file is on its way to the next process, which this one ends for: that file stays as it is.
-            if (RestartActivity.underWay || startRead.cancelled) { runOnUiThread { lateClose.release() }; return@execute }
+            if (startRead.cancelled) { runOnUiThread { lateClose.release() }; return@execute }
             val got = try { resolveRom() } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
             val md5 = got?.let { knownMd5() ?: romMd5(it.first) }

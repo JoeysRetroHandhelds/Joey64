@@ -20,6 +20,8 @@ class RestartActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A newer game came while this lay under its screen: nothing is ended or started for the older one.
+        if (latest(this).replaced(intent.action)) { finish(); return }
         Process.killProcess(intent.getIntExtra(EXTRA_PID, -1))
         @Suppress("DEPRECATION")
         intent.getParcelableExtra<Intent>(EXTRA_NEXT)?.let { startActivity(it) }
@@ -31,16 +33,29 @@ class RestartActivity : Activity() {
         private const val EXTRA_NEXT = "com.joeysretro.joey64.RESTART_NEXT"
         private const val EXTRA_PID = "com.joeysretro.joey64.RESTART_PID"
 
-        /** A restart is on its way: this process ends, and the next may read the ROM cache. Nothing writes there any more. */
-        @Volatile var underWay = false
-            private set
+        /** What a restart hands over isn't written again by this process. */
+        internal val romCache = RomCache()
+
+        private fun latest(c: Context) = LatestRestart(java.io.File(c.cacheDir, "restart"))
+        @Volatile private var sent = false
+
+        /** A game starts in this process after all: a restart sent from it before doesn't count any more. */
+        fun gameStarted(c: Context) { if (sent) { sent = false; latest(c).sent("game") } }
+
+        /**
+         * A start unpacks its file. What this process handed over is kept ([romCache]); what one before it did, ended by Android
+         * with its restart not run yet, isn't: such a restart doesn't count any more.
+         */
+        fun unpacking(c: Context) { if (!sent) latest(c).sent("game") }
 
         fun restart(from: Context, next: Intent) {
-            underWay = true
+            next.getStringExtra(MainActivity.EXTRA_ROM_PATH)?.let(romCache::hand)
+            // Its own action each time: Android only brings a task to the front that began with this same intent (a game that
+            // was itself started through here with none open), and the next game never came.
+            val id = "com.joeysretro.joey64.RESTART.${java.util.UUID.randomUUID()}"
+            latest(from).sent(id); sent = true
             from.startActivity(Intent(from, RestartActivity::class.java).apply {
-                // Its own action each time: Android only brings a task to the front that began with this same intent (a game that
-                // was itself started through here with none open), and the next game never came.
-                action = "com.joeysretro.joey64.RESTART.${android.os.SystemClock.elapsedRealtimeNanos()}"
+                action = id
                 putExtra(EXTRA_NEXT, next)
                 putExtra(EXTRA_PID, Process.myPid())
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
