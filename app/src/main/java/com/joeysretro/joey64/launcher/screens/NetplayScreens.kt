@@ -1,5 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.foundation.basicMarquee
 import android.view.KeyEvent
@@ -194,13 +197,13 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
     com.joeysretro.joey64.launcher.components.OutlineRoom {
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 12.dp, bottom = 12.dp)) {
         // The actions row.
-        // Scrolled before the margin, like the room rows: the cards run to the screen's edge, so a narrow screen shows
-        // there's more (portrait, PC emulator 2026-12-05: Join by code was cut at the margin and Your name hidden).
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // They share the width, two lines in a card where that's needed: nothing at the edge that could be missed.
+        Row(Modifier.padding(horizontal = margin).widthIn(max = 680.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val share = Modifier.weight(1f).fillMaxHeight()
             // A popup closing lands on the card that opened it (A8, Thor 2026-11-12: Your name's Cancel went to Host a room).
-            ActionCard(stringResource(R.string.netplay_page_host), stringResource(R.string.netplay_page_host_line), Modifier.initialFocus(back == "host"), onFocused = { focusKey = "host" }) { cardBack = "host"; picking = true }
-            ActionCard(stringResource(R.string.netplay_page_join_code), stringResource(R.string.netplay_page_join_code_line), Modifier.initialFocus(back == "code"), onFocused = { focusKey = "code" }) { cardBack = "code"; joinCode = true }
-            ActionCard(stringResource(R.string.netplay_page_your_name), me.name, Modifier.initialFocus(back == "name"), onFocused = { focusKey = "name" }) { cardBack = "name"; naming = true }
+            ActionCard(stringResource(R.string.netplay_page_host), stringResource(R.string.netplay_page_host_line), share.initialFocus(back == "host"), onFocused = { focusKey = "host" }) { cardBack = "host"; picking = true }
+            ActionCard(stringResource(R.string.netplay_page_join_code), stringResource(R.string.netplay_page_join_code_line), share.initialFocus(back == "code"), onFocused = { focusKey = "code" }) { cardBack = "code"; joinCode = true }
+            ActionCard(stringResource(R.string.netplay_page_your_name), me.name, share.initialFocus(back == "name"), onFocused = { focusKey = "name" }) { cardBack = "name"; naming = true }
         }
         RowHeading(stringResource(R.string.netplay_page_on_wifi), stringResource(R.string.netplay_page_on_wifi_line))
         // A line of text isn't a stop: with no rooms Down goes straight to the public rooms (mockup screen 5).
@@ -254,7 +257,7 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
 private fun RowHeading(title: String, line: String) {
     Row(Modifier.padding(start = JoeyTheme.spacing.margin, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = JoeyTheme.type.label, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, end = 10.dp))
-        Text(line, style = JoeyTheme.type.small, color = JoeyTheme.colors.textFaint)
+        Text(line, style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim)
     }
 }
 
@@ -265,11 +268,11 @@ private fun ActionCard(title: String, line: String, modifier: Modifier = Modifie
     val (source, focused) = rememberFocusState()
     LaunchedEffect(focused) { if (focused) onFocused() }
     val shape = RoundedCornerShape(8.dp)
-    Row(modifier.width(220.dp).then(if (focused) Modifier else Modifier.joeyFill(c.surface, shape)).rowSelection(focused, shape).pressable(source, onClick = onClick)
+    Row(modifier.then(if (focused) Modifier else Modifier.joeyFill(c.surface, shape)).rowSelection(focused, shape).pressable(source, onClick = onClick)
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column {
-            Text(title, style = JoeyTheme.type.row, color = rowTextColor(c, focused, c.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(line, style = JoeyTheme.type.small, color = rowTextColor(c, focused, c.textDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = JoeyTheme.type.row, color = rowTextColor(c, focused, c.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(line, style = JoeyTheme.type.small, color = rowTextColor(c, focused, c.textDim), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -587,7 +590,7 @@ fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDism
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center) {
                 for (i in 0 until RoomCode.LENGTH) {
                     if (i == 4) Box(Modifier.width(12.dp))
-                    Box(Modifier.padding(horizontal = 3.dp).size(36.dp, 46.dp).joeyFill(c.page, RoundedCornerShape(6.dp))
+                    Box(Modifier.padding(horizontal = 3.dp).size(36.dp, 46.dp).joeyFill(c.page, RoundedCornerShape(6.dp)).border(1.dp, c.border, RoundedCornerShape(6.dp))
                         .then(if (i == code.length.coerceAtMost(RoomCode.LENGTH - 1) && !bad) Modifier.rowSelection(true, RoundedCornerShape(6.dp)) else Modifier),
                         contentAlignment = Alignment.Center) {
                         Text(code.getOrNull(i)?.toString() ?: "", style = JoeyTheme.type.roomCode.copy(letterSpacing = TextUnit.Unspecified), color = c.text)
