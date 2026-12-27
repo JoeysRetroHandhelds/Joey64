@@ -307,7 +307,7 @@
     <string name="saves_row_import_fz">从 M64Plus FZ 导入</string>
     <string name="saves_row_data_folder">数据文件夹</string>
     <string name="saves_row_timed">即时存档间隔</string>
-    <string name="saves_timed_help">游玩时定期保存。定时存档与退出时的存档共用自动即时存档槽，存满后会替换最旧的一份：只保留 1 份时，第一次定时存档就会替换上次退出时的存档。恢复用即时存档单独保存。</string>
+    <string name="saves_timed_help">游玩时定期保存。定时存档与退出时的存档共用自动即时存档槽位，存满后会替换最旧的一份：只保留 1 份时，第一次定时存档就会替换上次退出时的存档。恢复用即时存档单独保存。</string>
     <string name="saves_row_recovery">崩溃恢复</string>
     <string name="saves_row_increment">自动递增即时存档槽位</string>
     <string name="saves_row_increment_keep">保留的即时存档数</string>
@@ -381,9 +381,9 @@
     <string name="settings_tab_video">画面</string>
     <string name="settings_tab_video_help">设置画面效果、渲染器和显卡驱动，可应用于所有游戏或单个游戏。</string>
     <string name="settings_tab_emulation">模拟</string>
-    <string name="settings_tab_emulation_help">设置超频、CPU 核心与内存扩展卡，可应用于所有游戏或单个游戏；快进与倒带应用于所有游戏。</string>
+    <string name="settings_tab_emulation_help">设置超频与 CPU 核心，可应用于所有游戏或单个游戏；快进与倒带应用于所有游戏。</string>
     <string name="settings_tab_audio">声音</string>
-    <string name="settings_tab_audio_help">设置音量和音频延迟，可应用于所有游戏或单个游戏。</string>
+    <string name="settings_tab_audio_help">设置音量和音频延迟，可应用于所有游戏或单个游戏；静音与单声道应用于所有游戏。</string>
     <string name="settings_tab_saves">存档</string>
     <string name="settings_tab_saves_help">管理自动即时存档、启动时继续游戏、备份、数据文件夹及 RetroArch 导入。</string>
     <string name="settings_tab_library">游戏库</string>
@@ -1025,7 +1025,9 @@
     <string name="slangpack_lic_public">公有领域</string>
     <string name="slangpack_lic_folder">以所在文件夹中的许可证文件为准</string>
     <string name="slangpack_lic_reserved">仅注明保留所有权利</string>
-    <string name="slang_adjust_sub_count">%1$s · 调整 · %2$d 项参数</string>
+    <plurals name="slang_adjust_sub_count">
+        <item quantity="other">%1$s · 调整 · %2$d 项参数</item>
+    </plurals>
     <string name="slang_reading">正在读取参数</string>
     <string name="slang_no_settings">此预设没有可调参数。</string>
     <string name="slang_param_text">预设范围：%1$s 到 %2$s，步进 %3$s，默认值 %4$s。</string>
@@ -1224,10 +1226,14 @@
     <string name="saves_backing_up_files_busy">正在备份 · %1$d 个文件…</string>
     <string name="saves_restoring_busy">正在恢复…</string>
     <string name="saves_backup_failed">备份失败</string>
-    <string name="saves_backup_saved">已保存 · %1$d 个文件</string>
+    <plurals name="saves_backup_saved">
+        <item quantity="other">已保存 · %1$d 个文件</item>
+    </plurals>
     <string name="saves_not_a_backup">不是有效的 Joey64 备份</string>
     <string name="saves_restore_failed">恢复失败</string>
-    <string name="saves_restored">已恢复 · %1$d 个文件</string>
+    <plurals name="saves_restored">
+        <item quantity="other">已恢复 · %1$d 个文件</item>
+    </plurals>
     <string name="saves_keep_one_detail">每次退出都会覆盖上一次的存档。</string>
     <string name="saves_line_when">时间</string>
     <string name="saves_copies_to_keep">保留份数</string>
@@ -1247,11 +1253,15 @@
     <string name="saves_move_wait">正在移动数据文件夹，请在移动完成后重试。</string>
     <string name="saves_move_failed">移动失败</string>
     <string name="saves_move_switched">已切换 · 未移动文件</string>
-    <string name="saves_move_left_behind">已移动 · 仍有 %1$d 个文件未移走</string>
+    <plurals name="saves_move_left_behind">
+        <item quantity="other">已移动 · 仍有 %1$d 个文件未移走</item>
+    </plurals>
     <plurals name="saves_move_kept_aside">
         <item quantity="other">已移动 · %1$d 个旧存档已移至 backups</item>
     </plurals>
-    <string name="saves_move_moved">已移动 · %1$d 个文件</string>
+    <plurals name="saves_move_moved">
+        <item quantity="other">已移动 · %1$d 个文件</item>
+    </plurals>
     <string name="saves_move_old_unreadable_note">Joey64 无法读取旧文件夹，因此未移动任何文件，原文件仍保留在原处。</string>
     <plurals name="saves_move_kept_aside_note">
         <item quantity="other">新文件夹中已存在 %1$d 个同名存档：现已将它们放入该文件夹的 backups 中，可在对应游戏的“存档”页面恢复；你的存档已替换原位置。</item>
@@ -1602,8 +1612,8 @@
     <string name="controls_rumble_off_detail">不震动。游戏仍能检测到震动包（Rumble Pak）。</string>
     <string name="hotkeys_action_save">即时存档</string>
     <string name="hotkeys_action_load">读取即时存档</string>
-    <string name="hotkeys_action_next_slot">下一个存档槽</string>
-    <string name="hotkeys_action_prev_slot">上一个存档槽</string>
+    <string name="hotkeys_action_next_slot">下一个槽位</string>
+    <string name="hotkeys_action_prev_slot">上一个槽位</string>
     <string name="hotkeys_action_volume_up">提高音量</string>
     <string name="hotkeys_action_volume_down">降低音量</string>
     <string name="hotkeys_action_mute">静音</string>
@@ -1975,17 +1985,17 @@
     <string name="hotkeys_desc_pause">原地暂停游戏，再按一次继续。</string>
     <string name="hotkeys_desc_frame_advance">暂停时每按一次静音推进一帧。游戏运行时按下会暂停。</string>
     <string name="hotkeys_desc_achievements">打开暂停菜单中的成就页面。按 B 返回游戏。</string>
-    <string name="hotkeys_desc_undo_load">恢复到上次读取即时存档前的状态，适用于读错存档槽时。</string>
+    <string name="hotkeys_desc_undo_load">恢复到上次读取即时存档前的状态，适用于读错槽位时。</string>
     <string name="hotkeys_desc_undo_save">恢复上次被覆盖的即时存档，以及原有截图和日期。</string>
     <string name="hotkeys_desc_turbo">切换本次游玩的连发。可在「控制 › 玩家 1 › 连发」选择按键。</string>
     <string name="hotkeys_desc_d_pad_swap">方向键控制摇杆时，可在本次游玩中临时改为控制 N64 方向键，再按一次切回。“控制 › 玩家 1 › 摇杆”中的设置不变。</string>
     <string name="hotkeys_desc_next_shader">在着色器和预设间切换，仅在本次游玩中生效。</string>
     <string name="hotkeys_desc_shader_toggle">开启或关闭着色器，仅在本次游玩中生效。</string>
     <string name="hotkeys_desc_texpack_toggle">使用游戏的原版材质，再按一次恢复。仅本次游玩有效。</string>
-    <string name="hotkeys_line_save">保存到当前存档槽。</string>
-    <string name="hotkeys_line_load">读取当前存档槽。</string>
-    <string name="hotkeys_line_next_slot">切换到下一个存档槽。</string>
-    <string name="hotkeys_line_prev_slot">切换到上一个存档槽。</string>
+    <string name="hotkeys_line_save">保存到当前槽位。</string>
+    <string name="hotkeys_line_load">读取当前槽位。</string>
+    <string name="hotkeys_line_next_slot">切换到下一个槽位。</string>
+    <string name="hotkeys_line_prev_slot">切换到上一个槽位。</string>
     <string name="hotkeys_line_volume_up" formatted="false">提高游戏音量 5%，按住时持续提高，到 100% 停止，再按一次可继续提高。</string>
     <string name="hotkeys_line_volume_down" formatted="false">降低游戏音量 5%，按住时持续降低。</string>
     <string name="hotkeys_line_mute">切换游戏静音。</string>
@@ -2000,7 +2010,7 @@
     <string name="hotkeys_line_game_shark">按住时持续触发 GameShark 按键。</string>
     <string name="hotkeys_line_reset">像按下主机的重启键一样重新开始游戏。</string>
     <string name="hotkeys_line_undo_load">恢复到上次读取即时存档之前。</string>
-    <string name="hotkeys_line_undo_save">恢复上次被覆盖的存档槽。</string>
+    <string name="hotkeys_line_undo_save">恢复上次被覆盖的槽位。</string>
     <string name="hotkeys_line_turbo">切换本次游玩的连发。</string>
     <string name="hotkeys_line_d_pad_swap">在 N64 方向键与摇杆间切换，仅在本次游玩中生效。</string>
     <string name="hotkeys_line_next_shader">切换到下一个着色器，仅在本次游玩中生效。</string>
@@ -2870,10 +2880,8 @@
     <string name="ingame_restart_row_run_ahead">预运行</string>
     <string name="ingame_restart_row_run_ahead_method">预运行方式</string>
     <string name="ingame_restart_row_frame_skip">跳帧</string>
-    <string name="ingame_restart_row_resolution">分辨率</string>
     <string name="ingame_restart_row_renderer">渲染器</string>
     <string name="ingame_restart_row_widescreen">宽屏</string>
-    <string name="ingame_restart_row_tex_pack">材质包</string>
     <string name="ingame_restart_row_overclock">CPU 超频</string>
     <string name="ingame_restart_row_latency">音频延迟</string>
     <string name="ingame_restart_tpak_row">玩家 %1$d 的传输卡</string>
@@ -3420,7 +3428,9 @@
         <item quantity="other">槽位 %1$s 为空。</item>
     </plurals>
     <string name="saves_page_slots_separator">"、"</string>
-    <string name="saves_page_size_bytes">%1$d 字节</string>
+    <plurals name="saves_page_size_bytes">
+        <item quantity="other">%1$d 字节</item>
+    </plurals>
     <string name="saves_page_size_kb">%1$d KB</string>
     <string name="saves_page_size_mb">%1$.1f MB</string>
     <string name="saves_page_size_when">%1$s · %2$s</string>
@@ -3500,10 +3510,10 @@
     <string name="state_pinned">已固定</string>
     <string name="state_pinned_unpin">已固定，取消固定后才能存到此处</string>
     <string name="state_keep_in">保存到%1$s</string>
-    <string name="state_keep_in_line">复制到第一个空存档槽，可命名或固定</string>
+    <string name="state_keep_in_line">复制到第一个空槽位，可命名或固定</string>
     <string name="state_is_pinned">%1$s已固定</string>
     <string name="state_pinned_not_saved">%1$s未保存</string>
-    <string name="state_pinned_no_empty">该存档槽已固定，且没有空存档槽</string>
+    <string name="state_pinned_no_empty">该槽位已固定，且没有空槽位</string>
     <string name="saves_page_delete_state_title">删除%1$s？</string>
     <string name="saves_page_delete_state_sub">此即时存档及其截图将被删除，且无法撤销。</string>
     <string name="saves_page_replaced">被替换的即时存档</string>
@@ -4105,8 +4115,8 @@
     <string name="about_section_licence_credits">许可证与鸣谢</string>
     <string name="controls_tab_touch">触控</string>
     <string name="hotkeys_section_everyday">常用</string>
-    <string name="hotkeys_page_slots">存档位与撤销</string>
-    <string name="hotkeys_page_slots_help">选择存档位，或撤销误操作。</string>
+    <string name="hotkeys_page_slots">槽位与撤销</string>
+    <string name="hotkeys_page_slots_help">选择槽位，或撤销误操作。</string>
     <string name="hotkeys_page_speed">速度与暂停</string>
     <string name="hotkeys_page_speed_help">所有改变游戏运行速度的按键。</string>
     <string name="hotkeys_page_picture">声音与画面</string>

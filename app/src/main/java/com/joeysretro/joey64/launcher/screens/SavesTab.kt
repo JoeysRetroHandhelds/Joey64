@@ -167,7 +167,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                     }
                 } catch (e: Exception) { JLog.e(TAG, "backup failed: $e"); null }
             }
-            show("backup", if (n == null) words.get(R.string.saves_backup_failed) else words.get(R.string.saves_backup_saved, n))
+            show("backup", if (n == null) words.get(R.string.saves_backup_failed) else words.plural(R.plurals.saves_backup_saved, n, n))
         }
     }
     val openZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -324,7 +324,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                     o = store.read()
                     // A restored Settings part brings the library lists in: the library reads them again (settings audit L2).
                     if (n != null && com.joeysretro.joey64.saves.BackupPart.Settings in parts) com.joeysretro.joey64.saves.SettingsMirror.broughtIn.value++
-                    show("restore", if (n == null) words.get(R.string.saves_restore_failed) else words.get(R.string.saves_restored, n))
+                    show("restore", if (n == null) words.get(R.string.saves_restore_failed) else words.plural(R.plurals.saves_restored, n, n))
                 }
             }
         }
@@ -398,9 +398,9 @@ private fun moveText(words: Words, o: DataFolderMove.Outcome): String = when (o)
         val r = o.result
         val left = r.conflicts.size + r.failed.size
         when {
-            left > 0 -> words.get(R.string.saves_move_left_behind, left)
+            left > 0 -> words.plural(R.plurals.saves_move_left_behind, left, left)
             r.keptAside > 0 -> words.plural(R.plurals.saves_move_kept_aside, r.keptAside, r.keptAside)
-            else -> words.get(R.string.saves_move_moved, r.moved + r.alreadyThere)
+            else -> (r.moved + r.alreadyThere).let { words.plural(R.plurals.saves_move_moved, it, it) }
         }
     }
 }

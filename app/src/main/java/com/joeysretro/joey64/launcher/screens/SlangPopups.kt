@@ -308,7 +308,7 @@ internal fun SlangAdjustPopup(ctx: PictureCtx, value: String, onDone: () -> Unit
             }
         }) {
         Column {
-            PopupTitle(Slang.name(value), params?.let { stringResource(R.string.slang_adjust_sub_count, ctx.whoName(), it.size) }
+            PopupTitle(Slang.name(value), params?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.slang_adjust_sub_count, it.size, ctx.whoName(), it.size) }
                 ?: stringResource(R.string.picture_adjust_sub, ctx.whoName()))
             Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {

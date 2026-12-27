@@ -309,15 +309,15 @@
     <string name="saves_row_timed">即時存檔間隔</string>
     <string name="saves_timed_help">遊玩時定期儲存。定時存檔與離開時的存檔共用自動即時存檔欄位，存滿後會取代最舊的一份：只保留 1 份時，第一次定時存檔就會取代上次離開時的存檔。還原用即時存檔會另外儲存。</string>
     <string name="saves_row_recovery">當機復原</string>
-    <string name="saves_row_increment">自動遞增即時存檔槽位</string>
+    <string name="saves_row_increment">自動遞增即時存檔欄位</string>
     <string name="saves_row_increment_keep">保留的即時存檔數</string>
-    <string name="saves_increment_off_help">關：即時存檔快捷鍵會覆蓋目前使用的槽位。開：每次存檔寫入新槽位，保留更早的存檔。</string>
-    <string name="saves_increment_on_help">開：每次即時存檔寫入最新槽位之後的新槽位，超過 10 繼續遞增。關：即時存檔快捷鍵會覆蓋目前使用的槽位。</string>
-    <string name="saves_increment_keep_help">保留多少個已儲存的槽位。超出後，新建存檔時會刪除最舊的。設為 0 會保留所有即時存檔，可能會用盡儲存空間。</string>
-    <string name="saves_increment_keep_off">請先開啟「自動遞增即時存檔槽位」後再使用。</string>
+    <string name="saves_increment_off_help">關：即時存檔快捷鍵會覆蓋目前使用的欄位。開：每次存檔寫入新欄位，保留更早的存檔。</string>
+    <string name="saves_increment_on_help">開：每次即時存檔寫入最新欄位之後的新欄位，超過 10 繼續遞增。關：即時存檔快捷鍵會覆蓋目前使用的欄位。</string>
+    <string name="saves_increment_keep_help">保留多少個已儲存的欄位。超出後，新建存檔時會刪除最舊的。設為 0 會保留所有即時存檔，可能會用盡儲存空間。</string>
+    <string name="saves_increment_keep_off">請先開啟「自動遞增即時存檔欄位」後再使用。</string>
     <string name="saves_increment_keep_n_help">%1$d。超過 %1$d 個時，新建存檔會刪除最舊的即時存檔。</string>
     <string name="saves_increment_unlimited">0 · 不限制</string>
-    <string name="saves_increment_keep_sub">需開啟「自動遞增即時存檔槽位」。</string>
+    <string name="saves_increment_keep_sub">需開啟「自動遞增即時存檔欄位」。</string>
     <string name="saves_increment_keep_note_all">設為 0 會保留所有即時存檔，可能會用盡儲存空間。</string>
     <string name="saves_increment_keep_note_n">設為 0 則全部保留。超過 %1$d 個時，新建存檔會刪除最舊的即時存檔。</string>
     <string name="hint_by_ten">每次 ±10</string>
@@ -381,9 +381,9 @@
     <string name="settings_tab_video">畫面</string>
     <string name="settings_tab_video_help">設定畫面效果、渲染器和顯示卡驅動程式，可套用至所有遊戲或單一遊戲。</string>
     <string name="settings_tab_emulation">模擬</string>
-    <string name="settings_tab_emulation_help">設定超頻、CPU 核心與記憶體擴充卡，可套用至所有遊戲或單一遊戲；快轉與倒帶套用至所有遊戲。</string>
+    <string name="settings_tab_emulation_help">設定超頻與 CPU 核心，可套用至所有遊戲或單一遊戲；快轉與倒帶套用至所有遊戲。</string>
     <string name="settings_tab_audio">音效</string>
-    <string name="settings_tab_audio_help">設定音量和音訊延遲，可套用至所有遊戲或單一遊戲。</string>
+    <string name="settings_tab_audio_help">設定音量和音訊延遲，可套用至所有遊戲或單一遊戲；靜音與單聲道套用至所有遊戲。</string>
     <string name="settings_tab_saves">存檔</string>
     <string name="settings_tab_saves_help">管理自動即時存檔、啟動時繼續遊戲、備份、資料資料夾及 RetroArch 匯入。</string>
     <string name="settings_tab_library">遊戲庫</string>
@@ -1025,7 +1025,9 @@
     <string name="slangpack_lic_public">公有領域</string>
     <string name="slangpack_lic_folder">以所在資料夾中的授權檔案為準</string>
     <string name="slangpack_lic_reserved">僅註明保留所有權利</string>
-    <string name="slang_adjust_sub_count">%1$s · 調整 · %2$d 項參數</string>
+    <plurals name="slang_adjust_sub_count">
+        <item quantity="other">%1$s · 調整 · %2$d 項參數</item>
+    </plurals>
     <string name="slang_reading">正在讀取參數</string>
     <string name="slang_no_settings">此預設集沒有可調參數。</string>
     <string name="slang_param_text">預設集範圍：%1$s 至 %2$s，間隔 %3$s，預設值 %4$s。</string>
@@ -1149,7 +1151,7 @@
     <string name="onscreen_choice_bg_black">AMOLED 純黑</string>
     <string name="onscreen_size_help">設定效能資訊的文字大小。</string>
     <string name="onscreen_lines_help">選擇自訂模式顯示的項目。</string>
-    <string name="onscreen_save_states_help">已儲存、已讀取以及切換插槽時的提示。儲存或讀取即時存檔失敗時始終顯示。</string>
+    <string name="onscreen_save_states_help">已儲存、已讀取以及切換欄位時的提示。儲存或讀取即時存檔失敗時始終顯示。</string>
     <string name="onscreen_screenshots_help">截圖已儲存的提示。儲存失敗時始終顯示。</string>
     <string name="onscreen_reset_help">遊戲已重設的提示。</string>
     <string name="onscreen_hotkeys_help">使用以下快捷鍵時的彈出提示。</string>
@@ -1224,10 +1226,14 @@
     <string name="saves_backing_up_files_busy">正在備份 · %1$d 個檔案…</string>
     <string name="saves_restoring_busy">正在還原…</string>
     <string name="saves_backup_failed">備份失敗</string>
-    <string name="saves_backup_saved">已儲存 · %1$d 個檔案</string>
+    <plurals name="saves_backup_saved">
+        <item quantity="other">已儲存 · %1$d 個檔案</item>
+    </plurals>
     <string name="saves_not_a_backup">不是有效的 Joey64 備份</string>
     <string name="saves_restore_failed">還原失敗</string>
-    <string name="saves_restored">已還原 · %1$d 個檔案</string>
+    <plurals name="saves_restored">
+        <item quantity="other">已還原 · %1$d 個檔案</item>
+    </plurals>
     <string name="saves_keep_one_detail">每次結束都會覆寫上一次的存檔。</string>
     <string name="saves_line_when">時間</string>
     <string name="saves_copies_to_keep">保留份數</string>
@@ -1247,11 +1253,15 @@
     <string name="saves_move_wait">正在移動資料夾，請在移動完成後再試。</string>
     <string name="saves_move_failed">移動失敗</string>
     <string name="saves_move_switched">已切換 · 未移動檔案</string>
-    <string name="saves_move_left_behind">已移動 · 仍有 %1$d 個檔案未移走</string>
+    <plurals name="saves_move_left_behind">
+        <item quantity="other">已移動 · 仍有 %1$d 個檔案未移走</item>
+    </plurals>
     <plurals name="saves_move_kept_aside">
         <item quantity="other">已移動 · %1$d 個舊存檔已移至 backups</item>
     </plurals>
-    <string name="saves_move_moved">已移動 · %1$d 個檔案</string>
+    <plurals name="saves_move_moved">
+        <item quantity="other">已移動 · %1$d 個檔案</item>
+    </plurals>
     <string name="saves_move_old_unreadable_note">Joey64 無法讀取舊資料夾，因此未移動任何檔案，原檔案仍保留在原處。</string>
     <plurals name="saves_move_kept_aside_note">
         <item quantity="other">新資料夾中已存在 %1$d 個同名存檔：現已將它們放入該資料夾的 backups 中，可在對應遊戲的「存檔」頁面還原；你的存檔已取代原位置。</item>
@@ -1259,7 +1269,7 @@
     <string name="saves_auto_state_on_help">結束遊戲時會為目前位置建立自動即時存檔，以便繼續遊玩。關閉後不會產生自動即時存檔，遊戲本身的存檔仍照常儲存。</string>
     <string name="saves_auto_state_off_help">關閉：結束時不建立自動即時存檔。上一次的自動即時存檔仍會保留，「繼續」仍可讀取它。</string>
     <string name="saves_continue_help">當遊戲存在自動即時存檔時，點擊「遊玩」的行為：從頭開始、詢問，或直接繼續。</string>
-    <string name="saves_keep_help">保留多份時，「讀取即時存檔」會在插槽後顯示「自動即時存檔 2、3…」。「繼續」始終讀取最新的一份。僅保留 1 份時，定時存檔會覆蓋上次退出時的存檔。</string>
+    <string name="saves_keep_help">保留多份時，「讀取即時存檔」會在欄位後顯示「自動即時存檔 2、3…」。「繼續」始終讀取最新的一份。僅保留 1 份時，定時存檔會覆蓋上次退出時的存檔。</string>
     <string name="saves_back_up_saves_help">將每款遊戲的遊戲內存檔備份到 saves/ 同層的 backups/ 資料夾中。每款遊戲保留最新的 %1$d 份。</string>
     <string name="saves_back_up_joey64_help">在所選資料夾中產生一個包含存檔、即時存檔、存檔備份、BIOS 檔案、截圖和設定的 .zip 壓縮檔。不包含 ROM 和封面圖。</string>
     <string name="saves_restore_help">還原 Joey64 備份。同名檔案將被取代，其餘檔案保留。</string>
@@ -1602,8 +1612,8 @@
     <string name="controls_rumble_off_detail">不震動。遊戲仍能偵測到震動包（Rumble Pak）。</string>
     <string name="hotkeys_action_save">即時存檔</string>
     <string name="hotkeys_action_load">載入即時存檔</string>
-    <string name="hotkeys_action_next_slot">下一個存檔槽</string>
-    <string name="hotkeys_action_prev_slot">上一個存檔槽</string>
+    <string name="hotkeys_action_next_slot">下一個欄位</string>
+    <string name="hotkeys_action_prev_slot">上一個欄位</string>
     <string name="hotkeys_action_volume_up">提高音量</string>
     <string name="hotkeys_action_volume_down">降低音量</string>
     <string name="hotkeys_action_mute">靜音</string>
@@ -1975,17 +1985,17 @@
     <string name="hotkeys_desc_pause">原地暫停遊戲，再按一次繼續。</string>
     <string name="hotkeys_desc_frame_advance">暫停時每按一次靜音推進一幀。遊戲執行時按下會暫停。</string>
     <string name="hotkeys_desc_achievements">開啟暫停選單中的成就頁面。按 B 返回遊戲。</string>
-    <string name="hotkeys_desc_undo_load">還原到上次載入即時存檔前的狀態，適用於讀錯存檔槽時。</string>
+    <string name="hotkeys_desc_undo_load">還原到上次載入即時存檔前的狀態，適用於讀錯欄位時。</string>
     <string name="hotkeys_desc_undo_save">還原上次被覆寫的即時存檔，以及原有截圖與日期。</string>
     <string name="hotkeys_desc_turbo">切換本次遊玩的連發。可在「控制 › 玩家 1 › 連發」選擇按鍵。</string>
     <string name="hotkeys_desc_d_pad_swap">方向鍵控制搖桿時，可在本次遊玩中臨時改為控制 N64 方向鍵，再按一次切回。「控制 › 玩家 1 › 搖桿」中的設定不變。</string>
     <string name="hotkeys_desc_next_shader">在著色器與預設集間切換，僅在本次遊玩中生效。</string>
     <string name="hotkeys_desc_shader_toggle">開啟或關閉著色器，僅在本次遊玩中生效。</string>
     <string name="hotkeys_desc_texpack_toggle">使用遊戲的原版材質，再按一次恢復。僅本次遊玩有效。</string>
-    <string name="hotkeys_line_save">儲存到目前存檔槽。</string>
-    <string name="hotkeys_line_load">載入目前存檔槽。</string>
-    <string name="hotkeys_line_next_slot">切換到下一個存檔槽。</string>
-    <string name="hotkeys_line_prev_slot">切換到上一個存檔槽。</string>
+    <string name="hotkeys_line_save">儲存到目前欄位。</string>
+    <string name="hotkeys_line_load">載入目前欄位。</string>
+    <string name="hotkeys_line_next_slot">切換到下一個欄位。</string>
+    <string name="hotkeys_line_prev_slot">切換到上一個欄位。</string>
     <string name="hotkeys_line_volume_up" formatted="false">提高遊戲音量 5%，按住時持續提高，到 100% 停止，再按一次可繼續提高。</string>
     <string name="hotkeys_line_volume_down" formatted="false">降低遊戲音量 5%，按住時持續降低。</string>
     <string name="hotkeys_line_mute">切換遊戲靜音。</string>
@@ -2000,7 +2010,7 @@
     <string name="hotkeys_line_game_shark">按住時持續觸發 GameShark 按鍵。</string>
     <string name="hotkeys_line_reset">像按下主機的重啟鍵一樣重新開始遊戲。</string>
     <string name="hotkeys_line_undo_load">還原到上次載入即時存檔之前。</string>
-    <string name="hotkeys_line_undo_save">還原上次被覆寫的存檔槽。</string>
+    <string name="hotkeys_line_undo_save">還原上次被覆寫的欄位。</string>
     <string name="hotkeys_line_turbo">切換本次遊玩的連發。</string>
     <string name="hotkeys_line_d_pad_swap">在 N64 方向鍵與搖桿間切換，僅在本次遊玩中生效。</string>
     <string name="hotkeys_line_next_shader">切換到下一個著色器，僅在本次遊玩中生效。</string>
@@ -2870,10 +2880,8 @@
     <string name="ingame_restart_row_run_ahead">預先執行</string>
     <string name="ingame_restart_row_run_ahead_method">預先執行方式</string>
     <string name="ingame_restart_row_frame_skip">跳幀</string>
-    <string name="ingame_restart_row_resolution">解析度</string>
     <string name="ingame_restart_row_renderer">渲染器</string>
     <string name="ingame_restart_row_widescreen">寬螢幕</string>
-    <string name="ingame_restart_row_tex_pack">材質包</string>
     <string name="ingame_restart_row_overclock">CPU 超頻</string>
     <string name="ingame_restart_row_latency">音訊延遲</string>
     <string name="ingame_restart_tpak_row">玩家 %1$d 的傳輸卡</string>
@@ -3085,7 +3093,7 @@
     <string name="pause_slot_empty">空</string>
     <string name="pause_slot_undo_save">復原即時存檔</string>
     <string name="pause_slot_undo_load">復原讀取即時存檔</string>
-    <string name="pause_slot_undo_save_line">還原此槽位原有的即時存檔。</string>
+    <string name="pause_slot_undo_save_line">還原此欄位原有的即時存檔。</string>
     <string name="pause_slot_undo_load_line">回到讀取前的遊戲進度</string>
     <string name="pause_disc_title">手把已斷開連線</string>
     <string name="pause_disc_text">"（玩家 %1$d）已斷開連線，遊戲已暫停。手把重新連線後將自動繼續。"</string>
@@ -3420,7 +3428,9 @@
         <item quantity="other">欄位 %1$s 為空。</item>
     </plurals>
     <string name="saves_page_slots_separator">"、"</string>
-    <string name="saves_page_size_bytes">%1$d 位元組</string>
+    <plurals name="saves_page_size_bytes">
+        <item quantity="other">%1$d 位元組</item>
+    </plurals>
     <string name="saves_page_size_kb">%1$d KB</string>
     <string name="saves_page_size_mb">%1$.1f MB</string>
     <string name="saves_page_size_when">%1$s · %2$s</string>
@@ -3500,10 +3510,10 @@
     <string name="state_pinned">已釘選</string>
     <string name="state_pinned_unpin">已釘選，取消釘選後才能存到此處</string>
     <string name="state_keep_in">保存到%1$s</string>
-    <string name="state_keep_in_line">複製到第一個空存檔槽，可命名或釘選</string>
+    <string name="state_keep_in_line">複製到第一個空欄位，可命名或釘選</string>
     <string name="state_is_pinned">%1$s已釘選</string>
     <string name="state_pinned_not_saved">%1$s未儲存</string>
-    <string name="state_pinned_no_empty">該存檔槽已釘選，且沒有空存檔槽</string>
+    <string name="state_pinned_no_empty">該欄位已釘選，且沒有空欄位</string>
     <string name="saves_page_delete_state_title">刪除%1$s？</string>
     <string name="saves_page_delete_state_sub">此即時存檔及其截圖將被刪除，且無法復原。</string>
     <string name="saves_page_replaced">被取代的即時存檔</string>
@@ -4105,8 +4115,8 @@
     <string name="about_section_licence_credits">授權條款與致謝</string>
     <string name="controls_tab_touch">觸控</string>
     <string name="hotkeys_section_everyday">常用</string>
-    <string name="hotkeys_page_slots">存檔位與復原</string>
-    <string name="hotkeys_page_slots_help">選擇存檔位，或復原誤操作。</string>
+    <string name="hotkeys_page_slots">欄位與復原</string>
+    <string name="hotkeys_page_slots_help">選擇欄位，或復原誤操作。</string>
     <string name="hotkeys_page_speed">速度與暫停</string>
     <string name="hotkeys_page_speed_help">所有改變遊戲執行速度的按鍵。</string>
     <string name="hotkeys_page_picture">聲音與畫面</string>

@@ -184,7 +184,7 @@ class SaveManager(private val context: Context, val saveName: String) {
 
         /** "290 KB", "1.1 MB", "64.9 MB". */
         fun sizeLabel(words: com.joeysretro.joey64.launcher.text.Words, bytes: Long): String = when {
-            bytes < 1024 -> words.get(com.joeysretro.joey64.R.string.saves_page_size_bytes, bytes.toInt())
+            bytes < 1024 -> words.plural(com.joeysretro.joey64.R.plurals.saves_page_size_bytes, bytes.toInt(), bytes.toInt())
             bytes < 1024 * 1024 -> words.get(com.joeysretro.joey64.R.string.saves_page_size_kb, ((bytes + 512) / 1024).toInt())
             else -> words.get(com.joeysretro.joey64.R.string.saves_page_size_mb, bytes / (1024.0 * 1024.0))
         }
