@@ -35,5 +35,8 @@ struct QuietRun {
         --left; ++skipped;
         return true;
     }
+    // Does it matter what the processor does? Only with that second of sound, or in a run. Never before a game's first frames, when
+    // the core can't be asked yet.
+    bool looks() const { return sounding >= 60 || left > 0; }
     void reset() { silent = 0; left = 0; }
 };

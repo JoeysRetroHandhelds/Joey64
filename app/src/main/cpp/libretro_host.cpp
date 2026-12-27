@@ -1422,7 +1422,8 @@ void reset() {
     pcN = 0; pcOther = 0; pcSamples = 0;
 }
 
-// Is the N64's processor at work between these two frames? Not when it is in the idle loop every libultra game rests in while
+// Is the N64's processor at work between these two frames? Not to be asked before the game's first frame: the core has no PC then.
+// Not when it is in the idle loop every libultra game rests in while
 // it waits (for a time, a button, the cartridge): "b to itself". An address outside plain RAM can't be told: no.
 bool cpuBusy() {
     uint32_t pc = 0;
@@ -3626,7 +3627,7 @@ void runLoop() {
             bool hurry = false;
             if (fresh) { quietOn = false; quietRun.reset(); }
             else if (eQuiet.is('1') && !slow && !catchUp && !devSlow && !netplay && !runAhead && !Display::opts().bfi && !(g_vulkan && g_vk.framegenOn())) {
-                hurry = quietRun.next(g_frameAudio > 0 || freeze::lastRead || !freeze::cpuBusy(), g_frameAudio > 0, drawnNow != quietDrawn);
+                hurry = quietRun.next(g_frameAudio > 0 || freeze::lastRead || !quietRun.looks() || !freeze::cpuBusy(), g_frameAudio > 0, drawnNow != quietDrawn);
                 if (hurry && !quietOn) { quietAt = steadyMs(); quietFrom = quietRun.skipped; }
                 else if (!hurry && quietOn)
                     LOGI("no sound and no new picture from the game: %d frames without a wait took %lld ms, %.1f ms of sound queued (%d so far)",

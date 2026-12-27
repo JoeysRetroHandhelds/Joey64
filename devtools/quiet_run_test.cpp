@@ -18,6 +18,13 @@ int main() {
     { QuietRun q; play(q, 120); quiet(q, 4); play(q, 10); check(quiet(q, 8) == 0, "again within a second: not"); }
     { QuietRun q; play(q, 120); int n = 0; for (int i = 0; i < 300; ++i) n += q.next(true, false, false); check(n == 0, "a silent still picture that reads the controllers: never"); }
     { QuietRun q; play(q, 120); quiet(q, 4); q.reset(); check(quiet(q, 8) == 0, "a reset in the middle ends it"); }
+    // As the host asks: the processor only while looks() says it matters (the core has none to ask before its first frame).
+    { QuietRun q; int asked = 0, n = 0; auto host = [&](bool sound) { bool busy = q.looks(); asked += !sound && busy; return q.next(sound || !busy, sound, false); };
+      for (int i = 0; i < 300; ++i) n += host(false);
+      check(asked == 0 && n == 0, "before a second of sound the processor isn't asked");
+      for (int i = 0; i < 120; ++i) host(true);
+      for (int i = 0; i < 600; ++i) n += host(false);
+      check(n == 12 && asked == 13, "then for the run, and not after it"); }
     printf("%d failed\n", bad);
     return bad != 0;
 }
