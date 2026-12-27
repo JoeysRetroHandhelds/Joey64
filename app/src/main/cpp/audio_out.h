@@ -46,6 +46,7 @@ public:
     // After a Continue's second load, after its discard(): the next sound waits for a full ring (start_fill.h). Emulation
     // thread. Not on Low, which keeps less than a frame.
     void fillFirst() { if (startFillOn_ && grow_ && stream_) startFill_.arm(dstRate_); }
+    void dontFill() { startFill_.end(); } // it doesn't wait any more
     // About once a second while the game is paused (emulation thread): an output that changed meanwhile (a headset gone
     // or back) is reopened then, so the resume starts a stream that is ready.
     void whilePaused();

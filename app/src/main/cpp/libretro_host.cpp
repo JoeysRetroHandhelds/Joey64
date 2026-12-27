@@ -3058,7 +3058,7 @@ void runLoop() {
         if (rewinding) laterStop("not normal play");
         if (rewinding != g_rewindActive) {
             g_rewindActive = rewinding;
-            if (rewinding) { rewindTick = g_rewind.every(); rewindStepped = false; g_rewindBackFrames = 0; g_rewindAtOldest = false; rewindNext = std::chrono::steady_clock::now(); }
+            if (rewinding) { g_audio.dontFill(); rewindTick = g_rewind.every(); rewindStepped = false; g_rewindBackFrames = 0; g_rewindAtOldest = false; rewindNext = std::chrono::steady_clock::now(); }
             else if (rewindStepped) {
                 // Achievements carry on from the progress kept with the moment rewind stopped at.
                 const auto& p = g_rewind.baseProgress();

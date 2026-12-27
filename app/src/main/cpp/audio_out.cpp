@@ -990,7 +990,10 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
     const size_t queued = (self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_;
     bool began;
     const bool held = self->startFill_.hold(queued, self->keep_.load(std::memory_order_relaxed), frames, began);
-    if (began) { self->concealing_ = false; self->xfadeN_ = self->xfadeAt_ = 0; } // the replay of an older gap isn't gone on with
+    if (began) { // no replay or fade of what played before it, neither gone on with nor new
+        self->concealing_ = false; self->xfadeN_ = self->xfadeAt_ = 0; self->histN_ = self->histW_ = 0;
+        self->fadeIn_ = 0; self->last_[0] = self->last_[1] = 0.0f;
+    }
     if (held) memset(out, 0, samples * sizeof(float));
     if (!held && self->concealing_ && ((self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_) >= 2) {
         // Sound is back: it fades in under what the replay would have played next (silence once the replay has ended).
