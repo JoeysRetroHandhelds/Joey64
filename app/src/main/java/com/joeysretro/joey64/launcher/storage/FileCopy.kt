@@ -20,23 +20,24 @@ object FileCopy {
      * [expected]: the size the caller's own listing had for it, which the copy must still have; 0 when it had none.
      * [readBack]: read again under its name ([putNew]); a caller that compares the two itself can leave it out.
      */
-    fun copyChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L,
-                    readBack: Boolean = wantsReadBack(toPath)): Boolean {
+    internal fun copyChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L,
+                             readBack: Boolean = wantsReadBack(toPath), named: ((SaveCheck.Sum) -> Unit)? = null): Boolean {
         val part = writePart(from, fromPath, to, toPath, expected, fresh = true) ?: return false
-        return putNew(to, part, toPath, readBack)
+        return putNew(to, part, toPath, readBack, named)
     }
 
     /**
      * Puts a checked copy of [fromPath] in place of the file at [toPath]. The old file is
      * renamed aside first and removed only once the new one is in place; if that fails it's put
      * back. Used only after the user chose to replace that file. [expected] as in [copyChecked]. False, with both left as they
-     * are, when either can't be told whole or a damaged save would replace a whole one ([SaveCheck.mayReplace]).
+     * are, when either can't be told whole or a damaged save would replace a whole one ([SaveCheck.mayReplace]). [was]: what
+     * the old file must still hold when it goes, as the caller has a copy of that and of nothing else.
      */
-    fun replaceChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L): Boolean {
+    internal fun replaceChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L, was: SaveCheck.Sum? = null): Boolean {
         if (!to.exists(toPath)) return copyChecked(from, fromPath, to, toPath, expected)
         if (SaveCheck.isSave(toPath) && !SaveCheck.mayReplace(from, fromPath, to, toPath, expected)) return false
         val part = writePart(from, fromPath, to, toPath, expected, fresh = false) ?: return false
-        return swapIn(to, part, toPath, known = true)
+        return swapIn(to, part, toPath, was, known = true)
     }
 
     /**
@@ -148,8 +149,9 @@ object FileCopy {
      * The checked copy [part] under its name, where there is no file yet. [readBack]: read again there ([SaveCheck.readBack]);
      * a damaged one goes, one that can't be told stays there, not counted.
      */
-    private fun putNew(to: FileSpace, part: Part, toPath: List<String>, readBack: Boolean = wantsReadBack(toPath)): Boolean {
+    private fun putNew(to: FileSpace, part: Part, toPath: List<String>, readBack: Boolean = wantsReadBack(toPath), named: ((SaveCheck.Sum) -> Unit)? = null): Boolean {
         if (!to.rename(part.path, toPath.last())) { to.delete(part.path); return false }
+        named?.invoke(part.sum)
         val there = if (readBack) SaveCheck.readBack(to, toPath, part.sum) else SaveCheck.Answer.Whole
         if (there == SaveCheck.Answer.Damaged) to.delete(toPath)
         return there == SaveCheck.Answer.Whole
@@ -290,6 +292,35 @@ object FileCopy {
             }
         }
     }
+
+    /**
+     * Whether both files hold the same, null when that can't be told: one can't be read, or ends where the other goes on (or
+     * both end) and no size says it's all there is.
+     */
+    fun compare(a: FileSpace, pathA: List<String>, b: FileSpace, pathB: List<String>): Boolean? = try {
+        a.openRead(pathA)?.use { x -> b.openRead(pathB)?.use { y ->
+            val ba = ByteArray(64 * 1024)
+            val bb = ByteArray(64 * 1024)
+            var count = 0L
+            var same: Boolean? = null
+            while (true) {
+                val na = x.readNBytesCompat(ba)
+                val nb = y.readNBytesCompat(bb)
+                val n = minOf(na, nb)
+                if ((0 until n).any { ba[it] != bb[it] }) { same = false; break }
+                count += n
+                if (na != nb) {
+                    if ((if (na < nb) SaveCheck.hasLength(a, pathA, count) else SaveCheck.hasLength(b, pathB, count)) == true) same = false
+                    break
+                }
+                if (n < ba.size) {
+                    if (SaveCheck.hasLength(a, pathA, count) != false && SaveCheck.hasLength(b, pathB, count) != false) same = true
+                    break
+                }
+            }
+            same
+        } }
+    } catch (_: Exception) { null }
 
     /** What both hold, or null when they differ or don't have [expectedSize] bytes. */
     private fun streamsEqual(a: InputStream, b: InputStream, expectedSize: Long): SaveCheck.Sum? {
