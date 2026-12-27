@@ -272,13 +272,13 @@ private fun KeyCap(s: PadKeyboard.Session, k: KeyboardModel.Key, r: Int, i: Int,
                 awaitEachGesture {
                     awaitFirstDown()
                     m.light(r, i)
+                    // Typed as the finger lifts; slid off the key, nothing is typed.
+                    var up = false
+                    val let = withTimeoutOrNull(HOLD_START_MS) { up = waitForUpOrCancellation() != null; true } != null
+                    if (let && !up) return@awaitEachGesture
                     PadKeyboard.use(s, k, again = false, now = android.os.SystemClock.uptimeMillis())
                     // Held: a letter, Space, Delete and the cursor go on, as on a held button.
-                    var wait = HOLD_START_MS
-                    while (withTimeoutOrNull(wait) { waitForUpOrCancellation(); true } == null) {
-                        PadKeyboard.use(s, k, again = true, now = 0L)
-                        wait = HOLD_EVERY_MS
-                    }
+                    if (!let) while (withTimeoutOrNull(HOLD_EVERY_MS) { waitForUpOrCancellation(); true } == null) PadKeyboard.use(s, k, again = true, now = 0L)
                 }
             },
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
