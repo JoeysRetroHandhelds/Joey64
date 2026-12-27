@@ -7451,7 +7451,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onResume()
         com.joeysretro.joey64.launcher.library.GameInFront.set(true)
         if (!mine) return
-        if (!menuOpen && !hotkeyPaused) NativeBridge.pause(false)
+        // Quitting: the game stands still until its quit save is taken, which can wait behind another save.
+        if (!menuOpen && !hotkeyPaused && !quitting) NativeBridge.pause(false)
         if (started) { reportGameState(loading = false); requestAudioFocus() }
         // The folder may have changed meanwhile (a sync, a file manager, another card).
         if (started && savesOpts.increment) states?.lookAgain()
