@@ -532,20 +532,11 @@ object GpuRules {
     /** Adrenos whose passes stay at 256 triangles at 4x (the rest take 512). */
     val PRIMS_256_4X = setOf(722, 830)
 
-    /** The Resolutions parallel-RDP's lean tile binning with up to 992 triangles a pass gained at least 2% at, by GPU. Whole
-     *  steps only; one not listed (1.5x, 2.5x and 3.5x too) wasn't measured or gained less, and stays as it was. The 710, the 735 and
-     *  the Mali-G57 at 2x (level to +14%) and the Mali-G52 at 2x are there for [coverAt], which needs it. */
-    val LEAN_ADRENO = mapOf(710 to listOf(2), 722 to listOf(4), 735 to listOf(2, 4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2, 4), 613 to listOf(1), 610 to listOf(1))
-    val LEAN_MALI = mapOf(615 to listOf(4), 57 to listOf(2), 52 to listOf(1, 2))
-    /** Adrenos that space the tiles' words for the triangles a pass has, at the Resolutions above only (N64_RDP_TIGHT_BIN). */
+    /** Adrenos that space the tiles' words for the triangles a pass has, where the lean binning runs (N64_RDP_TIGHT_BIN). */
     val LEAN_TIGHT = setOf(722)
-    /** Where the core also leaves out what the pass surely paints over later (N64_RDP_TILE_COVER_AT), by GPU: only
-     *  Resolutions it was measured to gain at, and it needs the lean binning there. */
-    val COVER_ADRENO = mapOf(710 to listOf(2), 722 to listOf(4), 735 to listOf(2, 4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2), 613 to listOf(1), 610 to listOf(1))
-    val COVER_MALI = mapOf(615 to listOf(4), 57 to listOf(2), 52 to listOf(1, 2))
-    /** Malis whose processor is slow beside the GPU at these Resolutions, so the core does less there to find what is painted
-     *  over (N64_RDP_TILE_COVER_SLOW_AT). At 2x the G52 was measured, and stays, without it. */
-    val COVER_SLOW_MALI = mapOf(52 to listOf(1))
+    /** Malis where the core looks for everything a pass paints over at 1x too; on the others, unmeasured ones included, it does
+     *  less there to find it (N64_RDP_TILE_COVER_SLOW_AT). */
+    val COVER_FULL_MALI = setOf(57)
     /** Where 2D and backgrounds blend on a path of their own above 1x (N64_RDP_SIMPLE_BLEND_AT), by GPU: only Resolutions it
      *  was measured to gain at. */
     val SIMPLE_BLEND_ADRENO = mapOf(722 to listOf(4), 740 to listOf(4), 650 to listOf(2))
@@ -557,26 +548,20 @@ object GpuRules {
     /** Where a graphics program a second draw asks for is built before the others that wait (N64_RDP_REUSE_AT), by GPU: only
      *  Resolutions where first minutes had fewer sound gaps with it. */
     val REUSE_ADRENO = mapOf(650 to listOf(2))
-    /** 992 a pass takes 2 / 8 / 30 MB more than 512 at 1x / 2x / 4x: past [LEAN_ANY_RAM_AT] not with less than 6 GB of memory
-     *  (which reads as 5.3 to 5.7 GB; 4 GB as 3.5 to 3.8). */
-    const val LEAN_MIN_RAM_MB = 5000L
-    const val LEAN_ANY_RAM_AT = 2
-    private fun byMemory(at: List<Int>?, ramMb: Long): String? =
-        at?.filter { it <= LEAN_ANY_RAM_AT || ramMb >= LEAN_MIN_RAM_MB }?.ifEmpty { null }?.joinToString("_")
 
-    /** The core's N64_RDP_LEAN_AT ("2_4": 2x and 4x), or null where it isn't used. */
-    fun leanAt(f: Family, ramMb: Long): String? = byMemory(when (f.vendor) {
-        Vendor.ADRENO -> LEAN_ADRENO[f.model]
-        Vendor.MALI -> LEAN_MALI[f.model]
-        else -> null
-    }, ramMb)
+    /**
+     * Where parallel-RDP's lean tile binning (992 triangles a pass) runs and what a pass surely paints over later is left out
+     * (the core's N64_RDP_LEAN_AT and N64_RDP_TILE_COVER_AT): at every Resolution, half steps too, on every GPU. Measured on
+     * the Adreno 610, 613, 650, 710, 722, 735, 740 and 830 and the Mali-G52, G57 and G615 (2026-12-27). The core has a
+     * program for a GPU without subgroups or small storage, and bins as before when one can't be made; its log says "lean
+     * binning 2: on" and "tile cover: on". 992 triangles a pass take 2 / 8 / 30 / 120 MB more than 512 at 1x / 2x / 4x / 8x.
+     */
+    const val TILES_AT = "all"
 
-    /** The core's N64_RDP_TILE_COVER_AT, or null where it isn't used. */
-    fun coverAt(f: Family, ramMb: Long): String? = byMemory(when (f.vendor) {
-        Vendor.ADRENO -> COVER_ADRENO[f.model]
-        Vendor.MALI -> COVER_MALI[f.model]
-        else -> null
-    }, ramMb)
+    /** [list] with both off: for a start after a driver that stopped or drew nothing ([GpuTrial.Pick.fellInPlay]). */
+    fun withoutTiles(list: List<Setting>): List<Setting> = list.map {
+        if (it.key == "N64_RDP_LEAN_AT" || it.key == "N64_RDP_TILE_COVER_AT") it.copy(value = "0", rule = "off: an earlier driver stopped or drew nothing here") else it
+    }
 
     /** The core's N64_RDP_SIMPLE_BLEND_AT, or null where it isn't used. */
     fun simpleBlendAt(f: Family): String? = when (f.vendor) {
@@ -596,7 +581,7 @@ object GpuRules {
     fun reuseAt(f: Family): String? =
         if (f.vendor == Vendor.ADRENO) REUSE_ADRENO[f.model]?.joinToString("_") else null
 
-    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false, ramMb: Long = Long.MAX_VALUE,
+    fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false,
                  malisx2: Boolean = false): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
         val adreno = f.vendor == Vendor.ADRENO
@@ -715,13 +700,11 @@ object GpuRules {
         // the passes before, Tony Hawk 2 / Gauntlet Legends / Star Road, 3 plays an arm: 735 4x -15/-20/-18%, 830 4x -9/-18/-9%, 740
         // 4x -7/-13/-13%, 650 2x -4/-5/-6% (4x Gauntlet -5%, Majora -5%), 610 1x -4/-6/-5%, G615 4x -2/-3/-3%,
         // 613 1x -2/-3/-3%; Duo 4x +3/+5/+3% fps, Last Impact +6% (992 without the lean binning is 2-5% slower in those three
-        // there). Left as before, under 2% on average or not steady: 710, 735, 830, G52 and G57 at 1x, G52 at 2x.
+        // there). Under 2% on average or not steady: 710, 735, 830, G52 and G57 at 1x, G52 at 2x.
         // N64_RDP_TIGHT_BIN on the 722 only (2026-12-26): Tony Hawk 2 has passes of 84 triangles there that lost 4% spaced for
         // 992; 77.7 -> 79.7 fps with it at 4x, 0.29 s of shaders in a first play. The others: 1% at most, and pauses of 0.7-1.3 s.
-        leanAt(f, ramMb)?.let {
-            add(Setting("N64_RDP_LEAN_AT", it, false, "lean tile binning, 992 triangles a pass at ${it.replace("_", "x and ")}x"))
-            if (adreno && f.model in LEAN_TIGHT) add(Setting("N64_RDP_TIGHT_BIN", "1", false, "tile words spaced for the triangles a pass has, there"))
-        }
+        add(Setting("N64_RDP_LEAN_AT", TILES_AT, false, "lean tile binning, 992 triangles a pass, at every Resolution"))
+        if (adreno && f.model in LEAN_TIGHT) add(Setting("N64_RDP_TIGHT_BIN", "1", false, "tile words spaced for the triangles a pass has, there"))
         // The two blends most 2D and backgrounds are drawn with skip the general blender above 1x (N64_RDP_SIMPLE_BLEND_AT,
         // 2026-12-27). Uncapped, same pictures and console memory; Yoshi's Story / Tony Hawk 2 / The New Tetris / a 3D scene of
         // Majora's Mask, 3 plays an arm: 722 4x +9/+5/+4/0%, 740 4x +8/+2/+4/0%, 650 2x +5/+4/+2/0% (4x: +4/+1/+1%, left out),
@@ -746,15 +729,19 @@ object GpuRules {
         // pictures and console memory; F-Zero X / Super Mario 64 / Mario Kart 64 / Star Road, 3 plays an arm: 722 4x
         // +40/+24/+14/+10%, 735 4x +46/+32/+18/+12% and 2x +31/+30/+16/+14% (with the lean binning's own), 740 4x
         // +42/+36/+20/+11%, 830 4x +22/+8/+8/+13%, 650 2x +24/+12/+7/+3%, 613 1x +16/+12/+4/+2%, 610 1x +15/+9/+4/+3%,
-        // G615 4x +36/+9/+9/+7%, G57 2x +28/+17/+9/+4%. Not the G615 at 2x: F-Zero X -13% above 240 fps without the limit.
-        coverAt(f, ramMb)?.let {
-            add(Setting("N64_RDP_TILE_COVER_AT", it, false, "what a pass paints over later is left out at ${it.replace("_", "x and ")}x"))
-        }
-        // The G52 at 1x (2026-12-27, RG353P, uncapped, 3 plays an arm): Super Mario 64 +16%, Star Road +2%, Elise level, Conker
-        // -1.4% (-4 to -5% without this).
-        if (mali) COVER_SLOW_MALI[f.model]?.joinToString("_")?.let {
-            add(Setting("N64_RDP_TILE_COVER_SLOW_AT", it, false, "less work to find what is painted over, at ${it.replace("_", "x and ")}x"))
-        }
+        // G615 4x +36/+9/+9/+7%, G57 2x +28/+17/+9/+4%.
+        // On at every Resolution since 2026-12-27, one rule for all. With the lean binning's own, F-Zero X / Super Mario 64 /
+        // Star Road / Donkey Kong 64: 710 4x +38/+47/+21/+9% and 1x 0/+11/+5/+9%, 722 2x +18/+25/+9/+4%, 740 2x +20/+38/+19/+5%,
+        // 830 8x +40/+54/+27/+14% and 2x +4/+1/+10/0%, 650 4x +19/+18/+5/-5%, 613 2x +17/+23/+6/+1%, 610 2x +23/+34/+12% (three
+        // games), G615 8x +29/+36/+14/+5%, G57 4x +33/+27/+14/+4% and 1x +1/+16/-2/+5%. It costs a little where the GPU has
+        // little to do: 1x on the 722, 735, 740, 650, 830 and G615 -1 to +5% on average (Star Road down to -7%, Super Mario 64
+        // to -6%) and the G615 at 2x +2% (Star Road -5%), all above 240 fps without the limit and at full speed with it.
+        add(Setting("N64_RDP_TILE_COVER_AT", TILES_AT, false, "what a pass paints over later is left out, at every Resolution"))
+        // Malis at 1x (2026-12-27, uncapped, 3 plays an arm). G52 (RG353P), against none of it: Super Mario 64 +16%, Star Road
+        // +2%, Elise level, Conker -1.4% (-4 to -5% and under 60 fps without this). Against the full search: G615 F-Zero X
+        // +6%, Star Road +5%, Super Mario 64 and Donkey Kong 64 level; G57 F-Zero X -5%, Super Mario 64 -9%, so not there.
+        if (mali && f.model !in COVER_FULL_MALI)
+            add(Setting("N64_RDP_TILE_COVER_SLOW_AT", "1", false, "less work to find what is painted over, at 1x"))
         // Thread items 1-3 (2026-12-12, reviews/thread-items-2026-12-11.md). 1: the core's GPU waits poll up to 3 ms (with
         // sched_yield, core spin mode 2) before sleeping, only while frames run short of time (uncapped, fast-forward, 3+
         // long frames a second), so the CPU and GPU governors don't read the waits as idle: uncapped Odin 2 Portal New
@@ -1093,7 +1080,10 @@ class GpuTrial(private val store: Store, private val install: String, private va
 
     /** [level]: this start's; [good]: a picture has shown at it; [history]: the failed levels before it; [told]: the end card was answered. */
     data class Pick(val level: Int, val what: String, val good: Boolean = false, val history: List<Pair<Int, String>> = emptyList(),
-                    val told: Boolean = false)
+                    val told: Boolean = false) {
+        /** A driver before this level stopped or drew nothing with a game, so what is new on this GPU stays off. */
+        val fellInPlay: Boolean get() = history.any { it.first < level && (it.second == STOPPED || it.second == NO_PICTURE) }
+    }
 
     /** Just before the game loads: counts the start as failed until [drew]. */
     fun begin() {
