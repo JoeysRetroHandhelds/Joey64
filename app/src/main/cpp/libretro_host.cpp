@@ -392,10 +392,11 @@ namespace freeze { extern int (*cpuProbe)(uint32_t*, int); } // the core's joey6
 static WideSet g_wideCamera;
 static uint32_t g_wideBase = 0x80000000u; // where the game runs the memory's first byte from (loadGame)
 static ChangeWait g_wideWait;             // a change in play that waits for the game to leave the code it changes
+static WideAside g_wideAside;             // a cheat writes one of the words: they are the game's own (applyCheats)
 static void (*g_codeChanged)(uint32_t, unsigned) = nullptr; // the core's joey64_code_changed: instructions among them
 // The memory as words in the host's order, when there are words to change in it.
 static uint32_t* wideRam() {
-    if (g_wideCamera.words.empty() || !g_codeChanged) return nullptr;
+    if (g_wideCamera.words.empty() || !g_codeChanged || g_wideAside.aside) return nullptr;
     auto* ram = static_cast<uint32_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
     return ram && g_wideCamera.fits(core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM)) ? ram : nullptr;
 }
@@ -426,7 +427,8 @@ static void runCoreFrame() {
     g_runSince = steadyMs();
     static bool said = false;
     // While the game's own widescreen camera is on, nothing is widened, so the game has its own words back.
-    const bool own = g_wideDown && g_wideDown();
+    // They go back for a cheat that writes one of them too, before the core gets it.
+    const bool own = (g_wideDown && g_wideDown()) || g_wideAside.back;
     static bool wideOwn = false; // which words the waiting is for: the other ones wait their own time
     if (own != wideOwn) { wideOwn = own; g_wideWait = {}; }
     bool live = false;
@@ -435,7 +437,7 @@ static void runCoreFrame() {
         const size_t changed = wideWords(own).size();
         if (changed) {
             if (g_wideWait.frames) LOGI("automatic widescreen: the change waited %d frames, the game was in the code it changes", g_wideWait.frames);
-            if (own) LOGI("automatic widescreen: the game's own camera is wide, its own words are back");
+            if (own) LOGI("automatic widescreen: %s, the game's own words are back", g_wideAside.back ? "a cheat changes the same memory" : "the game's own camera is wide");
             else if (!said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", changed); }
         }
         g_wideWait = {};
@@ -721,32 +723,41 @@ std::string gameSharkHeld(const std::string& line) {
     return out;
 }
 
-// Gives the core the cheats in g_cheats, replacing what it had. On the emulation thread (or before it starts).
-void applyCheats() {
+// Gives the core the cheats in g_cheats, replacing what it had. On the emulation thread (or before it starts). False: not
+// yet, one of them writes memory automatic widescreen has changed, which goes back first (WideAside); [now]: whatever is there.
+bool applyCheats(bool now) {
+    std::lock_guard<std::mutex> lk(g_cheatsMutex);
+    // A netplay room (settings audit 2026-12-10, N1/P1): no cheats, codes or GameShark button for any player, so every
+    // player runs the same game. N64_ROOM_CHEATS=1 gives the old way (each player's own).
+    const bool room = g_netplay && !(getenv("N64_ROOM_CHEATS") && atoi(getenv("N64_ROOM_CHEATS")) == 1);
+    // RetroAchievements Hardcore: no cheats (and no GameShark button), whatever the list holds; only the widescreen code.
+    const bool hardcore = !room && Cheevos::hardcore();
+    std::vector<std::string> give;
+    if (hardcore) give = g_hcCheats;
+    else if (!room) for (const auto& c : g_cheats) give.push_back(g_gsButton.load() ? gameSharkHeld(c) : c);
+    const bool coded = wideCoded(g_wideCamera.words, give), was = g_wideAside.aside;
+    const uint32_t* ram = coded ? wideRam() : nullptr;
+    if (!g_wideAside.take(coded, ram && g_wideCamera.anyOurs(ram), now)) return false;
+    if (coded && !was) {
+        g_rewind.clear(); // its moments have the wide words in
+        LOGI("automatic widescreen: a cheat changes the same memory, the game's sides stay as they are");
+    }
 #ifdef JOEY64_LS_PILOT
     g_vk.invalidateGeneration();
 #endif
-    std::lock_guard<std::mutex> lk(g_cheatsMutex);
     core.cheat_reset();
-    // A netplay room (settings audit 2026-12-10, N1/P1): no cheats, codes or GameShark button for any player, so every
-    // player runs the same game. N64_ROOM_CHEATS=1 gives the old way (each player's own).
-    if (g_netplay && !(getenv("N64_ROOM_CHEATS") && atoi(getenv("N64_ROOM_CHEATS")) == 1)) {
+    if (room) {
         LOGI("cheats: %zu not used in a netplay room", g_cheats.size());
-        return;
+        return true;
     }
-    // RetroAchievements Hardcore: no cheats (and no GameShark button), whatever the list holds; only the widescreen code.
-    if (Cheevos::hardcore()) {
-        for (size_t i = 0; i < g_hcCheats.size(); ++i) { core.cheat_set((unsigned)i, true, g_hcCheats[i].c_str()); LOGI("Hardcore keeps widescreen code: %s", g_hcCheats[i].c_str()); }
-        LOGI("cheats: %zu not used in Hardcore", g_cheats.size() > g_hcCheats.size() ? g_cheats.size() - g_hcCheats.size() : 0);
-        return;
+    for (size_t i = 0; i < give.size(); ++i) {
+        core.cheat_set((unsigned)i, true, give[i].c_str());
+        if (hardcore) LOGI("Hardcore keeps widescreen code: %s", give[i].c_str());
+        else LOGI("cheat %zu: %s", i, give[i].c_str());
     }
-    const bool held = g_gsButton.load();
-    for (size_t i = 0; i < g_cheats.size(); ++i) {
-        const std::string line = held ? gameSharkHeld(g_cheats[i]) : g_cheats[i];
-        core.cheat_set((unsigned)i, true, line.c_str());
-        LOGI("cheat %zu: %s", i, line.c_str());
-    }
-    if (g_cheats.empty()) LOGI("cheats: none");
+    if (hardcore) LOGI("cheats: %zu not used in Hardcore", g_cheats.size() > g_hcCheats.size() ? g_cheats.size() - g_hcCheats.size() : 0);
+    else if (g_cheats.empty()) LOGI("cheats: none");
+    return true;
 }
 
 void applyPorts() {
@@ -3050,7 +3061,10 @@ void runLoop() {
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
         // start's ports either way.
         if (g_portsChanged.exchange(false) && !g_netplay) applyPorts();
-        if (g_cheatsChanged.exchange(false)) { applyCheats(); freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed); } // the Cheats page, from the pause menu
+        if (g_cheatsChanged.exchange(false)) { // the Cheats page, from the pause menu
+            if (applyCheats(false)) { freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed); }
+            else g_cheatsChanged = true; // looked at again after the next frame
+        }
         settleResolution();
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
@@ -3936,7 +3950,7 @@ void runLoop() {
                 freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
                 g_rewind.clear();
                 g_gsButton = false;
-                applyCheats();
+                applyCheats(true);
                 LOGI("Hardcore on: game restarted");
             }
             if (g_framesRun > 60) {
@@ -5058,7 +5072,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_portsChanged = false;
     applyPorts();
     g_cheatsChanged = false;
-    applyCheats();
+    applyCheats(true);
 
     uint64_t hash = 1469598103934665603ull; // FNV-1a of the ROM
     for (uint8_t b : buf) hash = (hash ^ b) * 1099511628211ull;
@@ -5337,6 +5351,7 @@ JNIEXPORT void JNICALL JNI(setWideCamera)(JNIEnv* env, jobject, jintArray pokes)
     for (jsize i = 0; i + 2 < n; i += 3) words.push_back({(uint32_t)v[i], (uint32_t)v[i + 1], (uint32_t)v[i + 2]});
     g_wideCamera.set(std::move(words));
     g_wideWait = {};
+    g_wideAside = {};
 }
 
 // Replaces every cheat; a running game takes them between frames (a paused one when it resumes).
