@@ -173,7 +173,9 @@ internal class SaveFormatSpace(
     override fun setModified(path: List<String>, time: Long): Boolean {
         val base = baseOf(path) ?: return inner.setModified(path, time)
         val f = find(path[0], base)
-        val files = f.new?.let { listOf(it) } ?: (listOfNotNull(f.srm) + f.parts.values)
+        // Not settled yet: with an older date than a file beside it, it would lose to that one ([savedSince]).
+        if (f.new != null) return false
+        val files = listOfNotNull(f.srm) + f.parts.values
         return files.isNotEmpty() && files.all { inner.setModified(listOf(path[0], it.name), time) }
     }
 

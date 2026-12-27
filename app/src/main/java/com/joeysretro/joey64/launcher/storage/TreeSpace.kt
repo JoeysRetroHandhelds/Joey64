@@ -377,6 +377,25 @@ class TreeSpace(
     }
 
     /**
+     * Through the opened file: Android has no call for a document's date, so every file a data folder move took along had the
+     * time of the move, and Load state showed it. Android 14 and 16 take it this way, 12 refuses. "rw" keeps the contents.
+     */
+    override fun setModified(path: List<String>, time: Long): Boolean {
+        if (time <= 0 || treeUri.authority != "com.android.externalstorage.documents") return false
+        val id = childId(path)?.takeIf { !it.entry.isDir }?.docId ?: return false
+        return try {
+            val set = resolver.openFileDescriptor(documentUri(id), "rw")
+                ?.use { java.io.File("/proc/self/fd/${it.fd}").setLastModified(time) } == true
+            dirId(path.dropLast(1), false)?.let { changed(it) }
+            if (!set) JLog.w(TAG, "no date for ${path.lastOrNull()}: Android doesn't take one here")
+            set
+        } catch (e: Exception) {
+            JLog.w(TAG, "no date for ${path.lastOrNull()}: $e")
+            false
+        }
+    }
+
+    /**
      * Every file below [dir] (folders walked to [maxDepth]), with its document id, for the ROM scan. A folder that couldn't
      * be listed is left out; [walkOrNull] says so instead.
      */
