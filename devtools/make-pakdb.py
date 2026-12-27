@@ -33,10 +33,17 @@ def field(md5, key, depth=0):
     ref = e.get("RefMD5")
     return field(ref.lower(), key, depth + 1) if ref else None
 
+# Games that save in the cartridge and rumble, but have no Rumble line in the ini: they are on Nintendo64EVER's Rumble Pak
+# list (rumble-titles.txt) and the N64 library's rumble routine (osMotorInit and the writes to 0xC000) is in their RAM.
+RUMBLE_TOO = ("Pokemon Snap", "Pocket Monsters Snap", "Earthworm Jim 3D", "Penny Racers (U", "Choro Q 64 (")
+def rumbles(md5):
+    name = field(md5, "GoodName") or ""
+    return field(md5, "Rumble") == "Yes" or name.startswith(RUMBLE_TOO)
+
 rumble = []
 for md5 in entries:
     pak_saves = field(md5, "SaveType") in ("None", "Controller Pack") and field(md5, "Mempak") == "Yes"
-    if not pak_saves and field(md5, "Rumble") == "Yes":
+    if not pak_saves and rumbles(md5):
         rumble.append(md5)
 
 # No-Intro copies the ini doesn't list (code audit 4, F-M1: its MD5s are GoodN64 dumps, so Paper Mario (Europe),
@@ -56,7 +63,7 @@ for md5 in entries:
     t = titles.setdefault(short(name), {"rumble": False, "plain": False, "paksave": False})
     pak_saves = field(md5, "SaveType") in ("None", "Controller Pack") and field(md5, "Mempak") == "Yes"
     if pak_saves: t["paksave"] = True
-    elif field(md5, "Rumble") == "Yes": t["rumble"] = True
+    elif rumbles(md5): t["rumble"] = True
     else: t["plain"] = True
 
 names = os.path.join(here, "..", "app", "src", "main", "assets", "boxart", "n64-names.tsv")
