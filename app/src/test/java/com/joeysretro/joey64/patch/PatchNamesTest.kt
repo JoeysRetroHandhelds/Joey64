@@ -60,6 +60,22 @@ class PatchNamesTest {
         assertEquals("five folders, five games", 5, all.map(::save).toSet().size)
     }
 
+    /** A ROM that takes one patch's name moves that patch alone: each of the others keeps its save. */
+    @Test fun oneThatMovesTakesNoOthersName() {
+        for ((a, b) in listOf("a" to "b", "b" to "a")) {
+            fun two(wasA: String?, wasB: String?) = listOf(patch("Hack.bps", md5 = "1", was = wasA, dir = a), patch("Hack.ips", md5 = "2", was = wasB, dir = b))
+            val first = names(two("Hack (patched).bps", "Hack (patched 2).ips"), other("Hack.z64"), other("HACK (Patched).ZIP"))
+            assertEquals("$a before $b", listOf("Hack (patched 3).bps", "Hack (patched 2).ips"), first)
+            assertEquals("the scan after", first, names(two(first[0], first[1]), other("Hack.z64"), other("HACK (Patched).ZIP")))
+        }
+        assertEquals("one with a plain name keeps it too", listOf("Hack (patched).bps", "Hack.ips"),
+            names(listOf(patch("Hack.bps", md5 = "1", was = null, dir = "a"), patch("Hack.ips", md5 = "2", was = "Hack.ips", dir = "b"))))
+    }
+
+    @Test fun capitalsOfTheFileChange() {
+        assertEquals("Hack (patched).bps", names(listOf(patch("HACK.bps", was = "Hack (patched).bps")), other("Base.z64")).single())
+    }
+
     @Test fun aMatchHoldsOnlyWhileItsRomIsTheSame() {
         val k = RomPatches.Known(1, 2, 3, "uri/Base.z64", "0A0B0C0D", "Hack (patched).bps")
         fun rom(crc: String?) = PatchBases.Rom("uri/Base.z64", "n64", "Base.z64", crc)

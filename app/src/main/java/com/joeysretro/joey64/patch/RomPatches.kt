@@ -85,11 +85,12 @@ class RomPatches(private val context: Context) {
     fun make(uri: String, name: String, out: File, md5: String?, read: GameRead? = null): Boolean = work { dir ->
         val base = known(uri)?.base ?: run { JLog.w(TAG, "$name: no ROM is known for this patch"); return@work false }
         val kind = RomPatch.kindOf(name) ?: return@work false
+        if (md5 == null) { JLog.w(TAG, "$name: the library has no game for this patch"); return@work false }
         try {
             read?.begin(GameRead.sizeOf(context.contentResolver, base.toUri()), timed = false)
             patched(kind, copy(uri.toUri(), dir), base.toUri(), null, dir, out, read)
-            val made = if (md5 == null) null else out.inputStream().buffered(256 * 1024).use { RomReader.read(it) }?.md5
-            if (made.equals(md5, ignoreCase = true)) true
+            val made = out.inputStream().buffered(256 * 1024).use { RomReader.read(it) }?.md5
+            if (made != null && made.equals(md5, ignoreCase = true)) true
             else { JLog.w(TAG, "$name: makes another ROM now, MD5 $made"); out.delete(); false }
         } catch (e: PatchException) { JLog.w(TAG, "$name can't be made: ${e.message}"); false }
     }
@@ -173,16 +174,17 @@ object PatchNames {
         fun free(p: Patch, name: String) = key(name) != key(p.base) && taken[key(name)].orEmpty().all { it == p.md5.lowercase() }
         fun marked(p: Patch) = p.was != null && key(p.was) != key(p.file)
         val out = HashMap<String, String>()
-        // Those that have a name choose before the new ones, or a new patch could take one of theirs
-        for (p in patches.sortedWith(compareByDescending<Patch> { marked(it) }.thenByDescending { it.was != null }.thenBy { it.uri })) {
+        fun name(p: Patch, name: String) { take(name, p.md5); out[p.uri] = name }
+        val inOrder = patches.sortedWith(compareByDescending<Patch> { marked(it) }.thenByDescending { it.was != null }.thenBy { it.uri })
+        // Every name that can stay goes first: one that has to move, or a new one, would take another's, and its save
+        for (p in inOrder) if (p.was != null && given(p.was, p.file) && free(p, p.was)) name(p, p.was)
+        for (p in inOrder) if (p.uri !in out) {
             val title = ScanPlanner.titleOf(p.file)
             val ext = p.file.substringAfterLast('.')
             val own = generateSequence(0) { it + 1 }.map { n ->
                 when (n) { 0 -> p.file; 1 -> "$title ${RomPatches.MARK}.$ext"; else -> "$title ${RomPatches.MARK.dropLast(1)} $n).$ext" }
             }
-            val name = (sequenceOf(p.was).filterNotNull().filter { given(it, p.file) } + own).first { free(p, it) }
-            take(name, p.md5)
-            out[p.uri] = name
+            name(p, own.first { free(p, it) })
         }
         return out
     }
@@ -190,7 +192,7 @@ object PatchNames {
     /** [name] is one this made for the patch [file] (a renamed file starts over). */
     private fun given(name: String, file: String): Boolean {
         val title = ScanPlanner.titleOf(file)
-        val rest = ScanPlanner.titleOf(name).let { if (it.startsWith(title)) it.substring(title.length) else return false }
+        val rest = ScanPlanner.titleOf(name).let { if (it.startsWith(title, ignoreCase = true)) it.substring(title.length) else return false }
         return rest.isEmpty() || MARKED.matches(rest)
     }
     private val MARKED = Regex(" \\(patched(?: \\d+)?\\)")
