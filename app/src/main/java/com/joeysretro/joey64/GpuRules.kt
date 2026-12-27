@@ -548,6 +548,10 @@ object GpuRules {
     /** Where a graphics program a second draw asks for is built before the others that wait (N64_RDP_REUSE_AT), by GPU: only
      *  Resolutions where first minutes had fewer sound gaps with it. */
     val REUSE_ADRENO = mapOf(650 to listOf(2))
+    /** Where a smaller general program draws until a pass's own is built (N64_RDP_SINGLE_FALLBACK_AT), by GPU: only
+     *  Resolutions where a first play froze for less time with it. */
+    val SINGLE_ADRENO = mapOf(650 to listOf(2), 613 to listOf(1, 2))
+    val SINGLE_MALI = mapOf(52 to listOf(1, 2))
 
     /**
      * Where parallel-RDP's lean tile binning (992 triangles a pass) runs and what a pass surely paints over later is left out
@@ -580,6 +584,13 @@ object GpuRules {
     /** The core's N64_RDP_REUSE_AT, or null where it isn't used. */
     fun reuseAt(f: Family): String? =
         if (f.vendor == Vendor.ADRENO) REUSE_ADRENO[f.model]?.joinToString("_") else null
+
+    /** The core's N64_RDP_SINGLE_FALLBACK_AT, or null where it isn't used. */
+    fun singleAt(f: Family): String? = when (f.vendor) {
+        Vendor.ADRENO -> SINGLE_ADRENO[f.model]
+        Vendor.MALI -> SINGLE_MALI[f.model]
+        else -> null
+    }?.joinToString("_")
 
     fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false,
                  malisx2: Boolean = false): List<Setting> = buildList {
@@ -724,6 +735,13 @@ object GpuRules {
         // clear gain, left out; others not measured.
         reuseAt(f)?.let {
             add(Setting("N64_RDP_REUSE_AT", it, false, "graphics programs asked for again are built first at ${it.replace("_", "x and ")}x"))
+        }
+        // A smaller general program, built after 120 pictures, draws one-cycle passes until their own is there
+        // (N64_RDP_SINGLE_FALLBACK_AT, 2026-12-27). Longest frame at a scene change of Tony Hawk 2, first plays, limit on: 650 2x
+        // 620 -> 137 ms, 613 2x 518 -> 319 and 1x 227 -> 174, G52 1x 213 -> 132 and 2x 277 -> 215. No freeze there to shorten,
+        // left out: 740 4x, 830 8x, G57 2x, G615 4x. 710 and 722 not measured. RK3566 (G52 too) 1x 322 -> 205. Later starts load it in under 5 ms.
+        singleAt(f)?.let {
+            add(Setting("N64_RDP_SINGLE_FALLBACK_AT", it, false, "a smaller general program draws until a pass's own is built at ${it.replace("_", "x and ")}x"))
         }
         // What a pass surely paints over later is left out of its binning (N64_RDP_TILE_COVER_AT, 2026-12-26). Uncapped, same
         // pictures and console memory; F-Zero X / Super Mario 64 / Mario Kart 64 / Star Road, 3 plays an arm: 722 4x

@@ -353,6 +353,16 @@ class GpuRulesTest {
         for (n in listOf("Mali-G52 MC2", "Mali-G57 MC2", "Mali-G615 MC6")) assertNull(n, at(arm, n))
     }
 
+    @Test fun smallerGeneralProgramOnlyWhereFirstPlaysFroze() {
+        fun at(vendor: Int, name: String) =
+            GpuRules.settings(GpuRules.family(vendor, name, null)).firstOrNull { it.key == "N64_RDP_SINGLE_FALLBACK_AT" }?.value
+        assertEquals("2", at(adreno, "Turnip Adreno (TM) 650"))
+        assertEquals("1_2", at(adreno, "Turnip Adreno (TM) 613"))
+        assertEquals("1_2", at(arm, "Mali-G52 MC2"))
+        for (n in listOf(610, 710, 722, 735, 740, 830)) assertNull("$n", at(adreno, "Turnip Adreno (TM) $n"))
+        for (n in listOf("Mali-G57 MC2", "Mali-G615 MC6")) assertNull(n, at(arm, n))
+    }
+
     /** The core does less to find it at 1x on every Mali, unmeasured ones too, but the G57, which lost with it. */
     @Test fun lessCoverWorkAt1xOnMalisButTheG57() {
         fun slow(vendor: Int, name: String) =
@@ -545,7 +555,7 @@ class GpuRulesTest {
         val f = GpuRules.family(arm, "Mali-G52 MC2", null)
         assertEquals(GpuRules.Vendor.MALI, f.vendor)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f).value)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "N64_PACE60_SLOW_WINDOWS" to "2", "N64_EARLY_ACQUIRE" to "30", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_LEAN_AT" to "all", "N64_RDP_DEPTH_SKIP_AT" to "2", "N64_RDP_TILE_COVER_AT" to "all", "N64_RDP_TILE_COVER_SLOW_AT" to "1", "N64_RDP_MAX_PRIMS" to "992", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_RDP_RING_LAZY" to "0",
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "N64_PACE60_SLOW_WINDOWS" to "2", "N64_EARLY_ACQUIRE" to "30", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_LEAN_AT" to "all", "N64_RDP_DEPTH_SKIP_AT" to "2", "N64_RDP_SINGLE_FALLBACK_AT" to "1_2", "N64_RDP_TILE_COVER_AT" to "all", "N64_RDP_TILE_COVER_SLOW_AT" to "1", "N64_RDP_MAX_PRIMS" to "992", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_RDP_RING_LAZY" to "0",
             "N64_DRC_THREAD" to "1", "N64_DRC_JCACHE" to "0",
             "N64_SYNC_GAMES" to "NPD", "N64_RDP_SMART_COPY_ALIAS" to "1"), env(f))
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f).value)
