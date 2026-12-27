@@ -4780,7 +4780,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun closeMenu() {
         lostPause.closed(seen = overlay?.screen != null)
-        overlay?.screen = null
+        overlay?.screen = null; restartBehind = null
         sessionMark(); menuOpen = false
         achievementsDirect = false
         // Resume goes on after the Pause hotkey too (hotkeys mockup 2026-11-07).
@@ -4975,7 +4975,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun disconnectChoice(choice: com.joeysretro.joey64.launcher.ingame.DisconnectChoice) = disconnected(choice)
         override fun newPadPick(player: Int) = newPadAnswer(player)
         override fun newPadSettings(settings: com.joeysretro.joey64.controls.ConnectSettings) = controlsStore.saveConnecting(settings)
-        override fun closeNoSpace() { closeMenu() }
+        override fun closeNoSpace() { restartBehind?.let { overlay?.screen = it; restartBehind = null } ?: closeMenu() }
         override fun ownWideAnswered(never: Boolean) {
             if (never) com.joeysretro.joey64.video.OwnWideNote.hide(this@MainActivity, ownWideKey())
             JLog.i(TAG, "own widescreen option popup: " + if (never) "not again for this game" else "OK")
@@ -6952,9 +6952,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.e(TAG, "not enough space: ${what.name} needs $need bytes, ${place.kind} storage has $free free")
         requeueNewPad()
         if (!menuOpen) openMenu(force = true)
+        (overlay?.screen as? com.joeysretro.joey64.launcher.ingame.PauseScreen.Restart)?.let { restartBehind = it }
         overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NoSpace(com.joeysretro.joey64.saves.NoSpace.text(com.joeysretro.joey64.launcher.text.ContextWords(this), what, slot, place.name, place.kind, free, need))
         return true
     }
+
+    /** The restart question the popup above took the place of, not answered yet: it comes back when the popup is closed. */
+    private var restartBehind: com.joeysretro.joey64.launcher.ingame.PauseScreen.Restart? = null
 
     /** The game's own save couldn't be written: says so once, until a write works again. */
     private var saveRamWarned = false
