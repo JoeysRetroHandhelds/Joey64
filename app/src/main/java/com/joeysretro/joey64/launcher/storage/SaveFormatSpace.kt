@@ -283,9 +283,18 @@ internal class SaveFormatSpace(
 
     /**
      * Before the folder's saves move: every game with more than one gets down to the one in use, the others in the backups, so
-     * they move as those. A game that can't is left as it is ([hides] says which), and the answer is false.
+     * they move as those. A game that can't is left as it is ([hides] says which), and the answer is false. [taken]: names the
+     * new backups can't have, as those of the backups still to come from another folder.
      */
-    fun settleToMove(): Boolean = synchronized(LOCK) {
+    fun settleToMove(taken: Set<String> = emptySet()): Boolean = synchronized(LOCK) {
+        reserved = taken
+        try { oneEach() } finally { reserved = emptySet() }
+    }
+
+    /** [settleToMove]'s names, while it runs. */
+    private var reserved: Set<String> = emptySet()
+
+    private fun oneEach(): Boolean {
         var all = true
         inner.invalidateListing(listOf(saves))
         for (base in list(listOf(saves)).mapNotNull { baseOf(listOf(saves, it.name)) }) try {
@@ -296,7 +305,7 @@ internal class SaveFormatSpace(
             // Kept, or the same as the one in use: gone from here, they can't come back as the game's save.
             for (e in find(saves, base).behind) WholeFiles.remove(inner, part(saves, partOf(e)!!, e))
         } catch (e: Exception) { JLog.w(TAG, "$base: its saves can't be told apart: $e"); all = false }
-        all
+        return all
     }
 
     /** What a cut-off [delete] left. */
@@ -338,7 +347,10 @@ internal class SaveFormatSpace(
         val save = WholeFiles.read(inner, part, inner.entry(part) ?: return false, SRM_MAX, path).bytes
         val whole = save.size == FzSaves.SRM_SIZE
         if (!clearGone(dir, base) || !FileCopy.clearOld(inner, path, whole)) return false
+        // The caller has seen the save half way in; with a newer one beside it, settling makes that one the game's.
+        val overtaken = dir == saves && find(dir, base).let { f -> f.new != null && srm(dir, f.new).let { it.bytes.size == FzSaves.SRM_SIZE && savedSince(f, f.new, it.bytes) } }
         if (dir == saves && !settle(base)) JLog.w(TAG, "$base: its save isn't in the chosen format yet")
+        if (overtaken) { JLog.w(TAG, "$base: another program saved since, nothing goes over that unseen"); return false }
         val f = find(dir, base)
         // Two saves whose loser couldn't be kept, or one half written: nothing goes over them.
         if (f.new != null || f.both) return false
@@ -534,7 +546,7 @@ internal class SaveFormatSpace(
                 return SaveFormatSpace(inner, format, { games }).let { path[0] == backups && !it.find(backups, name).any && it.publish(path, name) { it == null } }
             }
         }
-        return com.joeysretro.joey64.saves.SaveBackups.keepAside(view, base + SRM)
+        return com.joeysretro.joey64.saves.SaveBackups.keepAside(view, base + SRM, taken = reserved)
     }
 
     companion object {

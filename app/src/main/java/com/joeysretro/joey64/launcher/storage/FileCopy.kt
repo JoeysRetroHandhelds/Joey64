@@ -30,13 +30,14 @@ object FileCopy {
      * Puts a checked copy of [fromPath] in place of the file at [toPath]. The old file is
      * renamed aside first and removed only once the new one is in place; if that fails it's put
      * back. Used only after the user chose to replace that file. [expected] as in [copyChecked]. False, with both left as they
-     * are, when either can't be told whole or a damaged save would replace a whole one ([SaveCheck.mayReplace]).
+     * are, when either can't be told whole or a damaged save would replace a whole one ([SaveCheck.mayReplace]). [was]: what
+     * the old file must still hold when it goes, as the caller has a copy of that and of nothing else.
      */
-    fun replaceChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L): Boolean {
+    internal fun replaceChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L, was: SaveCheck.Sum? = null): Boolean {
         if (!to.exists(toPath)) return copyChecked(from, fromPath, to, toPath, expected)
         if (SaveCheck.isSave(toPath) && !SaveCheck.mayReplace(from, fromPath, to, toPath, expected)) return false
         val part = writePart(from, fromPath, to, toPath, expected, fresh = false) ?: return false
-        return swapIn(to, part, toPath, known = true)
+        return swapIn(to, part, toPath, was, known = true)
     }
 
     /**

@@ -84,18 +84,29 @@ object DataMover {
              onTransfer: () -> Unit = {}): MoveResult =
         prepare(from, to, kinds, onTransfer = onTransfer).invoke()
 
-    /** Whether everything in [from] that would move can be listed, in every folder below too. */
-    internal fun listed(from: FileSpace, kinds: Collection<DataKind>): Boolean {
+    /** Whether everything in [from] that would move can be listed, in every folder below too, and nothing there is named [without]. */
+    internal fun listed(from: FileSpace, kinds: Collection<DataKind>, without: String? = null): Boolean {
         fun whole(dir: List<String>): Boolean {
             if (from.unlisted(dir)) { JLog.w(TAG, "${dir.joinToString("/")}: can't be listed whole"); return false }
-            return from.list(dir).all { !it.isDir || dir + it.name == DataKind.RING || whole(dir + it.name) }
+            return from.list(dir).all { it.name != without && (!it.isDir || dir + it.name == DataKind.RING || whole(dir + it.name)) }
         }
         return kinds.all { whole(listOf(it.dir)) }
     }
 
     /** Before anything is copied: every game's save in [from] is one, the others in the backups. False when one can't be. */
     internal fun settled(from: FileSpace): Boolean =
-        !saveOpen(from, listOf(DataKind.Saves.dir)) && (from as? SaveFormatSpace)?.settleToMove() != false
+        !saveOpen(from, listOf(DataKind.Saves.dir)) && oneEach(from)
+
+    /**
+     * Every game's save in [space] becomes one ([SaveFormatSpace.settleToMove]). A replace cut off there is finished first:
+     * until its old copy has its name back, a save is missing, or one of two isn't seen.
+     */
+    private fun oneEach(space: FileSpace, taken: Set<String> = emptySet()): Boolean {
+        val root = listOf(DataKind.Saves.dir)
+        for (dir in listOf(root, root + com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR))
+            try { FileCopy.settleSwaps(space.raw(), dir) } catch (e: Exception) { JLog.w(TAG, "saves: $e") }
+        return (space as? SaveFormatSpace)?.settleToMove(taken) != false
+    }
 
     /** Whether [path] is a save with another one beside it, which no copy of [path] has. */
     private fun hides(from: FileSpace, path: List<String>) = (from as? SaveFormatSpace)?.hides(path) == true
@@ -105,12 +116,26 @@ object DataMover {
         (path.size == 2 && com.joeysretro.joey64.saves.SaveBackups.isSaveFile(path[1]) ||
             path.size == 3 && path[1] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && path[2].endsWith(".srm"))
 
-    /** [from]'s save goes in the place of [to]'s, which is in [to]'s backups first, under a name none of [from]'s backups has. */
-    private fun takePlace(from: FileSpace, to: FileSpace, path: List<String>, now: Long): Boolean {
-        val taken = from.list(listOf(DataKind.Backups.dir)).mapTo(HashSet()) { it.name }
-        return SaveCheck.mayReplace(from, path, to, path) &&
-            com.joeysretro.joey64.saves.SaveBackups.keepAside(to, path.drop(1).joinToString("/"), now, taken = taken) && FileCopy.replaceChecked(from, path, to, path)
-    }
+    private fun backupNames(space: FileSpace) = space.list(listOf(DataKind.Backups.dir)).mapTo(HashSet()) { it.name }
+
+    /**
+     * [from]'s save goes in the place of [to]'s, which is in [to]'s backups first, under a name none of [from]'s backups has.
+     * Only while [to] has that one save of the game, and only what went to the backups is replaced.
+     */
+    private fun takePlace(from: FileSpace, to: FileSpace, path: List<String>, now: Long): Boolean = try {
+        fun there(): SaveCheck.Sum? { to.invalidateListing(path.dropLast(1)); return to.openRead(path)?.use { SaveCheck.sum(it) } }
+        val was = if (hides(to, path)) null else there()
+        was != null && SaveCheck.mayReplace(from, path, to, path) &&
+            com.joeysretro.joey64.saves.SaveBackups.keepAside(to, path.drop(1).joinToString("/"), now, taken = backupNames(from)) &&
+            there() == was && FileCopy.replaceChecked(from, path, to, path, was = was)
+    } catch (e: Exception) { JLog.w(TAG, "${path.last()}: the save in the new place stays: $e"); false }
+
+    /** File dates on a card can go in steps of 2 seconds. */
+    private const val DATE_STEP = 2_100L
+    /** Waits for the next step of a card's clock; tests count it. */
+    internal var pause: (Long) -> Unit = { Thread.sleep(it) }
+
+    private val SLOT = Regex("""\.state\d*$""")
 
     /** Copy first. The caller must durably select the destination before invoking the
      * returned cleanup. Discarding it leaves both trees usable for a retry. [settle]: a save the new place
@@ -129,6 +154,19 @@ object DataMover {
         val pictures = HashMap<List<String>, List<String>>()
         /** Each game's newest date among the states handled so far, as the new place has it. */
         val newest = HashMap<String, Long>()
+        /** Each game's states the player saved, in the order handled, oldest first, with their dates in the old place. */
+        val slots = LinkedHashMap<String, MutableList<Pair<List<String>, Long>>>()
+        /**
+         * The folders there are before anything is copied, and the files in them, when the move can still be stopped: one that
+         * turns up on the way was made by it, so the new place is inside the old one.
+         */
+        val before = if (stop == null) null else HashSet<List<String>>().also { all ->
+            fun note(dir: List<String>) { for (e in from.list(dir)) if (dir + e.name != DataKind.RING) {
+                all += dir + e.name
+                if (e.isDir) note(dir + e.name) else if (e.name.endsWith(FileCopy.OLD_SUFFIX)) all += dir + e.name.removeSuffix(FileCopy.OLD_SUFFIX)
+            } }
+            for (kind in kinds) note(listOf(kind.dir))
+        }
         val copies = linkedMapOf<List<String>, Boolean>()
         val directories = mutableListOf<List<String>>()
         val markers = mutableListOf<List<String>>()
@@ -226,6 +264,20 @@ object DataMover {
                 at = date()
             }
             newest[game] = maxOf(at, last)
+            if (SLOT.containsMatchIn(e.name)) slots.getOrPut(game) { mutableListOf() } += path to e.modified
+        }
+
+        /**
+         * Continue takes the game's newest state: where the new place takes no dates, or rounds them, two can have the same one
+         * there. The newest is then written once more, a step of the clock later.
+         */
+        fun newestLast() {
+            fun date(path: List<String>) = to.entry(path)?.modified ?: 0L
+            val again = slots.values.filter { l -> l.size > 1 && l[l.size - 2].second < l.last().second &&
+                date(l.last().first).let { at -> at > 0 && l.dropLast(1).any { date(it.first) >= at } } }.map { it.last().first }
+            if (again.isEmpty()) return
+            pause(DATE_STEP)
+            for (path in again) if (!FileCopy.replaceChecked(from, path, to, path)) JLog.w(TAG, "${path.last()}: its date can't be made the newest")
         }
 
         // Preserve directories that were empty from the start.
@@ -273,6 +325,8 @@ object DataMover {
                     // The host's state ring (states/ring/<md5>, ~84 MB each) is Joey64's own scratch, never the player's:
                     // it stays in files/ and doesn't move (code audit 4, C-M4).
                     e.isDir && path == DataKind.RING -> Unit
+                    // Right in saves/ or backups/ a save put in order just now can have a new name.
+                    before != null && (e.isDir || dir.size > 1) && path !in before -> { failed += shown; halt(shown) }
                     e.isDir -> {
                         if (walk(path)) directories.add(path)
                     }
@@ -323,6 +377,8 @@ object DataMover {
         for (kind in kinds) {
             if (stopped) break
             val root = listOf(kind.dir)
+            // What the new place has must be known as well.
+            if (stop != null && to.unlisted(root)) { halt(root[0]); break }
             // A pack list or pack a cut-off replace set aside in the new place goes back under its name first: the moved
             // list is joined with it (without it the source's list took its place and its packs lost their names).
             if (kind == DataKind.Textures) try { FileCopy.settleSwaps(to, root) } catch (_: Exception) { }
@@ -335,8 +391,11 @@ object DataMover {
                 continue
             }
             // Before the backups go: the saves the ones in use hide are put there.
-            if (kind == DataKind.Saves && (from as? SaveFormatSpace)?.settleToMove() == false) halt(root[0])
+            if (kind == DataKind.Saves && !oneEach(from)) halt(root[0])
+            // So are those in the new place, before one of them is taken for the game's only save there ([takePlace] looks again).
+            if (kind == DataKind.Saves && !stopped) oneEach(to, backupNames(from))
             val hadEntries = walk(root)
+            if (kind == DataKind.States && !stopped) newestLast()
             if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
                 // Never publish a name for a pack that failed its final readback.

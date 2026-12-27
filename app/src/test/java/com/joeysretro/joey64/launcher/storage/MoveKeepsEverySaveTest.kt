@@ -119,6 +119,11 @@ class MoveKeepsEverySaveTest {
                     assertEquals(2, b.names("backups").size)
                     break
                 }
+                // Made again it goes through, with the save in use in its place.
+                val between = "${a.names("saves")} ${a.names("backups")} ${b.names("saves")} ${b.names("backups")}"
+                val again = move(space(a), space(b, SaveFormat.RetroArch))
+                assertTrue("cut after $steps, pending $pending, again: $again, before it $between, after ${a.names("saves")}", again.complete)
+                assertArrayEquals("cut after $steps, pending $pending", two, File(b.root, "saves/$paper.srm").readBytes())
                 steps++
             }
             assertTrue("only $steps steps", steps > 10)
@@ -287,6 +292,128 @@ class MoveKeepsEverySaveTest {
         assertFalse(DataFolderMove.canWrite(dir(), notIn = mute))
     }
 
+    @Test fun aFolderInUseThatDoesntOpenTheProbeIsStillSeen() {
+        val a = dir()
+        a.put("saves/G.srm", srm(3))
+        // The old folder's id gives nothing for the probe's read, or leaves it out of the listing, or doesn't list.
+        val noRead = object : FileSpace by a { override fun openRead(path: List<String>) = if (path.last().startsWith(".joey64-")) null else a.openRead(path) }
+        val noRow = object : FileSpace by a { override fun knownAbsent(dir: List<String>, names: Collection<String>) = true }
+        val noList = object : FileSpace by a { override fun knownAbsent(dir: List<String>, names: Collection<String>) = false }
+        for (old in listOf(noRead, noRow, noList)) assertFalse(DataFolderMove.canWrite(DirSpace(a.root), notIn = old))
+        assertFalse(DataFolderMove.canWrite(dir(), notIn = noList))
+        assertEquals(listOf("saves"), a.root.list()!!.toList())
+    }
+
+    @Test fun aFolderInsideTheOneInUseIsNoTarget() {
+        for (sub in listOf("states/chosen", "saves/x/chosen", "boxart", "textures/a")) {
+            val a = dir()
+            a.put("saves/G.srm", srm(3)); a.put("states/G.state", byteArrayOf(1)); a.put("$sub/x.txt", byteArrayOf(5))
+            assertFalse(sub, DataFolderMove.canWrite(DirSpace(File(a.root, sub)), notIn = a))
+        }
+        // Without the probe the move itself stops at the folder it made, and nothing has left.
+        val a = dir()
+        a.put("states/G.state", byteArrayOf(1)); a.put("states/chosen/x.txt", byteArrayOf(5))
+        File(a.root, "states/chosen").setLastModified(System.currentTimeMillis() + 60_000)
+        val finish = ArrayList<String>()
+        DataMover.prepare(a, DirSpace(File(a.root, "states/chosen")), DataFolders.KINDS, settle = true, stop = { finish += it })
+        assertEquals(1, finish.size)
+        assertEquals(listOf<Byte>(1), bytes(a, "states/G.state"))
+        assertEquals(listOf<Byte>(5), bytes(a, "states/chosen/x.txt"))
+        // Nor when the folders it copies to were there already.
+        val b = dir()
+        b.put("saves/G.srm", srm(3)); File(b.root, "states/chosen/saves").mkdirs()
+        val stopped = ArrayList<String>()
+        DataMover.prepare(b, DirSpace(File(b.root, "states/chosen")), DataFolders.KINDS, settle = true, stop = { stopped += it })
+        assertEquals(listOf("states/chosen/saves/G.srm"), stopped)
+        assertArrayEquals(srm(3), File(b.root, "saves/G.srm").readBytes())
+    }
+
+    // ---- a save half way in the new folder
+
+    /** In the new folder: a save half converted (1), and a newer one beside it (4), as split files or as an .srm. */
+    private fun pending(d: DirSpace, split: Boolean) {
+        d.put("saves/$paper.srm${SaveFormatSpace.NEW}", srm(1), t0)
+        if (split) d.put("saves/$fla", flash(srm(4)), t0 + 30_000) else d.put("saves/$paper.srm", srm(4), t0 + 30_000)
+    }
+
+    @Test fun aSaveHalfConvertedInTheNewFolderAndTheNewerOneBesideItAreKept() {
+        for (format in SaveFormat.entries) for (split in listOf(true, false)) {
+            var steps = 0
+            while (true) {
+                val a = dir(); val b = dir()
+                a.put("saves/$paper.srm", srm(3), t0 + 90_000)
+                pending(b, split)
+                val left = intArrayOf(steps)
+                fun all() = listOf(a, b).flatMap { d -> listOf("saves", "backups").flatMap { s -> d.names(s).map { File(d.root, "$s/$it").readBytes() } } }
+                fun check(at: String) = all().let { l -> for (n in listOf(1, 3, 4)) assertTrue("$format $split cut after $steps, $at: $n is gone",
+                    l.any { it.contentEquals(srm(n)) || it.contentEquals(flash(srm(n))) }) }
+                try { move(Cut(a, left), space(Cut(b, left), format)) } catch (_: IOException) { }
+                check("then")
+                val whole = left[0] >= 0
+                val between = "${a.names("saves")} ${b.names("saves")}"
+                val r = move(a, space(b, format))
+                check("moved again")
+                assertTrue("$format $split cut after $steps: $r, before it $between", r.complete)
+                assertArrayEquals(srm(3), space(b, format).openRead(path)!!.use { it.readBytes() })
+                if (whole) break
+                steps++
+            }
+            assertTrue("only $steps steps", steps > 8)
+        }
+    }
+
+    @Test fun aSaveHalfConvertedInTheNewFolderThatCantBeKeptStopsTheMove() {
+        for (split in listOf(true, false)) {
+            val a = dir(); val b = dir()
+            a.put("saves/$paper.srm", srm(3), t0 + 90_000)
+            pending(b, split)
+            val before = b.names("saves")
+            assertEquals(listOf("saves/$paper.srm"), stops(a, space(noBackups(b))))
+            assertEquals(before, b.names("saves"))
+            assertArrayEquals(srm(3), File(a.root, "saves/$paper.srm").readBytes())
+        }
+    }
+
+    @Test fun aSyncDoesntReplaceANewerSaveItHasntSeen() {
+        for (format in SaveFormat.entries) for (split in listOf(true, false)) {
+            val b = dir()
+            pending(b, split)
+            // What the sync compares with its own is the one half way in.
+            assertArrayEquals(srm(1), space(b, format).openRead(path)!!.use { it.readBytes() })
+            assertFalse("$format $split", FileCopy.writeChecked(srm(3).inputStream(), space(b, format), path, known = true))
+            assertArrayEquals("$format $split", srm(4), space(b, format).openRead(path)!!.use { it.readBytes() })
+            assertTrue(has(kept(b), srm(1)))
+            // Seen now, it's the caller's to replace.
+            assertTrue(FileCopy.writeChecked(srm(3).inputStream(), space(b, format), path, known = true))
+            assertArrayEquals(srm(3), space(b, format).openRead(path)!!.use { it.readBytes() })
+        }
+    }
+
+    @Test fun aSaveThatChangesAfterItsBackupIsNotReplaced() {
+        for (format in listOf(null, SaveFormat.Rmg, SaveFormat.RetroArch)) {
+            val a = dir(); val b = dir()
+            a.put("saves/$paper.srm", srm(3), t0)
+            if (format == SaveFormat.Rmg) b.put("saves/$fla", flash(srm(1)), t0) else b.put("saves/$paper.srm", srm(1), t0)
+            // Another program writes to it as soon as its backup is in place.
+            val busy = object : FileSpace by b {
+                override fun rename(path: List<String>, newName: String) = b.rename(path, newName).also {
+                    if (it && path[0] == "backups") { if (format == SaveFormat.Rmg) b.put("saves/$fla", flash(srm(5)), t0 + 60_000) else b.put("saves/$paper.srm", srm(5), t0 + 60_000) }
+                }
+            }
+            val to = if (format == null) busy else space(busy, format)
+            assertEquals("$format", listOf("saves/$paper.srm"), stops(a, to))
+            assertArrayEquals("$format", srm(5), (if (format == null) b else space(b, format)).openRead(path)!!.use { it.readBytes() })
+        }
+    }
+
+    @Test fun aNewFolderThatDoesntListStopsTheMove() {
+        val a = dir(); val b = dir()
+        a.put("saves/G.srm", srm(3))
+        val mute = object : FileSpace by b { override fun unlisted(dir: List<String>) = dir == listOf("states") }
+        assertEquals(listOf("states"), stops(a, mute))
+        assertArrayEquals(srm(3), File(a.root, "saves/G.srm").readBytes())
+    }
+
     @Test fun idsThatNameOneFolderOverlap() {
         val ext = "com.android.externalstorage.documents"
         assertTrue(TreeRules.overlaps(ext, "primary:Games", ext, "primary:games"))
@@ -348,8 +475,42 @@ class MoveKeepsEverySaveTest {
         d.put("states/G.state", byteArrayOf(1), t0 + 90_000)
         d.put("states/G.state1", byteArrayOf(2), t0 + 120_000)
         val b = object : FileSpace by d { override fun setModified(path: List<String>, time: Long) = false }
-        assertTrue(move(a, b).complete)
+        val waits = DataMover.pause
+        DataMover.pause = { Thread.sleep(20) }
+        try { assertTrue(move(a, b).complete) } finally { DataMover.pause = waits }
         assertTrue(File(d.root, "states/G.state").lastModified() > File(d.root, "states/G.state1").lastModified())
+    }
+
+    /** What Continue on Play, Always · Manual takes. */
+    private fun continues(d: DirSpace) = d.list(listOf("states")).filter { !it.name.endsWith(".png") }.sortedBy { it.name }.maxByOrNull { it.modified }!!.name
+
+    @Test fun whereNoDateIsTakenAMoveMadeAgainStillContinuesFromTheNewest() {
+        for (newest in listOf("G.state", "G.state1")) for (step in listOf(1L, 2_000L)) {
+            val a = dir(); val d = dir()
+            val older = if (newest == "G.state") "G.state1" else "G.state"
+            a.put("states/$newest", byteArrayOf(1), t0 + 60_000)
+            a.put("states/$older", byteArrayOf(2), t0)
+            // A clock of its own that goes in steps, and stands still but for the wait asked for.
+            var now = t0 + 600_000
+            var bad: String? = older
+            val b = object : FileSpace by d {
+                override fun setModified(path: List<String>, time: Long) = false
+                override fun rename(path: List<String>, newName: String) = newName != bad && d.rename(path, newName).also { File(d.root, "states/$newName").setLastModified(now / step * step) }
+            }
+            val was = DataMover.pause
+            DataMover.pause = { now += it }
+            try {
+                // The older one can't be written the first time, and Joey64 is closed before the switch.
+                DataMover.prepare(a, b, DataFolders.KINDS, settle = true)
+                assertEquals(listOf(newest), d.names("states"))
+                bad = null
+                now += 10_000
+                assertTrue(move(a, b).complete)
+            } finally { DataMover.pause = was }
+            assertEquals("$newest, steps of $step", newest, continues(d))
+            assertEquals(listOf<Byte>(1), bytes(d, "states/$newest"))
+            assertEquals(listOf<Byte>(2), bytes(d, "states/$older"))
+        }
     }
 
     @Test fun whereNoDateIsTakenTheNewestStateIsWrittenLast() {
@@ -362,7 +523,10 @@ class MoveKeepsEverySaveTest {
             override fun setModified(path: List<String>, time: Long) = false
             override fun rename(path: List<String>, newName: String) = d.rename(path, newName).also { if (it) order += newName }
         }
-        assertTrue(move(a, b).complete)
-        assertEquals(listOf("G.state1", "G.state2", "G.state"), order)
+        val waits = DataMover.pause
+        DataMover.pause = { Thread.sleep(20) }
+        try { assertTrue(move(a, b).complete) } finally { DataMover.pause = waits }
+        assertEquals(listOf("G.state1", "G.state2", "G.state"), order.filter { !it.endsWith(".joey64-old") }.distinct())
+        assertEquals("G.state", continues(d))
     }
 }
