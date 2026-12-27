@@ -22,6 +22,14 @@ class LatestRestartTest {
         org.junit.Assert.assertEquals(listOf("restart"), tmp.root.list()!!.toList())
     }
 
+    @Test fun oneThatCouldNotBeWrittenSaysSo() {
+        val f = File(tmp.root, "restart")
+        assertTrue(LatestRestart(f).sent("B"))
+        File(tmp.root, "restart.part").mkdirs() // in the way of the next
+        assertFalse(LatestRestart(f).sent("C"))
+        assertFalse(LatestRestart(f).replaced("B"))
+    }
+
     @Test fun nothingKnownDropsNothing() {
         val f = File(tmp.root, "restart")
         assertFalse(LatestRestart(f).replaced("B"))

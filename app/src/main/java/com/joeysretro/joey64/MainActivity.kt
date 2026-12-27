@@ -142,6 +142,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val f = try { File(path).canonicalFile.path } catch (e: java.io.IOException) { null }
             if (f == null || !f.startsWith(cache)) { JLog.e(TAG, "handed ROM outside Joey64's cache, not loaded: $path"); return null }
         }
+        if (!File(path).isFile) { JLog.e(TAG, "handed ROM is gone, not loaded: $path"); return null }
         return path to cleanSaveName(launcherString(EXTRA_SAVE_NAME) ?: "")
     }
 
@@ -2878,7 +2879,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         else com.joeysretro.joey64.launcher.data.LibraryDb.get(this).fileRow((grantedDocument(uri) ?: uri).toString())
     } catch (e: Exception) { JLog.w(TAG, "patch: $e"); null }
 
-    /** Where this start unpacks its ROM: not a file a restart from this process hands over ([RomCache]). Set as [resolveRom] begins. */
+    /** Where this start unpacks its ROM: a file of its own ([RomCache]). Set as [resolveRom] begins. */
     private var romCache = File("")
 
     /**
