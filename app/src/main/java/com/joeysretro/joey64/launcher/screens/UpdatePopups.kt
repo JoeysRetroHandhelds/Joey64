@@ -29,10 +29,10 @@ import com.joeysretro.joey64.launcher.update.UpdateModel.Prompt
 
 /**
  * The updater's popups over the library (2026-11-05, scratchpad build_update.py):
- *  - Update available (a testing build carries the "Testing build" tag): Update or Later. It must
- *    be answered: B, Back and a tap outside do nothing.
+ *  - Update available (a testing build carries the "Testing build" tag): Update or Later
+ *    (B is Later; a tap outside does nothing).
  *  - Updating Joey64: the download with Cancel.
- *  - Let Joey64 install its updates: Install unknown apps is off. Open Android settings or Not now.
+ *  - Let Joey64 install its updates: Install unknown apps is off. Open Android settings or Not now (B is Not now).
  *  - Couldn't download the update: Try again or Later (B is Later).
  */
 @Composable
@@ -46,9 +46,13 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
     val hints = when (prompt) {
         is Prompt.Downloading -> listOf(Hint("A", stringResource(R.string.hint_cancel)))
         is Prompt.Failed -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_later)))
-        else -> listOf(Hint("A", stringResource(R.string.hint_select)))
+        is Prompt.NeedPermission -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_not_now)))
+        is Prompt.Available -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_later)))
     }
-    JoeyDialog(onDismiss = { if (failed) model.later() }, dismissible = failed, hints = hints, width = 440.dp) {
+    JoeyDialog(
+        onDismiss = { when (prompt) { is Prompt.Downloading -> Unit; is Prompt.NeedPermission -> model.notNow(); else -> model.later() } },
+        dismissible = prompt !is Prompt.Downloading, tapOutsideCloses = failed, hints = hints, width = 440.dp,
+    ) {
         // The window stays, so focus has to land again on each new step's first option.
         val landing = LocalFocusLanding.current
         LaunchedEffect(prompt::class) { landing?.arm() }
