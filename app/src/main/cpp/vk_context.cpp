@@ -953,6 +953,7 @@ bool VkContext::acquireImage() {
     { std::lock_guard<std::mutex> lk(laterMutex_); p = laterResults_.take(); }
     if (p == presentlater::Result::Rebuild) { rebuildSwapchain(); return false; }
     if (p == presentlater::Result::SurfaceLost) { loseSurface("vkQueuePresentKHR"); return false; }
+    if (p == presentlater::Result::Recover) { recoverScreen("vkQueuePresentKHR", laterFailed_.load()); return false; }
     currentAcquire_ = acquireSems_[acquireSlot_];
     acquireSlot_ = (acquireSlot_ + 1) % (uint32_t)acquireSems_.size();
     VkResult r;
@@ -964,10 +965,14 @@ bool VkContext::acquireImage() {
         int64_t a = monoNs() - a0;
         acqSumNs_ += a; acqMaxNs_ = std::max(acqMaxNs_, a); ++acqN_;
     }
+    // Dev N64_ACQUIRE_FAIL, N64_PRESENT_FAIL (screen_recover.h forced): what a call gives instead.
+    static const char* const failTest = getenv("N64_ACQUIRE_FAIL");
+    static long calls = 0;
+    if (failTest) r = (VkResult)screenrecover::forced(failTest, ++calls, r);
     if (r == VK_ERROR_OUT_OF_DATE_KHR) { rebuildSwapchain(); return false; }
     if (r == VK_ERROR_SURFACE_LOST_KHR) { loseSurface("vkAcquireNextImageKHR"); return false; }
     if (r == VK_ERROR_DEVICE_LOST) { markLost("vkAcquireNextImageKHR", r); return false; }
-    if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) { LOGE("vkAcquireNextImageKHR: %d", r); return false; }
+    if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) { recoverScreen("vkAcquireNextImageKHR", r); return false; }
     if (frameStartNs_ == -1) frameStartNs_ = monoNs();
     return true;
 }
@@ -1668,6 +1673,7 @@ void VkContext::laterLoop() {
             laterWhat_ = drawn ? "vkQueuePresentKHR" : r == VK_TIMEOUT ? "a frame's GPU work wasn't done in 5 s" : "vkWaitForFences";
             laterLostResult_ = r;
         }
+        if (kind == presentlater::Result::Recover) laterFailed_ = r;
         laterResults_.put(kind);
         laterGpuNs_ += t1 - t0; laterCallNs_ += t2 - t1;
         laterWorkNs_.fetch_add((uint64_t)(t2 - t0), std::memory_order_relaxed);
@@ -1709,7 +1715,7 @@ void VkContext::laterWaitAhead() {
 
 presentlater::Result VkContext::laterResult(VkResult r) {
     return r == VK_ERROR_DEVICE_LOST ? presentlater::Result::GpuLost : r == VK_ERROR_SURFACE_LOST_KHR ? presentlater::Result::SurfaceLost
-         : r == VK_ERROR_OUT_OF_DATE_KHR ? presentlater::Result::Rebuild : presentlater::Result::Ok; // as present() takes its own
+         : r == VK_ERROR_OUT_OF_DATE_KHR ? presentlater::Result::Rebuild : r < 0 ? presentlater::Result::Recover : presentlater::Result::Ok; // as present() takes its own
 }
 
 bool VkContext::laterLost() {
@@ -2383,6 +2389,9 @@ void VkContext::present(bool newImage) {
     if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) hitch::presented(when.presentID, newImage, monoNs(), desired == (uint64_t)INT64_MIN ? 0 : (int64_t)desired);
     if (laterOn_ && r == VK_SUCCESS) presentLater({index_, sync_, when.presentID, desired});
     if (r == VK_ERROR_DEVICE_LOST && !lost_) markLost("vkQueuePresentKHR", r);
+    static const char* const failTest = getenv("N64_PRESENT_FAIL");
+    static long calls = 0;
+    if (failTest) r = (VkResult)screenrecover::forced(failTest, ++calls, r);
     waitSems_.clear(); coreCmds_.clear(); signalSem_ = VK_NULL_HANDLE;
     presented_ = true;
     collectTiming();
@@ -2391,6 +2400,17 @@ void VkContext::present(bool newImage) {
     // (we pick identity on purpose), so only OUT_OF_DATE triggers a rebuild.
     if (r == VK_ERROR_OUT_OF_DATE_KHR) rebuildSwapchain();
     else if (r == VK_ERROR_SURFACE_LOST_KHR) loseSurface("vkQueuePresentKHR");
+    else if (r < 0 && r != VK_ERROR_DEVICE_LOST) recoverScreen("vkQueuePresentKHR", r);
+}
+
+// Any other failure of a screen call: the swapchain is made again, at once the first time, then ever less often while they go
+// on (screen_recover.h; the run loop's retry makes it).
+void VkContext::recoverScreen(const char* where, int r) {
+    const bool now = recover_.failed(monoNs());
+    const int n = recover_.run();
+    if (n <= 3 || n % 10 == 0) LOGE("vulkan: %s (%d), making the swapchain again%s (time %d)", where, r, now ? "" : " in a moment", n);
+    if (now) rebuildSwapchain();
+    else if (waitIdle()) destroySwapchain();
 }
 
 // The window's surface stopped working (presents to it were ignored before): no swapchain until the host makes the
@@ -2404,7 +2424,7 @@ void VkContext::loseSurface(const char* where) {
 
 // A window whose swapchain couldn't be made: another try (the run loop, every 250 ms; code audit 3, p5 L1).
 void VkContext::retrySwapchain() {
-    if (needsSwapchain() && !surfaceLost_) createSwapchain();
+    if (needsSwapchain() && !surfaceLost_ && recover_.mayTry(monoNs())) createSwapchain();
 }
 
 // Without generated pictures most refreshes repeat the last one, so a present that is dropped or behind its slot often shows nothing

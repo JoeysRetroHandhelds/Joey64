@@ -170,7 +170,7 @@ private:
 
 // What the present thread's calls gave, until the emulation thread has dealt with it: the worst one stays. Whatever waits for
 // the thread (a resize, a skipped frame, the end of the game) may come by first, so looking at it takes nothing away.
-enum class Result { Ok, Rebuild, SurfaceLost, GpuLost };
+enum class Result { Ok, Rebuild, Recover, SurfaceLost, GpuLost };
 class Results {
 public:
     void put(Result r) { worst_ = std::max(worst_, r); }

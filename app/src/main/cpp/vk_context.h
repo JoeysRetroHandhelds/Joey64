@@ -3,6 +3,7 @@
 #define VK_NO_PROTOTYPES // all calls go through pointers from the loaded driver (system or Turnip)
 #include "framegen_hold.h"
 #include "present_later_rule.h"
+#include "screen_recover.h"
 #include "pace_aside.h"
 #include "pace_held.h"
 #include "pace_lead.h"
@@ -213,6 +214,9 @@ private:
     void loseSurface(const char* where);
     uint32_t swapBuilds_ = 0;
     bool rebuildSwapchain();
+    void recoverScreen(const char* where, int r);
+    screenrecover::Backoff recover_;
+    std::atomic<int> laterFailed_{0};          // the present thread's result for presentlater::Result::Recover
     bool surfaceLost_ = false;
     // Failed creates in a row (their log lines are thinned out); read by the game screen (swapchainFails) to give up on
     // a picked driver whose swapchain never comes.
