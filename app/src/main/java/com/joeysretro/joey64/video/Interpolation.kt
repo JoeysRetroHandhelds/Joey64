@@ -81,10 +81,10 @@ internal object Interpolation {
 
     /**
      * Whether run-ahead runs in this game, for the settings page (a start asks the core): not with a disk, a voice game, or a
-     * Game Boy game ([gameBoy]) in a game that takes the Transfer Pak ([takesPak]).
+     * Game Boy game in the Transfer Pak of a game that takes one ([gameBoyGame]).
      */
-    fun runAheadRuns(disk: Boolean, gameCode: String?, takesPak: Boolean, gameBoy: Boolean) =
-        !disk && gameCode?.takeIf { it.length >= 3 }?.substring(1, 3) !in VOICE && !(takesPak && gameBoy)
+    fun runAheadRuns(disk: Boolean, gameCode: String?, gameBoyGame: Boolean) =
+        !disk && gameCode?.takeIf { it.length >= 3 }?.substring(1, 3) !in VOICE && !gameBoyGame
 
     private val VOICE = setOf("PG", "D6")
 
