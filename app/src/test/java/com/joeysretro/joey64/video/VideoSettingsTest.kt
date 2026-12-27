@@ -180,4 +180,17 @@ class VideoSettingsTest {
             assertTrue(v.filterOn(VideoKey.DitherFilter))
         }
     }
+
+    @Test fun parallelTakesResolutionAndItsRowsBetweenFrames() {
+        val live = VideoKey.live(parallel = true, fixed = false)
+        assertEquals(setOf(VideoKey.Resolution, VideoKey.Supersample, VideoKey.NativeTexLod, VideoKey.NativeTexRect), live)
+        // Each is a start row otherwise, and what needs a restart everywhere stays one.
+        assertTrue(VideoKey.AT_START.containsAll(live))
+        for (k in listOf(VideoKey.Renderer, VideoKey.Driver, VideoKey.Pacing, VideoKey.Widescreen)) assertFalse(k in live)
+    }
+
+    @Test fun gliden64AndPlaysAtAFixedScaleStillAskForARestart() {
+        assertTrue(VideoKey.live(parallel = false, fixed = false).isEmpty())
+        assertTrue(VideoKey.live(parallel = true, fixed = true).isEmpty())
+    }
 }

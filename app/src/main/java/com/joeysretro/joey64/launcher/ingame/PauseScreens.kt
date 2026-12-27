@@ -251,6 +251,10 @@ interface PauseActions {
     fun closeGameSettings()
     /** The in-game Picture panel changed Shader, Sides or Overlay: the paused picture is drawn again with it. */
     fun pictureChanged() {}
+    /** Game settings › Video's rows that open their panel over the game in this play (VideoPanel.PANEL_ROWS). */
+    val videoPanelRows: Set<String> get() = emptySet()
+    /** One of those panels saved a change, of [k]: it applies now, and the paused picture is drawn again with it. */
+    fun videoChanged(k: com.joeysretro.joey64.video.VideoKey?) {}
     /** The menu's Game settings value: "3 changed" or "Global". */
     val gameSettingsLabel: String get() = ""
     fun restartNow()
@@ -342,7 +346,8 @@ interface PauseActions {
 @Composable
 fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Long, actions: PauseActions) {
     if (screen is PauseScreen.GameSettings) {
-        com.joeysretro.joey64.launcher.screens.InGameGameSettings(com.joeysretro.joey64.launcher.gamesettings.GameRef(screen.saveName, title), onPictureChanged = { actions.pictureChanged() }) { actions.closeGameSettings() }
+        com.joeysretro.joey64.launcher.screens.InGameGameSettings(com.joeysretro.joey64.launcher.gamesettings.GameRef(screen.saveName, title), onPictureChanged = { actions.pictureChanged() },
+            videoRows = actions.videoPanelRows, onVideoChanged = { actions.videoChanged(it) }) { actions.closeGameSettings() }
         return
     }
     if (screen is PauseScreen.Paks) {

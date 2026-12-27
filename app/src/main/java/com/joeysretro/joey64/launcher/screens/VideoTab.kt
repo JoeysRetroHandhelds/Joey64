@@ -84,7 +84,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
              /** Game settings' changed row to open at: a row id ("res", "col"), "adv:<row>" or "filters:<row>". */
              start: String? = null,
              /** In game: Shader, Sides and Overlay open the Picture panel over the game ("sh", "sd", "ov"), Crop edges its own ("crop"), instead of their popups. */
-             onPicturePanel: ((String) -> Unit)? = null) {
+             onPicturePanel: ((String) -> Unit)? = null,
+             /** In game: the rows whose choices open over the game ([VideoPanel]) through [onVideoPanel]. */
+             panelRows: Set<String> = emptySet(), onVideoPanel: (String) -> Unit = {}) {
     val context = LocalContext.current
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val store = remember { VideoStore(context) }
@@ -106,16 +108,23 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         start == "adv:renderer" -> "rend"
         start == "adv:driver" -> "drv"
         start == "adv:pacing" -> "pace"
+        start.startsWith(AT) -> start.removePrefix(AT)
         start.startsWith("adv:") || start.startsWith("filters:") -> "filt"
         else -> start
     }
     var focused by remember { mutableStateOf(startRow) }
     var popup by remember { mutableStateOf<VPopup?>(when {
+        startRow in panelRows -> null
         start == "col" -> VPopup.Colour
         start == "shp" -> VPopup.Sharpen
         start?.startsWith("filters:") == true -> VPopup.Filters(start.substringAfter(':'))
         else -> null
     }) }
+
+    // Opened at a changed row that has a page of its own: in game that is its panel.
+    if (startRow in panelRows && (start == "col" || start == "shp" || start?.startsWith("filters:") == true)) LaunchedEffect(Unit) {
+        onVideoPanel(if (start.startsWith("filters:")) "filt:" + start.removePrefix("filters:") else startRow)
+    }
 
     // From the store, not this composition's maps: the Y handler and popups can hold an older composition's
     // functions, which wrote the tab as it was then and undid the changes since (code audit 3, M26).
@@ -513,7 +522,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             @Composable
             fun row(id: String, label: String, k: VideoKey) =
                 JoeyRow(label, Modifier.initialFocus(startRow == id), value = VideoChoices.label(words, k, v[k]), sideways = true,
-                    dot = dot(k), onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
+                    dot = dot(k), onFocused = { if (it) focused = id }) { if (id in panelRows) onVideoPanel(id) else if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
             row("res", stringResource(R.string.video_row_resolution), VideoKey.Resolution)
             row("asp", stringResource(R.string.video_row_aspect), VideoKey.Aspect)
             JoeyRow(stringResource(R.string.video_row_crop), Modifier.initialFocus(startRow == "crop"), value = com.joeysretro.joey64.video.GameCrop.label(words, gameCode, v), sideways = true,
@@ -544,12 +553,12 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             SectionLabel(stringResource(R.string.video_section_look))
             val colourDefault = COLOUR_ROW_KEYS.all { v[it] == it.default }
             JoeyRow(stringResource(R.string.video_row_colour), Modifier.initialFocus(startRow == "col"), value = stringResource(if (colourDefault) R.string.video_colour_default else R.string.video_colour_changed) + "  ›", sideways = true, dot = dot(*COLOUR_ROW_KEYS.toTypedArray()),
-                onFocused = { if (it) focused = "col" }) { popup = VPopup.Colour }
+                onFocused = { if (it) focused = "col" }) { if ("col" in panelRows) onVideoPanel("col") else popup = VPopup.Colour }
             // RetroArch preset mockup, screen 4: Sharpening is off while a RetroArch preset is used.
             val slangOn = com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader])
             JoeyRow(stringResource(R.string.video_row_sharpening), Modifier.initialFocus(startRow == "shp"), value = if (slangOn) stringResource(R.string.video_off_with_preset) else sharpenValue(words, v),
                 enabled = !slangOn, sideways = true, dot = dot(VideoKey.Sharpen, VideoKey.SharpenStrength),
-                onFocused = { if (it) focused = "shp" }) { popup = VPopup.Sharpen }
+                onFocused = { if (it) focused = "shp" }) { if ("shp" in panelRows) onVideoPanel("shp") else popup = VPopup.Sharpen }
             val slangFailed = remember(v) { if (slangOn) com.joeysretro.joey64.video.SlangStore(context).failures().keys else emptySet() }
             JoeyRow(stringResource(R.string.video_row_shader), Modifier.initialFocus(startRow == "sh"), value = com.joeysretro.joey64.video.Picture.rowLabel(words, v, slangFailed) + "  ›", sideways = true,
                 dot = dot(*SHADER_KEYS.toTypedArray()), onFocused = { if (it) focused = "sh" }) {
@@ -573,7 +582,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 JoeyRow(stringResource(R.string.video_row_hdr), Modifier.initialFocus(startRow == "hdr"), value = VideoChoices.label(words, VideoKey.Hdr, v[VideoKey.Hdr]),
                     sideways = true, dot = dot(VideoKey.Hdr), experimental = true, isNew = true,
                     detail = if (hdrOn && hdrPick.failed) stringResource(R.string.video_hdr_failed) else null,
-                    onFocused = { if (it) focused = "hdr" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Hdr, row = "hdr") }
+                    onFocused = { if (it) focused = "hdr" }) { if ("hdr" in panelRows) onVideoPanel("hdr") else if (!panel.enter()) popup = VPopup.Choice(VideoKey.Hdr, row = "hdr") }
                 if (hdrOn) {
                     val under = Modifier.padding(start = 16.dp)
                     JoeyRow(stringResource(R.string.video_row_hdr_calibrate), under.initialFocus(startRow == "hdrcal"), value = "›", sideways = true,
@@ -601,7 +610,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                     onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
             }
             JoeyRow(stringResource(R.string.video_row_filters), Modifier.initialFocus(startRow == "filt"), value = "${v.lookLabel(words)}  ›", sideways = true,
-                dot = dot(*FILTER_KEYS.toTypedArray()), onFocused = { if (it) focused = "filt" }) { popup = VPopup.Filters("look") }
+                dot = dot(*FILTER_KEYS.toTypedArray()), onFocused = { if (it) focused = "filt" }) { if ("filt" in panelRows) onVideoPanel("filt") else popup = VPopup.Filters("look") }
         }
     }
 
@@ -705,7 +714,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
 }
 
-private val COLOUR_KEYS = listOf(VideoKey.Brightness, VideoKey.Contrast, VideoKey.Saturation, VideoKey.Gamma)
+internal val COLOUR_KEYS = listOf(VideoKey.Brightness, VideoKey.Contrast, VideoKey.Saturation, VideoKey.Gamma)
 /** The Colour row: the four values and Colour-blind help. */
 internal val COLOUR_ROW_KEYS = COLOUR_KEYS + VideoKey.ColourBlind
 private val SHADER_KEYS = listOf(VideoKey.Shader, VideoKey.ShaderParams, VideoKey.ShaderScale, VideoKey.SlangParams)
@@ -958,7 +967,7 @@ private fun ColourPopup(context: Context, v: VideoSettings, onDismiss: () -> Uni
     }
 }
 
-private fun title2(words: Words, k: VideoKey) = words.get(when (k) { VideoKey.Brightness -> R.string.video_brightness; VideoKey.Contrast -> R.string.video_contrast
+internal fun title2(words: Words, k: VideoKey) = words.get(when (k) { VideoKey.Brightness -> R.string.video_brightness; VideoKey.Contrast -> R.string.video_contrast
     VideoKey.Saturation -> R.string.video_saturation; VideoKey.ColourBlind -> R.string.video_colour_blind; else -> R.string.video_gamma })
 
 /** Colour's own stock picture (Yoshi's Story, [stockPicture]), small; null when it can't be read. */

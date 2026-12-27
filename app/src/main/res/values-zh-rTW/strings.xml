@@ -975,6 +975,8 @@
     <string name="picture_opacity_text" formatted="false">0% 完全隱藏圖片，100% 完整顯示圖片。</string>
     <string name="picture_panel_title">畫面</string>
     <string name="picture_panel_sub">遊戲設定 › 畫面</string>
+    <string name="video_panel_reset">重設</string>
+    <string name="video_panel_when_moves">遊戲繼續後才能看到效果。請關閉選單試試。</string>
     <string name="picture_this_game">僅此遊戲</string>
     <string name="picture_your_own">自訂</string>
     <string name="picture_preset">預設集</string>

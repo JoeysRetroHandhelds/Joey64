@@ -132,6 +132,10 @@ enum class VideoKey(val key: String, private val base: String) {
         val LOOK_KEYS = listOf(ViAa, ViBilinear, DitherFilter, Divot, GammaDither)
         /** Rows that only do something when the game is drawn above Native (1x). */
         val UPSCALE_ONLY = setOf(Supersample, NativeTexLod, NativeTexRect)
+        /** Of [AT_START], what parallel-RDP takes between frames: a change in Game settings needs no restart there. */
+        val LIVE_PARALLEL = setOf(Resolution, Supersample, NativeTexLod, NativeTexRect)
+        /** Those for this play: none with GLideN64, or where the play's 1x isn't the setting's ([fixed]: a room, a RetroArch preset). */
+        fun live(parallel: Boolean, fixed: Boolean): Set<VideoKey> = if (parallel && !fixed) LIVE_PARALLEL else emptySet()
         /** Rows read when the game starts, not while it runs. */
         val AT_START = setOf(Resolution, Renderer, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, Interp, InterpTo, TexPack)
     }

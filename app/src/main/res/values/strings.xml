@@ -1197,6 +1197,8 @@
     <!-- In game: the Picture panel -->
     <string name="picture_panel_title">Picture</string>
     <string name="picture_panel_sub">Game settings › Video</string>
+    <string name="video_panel_reset">Reset</string>
+    <string name="video_panel_when_moves">You\'ll see this when the game moves. Close the menu to try it.</string>
     <string name="picture_this_game">This game</string>
     <string name="picture_your_own">Your own</string>
     <string name="picture_preset">preset</string>

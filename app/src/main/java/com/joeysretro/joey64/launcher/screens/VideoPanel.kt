@@ -1,0 +1,194 @@
+package com.joeysretro.joey64.launcher.screens
+
+import android.view.KeyEvent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.joeysretro.joey64.NativeBridge
+import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.components.FocusLanding
+import com.joeysretro.joey64.launcher.components.Hint
+import com.joeysretro.joey64.launcher.components.JoeyDialog
+import com.joeysretro.joey64.launcher.components.JoeyRow
+import com.joeysretro.joey64.launcher.components.LocalFocusLanding
+import com.joeysretro.joey64.launcher.components.PageChip
+import com.joeysretro.joey64.launcher.components.PopupTitle
+import com.joeysretro.joey64.launcher.components.ThinBar
+import com.joeysretro.joey64.launcher.components.initialFocus
+import com.joeysretro.joey64.launcher.text.rememberWords
+import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import com.joeysretro.joey64.video.HdrPick
+import com.joeysretro.joey64.video.HdrStore
+import com.joeysretro.joey64.video.Picture
+import com.joeysretro.joey64.video.VideoChoice
+import com.joeysretro.joey64.video.VideoChoices
+import com.joeysretro.joey64.video.VideoKey
+import com.joeysretro.joey64.video.VideoSettings
+import com.joeysretro.joey64.video.VideoStore
+import kotlinx.coroutines.delay
+
+/** Video's rows with one list of choices that open [VideoPanel] in game, by their id on the tab. */
+internal val LIVE_ROWS = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "cut" to VideoKey.Cutout, "hdr" to VideoKey.Hdr)
+/** The rows that open [VideoPanel] in game: those, and Colour, Sharpening and N64 video filters. */
+internal val PANEL_ROWS = LIVE_ROWS.keys + setOf("col", "shp", "filt")
+
+/** NativeBridge.redrawState: the paused picture waits for its new drawing, or can't be drawn again here. */
+private const val REDRAW_WAITS = 1
+private const val REDRAW_CANT = 3
+
+/**
+ * Game settings › Video in game (see-the-game mockup 2026-12-26): one row's choices down the right with no dim, over the paused
+ * game, which shows each of them at once. [onChanged] applies what is saved now; its argument is the row that was
+ * picked. [onCalibrate]: HDR's first On on a screen needs its two steps.
+ */
+@Composable
+internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) -> Unit, onCalibrate: () -> Unit, start: String? = null, onDone: () -> Unit) {
+    val words = rememberWords()
+    val context = LocalContext.current
+    val store = remember { VideoStore(context) }
+    var version by remember { mutableIntStateOf(0) }
+    var allGames by remember { mutableStateOf(false) }
+    @Suppress("UNUSED_EXPRESSION") version
+    val all = remember(version) { store.all() }
+    val own = remember(version) { store.game(saveName) ?: emptyMap() }
+    val v = if (allGames) VideoSettings.resolve(all, null) else VideoSettings.resolve(all, own)
+    var focused by remember { mutableStateOf<String?>(null) }
+    // A row of the panel that has its own choices (Look, Colour-blind help, Interlaced games, Supersampling), and the row to come back to.
+    var sub by remember { mutableStateOf<String?>(null) }
+    var back by remember { mutableStateOf(start) }
+    var cant by remember { mutableStateOf(false) }
+
+    fun set(changes: Map<VideoKey, String>) {
+        if (allGames) store.saveAll(store.all() + changes) else store.saveGame(saveName, (store.game(saveName) ?: emptyMap()) + changes)
+        version++
+        onChanged(changes.keys.firstOrNull())
+    }
+    fun pick(k: VideoKey, value: String) {
+        if (k == VideoKey.Hdr && value == "on" && !(com.joeysretro.joey64.video.Hdr.screen?.let { HdrStore(context).of(it) } ?: HdrPick()).done) onCalibrate()
+        else set(mapOf(k to value))
+    }
+    LaunchedEffect(version) {
+        if (version == 0) return@LaunchedEffect
+        val redraw = { try { NativeBridge.redrawState() } catch (e: LinkageError) { 0 } }
+        while (redraw() == REDRAW_WAITS) delay(100)
+        cant = redraw() == REDRAW_CANT
+    }
+
+    val inner = sub
+    val listKey = LIVE_ROWS[row] ?: when (inner) { "di" -> VideoKey.Deinterlace; "ss" -> VideoKey.Supersample; else -> null }
+    val stepped = inner == null && (row == "col" && focused != "cb" || row == "shp" && focused == "strength")
+    val f = focused
+    // X puts the focused value back to its default (Colour's four and the filters).
+    fun reset() {
+        if (inner != null || f == null) return
+        when {
+            row == "col" && f == "cb" -> pick(VideoKey.ColourBlind, VideoKey.ColourBlind.default)
+            row == "col" -> VideoKey.of(f)?.let { pick(it, it.default) }
+            row == "filt" && f == "look" -> set(VideoKey.LOOK_KEYS.associateWith { it.default })
+            row == "filt" -> FILTER_ROWS.firstOrNull { it.id == f }?.let { pick(it.key, it.key.default) }
+        }
+    }
+    val resets = inner == null && f != null && (row == "col" || row == "filt")
+    val hints = buildList {
+        if (stepped) add(Hint("◀▶", stringResource(R.string.hint_change)))
+        else add(Hint("A", stringResource(if (inner == null && (row == "filt" || row == "col")) R.string.hint_change else R.string.hint_pick)))
+        if (resets) add(Hint("X", stringResource(R.string.video_panel_reset)))
+        add(Hint("B", stringResource(if (inner != null) R.string.hint_back else R.string.hint_close)))
+    }
+    val title = when {
+        inner == "look" -> stringResource(R.string.video_look)
+        inner == "cb" -> stringResource(R.string.video_colour_blind)
+        inner == "di" -> stringResource(R.string.video_filter_di)
+        inner == "ss" -> stringResource(R.string.video_filter_ss)
+        else -> stringResource(when (row) {
+            "res" -> R.string.video_row_resolution; "asp" -> R.string.video_row_aspect; "int" -> R.string.video_row_integer; "cut" -> R.string.video_row_cutout
+            "hdr" -> R.string.video_row_hdr; "col" -> R.string.video_row_colour; "shp" -> R.string.video_row_sharpening; else -> R.string.video_row_filters
+        })
+    }
+    @Composable
+    fun choices(list: List<VideoChoice>, current: String, onPick: (String) -> Unit) {
+        for ((i, ch) in list.withIndex()) {
+            val on = ch.value == current
+            JoeyRow(ch.label(words), Modifier.initialFocus(on || i == 0 && list.none { it.value == current }), detail = ch.detail(words), experimental = ch.experimental,
+                trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) focused = null }) { onPick(ch.value) }
+        }
+    }
+    JoeyDialog(onDismiss = { if (inner != null) { back = inner; sub = null } else onDone() }, sidePanel = true, width = 300.dp, hints = hints,
+        onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_X) reset() }) {
+        // Another list has its own place: from the top, on its ticked row.
+        androidx.compose.runtime.key(inner) { CompositionLocalProvider(LocalFocusLanding provides remember { FocusLanding() }) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                PopupTitle(title, stringResource(R.string.picture_panel_sub))
+                Row(Modifier.padding(horizontal = 8.dp).padding(bottom = 4.dp)) {
+                    PageChip(stringResource(R.string.picture_this_game), null, on = !allGames, onFocused = { if (it) focused = null }) { allGames = false }
+                    Spacer(Modifier.width(6.dp))
+                    PageChip(stringResource(R.string.picture_global), null, on = allGames, onFocused = { if (it) focused = null }) { allGames = true }
+                }
+                if (cant && (row == "res" || inner == "ss" || row == "filt" && inner == null))
+                    Text(stringResource(R.string.video_panel_when_moves), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim,
+                        modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 6.dp))
+                when {
+                    listKey != null -> choices(VideoChoices.of(listKey), v[listKey]) { pick(listKey, it) }
+                    inner == "look" -> choices(VideoChoices.look, v.look) { set(VideoSettings.LOOKS.getValue(it)) }
+                    inner == "cb" -> choices(Picture.COLOUR_BLIND, v[VideoKey.ColourBlind]) { pick(VideoKey.ColourBlind, it) }
+                    row == "col" -> {
+                        for ((i, k) in COLOUR_KEYS.withIndex()) {
+                            val n = v.int(k)
+                            val steps = VideoSettings.COLOUR_STEPS.getValue(k).toList()
+                            StepRow(title2(words, k), VideoSettings.colourLabel(k, n), steps, n, focused = f == k.key, first = back == null && i == 0,
+                                onFocused = { if (it) focused = k.key }) { pick(k, it.toString()) }
+                            ThinBar((n - steps.first()).toFloat() / (steps.last() - steps.first()), Modifier.fillMaxWidth().padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 4.dp, bottom = 6.dp))
+                        }
+                        JoeyRow(stringResource(R.string.video_colour_blind), Modifier.initialFocus(back == "cb"),
+                            value = (Picture.COLOUR_BLIND.firstOrNull { it.value == v[VideoKey.ColourBlind] } ?: Picture.COLOUR_BLIND.first()).label(words) + "  ›", sideways = true,
+                            onFocused = { if (it) focused = "cb" }) { sub = "cb" }
+                    }
+                    row == "shp" -> {
+                        choices(VideoChoices.sharpen, v[VideoKey.Sharpen]) { pick(VideoKey.Sharpen, it) }
+                        val n = v.int(VideoKey.SharpenStrength)
+                        StepRow(stringResource(R.string.video_strength), stringResource(R.string.video_percent, n), VideoSettings.STRENGTH_STEPS.toList(), n, focused = f == "strength", first = false,
+                            enabled = v[VideoKey.Sharpen] != "off", onFocused = { if (it) focused = "strength" }) { pick(VideoKey.SharpenStrength, it.toString()) }
+                    }
+                    else -> {
+                        JoeyRow(stringResource(R.string.video_look), Modifier.initialFocus(back == null || back == "look"), value = v.lookLabel(words) + "  ›", sideways = true,
+                            onFocused = { if (it) focused = "look" }) { sub = "look" }
+                        for (r in FILTER_ROWS) {
+                            val list = r.key == VideoKey.Deinterlace || r.key == VideoKey.Supersample
+                            JoeyRow(stringResource(r.label), Modifier.initialFocus(back == r.id),
+                                value = if (list) VideoChoices.label(words, r.key, v[r.key]) + "  ›" else stringResource(if (v.filterOn(r.key)) R.string.common_on else R.string.common_off),
+                                enabled = !(v.step.native && r.key in VideoKey.UPSCALE_ONLY), sideways = true, onFocused = { if (it) focused = r.id }) {
+                                if (list) sub = r.id else pick(r.key, if (v.filterOn(r.key)) "off" else "on")
+                            }
+                        }
+                    }
+                }
+            }
+        } }
+    }
+}
+
+private class FilterRow(val id: String, val key: VideoKey, val label: Int)
+private val FILTER_ROWS = listOf(
+    FilterRow("aa", VideoKey.ViAa, R.string.video_filter_aa_row), FilterRow("bil", VideoKey.ViBilinear, R.string.video_filter_bil_row),
+    FilterRow("dith", VideoKey.DitherFilter, R.string.video_filter_dith), FilterRow("div", VideoKey.Divot, R.string.video_filter_div),
+    FilterRow("gd", VideoKey.GammaDither, R.string.video_filter_gd), FilterRow("di", VideoKey.Deinterlace, R.string.video_filter_di),
+    FilterRow("ss", VideoKey.Supersample, R.string.video_filter_ss), FilterRow("lod", VideoKey.NativeTexLod, R.string.video_filter_lod),
+    FilterRow("tr", VideoKey.NativeTexRect, R.string.video_filter_tr_row))
