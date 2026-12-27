@@ -121,35 +121,144 @@ object PipelineWarmup {
         return (ownSetups(ctx) + savedOwn(store.forGame(null), store.gamesWithOwn().map { store.forGame(it) }, packs)).distinct().take(OWN_KEPT)
     }
 
-    /** Counted by each game start ([handoff]): the watcher of [kickOwns] ends then. */
-    private val starts = java.util.concurrent.atomic.AtomicInteger()
-    private var ownThread: Thread? = null
+    /** A warm-up the library asked for: one with no progress line yet can't be read ([handoff]). */
+    private class Asked(val second: Boolean, val own: Own?)
+
+    /**
+     * The game screens up in this process, and the library's newest kick until it is done. The kick runs behind a
+     * download, so the player can be in a game by the time it comes: nothing is built beside the game, and a kick that
+     * came during one, or that one cut short, runs once the last game has ended ([gameEnded]). A game start's own kick (no
+     * list of games) isn't in here. The lock covers these fields only, never a file, a service or another call to
+     * Android: a game start takes it on the main thread.
+     */
+    class LibraryKicks<T : Any, A : Any>(private val keepMs: Long, private val now: () -> Long) {
+        /** One go at a kick: void once a game starts or another turn begins. */
+        class Turn<T>(val kick: T)
+        private var games = 0
+        private var open: T? = null
+        private var turn: Turn<T>? = null
+        /** Being asked for: kept until [sent], however long Android takes. */
+        private val sending = ArrayList<A>()
+        /** Asked for, and when: kept for [keepMs], by which its own progress line says what it is. */
+        private val asked = ArrayList<Pair<A, Long>>()
+
+        /** A new kick, in the place of an older one; null: a game is up, it waits for the end. */
+        @Synchronized fun ask(kick: T): Turn<T>? { open = kick; return next() }
+        /** Another go at the kick that isn't done; null: none, or a game is up. */
+        @Synchronized fun next(): Turn<T>? = (if (games > 0) null else open?.let { Turn(it) }).also { turn = it }
+        @Synchronized fun current(t: Turn<T>) = turn === t
+        /**
+         * True: [service] may be asked for now, after this call, then [sent]. A game start from here on gets it from [gameStarts].
+         * False: a game has started or a newer kick came; the kick is kept, or the newer one does it.
+         */
+        @Synchronized fun reserve(t: Turn<T>, service: A): Boolean {
+            if (turn !== t) return false
+            sending.add(service)
+            return true
+        }
+        /** Android has taken [service]'s start (or refused it). */
+        @Synchronized fun sent(service: A) {
+            val t = now()
+            asked.removeAll { t - it.second >= keepMs }
+            if (sending.remove(service)) asked.add(service to t)
+        }
+        /** Nothing left to build for this turn's kick. */
+        @Synchronized fun over(t: Turn<T>) { if (turn === t) { open = null; turn = null } }
+        /** A game is up from here on. The services being asked for or asked for a moment ago, for the start to look at. */
+        @Synchronized fun gameStarts(): List<A> {
+            games++; turn = null
+            val t = now()
+            return (sending + asked.filter { t - it.second < keepMs }.map { it.first }).also { asked.clear() }
+        }
+        /** True: that was the last game and a kick waits ([next]). */
+        @Synchronized fun gameEnds(): Boolean { if (games > 0) games--; return games == 0 && open != null }
+        @Synchronized fun gameUp() = games > 0
+    }
+    private val libraryKicks = LibraryKicks<Collection<String>, Asked>(OWN_SHOWS_MS) { android.os.SystemClock.elapsedRealtime() }
+
+    /** A game screen that went through [handoff] is gone: the library's kick that isn't done runs now, off the main thread. */
+    fun gameEnded(ctx: Context) {
+        val waits = libraryKicks.gameEnds()
+        if (!libraryKicks.gameUp()) gameMark?.end()
+        if (!waits) return
+        val app = ctx.applicationContext
+        Thread({ libraryKicks.next()?.let { runKick(app, it) } }, "j64-kick").apply { isDaemon = true; start() }
+    }
+
+    /**
+     * Tells the warm-ups' processes that a game is up: this process holds a lock on [file] from its first game screen to
+     * the end of its last. A service the library asked for looks here before it builds ([PipelineWarmupService.onStartCommand]),
+     * so one that Android delivers late, after any check on this side, still builds nothing beside a game. The lock goes with
+     * the process however that ends, so nothing old is left to read. The file itself says the library may be answered: it is
+     * made before a service is asked for ([ready]), and without it the answer is no. So a game start that can't take the lock
+     * takes the file away instead. This process must not open the file otherwise: closing it again would drop the lock.
+     */
+    class GameMark(private val file: File) {
+        private var up = false
+        private var held: java.io.RandomAccessFile? = null
+
+        /** The library's, before it asks for a service. False: a game is up (its file stays away), or it can't be made: the service would build nothing. */
+        @Synchronized fun ready(): Boolean = try { !up && (file.isFile || file.createNewFile()) } catch (_: Exception) { false }
+
+        /** A game is up. False: neither the lock nor the file's removal worked. */
+        @Synchronized fun begin(): Boolean {
+            if (held != null) return true
+            up = true
+            var f: java.io.RandomAccessFile? = null
+            try {
+                f = java.io.RandomAccessFile(file, "rw")
+                if (f.channel.tryLock() != null) { held = f; return true }
+            } catch (_: Exception) {}
+            // Not taken: the disk, or a service looking just now (its process is up, [handoff] stops it).
+            try { f?.close() } catch (_: Exception) {}
+            return file.delete() || !file.exists()
+        }
+        @Synchronized fun end() { up = false; try { held?.close() } catch (_: Exception) {}; held = null }
+
+        companion object {
+            /** From another process: [file] is there and no game holds it. */
+            fun free(file: File): Boolean = try {
+                file.isFile && java.io.RandomAccessFile(file, "r").use { f -> f.channel.tryLock(0, Long.MAX_VALUE, true)?.also { it.release() } != null }
+            } catch (_: Exception) { false }
+        }
+    }
+    fun gameUpFile(ctx: Context) = File(dir(ctx), "game-up.lock")
+    @Volatile private var gameMark: GameMark? = null
+    private val gameMarkMade = Any() // not this object's lock, which is held over file writes: a game start asks on the main thread
+    private fun gameMark(ctx: Context) = gameMark ?: synchronized(gameMarkMade) { gameMark ?: GameMark(gameUpFile(ctx.applicationContext)).also { gameMark = it } }
+
+    /**
+     * Asks Android for one of the library's warm-ups, with no lock held. A game that starts meanwhile: the service finds
+     * it up ([GameMark]), or was there before that and is stopped by [handoff].
+     */
+    private fun request(app: Context, turn: LibraryKicks.Turn<Collection<String>>, a: Asked): Boolean {
+        if (!gameMark(app).ready()) { JLog.w(TAG, "pipeline warm-up: not asked for: a game has started, or its file can't be made"); return false }
+        if (!libraryKicks.reserve(turn, a)) { JLog.i(TAG, "pipeline warm-up: not asked for: a game has started (the library's kick waits for its end) or a newer kick came"); return false }
+        try { start(app, if (a.second) PipelineWarmup2Service::class.java else PipelineWarmupService::class.java, a.own?.toString(), library = true) }
+        finally { libraryKicks.sent(a) }
+        return true
+    }
 
     /**
      * Has the own setups that aren't built yet built one after another behind the library, each in a process of its own (one
      * can load one driver only), after the warm-ups for Global and the second driver. A thread of this process waits for
-     * each to end; it ends itself at a game start, when Android refuses the service (the library went to the background) or
-     * after [OWN_WATCH_MS]. The next kick carries on.
+     * each to end; it ends itself at a game start (the kick then goes on after the game) or a newer kick (which has its own),
+     * when Android refuses the service (the library went to the background) or after [OWN_WATCH_MS]. The next kick carries on.
      */
-    @Synchronized private fun kickOwns(app: Context) {
-        if (ownThread?.isAlive == true) return
-        val from = starts.get()
-        ownThread = Thread({
+    private fun kickOwns(app: Context, turn: LibraryKicks.Turn<Collection<String>>) {
+        Thread({
             val until = android.os.SystemClock.elapsedRealtime() + OWN_WATCH_MS
-            val asked = HashMap<Own, Int>()
-            val refused = java.util.concurrent.atomic.AtomicBoolean()
+            val tries = HashMap<Own, Int>()
             try {
-                while (starts.get() == from && !refused.get() && android.os.SystemClock.elapsedRealtime() < until) {
+                while (libraryKicks.current(turn) && android.os.SystemClock.elapsedRealtime() < until) {
                     val busy = running(app) != null || running(app, second = true) != null || processUp(app) || processUp(app, second = true)
                     if (!busy && done(app)) {
-                        val own = ownWanted(app).firstOrNull { !ownDone(app, it) && (asked[it] ?: 0) < 2 } ?: return@Thread
-                        asked[own] = (asked[own] ?: 0) + 1
-                        // On the main thread, as a game start's [handoff]: none can come between the look and the service.
-                        Handler(Looper.getMainLooper()).post {
-                            if (starts.get() == from) try {
-                                app.startService(Intent(app, PipelineWarmupService::class.java).putExtra(EXTRA_OWN, own.toString()))
-                            } catch (e: Exception) { JLog.w(TAG, "own-setup warm-up not started: $e"); refused.set(true) }
-                        }
+                        // One that failed is tried again by the next kick, not a second later: its cause is likely still there.
+                        val own = ownWanted(app).firstOrNull { o -> !ownDone(app, o) && (tries[o] ?: 0).let { n ->
+                            n == 0 || n < 2 && key(app, o).let { k -> ownDoneLines(app).none { failedBefore(it, k) } } } }
+                        if (own == null) { libraryKicks.over(turn); return@Thread }
+                        tries[own] = (tries[own] ?: 0) + 1
+                        if (!request(app, turn, Asked(second = false, own))) return@Thread
                     }
                     Thread.sleep(1000)
                 }
@@ -157,7 +266,11 @@ object PipelineWarmup {
         }, "j64-own").apply { isDaemon = true; start() }
     }
     const val OWN_WATCH_MS = 180_000L
+    /** A warm-up has written its first progress line by then. */
+    const val OWN_SHOWS_MS = 10_000L
     const val EXTRA_OWN = "own"
+    /** The library asked for it, not a game start: not beside a game ([GameMark]). */
+    const val EXTRA_LIBRARY = "library"
 
     /**
      * The system GPU's family key as the warm-up found it, for a game start before any game has run here (the device
@@ -283,17 +396,27 @@ object PipelineWarmup {
     fun kick(ctx: Context, md5s: Collection<String>? = null) {
         if (com.joeysretro.joey64.BuildConfig.DEBUG && File(ctx.filesDir, "dev_no_warmup").exists()) return
         val app = ctx.applicationContext
+        if (md5s != null) {
+            val turn = libraryKicks.ask(md5s) ?: run { JLog.i(TAG, "pipeline warm-up: a game is up, the library's kick waits for its end"); return }
+            runKick(app, turn)
+            return
+        }
         try {
-            if (md5s != null) noteRuleGames(app, GpuRules.ruleGames(md5s))
-            if (!done(app)) {
-                // Never two warm-ups at once: a second one still running finishes first (the next kick starts this one).
-                if (running(app, second = true) == null) app.startService(Intent(app, PipelineWarmupService::class.java))
-                if (md5s != null) kickOwns(app)
-                return
-            }
-            kickSecond(app)
-            // (not from a game start, which kicks with null)
-            if (md5s != null) kickOwns(app)
+            if (done(app)) kickSecond(app)
+            // Never two warm-ups at once: a second one still running finishes first (the next kick starts this one).
+            else if (running(app, second = true) == null) start(app, PipelineWarmupService::class.java)
+        } catch (e: Exception) { JLog.w(TAG, "pipeline warm-up not started: $e") }
+    }
+
+    /** The library's kick, off the main thread: Global's setup, else the second driver's, then the own ones ([kickOwns]). */
+    private fun runKick(app: Context, turn: LibraryKicks.Turn<Collection<String>>) {
+        try {
+            noteRuleGames(app, GpuRules.ruleGames(turn.kick))
+            // Never two warm-ups at once, as in [kick].
+            val ask = if (!done(app)) (if (running(app, second = true) == null) Asked(second = false, null) else null)
+                else if (secondWanted(app)) Asked(second = true, null) else null
+            if (ask != null && !request(app, turn, ask)) return
+            kickOwns(app, turn)
         } catch (e: Exception) {
             // Not allowed to start a service now (the launcher went to the background): the next step tries again.
             JLog.w(TAG, "pipeline warm-up not started: $e")
@@ -384,12 +507,19 @@ object PipelineWarmup {
     /** The warm-up's [key] into [f] when it doesn't already read as it. */
     fun noteFamilyIn(f: File, key: String) { if (readFamily(f) != key) writeWhole(f, "$key\n") }
 
-    /** The second-driver warm-up, when the library has rule games and it hasn't run for them on this setup. */
-    fun kickSecond(ctx: Context) {
+    /** Every start of a warm-up's service goes through here. [own]: the own setup it builds instead of Global's; [library]: [EXTRA_LIBRARY]. */
+    private fun start(app: Context, service: Class<*>, own: String? = null, library: Boolean = false) {
+        app.startService(Intent(app, service).apply { if (own != null) putExtra(EXTRA_OWN, own); if (library) putExtra(EXTRA_LIBRARY, true) })
+    }
+
+    private fun secondWanted(app: Context) = ruleGames(app).isNotEmpty() && !done(app, secondKey(app), second = true)
+
+    /** The second-driver warm-up, when the library has rule games and it hasn't run for them on this setup. True: asked for. [library]: [EXTRA_LIBRARY]. */
+    fun kickSecond(ctx: Context, library: Boolean = false): Boolean {
         val app = ctx.applicationContext
-        if (ruleGames(app).isEmpty() || done(app, secondKey(app), second = true)) return
-        try { app.startService(Intent(app, PipelineWarmup2Service::class.java)) }
-        catch (e: Exception) { JLog.w(TAG, "second-driver warm-up not started: $e") }
+        if (!secondWanted(app)) return false
+        return try { start(app, PipelineWarmup2Service::class.java, library = library); true }
+        catch (e: Exception) { JLog.w(TAG, "second-driver warm-up not started: $e"); false }
     }
 
     /**
@@ -502,7 +632,20 @@ object PipelineWarmup {
      * builds for) and no dev extra picks another driver, renderer or upscale.
      */
     fun handoff(ctx: Context, same: Boolean, ruleDriver: String? = null, base: Own? = null): Running? {
-        starts.incrementAndGet()
+        val asked = libraryKicks.gameStarts()
+        if (!gameMark(ctx).begin()) JLog.w(TAG, "pipeline warm-up: a warm-up that comes late can't see this game")
+        // One the library asked for that has written nothing yet: from here on it finds the game up as it comes. One that was
+        // there before (its process is) has built nothing either, and is stopped; Global's or the second driver's is left
+        // when this start waits for that one.
+        for (second in listOf(false, true)) {
+            if (running(ctx, second = second) != null) continue
+            val own = asked.firstOrNull { it.second == second && it.own != null }?.own
+            if (own == null && waitFor(same, ruleDriver, second, ruleDriver ?: "")) continue
+            val known = asked.any { it.second == second }
+            if (!known && !processUp(ctx, second)) continue
+            JLog.i(TAG, "pipeline warm-up: the ${if (second) "second driver's" else if (own != null) "one for $own" else "one for Global's setup"}, ${if (known) "just asked for and " else ""}not running yet, is stopped for this start")
+            stop(ctx, second)
+        }
         var wait: Running? = null
         for (second in listOf(false, true)) {
             val r = running(ctx, second = second) ?: continue
@@ -578,6 +721,13 @@ object PipelineWarmup {
     fun waitFor(same: Boolean, ruleDriver: String?, second: Boolean, driver: String): Boolean =
         same && if (ruleDriver == null) !second else second && driver == ruleDriver
 
+    /**
+     * This start hosts or joins a netplay room, from the extras and the dev start's environment ([env], "KEY=value,...")
+     * alone: the other players wait while it does, so it waits for no warm-up and starts none.
+     */
+    fun roomStart(host: String?, join: String?, env: String?): Boolean = host != null || join != null ||
+        env?.split(',')?.any { it.contains('=') && it.substringBefore('=').trim() in setOf("N64_NETPLAY", "N64_NETPLAY_SERVE") } == true
+
     /** A game is starting: a warm-up still running ends (its process goes with it). */
     fun stop(ctx: Context, second: Boolean = false) {
         val cls = if (second) PipelineWarmup2Service::class.java else PipelineWarmupService::class.java
@@ -639,6 +789,11 @@ open class PipelineWarmupService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try { PipelineWarmup.refusedFile(applicationContext, second).delete() } catch (_: Exception) {}
+        if (intent?.getBooleanExtra(PipelineWarmup.EXTRA_LIBRARY, false) == true && !PipelineWarmup.GameMark.free(PipelineWarmup.gameUpFile(applicationContext))) {
+            JLog.i(TAG, "pipeline ${if (second) "second-driver " else ""}warm-up: the library asked for it and a game is up: nothing built")
+            if (worker == null) stopSelf(startId) // not when a game start has asked for it too: that one comes next
+            return START_NOT_STICKY
+        }
         synchronized(this) {
             if (worker == null) own = PipelineWarmup.Own.of(intent?.getStringExtra(PipelineWarmup.EXTRA_OWN))
             if (worker == null) worker = Thread({ runOnce() }, "j64-warm").apply { start() }
@@ -654,6 +809,7 @@ open class PipelineWarmupService : Service() {
             android.os.Process.killProcess(android.os.Process.myPid())
         }
         super.onDestroy()
+        if (worker == null) android.os.Process.killProcess(android.os.Process.myPid()) // nothing built: an empty process would look like one that comes up
     }
 
     private fun runOnce() {
@@ -725,8 +881,9 @@ open class PipelineWarmupService : Service() {
         try { PipelineWarmup.progressFile(ctx, second).delete() } catch (_: Exception) {}
         try { PipelineWarmup.stopFile(ctx, second).delete() } catch (_: Exception) {}
         // The main warm-up done: the second-driver one next, when the library has rule games (it decides there whether
-        // one applies on this GPU). Not after an early stop: a game is starting, and the next kick carries on.
-        if (!second && own == null && result.rc != PipelineWarmup.RC_STOPPED) PipelineWarmup.kickSecond(ctx)
+        // one applies on this GPU). Not after an early stop: a game is starting, and the next kick carries on. Asked for as
+        // the library's, so it builds nothing when a game is up by now (one that waited for this warm-up, or one just started).
+        if (!second && own == null && result.rc != PipelineWarmup.RC_STOPPED) PipelineWarmup.kickSecond(ctx, library = true)
         stopSelf()
         android.os.Process.killProcess(android.os.Process.myPid())
     }
