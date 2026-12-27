@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: texpack-interp-1226
-commit: e4493992c4559fb67cfaaa00ea0000a716ecc40a 2026-12-26 20:51:40 -0600 Interpolation: a resolution change drops the held real picture
+commit: f391060bfe141d39ae54721fddb1feeeb8765f7b 2026-12-26 21:50:58 -0600 Interpolation without the hold: what the CPU draws into the picture on screen is shown
 uncommitted: none
-built: 2026-12-26 20:53
-md5: 4694d318fdadf0e8b796800dab5c9ab2
+built: 2026-12-26 21:52
+md5: 5bbec04fafb2932b1414fe4437534ab9
