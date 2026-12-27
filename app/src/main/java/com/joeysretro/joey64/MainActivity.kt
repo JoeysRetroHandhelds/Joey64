@@ -176,6 +176,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (gameLoaded && hasRom(intent)) {
             switching = true
             lateClose.claim() // before the wait: a stuck core's own end doesn't take the process from this start
+            // A start before this one that still reads its file ends here, before this one reads: they share the ROM cache.
+            switchTurn.begin(this) { it.isFinishing || it.isDestroyed }?.let { old ->
+                JLog.i(TAG, "a newer start: the one still getting its game ready is given up")
+                old.startRead.cancel()
+                if (old.folderPickedInSwitch != null) old.finishActivity(REQ_FILE_FOLDER)
+                old.finish()
+            }
             afterLauncherSaved { if (!isDestroyed && !isFinishing) switchGame() else lateClose.release() }
             return
         }
@@ -6106,12 +6113,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A game screen still open (a frontend sent a ROM mid-game): the new one replaces the task. None open (the
         // library's Play after Quit to library): the task keeps the library under the new game screen, so its Quit to
         // library goes back there (2026-11-07: CLEAR_TASK here sent every second game's quit to the home screen).
-        val clearTask = owner != null
+        // A start this one took over from has closed the game already: what it knew of that game holds here.
+        val before = switchTurn.closed.takeIf { owner == null }
+        val clearTask = owner != null || before != null
         // A start from another app stays one through the relaunch, so Continue on Play is looked at there.
         val fromOutside = outsideStart
         // The game before is closed on purpose: nothing to recover of that play (only its own; another game's stays, F3).
-        val closing = owner?.states?.saveName ?: owner?.startSave
-        val closingStates = owner?.states
+        val closing = if (before != null) before.save else owner?.states?.saveName ?: owner?.startSave
+        val closingStates = if (before != null) before.states else owner?.states
         // The same game again from another app (left with Home, then its tile in a frontend): the state from when it was left
         // stays, and this start asks about it, as after Android closed it there.
         val again = fromOutside && closing != null && earlySaveName() == closing
@@ -6121,8 +6130,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
         // Its core may not have stopped yet: then its save goes out once it has (closeLate), not below.
-        var late = false
+        var late = before?.late ?: false
         owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); late = !it.stopCore(closing); it.trialClosed(); it.finish() }
+        if (owner != null) switchTurn.closed = ClosedGame(closing, closingStates, late)
         owner = null
         // From a slow card the file's read here is all of the wait: the next process finds the ROM in the cache.
         fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
@@ -6137,6 +6147,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 try { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, save) }
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
+            // Another start's file is on its way to the next process, which this one ends for: that file stays as it is.
+            if (switchTurn.handedOver || startRead.cancelled) { runOnUiThread { lateClose.release() }; return@execute }
             val got = try { resolveRom() } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
             val md5 = got?.let { knownMd5() ?: romMd5(it.first) }
@@ -6181,6 +6193,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (!clearTask) finish()
                 // A staged quit save going into the data folder waits for the new process (GameStates.commitAllLater).
                 GameStates.stopCommits()
+                switchTurn.handedOver = true
                 RestartActivity.restart(this, next)
             } }
         }
@@ -7556,6 +7569,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     override fun onDestroy() {
         if (folderPickedInSwitch != null) { folderPickedInSwitch = null; lateClose.release() }
+        switchTurn.end(this)
         startRead.cancel() // a start left while its file is read: the next one doesn't wait for the rest of it
         warmBoost(false)
         if (warmHandedOff) { warmHandedOff = false; com.joeysretro.joey64.video.PipelineWarmup.gameEnded(applicationContext) }
@@ -7802,6 +7816,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
          * 2026-11-06). Null while no game is loaded, when any instance may set the surface.
          */
         private var owner: MainActivity? = null
+        /** The game [switchGame] closed: its save name, its states, and whether its core hadn't stopped yet. */
+        private class ClosedGame(val save: String?, val states: GameStates?, val late: Boolean)
+        private val switchTurn = SwitchTurn<MainActivity, ClosedGame>()
         /** A game is being played in a netplay room (its Settings pages grey what a room can't have). */
         val playingInRoom: Boolean get() = owner?.roomPlay == true
         private const val INTERP_POLL_MS = 1_000L
