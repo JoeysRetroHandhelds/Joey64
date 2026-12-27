@@ -2295,6 +2295,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.w(TAG, "game settings: no restart, the state couldn't be written: the game goes on")
         sessionEnd = ended
         quitting = false
+        // On the state thread, where they run: one running now has ended or gone on by then.
+        stateHandler.post { playSaves.again() }
         if (!menuOpen) openMenu(force = true)
         overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NotRestarted
     }
@@ -4270,7 +4272,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         stateHandler.postDelayed(srmTick, SRM_PUSH_MS)
         if (!roomPlay && savesOpts.timedMinutes > 0) {
             val timer = com.joeysretro.joey64.states.TimedAuto(st, savesOpts)
-            stateHandler.post(object : Runnable {
+            val tick = object : Runnable {
                 fun allowed() = mine && !quitting && !startLoadFailed && !inNetRoom() &&
                     !com.joeysretro.joey64.achievements.RaHardcore.on()
                 fun playing() = resumed && !menuOpen && !hotkeyPaused && !rewindHeld
@@ -4282,10 +4284,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     }
                     if (mine && !quitting) stateHandler.postDelayed(this, 1000L)
                 }
-            })
+            }
+            playSaves.start(tick) { stateHandler.post(tick) }
         }
         // Settings › Saves › Recovery state Off: none is written; one from an earlier play stays on the Saves page.
-        if (!roomPlay && recoveryEveryMs > 0) scheduleRecovery()
+        if (!roomPlay && recoveryEveryMs > 0) playSaves.start(recoveryTick) { scheduleRecovery() }
         // Dev (--es env N64_POPUP_TEST=1): a pop-up kept on screen the whole time, renewed every 4 s,
         // to measure what one costs (plan, Phase 3: the measure).
         if (android.system.Os.getenv("N64_POPUP_TEST") == "1") fpsHandler.post(popupTest)
@@ -4612,6 +4615,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Used on the state thread, where the recovery state and the timed save both run. */
     private val recoverySpacing = com.joeysretro.joey64.saves.RecoverySpacing()
+
+    /** The saves a play makes by itself (recovery state, timed auto save): a refused restart starts them again. */
+    private val playSaves = com.joeysretro.joey64.states.PlaySaves { stateHandler.removeCallbacks(it) }
 
     private fun scheduleRecovery() {
         val at = android.os.SystemClock.elapsedRealtime() + recoveryEveryMs
