@@ -76,8 +76,12 @@ int main() {
         h.ahead.begin(h.motor); h.ahead.stateBack(); h.both(true); h.both(false); h.ahead.done(11, [&](int p, int m, uint16_t s) { h.set(p, m, s); });
         check(h.told.empty(), "one felt from those frames already isn't felt twice"); }
     { // the state didn't go back: the game goes on from the extra frame, so its motor counts
-        Host h; h.ahead.begin(h.motor); h.both(true); h.ahead.done(0, [&](int p, int m, uint16_t s) { h.set(p, m, s); });
+        Host h; h.ahead.begin(h.motor); h.both(true); h.ahead.stay([&](int p, int m, uint16_t s) { h.set(p, m, s); });
         check(h.motor[2][0] && h.motor[2][1] && h.told.size() == 1, "extra frames that stay keep their motor"); }
+    { // the same with a whole pulse in the extra frame, long after one the player felt: another pulse
+        Host h; h.ahead.frame(1); h.both(true); h.both(false); h.told.clear();
+        h.ahead.frame(300); h.ahead.begin(h.motor); h.both(true); h.both(false); h.ahead.stay([&](int p, int m, uint16_t s) { h.set(p, m, s); });
+        check(h.told.size() == 2, "a pulse in extra frames that stay is felt, whatever was felt before"); }
     printf("%d checks, %d failed\n", checks, bad);
     return bad != 0;
 }

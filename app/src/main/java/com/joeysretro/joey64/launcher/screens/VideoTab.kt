@@ -360,11 +360,21 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             } catch (e: Exception) { emptySet() }
         }
     }
+    val runAheadRuns by androidx.compose.runtime.produceState(true, target, version) {
+        value = target == null || withContext(Dispatchers.IO) {
+            try {
+                val g = com.joeysretro.joey64.launcher.data.LibraryDb.get(context).gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)
+                com.joeysretro.joey64.video.Interpolation.runAheadRuns(disk = g != null && g.headerId == null && g.headerKey == null, gameCode = g?.headerId,
+                    takesPak = com.joeysretro.joey64.controls.TransferPakDb.let { it.groupOf(it.load(context), g?.md5) } != null,
+                    gameBoy = com.joeysretro.joey64.controls.ControlsStore(context).forGame(target).players.any { it.pak == com.joeysretro.joey64.controls.Pak.Transfer && it.gbGame != null })
+            } catch (e: Exception) { true }
+        }
+    }
     val emu = remember(target, version) { com.joeysretro.joey64.emulation.EmuStore(context).forGame(target) }
     val interp = InterpolationPanel(words, v, com.joeysretro.joey64.video.Interpolation.of(v,
         parallel = when (v[VideoKey.Renderer]) { "parallel" -> true; "gliden64" -> false; else -> lastPick(context, "auto_renderer") != "gliden64" },
         room = com.joeysretro.joey64.MainActivity.playingInRoom,
-        runAhead = emu[com.joeysretro.joey64.emulation.EmuKey.RunAhead] != "off", frameSkip = emu[com.joeysretro.joey64.emulation.EmuKey.FrameSkip] != "off",
+        runAhead = runAheadRuns && emu[com.joeysretro.joey64.emulation.EmuKey.RunAhead] != "off", frameSkip = emu[com.joeysretro.joey64.emulation.EmuKey.FrameSkip] != "off",
         fps = target != null && !hardcore && extras?.pick(ExtraKind.Fps, v[VideoKey.Fps]) != null,
         pal = gameCode?.getOrNull(3)?.let { com.joeysretro.joey64.launcher.library.RomRegion.of(it).pal } == true,
         lsRuns = remember(v[VideoKey.Driver]) { com.joeysretro.joey64.video.InterpGpu.lsRuns(context, v[VideoKey.Driver]) },

@@ -11,6 +11,7 @@
 #include "present_later_rule.h"
 #include "gpu_counters.h"
 #include "rumble_ahead.h"
+#include "run_ahead_gate.h"
 #include "rumble_hold.h"
 #include "thermal.h"
 #include "thermal_rule.h"
@@ -944,9 +945,7 @@ void rumbleWaits() {
     for (int p = 0; p < 4; ++p) { now[p][0] = g_rumbleWeak[p]; now[p][1] = g_rumbleStrong[p]; }
     g_rumbleAhead.begin(now);
 }
-void rumbleDone(uint32_t from) {
-    g_rumbleAhead.done(from, [](int port, int motor, uint16_t s) { setRumble((unsigned)port, motor ? RETRO_RUMBLE_STRONG : RETRO_RUMBLE_WEAK, s); });
-}
+void giveRumble(int port, int motor, uint16_t s) { setRumble((unsigned)port, motor ? RETRO_RUMBLE_STRONG : RETRO_RUMBLE_WEAK, s); }
 
 template <typename T> bool sym(T& fn, const char* name) {
     fn = reinterpret_cast<T>(dlsym(core.handle, name));
@@ -2190,6 +2189,7 @@ bool serializeOwn(void* d, size_t n) {
 // save. Set in loadGame, from what the core has (joey64_own_files).
 bool g_ownFiles = false;
 bool g_vruGame = false; // the core gives it the Voice Recognition Unit (port 4), which asks for the microphone. Set in loadGame.
+EnvList g_withoutRunAhead; // what the app sets if this game turns run-ahead off (run_ahead_gate.h). Given before loadGame.
 bool g_startLoaded = false; // a start's state is in: N64_HASH_RAM counts its frames from here
 #ifdef JOEY64_LS_PILOT
 // Interpolation is set for each frame before it runs.
@@ -3900,7 +3900,7 @@ void runLoop() {
                         g_raReplay = g_raMute = g_raHide = false; // g_raFresh stays: the frame below shows what they drew
                     }
                     saveIsBack(g_running && !(g_vulkan && g_vk.lost()));
-                    rumbleDone(from);
+                    g_rumbleAhead.done(from, giveRumble);
                     const double againMs = std::chrono::duration<double, std::milli>(clk::now() - a0).count();
                     prs.loadMs += loadMs; prs.againMs += againMs; extra = loadMs + againMs;
                     ++prs.back;
@@ -3991,7 +3991,7 @@ void runLoop() {
                 g_raState = true;
                 const bool back = core.unserialize(raState.data(), raState.size());
                 g_raState = false;
-                if (back) g_rumbleAhead.drop(); else rumbleDone(0); // the game goes on from the extra frame then
+                if (back) g_rumbleAhead.drop(); else g_rumbleAhead.stay(giveRumble);
                 giveCheatOriginals(raCheats, RunAheadLoad);
                 if (saveIsBack(false)) ++raSaveRamPutBack;
             }
@@ -4931,6 +4931,17 @@ JNIEXPORT void JNICALL JNI(setTransferPak)(JNIEnv* env, jobject, jobjectArray ro
     }
 }
 
+JNIEXPORT void JNICALL JNI(setWithoutRunAhead)(JNIEnv* env, jobject, jobjectArray pairs) {
+    g_withoutRunAhead.clear();
+    for (jsize i = 0, n = env->GetArrayLength(pairs); i < n; ++i) {
+        auto s = (jstring)env->GetObjectArrayElement(pairs, i);
+        const char* c = env->GetStringUTFChars(s, nullptr);
+        if (const char* eq = strchr(c, '=')) g_withoutRunAhead.emplace_back(std::string(c, eq), eq + 1);
+        env->ReleaseStringUTFChars(s, c);
+        env->DeleteLocalRef(s);
+    }
+}
+
 JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstring saveName, jboolean rg353p) {
     rg353pPending = false;
     rg353pRead = rg353pInvalid = false;
@@ -5156,13 +5167,8 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // The core knows better than the way the game was started: it also takes a disk or a Game Boy game lying beside the
     // cartridge, and a cartridge that doesn't take a Transfer Pak never writes to the Game Boy game set for all games.
     if (auto own = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_own_files"))) g_ownFiles = own() != 0;
-    // Run-ahead's extra frames are taken back, but what they write to a disk or a Game Boy save stays, in memory and in its
-    // file, and so does what they tell the Voice Recognition Unit (its words, the microphone). Unset for everything that
-    // reads it: the frame loop, the sound's start, the stats' game line.
-    if ((g_ownFiles || g_vruGame) && getenv("N64_RUNAHEAD")) {
-        unsetenv("N64_RUNAHEAD");
+    if (runAheadGate(g_ownFiles, g_vruGame, g_withoutRunAhead))
         LOGI("run-ahead: off, %s", g_ownFiles ? "the game writes a disk or a Game Boy save of its own" : "the game listens to the microphone");
-    }
     // The core copied the ROM (libretro.c retro_load_game): the user's own bytes come back for the save name's hash and
     // RetroAchievements' hash below, so a cartridge fix changes neither (code review 2026-12-05 of 17073145).
     for (const auto& u : cartUndo) buf[u.first] = u.second;

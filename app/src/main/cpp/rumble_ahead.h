@@ -20,20 +20,23 @@ public:
     void drop() { waits_ = false; }
     // The frames since frame [from] ran again. give(port, motor, strength) for each motor that is another now, and on and off
     // for a pulse that came and went in them, unless the player felt one from those frames already.
-    template <class Give> void done(uint32_t from, Give give) {
-        waits_ = false;
-        for (int p = 0; p < kPorts; ++p) {
-            const bool was = was_[p][0] || was_[p][1], is = v_[p][0] || v_[p][1];
-            const bool felt = felt_ & (1 << p) && (int32_t)(lastOn_[p] - from) >= 0;
-            if (!was && !is && (on_ & (1 << p)) && !felt) { give(p, 0, 0xFFFF); give(p, 0, 0); }
-            for (int m = 0; m < 2; ++m) if (v_[p][m] != was_[p][m]) give(p, m, v_[p][m]);
-        }
-    }
+    template <class Give> void done(uint32_t from, Give give) { finish(give, true, from); }
+    // The state didn't go back: the game goes on from the extra frames, so what they did counts. None of it was felt.
+    template <class Give> void stay(Give give) { finish(give, false, 0); }
     // Frame [f] runs for real, and a motor that goes on in it.
     void frame(uint32_t f) { frame_ = f; }
     void wentOn(int port) { felt_ |= 1 << port; lastOn_[port] = frame_; }
 
 private:
+    template <class Give> void finish(Give give, bool again, uint32_t from) {
+        waits_ = false;
+        for (int p = 0; p < kPorts; ++p) {
+            const bool was = was_[p][0] || was_[p][1], is = v_[p][0] || v_[p][1];
+            const bool felt = again && felt_ & (1 << p) && (int32_t)(lastOn_[p] - from) >= 0;
+            if (!was && !is && (on_ & (1 << p)) && !felt) { give(p, 0, 0xFFFF); give(p, 0, 0); }
+            for (int m = 0; m < 2; ++m) if (v_[p][m] != was_[p][m]) give(p, m, v_[p][m]);
+        }
+    }
     bool waits_ = false;
     int on_ = 0, felt_ = 0;
     uint16_t v_[kPorts][2] = {}, was_[kPorts][2] = {};
