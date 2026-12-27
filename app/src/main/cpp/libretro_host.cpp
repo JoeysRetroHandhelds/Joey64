@@ -441,13 +441,13 @@ static std::vector<size_t> wideWords(bool own, bool quiet = false) {
     return which;
 }
 static int (*g_wideDown)() = nullptr; // the core's joey64_wide_down: the game draws a wide picture itself (an option of its own)
+static bool g_wideOwn = false; // which words g_wideWait is for: the other ones wait their own time
 static void runCoreFrame() {
     g_runSince = steadyMs();
     static bool said = false;
     // While the game's own widescreen camera is on, nothing is widened, so the game has its own words back.
     const bool own = g_wideDown && g_wideDown();
-    static bool wideOwn = false; // which words the waiting is for: the other ones wait their own time
-    if (own != wideOwn) { wideOwn = own; g_wideWait = {}; }
+    if (own != g_wideOwn) { g_wideOwn = own; g_wideWait = {}; }
     bool live = false;
     const bool between = wideWait(own, &live);
     if (!g_wideWait.hold(live, between)) {
@@ -2278,11 +2278,14 @@ bool redrawPaused(bool look, uint32_t pause) {
     auto packWaits = [&st] { if (!g_packState) return false; g_packState(st); return st[1] != g_packAsked.load(); };
     auto scaleWaits = [] { return g_optionsDirty || (g_rdpSwitchPending && g_rdpSwitchPending()); };
     const ChangeWait wideWait = g_wideWait; // of the state's moment too
+    const bool wideOwn = g_wideOwn;
     auto putBack = [&] {
-        if (gpuLost() || g_coreShutDown || !core.unserialize(state.data(), state.size())) return false;
+        const bool loaded = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
+        // Whether or not the state went back: the game's end writes what is here.
         if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
+        if (!loaded) return false;
         giveCheatOriginals(cheats, RunAheadLoad);
-        g_wideWait = wideWait;
+        g_wideWait = wideWait; g_wideOwn = wideOwn;
         return true;
     };
     while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
@@ -2331,7 +2334,7 @@ bool redrawPaused(bool look, uint32_t pause) {
     if (back && g_running && g_paused && !goOn()) {
         std::lock_guard<std::mutex> lk(g_pauseMutex);
         if (look && told.same() && told.how != LookShown) g_lookRedraw = true;
-        else if (g_paused && !look && !pictures) g_packRedraw = true;
+        else if (!look && told.same() && !pictures) g_packRedraw = true;
     }
 #ifdef JOEY64_LS_PILOT
     g_vk.invalidateGeneration();
@@ -5390,8 +5393,11 @@ JNIEXPORT void JNICALL JNI(setOptionsLive)(JNIEnv* env, jobject, jobjectArray ke
 
 static void packAsked(uint32_t number) {
     g_packAsked = number;
-    if (!g_paused) return;
-    { std::lock_guard<std::mutex> pl(g_pauseMutex); g_packRedraw = true; }
+    {
+        std::lock_guard<std::mutex> pl(g_pauseMutex);
+        if (!g_paused) return;
+        g_packRedraw = true;
+    }
     g_pauseCv.notify_all();
 }
 // The running game's texture pack: [dir] as N64_RDP_TEXPACK, its warm-up list
@@ -5414,8 +5420,12 @@ JNIEXPORT jboolean JNICALL JNI(showTexPack)(JNIEnv*, jobject, jboolean on) {
 }
 // Paused, with video settings changed (setOptionsLive before it): the picture is drawn again with them. False: not paused.
 JNIEXPORT jboolean JNICALL JNI(redrawPaused)(JNIEnv*, jobject) {
-    if (!g_paused || !g_thread.joinable()) return JNI_FALSE;
-    { std::lock_guard<std::mutex> pl(g_pauseMutex); g_lookRedraw = true; g_lookDrawn = LookWaits; }
+    if (!g_thread.joinable()) return JNI_FALSE;
+    {
+        std::lock_guard<std::mutex> pl(g_pauseMutex);
+        if (!g_paused) return JNI_FALSE;
+        g_lookRedraw = true; g_lookDrawn = LookWaits;
+    }
     g_pauseCv.notify_all();
     return JNI_TRUE;
 }
