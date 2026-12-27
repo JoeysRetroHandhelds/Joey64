@@ -28,7 +28,7 @@ class AutoWideTest {
     }
 
     @Test fun goldenEyeGetsOursInsteadOfTheWatchsOption() {
-        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(13, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
+        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(12, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
         for ((n, id) in AutoWide.PART_GAMES.keys.withIndex()) {
             assertTrue(AutoWide.overOwn(id)); assertTrue(AutoWide.QUALIFIED.getValue(id).startsWith("GoldenEye 007")); val code = "NGE" + "JEPJE"[n]
             for (hardcore in listOf(false, true)) {
@@ -48,8 +48,8 @@ class AutoWideTest {
         for ((id, name) in AutoWide.QUALIFIED) if (!AutoWide.overOwn(id)) assertTrue(name, start(id, GameExtras.ALL, withCode = false, gameCode = "NB7E").ownMode)
     }
 
-    private val rare = mapOf("772cc6eab2620d2d3cdc17bbc26c4f68" to "NJFE", "0bf64427cf68e49c70e9ec2c9d815209" to "NMLE")
-    @Test fun jetForceGeminiAndMickeyGetOursInsteadOfTheirOption() {
+    private val rare = mapOf("0bf64427cf68e49c70e9ec2c9d815209" to "NMLE")
+    @Test fun mickeyGetsOursInsteadOfItsOption() {
         for ((id, code) in rare) for (hardcore in listOf(false, true)) {
             val e = start(id, GameExtras.ALL, withCode = false, gameCode = code, hardcore = hardcore)
             assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape); assertEquals(0, AutoWide.cameraWords(e).size)
@@ -351,7 +351,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(365, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(364, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {

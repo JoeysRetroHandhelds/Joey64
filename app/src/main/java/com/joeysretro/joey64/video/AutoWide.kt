@@ -76,7 +76,7 @@ object AutoWide {
 
     /**
      * Games with a 16:9 option of their own ([OwnWidescreen]) that automatic widescreen is used for all the same, by ROM
-     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Jet Force Gemini, Mickey's Speedway USA: Widescreen alone is enough, nothing to turn on in the game. With the
+     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Mickey's Speedway USA: Widescreen alone is enough, nothing to turn on in the game. With the
      * game's option on the core sees the game's camera is a widescreen one and stands down, so nothing is widened twice (and
      * the host gives the game's memory its own words back: Perfect Dark's in [CAMERA_GAMES]). Where automatic widescreen
      * can't run (a netplay room, GLideN64, Perfect Dark and The World Is Not Enough in Hardcore) they are 4:3, as every game on the list.
@@ -84,7 +84,6 @@ object AutoWide {
     val OVER_OWN = PART_GAMES.keys + setOf(
         "d9b5cd305d228424891ce38e71bc9213", "538d2b75945eae069b29c46193e74790", // Perfect Dark (Europe), (Japan)
         "7f4171b0c8d17815be37913f535e4e93", "e03b088b6ac9e0080440efed07c1e40f", // (USA), (USA) (Rev 1)
-        "772cc6eab2620d2d3cdc17bbc26c4f68", // Jet Force Gemini (USA)
         "0bf64427cf68e49c70e9ec2c9d815209", // Mickey's Speedway USA (USA)
         "9d58996a8aa91263b5cd45c385f45fe4", "34ab1dea3111a233a8b5c5679de22e83", // The World Is Not Enough (USA), (Europe)
     )
