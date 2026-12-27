@@ -46,10 +46,16 @@ class OtherScreenTest {
     }
 
     @Test fun theMenuIsWhereItsControllerIs() {
-        assertFalse(OtherScreen.menuThere(away = true, farPad = false))
-        assertTrue(OtherScreen.menuThere(away = true, farPad = true))
+        assertFalse(OtherScreen.menuThere(away = true, farPad = false, pad = 7, players = listOf(7)))
+        assertTrue(OtherScreen.menuThere(away = true, farPad = true, pad = 7, players = listOf(7)))
+        // A connected controller no player has: its menu button pauses, on the device.
+        assertFalse(OtherScreen.menuThere(away = true, farPad = true, pad = 7, players = emptyList()))
+        assertFalse(OtherScreen.menuThere(away = true, farPad = true, pad = 7, players = listOf(9)))
+        // The card that asks about it, new or just gone, is where its player looks.
+        assertTrue(OtherScreen.menuThere(away = true, farPad = true, pad = 7, players = emptyList(), about = 7))
+        assertFalse(OtherScreen.menuThere(away = true, farPad = true, pad = 7, players = emptyList(), about = 9))
         // The game is on the device: so is its menu.
-        assertFalse(OtherScreen.menuThere(away = false, farPad = true))
+        assertFalse(OtherScreen.menuThere(away = false, farPad = true, pad = 7, players = listOf(7)))
     }
 
     @Test fun theStatsFollowWhoPlays() {
@@ -65,27 +71,34 @@ class OtherScreenTest {
         s.press(farPad = true, now = 10_600); assertTrue(s.there)
         // The controller went: the next screen starts with the stats on the device, also right after that controller played.
         s.farGone(); assertFalse(s.there)
-        s.reset(far = false, now = 10_650); assertFalse(s.there)
+        s.reset(far = false, any = true, now = 10_650); assertFalse(s.there)
         s.press(farPad = false, now = 10_700); assertFalse(s.there)
         s.press(farPad = true, now = 10_800); assertTrue(s.there)
     }
 
     @Test fun aSeparateControllerThatPlaysHasTheStatsThereAtOnce() {
         val s = OtherScreen.StatsPlace()
-        s.reset(far = true, now = 19_000); assertTrue(s.there)
+        s.reset(far = true, any = true, now = 19_000); assertTrue(s.there)
         // The device's own controls take them back with their first press: that controller hasn't been used here yet.
         s.press(farPad = false, now = 20_000); assertFalse(s.there)
+    }
+
+    @Test fun noPlayerWithAControllerEndsTheQuietTime() {
+        val s = OtherScreen.StatsPlace()
+        s.press(farPad = true, now = 19_000)
+        s.reset(far = false, any = false, now = 19_500); assertFalse(s.there)
+        s.reset(far = false, any = true, now = 19_600); assertFalse(s.there)
     }
 
     @Test fun aNewWindowKeepsTheQuietTime() {
         val s = OtherScreen.StatsPlace()
         s.press(farPad = true, now = 19_000)
-        s.reset(far = true, now = 19_500)
+        s.reset(far = true, any = true, now = 19_500)
         s.press(farPad = false, now = 20_000); assertTrue(s.there)
         // Two players, the device's own controls were last: the separate one was used a moment ago.
-        s.reset(far = false, now = 21_000); assertTrue(s.there)
+        s.reset(far = false, any = true, now = 21_000); assertTrue(s.there)
         s.press(farPad = false, now = 24_000); assertFalse(s.there)
-        s.reset(far = false, now = 24_100); assertFalse(s.there)
+        s.reset(far = false, any = true, now = 24_100); assertFalse(s.there)
     }
 
     @Test fun onlyAPlayersControllerThatIsThereCounts() {

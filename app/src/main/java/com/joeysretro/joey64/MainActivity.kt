@@ -5733,7 +5733,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var otherWindow: com.joeysretro.joey64.video.OtherWindow? = null
 
     private fun newOverlay() = GameOverlay(this, pauseActions).also {
-        it.menuThere = { com.joeysretro.joey64.video.OtherScreen.menuThere(away = otherWindow != null, farPad = lastPress == Press.FarPad) }
+        it.menuThere = { com.joeysretro.joey64.video.OtherScreen.menuThere(away = otherWindow != null, farPad = lastPress == Press.FarPad,
+            pad = lastPad, players = farPlayers(), about = goingPad ?: newPadShown?.first) }
         it.otherScreen(otherWindow)
         it.noteAway(gameDisplay?.on != null && touch?.inUse != true)
     }
@@ -5743,6 +5744,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var lastPress = Press.Own
     /** The controller of the last press, for one that goes ([padGone]). */
     private var lastPad = com.joeysretro.joey64.video.OtherScreen.NOBODY
+    /** The controller that is going, while [padWent] puts its card up. */
+    private var goingPad: Int? = null
     /** The id of the controller [d], [OtherScreen.OWN] for the device's own controls, null for no controller. */
     private fun pressedOn(d: InputDevice?): Int? {
         if (d == null || !PadDevices.isPad(d)) return null
@@ -5776,7 +5779,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun gameMovedSize(holder: SurfaceHolder, w: Int, h: Int) { if (mine) surfaceSize(holder, w, h) }
         override fun windowsOn(w: com.joeysretro.joey64.video.OtherWindow?) {
             otherWindow = w
-            statsPlace.reset(com.joeysretro.joey64.video.OtherScreen.farPlays(gameBy, farPlayers()), android.os.SystemClock.uptimeMillis()); statsRefused = null
+            val far = farPlayers()
+            statsPlace.reset(com.joeysretro.joey64.video.OtherScreen.farPlays(gameBy, far), far.isNotEmpty(), android.os.SystemClock.uptimeMillis()); statsRefused = null
             overlay?.otherScreen(w)
             if (stats != null && !destroyed) makeStats()
         }
@@ -6387,6 +6391,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         for (p in com.joeysretro.joey64.controls.NewPads.backIn(controls, leftOut, playerOfDevice.values, builtIn != null && builtInFor !in onBuiltIn)) {
             leftOut.remove(p); unplugged.remove(p)
         }
+        if (farPlayers().isEmpty()) { statsPlace.farGone(); followStats() }
         val ports = com.joeysretro.joey64.controls.NewPads.reloadedPorts(controls, leftOut) or (if (train.active) 1 shl 2 else 0)
         if (ports != portsPresent) { portsPresent = ports; NativeBridge.setPortsPresent(ports) }
         val md5 = gameMd5
@@ -6456,7 +6461,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun padGone(id: Int) {
-        padWent(id)
+        goingPad = id
+        try { padWent(id) } finally { goingPad = null }
         // After its card, which is where its player looks: from now on it isn't what was pressed last.
         if (lastPad == id) { lastPad = com.joeysretro.joey64.video.OtherScreen.NOBODY; lastPress = Press.Own }
         if (gameBy == id) gameBy = com.joeysretro.joey64.video.OtherScreen.NOBODY

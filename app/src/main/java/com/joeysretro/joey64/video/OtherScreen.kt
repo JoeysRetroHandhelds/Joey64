@@ -140,9 +140,10 @@ object OtherScreen {
 
     /**
      * Whether the pause menu opens on the screen the game went to ([away]) and not on the device: only for a separate
-     * controller ([farPad]: the last press came from one).
+     * controller ([farPad]: the last press came from one, [pad]) that one of the [players] has, or that the card is about.
      */
-    fun menuThere(away: Boolean, farPad: Boolean): Boolean = away && farPad
+    fun menuThere(away: Boolean, farPad: Boolean, pad: Int, players: Collection<Int>, about: Int? = null): Boolean =
+        away && farPad && (pad in players || pad == about)
 
     /**
      * Where the stats are while the other screen has the game: there while a separate controller plays, else on the device.
@@ -160,10 +161,10 @@ object OtherScreen {
         }
         /**
          * The other screen came or went, or was picked: [far] when a separate controller plays, so the stats are there from the
-         * start. One used a moment ago still counts: a new window changes nothing about who plays.
+         * start. One used a moment ago still counts: a new window changes nothing about who plays. Not once no player has one ([any]).
          */
-        fun reset(far: Boolean, now: Long) { there = far || farLately(now) }
-        /** The last separate controller of a player went. */
+        fun reset(far: Boolean, any: Boolean, now: Long) { if (!any) farAt = null; there = far || farLately(now) }
+        /** No player has a separate controller any more. */
         fun farGone() { there = false; farAt = null }
     }
 
