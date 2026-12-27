@@ -237,12 +237,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             warmSecondFor = ruleDriver; warmSecondMain = mainBefore
             JLog.i(TAG, "launch handoff: smooth start: the game's rule runs $ruleDriver; the main warm-up stops at its checkpoint, then the $ruleDriver warm-up is waited for")
         }
-        warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver, ownSetup(pack = false))
+        warmKey = com.joeysretro.joey64.video.PipelineWarmup.key(this)
+        warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver, ownSetup(pack = false), warmKey) { warmReplace(it, ruleDriver) }
         warmHandedOff = true
         // A start that didn't come through the library (a frontend, a shortcut) never had the library's kick: when the main
         // warm-up hasn't run for this build and driver, nothing is warming and it builds for this start's setup, it is
         // started here and waited for as a running one is (warmKickGate). N64_WARM_KICK=0 in --es env: not started.
-        if (warmWait == null && warmSecondFor == null && devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } != true && warmSameSetup() &&
+        if (warmWait == null && warmSecondFor == null && warmStale == null && devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } != true && warmSameSetup() &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this) == null &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true) == null &&
             (if (ruleDriver == null) !com.joeysretro.joey64.video.PipelineWarmup.done(this) else {
@@ -260,7 +261,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             warmKicked(second = ruleDriver != null)
             JLog.i(TAG, "launch handoff: the ${if (ruleDriver == null) "main" else "$ruleDriver (this game's rule)"} warm-up hasn't run for this setup; started it for this start${if (warmRefusedMs == com.joeysretro.joey64.video.PipelineWarmup.KICK_AGAIN_MS) " (refused last time: $warmRefusedMs ms to show)" else ""}")
         }
-        if (warmWait != null || warmKickAt != 0L || warmSecondFor != null) warmBoost(true)
+        if (warmWait != null || warmKickAt != 0L || warmSecondFor != null || warmStale != null) warmBoost(true)
         warmAfterUpdate = firstStartSinceUpdate()
         if (warmWait != null) JLog.i(TAG, "launch handoff: the pipeline ${if (warmWait!!.second) "second-driver " else ""}warm-up is running (${warmWait!!.driver} ${warmWait!!.scale}x, ${warmWait!!.built} of ${warmWait!!.queued}): the game loads when it ends; card text: ${if (warmAfterUpdate) "update" else "import"}")
         // The bundled core (devtools/bundle-core.sh); older test builds still carry it under upstream's file names.
@@ -3342,7 +3343,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (own != null && (own.pack || !warmSameSetup())) w.noteOwn(this, own)
         val r = w.running(this)?.takeIf { it.own != null } ?: return false
         // One wait a start: after one that was given up, this one isn't waited for from the beginning again.
-        if (r.own != own || warmAskAt != 0L) { w.stopAtCheckpoint(this, r); return false }
+        if (r.own != own || warmAskAt != 0L || !w.sameSetup(r.key, w.key(this, own))) { w.stopAtCheckpoint(this, r); return false }
         JLog.i(TAG, "launch handoff: this game's own setup ($own) is being built (${r.built} of ${r.queued}); waiting for it")
         // One deadline a start: what it waited before counts for this one too.
         warmWait = r; warmLastBuilt = -1; warmLastBuildAt = android.os.SystemClock.elapsedRealtime()
@@ -3386,7 +3387,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val waited = now - warmWaitFrom
         val main = warmSecondMain
         fun giveUp(why: String): Boolean { JLog.w(TAG, "launch handoff: smooth start: $why after $waited ms; loading"); warmSecondFor = null; warmCardDown(); return false }
-        com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true)?.let { r ->
+        com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true)?.takeIf { com.joeysretro.joey64.video.PipelineWarmup.sameSetup(it.key, warmKey, second = true) }?.let { r ->
             JLog.i(TAG, "launch handoff: smooth start: the $rule warm-up is running after $waited ms (${r.driver}, ${r.built} of ${r.queued}); waiting for it")
             warmSecondFor = null; warmWait = r; warmLastBuildAt = now
             return false
@@ -3523,11 +3524,62 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
+    /** This start's setup as the warm-up's key has it, read once: what it waits for has to be for this one (PipelineWarmup.sameSetup). */
+    private var warmKey = ""
+    /** One for this start but for a setup that has changed since it began, asked to stop: once it is gone this start's own is built. */
+    private var warmStale: com.joeysretro.joey64.video.PipelineWarmup.Running? = null
+    private var warmStaleAt = 0L
+    private var warmReplaced = false
+
+    /** [old] is stopping, its setup isn't this start's any more: another one is started in its place ([warmStaleGate], [warmSecondGate]), once a start. */
+    private fun warmReplace(old: com.joeysretro.joey64.video.PipelineWarmup.Running, ruleDriver: String?) {
+        if (warmReplaced || devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } == true) return
+        warmReplaced = true
+        if (ruleDriver != null) { warmSecondFor = ruleDriver; warmSecondMain = old; warmSecondKickAt = 0L }
+        else { warmStale = old; warmStaleAt = android.os.SystemClock.elapsedRealtime() }
+    }
+
+    /** Waits for [warmStale]'s process to go (a warm-up asked for before that would be taken as the same one), then starts this start's own. */
+    private fun warmStaleGate(p: Prepared): Boolean {
+        val old = warmStale ?: return false
+        val w = com.joeysretro.joey64.video.PipelineWarmup
+        val now = android.os.SystemClock.elapsedRealtime(); val waited = now - warmStaleAt
+        if (OwnProcess.alive(old.pid)) {
+            if (waited < WARM2_MAIN_MS) {
+                val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
+                if (!menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading))
+                    o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
+                        launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", 0, old.queued, null, hotkeys.button, importWait = !warmAfterUpdate)
+                launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
+                return true
+            }
+            JLog.w(TAG, "launch handoff: the warm-up for the setup before is still there after $waited ms; loading")
+            warmStale = null; warmCardDown()
+            return false
+        }
+        warmStale = null
+        if (w.done(this)) { warmCardDown(); JLog.i(TAG, "launch handoff: the warm-up for the setup before ended after $waited ms, this one's is done; loading"); return false }
+        JLog.i(TAG, "launch handoff: the warm-up for the setup before ended after $waited ms; started this one's")
+        w.kick(applicationContext, null)
+        warmKickAt = now
+        warmKicked(second = false)
+        return false
+    }
+
     /** The warm-up this start kicked (onCreate), until its progress line shows ([WARM2_START_MS] at most): then waited for. */
     private fun warmKickGate(p: Prepared): Boolean {
+        if (warmStaleGate(p)) return true
         if (warmKickAt == 0L || warmWait != null) return false
         val now = android.os.SystemClock.elapsedRealtime()
         com.joeysretro.joey64.video.PipelineWarmup.running(this)?.takeIf { it.own == null }?.let { r ->
+            if (!com.joeysretro.joey64.video.PipelineWarmup.sameSetup(r.key, warmKey)) {
+                if (warmReplaced) return@let // once a start: this one gets its time to go below, then the game loads
+                // One the library asked for just before the setup changed, seen only now.
+                JLog.i(TAG, "launch handoff: the warm-up that came is for the setup before (${r.key}, now $warmKey)")
+                com.joeysretro.joey64.video.PipelineWarmup.stopAtCheckpoint(this, r)
+                warmKickAt = 0L; warmReplace(r, null)
+                return warmKickGate(p)
+            }
             JLog.i(TAG, "launch handoff: the kicked warm-up is running after ${now - warmKickAt} ms (${r.driver} ${r.scale}x, ${r.built} of ${r.queued}); waiting for it")
             warmKickAt = 0L; warmWait = r
             return false
@@ -3549,7 +3601,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (warmWaitFrom == 0L) { warmWaitFrom = now; warmLastBuildAt = now; warmLastBuilt = -1 }
         val waited = now - warmWaitFrom
         // Another setup's in its place is not the one this start waits for: [warmOwnGate] decides about that one.
-        val r = com.joeysretro.joey64.video.PipelineWarmup.running(this, second = last.second)?.takeIf { it.own == last.own }
+        val r = com.joeysretro.joey64.video.PipelineWarmup.running(this, second = last.second)?.takeIf { it.own == last.own && (it.own != null || com.joeysretro.joey64.video.PipelineWarmup.sameSetup(it.key, warmKey, it.second)) }
         if (r == null) {
             JLog.i(TAG, "launch handoff: the warm-up ended after $waited ms of waiting${if (warmAskAt != 0L) " (asked to stop at ${warmAskAt - warmWaitFrom} ms)" else ""}${if (warmKillAt != 0L) " (killed)" else ""}, ${last.built} of ${last.queued} last seen; loading")
             warmWait = null
