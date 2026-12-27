@@ -2222,7 +2222,7 @@ bool runUnseen(uint64_t ticket) {
 // The cartridge's save memory is put back whatever ended it: it is what the next save writes.
 //
 // [look]: a resolution or a filter was changed too. What the state's moment had drawn already is in it at 1x, so the picture shown is the second new
-// one: that was begun at the new resolution.
+// one from that moment, begun at the new resolution.
 bool redrawPaused(bool look) {
     using clk = std::chrono::steady_clock;
     struct Told { // however this ends, unless another ask came meanwhile or the game went on
@@ -2266,6 +2266,12 @@ bool redrawPaused(bool look) {
     auto idled = from;
     auto packWaits = [&st] { if (!g_packState) return false; g_packState(st); return st[1] != g_packAsked.load(); };
     auto scaleWaits = [] { return g_optionsDirty || (g_rdpSwitchPending && g_rdpSwitchPending()); };
+    auto putBack = [&] {
+        if (gpuLost() || g_coreShutDown || !core.unserialize(state.data(), state.size())) return false;
+        if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
+        giveCheatOriginals(cheats, RunAheadLoad);
+        return true;
+    };
     while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
         g_unseen = true;
         bool ok = true;
@@ -2275,6 +2281,12 @@ bool redrawPaused(bool look) {
         // The core reads a new resolution as a frame begins and changes over as one ends.
         for (int i = 0; look && ok && i < 3 && goOn() && scaleWaits(); ++i, ++frames) ok = frame();
         const bool settled = !look || !scaleWaits();
+        // From the state's moment again, now that the resolution is in: the frames that took the change in had begun pictures
+        // at the old one. The first frame after a load counts as a new picture whatever it shows, so it isn't one of the two.
+        if (look && settled && ok && goOn()) {
+            if (!putBack()) { back = false; g_unseen = g_raFresh = false; break; }
+            ok = frame(); ++frames;
+        }
         bool drew = false;
         for (int n = 0; n < (look && settled ? 2 : 1); ++n) {
             g_raFresh = false;
@@ -2284,10 +2296,8 @@ bool redrawPaused(bool look) {
         g_unseen = false;
         g_raFresh = false;
         const bool packLate = packWaits();
-        back = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
-        if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
+        back = putBack();
         if (!back) break;
-        giveCheatOriginals(cheats, RunAheadLoad);
         // Not once the game goes on or its window goes: something asked for meanwhile comes first.
         if (drew && goOn() && g_vk.showAgain(true)) { ++pictures; if (settled) told.how = LookShown; }
         // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
