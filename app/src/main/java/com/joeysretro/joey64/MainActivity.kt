@@ -2085,7 +2085,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 k == UPSCALE_KEY && picked == com.joeysretro.joey64.video.VideoKey.Resolution && k in liveOptions(live) && capUpscaling(k, v) != playUpscale }
             if (changed.isNotEmpty()) {
                 NativeBridge.setOptionsLive(changed.keys.toTypedArray(), changed.map { (k, v) -> capUpscaling(k, v) }.toTypedArray())
-                if (parallel) changed[UPSCALE_KEY]?.let { upscaleChanged(capUpscaling(UPSCALE_KEY, it)) }
+                if (parallel) changed[UPSCALE_KEY]?.let {
+                    // A hotkey's step still getting ready is overtaken: its pop-up goes, and it doesn't speak for this one.
+                    if (resolutionReady != null) { resolutionReady = null; overlay?.hide("upscale", waiting = true) }
+                    upscaleChanged(capUpscaling(UPSCALE_KEY, it))
+                }
                 NativeBridge.redrawPaused()
                 JLog.i(TAG, "game settings: core options now ${changed}")
             }
