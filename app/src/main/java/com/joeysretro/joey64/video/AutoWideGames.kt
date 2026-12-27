@@ -241,6 +241,8 @@ internal object AutoWideGames {
         "9feee5da895fb2e115bb15d1c4a9f906" to "Super Mario Land 64 (hack)",
         "7906333f41184f6cfda9d364a6f8d565" to "Shotgun Mario 64 (hack)",
         "70059d4d7ba7ac0f0741b44aec8b44dc" to "SM64 Last Impact (hack)",
+        "7a688e9898b6ee98dcf3904cf1094d04" to "Banjo-Kazooie - The Gruntch (hack)",
+        "d8ab932afd1ced97acd33fa984b309ed" to "Smash Remix 1.1.0 (hack)",
         "0b2b4d3c38426763059d68aa53b86fdf" to "Star Wars Episode I - Racer (USA) (Aftermarket) (Unl)",
         "ca19a4b2bae3b4950ff967ee9e0857ae" to "Tsumi to Batsu - Hoshi no Keishousha (Japan) (patched)",
         "fcaccc60351a9e7de6647ce71e9c56c3" to "Big Burger (World) (N64brew Game Jam 2020)",

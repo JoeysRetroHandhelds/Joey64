@@ -307,6 +307,7 @@ object AutoWide {
         "b11f476d4bc8e039355241e871dc08cf" to banjo(0x27683C), // USA Rev 1
         "06a43bacf5c0687f596df9b018ca6d7f" to banjo(0x27773C), // Europe
         "3d3855a86fd5a1b4d30beb0f5a4a85af" to banjo(0x27683C), // Japan
+        "7a688e9898b6ee98dcf3904cf1094d04" to banjo(0x277A0C), // The Gruntch (hack)
         "41417fce2b37eaae787c5a845a0015c4" to buck(0x048258), // Buck Bumble (USA)
         "a2e4be02876cb0f0d1e925ff95090c96" to buck(0x04A6B8), // Europe
         "aee981977d8f069003574cd10a268d47" to buck(0x048268), // Japan

@@ -226,7 +226,7 @@ class AutoWideTest {
     @Test fun banjoDrawsTheSceneryAtTheSides() {
         val all = AutoWide.CAMERA_GAMES.filterKeys { AutoWide.QUALIFIED[it].orEmpty().startsWith("Banjo") }
         org.junit.Assume.assumeTrue(banjo in AutoWide.QUALIFIED)
-        assertEquals(4, all.size)
+        assertEquals(5, all.size) // (four of the game, The Gruntch)
         for (md5 in all.keys) {
             assertTrue(md5 in AutoWide.QUALIFIED)
             val e = start(md5, GameExtras.ALL, withCode = false, gameCode = "NBKE")
@@ -351,7 +351,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(365, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(367, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {
