@@ -47,7 +47,11 @@ import com.joeysretro.joey64.controls.ControlsSet
 import com.joeysretro.joey64.controls.ControlsStore
 import com.joeysretro.joey64.controls.DeviceChoice
 import com.joeysretro.joey64.controls.FastForwardMode
+import com.joeysretro.joey64.controls.HatKeys
 import com.joeysretro.joey64.controls.HotkeyAction
+import com.joeysretro.joey64.controls.HotkeyPad
+import com.joeysretro.joey64.controls.HotkeyPress
+import com.joeysretro.joey64.controls.HotkeyPresses
 import com.joeysretro.joey64.controls.Hotkeys
 import com.joeysretro.joey64.controls.Pak
 import com.joeysretro.joey64.controls.PakDb
@@ -4376,12 +4380,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         achievementsDirect = false
         NativeBridge.pause(true)
         // Held buttons and sticks are let go: the menu's window takes the pad from here.
-        for (h in hotkeyPads.values) { h.held = false; h.presses.clear() }
-        volumeKey(0, false)
         gameSharkButton(false)
         // Held fast-forward, slow motion and rewind end too (settings audit 2026-12-10: their release went to the menu's
         // window, so after Resume they ran on until the hotkey button was pressed again). Toggle modes stay as they are.
-        fastForwardRelease(); slowMotionRelease(); rewindRelease()
+        letGoHotkeys()
         // The motors stop with the game (settings audit 2026-12-10: a rumble's 10 s one-shot ran on over the menu).
         setRumbling(0)
         releaseAll()
@@ -4733,15 +4735,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // Start quit to library; Reset not set. On its own: Back the pause menu. All of them are the user's
     // (`files/controls/hotkeys.json`). The game never sees the hotkey button or a hotkey.
     // Each controller has its own (2026-12-25): what's held on one makes nothing a hotkey on another.
-    private class HotkeyPad(val keys: Hotkeys) {
-        var held = false
-        /** Key codes whose press went to a hotkey while the hotkey button was held: only their release is the hotkey's. */
-        val presses = HashSet<Int>()
-        var hatX = 0
-        var hatY = 0
-        /** Trigger key codes pressed as a hotkey through their axis, with the action that press started (its release ends that one). */
-        val axis = HashMap<Int, HotkeyAction>()
-    }
+    /** Every button down as a hotkey now, with its controller and what it started. */
+    private val hotkeyPresses = HotkeyPresses()
+    private val hats = HatKeys()
     /** By whose they are ([PadDevices.hotkeysId]); read when the game starts (Controls are changed in the launcher, or in
      *  the pause menu with the game paused). */
     private val hotkeyPads = HashMap<String, HotkeyPad>()
@@ -4752,15 +4748,42 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Its device id. */
     private var hotkeyDevice = -1
     private val hotkeys get() = hotkeyPad.keys
-    private var hotkeyHeld get() = hotkeyPad.held
-        set(v) { hotkeyPad.held = v }
-    private val hotkeyPresses get() = hotkeyPad.presses
+    private val hotkeyHeld get() = hotkeyPad.heldOn != HotkeyPad.NONE
 
     /** The hotkeys of the controller that sent this event. */
     private fun useHotkeys(dev: InputDevice?, id: Int) {
         val whose = hotkeyPadOf[id] ?: PadDevices.hotkeysId(dev).also { if (dev != null) hotkeyPadOf[id] = it }
         hotkeyPad = hotkeyPads.getOrPut(whose) { HotkeyPad(controlsStore.hotkeysFor(whose)) }
         hotkeyDevice = id
+        // It held the hotkey button under another number (an identical controller went): pressed again, it counts again.
+        for (h in hotkeyPads.values) if (h !== hotkeyPad && h.heldOn == id) h.heldOn = HotkeyPad.NONE
+    }
+
+    /** [code] on the controller in use went down as [action]'s hotkey. */
+    private fun hotkeyDown(code: Int, action: HotkeyAction, withButton: Boolean, byAxis: Boolean = false) {
+        hotkeyPresses.press(HotkeyPress(hotkeyDevice, code, action, hotkeyPad, withButton, byAxis))
+        hotkeyEdge(action, KeyEvent(KeyEvent.ACTION_DOWN, code), true)
+    }
+
+    /** A hotkey's button is up: what its press started ends, unless another controller holds the same. */
+    private fun hotkeyUp(x: HotkeyPress) {
+        if (!hotkeyPresses.ends(x)) return
+        val pad = hotkeyPad; val dev = hotkeyDevice
+        hotkeyPad = x.pad; hotkeyDevice = x.device
+        hotkeyEdge(x.action, KeyEvent(KeyEvent.ACTION_UP, x.code), false)
+        hotkeyPad = pad; hotkeyDevice = dev
+    }
+
+    /** These end without their buttons' release: their controller went, or their hotkey button was let go. Fast-forward's are [ff]'s. */
+    private fun hotkeysEnd(list: List<HotkeyPress>) {
+        for (x in list) if (HotkeyPresses.isFastForward(x)) x.over = true else hotkeyUp(x)
+    }
+
+    /** Every held hotkey ends: the releases may go to another window. */
+    private fun letGoHotkeys() {
+        hotkeyPresses.clear(); hats.clear()
+        for (h in hotkeyPads.values) h.heldOn = HotkeyPad.NONE
+        volumeKey(0, false); fastForwardRelease(); slowMotionRelease(); rewindRelease()
     }
 
     /** The face buttons of the controller last used go by their Xbox letters. */
@@ -4774,8 +4797,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         useHotkeys(dev, dev?.id ?: -1)
         ff.reload(hotkeys)
     }
-
-    private val oldHotkeyRelease by lazy { devString("env")?.contains("N64_HOTKEY_RELEASE=0") == true }
 
     private fun hotkey(action: HotkeyAction) {
         if (netBlocked(action)) return
@@ -4830,7 +4851,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             HotkeyAction.FastForwardHold -> if (down || up) fastForwardHoldKey(down)
             HotkeyAction.SlowMotion -> if (down || up) slowMotionKey(down)
             HotkeyAction.Rewind -> if (down || up) rewindKey(down)
-            HotkeyAction.VolumeUp, HotkeyAction.VolumeDown -> if (down || up) volumeKey(if (action == HotkeyAction.VolumeUp) 5 else -5, down)
+            HotkeyAction.VolumeUp, HotkeyAction.VolumeDown -> {
+                val step = if (action == HotkeyAction.VolumeUp) 5 else -5
+                if (down || up && volumeHeld == step) volumeKey(step, down)
+            }
             HotkeyAction.PauseMenu -> if (down && !menuOpen) openMenu()
             else -> if (down) hotkey(action)
         }
@@ -4985,27 +5009,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Achievements(toGame = true)
     }
 
-    /** The hotkey button is held: a hat D-pad's directions are the D-pad keys' hotkeys (Up / Down hold for the volume). */
+    /** A D-pad that reports only a hat: its directions are the D-pad keys' hotkeys, pressed and let go as those. */
     private fun hotkeyHat(event: MotionEvent) {
-        val hx = event.getAxisValue(MotionEvent.AXIS_HAT_X)
-        val x = if (hx < -0.5f) -1 else if (hx > 0.5f) 1 else 0
-        if (x != 0 && x != hotkeyPad.hatX && !quitting)
-            hotkeys.actionFor(if (x < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, alone = false)?.let { hotkey(it) }
-        hotkeyPad.hatX = x
-        val hy = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-        val y = if (hy < -0.5f) -1 else if (hy > 0.5f) 1 else 0
-        if (x != 0 || y != 0) train.cancelPrefix()
-        if (y != hotkeyPad.hatY) {
-            if (volumeHeld != 0) volumeKey(0, false)
-            if (y != 0 && !quitting) hotkeys.actionFor(if (y < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, alone = false)?.let {
-                when (it) {
-                    HotkeyAction.VolumeUp -> volumeKey(5, true)
-                    HotkeyAction.VolumeDown -> volumeKey(-5, true)
-                    else -> hotkey(it)
-                }
-            }
+        for ((code, down) in hats.moved(event.deviceId, event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y))) {
+            if (down && hotkeyHeld) train.cancelPrefix()
+            axisKey(code, down)
         }
-        hotkeyPad.hatY = y
+    }
+
+    /** A trigger or D-pad direction of the controller in use went down or up by its axis. */
+    private fun axisKey(code: Int, down: Boolean) {
+        if (!down) { hotkeyPresses.take(hotkeyDevice, code)?.let { hotkeyUp(it) }; return }
+        // Its key was there first (a pad that sends both), or no game is being played.
+        if (hotkeyPresses[hotkeyDevice, code] != null || states == null || overlay == null || !mine || menuOpen || quitting) return
+        val withButton = if (hotkeyHeld) hotkeys.actionFor(code, alone = false) else null
+        (withButton ?: hotkeys.actionFor(code, alone = true))?.let { hotkeyDown(code, it, withButton = withButton != null, byAxis = true) }
     }
 
     private fun hotkeySave() {
@@ -5648,7 +5666,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onWindowFocusChanged(hasFocus)
         // The hotkey button's release goes to whichever window has focus (the menu, the notification
         // shade): let go of it here, or B alone would quit to the library afterwards.
-        if (!hasFocus) { for (h in hotkeyPads.values) h.held = false; fastForwardRelease(); slowMotionRelease(); rewindRelease(); if (!menuOpen) gameSharkButton(false); return }
+        if (!hasFocus) { letGoHotkeys(); if (!menuOpen) gameSharkButton(false); return }
         requestUnbufferedJoystick()
         hideSystemBars()
     }
@@ -6019,7 +6037,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private fun padGone(id: Int) {
         if (ff.held || ff.hold) { ff.gone(id); applyFastForward() }
-        hotkeyPadOf.remove(id)?.let { hotkeyPads[it] }?.let { h -> h.held = false; h.presses.clear(); h.axis.clear() }
+        hotkeysEnd(hotkeyPresses.gone(id)); hats.gone(id)
+        for (h in hotkeyPads.values) if (h.heldOn == id) h.heldOn = HotkeyPad.NONE
+        for (k in macroKeys.keys.filter { it.first == id }) macroKeyUp(k.first, k.second)
         hotkeyPadOf.clear()  // an identical one may have a lower number now, if it had only just connected
         newPadQueue.removeAll { it.first == id }
         if (newPadShown?.first == id) {
@@ -6316,7 +6336,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun releaseAll() {
         train.release()
         stopMacros()
-        for (p in 0..3) { players[p].release(); push(p); NativeBridge.setAnalog(p, 1, 0, 0) }
+        for (p in 0..3) { players[p].release(); push(p); NativeBridge.setAnalog(p, 1, 0, 0); NativeBridge.forgetTaps(p, 0xffff) }
+    }
+
+    /** The game goes off screen: a button or stick let go meanwhile isn't seen here. Tap to hold's buttons stay. */
+    private fun letGoPads() {
+        train.release()
+        stopMacros()
+        for (p in 0..3) { players[p].releasePad(); push(p); NativeBridge.forgetTaps(p, 0xffff) }
     }
 
     /** A save state or load: buttons held by a tap and macros playing stop; buttons pressed now stay pressed. */
@@ -6342,8 +6369,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN))
     }
 
-    // Controls extras' macros: the key that started one, with its player, until it's let go.
-    private val macroKeys = HashMap<Int, Pair<Int, com.joeysretro.joey64.controls.Macro>>()
+    // Controls extras' macros: the controller and key that started one, with its player, until it's let go.
+    private val macroKeys = HashMap<Pair<Int, Int>, Pair<Int, com.joeysretro.joey64.controls.Macro>>()
 
     /** A macro's button for player [p] ([withHotkey]: the hotkey button is held): it plays, and the game never sees the button. */
     private fun macroKey(p: Int, code: Int, event: KeyEvent, withHotkey: Boolean): Boolean {
@@ -6353,7 +6380,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val m = com.joeysretro.joey64.controls.Macro.forKey(players[p].setup.macros, code, withHotkey) ?: return false
         if (event.repeatCount == 0) {
             playMacro(p, m)
-            macroKeys[code] = p to m
+            macroKeys[event.deviceId to code] = p to m
         }
         return true
     }
@@ -6369,8 +6396,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** A macro's button let go: a repeating one stops after its pass; a Once one plays to its end. */
-    private fun macroKeyUp(code: Int): Boolean {
-        val (p, m) = macroKeys.remove(code) ?: return false
+    private fun macroKeyUp(device: Int, code: Int): Boolean {
+        val (p, m) = macroKeys.remove(device to code) ?: return false
         if (m.repeat) NativeBridge.stopMacro(p, false)
         return true
     }
@@ -6405,10 +6432,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
         if (down) com.joeysretro.joey64.controls.TriggerDepth.ui.key(event.deviceId, code)
         if (down) com.joeysretro.joey64.controls.LastPad.note(event.deviceId)
-        // A pad on Both whose trigger axis came first already pressed this hotkey: the key's press is that same press
-        // (its release, as a key, lets the hotkey go).
         useHotkeys(event.device, event.deviceId)
-        if (triggerKeys.key(event.deviceId, code) && hotkeyPad.axis.remove(code) != null && event.action == KeyEvent.ACTION_DOWN) return true
+        triggerKeys.key(event.deviceId, code)
+        hotkeyPresses[event.deviceId, code]?.let { press ->
+            // Its release ends what the press started. The game sees neither, also when the hotkey button was let go first.
+            if (event.action == KeyEvent.ACTION_UP) { hotkeyPresses.take(event.deviceId, code); hotkeyUp(press); return true }
+            // A pad that sends an axis and a key whose axis came first: the key's press is that same press, its release ends it.
+            if (press.byAxis || event.repeatCount > 0) { press.byAxis = false; return true }
+            // Pressed again: the release before never came here.
+            hotkeyPresses.take(event.deviceId, code); hotkeyUp(press)
+        }
         // The pause menu's button on its own (Back by default) opens it on the press (queue "After 0.2.9: menus act only on
         // a release whose press they saw"); its release, here or in the menu's window, does nothing.
         if (inGame && hotkeys.isAlone(HotkeyAction.PauseMenu) && code == hotkeys.keys[HotkeyAction.PauseMenu]) {
@@ -6416,7 +6449,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return true
         }
         // A macro's button let go (the hotkey button may already be up).
-        if (event.action == KeyEvent.ACTION_UP && macroKeyUp(code)) return true
+        if (event.action == KeyEvent.ACTION_UP && macroKeyUp(event.deviceId, code)) return true
         // The hotkey button held makes the next button a hotkey.
         val trainKey = train.active && inGame && event.device?.let { PadDevices.isBuiltIn(it) && playerFor(it, event.deviceId) == 0 } == true
         if (hotkeyHeld && down && code != hotkeys.button) train.cancelPrefix()
@@ -6430,28 +6463,19 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 }
             }
             when (event.action) {
-                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) { hotkeyHeld = true; hotkeyPad.hatX = 0; hotkeyPad.hatY = 0 }
-                KeyEvent.ACTION_UP -> { hotkeyHeld = false; hotkeyPresses.clear(); gameSharkRelease(); fastForwardHotkeyUp(); slowMotionRelease(); rewindRelease(); volumeKey(0, false) }
+                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) hotkeyPad.heldOn = event.deviceId
+                // What this controller held with it ends; its hotkeys on their own, and another controller's, go on.
+                KeyEvent.ACTION_UP -> { hotkeyPad.heldOn = HotkeyPad.NONE; hotkeysEnd(hotkeyPresses.withButtonOf(hotkeyPad, event.deviceId)); fastForwardHotkeyUp() }
             }
             return true
         }
-        if (inGame && gameSharkDown && event.action == KeyEvent.ACTION_UP && code == hotkeys.keys[HotkeyAction.GameShark]) {
-            gameSharkRelease()
-            return true
-        }
-        // A volume hotkey let go after the hotkey button: the repeat stops.
-        if (volumeHeld != 0 && event.action == KeyEvent.ACTION_UP &&
-            (code == hotkeys.keys[HotkeyAction.VolumeUp] || code == hotkeys.keys[HotkeyAction.VolumeDown])) volumeKey(0, false)
         if (hotkeyHeld && inGame) {
             // Both edges are the hotkey's: the game never sees them. A release whose press went to the game (the button was
             // already down when the hotkey button came: L2 held as Z, then Select) is the game's (settings audit 2026-12-10:
-            // it was taken here and Z stayed held). Dev N64_HOTKEY_RELEASE=0 gives the old way.
-            hotkeys.actionFor(code, alone = false)?.let { action ->
-                val gamesRelease = event.action == KeyEvent.ACTION_UP && !hotkeyPresses.remove(code) && !oldHotkeyRelease
-                if (!gamesRelease) {
-                    if (event.action == KeyEvent.ACTION_DOWN) hotkeyPresses.add(code)
-                    hotkeyEdge(action, event, down); return true
-                }
+            // it was taken here and Z stayed held); one whose press was a hotkey ended above.
+            if (event.action == KeyEvent.ACTION_DOWN) hotkeys.actionFor(code, alone = false)?.let { action ->
+                if (down) hotkeyDown(code, action, withButton = true)
+                return true
             }
             // Then a macro on hotkey button + this button.
             val hp = playerFor(event.device, event.deviceId)
@@ -6467,7 +6491,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD)) touch?.controllerUsed()
         if (KeyEvent.isGamepadButton(code) || p >= 0) usePad(event.device, event.deviceId)
         // A hotkey on its own wins over the game's use of the button (the Hotkeys popup says so).
-        if (inGame) hotkeys.actionFor(code, alone = true)?.let { action -> hotkeyEdge(action, event, down); return true }
+        if (inGame) hotkeys.actionFor(code, alone = true)?.let { action -> if (down) hotkeyDown(code, action, withButton = false); return true }
         // A macro consumes the release too. Claim its press before mirroring anything to the train.
         if (inGame && p >= 0 && macroKey(p, code, event, withHotkey = false)) return true
         if (trainKey && TrainController.button(code) != 0) {
@@ -6504,7 +6528,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val cal = usePad(event.device, event.deviceId)
         useHotkeys(event.device, event.deviceId)
         com.joeysretro.joey64.launcher.controls.PadCapture.note(event) // a remap capture over the paused game starts from these
-        if (hotkeyHeld) hotkeyHat(event)
+        hotkeyHat(event)
         if (inputLat) noteInputLat(if (event.historySize > 0) event.getHistoricalEventTime(0) else event.eventTime, false, event.historySize)
         val p = playerFor(event.device, event.deviceId)
         // A stick pushed on purpose (not a resting stick's jitter) hides When no controller's touch controls.
@@ -6521,7 +6545,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         input.setAxes(lx, ly, rx, ry)
         // With the hotkey button held, left / right change the slot and don't reach the game (as the D-pad keys).
-        input.setHat(if (hotkeyHeld) 0f else event.getAxisValue(MotionEvent.AXIS_HAT_X), if (hotkeyHeld) 0f else event.getAxisValue(MotionEvent.AXIS_HAT_Y))
+        // Nor does a direction that's a hotkey on its own.
+        fun hot(code: Int) = hotkeyPresses[event.deviceId, code] != null || hotkeys.actionFor(code, alone = true) != null
+        fun hat(axis: Int, low: Int, high: Int): Float {
+            val v = event.getAxisValue(axis)
+            return if (v == 0f || hotkeyHeld || hot(if (v < 0) low else high)) 0f else v
+        }
+        input.setHat(hat(MotionEvent.AXIS_HAT_X, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT), hat(MotionEvent.AXIS_HAT_Y, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN))
         // Analog triggers (Thor reports both keys and BRAKE/GAS axes).
         val lt = maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
         val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
@@ -6529,16 +6559,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         com.joeysretro.joey64.controls.TriggerDepth.ui.axes(event)
         // A pad whose triggers come only as axes (AYN and Retroid's trigger setting on Analog; a tester's Nova, 2026-11-30)
         // presses hotkey button + R2 / L2 through them (TriggerKeys); while one is a hotkey the game doesn't see it.
-        val inGameNow = states != null && overlay != null && mine
-        for ((tcode, tdown) in triggerKeys.axes(event.deviceId, lt, rt)) {
-            if (!tdown) {
-                hotkeyPad.axis.remove(tcode)?.let { hotkeyEdge(it, KeyEvent(KeyEvent.ACTION_UP, tcode), false) }
-                continue
-            }
-            if (!inGameNow) continue
-            val action = (if (hotkeyHeld) hotkeys.actionFor(tcode, alone = false) else null) ?: hotkeys.actionFor(tcode, alone = true)
-            if (action != null) { hotkeyPad.axis[tcode] = action; hotkeyEdge(action, KeyEvent(KeyEvent.ACTION_DOWN, tcode), true) }
-        }
+        for ((tcode, tdown) in triggerKeys.axes(event.deviceId, lt, rt)) axisKey(tcode, tdown)
         val moved = (if (lt > 0.05f) 1 else 0) or (if (rt > 0.05f) 2 else 0)
         val was = analogTriggers[event.deviceId] ?: 0
         if (moved and was.inv() != 0) {
@@ -6554,10 +6575,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             ff.trigger(event.deviceId, ffDepth(event.deviceId))
             NativeBridge.setFastForwardSpeed(ff.percent)
         }
-        val lHot = KeyEvent.KEYCODE_BUTTON_L2 in hotkeyPad.axis.keys; val rHot = KeyEvent.KEYCODE_BUTTON_R2 in hotkeyPad.axis.keys
+        val lHot = hotkeyPresses[event.deviceId, KeyEvent.KEYCODE_BUTTON_L2] != null; val rHot = hotkeyPresses[event.deviceId, KeyEvent.KEYCODE_BUTTON_R2] != null
         val l = if (lHot || ffAdaptive && ffTrigger() == 0) 0f else lt; val r = if (rHot || ffAdaptive && ffTrigger() == 1) 0f else rt
         // On a pad that sends keys too, a trigger pressed as a hotkey is one by its key: the stick doesn't move with it.
-        fun hot(code: Int) = code in hotkeyPresses || hotkeys.actionFor(code, alone = true) != null
         input.setTriggers(l, r, if (hot(KeyEvent.KEYCODE_BUTTON_L2)) 0f else l, if (hot(KeyEvent.KEYCODE_BUTTON_R2)) 0f else r)
         push(p)
         return true
@@ -6709,11 +6729,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         reportGameState(loading = false, playing = false)
         stats?.stop()
         touch?.setActive(false)
-        for (h in hotkeyPads.values) h.held = false
-        fastForwardRelease()
-        slowMotionRelease()
-        rewindRelease()
-        volumeKey(0, false)
+        letGoHotkeys()
+        letGoPads()
         fpsHandler.removeCallbacks(gameSharkUp)
         gameSharkButton(false)
         setRumbling(0)
