@@ -282,16 +282,17 @@ object DataMover {
             if (there && !same(path) || picThere && (if (pic == null) !there else !same(picture))) {
                 conflicts += shown
                 if (pic != null) conflicts += shownPic
-                when {
-                    // Only another state's picture is there: the game would have no state in the new place.
-                    !there -> missing(path)
+                // Only another state's picture is there: the game would have no state in the new place.
+                if (!there) missing(path)
+                else when (FileCopy.compare(from, path, to, path)) {
                     // The state is the same, its picture isn't: both places keep theirs, and the state counts for Continue.
-                    arrived(path) -> {
+                    true -> {
                         if (e.modified > 0) try { to.setModified(path, e.modified) } catch (_: Exception) { /* optional metadata */ }
                         has()
                     }
                     // Not known to be another state.
-                    !SaveCheck.readable(from, path) || !SaveCheck.readable(to, path) -> halt(shown)
+                    null -> halt(shown)
+                    false -> {}
                 }
                 return
             }
@@ -316,7 +317,7 @@ object DataMover {
          * Continue takes the game's newest state, of those with one date the first slot's (LibraryModel's alwaysSlot): it must
          * take the same one in the new place. Where that takes no dates, or rounds them, it can be another: the right one is then
          * written once more, a step of the clock later. When that doesn't make it the newest either, the move stops.
-         * A newer state only the new place has comes first there, and so may any where another state has that one's name: that
+         * A newer state only the new place has comes first there when it can be read, and so may any where another state has that one's name: that
          * one is never written over, both stay and it's counted.
          */
         fun newestLast() {
@@ -330,7 +331,7 @@ object DataMover {
                 return slots.mapNotNull { (game, all) ->
                     val (path, at) = taken(all)!!
                     val now = taken(there[game])
-                    path.takeIf { it in inBoth && now?.first != it && (now == null || now.first in inBoth || now.second <= at) }
+                    path.takeIf { it in inBoth && now?.first != it && (now == null || now.first in inBoth || now.second <= at || !SaveCheck.readable(to, now.first)) }
                 }
             }
             val again = wrong()

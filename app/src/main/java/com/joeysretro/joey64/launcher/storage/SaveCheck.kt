@@ -120,7 +120,7 @@ internal object SaveCheck {
     fun hasLength(space: FileSpace, path: List<String>, length: Long): Boolean? =
         try { sizeOf(space, path)?.let { it == length } } catch (_: Exception) { null }
 
-    /** Whether [path] can be read, and not less than the size the storage gives. */
+    /** Whether [path] can be read, and all of it when the storage gives a size. */
     fun readable(space: FileSpace, path: List<String>): Boolean = try {
         space.openRead(path)?.use { sum(it) }?.let { hasLength(space, path, it.length) != false } == true
     } catch (_: Exception) { false }

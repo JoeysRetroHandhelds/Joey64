@@ -293,6 +293,35 @@ object FileCopy {
         }
     }
 
+    /**
+     * Whether both files hold the same, null when that can't be told: one can't be read, or ends where the other goes on (or
+     * both end) and no size says it's all there is.
+     */
+    fun compare(a: FileSpace, pathA: List<String>, b: FileSpace, pathB: List<String>): Boolean? = try {
+        a.openRead(pathA)?.use { x -> b.openRead(pathB)?.use { y ->
+            val ba = ByteArray(64 * 1024)
+            val bb = ByteArray(64 * 1024)
+            var count = 0L
+            var same: Boolean? = null
+            while (true) {
+                val na = x.readNBytesCompat(ba)
+                val nb = y.readNBytesCompat(bb)
+                val n = minOf(na, nb)
+                if ((0 until n).any { ba[it] != bb[it] }) { same = false; break }
+                count += n
+                if (na != nb) {
+                    if ((if (na < nb) SaveCheck.hasLength(a, pathA, count) else SaveCheck.hasLength(b, pathB, count)) == true) same = false
+                    break
+                }
+                if (n < ba.size) {
+                    if (SaveCheck.hasLength(a, pathA, count) != false && SaveCheck.hasLength(b, pathB, count) != false) same = true
+                    break
+                }
+            }
+            same
+        } }
+    } catch (_: Exception) { null }
+
     /** What both hold, or null when they differ or don't have [expectedSize] bytes. */
     private fun streamsEqual(a: InputStream, b: InputStream, expectedSize: Long): SaveCheck.Sum? {
         var count = 0L

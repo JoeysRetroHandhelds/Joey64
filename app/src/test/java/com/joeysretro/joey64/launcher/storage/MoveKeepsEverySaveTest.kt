@@ -827,4 +827,45 @@ class MoveKeepsEverySaveTest {
         assertEquals(listOf<Byte>(9), bytes(b, "states/G.state1"))
         assertEquals(listOf<Byte>(3), bytes(a, "states/G.state1"))
     }
+
+    @Test fun aStateThatCantBeReadForAMomentIsNoOtherState() {
+        for (bad in listOf("new", "old")) for (times in 1..6) for (pic in listOf(false, true)) {
+            val a = dir(); val d = dir()
+            a.put("states/G.state", byteArrayOf(1), t0); a.put("states/G.state1", byteArrayOf(3), t0 + 60_000)
+            d.put("states/G.state1", byteArrayOf(3), t0 - 60_000)
+            if (pic) { a.put("states/G.state1.png", byteArrayOf(30), t0 + 60_000); d.put("states/G.state1.png", byteArrayOf(8), t0 - 60_000) }
+            var left = times
+            fun some(space: DirSpace) = object : FileSpace by space {
+                override fun openRead(path: List<String>) = if (path.last() == "G.state1" && left-- > 0) throw IOException("not now") else space.openRead(path)
+            }
+            val r = taken(if (bad == "old") some(a) else a, if (bad == "new") some(d) else d)
+            if (r != null) assertEquals("$bad $times $pic", "G.state1", continues(d))
+            assertEquals(listOf<Byte>(3), bytes(d, "states/G.state1"))
+        }
+    }
+
+    @Test fun onlyAKnownDifferenceIsAnotherState() {
+        // No sizes from the new folder: one that ends early there reads as the start of the other.
+        for ((there, other) in listOf(byteArrayOf(3, 4) to false, byteArrayOf(3, 9) to true, byteArrayOf(3, 4, 5, 9) to true)) {
+            val a = dir(); val d = dir()
+            a.put("states/G.state", byteArrayOf(1), t0); a.put("states/G.state1", byteArrayOf(3, 4, 5), t0 + 60_000)
+            d.put("states/G.state1", there, t0 - 60_000)
+            val b = object : FileSpace by d {
+                override fun list(path: List<String>) = d.list(path).map { it.copy(size = 0) }
+                override fun entry(path: List<String>) = d.entry(path)?.copy(size = 0)
+                override fun openFd(path: List<String>, mode: String) = null
+            }
+            val r = taken(a, b)
+            if (other) assertEquals(listOf("states/G.state1"), r!!.conflicts) else assertEquals(null, r)
+            assertArrayEquals(there, File(d.root, "states/G.state1").readBytes())
+        }
+    }
+
+    @Test fun aNewerStateThatCantBeReadDoesntComeBeforeTheOneInUse() {
+        val a = dir(); val d = dir()
+        a.put("states/G.state", byteArrayOf(1), t0)
+        d.put("states/G.state1", byteArrayOf(4), t0 + 60_000)
+        assertEquals("G.state", taken(a, Fault(d, "G.state1", "read"))?.let { continues(d) } ?: "G.state")
+        assertEquals(listOf<Byte>(4), bytes(d, "states/G.state1"))
+    }
 }
