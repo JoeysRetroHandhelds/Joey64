@@ -106,7 +106,6 @@ private fun twoBars(top: Color, hint: Color, place: Color, focusFill: Color, foc
     val outlined = sameAsBar && top != Color.Black
     return BarColors(top = top, text = text, icon = text,
         selected = selected, selectedText = on(selected),
-        selectedRing = if (contrast(Color.White, selected) >= 3f) Color.White else Ink,
         selectedLabel = if (contrast(selected, top) >= 4.5f) selected else text,
         focusFill = if (outlined) top else focusFill, focusEdge = if (outlined) text else focusEdge,
         focusText = if (outlined) text else focusText, focusIcon = if (outlined) text else focusText, pill = Color.Transparent,

@@ -1,5 +1,11 @@
 package com.joeysretro.joey64.launcher.components
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -131,13 +137,19 @@ private fun Modifier.barFocus(focused: Boolean, shape: RoundedCornerShape): Modi
     return background(b.focusFill, shape).border(JoeyTheme.spacing.focusOutline, b.focusEdge, shape)
 }
 
+/** The ring of the place you're on while it has focus: inside its fill, in its text's colour, so it stands out on every theme. */
+private fun Modifier.insideRing(color: Color): Modifier = drawBehind {
+    val in3 = 3.dp.toPx() // the middle of a 2 dp line, 2 dp in from the fill's edge
+    drawRoundRect(color, Offset(in3, in3), Size(size.width - 2 * in3, size.height - 2 * in3), CornerRadius(5.dp.toPx()), Stroke(2.dp.toPx()))
+}
+
 /** A pill on the top bar; filled yellow when it's the place you're on. */
 @Composable
 private fun TopItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val b = JoeyTheme.colors.bars
     val (source, focused) = rememberFocusState()
     val shape = RoundedCornerShape(8.dp)
-    val look = if (on) Modifier.background(b.selected, shape).then(if (focused) Modifier.border(2.dp, b.selectedRing, shape) else Modifier)
+    val look = if (on) Modifier.background(b.selected, shape).then(if (focused) Modifier.insideRing(b.selectedText) else Modifier)
         else Modifier.barFocus(focused, shape)
     androidx.compose.foundation.layout.Row(
         modifier = modifier
@@ -173,7 +185,7 @@ private fun BottomItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier
     val (source, focused) = rememberFocusState()
     val shape = RoundedCornerShape(8.dp)
     Box(modifier.fillMaxSize().focusProperties { canFocus = enabled }.pressable(source, onClick = onClick).semantics { role = Role.Tab; selected = on }, contentAlignment = Alignment.Center) {
-        val look = if (on) Modifier.background(b.selected, shape).then(if (focused) Modifier.border(2.dp, b.selectedRing, shape) else Modifier)
+        val look = if (on) Modifier.background(b.selected, shape).then(if (focused) Modifier.insideRing(b.selectedText) else Modifier)
             else Modifier.barFocus(focused, shape)
         androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.note, maxLines = 1, softWrap = false,
             color = if (on) b.selectedText else if (focused) b.focusText else b.icon, modifier = look.padding(horizontal = 6.dp, vertical = 7.dp))

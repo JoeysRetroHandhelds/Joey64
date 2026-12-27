@@ -64,6 +64,10 @@ fun rowTextColor(colors: JoeyColors, focused: Boolean, normal: Color): Color =
 fun rowValueColor(colors: JoeyColors, focused: Boolean): Color =
     if (focused && !colors.isDark) colors.navy else colors.value
 
+/** The name and value of the choice that is set, on its own fill ([rowSet]). */
+fun rowSetColor(colors: JoeyColors, focused: Boolean): Color =
+    if (focused && !colors.isDark) colors.navy else colors.setText
+
 /** A selected cover: yellow outline outside the art (plus a navy ring in light mode) and a slight scale. */
 @Composable
 fun Modifier.coverSelection(focused: Boolean, corner: androidx.compose.ui.unit.Dp = 4.dp): Modifier {

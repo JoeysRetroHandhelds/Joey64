@@ -1,5 +1,10 @@
 package com.joeysretro.joey64.launcher.components
 
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.withStyle
@@ -173,7 +178,7 @@ fun JoeyRow(
     val line: @Composable RowScope.() -> Unit = {
         val labelColor = when {
             !enabled -> if (!focused) c.textFaint else if (c.isDark) c.textDim else c.greyedFocused
-            set == true -> rowValueColor(c, focused)
+            set == true -> rowSetColor(c, focused)
             else -> rowTextColor(c, focused, c.text)
         }
         val labelType = if (set == true) JoeyTheme.type.row.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else JoeyTheme.type.row
@@ -216,11 +221,11 @@ fun JoeyRow(
             }
             else if (detail != null) Text(marked(detail, detailMatch), style = JoeyTheme.type.small,
                 // A greyed row's reason reads in textDim (review sheet M34); only its label is faint.
-                color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (detailWarn) rowValueColor(c, focused) else rowTextColor(c, focused, c.textDim),
+                color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (detailWarn) rowValueColor(c, focused) else rowTextColor(c, focused, if (set == true) c.setDetail else c.textDim),
                 maxLines = detailMaxLines, overflow = TextOverflow.Ellipsis)
         }
         val shown = if (choices && panel != null) RowArrow.of(value.orEmpty(), !panel.isWide && enabled) else value
-        if (shown != null) Text(shown, style = JoeyTheme.type.rowValue, color = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused),
+        if (shown != null) Text(shown, style = JoeyTheme.type.rowValue, color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (set == true) rowSetColor(c, focused) else rowValueColor(c, focused),
             modifier = (if (experimental) Modifier.leaveRoomFor(label) else Modifier).widthIn(max = 220.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         trailing?.invoke(this, focused)
     }
@@ -381,17 +386,40 @@ fun InfoRow(
 fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, /** More lines than the layout's, for a long help text. */ lines: Int? = null,
                     /** Said before [text], in the value colour (a game with its own setting). */ lead: String? = null) {
     val c = JoeyTheme.colors
+    val most = lines ?: com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.descriptionLines
+    // More than fits (a long help, a large text size, Chinese): it moves up a line at a time once there was time to read it.
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    var step by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var tall by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(title, text, lead, scroll.maxValue) {
+        scroll.scrollTo(0)
+        while (scroll.maxValue > 0 && step > 0) {
+            kotlinx.coroutines.delay(HELP_READ)
+            while (scroll.canScrollForward) { scroll.animateScrollTo((scroll.value + step).coerceAtMost(scroll.maxValue)); kotlinx.coroutines.delay(HELP_LINE) }
+            kotlinx.coroutines.delay(HELP_LINE)
+            scroll.animateScrollTo(0)
+        }
+    }
     Text(
         androidx.compose.ui.text.buildAnnotatedString {
             withStyle(androidx.compose.ui.text.SpanStyle(color = c.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(title) }
             if (lead != null) { append(" · "); withStyle(androidx.compose.ui.text.SpanStyle(color = c.value)) { append(lead) } }
             if (text.isNotEmpty()) append(" · $text")
         },
-        style = JoeyTheme.type.small, color = c.textDim, overflow = TextOverflow.Ellipsis,
-        maxLines = lines ?: com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.descriptionLines,
-        modifier = modifier.padding(horizontal = JoeyTheme.spacing.rowPadH),
+        style = JoeyTheme.type.small, color = c.textDim,
+        onTextLayout = { t ->
+            step = if (t.lineCount > 1) (t.getLineTop(1) - t.getLineTop(0)).toInt() else t.size.height
+            tall = if (t.lineCount > most) t.getLineBottom(most - 1).toInt() else 0
+        },
+        modifier = modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)
+            // Bounded before the lines are counted too: the scroll needs it inside a page that scrolls.
+            .heightIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { if (tall > 0) tall.toDp() else (most * 18).sp.toDp() })
+            .clipToBounds().verticalScroll(scroll, enabled = false),
     )
 }
+
+private const val HELP_READ = 5000L
+private const val HELP_LINE = 2500L
 
 /**
  * A page's two columns (the Settings layout), or one when the screen is narrow
