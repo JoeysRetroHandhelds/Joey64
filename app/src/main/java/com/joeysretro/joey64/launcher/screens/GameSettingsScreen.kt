@@ -64,7 +64,7 @@ fun GameSettingsScreen(game: GameRef, onHints: (List<Hint>) -> Unit, onClose: ()
         ControlBus.push(handler)
         onDispose { ControlBus.pop(handler) }
     }
-    GameSettingsContent(game, inGame = false, sink = sink, onHints = onHints, onClose = onClose)
+    GameSettingsContent(game, inGame = false, sink = sink, onHints = onHints)
 }
 
 /** Game settings over the paused game: the same page without the rail. */
@@ -101,7 +101,7 @@ fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, videoRo
         onPadButton = { code -> com.joeysretro.joey64.launcher.controls.Controls.intentFor(code)?.let { sink.onControl(it) } },
     ) {
         GameSettingsContent(game, inGame = true, sink = sink, onHints = { hints = it },
-            startRow = back, onPicturePanel = { panel = it }, videoRows = videoRows, onClose = onClose)
+            startRow = back, onPicturePanel = { panel = it }, videoRows = videoRows)
     }
 }
 
@@ -132,7 +132,7 @@ private fun shortTitle(t: String) = com.joeysretro.joey64.launcher.library.Libra
 @Composable
 private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit,
                                 /** Back from a panel over the game: Video's row it was opened from. */ startRow: String? = null,
-                                onPicturePanel: ((String) -> Unit)? = null, videoRows: Set<String> = emptySet(), onClose: () -> Unit) {
+                                onPicturePanel: ((String) -> Unit)? = null, videoRows: Set<String> = emptySet()) {
     val context = LocalContext.current
     val s = JoeyTheme.spacing
     val model = remember { GameSettingsModel(context) }
@@ -229,14 +229,13 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
         listOf(name, globalWord).mapIndexed { i, w -> com.joeysretro.joey64.launcher.components.PanelChoice(w, on = (i == 1) == global) }) { pickFor(it) }) { popup = GsPopup.For }
 
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().padding(top = 6.dp, bottom = 8.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 2.dp, bottom = 8.dp)) {
         Column(Modifier.padding(horizontal = s.margin)) {
-            PageCrumb(stringResource(if (inGame) R.string.hotkeys_action_pause_menu else R.string.rail_library), stringResource(R.string.game_options_game_settings), name, onBack = onClose)
+            PageHeading(stringResource(R.string.game_options_game_settings), name)
             val open = pages.page
             val on = controls
-            if (on != null) PageCrumb(stringResource(R.string.rail_controls), controlsPageName(words, on), null) { closePage() }
-            else if (open != null) PageCrumb(open, null) { closePage() }
-            else SettingsTabs(GsTab.entries.map { stringResource(it.label) }, tab.ordinal, onFocused = { onTabs = it }, onTabFocused = { focusedTab = it }) { show(GsTab.entries[it]) }
+            SettingsTabs(GsTab.entries.map { stringResource(it.label) }, tab.ordinal, onFocused = { onTabs = it }, onTabFocused = { focusedTab = it }) { show(GsTab.entries[it]) }
+            if (on != null) PageHeading(controlsPageName(words, on)) else if (open != null) PageHeading(stringResource(open.label))
         }
         val tabHelp = if (onTabs) GsTab.entries[focusedTab].let { com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(it.label),
                 stringResource(R.string.settings_help_and_tab_row, stringResource(it.help), stringResource(TAB_ROW_HELP))) }
@@ -307,8 +306,8 @@ private fun ControlsPages(target: String?, nav: PageNav, from: Int?, own: Set<In
         else com.joeysretro.joey64.launcher.components.PanelInfo(controlsPageName(words, on), stringResource(if (on == ControlsPlace.TOUCH) R.string.game_settings_touch_help else R.string.game_settings_player_help),
             lines = if (on == ControlsPlace.TOUCH) listOf(words.get(R.string.touch_row_show) to words.get(touch.show.label), words.get(R.string.touch_row_opacity) to "${touch.opacity}%",
                     words.get(R.string.touch_row_haptics) to words.get(if (touch.haptics) R.string.common_on else R.string.common_off), words.get(R.string.touch_row_stick) to words.get(touch.stick.label))
-                else set.players[on].let { p -> if (p.device == com.joeysretro.joey64.controls.DeviceChoice.None) listOf(words.get(R.string.controls_row_controller) to deviceName(words, p.device))
-                    else listOf(words.get(R.string.controls_row_controller) to deviceName(words, p.device), words.get(R.string.controls_row_stick) to words.get(p.stick.label),
+                else set.players[on].let { p -> if (p.device == com.joeysretro.joey64.controls.DeviceChoice.None) listOf(words.get(if (target == null) R.string.controls_row_controller else R.string.controls_row_controller_global) to deviceName(words, p.device))
+                    else listOf(words.get(if (target == null) R.string.controls_row_controller else R.string.controls_row_controller_global) to deviceName(words, p.device), words.get(R.string.controls_row_stick) to words.get(p.stick.label),
                         words.get(R.string.controls_row_dead_zone) to "${p.deadZone}%", words.get(R.string.controls_row_pak) to words.get(p.pak.label)) })
     val hints = if (on == null) navHints(words, PageNav.FOR).orEmpty() else listOf(Hint("A", stringResource(R.string.hint_open)), Hint("B", stringResource(R.string.hint_back)))
     com.joeysretro.joey64.launcher.components.ListPanel(com.joeysretro.joey64.launcher.components.rememberListPanel(), info, hints, onHints, modifier) {

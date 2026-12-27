@@ -95,7 +95,7 @@ fun CheatsScreen(game: CheatsGame, onHints: (List<Hint>) -> Unit, onClose: () ->
     }
     val landing = LocalFocusLanding.current
     LaunchedEffect(Unit) { landing?.arm() }
-    CheatsContent(game, sink, onHints, from = R.string.rail_library, onClose = onClose)
+    CheatsContent(game, sink, onHints)
 }
 
 /** The in-game page's first row (2026-11-07): presses the GameShark's button. [keys]: its hotkey, "Select + L3". */
@@ -114,7 +114,7 @@ fun InGameCheats(game: CheatsGame, gameShark: GameSharkRow? = null, onClose: () 
         onOptions = { sink.onControl(Control.Options) },
         onPadButton = { code -> com.joeysretro.joey64.launcher.controls.Controls.intentFor(code)?.let { sink.onControl(it) } },
     ) {
-        CheatsContent(game, sink, onHints = { hints = it }, gameShark = gameShark, from = R.string.hotkeys_action_pause_menu, onClose = onClose)
+        CheatsContent(game, sink, onHints = { hints = it }, gameShark = gameShark)
     }
 }
 
@@ -145,8 +145,7 @@ private sealed interface CheatPopup {
 private fun hardcoreOn(): Boolean = com.joeysretro.joey64.achievements.RaHardcore.on()
 
 @Composable
-private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hint>) -> Unit, gameShark: GameSharkRow? = null,
-                          /** Where the page was opened from, in its header. */ @androidx.annotation.StringRes from: Int, onClose: () -> Unit) {
+private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hint>) -> Unit, gameShark: GameSharkRow? = null) {
     val context = LocalContext.current
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
@@ -242,10 +241,9 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 2.dp, bottom = 6.dp)) {
-        // As a page inside Settings: where it goes back to, then its name. A folder goes back to the list it is in.
-        PageCrumb(if (path.isEmpty()) stringResource(from) else path.dropLast(1).lastOrNull() ?: stringResource(R.string.cheats_title),
-            path.lastOrNull() ?: stringResource(R.string.cheats_title), com.joeysretro.joey64.launcher.components.gameName(game.title),
-            note = if (hardcore) stringResource(R.string.cheats_hardcore) else stringResource(R.string.cheats_count_on, current.count)) { if (!sink.onBack()) onClose() }
+        // As a page inside Settings; a folder by its own name.
+        PageHeading(path.lastOrNull() ?: stringResource(R.string.cheats_title), com.joeysretro.joey64.launcher.components.gameName(game.title),
+            note = if (hardcore) stringResource(R.string.cheats_hardcore) else stringResource(R.string.cheats_count_on, current.count))
         if (hardcore) Row(
             Modifier.padding(top = 8.dp).fillMaxWidth().joeyFill(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -253,7 +251,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
             Text(stringResource(R.string.cheats_hardcore_line), style = JoeyTheme.type.note, color = c.text)
         }
         val gs = gameShark?.takeIf { path.isEmpty() && !hardcore }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp), state = listState) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             if (gs != null) item(key = "gs") {
                 JoeyRow(stringResource(R.string.cheats_press_gs), Modifier.initialFocus(focusKey == "gs" || focusKey == null), value = gs.keys,
                     onFocused = { if (it) { focused = FocusedRow.GameShark; focusKey = "gs" } }) { gs.press() }

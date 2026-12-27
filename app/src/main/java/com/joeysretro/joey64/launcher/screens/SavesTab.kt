@@ -234,7 +234,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                 null -> {
                     SectionLabel(stringResource(R.string.saves_section_quit))
                     row("quit", stringResource(R.string.saves_row_auto_state), if (o.saveOnQuit) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(saveOnQuit = !o.saveOnQuit)) }
-                    row("cont", stringResource(R.string.saves_row_continue), more(words.get(o.continueOnPlay.label)), choices = true) { if (!panel.enter()) popup = "cont" }
+                    row("cont", stringResource(R.string.saves_row_continue), more(words.get(continueValue(o))), choices = true) { if (!panel.enter()) popup = "cont" }
                     // Only with Always (mockup mock_continuefrom_a.png).
                     if (o.continueOnPlay == ContinueOnPlay.Always)
                         row("cfrom", stringResource(R.string.saves_row_continue_from), more(words.get(o.continueFrom.label)), choices = true) { if (!panel.enter()) popup = "cfrom" }
@@ -523,3 +523,10 @@ private fun IncrementKeepPopup(start: Int, onDone: () -> Unit, onSet: (Int) -> U
 
 /** Rows that do something instead of changing a setting: A is Select there. */
 private val ACTIONS = setOf("backup", "restore", "import", "fzimport", "copy")
+
+/** Continue on Play's value: Always names the state it goes on from. */
+internal fun continueValue(o: com.joeysretro.joey64.saves.SavesOptions) = when {
+    o.continueOnPlay != ContinueOnPlay.Always -> o.continueOnPlay.label
+    o.continueFrom == ContinueFrom.Manual -> R.string.saves_value_always_manual
+    else -> R.string.saves_value_always_auto
+}

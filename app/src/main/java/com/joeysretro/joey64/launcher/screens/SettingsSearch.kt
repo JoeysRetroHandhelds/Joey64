@@ -328,6 +328,8 @@ object SettingsSearch {
     fun landsOn(words: Words, row: SearchRow, game: Boolean, continueFrom: Boolean): Pair<String, List<String>> = when {
         !game && (row.labelRes == R.string.emulation_row_expansion_pak || row.labelRes == R.string.emulation_row_save_type) -> words.get(R.string.settings_for) to emptyList()
         !continueFrom && row.labelRes == R.string.saves_row_continue_from -> words.get(R.string.saves_row_continue) to emptyList()
+        // A game's page says it is every game's.
+        row.labelRes == R.string.controls_row_controller -> row.label to row.also + words.get(R.string.controls_row_controller_global)
         else -> row.label to row.also
     }
 

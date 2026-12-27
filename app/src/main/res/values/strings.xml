@@ -902,7 +902,7 @@
     <string name="video_global_is">Global is %1$s.</string>
     <!-- Crop edges: %1$s Global's crop, %2$s its trim ("on"/"off"). -->
     <string name="video_global_is_trim">Global is %1$s, trim %2$s.</string>
-    <string name="video_y_puts_back">Y puts it back to global.</string>
+    <string name="video_y_puts_back">X puts it back to global.</string>
     <!-- %1$s the row's help before it. -->
     <!-- %1$s the row's help before it, %2$s the RetroArch preset's name. -->
     <string name="video_res_slang_native">%1$s With %2$s on, the game draws at Native (1x): the shader asks for the game\'s own size.</string>
@@ -1429,7 +1429,7 @@
     <string name="onscreen_controller_help">When a controller you\'ve used before connects. A new controller\'s which-player card still asks.</string>
     <string name="onscreen_startup_help">Notes as a game starts about what it starts with.</string>
     <string name="onscreen_gpu_notes_help">What Auto says when it tries drivers on this device.</string>
-    <string name="onscreen_always_help">No switch: each needs an answer, says something failed, or is the only sign of what\'s happening.</string>
+    <string name="onscreen_always_help">These can\'t be turned off. They tell you when something went wrong or needs you.</string>
     <string name="onscreen_ach_unlocks_help">Unlocks, Beaten and Mastered. The same as Settings › RetroAchievements › Notifications and sound › Unlocks.</string>
     <string name="onscreen_ach_progress_help">The small box with how far you are on an achievement (e.g. 7 of 10 stars).</string>
     <string name="onscreen_start_banner_help">The game\'s achievements as it starts. The same as Settings › RetroAchievements › Notifications and sound › Game start summary.</string>
@@ -1474,22 +1474,23 @@
     <string name="onscreen_cover_back_eg">“… wasn\'t faster” / “… didn\'t start in this game”</string>
     <string name="onscreen_gpu_always">a driver picked in Settings › Video › Advanced that didn\'t load or can\'t run parallel-RDP.</string>
     <string name="onscreen_cover_problems">Problems</string>
-    <string name="onscreen_cover_problems_eg">a state, screenshot or reset failed</string>
+    <string name="onscreen_cover_problems_eg">A save state, screenshot or reset didn\'t work.</string>
     <string name="onscreen_cover_paused">Paused</string>
-    <string name="onscreen_cover_paused_eg">the only sign the game is paused</string>
+    <string name="onscreen_cover_paused_eg">The game is paused without the menu open.</string>
     <string name="onscreen_cover_held">Held buttons</string>
-    <string name="onscreen_cover_held_eg">Tap to hold\'s held buttons</string>
+    <string name="onscreen_cover_held_eg">The buttons Tap to hold is holding down.</string>
     <string name="onscreen_cover_netplay">Netplay</string>
-    <string name="onscreen_cover_netplay_eg">waiting for a player</string>
+    <string name="onscreen_cover_netplay_eg">Waiting for another player, or something you can\'t use in a room.</string>
     <string name="onscreen_cover_hardcore">Hardcore</string>
-    <string name="onscreen_cover_hardcore_eg">what it keeps off, Hardcore off</string>
+    <string name="onscreen_cover_hardcore_eg">What you can\'t use in Hardcore, and when Hardcore is turned off.</string>
     <string name="onscreen_cover_achievements">Achievements</string>
-    <string name="onscreen_cover_achievements_eg">sign-in expired, unlocks off</string>
-    <string name="onscreen_cover_driver_pack">Driver, pack</string>
-    <string name="onscreen_cover_driver_pack_eg">your driver failed, pack missing</string>
+    <string name="onscreen_cover_achievements_eg">You need to sign in again, unlocks aren\'t being saved, or the game has none.</string>
+    <string name="onscreen_cover_driver_pack">Driver and texture pack</string>
+    <string name="onscreen_cover_driver_pack_eg">The driver you picked didn\'t work, or the texture pack can\'t be used.</string>
     <string name="onscreen_cover_microphone">Microphone</string>
-    <string name="onscreen_cover_microphone_eg">Pikachu can\'t hear you, microphone off</string>
-    <string name="onscreen_cover_interp_eg">Frame interpolation is off in this game</string>
+    <string name="onscreen_cover_microphone_eg">The game can\'t hear you because the microphone isn\'t allowed.</string>
+    <string name="onscreen_cover_interp_eg">It turned itself off because it didn\'t work well in this game.</string>
+    <string name="onscreen_cover_report_eg">Whether your report was sent.</string>
     <string name="onscreen_lines_popup_note">The lines of the performance overlay, top to bottom.</string>
 
     <!-- Settings › Saves. A working row's text ends with "…" (the tab reads that as busy): keep it last in *_busy. -->
@@ -1537,7 +1538,7 @@
     <string name="saves_auto_state_on_help">Quitting a game makes an auto save state where you are, for Continue. Off: no auto save state; the game\'s own in-game saves still save.</string>
     <string name="saves_auto_state_off_help">Off: quitting makes no auto save state. Your last one is kept and Continue still loads it.</string>
     <string name="saves_continue_help">What Play does for a game with an auto save state: start from the beginning, ask, or go on from there.</string>
-    <string name="saves_keep_help">More than one: Load state has Auto save state 2, 3 ... after the slots. Continue loads the newest.</string>
+    <string name="saves_keep_help">More than one: Load state has Auto save state 2, 3 ... after the slots. Continue loads the newest. With 1 kept, a timed save replaces your last quit save.</string>
     <!-- %1$d how many copies are kept per game. -->
     <string name="saves_back_up_saves_help">Copies of each game\'s in-game save in backups/, next to saves/. The newest %1$d per game are kept.</string>
     <string name="saves_back_up_joey64_help">One .zip of your saves, save states, save backups, BIOS files, screenshots and settings, in a folder you pick. ROMs and box art aren\'t in it.</string>
@@ -1583,7 +1584,7 @@
     <string name="save_format_ra_detail">One .srm file a game, named after the ROM file</string>
     <string name="save_format_rmg_detail">An .eep, .sra, .fla or .mpk file, named after the game</string>
     <string name="save_format_help">How Joey64 names and writes in-game saves in your data folder, so another emulator can open them.</string>
-    <string name="save_format_needs_folder">Needs a data folder: pick one above. In App storage no other emulator can open the saves.</string>
+    <string name="save_format_needs_folder">Needs a data folder: pick one in Settings › Saves › Data folder. In App storage no other emulator can open the saves.</string>
     <string name="save_format_popup_note">In-game saves only. Save states stay as they are.</string>
     <!-- In front of a file name: "Paper Mario is  Paper Mario (USA).srm". -->
     <string name="save_format_example">Paper Mario is</string>
@@ -2108,6 +2109,7 @@
     <string name="controls_chip_profiles">Profiles</string>
     <string name="controls_section_controller">Controller</string>
     <string name="controls_row_controller">Controller</string>
+    <string name="controls_row_controller_global">Controller · Global</string>
     <string name="controls_section_buttons">Buttons</string>
     <string name="controls_section_dpad_c">D-pad and C buttons</string>
     <string name="controls_row_c_buttons">C buttons</string>
@@ -2203,7 +2205,7 @@
     <!-- %1$s the button held for the C buttons. -->
     <string name="controls_help_controller_stickless_hold">Built in. This device has no sticks, so the D-pad moves the N64 stick and %1$s held gives the C buttons.</string>
     <string name="controls_help_controller_stickless">Built in. This device has no sticks, so the D-pad moves the N64 stick.</string>
-    <string name="controls_help_controller">Which controller this player uses: the built-in controls, a pad, or None.</string>
+    <string name="controls_help_controller">Which controller this player uses, in every game: the built-in controls, a pad, or None.</string>
     <string name="controls_own_buttons">These buttons are the %1$s\'s own.</string>
     <string name="controls_own_buttons_built_in">\u0020The built-in controls keep theirs.</string>
     <string name="controls_help_dpad_stick">The D-pad moves the N64 stick (Stick), so it doesn\'t press the N64 D-pad.</string>
@@ -2296,7 +2298,7 @@
 
     <!-- Controller popup. %1$d the player. -->
     <string name="controls_controller_title">Player %1$d controller</string>
-    <string name="controls_controller_sub">The buttons and sticks Player %1$d plays with.</string>
+    <string name="controls_controller_sub">The buttons and sticks Player %1$d plays with, in every game.</string>
     <string name="controls_device_built_in_detail">This device\'s own buttons and sticks</string>
     <string name="controls_device_connected">Connected</string>
     <string name="controls_device_connected_own">Connected · its own buttons</string>
@@ -2396,7 +2398,7 @@
     <string name="hotkeys_rewind_on_desc">Off by default: recording takes memory and a little work every frame.</string>
     <string name="hotkeys_rewind_back_desc">The oldest moment rewind can go back to.</string>
     <string name="hotkeys_rewind_steps_desc">How often a moment is kept.</string>
-    <string name="hotkeys_quit_to_desc">Where you land after quitting. An auto save state is made either way.</string>
+    <string name="hotkeys_quit_to_desc">Where you land after quitting.</string>
     <string name="hotkeys_quit_button_alone_desc">On its own, without the hotkey button. The pause menu\'s Quit follows Quit to.</string>
     <string name="hotkeys_quit_button_held_desc">Held with %1$s, the hotkey button. The pause menu\'s Quit follows Quit to.</string>
     <string name="hotkeys_press_button">Press the button to hold for hotkeys.</string>
@@ -2406,7 +2408,7 @@
     <!-- What each hotkey does: the panel's help, then the popup's line under its title. -->
     <string name="hotkeys_desc_fast_forward">Speeds the game up. Pick its button, Toggle, Hold or Adaptive, and how fast.</string>
     <string name="hotkeys_desc_fast_forward_hold">A second button for fast-forward: fast while you hold it, normal when you let go. The Fast-forward hotkey keeps its own mode.</string>
-    <string name="hotkeys_desc_quit">Makes an auto save state, then goes to the library or exits Joey64.</string>
+    <string name="hotkeys_desc_quit">Goes to the library or exits Joey64. Makes an auto save state first when Auto save state on quit is on.</string>
     <string name="hotkeys_desc_slow_motion">Slows the game down. Pick its button, Toggle or Hold, and how slow.</string>
     <string name="hotkeys_desc_rewind">Hold to go back in time. Turn recording on, and pick how far back and how often a moment is kept.</string>
     <string name="hotkeys_desc_stats">Steps through Off, Simple, Full, and Custom once you\'ve changed its lines. Settings › General › Performance overlay sets the rest.</string>
@@ -3224,7 +3226,7 @@
         <item quantity="other">%1$d rows</item>
     </plurals>
     <string name="game_settings_reset_title">Reset to global?</string>
-    <string name="game_settings_reset_text">%1$s uses global Video, Audio and Controls again. Its cheats, saves and states stay.</string>
+    <string name="game_settings_reset_text">%1$s uses global Video, Emulation, Audio and Controls again, touch layouts too. Its cheats, saves and states stay.</string>
     <string name="game_settings_reset">Reset</string>
     <string name="game_settings_copy_text">What to copy from %1$s.</string>
     <string name="game_settings_nothing_to_copy_part">Global, nothing to copy</string>
@@ -3337,13 +3339,15 @@
     <string name="saves_choice_continue_ask">Ask</string>
     <string name="saves_choice_continue_ask_detail">Asks each time.</string>
     <string name="saves_choice_continue_always">Always</string>
-    <string name="saves_choice_continue_always_detail">Goes on from the auto save state.</string>
+    <string name="saves_choice_continue_always_detail">Goes on from the state picked in Continue from.</string>
+    <string name="saves_value_always_auto">Always · auto state</string>
+    <string name="saves_value_always_manual">Always · latest manual state</string>
     <string name="saves_row_continue_from">Continue from</string>
     <string name="saves_continue_from_help">Which state Continue on Play goes on from when it is Always.</string>
     <string name="saves_choice_from_auto">Auto save state</string>
-    <string name="saves_choice_from_auto_detail">Goes on from the auto save state made on exit.</string>
+    <string name="saves_choice_from_auto_detail">Goes on from the auto save state made on exit. A game without one starts from the beginning.</string>
     <string name="saves_choice_from_manual">Manual state</string>
-    <string name="saves_choice_from_manual_detail">Skips the auto save state; goes on from your last manual save state.</string>
+    <string name="saves_choice_from_manual_detail">Goes on from your last manual save state. A game without one starts from the beginning.</string>
 
     <!-- Settings › Saves › Automatic save backups (BackupWhen). -->
     <string name="saves_choice_backups_on_start">On start</string>

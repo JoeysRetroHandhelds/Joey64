@@ -113,7 +113,7 @@ internal val CHIP_HELP = R.string.settings_chip_help
 
 /**
  * Settings: seven tabs with the rows people use, and pages inside them ([SettingsPage]) for the rest. L2 / R2 (or a tap)
- * move between the tabs; over a page the tab row's place says which page it is, and Back goes to the row it was opened from.
+ * move between the tabs; a page keeps the tab row with its name under it, and Back goes to the row it was opened from.
  * Video, Emulation and Audio start with Settings for: every game (Global) or one.
  */
 @Composable
@@ -171,7 +171,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         StorageScreen(if (fromStorage) com.joeysretro.joey64.saves.StorageUse.Kind.TexturePacks else null, onHints, onTexturePacks = {
             storage = false; fromStorage = true; target = null; targetTitle = null
             seek.seek(packs, emptyList()); cameFrom = SettingsTab.Saves to null; tab = SettingsTab.Video; pages.go(null)
-        }) { storage = false; fromStorage = false; savesRow = "storage" }
+        }, onTab = { storage = false; savesRow = null; landing?.arm(); go(it) }) { storage = false; fromStorage = false; savesRow = "storage" }
         return
     }
     BackHandler {
@@ -252,8 +252,8 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 2.dp, bottom = 8.dp)) {
         var focusedTab by remember { mutableIntStateOf(0) }
         val open = pages.page
-        if (open != null) PageCrumb(open, gameName.takeIf { perGame }) { landing?.arm(); cameFrom = null; pages.close() }
-        else SettingsTabs(SettingsTab.entries.map { stringResource(it.label) }, tab.ordinal, onFocused = { onTabs = it }, onTabFocused = { focusedTab = it }) { go(SettingsTab.entries[it]) }
+        SettingsTabs(SettingsTab.entries.map { stringResource(it.label) }, tab.ordinal, onFocused = { onTabs = it }, onTabFocused = { focusedTab = it }) { go(SettingsTab.entries[it]) }
+        if (open != null) PageHeading(stringResource(open.label), gameName.takeIf { perGame })
         val tabHelp = if (onTabs) SettingsTab.entries[focusedTab].let { com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(it.label),
                 stringResource(R.string.settings_help_and_tab_row, stringResource(it.help), stringResource(TAB_ROW_HELP))) }
             else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current

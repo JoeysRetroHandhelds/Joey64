@@ -588,9 +588,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             }
         }
         // A focus stop too (2026-11-09): Up from the chips, ◀ ▶, A picks the tab.
-        hkPage?.let { p -> PageCrumb(stringResource(R.string.controls_tab_hotkeys), stringResource(p.label), null) { landing?.arm(); focused = p.key; hkPage = null } }
-            ?: if (onePage) Unit else SettingsTabs(tabs.map { tabName(words, it) },
-                tabs.indexOf(tab), onFocused = { if (it) focused = "tabs" }, onTabFocused = { focusedTab = it }, down = if (connectingOpen || hotkeysOpen) null else chipsEntry) { if (tabs[it] != tab) openTab(tabs[it]) }
+        if (!onePage) SettingsTabs(tabs.map { tabName(words, it) },
+                tabs.indexOf(tab), onFocused = { if (it) focused = "tabs" }, onTabFocused = { focusedTab = it }, down = if (connectingOpen || hotkeysOpen) null else chipsEntry) { if (tabs[it] != tab || hkPage != null) openTab(tabs[it]) }
+        hkPage?.let { PageHeading(stringResource(it.label)) }
         // While a tab has focus the panel is about that tab, as on Settings.
         val tabHelp = if (focused == "tabs" && !onePage) tabs[focusedTab.coerceIn(tabs.indices)].let { t -> com.joeysretro.joey64.launcher.components.PanelInfo(tabName(words, t),
                 stringResource(R.string.settings_help_and_tab_row, tabLine(words, t), stringResource(TAB_ROW_HELP))) }
@@ -675,7 +675,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null && !off, version to player, focused) { controls(player) }) {
                 ForGameRow(nav, focused) { focused = it }
                 SectionLabel(stringResource(R.string.controls_section_controller))
-                JoeyRow(stringResource(R.string.controls_row_controller), Modifier.initialFocus(focused == "Controller"), value = deviceName(words, setup.device) + (if (stickless) stringResource(R.string.controls_no_sticks_suffix) else "") + (if (taken2) "" else "  ›"), sideways = true,
+                JoeyRow(stringResource(if (target == null) R.string.controls_row_controller else R.string.controls_row_controller_global), Modifier.initialFocus(focused == "Controller"), value = deviceName(words, setup.device) + (if (stickless) stringResource(R.string.controls_no_sticks_suffix) else "") + (if (taken2) "" else "  ›"), sideways = true,
                     onFocused = { if (it) focused = "Controller" }) { if (!taken2) popup = Popup.Controller }
                 if (!taken2) {
                 SectionLabel(stringResource(R.string.controls_section_buttons))

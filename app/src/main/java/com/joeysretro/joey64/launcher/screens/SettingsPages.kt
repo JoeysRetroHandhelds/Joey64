@@ -1,31 +1,24 @@
 package com.joeysretro.joey64.launcher.screens
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PanelInfo
+import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
@@ -119,29 +112,19 @@ fun navHints(words: Words, focused: String): List<Hint>? = when {
 internal fun plainValue(value: String?) = value.orEmpty().removeSuffix("›").trim()
 
 /**
- * Over an open page, in the tab row's place: the tab it is on and its name. The tab's name goes back by touch only; the
- * controller has B. [game]: the game whose settings these are.
+ * A page's name over its rows, a small grey heading as the ones between rows. The tab row stays above it with the page's
+ * tab lit; a page without tabs has only this line. At the right [game], the game it is for, and [note] ("3 on"), never cut.
  */
 @Composable
-fun PageCrumb(page: SettingsPage, game: String?, onBack: () -> Unit) = PageCrumb(stringResource(page.tab.label), stringResource(page.label), game, onBack = onBack)
-
-@Composable
-fun PageCrumb(tab: String, title: String, game: String?, /** After the game, never cut ("3 on"). */ note: String? = null, onBack: () -> Unit) {
-    val c = JoeyTheme.colors
-    val context = LocalContext.current
-    val touch = remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context) }
-    val backWord = stringResource(R.string.hint_back)
-    Row(Modifier.padding(top = 6.dp, bottom = 8.dp).heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("‹  $tab", style = JoeyTheme.type.tab, color = c.value, maxLines = 1, softWrap = false,
-            modifier = (if (!touch) Modifier else Modifier.focusProperties { canFocus = false }
-                .clickable(remember { MutableInteractionSource() }, null, onClickLabel = backWord) { onBack() })
-                .semantics { contentDescription = "$backWord, $tab" }
-                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp))
-        Text(title, style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).semantics { heading() })
-        if (game != null) Text(game, style = JoeyTheme.type.tab, color = c.textDim, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp))
-        if (note != null) Text(note, style = JoeyTheme.type.tab, color = c.textDim, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 12.dp))
+fun PageHeading(title: String, game: String? = null, note: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SectionLabel(title, Modifier.weight(1f))
+        val right = Modifier.padding(top = 8.dp, bottom = 3.dp)
+        @Composable
+        fun word(text: String, modifier: Modifier) = Text(text, style = JoeyTheme.type.label, color = JoeyTheme.colors.textDim, maxLines = 1, softWrap = false,
+            overflow = TextOverflow.Ellipsis, modifier = modifier)
+        if (game != null) word(game, right.weight(2f, fill = false).padding(start = 12.dp, end = if (note == null) JoeyTheme.spacing.rowPadH else 0.dp))
+        if (note != null) word((if (game == null) "" else stringResource(R.string.common_separator)) + note, right.padding(end = JoeyTheme.spacing.rowPadH))
     }
 }
 

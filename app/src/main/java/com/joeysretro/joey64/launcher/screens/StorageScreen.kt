@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -23,11 +26,12 @@ import com.joeysretro.joey64.launcher.components.JoeyOption
 import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.ListPanel
 import com.joeysretro.joey64.launcher.components.LocalFocusLanding
-import com.joeysretro.joey64.launcher.components.PageHeader
 import com.joeysretro.joey64.launcher.components.PanelChoice
 import com.joeysretro.joey64.launcher.components.PanelInfo
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
+import com.joeysretro.joey64.launcher.controls.Control
+import com.joeysretro.joey64.launcher.controls.ControlBus
 import com.joeysretro.joey64.launcher.components.rememberListPanel
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
@@ -78,7 +82,8 @@ internal fun storageLines(parts: List<Pair<String, Long>>, words: Words): List<P
  * The order is settled when the count is whole, so rows don't move under the focus while it goes on.
  */
 @Composable
-fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks: () -> Unit, onClose: () -> Unit) {
+fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks: () -> Unit,
+                  /** Another of Settings' tabs, or Saves itself. */ onTab: (SettingsTab) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val words = rememberWords()
     val landing = LocalFocusLanding.current
@@ -91,6 +96,22 @@ fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks:
     var refused by remember { mutableStateOf<StorageUse.Clear?>(null) }
     LaunchedEffect(Unit) { StorageUse.count(context); landing?.arm() }
     BackHandler { onClose() }
+    // The tabs' keys, as on every other page of Settings.
+    val toTab by rememberUpdatedState(onTab)
+    DisposableEffect(Unit) {
+        val tabs = SettingsTab.entries
+        val handler: (Control) -> Boolean = { ctl ->
+            when (ctl) {
+                Control.TabPrev, Control.PagePrev -> { toTab(tabs[SettingsTab.Saves.ordinal - 1]); true }
+                Control.TabNext, Control.PageNext -> { toTab(tabs[SettingsTab.Saves.ordinal + 1]); true }
+                else -> false
+            }
+        }
+        ControlBus.push(handler)
+        onDispose { ControlBus.pop(handler) }
+    }
+    var onTabs by remember { mutableStateOf(false) }
+    var focusedTab by remember { mutableIntStateOf(SettingsTab.Saves.ordinal) }
 
     val order = remember(use?.done) { use?.let { u -> Kind.entries.sortedByDescending { if (it == Kind.Other) -1L else u.sizes[it] ?: 0L } } ?: Kind.entries }
     val at = focused ?: order.first()
@@ -114,8 +135,10 @@ fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks:
         else -> listOf(back)
     }
     Column(Modifier.fillMaxSize().padding(horizontal = JoeyTheme.spacing.margin).padding(top = 2.dp, bottom = 8.dp)) {
-        PageCrumb(stringResource(SettingsTab.Saves.label), stringResource(R.string.storage_title), null) { onClose() }
-        ListPanel(panel, info, hints, onHints, Modifier.weight(1f)) {
+        SettingsTabs(SettingsTab.entries.map { stringResource(it.label) }, SettingsTab.Saves.ordinal, onFocused = { onTabs = it }, onTabFocused = { focusedTab = it }) { onTab(SettingsTab.entries[it]) }
+        PageHeading(stringResource(R.string.storage_title))
+        val tabInfo = SettingsTab.entries[focusedTab].let { PanelInfo(stringResource(it.label), stringResource(R.string.settings_help_and_tab_row, stringResource(it.help), stringResource(TAB_ROW_HELP))) }
+        ListPanel(panel, if (onTabs) tabInfo else info, if (onTabs) listOf(Hint("A", stringResource(R.string.hint_open)), back) else hints, onHints, Modifier.weight(1f)) {
             for (k in order) androidx.compose.runtime.key(k) {
                 val bytes = use?.sizes?.get(k)
                 val value = if (bytes == null) "" else storageSize(bytes)
