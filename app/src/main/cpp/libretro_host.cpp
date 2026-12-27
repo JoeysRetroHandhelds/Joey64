@@ -4,6 +4,7 @@
 #include "host_events.h"
 #include <adrenotools/driver.h>
 #include "perf_hint.h"
+#include "paused_redraw.h"
 #include "gpu_clock_pin.h"
 #include "gpu_clock_boost.h"
 #include "present_later_rule.h"
@@ -2214,28 +2215,26 @@ bool redrawPaused() {
     };
     uint32_t st[5] = {};
     int pictures = 0, frames = 0;
-    bool more = true, back = true, again = false;
+    bool more = true, back = true;
+    PausedRedraw round; // which frame's picture (paused_redraw.h)
     auto idled = from;
     while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
         g_unseen = true;
         bool ok = true;
-        const int first = frames;
-        // Until the change is taken in: it waits for a new picture, which a slow game draws every third or fourth frame.
-        for (int i = 0; ok && i < 12 && goOn() && (g_packState(st), st[1] != g_packAsked.load()); ++i, ++frames) ok = frame();
-        // The state went back: the first frame shows the picture from before the pause once more, which isn't the last one the
-        // renderer showed, so it counts as new there though it was drawn before the pick. Not the one to show.
-        if (again && ok && frames == first && goOn()) { ok = frame(); ++frames; }
-        g_raFresh = false;
-        // As many frames as the first time had with the wait: the same ones, so its picture comes again, with more textures in.
-        for (int i = 0; ok && i < (again ? 23 : 12) && goOn() && !g_raFresh; ++i, ++frames) ok = frame();
-        const bool drew = ok && g_raFresh;
+        round.start();
+        while (ok && (g_packState(st), round.goesOn(st[1] == g_packAsked.load())) && (ok = goOn())) {
+            g_raFresh = false;
+            ok = frame();
+            ++frames;
+            round.ran(g_raFresh);
+        }
+        const bool drew = round.end(ok);
         g_unseen = false;
         g_raFresh = false;
         g_packState(st);
         back = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
         if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
         if (!back) break;
-        again = true;
         giveCheatOriginals(cheats, RunAheadLoad);
         if (drew) { g_vk.showAgain(true); ++pictures; }
         // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
@@ -2253,8 +2252,9 @@ bool redrawPaused() {
     g_vk.invalidateGeneration();
 #endif
     freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
-    LOGI("texture pack: the paused picture drawn again %d times, %d frames, %.0f ms", pictures, frames,
-         std::chrono::duration<double, std::milli>(clk::now() - from).count());
+    LOGI("texture pack: the paused picture drawn again %d times, %d frames, %.0f ms, from frame %d%s", pictures, frames,
+         std::chrono::duration<double, std::milli>(clk::now() - from).count(), round.at(),
+         !round.shown() ? "; none with this pack: the old one stays" : !round.lastRound() || more ? "; some textures may be missing" : "");
     if (!back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("texture pack: the game's state didn't go back after the paused picture: it stops");
     return !gpuLost() && !g_coreShutDown;
 }
