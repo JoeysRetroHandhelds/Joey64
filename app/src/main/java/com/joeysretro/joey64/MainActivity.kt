@@ -338,6 +338,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         statsRenderer = if (renderer == "parallel") "parallel-RDP " + (if (native1x) "1x" else upscaleLabel(capUpscaling("mupen64plus-parallel-rdp-upscaling",
             vApply.coreOptions["mupen64plus-parallel-rdp-upscaling"] ?: "1x"))) else "GLideN64 " + (if (room1x) "1" else vApply.coreOptions["mupen64plus-EnableNativeResFactor"] ?: "1") + "x"
         if (renderer == "parallel") playUpscale = if (native1x) "1x" else capUpscaling(UPSCALE_KEY, vApply.coreOptions[UPSCALE_KEY] ?: "1x")
+        if (renderer == "parallel" && !native1x) resolutionNote(com.joeysretro.joey64.video.ResStep.of(vApply.coreOptions[UPSCALE_KEY]))
         // The game's own Crop edges (Smash 4 lines) from the library's header code, so the held picture goes up cut as the
         // game will be: it came from the ROM in launchGame, after the picture was placed, and Continue zoomed in a little
         // as the crop arrived (2026-11-22, Thor: cut [12, 3, 10, 6] then [28, 15, 26, 18] 170 ms later).
@@ -1034,6 +1035,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.video.InterpGpu.remember(this, video[com.joeysretro.joey64.video.VideoKey.Driver], probed, groupLimit)
         // which bundled driver it is (a dev or user driver: null), for the upscale cap
         bundledDriverInUse = if (custom != null && dev == null && userDriver == null) stepDriver else null
+        // For Settings' Resolution: how far this driver goes. Auto's own pick only when no game rule or failed pick stood in for it.
+        if (dev == null && devString("driver") == null)
+            com.joeysretro.joey64.video.ResTop.remember(this, if (custom == null) GpuRules.Driver.SYSTEM.id else userDriver?.value ?: stepDriver.id, gpuFamily, storageRangeMb,
+                upscale.takeIf { videoDriver == null && gameDrv == null })
         // A step this driver can't draw plays at a lower one (capUpscaling): the speed check goes by that one, until the first
         // picture says what it was drawn at (speedSample).
         speed?.drawnAt(cappedStep(startStep()).packed)
@@ -2606,6 +2611,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The step [s] runs at here. Dev: --ez nocap true lifts the caps, to try other drivers. */
     private fun cappedStep(s: com.joeysretro.joey64.video.ResStep) =
         if (devFlag("nocap")) s else GpuRules.effectiveUpscale(s, gpuFamily, customDriverInUse, bundledDriverInUse, storageRangeMb)
+
+    /** A saved Resolution this GPU can't draw: said at every start until another one is picked, with what it plays at (above-4x mockup A). */
+    private fun resolutionNote(saved: com.joeysretro.joey64.video.ResStep?) {
+        val plays = cappedStep(saved ?: return)
+        if (plays == saved) return
+        val p = InGamePopup("restop", InGamePopup.Kind.Problem, getString(R.string.ingame_resolution_label), getString(R.string.restop_start, plays.label, saved.label),
+            getString(if (driverStops) R.string.restop_start_line_driver else R.string.restop_start_line, upscaleSteps().last().label), stayMs = 5_000)
+        overlay?.show(p) ?: earlyPops.add(p)
+    }
+
+    /** The driver in use stops at a lower Resolution than this GPU can do. */
+    private val driverStops get() = com.joeysretro.joey64.video.ResTop.byDriver(gpuFamily, customDriverInUse, bundledDriverInUse, storageRangeMb)
 
     /** The steps this GPU runs as they are, for the Upscale hotkeys. */
     private fun upscaleSteps() = com.joeysretro.joey64.video.ResStep.ALL.filter { cappedStep(it) == it }
@@ -5153,7 +5170,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val at = com.joeysretro.joey64.video.ResStep.of(now) ?: com.joeysretro.joey64.video.ResStep.NATIVE
         // From a step that isn't in the list (a dev start's), the next one in the pressed direction.
         val i = if (step > 0) steps.indexOfFirst { it.samples > at.samples }.let { if (it < 0) steps.size else it } else steps.indexOfLast { it.samples < at.samples }
-        if (i > steps.lastIndex) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_highest), ""); return }
+        if (i > steps.lastIndex) {
+            // Steps above it that this GPU can't draw: said, with the one it stays at.
+            val more = com.joeysretro.joey64.video.ResStep.ALL.last().samples > at.samples
+            pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), if (more) at.label else getString(R.string.ingame_resolution_highest),
+                if (more) getString(if (driverStops) R.string.restop_highest_driver else R.string.restop_highest) else "")
+            return
+        }
         if (i < 0) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_lowest), ""); return }
         val next = steps[i].label
         NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY), arrayOf(steps[i].option))

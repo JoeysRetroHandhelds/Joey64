@@ -2992,6 +2992,20 @@
     <string name="resnote_gpu8x_heavier">On this device 8x can run below full speed in heavier games.</string>
     <string name="resnote_sharp_link">Use 2x and the Sharp look</string>
     <string name="resnote_run_ahead">On this device run-ahead can run below full speed.</string>
+    <!-- A Resolution this GPU, or the driver in use, can't draw (video/ResTop.kt). %n$s: steps ("8x"), or a size in the choice lines. -->
+    <string name="restop_note">This GPU goes up to %1$s.</string>
+    <string name="restop_note_driver">This GPU driver goes up to %1$s.</string>
+    <string name="restop_note_saved">%1$s is set, but this GPU goes up to %2$s. Games play at %3$s.</string>
+    <string name="restop_note_saved_driver">%1$s is set, but this GPU driver goes up to %2$s. Games play at %3$s.</string>
+    <string name="restop_choice_not">%1$s · not possible on this GPU</string>
+    <string name="restop_choice_not_driver">%1$s · not possible with this GPU driver</string>
+    <string name="restop_choice_set">%1$s · set, plays at %2$s</string>
+    <string name="restop_row">%1$s, plays at %2$s</string>
+    <string name="restop_start">Playing at %1$s, not %2$s</string>
+    <string name="restop_start_line">This GPU goes up to %1$s. Change it in Settings › Video.</string>
+    <string name="restop_start_line_driver">This GPU driver goes up to %1$s. Change it in Settings › Video.</string>
+    <string name="restop_highest">The highest on this GPU</string>
+    <string name="restop_highest_driver">The highest with this GPU driver</string>
 
     <!-- Settings › Video › Shader, Sides and Overlay: the built-in shaders, their settings and the choices (video/Picture.kt). -->
     <string name="picture_choice_sharp">Sharp pixels</string>
