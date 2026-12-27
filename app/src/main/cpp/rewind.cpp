@@ -87,7 +87,7 @@ bool Rewind::unpack(const std::vector<uint8_t>& packed, uint8_t* dst, size_t n) 
 }
 
 Rewind::~Rewind() {
-    { std::lock_guard<std::mutex> lk(m_); stop_ = true; }
+    { std::lock_guard<std::mutex> lk(m_); stop_ = true; raise(true); }
     cv_.notify_all();
     if (worker_.joinable()) worker_.join();
 }
@@ -105,14 +105,24 @@ void Rewind::configure(bool on, int every, int maxMoments) {
             (unsigned long long)(capBytes_ >> 20));
 }
 
+void Rewind::startWorker(std::unique_lock<std::mutex>& lk) {
+    if (worker_.joinable()) return;
+    worker_ = std::thread([this] { work(); });
+    idle_.wait(lk, [this] { return ready_; }); // once: the first moment already finds both priorities
+}
+
+void Rewind::raise(bool up) {
+    if (tid_ && raised_ != up && setpriority(PRIO_PROCESS, tid_, up ? niceHigh_ : niceLow_) == 0) raised_ = up;
+}
+
 void Rewind::drain() {
     std::unique_lock<std::mutex> lk(m_);
     const auto idle = [this] { return (!has_ && !busy_) || !worker_.joinable(); };
     if (idle()) return;
     // The emulation thread waits for the worker now: at the lower priority other threads would hold up both.
-    const bool raised = tid_ && setpriority(PRIO_PROCESS, tid_, niceHigh_) == 0;
+    raise(true);
     idle_.wait(lk, idle);
-    if (raised) setpriority(PRIO_PROCESS, tid_, niceLow_);
+    raise(false);
 }
 
 void Rewind::clear() {
@@ -130,16 +140,25 @@ void Rewind::work() {
     // about 10 ms a moment on a small core, a quarter of one: at the same priority it took the emulation thread's core for
     // that long wherever the fast cores are shared and the other one was busy (Flip, 2x, shaders still being built). A moment
     // it can't pack in time is skipped, as before. While that thread waits for this one it has the inherited priority
-    // (drain); if it may not go back up it keeps that one. Dev: N64_REWIND_NICE=<n> sets another value (-19: as before).
+    // (drain); if it may not be raised again (RLIMIT_NICE, asked before anything is changed) it keeps that one. Dev:
+    // N64_REWIND_NICE=<n> sets another value (-19: as before).
     const char* e = getenv("N64_REWIND_NICE");
     errno = 0;
     const int was = getpriority(PRIO_PROCESS, 0);
     bool ok = !(was == -1 && errno);
-    const int nice = ok ? std::min(19, e && *e ? atoi(e) : was + 9) : was;
-    ok = ok && setpriority(PRIO_PROCESS, 0, nice) == 0 && setpriority(PRIO_PROCESS, 0, was) == 0;
-    if (ok) setpriority(PRIO_PROCESS, 0, nice);
-    joeyLog(ANDROID_LOG_INFO, "joey64host", "rewind: worker priority %d, %d while the game waits for it (%s)", getpriority(PRIO_PROCESS, 0), was, ok ? "ok" : "refused");
-    if (ok && nice > was) { std::lock_guard<std::mutex> lk(m_); niceLow_ = nice; niceHigh_ = was; tid_ = gettid(); }
+    int nice = ok ? std::min(19, e && *e ? atoi(e) : was + 9) : was;
+    rlimit lim{};
+    if (ok && nice > was) ok = getrlimit(RLIMIT_NICE, &lim) == 0 && (lim.rlim_cur == RLIM_INFINITY || lim.rlim_cur >= (rlim_t)(20 - was));
+    ok = ok && setpriority(PRIO_PROCESS, 0, nice) == 0;
+    if (!ok) nice = was;
+    joeyLog(ANDROID_LOG_INFO, "joey64host", "rewind: worker priority %d, %d while the game waits for it (%s)", nice, was, ok ? "ok" : "refused");
+    {
+        std::lock_guard<std::mutex> lk(m_);
+        niceLow_ = nice; niceHigh_ = was;
+        if (ok && nice > was) tid_ = gettid();
+        ready_ = true;
+    }
+    idle_.notify_all();
     std::vector<uint8_t> cur, curProg;
     for (;;) {
         {

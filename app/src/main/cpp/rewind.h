@@ -76,7 +76,10 @@ private:
     std::vector<uint8_t> rle_, out_;
     bool has_ = false, busy_ = false, stop_ = false;
     std::thread worker_;
-    int tid_ = 0, niceLow_ = 0, niceHigh_ = 0; // the worker's id and its two priorities, 0 when it keeps one (under m_)
+    int tid_ = 0, niceLow_ = 0, niceHigh_ = 0; // the worker's id (0 when it keeps one priority) and its two priorities, under m_
+    bool ready_ = false, raised_ = false;
+    void startWorker(std::unique_lock<std::mutex>& lk);
+    void raise(bool up); // with m_ held
     std::mutex m_;
     std::condition_variable cv_, idle_;
     // Stats, logged every 10 s while recording.
@@ -108,12 +111,13 @@ void Rewind::record(Size sizeFn, Ser serFn, Progress progressFn) {
     snapProg_.insert(snapProg_.end(), reinterpret_cast<const uint8_t*>(&cheatBytes), reinterpret_cast<const uint8_t*>(&cheatBytes) + 4);
     double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     {
-        std::lock_guard<std::mutex> lk(m_);
+        std::unique_lock<std::mutex> lk(m_);
+        startWorker(lk);
+        raise(false); // should the last one have failed
         statSnaps_++; statSnapMs_ += ms;
         if (gpu_.waitedNs) statWaitMs_ += (gpu_.waitedNs() - waited) / 1e6;
         pending_.swap(snap_); pendingProg_.swap(snapProg_);
         has_ = true;
-        if (!worker_.joinable()) worker_ = std::thread([this] { work(); });
     }
     cv_.notify_one();
     logStats();
