@@ -37,8 +37,10 @@ public:
 
     // One level down, or straight to 1x with [drop]. [shown]: the scale the game is drawn at, which is still the one before
     // while a chosen resolution waits for its shaders. A step goes down from the lower of the two: from the chosen one it
-    // could be a step up to a resolution nothing was built for. False at 1x.
-    bool stepDown(UpscaleStep shown, bool drop = false) {
+    // could be a step up to a resolution nothing was built for. False at 1x. The game goes on at [shown] until the lower
+    // one's shaders are there, as for a resolution chosen in play; its look comes with it (settle). [hurry]: at once, without
+    // them, which stops the picture for up to a second the first time (N64_FF_STEP_WAIT=0).
+    bool stepDown(UpscaleStep shown, bool drop = false, bool hurry = false) {
         const std::string set = value(kUpscale, "1x");
         const std::string now = shown.samples() < upscaleStep(set.c_str()).samples() ? upscaleName(shown) : set;
         // To 4x, 2x, then 1x from any step: the ones between them would change too little to judge, each with its own shaders.
@@ -46,13 +48,9 @@ public:
         const char* next = samples > 16 && !drop ? "4x" : samples > 4 && !drop ? "2x" : samples > 1 ? "1x" : nullptr;
         if (!next) return false;
         if (!stepped_) { chosen = value(kUpscale, ""); stepped_ = true; }
-        if (!look) {
-            for (int i = 0; i < 2; i++) { lookBefore[i] = value(kLook[i], ""); opts[kLook[i]] = "False"; }
-            look = true;
-        }
         from = now;
         opts[kUpscale] = next;
-        atOnce_ = true;
+        atOnce_ = drop || hurry;
         return true;
     }
 
@@ -87,17 +85,20 @@ public:
     }
 
     // Before a frame. [pending]: the core hasn't read the options yet, or still draws at another resolution than theirs. The
-    // look goes back with the resolution, not with the request for it. True when it did.
+    // look comes and goes with the resolution, not with the request for it. True when it changed.
     bool settle(bool pending) {
-        if (!look || stepped_ || pending) return false;
-        for (int i = 0; i < 2; i++) put(kLook[i], lookBefore[i]);
-        look = false;
+        if (pending || look == stepped_) return false;
+        for (int i = 0; i < 2; i++) {
+            if (stepped_) { lookBefore[i] = value(kLook[i], ""); opts[kLook[i]] = "False"; }
+            else put(kLook[i], lookBefore[i]);
+        }
+        look = stepped_;
         return true;
     }
 
     bool stepped() const { return stepped_; }
     bool sharp() const { return look; }
-    // Only a step down changes over without its shaders: the speed is judged right after it.
+    // The next change doesn't wait for its shaders.
     bool atOnce() const { return atOnce_; }
 
 private:

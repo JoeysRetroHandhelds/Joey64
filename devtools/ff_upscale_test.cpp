@@ -21,7 +21,9 @@ int main() {
         FfUpscale::Options o{{UP, "8x"}, {AA, "True"}};
         FfUpscale f(o);
         check(!f.atOnce() && !f.stepUp() && !f.settle(false), "nothing to do before a step");
-        check(f.stepDown(at("8x")) && o[UP] == "4x" && f.atOnce() && f.sharp() && o[AA] == "False" && o[BI] == "False", "8x steps to 4x, at once and sharp");
+        check(f.stepDown(at("8x")) && o[UP] == "4x" && !f.atOnce() && !f.sharp() && o[AA] == "True" && !o.count(BI), "8x steps to 4x, which may wait: the look of 8x stays");
+        check(!f.settle(true) && !f.sharp(), "8x still shows");
+        check(f.settle(false) && f.sharp() && o[AA] == "False" && o[BI] == "False" && !f.settle(false), "4x is on: sharp, once");
         check(f.stepDown(at("4x")) && o[UP] == "2x" && f.stepDown(at("2x")) && o[UP] == "1x" && !f.stepDown(at("1x")), "then 2x, 1x, no further");
         check(f.stepUp() && o[UP] == "2x" && !f.atOnce() && f.stepped() && f.sharp(), "one level back up may wait, and stays sharp");
         f.release();
@@ -53,7 +55,7 @@ int main() {
     {   // hotkeys during a stepped-down fast-forward
         FfUpscale::Options o{{UP, "4x"}, {AA, "True"}};
         FfUpscale f(o);
-        f.stepDown(at("4x"));
+        f.stepDown(at("4x")); f.settle(false);
         check(f.live(UP, "3x") && f.live(UP, "5x") && o[UP] == "2x", "kept for the release");
         check(f.live(AA, "False") && f.live(BI, "True") && !f.live("other", "x"), "the look's options too, others not");
         f.release(); f.settle(false);
@@ -62,7 +64,7 @@ int main() {
     {   // 4x stepped to 2x, then the hotkey picks 2x
         FfUpscale::Options o{{UP, "4x"}, {AA, "True"}};
         FfUpscale f(o);
-        f.stepDown(at("4x"));
+        f.stepDown(at("4x")); f.settle(false);
         check(f.live(UP, "2x") && !f.stepped() && f.settle(false) && o[AA] == "True" && !f.sharp(), "2x picked at 2x: its look is back at once");
         check(!f.stepUp() && o[UP] == "2x", "and judging the step changes nothing");
         f.release();
@@ -77,15 +79,25 @@ int main() {
     {   // fast-forward again while the resolution from the last release still waits
         FfUpscale::Options o{{UP, "4x"}, {AA, "True"}};
         FfUpscale f(o);
-        f.stepDown(at("4x")); f.release();
+        f.stepDown(at("4x")); f.settle(false); f.release();
         check(f.stepDown(at("2x")) && o[UP] == "1x", "steps on from the 2x that shows");
         f.release(); f.settle(false);
         check(o[UP] == "4x" && o[AA] == "True", "the look from before the first one comes back");
     }
+    {   // the fast-forward ends before the lower resolution was ready
+        FfUpscale::Options o{{UP, "4x"}, {AA, "True"}};
+        FfUpscale f(o);
+        f.stepDown(at("4x")); f.settle(true);
+        check(f.live(AA, "False") == false, "no look to keep it for yet: the option goes to the core");
+        o[AA] = "False"; f.release();
+        check(o[UP] == "4x" && !f.settle(false) && o[AA] == "False" && !f.sharp(), "nothing changed, nothing to put back");
+        f.stepDown(at("4x"), false, true);
+        check(f.atOnce() && f.settle(false) && f.sharp(), "in a hurry: at once");
+    }
     {   // N64_FF_UPSCALE=drop, and nothing overridden
         FfUpscale::Options o{{UP, "4x"}};
         FfUpscale f(o);
-        check(f.stepDown(at("4x"), true) && o[UP] == "1x", "drop goes straight to 1x");
+        check(f.stepDown(at("4x"), true) && o[UP] == "1x" && f.atOnce(), "drop goes straight to 1x");
         FfUpscale::Options none;
         FfUpscale g(none);
         check(!g.stepDown(at("1x"), true) && none.empty(), "nothing overridden: nothing to do");

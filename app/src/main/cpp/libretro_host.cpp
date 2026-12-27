@@ -624,10 +624,15 @@ static void ffUpscaleChanged() {
     g_vk.setFfSharp(g_ffUpscale.sharp());
     g_optionsDirty = true;
 }
-// Before a frame: the look changes back together with the resolution, which may have waited for its shaders since.
+// The core hasn't read the options yet, or the game is still drawn at the resolution before.
+static bool resolutionPending() { return g_optionsDirty || (g_rdpSwitchPending && g_rdpSwitchPending()); }
+// Before a frame: the look changes together with the resolution, which may have waited for its shaders since.
 static void settleResolution() {
-    const bool pending = g_optionsDirty || (g_rdpSwitchPending && g_rdpSwitchPending());
-    if (g_ffUpscale.settle(pending)) { ffUpscaleChanged(); LOGI("fast-forward: the look is back with the resolution"); }
+    const bool pending = resolutionPending();
+    if (g_ffUpscale.settle(pending)) {
+        ffUpscaleChanged();
+        LOGI("fast-forward: %s", g_ffUpscale.sharp() ? "the sharp look is on with the lower resolution" : "the look is back with the resolution");
+    }
     g_settledScale.tell(pending || g_ffUpscale.stepped(), drawnStep());
 }
 static void applyLiveOptions() {
@@ -655,8 +660,9 @@ static void applyLiveOptions() {
 // One parallel-RDP resolution level down for this fast-forward. False at 1x, with N64_FF_KEEP_UPSCALE=1, or off parallel-RDP.
 static bool ffStepDown(bool drop = false) {
     static const bool keep = getenv("N64_FF_KEEP_UPSCALE") && atoi(getenv("N64_FF_KEEP_UPSCALE"));
+    static const bool hurry = getenv("N64_FF_STEP_WAIT") && *getenv("N64_FF_STEP_WAIT") == '0';
     const UpscaleStep shown = drawnStep();
-    if ((keep && !drop) || !g_vulkan || !g_ffUpscale.stepDown(shown, drop)) return false;
+    if ((keep && !drop) || !g_vulkan || !g_ffUpscale.stepDown(shown, drop, hurry)) return false;
     g_startScale.changed();
     ffUpscaleChanged();
     if (!drop) LOGI("fast-forward: can't hold the speed at %s, stepping down to %s", upscaleName(shown).c_str(), g_optionOverrides[kUpscaleKey].c_str());
@@ -3010,6 +3016,8 @@ void runLoop() {
     int ffShort = 0, ffWinFrames = 0;
     // A step down is judged once its settling second is over: [ffHoldsBefore] what the level before held.
     double ffHoldsBefore = 0; bool ffJudgeStep = false, ffStepsOff = false;
+    // The step's resolution isn't on yet: it is judged from when it is (its shaders are built while the game goes on).
+    bool ffStepWaits = false; auto ffStepAsked = ffNext;
     // ... and [ffReachedBefore] the speed it really reached. A GPU-bound level is held back by the GPU, not the frame
     // work, so a step judged by the work alone looked "no faster" and went back up (Odin 2 Portal SM64 4x, 2026-12-06:
     // 4x reached 1.7x, 2x reached 4.00x when kept, but was sent back to 4x in 3 of 4 tries).
@@ -3265,7 +3273,7 @@ void runLoop() {
             ffNext = std::chrono::steady_clock::now();
             // each fast-forward starts again from the chosen speed (even pacing, below)
             ffWorkEma = 0; ffPace = 0; ffLate = 0; ffFrames = 0; ffShort = 0; ffWinFrames = 0;
-            ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false; ffReachedBefore = 0; ffJudgeWaits = 0; ffCompileWaits = 0;
+            ffHoldsBefore = 0; ffJudgeStep = false; ffStepsOff = false; ffStepWaits = false; ffReachedBefore = 0; ffJudgeWaits = 0; ffCompileWaits = 0;
             ffWinLate = 0; ffRetries = 0;
             ffLastWake = ffStepAt = ffLogAt = ffNext;
         }
@@ -3290,6 +3298,14 @@ void runLoop() {
             if (frames > 0 && work < 250) workEma = workEma > 0 ? workEma * 0.9 + work * 0.1 : work;
             if (frames > 0 && work > slotMs * 1.5) { late++; ffWinLate++; }
             frames++; ffWinFrames++;
+            if (ffStepWaits && !resolutionPending()) {
+                ffStepWaits = false;
+                LOGI("fast-forward: %s is on, %.0f ms after the step", g_optionOverrides[kUpscaleKey].c_str(),
+                     std::chrono::duration<double, std::milli>(now - ffStepAsked).count());
+                ffShort = -2; // give the new level 1 s before judging it
+                workEma = 0; pace = want; // not 0: this frame's sleep divides by it (review 2026-11-15)
+                ffWinFrames = 0; ffWinLate = 0; stepAt = now;
+            }
             if (!even) pace = want;
             else if (now - stepAt >= std::chrono::milliseconds(500) && workEma > 0) {
                 // The speed really reached in this 0.5 s: the average work can look fine while a few long frames
@@ -3303,7 +3319,7 @@ void runLoop() {
                 pace = std::max(1.0, std::min({want, holds * 0.9, pace * 1.1}));
                 // Step the resolution down one level after 1 s that can't hold, or doesn't reach, 90% of the chosen
                 // speed; it goes on down to 1x while that lasts.
-                ffShort = (holds < want * 0.9 || reached < want * 0.9 || winLate) ? ffShort + 1 : 0;
+                ffShort = ffStepWaits ? 0 : (holds < want * 0.9 || reached < want * 0.9 || winLate) ? ffShort + 1 : 0;
                 if (!noLimit && ffStepsOff && ffRetries < 2 && now - ffKeptAt >= std::chrono::seconds(5)) {
                     const int lt = late - ffKeptLate, fr = frames - ffKeptFrames;
                     if (fr >= 30 && lt * 10 > fr) {
@@ -3316,7 +3332,9 @@ void runLoop() {
                 const uint64_t comp = g_rdpCompiling ? g_rdpCompiling() : 0;
                 const bool compiling = g_rdpCompiling && ((comp & 0xffff) != 0 || (comp >> 16) != (ffCompSeen >> 16));
                 ffCompSeen = comp;
-                if (ffJudgeStep && ffShort >= 0 && compiling && ffCompileWaits < 12) {
+                if (ffStepWaits) {
+                    // still at the level before, evenly at the speed that holds
+                } else if (ffJudgeStep && ffShort >= 0 && compiling && ffCompileWaits < 12) {
                     ffCompileWaits++; ffShort = -1; workEma = 0;
                     LOGI("fast-forward: %s reached %.2fx while pipelines compile: judged in 0.5 s", g_optionOverrides[kUpscaleKey].c_str(), reached);
                 } else if (ffJudgeStep && ffShort >= 0 && reached < ffReachedBefore && ffJudgeWaits < 4) {
@@ -3333,8 +3351,7 @@ void runLoop() {
                 }
                 if (!ffStepsOff && ffShort >= 2 && ffStepDown()) {
                     ffHoldsBefore = holds; ffReachedBefore = reached; ffJudgeStep = true; ffCompileWaits = 0;
-                    ffShort = -2; // the renderer rebuilds: give the new level 1 s more before judging it
-                    workEma = 0; pace = want; // not 0: this frame's sleep divides by it (review 2026-11-15)
+                    ffStepWaits = true; ffStepAsked = now;
                 }
             }
             // No limit: the speed it runs at (its frames' own time), for the sound and for the frames shown.
