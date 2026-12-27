@@ -5,8 +5,11 @@ package com.joeysretro.joey64.netplay
  * The game itself then runs through the room server the core talks to (netplay_server.cpp, mupen64plus netplay).
  *
  * Over TCP on the room's port, one line a message, fields split by tabs:
- *  host -> joiner on connect: `ROOM <proto> <host name> <device> <game title> <md5> <file>`
- *  joiner -> host: `HELLO <proto> <name> <device> <md5>`
+ *  host -> joiner on connect: `ROOM <proto> <host name> <device> <game title> <md5> <file> <version> <commit>`
+ *  joiner -> host: `HELLO <proto> <name> <device> <md5> <version> <commit>`, or, when the room's version is another one,
+ *                  `VERSION <proto> <name> <device> <version>` and nothing more (0.2.19 and older don't know that word)
+ *    (version: the exact same one or no place, since other versions can run the same game differently. 0.2.19 and older
+ *    send none and read none: their HELLO gets a second ROOM line, [olderRoomLine], which their own card shows.)
  *  host -> joiner: `WELCOME <slot>`, `FULL`, `MISMATCH`, `PLAYERS <slot|name|device|where|ping;...>`, `START <key>` (this joiner's key, so it can still register if the lobby closes before GO; older joiners read only the first field),
  *                  `GO <slot> <port> <key>`, `CLOSED`
  *    (key: 8 hex digits, made for this joiner and this place when the game starts; its game registers with it, and the
@@ -14,7 +17,7 @@ package com.joeysretro.joey64.netplay
  *  host -> joiner: `REMOVED` then `CLOSED`: the host removed this player, or they try to join that room again (older joiners read only the second)
  *  both ways: `PING <t>`, `PONG <t>` (t: the sender's clock in ms), and `BYE` from the joiner.
  * Over UDP the host sends a beacon to the Wi-Fi's broadcast address on [PlayTogether.DISCOVERY_PORT] every second,
- * `J64ROOM <proto> <port> <host name> <device> <game title> <md5> <players> <code>`, and answers `J64PING <t>` with
+ * `J64ROOM <proto> <port> <host name> <device> <game title> <md5> <players> <code> <version>`, and answers `J64PING <t>` with
  * `J64PONG <t>` on its room port.
  */
 object LobbyLines {
@@ -27,6 +30,52 @@ object LobbyLines {
     fun line(vararg f: Any) = f.joinToString("\t") { field(it.toString()) }
 
     fun split(line: String): List<String> = line.trimEnd('\r', '\n').split('\t')
+
+    private const val MAX_VERSION = 24
+    /** The version in field [at] of a line; empty when it has none (0.2.19 or older). */
+    fun version(f: List<String>, at: Int): String = versionField(f.getOrElse(at) { "" })
+    fun versionField(s: String) = field(s).take(MAX_VERSION).trim()
+
+    fun room(name: String, device: String, title: String, md5: String, file: String, version: String, commit: String) =
+        line("ROOM", PROTO, name, device, title, md5, file, version, commit)
+    fun hello(name: String, device: String, md5: String, version: String, commit: String) = line("HELLO", PROTO, name, device, md5, version, commit)
+    /** A joiner of another version says who it is, so the host sees why nobody came, and leaves. */
+    fun otherVersion(name: String, device: String, version: String) = line("VERSION", PROTO, name, device, version)
+
+    /**
+     * What a joiner with 0.2.19 or older gets for its HELLO: those check nothing but the game, so the room now "plays" this
+     * version of Joey64, and their card for another copy names it.
+     */
+    fun olderRoomLine(name: String, device: String, version: String) = "Joey64 $version".let { room(name, device, it, "0".repeat(32), it, version, "") }
+
+    private val NUMBERS = Regex("^[vV]?([0-9]+(?:[.][0-9]+)*)(.*)$", RegexOption.DOT_MATCHES_ALL)
+    private val CHUNK = Regex("[0-9]+|[^0-9]+")
+    private fun number(a: String, b: String): Int {
+        val x = a.trimStart('0'); val y = b.trimStart('0')
+        return if (x.length != y.length) x.length.compareTo(y.length) else x.compareTo(y)
+    }
+
+    /**
+     * Which version is older, by its numbers (0.2.18.1 before 0.2.19); a pre-release comes before its release, and none
+     * ("", 0.2.19 or older) before all others. Two different ones are never the same age, so both sides of a room name the
+     * same one. Takes any text: it comes from another device.
+     */
+    fun compareVersions(a: String, b: String): Int {
+        if (a == b) return 0
+        if (a.isEmpty() || b.isEmpty()) return if (a.isEmpty()) -1 else 1
+        val x = NUMBERS.matchEntire(a); val y = NUMBERS.matchEntire(b)
+        if (x == null || y == null) return if (x != null) 1 else if (y != null) -1 else a.compareTo(b)
+        val p = x.groupValues[1].split('.'); val q = y.groupValues[1].split('.')
+        for (i in 0 until maxOf(p.size, q.size)) number(p.getOrElse(i) { "0" }, q.getOrElse(i) { "0" }).let { if (it != 0) return it }
+        val r = x.groupValues[2]; val s = y.groupValues[2]
+        if (r.isEmpty() != s.isEmpty()) return if (r.isEmpty()) 1 else -1
+        val c = CHUNK.findAll(r).map { it.value }.toList(); val d = CHUNK.findAll(s).map { it.value }.toList()
+        for (i in 0 until minOf(c.size, d.size)) {
+            val n = if (c[i][0] in '0'..'9' && d[i][0] in '0'..'9') number(c[i], d[i]) else c[i].compareTo(d[i])
+            if (n != 0) return n
+        }
+        return if (c.size != d.size) c.size.compareTo(d.size) else a.compareTo(b)
+    }
 
     private val random = java.security.SecureRandom()
 
@@ -89,9 +138,10 @@ object LobbyLines {
     }.sortedBy { it.slot }
 
     /** A beacon from the Wi-Fi, or null for anything else on that port (another emulator's discovery, junk). */
-    data class Beacon(val port: Int, val hostName: String, val device: String, val game: String, val md5: String, val players: Int, val code: String)
+    data class Beacon(val port: Int, val hostName: String, val device: String, val game: String, val md5: String, val players: Int, val code: String,
+                      /** Empty from 0.2.19 and older. */ val version: String = "")
 
-    fun beacon(b: Beacon) = line("J64ROOM", PROTO, b.port, b.hostName, b.device, b.game, b.md5, b.players, b.code)
+    fun beacon(b: Beacon) = line("J64ROOM", PROTO, b.port, b.hostName, b.device, b.game, b.md5, b.players, b.code, b.version)
 
     /** 32 lower-case hex digits: a game's MD5, which names files (a room's cover, boxart/rooms/<md5>.jpg). */
     fun isMd5(s: String) = s.length == 32 && s.all { it in '0'..'9' || it in 'a'..'f' }
@@ -101,7 +151,7 @@ object LobbyLines {
         if (f.size < 9 || f[0] != "J64ROOM" || f[1].toIntOrNull() != PROTO) return null
         val port = f[2].toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
         val md5 = f[6].lowercase().takeIf { isMd5(it) } ?: return null
-        return Beacon(port, f[3].ifEmpty { "Someone" }, f[4], f[5], md5, f[7].toIntOrNull()?.coerceIn(1, 4) ?: 1, f[8])
+        return Beacon(port, f[3].ifEmpty { "Someone" }, f[4], f[5], md5, f[7].toIntOrNull()?.coerceIn(1, 4) ?: 1, f[8], version(f, 9))
     }
 
     /** The next number for X (mockup 2026-11-10 screen 3): 1 -> 2 -> 3 -> 4 -> 1. */

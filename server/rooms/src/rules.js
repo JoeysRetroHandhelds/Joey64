@@ -37,6 +37,8 @@ export function validate(b, from) {
     name: field(b.name, 48, "name"),
     device: field(b.device, 48, "device", true),
     game: field(b.game, 80, "game"),
+    // The host's Joey64, which joiners need too; "" from 0.2.19 and older, which don't send it.
+    version: b.version === undefined ? "" : field(b.version, 24, "version", true),
   };
 }
 

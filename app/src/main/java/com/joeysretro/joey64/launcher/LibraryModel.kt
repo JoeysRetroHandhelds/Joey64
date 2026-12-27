@@ -554,6 +554,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     is com.joeysretro.joey64.netplay.PlayTogether.Mismatch -> NetEnded(GameStartFailed.Need.NetMismatch, mine?.takeIf { s.mine.md5.isNotEmpty() }, mine?.title ?: "",
                         hostName = s.hostName, hostGame = s.hostGame.title.ifEmpty { null })
                     is com.joeysretro.joey64.netplay.PlayTogether.Unreachable -> NetEnded(GameStartFailed.Need.NetUnreachable, mine, "", hostName = s.hostName, fromCode = s.fromCode)
+                    is com.joeysretro.joey64.netplay.PlayTogether.OtherVersion -> NetEnded(GameStartFailed.Need.NetVersion, mine, "", hostName = s.hostName, version = s.version)
                     else -> null
                 } ?: return@collect
                 com.joeysretro.joey64.netplay.PlayTogether.endedSeen()
@@ -1678,11 +1679,17 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     data class NetEnded(val need: GameStartFailed.Need, val game: LibraryGame?, val file: String, val intent: Intent? = null,
                         val hostName: String? = null, val hostGame: String? = null, val retry: com.joeysretro.joey64.netplay.PlayTogether.Target? = null,
                         /** Couldn't reach a room whose code was typed (else picked from a list). */
-                        val fromCode: Boolean = false)
+                        val fromCode: Boolean = false,
+                        /** The host's version of Joey64 when it is another one (empty: 0.2.19 or older). */ val version: String = "")
 
     private val _netEnded = MutableStateFlow<NetEnded?>(null)
     val netEnded: StateFlow<NetEnded?> = _netEnded
     fun netEndedSeen() { _netEnded.value = null }
+    /** A on a room whose host has another version: who has to update, at once; [room] is told that this player couldn't join. */
+    fun netOtherVersion(host: String, version: String, room: com.joeysretro.joey64.netplay.PlayTogether.Target? = null) {
+        room?.let { com.joeysretro.joey64.netplay.PlayTogether.tellOtherVersion(netplayMe(), it) }
+        _netEnded.value = NetEnded(GameStartFailed.Need.NetVersion, null, "", hostName = host.ifEmpty { null }, version = version)
+    }
     /** Turned down's Try again: the same join, started again at once. */
     fun netTryAgain(start: (Intent) -> Unit) {
         val n = _netEnded.value ?: return
@@ -1904,9 +1911,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** Debug (SHOW --es what net-lost|net-closed|net-unreach|net-mismatch): the popup for the first game in the library. */
     /** Debug builds (SHOW net-room): Your room for the first game, without hosting ([PlayTogether.debugRoom]). */
-    fun debugRoom() {
+    fun debugRoom(turned: com.joeysretro.joey64.netplay.PlayTogether.Turned? = null) {
         val g = _all.value?.firstOrNull() ?: return
-        com.joeysretro.joey64.netplay.PlayTogether.debugRoom(netGame(g))
+        com.joeysretro.joey64.netplay.PlayTogether.debugRoom(netGame(g), turned)
     }
 
     fun debugNetEnded(what: String) {

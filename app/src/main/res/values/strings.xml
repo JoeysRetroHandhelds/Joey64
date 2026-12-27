@@ -3897,7 +3897,6 @@
     <string name="netplay_room_not_yours_spoken">You don\'t have this game</string>
     <!-- %1$d players in the room, %2$d its places. -->
     <string name="netplay_room_count">%1$d of %2$d</string>
-    <string name="netplay_room_count_private">Private · %1$d of %2$d</string>
     <!-- %1$s the game, %2$d players, %3$d the game's most players. -->
     <string name="netplay_room_line">%1$s · %2$d of %3$d players</string>
     <!-- %1$s the game. -->
@@ -4027,6 +4026,20 @@
     <!-- %1$s the game, %2$s this player's file. -->
     <string name="netplay_ended_mismatch_yours">Everyone needs the same copy of &lt;b&gt;%1$s&lt;/b&gt; or the games fall out of step. Yours is &lt;b&gt;%2$s&lt;/b&gt;.</string>
     <string name="netplay_ended_details">Details</string>
+    <string name="netplay_room_other_version">Different version</string>
+    <!-- %1$s the game. -->
+    <string name="netplay_room_line_other_version">%1$s · different version</string>
+    <!-- %1$s the player, %2$s their version, %3$s this device's. -->
+    <string name="netplay_turned_they_update">&lt;b&gt;%1$s couldn\'t join.&lt;/b&gt; %1$s has Joey64 %2$s, you have %3$s. %1$s needs to update.</string>
+    <string name="netplay_turned_you_update">&lt;b&gt;%1$s couldn\'t join.&lt;/b&gt; %1$s has Joey64 %2$s, you have %3$s. Update Joey64, then host again.</string>
+    <!-- %1$s the player, %2$s this device's version. -->
+    <string name="netplay_turned_older">&lt;b&gt;%1$s couldn\'t join.&lt;/b&gt; %1$s has an older version of Joey64, you have %2$s. %1$s needs to update.</string>
+    <string name="netplay_version_update">Update Joey64 to join</string>
+    <!-- %1$s the host's name, or netplay_the_host_start; the next two too. Then the versions: the host's, this device's. -->
+    <string name="netplay_version_host_updates">%1$s needs to update Joey64</string>
+    <string name="netplay_version_text">Everyone in a room needs the same version, or the games fall out of step. %1$s has &lt;b&gt;%2$s&lt;/b&gt;; you have &lt;b&gt;%3$s&lt;/b&gt;.</string>
+    <string name="netplay_version_text_older">Everyone in a room needs the same version, or the games fall out of step. %1$s has an older version; you have &lt;b&gt;%2$s&lt;/b&gt;.</string>
+    <string name="netplay_version_play">Open Google Play</string>
 
     <!-- Achievements: the Show and Sort choices. -->
     <string name="ach_filter_all_games">All games</string>

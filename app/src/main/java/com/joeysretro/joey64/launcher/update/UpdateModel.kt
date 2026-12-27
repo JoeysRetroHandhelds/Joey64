@@ -198,3 +198,6 @@ internal suspend fun downloadPrompt(
         null
     }
 }
+
+/** The launcher's update checks, for a card that offers one. */
+val LocalUpdates = androidx.compose.runtime.staticCompositionLocalOf<UpdateModel?> { null }

@@ -331,6 +331,8 @@ class LauncherActivity : ComponentActivity() {
                     else if (what == "lost-folder" || what == "lost-folder-off") model.debugLostFolder(what == "lost-folder")
                     else if (what.startsWith("net-reach-")) com.joeysretro.joey64.netplay.PlayTogether.debugRouterState = what.removePrefix("net-reach-").toIntOrNull()
                     else if (what == "net-room") model.debugRoom()
+                    else if (what.startsWith("net-turned")) model.debugRoom(com.joeysretro.joey64.netplay.PlayTogether.Turned("Taylor", what.removePrefix("net-turned").removePrefix("-")))
+                    else if (what.startsWith("net-version")) model.netOtherVersion("Alex", what.removePrefix("net-version").removePrefix("-"))
                     else if (what == "net-joining") com.joeysretro.joey64.netplay.PlayTogether.debugJoining()
                     else if (what.startsWith("net-")) model.debugNetEnded(what)
                     else if (what.startsWith("update")) updates.debugShow(what) else model.debugSetupPage(what.takeIf { it == "first-run" || it == "data" || it == "import" || it == "ra-setup" })
@@ -354,7 +356,7 @@ class LauncherActivity : ComponentActivity() {
         // Inside a FocusSafeFrame: a focus request from the view tree that finds a Compose element gone is refused there.
         setContentView(com.joeysretro.joey64.launcher.components.FocusSafeFrame(this).apply {
             addView(androidx.compose.ui.platform.ComposeView(this@LauncherActivity).apply {
-                setContent { LauncherApp(model, importModel, fzModel, updates) }
+                setContent { androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.update.LocalUpdates provides updates) { LauncherApp(model, importModel, fzModel, updates) } }
             })
         })
     }

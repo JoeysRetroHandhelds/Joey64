@@ -8,8 +8,8 @@ import { decode } from "./code.js";
  * device with the room code, which is the host's address. A host whose room is Public (and whose router
  * opened the port) posts it every 30 s; a room not posted for 75 s is gone. Private rooms never come here.
  *
- *   GET    /rooms            {"rooms":[{id, name, device, game, md5, players, code}]}, newest first
- *   POST   /rooms            {id, secret, name, device, game, md5, players, code}: list or refresh a room
+ *   GET    /rooms            {"rooms":[{id, name, device, game, md5, players, code, version}]}, newest first
+ *   POST   /rooms            {id, secret, name, device, game, md5, players, code, version}: list or refresh a room
  *   DELETE /rooms/<id>       header X-Room-Secret: take it off
  *   GET    /health           ok
  *
@@ -32,7 +32,7 @@ export default {
       if (!(await allowed(env.READS, ip))) return text(429, "slow down");
       const now = Date.now();
       const { results } = await env.DB.prepare(
-        "SELECT id, name, device, game, md5, players, code FROM rooms WHERE seen > ? ORDER BY created DESC LIMIT ?")
+        "SELECT id, name, device, game, md5, players, code, version FROM rooms WHERE seen > ? ORDER BY created DESC LIMIT ?")
         .bind(now - TTL_MS, MAX_ROOMS).all();
       return json({ rooms: results });
     }
@@ -82,13 +82,13 @@ export default {
       // One room per code: a new room on the same address and port, posted from that address, replaces the old one
       // (the host restarted). A room stays verified while its code stays the one that was checked.
       const upsert = env.DB.prepare(
-        `INSERT INTO rooms (id, secret, name, device, game, md5, players, code, created, seen, verified, via)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO rooms (id, secret, name, device, game, md5, players, code, created, seen, verified, via, version)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET name = excluded.name, device = excluded.device, game = excluded.game,
-           md5 = excluded.md5, players = excluded.players, seen = excluded.seen, via = excluded.via,
+           md5 = excluded.md5, players = excluded.players, seen = excluded.seen, via = excluded.via, version = excluded.version,
            verified = CASE WHEN code = excluded.code THEN max(verified, excluded.verified) ELSE excluded.verified END,
            code = excluded.code`)
-        .bind(room.id, room.secret, room.name, room.device, room.game, room.md5, room.players, room.code, now, now, verified, via);
+        .bind(room.id, room.secret, room.name, room.device, room.game, room.md5, room.players, room.code, now, now, verified, via, room.version);
       await env.DB.batch(verified
         ? [env.DB.prepare("DELETE FROM rooms WHERE code = ? AND id != ?").bind(room.code, room.id), upsert]
         : [upsert]);

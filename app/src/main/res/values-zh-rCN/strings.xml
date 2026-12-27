@@ -3033,7 +3033,6 @@
     <string name="netplay_room_not_yours">你没有这款游戏</string>
     <string name="netplay_room_not_yours_spoken">你的游戏库中没有这款游戏</string>
     <string name="netplay_room_count">%1$d / %2$d</string>
-    <string name="netplay_room_count_private">私密 · %1$d / %2$d</string>
     <string name="netplay_room_line">%1$s · %2$d / %3$d 人</string>
     <string name="netplay_room_line_not_yours">%1$s · 你没有这款游戏</string>
     <string name="netplay_ping">%1$d ms</string>
@@ -3139,6 +3138,16 @@
     <string name="netplay_ended_mismatch_not_in_library">所有玩家必须使用完全相同的 &lt;b&gt;%1$s&lt;/b&gt;，否则联机将会不同步。房主的是 &lt;b&gt;%2$s&lt;/b&gt;，但你的游戏库中没有它。</string>
     <string name="netplay_ended_mismatch_yours">所有玩家必须使用完全相同的 &lt;b&gt;%1$s&lt;/b&gt;，否则联机将会不同步。你的是 &lt;b&gt;%2$s&lt;/b&gt;。</string>
     <string name="netplay_ended_details">详情</string>
+    <string name="netplay_room_other_version">版本不同</string>
+    <string name="netplay_room_line_other_version">%1$s · 版本不同</string>
+    <string name="netplay_turned_they_update">&lt;b&gt;%1$s 无法加入。&lt;/b&gt;%1$s 的 Joey64 版本是 %2$s，你的是 %3$s。%1$s 需要更新。</string>
+    <string name="netplay_turned_you_update">&lt;b&gt;%1$s 无法加入。&lt;/b&gt;%1$s 的 Joey64 版本是 %2$s，你的是 %3$s。请更新 Joey64，然后重新创建房间。</string>
+    <string name="netplay_turned_older">&lt;b&gt;%1$s 无法加入。&lt;/b&gt;%1$s 的 Joey64 版本较旧，你的是 %2$s。%1$s 需要更新。</string>
+    <string name="netplay_version_update">更新 Joey64 后才能加入</string>
+    <string name="netplay_version_host_updates">%1$s 需要更新 Joey64</string>
+    <string name="netplay_version_text">房间里的所有玩家必须使用相同的版本，否则联机将会不同步。%1$s 的版本是 &lt;b&gt;%2$s&lt;/b&gt;，你的是 &lt;b&gt;%3$s&lt;/b&gt;。</string>
+    <string name="netplay_version_text_older">房间里的所有玩家必须使用相同的版本，否则联机将会不同步。%1$s 的版本较旧，你的是 &lt;b&gt;%2$s&lt;/b&gt;。</string>
+    <string name="netplay_version_play">打开 Google Play</string>
     <string name="ach_filter_all_games">全部游戏</string>
     <string name="ach_filter_in_progress">进行中</string>
     <string name="ach_filter_beaten">已通关</string>

@@ -10,8 +10,8 @@ same Wi-Fi are found by the app's own UDP beacons, not through this Worker.
 ## API
 
 - `GET /rooms`: the fresh rooms (seen in the last 75 s), newest first, without their secrets.
-- `POST /rooms` (JSON `id`, `secret`, `name`, `device`, `game`, `md5`, `players`, `code`): lists or refreshes a
-  room. The app posts every 30 s while its room is public. The room code's IP must be the poster's own IPv4
+- `POST /rooms` (JSON `id`, `secret`, `name`, `device`, `game`, `md5`, `players`, `code`, `version`): lists or refreshes a
+  room. `version` is the host's Joey64 (at most 24 characters); without one the list gives it empty (0.2.19 and older). The app posts every 30 s while its room is public. The room code's IP must be the poster's own IPv4
   (`cf-connecting-ip`) and not a private address. A wrong secret for a known id gets 403; more than 4 rooms
   from one address 429; a full list (300) 503. A new room with the same code, posted from that address,
   replaces the old one.
@@ -33,7 +33,8 @@ Text fields lose control and bidi characters and are cut (name and device 48, ga
 - `src/rules.js`: validation, limits, private-address check. `src/code.js`: room codes, as `RoomCode.kt`.
   `src/address.js`: IPv6 /64s and their hashes (a copy of `server/reports/src/address.js`).
 - `schema.sql`: the `rooms` and `salts` tables. `migrations/0002-unverified.sql`: the columns code audit 3 added,
-  for the database made before them (run once).
+  for the database made before them (run once). `migrations/0003-version.sql`: the version column (run once, before
+  its Worker is deployed).
 - `test/worker.test.js`: `npm test` (node:sqlite stands in for D1).
 - `test/local-run.sh`: `wrangler dev --local` on port 8798 with `LOCAL_TEST=1` (skips the address checks,
   since posts arrive from 127.0.0.1). Never set `LOCAL_TEST` in `wrangler.toml`.

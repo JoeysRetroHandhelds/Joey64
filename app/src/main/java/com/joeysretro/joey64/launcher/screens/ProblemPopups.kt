@@ -90,6 +90,7 @@ internal fun StartFailedPopup(model: LibraryModel) {
 @Composable
 internal fun NetEndedPopup(model: LibraryModel) {
     val n = model.netEnded.collectAsStateWithLifecycle().value ?: return
+    if (n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetVersion) { OtherVersionPopup(n.hostName, n.version) { model.netEndedSeen() }; return }
     var details by remember(n) { mutableStateOf(false) }
     val c = JoeyTheme.colors
     val context = LocalContext.current
@@ -161,6 +162,50 @@ internal fun NetEndedPopup(model: LibraryModel) {
             }
         } }
     }
+}
+
+/** A room of another version of Joey64: who has to update. Without the host's name it says the host. */
+@Composable
+private fun OtherVersionPopup(hostName: String?, version: String, close: () -> Unit) {
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    val context = LocalContext.current
+    val c = JoeyTheme.colors
+    val own = com.joeysretro.joey64.netplay.PlayTogether.VERSION
+    val weUpdate = com.joeysretro.joey64.netplay.LobbyLines.compareVersions(own, version) < 0
+    val host = hostName?.let { boldName(it) } ?: words.get(R.string.netplay_the_host_start)
+    // The update card takes this one's place; "Up to date" and "Couldn't check" stand on the row that asked.
+    val updates = com.joeysretro.joey64.launcher.update.LocalUpdates.current
+    var asked by remember { mutableStateOf(false) }
+    if (asked && updates?.prompt?.collectAsStateWithLifecycle()?.value != null) androidx.compose.runtime.LaunchedEffect(Unit) { close() }
+    JoeyDialog(
+        onDismiss = close,
+        hints = if (weUpdate) listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))) else listOf(Hint("A", words.get(R.string.hint_ok))),
+        width = 470.dp,
+    ) {
+        Column {
+            LandAgain()
+            PopupTitle(if (weUpdate) words.get(R.string.netplay_version_update) else words.get(R.string.netplay_version_host_updates, host))
+            PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(
+                if (version.isEmpty()) words.get(R.string.netplay_version_text_older, host, own) else words.get(R.string.netplay_version_text, host, boldName(version), own),
+                SpanStyle(fontWeight = FontWeight.Bold, color = c.text)))
+            if (weUpdate && com.joeysretro.joey64.BuildConfig.PLAY) JoeyOption(words.get(R.string.netplay_version_play), Modifier.initialFocus()) { close(); openPlay(context) }
+            else if (weUpdate && updates != null) {
+                val row = updates.row.collectAsStateWithLifecycle().value
+                com.joeysretro.joey64.launcher.components.JoeyRow(words.get(R.string.about_row_check), Modifier.initialFocus(),
+                    trailing = { f -> if (asked) CheckValue(row, updates.lastCheck, System.currentTimeMillis(), f) }) { asked = true; updates.checkNow() }
+            }
+            JoeyOption(words.get(R.string.common_ok), if (weUpdate) Modifier else Modifier.initialFocus()) { close() }
+        }
+    }
+}
+
+/** A name or version from another device in a text with bold parts: it can't start one. */
+internal fun boldName(s: String) = s.replace('<', '\u2039')
+
+/** Joey64 in Google Play, or its page in the browser without the Play app. */
+private fun openPlay(context: android.content.Context) {
+    fun open(url: String) = try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))); true } catch (e: android.content.ActivityNotFoundException) { false }
+    open("market://details?id=" + context.packageName) || open("https://play.google.com/store/apps/details?id=" + context.packageName)
 }
 
 private fun AnnotatedStringOf(s: String) = androidx.compose.ui.text.AnnotatedString(s)
