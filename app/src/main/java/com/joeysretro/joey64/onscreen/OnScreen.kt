@@ -191,8 +191,9 @@ enum class PopSwitch {
             }
         }
 
-        /** The kinds with no switch (the "Always shown" row's count). */
-        val always get() = com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind.entries.filter { of(it) == Always }
+        /** The kinds with no switch (the "Always shown" row's count): Report a problem's only while it is offered. */
+        val always get() = com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind.entries.filter {
+            of(it) == Always && (it != com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind.Reported || com.joeysretro.joey64.reports.ProblemReports.OFFERED) }
     }
 }
 

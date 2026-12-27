@@ -297,7 +297,8 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
             is Lists.Empty -> EmptyLine(l.why)
             is Lists.Ready -> if (l.nodes.isEmpty()) EmptyLine(stringResource(R.string.cheats_none_yet))
         } else if (path.isEmpty() && l is Lists.Empty) EmptyLine(l.why)
-        if (gs != null) Text(
+        // The GameShark row's own help: only while that row is the one chosen.
+        if (gs != null && focused == FocusedRow.GameShark) Text(
             gs.keys?.let { stringResource(R.string.cheats_gs_help_keys, it) } ?: stringResource(R.string.cheats_gs_help),
             style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(start = s.rowPadH, top = 8.dp, bottom = 4.dp))
     }

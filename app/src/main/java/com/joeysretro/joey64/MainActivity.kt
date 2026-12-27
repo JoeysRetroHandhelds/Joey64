@@ -4869,7 +4869,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             fpsHandler.removeCallbacks(gameSharkUp)
             fpsHandler.postDelayed(gameSharkUp, GAMESHARK_PRESS_MS)
         }
-        override val canReport: Boolean get() = states != null && com.joeysretro.joey64.reports.ReportJson.md5(gameMd5) != null
+        override val canReport: Boolean get() = com.joeysretro.joey64.reports.ProblemReports.canReport(states != null, gameMd5)
         override fun openReport() {
             problemPicture = null
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Report()

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -78,6 +79,8 @@ import com.joeysretro.joey64.launcher.components.PageChip
 import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
+import com.joeysretro.joey64.launcher.components.rememberFocusState
+import com.joeysretro.joey64.launcher.components.rowSelection
 import com.joeysretro.joey64.launcher.components.rowTextColor
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.launcher.update.AppUpdates
@@ -286,17 +289,17 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     /** The game picked in Settings for: the tab is built again for it, with focus back on that row. */
     fun chose(save: String?, title: String?) { landing?.arm(); target = save; targetTitle = title; gamesPopup = 0 }
     when (gamesPopup) {
-        1 -> if (tab == SettingsTab.Emulation) GamesForPopup(stringResource(R.string.settings_games_for_emulation), stringResource(R.string.settings_games_for_note), target,
+        1 -> if (tab == SettingsTab.Emulation) GamesForPopup(stringResource(R.string.settings_for), stringResource(R.string.settings_games_for_note), target,
             gamesWithOwn = { emuStore.gamesWithOwn() }, changeCount = { emuStore.game(it)?.size ?: 0 },
             what = stringResource(R.string.settings_games_for_what_emulation), onDismiss = { gamesPopup = 0 },
             onPick = ::chose,
             onPickGame = { gamesPopup = 2 }, onRemoved = { emuStore.removeGame(it) })
-        else if (tab == SettingsTab.Audio) GamesForPopup(stringResource(R.string.settings_games_for_audio), stringResource(R.string.settings_games_for_audio_note), target,
+        else if (tab == SettingsTab.Audio) GamesForPopup(stringResource(R.string.settings_for), stringResource(R.string.settings_games_for_audio_note), target,
             gamesWithOwn = { audioStore.gamesWithOwn() }, changeCount = { audioStore.game(it)?.size ?: 0 },
             what = stringResource(R.string.settings_games_for_what_audio), onDismiss = { gamesPopup = 0 },
             onPick = ::chose,
             onPickGame = { gamesPopup = 2 }, onRemoved = { audioStore.removeGame(it) })
-        else GamesForPopup(stringResource(R.string.settings_games_for_video), stringResource(R.string.settings_games_for_note), target,
+        else GamesForPopup(stringResource(R.string.settings_for), stringResource(R.string.settings_games_for_note), target,
             gamesWithOwn = { videoStore.gamesWithOwn() }, changeCount = { videoStore.game(it)?.size ?: 0 },
             what = stringResource(R.string.settings_games_for_what_video), onDismiss = { gamesPopup = 0 },
             onPick = ::chose,
@@ -500,7 +503,7 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
     val testing by updates.testing.collectAsStateWithLifecycle()
-    var focused by remember { mutableStateOf("core") }
+    var focused by remember { mutableStateOf("ver") }
     var copied by remember { mutableStateOf(false) }
     // The popup open over About: "oss" (the licences list), "gpl" (Joey64's licence) or "reports" (Send reports).
     var open by remember { mutableStateOf<String?>(null) }
@@ -521,6 +524,7 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
         else -> listOf(back)
     }
     val (aboutTitle, aboutText) = when (focused) {
+        "ver" -> stringResource(R.string.about_version) to ""
         "core" -> stringResource(R.string.about_core) to stringResource(R.string.about_core_text, info.coreDetail)
         "rdr" -> stringResource(R.string.about_renderer) to stringResource(R.string.about_renderer_text)
         "dev" -> stringResource(R.string.about_device) to info.deviceDetail
@@ -551,8 +555,8 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
             }
             // A tap leaves nothing focused, and Compose won't focus a row in touch mode: back to
             // controller mode, then focus goes to the page's first row.
-            VersionRow(updates, testing) { inputMode.requestInputMode(InputMode.Keyboard); landing?.arm() }
-            JoeyRow(stringResource(R.string.about_core), modifier = Modifier.initialFocus(), value = info.core, sideways = true, onFocused = { if (it) focused = "core" })
+            VersionRow(updates, testing, onFocused = { focused = "ver" }) { inputMode.requestInputMode(InputMode.Keyboard); landing?.arm() }
+            JoeyRow(stringResource(R.string.about_core), value = info.core, sideways = true, onFocused = { if (it) focused = "core" })
             JoeyRow(stringResource(R.string.about_renderer), value = AboutInfo.renderer(context), sideways = true, onFocused = { if (it) focused = "rdr" })
             JoeyRow(stringResource(R.string.about_device), value = info.device, sideways = true, onFocused = { if (it) focused = "dev" })
             SectionLabel(stringResource(R.string.about_section_reports))
@@ -627,10 +631,12 @@ private fun shareLogs(context: Context, scope: kotlinx.coroutines.CoroutineScope
     }
 }
 
-/** Version and build number; seven taps switch testing builds on or off (from the third, it counts down). */
+/** Version and build number, a stop for the controller where A does nothing; seven taps switch testing builds on or off (from the third, it counts down). */
 @Composable
-private fun VersionRow(updates: UpdateModel, testing: Boolean, onTap: () -> Unit) {
+private fun VersionRow(updates: UpdateModel, testing: Boolean, onFocused: () -> Unit, onTap: () -> Unit) {
     val c = JoeyTheme.colors
+    val (source, focused) = rememberFocusState()
+    LaunchedEffect(focused) { if (focused) onFocused() }
     var taps by remember { mutableIntStateOf(0) }
     var lastTap by remember { mutableLongStateOf(0L) }
     val base = "${updates.installed} (${updates.installedCode})"
@@ -640,7 +646,9 @@ private fun VersionRow(updates: UpdateModel, testing: Boolean, onTap: () -> Unit
         testing -> stringResource(R.string.about_version_testing, base)
         else -> base
     }
-    InfoRow(stringResource(R.string.about_version), value, valueColor = if (taps >= 3 || testing) c.gold else null) {
+    InfoRow(stringResource(R.string.about_version), value,
+        Modifier.initialFocus().rowSelection(focused, RoundedCornerShape(JoeyTheme.spacing.rowCorner)).focusable(interactionSource = source),
+        valueColor = rowTextColor(c, focused, if (taps >= 3 || testing) c.gold else c.value), labelColor = rowTextColor(c, focused, c.text)) {
         val t = SystemClock.elapsedRealtime()
         if (t - lastTap > 3000) taps = 0
         lastTap = t

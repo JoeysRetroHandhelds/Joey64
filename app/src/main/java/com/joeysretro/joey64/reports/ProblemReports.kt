@@ -22,6 +22,15 @@ import java.util.zip.GZIPOutputStream
  * the library is open ([sendWaiting]); [MAX_WAITING] at most, [KEEP_DAYS] days at most.
  */
 object ProblemReports {
+    /**
+     * Report a problem in the pause menu, its answers and what waits to be sent. Off until the reports server takes
+     * POST /v1/problem (server/reports, migrations/0022-problems.sql): nothing names it, nothing is kept and nothing is sent.
+     */
+    const val OFFERED = false
+
+    /** The pause menu's row: a play that can save, of a game known by its MD5. */
+    fun canReport(saves: Boolean, md5: String?): Boolean = OFFERED && saves && ReportJson.md5(md5) != null
+
     private const val TAG = "Joey64Problem"
     enum class What(val key: String) { Picture("picture"), Sound("sound"), Slow("slow"), Frozen("frozen"), Controls("controls"), Other("other") }
     /** [Offline]: no answer at all; [Later]: the server is busy or full; both are tried again. [Refused]: never taken. */
@@ -244,6 +253,7 @@ object ProblemReports {
 
     /** From the library: the ones still waiting that are due, oldest first, until one can't go now. */
     fun sendWaiting(ctx: Context) {
+        if (!OFFERED) return
         val box = dir(ctx)
         if (!box.isDirectory) return
         tidy(box)

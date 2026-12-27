@@ -13,6 +13,35 @@ import java.io.File
 import java.util.zip.GZIPInputStream
 
 class ProblemReportsTest {
+    // Off until the reports server takes a problem: no build type has the pause menu's row, and nothing else names it.
+    @Test fun aReleaseHasNoReportAProblem() {
+        assertFalse(ProblemReports.OFFERED)
+        assertFalse("a game that could be reported", ProblemReports.canReport(true, "9feee5da895fb2e115bb15d1c4a9f906"))
+        val main = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.associateWith { it.readText() }
+        assertTrue(main.size > 100)
+        // The row, its pop-up and the answer after Send are reached through the row alone; Always shown asks OFFERED itself.
+        assertEquals(setOf("PauseScreens.kt", "ReportProblem.kt", "MainActivity.kt", "OnScreenTab.kt"),
+            main.filter { "R.string.pause_report" in it.value }.keys.map { it.name }.toSet())
+        val pause = main.entries.first { it.key.name == "PauseScreens.kt" }.value
+        assertTrue(Regex("""if \(androidx\.compose\.runtime\.remember\(screen\) \{ actions\.canReport }\)\s+JoeyOption\(stringResource\(R\.string\.pause_report\)""").containsMatchIn(pause))
+        assertTrue("if (com.joeysretro.joey64.reports.ProblemReports.OFFERED) w(R.string.pause_report" in main.entries.first { it.key.name == "OnScreenTab.kt" }.value)
+        // Neither Settings search nor What's sent says it.
+        assertFalse("pause_report" in main.entries.first { it.key.name == "SettingsSearch.kt" }.value)
+        for (d in listOf("values", "values-zh-rCN", "values-zh-rTW")) {
+            val lines = File("src/main/res/$d/strings.xml").readLines()
+            val name = lines.first { "name=\"pause_report\"" in it }.substringAfter('>').substringBefore('<')
+            val sent = lines.filter { "name=\"reports_" in it }
+            assertTrue(d, sent.size > 5); assertFalse(d, sent.any { name in it })
+        }
+    }
+
+    // A day's report has none of a problem's own fields.
+    @Test fun aNormalReportHasNoProblemFields() {
+        val src = File("src/main/java/com/joeysretro/joey64/reports/ReportSender.kt").readText()
+        assertFalse("ProblemReports" in src)
+        assertFalse("/v1/problem" in src)
+    }
+
     @get:Rule val tmp = TemporaryFolder()
     private val md5 = "9feee5da895fb2e115bb15d1c4a9f906"
     private val device = ReportJson.Device("AYN", "Thor", "SM8650", "Adreno 750", "x", 34, board = "pineapple", hardware = "qcom")

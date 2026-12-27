@@ -904,7 +904,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             edit { editor.set(player, setup.copy(gbSave = save)) }; popup = Popup.TransferSetup("save")
         }
         is Popup.GbFolders -> GameBoyFoldersPopup { popup = if (p.games) Popup.GbGame else Popup.GbSave }
-        Popup.Games -> GamesForPopup(words.get(R.string.controls_games_for_title), words.get(R.string.controls_games_for_sub), target,
+        Popup.Games -> GamesForPopup(words.get(R.string.settings_for), words.get(R.string.controls_games_for_sub), target,
             gamesWithOwn = { editor.gamesWithOwn() }, changeCount = { editor.changeCount(it) }, what = words.get(R.string.controls_games_for_what),
             onDismiss = close, onPick = { save, title -> target = save; targetTitle = title; close() },
             onPickGame = { popup = Popup.PickGame }, onRemoved = { save -> edit { editor.removeGame(save) } })
@@ -983,7 +983,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 touchStore.removeGame(target!!); touchVer++; JLog.i(TAG, "reset page: touch controls, a game"); close()
             }
         }
-        Popup.TouchGames -> GamesForPopup(words.get(R.string.controls_touch_games_for_title), words.get(R.string.controls_touch_games_for_sub), target,
+        Popup.TouchGames -> GamesForPopup(words.get(R.string.settings_for), words.get(R.string.controls_touch_games_for_sub), target,
             gamesWithOwn = { touchStore.gamesWithOwn() }, changeCount = { touchStore.changeCount(it) }, what = words.get(R.string.controls_touch_games_for_what),
             onDismiss = close, onPick = { save, title -> target = save; targetTitle = title; close() },
             onPickGame = { popup = Popup.TouchPickGame }, onRemoved = { save -> touchStore.removeGame(save); touchVer++ })

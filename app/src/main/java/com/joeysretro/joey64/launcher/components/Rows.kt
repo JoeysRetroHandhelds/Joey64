@@ -410,15 +410,17 @@ fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, 
         style = JoeyTheme.type.small, color = c.textDim,
         onTextLayout = { t ->
             step = if (t.lineCount > 1) (t.getLineTop(1) - t.getLineTop(0)).toInt() else t.size.height
-            tall = if (t.lineCount > most) t.getLineBottom(most - 1).toInt() else 0
+            tall = if (t.lineCount >= most) kotlin.math.ceil(t.getLineBottom(most - 1)).toInt() else 0
         },
         modifier = modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)
             // Bounded before the lines are counted too: the scroll needs it inside a page that scrolls.
-            .heightIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { if (tall > 0) tall.toDp() else (most * 18).sp.toDp() })
+            .heightIn(max = with(androidx.compose.ui.platform.LocalDensity.current) { if (tall > 0) tall.toDp() else HELP_LINE_HEIGHT.sp.toDp() * most })
             .clipToBounds().verticalScroll(scroll, enabled = false),
     )
 }
 
+/** A help line's height before it is measured. */
+private const val HELP_LINE_HEIGHT = 18
 private const val HELP_READ = 5000L
 private const val HELP_LINE = 2500L
 

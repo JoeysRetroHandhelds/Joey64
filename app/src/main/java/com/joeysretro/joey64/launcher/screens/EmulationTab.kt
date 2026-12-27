@@ -214,9 +214,9 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     key(nav.page) {
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier, own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null, version, focused) { emulation() }) {
         @Composable
-        fun row(k: EmuKey, label: String, value: String = EmuChoices.label(words, k, e[k])) =
+        fun row(k: EmuKey, label: String, value: String = EmuChoices.label(words, k, e[k]), experimental: Boolean = false) =
             JoeyRow(label, Modifier.initialFocus(focused == k.name), value = value, sideways = true, enabled = !fixed(k),
-                dot = dot(k), choices = true, onFocused = { if (it) focused = k.name }) { if (!fixed(k) && !panel.enter()) popup = k }
+                dot = dot(k), experimental = experimental, choices = true, onFocused = { if (it) focused = k.name }) { if (!fixed(k) && !panel.enter()) popup = k }
         @Composable
         fun speedRow(id: String, label: String, value: String) =
             JoeyRow(label, Modifier.initialFocus(focused == id), value = value, sideways = true, enabled = !game, choices = id != SPEED_RW,
@@ -237,7 +237,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
                 if (hardcore) row(EmuKey.Overclock, stringResource(R.string.emulation_row_overclock), stringResource(R.string.emulation_normal_in_hardcore))
                 else row(EmuKey.Overclock, stringResource(R.string.emulation_row_overclock))
                 SectionLabel(stringResource(R.string.settings_section_response))
-                row(EmuKey.RunAhead, stringResource(R.string.emulation_row_run_ahead))
+                row(EmuKey.RunAhead, stringResource(R.string.emulation_row_run_ahead), experimental = true)
                 // Set for one game only: neither does anything for every game.
                 if (game) {
                     row(EmuKey.ExpansionPak, stringResource(R.string.emulation_row_expansion_pak), when {

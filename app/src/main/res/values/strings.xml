@@ -284,7 +284,7 @@
     <string name="keyboard_choice_joey64">Joey64\'s</string>
     <string name="keyboard_choice_joey64_detail">Always, also when you tap</string>
     <string name="keyboard_choice_android">Android\'s</string>
-    <string name="keyboard_choice_android_detail">Always, as before</string>
+    <string name="keyboard_choice_android_detail">Always</string>
     <string name="keyboard_android">Android\'s</string>
     <string name="keyboard_shift">Shift</string>
     <string name="keyboard_symbols">Symbols</string>
@@ -490,9 +490,6 @@
     <!-- The game chip with no game picked, and its help. -->
     <string name="settings_global">Global</string>
     <string name="settings_chip_help">These settings are for every game. Pick a game to give it its own.</string>
-    <string name="settings_games_for_video">Video for</string>
-    <string name="settings_games_for_emulation">Emulation for</string>
-    <string name="settings_games_for_audio">Audio for</string>
     <string name="settings_games_for_note">A game\'s own settings are used instead of global when it starts.</string>
     <string name="settings_games_for_audio_note">A game\'s own Volume and Audio latency are used instead of global when it starts.</string>
     <!-- Filled into "Remove the game's %1$s settings?". -->
@@ -528,7 +525,7 @@
     <!-- Settings › General -->
     <string name="appearance_theme_text">Match system follows Android\'s dark mode setting.</string>
     <string name="appearance_popups_text">Achievement, leaderboard and cheat pop-ups shown during play. Match theme uses the Theme setting.</string>
-    <string name="appearance_language_text">Match system uses your device\'s language. Words not translated yet show in English. Players add languages: see CONTRIBUTING.</string>
+    <string name="appearance_language_text">Match system uses your device\'s language. Words not translated yet show in English.</string>
 
     <!-- Search settings (Y on a Settings tab) -->
     <string name="settings_search_title">Search settings</string>
@@ -2255,7 +2252,6 @@
     <string name="controls_rumble_title">Player %1$d rumble</string>
     <string name="controls_rumble_help">Where the Rumble Pak\'s shaking goes.</string>
     <string name="controls_rumble_own_motor">Its own motor</string>
-    <string name="controls_games_for_title">Controls for</string>
     <string name="controls_games_for_sub">A game\'s own controls are used instead of global when it starts.</string>
     <!-- Filled into "Remove the game's %1$s settings?". -->
     <string name="controls_games_for_what">controls</string>
@@ -2278,7 +2274,6 @@
     <string name="controls_touch_nothing_text">It has none of its own.</string>
     <string name="controls_touch_use_global_title">Use global for touch controls?</string>
     <string name="controls_touch_use_global_text">%1$s\'s own touch controls go, and it uses global again.</string>
-    <string name="controls_touch_games_for_title">Touch controls for</string>
     <string name="controls_touch_games_for_sub">A game\'s own touch controls are used instead of global when it starts.</string>
     <!-- Filled into "Remove the game's %1$s settings?". -->
     <string name="controls_touch_games_for_what">touch controls</string>

@@ -269,11 +269,12 @@ private fun covers(words: Words, row: String): Pair<List<Pair<String, String>>, 
     "gd" -> listOf(w(R.string.onscreen_cover_driver_found, R.string.onscreen_cover_driver_found_eg), w(R.string.onscreen_cover_trying, R.string.onscreen_cover_trying_eg),
         w(R.string.onscreen_cover_faster, R.string.onscreen_cover_faster_eg), w(R.string.onscreen_cover_back, R.string.onscreen_cover_back_eg)) to
         words.get(R.string.onscreen_gpu_always)
-    "always" -> listOf(w(R.string.onscreen_cover_problems, R.string.onscreen_cover_problems_eg), w(R.string.onscreen_cover_paused, R.string.onscreen_cover_paused_eg),
+    "always" -> listOfNotNull(w(R.string.onscreen_cover_problems, R.string.onscreen_cover_problems_eg), w(R.string.onscreen_cover_paused, R.string.onscreen_cover_paused_eg),
         w(R.string.onscreen_cover_held, R.string.onscreen_cover_held_eg), w(R.string.onscreen_cover_netplay, R.string.onscreen_cover_netplay_eg),
         w(R.string.onscreen_cover_hardcore, R.string.onscreen_cover_hardcore_eg), w(R.string.onscreen_cover_achievements, R.string.onscreen_cover_achievements_eg),
         w(R.string.onscreen_cover_driver_pack, R.string.onscreen_cover_driver_pack_eg), w(R.string.onscreen_cover_microphone, R.string.onscreen_cover_microphone_eg),
-        w(R.string.video_row_interp, R.string.onscreen_cover_interp_eg), w(R.string.pause_report, R.string.onscreen_cover_report_eg)) to null
+        w(R.string.video_row_interp, R.string.onscreen_cover_interp_eg), 
+        if (com.joeysretro.joey64.reports.ProblemReports.OFFERED) w(R.string.pause_report, R.string.onscreen_cover_report_eg) else null) to null
     else -> emptyList<Pair<String, String>>() to null
     }
 }

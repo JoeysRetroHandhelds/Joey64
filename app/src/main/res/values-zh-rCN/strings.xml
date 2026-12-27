@@ -236,7 +236,7 @@
     <string name="keyboard_choice_joey64">Joey64 的键盘</string>
     <string name="keyboard_choice_joey64_detail">始终使用，点按时也一样</string>
     <string name="keyboard_choice_android">Android 的键盘</string>
-    <string name="keyboard_choice_android_detail">始终使用，与以前相同</string>
+    <string name="keyboard_choice_android_detail">始终使用</string>
     <string name="keyboard_android">Android</string>
     <string name="keyboard_shift">Shift</string>
     <string name="keyboard_symbols">符号</string>
@@ -395,9 +395,6 @@
     <string name="settings_tabs_active_challenge">当前挑战</string>
     <string name="settings_global">全局</string>
     <string name="settings_chip_help">这些设置适用于所有游戏。选择一款游戏可单独设置。</string>
-    <string name="settings_games_for_video">视频设置：</string>
-    <string name="settings_games_for_emulation">模拟设置：</string>
-    <string name="settings_games_for_audio">音频设置：</string>
     <string name="settings_games_for_note">游戏启动时将优先使用其专属设置，而非全局设置。</string>
     <string name="settings_games_for_audio_note">游戏启动时将优先使用其专属的音量和音频延迟设置，而非全局设置。</string>
     <string name="settings_games_for_what_video">视频</string>
@@ -424,7 +421,7 @@
     </plurals>
     <string name="appearance_theme_text">跟随系统会使用 Android 的深色模式设置。</string>
     <string name="appearance_popups_text">设置游戏中成就、排行榜和金手指弹窗的外观。跟随主题会使用应用的主题设置。</string>
-    <string name="appearance_language_text">跟随系统会使用设备的语言。尚未翻译的文案将显示为英文。欢迎玩家参与贡献翻译，详情见 CONTRIBUTING。</string>
+    <string name="appearance_language_text">跟随系统会使用设备的语言。尚未翻译的文案将显示为英文。</string>
     <string name="settings_search_title">搜索设置</string>
     <string name="settings_search_field">设置名称</string>
     <string name="settings_search_no_match">没有匹配的设置</string>
@@ -1842,7 +1839,6 @@
     <string name="controls_rumble_title">玩家 %1$d 震动</string>
     <string name="controls_rumble_help">选择由哪个设备产生振动。</string>
     <string name="controls_rumble_own_motor">手柄自带马达</string>
-    <string name="controls_games_for_title">专属控制设置</string>
     <string name="controls_games_for_sub">游戏启动时将使用其专属控制设置，而非全局设置。</string>
     <string name="controls_games_for_what">控制</string>
     <string name="controls_pick_game_sub">初始控制设置将复制全局设置。</string>
@@ -1862,7 +1858,6 @@
     <string name="controls_touch_nothing_text">该游戏没有专属触控设置。</string>
     <string name="controls_touch_use_global_title">触控改用全局设置？</string>
     <string name="controls_touch_use_global_text">%1$s 的专属触控设置将被清除，并恢复使用全局设置。</string>
-    <string name="controls_touch_games_for_title">专属触控设置</string>
     <string name="controls_touch_games_for_sub">游戏启动时将使用其专属触控设置，而非全局设置。</string>
     <string name="controls_touch_games_for_what">触控</string>
     <string name="controls_touch_pick_game_sub">初始触控设置将复制全局设置。</string>
