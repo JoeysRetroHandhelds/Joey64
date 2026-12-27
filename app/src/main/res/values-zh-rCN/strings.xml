@@ -3902,4 +3902,23 @@
     <string name="hdr_again">重新校准</string>
     <string name="hdr_reset">重置为屏幕报告的数值</string>
     <string name="hdr_reset_d">峰值 %1$d 尼特，普通白色随亮度设置</string>
+    <string name="video_row_other">其他屏幕</string>
+    <string name="video_help_other">游戏时，连接到 USB-C 或 HDMI 接口的电视显示什么；双屏掌机则为第二块屏幕。</string>
+    <string name="video_other_off_detail">保持现状：由 Android 决定显示内容</string>
+    <string name="video_other_mirror">镜像此屏幕</string>
+    <string name="video_other_mirror_detail">电视显示与此屏幕相同的画面</string>
+    <string name="video_other_game">仅游戏</string>
+    <string name="video_other_game_detail">游戏占满另一块屏幕，菜单和触控按键留在这里</string>
+    <string name="video_other_menu">菜单和性能统计</string>
+    <string name="video_other_menu_detail">游戏留在这里，暂停菜单和性能统计显示在另一块屏幕上</string>
+    <string name="video_other_connected">当前已连接</string>
+    <string name="video_other_picture">画面规格</string>
+    <string name="video_other_second">第二块屏幕</string>
+    <string name="video_other_tv">电视</string>
+    <string name="ingame_away_where">游戏正在另一块屏幕上显示</string>
+    <string name="ingame_away_menu">按返回键打开菜单</string>
+    <string name="ingame_tv_title">已连接 %1$s</string>
+    <string name="ingame_tv_text">要在上面显示什么？</string>
+    <string name="ingame_tv_game_line">菜单和触控按键留在这里</string>
+    <string name="ingame_tv_later">之后可在「设置 › 画面 › 其他屏幕」中更改。</string>
 </resources>

@@ -58,6 +58,8 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
     private val dp = (other?.context ?: activity).resources.displayMetrics.density
     private val view = StatsView(other?.context ?: activity)
     private var added = false
+    /** The other screen went away before Android said so: its window can't be placed any more. */
+    var gone: () -> Unit = {}
     private var settings = OnScreen()
     private var lastFrames = 0; private var lastDrawn = 0; private var lastTime = 0L
     private var lastCpu: LongArray? = null
@@ -67,6 +69,15 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
 
     /** Applies [o] (game start, and the hotkey); adds, moves or hides the window. Main thread. */
     fun apply(asked: OnScreen) {
+        if (other == null) { place(asked); return }
+        try { place(asked) } catch (e: RuntimeException) { // BadTokenException, InvalidDisplayException, or no longer attached
+            JLog.w(MainActivity.TAG, "stats: can't place them on the other screen: $e")
+            added = false
+            gone()
+        }
+    }
+
+    private fun place(asked: OnScreen) {
         val o = if (other != null && !withGame && asked.stats == StatsMode.Off) asked.copy(stats = StatsMode.Full) else asked
         settings = o
         view.textSp = o.size.sp
@@ -82,7 +93,7 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             PixelFormat.TRANSLUCENT)).apply {
             gravity = (if (o.corner.top) Gravity.TOP else Gravity.BOTTOM) or (if (o.corner.left) Gravity.START else Gravity.END)
             // tucked into the corner (2026-11-04); on a TV inside the safe area (TV audit 2026-11-29)
-            val safe = com.joeysretro.joey64.launcher.layout.Tv.safePx(activity)
+            val safe = if (other?.builtIn == false) com.joeysretro.joey64.launcher.layout.Tv.edgePx(other.context) else com.joeysretro.joey64.launcher.layout.Tv.safePx(activity)
             x = (4 * dp).toInt() + safe.first; y = (2 * dp).toInt() + safe.second
             token = other?.token ?: activity.window.decorView.windowToken
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES

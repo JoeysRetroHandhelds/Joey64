@@ -34,6 +34,10 @@ class OtherScreenTest {
         // It is quiet: the device's own controls take them back, and the controller takes them again at once.
         s.press(farPad = false, now = 10_500); assertFalse(s.there)
         s.press(farPad = true, now = 10_600); assertTrue(s.there)
+        // Unplugged: the next one starts with the stats on the device, also right after that controller played.
+        s.reset(); assertFalse(s.there)
+        s.press(farPad = false, now = 10_700); assertFalse(s.there)
+        s.press(farPad = true, now = 10_800); assertTrue(s.there)
     }
 
     @Test fun offIsMirrorOnATv() {

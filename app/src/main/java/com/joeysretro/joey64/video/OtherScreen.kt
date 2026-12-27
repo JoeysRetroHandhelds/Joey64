@@ -114,6 +114,8 @@ object OtherScreen {
         fun press(farPad: Boolean, now: Long) {
             if (farPad) { farAt = now; there = true } else if (there && now - farAt >= FAR_QUIET_MS) there = false
         }
+        /** The other screen came or went: who played before doesn't count for it. */
+        fun reset() { there = false; farAt = 0L }
     }
     /** How long a separate controller has been quiet before the device's own controls take the stats back. */
     const val FAR_QUIET_MS = 5_000L

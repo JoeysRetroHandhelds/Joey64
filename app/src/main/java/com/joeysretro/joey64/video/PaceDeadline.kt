@@ -29,8 +29,8 @@ class PaceDeadline(private val activity: Activity) {
     var other: Display? = null
         set(d) { if (field === d) return; field = d; if (listener != null) schedule(CHANGE_DELAY_MS) }
     private var lastUs = -1
-    /** The lowest deadline measured this play per refresh rate (whole Hz). */
-    private val lowest = HashMap<Int, Int>()
+    /** The lowest deadline measured this play per display and refresh rate (whole Hz): two 60 Hz screens have their own. */
+    private val lowest = HashMap<Int, HashMap<Int, Int>>()
     private val samples = ArrayList<Long>()
     private val measure = Runnable { measureNow() }
 
@@ -42,11 +42,10 @@ class PaceDeadline(private val activity: Activity) {
             "app vsync offset ${d.appVsyncOffsetNanos / 1000} us, ${"%.2f".format(d.refreshRate)} Hz, API ${Build.VERSION.SDK_INT}")
         schedule(START_DELAY_MS)
         val dm = activity.getSystemService(DisplayManager::class.java) ?: return
-        val id = d?.displayId ?: Display.DEFAULT_DISPLAY
         listener = object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(displayId: Int) {}
             override fun onDisplayRemoved(displayId: Int) {}
-            override fun onDisplayChanged(displayId: Int) { if (displayId == id) schedule(CHANGE_DELAY_MS) }
+            override fun onDisplayChanged(displayId: Int) { if (displayId == (display()?.displayId ?: Display.DEFAULT_DISPLAY)) schedule(CHANGE_DELAY_MS) }
         }.also { dm.registerDisplayListener(it, handler) }
     }
 
@@ -93,7 +92,7 @@ class PaceDeadline(private val activity: Activity) {
         if (stopped || measured <= 0) return
         val d = display()
         val hz = keyHz(d?.mode?.refreshRate ?: 0f, d?.refreshRate ?: 0f)
-        val us = kept(lowest, hz, measured)
+        val us = kept(lowest.getOrPut(d?.displayId ?: Display.DEFAULT_DISPLAY) { HashMap() }, hz, measured)
         NativeBridge.setPaceDeadline(us)
         if (us != lastUs || us != measured) JLog.i(TAG, "pacing: Android deadline $us us ($source" +
             (if (us != measured) ", measured $measured us, kept this play's lowest at $hz Hz)" else ")"))

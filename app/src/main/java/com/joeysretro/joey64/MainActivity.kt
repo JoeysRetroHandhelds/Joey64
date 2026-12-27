@@ -431,13 +431,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val statsPlace = com.joeysretro.joey64.video.OtherScreen.StatsPlace()
     /** The other screen, when the stats belong there: Menu and stats, or Only the game while a separate controller plays. */
     private fun statsWindow() = otherWindow?.takeIf {
-        when (gameDisplay?.want) {
+        if (it === statsRefused) false else when (gameDisplay?.want) {
             com.joeysretro.joey64.video.OtherScreen.MENU -> true
             com.joeysretro.joey64.video.OtherScreen.GAME -> statsPlace.there
             else -> false
         }
     }
     private var statsOn: com.joeysretro.joey64.video.OtherWindow? = null
+    /** A window the stats couldn't be placed on (its screen was going): they are on the device until there is another. */
+    private var statsRefused: com.joeysretro.joey64.video.OtherWindow? = null
     /** After a press and when the menu closes: the stats go where the player looks. Not under an open menu. */
     private fun followStats() { if (stats != null && !destroyed && !menuOpen && statsWindow() !== statsOn) makeStats() }
 
@@ -455,6 +457,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             it.sideBar = if (there != null && !withGame) ({ 0 }) else ::statsSideBar
             it.texPack = { livePack?.counts() }
             it.batteryNow = batteryWatch::now
+            it.gone = { fpsHandler.post { if (!destroyed && there != null && statsOn === there) { statsRefused = there; makeStats() } } }
             it.apply(onScreen)
             if (resumed) it.start()
         }
@@ -1613,7 +1616,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     NativeBridge.corePrepareSkip()
                     JLog.i(TAG, "Preparing graphics: still waiting after ${PREP_WATCH_MAX_MS / 1000} s, skipped")
                 }
-                if (o?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing) o.screen = null
+                if (o?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing) { o.screen = null; nextCardSoon() }
                 if (prepShownAt != 0L) JLog.i(TAG, "Preparing graphics: window closed after ${now - prepShownAt} ms, $done of $total${if (prepSkipped) ", skipped" else ""}")
                 return
             }
@@ -2555,7 +2558,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun applyVideoDisplay() {
         val v = video
         val (aw, ah) = com.joeysretro.joey64.video.VideoApply.aspect(v, extrasOn.shape)
-        NativeBridge.setDisplay(aw, ah, v.integerMode, v.on(com.joeysretro.joey64.video.VideoKey.Bfi))
+        // Black frames are for the device's own screen, whose rate and flicker the setting is about.
+        NativeBridge.setDisplay(aw, ah, v.integerMode, v.on(com.joeysretro.joey64.video.VideoKey.Bfi) && gameDisplay?.on == null)
         com.joeysretro.joey64.video.GameCrop.send(gameCode, v) // a game's default when Crop edges isn't set (OoT; Wave Race's edges)
         NativeBridge.setTrim(v.on(com.joeysretro.joey64.video.VideoKey.Trim))
         NativeBridge.setColour(v.int(com.joeysretro.joey64.video.VideoKey.Brightness), v.int(com.joeysretro.joey64.video.VideoKey.Contrast), v.int(com.joeysretro.joey64.video.VideoKey.Saturation), v.int(com.joeysretro.joey64.video.VideoKey.Gamma))
@@ -2871,12 +2875,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun loadingDown(afterFrames: Boolean) {
         fun up() = overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading
         if (!up()) return
-        if (!afterFrames) { overlay?.screen = null; return }
+        if (!afterFrames) { overlay?.screen = null; nextCardSoon(); return }
         val until = NativeBridge.framesDrawn() + 1
         fpsHandler.post(object : Runnable {
             override fun run() {
                 if (destroyed || !up()) return
-                if (NativeBridge.framesDrawn() >= until) { overlay?.screen = null; JLog.i(TAG, "loading screen: gone, the game is up") } else fpsHandler.postDelayed(this, 16)
+                if (NativeBridge.framesDrawn() >= until) { overlay?.screen = null; JLog.i(TAG, "loading screen: gone, the game is up"); nextCardSoon() } else fpsHandler.postDelayed(this, 16)
             }
         })
     }
@@ -4440,7 +4444,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val lidTouch = com.joeysretro.joey64.controls.LidTouch()
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-            lastPress = Press.Touch
+            lastPress = Press.Touch; playedBy(Press.Touch)
             // The menu is on a TV, which can't be touched: a finger here asks for it here (the controller may be gone).
             if (overlay?.farOpen != null && otherWindow?.builtIn == false) { overlay?.bringHere(); return true }
         }
@@ -4554,17 +4558,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun closeMenu() {
+        if (overlay?.screen != null) otherLost = false // the menu was there to see since
         overlay?.screen = null
         sessionMark(); menuOpen = false
         achievementsDirect = false
         // Resume goes on after the Pause hotkey too (hotkeys mockup 2026-11-07).
         if (hotkeyPaused) { sessionMark(); hotkeyPaused = false; overlay?.hide("paused", waiting = true) }
+        if (pauseIfLost()) return // the other screen went during a save or load: still paused
         if (resumed && !quitting) NativeBridge.pause(false)
         if (resumed && !quitting && !hotkeyPaused) setRumbling(NativeBridge.rumble())
         touch?.setActive(touchActive())
         followStats()
-        // The next controller card waiting (newpad3 mockup): never over another card, so after this one.
-        if (goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty() || ownWideWaiting || tvToAsk != null) fpsHandler.post { showNextCard() }
+        nextCardSoon()
+    }
+
+    /** The next controller card waiting (newpad3 mockup): never over another card, so after the one that went. */
+    private fun nextCardSoon() {
+        if (otherLost || goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty() || ownWideWaiting || tvToAsk != null) fpsHandler.post { showNextCard() }
     }
 
     /** The picker's cells: each slot's date and its picture, shrunk for a 100 x 75 dp cell. */
@@ -5643,9 +5653,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** What the player pressed last: the device's own controls, a controller that isn't part of it, or the touchscreen. */
     private enum class Press { Own, FarPad, Touch }
     private var lastPress = Press.Own
-        set(v) { field = v; statsPlace.press(v == Press.FarPad, android.os.SystemClock.uptimeMillis()); followStats() }
-    private fun pressedOn(d: InputDevice?) {
-        if (d != null && PadDevices.isPad(d)) lastPress = if (PadDevices.isBuiltIn(d)) Press.Own else Press.FarPad
+    private fun pressedOn(d: InputDevice?): Press? =
+        if (d == null || !PadDevices.isPad(d)) null else (if (PadDevices.isBuiltIn(d)) Press.Own else Press.FarPad).also { lastPress = it }
+    /** Input for the game itself, by a finger or a player's controller: the stats go where it is played ([followStats]). */
+    private fun playedBy(p: Press?) {
+        statsPlace.press((p ?: return) == Press.FarPad, android.os.SystemClock.uptimeMillis()); followStats()
     }
 
     /** A TV connected in play for the first time, still to ask about ([showNextCard]). */
@@ -5662,22 +5674,25 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             moveHdr(away = true)
             placeForTouch()
             surfaceIs(holder)
+            otherLost = false
+            applyVideoDisplay() // no black frames there
             paceDeadline.other = display
             overlay?.noteAway(touch?.inUse != true)
         }
         override fun gameMovedSize(holder: SurfaceHolder, w: Int, h: Int) { if (mine) surfaceSize(holder, w, h) }
         override fun windowsOn(w: com.joeysretro.joey64.video.OtherWindow?) {
             otherWindow = w
+            statsPlace.reset(); statsRefused = null
             overlay?.otherScreen(w, withGame = gameDisplay?.want == com.joeysretro.joey64.video.OtherScreen.GAME)
             if (stats != null && !destroyed) makeStats()
         }
         override fun gameScreenLost() {
-            if (!mine || quitting || destroyed || !gameLoaded) return
+            if (!mine || quitting || destroyed) return
             JLog.i(TAG, "the other screen is gone: the game is back here, paused")
-            if (menuOpen || overlay?.screen != null) return // the menu came along
-            openMenu(force = true)
-            // The surface came while the game still ran, so nothing was drawn on it before the pause: black behind the menu.
-            NativeBridge.showAgain()
+            if (menuOpen && overlay?.screen != null) return // the menu came along
+            // Or once it can: the game still loads, or a save or load picked in the menu runs behind it.
+            otherLost = true
+            pauseIfLost()
         }
         override fun connected(d: android.view.Display) {
             com.joeysretro.joey64.video.OtherScreen.noteSeen(this@MainActivity)
@@ -5691,13 +5706,25 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             overlay?.noteAway(false)
             surfaceGone()
             paceDeadline.other = null
-            val h = ownHolder ?: return
             moveHdr(away = false)
             placeForTouch()
+            applyVideoDisplay()
+            val h = ownHolder ?: return // the game screen's surface comes later (surfaceCreated)
             surfaceIs(h)
             if (ownW > 0) surfaceSize(h, ownW, ownH)
         }
         override fun modeFor(d: android.view.Display) = topRefreshMode(d)?.modeId ?: 0
+    }
+
+    /** The other screen went while the menu couldn't come up: the pause is still to come ([pauseIfLost]). */
+    private var otherLost = false
+    private fun pauseIfLost(): Boolean {
+        if (!otherLost || !gameLoaded || quitting || destroyed || menuOpen || overlay?.let { it.screen == null } != true) return false
+        otherLost = false
+        if (!openMenu(force = true)) return false
+        // The surface came while the game still ran, so nothing was drawn on it before the pause: black behind the menu.
+        NativeBridge.showAgain()
+        return true
     }
 
     /** HDR stays with the device's own screen: its numbers are that screen's. */
@@ -6419,7 +6446,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The game is up: players whose controller isn't connected, and new controllers already connected. Not for dev starts. */
     private fun connectAtStart() {
         if (!gameLoaded || quitting || destroyed || overlay == null) return
-        if (cardsOffAtStart()) return
+        if (cardsOffAtStart()) { pauseIfLost(); return }
         val pads = PadDevices.pads()
         for (p in 0..3) {
             val d = controls.players[p].device
@@ -6435,6 +6462,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun showNextCard(): Boolean {
         val o = overlay ?: return false
         if (!gameLoaded || quitting || destroyed || newPadShown != null || waitingPlayer >= 0 || menuOpen || o.screen != null) return false
+        if (pauseIfLost()) return true
         samePads()
         while (goneQueue.isNotEmpty()) {
             val (p, name) = goneQueue.removeAt(0)
@@ -6770,6 +6798,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (code == KeyEvent.KEYCODE_BUTTON_Y && down && pauseByY(event.device)) { if (!quitting && !menuOpen) openMenu(); return true }
         }
         val p = playerFor(event.device, event.deviceId)
+        if (down && p >= 0) playedBy(pressedOn(event.device))
         if (event.action == KeyEvent.ACTION_DOWN && (KeyEvent.isGamepadButton(event.keyCode) ||
                 event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD)) { rumbleFollows(p, event.deviceId); if (p == 0) touch?.controllerUsed() }
         if (KeyEvent.isGamepadButton(code) || p >= 0) usePad(event.device, event.deviceId)
@@ -6824,7 +6853,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val pushed = p >= 0 && PUSHED_AXES.any { kotlin.math.abs(event.getAxisValue(it)) > 0.5f }
         if (pushed && p == 0) touch?.controllerUsed()
         // Pads whose triggers come only as BRAKE and GAS too.
-        if (pushed || p >= 0 && (event.getAxisValue(MotionEvent.AXIS_BRAKE) > 0.5f || event.getAxisValue(MotionEvent.AXIS_GAS) > 0.5f)) rumbleFollows(p, event.deviceId)
+        if (pushed || p >= 0 && (event.getAxisValue(MotionEvent.AXIS_BRAKE) > 0.5f || event.getAxisValue(MotionEvent.AXIS_GAS) > 0.5f)) { rumbleFollows(p, event.deviceId); playedBy(pressedOn(event.device)) }
         if (p < 0) return super.dispatchGenericMotionEvent(event)
         val inputs = inputsOf(p)
         val (lx, ly) = cal.apply(0, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
@@ -7357,7 +7386,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // adb shell am broadcast -a com.joeysretro.joey64.DISPLAY --es show off|game|menu -> Other screen for this play; --es press far|own: as if that controller was pressed last
         debugDisplay = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, i: Intent) {
-                i.getStringExtra("press")?.let { lastPress = if (it == "far") Press.FarPad else Press.Own }
+                i.getStringExtra("press")?.let { lastPress = if (it == "far") Press.FarPad else Press.Own; playedBy(lastPress) }
                 i.getStringExtra("show")?.let { gameDisplay?.want = it }
             }
         }
