@@ -33,6 +33,9 @@ class RestartActivity : Activity() {
 
         fun restart(from: Context, next: Intent) {
             from.startActivity(Intent(from, RestartActivity::class.java).apply {
+                // Its own action each time: Android only brings a task to the front that began with this same intent (a game that
+                // was itself started through here with none open), and the next game never came.
+                action = "com.joeysretro.joey64.RESTART.${android.os.SystemClock.elapsedRealtimeNanos()}"
                 putExtra(EXTRA_NEXT, next)
                 putExtra(EXTRA_PID, Process.myPid())
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

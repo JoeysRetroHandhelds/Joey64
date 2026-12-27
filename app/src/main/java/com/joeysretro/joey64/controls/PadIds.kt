@@ -14,7 +14,7 @@ class PadNumbers(private val settleMs: Long = 400L, private val now: () -> Long 
 
     /** Device [id]'s number, from 1. [connected]: every outside controller there now, as (device id, descriptor). */
     @Synchronized fun number(id: Int, descriptor: String, connected: () -> List<Pair<Int, String>>): Int {
-        held[id]?.takeIf { it.descriptor == descriptor && settled(it) }?.let { return it.number }
+        held[id]?.takeIf { it.descriptor == descriptor && it.number > 0 && settled(it) }?.let { return it.number }
         val here = connected().let { l -> if (l.any { it.first == id }) l else l + (id to descriptor) }.toMap()
         held.keys.retainAll(here.keys)
         for ((d, desc) in here) if (held[d]?.descriptor != desc) held[d] = Held(desc, now())
@@ -25,6 +25,16 @@ class PadNumbers(private val settleMs: Long = 400L, private val now: () -> Long 
             for (e in fresh.sortedBy { it.key }) e.value.number = generateSequence(1) { it + 1 }.first { taken.add(it) }
         }
         return held.getValue(id).number
+    }
+
+    /**
+     * Device [id] disconnected. A copy that goes within [settleMs] never counted: whichever was numbered beside it in that
+     * time is numbered again, or a controller with a short-lived double kept "2". Any other's number stays.
+     */
+    @Synchronized fun gone(id: Int) {
+        val h = held.remove(id) ?: return
+        if (settled(h)) return
+        for (o in held.values) if (o.descriptor == h.descriptor && !settled(o)) o.number = 0
     }
 
     private fun settled(h: Held) = now() - h.since >= settleMs
@@ -44,6 +54,9 @@ object PadIds {
     /** '#' starts the number, and seen.txt has an id a line: written as %23 and so on, so two names never become one. */
     private val NOT_IN_IDS = Regex("""[#%\p{Cntrl}]""")
     private val NUMBERED = Regex(""" \(\d+\)$""")
+
+    /** Device [id] disconnected; from every screen that hears it, before anything looks a controller up. */
+    fun gone(id: Int) = numbers.gone(id)
 
     fun id(descriptor: String, number: Int) = if (number <= 1) descriptor else "$descriptor#$number"
 

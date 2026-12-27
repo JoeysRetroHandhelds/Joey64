@@ -176,7 +176,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (gameLoaded && hasRom(intent)) {
             switching = true
             lateClose.claim() // before the wait: a stuck core's own end doesn't take the process from this start
-            afterLauncherSaved { if (!isDestroyed) switchGame() else lateClose.release() }
+            // A start before this one that still reads its file ends here, before this one reads: they share the ROM cache.
+            switchTurn.begin(this) { it.isFinishing || it.isDestroyed }?.let { old ->
+                JLog.i(TAG, "a newer start: the one still getting its game ready is given up")
+                old.startRead.cancel()
+                if (old.folderPickedInSwitch != null) old.finishActivity(REQ_FILE_FOLDER)
+                old.finish()
+            }
+            afterLauncherSaved { if (!isDestroyed && !isFinishing) switchGame() else lateClose.release() }
             return
         }
         // A start with no ROM while a game is up (another app starting this exported screen bare): the setup below
@@ -2735,7 +2742,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val shown = displayName(uri)
             val inner = copyToCache(uri, shown) ?: run { JLog.e(TAG, "No N64 ROM in $uri"); return null }
             if (inner.isNotEmpty()) JLog.i(TAG, "ROM $inner from archive $uri")
-            val save = saveName(shown ?: inner)
+            val save = saveName(com.joeysretro.joey64.launcher.library.startFileName(
+                launcherString(EXTRA_LOAD_STATE), launcherString(EXTRA_SOURCE_NAME), shown) ?: inner)
             return placeDisk(inner.ifEmpty { shown }, save) to save
         }
         // Some Android 11 devices (Retroid Pocket Flip) block adb from Android/data: there, copy the
@@ -6147,27 +6155,33 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A game screen still open (a frontend sent a ROM mid-game): the new one replaces the task. None open (the
         // library's Play after Quit to library): the task keeps the library under the new game screen, so its Quit to
         // library goes back there (2026-11-07: CLEAR_TASK here sent every second game's quit to the home screen).
-        val clearTask = owner != null
+        // A start this one took over from has closed the game already: what it knew of that game holds here.
+        val before = switchTurn.closed.takeIf { owner == null }
+        val clearTask = owner != null || before != null
         // A start from another app stays one through the relaunch, so Continue on Play is looked at there.
         val fromOutside = outsideStart
         // The game before is closed on purpose: nothing to recover of that play (only its own; another game's stays, F3).
-        val closing = owner?.states?.saveName ?: owner?.startSave
-        val closingStates = owner?.states
+        val closing = if (before != null) before.save else owner?.states?.saveName ?: owner?.startSave
+        val closingStates = if (before != null) before.states else owner?.states
         // The same game again from another app (left with Home, then its tile in a frontend): the state from when it was left
         // stays, and this start asks about it, as after Android closed it there.
         val again = fromOutside && closing != null && earlySaveName() == closing
-        if (again) { JLog.i(TAG, "the same game again from another app: its recovery state stays"); owner?.keepRecovery = true }
+        if (again) JLog.i(TAG, "the same game again from another app: its recovery state stays")
+        // Its screen's onDestroy can come before the new game's file was read, and must not decide this: below does.
+        owner?.keepRecovery = true
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
         // Its core may not have stopped yet: then its save goes out once it has (closeLate), not below.
-        var late = false
+        var late = before?.late ?: false
         owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); late = !it.stopCore(closing); it.trialClosed(); it.finish() }
+        if (owner != null) switchTurn.closed = ClosedGame(closing, closingStates, late)
         owner = null
         // From a slow card the file's read here is all of the wait: the next process finds the ROM in the cache.
         fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
         // Unpacking the new ROM (up to 64 MB, or a zip / 7z) runs on gameIo, as prepareGame does for the first game: on
         // the main thread it risked an ANR, and a missing file or a full disk crashed the app (code audit 3, H2).
-        gameIo.execute {
+        // [asked]: its folder was asked for and picked, so a file still in no folder is one that can't be read.
+        fun readNew(asked: Boolean): Unit = gameIo.execute {
             // The process restarts for the new game: a quit save still being written ([quitToLibrary]) is finished first.
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             // RestartActivity can kill this process before onDestroy's asynchronous push runs.
@@ -6175,15 +6189,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 try { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, save) }
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
+            // Another start's file is on its way to the next process, which this one ends for: that file stays as it is.
+            if (switchTurn.handedOver || startRead.cancelled) { runOnUiThread { lateClose.release() }; return@execute }
             val got = try { resolveRom() } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
-            // Only once the new game is there (code audit 4, A-M1): a file that won't open keeps the closed game's
-            // recovery state, so its play isn't lost with it.
-            if (got != null && !again) closingStates?.endRecovery()
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
             val md5 = got?.let { knownMd5() ?: romMd5(it.first) }
             // A core still closing (this game's, or one quit just before) writes its save first: the restart ends the process.
             lateClose.whenClosed { runOnUiThread {
-                if (isDestroyed || startRead.cancelled) { lateClose.release(); return@runOnUiThread }
+                if (isDestroyed || isFinishing || startRead.cancelled) { lateClose.release(); return@runOnUiThread }
+                if (got == null && fileNeedsFolder != null && !asked) {
+                    // As for a first game. A stuck core's own end still leaves the process to this start while the picker is up.
+                    folderPickedInSwitch = { readNew(asked = true) }
+                    fpsHandler.removeCallbacks(loadingTick); loadingDown(afterFrames = false)
+                    askFileFolder(fileNeedsFolder!!)
+                    return@runOnUiThread
+                }
                 val (rom, saveName) = got ?: run {
                     JLog.e(TAG, "No N64 ROM in the new intent")
                     // Started from the library: it says "<game> won't start", as for a first game.
@@ -6193,6 +6213,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     keepStartFail(com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
                     finish(); lateClose.release(); return@runOnUiThread
                 }
+                // Only once the new game is there (code audit 4, A-M1): a file that won't open, or a start given up, keeps the
+                // closed game's recovery state, so its play isn't lost with it.
+                if (!again) closingStates?.endRecovery()
                 val next = gameStart(this).apply {
                     carriedExtras()?.let { putExtras(it) }
                     removeExtra("rom")
@@ -6212,9 +6235,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (!clearTask) finish()
                 // A staged quit save going into the data folder waits for the new process (GameStates.commitAllLater).
                 GameStates.stopCommits()
+                switchTurn.handedOver = true
                 RestartActivity.restart(this, next)
             } }
         }
+        readNew(asked = false)
     }
     override fun surfaceRedrawNeeded(holder: SurfaceHolder) {}
 
@@ -6715,7 +6740,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             fpsHandler.postDelayed({ if (InputDevice.getDevice(id) != null && !destroyed) padConnected(id) },
                 com.joeysretro.joey64.controls.NewPads.SETTLE_MS)
         }
-        override fun onInputDeviceRemoved(id: Int) { padGone(id) }
+        override fun onInputDeviceRemoved(id: Int) { PadIds.gone(id); padGone(id) }
         override fun onInputDeviceChanged(id: Int) {}
     }
 
@@ -7362,6 +7387,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** A file:// game in no granted folder (set on [gameIo] by [resolveRom]). */
     @Volatile private var fileNeedsFolder: String? = null
+    /** [switchGame] asked for that folder: how it goes on with it. It has [lateClose]'s claim, given back when this screen goes without that. */
+    private var folderPickedInSwitch: (() -> Unit)? = null
 
     /**
      * Asks once for the folder of a file:// game (GammaOS Nano; 2026-11-30): Android's folder
@@ -7388,6 +7415,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 held = { contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission } },
                 take = { contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) })
             if (retained) {
+                folderPickedInSwitch?.let { goOn ->
+                    JLog.i(TAG, "ROM folder granted: going on with the new game")
+                    folderPickedInSwitch = null; fileNeedsFolder = null
+                    fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
+                    goOn(); return
+                }
                 JLog.i(TAG, "ROM folder granted: starting the game again")
                 sessionEnd = "next"; endSession()
                 finish()
@@ -7490,7 +7523,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onResume()
         com.joeysretro.joey64.launcher.library.GameInFront.set(true)
         if (!mine) return
-        if (!menuOpen && !hotkeyPaused) NativeBridge.pause(false)
+        // Quitting: the game stands still until its quit save is taken, which can wait behind another save.
+        if (!menuOpen && !hotkeyPaused && !quitting) NativeBridge.pause(false)
         if (started) { reportGameState(loading = false); requestAudioFocus() }
         // The folder may have changed meanwhile (a sync, a file manager, another card).
         if (started && savesOpts.increment) states?.lookAgain()
@@ -7576,6 +7610,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        if (folderPickedInSwitch != null) { folderPickedInSwitch = null; lateClose.release() }
+        switchTurn.end(this)
         startRead.cancel() // a start left while its file is read: the next one doesn't wait for the rest of it
         warmBoost(false)
         if (warmHandedOff) { warmHandedOff = false; com.joeysretro.joey64.video.PipelineWarmup.gameEnded(applicationContext) }
@@ -7824,6 +7860,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
          * 2026-11-06). Null while no game is loaded, when any instance may set the surface.
          */
         private var owner: MainActivity? = null
+        /** The game [switchGame] closed: its save name, its states, and whether its core hadn't stopped yet. */
+        private class ClosedGame(val save: String?, val states: GameStates?, val late: Boolean)
+        private val switchTurn = SwitchTurn<MainActivity, ClosedGame>()
         /** A game is being played in a netplay room (its Settings pages grey what a room can't have). */
         val playingInRoom: Boolean get() = owner?.roomPlay == true
         private const val INTERP_POLL_MS = 1_000L
