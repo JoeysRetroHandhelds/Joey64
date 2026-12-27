@@ -74,6 +74,7 @@
 #include "sound_join.h"
 #include "speed_hold.h"
 #include "tap_hold.h"
+#include "quiet_run.h"
 #include "wide_words.h"
 
 // In a netplay room every player's game must take the same inputs at the same input count, so anything that
@@ -3135,6 +3136,11 @@ void runLoop() {
     if (probeAt >= 0 && stateWait < 0) probeFrame = 0;
     const int probeLen = getenv("N64_LAG_PROBE_LEN") ? atoi(getenv("N64_LAG_PROBE_LEN")) : 0;
     auto ffNext = std::chrono::steady_clock::now(), ffLastShown = ffNext, ffFrameAt = ffNext, capNext = ffNext, rewindNext = ffNext;
+    QuietRun quietRun; // N64_QUIET_RUN
+    uint32_t quietDrawn = 0;
+    bool quietOn = false; // the frame about to run starts without a wait
+    int64_t quietAt = 0;
+    int quietFrom = 0;
     bool logResume = false; // set at a resume, logged by the first frame's pacing
     // Fast-forward's shown frames (2026-11-10: it stuttered and looked choppy): emulated frames since the
     // last one shown, and per 5 s how many were shown, how many frames each moved on, and how evenly they were spaced.
@@ -3587,6 +3593,22 @@ void runLoop() {
             if (g_audioStatusCb) g_audioStatusCb(!slow, g_audio.occupancyPct(), !slow && g_audio.ranDrySinceLastAsked());
             double aw = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             g_statAudioWaitMs += aw;
+            // No sound and no new picture from the game: no wait for these frames (quiet_run.h). Dev, off: N64_QUIET_RUN=1.
+            static DevEnv eQuiet("N64_QUIET_RUN");
+            const uint32_t drawnNow = g_framesDrawn.load(std::memory_order_relaxed);
+            bool hurry = false;
+            if (eQuiet.is('1') && !slow && !catchUp && !devSlow && !g_netplay) {
+                hurry = quietRun.next(g_frameAudio > 0, drawnNow != quietDrawn);
+                if (hurry && !quietOn) { quietAt = steadyMs(); quietFrom = quietRun.skipped; }
+                else if (!hurry && quietOn)
+                    LOGI("no sound and no new picture from the game: %d frames without a wait took %lld ms, %.1f ms of sound queued (%d so far)",
+                         quietRun.skipped - quietFrom + 1, (long long)(steadyMs() - quietAt), g_audio.fillMs(), quietRun.runs);
+            } else quietRun.reset();
+            if (hurry != quietOn) {
+                quietOn = hurry;
+                if (g_vulkan) g_vk.setPaceOff(hurry || (catchUp && catchUpKeep)); // timed pacing sleeps before a frame, not knowing it has no picture
+            }
+            quietDrawn = drawnNow;
             traceFrame(aw);
             // Speed cap. Audio sync and vsync normally pace, but a game that stops producing audio
             // (New Tetris) ran at the panel rate on 120 Hz: 2x. 2% slack keeps it out of the way
@@ -3596,6 +3618,7 @@ void runLoop() {
             static DevEnv eSlow("N64_SLOW_PCT"); // dev_env.h: changes mid-game
             const double capSpeed = eSlow.get() ? std::clamp(atoi(eSlow.get()), 10, 100) / 100.0 : 1.02;
             capNext += std::chrono::microseconds((long long)(1e6 / (g_av.timing.fps * (slow ? slowPct / 100.0 : catchUp ? kCatchUpSpeed : capSpeed))));
+            if (hurry) capNext = now;
             // Slow motion and netplay's catch-up aren't at the game's own rate: their waits say nothing about the slots.
             if (g_vulkan && !slow && !catchUp) g_vk.setHeldMs(aw + std::max(0.0, std::chrono::duration<double, std::milli>(capNext - now).count()));
             if (capNext > now) { hitch::Span span(hitch::PACE); std::this_thread::sleep_until(capNext); }
@@ -3605,7 +3628,11 @@ void runLoop() {
                 LOGI("resume: first frame waited %.1f ms for audio, %.1f ms for the speed cap, %.1f ms of sound queued",
                      aw, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - now).count(), g_audio.fillMs());
             }
-        } else if (!g_bench && !g_paused) {
+        } else if (quietOn) { // fast-forward, rewind or a pause began in such a stretch
+            quietOn = false; quietRun.reset();
+            if (g_vulkan) g_vk.setPaceOff(false);
+        }
+        if ((ff || rewinding) && !g_bench && !g_paused) {
             g_audio.keepAlive(); // fast-forward, rewind: no wait, but a lost stream still reopens (settings audit 2026-12-10, A1)
         }
         // Dev (2026-12-06, queue 60 Hz lag ideas (b) / (4), DuckStation's pre-frame sleep): N64_FRAME_DELAY=<ms> sleeps
