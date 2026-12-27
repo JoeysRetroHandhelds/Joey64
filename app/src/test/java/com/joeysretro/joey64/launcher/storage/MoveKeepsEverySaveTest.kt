@@ -585,8 +585,8 @@ class MoveKeepsEverySaveTest {
 
     @Test fun whereNoDateIsTakenANewestStateThatCantBeWrittenLastStopsTheSwitch() {
         val a = dir(); val d = dir()
-        a.put("states/G.state", byteArrayOf(1), t0 + 60_000)
-        a.put("states/G.state1", byteArrayOf(2), t0)
+        a.put("states/G.state1", byteArrayOf(1), t0 + 60_000)
+        a.put("states/G.state", byteArrayOf(2), t0)
         var full = false
         // One date for all of them, and no room by the time the newest is written again.
         val b = object : FileSpace by d {
@@ -597,7 +597,7 @@ class MoveKeepsEverySaveTest {
         val waits = DataMover.pause
         DataMover.pause = { full = true }
         try { assertEquals(null, taken(a, b)) } finally { DataMover.pause = waits }
-        assertEquals("G.state", continues(a))
+        assertEquals("G.state1", continues(a))
         assertEquals(2, a.all().size)
     }
 
@@ -670,5 +670,95 @@ class MoveKeepsEverySaveTest {
         try { assertTrue(move(a, b).complete) } finally { DataMover.pause = waits }
         assertEquals(listOf("G.state1", "G.state2", "G.state"), order.filter { !it.endsWith(".joey64-old") }.distinct())
         assertEquals("G.state", continues(d))
+    }
+
+    /** [d] whose [name] reads back only as far as [ends], while its size stays as it is; null: no sizes either. */
+    private class Short(val d: DirSpace, val name: String, var ends: Int = Int.MAX_VALUE, val sizes: Boolean = true) : FileSpace by d {
+        override fun openRead(path: List<String>) = d.openRead(path)?.let { i -> if (path.last() == name && ends < Int.MAX_VALUE) i.use { it.readBytes() }.take(ends).toByteArray().inputStream() else i }
+        override fun list(path: List<String>) = d.list(path).map { if (sizes) it else it.copy(size = 0) }
+        override fun entry(path: List<String>) = d.entry(path)?.let { if (sizes) it else it.copy(size = 0) }
+        override fun openFd(path: List<String>, mode: String) = if (sizes) d.openFd(path, mode) else null
+    }
+
+    @Test fun aStoppedMoveNeverTakesBackTheOnlyWholeCopy() {
+        for (sizes in listOf(true, false)) for (cut in listOf(true, false)) {
+            val a = dir(); val d = dir()
+            a.put("states/G.state", byteArrayOf(1, 2, 3, 4), t0)
+            a.put("states/G.state1", byteArrayOf(9), t0 + 60_000)
+            // The first arrives; then it loses its end here, the copy there reads as far as that, and the second can't be written.
+            val short = Short(d, "G.state", sizes = sizes)
+            val b = object : FileSpace by short {
+                override fun openWrite(path: List<String>) = if (path.last().startsWith("G.state1")) {
+                    if (cut) a.put("states/G.state", byteArrayOf(1, 2), t0)
+                    short.ends = 2
+                    throw IOException("full")
+                } else d.openWrite(path)
+            }
+            assertEquals(null, taken(a, b))
+            assertEquals("$sizes $cut", listOf<Byte>(1, 2, 3, 4), bytes(d, "states/G.state"))
+        }
+    }
+
+    @Test fun aStateWhoseReadsBothEndEarlyHasNotArrived() {
+        val a = dir(); val d = dir()
+        a.put("states/G.state", byteArrayOf(1, 2, 3, 4), t0)
+        // Written whole, but both places read only its start from then on.
+        val from = Short(a, "G.state")
+        val to = Short(d, "G.state")
+        val b = object : FileSpace by to {
+            override fun rename(path: List<String>, newName: String) = d.rename(path, newName).also { from.ends = 2; to.ends = 2 }
+        }
+        assertEquals(null, taken(from, b))
+        assertEquals(listOf<Byte>(1, 2, 3, 4), bytes(a, "states/G.state"))
+    }
+
+    @Test fun whenTheDatesCantTellTheNewestStateTheSwitchStops() {
+        // The new folder says one date for every file, or none, whatever is written when.
+        for (date in listOf(1_700_000_000_000L, 0L)) for (newest in listOf("G.state", "G.state1", "G.state10")) for (there in listOf(false, true)) {
+            val a = dir(); val d = dir()
+            val names = listOf("G.state", "G.state1", "G.state10")
+            for (n in names) a.put("states/$n", n.toByteArray(), if (n == newest) t0 + 60_000 else t0)
+            if (there) for (n in names) d.put("states/$n", n.toByteArray())
+            val b = object : FileSpace by d {
+                override fun setModified(path: List<String>, time: Long) = false
+                override fun list(path: List<String>) = d.list(path).map { it.copy(modified = date) }
+                override fun entry(path: List<String>) = d.entry(path)?.copy(modified = date)
+            }
+            val waits = DataMover.pause
+            DataMover.pause = { }
+            // Continue takes the first of those that are the same: only when that's the newest is nothing lost.
+            try { assertEquals("$date $newest $there", newest == "G.state", taken(a, b) != null) } finally { DataMover.pause = waits }
+            if (newest != "G.state") assertEquals(3, a.names("states").size)
+        }
+    }
+
+    @Test fun ofStatesWithOneDateTheFirstSlotStaysTheOneTaken() {
+        val a = dir(); val d = dir()
+        for (n in listOf("G.state", "G.state1", "G.state2")) a.put("states/$n", n.toByteArray(), t0)
+        var now = t0 + 600_000
+        val b = object : FileSpace by d {
+            override fun setModified(path: List<String>, time: Long) = false
+            override fun rename(path: List<String>, newName: String) = d.rename(path, newName).also { now += 10; File(d.root, "states/$newName").setLastModified(now) }
+        }
+        val waits = DataMover.pause
+        DataMover.pause = { now += it }
+        try { assertTrue(taken(a, b)!!.complete) } finally { DataMover.pause = waits }
+        assertEquals("G.state", continues(d))
+    }
+
+    @Test fun aPictureAloneInTheNewFolderStopsTheSwitch() {
+        for (picture in listOf(null, 2)) {
+            val a = dir(); val b = dir()
+            a.put("states/G.state", byteArrayOf(1), t0)
+            if (picture != null) a.put("states/G.state.png", byteArrayOf(picture.toByte()), t0)
+            b.put("states/G.state.png", byteArrayOf(8))
+            val before = a.all()
+            assertEquals("$picture", null, taken(a, b))
+            assertEquals(before, a.all())
+            assertEquals(mapOf("states/G.state.png" to listOf<Byte>(8)), b.all())
+            // Two different states of one name: the new folder has one to go on from, as before.
+            b.put("states/G.state", byteArrayOf(9))
+            assertTrue("$picture", "states/G.state" in taken(a, b)!!.conflicts)
+        }
     }
 }

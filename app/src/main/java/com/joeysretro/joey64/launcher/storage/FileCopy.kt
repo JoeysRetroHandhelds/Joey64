@@ -20,10 +20,10 @@ object FileCopy {
      * [expected]: the size the caller's own listing had for it, which the copy must still have; 0 when it had none.
      * [readBack]: read again under its name ([putNew]); a caller that compares the two itself can leave it out.
      */
-    fun copyChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L,
-                    readBack: Boolean = wantsReadBack(toPath)): Boolean {
+    internal fun copyChecked(from: FileSpace, fromPath: List<String>, to: FileSpace, toPath: List<String>, expected: Long = 0L,
+                             readBack: Boolean = wantsReadBack(toPath), named: ((SaveCheck.Sum) -> Unit)? = null): Boolean {
         val part = writePart(from, fromPath, to, toPath, expected, fresh = true) ?: return false
-        return putNew(to, part, toPath, readBack)
+        return putNew(to, part, toPath, readBack, named)
     }
 
     /**
@@ -149,8 +149,9 @@ object FileCopy {
      * The checked copy [part] under its name, where there is no file yet. [readBack]: read again there ([SaveCheck.readBack]);
      * a damaged one goes, one that can't be told stays there, not counted.
      */
-    private fun putNew(to: FileSpace, part: Part, toPath: List<String>, readBack: Boolean = wantsReadBack(toPath)): Boolean {
+    private fun putNew(to: FileSpace, part: Part, toPath: List<String>, readBack: Boolean = wantsReadBack(toPath), named: ((SaveCheck.Sum) -> Unit)? = null): Boolean {
         if (!to.rename(part.path, toPath.last())) { to.delete(part.path); return false }
+        named?.invoke(part.sum)
         val there = if (readBack) SaveCheck.readBack(to, toPath, part.sum) else SaveCheck.Answer.Whole
         if (there == SaveCheck.Answer.Damaged) to.delete(toPath)
         return there == SaveCheck.Answer.Whole

@@ -116,6 +116,10 @@ internal object SaveCheck {
         return own?.takeIf { it > 0 }
     }
 
+    /** Whether [path] has [length] bytes by the size the storage gives; null when it gives none. */
+    fun hasLength(space: FileSpace, path: List<String>, length: Long): Boolean? =
+        try { sizeOf(space, path)?.let { it == length } } catch (_: Exception) { null }
+
     /** Whether the file at [path] is known to hold nothing: the open file's own size is 0 (a stream has none), and a read ends at once. */
     fun empty(space: FileSpace, path: List<String>): Boolean = try {
         (if (space.raw() is DirSpace) space.entry(path)?.size == 0L else space.openFd(path, "r")?.use { it.statSize } == 0L) &&

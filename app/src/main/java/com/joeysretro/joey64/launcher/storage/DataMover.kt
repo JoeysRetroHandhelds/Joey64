@@ -152,13 +152,20 @@ object DataMover {
             JLog.w(TAG, "$shown: the move can't go on past it")
             if (stop != null && !stopped) { stopped = true; stop(shown) }
         }
-        /** Whether the new place's file holds what the one here does, byte for byte, also where nothing says that's all of it. */
-        fun arrived(path: List<String>) = try {
-            to.invalidateListing(path.dropLast(1))
-            from.openRead(path)?.use { SaveCheck.sum(it) }.let { it != null && it == to.openRead(path)?.use { i -> SaveCheck.sum(i) } }
+        /** States and their pictures this move put in the new place, where there were none, each with what was written. */
+        val made = LinkedHashMap<List<String>, SaveCheck.Sum>()
+        /**
+         * Whether the new place's file holds what the one here does: both read the same, as what was written when this move
+         * wrote it, and no size says that one of them ended early. [sure]: only when both places give the size.
+         */
+        fun arrived(path: List<String>, sure: Boolean = false) = try {
+            for (space in listOf(from, to)) space.invalidateListing(path.dropLast(1))
+            val here = from.openRead(path)?.use { SaveCheck.sum(it) }
+            fun fits(space: FileSpace) = SaveCheck.hasLength(space, path, here!!.length) ?: !sure
+            here != null && (made[path] ?: here) == here && here == to.openRead(path)?.use { SaveCheck.sum(it) } && fits(from) && fits(to)
         } catch (_: Exception) { false }
-        /** States and their pictures this move wrote to the new place, where there were none. */
-        val made = ArrayList<List<String>>()
+        /** Takes back what this move put at [path]: only while the old place is known to have all of it. A picture is no state. */
+        fun takeBack(path: List<String>) { if (path in made && arrived(path, sure = !path.last().endsWith(PICTURE))) to.delete(path) }
         /** [path] couldn't be moved: a save or a state the new place doesn't have now stops the move. One known to be empty doesn't. */
         fun missing(path: List<String>) {
             if ((path[0] == DataKind.Saves.dir || path[0] == DataKind.States.dir && !path.last().endsWith(PICTURE)) &&
@@ -208,7 +215,6 @@ object DataMover {
                 onTransfer()
             }
             var existed = to.exists(path)
-            if (!existed && path[0] == DataKind.States.dir) made += path
             if (existed) {
                 if (!(same ?: FileCopy.sameContent(from, path, to, path))) {
                     val content = if (settle && isGameSave(path)) contentOf(from, path) else null
@@ -224,7 +230,8 @@ object DataMover {
                     // The newest state is the one Continue takes: this one's date is the one in use.
                     try { to.setModified(path, modified) } catch (_: Exception) { /* optional metadata */ }
                 }
-            } else if (!FileCopy.copyChecked(from, path, to, path, readBack = SaveCheck.isSave(path)) || !published(from, to, path, modified)) {
+            } else if (!FileCopy.copyChecked(from, path, to, path, readBack = SaveCheck.isSave(path),
+                    named = { if (path[0] == DataKind.States.dir) made[path] = it }) || !published(from, to, path, modified)) {
                 failed += shown
                 missing(path)
                 return
@@ -256,6 +263,8 @@ object DataMover {
             if (there && !same(path) || picThere && (if (pic == null) !there else !same(picture))) {
                 conflicts += shown
                 if (pic != null) conflicts += shownPic
+                // Only another state's picture is there: the game would have no state in the new place.
+                if (!there) missing(path)
                 return
             }
             if (pic != null) {
@@ -266,7 +275,7 @@ object DataMover {
             if (path !in copies) {
                 if (pic != null) {
                     copies.remove(picture)
-                    if (!picThere) to.delete(picture)
+                    takeBack(picture)
                     failed += shownPic
                 }
                 return
@@ -287,19 +296,24 @@ object DataMover {
         }
 
         /**
-         * Continue takes the game's newest state: where the new place takes no dates, or rounds them, two can have the same one
-         * there. The newest is then written once more, a step of the clock later.
+         * Continue takes the game's newest state, of those with one date the first slot's (LibraryModel's alwaysSlot): it must
+         * take the same one in the new place. Where that takes no dates, or rounds them, it can be another: the right one is then
+         * written once more, a step of the clock later. When that doesn't make it the newest either, the move stops.
          */
         fun newestLast() {
-            fun date(path: List<String>) = to.entry(path)?.modified ?: 0L
-            val again = slots.values.filter { l -> l.size > 1 && l[l.size - 2].second < l.last().second &&
-                date(l.last().first).let { at -> at > 0 && l.dropLast(1).any { date(it.first) >= at } } }.map { it.last().first }
+            fun taken(states: List<Pair<List<String>, Long>>) =
+                states.sortedBy { it.first.last().substringAfterLast(".state").toIntOrNull() ?: 0 }.maxByOrNull { it.second }!!.first
+            fun wrong(): List<List<String>> {
+                to.invalidateListing(listOf(DataKind.States.dir))
+                return slots.values.mapNotNull { l -> taken(l).takeIf { it != taken(l.map { (p, _) -> p to (to.entry(p)?.modified ?: 0L) }) } }
+            }
+            val again = wrong()
             if (again.isEmpty()) return
             pause(DATE_STEP)
-            for (path in again) if (!stopped && !FileCopy.replaceChecked(from, path, to, path)) {
+            val failed = again.filterNot { FileCopy.replaceChecked(from, it, to, it) }
+            for (path in (failed + wrong()).distinct()) {
                 JLog.w(TAG, "${path.last()}: its date can't be made the newest")
-                // Continue would take an older one. Where the new place gives no sizes it's never written again: no try gets further.
-                if ((to.entry(path)?.size ?: 0L) > 0) halt(path.joinToString("/")) else missing(path)
+                halt(path.joinToString("/"))
             }
         }
 
@@ -449,8 +463,7 @@ object DataMover {
             }
             if (hadEntries) directories.add(root)
         }
-        // Each is still here, byte for byte.
-        if (stopped) for (path in made) if (arrived(path)) to.delete(path)
+        if (stopped) for (path in made.keys) takeBack(path)
         return {
             // Recheck after the preference writes. A provider may have changed either
             // side. Keep the source list until its last pack has been retired.
