@@ -37,6 +37,30 @@ class PipelineWarmupKickTest {
         assertEquals(KickStep.REFUSED, PipelineWarmup.kickStep(2_900, false, 1, 2_900, 2_900))
     }
 
+    /** The library's second try: only for a service that never came, and never once a game or a newer kick has come, also while the provider opens. */
+    @Test fun theLibraryAsksOnceMore() {
+        class Run(var current: Boolean = true, val up: Boolean = false, var unanswered: Boolean = true, val inNap: Run.() -> Unit = {}, val inDoor: Run.() -> Unit = {}, val ask: () -> Boolean = { true }) {
+            val did = ArrayList<String>()
+            fun go() = PipelineWarmup.secondTry({ did += "nap"; inNap() }, { current }, { !up }, { unanswered }, { did += "open"; inDoor(); AutoCloseable { did += "close" } }) { did += "ask"; ask() }
+        }
+        Run().let { assertTrue(it.go()); assertEquals(listOf("nap", "open", "ask", "close"), it.did) }
+        Run(up = true).let { assertFalse(it.go()); assertEquals(listOf("nap"), it.did) }
+        // It came and failed: gone again, but it answered. The next kick tries it again, this one doesn't.
+        Run(unanswered = false).let { assertFalse(it.go()); assertEquals(listOf("nap"), it.did) }
+        Run(inNap = { unanswered = false }).let { assertFalse(it.go()); assertEquals(listOf("nap"), it.did) }
+        Run(inDoor = { unanswered = false }).let { assertFalse(it.go()); assertEquals(listOf("nap", "open", "close"), it.did) }
+        Run(inNap = { current = false }).let { assertFalse(it.go()); assertEquals(listOf("nap"), it.did) }
+        Run(inDoor = { current = false }).let { assertFalse(it.go()); assertEquals(listOf("nap", "open", "close"), it.did) }
+        Run(ask = { throw IllegalStateException() }).let { try { it.go() } catch (_: IllegalStateException) {}; assertEquals("close", it.did.last()) }
+        // Asked for twice it is still one service: a game start gets it once, and the third time isn't allowed any more.
+        val a = Any(); val k = PipelineWarmup.LibraryKicks<List<String>, Any>(10_000) { 0 }
+        val turn = k.ask(listOf("x"))!!
+        repeat(2) { assertTrue(k.reserve(turn, a)); k.sent(a) }
+        assertEquals(listOf(a), k.gameStarts())
+        assertFalse(k.current(turn)); assertFalse(k.reserve(turn, a))
+        assertTrue(k.gameEnds())
+    }
+
     /** After a refused start the next one still asks, twice and for a second; one let through is waited for as ever. */
     @Test fun aRefusedStartIsAskedAgainNextTime() {
         fun again(ms: Long, up: Boolean, retries: Int = 1) = PipelineWarmup.kickStep(ms, up, retries, 5_000, PipelineWarmup.KICK_AGAIN_MS)
