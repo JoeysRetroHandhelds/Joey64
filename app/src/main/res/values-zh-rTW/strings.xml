@@ -221,9 +221,6 @@
     <string name="collection_add_title">加入合集</string>
     <string name="collection_name">名稱</string>
     <string name="collection_name_taken">已存在名為 %1$s 的合集。</string>
-    <string name="appearance_section_theme">主題</string>
-    <string name="appearance_section_language">語言</string>
-    <string name="appearance_section_during_play">遊戲中</string>
     <string name="appearance_row_colours">主題顏色</string>
     <string name="appearance_colours_text">瀏覽以預覽主機配色。選擇以儲存，返回以取消。</string>
     <string name="appearance_row_theme">主題</string>
@@ -243,8 +240,6 @@
     <string name="keyboard_space">空格</string>
     <string name="keyboard_new_line">換行</string>
     <string name="video_section_picture">畫面</string>
-    <string name="video_section_look">視覺效果</string>
-    <string name="video_section_advanced">進階</string>
     <string name="video_row_resolution">內部解析度</string>
     <string name="video_row_aspect">長寬比</string>
     <string name="video_row_crop">裁切</string>
@@ -264,9 +259,7 @@
     <string name="video_row_driver">GPU 驅動程式</string>
     <string name="video_row_pacing">幀節奏</string>
     <string name="video_row_filters">N64 畫面濾鏡</string>
-    <string name="emulation_section_console">主機</string>
     <string name="emulation_section_speed">速度</string>
-    <string name="emulation_section_advanced">進階</string>
     <string name="emulation_row_expansion_pak">記憶體擴充卡</string>
     <string name="emulation_row_ff_speed">快轉速度</string>
     <string name="emulation_row_slow_speed">慢動作速度</string>
@@ -276,9 +269,6 @@
     <string name="emulation_row_frame_skip">跳幀</string>
     <string name="emulation_row_overclock">CPU 超頻</string>
     <string name="emulation_row_cpu_core">CPU 核心</string>
-    <string name="audio_section_sound">音效</string>
-    <string name="audio_section_fast_forward">快轉與慢動作</string>
-    <string name="audio_section_advanced">進階</string>
     <string name="audio_row_volume">音量</string>
     <string name="audio_row_mute">靜音</string>
     <string name="audio_row_mono">單聲道</string>
@@ -286,8 +276,6 @@
     <string name="audio_row_ff_sound">音效</string>
     <string name="audio_row_keep_pitch">維持音高</string>
     <string name="audio_row_latency">音訊延遲</string>
-    <string name="onscreen_section_stats">效能資訊</string>
-    <string name="onscreen_section_popups">彈出視窗</string>
     <string name="onscreen_row_stats">顯示</string>
     <string name="onscreen_row_graph">圖表</string>
     <string name="onscreen_row_position">位置</string>
@@ -306,9 +294,6 @@
     <string name="onscreen_row_start_banner">遊戲啟動橫幅</string>
     <string name="onscreen_row_always">始終顯示</string>
     <string name="saves_section_quit">結束與啟動遊戲時</string>
-    <string name="saves_section_backups">存檔備份</string>
-    <string name="saves_section_data">你的資料</string>
-    <string name="saves_section_advanced">進階</string>
     <string name="saves_row_auto_state">結束時自動儲存即時存檔</string>
     <string name="saves_row_continue">啟動時繼續遊戲</string>
     <string name="saves_row_keep">保留的自動即時存檔數量</string>
@@ -321,7 +306,6 @@
     <string name="saves_row_timed">即時存檔間隔</string>
     <string name="saves_timed_help">遊玩時定期儲存。定時存檔與離開時的存檔共用自動即時存檔欄位，存滿後會取代最舊的一份：只保留 1 份時，第一次定時存檔就會取代上次離開時的存檔。還原用即時存檔會另外儲存。</string>
     <string name="saves_row_recovery">當機復原</string>
-    <string name="saves_section_states">即時存檔</string>
     <string name="saves_row_increment">自動遞增即時存檔槽位</string>
     <string name="saves_row_increment_keep">保留的即時存檔數</string>
     <string name="saves_increment_off_help">關：即時存檔快捷鍵會覆蓋目前使用的槽位。開：每次存檔寫入新槽位，保留更早的存檔。</string>
@@ -335,10 +319,7 @@
     <string name="saves_increment_keep_note_n">設為 0 則全部保留。超過 %1$d 個時，新建存檔會刪除最舊的即時存檔。</string>
     <string name="hint_by_ten">每次 ±10</string>
     <string name="library_tab_section_show">顯示</string>
-    <string name="library_tab_section_covers">封面</string>
     <string name="library_tab_section_games">遊戲</string>
-    <string name="library_tab_section_bios">BIOS</string>
-    <string name="library_tab_section_downloads">下載</string>
     <string name="library_tab_row_sort">排序方式</string>
     <string name="library_tab_row_regions">地區</string>
     <string name="library_tab_row_hidden">隱藏的遊戲</string>
@@ -355,9 +336,6 @@
     <string name="library_tab_row_dl_cheats">下載金手指</string>
     <string name="ra_section_account">帳號</string>
     <string name="ra_section_play">遊玩</string>
-    <string name="ra_section_more">更多</string>
-    <string name="ra_section_popups">彈出視窗</string>
-    <string name="ra_section_sound">音效</string>
     <string name="ra_row_achievements">成就</string>
     <string name="ra_row_offline">離線解鎖</string>
     <string name="ra_row_web_key">Web API 金鑰</string>
@@ -390,8 +368,6 @@
     <string name="ra_row_unlock_sound">解鎖音效</string>
     <string name="ra_row_volume">解鎖音量</string>
     <string name="about_section_reports">問題回報</string>
-    <string name="about_section_licence">授權條款</string>
-    <string name="about_section_credits">致謝</string>
     <string name="about_row_check">檢查更新</string>
     <string name="about_row_copy">複製裝置資訊</string>
     <string name="about_row_share_logs">分享日誌</string>
@@ -399,24 +375,18 @@
     <string name="about_row_ask_states">詢問是否提供即時存檔</string>
     <string name="about_row_source">原始碼</string>
     <string name="about_row_oss">開放原始碼授權</string>
-    <string name="settings_tab_appearance">外觀</string>
-    <string name="settings_tab_appearance_help">設定主題和遊戲內彈出視窗的外觀。</string>
     <string name="settings_tab_video">畫面</string>
     <string name="settings_tab_video_help">設定畫面效果、渲染器和顯示卡驅動程式，可套用至所有遊戲或單一遊戲。</string>
     <string name="settings_tab_emulation">模擬</string>
     <string name="settings_tab_emulation_help">設定超頻、CPU 核心與記憶體擴充卡，可套用至所有遊戲或單一遊戲；快轉與倒帶套用至所有遊戲。</string>
     <string name="settings_tab_audio">音效</string>
     <string name="settings_tab_audio_help">設定音量和音訊延遲，可套用至所有遊戲或單一遊戲。</string>
-    <string name="settings_tab_onscreen">螢幕顯示</string>
-    <string name="settings_tab_onscreen_help">設定遊戲中的效能資訊和彈出視窗。</string>
     <string name="settings_tab_saves">存檔</string>
     <string name="settings_tab_saves_help">管理自動即時存檔、啟動時繼續遊戲、備份、資料資料夾及 RetroArch 匯入。</string>
     <string name="settings_tab_library">遊戲庫</string>
     <string name="settings_tab_library_help">設定遊戲的排序和顯示，管理 ROM 資料夾、BIOS 和下載。</string>
     <string name="settings_tab_ra">RetroAchievements</string>
     <string name="settings_tab_ra_help">設定成就帳號、解鎖彈出視窗和提示音，以及離線解鎖。</string>
-    <string name="settings_tab_about">關於</string>
-    <string name="settings_tab_about_help">查看版本、更新、報告、日誌、授權條款和致謝。</string>
     <string name="settings_tab_row_help">按 ◀ ▶ 移動，按 A 選擇分頁。</string>
     <string name="settings_help_and_tab_row">%1$s %2$s</string>
     <string name="settings_tabs_active_challenge">進行中挑戰</string>
@@ -1066,7 +1036,6 @@
     <string name="emulation_row_save_type">存檔類型</string>
     <string name="emulation_save_type_help">卡匣上的存檔晶片。遊戲清單中的所有遊戲選擇「自動」即可；僅在改版或自製遊戲無法存檔時更改。</string>
     <string name="emulation_save_all_help">依遊戲設定：請在上方的標籤中選擇該遊戲。</string>
-    <string name="emulation_set_per_game">依遊戲設定</string>
     <string name="emulation_save_note">無論選擇哪種類型，此遊戲的存檔都會保留：改回「自動」即可再次找到。</string>
     <string name="emulation_save_auto_value">自動 · %1$s</string>
     <string name="emu_choice_save_auto">自動</string>
@@ -1621,8 +1590,6 @@
     <string name="controls_chip_auto_map">自動對應</string>
     <string name="controls_chip_view">檢視手把</string>
     <string name="controls_chip_profiles">設定檔</string>
-    <string name="controls_chip_touch">觸控按鍵</string>
-    <string name="controls_chip_game_title">全域或單一遊戲</string>
     <string name="controls_section_controller">手把</string>
     <string name="controls_row_controller">手把</string>
     <string name="controls_section_buttons">按鍵</string>
@@ -1727,7 +1694,6 @@
     <string name="controls_help_chip_auto">依已知的手把配置為此玩家自動分配按鍵。</string>
     <string name="controls_help_chip_view">檢視手把示意圖與各按鍵對應的操作。</string>
     <string name="controls_help_chip_profiles">將此玩家的按鍵儲存為命名設定檔，或載入現有設定檔。</string>
-    <string name="controls_help_chip_touch">在螢幕上顯示玩家 1 的操作按鍵。</string>
     <string name="controls_presses_head">對應到 N64 的 %1$s 鍵</string>
     <string name="controls_what_presses">觸發 N64 %1$s 的按鍵</string>
     <string name="controls_add_button">＋ 新增按鍵</string>
@@ -1823,7 +1789,6 @@
     <string name="hotkeys_section_sound">聲音</string>
     <string name="hotkeys_section_picture">畫面</string>
     <string name="hotkeys_section_game">遊戲</string>
-    <string name="hotkeys_section_controller">手把</string>
     <string name="hotkeys_for">快捷鍵所屬手把</string>
     <string name="hotkeys_for_sub">每個手把都有自己的快捷鍵。</string>
     <string name="hotkeys_for_help">每個手把都有自己的快捷鍵。開啟時顯示您正在使用的手把。</string>
@@ -2112,9 +2077,6 @@
     <string name="newpad_row_built_in">內建按鍵</string>
     <string name="newpad_row_built_in_detail">當外接手把接管該玩家時</string>
     <string name="touch_title">觸控按鍵</string>
-    <string name="touch_header_controls">控制</string>
-    <string name="touch_header_sub">› 觸控按鍵</string>
-    <string name="touch_global">全域</string>
     <string name="touch_panel_now">目前</string>
     <string name="touch_section_showing">顯示</string>
     <string name="touch_section_layouts">版面配置</string>
@@ -2134,7 +2096,6 @@
     <string name="touch_row_slide">按鍵間滑動</string>
     <string name="touch_row_tap">輕點保持按下</string>
     <string name="touch_row_macros">巨集</string>
-    <string name="touch_row_global_or_game">全域或個別遊戲</string>
     <string name="touch_row_edit_layout">編輯版面配置</string>
     <string name="touch_value_edit">編輯</string>
     <string name="touch_macros_none">無</string>
@@ -3964,8 +3925,6 @@
     <string name="was_ra_row_stay">彈出視窗停留時間</string>
     <string name="was_ra_row_volume">音量</string>
     <string name="was_audio_row_ff_sound">快轉音效</string>
-    <string name="was_onscreen_section_popups">彈出視窗</string>
-    <string name="was_onscreen_tab">螢幕顯示</string>
     <string name="settings_tab_general">一般</string>
     <string name="settings_tab_general_help">語言、主題、遊戲中的顯示內容、更新與版本資訊。</string>
     <string name="settings_for">設定對象</string>

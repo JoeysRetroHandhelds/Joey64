@@ -97,7 +97,7 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = describe(words, focused)
     val help = when {
-        dot(focused) -> words.get(R.string.audio_changed_for_game, AudioChoices.label(words, focused, AudioSettings.resolve(all, null)[focused]))
+        dot(focused) -> words.get(R.string.audio_changed_for_game, AudioChoices.label(words, focused, AudioSettings.resolve(all, null)[focused])) + "\n\n" + text
         fixed(focused) -> words.get(R.string.audio_same_for_every_game)
         else -> text
     }

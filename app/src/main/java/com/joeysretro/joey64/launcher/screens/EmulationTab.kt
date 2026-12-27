@@ -200,8 +200,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
             fk == EmuKey.Thermal && game -> sameForAll
             fk == EmuKey.Overclock && hardcore -> words.get(R.string.emulation_overclock_hardcore_help, describe(words, fk))
             fk == EmuKey.ViRefresh && hardcore -> words.get(R.string.emulation_vi_hardcore_help)
-            dot(fk) -> words.get(R.string.emulation_changed_for_game, EmuChoices.label(words, fk, allE[fk]))
-            else -> listOfNotNull(describe(words, fk), autoGives(fk)?.let { words.get(R.string.emulation_sentence, it) }).joinToString(" ")
+            else -> (if (dot(fk)) words.get(R.string.emulation_changed_for_game, EmuChoices.label(words, fk, allE[fk])) + "\n\n" else "") + listOfNotNull(describe(words, fk), autoGives(fk)?.let { words.get(R.string.emulation_sentence, it) }).joinToString(" ")
         }
         if (fixed(fk)) com.joeysretro.joey64.launcher.components.PanelInfo(title(words, fk), help)
         else EmuChoices.of(fk).let { chs -> com.joeysretro.joey64.launcher.components.PanelInfo(title(words, fk), help,

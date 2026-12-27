@@ -440,10 +440,12 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         "res".takeIf { it in panelRows } -> R.string.video_row_resolution.let { words.get(it) } to words.get(R.string.video_help_resolution_live)
         else -> describe(words, focused, v)
     }
-    val help = if (changed) words.get(R.string.video_changed_for_game, allGamesNote(words, focused, VideoSettings.resolve(all, null), gameCode)) else text
+    // A changed row keeps its own help under Global's value ("Applies when the game next starts.").
+    val help = text
         .let { h -> if (focused != "drv") h else driverFailNote(words, v[VideoKey.Driver], failedDrivers)?.let { "$h $it" } ?: h }
         .let { h -> if (focused != "drv" || v[VideoKey.Driver] != "auto") h else speedLine(words, speedTried)?.let { "$h $it" } ?: h }
         .let { h -> if (focused == "res" && slangNative) words.get(R.string.video_res_slang_native, h, com.joeysretro.joey64.video.Slang.name(slangName ?: "")) else h }
+        .let { h -> if (changed) words.get(R.string.video_changed_for_game, allGamesNote(words, focused, VideoSettings.resolve(all, null), gameCode)) + "\n\n" + h else h }
     // Other screen: the row with a second screen or a TV, now or once; what is connected, as it comes and goes.
     val otherRow = remember { com.joeysretro.joey64.video.OtherScreen.rowShown(context) }
     val otherNow by androidx.compose.runtime.produceState<com.joeysretro.joey64.video.OtherScreenInfo?>(null) {

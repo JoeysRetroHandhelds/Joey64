@@ -298,6 +298,8 @@ object SettingsSearch {
         R.string.saves_row_back_up_joey64 to R.string.was_saves_row_back_up_joey64,
         R.string.library_tab_row_look_for to R.string.was_library_tab_row_look_for,
         R.string.library_tab_row_look_now to R.string.was_library_tab_row_look_now,
+        R.string.connecting_row_ask to R.string.was_controls_tab_connecting,
+        R.string.connecting_row_builtin to R.string.was_controls_tab_connecting,
         R.string.ra_row_badge_place to R.string.was_ra_row_badge_place,
         R.string.ra_row_popup_place to R.string.was_ra_row_popup_place,
         R.string.ra_row_stay to R.string.was_ra_row_stay,

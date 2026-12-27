@@ -23,7 +23,7 @@ be used with a gamepad (touch and TV remotes work too).
 
 | | Google Play | APK from GitHub |
 |---|---|---|
-| Updates | Through Google Play | In the app (Settings › About), or with Obtainium |
+| Updates | Through Google Play | In the app (Settings › General › About), or with Obtainium |
 | GPU drivers | Included, best one picked for your device | Included, best one picked for your device |
 
 **The best GPU drivers are built in.** Both versions include the Vulkan drivers that ran fastest in our tests, and Joey64 picks the right one for your device by itself, or keeps the device's own driver where that works best. Most players never need to add one. If you like to experiment with other drivers, the GitHub version also lets you add your own.
@@ -116,7 +116,7 @@ Cartridge games need no BIOS. 64DD disks need the 64DD's IPL BIOS, which you dum
 - **Japan v1.2** (MD5 `8d3d9f294b6e174bc7b1d2fd1c727530`) starts every retail disk. This is the one to have.
 - Optional: the USA prototype (`37c36e4286d36892a9fc70eafe4104be`) and the development IPL (`aad37b1492886b892f1821f37fd3ae34`), used only for disks made for them.
 
-Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name works, plain or in a .zip or .7z. Joey64 finds the file by its MD5 and keeps a copy in the data folder's `bios/`. An IPL dump in one of your ROM folders is found by the library scan and added the same way.
+Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plain or in a .zip or .7z. Joey64 finds the file by its MD5 and keeps a copy in the data folder's `bios/`. An IPL dump in one of your ROM folders is found by the library scan and added the same way.
 
 ### Video
 - Renderers: parallel-RDP (Vulkan, accurate) and GLideN64 (OpenGL ES), chosen per device and per game, or by
@@ -135,7 +135,7 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - Automatic widescreen (experimental, off by default) in 174 games: shows more at the sides instead of stretching the picture.
   Games with their own 16:9 mode get the 16:9 picture for it. Widescreen codes for other games are in Cheats.
 - 60 fps: switch it on and each game that has a code for it gets one, or pick a game's version yourself.
-- Crop edges, or zoom the whole picture bigger or smaller, and trim the game's own black border (one border for the whole play, for the games we have measured).
+- Crop, or zoom the whole picture bigger or smaller, and trim the game's own black border (one border for the whole play, for the games we have measured).
 - Look: Auto (the N64's filters at native, sharp when upscaled), the N64's filters (VI anti-aliasing, dither
   filter, bilinear) or sharp presets, deinterlacing,
   supersampling.
@@ -167,20 +167,20 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - Touch controls with a D-pad and a layout editor (move, resize, add another D-pad, fast-forward, save or load state, screenshot
   and macro buttons). They hide when a controller is used and come back on a touch.
 - Hotkeys (a hotkey button plus another button, or any button on its own): save and load state, change slot,
-  fast-forward, rewind, slow motion, screenshot, volume, mute, upscale, pause, frame advance, reset, turbo on or
-  off, next shader, stats overlay, the GameShark button, undo load or save state, quit.
+  fast-forward, rewind, slow motion, screenshot, volume, mute, resolution, pause, frame advance, reset, turbo on or
+  off, next shader, performance overlay, the GameShark button, undo load or save state, quit.
 - A controller that disconnects pauses the game until it comes back (or another player takes over).
 
 ### Playing
 - Save states use RetroArch's format. You get 10 slots with pictures by default, an auto save state when you quit and up to 10 older auto saves. You can undo the last load or save.
-- **Incremental save states.** Turn on **Settings › Saves › Increment save state automatically** to make the save state hotkey create a new numbered slot each time, even past slot 10. Set **Save states to keep** to 0 to keep them all. With a limit, Joey64 deletes the oldest numbered state when a new save takes you past that limit.
+- **Incremental save states.** Turn on **Settings › Saves › Save states › Increment save state automatically** to make the save state hotkey create a new numbered slot each time, even past slot 10. Set **Save states to keep** to 0 to keep them all. With a limit, Joey64 deletes the oldest numbered state when a new save takes you past that limit.
 - Rewind (up to 5 minutes back), fast-forward (125-400%, toggle, hold or by trigger pressure), slow motion, frame
   advance.
 - Cheats: GameShark lists downloaded for each game, with notes, and a GameShark button for codes that need one.
 - RetroAchievements: sign in, unlock pop-ups and sounds, progress, subsets as tabs, and a page for each achievement with its comments. Games marked
   Offline ready start with their achievements without a connection. Unlocks made offline are sent later, or through RAOfflineProxy. Softcore only for now.
-  To hide the startup warning, turn off **Settings › RetroAchievements › Pop-ups › Unknown emulator warning**.
-- Emulation settings per game: overclock, CPU core, Expansion Pak, save type, thermal fallback, run-ahead, frame skip
+  To hide the startup warning, turn off **Settings › RetroAchievements › Notifications and sound › Unknown emulator warning**.
+- Emulation settings per game: CPU overclock, CPU core, Expansion Pak, save type, limit fast-forward when hot, run-ahead, frame skip
   (when behind or every other frame, for devices that can't quite keep up).
 - Audio settings: volume, latency, mono, fast-forward sound (with Keep pitch), playing alongside music from other apps.
 - On-screen stats: frame rate, speed, a frame-time graph, CPU, GPU, battery, temperature, RAM, driver and
@@ -192,7 +192,7 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
   changed for a single game, which keeps only what you changed. Game settings shows and resets what a game has of its own, and copies it to another game.
 - Search with Y: type a few letters and jump straight to the row, in Settings, a game's settings and Controls.
 - Languages: English, Simplified Chinese and Traditional Chinese (translations by zjz1012), in Settings ›
-  Appearance › Language or Android's per-app language setting.
+  General › Language or Android's per-app language setting.
 - Data folder: saves, states, screenshots, the cheats you turned on, save backups, BIOS files, box art, texture
   packs, the GPU drivers you added and a copy of your settings, in Joey64's own storage or any folder you pick,
   moved over for you. A new install that picks the same folder brings your settings, library lists and covers back.
@@ -202,7 +202,7 @@ Pick the folder in Settings › Library › BIOS › 64DD BIOS. Any file name wo
 - Updates: the app checks this repo's releases and installs a new version when you say so (the Google Play build
   updates through Play).
 - Optional, off unless you turn it on: anonymous reports (sessions per GPU and driver, the device's board and hardware names, crashes, missing covers),
-  shown under a Report ID you can copy to ask for your reports to be deleted, and an occasional request to send a save state for a game we're working on. Settings › About › Share logs
+  shown under a Report ID you can copy to ask for your reports to be deleted, and an occasional request to send a save state for a game we're working on. Settings › General › About › Share logs
   makes a zip of recent session logs to send with a bug report.
 
 ## Devices
@@ -228,7 +228,7 @@ Android 10 or newer, 64-bit ARM (arm64-v8a).
 
 Joey64 may install and run on other Android devices, but nothing has been checked on them yet, and the
 per-device choices (driver, renderer, tuning) have only been measured on these. Reports from other devices
-help: Settings › About › Send reports, or Share logs with an issue here.
+help: Settings › General › About › Send reports, or Share logs with an issue here.
 
 ## Game compatibility
 
@@ -263,9 +263,9 @@ Frontends (ES-DE, Daijisho, Beacon and the like) start a game with an explicit i
   fresh. The states are the ones saved under the file's name, so they're shared with the same file in the library.
 - **Play time counts.** A game in Joey64's library that a frontend starts gets its play time and goes to the top of
   Recently played.
-- **Quitting goes back to the frontend.** Settings › Controls › Hotkeys' Quit game can instead close Joey64
+- **Quitting goes back to the frontend.** Controls › Hotkeys' Quit game can instead close Joey64
   altogether (Quit to: Exit Joey64).
-- **64DD:** a disk starts on its own with your IPL BIOS (set it up once in Joey64: Settings › Library › BIOS).
+- **64DD:** a disk starts on its own with your IPL BIOS (set it up once in Joey64: Settings › Library › 64DD BIOS).
   Disks that need a cartridge too (F-Zero X Expansion Kit, Dezaemon DD) start from Joey64's library, which pairs
   them with the cartridge.
 
@@ -304,7 +304,7 @@ branding/                                  the icon and wordmark
 
 Joey64 is GPL-3.0-or-later (`LICENSE`). The core is GPLv2+ and compiles in GNU lightning (LGPLv3+); the launcher's
 AndroidX and Compose libraries are Apache-2.0, so the app as shipped is GPLv3. Third-party notices are in the app
-(Settings › About › Licences) and under `app/src/main/cpp/third_party/`.
+(Settings › General › About › Licences) and under `app/src/main/cpp/third_party/`.
 
 Built on mupen64plus and mupen64plus-next, parallel-RDP and parallel-RSP (with beebono's aarch64 recompiler), GLideN64, Mesa Turnip, libadrenotools,
 librashader, rcheevos, miniupnpc and libnatpmp. Box art from ScreenScraper; cheat lists and Joey64's own covers

@@ -267,10 +267,7 @@
     <string name="collection_name">Name</string>
     <string name="collection_name_taken">There\'s already one called %1$s.</string>
 
-    <!-- Settings › Appearance: section and row names (Settings search reads the same ones). -->
-    <string name="appearance_section_theme">Theme</string>
-    <string name="appearance_section_language">Language</string>
-    <string name="appearance_section_during_play">During play</string>
+    <!-- Settings › General: section and row names (Settings search reads the same ones). -->
     <string name="appearance_row_colours">Theme colour</string>
     <string name="appearance_colours_text">Browse to preview a console colour. Select to keep it or go back to cancel.</string>
     <string name="appearance_row_theme">Theme</string>
@@ -292,8 +289,6 @@
 
     <!-- Settings › Video: section and row names (Settings search reads the same ones). -->
     <string name="video_section_picture">Picture</string>
-    <string name="video_section_look">Look</string>
-    <string name="video_section_advanced">Advanced</string>
     <string name="video_row_resolution">Internal resolution</string>
     <string name="video_row_aspect">Aspect ratio</string>
     <string name="video_row_crop">Crop</string>
@@ -336,9 +331,7 @@
     <string name="video_row_filters">N64 video filters</string>
 
     <!-- Settings › Emulation: section and row names (Settings search reads the same ones). -->
-    <string name="emulation_section_console">Console</string>
     <string name="emulation_section_speed">Speed</string>
-    <string name="emulation_section_advanced">Advanced</string>
     <string name="emulation_row_expansion_pak">Expansion Pak</string>
     <string name="emulation_row_ff_speed">Fast-forward speed</string>
     <string name="emulation_row_slow_speed">Slow motion speed</string>
@@ -350,9 +343,6 @@
     <string name="emulation_row_cpu_core">CPU core</string>
 
     <!-- Settings › Audio: section and row names (Settings search reads the same ones). -->
-    <string name="audio_section_sound">Sound</string>
-    <string name="audio_section_fast_forward">Fast-forward and slow motion</string>
-    <string name="audio_section_advanced">Advanced</string>
     <string name="audio_row_volume">Volume</string>
     <string name="audio_row_mute">Mute</string>
     <string name="audio_row_mono">Mono</string>
@@ -361,9 +351,7 @@
     <string name="audio_row_keep_pitch">Preserve pitch</string>
     <string name="audio_row_latency">Audio latency</string>
 
-    <!-- Settings › On screen: section and row names (Settings search reads the same ones). -->
-    <string name="onscreen_section_stats">Stats overlay</string>
-    <string name="onscreen_section_popups">Pop-ups</string>
+    <!-- Settings › General › Performance overlay and Notifications: row names (Settings search reads the same ones). -->
     <string name="onscreen_row_stats">Show</string>
     <string name="onscreen_row_graph">Graph</string>
     <string name="onscreen_row_position">Position</string>
@@ -384,9 +372,6 @@
 
     <!-- Settings › Saves: section and row names (Settings search reads the same ones). -->
     <string name="saves_section_quit">When you quit and play</string>
-    <string name="saves_section_backups">Save backups</string>
-    <string name="saves_section_data">Your data</string>
-    <string name="saves_section_advanced">Advanced</string>
     <string name="saves_row_auto_state">Auto save state on quit</string>
     <string name="saves_row_continue">Continue on Play</string>
     <string name="saves_row_keep">Auto save states to keep</string>
@@ -400,7 +385,6 @@
     <string name="saves_timed_help">Save while you play. Timed saves share Auto slots with quit saves and replace the oldest when full: with 1 kept, the first timed save replaces your last quit save. Recovery stays separate.</string>
     <string name="saves_row_recovery">Crash recovery</string>
     <!-- Slotinc mockup 2026-12-14. -->
-    <string name="saves_section_states">Save states</string>
     <string name="saves_row_increment">Increment save state automatically</string>
     <string name="saves_row_increment_keep">Save states to keep</string>
     <string name="saves_increment_off_help">Off: the save state hotkey writes over the slot in use. On: each save goes to a new slot, so earlier ones are kept.</string>
@@ -418,10 +402,7 @@
 
     <!-- Settings › Library: section and row names (Settings search reads the same ones). -->
     <string name="library_tab_section_show">Show</string>
-    <string name="library_tab_section_covers">Covers</string>
     <string name="library_tab_section_games">Games</string>
-    <string name="library_tab_section_bios">BIOS</string>
-    <string name="library_tab_section_downloads">Downloads</string>
     <string name="library_tab_row_sort">Sort by</string>
     <string name="library_tab_row_regions">Regions</string>
     <string name="library_tab_row_hidden">Hidden games</string>
@@ -440,9 +421,6 @@
     <!-- Settings › RetroAchievements: section and row names (Settings search reads the same ones). -->
     <string name="ra_section_account">Account</string>
     <string name="ra_section_play">Play</string>
-    <string name="ra_section_more">More</string>
-    <string name="ra_section_popups">Pop-ups</string>
-    <string name="ra_section_sound">Sound</string>
     <string name="ra_row_achievements">Achievements</string>
     <string name="ra_row_offline">Offline unlocks</string>
     <string name="ra_row_web_key">Web API key</string>
@@ -476,10 +454,8 @@
     <string name="ra_row_unlock_sound">Unlock sound</string>
     <string name="ra_row_volume">Unlock sound volume</string>
 
-    <!-- Settings › About: section and row names (Settings search reads the same ones). -->
+    <!-- Settings › General › About: section and row names (Settings search reads the same ones). -->
     <string name="about_section_reports">Reports</string>
-    <string name="about_section_licence">Licence</string>
-    <string name="about_section_credits">Credits</string>
     <string name="about_row_check">Check for updates</string>
     <string name="about_row_copy">Copy device info</string>
     <string name="about_row_share_logs">Share logs</string>
@@ -489,24 +465,18 @@
     <string name="about_row_oss">Open-source licences</string>
 
     <!-- Settings: the tab row, each tab's help (shown while the tab row has focus), the game chip and the Start: Reset tab question. -->
-    <string name="settings_tab_appearance">Appearance</string>
-    <string name="settings_tab_appearance_help">The theme, and how pop-ups look during play.</string>
     <string name="settings_tab_video">Video</string>
     <string name="settings_tab_video_help">How the picture looks and which renderer and driver draw it, for every game or one.</string>
     <string name="settings_tab_emulation">Emulation</string>
     <string name="settings_tab_emulation_help">CPU overclock, the CPU core and the Expansion Pak, for every game or one. Fast-forward and rewind, for every game.</string>
     <string name="settings_tab_audio">Audio</string>
     <string name="settings_tab_audio_help">Volume and audio latency, for every game or one. Mute and mono, for every game.</string>
-    <string name="settings_tab_onscreen">On screen</string>
-    <string name="settings_tab_onscreen_help">The stats overlay and the pop-ups shown during play.</string>
     <string name="settings_tab_saves">Saves</string>
     <string name="settings_tab_saves_help">Auto save states, Continue on Play, backups, the data folder and importing from RetroArch.</string>
     <string name="settings_tab_library">Library</string>
     <string name="settings_tab_library_help">How the library sorts and shows games, the ROM folders, BIOS and downloads.</string>
     <string name="settings_tab_ra">RetroAchievements</string>
     <string name="settings_tab_ra_help">Your account, the unlock pop-ups and sound, and offline unlocks.</string>
-    <string name="settings_tab_about">About</string>
-    <string name="settings_tab_about_help">This version and its updates, reports, logs, licences and credits.</string>
     <!-- The line after a tab's help while the tab row has focus. -->
     <string name="settings_tab_row_help">◀ ▶ and A pick a tab.</string>
     <!-- A tab's help, then the tab row's line. -->
@@ -550,7 +520,7 @@
         <item quantity="other">Its %1$d changes %2$s go</item>
     </plurals>
 
-    <!-- Settings › Appearance -->
+    <!-- Settings › General -->
     <string name="appearance_theme_text">Match system follows Android\'s dark mode setting.</string>
     <string name="appearance_popups_text">Achievement, leaderboard and cheat pop-ups shown during play. Match theme uses the Theme setting.</string>
     <string name="appearance_language_text">Match system uses your device\'s language. Words not translated yet show in English. Players add languages: see CONTRIBUTING.</string>
@@ -563,9 +533,9 @@
         <item quantity="one">%1$d setting</item>
         <item quantity="other">%1$d settings</item>
     </plurals>
-    <!-- Where a result is: "Video › Look". -->
+    <!-- Where a result is: "Video › Frame rate". -->
     <string name="settings_search_place">%1$s › %2$s</string>
-    <!-- A result found by one of its choices: "Video › Advanced · choice Sharp". -->
+    <!-- A result found by one of its choices: "Video › Colour and sharpness · choice Sharp". -->
     <string name="settings_search_choice_detail">%1$s · choice %2$s</string>
     <string name="settings_search_also_detail">%1$s · %2$s</string>
 
@@ -595,7 +565,7 @@
     <string name="settings_search_choice_coin">Coin</string>
     <string name="settings_search_choice_own_sound">Your own sound</string>
 
-    <!-- Settings › About -->
+    <!-- Settings › General › About -->
     <string name="about_tagline">N64 for Android</string>
     <string name="about_version">Version</string>
     <!-- %1$s the version and build ("0.2.12 (21)"). -->
@@ -708,7 +678,7 @@
     <string name="driver_confirm_gliden_p1">Joey64 is built around &lt;b&gt;parallel-RDP&lt;/b&gt;: it draws like a real N64, and it is the renderer we test and make faster.</string>
     <string name="driver_confirm_gliden_p2">GLideN64 can run faster and upscale higher on weak GPUs, but it has &lt;b&gt;texture glitches and other errors&lt;/b&gt;, and it is &lt;b&gt;not supported&lt;/b&gt;: problems in it won\'t be fixed.</string>
 
-    <!-- Settings › Video › Crop edges: the popup, and in game its panel (CropPopups). -->
+    <!-- Settings › Video › Size and borders › Crop: the popup, and in game its panel (CropPopups). -->
     <string name="crop_trim">Trim the game\'s border</string>
     <string name="crop_trim_help">Cuts off the black border some games leave around their own picture (Banjo-Kazooie), so the picture fills the screen. None of the game\'s picture is lost.</string>
     <string name="crop_trim_detail">The black some games leave round their picture</string>
@@ -1390,7 +1360,6 @@
     <string name="emulation_row_save_type">Save type</string>
     <string name="emulation_save_type_help">The save chip on the cartridge. Automatic is right for every game in the game list; change it only when a hack or homebrew game won\'t save.</string>
     <string name="emulation_save_all_help">Set for one game: pick that game in the chip above.</string>
-    <string name="emulation_set_per_game">Set per game</string>
     <string name="emulation_save_note">This game\'s save is kept whichever you pick: going back to Automatic finds it again.</string>
     <string name="emulation_save_auto_value">Automatic · %1$s</string>
     <string name="emu_choice_save_auto">Automatic</string>
@@ -1429,7 +1398,7 @@
     <string name="audio_keep_pitch_help">Voices and music keep their usual pitch while the game runs faster or slower. Needs Fast-forward sound on Quieter or Full.</string>
     <string name="audio_latency_help">How far the sound runs behind the picture. Low is experimental. Applies when the game next starts.</string>
 
-    <!-- Settings › On screen -->
+    <!-- Settings › General › Performance overlay and Notifications -->
     <string name="onscreen_lines_custom_only_help">Pick Custom in Show to choose the lines.</string>
     <!-- A row's value that opens its choices: "Simple  ›". -->
     <string name="onscreen_value_more">"%1$s  ›"</string>
@@ -1519,7 +1488,7 @@
     <string name="onscreen_cover_microphone">Microphone</string>
     <string name="onscreen_cover_microphone_eg">Pikachu can\'t hear you, microphone off</string>
     <string name="onscreen_cover_interp_eg">Frame interpolation is off in this game</string>
-    <string name="onscreen_lines_popup_note">The lines of the stats overlay, top to bottom.</string>
+    <string name="onscreen_lines_popup_note">The lines of the performance overlay, top to bottom.</string>
 
     <!-- Settings › Saves. A working row's text ends with "…" (the tab reads that as busy): keep it last in *_busy. -->
     <string name="saves_moving_busy">Moving…</string>
@@ -1871,7 +1840,7 @@
     <string name="ra_sound_own">Your own sound ›</string>
     <string name="ra_sound_note">Your own sound: a .wav, .ogg or .mp3 file from your device. Joey64 keeps a copy, so moving the file later doesn\'t break it.</string>
 
-    <!-- Settings › About › Open-source licences -->
+    <!-- Settings › General › About › Open-source licences -->
     <string name="licences_title">Open-source licences</string>
     <string name="licences_subtitle">Select one to read its licence text and copyright notice.</string>
     <string name="licences_group_emulator">Emulator</string>
@@ -1902,7 +1871,7 @@
     <string name="licences_note_libretro_database">game names, players</string>
     <string name="licences_note_controllers">controllers</string>
 
-    <!-- Send reports (Settings › About) and the question over the library -->
+    <!-- Send reports (Settings › General › About) and the question over the library -->
     <string name="reports_whats_sent_title">What\'s sent</string>
     <!-- What's sent, in three parts: the middle line is only in testing builds. Keep the two spaces and • before each item. -->
     <string name="reports_whats_sent_1">"This device\n  • Maker, model, board and hardware names, chip, GPU and its driver (the OpenGL renderer when there is no Vulkan GPU), Android version\n  • Screen size and density\n  • On an HDR screen: how bright the screen says it can get and which kinds of HDR it takes, whether HDR is on and started, the peak brightness and normal white you picked, whether the sun went away, and your answer to how it looks\n  • Joey64 and core version\n\nEach game you play\n  • The game\'s ID (its ROM\'s MD5) and header code\n  • Renderer, resolution and the settings you changed\n  • Minutes played and average speed\n  • How it ended: you quit, it crashed or stopped responding, or Android closed it\n  • Whether it started, and how long its first picture took\n  • Stutter (slow frames), audio crackles, input delay and sound delay\n  • Whether the sound played on the speaker, a wired headset, Bluetooth or USB. No device names\n  • How hot the device got, and its performance, fan and battery saver modes\n  • CPU core and graphics timing used, screen refresh rate, how many cheats were on, and whether it started from a save state\n\nNetplay games\n  • Whether you hosted or joined, how many players, input delay, ping, how often and how long the game waited, whether the games went out of step, players who left, and how the room ended. No names, room codes or addresses\n\nProblems\n  • For a game that crashed, froze, was closed by Android or stuttered, and for netplay games: Joey64\'s whole log for that play (up to about 4 MB), with folders, names and outside addresses taken out\n"</string>
@@ -2055,7 +2024,7 @@
         <item quantity="other">Every %1$d frames</item>
     </plurals>
 
-    <!-- Controls › Connecting: its two rows, their choices and help. -->
+    <!-- Controls › New controllers: its two rows, their choices and help. -->
     <string name="connecting_section_controllers">Controllers</string>
     <string name="connecting_row_ask">When a controller connects</string>
     <string name="connecting_row_builtin">Built-in controls</string>
@@ -2146,8 +2115,6 @@
     <string name="controls_chip_auto_map">Auto map</string>
     <string name="controls_chip_view">View controller</string>
     <string name="controls_chip_profiles">Profiles</string>
-    <string name="controls_chip_touch">Touch controls</string>
-    <string name="controls_chip_game_title">Global or one game</string>
     <string name="controls_section_controller">Controller</string>
     <string name="controls_row_controller">Controller</string>
     <string name="controls_section_buttons">Buttons</string>
@@ -2265,7 +2232,6 @@
     <string name="controls_help_chip_auto">Sets this player\'s buttons from the controller\'s known layout.</string>
     <string name="controls_help_chip_view">A picture of the controller with what each button does.</string>
     <string name="controls_help_chip_profiles">Save this player\'s buttons under a name, or load a saved one.</string>
-    <string name="controls_help_chip_touch">Player 1\'s buttons on the screen.</string>
 
     <!-- A button's list of what presses it. %1$s the N64 button. -->
     <string name="controls_presses_head">Presses the N64\'s %1$s</string>
@@ -2303,7 +2269,7 @@
     <string name="controls_pick_game_sub">Its controls start as a copy of global.</string>
     <string name="controls_chosen">Chosen</string>
 
-    <!-- Controls › Touch controls' choice popups and resets (on the Controls page). %1$s the game. -->
+    <!-- Controls › Touch' choice popups and resets (on the Controls page). %1$s the game. -->
     <string name="controls_touch_show_title">Show touch controls</string>
     <string name="controls_touch_hide_title">Hide when not touched</string>
     <string name="controls_touch_hide_sub">Touch the screen to bring them back.</string>
@@ -2390,7 +2356,6 @@
     <string name="hotkeys_section_sound">Sound</string>
     <string name="hotkeys_section_picture">Picture</string>
     <string name="hotkeys_section_game">Game</string>
-    <string name="hotkeys_section_controller">Controller</string>
     <string name="hotkeys_for">Hotkeys for</string>
     <string name="hotkeys_for_sub">Every controller has its own hotkeys.</string>
     <string name="hotkeys_for_help">Every controller has its own hotkeys. Opens on the one you hold.</string>
@@ -2749,11 +2714,8 @@
     <string name="newpad_row_built_in">Built-in controls</string>
     <string name="newpad_row_built_in_detail">When a controller takes their player</string>
 
-    <!-- Controls › Touch controls: the page, its rows and their help. -->
+    <!-- Controls › Touch: the page, its rows and their help. -->
     <string name="touch_title">Touch controls</string>
-    <string name="touch_header_controls">Controls</string>
-    <string name="touch_header_sub">› Touch controls</string>
-    <string name="touch_global">Global</string>
     <string name="touch_panel_now">Now</string>
     <string name="touch_section_showing">Showing</string>
     <string name="touch_section_layouts">Layouts</string>
@@ -2773,7 +2735,6 @@
     <string name="touch_row_slide">Slide between buttons</string>
     <string name="touch_row_tap">Tap to hold</string>
     <string name="touch_row_macros">Macros</string>
-    <string name="touch_row_global_or_game">Global or one game</string>
     <string name="touch_row_edit_layout">Edit layout</string>
     <string name="touch_value_edit">Edit</string>
     <string name="touch_macros_none">None</string>
@@ -3303,7 +3264,7 @@
     <string name="game_settings_replace_also_more">" Its %1$s are copied as well."</string>
     <string name="game_settings_replace_and_copy">Replace and copy</string>
 
-    <!-- Settings › On screen › Stats choices (StatsMode). -->
+    <!-- Settings › General › Performance overlay and Notifications › Stats choices (StatsMode). -->
     <string name="onscreen_choice_stats_off_detail">Nothing over the game</string>
     <string name="onscreen_choice_stats_simple">Simple</string>
     <string name="onscreen_choice_stats_simple_detail">FPS, VPS and speed</string>
@@ -3312,24 +3273,24 @@
     <string name="onscreen_choice_stats_custom">Custom</string>
     <string name="onscreen_choice_stats_custom_detail">The lines you pick</string>
 
-    <!-- Settings › On screen › Position choices (StatsCorner). -->
+    <!-- Settings › General › Performance overlay and Notifications › Position choices (StatsCorner). -->
     <string name="onscreen_choice_corner_top_right">Top right</string>
     <string name="onscreen_choice_corner_top_left">Top left</string>
     <string name="onscreen_choice_corner_bottom_right">Bottom right</string>
     <string name="onscreen_choice_corner_bottom_left">Bottom left</string>
 
-    <!-- Settings › On screen › Size choices (StatsSize). -->
+    <!-- Settings › General › Performance overlay and Notifications › Size choices (StatsSize). -->
     <string name="onscreen_choice_size_xsmall">Extra small</string>
     <string name="onscreen_choice_size_small">Small</string>
     <string name="onscreen_choice_size_medium">Medium</string>
     <string name="onscreen_choice_size_large">Large</string>
 
 
-    <!-- Settings › On screen › Graph choices (StatsGraph). -->
+    <!-- Settings › General › Performance overlay and Notifications › Graph choices (StatsGraph). -->
     <string name="onscreen_choice_graph_line">Line</string>
     <string name="onscreen_choice_graph_bars">Bars</string>
 
-    <!-- Settings › On screen › What it shows: the lines (StatsLine). -->
+    <!-- Settings › General › Performance overlay and Notifications › What it shows: the lines (StatsLine). -->
     <string name="onscreen_choice_line_fps">FPS</string>
     <string name="onscreen_choice_line_vps">VPS</string>
     <string name="onscreen_choice_line_speed">Speed</string>
@@ -3383,7 +3344,7 @@
     <string name="library_choice_betas_hidden">Hidden</string>
     <string name="library_choice_betas_hidden_detail">Only in Search</string>
 
-    <!-- Settings › Library › Look for new games (LookFor). -->
+    <!-- Settings › Library › When to scan (LookFor). -->
     <string name="library_choice_look_for_start">When Joey64 starts</string>
     <string name="library_choice_look_for_start_detail">A quick check each time; new and changed files are read.</string>
     <string name="library_choice_look_for_daily">Once a day</string>
@@ -3405,14 +3366,14 @@
     <string name="saves_choice_from_manual">Manual state</string>
     <string name="saves_choice_from_manual_detail">Skips the auto save state; goes on from your last manual save state.</string>
 
-    <!-- Settings › Saves › Back up saves (BackupWhen). -->
+    <!-- Settings › Saves › Automatic save backups (BackupWhen). -->
     <string name="saves_choice_backups_on_start">On start</string>
     <string name="saves_choice_backups_on_start_detail">When a game starts and its save changed</string>
     <string name="saves_choice_backups_daily">Daily</string>
     <string name="saves_choice_backups_daily_detail">At most one copy a day per game</string>
     <string name="saves_choice_backups_off_detail"></string>
 
-    <!-- Settings › Saves › Back up Joey64 (BackupChoice). -->
+    <!-- Settings › Saves › Back up everything (BackupChoice). -->
     <string name="saves_choice_backup_everything">Everything</string>
     <string name="saves_choice_backup_everything_detail">Saves, save states, save backups, BIOS files, screenshots, settings, library lists</string>
     <string name="saves_choice_backup_saves_only">Saves only</string>
@@ -3420,18 +3381,18 @@
     <string name="saves_choice_backup_settings_only">Settings only</string>
     <string name="saves_choice_backup_settings_only_detail">Settings, favourites, collections, play time</string>
 
-    <!-- Settings › Appearance › Theme (ThemeChoice). -->
+    <!-- Settings › General › Theme (ThemeChoice). -->
     <string name="appearance_choice_theme_dark">Dark</string>
     <string name="appearance_choice_theme_oled">OLED black</string>
     <string name="appearance_choice_theme_light">Light</string>
     <string name="appearance_choice_theme_match_system">Match system</string>
 
-    <!-- Settings › Appearance › Pop-ups (PopupTheme). -->
+    <!-- Settings › General › Pop-ups (PopupTheme). -->
     <string name="appearance_choice_popups_match_theme">Match theme</string>
     <string name="appearance_choice_popups_dark">Dark</string>
     <string name="appearance_choice_popups_light">Light</string>
 
-    <!-- Settings › Appearance › Language: the first choice (the others are each language's name in itself). -->
+    <!-- Settings › General › Language: the first choice (the others are each language's name in itself). -->
     <string name="appearance_choice_language_system">Match system</string>
 
     <!-- Pop-up place (PopupSpot). -->
@@ -4847,7 +4808,7 @@
     <string name="library_note_back">%1$s is back in the library</string>
     <string name="library_note_save_state">Save state</string>
     <string name="library_note_state_thanks">Thanks! The save state is on its way.</string>
-    <!-- Settings › Library › Look now's result. -->
+    <!-- Settings › Library › Scan for games now's result. -->
     <string name="library_look_up_to_date">Up to date</string>
     <plurals name="library_look_new">
         <item quantity="one">%1$d new game</item>
@@ -5047,8 +5008,6 @@
     <string name="was_ra_row_stay">Pop-ups stay for</string>
     <string name="was_ra_row_volume">Volume</string>
     <string name="was_audio_row_ff_sound">Fast-forward sound</string>
-    <string name="was_onscreen_section_popups">Pop-ups</string>
-    <string name="was_onscreen_tab">On screen</string>
     <string name="settings_tab_general">General</string>
     <string name="settings_tab_general_help">Language, the theme, what shows while you play, updates and this version.</string>
     <string name="settings_for">Settings for</string>
