@@ -90,8 +90,8 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
         cant = redraw() == REDRAW_CANT
     }
 
-    // The steps this GPU can't draw, as Settings has them.
-    val resTop = remember(version, allGames) { if (row == "res") com.joeysretro.joey64.video.ResTop.here(context, v) else null }
+    // The steps the running game's driver can't draw: a pick here changes this play.
+    val resTop = remember(version, allGames) { if (row == "res") com.joeysretro.joey64.video.ResTop.here(context, v, live = true) else null }
     // A shader that takes the source size plays the game at Native, whatever is set.
     val resPlays = remember(version, allGames) { row != "res" || !com.joeysretro.joey64.video.SlangStore(context).wantsNative(
         com.joeysretro.joey64.video.Slang.of(v[VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(context)::preset)) }

@@ -114,6 +114,33 @@ class ResTopTest {
         for (st in ResStep.ALL) assertEquals(GpuRules.effectiveUpscale(st, GpuRules.Family(Vendor.ADRENO, 740, ""), true, Driver.JOEY64, 128), ResTop.plays(k, Driver.JOEY64.id, st))
     }
 
+    /** Over a game its own driver counts, on the settings page the saved one: Driver changed without a restart, both ways round. */
+    @Test fun overAGameTheRunningDriverCounts() {
+        val f830 = GpuRules.Family(Vendor.ADRENO, 830, "")
+        val k = kept(Vendor.ADRENO, 830, 2047, "system", "turnip", auto = "system")
+        // Plays on Turnip, Driver now the system's.
+        val turnip = ResTop.of(k, ResTop.Running(f830, true, Driver.TURNIP, 2047))!!
+        assertNull(ResTop.of(k, "system"))
+        assertEquals(listOf("5", "6", "8", "9"), greyed(turnip))
+        assertEquals("This GPU driver goes up to 4x.", ResTop.note(words, turnip, "2"))
+        // Plays on the system driver, Driver now Turnip.
+        assertNull(ResTop.of(k, ResTop.Running(f830, false, null, 2047)))
+        assertEquals(listOf("5", "6", "8", "9"), greyed(ResTop.of(k, "turnip")))
+        // A driver of the user's own.
+        assertEquals("4x", ResTop.of(k, ResTop.Running(f830, true, null, 2047))!!.top.label)
+    }
+
+    @Test fun overAGameTheGpuIsNamedOnlyWhenNoDriverGoesFurther() {
+        val f740 = GpuRules.Family(Vendor.ADRENO, 740, "")
+        val gpu = ResTop.of(kept(Vendor.ADRENO, 740, 128, "system", Driver.JOEY64.id), ResTop.Running(f740, true, Driver.JOEY64, 128))!!
+        assertFalse(gpu.byDriver); assertEquals("This GPU goes up to 4x.", ResTop.note(words, gpu, "4"))
+        // The G615 at 1x on a driver with a smaller range than the system's.
+        val k = ResTop.Kept(Driver.MALISX2.id, 1, mapOf(Driver.MALISX2.id to ResTop.Gpu(Vendor.MALI, 615, 128), "system" to ResTop.Gpu(Vendor.MALI, 615, 4095)))
+        val mali = ResTop.of(k, ResTop.Running(GpuRules.Family(Vendor.MALI, 615, ""), true, Driver.MALISX2, 128))!!
+        assertEquals("4x", mali.top.label); assertTrue(mali.byDriver)
+        assertNull(ResTop.of(k, "auto"))
+    }
+
     @Test fun bothSentencesGoInOneBox() {
         assertEquals("Up to 4x. Slow at 4x.", ResTop.join("Up to 4x.", "Slow at 4x."))
         assertEquals("最高 4x。较慢。", ResTop.join("最高 4x。", "较慢。"))

@@ -248,7 +248,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
         key(tab, start, global) {
             when (tab) {
                 GsTab.Video -> VideoTab(target, hints, { tabControl = it }, inside, start = start, onPicturePanel = onPicturePanel.takeIf { !global },
-                    panelRows = if (global) emptySet() else videoRows, onVideoPanel = { onPicturePanel?.invoke(LIVE + it) }, nav = nav)
+                    panelRows = if (global) emptySet() else videoRows, onVideoPanel = { onPicturePanel?.invoke(LIVE + it) }, nav = nav, resLive = "res" in videoRows)
                 GsTab.Emulation -> EmulationTab(target, hints, { tabControl = it }, inside,
                     start = start?.let { r -> com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == r } }, inGame = inGame, nav = nav)
                 GsTab.Audio -> AudioTab(target, hints, { tabControl = it }, inside, start = start?.let { r -> AudioKey.entries.firstOrNull { it.name == r } }, nav = nav)
