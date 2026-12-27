@@ -66,8 +66,9 @@ public:
     // Also reopens the stream when the output device went away (see onError).
     void waitForRoom();
     // The stall watchdog and the reopen of a lost stream (route change, error), at the start of waitForRoom. Each frame
-    // that skips waitForRoom (fast-forward, slow motion, rewind) calls it alone, so the sound comes back there too.
-    void keepAlive();
+    // that skips waitForRoom (fast-forward, slow motion, rewind) calls it alone, so the sound comes back there too. The first
+    // sound after a Continue doesn't wait there (fillFirst), also with their sound off.
+    void keepAlive() { startFill_.end(); watchStream(); }
     // The panel's refresh period (0 = unknown), each frame before waitForRoom: smoothing is automatic on panels
     // faster than 60 Hz (see smooth_).
     void setPanelRefreshNs(uint64_t ns);
@@ -111,6 +112,7 @@ private:
     // on the default device at the next frame, and retries once a second if that fails.
     static void onError(AAudioStream*, void* user, aaudio_result_t error);
     bool openStream(bool again = false);   // again: a reopen during the play
+    void watchStream();                    // keepAlive's own part
     void reopenIfLost();
     void endStream(bool broken = false);   // stops and closes stream_ (streamMutex_ held), see audio_out.cpp
     std::mutex streamMutex_;  // stream_ lifetime vs setPaused (UI thread)

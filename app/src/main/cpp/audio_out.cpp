@@ -315,7 +315,7 @@ void AudioOut::setPanelRefreshNs(uint64_t ns) {
     LOGI("audio: smoothed audio wait %s (panel refresh %.2f ms)", on ? "on" : "off", ns / 1e6);
 }
 
-void AudioOut::keepAlive() {
+void AudioOut::watchStream() {
     if (stallWatch_ && !watchGaveUp_ && stream_ && !paused_ && !lost_) {
         const int64_t now = nowNs(), cb = cbNs_.load(std::memory_order_relaxed);
         const bool started = cb >= startedNs_;   // a callback since the start or resume
@@ -367,7 +367,7 @@ soundstats::Path AudioOut::path() {
 }
 
 void AudioOut::waitForRoom() {
-    keepAlive();
+    watchStream();
     if (!stream_) return;
     if (slowPath_) slowBuffer();
     if (resumeDrop_.load(std::memory_order_acquire)) {
@@ -410,6 +410,9 @@ void AudioOut::waitForRoom() {
         stCarry_ = std::max(0.0, stCarry_ - 0.008 * (double)frameAudio);
         ceiling += (size_t)stCarry_;
     }
+    // While the first sound waits for a full ring, the callback takes nothing below that: a wait down to less (after a lump,
+    // smoothed) would last until it gives up.
+    if (startFill_.waiting()) ceiling = std::max(ceiling, keep_.load(std::memory_order_relaxed));
     bool waited = false;
     // Sleep for as long as the excess takes to play, then check again (the callback drains in bursts):
     // a few wake-ups per frame. Polling every 250 us was ~47 per frame, ~3.5% of the Duo's CPU samples.
@@ -864,7 +867,6 @@ void AudioOut::stretchSequences(double tempo) {
 
 void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed, float gain, bool keepPitch) {
     if (!stream_ || !cap_ || !frameCount) return;
-    startFill_.end();
     if (startsOver(speed)) gainNow_ = gain;
     soundWritten(frames, frameCount);
     if (keepPitch_ && !keepPitch) endKeepPitch();
@@ -986,7 +988,9 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
         self->resumeDrop_.store(false, std::memory_order_release);
     }
     const size_t queued = (self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_;
-    const bool held = self->startFill_.hold(queued, self->keep_.load(std::memory_order_relaxed), frames);
+    bool began;
+    const bool held = self->startFill_.hold(queued, self->keep_.load(std::memory_order_relaxed), frames, began);
+    if (began) { self->concealing_ = false; self->xfadeN_ = self->xfadeAt_ = 0; } // the replay of an older gap isn't gone on with
     if (held) memset(out, 0, samples * sizeof(float));
     if (!held && self->concealing_ && ((self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_) >= 2) {
         // Sound is back: it fades in under what the replay would have played next (silence once the replay has ended).
