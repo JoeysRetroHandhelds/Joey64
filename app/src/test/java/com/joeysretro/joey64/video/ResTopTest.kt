@@ -153,4 +153,13 @@ class ResTopTest {
         assertEquals(ResTop.Kept(), ResTop.parse(""))
         assertEquals(ResTop.Kept(), ResTop.parse("auto|x|system\nnonsense\nADRENO|740|128|\nOTHERS|1|2|system"))
     }
+
+    /** Global's list over a game with its own Resolution goes by Global's driver, every other one by the running game's. */
+    @Test fun aGlobalPickTheGameHidesGoesByGlobalsDriver() {
+        val own = mapOf(VideoKey.Resolution to "4", VideoKey.Driver to "turnip")
+        assertFalse(ResTop.played(global = true, own = own))
+        assertTrue(ResTop.played(global = false, own = own))
+        assertTrue(ResTop.played(global = true, own = own - VideoKey.Resolution))
+        assertTrue(ResTop.played(global = true, own = null))
+    }
 }

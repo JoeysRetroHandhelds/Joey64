@@ -110,6 +110,12 @@ internal object ResTop {
     }
 
     /**
+     * Whether a Resolution picked over a game is the running game's: a Global one isn't when the game has its [own], so
+     * its steps go by the driver Global's settings give.
+     */
+    fun played(global: Boolean, own: Map<VideoKey, String>?): Boolean = !global || own == null || VideoKey.Resolution !in own
+
+    /**
      * What is known for these settings on this device; null on GLideN64, which has its own scale. [live]: a pick changes the
      * running game at once, so its own driver counts, not the one saved for the next start.
      */

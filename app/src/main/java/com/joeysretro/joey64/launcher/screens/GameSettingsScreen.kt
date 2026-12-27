@@ -223,6 +223,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     }
 
     val summary = remember(version, tab, controls) { model.summary(game.saveName) }
+    val ownVideo = remember(version, tab, global) { com.joeysretro.joey64.video.VideoStore(context).game(game.saveName) }
     fun pickFor(i: Int) { if ((i == 1) != global) { landing?.arm(); start = null; controlsFrom = null; global = i == 1 } }
     val globalWord = stringResource(R.string.settings_global)
     val forGame = ForGame(if (global) globalWord else name, !global, com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(R.string.settings_for),
@@ -248,7 +249,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
         key(tab, start, global) {
             when (tab) {
                 GsTab.Video -> VideoTab(target, hints, { tabControl = it }, inside, start = start, onPicturePanel = onPicturePanel.takeIf { !global },
-                    panelRows = if (global) emptySet() else videoRows, onVideoPanel = { onPicturePanel?.invoke(LIVE + it) }, nav = nav, resLive = "res" in videoRows)
+                    panelRows = if (global) emptySet() else videoRows, onVideoPanel = { onPicturePanel?.invoke(LIVE + it) }, nav = nav, resLive = "res" in videoRows && com.joeysretro.joey64.video.ResTop.played(global, ownVideo))
                 GsTab.Emulation -> EmulationTab(target, hints, { tabControl = it }, inside,
                     start = start?.let { r -> com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == r } }, inGame = inGame, nav = nav)
                 GsTab.Audio -> AudioTab(target, hints, { tabControl = it }, inside, start = start?.let { r -> AudioKey.entries.firstOrNull { it.name == r } }, nav = nav)
