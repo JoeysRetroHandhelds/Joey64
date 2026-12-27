@@ -2952,7 +2952,10 @@
     <string name="ingame_resolution_highest">已達到最高解析度</string>
     <string name="ingame_resolution_lowest">已達到最低解析度</string>
     <string name="ingame_resolution_native">原生（1 倍）</string>
+    <string name="ingame_resolution_getting_ready">正在準備…</string>
     <string name="ingame_resolution_this_play">僅在本次遊玩中生效。「設定 › 畫面」仍保留 %1$s。</string>
+    <string name="ingame_not_restarted_title">遊戲未重新啟動</string>
+    <string name="ingame_not_restarted_text">Joey64 無法儲存目前進度，因此遊戲將從此處繼續。新設定將在下次啟動遊戲時生效。</string>
     <string name="ingame_paused_label">已暫停</string>
     <string name="ingame_paused_press_pause">再按一次暫停鍵即可繼續。</string>
     <string name="ingame_paused_resume">在暫停選單中選擇「繼續遊戲」。</string>
