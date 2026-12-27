@@ -3201,7 +3201,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
         } catch (e: Exception) { JLog.e(TAG, "64DD: disk fix failed: $e") }
         // The ROM's MD5 once, here off the main thread, for Auto pak, Controls, reports and the next restart (code audit 3, M18).
-        val md5 = knownMd5()?.takeUnless { TrainController.matches(it) } ?: diskMd5 ?: romMd5(rom, disk)
+        val given = knownMd5()?.takeUnless { TrainController.matches(it) }
+        // The library's MD5 is the file's when it was last read: one replaced since has another. Automatic widescreen changes
+        // the picture, and some games' memory, by it, so for a game it would widen the ROM about to run is read.
+        val md5 = if (!disk && com.joeysretro.joey64.video.AutoWide.readsRom(given, videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen])) {
+            val t0 = android.os.SystemClock.uptimeMillis()
+            romMd5(rom).also {
+                val ms = android.os.SystemClock.uptimeMillis() - t0
+                if (it.equals(given, ignoreCase = true)) JLog.i(TAG, "automatic widescreen: the ROM is the library's, read in $ms ms")
+                else JLog.w(TAG, "automatic widescreen: the ROM isn't the one the library knows ($given), its MD5 is $it, read in $ms ms")
+            }
+        } else given ?: diskMd5 ?: romMd5(rom, disk)
         // The cheats left on, here too: a picked data folder's file is a provider query and read (code audit 3, M19).
         val cheats = if (saveName.isEmpty()) emptyList() else try { com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines() }
             catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); emptyList() }

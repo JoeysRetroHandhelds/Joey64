@@ -542,11 +542,16 @@ object GpuRules {
     val PRIMS_256_4X = setOf(722, 830)
 
     /** The Resolutions parallel-RDP's lean tile binning with up to 992 triangles a pass gained at least 2% at, by GPU. Whole
-     *  steps only; one not listed (1.5x, 2.5x and 3.5x too) wasn't measured or gained less, and stays as it was. */
-    val LEAN_ADRENO = mapOf(722 to listOf(4), 735 to listOf(4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2, 4), 613 to listOf(1), 610 to listOf(1))
-    val LEAN_MALI = mapOf(615 to listOf(4))
+     *  steps only; one not listed (1.5x, 2.5x and 3.5x too) wasn't measured or gained less, and stays as it was. The 710, the 735 and
+     *  the Mali-G57 at 2x (level to +14%) are there for [coverAt], which needs it. */
+    val LEAN_ADRENO = mapOf(710 to listOf(2), 722 to listOf(4), 735 to listOf(2, 4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2, 4), 613 to listOf(1), 610 to listOf(1))
+    val LEAN_MALI = mapOf(615 to listOf(4), 57 to listOf(2))
     /** Adrenos that space the tiles' words for the triangles a pass has, at the Resolutions above only (N64_RDP_TIGHT_BIN). */
     val LEAN_TIGHT = setOf(722)
+    /** Where the core also leaves out what the pass surely paints over later (N64_RDP_TILE_COVER_AT), by GPU: only
+     *  Resolutions it was measured to gain at, and it needs the lean binning there. */
+    val COVER_ADRENO = mapOf(710 to listOf(2), 722 to listOf(4), 735 to listOf(2, 4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2), 613 to listOf(1), 610 to listOf(1))
+    val COVER_MALI = mapOf(615 to listOf(4), 57 to listOf(2))
     /** 992 a pass takes 2 / 8 / 30 MB more than 512 at 1x / 2x / 4x: not with less than 6 GB of memory (which reads as 5.3 to
      *  5.7 GB; 4 GB as 3.5 to 3.8). */
     const val LEAN_MIN_RAM_MB = 5000L
@@ -555,6 +560,14 @@ object GpuRules {
         ramMb < LEAN_MIN_RAM_MB -> null
         f.vendor == Vendor.ADRENO -> LEAN_ADRENO[f.model]
         f.vendor == Vendor.MALI -> LEAN_MALI[f.model]
+        else -> null
+    }?.joinToString("_")
+
+    /** The core's N64_RDP_TILE_COVER_AT, or null where it isn't used. */
+    fun coverAt(f: Family, ramMb: Long): String? = when {
+        ramMb < LEAN_MIN_RAM_MB -> null
+        f.vendor == Vendor.ADRENO -> COVER_ADRENO[f.model]
+        f.vendor == Vendor.MALI -> COVER_MALI[f.model]
         else -> null
     }?.joinToString("_")
 
@@ -680,6 +693,14 @@ object GpuRules {
         leanAt(f, ramMb)?.let {
             add(Setting("N64_RDP_LEAN_AT", it, false, "lean tile binning, 992 triangles a pass at ${it.replace("_", "x and ")}x"))
             if (adreno && f.model in LEAN_TIGHT) add(Setting("N64_RDP_TIGHT_BIN", "1", false, "tile words spaced for the triangles a pass has, there"))
+        }
+        // What a pass surely paints over later is left out of its binning (N64_RDP_TILE_COVER_AT, 2026-12-26). Uncapped, same
+        // pictures and console memory; F-Zero X / Super Mario 64 / Mario Kart 64 / Star Road, 3 plays an arm: 722 4x
+        // +40/+24/+14/+10%, 735 4x +46/+32/+18/+12% and 2x +31/+30/+16/+14% (with the lean binning's own), 740 4x
+        // +42/+36/+20/+11%, 830 4x +22/+8/+8/+13%, 650 2x +24/+12/+7/+3%, 613 1x +16/+12/+4/+2%, 610 1x +15/+9/+4/+3%,
+        // G615 4x +36/+9/+9/+7%, G57 2x +28/+17/+9/+4%. Not the G615 at 2x: F-Zero X -13% above 240 fps without the limit.
+        coverAt(f, ramMb)?.let {
+            add(Setting("N64_RDP_TILE_COVER_AT", it, false, "what a pass paints over later is left out at ${it.replace("_", "x and ")}x"))
         }
         // Thread items 1-3 (2026-12-12, reviews/thread-items-2026-12-11.md). 1: the core's GPU waits poll up to 3 ms (with
         // sched_yield, core spin mode 2) before sleeping, only while frames run short of time (uncapped, fast-forward, 3+

@@ -407,40 +407,38 @@ static std::atomic<bool> rg353pPending{false};
 static bool rg353pExact();
 namespace freeze { extern int (*cpuProbe)(uint32_t*, int); } // the core's joey64_cpu_probe, below
 // Automatic widescreen's changes to the game's memory (setWideCamera, before the game starts): all of them, and only while
-// the memory holds the value each is changed from. [own]: the game's values back. True when they were written.
-static std::vector<WideWord> g_wideCamera;
-static std::vector<WideSpan> g_wideSpans; // the ones among them that belong together
+// the memory holds the value each is changed from. Put back word by word (wide_words.h, WideSet).
+static WideSet g_wideCamera;
 static uint32_t g_wideBase = 0x80000000u; // where the game runs the memory's first byte from (loadGame)
+static ChangeWait g_wideWait;             // a change in play that waits for the game to leave the code it changes
 static void (*g_codeChanged)(uint32_t, unsigned) = nullptr; // the core's joey64_code_changed: instructions among them
-// The memory when every word holds the value it is changed from ([own]: the wide one), else null: words in the host's order.
-static uint32_t* wideRam(bool own) {
-    if (g_wideCamera.empty() || !g_codeChanged) return nullptr;
+// The memory as words in the host's order, when there are words to change in it.
+static uint32_t* wideRam() {
+    if (g_wideCamera.words.empty() || !g_codeChanged) return nullptr;
     auto* ram = static_cast<uint32_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
-    const size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
-    if (!ram) return nullptr;
-    for (const auto& w : g_wideCamera)
-        if ((w.addr & 3) || w.addr + 4 > size || ram[w.addr >> 2] != (own ? w.wide : w.own)) return nullptr;
-    return ram;
+    return ram && g_wideCamera.fits(core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM)) ? ram : nullptr;
 }
-// The words are about to change and the game stands between two that belong together (wide_words.h): the change waits.
-static bool wideWait(bool own) {
-    if (g_wideSpans.empty()) return false;
-    const uint32_t* ram = wideRam(own);
-    if (!ram) return false;
+// The words are about to change ([own]: ours back to the game's) and the game stands between two that belong together
+// (wide_words.h): the change waits. [live]: the CPU itself stands there.
+static bool wideWait(bool own, bool* live = nullptr) {
+    if (g_wideCamera.spans.empty()) return false;
+    const uint32_t* ram = wideRam();
+    if (!ram || !(own ? g_wideCamera.anyOurs(ram) : g_wideCamera.allOwn(ram))) return false;
     uint32_t v[6] = {}; // PC, Status, two of the MI's, return address, exception address (an older core gives four)
     const int n = freeze::cpuProbe ? freeze::cpuProbe(v, 6) : 0;
     const uint32_t regs[3] = {v[0], n >= 6 ? v[4] : 0, n >= 6 ? v[5] : 0};
-    return wideBetween(ram, core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM) / 4, g_wideSpans, regs, 3, g_wideBase);
+    if (live) *live = n >= 1 && wideLive(g_wideCamera.spans, v[0], regs[2], n >= 2 ? v[1] : 0, g_wideBase);
+    return wideBetween(ram, core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM) / 4, g_wideCamera.spans, regs, 3, g_wideBase);
 }
-// [quiet]: the game doesn't run before they are changed back, so compiled code stays.
-static bool wideWords(bool own, bool quiet = false) {
-    uint32_t* ram = wideRam(own);
-    if (!ram) return false;
-    for (const auto& w : g_wideCamera) {
-        ram[w.addr >> 2] = own ? w.own : w.wide;
-        if (!quiet) g_codeChanged(w.addr, 4);
-    }
-    return true;
+// The words changed; none when there was nothing to change. [quiet]: the game doesn't run before they are changed back, so
+// compiled code stays.
+static std::vector<size_t> wideWords(bool own, bool quiet = false) {
+    uint32_t* ram = wideRam();
+    if (!ram) return {};
+    const std::vector<size_t> which = g_wideCamera.pick(ram, own);
+    g_wideCamera.write(ram, which, own);
+    if (!quiet) for (size_t i : which) g_codeChanged(g_wideCamera.words[i].addr, 4);
+    return which;
 }
 static int (*g_wideDown)() = nullptr; // the core's joey64_wide_down: the game draws a wide picture itself (an option of its own)
 static void runCoreFrame() {
@@ -448,16 +446,18 @@ static void runCoreFrame() {
     static bool said = false;
     // While the game's own widescreen camera is on, nothing is widened, so the game has its own words back.
     const bool own = g_wideDown && g_wideDown();
-    // At most a second: a thread that hasn't moved by then isn't one that draws, or the word is an old one on a stack.
-    static int wideWaited = 0;
-    static bool wideOwn = false; // which words the waiting is for: the other ones wait their own second
-    if (own != wideOwn) { wideOwn = own; wideWaited = 0; }
-    if (wideWaited < 60 && wideWait(own)) ++wideWaited;
-    else if (wideWords(own)) {
-        if (wideWaited) LOGI("automatic widescreen: the change waited %d frames, the game was in the code it changes", wideWaited);
-        wideWaited = 0;
-        if (own) LOGI("automatic widescreen: the game's own camera is wide, its own words are back");
-        else if (!said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", g_wideCamera.size()); }
+    static bool wideOwn = false; // which words the waiting is for: the other ones wait their own time
+    if (own != wideOwn) { wideOwn = own; g_wideWait = {}; }
+    bool live = false;
+    const bool between = wideWait(own, &live);
+    if (!g_wideWait.hold(live, between)) {
+        const size_t changed = wideWords(own).size();
+        if (changed) {
+            if (g_wideWait.frames) LOGI("automatic widescreen: the change waited %d frames, the game was in the code it changes", g_wideWait.frames);
+            if (own) LOGI("automatic widescreen: the game's own camera is wide, its own words are back");
+            else if (!said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", changed); }
+        }
+        g_wideWait = {};
     }
     // Dev: N64_HANG_TEST=<frames> spins in the frame once that many have run, as a stuck core does (the stop time limit's
     // check). Read through DevEnv, so the debug ENV broadcast can start it mid-game in a play that is recorded (an --es env
@@ -538,8 +538,14 @@ std::atomic<int> g_audioRefillWindows{0};
 // frames); g_raMute drops their sound; g_raHide: the real frame's picture isn't shown.
 bool g_raReplay = false, g_raMute = false, g_raHide = false;
 // The unseen, silent frames a Continue runs before it starts for real (runUnseen): not shown, not heard, no rumble, no
-// press taken. The core isn't told (GET_AUDIO_VIDEO_ENABLE says a normal frame), so it does all a shown frame does.
+// press taken. The core is told only that nobody hears them (soundDropped), so it draws all a shown frame does.
 bool g_unseen = false;
+// This frame's sound goes nowhere: a frame advance step while paused, going back, run-ahead's extra frames, a Continue's
+// unseen ones, and muted fast-forward or slow motion. The core reads it with GET_AUDIO_VIDEO_ENABLE. Not a benchmark's
+// dropped sound: there the core does all its work.
+bool soundDropped() {
+    return g_paused || g_rewindActive || g_raMute || g_unseen || ((g_fastForward || g_slowNow.load() > 0) && g_ffSound.load() == 0);
+}
 // A frame of this run-ahead step that wasn't shown drew a new picture. If the shown one is then a repeat of it
 // (repeat frames are skipped), that picture is the one to show: else games that draw 20-30 a second froze
 // (Pokemon Snap showed nothing new, Mario Kart 64 7 frames a second; Thor 2026-11-09).
@@ -1097,8 +1103,9 @@ bool environment(unsigned cmd, void* data) {
         if (data) *static_cast<int*>(data) = g_rewindSave;
         return true;
     case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
-        // bit 0 video, bit 1 audio, bit 3 (hard disable audio): run-ahead's extra frames, which are rolled back
-        if (data) *static_cast<int*>(data) = (g_raHide ? 0 : 1) | (g_raMute ? 0 : 2) | (g_raReplay ? 8 : 0);
+        // bit 0 video, bit 1 audio (clear: the core knows nobody heard this frame), bit 3 (hard disable audio):
+        // run-ahead's extra frames, which are rolled back
+        if (data) *static_cast<int*>(data) = (g_raHide ? 0 : 1) | (soundDropped() ? 0 : 2) | (g_raReplay ? 8 : 0);
         return true;
     case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
         *static_cast<bool*>(data) = g_optionsDirty.exchange(false); return true;
@@ -1496,7 +1503,7 @@ void logLostGpu(int runAhead) {
         switches += ' '; switches += *e + 4;
     }
     LOGE("lost GPU: resolution %s, widescreen %s, run-ahead %d, black frames %s, texture pack %s; switches:%s", option(kUpscaleKey).c_str(),
-         (g_wideShape && g_wideShape()) || !g_wideCamera.empty() ? "automatic" : "off", runAhead, Display::opts().bfi ? "on" : "off", getenv("N64_RDP_TEXPACK") ? "yes" : "no",
+         (g_wideShape && g_wideShape()) || !g_wideCamera.words.empty() ? "automatic" : "off", runAhead, Display::opts().bfi ? "on" : "off", getenv("N64_RDP_TEXPACK") ? "yes" : "no",
          switches.empty() ? " none" : switches.c_str());
     long freeMb = -1;
     if (FILE* f = fopen("/proc/meminfo", "re")) {
@@ -2102,6 +2109,8 @@ std::atomic<bool> g_loadUnseen{false}; // the last load wasn't [seen]: not ready
 std::condition_variable g_stateCv;
 StateRequest* g_stateReq = nullptr;
 std::atomic<bool> g_statePending{false};
+// The waiting request is a save. Not with g_pauseMutex held: an asker takes that one inside this one.
+bool saveAsked() { std::lock_guard<std::mutex> lk(g_stateMutex); return g_stateReq && g_stateReq->save; }
 std::atomic<int> g_stateAsking{0}; // requests other than a picture waiting for the one being served: they end an unseen run
 // An unseen run is frames of the core, and one can hang: it runs without g_stateMutex, on its own copy of the state, so stop()
 // and an asker out of time can still leave. [g_stateRunning]: one is going on (under the mutex). [g_stateTicket] changes with
@@ -2119,11 +2128,11 @@ int stateReadyFrames() {
 }
 
 // A save state gets the game's own values where automatic widescreen changed them, so it loads the same with widescreen
-// off (the wide ones are back before the next frame). Not for rewind, which stays in the same play.
+// off (the wide ones are back before the next frame), also when the game changed some of them since. Not for rewind, which stays in the same play.
 bool serializeOwn(void* d, size_t n) {
-    const bool wide = wideWords(true, true);
+    const std::vector<size_t> wide = wideWords(true, true);
     const bool ok = core.serialize(d, n);
-    if (wide) wideWords(false, true);
+    if (!wide.empty()) g_wideCamera.write(wideRam(), wide, false); // these alone: the game may have changed others itself
     return ok;
 }
 
@@ -2268,10 +2277,12 @@ bool redrawPaused(bool look, uint32_t pause) {
     auto idled = from;
     auto packWaits = [&st] { if (!g_packState) return false; g_packState(st); return st[1] != g_packAsked.load(); };
     auto scaleWaits = [] { return g_optionsDirty || (g_rdpSwitchPending && g_rdpSwitchPending()); };
+    const ChangeWait wideWait = g_wideWait; // of the state's moment too
     auto putBack = [&] {
         if (gpuLost() || g_coreShutDown || !core.unserialize(state.data(), state.size())) return false;
         if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
         giveCheatOriginals(cheats, RunAheadLoad);
+        g_wideWait = wideWait;
         return true;
     };
     while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
@@ -2422,6 +2433,7 @@ bool serveStateRequest(bool ready, bool failEarly) {
             r->ok = ok && g_running; // stopped while it loaded: nothing starts from it
         }
         if (r->ok && r->start) g_startLoaded = true;
+        if (r->ok) g_wideWait = {}; // another moment of the game: a wait starts over
         freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
 #ifdef JOEY64_LS_PILOT
         g_vk.invalidateGeneration();
@@ -3014,6 +3026,8 @@ void runLoop() {
     std::chrono::steady_clock::time_point ffKeptAt{};
     int rewindTick = 0;
     bool rewindStepped = false;
+    PauseSteps wideSteps;  // of this pause, or since the last frame advance in it (wide_words.h)
+    bool widePaused = false; // this pause has settled
     if (!g_vulkan) g_egl.makeCurrent();
     while (g_running) {
         // The GPU stopped answering: the save RAM is written, the game screen is told (coreShutDown 7) and closes, and this
@@ -3061,6 +3075,11 @@ void runLoop() {
                 // Paused only since the check above: not waited out here, or the clock stays held and the save unwritten
                 // through it. The next round sees it.
                 if (!wasPaused) break;
+                // Paused between two words that belong together: a frame more, as frame advance runs one (PauseSteps).
+                if (!widePaused && g_paused && g_running) {
+                    if (wideSteps.step(wideWait(true))) { stepped = true; break; }
+                    widePaused = true;
+                }
                 // Wakes once a second while paused so rc_client can keep the session alive (pings, retries).
                 if (!g_pauseCv.wait_for(lk, std::chrono::seconds(1), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_showAgain || g_surfaceChanged || g_packRedraw || g_lookRedraw; })) {
                     lk.unlock(); Cheevos::idle(); g_audio.whilePaused(); lk.lock();
@@ -3068,7 +3087,7 @@ void runLoop() {
                 }
                 if (!g_paused || !g_running) break;
                 // Frame advance: one frame while staying paused (its sound is dropped, see audio_batch).
-                if (g_stepFrames > 0) { --g_stepFrames; stepped = true; break; }
+                if (g_stepFrames > 0) { --g_stepFrames; stepped = true; wideSteps = {}; break; }
                 if (g_showAgain.exchange(false)) {
                     lk.unlock();
                     applySurfaceIfChanged();
@@ -3096,14 +3115,17 @@ void runLoop() {
                     if (gone) break;
                     continue;
                 }
-                // Paused with a state request (the pause menu): served without running a frame.
+                // Paused with a state request (the pause menu): served without running a frame, but for a save after a frame
+                // advance that ended between two words that belong together.
                 lk.unlock();
+                if (wideSteps.left && saveAsked() && wideSteps.step(wideWait(true))) { lk.lock(); stepped = true; break; }
                 serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), true);
                 lk.lock();
             }
         }
         if (!g_running) break;
         if (gone) continue;
+        if (!stepped) { wideSteps = {}; widePaused = false; } // the game plays on: the next pause settles for itself, one in this very frame too
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         if (wasPaused) speedDrop("a pause");
         if (g_statePending || g_surfaceChanged) { speedDrop("a state or another window size"); missSkip = 3; }
@@ -5416,9 +5438,10 @@ JNIEXPORT void JNICALL JNI(setWideCamera)(JNIEnv* env, jobject, jintArray pokes)
     const jsize n = env->GetArrayLength(pokes);
     std::vector<jint> v((size_t)n);
     if (n) env->GetIntArrayRegion(pokes, 0, n, v.data());
-    g_wideCamera.clear();
-    for (jsize i = 0; i + 2 < n; i += 3) g_wideCamera.push_back({(uint32_t)v[i], (uint32_t)v[i + 1], (uint32_t)v[i + 2]});
-    g_wideSpans = wideSpans(g_wideCamera);
+    std::vector<WideWord> words;
+    for (jsize i = 0; i + 2 < n; i += 3) words.push_back({(uint32_t)v[i], (uint32_t)v[i + 1], (uint32_t)v[i + 2]});
+    g_wideCamera.set(std::move(words));
+    g_wideWait = {};
 }
 
 // Replaces every cheat; a running game takes them between frames (a paused one when it resumes).
