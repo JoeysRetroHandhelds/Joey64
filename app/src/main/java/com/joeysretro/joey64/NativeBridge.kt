@@ -152,6 +152,14 @@ object NativeBridge {
     external fun showAgain()
 
     /**
+     * Paused, after [setOptionsLive]: the game's picture is drawn again with the new resolution or filters, by frames nobody sees
+     * or hears, and the game's state goes back. False: not paused.
+     */
+    external fun redrawPaused(): Boolean
+    /** How the last [redrawPaused] went: 0 none, 1 waits (a resolution's shaders can take seconds), 2 on screen, 3 not possible here. */
+    external fun redrawState(): Int
+
+    /**
      * Where an [imgW] x [imgH] picture goes in a [winW] x [winH] window with the display settings now: x, y, w, h, then
      * the pixels that come off its left, top, right and bottom (the game's border [trim], saved with the picture, and
      * Crop edges). [flat]: a 4:3 picture of a game with automatic widescreen on, placed at 4:3. Any time.

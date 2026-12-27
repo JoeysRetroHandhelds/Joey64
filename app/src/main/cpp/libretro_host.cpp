@@ -286,6 +286,11 @@ static uint32_t (*g_packShow)(int) = nullptr;
 static void (*g_packState)(uint32_t*) = nullptr;
 static std::atomic<uint32_t> g_packAsked{0};
 static std::atomic<bool> g_packRedraw{false}; // asked for while paused: the picture on screen is drawn again with it
+// The same for a video setting changed while paused: a new resolution, or a filter (redrawPaused).
+static std::atomic<bool> g_lookRedraw{false};
+// How the last ask went: 0 none yet, 1 waits or is being drawn, 2 on screen, 3 it can't be done here (the game shows it when it goes on).
+enum LookRedraw { LookNone = 0, LookWaits = 1, LookShown = 2, LookCant = 3 };
+static std::atomic<int> g_lookDrawn{LookNone};
 // The core's Preparing graphics wait (joey64_rdp_prepare: done, total, state; joey64_rdp_prepare_skip; null on an older
 // core), for the window over the game's first start after a shader-changing update (prepgfx mockup 2026-12-07).
 static uint64_t (*g_rdpPrepare)() = nullptr;
@@ -2196,14 +2201,21 @@ bool runUnseen(uint64_t ticket) {
 // pack's index takes a few seconds. What it can't be done for (a room, a disk, a state the core won't give now) gets its
 // pack's textures when the game goes on. False: the GPU or the core went, or the state didn't go back, so the game can't go on.
 // The cartridge's save memory is put back whatever ended it: it is what the next save writes.
-bool redrawPaused() {
+//
+// [look]: a resolution or a filter was changed too. What the state's moment had drawn already is in it at 1x, so the picture shown is the second new
+// one: that was begun at the new resolution.
+bool redrawPaused(bool look) {
     using clk = std::chrono::steady_clock;
+    struct Told { // however this ends, unless another ask came meanwhile
+        bool look; int how = LookCant;
+        ~Told() { if (look && !g_lookRedraw) g_lookDrawn = how; }
+    } told{look};
     if (gpuLost() || g_coreShutDown) return false;
-    if (!g_packState || !g_vulkan || !g_vk.hasWindow() || g_netplay || g_ownFiles || g_vruGame || g_bench ||
+    if (!(g_packState || look) || !g_vulkan || !g_vk.hasWindow() || g_netplay || g_ownFiles || g_vruGame || g_bench ||
         g_framesRun < (uint32_t)stateReadyFrames() || (g_rewindHeld && g_rewindActive)) return true;
     const auto from = clk::now();
     std::vector<uint8_t> state(core.serialize_size()), cheats, kept;
-    if (state.empty() || !core.serialize(state.data(), state.size())) { LOGI("texture pack: no state to redraw the paused picture from"); return true; }
+    if (state.empty() || !core.serialize(state.data(), state.size())) { LOGI("paused picture: no state to draw it again from"); return true; }
     takeCheatOriginals(cheats);
     auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
@@ -2220,28 +2232,39 @@ bool redrawPaused() {
         g_vk.endFrame();
         return true;
     };
+    // No play to keep smooth: the core changes its resolution at once, building the shaders it needs as it draws.
+    if (look && g_rdpSwitchWait) g_rdpSwitchWait(0);
     uint32_t st[5] = {};
     int pictures = 0, frames = 0;
     bool more = true, back = true;
     auto idled = from;
+    auto packWaits = [&st] { if (!g_packState) return false; g_packState(st); return st[1] != g_packAsked.load(); };
+    auto scaleWaits = [] { return g_optionsDirty || (g_rdpSwitchPending && g_rdpSwitchPending()); };
     while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
         g_unseen = true;
         bool ok = true;
+        if (look) { settleResolution(); if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); }
         // Until the change is taken in: it waits for a new picture, which a slow game draws every third or fourth frame.
-        for (int i = 0; ok && i < 12 && goOn() && (g_packState(st), st[1] != g_packAsked.load()); ++i, ++frames) ok = frame();
-        g_raFresh = false;
-        for (int i = 0; ok && i < 12 && goOn() && !g_raFresh; ++i, ++frames) ok = frame();
-        const bool drew = ok && g_raFresh;
+        for (int i = 0; ok && i < 12 && goOn() && packWaits(); ++i, ++frames) ok = frame();
+        // The core reads a new resolution as a frame begins and changes over as one ends.
+        for (int i = 0; look && ok && i < 3 && goOn() && scaleWaits(); ++i, ++frames) ok = frame();
+        const bool settled = !look || !scaleWaits();
+        bool drew = false;
+        for (int n = 0; n < (look && settled ? 2 : 1); ++n) {
+            g_raFresh = false;
+            for (int i = 0; ok && i < 12 && goOn() && !g_raFresh; ++i, ++frames) ok = frame();
+            drew = ok && g_raFresh;
+        }
         g_unseen = false;
         g_raFresh = false;
-        g_packState(st);
+        const bool packLate = packWaits();
         back = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
         if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
         if (!back) break;
         giveCheatOriginals(cheats, RunAheadLoad);
-        if (drew) { g_vk.showAgain(true); ++pictures; }
+        if (drew) { g_vk.showAgain(true); ++pictures; if (settled) told.how = LookShown; }
         // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
-        more = ok && (st[1] != g_packAsked.load() || st[0] == 1 || st[4] > 0);
+        more = ok && (!settled || packLate || st[0] == 1 || st[4] > 0);
         if (more) {
             // What the pause does once a second goes on.
             if (clk::now() - idled >= std::chrono::seconds(1)) { idled = clk::now(); Cheevos::idle(); g_audio.whilePaused(); }
@@ -2251,13 +2274,17 @@ bool redrawPaused() {
     }
     g_unseen = false;
     g_crashArmed = armed;
+    if (look && g_rdpSwitchWait) g_rdpSwitchWait(g_ffUpscale.atOnce() ? 0 : 1);
+    if (look) settleResolution(); // the UI thread is told which resolution it became
+    // A new window or a state request came between: they go first, then this again.
+    if (look && told.how != LookShown && back && g_running && g_paused && !goOn()) g_lookRedraw = true;
 #ifdef JOEY64_LS_PILOT
     g_vk.invalidateGeneration();
 #endif
     freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
-    LOGI("texture pack: the paused picture drawn again %d times, %d frames, %.0f ms", pictures, frames,
+    LOGI("paused picture: drawn again %d times, %d frames, %.0f ms", pictures, frames,
          std::chrono::duration<double, std::milli>(clk::now() - from).count());
-    if (!back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("texture pack: the game's state didn't go back after the paused picture: it stops");
+    if (!back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("paused picture: the game's state didn't go back after it: it stops");
     return !gpuLost() && !g_coreShutDown;
 }
 
@@ -2988,7 +3015,7 @@ void runLoop() {
                 // through it. The next round sees it.
                 if (!wasPaused) break;
                 // Wakes once a second while paused so rc_client can keep the session alive (pings, retries).
-                if (!g_pauseCv.wait_for(lk, std::chrono::seconds(1), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_showAgain || g_surfaceChanged || g_packRedraw; })) {
+                if (!g_pauseCv.wait_for(lk, std::chrono::seconds(1), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_showAgain || g_surfaceChanged || g_packRedraw || g_lookRedraw; })) {
                     lk.unlock(); Cheevos::idle(); g_audio.whilePaused(); lk.lock();
                     continue;
                 }
@@ -3012,9 +3039,11 @@ void runLoop() {
                     lk.lock();
                     continue;
                 }
-                if (!g_statePending && g_packRedraw.exchange(false)) {
+                if (!g_statePending && (g_packRedraw || g_lookRedraw)) {
+                    g_packRedraw = false;
+                    const bool look = g_lookRedraw.exchange(false);
                     lk.unlock();
-                    gone = !redrawPaused();
+                    gone = !redrawPaused(look);
                     lk.lock();
                     if (gone) break;
                     continue;
@@ -4433,7 +4462,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     g_packSet = reinterpret_cast<uint32_t (*)(const char*, const char*, unsigned)>(dlsym(core.handle, "joey64_rdp_texpack_set"));
     g_packShow = reinterpret_cast<uint32_t (*)(int)>(dlsym(core.handle, "joey64_rdp_texpack_show"));
     g_packState = reinterpret_cast<void (*)(uint32_t*)>(dlsym(core.handle, "joey64_rdp_texpack_state"));
-    g_packRedraw = false;
+    g_packRedraw = false; g_lookRedraw = false; g_lookDrawn = LookNone;
     g_vk.onImage = g_rdpPictureScale ? noteImage : nullptr;
     freeze::cpuProbe = reinterpret_cast<int (*)(uint32_t*, int)>(dlsym(core.handle, "joey64_cpu_probe"));
     g_rdpPrepare = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_prepare"));
@@ -5220,7 +5249,7 @@ JNIEXPORT void JNICALL JNI(stepFrame)(JNIEnv*, jobject) {
 }
 
 JNIEXPORT void JNICALL JNI(pause)(JNIEnv*, jobject, jboolean p) {
-    if (!p) { g_stepFrames = 0; g_packRedraw = false; }
+    if (!p) { g_stepFrames = 0; g_packRedraw = false; g_lookRedraw = false; g_lookDrawn = LookNone; }
     g_paused = p;
     if (g_netplay && g_npPausedNow.exchange(p) != (bool)p) g_npPauseCv.notify_all();
     g_audio.setPaused(p);
@@ -5310,6 +5339,15 @@ JNIEXPORT jboolean JNICALL JNI(showTexPack)(JNIEnv*, jobject, jboolean on) {
     packAsked(g_packShow(on ? 1 : 0));
     return JNI_TRUE;
 }
+// Paused, with video settings changed (setOptionsLive before it): the picture is drawn again with them. False: not paused.
+JNIEXPORT jboolean JNICALL JNI(redrawPaused)(JNIEnv*, jobject) {
+    if (!g_paused || !g_thread.joinable()) return JNI_FALSE;
+    { std::lock_guard<std::mutex> pl(g_pauseMutex); g_lookRedraw = true; g_lookDrawn = LookWaits; }
+    g_pauseCv.notify_all();
+    return JNI_TRUE;
+}
+// How that went: LookRedraw.
+JNIEXPORT jint JNICALL JNI(redrawState)(JNIEnv*, jobject) { return g_lookDrawn; }
 // How it stands: 0 none loaded, 1 its index is being read, 2 in, 3 couldn't be read; the last change is taken in (1) or not
 // yet (0); of the textures drawn now, how many come from the pack, and how many there are. Null on an older core.
 JNIEXPORT jintArray JNICALL JNI(texPackState)(JNIEnv* env, jobject) {

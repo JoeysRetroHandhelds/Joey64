@@ -75,7 +75,8 @@ fun GameSettingsScreen(game: GameRef, onHints: (List<Hint>) -> Unit, onClose: ()
 
 /** Game settings over the paused game (mockup screen 9): the same page without the rail. B on the page goes back to the pause menu. */
 @Composable
-fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, onClose: () -> Unit) {
+fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, videoRows: Set<String> = emptySet(),
+                       onVideoChanged: (com.joeysretro.joey64.video.VideoKey?) -> Unit = {}, onClose: () -> Unit) {
     val sink = remember { ControlsSink() }
     var hints by remember { mutableStateOf(emptyList<Hint>()) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -83,7 +84,10 @@ fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, onClose
     var panel by remember { mutableStateOf<String?>(null) }
     var back by remember { mutableStateOf<String?>(null) }
     panel?.let { row ->
-        if (row == "crop") CropPanel(game.saveName) { back = row; panel = null }
+        if (row.startsWith(LIVE)) row.removePrefix(LIVE).split(':').let { at ->
+            VideoPanel(game.saveName, at[0], onVideoChanged, onCalibrate = { panel = "hdr" }, start = at.getOrNull(1)) { back = AT + at[0]; panel = null }
+        }
+        else if (row == "crop") CropPanel(game.saveName) { back = row; panel = null }
         else if (row == "hdr" || row == "hdrcal") HdrCalibration(onPicked = {
             val store = com.joeysretro.joey64.video.VideoStore(context)
             if (!store.forGame(game.saveName).on(com.joeysretro.joey64.video.VideoKey.Hdr))
@@ -101,9 +105,13 @@ fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, onClose
         onPadButton = { code -> com.joeysretro.joey64.launcher.controls.Controls.intentFor(code)?.let { sink.onControl(it) } },
     ) {
         GameSettingsContent(game, inGame = true, sink = sink, onHints = { hints = it },
-            startView = back?.let { GsView.Tabs(GamePart.Video, it) } ?: GsView.Page, onPicturePanel = { panel = it })
+            startView = back?.let { GsView.Tabs(GamePart.Video, it) } ?: GsView.Page, onPicturePanel = { panel = it }, videoRows = videoRows)
     }
 }
+
+/** A panel that is one of Video's own rows ([VideoPanel]), "live:filt" or "live:filt:ss" (the panel's row to start on); a start at a row with its popup or panel closed. */
+private const val LIVE = "live:"
+internal const val AT = "at:"
 
 private sealed interface GsView {
     data object Page : GsView
@@ -124,7 +132,7 @@ private fun shortTitle(t: String) = com.joeysretro.joey64.launcher.library.Libra
 
 @Composable
 private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit,
-                                startView: GsView = GsView.Page, onPicturePanel: ((String) -> Unit)? = null) {
+                                startView: GsView = GsView.Page, onPicturePanel: ((String) -> Unit)? = null, videoRows: Set<String> = emptySet()) {
     val context = LocalContext.current
     val model = remember { GameSettingsModel(context) }
     var view by remember { mutableStateOf(startView) }
@@ -195,7 +203,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
             GamePopupsFor(game, summary, model, popup, onPopup = { popup = it }, onChanged = { version++ }, onCopied = { copied = it })
         }
         is GsView.Tabs -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
-            GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, { tabsFocused = it }, { tabsInsideChoices = it }, inGame) { show(GsView.Tabs(it, null)) }
+            GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, videoRows, { tabsFocused = it }, { tabsInsideChoices = it }, inGame) { show(GsView.Tabs(it, null)) }
         }
         is GsView.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
             Column(Modifier.fillMaxSize()) {
@@ -228,7 +236,7 @@ private val TAB_PARTS = listOf(GamePart.Video, GamePart.Emulation, GamePart.Audi
 /** Settings' Video, Emulation and Audio tabs, set to the game: no other tabs, the game's name in the header. */
 @Composable
 private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit,
-                     onPicturePanel: ((String) -> Unit)?, onTabsFocused: (Boolean) -> Unit, onInsideChoices: (Boolean) -> Unit,
+                     onPicturePanel: ((String) -> Unit)?, videoRows: Set<String>, onTabsFocused: (Boolean) -> Unit, onInsideChoices: (Boolean) -> Unit,
                      inGame: Boolean, onTab: (GamePart) -> Unit) {
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
@@ -260,7 +268,8 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
                     start = v.start?.let { r -> com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == r } }, inGame = inGame)
                 GamePart.Audio -> AudioTab(game.saveName, onHints, onControl, Modifier.weight(1f),
                     start = v.start?.let { r -> AudioKey.entries.firstOrNull { it.name == r } })
-                else -> VideoTab(game.saveName, onHints, onControl, Modifier.weight(1f), start = v.start, onPicturePanel = onPicturePanel)
+                else -> VideoTab(game.saveName, onHints, onControl, Modifier.weight(1f), start = v.start, onPicturePanel = onPicturePanel,
+                    panelRows = videoRows, onVideoPanel = { onPicturePanel?.invoke(LIVE + it) })
             }
         }
         }

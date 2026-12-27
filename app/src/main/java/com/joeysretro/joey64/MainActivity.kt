@@ -2030,8 +2030,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * the N64 filters, cutout, orientation; volume, mute, mono, fast-forward sound); the rows read
      * only at start (AT_START) keep the values the game started with until it starts again.
      */
-    private fun applyGameSettings(saveName: String) {
+    private fun applyGameSettings(saveName: String, picked: com.joeysretro.joey64.video.VideoKey? = null) {
         val fresh = com.joeysretro.joey64.video.VideoStore(this).forGame(saveName)
+        // parallel-RDP takes these between frames (see-the-game mockup 2026-12-26): what the play has from now on is its start's.
+        val live = liveVideoKeys()
+        if (live.isNotEmpty()) videoAtStart = com.joeysretro.joey64.video.VideoSettings(videoAtStart.values.filterKeys { it !in live } + fresh.values.filterKeys { it in live })
         val atStart = com.joeysretro.joey64.video.VideoKey.AT_START
         val next = com.joeysretro.joey64.video.VideoSettings(fresh.values.filterKeys { it !in atStart } + videoAtStart.values.filterKeys { it in atStart })
         livePack?.settingChanged()
@@ -2045,9 +2048,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!devSharp) {
             val was = com.joeysretro.joey64.video.VideoApply.of(before, parallel)
             val now = com.joeysretro.joey64.video.VideoApply.of(next, parallel)
-            val changed = now.coreOptions.filter { (k, v) -> was.coreOptions[k] != v }
+            // A resolution picked again after the Upscale hotkeys went elsewhere counts as changed.
+            val changed = now.coreOptions.filter { (k, v) -> was.coreOptions[k] != v ||
+                k == UPSCALE_KEY && picked == com.joeysretro.joey64.video.VideoKey.Resolution && k in liveOptions(live) && capUpscaling(k, v) != playUpscale }
             if (changed.isNotEmpty()) {
                 NativeBridge.setOptionsLive(changed.keys.toTypedArray(), changed.map { (k, v) -> capUpscaling(k, v) }.toTypedArray())
+                if (parallel) changed[UPSCALE_KEY]?.let { upscaleChanged(capUpscaling(UPSCALE_KEY, it)) }
+                NativeBridge.redrawPaused()
                 JLog.i(TAG, "game settings: core options now ${changed}")
             }
         }
@@ -2055,6 +2062,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val start = audioAtStart ?: a
         JLog.i(TAG, "game settings: audio volume ${a.volume}, mute ${a.on(com.joeysretro.joey64.audio.AudioKey.Mute)}, ff sound ${a.ffMode}, latency kept ${start.latencyMode}; video aspect ${next[com.joeysretro.joey64.video.VideoKey.Aspect]}")
     }
+
+    /** The start-only Video rows this play takes at once: none with GLideN64, in a room (1x), or drawn at 1x for a RetroArch preset. */
+    private fun liveVideoKeys(): Set<com.joeysretro.joey64.video.VideoKey> =
+        com.joeysretro.joey64.video.VideoKey.live(parallel, roomPlay || devSharp || slangNativeAtStart || playUpscale == null)
+    private fun liveOptions(live: Set<com.joeysretro.joey64.video.VideoKey>) = if (com.joeysretro.joey64.video.VideoKey.Resolution in live) setOf(UPSCALE_KEY) else emptySet()
 
     /** The start-only rows whose saved value differs from the one the game started with: name (value) for each, in row order. */
     private fun pendingAtStart(saveName: String): List<Triple<String, String, String>> {
@@ -4612,6 +4624,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             playShader = null; shaderOff = false
             applyPicture(com.joeysretro.joey64.video.VideoStore(this@MainActivity).forGame(name))
         }
+        override val videoPanelRows: Set<String> get() = com.joeysretro.joey64.launcher.screens.PANEL_ROWS -
+            (if (liveVideoKeys().isEmpty()) setOf("res") else emptySet()) - (if (parallel) emptySet() else setOf("filt"))
+        override fun videoChanged(k: com.joeysretro.joey64.video.VideoKey?) {
+            val name = states?.saveName ?: return
+            applyGameSettings(name, k)
+            NativeBridge.showAgain()
+        }
         override fun closeGameSettings() {
             states?.let { applyGameSettings(it.saveName) }
             reloadControls()
@@ -5021,6 +5040,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
+    /** The play's resolution was changed to [option] (the Upscale hotkeys, Game settings). */
+    private fun upscaleChanged(option: String) {
+        if (lookUpscale == null) lookUpscale = playUpscale
+        playUpscale = option
+        fpsHandler.removeCallbacks(lookPoll)
+        fpsHandler.postDelayed(lookPoll, LOOK_POLL_MS) // Shader's Auto follows the resolution once it's drawn
+        statsRenderer = "parallel-RDP ${upscaleLabel(option)}"
+        stats?.renderer = statsRenderer
+    }
+
     /** Resolution one step up or down for this play only: parallel-RDP reads it between frames; GLideN64 only at start. */
     private fun stepUpscale(step: Int) {
         val now = playUpscale
@@ -5035,13 +5064,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (i > steps.lastIndex) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_highest), ""); return }
         if (i < 0) { pop("upscale", InGamePopup.Kind.Resolution, getString(R.string.ingame_resolution_label), getString(R.string.ingame_resolution_lowest), ""); return }
         val next = steps[i].label
-        if (lookUpscale == null) lookUpscale = now
-        playUpscale = steps[i].option
         NativeBridge.setOptionsLive(arrayOf(UPSCALE_KEY), arrayOf(steps[i].option))
-        fpsHandler.removeCallbacks(lookPoll)
-        fpsHandler.postDelayed(lookPoll, LOOK_POLL_MS) // Shader's Auto follows the resolution once it's drawn
-        statsRenderer = "parallel-RDP $next"
-        stats?.renderer = statsRenderer
+        upscaleChanged(steps[i].option)
         val kept = com.joeysretro.joey64.video.VideoChoices.label(com.joeysretro.joey64.launcher.text.ContextWords(this), com.joeysretro.joey64.video.VideoKey.Resolution,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Resolution])
         JLog.i(TAG, "upscale hotkey: ${at.label} -> $next for this play")
