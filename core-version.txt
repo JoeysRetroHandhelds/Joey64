@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: c21d49cf65be37f59187522937945950e90644d6 2026-12-26 22:12:07 -0600 parallel-RDP: tile cover: rests 64 passes at a time, not up to 2048
+commit: 0f2e528cb42c00ac36d4c8cd37857ba3e30472ba 2026-12-26 22:38:50 -0600 AI: sound goes out when it starts playing by default (N64_AUDIO_EARLY=0 turns it off)
 uncommitted: none
-built: 2026-12-26 22:16
-md5: c73a95e6466904489cc76dffaa6cc7fc
+built: 2026-12-26 22:40
+md5: 0c39942d1877eb145a979e3c3da5f160
