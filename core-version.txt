@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 8aec837a4a0ee5844279f62f74c0a26ddfbf3a6c 2026-12-27 03:09:32 -0600 Morning core: join texture pack interpolation and widescreen groups 3-5
+commit: f7ab6c1e20a3eaef7b6acb14d653d8bb9a29f32b 2026-12-27 06:21:24 -0600 Morning core 219: a game's first draws are built ahead by default with the pre-build off
 uncommitted: none
-built: 2026-12-27 03:45
-md5: e0e2ce49d58dfd155af83eeab55b50bc
+built: 2026-12-27 06:25
+md5: 109f1ba539d732d5cdb04eb725c28c97
