@@ -390,6 +390,58 @@ class LateSaveJoinTest {
         checkBoth(3)
     }
 
+    /** The unrecorded push again, with every pattern of failed looks in the first ten the next start makes: 3 is never lost. */
+    @Test fun anyFailedLooksAfterAnUnrecordedPush() {
+        val wrong = mutableListOf<String>()
+        for (first in listOf(false, true)) for (mask in 0 until 1024) with(Run()) {
+            val st = if (first) Prefs() else stamps
+            if (first) picked.delete(path)
+            save(2)
+            published = { save(3); throw Killed() }
+            assertThrows(Killed::class.java) { SrmSync.pushFile(folder, work, name, st) }
+            published = {}
+            var looks = 0
+            fun fails(p: List<String>) = p == path && (mask shr looks++) and 1 == 1
+            val flaky = object : FileSpace by picked {
+                override fun openRead(path: List<String>) = if (fails(path)) null else picked.openRead(path)
+                override fun exists(path: List<String>) = !fails(path) && picked.exists(path)
+                override fun entry(path: List<String>) = if (fails(path)) null else picked.entry(path)
+            }
+            SrmSync.pullFile(flaky, work, name, st)
+            SrmSync.pullFile(picked, work, name, st)
+            if (local.readBytes()[0].toInt() != 3 || picked.openRead(path)!!.use { it.read() } != 3)
+                wrong += "$first/${mask.toString(2)}"
+        }
+        assertTrue("${wrong.size}: ${wrong.take(12)}", wrong.isEmpty())
+    }
+
+    /** The first push landed unseen, then many more fail at the rename while the folder can't be looked at: the newest still wins. */
+    @Test fun manyFailedPushesAfterAnUnrecordedOne() = with(Run()) {
+        for (times in listOf(8, 230)) {
+            val st = Prefs()
+            picked.delete(path)
+            fun saveNo(n: Int) { local.writeBytes(ByteArray(FzSaves.SRM_SIZE) { (if (it % 2 == 0) n else n shr 8).toByte() }); local.setLastModified(1700000000000L + n * 2000L) }
+            saveNo(2)
+            published = { saveNo(3); throw Killed() }
+            assertThrows(Killed::class.java) { SrmSync.pushFile(folder, work, name, st) }
+            published = {}
+            val blind = object : FileSpace by picked {
+                override fun openRead(path: List<String>) = if (path == this@with.path()) null else picked.openRead(path)
+                override fun exists(path: List<String>) = path != this@with.path() && picked.exists(path)
+                override fun entry(path: List<String>) = if (path == this@with.path()) null else picked.entry(path)
+                override fun knownAbsent(path: List<String>) = false
+                override fun rename(path: List<String>, newName: String) = newName != name && picked.rename(path, newName)
+                override fun replace(part: List<String>, name: String, may: (ByteArray?) -> Boolean): Boolean? = if (may(null)) false else false
+            }
+            for (n in 3 until 3 + times) { saveNo(n); assertFalse(SrmSync.pushFile(blind, work, name, st)) }
+            val newest = local.readBytes()
+            SrmSync.pullFile(picked, work, name, st)
+            assertArrayEquals(newest, local.readBytes())
+            assertArrayEquals(newest, picked.openRead(path)!!.use { it.readBytes() })
+        }
+    }
+    private fun Run.path() = this@LateSaveJoinTest.path
+
     // The interrupted publication is real, but the provider cannot open it on either first check.
     @Test fun folderAnswersOnlyAfterBothSentChecks() = with(Run()) {
         save(2)
