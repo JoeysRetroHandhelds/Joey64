@@ -225,10 +225,12 @@ fun JoeyRow(
                 maxLines = detailMaxLines, overflow = TextOverflow.Ellipsis)
         }
         val shown = if (choices && panel != null) RowArrow.of(value.orEmpty(), !panel.isWide && enabled) else value
-        if (shown != null) Text(shown, style = JoeyTheme.type.rowValue, color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (set == true) rowSetColor(c, focused) else rowValueColor(c, focused),
+        val larger = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1f
+        // The arrow stays with the value's last word on a second line.
+        if (shown != null) Text(if (larger) shown.replace("  ›", "\u00A0\u00A0›") else shown, style = JoeyTheme.type.rowValue, color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (set == true) rowSetColor(c, focused) else rowValueColor(c, focused),
             modifier = (if (experimental) Modifier.leaveRoomFor(label) else Modifier).widthIn(max = 220.dp),
             // At a larger text size a value that no longer fits goes on a second line.
-            maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1f) 2 else 1, textAlign = androidx.compose.ui.text.style.TextAlign.End, overflow = TextOverflow.Ellipsis)
+            maxLines = if (larger) 2 else 1, textAlign = androidx.compose.ui.text.style.TextAlign.End, overflow = TextOverflow.Ellipsis)
         trailing?.invoke(this, focused)
     }
     if (below == null) Row(frame, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = line)
