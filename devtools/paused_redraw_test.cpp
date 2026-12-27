@@ -43,7 +43,8 @@ struct Screen {
     bool never = false;                // the change is never taken in
     int images[3] = {}, next = 0;
     int* image = nullptr;              // the host's picture: what drawing it again shows
-    int kept = 0, shown = 0, copies = 0;
+    int noCopy = 0, noShow = 0;        // the copy, or the repaint, that fails (counted from 1)
+    int kept = 0, shown = 0, copies = 0, shows = 0;
     int n = 0, at = 0;
     bool in = false, cut = false, over = false;
     void give(int frame) { image = &images[next++ % 3]; *image = frame; }
@@ -60,10 +61,10 @@ struct Screen {
     }
     void end() {}
     bool back() { return !over; }
-    void show() { shown = *image; }
+    bool show() { if (++shows == noShow) return false; shown = *image; return true; }
     bool waiting() { return n < rounds; }
     void rest() {}
-    void keep() { kept = *image; ++copies; }
+    bool keep() { if (++copies == noCopy) { kept = -99; return false; } kept = *image; return true; }
     void putBack() { static int copy; copy = kept; image = &copy; }
     int again() { return *image; }     // the Picture panel, or the window back
 };
@@ -83,6 +84,16 @@ int main() {
     { // the case from the review: frame 6 shown, the next round gives 3 and is cut at 4
         Screen s; s.cutRound = 2; s.cutAt = 4; PausedRedraw r; const PausedRounds e = pausedRounds(r, s);
         CHECK(e.pictures == 1); CHECK(s.shown == 6); CHECK(s.again() == 6);
+    }
+    for (int cut = 0; cut <= 12; ++cut) { // no copy: no frame is run after that, so drawn again it is what is on screen
+        Screen s; s.noCopy = 1; s.cutRound = 1; s.cutAt = cut; PausedRedraw r; const PausedRounds e = pausedRounds(r, s);
+        CHECK(!e.copied); CHECK(!e.frames); CHECK(s.shown == -1); CHECK(s.again() == -1);
+        Screen l; l.noCopy = 2; l.cutRound = 2; l.cutAt = cut; PausedRedraw q; const PausedRounds f = pausedRounds(q, l);
+        CHECK(!f.copied); CHECK(f.frames == 6); CHECK(l.shown == 6); CHECK(l.again() == 6);
+    }
+    for (int show = 1; show <= 3; ++show) { // a finished picture that didn't get on screen: it ends there, and it is the one drawn next
+        Screen s; s.noShow = show; PausedRedraw r; const PausedRounds e = pausedRounds(r, s);
+        CHECK(!e.shown); CHECK(e.pictures == show - 1); CHECK(e.frames == 6 * show); CHECK(s.again() == 6); CHECK(s.copies == show);
     }
     { // never taken in: frames ran and gave the old pack's pictures, the one from before the pause stays. No picture later: the same
         Screen s; s.never = true; PausedRedraw r; const PausedRounds e = pausedRounds(r, s);

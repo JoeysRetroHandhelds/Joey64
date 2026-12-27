@@ -2240,7 +2240,7 @@ bool redrawPaused() {
             if (ok) giveCheatOriginals(cheats, RunAheadLoad);
             return ok;
         }
-        void show() { g_vk.showAgain(true); }
+        bool show() { return g_vk.showAgain(true); }
         // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
         bool waiting() { return st[1] != g_packAsked.load() || st[0] == 1 || st[4] > 0; }
         void rest() {
@@ -2249,7 +2249,11 @@ bool redrawPaused() {
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             g_pauseCv.wait_for(lk, std::chrono::milliseconds(st[0] == 1 ? 200 : 50), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_surfaceChanged; });
         }
-        void keep() { if (g_vk.keepPicture()) { w = g_lastW; h = g_lastH; up = Display::opts().upscale; down = Display::opts().downscale; } }
+        bool keep() {
+            if (!g_vk.keepPicture()) return false;
+            w = g_lastW; h = g_lastH; up = Display::opts().upscale; down = Display::opts().downscale;
+            return true;
+        }
         void putBack() {
             if (!g_vk.keptPictureBack()) { LOGI("texture pack: no copy of the picture on screen to go back to"); return; }
             g_lastW = w; g_lastH = h; Display::opts().upscale = up; Display::opts().downscale = down;
@@ -2267,6 +2271,8 @@ bool redrawPaused() {
     LOGI("texture pack: the paused picture drawn again %d times, %d frames, %.0f ms, from frame %d%s", r.pictures, r.frames,
          std::chrono::duration<double, std::milli>(clk::now() - from).count(), round.at(),
          !round.shown() ? "; none with this pack: the old one stays" : !round.lastRound() || r.waiting ? "; some textures may be missing" : "");
+    if (!r.copied) LOGE("texture pack: no copy of the paused picture could be made: no more frames were run for it");
+    if (!r.shown) LOGI("texture pack: the paused picture didn't get on screen: it is there the next time it is drawn");
     if (!r.back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("texture pack: the game's state didn't go back after the paused picture: it stops");
     return !gpuLost() && !g_coreShutDown;
 }

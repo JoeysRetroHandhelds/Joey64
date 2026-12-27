@@ -102,12 +102,13 @@ public:
     void endFrame();
     void videoRefresh(const void* data, unsigned w, unsigned h); // from retro_video_refresh
     // Paused: shows the last picture again (the in-game Picture panel changed how it is drawn).
-    void showAgain(bool paused = false);
+    // False: it didn't get there (no window, or it went meanwhile).
+    bool showAgain(bool paused = false);
     // A copy of the picture on screen, for frames run unseen while paused: each hands over its own picture (setImage) and the core
     // uses its images again. keptPictureBack: the copy is the last picture again, for showAgain and capture, until the core's next.
     bool keepPicture();
     bool keptPictureBack();
-    void dropKeptPicture(); // lets go of the copy, unless it is the picture now
+    void dropKeptPicture(); // lets go of the copy: now, or if it is the picture now, once the core's next is on screen
     void showPaused(); // with black frame insertion on: the picture again, with no black frame after it
     // Fast-forward: present without vsync. Applied (swapchain rebuilt) at the next beginFrame.
     void setUnthrottled(bool on) { wantUnthrottled_ = on; }
@@ -454,6 +455,8 @@ private:
     uint32_t keptW_ = 0, keptH_ = 0;
     VkFormat keptFormat_ = VK_FORMAT_UNDEFINED;
     bool keptValid_ = false;
+    bool keptDone_ = false;  // not needed any more: goes with the first shown frame that has another picture
+    bool wentOut_ = false;   // a present since showAgain cleared it was taken
     void destroyKeptImage();
     // N64_CLEAR_BARS (on; 0 = off): an 8x8 black image blitted into the bars around the
     // picture, instead of clearing the whole swapchain image before every picture.

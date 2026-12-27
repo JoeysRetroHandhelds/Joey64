@@ -51,16 +51,19 @@ private:
 // The rounds themselves. Every frame run unseen hands the host its picture too, in place of the one on screen, and the renderer
 // uses its images again: a round whose picture isn't shown would leave the host with one nobody saw, and the next time the
 // paused picture is drawn again (the Picture panel, the window back) that one came up. So a copy of what is on screen is kept,
-// and it is the host's picture again when the last round's wasn't shown.
+// and it is the host's picture again when the last round's wasn't shown. No copy: no frame is run, or none after the round before.
+// A finished round's picture that couldn't be put on screen (the window went) is the right one all the same: it stays the host's,
+// for the next time it is drawn, and the rounds end there.
 // [host]: goOn (not cut short), inTime (another round), taken (the pack asked for last), frame (runs one; false: it couldn't), begin / end (around a
-// round's frames), back (the state from before; false: the game can't go on), show, waiting (textures or the index), rest
-// (between two rounds), keep (a copy of the picture on screen), putBack (that copy is the host's picture again).
-struct PausedRounds { int pictures = 0, frames = 0; bool waiting = true, back = true; };
+// round's frames), back (the state from before; false: the game can't go on), show (false: it didn't get on screen),
+// waiting (textures or the index), rest (between two rounds), keep (a copy of the picture on screen; false: there is none), putBack
+// (that copy is the host's picture again).
+struct PausedRounds { int pictures = 0, frames = 0; bool waiting = true, back = true, copied = true, shown = true; };
 template <class Host> PausedRounds pausedRounds(PausedRedraw& round, Host& host) {
     PausedRounds r;
     bool seen = true; // the host's picture is the one on screen
-    host.keep();
-    while (r.waiting && host.goOn() && host.inTime()) {
+    r.copied = host.keep();
+    while (r.copied && r.shown && r.waiting && host.goOn() && host.inTime()) {
         bool ok = true;
         host.begin();
         round.start();
@@ -75,11 +78,11 @@ template <class Host> PausedRounds pausedRounds(PausedRedraw& round, Host& host)
         host.end();
         r.back = host.back();
         if (!r.back) break;
-        if (drew) { host.show(); seen = true; ++r.pictures; }
+        if (drew) { r.shown = host.show(); seen = true; r.pictures += r.shown; }
         r.waiting = ok && host.waiting();
-        if (r.waiting) {
-            if (drew) host.keep();
-            host.rest();
+        if (r.waiting && r.shown) {
+            if (drew) r.copied = host.keep();
+            if (r.copied) host.rest();
         }
     }
     if (!seen) host.putBack();

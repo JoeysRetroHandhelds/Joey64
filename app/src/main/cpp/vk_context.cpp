@@ -1293,16 +1293,18 @@ void VkContext::paceAhead() {
     pacedAhead_ = true;
 }
 
-void VkContext::showAgain(bool paused) {
+bool VkContext::showAgain(bool paused) {
     // paused (audit 0.2.9): with black frame insertion the last image queued is a black repeat, so a paused game (pause
     // menu, Pause hotkey, the in-game Picture and Crop panels) went black; the paused picture goes up with no black after it.
     if (paused && !Display::opts().bfi) paused = false;
-    if (!hasWindow() || !haveImage_ || !beginFrame(true)) return;
+    if (!hasWindow() || !haveImage_ || !beginFrame(true)) return false;
+    wentOut_ = false;
     repaint_ = true;
     present(false);
     pausedShow_ = paused;
     endFrame();
     pausedShow_ = false;
+    return wentOut_;
 }
 
 void VkContext::showPaused() {
@@ -1530,6 +1532,7 @@ void VkContext::offerNextPicture(const retro_vulkan_image* next, unsigned state)
 void VkContext::endFrame() {
     bool begun = acquired_;
     if (acquired_ && !presented_) present(false); // an acquired image must be presented
+    if (keptDone_ && keptImage_ && !skip_) dropKeptPicture();
     // Black frame insertion (Settings › Video): on a screen at a whole multiple of the game's rate, the
     // frame's spare refreshes are presented black, for less motion blur. Off while unthrottled.
     bool bfi = Display::opts().bfi && swapInterval_ >= 2 && !unthrottled_ && !slowed_ && !pausedShow_; // not in slow motion or paused
@@ -2355,6 +2358,7 @@ void VkContext::present(bool newImage) {
                  (unsigned long long)refreshNs_);
     }
 #endif
+    if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) wentOut_ = true;
     if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) hitch::presented(when.presentID, newImage, monoNs(), desired == (uint64_t)INT64_MIN ? 0 : (int64_t)desired);
     if (laterOn_ && r == VK_SUCCESS) presentLater({index_, sync_, when.presentID, desired});
     if (r == VK_ERROR_DEVICE_LOST && !lost_) markLost("vkQueuePresentKHR", r);
@@ -3001,6 +3005,7 @@ bool VkContext::ensureCropImage(uint32_t w, uint32_t h, VkFormat format) {
 // The picture [image_] into its own image, for paused frames nobody sees. Waited for: the core may use the source again at once.
 bool VkContext::keepPicture() {
     if (!device_ || lost_ || !haveImage_ || !imageW_ || !imageH_) return false;
+    keptDone_ = false;
     if (keptImage_ && image_.create_info.image == keptImage_) return keptValid_; // put back before, and nothing new since
     const VkFormat format = image_.create_info.format;
     keptValid_ = false;
@@ -3027,7 +3032,7 @@ bool VkContext::keepPicture() {
         if (type == UINT32_MAX || vkAllocateMemory(device_, &mai, nullptr, &keptMem_) != VK_SUCCESS) {
             LOGE("vulkan: kept picture memory failed"); destroyKeptImage(); return false;
         }
-        vkBindImageMemory(device_, keptImage_, keptMem_, 0);
+        if (vkBindImageMemory(device_, keptImage_, keptMem_, 0) != VK_SUCCESS) { destroyKeptImage(); return false; }
         VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
         vi.image = keptImage_; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = format;
         vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
@@ -3040,7 +3045,7 @@ bool VkContext::keepPicture() {
     if (vkAllocateCommandBuffers(device_, &ai, &cmd) != VK_SUCCESS) return false;
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    vkBeginCommandBuffer(cmd, &bi);
+    if (vkBeginCommandBuffer(cmd, &bi) != VK_SUCCESS) { vkFreeCommandBuffers(device_, pool_, 1, &cmd); return false; }
     VkImage src = image_.create_info.image;
     VkImageSubresourceRange range = image_.create_info.subresourceRange;
     range.levelCount = 1; range.layerCount = 1;
@@ -3057,11 +3062,10 @@ bool VkContext::keepPicture() {
                  VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
     imageBarrier(cmd, keptImage_, kColorRange, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT,
                  VK_ACCESS_MEMORY_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
-    vkEndCommandBuffer(cmd);
+    VkResult e = vkEndCommandBuffer(cmd);
     VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
-    VkResult e;
-    {
+    if (e == VK_SUCCESS) {
         std::lock_guard<std::mutex> lk(queueMutex_);
         e = vkQueueSubmit(queue_, 1, &si, VK_NULL_HANDLE);
         if (e == VK_SUCCESS) e = vkQueueWaitIdle(queue_);
@@ -3084,6 +3088,7 @@ bool VkContext::keptPictureBack() {
 }
 
 void VkContext::dropKeptPicture() {
+    keptDone_ = true;
     if (!keptImage_ || image_.create_info.image == keptImage_ || !waitIdle()) return;
     destroyKeptImage();
 }
@@ -3093,7 +3098,7 @@ void VkContext::destroyKeptImage() {
     keptView_ = VK_NULL_HANDLE;
     if (keptImage_) vkDestroyImage(device_, keptImage_, nullptr);
     if (keptMem_) vkFreeMemory(device_, keptMem_, nullptr);
-    keptImage_ = VK_NULL_HANDLE; keptMem_ = VK_NULL_HANDLE; keptW_ = keptH_ = 0; keptValid_ = false;
+    keptImage_ = VK_NULL_HANDLE; keptMem_ = VK_NULL_HANDLE; keptW_ = keptH_ = 0; keptValid_ = keptDone_ = false;
 }
 
 bool VkContext::ensureBarsImage() {
