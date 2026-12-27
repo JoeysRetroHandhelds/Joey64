@@ -51,6 +51,20 @@ internal class RmgIndex(private val names: RmgNames, private val games: List<Gam
     /** A library file: the name its save goes by, and what [RmgNames.of] needs. */
     data class Game(val saveName: String, val md5: String, val crc: String, val header: String)
 
+    companion object {
+        /**
+         * [known], the games this device has had, with the library's as they are [now]: in the order they were first seen. One
+         * whose folder left the library stays, or its save wouldn't be found, and would pass to another copy of its ROM.
+         */
+        fun merged(known: List<Game>, now: List<Game>): List<Game> {
+            val out = LinkedHashMap<String, Game>()
+            for (g in known) out[g.saveName] = g
+            val seen = HashSet<String>()
+            for (g in now) if (seen.add(g.saveName)) out[g.saveName] = g
+            return out.values.toList()
+        }
+    }
+
     private val byName = LinkedHashMap<String, RmgNames.Name>()
     private val byTag = HashMap<String, MutableList<String>>()
     private val byLegacy = HashMap<String, String>()

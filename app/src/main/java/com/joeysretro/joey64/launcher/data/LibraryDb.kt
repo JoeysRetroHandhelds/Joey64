@@ -10,6 +10,7 @@ import com.joeysretro.joey64.launcher.library.FoundRom
 import com.joeysretro.joey64.launcher.library.KnownFile
 import com.joeysretro.joey64.launcher.library.RomHeader
 import com.joeysretro.joey64.launcher.library.RomInfo
+import com.joeysretro.joey64.launcher.library.ScanPlanner
 
 /**
  * The library's tables (plan, Phase 0: SQLite for games, hashes, play time, collections and the
@@ -257,6 +258,10 @@ object LibrarySchema {
             " last_played_at = NULLIF(MAX(COALESCE(last_played_at, 0), COALESCE((SELECT last_played_at FROM games WHERE id = ?), 0)), 0) WHERE id = ?", "wwwwt"),
         Move("UPDATE play_sessions SET game_id = ? WHERE game_id = ?", "tw"),
         Move("INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) SELECT collection_id, ?, position FROM collection_games WHERE game_id = ?", "tw"),
+        // A picture of their own or No box art, unless the other game has a choice of its own.
+        Move("UPDATE box_art SET kind = (SELECT kind FROM box_art WHERE game_id = ?) WHERE game_id = ? AND kind NOT IN ('custom', 'hidden')" +
+            " AND EXISTS (SELECT 1 FROM box_art WHERE game_id = ? AND kind IN ('custom', 'hidden'))", "wtw"),
+        Move("INSERT OR IGNORE INTO box_art (game_id, kind, checked_at) SELECT ?, kind, 0 FROM box_art WHERE game_id = ? AND kind IN ('custom', 'hidden')", "tw"),
         Move("DELETE FROM games WHERE id = ?", "w"),
     )
 
@@ -1012,7 +1017,24 @@ class LibraryDb private constructor(context: Context) :
             buildMap { while (c.moveToNext()) put(c.getString(0), c.getString(1)) }
         }
 
-    /** The file [uri] of a game, named as the library names it (a patch may have a name of its own there, RomPatches.nameFor). */
+    /** The name and the game's MD5 of each ROM file of the library, by the file's URI. */
+    fun namesOfFiles(): Map<String, Pair<String, String>> =
+        readableDatabase.rawQuery("SELECT f.uri, f.name, g.md5 FROM files f JOIN games g ON g.id = f.game_id", null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), c.getString(1) to c.getString(2)) }
+        }
+
+    /** The library's file [uri] (a patch) goes by [name] from now on, its game too when that was called after this file alone. */
+    fun renameFile(uri: String, name: String) = writableDatabase.transaction {
+        rawQuery("SELECT f.name, f.game_id FROM files f WHERE f.uri = ? AND f.game_id IS NOT NULL", arrayOf(uri)).use { c ->
+            if (c.moveToFirst()) c.getString(0) to c.getLong(1) else null
+        }?.let { (old, game) ->
+            execSQL("UPDATE files SET name = ? WHERE uri = ?", arrayOf<Any>(name, uri))
+            execSQL("UPDATE games SET title = ? WHERE id = ? AND title = ? AND NOT EXISTS (SELECT 1 FROM files WHERE game_id = ? AND uri <> ?)",
+                arrayOf<Any>(ScanPlanner.titleOf(name), game, ScanPlanner.titleOf(old), game, uri))
+        }
+    }
+
+    /** The file [uri] of a game, named as the library names it (a patch may have a name of its own there, PatchNames). */
     fun fileRow(uri: String): GameFile? =
         readableDatabase.rawQuery("SELECT uri, tree_uri, name FROM files WHERE uri = ? AND game_id IS NOT NULL", arrayOf(uri)).use { c ->
             if (c.moveToFirst()) GameFile(c.getString(0), c.getString(1), c.getString(2)) else null

@@ -279,6 +279,27 @@ class TreeSpace(
         return rows.isNotEmpty() && rows.none { it.entry.name == path.last() } && direct(parent, path.last()) == null
     }
 
+    override fun knownAbsent(dir: List<String>, names: Collection<String>): Boolean {
+        if (names.isEmpty()) return true
+        val parent = dirId(dir, create = false) ?: return false
+        // Android's own storage finds a file by its path, whatever the listing left out. Any other is listed once more.
+        val byPath = treeUri.authority == "com.android.externalstorage.documents"
+        val rows = (if (byPath) childrenOrNull(parent) else query(parent, recovering = true)) ?: return false
+        return (byPath || rows.isNotEmpty()) && rows.none { it.entry.name in names } && names.all { direct(parent, it) == null }
+    }
+
+    override fun unlisted(dir: List<String>): Boolean {
+        if (dir.isEmpty()) return query(rootDocId, recovering = true) == null
+        val parent = dirId(dir.dropLast(1), create = false) ?: return !absent(dir.dropLast(1))
+        changed(parent)
+        val rows = childrenOrNull(parent) ?: return true
+        // Left out of its parent's listing but there by its path ([direct]): what is in it can't be trusted to be listed either.
+        val row = rows.firstOrNull { it.entry.name == dir.last() } ?: return direct(parent, dir.last()) != null
+        if (!row.entry.isDir) return false
+        changed(row.docId)
+        return query(row.docId, recovering = true) == null
+    }
+
     override fun list(dir: List<String>): List<SpaceEntry> =
         dirId(dir, create = false)?.let { id -> children(id).map { it.entry } } ?: emptyList()
 
@@ -374,6 +395,25 @@ class TreeSpace(
         // "w" through SAF is truncating only as "wt"; "rw" keeps the contents.
         val safMode = if (mode == "w") "wt" else mode
         return resolver.openFileDescriptor(documentUri(id), safMode)
+    }
+
+    /**
+     * Through the opened file: Android has no call for a document's date, so every file a data folder move took along had the
+     * time of the move, and Load state showed it. Android 14 and 16 take it this way, 12 refuses. "rw" keeps the contents.
+     */
+    override fun setModified(path: List<String>, time: Long): Boolean {
+        if (time <= 0 || treeUri.authority != "com.android.externalstorage.documents") return false
+        val id = childId(path)?.takeIf { !it.entry.isDir }?.docId ?: return false
+        return try {
+            val set = resolver.openFileDescriptor(documentUri(id), "rw")
+                ?.use { java.io.File("/proc/self/fd/${it.fd}").setLastModified(time) } == true
+            dirId(path.dropLast(1), false)?.let { changed(it) }
+            if (!set) JLog.w(TAG, "no date for ${path.lastOrNull()}: Android doesn't take one here")
+            set
+        } catch (e: Exception) {
+            JLog.w(TAG, "no date for ${path.lastOrNull()}: $e")
+            false
+        }
     }
 
     /**

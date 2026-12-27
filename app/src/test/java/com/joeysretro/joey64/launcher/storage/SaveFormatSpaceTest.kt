@@ -347,6 +347,32 @@ class SaveFormatSpaceTest {
         }
     }
 
+    @Test fun aMovedSaveKeepsItsOldDateAndIsNeverTakenForADeletedOne() {
+        val from = dir(); val to = dir()
+        val old = 1_700_000_000_000L
+        from.put("saves/$paper.srm", srm(1), old)
+        // A delete cut off in the new place, long after the save was made.
+        to.put("saves/$paper.srm.joey64-gone", byteArrayOf(1), old + 86_400_000L)
+        for (space in listOf(rmg(to), ra(to))) {
+            val r = DataMover.move(from, space, listOf(DataKind.Saves))
+            assertEquals(1, r.moved)
+            assertArrayEquals(srm(1), space.save(paper))
+            assertEquals(old, space.entry(listOf("saves", "$paper.srm"))!!.modified)
+            assertTrue(space.delete(listOf("saves", "$paper.srm")))
+            from.put("saves/$paper.srm", srm(1), old)
+            to.put("saves/$paper.srm.joey64-gone", byteArrayOf(1), old + 86_400_000L)
+        }
+    }
+
+    @Test fun aSaveNotSettledYetKeepsItsOwnDate() {
+        val d = dir()
+        d.put("saves/$paper.srm", srm(1), 1_700_000_000_000L)
+        d.put("saves/$paper.srm${SaveFormatSpace.NEW}", srm(2), 1_700_000_100_000L)
+        assertFalse(rmg(d).setModified(listOf("saves", "$paper.srm"), 1_600_000_000_000L))
+        assertTrue(rmg(d).settle(paper))
+        assertArrayEquals(srm(2), rmg(d).save(paper))
+    }
+
     @Test fun aCopyThatDoesntReadBackLeavesTheOldSave() {
         val a = srm(1)
         val d = dir()

@@ -69,11 +69,17 @@ object TreeRules {
         if (authorityA != authorityB) return false
         if (docIdA == docIdB) return true
         if (authorityA != "com.android.externalstorage.documents") return false
+        // The storage behind these ids takes "Games" and "games" for one folder, and Android's own "Documents" root is
+        // "home:" beside "primary:Documents".
+        fun plain(id: String) = id.lowercase(java.util.Locale.ROOT).let {
+            if (it.startsWith("home:")) "primary:documents" + it.removePrefix("home:").let { p -> if (p.isEmpty()) "" else "/$p" } else it }.trimEnd('/')
         fun inside(child: String, parent: String): Boolean {
             val p = parent.trimEnd('/')
             return if (p.endsWith(':')) child.startsWith(p) else child.startsWith("$p/")
         }
-        return inside(docIdA, docIdB) || inside(docIdB, docIdA)
+        val a = plain(docIdA)
+        val b = plain(docIdB)
+        return a == b || inside(a, b) || inside(b, a)
     }
 }
 

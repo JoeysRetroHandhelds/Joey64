@@ -75,10 +75,13 @@ internal object SaveFormatWork {
         return Changed(done, failed)
     }
 
-    /** The save names of the games that have saved something in [from]; [only]: that game alone. */
-    fun saved(from: FileSpace, only: String? = null): List<String> = from.list(SAVES)
+    /**
+     * The save names of the games that have saved something in [from]; [only]: that game alone. One that can't be read is among
+     * them, for [copy] to count.
+     */
+    fun saved(from: FileSpace, only: String? = null): List<String> = (if (from.unlisted(SAVES)) throw java.io.IOException("the saves can't be listed") else from.list(SAVES))
         .filter { !it.isDir && it.name.endsWith(SRM) && it.size == FzSaves.SRM_SIZE.toLong() && (only == null || it.name == only + SRM) }
-        .filter { e -> read(from, e.name)?.let { !SaveParts.isBlank(it) } == true }
+        .filter { e -> read(from, e.name)?.let { !SaveParts.isBlank(it) } != false }
         .map { it.name.removeSuffix(SRM) }
 
     /** A file as it was when the player was asked: what the folder listed, and the [WholeFiles.print] of what was in it (null: it couldn't be read). */
@@ -119,11 +122,12 @@ internal object SaveFormatWork {
         inTheWay(folder, name).map { Seen(it, WholeFiles.printOf(at, SAVES + it.name)) }
     }.filterValues { it.isNotEmpty() }
 
-    fun copy(from: FileSpace, plan: CopyPlan, replace: Boolean): Copied {
+    /** [stale]: the names whose newest save hasn't got to [from]: never copied, the older one there would go over what the folder has. */
+    fun copy(from: FileSpace, plan: CopyPlan, replace: Boolean, stale: Set<String> = emptySet()): Copied {
         val done = ArrayList<String>(); val kept = ArrayList<String>(); val failed = ArrayList<String>()
         for (name in plan.names) {
             if (name in plan.there && !replace) { kept += name; continue }
-            val ok = read(from, name + SRM)?.let { put(plan, name, it) } == true
+            val ok = name !in stale && read(from, name + SRM)?.let { put(plan, name, it) } == true
             if (ok) done += name else failed += name
         }
         return Copied(done, kept, failed)
@@ -153,6 +157,9 @@ internal object SaveFormatWork {
         override fun list(dir: List<String>) = if (dir == SAVES) to.list(emptyList()).filter { shown(it.name) } else emptyList()
         override fun exists(path: List<String>) = entry(path) != null
         override fun entry(path: List<String>) = at(path)?.takeIf { shown(it[0]) }?.let { to.entry(it) }
+        override fun knownAbsent(path: List<String>) = at(path)?.let { !shown(it[0]) || to.knownAbsent(it) } ?: false
+        override fun knownAbsent(dir: List<String>, names: Collection<String>) = dir == SAVES && to.knownAbsent(emptyList(), names.filter(::shown))
+        override fun unlisted(dir: List<String>) = dir == SAVES && to.unlisted(emptyList())
         override fun invalidateListing(dir: List<String>) { if (dir == SAVES) to.invalidateListing(emptyList()) }
         override fun openRead(path: List<String>) = at(path)?.let { to.openRead(it) }
         override fun openWrite(path: List<String>) = to.openWrite(at(path) ?: throw java.io.IOException("outside the picked folder"))
