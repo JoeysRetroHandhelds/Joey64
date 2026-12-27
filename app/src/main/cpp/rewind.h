@@ -113,7 +113,7 @@ void Rewind::record(Size sizeFn, Ser serFn, Progress progressFn) {
     {
         std::unique_lock<std::mutex> lk(m_);
         startWorker(lk);
-        raise(false); // should the last one have failed
+        raise(false); // the first time, or should the last one have failed
         statSnaps_++; statSnapMs_ += ms;
         if (gpu_.waitedNs) statWaitMs_ += (gpu_.waitedNs() - waited) / 1e6;
         pending_.swap(snap_); pendingProg_.swap(snapProg_);

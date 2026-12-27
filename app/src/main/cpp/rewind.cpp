@@ -149,13 +149,15 @@ void Rewind::work() {
     int nice = ok ? std::min(19, e && *e ? atoi(e) : was + 9) : was;
     rlimit lim{};
     if (ok && nice > was) ok = getrlimit(RLIMIT_NICE, &lim) == 0 && (lim.rlim_cur == RLIM_INFINITY || lim.rlim_cur >= (rlim_t)(20 - was));
-    ok = ok && setpriority(PRIO_PROCESS, 0, nice) == 0;
+    // Lowered by the emulation thread, before the first moment: this one could be pushed off its core between lowering
+    // itself and being done here, with that thread asleep on it.
+    if (ok && nice <= was) ok = setpriority(PRIO_PROCESS, 0, nice) == 0;
     if (!ok) nice = was;
     joeyLog(ANDROID_LOG_INFO, "joey64host", "rewind: worker priority %d, %d while the game waits for it (%s)", nice, was, ok ? "ok" : "refused");
     {
         std::lock_guard<std::mutex> lk(m_);
         niceLow_ = nice; niceHigh_ = was;
-        if (ok && nice > was) tid_ = gettid();
+        if (ok && nice > was) { tid_ = gettid(); raised_ = true; }
         ready_ = true;
     }
     idle_.notify_all();
