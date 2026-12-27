@@ -2223,13 +2223,15 @@ bool runUnseen(uint64_t ticket) {
 //
 // [look]: a resolution or a filter was changed too. What the state's moment had drawn already is in it at 1x, so the picture shown is the second new
 // one from that moment, begun at the new resolution.
-bool redrawPaused(bool look) {
+// [pause]: the pause it was asked in (g_pausesOver, read as the request was taken): not for the next one.
+bool redrawPaused(bool look, uint32_t pause) {
     using clk = std::chrono::steady_clock;
     struct Told { // however this ends, unless another ask came meanwhile or the game went on
         bool look; uint32_t pause; int how = LookCant;
         bool same() const { return g_paused && g_pausesOver == pause; }
         ~Told() { std::lock_guard<std::mutex> lk(g_pauseMutex); if (look && !g_lookRedraw && same()) g_lookDrawn = how; }
-    } told{look, g_pausesOver.load()};
+    } told{look, pause};
+    if (!told.same()) return true;
     if (gpuLost() || g_coreShutDown) return false;
     if (!(g_packState || look) || !g_vulkan || !g_vk.hasWindow() || g_netplay || g_ownFiles || g_vruGame || g_bench ||
         g_framesRun < (uint32_t)stateReadyFrames() || (g_rewindHeld && g_rewindActive)) return true;
@@ -3087,8 +3089,9 @@ void runLoop() {
                 if (!g_statePending && (g_packRedraw || g_lookRedraw)) {
                     g_packRedraw = false;
                     const bool look = g_lookRedraw.exchange(false);
+                    const uint32_t pause = g_pausesOver;
                     lk.unlock();
-                    gone = !redrawPaused(look);
+                    gone = !redrawPaused(look, pause);
                     lk.lock();
                     if (gone) break;
                     continue;
