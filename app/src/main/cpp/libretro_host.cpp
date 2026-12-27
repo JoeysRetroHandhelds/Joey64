@@ -2984,7 +2984,7 @@ void runLoop() {
             flushSave(); hitch::unmeasured();
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
             if (g_vulkan) g_vk.showPaused();
-        } else { wideSteps = {}; widePaused = false; }
+        }
         {
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             for (;;) {
@@ -3038,6 +3038,7 @@ void runLoop() {
         }
         if (!g_running) break;
         if (gone) continue;
+        if (!stepped) { wideSteps = {}; widePaused = false; } // the game plays on: the next pause settles for itself, one in this very frame too
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         if (wasPaused) speedDrop("a pause");
         if (g_statePending || g_surfaceChanged) { speedDrop("a state or another window size"); missSkip = 3; }
