@@ -31,8 +31,9 @@ inline std::vector<WideSpan> wideSpans(const std::vector<WideWord>& words) {
 
 // The words of a set that are ours to put back: written here ([written], one flag a word) and still holding what was
 // written. A game that loads its code again, or writes one of the words itself, changes some of a set and leaves the rest,
-// so each word is told on its own; what the game wrote stays. A word changed to 0 is only ours beside another of ours:
-// memory the game cleared holds 0 too. [ram]: words in the host's order, [bytes] of them.
+// so each word is told on its own; what the game wrote stays. A word changed to 0 is only ours beside a changed word that
+// holds our value or the game's own (its code loaded again around ours, which has no 0 there): memory the game cleared
+// holds 0 too. [ram]: words in the host's order, [bytes] of them.
 struct WideSet {
     std::vector<WideWord> words;
     std::vector<WideSpan> spans;   // the ones among them that belong together
@@ -67,7 +68,8 @@ struct WideSet {
         if (w.wide) return true;
         for (size_t k = 0; k < words.size(); ++k) {
             const uint32_t far = words[k].addr > w.addr ? words[k].addr - w.addr : w.addr - words[k].addr;
-            if (far && far <= 0x60 && words[k].wide && written[k] && ram[words[k].addr >> 2] == words[k].wide) return true;
+            const uint32_t now = ram[words[k].addr >> 2];
+            if (far && far <= 0x60 && written[k] && now && (now == words[k].wide || now == words[k].own)) return true;
         }
         return false;
     }
@@ -132,11 +134,13 @@ inline bool wideBetween(const uint32_t* ram, size_t words, const std::vector<Wid
 
 // How long a change in play waits for the game to leave a group: 60 frames when only an address in memory or the return
 // address says so, which may be an old one on a stack (a thread that hasn't moved by then isn't one that draws); as long
-// as it takes while the CPU itself stands there ([live]).
+// as it takes while the CPU itself stands there ([live]), which doesn't count towards the 60.
 struct ChangeWait {
-    int frames = 0;
+    int frames = 0; // waited in all
+    int old = 0;    // of them, those on such an address alone
     bool hold(bool live, bool between) {
-        if (!live && (!between || frames >= 60)) return false;
+        if (!live && (!between || old >= 60)) return false;
+        if (!live) ++old;
         ++frames;
         return true;
     }

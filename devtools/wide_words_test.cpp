@@ -80,6 +80,9 @@ int main() {
     { ChangeWait w; int f = 0; while (w.hold(false, true)) ++f; CHECK(f == 60); }
     { ChangeWait w; for (int i = 0; i < 1000; ++i) CHECK(w.hold(true, true)); CHECK(!w.hold(false, false)); }
     { ChangeWait w; CHECK(!w.hold(false, false)); CHECK(w.frames == 0); }
+    // The CPU's own frames don't use up the leftover address's 60.
+    { ChangeWait w; for (int i = 0; i < 130; ++i) CHECK(w.hold(true, true)); int f = 0; while (w.hold(false, true)) ++f; CHECK(f == 60); CHECK(w.frames == 190); }
+    { ChangeWait w; int f = 0; for (int i = 0; i < 120; ++i) { const bool live = i & 1; CHECK(w.hold(live, true)); f += !live; } CHECK(f == 60); CHECK(!w.hold(false, true)); CHECK(w.hold(true, true)); }
     CHECK(wideLive(wideSpans(rogue), 0x8001DE9Cu, 0, 0));
     CHECK(!wideLive(wideSpans(rogue), 0x80001000u, 0x8001DE9Cu, 0xFF01)); // no exception: an old place
     CHECK(wideLive(wideSpans(rogue), 0x80000180u, 0x8001DE9Cu, 0xFF03));
@@ -125,6 +128,34 @@ int main() {
         set.write(m.data(), set.pick(m.data(), false), false);
         for (auto& w : m) w = 0;
         CHECK(save(set, m) == std::vector<uint32_t>(bytes / 4, 0));
+        // The game loads its code again around the two words changed to 0: the state gets its instructions there too, and the
+        // words it loads or changes otherwise stay as they are. Rogue Squadron (USA) (Rev 1), whose ten words have two such.
+        {
+            const std::vector<WideWord> rev1 = {{0x17A5C, 0xC4820008, 0x3C013FE4}, {0x17A60, 0x46020102, 0x44811000}, {0x17A70, 0x3C018000, 0x46020102},
+                {0x17CF0, 0x04410004, 0x46002103}, {0x17CF4, 0x46002103, 0x3C013FE4}, {0x17CF8, 0x3C018000, 0x44816000}, {0x17CFC, 0xD42008A8, 0},
+                {0x17D00, 0x46203180, 0}, {0x17D34, 0x46020002, 0x460C0002}, {0x3161C, 0xC0800000, 0xC0AAAAAB}};
+            std::vector<uint32_t> game(0x40000 / 4, 7);
+            for (const auto& w : rev1) game[w.addr >> 2] = w.own;
+            for (unsigned loaded = 0; loaded < 1024; ++loaded) { // every set of the ten loaded again
+                WideSet rs; rs.set(rev1);
+                auto r = game;
+                rs.write(r.data(), rs.pick(r.data(), false), false);
+                for (size_t i = 0; i < rev1.size(); ++i) if (loaded >> i & 1) r[rev1[i].addr >> 2] = rev1[i].own;
+                const auto live = r;
+                CHECK(save(rs, r) == game);
+                CHECK(r == live);
+            }
+            // Cleared around them, or other code there: not told as ours
+            for (uint32_t with : {0u, 0xDEADBEEFu}) {
+                WideSet rs; rs.set(rev1);
+                auto r = game;
+                rs.write(r.data(), rs.pick(r.data(), false), false);
+                for (size_t i = 3; i < 9; ++i) if (rev1[i].wide) r[rev1[i].addr >> 2] = with;
+                auto want = game;
+                for (size_t i = 3; i < 9; ++i) want[rev1[i].addr >> 2] = rev1[i].wide ? with : 0;
+                CHECK(save(rs, r) == want);
+            }
+        }
         // One word that isn't the game's own: none is written
         for (const auto& w : words) { m = fresh(); m[w.addr >> 2] ^= 1; CHECK(set.pick(m.data(), false).empty()); }
         // Rewind's moment from a play, loaded where nothing was written yet: whole, so it is told
