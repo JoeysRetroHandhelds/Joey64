@@ -5,7 +5,8 @@ schedules that race the writer thread, with synthetic 4-byte saves in a temporar
     python3 devtools/save_host_test.py --emit t.cpp   (the C++ alone, to build with the NDK and run each case on a device)
 
 Ported from Codex's devtools/rg353-review-saves.py (2026-12-17 review). The host code is
-taken whole from "// ---- save RAM" to the end of crashArm(), so nothing here copies it. The writer thread is held at
+taken whole from "// ---- save RAM" to the end of crashArm(), and standard run-ahead's part of the frame loop from the
+state it takes to the state it puts back (the ahead-* cases), so nothing here copies it. The writer thread is held at
 SAVE_TEST_HOOK(n) points: 0 before it writes, 1 after its rename and before it publishes what is on disk, 2 after,
 3 (save_writer.h) after the crash gate and before rename(); 9 is the crash flush's own temp file open (test_open).
 A host or header without the hooks gets them put in by text (as at cand-1217 ff890f85 and 9eff54e1); the header is
@@ -21,6 +22,9 @@ host = (src / 'libretro_host.cpp').read_text()
 a = host.index('// ---- save RAM')
 b = host.index('\n}\n', host.index('static void crashArm()')) + 3
 block = host[a:b]
+# Standard run-ahead's frame, from after the real one: its state taken, the extra frames, the state put back.
+a = host.index('            size_t n = core.serialize_size();\n            sizeState(raState, n);')
+ahead = host[a:host.index('            raLoadMs += ', a)]
 if 'SAVE_TEST_HOOK(' not in block:  # the host from before the hooks
     def put(old, new):
         global block
@@ -93,7 +97,13 @@ static int test_open(const char* p, int flags, ...) {
 namespace hitch { enum { SAVE }; struct Span { explicit Span(int) {} }; }
 static uint8_t live[4];
 static void setLive(int v) { memset(live, v, sizeof live); }
-struct Core { void* get_memory_data(int) { return live; } size_t get_memory_size(int) { return sizeof live; } } core;
+static void (*g_atLoad)() = nullptr;   // runs inside the core's state load
+static bool g_noState = false;         // the core gives no state (an RSP task still runs)
+struct Core {
+    void* get_memory_data(int) { return live; } size_t get_memory_size(int) { return sizeof live; }
+    size_t serialize_size() { return 8; } bool serialize(void*, size_t) { return !g_noState; }
+    bool unserialize(const void*, size_t) { if (g_atLoad) g_atLoad(); return true; }   // the state holds no save RAM
+} core;
 static void joeyLogRaw(const char* s) { ssize_t r = write(2, s, strlen(s)); (void)r; }
 
 // Holds the writer thread (never another) at one hook point until released; runs a case's action there.
@@ -113,6 +123,30 @@ static void testHook(int n) {
 }
 static void waitHeld() { std::unique_lock<std::mutex> lk(hm); hcv.wait(lk, [] { return entered; }); }
 static void release() { std::lock_guard<std::mutex> lk(hm); released = true; hcv.notify_all(); }
+'''
+
+# The names that part of the loop uses.
+ahead = r'''
+static bool g_raState, g_raReplay, g_raMute, g_raHide, g_raFresh, g_raPrevShown;
+static const bool g_vulkan = true;
+static unsigned g_lastW, g_lastH;
+static struct { bool bottom_left_origin; } g_hw;
+static struct { void showAgain() {} void dropPaceAhead() {} bool lost() { return false; } } g_vk;
+static struct { bool hasWindow() { return false; } void present(int, int, bool) {} } g_egl;
+enum { RunAheadLoad };
+static void sizeState(std::vector<uint8_t>& v, size_t n) { v.resize(n); }
+static void takeCheatOriginals(std::vector<uint8_t>&) {}
+static void giveCheatOriginals(const std::vector<uint8_t>&, int) {}
+template <class RunOne> static int aheadFrames(int runAhead, RunOne runOne) {   // how often the save RAM was put back
+    using clk = std::chrono::steady_clock;
+    static std::vector<uint8_t> raState, raCheats;
+    double raSaveMs = 0; int raRefused = 0, raSaveRamPutBack = 0;
+    (void)raRefused;
+    auto s0 = clk::now();
+''' + ahead + r'''
+    (void)l0; (void)l1; (void)extra; (void)raSaveMs;
+    return raSaveRamPutBack;
+}
 '''
 
 main = r'''
@@ -271,6 +305,35 @@ int main(int argc, char** argv) {
     } else if (c == "back-gpulost") {          // the GPU lost half way: the last write has the newer save
         setLive(3); saveGoesBack(); setLive(1); saveIsBack(false); flushSave();
         check(disk() == 3, "the newer save is on disk");
+    } else if (c.rfind("ahead-stuck-", 0) == 0) {   // 1-4 extra frames that save; the driver hangs showing the last one
+        static int n; n = c.back() - '0';
+        setLive(3);                            // the real frame saved: not on disk yet
+        const int back = aheadFrames(n, [&](bool shown) {
+            setLive(live[0] + 1);
+            if (shown) { std::thread t([] { crashWriteSave(-1); }); t.join(); check(disk() == 3, "the real frame's save is on disk, not one from the extra frames"); }
+            return 1.0;
+        });
+        check(back == 1 && live[0] == 3, "the real frame's save RAM is back");
+    } else if (c == "ahead-same") {      // the real frame's save is on disk already: nothing to write
+        aheadFrames(1, [&](bool) { setLive(5); std::thread t([] { crashWriteSave(-1); }); t.join(); return 1.0; });
+        check(disk() == 1 && g_crashOpens.load() == 0, "the save on disk is left as it was");
+    } else if (c == "ahead-crash") {           // a crash in an extra frame
+        setLive(3); aheadFrames(2, [&](bool) { setLive(5); raise(SIGUSR1); return 1.0; });
+        check(disk() == 3, "the real frame's save is on disk");
+    } else if (c == "ahead-crash-load") {      // a crash while the state goes back
+        setLive(3); g_atLoad = [] { raise(SIGUSR1); }; aheadFrames(1, [&](bool) { setLive(5); return 1.0; });
+        check(disk() == 3, "the real frame's save is on disk");
+    } else if (c == "ahead-done") {            // frame after frame: every ordinary save goes out as always
+        for (int v = 2; v < 6; ++v) {
+            setLive(v); const int back = aheadFrames(1, [&](bool) { if (v & 1) setLive(9); return 1.0; });
+            check(back == (v & 1) && live[0] == v, "the real frame's save RAM is back, put back only when changed");
+            flushSave(v < 5); saveWriter().drain(); check(disk() == v, "the save is on disk");
+        }
+        setLive(6); std::thread t([] { crashWriteSave(-1); }); t.join();   // the next real frame: the live save counts
+        check(disk() == 6, "the live save is on disk");
+    } else if (c == "ahead-refused") {         // no state, so no extra frame
+        setLive(3); g_noState = true; aheadFrames(1, [&](bool) { setLive(5); return 1.0; });
+        check(live[0] == 3, "no extra frame ran"); raise(SIGUSR1); check(disk() == 3, "the live save is on disk");
     } else if (c == "netplay") {               // a joiner plays on the room's save: this device's stays
         setLive(2); g_npRoomSave = true; raise(SIGUSR1);
         check(disk() == 1, "the device's own save is left as it was");
@@ -288,18 +351,20 @@ CASES = ['exit-once', 'pause-once', 'gpulost-once', 'exit-always', 'pause-always
          'crash-before', 'crash-before-same', 'crash-renamed', 'crash-renamed-self', 'crash-published',
          'crash-published-same', 'java-renamed', 'crash-stalled-rename', 'crash-second', 'crash-second-stuck',
          'netplay', 'unarmed', 'load-none', 'load-open-once', 'load-open-always', 'load-denied', 'load-read-error', 'load-fallback',
-         'back-crash', 'back-crash-unsaved', 'back-done', 'back-gpulost']
+         'back-crash', 'back-crash-unsaved', 'back-done', 'back-gpulost',
+         'ahead-stuck-1', 'ahead-stuck-2', 'ahead-stuck-3', 'ahead-stuck-4', 'ahead-same', 'ahead-crash',
+         'ahead-crash-load', 'ahead-done', 'ahead-refused']
 RESTART = {'crash-renamed': 1, 'crash-renamed-self': 1, 'java-renamed': 1, 'crash-stalled-rename': 3, 'crash-before': 3}
 
 if len(sys.argv) > 2 and sys.argv[1] == '--emit':  # the C++ alone, for a device build (cases as CASES, one a process)
-    Path(sys.argv[2]).write_text(head + block + main)
+    Path(sys.argv[2]).write_text(head + block + ahead + main)
     (Path(sys.argv[2]).parent / 'save_writer.h').write_text(header)
     print(' '.join(CASES))
     print(' '.join(f'{c}:{v}' for c, v in RESTART.items()))
     sys.exit(0)
 
 with tempfile.TemporaryDirectory() as d:
-    (Path(d) / 't.cpp').write_text(head + block + main)
+    (Path(d) / 't.cpp').write_text(head + block + ahead + main)
     (Path(d) / 'save_writer.h').write_text(header)
     subprocess.run(['g++', '-std=c++17', '-O1', '-pthread', '-Wno-unused-function', '-I', str(src), 't.cpp', '-o', 'trial'],
                    cwd=d, check=True)

@@ -1888,6 +1888,7 @@ static size_t g_crashSize = 0;
 static std::atomic<bool> g_crashArmed{false};
 // Netplay rollback and preemptive run-ahead put a few frames old state back, its save RAM too, and run those frames again. Until
 // that's done the memory is older than what may be on disk already, so a crash then writes the save RAM from before it.
+// Standard run-ahead's extra frames are the other way round, ahead of the game: what they save isn't the player's yet.
 static std::vector<uint8_t> g_beforeBack;
 static std::atomic<const uint8_t*> g_crashKept{nullptr};
 static void saveGoesBack() {
@@ -1895,10 +1896,14 @@ static void saveGoesBack() {
     g_beforeBack.assign(g_crashMem, g_crashMem + g_crashSize);
     g_crashKept.store(g_beforeBack.data(), std::memory_order_release);
 }
-// The frames ran again. [ran] false: they couldn't (the GPU was lost, the game stops), so the newer save RAM is what's written.
-static void saveIsBack(bool ran) {
-    const uint8_t* kept = g_crashKept.exchange(nullptr);
-    if (kept && !ran) memcpy(g_crashMem, kept, g_crashSize);
+// The frames ran. [ran] false: they don't count (they couldn't run again, the GPU was lost and the game stops; or they were
+// extra ones), so the save RAM from before them goes back, and only then counts again. True when it had changed.
+static bool saveIsBack(bool ran) {
+    const uint8_t* kept = g_crashKept.load(std::memory_order_relaxed);
+    const bool put = kept && !ran && memcmp(g_crashMem, kept, g_crashSize) != 0;
+    if (put) memcpy(g_crashMem, kept, g_crashSize);
+    g_crashKept.store(nullptr, std::memory_order_release);
+    return put;
 }
 static std::atomic_flag g_crashOnce = ATOMIC_FLAG_INIT;
 static const int kCrashSignals[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
@@ -2828,7 +2833,7 @@ void runLoop() {
     if (runAhead) LOGI("run-ahead: %d frame%s", runAhead, runAhead > 1 ? "s" : "");
     else if (runAheadAsked) LOGI("run-ahead: off in a netplay room");
     std::vector<uint8_t> raState;
-    double raSaveMs = 0, raLoadMs = 0, raExtraMs = 0; int raFrames = 0, raRefused = 0, raSaveRamPutBack = 0; std::vector<uint8_t> raSaveRam, raCheats;
+    double raSaveMs = 0, raLoadMs = 0, raExtraMs = 0; int raFrames = 0, raRefused = 0, raSaveRamPutBack = 0; std::vector<uint8_t> raCheats;
     // Preemptive frames (N64_RA_METHOD=1): a state is kept before every frame and each frame runs once, with its sound. When
     // what the game reads from the controllers changes, the state from [runAhead] frames back goes back and the frames
     // since run again with the new buttons, hidden and silent, then this one. The press then shows as early as with
@@ -3855,11 +3860,10 @@ void runLoop() {
             if (saved) takeCheatOriginals(raCheats);
             // The cartridge's save memory (EEPROM, SRAM, FlashRAM, Controller Pak) isn't in the core's state: what the
             // extra frames write there would stay. Kept with the state and put back (a guard: none of the games tested
-            // has written it in an extra frame yet). N64_RA_SAVERAM=0 leaves it out.
+            // has written it in an extra frame yet). Until then a crash, or a driver that never comes back from showing
+            // the extra frame, writes the kept one. N64_RA_SAVERAM=0 leaves it out.
             static const bool keepSaveRam = !(getenv("N64_RA_SAVERAM") && *getenv("N64_RA_SAVERAM") == '0');
-            auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
-            size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-            if (saved && keepSaveRam && sram && sramSize) raSaveRam.assign(sram, sram + sramSize);
+            if (saved && keepSaveRam) saveGoesBack();
             auto s1 = clk::now();
             raSaveMs += std::chrono::duration<double, std::milli>(s1 - s0).count();
             double extra = 0;
@@ -3889,10 +3893,7 @@ void runLoop() {
                 core.unserialize(raState.data(), raState.size());
                 g_raState = false;
                 giveCheatOriginals(raCheats, RunAheadLoad);
-                if (keepSaveRam && sram && raSaveRam.size() == sramSize && memcmp(sram, raSaveRam.data(), sramSize) != 0) {
-                    memcpy(sram, raSaveRam.data(), sramSize);
-                    ++raSaveRamPutBack;
-                }
+                if (saveIsBack(false)) ++raSaveRamPutBack;
             }
             auto l1 = clk::now();
             raLoadMs += std::chrono::duration<double, std::milli>(l1 - l0).count();
