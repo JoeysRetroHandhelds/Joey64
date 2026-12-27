@@ -548,13 +548,16 @@ object GpuRules {
      *  steps only; one not listed (1.5x, 2.5x and 3.5x too) wasn't measured or gained less, and stays as it was. The 710, the 735 and
      *  the Mali-G57 at 2x (level to +14%) and the Mali-G52 at 2x are there for [coverAt], which needs it. */
     val LEAN_ADRENO = mapOf(710 to listOf(2), 722 to listOf(4), 735 to listOf(2, 4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2, 4), 613 to listOf(1), 610 to listOf(1))
-    val LEAN_MALI = mapOf(615 to listOf(4), 57 to listOf(2), 52 to listOf(2))
+    val LEAN_MALI = mapOf(615 to listOf(4), 57 to listOf(2), 52 to listOf(1, 2))
     /** Adrenos that space the tiles' words for the triangles a pass has, at the Resolutions above only (N64_RDP_TIGHT_BIN). */
     val LEAN_TIGHT = setOf(722)
     /** Where the core also leaves out what the pass surely paints over later (N64_RDP_TILE_COVER_AT), by GPU: only
      *  Resolutions it was measured to gain at, and it needs the lean binning there. */
     val COVER_ADRENO = mapOf(710 to listOf(2), 722 to listOf(4), 735 to listOf(2, 4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2), 613 to listOf(1), 610 to listOf(1))
-    val COVER_MALI = mapOf(615 to listOf(4), 57 to listOf(2), 52 to listOf(2))
+    val COVER_MALI = mapOf(615 to listOf(4), 57 to listOf(2), 52 to listOf(1, 2))
+    /** Malis whose processor is slow beside the GPU at these Resolutions, so the core does less there to find what is painted
+     *  over (N64_RDP_TILE_COVER_SLOW_AT). At 2x the G52 was measured, and stays, without it. */
+    val COVER_SLOW_MALI = mapOf(52 to listOf(1))
     /** 992 a pass takes 2 / 8 / 30 MB more than 512 at 1x / 2x / 4x: past [LEAN_ANY_RAM_AT] not with less than 6 GB of memory
      *  (which reads as 5.3 to 5.7 GB; 4 GB as 3.5 to 3.8). */
     const val LEAN_MIN_RAM_MB = 5000L
@@ -709,6 +712,11 @@ object GpuRules {
         // G615 4x +36/+9/+9/+7%, G57 2x +28/+17/+9/+4%. Not the G615 at 2x: F-Zero X -13% above 240 fps without the limit.
         coverAt(f, ramMb)?.let {
             add(Setting("N64_RDP_TILE_COVER_AT", it, false, "what a pass paints over later is left out at ${it.replace("_", "x and ")}x"))
+        }
+        // The G52 at 1x (2026-12-27, RG353P, uncapped, 3 plays an arm): Super Mario 64 +16%, Star Road +2%, Elise level, Conker
+        // -1.4% (-4 to -5% without this).
+        if (mali) COVER_SLOW_MALI[f.model]?.joinToString("_")?.let {
+            add(Setting("N64_RDP_TILE_COVER_SLOW_AT", it, false, "less work to find what is painted over, at ${it.replace("_", "x and ")}x"))
         }
         // Thread items 1-3 (2026-12-12, reviews/thread-items-2026-12-11.md). 1: the core's GPU waits poll up to 3 ms (with
         // sched_yield, core spin mode 2) before sleeping, only while frames run short of time (uncapped, fast-forward, 3+

@@ -272,7 +272,7 @@ class GpuRulesTest {
         // no gain, or not measured
         assertEquals("2", set(adreno, "Turnip Adreno (TM) 710")[k])
         assertNull(set(adreno, "Adreno (TM) 750")[k])
-        assertEquals("2", set(arm, "Mali-G52 MC2")[k])
+        assertEquals("1_2", set(arm, "Mali-G52 MC2")[k])
         assertNull(set(arm, "Mali-G77 MC9")[k])
     }
 
@@ -325,12 +325,23 @@ class GpuRulesTest {
         assertEquals("4", at(arm, "Mali-G615 MC6"))
         assertEquals("2", at(adreno, "Turnip Adreno (TM) 710"))
         assertEquals("2", at(arm, "Mali-G57 MC2"))
-        assertEquals("2", at(arm, "Mali-G52 MC2"))
+        assertEquals("1_2", at(arm, "Mali-G52 MC2"))
         assertNull(at(arm, "Mali-G77 MC9"))
         assertNull(at(adreno, "Turnip Adreno (TM) 722", 3700))
         assertEquals("2", at(adreno, "Turnip Adreno (TM) 735", 3700))
         assertEquals("1", at(adreno, "Turnip Adreno (TM) 613", 3483))
-        assertEquals("2", at(arm, "Mali-G52 MC2", 1957))
+        assertEquals("1_2", at(arm, "Mali-G52 MC2", 1957))
+    }
+
+    /** The core does less to find it only at the G52's 1x; at 2x that GPU keeps what was measured there. */
+    @Test fun lessCoverWorkOnlyAtTheG52s1x() {
+        for ((gpu, list) in GpuRules.COVER_SLOW_MALI) assertTrue("$gpu", list.isNotEmpty() && GpuRules.COVER_MALI.getValue(gpu).containsAll(list))
+        fun slow(vendor: Int, name: String) =
+            GpuRules.settings(GpuRules.family(vendor, name, null)).firstOrNull { it.key == "N64_RDP_TILE_COVER_SLOW_AT" }?.value
+        assertEquals("1", slow(arm, "Mali-G52 MC2"))
+        assertEquals("1", slow(arm, "Mali-G52"))
+        for (n in listOf("Mali-G57 MC2", "Mali-G615 MC6", "Mali-G77 MC9")) assertNull(n, slow(arm, n))
+        for (n in listOf(610, 613, 650, 710, 722, 735, 740, 830)) assertNull("$n", slow(adreno, "Turnip Adreno (TM) $n"))
     }
 
     @Test fun leanBinningNeeds6GbAbove2x() {
@@ -527,7 +538,7 @@ class GpuRulesTest {
         val f = GpuRules.family(arm, "Mali-G52 MC2", null)
         assertEquals(GpuRules.Vendor.MALI, f.vendor)
         assertEquals(GpuRules.Driver.SYSTEM, GpuRules.autoDriver(f).value)
-        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "N64_PACE60_SLOW_WINDOWS" to "2", "N64_EARLY_ACQUIRE" to "30", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_LEAN_AT" to "2", "N64_RDP_TILE_COVER_AT" to "2", "N64_RDP_MAX_PRIMS" to "992", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_RDP_RING_LAZY" to "0",
+        assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "N64_PACE60_SLOW_WINDOWS" to "2", "N64_EARLY_ACQUIRE" to "30", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_LEAN_AT" to "1_2", "N64_RDP_TILE_COVER_AT" to "1_2", "N64_RDP_TILE_COVER_SLOW_AT" to "1", "N64_RDP_MAX_PRIMS" to "992", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_RDP_RING_LAZY" to "0",
             "N64_DRC_THREAD" to "1", "N64_DRC_JCACHE" to "0",
             "N64_SYNC_GAMES" to "NPD", "N64_RDP_SMART_COPY_ALIAS" to "1"), env(f))
         assertEquals("parallel", GpuRules.autoRenderer(true, true, false, f).value)
