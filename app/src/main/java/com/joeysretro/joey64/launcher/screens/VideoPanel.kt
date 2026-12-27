@@ -96,21 +96,25 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
     val listKey = LIVE_ROWS[row] ?: when (inner) { "di" -> VideoKey.Deinterlace; "ss" -> VideoKey.Supersample; else -> null }
     val stepped = inner == null && (row == "col" && focused != "cb" || row == "shp" && focused == "strength")
     val f = focused
-    // X puts the focused value back to its default (Colour's four and the filters).
+    // X puts the focused value back (Colour's four and the filters): this game's to Global's, Global's to the default.
     fun reset() {
         if (inner != null || f == null) return
-        when {
-            row == "col" && f == "cb" -> pick(VideoKey.ColourBlind, VideoKey.ColourBlind.default)
-            row == "col" -> VideoKey.of(f)?.let { pick(it, it.default) }
-            row == "filt" && f == "look" -> set(VideoKey.LOOK_KEYS.associateWith { it.default })
-            row == "filt" -> FILTER_ROWS.firstOrNull { it.id == f }?.let { pick(it.key, it.key.default) }
-        }
+        val keys = when {
+            row == "col" -> listOfNotNull(if (f == "cb") VideoKey.ColourBlind else VideoKey.of(f))
+            row == "filt" && f == "look" -> VideoKey.LOOK_KEYS
+            row == "filt" -> FILTER_ROWS.filter { it.id == f }.map { it.key }
+            else -> emptyList()
+        }.toSet()
+        if (keys.isEmpty()) return
+        if (allGames) store.saveAll(store.all() - keys) else store.saveGame(saveName, (store.game(saveName) ?: emptyMap()) - keys)
+        version++
+        onChanged(keys.first())
     }
     val resets = inner == null && f != null && (row == "col" || row == "filt")
     val hints = buildList {
         if (stepped) add(Hint("◀▶", stringResource(R.string.hint_change)))
         else add(Hint("A", stringResource(if (inner == null && (row == "filt" || row == "col")) R.string.hint_change else R.string.hint_pick)))
-        if (resets) add(Hint("X", stringResource(R.string.video_panel_reset)))
+        if (resets) add(Hint("X", stringResource(if (allGames) R.string.hint_reset_to_default else R.string.hint_use_global)))
         add(Hint("B", stringResource(if (inner != null) R.string.hint_back else R.string.hint_close)))
     }
     val title = when {

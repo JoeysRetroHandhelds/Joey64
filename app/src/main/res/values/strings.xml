@@ -925,6 +925,7 @@
     <string name="video_driver_system">System</string>
     <string name="video_driver_your_own">Your own</string>
     <string name="video_help_resolution">Native draws the game at the N64\'s own size, the most accurate and the fastest. Higher is sharper but slower. Applies when the game next starts.</string>
+    <string name="video_help_resolution_live">Native draws the game at the N64\'s own size, the most accurate and the fastest. Higher is sharper but slower.</string>
     <string name="video_help_aspect">The shape of the picture. Auto is 4:3, and 16:9 when Widescreen is on.</string>
     <string name="video_help_crop">Trims the black border a game leaves around its picture, and can cut off more. The picture keeps its shape and grows to fill the space.</string>
     <string name="video_help_integer">Scales the picture by whole numbers, so every pixel is the same size.</string>
@@ -1197,7 +1198,6 @@
     <!-- In game: the Picture panel -->
     <string name="picture_panel_title">Picture</string>
     <string name="picture_panel_sub">Game settings › Video</string>
-    <string name="video_panel_reset">Reset</string>
     <string name="video_panel_when_moves">You\'ll see this when the game moves. Close the menu to try it.</string>
     <string name="picture_this_game">This game</string>
     <string name="picture_your_own">Your own</string>
@@ -3225,6 +3225,7 @@
     <string name="game_settings_tab_video_help">How this game\'s picture looks and which renderer and driver draw it.</string>
     <string name="game_settings_video_none">%1$s follows global Video. Change a row there to give it its own.</string>
     <string name="game_settings_video_in_game">%1$s\'s own Video settings. Most rows apply when you go back to the game. Resolution, Renderer, GPU driver and Frame pacing apply when it next starts.</string>
+    <string name="game_settings_video_in_game_live">%1$s\'s own Video settings. Most rows apply when you go back to the game. Renderer, GPU driver and Frame pacing apply when it next starts.</string>
     <string name="game_settings_video_own">%1$s\'s own Video settings. The rows with a dot are its own; the rest follow global.</string>
     <string name="game_settings_emulation_none">%1$s follows global Emulation. Change a row there to give it its own.</string>
     <string name="game_settings_emulation_in_game">%1$s\'s own Emulation settings. They apply when it next starts.</string>

@@ -192,7 +192,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     when (val v = view) {
         GsView.Page -> {
             val summary = remember(version) { model.summary(game.saveName) }
-            GamePage(game, summary, inGame, focused, onFocused = { focused = it }, onHints = onHints,
+            GamePage(game, summary, inGame, "res" in videoRows, focused, onFocused = { focused = it }, onHints = onHints,
                 onOpen = { part, row ->
                     show(when (part) {
                         GamePart.Controls -> GsView.Controls(row?.removePrefix("p")?.toIntOrNull() ?: 0)
@@ -277,7 +277,7 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
 }
 
 @Composable
-private fun GamePage(game: GameRef, summary: GameSummary, inGame: Boolean, focused: String, onFocused: (String) -> Unit,
+private fun GamePage(game: GameRef, summary: GameSummary, inGame: Boolean, resolutionLive: Boolean, focused: String, onFocused: (String) -> Unit,
                      onHints: (List<Hint>) -> Unit, onOpen: (GamePart, String?) -> Unit, onReset: () -> Unit, onCopy: () -> Unit) {
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
@@ -288,7 +288,7 @@ private fun GamePage(game: GameRef, summary: GameSummary, inGame: Boolean, focus
         focusedPart != null -> stringResource(focusedPart.label) to stringResource(when (focusedPart) {
             GamePart.Video -> when {
                 summary.count(GamePart.Video) == 0 -> R.string.game_settings_video_none
-                inGame -> R.string.game_settings_video_in_game
+                inGame -> if (resolutionLive) R.string.game_settings_video_in_game_live else R.string.game_settings_video_in_game
                 else -> R.string.game_settings_video_own
             }
             GamePart.Emulation -> when {

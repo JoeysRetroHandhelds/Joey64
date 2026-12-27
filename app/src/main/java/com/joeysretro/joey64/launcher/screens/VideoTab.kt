@@ -425,6 +425,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         "interp" -> words.get(R.string.video_row_interp) to interp.help(focused)
         "interpto" -> words.get(R.string.video_row_interp_to) to interp.help(focused)
         "lsfile" -> words.get(R.string.video_row_ls_file) to interp.help(focused)
+        // In game its choices show at once.
+        "res".takeIf { it in panelRows } -> R.string.video_row_resolution.let { words.get(it) } to words.get(R.string.video_help_resolution_live)
         else -> describe(words, focused, v)
     }
     val help = if (changed) words.get(R.string.video_changed_for_game, allGamesNote(words, focused, VideoSettings.resolve(all, null), gameCode)) else text
