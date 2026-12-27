@@ -76,6 +76,7 @@ private:
     std::vector<uint8_t> rle_, out_;
     bool has_ = false, busy_ = false, stop_ = false;
     std::thread worker_;
+    int tid_ = 0, niceLow_ = 0, niceHigh_ = 0; // the worker's id and its two priorities, 0 when it keeps one (under m_)
     std::mutex m_;
     std::condition_variable cv_, idle_;
     // Stats, logged every 10 s while recording.

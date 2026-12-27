@@ -2,6 +2,7 @@
 #include "joeylog.h"
 #include <android/log.h>
 #include <algorithm>
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <sys/resource.h>
@@ -106,7 +107,12 @@ void Rewind::configure(bool on, int every, int maxMoments) {
 
 void Rewind::drain() {
     std::unique_lock<std::mutex> lk(m_);
-    idle_.wait(lk, [this] { return (!has_ && !busy_) || !worker_.joinable(); });
+    const auto idle = [this] { return (!has_ && !busy_) || !worker_.joinable(); };
+    if (idle()) return;
+    // The emulation thread waits for the worker now: at the lower priority other threads would hold up both.
+    const bool raised = tid_ && setpriority(PRIO_PROCESS, tid_, niceHigh_) == 0;
+    idle_.wait(lk, idle);
+    if (raised) setpriority(PRIO_PROCESS, tid_, niceLow_);
 }
 
 void Rewind::clear() {
@@ -123,11 +129,17 @@ void Rewind::work() {
     // Nine steps below the emulation thread, which starts it and whose nice it would inherit (-19, so -10). Packing takes
     // about 10 ms a moment on a small core, a quarter of one: at the same priority it took the emulation thread's core for
     // that long wherever the fast cores are shared and the other one was busy (Flip, 2x, shaders still being built). A moment
-    // it can't pack in time is skipped, as before. Dev: N64_REWIND_NICE=<n> sets another value (-19: as before).
+    // it can't pack in time is skipped, as before. While that thread waits for this one it has the inherited priority
+    // (drain); if it may not go back up it keeps that one. Dev: N64_REWIND_NICE=<n> sets another value (-19: as before).
     const char* e = getenv("N64_REWIND_NICE");
-    const int nice = std::min(19, e && *e ? atoi(e) : getpriority(PRIO_PROCESS, 0) + 9);
-    const int r = setpriority(PRIO_PROCESS, 0, nice);
-    joeyLog(ANDROID_LOG_INFO, "joey64host", "rewind: worker priority %d (%s)", nice, r == 0 ? "ok" : "refused");
+    errno = 0;
+    const int was = getpriority(PRIO_PROCESS, 0);
+    bool ok = !(was == -1 && errno);
+    const int nice = ok ? std::min(19, e && *e ? atoi(e) : was + 9) : was;
+    ok = ok && setpriority(PRIO_PROCESS, 0, nice) == 0 && setpriority(PRIO_PROCESS, 0, was) == 0;
+    if (ok) setpriority(PRIO_PROCESS, 0, nice);
+    joeyLog(ANDROID_LOG_INFO, "joey64host", "rewind: worker priority %d, %d while the game waits for it (%s)", getpriority(PRIO_PROCESS, 0), was, ok ? "ok" : "refused");
+    if (ok && nice > was) { std::lock_guard<std::mutex> lk(m_); niceLow_ = nice; niceHigh_ = was; tid_ = gettid(); }
     std::vector<uint8_t> cur, curProg;
     for (;;) {
         {
