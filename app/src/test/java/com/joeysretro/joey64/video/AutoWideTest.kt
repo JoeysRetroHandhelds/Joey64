@@ -28,7 +28,7 @@ class AutoWideTest {
     }
 
     @Test fun goldenEyeGetsOursInsteadOfTheWatchsOption() {
-        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(11, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
+        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(13, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
         for ((n, id) in AutoWide.PART_GAMES.keys.withIndex()) {
             assertTrue(AutoWide.overOwn(id)); assertTrue(AutoWide.QUALIFIED.getValue(id).startsWith("GoldenEye 007")); val code = "NGE" + "JEPJE"[n]
             for (hardcore in listOf(false, true)) {
@@ -58,8 +58,20 @@ class AutoWideTest {
         }
     }
 
+    private val bond = listOf("9d58996a8aa91263b5cd45c385f45fe4", "34ab1dea3111a233a8b5c5679de22e83")
+    @Test fun theWorldIsNotEnoughGetsOursInsteadOfItsOptionButNotInHardcore() {
+        for ((id, at) in bond.zip(listOf(0x0381C0, 0x0385A0))) {
+            val e = start(id, GameExtras.ALL, withCode = false, gameCode = "NO7E")
+            assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape)
+            assertEquals(listOf(at, 0x8E420050.toInt(), 0x3C02C356, at + 4, 0x8E430054.toInt(), 0x3C034356), AutoWide.cameraWords(e).toList())
+            // Hardcore changes nothing in the game's memory: 4:3, as the rooms past the sides would be missing
+            val h = start(id, GameExtras.ALL, withCode = false, gameCode = "NO7E", hardcore = true)
+            assertFalse(h.autoWide); assertNull(h.shape); assertEquals(0, AutoWide.cameraWords(h).size)
+        }
+    }
+
     @Test fun perfectDarkGetsOursInsteadOfItsOptionButNotInHardcore() {
-        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys - rare.keys; val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
+        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys - rare.keys - bond.toSet(); val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
         assertEquals(AutoWide.QUALIFIED.filterValues { it.startsWith("Perfect Dark") }.keys, pd); assertEquals(4, pd.size)
         for (id in pd) for (code in listOf("NPDE", "NPDP", "NPDJ")) {
             val e = start(id, GameExtras.ALL, withCode = true, gameCode = code)
@@ -337,7 +349,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(360, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(362, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {
