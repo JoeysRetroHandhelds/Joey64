@@ -123,10 +123,10 @@ internal fun plainValue(value: String?) = value.orEmpty().removeSuffix("›").tr
  * controller has B. [game]: the game whose settings these are.
  */
 @Composable
-fun PageCrumb(page: SettingsPage, game: String?, onBack: () -> Unit) = PageCrumb(stringResource(page.tab.label), stringResource(page.label), game, onBack)
+fun PageCrumb(page: SettingsPage, game: String?, onBack: () -> Unit) = PageCrumb(stringResource(page.tab.label), stringResource(page.label), game, onBack = onBack)
 
 @Composable
-fun PageCrumb(tab: String, title: String, game: String?, onBack: () -> Unit) {
+fun PageCrumb(tab: String, title: String, game: String?, /** After the game, never cut ("3 on"). */ note: String? = null, onBack: () -> Unit) {
     val c = JoeyTheme.colors
     val context = LocalContext.current
     val touch = remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context) }
@@ -141,6 +141,7 @@ fun PageCrumb(tab: String, title: String, game: String?, onBack: () -> Unit) {
             modifier = Modifier.weight(1f, fill = false).semantics { heading() })
         if (game != null) Text(game, style = JoeyTheme.type.tab, color = c.textDim, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp))
+        if (note != null) Text(note, style = JoeyTheme.type.tab, color = c.textDim, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 12.dp))
     }
 }
 

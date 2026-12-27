@@ -231,7 +231,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(top = 6.dp, bottom = 8.dp)) {
         Column(Modifier.padding(horizontal = s.margin)) {
-            PageCrumb(stringResource(if (inGame) R.string.hotkeys_action_pause_menu else R.string.rail_library), stringResource(R.string.game_options_game_settings), name, onClose)
+            PageCrumb(stringResource(if (inGame) R.string.hotkeys_action_pause_menu else R.string.rail_library), stringResource(R.string.game_options_game_settings), name, onBack = onClose)
             val open = pages.page
             val on = controls
             if (on != null) PageCrumb(stringResource(R.string.rail_controls), controlsPageName(words, on), null) { closePage() }

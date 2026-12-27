@@ -95,7 +95,7 @@ fun CheatsScreen(game: CheatsGame, onHints: (List<Hint>) -> Unit, onClose: () ->
     }
     val landing = LocalFocusLanding.current
     LaunchedEffect(Unit) { landing?.arm() }
-    CheatsContent(game, sink, onHints)
+    CheatsContent(game, sink, onHints, from = R.string.rail_library, onClose = onClose)
 }
 
 /** The in-game page's first row (2026-11-07): presses the GameShark's button. [keys]: its hotkey, "Select + L3". */
@@ -114,7 +114,7 @@ fun InGameCheats(game: CheatsGame, gameShark: GameSharkRow? = null, onClose: () 
         onOptions = { sink.onControl(Control.Options) },
         onPadButton = { code -> com.joeysretro.joey64.launcher.controls.Controls.intentFor(code)?.let { sink.onControl(it) } },
     ) {
-        CheatsContent(game, sink, onHints = { hints = it }, gameShark = gameShark)
+        CheatsContent(game, sink, onHints = { hints = it }, gameShark = gameShark, from = R.string.hotkeys_action_pause_menu, onClose = onClose)
     }
 }
 
@@ -145,7 +145,8 @@ private sealed interface CheatPopup {
 private fun hardcoreOn(): Boolean = com.joeysretro.joey64.achievements.RaHardcore.on()
 
 @Composable
-private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hint>) -> Unit, gameShark: GameSharkRow? = null) {
+private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hint>) -> Unit, gameShark: GameSharkRow? = null,
+                          /** Where the page was opened from, in its header. */ @androidx.annotation.StringRes from: Int, onClose: () -> Unit) {
     val context = LocalContext.current
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
@@ -240,20 +241,11 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
         })
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 6.dp)) {
-        com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.cheats_title)) {
-            Row(
-                Modifier.joeyFill(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(com.joeysretro.joey64.launcher.components.gameName(game.title), style = JoeyTheme.type.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 2.dp).widthIn(max = 320.dp))
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(if (hardcore) stringResource(R.string.cheats_hardcore) else stringResource(R.string.cheats_count_on, current.count), style = JoeyTheme.type.note, color = c.textDim)
-        }
-        if (path.isNotEmpty()) Text(path.joinToString("  ›  "), style = JoeyTheme.type.small, color = c.textDim,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = s.rowPadH, top = 4.dp))
+    Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 6.dp, bottom = 6.dp)) {
+        // As a page inside Settings: where it goes back to, then its name. A folder goes back to the list it is in.
+        PageCrumb(if (path.isEmpty()) stringResource(from) else path.dropLast(1).lastOrNull() ?: stringResource(R.string.cheats_title),
+            path.lastOrNull() ?: stringResource(R.string.cheats_title), com.joeysretro.joey64.launcher.components.gameName(game.title),
+            note = if (hardcore) stringResource(R.string.cheats_hardcore) else stringResource(R.string.cheats_count_on, current.count)) { if (!sink.onBack()) onClose() }
         if (hardcore) Row(
             Modifier.padding(top = 8.dp).fillMaxWidth().joeyFill(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
