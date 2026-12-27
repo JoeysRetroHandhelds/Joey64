@@ -1,15 +1,15 @@
 {
   "about": "Joey64 per-game database: what each game needs, what is wrong with it and where, and what was fixed. Seed for the M3 profile DB. Rules: gamedb/README.md. Update this file in the same commit as any change to a game's status (new problem found, fixed, regressed, setting added or dropped).",
-  "updated": "2026-12-16",
+  "updated": "2026-12-27",
   "games": [
     {
       "id": "NPF", "title": "Pokemon Snap",
       "settings": [
-        {"what": "synchronous parallel-RDP (smart sync), also in fast-forward", "where": "libretro_host.cpp kSyncRdpGames", "why": "photo checks read the framebuffer; async can hand the CPU a stale one"},
-        {"what": "the system driver on the Mali-G615 (Auto picks malisx2 0.6.1 there)", "where": "GpuRules.GAME_DRIVERS (8 retail MD5s, mali615)", "why": "malisx2 0.6.1 runs Snap at 88 vs the system driver's 155 fps uncapped with 22 frames over 33 ms (RG477M mxg615a-477m, 2026-11-30); temporary, 2026-11-30, until our own Mali driver build runs it as fast"}
+        {"what": "synchronous parallel-RDP (smart sync), also in fast-forward", "where": "libretro_host.cpp kSyncRdpGames", "why": "photo checks read the framebuffer; async can hand the CPU a stale one"}
       ],
       "issues": [
         {"status": "fixed", "devices": "all", "what": "Oak's Mark photo check under smart sync (Snap moved from plain sync to smart sync): works", "evidence": "README Pokemon Snap photo check item, done 2026-11-09 17:34 on the Flip (open bug (f))"},
+        {"status": "fixed", "devices": "RG477M (Mali-G615)", "what": "ran the system driver there from 2026-11-30, as malisx2 0.6.1 was slow in it (88 vs 155 fps uncapped, 22 frames over 33 ms); the rule is gone, Auto's malisx2 holds full speed at 1x", "evidence": "RG477M 2026-12-27, malisx2 0.8.1 build 2 vs the system driver, 1x, a ride on the Beach, 3 plays each: 209 vs 278 fps uncapped, slowest 5 s 187 vs 242; at the limit 60 on both, no frame over 33 ms after the first second; the ride, taking photos and Oak's photo screens the same to the pixel"},
         {"status": "parked", "renderer": "GLideN64", "what": "Oak's Mark fix (upstream PRs gonetz/GLideN64#2991, libretro #674) not rechecked after the gonetz update, core d8f51f5", "evidence": "README parked-with-GLideN64 item"}
       ],
       "notes": ["VI filters off: +20% speed on the Flip, the biggest gain of the 14 bench games (2026-11-05, vifilt)"]

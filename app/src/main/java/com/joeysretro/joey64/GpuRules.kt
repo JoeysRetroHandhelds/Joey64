@@ -394,22 +394,10 @@ object GpuRules {
      * Per-game drivers on a tested GPU (2026-11-15 night: a game broken on the GPU's chosen driver gets the driver
      * that draws it right, the rest keep the best): ROM MD5 to (GPU family key, driver, why). The key is
      * "adreno740", "mali615" and so on; each line goes in with its fix, its evidence and its gamedb entry.
-     * Pokemon Snap on the Mali-G615 gets the system driver (2026-11-30, a temporary override for
-     * this game, when malisx2 0.6.1 became the G615's pick; mxg615a-477m). Temporary: drop it
-     * when our own Mali driver build runs Snap at least as fast (queue: own Mali driver idea).
+     * Empty since 2026-12-27: Pokemon Snap ran the system driver on the Mali-G615 from 2026-11-30, when malisx2 0.6.1
+     * was slow in it; malisx2 0.8.1 build 2 holds full speed there (its numbers are in gamedb/games.json).
      */
-    private val snapSystem = Triple("mali615", Driver.SYSTEM, "Pokemon Snap on the Mali-G615: the system driver (malisx2 0.6.1: 88 vs 155 fps uncapped, 22 frames over 33 ms; temporary until our own driver fixes it)")
-
-    private val GAME_DRIVERS: Map<String, List<Triple<String, Driver, String>>> = mapOf(
-        "fc3c9329b7cdd67cf7650abf63b9a580" to listOf(snapSystem), // Pokemon Snap (USA),
-        "f2a8106403d2bf9350bfeab08689d54a" to listOf(snapSystem), // Pokemon Snap (Europe),
-        "e5a0ca3dc54b38ea7fcd927e3cffad3b" to listOf(snapSystem), // Pokemon Snap (Australia),
-        "e9028f9ccc307806695dd81742d05d5d" to listOf(snapSystem), // Pokemon Snap (France),
-        "144b8906dc40534cfbef6d7b994a982b" to listOf(snapSystem), // Pokemon Snap (Germany),
-        "8e1968191dd27655c03be812cf041a95" to listOf(snapSystem), // Pokemon Snap (Italy),
-        "a45d7115be5a06fd1567f9f913c3bdf8" to listOf(snapSystem), // Pokemon Snap (Spain),
-        "fbdd74ed68e6a0cd734562d56ccb752d" to listOf(snapSystem), // Pokemon Snap (Japan),
-    )
+    private val GAME_DRIVERS: Map<String, List<Triple<String, Driver, String>>> = emptyMap()
 
     fun familyKey(f: Family): String = f.vendor.name.lowercase() + f.model
 
