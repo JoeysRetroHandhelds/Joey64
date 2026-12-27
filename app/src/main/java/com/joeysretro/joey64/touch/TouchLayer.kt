@@ -33,6 +33,8 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         fun onTouchAction(c: TouchControl, down: Boolean)
         /** [c]'s press was taken away (TouchInput.Listener.onCancelled). */
         fun onTouchCancelled(c: TouchControl) = onTouchAction(c, false)
+        /** [TouchInput.Listener.follows]. */
+        fun touchFollows(a: HotkeyAction?): Boolean = TouchActions.edges(a)
         /** The actions that are on now: their buttons stay yellow. */
         fun touchActionsOn(): Set<HotkeyAction> = emptySet()
         /** A closing lid's touch was taken back (LidTouch): [bits], the buttons it pressed, must not reach the game. */
@@ -59,6 +61,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     } catch (e: Exception) { null }
 
     private val input = TouchInput(object : TouchInput.Listener {
+        override fun follows(a: HotkeyAction?) = host.touchFollows(a)
         override fun onAction(c: TouchControl, down: Boolean) {
             if (TouchActions.held(c.action)) hold(c, down) else host.onTouchAction(c, down)
         }
@@ -228,6 +231,9 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         handler.removeCallbacks(fadeOut)
         if (settings.hideAfter > 0) handler.postDelayed(fadeOut, settings.hideAfter * 1000L)
     }
+
+    /** Every finger lets go of what it holds; the layer stays up, for a new press. */
+    fun letGo() { if (added) release() }
 
     private fun release() {
         input.cancel()

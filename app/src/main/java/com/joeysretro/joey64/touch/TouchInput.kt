@@ -24,6 +24,8 @@ class TouchInput(private val listener: Listener) {
          * audit 2026-12-10, T3): only what a hold started ends; nothing a release would do (the menu) happens.
          */
         fun onCancelled(c: TouchControl) = onAction(c, false)
+        /** An action that follows the finger: told of its press and its release. The rest are told when a whole tap is over. */
+        fun follows(a: com.joeysretro.joey64.controls.HotkeyAction?): Boolean = TouchActions.edges(a)
         /** Something new is held (haptics). */
         fun onPress()
     }
@@ -57,7 +59,7 @@ class TouchInput(private val listener: Listener) {
     fun cancel() {
         // Let go first, then tell the listener: a release can hide the layer or open the pause menu,
         // which comes back here (report 1678: ConcurrentModificationException in the loop).
-        val actions = holds.values.filterIsInstance<Action>().map { list[it.index] }
+        val actions = holds.values.filterIsInstance<Action>().distinct().map { list[it.index] }
         holds.clear()
         for (c in actions) if (!waitForRelease(c)) listener.onCancelled(c)
     }
@@ -71,13 +73,15 @@ class TouchInput(private val listener: Listener) {
     // by sending a cancellation after they have already fired.
     // An action's tap waits the same way; the ones that work while held, or after a second of it, start on the press.
     private fun waitForRelease(c: TouchControl) = c.kind == TouchKind.SaveState || c.kind == TouchKind.LoadState ||
-        c.kind == TouchKind.Action && !TouchActions.edges(c.action) && !TouchActions.held(c.action)
+        c.kind == TouchKind.Action && !listener.follows(c.action) && !TouchActions.held(c.action)
 
     fun down(id: Int, x: Float, y: Float) {
         val hd = pick(x, y, buttonsOnly = false)
+        // One press from the first finger down on it to the last one up.
+        val more = hd is Action && hd in holds.values
         holds[id] = hd
         when (hd) {
-            is Action -> {
+            is Action -> if (!more) {
                 listener.onPress()
                 val control = list[hd.index]
                 if (!waitForRelease(control)) listener.onAction(control, true)
@@ -109,13 +113,20 @@ class TouchInput(private val listener: Listener) {
                 val next = pick(x, y, buttonsOnly = true)
                 if (next is Btn) { holds[id] = next; if (next.buttons.isNotEmpty()) listener.onPress() }
             }
-            is Action -> {}
+            // Slid off Reset or Quit before its second is up: not meant, and it takes a new press.
+            is Action -> {
+                val p = placed[hd.index]
+                if (TouchActions.held(p.c.action) && TouchMath.distance(p, x, y) > margin(p) * 2) {
+                    holds[id] = Nothing()
+                    if (hd !in holds.values) listener.onCancelled(p.c)
+                }
+            }
         }
     }
 
     fun up(id: Int) {
         val hd = holds.remove(id) ?: return
-        if (hd is Action) listener.onAction(list[hd.index], false)
+        if (hd is Action && hd !in holds.values) listener.onAction(list[hd.index], false)
     }
 
     /** The RetroPad bits held. */

@@ -486,12 +486,13 @@ class TouchTest {
     }
 
     @Test fun aTapActsOnReleaseAndHeldOnesFollowTheFinger() {
-        fun run(a: HotkeyAction, body: (TouchInput, Placed) -> Unit): List<String> {
+        fun run(a: HotkeyAction, also: HotkeyAction? = null, body: (TouchInput, Placed) -> Unit): List<String> {
             val log = ArrayList<String>()
             val c = action(a)
             val t = TouchInput(object : TouchInput.Listener {
                 override fun onAction(c: TouchControl, down: Boolean) { log += if (down) "down" else "up" }
                 override fun onCancelled(c: TouchControl) { log += "cancelled" }
+                override fun follows(a: HotkeyAction?) = a == also || TouchActions.edges(a)
                 override fun onPress() {}
             })
             t.setup(listOf(c), 832f, 374f, false, TouchSettings())
@@ -500,10 +501,25 @@ class TouchTest {
         }
         val tap = { t: TouchInput, p: Placed -> t.down(0, p.cx, p.cy); t.up(0) }
         val lost = { t: TouchInput, p: Placed -> t.down(0, p.cx, p.cy); t.cancel() }
-        assertEquals(listOf("up"), run(HotkeyAction.Mute, tap)); assertEquals(emptyList<String>(), run(HotkeyAction.Mute, lost))
+        assertEquals(listOf("up"), run(HotkeyAction.Mute, null, tap)); assertEquals(emptyList<String>(), run(HotkeyAction.Mute, null, lost))
         for (a in listOf(HotkeyAction.Rewind, HotkeyAction.GameShark, HotkeyAction.VolumeUp, HotkeyAction.Reset, HotkeyAction.Quit)) {
-            assertEquals(listOf("down", "up"), run(a, tap)); assertEquals(listOf("down", "cancelled"), run(a, lost))
+            assertEquals(listOf("down", "up"), run(a, null, tap)); assertEquals(listOf("down", "cancelled"), run(a, null, lost))
         }
+        // Two fingers on one button are one press, from the first down to the last up.
+        val two = { t: TouchInput, p: Placed -> t.down(0, p.cx, p.cy); t.down(1, p.cx, p.cy); t.up(1); t.down(2, p.cx, p.cy); t.up(0); t.up(2) }
+        assertEquals(listOf("up"), run(HotkeyAction.Mute, null, two))
+        for (a in listOf(HotkeyAction.Rewind, HotkeyAction.VolumeUp, HotkeyAction.Reset)) assertEquals(listOf("down", "up"), run(a, null, two))
+        assertEquals(listOf("down", "cancelled"), run(HotkeyAction.Reset) { t, p -> t.down(0, p.cx, p.cy); t.down(1, p.cx, p.cy); t.cancel() })
+        // Reset and Quit end when the last finger slides off, and stay so; the rest keep the finger.
+        val slid = { t: TouchInput, p: Placed -> t.down(0, p.cx, p.cy); t.move(0, p.cx + p.w * 0.55f, p.cy); t.move(0, p.cx + p.w * 2, p.cy); t.move(0, p.cx, p.cy); t.up(0) }
+        assertEquals(listOf("down", "cancelled"), run(HotkeyAction.Quit, null, slid)); assertEquals(listOf("down", "up"), run(HotkeyAction.Rewind, null, slid))
+        assertEquals(listOf("down"), run(HotkeyAction.Quit) { t, p -> t.down(0, p.cx, p.cy); t.move(0, p.cx + p.w * 0.55f, p.cy) })
+        assertEquals(listOf("down", "up"), run(HotkeyAction.Quit) { t, p -> t.down(0, p.cx, p.cy); t.down(1, p.cx, p.cy); t.move(0, p.cx + p.w * 2, p.cy); t.up(0); t.up(1) })
+        // Slow motion set to Hold runs while the finger is on it; set to Toggle, a tap switches it.
+        val slow = HotkeyAction.SlowMotion
+        assertEquals(listOf("up"), run(slow, null, tap)); assertEquals(listOf("down", "up"), run(slow, slow, tap)); assertEquals(listOf("down", "cancelled"), run(slow, slow, lost))
+        // An action belongs to an Action button only.
+        assertNull(TouchControl.fromJson(action(HotkeyAction.Quit).toJson().put("kind", "SaveState"))!!.action)
         assertTrue(TouchActions.held(HotkeyAction.Reset) && TouchActions.held(HotkeyAction.Quit) && !TouchActions.held(HotkeyAction.Mute))
         assertTrue(TouchActions.edges(HotkeyAction.Rewind) && !TouchActions.edges(HotkeyAction.Reset))
     }
