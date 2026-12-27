@@ -95,4 +95,33 @@ class KeyboardModelTest {
         assertEquals(TextRange(1), FieldEdit.cursor(f, -1).selection)
         assertEquals(TextRange(3), FieldEdit.cursor(f.copy(selection = TextRange(1)), 1).selection)
     }
+
+    private class Typed : com.joeysretro.joey64.launcher.components.KeyboardField {
+        var retired = 0
+        override fun insert(c: Char) {}
+        override fun delete() = false
+        override fun cursor(by: Int) {}
+        override fun clear() {}
+        override fun isEmpty() = true
+        override fun done() {}
+        override fun android() {}
+        override fun close() {}
+        override fun retire() { retired++; com.joeysretro.joey64.launcher.components.PadKeyboard.ends(this) }
+    }
+
+    /** User name, then a tap on the password with the keyboard still up, and back: the one before stops each time. */
+    @Test fun oneFieldTypesAtATime() {
+        val pad = com.joeysretro.joey64.launcher.components.PadKeyboard
+        val user = Typed(); val password = Typed()
+        pad.starts(user); pad.starts(user)
+        assertEquals("its own second start", 0, user.retired)
+        pad.starts(password)
+        assertEquals(1, user.retired); assertEquals(0, password.retired)
+        pad.starts(user)
+        assertEquals(1, password.retired); assertEquals(1, user.retired)
+        pad.ends(password)
+        pad.starts(password)
+        assertEquals("the one that typed, not the one that had ended", 2, user.retired)
+        pad.ends(password)
+    }
 }

@@ -1935,6 +1935,7 @@ void VkContext::present(bool newImage) {
             DrawnFrom f;
             memset(&f, 0, sizeof f); // compared as bytes, padding too
             auto& o = Display::opts();
+            f.edits = o.edits;
             f.src = src;
             f.picture[0] = imageW_; f.picture[1] = imageH_;
             f.images[0] = Display::sidesImage().gen; f.images[1] = Display::overlayImage().gen;
@@ -1998,7 +1999,7 @@ void VkContext::present(bool newImage) {
         // A setting changed since the passes got ready ([asked]) is drawn, and not kept.
         static const bool keepDrawn = [] { const char* e = getenv("N64_KEEP_DRAWN"); return !(e && e[0] == '0'); }();
         DrawnFrom from = drawnFrom();
-        const bool keepable = sampled && keepDrawn && !libra && !(look && Display::lookGhosts()) && !memcmp(&from, &asked, sizeof from);
+        const bool keepable = sampled && keepDrawn && !libra && !(look && Display::lookGhosts()) && !memcmp(&from, &asked, sizeof from) && !(from.edits & 1);
         from.passes = (post ? 1u : 0u) | (look ? 2u : 0u);
         from.sharpK = std::max(kx, ky);
         const bool again = keepable && !newImage && kept_.image && src == image_.create_info.image && !memcmp(&from, &kept_.from, sizeof from);

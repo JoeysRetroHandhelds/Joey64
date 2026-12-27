@@ -4615,11 +4615,13 @@ JNIEXPORT void JNICALL JNI(setPortraitTop)(JNIEnv*, jobject, jint perMille) {
 // Settings › Video › Colour: percent (-50..50) and gamma in tenths; Sharpening: 0 off, 1 CAS, 2 FSR.
 JNIEXPORT void JNICALL JNI(setColour)(JNIEnv*, jobject, jint brightness, jint contrast, jint saturation, jint gamma) {
     auto& o = Display::opts();
+    Display::Opts::Edit edit(o.edits);
     o.brightness = brightness; o.contrast = contrast; o.saturation = saturation; o.gamma = gamma;
 }
 
 JNIEXPORT void JNICALL JNI(setSharpen)(JNIEnv*, jobject, jint mode, jint strength) {
     auto& o = Display::opts();
+    Display::Opts::Edit edit(o.edits);
     o.sharpen = mode; o.strength = strength;
 }
 
@@ -4642,6 +4644,7 @@ JNIEXPORT void JNICALL JNI(setLook)(JNIEnv* env, jobject, jintArray ids, jintArr
     jint id[4] = {}, pr[32] = {};
     if (ids) env->GetIntArrayRegion(ids, 0, std::min<jsize>(4, env->GetArrayLength(ids)), id);
     if (params) env->GetIntArrayRegion(params, 0, std::min<jsize>(32, env->GetArrayLength(params)), pr);
+    Display::Opts::Edit edit(o.edits);
     for (int i = 0; i < 4; ++i) {
         uint32_t a = 0, b = 0;
         for (int k = 0; k < 4; ++k) {

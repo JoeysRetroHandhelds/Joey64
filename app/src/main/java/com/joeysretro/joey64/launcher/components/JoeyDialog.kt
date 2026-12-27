@@ -264,7 +264,7 @@ private fun PopupWindowSetup(blur: Boolean) {
             // Analog-only triggers press L2 / R2 in popups and the pause menu too (TriggerKeys.Callback).
             if (window.callback !is com.joeysretro.joey64.controls.TriggerKeys.Callback)
                 window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(
-                    KeyOrTouch(com.joeysretro.joey64.controls.LidTouch.Callback(window.callback), com.joeysretro.joey64.launcher.layout.Tv.isTv(view.context)))
+                    KeyOrTouch(com.joeysretro.joey64.controls.LidTouch.Callback(window.callback), com.joeysretro.joey64.launcher.layout.Tv.isTv(view.context), window.decorView))
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             com.joeysretro.joey64.video.HdrDim.attach(window.decorView)
@@ -345,7 +345,7 @@ private fun PopupFrame(entries: List<PopupEntry>) {
             }
             if (!bare) CompositionLocalProvider(LocalPageHints provides null) {
                 val typing = padKeyboardHints()
-                HintRow(typing ?: ts.hints, end = ts.hintEnd.takeIf { typing == null }, endMore = ts.hintMore.takeIf { typing == null })
+                HintRow(typing ?: ts.hints, end = ts.hintEnd.takeIf { typing == null }, endMore = if (typing == null) ts.hintMore else emptyList())
             }
         }
         } } }
@@ -605,10 +605,11 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
 }
 
 /** Notes whether a popup window's last press was a key or a touch ([PressedFocus.keyed]). */
-private class KeyOrTouch(private val inner: android.view.Window.Callback, private val tv: Boolean) : android.view.Window.Callback by inner {
+private class KeyOrTouch(private val inner: android.view.Window.Callback, private val tv: Boolean, private val root: android.view.View) :
+    android.view.Window.Callback by inner {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) PressedFocus.keyed = true
-        return PadKeyboard.key(event, tv) || inner.dispatchKeyEvent(event)
+        return PadKeyboard.key(event, tv, root) || inner.dispatchKeyEvent(event)
     }
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
         if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) { PressedFocus.keyed = false; PadKeyboard.tapped = true }

@@ -148,9 +148,10 @@ fun ControllerTextField(
             override fun done() { latestSubmit?.invoke() ?: latestDone() }
             override fun android() { PadKeyboard.close(session); session = null; ours = false }
             override fun close() = latestStop()
+            override fun retire() { PadKeyboard.close(session); session = null; typing = false }
         }
     }
-    DisposableEffect(Unit) { onDispose { PadKeyboard.close(session) } }
+    DisposableEffect(Unit) { onDispose { PadKeyboard.close(session); PadKeyboard.ends(keys) } }
 
     val registry = LocalDialogBack.current
     val backHandler: () -> Boolean = remember { { if (typing) { stopTyping(moveOn = false); true } else false } }
@@ -164,6 +165,7 @@ fun ControllerTextField(
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     LaunchedEffect(typing, ours) {
         if (typing) {
+            PadKeyboard.starts(keys)
             if (session == null) field = field.copy(selection = TextRange(field.text.length))
             // A popup that opens typing (New collection): Android ignores the keyboard until the
             // popup's window has focus (found on the Thor: the field had the cursor, no keyboard).
@@ -254,7 +256,7 @@ fun ControllerTextField(
                         .matchParentSize()
                         .focusRequester(boxFocus)
                         .landFocus(backToBox)
-                        .clickable(interactionSource = boxSource, indication = null) { ours = pick(); typing = true },
+                        .clickable(interactionSource = boxSource, indication = null) { PadKeyboard.starts(keys); ours = pick(); typing = true },
                 )
             }
         }

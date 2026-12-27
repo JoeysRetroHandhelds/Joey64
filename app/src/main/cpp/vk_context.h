@@ -448,7 +448,7 @@ private:
         VkImage src;
         uint32_t picture[2], images[2];
         int32_t cut[4], rect[4], win[2], colour[6];
-        uint32_t passes, sharpK;
+        uint32_t passes, sharpK, edits; // edits: Display::Opts::edits, odd while one is being made
         Display::LookPush look;
     };
     struct {

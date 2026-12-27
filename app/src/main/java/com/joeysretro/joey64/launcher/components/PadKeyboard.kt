@@ -56,6 +56,8 @@ interface KeyboardField {
     fun done()
     fun android()
     fun close()
+    /** Another field types now: this one stops, and leaves the focus where it went. */
+    fun retire()
 }
 
 /**
@@ -83,6 +85,17 @@ object PadKeyboard {
     /** The last thing used was a finger, not a button (Settings › Appearance › Keyboard, Auto). */
     @Volatile var tapped = false
 
+    // The field that types, on either keyboard: there's one at a time.
+    private var typist: KeyboardField? = null
+
+    /** [f] starts typing, by a press or a tap. Whichever field typed before stops, so nothing meant for [f] lands there. */
+    fun starts(f: KeyboardField) {
+        val old = typist
+        typist = f
+        if (old !== f) old?.retire()
+    }
+    fun ends(f: KeyboardField) { if (typist === f) typist = null }
+
     fun open(s: Session) { session = s }
     fun close(s: Session?) { if (s != null && session === s) session = null }
 
@@ -92,10 +105,10 @@ object PadKeyboard {
     // Presses it took: their releases are its too, also when the press closed it.
     private val held = HashSet<Int>()
 
-    /** Offered every key before the window: true when it was the keyboard's. */
-    fun key(e: KeyEvent, tv: Boolean): Boolean {
+    /** Offered every key of the window with [root] before that window: true when it was the keyboard's. */
+    fun key(e: KeyEvent, tv: Boolean, root: View): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && e.keyCode !in VOLUME) tapped = false
-        val s = session
+        val s = session?.takeIf { it.view.rootView === root }
         if (e.action == KeyEvent.ACTION_UP && held.remove(e.keyCode)) return true
         if (s == null) return false
         if (e.keyCode in VOLUME || e.isSystem && e.keyCode != KeyEvent.KEYCODE_BACK && e.keyCode != KeyEvent.KEYCODE_MENU) return false

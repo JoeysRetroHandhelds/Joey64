@@ -98,7 +98,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Joey64's keyboard first, and nothing of what's pressed on it is noted: its keys spell what's typed.
-        if (com.joeysretro.joey64.launcher.components.PadKeyboard.key(event, isTv)) return true
+        if (com.joeysretro.joey64.launcher.components.PadKeyboard.key(event, isTv, window.decorView)) return true
         if (com.joeysretro.joey64.launcher.components.PadKeyboard.session == null) InputTrace.key(event)
         return keys.dispatch(event)
     }
