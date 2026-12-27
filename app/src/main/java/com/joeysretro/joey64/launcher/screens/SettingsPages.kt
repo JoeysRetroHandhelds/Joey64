@@ -122,8 +122,8 @@ fun PageHeading(title: String, game: String? = null, note: String? = null) {
         val right = Modifier.padding(top = 8.dp, bottom = 3.dp)
         @Composable
         fun word(text: String, modifier: Modifier) = Text(text, style = JoeyTheme.type.label, color = JoeyTheme.colors.textDim, maxLines = 1, softWrap = false,
-            overflow = TextOverflow.Ellipsis, modifier = modifier)
-        if (game != null) word(game, right.weight(2f, fill = false).padding(start = 12.dp, end = if (note == null) JoeyTheme.spacing.rowPadH else 0.dp))
+            overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = modifier)
+        if (game != null) word(game, right.weight(2f).padding(start = 12.dp, end = if (note == null) JoeyTheme.spacing.rowPadH else 0.dp))
         if (note != null) word((if (game == null) "" else stringResource(R.string.common_separator)) + note, right.padding(end = JoeyTheme.spacing.rowPadH))
     }
 }
