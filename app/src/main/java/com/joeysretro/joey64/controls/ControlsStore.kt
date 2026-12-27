@@ -333,6 +333,12 @@ class ControlsStore(private val dir: File) {
     /** A game's controls: All games' with the game's own rows (see the class's note); null when it has none. */
     fun game(saveName: String): ControlsSet? = read(gameFile(saveName))?.let { o -> resolve(ControlsSet.fromJson(o), o.optJSONArray("own"), all()) }
 
+    /** The rows [saveName] has of its own, for each player: they stay the game's where All games has the same value now. */
+    fun ownRows(saveName: String): List<Set<String>> = read(gameFile(saveName))?.let { o ->
+        val g = ControlsSet.fromJson(o); val base = all()
+        List(4) { i -> ownOf(g.players[i], o.optJSONArray("own"), i, base.players[i]) }
+    } ?: List(4) { emptySet() }
+
     /** Saves [set] as [saveName]'s: its own rows are the ones that differ from All games; none, and the file goes. */
     fun saveGame(saveName: String, set: ControlsSet) {
         val a = all()
@@ -492,10 +498,11 @@ class ControlsStore(private val dir: File) {
         /** [g]'s players over [all]'s: each takes only its own rows ([own]'s; for a file without it, see the class's note). */
         fun resolve(g: ControlsSet, own: org.json.JSONArray?, all: ControlsSet): ControlsSet = ControlsSet(List(4) { i ->
             val mine = g.players[i]; val base = all.players[i]
-            val rows = own?.optJSONArray(i)?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }
-                ?: (mine.copy(device = base.device).differences(base) intersect mine.differences(ControlsSet.defaults().players[i].copy(device = mine.device)))
-            base.withRowsFrom(mine, rows).copy(device = mine.device)
+            base.withRowsFrom(mine, ownOf(mine, own, i, base)).copy(device = mine.device)
         })
+        private fun ownOf(mine: PlayerSetup, own: org.json.JSONArray?, i: Int, base: PlayerSetup): Set<String> =
+            own?.optJSONArray(i)?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }
+                ?: (mine.copy(device = base.device).differences(base) intersect mine.differences(ControlsSet.defaults().players[i].copy(device = mine.device)))
         private const val TAG = "Joey64Controls"
         private val RESERVED = Regex("""[\\/:*?"<>|\u0000-\u001f]""")
         /** A save name as a file name: path separators and other unsafe characters become '_'. */

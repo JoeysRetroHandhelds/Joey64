@@ -163,20 +163,21 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
 
     private fun controlsChanges(save: String): List<GameChange> {
         val out = ArrayList<GameChange>()
-        touch.game(save)?.let { t -> out += touchChanges(t, touch.all()) }
+        touch.game(save)?.let { t -> out += touchChanges(t, touch.all(), touch.ownRows(save)) }
         val g = controls.game(save) ?: return out
         val all = controls.all()
+        val own = controls.ownRows(save)
         for (p in 0..3) {
             val mine = g.players[p].copy(device = all.players[p].device)
             val base = all.players[p]
-            val rows = mine.differences(base)
+            // Saved as the game's, the same as All games' now or not: it stays when All games changes.
+            val rows = own[p]
             for (r in rows) out += GameChange(GamePart.Controls, words.get(R.string.game_settings_player_row, p + 1, rowName(r)), rowValue(mine, r), rowValue(base, r), "p$p", shownAs(r))
         }
         return out
     }
 
-    private fun touchChanges(t: com.joeysretro.joey64.touch.TouchSettings, all: com.joeysretro.joey64.touch.TouchSettings): List<GameChange> {
-        val ch = t.changedFrom(all)
+    private fun touchChanges(t: com.joeysretro.joey64.touch.TouchSettings, all: com.joeysretro.joey64.touch.TouchSettings, ch: Set<String>): List<GameChange> {
         fun v(s: com.joeysretro.joey64.touch.TouchSettings, row: String) = when (row) {
             com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW -> words.get(s.show.label)
             com.joeysretro.joey64.touch.TouchSettings.ROW_OPACITY -> pct(s.opacity)
@@ -211,6 +212,9 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
 
     private fun rowName(r: String) = when (r) {
         "Stick" -> words.get(R.string.controls_row_stick); "DeadZone" -> words.get(R.string.controls_row_dead_zone); "Pak" -> words.get(R.string.controls_row_pak)
+        "RumbleOn" -> words.get(R.string.controls_row_rumble_on); "RumbleStrength" -> words.get(R.string.controls_row_rumble_strength)
+        "Tap" -> words.get(R.string.controls_row_tap); "Turbo" -> words.get(R.string.controls_row_turbo); "Macros" -> words.get(R.string.controls_row_macros)
+        "CHold" -> words.get(R.string.controls_row_c_hold); "Second" -> words.get(R.string.second_pad)
         in StickFeel.ROWS -> words.get(R.string.game_settings_stick_feel_row, feelLabel(words, r))
         else -> N64Button.entries.firstOrNull { it.name == r }?.let { b ->
             // The D-pad and C directions by their row's own word ("Up"), as before; the letters and Start are the N64's.
@@ -225,7 +229,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
     private fun rowValue(s: PlayerSetup, r: String) = when (r) {
         "Stick" -> words.get(s.stick.label); "DeadZone" -> pct(s.deadZone); "Pak" -> words.get(s.pak.label)
         in StickFeel.ROWS -> feelValue(words, s.feel, r)
-        else -> N64Button.entries.firstOrNull { it.name == r }?.let { InputNames.list(words, s.inputs(it), null) } ?: ""
+        else -> OwnSettings.controlValue(words, s, r)
     }
 
     private fun colour(v: VideoSettings) = words.get(if (COLOUR.all { v[it] == it.default }) R.string.video_colour_default else R.string.video_colour_changed)

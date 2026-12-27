@@ -79,16 +79,15 @@ class OwnSettings(private val video: VideoStore, private val emu: EmuStore, priv
         val all = controls.all().players[player]
         return collect(controls.gamesWithOwn()) { save, _ ->
             val mine = controls.game(save)?.players?.get(player)?.copy(device = all.device) ?: return@collect emptyMap()
-            controlRows(mine.differences(all)).associateWith { controlValue(mine, it) }
+            controlRows(controls.ownRows(save)[player]).associateWith { controlValue(words, mine, it) }
         }
     }
 
     /** Touch controls' rows, with Player 1's Tap to hold and Macros, which that page shows too. */
     fun touch(): Map<String, List<OwnSetting>> {
-        val all = touch.all()
         val rows = collect(touch.gamesWithOwn()) { save, _ ->
             val mine = touch.game(save) ?: return@collect emptyMap()
-            mine.changedFrom(all).associateWith { touchValue(mine, it) }
+            touch.ownRows(save).associateWith { touchValue(mine, it) }
         }
         return rows + controls(0).filterKeys { it == "Tap" || it == "Macros" }
     }
@@ -114,18 +113,6 @@ class OwnSettings(private val video: VideoStore, private val emu: EmuStore, priv
         if ("CHold" in changed || N64Button.C.any { it.name in changed }) add("C")
     }
 
-    private fun controlValue(s: PlayerSetup, row: String): String = when (row) {
-        "Stick" -> words.get(s.stick.label); "DeadZone" -> pct(s.deadZone); "Pak" -> words.get(s.pak.label)
-        "RumbleOn" -> words.get(s.rumbleOn.label); "RumbleStrength" -> pct(s.rumbleStrength)
-        "Second" -> words.get(if (s.second.on) R.string.common_on else R.string.common_off)
-        "Tap" -> latchLabel(words, s.latch); "Turbo" -> turboLabel(words, s.turbo)
-        "Macros" -> if (s.macros.isEmpty()) words.get(R.string.controls_none) else words.plural(R.plurals.controls_macros_count, s.macros.size, s.macros.size)
-        "CHold" -> s.cHold?.let { InputNames.key(words, it.code, null, false) } ?: words.get(R.string.controls_none)
-        "DPad" -> InputNames.group(words, s, N64Button.DPAD).orEmpty()
-        "C" -> if (s.cHold != null) "" else InputNames.group(words, s, N64Button.C).orEmpty()
-        else -> N64Button.entries.firstOrNull { it.name == row }?.let { InputNames.list(words, s.inputs(it), null) }.orEmpty()
-    }
-
     private fun touchValue(t: TouchSettings, row: String): String = when (row) {
         TouchSettings.ROW_SHOW -> words.get(t.show.label); TouchSettings.ROW_OPACITY -> pct(t.opacity)
         TouchSettings.ROW_HAPTICS -> onOff(t.haptics); TouchSettings.ROW_HIDE -> TouchSettings.hideLabel(words, t.hideAfter)
@@ -138,6 +125,19 @@ class OwnSettings(private val video: VideoStore, private val emu: EmuStore, priv
     private fun onOff(on: Boolean) = words.get(if (on) R.string.common_on else R.string.common_off)
 
     companion object {
+        /** What [s] has on [row]. */
+        fun controlValue(words: Words, s: PlayerSetup, row: String): String = when (row) {
+            "Stick" -> words.get(s.stick.label); "DeadZone" -> words.get(R.string.game_settings_percent, s.deadZone); "Pak" -> words.get(s.pak.label)
+            "RumbleOn" -> words.get(s.rumbleOn.label); "RumbleStrength" -> words.get(R.string.game_settings_percent, s.rumbleStrength)
+            "Second" -> words.get(if (s.second.on) R.string.common_on else R.string.common_off)
+            "Tap" -> latchLabel(words, s.latch); "Turbo" -> turboLabel(words, s.turbo)
+            "Macros" -> if (s.macros.isEmpty()) words.get(R.string.controls_none) else words.plural(R.plurals.controls_macros_count, s.macros.size, s.macros.size)
+            "CHold" -> s.cHold?.let { InputNames.key(words, it.code, null, false) } ?: words.get(R.string.controls_none)
+            "DPad" -> InputNames.group(words, s, N64Button.DPAD).orEmpty()
+            "C" -> if (s.cHold != null) "" else InputNames.group(words, s, N64Button.C).orEmpty()
+            else -> N64Button.entries.firstOrNull { it.name == row }?.let { InputNames.list(words, s.inputs(it), null) }.orEmpty()
+        }
+
         /** [GameChange.row] to the Video tab's focus id, where they differ. */
         private val VIDEO_ROWS = mapOf("adv:renderer" to "rend", "adv:driver" to "drv", "adv:pacing" to "pace")
         /** Rows whose value on a game is only "Changed". */

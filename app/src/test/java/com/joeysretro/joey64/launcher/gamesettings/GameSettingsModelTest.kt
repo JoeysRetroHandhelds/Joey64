@@ -114,4 +114,35 @@ class GameSettingsModelTest {
             assertEquals("$k", 1, model().summary(banjo).count(GamePart.Video))
         }
     }
+
+    /** A game's own value stays listed where Global has the same one now: it is still the game's when Global changes. */
+    @Test fun ownControlsStayListedOnceGlobalIsTheSame() {
+        val ed = ControlsEditor(controls(), banjo) { it }
+        ed.set(0, ed.shown.players[0].copy(deadZone = 20))
+        val all = controls().all()
+        controls().saveAll(all.with(0, all.players[0].copy(deadZone = 20)))
+        val c = model().summary(banjo).changes.single()
+        assertEquals("Player 1 · Dead zone", c.name); assertEquals(c.allGames, c.value)
+        assertEquals(setOf(GamePart.Controls), model().parts(banjo))
+        controls().saveAll(all.with(0, all.players[0].copy(deadZone = 5)))
+        assertEquals(20, controls().forGame(banjo).players[0].deadZone)
+        model().reset(banjo)
+        assertEquals(0, model().summary(banjo).total)
+        assertEquals(5, controls().forGame(banjo).players[0].deadZone)
+    }
+
+    @Test fun ownTouchControlsStayListedOnceGlobalIsTheSame() {
+        val touch = com.joeysretro.joey64.touch.TouchStore(File(File(tmp.root, "controls"), "touch"))
+        touch.saveGame(banjo, touch.all().copy(opacity = 33))
+        touch.saveAll(touch.all().copy(opacity = 33))
+        assertEquals(1, model().summary(banjo).total)
+    }
+
+    @Test fun everyControlsRowHasItsName() {
+        val p = controls().all().players[0]
+        val ed = ControlsEditor(controls(), banjo) { it }
+        ed.set(0, p.copy(rumbleStrength = 40, latch = setOf(com.joeysretro.joey64.controls.N64Button.Z), turbo = setOf(com.joeysretro.joey64.controls.N64Button.A)))
+        assertEquals(setOf("Player 1 · Rumble strength", "Player 1 · Tap to hold", "Player 1 · Turbo"), model().summary(banjo).changes.map { it.name }.toSet())
+        assertTrue(model().summary(banjo).changes.all { it.value.isNotEmpty() })
+    }
 }

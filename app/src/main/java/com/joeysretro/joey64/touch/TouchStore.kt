@@ -43,6 +43,10 @@ class TouchStore(private val dir: File) {
         val own = o.optJSONArray("own") ?: return@let t
         (0 until own.length()).map { own.optString(it) }.fold(all()) { s, r -> s.rowFrom(r, t) }
     }
+    /** The rows [saveName] has of its own: they stay the game's where All games has the same value now. */
+    fun ownRows(saveName: String): Set<String> = read(gameFile(saveName))?.let { o ->
+        o.optJSONArray("own")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: TouchSettings.fromJson(o).changedFrom(all())
+    } ?: emptySet()
     fun forGame(saveName: String?): TouchSettings = saveName?.let { game(it) } ?: all()
 
     /** A game's settings: removed when they're All games' again. */
