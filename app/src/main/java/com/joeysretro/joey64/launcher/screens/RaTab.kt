@@ -382,7 +382,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
     val backHints = tabHints()
     val changeHint = listOf(Hint("A", stringResource(R.string.hint_change)))
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    val hints = navHints(words, focused) ?: when (focused) {
+    val hints = if (navRow(focused)) navHints(words, focused)!! else when (focused) {
         "lb" -> if (hcAvailable) changeHint + backHints else backHints
         "hc" -> if (hcAvailable) changeHint + backHints else backHints
         "out" -> listOf(Hint("A", words.get(R.string.hint_sign_out))) + backHints
@@ -418,7 +418,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
         else listOf(w(R.string.ra_section_account) to account.display, w(R.string.ra_row_offline) to OfflineRoute.rowValue(o.offlineBy, proxyRunning, waiting), w(R.string.ra_row_badges) to on(o.saveBadges),
             w(R.string.ra_row_web_key) to w(if (webKeySet) R.string.ra_web_key_set else R.string.ra_web_key_none))
     }
-    val info = navPanel(words, nav, focused, ::inside) ?: if (focused == "hc" && hcAvailable) com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.ra_row_hardcore), words.get(R.string.ra_hardcore_text),
+    val info = if (navRow(focused)) navPanel(words, nav, focused, ::inside)!! else if (focused == "hc" && hcAvailable) com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.ra_row_hardcore), words.get(R.string.ra_hardcore_text),
         listOf(com.joeysretro.joey64.launcher.components.PanelChoice(onText, words.get(R.string.ra_hardcore_on_detail), on = o.hardcore),
             com.joeysretro.joey64.launcher.components.PanelChoice(offText, words.get(R.string.ra_hardcore_off_detail), on = !o.hardcore))) { i ->
         RaSettings.setHardcore(context, i == 0)

@@ -207,7 +207,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         R.string.library_tab_row_name_style to words.get(s.nameStyle.label), R.string.library_tab_row_tidy to (if (s.tidyNames) on else off),
         R.string.library_tab_row_dl_box_art to (if (s.downloadBoxArt) on else off),
         R.string.library_tab_row_box_art_quality to words.get(if (s.boxArtLow) R.string.library_tab_quality_low else R.string.library_tab_quality_high)).map { (l, v) -> words.get(l) to v }
-    val info = navPanel(words, nav, focused, ::inside) ?: when (focused) {
+    val info = if (navRow(focused)) navPanel(words, nav, focused, ::inside)!! else when (focused) {
         "size" -> pick(CoverSize.entries, s.coverSize, { words.get(it.label) }, { words.get(R.string.library_tab_across, LibraryArrange.columns(base, it)) }) { z -> set { setCoverSize(z) } }
         "names" -> pick(NamesMode.entries, s.names, { words.get(it.label) }, { words.get(it.detail) }) { n -> set { setNames(n) } }
         "style" -> if (s.names == NamesMode.Off) com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
@@ -225,7 +225,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
     }
     key(nav.page) {
-    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, navHints(words, focused) ?: listOf(Hint("A", words.get(R.string.hint_change)), Hint("B", words.get(R.string.hint_back))), onHints, modifier) {
+    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, if (navRow(focused)) navHints(words, focused)!! else listOf(Hint("A", words.get(R.string.hint_change)), Hint("B", words.get(R.string.hint_back))), onHints, modifier) {
         run {
             when (nav.page) {
                 null -> {

@@ -110,7 +110,7 @@ fun GeneralTab(updates: com.joeysretro.joey64.launcher.update.UpdateModel, nav: 
                 words.get(R.string.about_row_send_reports) to words.get(if (com.joeysretro.joey64.reports.ReportPrefs.on(context)) R.string.common_on else R.string.common_off)))
     }
     val back = Hint("B", words.get(R.string.hint_back))
-    val hints = navHints(words, focused) ?: if (focused != "chk") listOf(Hint("A", words.get(R.string.hint_change)), back)
+    val hints = if (navRow(focused)) navHints(words, focused)!! else if (focused != "chk") listOf(Hint("A", words.get(R.string.hint_change)), back)
         else if (check == com.joeysretro.joey64.launcher.update.UpdateModel.RowState.Checking) listOf(back) else listOf(Hint("A", words.get(R.string.hint_check)), back)
     val info = if (focused == "lang") com.joeysretro.joey64.launcher.components.PanelInfo(langTitle, langText,
         langs.map { com.joeysretro.joey64.launcher.components.PanelChoice(langName(it), on = it == language) }) { i -> pickLanguage(langs[i]) }
@@ -122,7 +122,7 @@ fun GeneralTab(updates: com.joeysretro.joey64.launcher.update.UpdateModel, nav: 
     } else if (focused == "colour") PanelInfo(colourTitle, colourText,
         shells.map { PanelChoice(it.title, on = it == s.consoleColour, swatch = it) }) { i ->
         scope.launch { store.setConsoleColour(shells[i]) }
-    } else navPanel(words, nav, focused) { inside[it].orEmpty() } ?: PanelInfo(words.get(R.string.about_row_check), checkText(words, check, testing, updates.installed))
+    } else if (navRow(focused)) navPanel(words, nav, focused) { inside[it].orEmpty() }!! else PanelInfo(words.get(R.string.about_row_check), checkText(words, check, testing, updates.installed))
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
         SectionLabel(stringResource(R.string.settings_section_look))
         JoeyRow(langTitle, value = langName(language), sideways = true,

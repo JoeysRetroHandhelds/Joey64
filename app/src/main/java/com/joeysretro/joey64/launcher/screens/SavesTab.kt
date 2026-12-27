@@ -182,7 +182,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     LaunchedEffect(focused == "storage") { if (focused == "storage") com.joeysretro.joey64.saves.StorageUse.count(context) }
     val useTotal = (use?.takeIf { it.done }?.total ?: useBefore ?: use?.total)?.let { storageSize(it) }
     val hBack = stringResource(R.string.hint_back)
-    val hints = navHints(words, focused) ?: if (busy && status?.first == focused) listOf(Hint("B", hBack)) else listOf(Hint("A", words.get(R.string.hint_change)), Hint("B", hBack))
+    val hints = if (navRow(focused)) navHints(words, focused)!! else if (busy && status?.first == focused) listOf(Hint("B", hBack)) else listOf(Hint("A", words.get(R.string.hint_change)), Hint("B", hBack))
     // One list with the panel beside it (2026-11-11).
     val panel = remember(nav.page) { com.joeysretro.joey64.launcher.components.ListPanelState() }
     val (title, text) = describe(words, focused, o).let { d -> folderNote?.takeIf { focused == "folder" }?.let { d.first to it } ?: d }
@@ -202,7 +202,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             else -> listOf(w(R.string.saves_row_import_ra) to "", w(R.string.saves_row_import_fz) to "", w(R.string.save_copy_row) to said("copy"), w(R.string.save_format_row) to formatValue)
         }
     }
-    val info = navPanel(words, nav, focused, ::inside) ?: when (focused) {
+    val info = if (navRow(focused)) navPanel(words, nav, focused, ::inside)!! else when (focused) {
         "cont" -> pick(ContinueOnPlay.entries, o.continueOnPlay, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(continueOnPlay = it)) }
         "cfrom" -> pick(ContinueFrom.entries, o.continueFrom, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(continueFrom = it)) }
         "keep" -> pick(SavesOptions.QUIT_SAVES, o.quitSaves, { "$it" }, { if (it == 1) words.get(R.string.saves_keep_one_detail) else null }) { set(o.copy(quitSaves = it)) }

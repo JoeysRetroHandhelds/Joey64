@@ -160,7 +160,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     val y = Hint("Y", if (target == null || keyOf(focused) == null) stringResource(R.string.hint_reset_to_default) else stringResource(R.string.hint_use_global))
     val hBack = stringResource(R.string.hint_back)
     val hChange = stringResource(R.string.hint_change)
-    val hints = navHints(words, focused) ?: when {
+    val hints = if (navRow(focused)) navHints(words, focused)!! else when {
         fixedRow(focused) -> listOf(Hint("B", hBack))
         focused == SPEED_FF || focused == SPEED_SLOW -> listOf(Hint("◀▶", hChange), y, Hint("B", hBack))
         else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
@@ -191,7 +191,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         else com.joeysretro.joey64.launcher.components.PanelInfo(soundTitle(words, k), words.get(if (k == AudioKey.FfSound) R.string.audio_ff_sound_help else R.string.audio_keep_pitch_help),
             chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), it.detail(words), it.value == sound[k], it.experimental) }) { i -> setSound(k, chs[i].value) }
     } ?: speedInfo(words, id, hk, game, sameForAll) { f -> setHk(f) }
-    val info = navPanel(words, nav, focused, ::inside) ?: if (fk != null) {
+    val info = if (navRow(focused)) navPanel(words, nav, focused, ::inside)!! else if (fk != null) {
         val help = when {
             fk == EmuKey.ExpansionPak && !game -> words.get(R.string.emulation_pak_all_help)
             fk == EmuKey.ExpansionPak && needsPak -> words.get(R.string.emulation_pak_needed_help)

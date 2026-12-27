@@ -92,6 +92,13 @@ fun PageRow(page: SettingsPage, nav: PageNav, at: String, dot: Boolean = false, 
         onFocused = { if (it) onFocused(page.key) }) { nav.open(page) }
 }
 
+/**
+ * Whether [focused] is the Settings for row or a page's row. The tabs choose their hints and panel with if / else on it,
+ * never with ?:, whose right side Compose gives no group of its own: a lambda remembered there moved every slot after it,
+ * so the list was built anew and focus fell to the tabs.
+ */
+fun navRow(focused: String) = focused == PageNav.FOR || SettingsPage.ofKey(focused) != null
+
 /** The panel of the Settings for row, and of a page's row: its help and the [rows] inside with their values. */
 fun navPanel(words: Words, nav: PageNav, focused: String, rows: (SettingsPage) -> List<Pair<String, String>>): PanelInfo? {
     if (focused == PageNav.FOR) return PanelInfo(words.get(R.string.settings_for), words.get(CHIP_HELP))
