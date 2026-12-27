@@ -4,6 +4,9 @@ package com.joeysretro.joey64.video
 internal object AutoWideGames {
     /** Right beside 4:3 in play, menus and pause, with no text broken at Native. */
     val RELEASE = mapOf(
+        "772cc6eab2620d2d3cdc17bbc26c4f68" to "Jet Force Gemini (USA)",
+        "c1384f3637d7a381b29341fed3ef3ceb" to "WCW-nWo Revenge (USA)",
+        "0bf64427cf68e49c70e9ec2c9d815209" to "Mickey's Speedway USA (USA)",
         "fa27089c425dbab99f19245c5c997613" to "1080 Snowboarding (Japan, USA) (En,Ja)",
         "632c98cf281cda776e66685b278a4fa6" to "1080 Snowboarding (Europe) (En,Ja,Fr,De)",
         "c6061ad1b4446c4db57cdf094da7c534" to "1080 Snowboarding (USA) (En,Ja) (LodgeNet)",
