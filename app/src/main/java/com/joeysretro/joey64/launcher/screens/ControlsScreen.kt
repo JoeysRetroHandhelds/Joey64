@@ -692,7 +692,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                         hold != null -> holdSummary(words, setup, xbox)
                         else -> InputNames.group(words, played, dirs, cn) ?: words.get(R.string.controls_split)
                     }
-                    JoeyRow(label, value = value + if (expanded) "  ∨" else "  ›", enabled = !off && !dpadIsStick, sideways = true,
+                    JoeyRow(label, value = value + if (expanded) "  ∨" else "  ›", enabled = !off && !dpadIsStick, sideways = true, choices = key == CGROUP && !expanded && hold == null,
                         dot = dirs.any { it.name in changed } || (key == CGROUP && "CHold" in changed),
                         onFocused = { if (it) focused = key }) {
                         // C buttons (csticks mockup 2026-12-14): A opens Right stick / Left stick / Split, Split
@@ -703,7 +703,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     }
                     if (expanded && key == CGROUP) JoeyRow(stringResource(R.string.controls_row_c_hold), Modifier.padding(start = 16.dp),
                         value = (setup.cHoldPlayed()?.let { InputNames.key(words, it.code, null, xbox) } ?: stringResource(R.string.controls_none)) + "  ›", enabled = !off, sideways = true,
-                        dot = "CHold" in changed, onFocused = { if (it) focused = "CHold" }) { if (!enterFrom("CHold")) popup = Popup.CHold }
+                        dot = "CHold" in changed, choices = true, onFocused = { if (it) focused = "CHold" }) { if (!enterFrom("CHold")) popup = Popup.CHold }
                     if (expanded) for (b in dirs) BindingRow(b, arrow(b) + " " + dirLabel(words, b), played, face, cn, xbox, off, b.name in changed, { focused = it }, indent = true,
                         prefix = hold?.let { (setup.cHoldPlayed()?.let { k -> InputNames.key(words, k.code, null, xbox) } ?: words.get(R.string.controls_none)) + " + " } ?: "", taken = setup.inputs(b) != played.inputs(b)) {
                         onButton(b)
@@ -712,7 +712,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 SectionLabel(stringResource(R.string.controls_section_stick))
                 JoeyRow(stringResource(R.string.controls_row_stick), value = stringResource(setup.stick.label) + "  ›", enabled = !off, sideways = true,
                     dot = "Stick" in changed,
-                    onFocused = { if (it) focused = "Stick" }) { if (!enterFrom("Stick")) popup = Popup.Stick }
+                    choices = true, onFocused = { if (it) focused = "Stick" }) { if (!enterFrom("Stick")) popup = Popup.Stick }
                 if (stickless) JoeyRow(stringResource(R.string.controls_row_dead_zone), value = stringResource(R.string.controls_no_stick), enabled = false, sideways = true,
                     dot = "DeadZone" in changed, onFocused = { if (it) focused = "DeadZone" })
                 else NumberRow(stringResource(R.string.controls_row_dead_zone), setup.deadZone, PlayerSetup.DEAD_ZONE_RANGE, "${setup.deadZone}%", enabled = !off,
@@ -734,7 +734,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 val rumble = !off && when (setup.pak) { Pak.Rumble -> !cpOnly; Pak.Auto -> autoPak == null || autoPak == Pak.Rumble; else -> false }
                 JoeyRow(stringResource(R.string.controls_row_rumble_on), value = stringResource(setup.rumbleOn.label) + "  ›", enabled = rumble, sideways = true,
                     dot = "RumbleOn" in changed,
-                    onFocused = { if (it) focused = "RumbleOn" }) { if (rumble && !enterFrom("RumbleOn")) popup = Popup.RumbleOnChoice }
+                    choices = true, onFocused = { if (it) focused = "RumbleOn" }) { if (rumble && !enterFrom("RumbleOn")) popup = Popup.RumbleOnChoice }
                 val strengthWorks = remember(setup.device, setup.rumbleOn, pads, editor.shown.players.map { it.device }) { rumbleStrengthWorks(context, dev, setup, editor.shown.players) }
                 if (!strengthWorks) JoeyRow(stringResource(R.string.controls_row_rumble_strength), value = stringResource(R.string.controls_full_only), enabled = rumble, sideways = true,
                     dot = "RumbleStrength" in changed, onFocused = { if (it) focused = "RumbleStrength" })
@@ -1339,9 +1339,9 @@ private fun ConnectingPage(words: Words, store: ControlsStore, focused: String, 
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.fillMaxSize()) {
         SectionLabel(stringResource(R.string.connecting_section_controllers))
         JoeyRow(stringResource(R.string.connecting_row_ask), Modifier.initialFocus(), value = stringResource(c.ask.label) + "  ›", sideways = true,
-            onFocused = { if (it) onFocused("cnAsk") }) { if (!panel.enter()) picker = "cnAsk" }
+            choices = true, onFocused = { if (it) onFocused("cnAsk") }) { if (!panel.enter()) picker = "cnAsk" }
         JoeyRow(stringResource(R.string.connecting_row_builtin), value = stringResource(c.builtIn.label) + "  ›", sideways = true,
-            onFocused = { if (it) onFocused("cnBuiltIn") }) { if (!panel.enter()) picker = "cnBuiltIn" }
+            choices = true, onFocused = { if (it) onFocused("cnBuiltIn") }) { if (!panel.enter()) picker = "cnBuiltIn" }
     }
     // A narrow screen has no panel (ListPanel.enter is false): the row's choices open as a popup, as on every other tab
     // (2026-12-07, a 475 x 751 dp sweep: A on these rows did nothing there).

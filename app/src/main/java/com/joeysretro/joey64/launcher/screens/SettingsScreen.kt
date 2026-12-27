@@ -200,10 +200,11 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     val audioStore = remember { com.joeysretro.joey64.audio.AudioStore(context) }
     val emuStore = remember { com.joeysretro.joey64.emulation.EmuStore(context) }
     val perGame = tab in PER_GAME
-    // Start: Reset tab (mockup B, 2026-11-07), its pages with it. Library, RetroAchievements and About have nothing to reset.
+    // Start: Reset tab (mockup B, 2026-11-07), its pages with it; on a page only that page. Library, RetroAchievements and About have nothing to reset.
     // Not while Saves runs a backup, restore or move: the tab is built again after a reset, which would stop it.
     var savesBusy by remember { mutableStateOf(false) }
-    val resettable = tab in RESETTABLE && pages.page != SettingsPage.About && !(tab == SettingsTab.Saves && savesBusy)
+    val resettable = tab in RESETTABLE && pages.page.let { it == null || pageResets(it, target != null) } && !(tab == SettingsTab.Saves && savesBusy)
+    val canReset by androidx.compose.runtime.rememberUpdatedState(resettable)
     var resetAsk by remember { mutableStateOf(false) }
     // Bumped by a reset: the tab is built again and reads its settings anew.
     var resetGen by remember { mutableIntStateOf(0) }
@@ -232,7 +233,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                 // L2 / R2 too (2026-11-13): in the launcher L1 / R1 move along the top bar, so they are the tabs' keys.
                 Control.TabPrev, Control.PagePrev -> { if (!onTabs) landing?.arm(); go(tabs[(tab.ordinal + tabs.size - 1) % tabs.size]); true }
                 Control.TabNext, Control.PageNext -> { if (!onTabs) landing?.arm(); go(tabs[(tab.ordinal + 1) % tabs.size]); true }
-                Control.Options -> { if (tab in RESETTABLE && pages.page != SettingsPage.About && !(tab == SettingsTab.Saves && savesBusy)) resetAsk = true; true }
+                Control.Options -> { if (canReset) resetAsk = true; true }
                 // Not inside a row's choices, where the hints have no Y (release audit 0.2.13, M4).
                 Control.Search -> { if (!insideChoices(words, pageHints)) { searchedFrom = rowActions?.focused?.title; searching = true }; true }
                 // The tabs still read their reset as Control.Search; X is that button now.
@@ -261,7 +262,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
         key(tab, target, resetGen) {
             if (!perGame && open != SettingsPage.Overlay && open != SettingsPage.Notifications) tabControl = null
             val onHints = setHints
-            val hints: (List<Hint>) -> Unit = { onHints(if (resettable) withResetHint(words, it) else it) }
+            val hints: (List<Hint>) -> Unit = { onHints(if (resettable) withResetHint(words, it, open != null) else it) }
             when (tab) {
                 SettingsTab.General -> when (open) {
                     SettingsPage.Overlay, SettingsPage.Notifications -> key(open) { OnScreenTab(open, hints, { tabControl = it }, Modifier.weight(1f)) }
@@ -271,7 +272,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                 SettingsTab.Video -> VideoTab(target, hints, { tabControl = it }, Modifier.weight(1f), start = if (startTarget != null && startRow == "tex") "tex" else null, nav = nav)
                 SettingsTab.Emulation -> EmulationTab(target, hints, { tabControl = it }, Modifier.weight(1f), nav = nav)
                 SettingsTab.Audio -> AudioTab(target, hints, { tabControl = it }, Modifier.weight(1f), nav = nav)
-                SettingsTab.Saves -> SavesTab({ h -> onHints(if (tab in RESETTABLE && !savesBusy) withResetHint(words, h) else h) }, onImport, Modifier.weight(1f),
+                SettingsTab.Saves -> SavesTab(hints, onImport, Modifier.weight(1f),
                     savesRow ?: startRow, onBusy = { savesBusy = it }, onFzImport = onFzImport, onStorage = { fromStorage = false; storage = true }, nav = nav)
                 SettingsTab.Library -> LibraryTab(library, onHints, Modifier.weight(1f), nav)
                 SettingsTab.RetroAchievements -> RaTab(onHints, Modifier.weight(1f), nav)
@@ -304,13 +305,14 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
     }
     if (resetAsk) {
         val close = { resetAsk = false }
-        val tabName = stringResource(tab.label)
-        fun done() { resetAsk = false; resetGen++; JLog.i("Joey64Settings", "reset tab ${tab.name}${if (target != null) " for a game" else ""}") }
+        val page = pages.page
+        val tabName = stringResource(page?.label ?: tab.label)
+        fun done() { resetAsk = false; resetGen++; JLog.i("Joey64Settings", "reset ${page?.let { "page ${it.name}" } ?: "tab ${tab.name}"}${if (target != null) " for a game" else ""}") }
         val game = target
         if (perGame && game != null) {
             // A game picked in the chip: drop its own settings on this tab, as X on it in the chip's list does.
             val name = targetTitle ?: game
-            val n = when (tab) {
+            val n = if (page != null) pageChanges(context, page, game) else when (tab) {
                 SettingsTab.Video -> videoStore.game(game)?.size ?: 0
                 SettingsTab.Emulation -> emuStore.game(game)?.size ?: 0
                 else -> audioStore.game(game)?.size ?: 0
@@ -318,9 +320,9 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
             if (n == 0) NothingToResetPopup(stringResource(R.string.settings_reset_game_none_title, name, tabName),
                 stringResource(R.string.settings_reset_game_none_text, tabName), close)
             else ResetTabPopup(stringResource(R.string.settings_reset_game_title, name),
-                stringResource(R.string.settings_reset_game_text, changesGo(words, n, stringResource(R.string.settings_reset_where_on_this_tab)), tabName),
+                stringResource(R.string.settings_reset_game_text, changesGo(words, n, stringResource(if (page != null) R.string.settings_reset_where_on_this_page else R.string.settings_reset_where_on_this_tab)), tabName),
                 stringResource(R.string.settings_reset_keep_its), stringResource(R.string.settings_reset_use_global), close) {
-                when (tab) {
+                if (page != null) resetPage(context, page, game) else when (tab) {
                     SettingsTab.Video -> videoStore.removeGame(game)
                     SettingsTab.Emulation -> emuStore.removeGame(game)
                     else -> audioStore.removeGame(game)
@@ -328,24 +330,24 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                 done()
             }
         } else {
-            val note = when (tab) {
+            val note = when {
+                page == SettingsPage.Overlay || page == SettingsPage.FastForward -> stringResource(R.string.settings_reset_note)
+                else -> when (tab) {
                 SettingsTab.Video, SettingsTab.Emulation, SettingsTab.Audio -> stringResource(R.string.settings_reset_note_per_game, tabName)
                 SettingsTab.General -> stringResource(R.string.settings_reset_note_onscreen)
                 SettingsTab.Saves -> stringResource(R.string.settings_reset_note_saves)
                 else -> stringResource(R.string.settings_reset_note)
+                }
             }
             ResetTabPopup(stringResource(R.string.settings_reset_title, tabName), note, stringResource(R.string.settings_reset_keep_mine),
                 stringResource(R.string.settings_reset_to_defaults), close) {
-                when (tab) {
+                if (page != null) resetPage(context, page, null) else when (tab) {
                     SettingsTab.General -> {
                         val d = com.joeysretro.joey64.launcher.settings.LauncherSettings()
                         val store = com.joeysretro.joey64.launcher.settings.SettingsStore(context)
                         scope.launch { store.setTheme(d.theme); store.setConsoleColour(d.consoleColour); store.setPopupTheme(d.popupTheme); store.setKeyboard(d.keyboard) }
                         com.joeysretro.joey64.onscreen.OnScreenStore(context).save(com.joeysretro.joey64.onscreen.OnScreen())
-                        val dr = com.joeysretro.joey64.achievements.RaOptions()
-                        com.joeysretro.joey64.achievements.RaSettings.update(context) {
-                            it.copy(popUnlocks = dr.popUnlocks, popProgress = dr.popProgress, popSummary = dr.popSummary, popPlace = if (it.badgePlace == dr.popPlace) it.popPlace else dr.popPlace)
-                        }
+                        resetPopups(context)
                         // Language back to Match system too (every row of the tab); it restarts the launcher's screen
                         if (com.joeysretro.joey64.launcher.text.AppLanguage.chosen(context).isNotEmpty()) {
                             var c: android.content.Context = context

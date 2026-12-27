@@ -127,14 +127,14 @@ fun GeneralTab(updates: com.joeysretro.joey64.launcher.update.UpdateModel, nav: 
         SectionLabel(stringResource(R.string.settings_section_look))
         JoeyRow(langTitle, value = langName(language), sideways = true,
             modifier = Modifier.initialFocus(focused == "lang"),
-            onFocused = { if (it) focused = "lang" }) { if (!panel.enter()) picker = "lang" }
+            choices = true, onFocused = { if (it) focused = "lang" }) { if (!panel.enter()) picker = "lang" }
         JoeyRow(keyTitle, value = stringResource(s.keyboard.label), sideways = true,
-            onFocused = { if (it) focused = "keys" }) { if (!panel.enter()) picker = "keys" }
+            choices = true, onFocused = { if (it) focused = "keys" }) { if (!panel.enter()) picker = "keys" }
         JoeyRow(stringResource(R.string.appearance_row_theme), value = stringResource(s.theme.label), sideways = true,
-            onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) picker = "theme" }
+            choices = true, onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) picker = "theme" }
         JoeyRow(colourTitle, value = s.consoleColour.title, sideways = true,
             leading = { ShellSwatch(s.consoleColour) },
-            onFocused = { if (it) focused = "colour" }) {
+            choices = true, onFocused = { if (it) focused = "colour" }) {
             if (!panel.enter()) {
                 narrowPreview = null
                 picker = "colour"

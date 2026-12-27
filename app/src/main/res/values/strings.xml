@@ -518,6 +518,7 @@
     <string name="settings_reset_use_global">Use global</string>
     <!-- Filled into reset_changes_go. -->
     <string name="settings_reset_where_on_this_tab">on this tab</string>
+    <string name="settings_reset_where_on_this_page">on this page</string>
     <!-- A game's own changes that a reset drops: %1$d how many, %2$s where ("on this tab"). -->
     <plurals name="reset_changes_go">
         <item quantity="one">Its %1$d change %2$s goes</item>

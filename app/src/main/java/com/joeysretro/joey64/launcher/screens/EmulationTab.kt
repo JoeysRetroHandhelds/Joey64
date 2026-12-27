@@ -216,10 +216,10 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
         @Composable
         fun row(k: EmuKey, label: String, value: String = EmuChoices.label(words, k, e[k])) =
             JoeyRow(label, Modifier.initialFocus(focused == k.name), value = value, sideways = true, enabled = !fixed(k),
-                dot = dot(k), onFocused = { if (it) focused = k.name }) { if (!fixed(k) && !panel.enter()) popup = k }
+                dot = dot(k), choices = true, onFocused = { if (it) focused = k.name }) { if (!fixed(k) && !panel.enter()) popup = k }
         @Composable
         fun speedRow(id: String, label: String, value: String) =
-            JoeyRow(label, Modifier.initialFocus(focused == id), value = value, sideways = true, enabled = !game,
+            JoeyRow(label, Modifier.initialFocus(focused == id), value = value, sideways = true, enabled = !game, choices = id != SPEED_RW,
                 onFocused = { if (it) focused = id }) {
                 if (!game) {
                     if (id == SPEED_RW) setHk { it.copy(rewindOn = !it.rewindOn) } else if (!panel.enter()) speedPopup = id
@@ -305,7 +305,7 @@ internal fun emuPage(k: EmuKey?): SettingsPage? = when (k) {
     EmuKey.Thermal -> SettingsPage.FastForward
     else -> null
 }
-private val ADVANCED = setOf(EmuKey.RunAheadMethod, EmuKey.CpuCore, EmuKey.ViRefresh)
+internal val ADVANCED = setOf(EmuKey.RunAheadMethod, EmuKey.CpuCore, EmuKey.ViRefresh)
 
 private const val FF_SOUND = "ff_sound"
 private const val FF_PITCH = "ff_pitch"

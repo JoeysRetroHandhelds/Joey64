@@ -427,7 +427,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
                     SectionLabel(stringResource(R.string.ra_section_play))
                     Toggle("ach", stringResource(R.string.ra_row_achievements), o.achievements) { x, v -> x.copy(achievements = v) }
                     if (hcAvailable) JoeyRow(stringResource(R.string.ra_row_hardcore), sideways = true, value = if (o.hardcore) onText else offText,
-                        onFocused = { if (it) focused = "hc" }) { if (!panel.enter()) picker = "hc" }
+                        choices = true, onFocused = { if (it) focused = "hc" }) { if (!panel.enter()) picker = "hc" }
                     else JoeyRow(stringResource(R.string.ra_row_hardcore), sideways = true, value = stringResource(R.string.ra_not_approved_yet), enabled = false, lock = true, onFocused = { if (it) focused = "hc" })
                     Toggle("enc", stringResource(R.string.ra_row_encore), o.encore) { x, v -> x.copy(encore = v) }
                     Toggle("spec", stringResource(R.string.ra_row_spectator), o.spectator) { x, v -> x.copy(spectator = v) }
@@ -448,9 +448,9 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
                     else JoeyRow(stringResource(R.string.ra_row_leaderboards), sideways = true, value = stringResource(R.string.ra_needs_hardcore), enabled = false, lock = true, onFocused = { if (it) focused = "lb" })
                     Toggle("psum", stringResource(R.string.ra_row_start_summary), o.popSummary) { x, v -> x.copy(popSummary = v) }
                     Toggle("pwarn", stringResource(R.string.ra_row_warning), o.popWarning) { x, v -> x.copy(popWarning = v) }
-                    JoeyRow(stringResource(R.string.ra_row_badge_place), sideways = true, value = words.get(o.badgePlace.label), onFocused = { if (it) focused = "bplace" }) { picker = "bplace" }
-                    JoeyRow(stringResource(R.string.ra_row_stay), sideways = true, value = seconds, onFocused = { if (it) focused = "dur" }) { picker = "dur" }
-                    JoeyRow(stringResource(R.string.ra_row_unlock_sound), sideways = true, value = words.get(o.unlockSound.label), onFocused = { if (it) focused = "snd" }) { picker = "snd" }
+                    JoeyRow(stringResource(R.string.ra_row_badge_place), sideways = true, value = words.get(o.badgePlace.label) + "  ›", onFocused = { if (it) focused = "bplace" }) { picker = "bplace" }
+                    JoeyRow(stringResource(R.string.ra_row_stay), sideways = true, value = "$seconds  ›", onFocused = { if (it) focused = "dur" }) { picker = "dur" }
+                    JoeyRow(stringResource(R.string.ra_row_unlock_sound), sideways = true, value = words.get(o.unlockSound.label) + "  ›", onFocused = { if (it) focused = "snd" }) { picker = "snd" }
                     StepRow(stringResource(R.string.ra_row_volume), "${o.soundVolume}%", UnlockSound.VOLUME_RANGE, o.soundVolume, volumeFocused, first = false,
                         enabled = o.unlockSound != UnlockSoundChoice.None,
                         onFocused = { volumeFocused = it; if (it) focused = "vol" }) { v ->

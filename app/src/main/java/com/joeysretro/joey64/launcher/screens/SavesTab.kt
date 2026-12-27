@@ -223,9 +223,9 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
         @Composable
         // Focus lands back on the row that was in use (after Android's file and folder pickers too).
-        fun row(key: String, label: String, value: String, open: () -> Unit) =
+        fun row(key: String, label: String, value: String, choices: Boolean = false, open: () -> Unit) =
             JoeyRow(label, Modifier.initialFocus(key == focused), value = status?.takeIf { it.first == key }?.second ?: value,
-                sideways = true, onFocused = { if (it) focused = key }) { if (!busy) open() }
+                sideways = true, choices = choices, onFocused = { if (it) focused = key }) { if (!busy) open() }
         run {
             val opens = stringResource(R.string.saves_value_opens)
             fun more(v: String) = words.get(R.string.saves_value_more, v)
@@ -233,10 +233,10 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                 null -> {
                     SectionLabel(stringResource(R.string.saves_section_quit))
                     row("quit", stringResource(R.string.saves_row_auto_state), if (o.saveOnQuit) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(saveOnQuit = !o.saveOnQuit)) }
-                    row("cont", stringResource(R.string.saves_row_continue), more(words.get(o.continueOnPlay.label))) { if (!panel.enter()) popup = "cont" }
+                    row("cont", stringResource(R.string.saves_row_continue), more(words.get(o.continueOnPlay.label)), choices = true) { if (!panel.enter()) popup = "cont" }
                     // Only with Always (mockup mock_continuefrom_a.png).
                     if (o.continueOnPlay == ContinueOnPlay.Always)
-                        row("cfrom", stringResource(R.string.saves_row_continue_from), more(words.get(o.continueFrom.label))) { if (!panel.enter()) popup = "cfrom" }
+                        row("cfrom", stringResource(R.string.saves_row_continue_from), more(words.get(o.continueFrom.label)), choices = true) { if (!panel.enter()) popup = "cfrom" }
                     SectionLabel(stringResource(R.string.settings_section_more))
                     PageRow(SettingsPage.SaveStates, nav, focused) { focused = it }
                     PageRow(SettingsPage.Backup, nav, focused) { focused = it }
@@ -252,9 +252,9 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                     JoeyRow(stringResource(R.string.saves_row_increment_keep), Modifier.initialFocus(focused == "inckeep").padding(start = 16.dp),
                         value = incKeepLabel(words, o.incrementKeep) + if (o.increment) "  ›" else "", enabled = o.increment, sideways = true,
                         onFocused = { if (it) focused = "inckeep" }) { if (!busy && o.increment) popup = "inckeep" }
-                    row("keep", stringResource(R.string.saves_row_keep), more("${o.quitSaves}")) { if (!panel.enter()) popup = "keep" }
-                    row("timed", stringResource(R.string.saves_row_timed), more(recoveryLabel(words, o.timedMinutes))) { if (!panel.enter()) popup = "timed" }
-                    row("rec", stringResource(R.string.saves_row_recovery), more(recoveryLabel(words, o.recoveryMinutes))) { if (!panel.enter()) popup = "rec" }
+                    row("keep", stringResource(R.string.saves_row_keep), more("${o.quitSaves}"), choices = true) { if (!panel.enter()) popup = "keep" }
+                    row("timed", stringResource(R.string.saves_row_timed), more(recoveryLabel(words, o.timedMinutes)), choices = true) { if (!panel.enter()) popup = "timed" }
+                    row("rec", stringResource(R.string.saves_row_recovery), more(recoveryLabel(words, o.recoveryMinutes)), choices = true) { if (!panel.enter()) popup = "rec" }
                 }
                 SettingsPage.Backup -> {
                     row("bk", stringResource(R.string.saves_row_back_up_saves), more(words.get(o.backups.label))) { popup = "bk" }

@@ -83,8 +83,8 @@ fun ForGameRow(nav: PageNav, at: String, onFocused: (String) -> Unit) {
     val g = nav.forGame ?: return
     if (nav.page != null) return
     val panel = com.joeysretro.joey64.launcher.components.LocalListPanel.current
-    JoeyRow(stringResource(R.string.settings_for), Modifier.initialFocus(at == PageNav.FOR), value = "${g.value} ›", sideways = true,
-        onFocused = { if (it) onFocused(PageNav.FOR) }) { if (g.panel == null || panel?.enter() != true) g.open() }
+    JoeyRow(stringResource(R.string.settings_for), Modifier.initialFocus(at == PageNav.FOR), value = "${g.value}  ›", sideways = true,
+        choices = g.panel != null, onFocused = { if (it) onFocused(PageNav.FOR) }) { if (g.panel == null || panel?.enter() != true) g.open() }
 }
 
 /** A tab's row that opens [page]. [dot]: something inside is the game's own. */

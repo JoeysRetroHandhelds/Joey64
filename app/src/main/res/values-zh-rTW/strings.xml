@@ -418,6 +418,7 @@
     <string name="settings_reset_keep_its">保留其設定</string>
     <string name="settings_reset_use_global">使用全域設定</string>
     <string name="settings_reset_where_on_this_tab">此分頁上的</string>
+    <string name="settings_reset_where_on_this_page">此頁面上的</string>
     <plurals name="reset_changes_go">
         <item quantity="other">%2$s %1$d 項變更將被清除</item>
     </plurals>

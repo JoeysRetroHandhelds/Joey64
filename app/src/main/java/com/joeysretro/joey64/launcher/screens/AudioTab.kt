@@ -120,7 +120,7 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         fun row(k: AudioKey, label: String) =
             JoeyRow(label, Modifier.initialFocus(start == k), value = AudioChoices.label(words, k, a[k]), sideways = true, enabled = !fixed(k),
                 dot = dot(k), experimental = AudioChoices.of(k).any { it.value == a[k] && it.experimental },
-                onFocused = { if (it) focusedKey = k }) { if (!panel.enter()) popup = k }
+                choices = true, onFocused = { if (it) focusedKey = k }) { if (!panel.enter()) popup = k }
         run {
             ForGameRow(nav, if (start == null) PageNav.FOR else "") { focusedKey = null }
             StepRow(stringResource(R.string.audio_row_volume), stringResource(R.string.audio_percent, a.volume), AudioChoices.volumeRange, a.volume, volumeFocused, first = start == AudioKey.Volume || start == null && nav.forGame == null,

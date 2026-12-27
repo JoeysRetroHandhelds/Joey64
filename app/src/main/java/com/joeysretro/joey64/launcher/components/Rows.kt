@@ -101,6 +101,11 @@ fun JoeyRow(
     isNew: Boolean = false,
     /** A bar between the label and [detail] (which it needs), 0 to 1: how far what the row runs is. */
     progress: Float? = null,
+    /**
+     * A goes into the panel's choices beside the list, or opens them as a pop-up where there's no panel. [value] has its ›
+     * only there: the arrow says that something opens over the page or in its place.
+     */
+    choices: Boolean = false,
     /** Under the whole row (a number's bar); touched: a finger works it, so the page is on this row. */
     below: (@Composable (focused: Boolean, touched: () -> Unit) -> Unit)? = null,
     onClick: () -> Unit = {},
@@ -214,7 +219,8 @@ fun JoeyRow(
                 color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (detailWarn) rowValueColor(c, focused) else rowTextColor(c, focused, c.textDim),
                 maxLines = detailMaxLines, overflow = TextOverflow.Ellipsis)
         }
-        if (value != null) Text(value, style = JoeyTheme.type.rowValue, color = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused),
+        val shown = if (choices && panel != null) RowArrow.of(value.orEmpty(), !panel.isWide && enabled) else value
+        if (shown != null) Text(shown, style = JoeyTheme.type.rowValue, color = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused),
             modifier = (if (experimental) Modifier.leaveRoomFor(label) else Modifier).widthIn(max = 220.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         trailing?.invoke(this, focused)
     }
@@ -244,6 +250,11 @@ private fun Modifier.leaveRoomFor(name: String): Modifier {
 }
 
 private val MIN_VALUE = 48.dp
+
+internal object RowArrow {
+    /** [value] with the › of a row that [opens] something, or without it. */
+    fun of(value: String, opens: Boolean): String = value.removeSuffix("›").trimEnd().let { if (opens) "$it  ›" else it }
+}
 
 internal object RowRoom {
     /** The widest a value may be in [row] once the name and its gap ([name]) are in, never under [least] (or the row). */

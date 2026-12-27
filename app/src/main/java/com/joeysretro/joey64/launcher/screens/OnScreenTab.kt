@@ -152,12 +152,12 @@ fun OnScreenTab(page: SettingsPage, onHints: (List<Hint>) -> Unit, onControl: ((
             JoeyRow(label, value = if (on) words.get(R.string.common_on) else words.get(R.string.common_off), sideways = true, onFocused = { if (it) focused = key }) { change() }
         @Composable
         fun choice(key: String, label: Int, value: Int) = JoeyRow(stringResource(label), value = String.format(more, words.get(value)), sideways = true,
-            onFocused = { if (it) focused = key }) { if (!panel.enter()) popup = key }
+            choices = true, onFocused = { if (it) focused = key }) { if (!panel.enter()) popup = key }
         if (page == SettingsPage.Overlay) {
             JoeyRow(stringResource(R.string.onscreen_row_stats), Modifier.initialFocus(), value = String.format(more, words.get(o.stats.label)), sideways = true,
-                onFocused = { if (it) focused = "stats" }) { if (!panel.enter()) popup = "stats" }
+                choices = true, onFocused = { if (it) focused = "stats" }) { if (!panel.enter()) popup = "stats" }
             choice("graph", R.string.onscreen_row_graph, o.graph.label)
-            JoeyRow(stringResource(R.string.onscreen_row_position), value = String.format(more, words.get(o.corner.label)), sideways = true, onFocused = { if (it) focused = "pos" }) { if (!panel.enter()) popup = "pos" }
+            JoeyRow(stringResource(R.string.onscreen_row_position), value = String.format(more, words.get(o.corner.label)), sideways = true, choices = true, onFocused = { if (it) focused = "pos" }) { if (!panel.enter()) popup = "pos" }
             choice("size", R.string.onscreen_row_size, o.size.label)
             choice("bg", R.string.onscreen_row_background, o.background.label)
             JoeyRow(stringResource(R.string.onscreen_row_lines), value = if (custom) stringResource(R.string.onscreen_lines_count, o.custom.size, StatsLine.entries.size) else stringResource(R.string.onscreen_custom_only),
@@ -166,7 +166,7 @@ fun OnScreenTab(page: SettingsPage, onHints: (List<Hint>) -> Unit, onControl: ((
             JoeyRow(stringResource(R.string.ra_row_popup_place), Modifier.initialFocus(), value = String.format(more, words.get(r.popPlace.label)), sideways = true,
                 onFocused = { if (it) focused = "place" }) { popup = "place" }
             JoeyRow(stringResource(R.string.appearance_row_popups), value = String.format(more, words.get(look.popupTheme.label)), sideways = true,
-                onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) popup = "theme" }
+                choices = true, onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) popup = "theme" }
             toggle("st", stringResource(R.string.onscreen_row_save_states), o.popStates) { set(o.copy(popStates = !o.popStates)) }
             toggle("sh", stringResource(R.string.onscreen_row_screenshots), o.popScreenshots) { set(o.copy(popScreenshots = !o.popScreenshots)) }
             toggle("rs", stringResource(R.string.onscreen_row_reset), o.popReset) { set(o.copy(popReset = !o.popReset)) }

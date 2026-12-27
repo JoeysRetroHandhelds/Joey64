@@ -178,8 +178,8 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
 
     fun set(block: suspend SettingsStore.() -> Unit) { scope.launch { store.block() } }
     @Composable
-    fun row(key: String, label: String, value: String?, enabled: Boolean = true, onClick: () -> Unit) =
-        JoeyRow(label, Modifier.initialFocus(focused == key), value = value, enabled = enabled, sideways = true,
+    fun row(key: String, label: String, value: String?, enabled: Boolean = true, choices: Boolean = false, onClick: () -> Unit) =
+        JoeyRow(label, Modifier.initialFocus(focused == key), value = value, enabled = enabled, sideways = true, choices = choices,
             onFocused = { if (it) focused = key }, onClick = onClick)
 
     val gamesWord = { n: Int -> words.plural(R.plurals.library_tab_games, n, n) }
@@ -226,7 +226,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                     row("now", stringResource(R.string.library_tab_row_look_now), when { r != null -> stringResource(R.string.library_tab_reading, r.done, r.total); looking -> stringResource(R.string.library_tab_looking); else -> lookResult }) {
                         library.lookNow(folders.map { it.toUri() })
                     }
-                    row("look", stringResource(R.string.library_tab_row_look_for), more(words.get(s.lookFor.label))) { if (!panel.enter()) popup = LibPopup.Look }
+                    row("look", stringResource(R.string.library_tab_row_look_for), more(words.get(s.lookFor.label)), choices = true) { if (!panel.enter()) popup = LibPopup.Look }
                     SectionLabel(stringResource(R.string.library_tab_section_show))
                     row("sort", stringResource(R.string.library_tab_row_sort), more(words.get(sortLabel(s.sortBy)))) { popup = LibPopup.Sort }
                     row("regions", stringResource(R.string.library_tab_row_regions), more(LibraryArrange.regionsLabel(words, s.regions))) { backFromBetas = false; popup = LibPopup.Regions }
@@ -240,9 +240,9 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                     row("cheats", stringResource(R.string.library_tab_row_dl_cheats), if (s.downloadCheats) on else off) { set { setDownloadCheats(!s.downloadCheats) } }
                 }
                 else -> {
-                    row("size", stringResource(R.string.library_tab_row_cover_size), more(words.get(s.coverSize.label))) { if (!panel.enter()) popup = LibPopup.Size }
-                    row("names", stringResource(R.string.library_tab_row_names), more(words.get(s.names.label))) { if (!panel.enter()) popup = LibPopup.Names }
-                    row("style", stringResource(R.string.library_tab_row_name_style), more(words.get(s.nameStyle.label)), enabled = s.names != NamesMode.Off) { if (!panel.enter()) popup = LibPopup.Style }
+                    row("size", stringResource(R.string.library_tab_row_cover_size), more(words.get(s.coverSize.label)), choices = true) { if (!panel.enter()) popup = LibPopup.Size }
+                    row("names", stringResource(R.string.library_tab_row_names), more(words.get(s.names.label)), choices = true) { if (!panel.enter()) popup = LibPopup.Names }
+                    row("style", stringResource(R.string.library_tab_row_name_style), more(words.get(s.nameStyle.label)), enabled = s.names != NamesMode.Off, choices = true) { if (!panel.enter()) popup = LibPopup.Style }
                     // Not greyed with Names Off (code audit 4, E1-M2): it also names games in popups, page headers and Search.
                     row("tidy", stringResource(R.string.library_tab_row_tidy), if (s.tidyNames) on else off) { set { setTidyNames(!s.tidyNames) } }
                     row("art", stringResource(R.string.library_tab_row_dl_box_art), if (s.downloadBoxArt) on else off) { set { setDownloadBoxArt(!s.downloadBoxArt) } }

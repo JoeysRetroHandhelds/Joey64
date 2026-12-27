@@ -342,21 +342,12 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             { i -> texBack = i; texFilePicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/octet-stream", "text/x-component")) }, texBack)
         else texGamePanel(words, context, tex, v[VideoKey.TexPack], target) { set(VideoKey.TexPack, it) }
 
-    val rowKeys: Map<String, List<VideoKey>> = mapOf(
-        "res" to listOf(VideoKey.Resolution), "asp" to listOf(VideoKey.Aspect), "crop" to listOf(VideoKey.Crop, VideoKey.Trim, VideoKey.CropHow, VideoKey.Zoom), "int" to listOf(VideoKey.Integer),
-        "ori" to listOf(VideoKey.Orientation, VideoKey.OrientationUse), "tvo" to listOf(VideoKey.TvOutput), "cmp" to listOf(VideoKey.CompanionScreen), "swp" to listOf(VideoKey.SwapScreens), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
-        "sh" to SHADER_KEYS, "sd" to SIDES_KEYS, "ov" to OVERLAY_KEYS,
-        "ws" to listOf(VideoKey.Widescreen), "fps" to listOf(VideoKey.Fps), "interp" to listOf(VideoKey.Interp), "interpto" to listOf(VideoKey.InterpTo),
-        "shp" to listOf(VideoKey.Sharpen, VideoKey.SharpenStrength), "bfi" to listOf(VideoKey.Bfi), "hdr" to listOf(VideoKey.Hdr),
-        "rend" to listOf(VideoKey.Renderer), "drv" to listOf(VideoKey.Driver), "pace" to listOf(VideoKey.Pacing), "filt" to FILTER_KEYS,
-        "tex" to listOf(VideoKey.TexPack))
-
     // The handler is set once per target; it calls this composition's Y through rememberUpdatedState.
     val onY by rememberUpdatedState { if (popup == null) {
         when (focused) {
             "hdrpeak" -> setHdr { it.copy(peak = 0) }
             "hdrwhite" -> setHdr { it.copy(white = 1f) }
-            else -> rowKeys[focused]?.let { reset(it) }
+            else -> VIDEO_ROW_KEYS[focused]?.let { reset(it) }
         }
         true
     } else false }
@@ -434,7 +425,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val sharpLink = if (com.joeysretro.joey64.video.ResNote.sharpLink(resNoteId, v[VideoKey.Resolution], v.look))
         stringResource(com.joeysretro.joey64.video.ResNote.SHARP_LINK) to { set(mapOf(VideoKey.Resolution to "2") + VideoSettings.LOOKS.getValue("sharp")) } else null
     val speedTried = remember { speedTried(context) }
-    val changed = target != null && rowKeys[focused].orEmpty().any { it in own }
+    val changed = target != null && VIDEO_ROW_KEYS[focused].orEmpty().any { it in own }
     val (title, text) = when (focused) {
         "ws" -> words.get(R.string.video_row_widescreen) to if (wideCamera && hardcoreNext && wideListed == true) words.get(R.string.video_widescreen_hardcore) else if (wideOwn) words.get(R.string.video_help_widescreen_own) else extraText(words, ExtraKind.Widescreen, hardcore, target != null && wideListed == false)
         "fps" -> fpsTitle to extraText(words, ExtraKind.Fps, hardcore, target != null && extras?.fps?.isEmpty() == true)
@@ -588,14 +579,14 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         run {
             @Composable
             fun row(id: String, label: String, k: VideoKey) =
-                JoeyRow(label, land(id), value = VideoChoices.label(words, k, v[k]), sideways = true,
+                JoeyRow(label, land(id), value = VideoChoices.label(words, k, v[k]) + if (id in panelRows) "  ›" else "", sideways = true, choices = id !in panelRows,
                     dot = dot(k), onFocused = { if (it) focused = id }) { if (id in panelRows) onVideoPanel(id) else if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
             @Composable
             fun extra(id: String, k: ExtraKind) {
                 val key = if (k == ExtraKind.Widescreen) VideoKey.Widescreen else VideoKey.Fps
                 val (value, enabled) = extraValue(k)
                 JoeyRow(if (k == ExtraKind.Widescreen) stringResource(R.string.video_row_widescreen) else fpsTitle, land(id), value = value,
-                    enabled = enabled, sideways = true, dot = dot(key), experimental = true, onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Extra(k) }
+                    enabled = enabled, sideways = true, dot = dot(key), experimental = true, choices = true, onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Extra(k) }
             }
             when (nav.page) {
                 null -> {
@@ -611,12 +602,12 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                     }
                     JoeyRow(stringResource(if (target == null) R.string.video_row_texture_packs else R.string.texpack_title_one), land("tex"),
                         value = texRowValue(words, tex, v[VideoKey.TexPack], target != null) + "  ›", sideways = true, dot = dot(VideoKey.TexPack),
-                        experimental = true, onFocused = { if (it) focused = "tex" }) {
+                        experimental = true, choices = onPicturePanel == null && target != null, onFocused = { if (it) focused = "tex" }) {
                         if (onPicturePanel != null) onPicturePanel("tex") else if (target == null) texAll = true else if (!panel.enter()) texPopup = true
                     }
                     SectionLabel(stringResource(R.string.settings_section_more))
                     for (p in SettingsPage.entries) if (p.tab == SettingsTab.Video && !(onTv && p == SettingsPage.Screens))
-                        PageRow(p, nav, landId, videoRowIds(p).any { id -> dot(*rowKeys[id].orEmpty().toTypedArray()) }) { focused = it }
+                        PageRow(p, nav, landId, videoRowIds(p).any { id -> dot(*VIDEO_ROW_KEYS[id].orEmpty().toTypedArray()) }) { focused = it }
                 }
                 SettingsPage.FrameRate -> {
                     extra("fps", ExtraKind.Fps)
@@ -624,16 +615,16 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                             "lsfile" to stringResource(R.string.video_row_ls_file))) {
                         val on = interp.enabled(id)
                         JoeyRow(label, land(id), value = interp.value(id), enabled = on, sideways = true,
-                            dot = dot(*rowKeys[id].orEmpty().toTypedArray()), experimental = id == "interp",
-                            onFocused = { if (it) focused = id }) { if (on && !panel.enter()) popup = VPopup.Interp(id) }
+                            dot = dot(*VIDEO_ROW_KEYS[id].orEmpty().toTypedArray()), experimental = id == "interp",
+                            choices = true, onFocused = { if (it) focused = id }) { if (on && !panel.enter()) popup = VPopup.Interp(id) }
                     }
                     JoeyRow(stringResource(R.string.video_row_bfi), land("bfi"),
                         value = bfiValue, enabled = VideoKey.bfiScreen,
                         sideways = true, dot = dot(VideoKey.Bfi), experimental = true,
-                        onFocused = { if (it) focused = "bfi" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Bfi, row = "bfi") }
+                        choices = true, onFocused = { if (it) focused = "bfi" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Bfi, row = "bfi") }
                 }
                 SettingsPage.Size -> {
-                    JoeyRow(stringResource(R.string.video_row_crop), land("crop"), value = com.joeysretro.joey64.video.GameCrop.label(words, gameCode, v), sideways = true,
+                    JoeyRow(stringResource(R.string.video_row_crop), land("crop"), value = com.joeysretro.joey64.video.GameCrop.label(words, gameCode, v) + "  ›", sideways = true,
                         dot = dot(VideoKey.Crop, VideoKey.Trim, VideoKey.CropHow, VideoKey.Zoom), onFocused = { if (it) focused = "crop" }) {
                         if (onPicturePanel != null) onPicturePanel("crop") else popup = VPopup.Crop
                     }
@@ -651,15 +642,15 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                     JoeyRow(stringResource(R.string.video_row_colour), land("col"), value = "$colourValue  ›", sideways = true, dot = dot(*COLOUR_ROW_KEYS.toTypedArray()),
                         onFocused = { if (it) focused = "col" }) { if ("col" in panelRows) onVideoPanel("col") else popup = VPopup.Colour }
                     // RetroArch preset mockup, screen 4: Sharpening is off while a RetroArch preset is used.
-                    JoeyRow(stringResource(R.string.video_row_sharpening), land("shp"), value = sharpValue,
+                    JoeyRow(stringResource(R.string.video_row_sharpening), land("shp"), value = if (slangOn) sharpValue else "$sharpValue  ›",
                         enabled = !slangOn, sideways = true, dot = dot(VideoKey.Sharpen, VideoKey.SharpenStrength),
                         onFocused = { if (it) focused = "shp" }) { if ("shp" in panelRows) onVideoPanel("shp") else popup = VPopup.Sharpen }
                     JoeyRow(stringResource(R.string.video_row_filters), land("filt"), value = "${v.lookLabel(words)}  ›", sideways = true,
                         dot = dot(*FILTER_KEYS.toTypedArray()), onFocused = { if (it) focused = "filt" }) { if ("filt" in panelRows) onVideoPanel("filt") else popup = VPopup.Filters("look") }
                     if (hdrScreen != null) {
                         val hdrOn = v.on(VideoKey.Hdr)
-                        JoeyRow(stringResource(R.string.video_row_hdr), land("hdr"), value = VideoChoices.label(words, VideoKey.Hdr, v[VideoKey.Hdr]),
-                            sideways = true, dot = dot(VideoKey.Hdr), experimental = true, isNew = true,
+                        JoeyRow(stringResource(R.string.video_row_hdr), land("hdr"), value = VideoChoices.label(words, VideoKey.Hdr, v[VideoKey.Hdr]) + if ("hdr" in panelRows) "  ›" else "",
+                            sideways = true, choices = "hdr" !in panelRows, dot = dot(VideoKey.Hdr), experimental = true, isNew = true,
                             detail = if (hdrOn && hdrPick.failed) stringResource(R.string.video_hdr_failed) else null,
                             onFocused = { if (it) focused = "hdr" }) { if ("hdr" in panelRows) onVideoPanel("hdr") else if (!panel.enter()) popup = VPopup.Choice(VideoKey.Hdr, row = "hdr") }
                         if (hdrOn) {
@@ -667,9 +658,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                             JoeyRow(stringResource(R.string.video_row_hdr_calibrate), under.then(land("hdrcal")), value = "›", sideways = true,
                                 onFocused = { if (it) focused = "hdrcal" }) { calibrate("hdrcal") }
                             JoeyRow(stringResource(R.string.video_row_hdr_peak), under, value = stringResource(R.string.video_hdr_nits, hdrNumbers(true).second), sideways = true,
-                                onFocused = { if (it) focused = "hdrpeak" }) { if (!panel.enter()) popup = VPopup.HdrNumber(true) }
+                                choices = true, onFocused = { if (it) focused = "hdrpeak" }) { if (!panel.enter()) popup = VPopup.HdrNumber(true) }
                             JoeyRow(stringResource(R.string.video_row_hdr_white), under, value = stringResource(R.string.video_hdr_nits, hdrNumbers(false).second), sideways = true,
-                                onFocused = { if (it) focused = "hdrwhite" }) { if (!panel.enter()) popup = VPopup.HdrNumber(false) }
+                                choices = true, onFocused = { if (it) focused = "hdrwhite" }) { if (!panel.enter()) popup = VPopup.HdrNumber(false) }
                         }
                     }
                 }
@@ -678,7 +669,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                     for ((id, label, key) in screenRows) row(id, stringResource(label), key)
                     JoeyRow(stringResource(R.string.video_row_orientation), land("ori"),
                         value = orientValue(words, v, target == null), sideways = true, dot = dot(VideoKey.Orientation),
-                        onFocused = { if (it) focused = "ori" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Orientation, row = "ori") }
+                        choices = true, onFocused = { if (it) focused = "ori" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Orientation, row = "ori") }
                     row("cut", stringResource(R.string.video_row_cutout), VideoKey.Cutout)
                 }
                 else -> {
@@ -686,7 +677,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                             Triple("pace", VideoKey.Pacing, stringResource(R.string.video_row_pacing)))) {
                         JoeyRow(label, land(id), value = advanced(k),
                             sideways = true, dot = dot(k), experimental = VideoChoices.of(k).any { it.value == v[k] && it.experimental },
-                            onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
+                            choices = true, onFocused = { if (it) focused = id }) { if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
                     }
                 }
             }
@@ -796,6 +787,16 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
 
 /** Screens' rows that are every game's, on a game's page too. */
 private val EVERY_GAME_ROWS = setOf("tvo", "cmp", "swp")
+
+/** What each row of the tab and its pages sets, by the rows' focus ids. */
+internal val VIDEO_ROW_KEYS: Map<String, List<VideoKey>> by lazy { mapOf(
+    "res" to listOf(VideoKey.Resolution), "asp" to listOf(VideoKey.Aspect), "crop" to listOf(VideoKey.Crop, VideoKey.Trim, VideoKey.CropHow, VideoKey.Zoom), "int" to listOf(VideoKey.Integer),
+    "ori" to listOf(VideoKey.Orientation, VideoKey.OrientationUse), "tvo" to listOf(VideoKey.TvOutput), "cmp" to listOf(VideoKey.CompanionScreen), "swp" to listOf(VideoKey.SwapScreens), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
+    "sh" to SHADER_KEYS, "sd" to SIDES_KEYS, "ov" to OVERLAY_KEYS,
+    "ws" to listOf(VideoKey.Widescreen), "fps" to listOf(VideoKey.Fps), "interp" to listOf(VideoKey.Interp), "interpto" to listOf(VideoKey.InterpTo),
+    "shp" to listOf(VideoKey.Sharpen, VideoKey.SharpenStrength), "bfi" to listOf(VideoKey.Bfi), "hdr" to listOf(VideoKey.Hdr),
+    "rend" to listOf(VideoKey.Renderer), "drv" to listOf(VideoKey.Driver), "pace" to listOf(VideoKey.Pacing), "filt" to FILTER_KEYS,
+    "tex" to listOf(VideoKey.TexPack)) }
 
 /** A page's rows, by their focus ids. */
 internal fun videoRowIds(page: SettingsPage): List<String> = when (page) {

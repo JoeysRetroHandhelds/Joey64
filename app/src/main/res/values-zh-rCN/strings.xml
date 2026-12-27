@@ -418,6 +418,7 @@
     <string name="settings_reset_keep_its">保留其设置</string>
     <string name="settings_reset_use_global">使用全局设置</string>
     <string name="settings_reset_where_on_this_tab">此标签页上的</string>
+    <string name="settings_reset_where_on_this_page">此页面上的</string>
     <plurals name="reset_changes_go">
         <item quantity="other">%2$s %1$d 项更改将被清除</item>
     </plurals>

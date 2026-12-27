@@ -120,7 +120,7 @@ fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks:
                 val bytes = use?.sizes?.get(k)
                 val value = if (bytes == null) "" else storageSize(bytes)
                 JoeyRow(words.get(label(k)), Modifier.initialFocus(k == at), value = if (k == Kind.TexturePacks) words.get(R.string.saves_value_more, value).trim() else value,
-                    sideways = true, onFocused = { if (it) { focused = k; if (k != Kind.Shaders) { refused = null } } }) {
+                    sideways = true, choices = k == Kind.Shaders && size > 0, onFocused = { if (it) { focused = k; if (k != Kind.Shaders) { refused = null } } }) {
                     if (k == Kind.TexturePacks) onTexturePacks()
                     else if (k == Kind.Shaders && info.pickable && !panel.enter()) asking = true
                 }
