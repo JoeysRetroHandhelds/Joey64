@@ -465,6 +465,16 @@ class ControlsTest {
         assertEquals(Pak.Rumble, PakDb.resolve(Pak.Rumble, emptySet(), emptySet(), only, null))
     }
 
+    /** A game in both lists would get the Rumble Pak from Auto and the Controller Pak when the Rumble Pak is picked. */
+    @Test fun noGameIsInBothPakLists() {
+        fun list(name: String) = listOf(java.io.File("src/main/assets/$name"), java.io.File("app/src/main/assets/$name")).first { it.exists() }
+            .readLines().map { it.trim().take(32).lowercase() }.filter { it.length == 32 && !it.startsWith("#") }.toSet()
+        val rumble = list("pakdb.tsv"); val only = list("pakonly.tsv")
+        assertEquals(emptySet<String>(), rumble intersect only)
+        assertEquals(true, "8287a908e36e79b2d3af0bd22c43ecd9" in rumble) // Choro Q 64 (J) [!]
+        assertEquals(false, "a9c272687dabd59c5144774b53bcc35a" in rumble) // Pokemon Snap Station: no rumble
+    }
+
     @Test fun inputNamesForThePage() {
         assertEquals("A (bottom)", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_A, AutoMap.FaceCodes.POSITION))
         assertEquals("X (left)", InputNames.key(TestWords, KeyEvent.KEYCODE_BUTTON_X, AutoMap.FaceCodes.POSITION))

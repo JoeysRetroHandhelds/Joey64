@@ -35,7 +35,7 @@ def field(md5, key, depth=0):
 
 # Games that save in the cartridge and rumble, but have no Rumble line in the ini: they are on Nintendo64EVER's Rumble Pak
 # list (rumble-titles.txt) and the N64 library's rumble routine (osMotorInit and the writes to 0xC000) is in their RAM.
-RUMBLE_TOO = ("Pokemon Snap", "Pocket Monsters Snap", "Earthworm Jim 3D", "Penny Racers (U", "Choro Q 64 (")
+RUMBLE_TOO = ("Pokemon Snap (", "Pocket Monsters Snap (", "Earthworm Jim 3D", "Penny Racers (U", "Choro Q 64 (")
 def rumbles(md5):
     name = field(md5, "GoodName") or ""
     return field(md5, "Rumble") == "Yes" or name.startswith(RUMBLE_TOO)
@@ -126,7 +126,7 @@ def cp_only(md5):
     # A listed title that starts the name counts too ("Rugrats in Paris" for "Rugrats in Paris - The Movie"): wrongly
     # leaving a game out only keeps the Rumble Pak choice it has today.
     s = short(name)
-    return (field(md5, "Mempak") == "Yes" and field(md5, "Rumble") != "Yes"
+    return (field(md5, "Mempak") == "Yes" and not rumbles(md5)
             and not any(s.startswith(t) for t in rumble_titles))
 only = [m for m in entries if cp_only(m)]
 only_titles = {}
