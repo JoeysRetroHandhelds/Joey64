@@ -1421,6 +1421,19 @@ void reset() {
     std::lock_guard<std::mutex> lk(mu);
     pcN = 0; pcOther = 0; pcSamples = 0;
 }
+
+// Is the N64's processor at work between these two frames? Not when it is in the idle loop every libultra game rests in while
+// it waits (for a time, a button, the cartridge): "b to itself". An address outside plain RAM can't be told: no.
+bool cpuBusy() {
+    uint32_t pc = 0;
+    if (!cpuProbe || cpuProbe(&pc, 1) < 1 || (pc >> 30) != 2) return false;
+    const uint32_t at = pc & 0x1ffffffc;
+    const auto* ram = static_cast<const uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
+    if (!ram || at + 4 > core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM)) return false;
+    uint32_t op;
+    memcpy(&op, ram + at, 4); // the core keeps RAM in words of the host's order
+    return op != 0x1000ffff && op != (0x08000000 | (at >> 2 & 0x03ffffff));
+}
 } // namespace freeze
 
 void sampleButtons() {
@@ -3594,14 +3607,14 @@ void runLoop() {
             if (g_audioStatusCb) g_audioStatusCb(!slow, g_audio.occupancyPct(), !slow && g_audio.ranDrySinceLastAsked());
             double aw = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             g_statAudioWaitMs += aw;
-            // No sound and no new picture from the game, and no look at the controllers: no wait for these frames (quiet_run.h). Dev,
-            // off: N64_QUIET_RUN=1. Never in a room (every player's game keeps the same time), nor with black frames or pictures drawn
+            // No sound and no new picture from the game, no look at the controllers, and its processor at work: no wait for these
+            // frames (quiet_run.h). Dev, off: N64_QUIET_RUN=1. Never in a room (every player's game keeps the same time), nor with black frames or pictures drawn
             // in between, which count on timed frames.
             static DevEnv eQuiet("N64_QUIET_RUN");
             const uint32_t drawnNow = g_framesDrawn.load(std::memory_order_relaxed);
             bool hurry = false;
             if (eQuiet.is('1') && !slow && !catchUp && !devSlow && !g_netplay && !Display::opts().bfi && !(g_vulkan && g_vk.framegenOn())) {
-                hurry = quietRun.next(g_frameAudio > 0 || freeze::lastRead, g_frameAudio > 0, drawnNow != quietDrawn);
+                hurry = quietRun.next(g_frameAudio > 0 || freeze::lastRead || !freeze::cpuBusy(), g_frameAudio > 0, drawnNow != quietDrawn);
                 if (hurry && !quietOn) { quietAt = steadyMs(); quietFrom = quietRun.skipped; }
                 else if (!hurry && quietOn)
                     LOGI("no sound and no new picture from the game: %d frames without a wait took %lld ms, %.1f ms of sound queued (%d so far)",
