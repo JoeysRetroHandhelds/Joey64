@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: texpack-interp-1226
-commit: 5f52edfa92113d75cfbf59aba92086c247c6466c 2026-12-26 22:51:21 -0600 Merge remote-tracking branch 'origin/main' into texpack-interp-1226
+branch: codex/morning-core-217
+commit: 8aec837a4a0ee5844279f62f74c0a26ddfbf3a6c 2026-12-27 03:09:32 -0600 Morning core: join texture pack interpolation and widescreen groups 3-5
 uncommitted: none
-built: 2026-12-26 22:52
-md5: f4378a06acaa8933fb35cd04e84ed833
+built: 2026-12-27 03:15
+md5: bcf214b333ed01748c7d616fd5c2bc3e
