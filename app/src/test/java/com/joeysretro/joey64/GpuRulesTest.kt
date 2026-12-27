@@ -544,12 +544,13 @@ class GpuRulesTest {
         assertEquals("mali615", GpuRules.familyKey(GpuRules.family(arm, "Mali-G615 MC6", null)))
     }
 
-    @Test fun snapSystemDriverOnG615() {
+    // Pokemon Snap had a rule for the system driver until malisx2 0.8.1 build 2: it runs the G615's own pick again
+    @Test fun snapRunsTheG615sPick() {
         val g615 = GpuRules.family(arm, "Mali-G615 MC6", null)
-        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.gameDriver("FC3C9329B7CDD67CF7650ABF63B9A580", g615)?.value)
-        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.gameDriver("fbdd74ed68e6a0cd734562d56ccb752d", g615)?.value)
-        assertEquals(null, GpuRules.gameDriver("fc3c9329b7cdd67cf7650abf63b9a580", GpuRules.family(arm, "Mali-G52 MC2", null)))
-        assertEquals(null, GpuRules.gameDriver("fc3c9329b7cdd67cf7650abf63b9a580", GpuRules.family(adreno, "Adreno (TM) 740", null)))
+        for (md5 in listOf("fc3c9329b7cdd67cf7650abf63b9a580", "fbdd74ed68e6a0cd734562d56ccb752d")) {
+            assertEquals(md5, null, GpuRules.gameDriver(md5, g615))
+            assertEquals(md5, null, GpuRules.gameDriverByKey(md5, "mali615"))
+        }
     }
 
     @Test fun carryOverOnlyWhatTheTrialFound() {

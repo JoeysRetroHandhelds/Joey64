@@ -12,17 +12,19 @@ import com.joeysretro.joey64.video.PipelineWarmup.CheckpointStep as S
 class PipelineWarmupSecondTest {
     private val snapUsa = "fc3c9329b7cdd67cf7650abf63b9a580"
     private val other = "0123456789abcdef0123456789abcdef"
+    // a made-up rule: the app's own list may be empty
+    private val rules = mapOf(snapUsa to listOf(Triple("mali615", GpuRules.Driver.SYSTEM, "test")))
 
     @Test fun onlyRuleGamesAreListed() =
-        assertEquals(listOf(snapUsa), GpuRules.ruleGames(listOf(other, snapUsa.uppercase(), snapUsa)))
+        assertEquals(listOf(snapUsa), GpuRules.ruleGames(listOf(other, snapUsa.uppercase(), snapUsa), rules))
 
-    @Test fun aLibraryWithoutRuleGamesHasNone() = assertTrue(GpuRules.ruleGames(listOf(other)).isEmpty())
+    @Test fun aLibraryWithoutRuleGamesHasNone() = assertTrue(GpuRules.ruleGames(listOf(other), rules).isEmpty())
 
-    @Test fun snapRunsTheSystemDriverOnTheG615Only() {
-        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.gameDriverByKey(snapUsa, "mali615"))
-        assertNull(GpuRules.gameDriverByKey(snapUsa, "adreno830"))
-        assertNull(GpuRules.gameDriverByKey(snapUsa, null))
-        assertNull(GpuRules.gameDriverByKey(other, "mali615"))
+    @Test fun aRuleHoldsForItsGpuOnly() {
+        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.gameDriverByKey(snapUsa, "mali615", rules))
+        assertNull(GpuRules.gameDriverByKey(snapUsa, "adreno830", rules))
+        assertNull(GpuRules.gameDriverByKey(snapUsa, null, rules))
+        assertNull(GpuRules.gameDriverByKey(other, "mali615", rules))
     }
 
     // A game with no rule waits for the main warm-up and never for the second
@@ -85,6 +87,6 @@ class PipelineWarmupSecondTest {
         assertEquals("mali615", PipelineWarmup.ruleFamily("", "mali615"))
         assertEquals("adreno740", PipelineWarmup.ruleFamily("adreno740", "mali615"))
         assertNull(PipelineWarmup.ruleFamily(null, null))
-        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.gameDriverByKey(snapUsa, PipelineWarmup.ruleFamily(null, "mali615")))
+        assertEquals(GpuRules.Driver.SYSTEM, GpuRules.gameDriverByKey(snapUsa, PipelineWarmup.ruleFamily(null, "mali615"), rules))
     }
 }
