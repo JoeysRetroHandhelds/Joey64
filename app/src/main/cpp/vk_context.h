@@ -298,7 +298,7 @@ private:
     // refresh, so skipDupes_ = skipDupesWanted_ && !bfiOn_, followed at each frame start (Game settings turns it on and off live).
     bool skipDupesWanted_ = false, bfiOn_ = false;
     bool slowed_ = false;
-    bool missed_ = false;     // the last present had no swapchain image to go to
+    bool missed_ = false;     // the last present had no swapchain image to go to, or its window refused it
     bool pausedShow_ = false; // showAgain(true): the paused picture, no black frames after it
     bool timedSent_ = false; // a present carried a desired time: later ones without one send AUTO (present())
     bool black_ = false; // this present is black frame insertion's black refresh

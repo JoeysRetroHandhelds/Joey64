@@ -4,10 +4,11 @@
 
 // The first sound after a paused picture was drawn again (redrawPaused). The frames run for it went through the core's sample rate
 // converter, whose memory of them (32 samples at most) isn't part of the state that goes back, so the first of the game's own
-// frames would carry a trace of them. The last frame from before the pause is held over those, then the game's sound comes in: 2 ms.
+// frames would carry a trace of them. Those are samples at the game's own rate: at 8 kHz each is six of these frames, and a game can
+// go down to 3 kHz. The last frame from before the pause is held over them, then the game's sound comes in: 7 ms in all.
 class SoundJoin {
 public:
-    static constexpr int kHold = 32, kBlend = 64;
+    static constexpr int kHold = 256, kBlend = 64;
     void arm() { at_ = 0; }
     bool armed() const { return at_ < kHold + kBlend; }
     // What the game heard last, kept for it (interleaved stereo).

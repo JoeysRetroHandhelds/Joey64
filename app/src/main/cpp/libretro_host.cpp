@@ -293,8 +293,15 @@ static std::atomic<bool> g_lookRedraw{false};
 enum LookRedraw { LookNone = 0, LookWaits = 1, LookShown = 2, LookCant = 3 };
 static std::atomic<int> g_lookDrawn{LookNone};
 // The picture the game was paused on, while the one on screen is a few frames past it (redrawPaused): a save's picture until
-// the game draws its next. Empty when the one on screen is it. Emulation thread only.
-static struct { std::vector<uint8_t> data; unsigned w = 0, h = 0; } g_pausedShot;
+// the game draws its next. Empty when the one on screen is it. [gone]: another state was loaded or the game was reset since, so
+// neither fits, and a save goes without a picture. Emulation thread only.
+static struct PausedShot {
+    std::vector<uint8_t> data; unsigned w = 0, h = 0; bool gone = false;
+    bool aside() const { return gone || !data.empty(); }
+    void drop() { if (aside()) { *this = {}; gone = true; } }
+} g_pausedShot;
+// Counts the times the game went on: a paused picture still being drawn then answers for a pause that is over (redrawPaused).
+static std::atomic<uint32_t> g_pausesOver{0};
 // The core's Preparing graphics wait (joey64_rdp_prepare: done, total, state; joey64_rdp_prepare_skip; null on an older
 // core), for the window over the game's first start after a shader-changing update (prepgfx mockup 2026-12-07).
 static uint64_t (*g_rdpPrepare)() = nullptr;
@@ -1169,7 +1176,7 @@ void video_refresh(const void* data, unsigned w, unsigned h, size_t) {
     if (data) Display::opts().flat43 = g_wideShape && g_wideShape() == 1;
     if (g_vulkan) {
         if (!data) ++g_statDupes;
-        else { g_lastW = w; g_lastH = h; ++g_statPresents; noteDrawn(); if (!g_pausedShot.data.empty()) g_pausedShot = {}; }
+        else { g_lastW = w; g_lastH = h; ++g_statPresents; noteDrawn(); if (g_pausedShot.aside()) g_pausedShot = {}; }
         g_vk.videoRefresh(data, w, h);
         return;
     }
@@ -2218,10 +2225,11 @@ bool runUnseen(uint64_t ticket) {
 // one: that was begun at the new resolution.
 bool redrawPaused(bool look) {
     using clk = std::chrono::steady_clock;
-    struct Told { // however this ends, unless another ask came meanwhile
-        bool look; int how = LookCant;
-        ~Told() { std::lock_guard<std::mutex> lk(g_pauseMutex); if (look && !g_lookRedraw && g_paused) g_lookDrawn = how; }
-    } told{look};
+    struct Told { // however this ends, unless another ask came meanwhile or the game went on
+        bool look; uint32_t pause; int how = LookCant;
+        bool same() const { return g_paused && g_pausesOver == pause; }
+        ~Told() { std::lock_guard<std::mutex> lk(g_pauseMutex); if (look && !g_lookRedraw && same()) g_lookDrawn = how; }
+    } told{look, g_pausesOver.load()};
     if (gpuLost() || g_coreShutDown) return false;
     if (!(g_packState || look) || !g_vulkan || !g_vk.hasWindow() || g_netplay || g_ownFiles || g_vruGame || g_bench ||
         g_framesRun < (uint32_t)stateReadyFrames() || (g_rewindHeld && g_rewindActive)) return true;
@@ -2232,9 +2240,14 @@ bool redrawPaused(bool look) {
     auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
     const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (sram && sramSize) kept.assign(sram, sram + sramSize);
-    if (g_pausedShot.data.empty() && !g_vk.capture(g_pausedShot.data, g_pausedShot.w, g_pausedShot.h)) g_pausedShot = {};
+    // Without it a save would get a picture from after the pause: this one isn't drawn then.
+    if (!g_pausedShot.aside() && (!g_vk.capture(g_pausedShot.data, g_pausedShot.w, g_pausedShot.h) || g_pausedShot.data.empty())) {
+        g_pausedShot = {};
+        LOGI("paused picture: the one on screen couldn't be kept, not drawn again");
+        return true;
+    }
     const bool armed = g_crashArmed.exchange(false); // as in runUnseen
-    auto goOn = [] { return g_running && g_paused && !g_statePending && !g_surfaceChanged && g_stepFrames == 0 && !g_coreShutDown && !gpuLost(); };
+    auto goOn = [&told] { return g_running && told.same() && !g_statePending && !g_surfaceChanged && g_stepFrames == 0 && !g_coreShutDown && !gpuLost(); };
     // One frame; false: no swapchain. Its sound goes nowhere, so the audio isn't told of it: it isn't the game being silent.
     auto frame = [] {
         if (!g_vk.beginFrame(false)) return false;
@@ -2294,7 +2307,7 @@ bool redrawPaused(bool look) {
     // A new window or a state request came between: they go first, then this again.
     if (back && g_running && g_paused && !goOn()) {
         std::lock_guard<std::mutex> lk(g_pauseMutex);
-        if (g_paused && look && told.how != LookShown) g_lookRedraw = true;
+        if (look && told.same() && told.how != LookShown) g_lookRedraw = true;
         else if (g_paused && !look && !pictures) g_packRedraw = true;
     }
 #ifdef JOEY64_LS_PILOT
@@ -2328,6 +2341,7 @@ bool serveStateRequest(bool ready, bool failEarly) {
         LOGE("state: %s asked for before the core was ready", what);
     } else if (r->reset) {
         core.reset();
+        g_pausedShot.drop();
 #ifdef JOEY64_LS_PILOT
         g_vk.invalidateGeneration();
 #endif
@@ -2337,7 +2351,8 @@ bool serveStateRequest(bool ready, bool failEarly) {
         r->ok = true;
         g_rewind.clear(); // rewind starts over from here
     } else if (r->capture) {
-        if (!g_pausedShot.data.empty()) { r->data = g_pausedShot.data; r->w = g_pausedShot.w; r->h = g_pausedShot.h; r->ok = true; }
+        if (g_pausedShot.gone) r->ok = false;
+        else if (!g_pausedShot.data.empty()) { r->data = g_pausedShot.data; r->w = g_pausedShot.w; r->h = g_pausedShot.h; r->ok = true; }
         else r->ok = g_vulkan ? g_vk.capture(r->data, r->w, r->h)
                          : g_egl.capture((int)g_lastW, (int)g_lastH, g_hw.bottom_left_origin, r->data);
         if (!g_vulkan) { r->w = g_lastW; r->h = g_lastH; }
@@ -2401,7 +2416,7 @@ bool serveStateRequest(bool ready, bool failEarly) {
 #endif
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
-        if (r->ok) g_audio.discard();
+        if (r->ok) { g_audio.discard(); g_pausedShot.drop(); }
         if (r->ok && ran) g_audio.fillFirst();
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
@@ -5269,8 +5284,11 @@ JNIEXPORT void JNICALL JNI(stepFrame)(JNIEnv*, jobject) {
 }
 
 JNIEXPORT void JNICALL JNI(pause)(JNIEnv*, jobject, jboolean p) {
-    if (!p) { g_stepFrames = 0; g_packRedraw = false; g_lookRedraw = false; g_lookDrawn = LookNone; }
-    g_paused = p;
+    { // one step for a paused picture that ends just now (redrawPaused)
+        std::lock_guard<std::mutex> pl(g_pauseMutex);
+        if (!p) { g_stepFrames = 0; g_packRedraw = false; g_lookRedraw = false; g_lookDrawn = LookNone; ++g_pausesOver; }
+        g_paused = p;
+    }
     if (g_netplay && g_npPausedNow.exchange(p) != (bool)p) g_npPauseCv.notify_all();
     g_audio.setPaused(p);
     g_pauseCv.notify_all();
