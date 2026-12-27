@@ -28,7 +28,7 @@ class AutoWideTest {
     }
 
     @Test fun goldenEyeGetsOursInsteadOfTheWatchsOption() {
-        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(14, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
+        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(17, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
         for ((n, id) in AutoWide.PART_GAMES.keys.withIndex()) {
             assertTrue(AutoWide.overOwn(id)); assertTrue(AutoWide.QUALIFIED.getValue(id).startsWith("GoldenEye 007")); val code = "NGE" + "JEPJE"[n]
             for (hardcore in listOf(false, true)) {
@@ -58,6 +58,19 @@ class AutoWideTest {
         }
     }
 
+    // (the note about an option of its own named one Turok 2 doesn't have)
+    private val turok2 = mapOf("fad4da8e17ce12f68cdf29180cdd4a90" to "NT2E", "166221365db70d446c4206083d422dd1" to "NT2E", "c3005d76af42e929e5c67421a19f8235" to "NT2J")
+    @Test fun turok2KeepsItsRoomsAtTheSidesAndIs43InHardcore() {
+        for ((id, code) in turok2) {
+            val e = start(id, GameExtras.ALL, withCode = false, gameCode = code)
+            assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape)
+            val w = AutoWide.cameraWords(e); assertEquals(3, w.size)
+            assertEquals(Math.toRadians(0.5).toFloat(), Float.fromBits(w[1]), 1e-8f); assertEquals(Math.toRadians(0.5).toFloat() * 4 / 3, Float.fromBits(w[2]), 1e-8f)
+            val h = start(id, GameExtras.ALL, withCode = false, gameCode = code, hardcore = true)
+            assertTrue(AutoWide.offInHardcore(id)); assertFalse(h.autoWide); assertFalse(h.ownMode); assertNull(h.shape)
+        }
+    }
+
     private val bond = listOf("9d58996a8aa91263b5cd45c385f45fe4", "34ab1dea3111a233a8b5c5679de22e83")
     @Test fun theWorldIsNotEnoughGetsOursInsteadOfItsOptionButNotInHardcore() {
         for ((id, at) in bond.zip(listOf(0x0381C0, 0x0385A0))) {
@@ -71,7 +84,7 @@ class AutoWideTest {
     }
 
     @Test fun perfectDarkGetsOursInsteadOfItsOptionButNotInHardcore() {
-        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys - rare.keys - bond.toSet(); val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
+        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys - rare.keys - turok2.keys - bond.toSet(); val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
         assertEquals(AutoWide.QUALIFIED.filterValues { it.startsWith("Perfect Dark") }.keys, pd); assertEquals(4, pd.size)
         for (id in pd) for (code in listOf("NPDE", "NPDP", "NPDJ")) {
             val e = start(id, GameExtras.ALL, withCode = true, gameCode = code)
@@ -348,10 +361,7 @@ class AutoWideTest {
             "4ff9589a3224aaa46e9877d6b25e68e3", // Monaco Grand Prix (USA)
             "aa57d69867f53456f351a289eba08c3d", // Racing Simulation 2 (Germany)
             "935dd85ad198bbde92161cdce47cbfb3", // Eikou no Saint Andrews (Japan)
-            "c3005d76af42e929e5c67421a19f8235", // Violence Killer - Turok New Generation (Japan)
-            "166221365db70d446c4206083d422dd1", // Turok 2 - Seeds of Evil (USA) (Rev 1)
             "3b8585ed03e8ddb89d7de456317545e7", // Body Harvest (USA)
-            "ae5107efdd3c210e1edd4acd9b3cac31", // Turok - Dinosaur Hunter (USA)
             "5e8539e037eea88c5a2746f60e431c8d", // Heiwa Pachinko World 64 (Japan)
             "50c10082d0c077fdb5658ef5a6e3f54f", // Nushi Zuri 64 (Japan)
             "c93a17d130b96fba27a0e959cab2a450", // Monaco Grand Prix - Racing Simulation 2 (Europe) (En,Fr,Es,It)
@@ -362,7 +372,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(368, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(375, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {

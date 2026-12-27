@@ -76,10 +76,10 @@ object AutoWide {
 
     /**
      * Games with a 16:9 option of their own ([OwnWidescreen]) that automatic widescreen is used for all the same, by ROM
-     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Jet Force Gemini, Mickey's Speedway USA, Top Gear Overdrive: Widescreen alone is enough, nothing to turn on in the game. With the
+     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Jet Force Gemini, Mickey's Speedway USA, Top Gear Overdrive, Turok 2: Widescreen alone is enough, nothing to turn on in the game. With the
      * game's option on the core sees the game's camera is a widescreen one and stands down, so nothing is widened twice (and
      * the host gives the game's memory its own words back: Perfect Dark's in [CAMERA_GAMES]). Where automatic widescreen
-     * can't run (a netplay room, GLideN64, Perfect Dark and The World Is Not Enough in Hardcore) they are 4:3, as every game on the list.
+     * can't run (a netplay room, GLideN64, Perfect Dark, The World Is Not Enough and Turok 2 in Hardcore) they are 4:3, as every game on the list.
      */
     val OVER_OWN = PART_GAMES.keys + setOf(
         "d9b5cd305d228424891ce38e71bc9213", "538d2b75945eae069b29c46193e74790", // Perfect Dark (Europe), (Japan)
@@ -88,6 +88,8 @@ object AutoWide {
         "0bf64427cf68e49c70e9ec2c9d815209", // Mickey's Speedway USA (USA)
         "9d58996a8aa91263b5cd45c385f45fe4", "34ab1dea3111a233a8b5c5679de22e83", // The World Is Not Enough (USA), (Europe)
         "7818696426c0a429fbfccc4efe8d5570", // Top Gear Overdrive (USA)
+        "fad4da8e17ce12f68cdf29180cdd4a90", "166221365db70d446c4206083d422dd1", // Turok 2 (USA), (USA) (Rev 1)
+        "c3005d76af42e929e5c67421a19f8235", // Violence Killer - Turok New Generation (Japan)
     )
     fun overOwn(md5: String?): Boolean = md5 != null && md5.lowercase() in OVER_OWN
 
@@ -352,6 +354,9 @@ object AutoWide {
         "9feee5da895fb2e115bb15d1c4a9f906" to mario64(0x27D564), // Super Mario Land 64 (hack)
         "70059d4d7ba7ac0f0741b44aec8b44dc" to mario64(0x27D564), // SM64 Last Impact (hack)
         "7f1991b8861e7e532ec21ecf2af82191" to spiderMan(), // Spider-Man (USA)
+        "fad4da8e17ce12f68cdf29180cdd4a90" to turok2(0x0A99C0), // Turok 2 - Seeds of Evil (USA)
+        "166221365db70d446c4206083d422dd1" to turok2(0x0ABC70), // USA Rev 1
+        "c3005d76af42e929e5c67421a19f8235" to turok2(0x0ACBB8), // Violence Killer - Turok New Generation (Japan)
         "9d58996a8aa91263b5cd45c385f45fe4" to notEnough(0x0381C0), // The World Is Not Enough (USA)
         "34ab1dea3111a233a8b5c5679de22e83" to notEnough(0x0385A0), // Europe
         "c1384f3637d7a381b29341fed3ef3ceb" to ring(0x03B0A8), // WCW-nWo Revenge (USA)
@@ -375,6 +380,9 @@ object AutoWide {
         "c1384f3637d7a381b29341fed3ef3ceb", "d9030ca30e4d1af805acce1bfed988cc", // WCW-nWo Revenge, WWF WrestleMania 2000
         "04c492be7f89fc6f425238bd67629544", "66b8ec24557a50514a814f15429bd559", "400a14f132d993f5544f8b008ec136fa", // WWF No Mercy
     )
+
+    /** The side planes that rooms are tested against stand at the camera's angle times its 4:3 shape times half a degree (0.0087266 radians): a third more. */
+    private fun turok2(at: Int) = listOf(Poke(at, 0x3C0EFA36, 0x3C3EA2F3))
 
     /** lui at,0x4334 (180) to lui at,0x42e0 (112). */
     private fun mario64(at: Int) = listOf(Poke(at, 0x3C014334, 0x3C0142E0))

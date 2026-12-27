@@ -6,6 +6,13 @@ internal object AutoWideGames {
     val RELEASE = mapOf(
         "772cc6eab2620d2d3cdc17bbc26c4f68" to "Jet Force Gemini (USA)",
         "c1384f3637d7a381b29341fed3ef3ceb" to "WCW-nWo Revenge (USA)",
+        "ae5107efdd3c210e1edd4acd9b3cac31" to "Turok - Dinosaur Hunter (USA)",
+        "039875b92c0e4fef9797ec1744877b17" to "Turok - Dinosaur Hunter (USA) (Rev 2)",
+        "13faa58604597e4edc608070f8e0ae24" to "Turok - Dinosaur Hunter (Europe)",
+        "548fc0e6035b65bc2108255039859934" to "Turok - Dinosaur Hunter (Europe) (Rev 2)",
+        "166221365db70d446c4206083d422dd1" to "Turok 2 - Seeds of Evil (USA) (Rev 1)",
+        "fad4da8e17ce12f68cdf29180cdd4a90" to "Turok 2 - Seeds of Evil (USA)",
+        "c3005d76af42e929e5c67421a19f8235" to "Violence Killer - Turok New Generation (Japan)",
         "0bf64427cf68e49c70e9ec2c9d815209" to "Mickey's Speedway USA (USA)",
         "9d58996a8aa91263b5cd45c385f45fe4" to "007 - The World Is Not Enough (USA)",
         "34ab1dea3111a233a8b5c5679de22e83" to "007 - The World Is Not Enough (Europe)",
