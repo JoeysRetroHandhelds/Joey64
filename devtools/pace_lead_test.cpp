@@ -170,5 +170,22 @@ int main() {
     lt.reset();
     check(lt.missed == 0 && lt.compositor == 0 && lt.behind == 0 && lt.held == 0 && lt.counted == 0, "late tally reset");
 
+    // Pictures never shown count only after a run that was new and timed all along.
+    {
+        int run = 0;
+        for (int i = 1; i <= 40; ++i) run = pacelead::pacedStreak(run, i, false); // fast-forward: new every refresh, not timed
+        check(run == 0, "an untimed run doesn't count");
+        run = pacelead::pacedStreak(run, 41, true);
+        check(run == 1, "the first timed picture after it starts a new run");
+        for (int i = 42; i <= 70; ++i) run = pacelead::pacedStreak(run, i, true);
+        check(run == 30, "30 timed pictures: a run of 30");
+        check(pacelead::pacedStreak(run, 1, true) == 1, "a repeat in between starts the run again");
+        check(pacelead::pacedStreak(run, 0, true) == 0, "a repeat itself: none");
+    }
+    check(pacelead::otherRefresh(16666667, 8333333) && pacelead::otherRefresh(8333333, 16666667) && pacelead::otherRefresh(16666667, 20000000),
+          "60 to 120, 120 to 60 and 60 to 50 Hz are other modes");
+    check(!pacelead::otherRefresh(16666667, 16694491) && !pacelead::otherRefresh(0, 16666667) && !pacelead::otherRefresh(16666667, 0),
+          "59.9 against 60 Hz, and the first one, aren't");
+
     return fails ? 1 : 0;
 }

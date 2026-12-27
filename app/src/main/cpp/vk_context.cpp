@@ -703,6 +703,8 @@ bool VkContext::createSwapchain() {
 // Re-read now and then: the system can change the refresh rate under us (battery saver, thermal).
 void VkContext::updateSwapInterval() {
     uint32_t interval = 1;
+    const int modeBefore = swapMode_;
+    const uint64_t refreshBefore = refreshNs_;
     skipDupes_ = skipDupesWanted_; // presented again below only while black frames go in
     VkRefreshCycleDurationGOOGLE rc{};
     if (getRefreshCycle_ && swapchain_ && getRefreshCycle_(device_, swapchain_, &rc) == VK_SUCCESS && rc.refreshDuration) {
@@ -781,6 +783,7 @@ void VkContext::updateSwapInterval() {
             LOGI("vulkan: refresh %.1f Hz, game %.2f fps: swap interval %u%s", 1e9 / (double)rc.refreshDuration,
                  contentHz_, interval, swapMode_ == 2 ? " (timed)" : "");
     }
+    if (interval != swapInterval_ || swapMode_ != modeBefore || pacelead::otherRefresh(refreshBefore, refreshNs_)) forgetLost();
     swapInterval_ = interval;
 }
 
@@ -798,6 +801,13 @@ void VkContext::destroySwapchain() {
     vkDestroySwapchainKHR(device_, swapchain_, nullptr);
     swapchain_ = VK_NULL_HANDLE;
     acquired_ = false;
+    forgetLost();
+}
+
+// Pictures of the swapchain or display mode before: their timing never comes, or says nothing about this one.
+void VkContext::forgetLost() {
+    std::fill(std::begin(bfiPicAt_), std::end(bfiPicAt_), (uint8_t)0);
+    pacedStreak_ = 0;
 }
 
 void VkContext::markLost(const char* what, VkResult r) {
@@ -1139,9 +1149,9 @@ void VkContext::paceFrame() {
         const int64_t t = monoNs();
         if (!adaptLogNs_) adaptLogNs_ = t;
         else if (t - adaptLogNs_ >= 5000000000ll) {
-            int grows, decays, cad = 0, slips = 0, slipGrows = 0;
+            int grows, decays, lost, cad = 0, slips = 0, slipGrows = 0;
             pacelead::LateTally lt;
-            { std::lock_guard<std::mutex> lk(timingMutex_); grows = adapt_.grows; decays = adapt_.decays; adapt_.grows = adapt_.decays = 0;
+            { std::lock_guard<std::mutex> lk(timingMutex_); grows = adapt_.grows; decays = adapt_.decays; lost = lostGrows_; lostGrows_ = 0; adapt_.grows = adapt_.decays = 0;
               lt = adaptLate_; adaptLate_.reset();
               cad = cadSlip_.cadence(); slips = cadSlip_.slips; slipGrows = cadSlip_.eligible; cadSlip_.slips = cadSlip_.eligible = 0; }
             // =2 adds the cadence (0 = none steady, or 60 fps) and the slips against it, and how many of them were catch-up
@@ -1151,10 +1161,10 @@ void VkContext::paceFrame() {
             // The missed frames (shown over 3/4 refresh past their desired time) by why the late test did or didn't grow
             // the lead (pace_lead.h LateTally): compositor-late (earliest time on time), behind (catch-up), hold, counted.
             LOGI("pacing: adaptive lead: floor %llu us, base %llu us, lead %llu us (extra %.0f us), %d grows, %d decays in %.1f s; "
-                 "missed %d: compositor-late %d, behind %d, hold %d, counted %d%s",
+                 "missed %d: compositor-late %d, behind %d, hold %d, counted %d; %d steps for pictures never shown%s",
                  (unsigned long long)(deadlineFloorNs / 1000), (unsigned long long)(baseNs / 1000),
                  (unsigned long long)(pacelead::lead(baseNs, deadlineFloorNs, extra) / 1000), extra / 1000.0, grows, decays, (t - adaptLogNs_) / 1e9,
-                 lt.missed, lt.compositor, lt.behind, lt.held, lt.counted, cadBuf);
+                 lt.missed, lt.compositor, lt.behind, lt.held, lt.counted, lost, cadBuf);
             adaptLogNs_ = t;
         }
     }
@@ -2249,7 +2259,16 @@ void VkContext::present(bool newImage) {
         presentCallNs_[presentId_ % kTimingRing] = monoNs();
         aimOdd_[presentId_ % kTimingRing] = (uint8_t)(aimNext_ + 1);
         behindAt_[presentId_ % kTimingRing] = behind_ && !genLead();
-        bfiPicAt_[presentId_ % kTimingRing] = (uint8_t)(desired && desired != (uint64_t)INT64_MIN && !black_ && (Display::opts().bfi || genLead()));
+        bfiPicAt_[presentId_ % kTimingRing] = (uint8_t)(desired && desired != (uint64_t)INT64_MIN && !black_ && ((Display::opts().bfi && !bfiIdle_) || genLead()));
+        // A game with a new picture every refresh on a 60 Hz screen: a dropped one is a missing picture there too, and no
+        // timing comes back for it either (F-Zero X at 2x on the Retroid Pocket 5: 1 to 63 of 620 pictures in 10 s, 2026-12-26).
+        // N64_LOST_LEAD=0 (dev): not counted.
+        static DevEnv eLost("N64_LOST_LEAD");
+        // Only while 60 Hz timed pacing is at work: a run built up in fast-forward or while pacing was aside doesn't count.
+        pacedStreak_ = pacelead::pacedStreak(pacedStreak_, newStreak_, desired && desired != (uint64_t)INT64_MIN && !black_ &&
+                                             timed1_ && swapInterval_ < 2 && !unthrottled_ && !paceOff_);
+        if (!bfiPicAt_[presentId_ % kTimingRing] && pacedStreak_ >= 30 && pacelead::adaptiveApplies(refreshNs_) && !eLost.is('0'))
+            bfiPicAt_[presentId_ % kTimingRing] = 2;
         aimNext_ = -1;
         times.swapchainCount = 1; times.pTimes = &when;
         pi.pNext = &times;
@@ -2444,7 +2463,19 @@ void VkContext::collectTiming() {
                 static const bool holdB = !(getenv("N64_LEAD_HOLD") && *getenv("N64_LEAD_HOLD") == '0');
                 for (uint32_t k = lastSeenId_ + 1; k < id; ++k) {
                     const uint32_t s = k % kTimingRing;
-                    if (!bfiPicAt_[s] || behindAt_[s]) continue;
+                    if (presentId_ - k >= kTimingRing || !bfiPicAt_[s] || behindAt_[s]) continue; // its slot may be a newer picture's
+                    if (bfiPicAt_[s] == 2) {
+                        // Small steps, half a refresh at most: the lead is input delay.
+                        ++lateN_;
+                        if (holdB && k <= leadHoldId_) continue;
+                        const double most = refreshNs_ / 2.0, step = refreshNs_ / 8.0;
+                        if (extraLeadNs_ >= most) continue; // nothing to add, and a larger lead from late pictures keeps falling back
+                        leadHoldId_ = presentId_;
+                        ++lostGrows_;
+                        if (paceAdaptiveOn_.load()) { pacelead::Tuning tu; tu.maxRefreshes = 0.5; adapt_.growBy(step, refreshNs_, tu); extraLeadNs_ = adapt_.extraNs; }
+                        else extraLeadNs_ = std::min(extraLeadNs_ + step, most);
+                        continue;
+                    }
                     ++lateN_; ++fastLate_;
                     if (missN_ < 8) missNotes_[missN_++] = {k, fastT0_ ? (float)((monoNs() - fastT0_) / 1e9) : 0.f, 0.f, 0.f, 0.f, true};
                     if (holdB && k <= leadHoldId_) continue;

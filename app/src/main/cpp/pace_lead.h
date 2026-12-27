@@ -68,6 +68,15 @@ struct Adaptive {
     void reset() { extraNs = 0; sinceGrow = 1 << 30; grows = decays = 0; }
 };
 
+// New pictures in a row that were also timed: never more than the run of new pictures, and none after one that wasn't timed.
+inline int pacedStreak(int before, int newInARow, bool timed) {
+    return timed && newInARow > 0 ? std::min(before + 1, newInARow) : 0;
+}
+// A display mode change (60 to 120 Hz), not the small steps the same mode reports.
+inline bool otherRefresh(uint64_t beforeNs, uint64_t nowNs) {
+    return beforeNs && nowNs && (beforeNs > nowNs ? beforeNs - nowNs : nowNs - beforeNs) > beforeNs / 50;
+}
+
 // Why the late test grew the lead or not, for each frame shown more than 3/4 refresh past its desired time (collectTiming,
 // under timingMutex_; the 5 s adaptive line logs and clears it). Counting only: the rule itself stays in collectTiming.
 // Each missed frame lands in the first reason that applies, in the rule's own order:

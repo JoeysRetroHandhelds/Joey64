@@ -393,7 +393,10 @@ private:
     int64_t pollNs_ = 0, presentPollNs_[kTimingRing] = {};
     int64_t presentCallNs_[kTimingRing] = {};
     uint8_t aimOdd_[kTimingRing] = {}; // 0 unknown, 1 aimed even, 2 aimed odd
-    uint8_t bfiPicAt_[kTimingRing] = {}; uint32_t lastSeenId_ = 0; // black frame insertion: timed pictures, the last present reported
+    uint8_t bfiPicAt_[kTimingRing] = {}; uint32_t lastSeenId_ = 0; // timed pictures whose loss counts (1 black frame insertion or interpolation, 2 a new one every refresh), the last present reported
+    int pacedStreak_ = 0;                      // new pictures in a row while 60 Hz timed pacing was at work
+    void forgetLost();                         // no picture before now counts as lost
+    int lostGrows_ = 0;                        // lead steps for the second kind, for the log
     bool genLead() const;                       // generated pictures: every refresh has its own, so each missed one counts
     uint8_t behindAt_[kTimingRing] = {}; bool behind_ = false; // catch-up: the frame started behind its slot (no lead for its lateness)
     uint32_t presentId_ = 0, leadHoldId_ = 0; // leadHoldId_: late reports up to this present add no more lead
