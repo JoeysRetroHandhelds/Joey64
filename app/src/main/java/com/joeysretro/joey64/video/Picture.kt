@@ -345,7 +345,8 @@ class PictureStore(private val dir: File) {
 
     private fun file(name: String) = File(presetsDir, ControlsStore.safe(name.lowercase()) + ".json")
 
-    private fun read(f: File): JSONObject? = try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read ${f.name}: $e"); null }
+    // The file's name is the player's, and an exception quotes it or what it can't parse.
+    private fun read(f: File): JSONObject? = try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read a shader preset: ${e.javaClass.simpleName}"); null }
 
     private fun write(f: File, o: JSONObject) { written(f, o) }
 
@@ -354,10 +355,10 @@ class PictureStore(private val dir: File) {
         f.parentFile?.mkdirs()
         val part = File(f.parentFile, f.name + ".part")
         part.writeText(o.toString(1))
-        if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw java.io.IOException("can't rename ${part.name}") }
+        if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw java.io.IOException("can't rename the part file") }
         true
     } catch (e: Exception) {
-        JLog.e(TAG, "can't write ${f.name}: $e"); false
+        JLog.e(TAG, "can't write a shader preset: ${e.javaClass.simpleName}"); false
     }
 
     private companion object { const val TAG = "Joey64Video" }

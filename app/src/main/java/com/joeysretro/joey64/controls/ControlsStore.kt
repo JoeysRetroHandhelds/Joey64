@@ -438,8 +438,11 @@ class ControlsStore(private val dir: File) {
 
     private fun raw(f: File): JSONObject? {
         if (!f.isFile) return null
-        return try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read ${f.name}: $e"); null }
+        return try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read ${said(f)}: ${e.javaClass.simpleName}"); null }
     }
+
+    /** [f] in the log: a profile's file is named by the player, and what it can't parse is quoted in the exception. */
+    private fun said(f: File) = if (f.parentFile == profilesDir) "a controls profile" else f.name
 
     private fun write(f: File, o: JSONObject) { written(f, o) }
 
@@ -450,10 +453,10 @@ class ControlsStore(private val dir: File) {
         f.parentFile?.mkdirs()
         val part = File(f.parentFile, f.name + ".part")
         part.writeText(text)
-        if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw java.io.IOException("can't rename ${part.name}") }
+        if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw java.io.IOException("can't rename the part file") }
         true
     } catch (e: Exception) {
-        JLog.e(TAG, "can't write ${f.name}: $e"); false
+        JLog.e(TAG, "can't write ${said(f)}: ${if (f.parentFile == profilesDir) e.javaClass.simpleName else "$e"}"); false
     }
 
     companion object {

@@ -64,7 +64,7 @@ class TouchStore(private val dir: File) {
 
     private fun read(f: File): JSONObject? {
         if (!f.isFile) return null
-        return try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read ${f.name}: $e"); null }
+        return try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read ${f.name}: ${e.javaClass.simpleName}"); null }
     }
 
     private fun write(f: File, o: JSONObject) {
