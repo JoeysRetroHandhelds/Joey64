@@ -1075,13 +1075,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // (GLideN64 picked loads no driver, so it says nothing about either; nor does a start past the chain's end.)
         // A picked renderer on the trial's stock driver reads as GLideN64 here, though Auto runs parallel-RDP there: kept as Auto left it.
         if (!glPicked && (rendererLevel == null || parallelForGpu)) prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
-        if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level)) prefs.putString("driver", when {
-            custom == null -> "system"
-            dev != null -> "custom"
-            speedTry != null -> chain.value.getOrNull(level)?.id ?: stepDriver.id
-            gameDrv != null -> chain.value.getOrNull(runLevel)?.id ?: stepDriver.id
-            else -> stepDriver.id
-        })
+        if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level)) {
+            prefs.putString("driver", when {
+                custom == null -> "system"
+                dev != null -> "custom"
+                speedTry != null -> chain.value.getOrNull(level)?.id ?: stepDriver.id
+                gameDrv != null -> chain.value.getOrNull(runLevel)?.id ?: stepDriver.id
+                else -> stepDriver.id
+            })
+            if (trialTested && level in 1 until chain.value.size) prefs.putString(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF, install) else prefs.remove(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF)
+        }
         chain.value.firstOrNull()?.let { prefs.putString("driver_first", it.id) }
         speedNote()?.let { prefs.putString("speed_note", it) }
         prefs.apply()
@@ -1133,6 +1136,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val t = trial ?: return
         val name = trialChain.getOrNull(trialInfo?.level ?: 0)?.shown ?: "?"
         if (!t.fail(reason, anyGame = true)) return
+        noteFell(t.decide().level)
         JLog.w(TAG, "GPU trial: $name $reason, starting again with the next driver")
         trialRestarting = true
         plannedRestart("trial", when (reason) {
@@ -1142,6 +1146,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         })
         finish()
         RestartActivity.restart(this, trialNextStart())
+    }
+
+    /**
+     * The trial moved to [level]: its driver is the one the next start runs, noted now, so that start and the library's
+     * warm-up prepare that driver's pipelines and not the failed one's (PipelineWarmup.key and warmDriver). Before the start
+     * that runs it, which looks for its warm-up before [setupGpu]. Past the last driver (GLideN64) there is nothing to prepare.
+     */
+    private fun noteFell(level: Int) {
+        if (level !in 1 until trialChain.size) return
+        val e = getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain[level].id).putString("driver_first", trialChain[0].id)
+        if (trialTested) e.putString(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF, packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString())
+        e.commit()
     }
 
     // ---- Auto's speed check (drvspeed mockup 2026-11-15, scratchpad build_drvspeed.py) ----
@@ -1397,6 +1413,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!t.fail(GpuTrial.NO_PICTURE)) return
         trial = null
         val after = t.decide()
+        noteFell(after.level)
         val names = trialChain.map { it.shown }
         JLog.w(TAG, "GPU trial: ${names.getOrNull(p.level)} drew no picture, restarting with level ${after.level}")
         val card = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(com.joeysretro.joey64.launcher.text.ContextWords(this), names, after.history, after.level)
@@ -1545,7 +1562,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun swapAutoFailed(fails: Int) {
         val t = trial ?: return
         val st = speedTry
-        if (st != null) speed?.failed(st.level, true) else if (!t.fail(GpuTrial.NO_SWAPCHAIN, anyGame = true)) return
+        if (st != null) speed?.failed(st.level, true) else { if (!t.fail(GpuTrial.NO_SWAPCHAIN, anyGame = true)) return; noteFell(t.decide().level) }
         JLog.w(TAG, "GPU ${if (st != null) "speed" else "trial"}: ${chainName(st?.level ?: trialInfo?.level ?: 0)} made no swapchain in $fails tries, " +
             "starting again with ${if (st != null) chainName(speedGood) else "the next driver"}")
         trial = null; speedTry = null
