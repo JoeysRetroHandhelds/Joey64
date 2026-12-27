@@ -140,7 +140,7 @@ data class TouchControl(
                 o.optDouble("w", 40.0).toFloat().coerceIn(8f, 400f), o.optDouble("h", 40.0).toFloat().coerceIn(8f, 400f),
                 o.optBoolean("right"), o.optBoolean("bottom"), o.optInt("size", 100).coerceIn(TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX),
                 if (o.has("opacity")) o.optInt("opacity").coerceIn(10, 100) else null, o.optBoolean("hidden"),
-                o.optString("macro").takeIf { o.has("macro") }, action,
+                o.optString("macro").takeIf { o.has("macro") }, action.takeIf { kind == TouchKind.Action },
                 TouchShows.entries.firstOrNull { it.name == o.optString("shows") })
         }
     }

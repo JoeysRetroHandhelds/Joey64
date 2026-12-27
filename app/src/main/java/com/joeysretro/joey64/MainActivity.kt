@@ -4993,6 +4993,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             NativeBridge.pause(true)
             setRumbling(0)
             releaseAll()
+            touch?.letGo() // a Reset or Quit held since before doesn't go off over the paused game
             overlay?.show(InGamePopup("paused", InGamePopup.Kind.Paused, getString(R.string.ingame_paused_label), pausedLine(), "", stayMs = com.joeysretro.joey64.launcher.ingame.PopupQueue.UNTIL_HIDDEN))
         } else {
             overlay?.hide("paused", waiting = true)
@@ -5455,6 +5456,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun quitWhilePreparing() {
         if (quitting) return
+        letGoToQuit()
         quitting = true
         keepRecovery = true
         prepSkipped = true
@@ -5467,9 +5469,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (hotkeys.quitTo == QuitTo.Exit) finishAffinity() else finish()
     }
 
+    /** What's held ends before quitting: its release isn't heard after that, and a held volume would go on through the quit save. */
+    private fun letGoToQuit() { touch?.letGo(); volumeKey(0, false); rewindRelease(); gameSharkRelease() }
+
     private fun quitToLibrary() {
         val st = states ?: run { finish(); return }
         if (quitting) return
+        letGoToQuit()
         quitting = true
         NativeBridge.pause(true)
         releaseAll()
@@ -5798,16 +5804,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * device's button and the volume follow the finger; Reset and Quit come here once held long enough ([down]); the rest on release.
      */
     private fun touchHotkey(a: HotkeyAction, down: Boolean) {
-        if (com.joeysretro.joey64.touch.TouchActions.edges(a)) {
+        if (touchFollowsFinger(a)) {
             // A room that opened under a held button blocks the next press, never the release.
             if (down && netBlocked(a)) return
             when (a) {
                 HotkeyAction.Rewind -> rewindKey(down)
+                HotkeyAction.SlowMotion -> slowMotionKey(down)
                 HotkeyAction.GameShark -> if (down) { fpsHandler.removeCallbacks(gameSharkUp); gameSharkButton(true) } else gameSharkRelease()
                 else -> volumeKey(if (a == HotkeyAction.VolumeUp) 5 else -5, down)
             }
         } else if (down == com.joeysretro.joey64.touch.TouchActions.held(a)) hotkey(a)
     }
+
+    /** Slow motion too when its hotkey is set to Hold. */
+    private fun touchFollowsFinger(a: HotkeyAction?) =
+        com.joeysretro.joey64.touch.TouchActions.edges(a) || a == HotkeyAction.SlowMotion && hotkeys.slowMode == SlowMode.Hold
 
     /** What the touch buttons draw as on ([com.joeysretro.joey64.touch.TouchLayer.Host.touchActionsOn]). */
     private fun actionsOn(): Set<HotkeyAction> = buildSet {
@@ -5835,11 +5846,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         override fun onTouchTakenBack(bits: Int) = NativeBridge.forgetTaps(0, bits)
         override fun touchActionsOn() = actionsOn()
+        override fun touchFollows(a: HotkeyAction?) = touchFollowsFinger(a)
         override fun onTouchAction(c: com.joeysretro.joey64.touch.TouchControl, down: Boolean) {
             if (quitting) return
             when (c.kind) {
                 com.joeysretro.joey64.touch.TouchKind.Menu -> if (!down && !menuOpen) openMenu()
-                com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom) touchFastForward(down) else if (down) netBlocked(HotkeyAction.FastForward)
+                com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom && !roomPlay) touchFastForward(down) else if (down) netBlocked(HotkeyAction.FastForward)
                 com.joeysretro.joey64.touch.TouchKind.SaveState -> if (!down) hotkey(HotkeyAction.Save)
                 com.joeysretro.joey64.touch.TouchKind.LoadState -> if (!down) hotkey(HotkeyAction.Load)
                 com.joeysretro.joey64.touch.TouchKind.Screenshot -> if (down) hotkey(HotkeyAction.Screenshot)
@@ -5854,10 +5866,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (quitting) return
             when (c.kind) {
                 com.joeysretro.joey64.touch.TouchKind.Menu -> {}
-                com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom && ff.switched != touchFfWasOn) { ff.switch(touchFfWasOn, hotkeys); applyFastForward() }
+                com.joeysretro.joey64.touch.TouchKind.FastForward -> if (!net.inRoom && !roomPlay && ff.switched != touchFfWasOn) { ff.switch(touchFfWasOn, hotkeys); applyFastForward() }
                 com.joeysretro.joey64.touch.TouchKind.Macro -> touchMacro(c, false)
                 // Rewind, the cheat device's button and a held volume are let go; the rest act on a whole tap.
-                com.joeysretro.joey64.touch.TouchKind.Action -> c.action?.takeIf { com.joeysretro.joey64.touch.TouchActions.edges(it) }?.let { touchHotkey(it, false) }
+                com.joeysretro.joey64.touch.TouchKind.Action -> c.action?.takeIf { touchFollowsFinger(it) }?.let { touchHotkey(it, false) }
                 else -> {}
             }
         }
