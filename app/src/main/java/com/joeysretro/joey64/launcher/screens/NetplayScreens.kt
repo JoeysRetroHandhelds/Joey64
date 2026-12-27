@@ -648,7 +648,7 @@ fun NetplayRoomPopups(model: LibraryModel) {
                 com.joeysretro.joey64.launcher.components.JoeyOption(stringResource(R.string.netplay_joining_cancel), Modifier.initialFocus()) { PlayTogether.leave() }
             }
         }
-        is PlayTogether.Closed -> JoeyDialog(onDismiss = { PlayTogether.endedSeen() }, hints = listOf(Hint("A", stringResource(R.string.hint_ok))), width = 470.dp) {
+        is PlayTogether.Closed -> JoeyDialog(onDismiss = { PlayTogether.endedSeen() }, hints = listOf(Hint("A", stringResource(R.string.hint_ok)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
             Column {
                 LandAgain()
                 PopupTitle(stringResource(R.string.netplay_closed_title, state.hostName ?: stringResource(R.string.netplay_the_host_start)))
@@ -656,7 +656,7 @@ fun NetplayRoomPopups(model: LibraryModel) {
                 com.joeysretro.joey64.launcher.components.JoeyOption(stringResource(R.string.common_ok), Modifier.initialFocus()) { PlayTogether.endedSeen() }
             }
         }
-        is PlayTogether.Removed -> JoeyDialog(onDismiss = { PlayTogether.endedSeen() }, hints = listOf(Hint("A", stringResource(R.string.hint_ok))), width = 470.dp) {
+        is PlayTogether.Removed -> JoeyDialog(onDismiss = { PlayTogether.endedSeen() }, hints = listOf(Hint("A", stringResource(R.string.hint_ok)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
             Column {
                 LandAgain()
                 val host = state.hostName

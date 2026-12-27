@@ -66,7 +66,7 @@ private sealed interface PaksCard {
  * Paks (paksmenu mockup 2026-11-17, joey64-notes docs/img/paksmenu.png; screens 3, 4 and 6):
  * from a game's options in the library and the pause menu. One row per player: who holds that controller and the pak,
  * players with no controller greyed. A opens today's pak choices for that player in the card's place (one card at a
- * time), Transfer Pak goes on to today's Transfer Pak setup; B from them comes back to the player's row. Y on a row with
+ * time), Transfer Pak goes on to today's Transfer Pak setup; B from them comes back to the player's row. X on a row with
  * the dot (this game's own pak) is Use global. It changes the game's own controls, as Controls with the game in the chip.
  */
 @Composable
@@ -143,9 +143,9 @@ fun PaksPopup(saveName: String, gameTitle: String, onDismiss: () -> Unit) {
 
     JoeyDialog(
         onDismiss = onDismiss,
-        hints = listOf(Hint("A", words.get(R.string.hint_change)), Hint("Y", words.get(R.string.hint_use_global)), Hint("B", words.get(R.string.hint_back))),
+        hints = listOf(Hint("A", words.get(R.string.hint_change)), Hint("X", words.get(R.string.hint_use_global)), Hint("B", words.get(R.string.hint_back))),
         onPadButton = { code ->
-            if (code == android.view.KeyEvent.KEYCODE_BUTTON_Y && "Pak" in editor.changed(focused)) {
+            if (code == android.view.KeyEvent.KEYCODE_BUTTON_X && "Pak" in editor.changed(focused)) {
                 edit { editor.resetRow(focused, "Pak") }
                 JLog.i(TAG, "paks: $saveName player ${focused + 1} uses global")
             }

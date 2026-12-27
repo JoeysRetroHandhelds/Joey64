@@ -179,7 +179,7 @@ private fun OtherVersionPopup(hostName: String?, version: String, close: () -> U
     if (asked && updates?.prompt?.collectAsStateWithLifecycle()?.value != null) androidx.compose.runtime.LaunchedEffect(Unit) { close() }
     JoeyDialog(
         onDismiss = close,
-        hints = if (weUpdate) listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))) else listOf(Hint("A", words.get(R.string.hint_ok))),
+        hints = if (weUpdate) listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))) else listOf(Hint("A", words.get(R.string.hint_ok)), Hint("B", words.get(R.string.hint_close))),
         width = 470.dp,
     ) {
         Column {

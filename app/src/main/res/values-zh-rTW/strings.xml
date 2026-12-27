@@ -107,7 +107,7 @@
     <plurals name="library_tile_versions">
         <item quantity="other">%1$d 個版本</item>
     </plurals>
-    <string name="library_tile_widescreen">寬螢幕代碼</string>
+    <string name="library_tile_widescreen">寬螢幕</string>
     <string name="library_tile_own_widescreen">內建 16:9 模式</string>
     <string name="library_tile_fps">60 fps 代碼</string>
     <string name="library_tile_wip">%1$s（開發中）</string>
@@ -802,7 +802,8 @@
     <string name="video_ls_file_line">Lossless.dll · 加入於%1$s</string>
     <string name="video_ls_file_today">今天</string>
     <string name="video_hint_choose">選擇</string>
-    <string name="video_extras_counts">自動寬螢幕支援 %1$d 款遊戲，%2$d 款有 60 fps 代碼。</string>
+    <string name="video_extras_wide">支援 %1$d 款遊戲。</string>
+    <string name="video_extras_fps">%1$d 款遊戲有此代碼。</string>
     <string name="video_codes_joey64">代碼來自 Joey64 自有清單。</string>
     <string name="video_codes_project64">代碼來自 Project64 增強功能。</string>
     <string name="video_codes_libretro">代碼來自 libretro 金手指資料庫。</string>
@@ -1072,7 +1073,7 @@
     <string name="emulation_button_change">%1$s · 可在「控制 › 快捷鍵」中更改</string>
     <string name="emulation_ff_speed_help">設定快轉時的遊戲執行速度。與控制 › 快捷鍵 › 快轉中的選項相同。</string>
     <string name="emulation_mode_help">設定按鍵的觸發方式。</string>
-    <string name="emulation_slow_speed_help">設定慢動作時的遊戲執行速度。與控制 › 快捷鍵 › 慢動作中的選項相同。</string>
+    <string name="emulation_slow_speed_help">設定慢動作時的遊戲執行速度。與控制 › 快捷鍵 › 速度與暫停 › 慢動作中的選項相同。</string>
     <string name="emulation_slow_speed_range" formatted="false">20% 至 90%</string>
     <string name="emulation_slow_speed_steps" formatted="false">間隔 1%，預設 50%</string>
     <string name="emulation_rewind_help">遊玩時記錄狀態，按住倒帶鍵可回到之前的進度。會佔用記憶體，並增加每幀的處理開銷。按 A 開關。</string>
@@ -1200,7 +1201,7 @@
     <string name="onscreen_cover_faster_eg">「已找到更快的驅動程式 · …」</string>
     <string name="onscreen_cover_back">退回原驅動程式</string>
     <string name="onscreen_cover_back_eg">「… 未能提速」 / 「… 在此遊戲中無法啟動」</string>
-    <string name="onscreen_gpu_always">在「設定 › 視訊」中選定的驅動程式載入失敗或無法執行 parallel-RDP 時的提示。</string>
+    <string name="onscreen_gpu_always">在「設定 › 視訊 › 進階」中選定的驅動程式載入失敗或無法執行 parallel-RDP 時的提示。</string>
     <string name="onscreen_cover_problems">異常問題</string>
     <string name="onscreen_cover_problems_eg">即時存檔、截圖或重設失敗</string>
     <string name="onscreen_cover_paused">已暫停</string>
@@ -1706,8 +1707,9 @@
     <string name="paks_short_none">無</string>
     <string name="controls_tab_hotkeys">快捷鍵</string>
     <string name="controls_tab_connecting">新手把</string>
-    <string name="controls_players">玩家</string>
-    <string name="controls_tabs_help">切換各玩家的手把與按鍵、快捷鍵以及手把接入設定。按 ◀ ▶ 移動，按 A 選擇。</string>
+    <string name="controls_tab_player_help">玩家 %1$d 的手把、按鍵、搖桿與震動。</string>
+    <string name="controls_tab_touch_help">螢幕上的按鍵：何時顯示、位置與手感。</string>
+    <string name="controls_tab_hotkeys_help">遊玩時可用的快捷鍵，例如儲存即時存檔或快轉。</string>
     <string name="controls_chip_auto_map">自動對應</string>
     <string name="controls_chip_view">檢視手把</string>
     <string name="controls_chip_profiles">設定檔</string>
@@ -1977,7 +1979,7 @@
     <string name="hotkeys_desc_achievements">開啟暫停選單中的成就頁面。按 B 返回遊戲。</string>
     <string name="hotkeys_desc_undo_load">還原到上次載入即時存檔前的狀態，適用於讀錯存檔槽時。</string>
     <string name="hotkeys_desc_undo_save">還原上次被覆寫的即時存檔，以及原有截圖與日期。</string>
-    <string name="hotkeys_desc_turbo">切換本次遊玩的連發。可在「手把設定 › 連發」選擇按鍵。</string>
+    <string name="hotkeys_desc_turbo">切換本次遊玩的連發。可在「手把設定 › 玩家 1 › 連發」選擇按鍵。</string>
     <string name="hotkeys_desc_d_pad_swap">方向鍵控制搖桿時，可在本次遊玩中臨時改為控制 N64 方向鍵，再按一次切回。</string>
     <string name="hotkeys_desc_next_shader">在著色器與預設集間切換，僅在本次遊玩中生效。</string>
     <string name="hotkeys_desc_shader_toggle">開啟或關閉著色器，僅在本次遊玩中生效。</string>
@@ -2302,7 +2304,7 @@
     <string name="touch_macro_subtitle">選擇玩家 1 的一個巨集，按鍵上會顯示該巨集的名稱。</string>
     <string name="touch_macro_none">玩家 1 尚未建立任何巨集。</string>
     <string name="touch_macro_make">建立巨集</string>
-    <string name="touch_macro_make_value">控制 › 巨集</string>
+    <string name="touch_macro_make_value">手把設定 › 玩家 1 › 巨集</string>
     <string name="video_choice_auto">自動</string>
     <string name="video_choice_none">無</string>
     <string name="video_choice_native">原生</string>
@@ -2887,7 +2889,7 @@
     <string name="ingame_ra_expired_label">RetroAchievements · 登入已過期</string>
     <string name="ingame_ra_expired">重新登入後即可儲存解鎖紀錄</string>
     <string name="ingame_ra_off">成就已關閉</string>
-    <string name="ingame_ra_off_line">RAOfflineProxy 未執行。請啟動它，或在「設定 › RetroAchievements」中選擇 Joey64。</string>
+    <string name="ingame_ra_off_line">RAOfflineProxy 未執行。請啟動它，或在「設定 › RetroAchievements › 帳號與離線」中選擇 Joey64。</string>
     <string name="ingame_nosticks_title">*本裝置無搖桿*</string>
     <string name="ingame_nosticks_dpad">使用十字鍵移動。</string>
     <string name="ingame_nosticks_line">按住 %1$s 並按 %2$s 可操作 C 鍵。可在「控制 › 玩家 1」中變更。</string>
@@ -2943,14 +2945,14 @@
     <string name="ingame_ach_none">本遊戲暫無成就</string>
     <string name="ingame_ach_no_set">RetroAchievements 暫無這款遊戲的成就列表。</string>
     <string name="ingame_turbo_none">未設定連發按鍵</string>
-    <string name="ingame_turbo_none_line">手把設定 › 連發</string>
+    <string name="ingame_turbo_none_line">手把設定 › 玩家 1 › 連發</string>
     <string name="ingame_turbo_on">連發已開啟</string>
     <string name="ingame_turbo_off">連發已關閉</string>
     <plurals name="ingame_turbo_press_normally">
         <item quantity="other">%1$s 恢復正常點按</item>
     </plurals>
     <string name="ingame_dpad_is_n64">方向鍵控制 N64 方向鍵</string>
-    <string name="ingame_dpad_no_stick">沒有玩家使用方向鍵控制搖桿。可在「手把設定 › 搖桿」中變更。</string>
+    <string name="ingame_dpad_no_stick">沒有玩家使用方向鍵控制搖桿。可在「手把設定 › 玩家 1 › 搖桿」中變更。</string>
     <string name="ingame_dpad_n64">方向鍵：控制 N64 方向鍵</string>
     <string name="ingame_dpad_again_stick">再次切換方向鍵功能即可控制搖桿。</string>
     <string name="ingame_dpad_stick">方向鍵：控制搖桿</string>
@@ -3601,7 +3603,7 @@
     <string name="import_from_ra">從 RetroArch 匯入</string>
     <string name="import_from_fz">從 M64Plus FZ 匯入</string>
     <string name="import_skip">略過</string>
-    <string name="import_later">您也可以稍後在「設定 › 存檔」中操作。</string>
+    <string name="import_later">您也可以稍後在「設定 › 存檔 › 匯入與匯出」中操作。</string>
     <string name="import_offer_ra_title">從 RetroArch 複製存檔？</string>
     <string name="import_offer_ra_body">Joey64 可以從 RetroArch 複製您的 N64 存檔和即時存檔，讓遊戲接著上次的進度繼續。不會修改 RetroArch 的原始檔案。</string>
     <string name="import_choose_ra">選擇 RetroArch 資料夾</string>
@@ -3914,7 +3916,7 @@
     <string name="video_choice_landscape_detail">橫向，兩個方向皆可</string>
     <string name="video_choice_orient_auto_detail">隨裝置方向旋轉</string>
     <string name="video_choice_orient_portrait_detail">直向，兩個方向皆可</string>
-    <string name="video_orient_game_note">僅限此遊戲。遊戲庫將保留「全部遊戲」的設定（%1$s）。</string>
+    <string name="video_orient_game_note">僅限此遊戲。遊戲庫將保留全域設定（%1$s）。</string>
     <string name="video_orient_lib_held">%1$s</string>
     <string name="video_orient_lib_turns">隨裝置方向旋轉</string>
     <string name="video_orient_use">套用範圍</string>

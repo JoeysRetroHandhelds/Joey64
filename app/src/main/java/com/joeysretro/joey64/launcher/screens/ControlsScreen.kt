@@ -369,6 +369,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     }
     var popup by remember { mutableStateOf<Popup?>(null) }
     var focused by remember { mutableStateOf(startRow ?: hkPage?.let { "hk" + it.actions[0].name } ?: if (hotkeysOpen) "hkFor" else PageNav.FOR) }
+    var focusedTab by remember { mutableIntStateOf(0) }
     var connectVer by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf(setOf<String>()) }
     fun openTab(n: Int, page: HotkeyPage? = null) {
@@ -588,9 +589,13 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         }
         // A focus stop too (2026-11-09): Up from the chips, ◀ ▶, A picks the tab.
         hkPage?.let { p -> PageCrumb(stringResource(R.string.controls_tab_hotkeys), stringResource(p.label), null) { landing?.arm(); focused = p.key; hkPage = null } }
-            ?: if (onePage) Unit else SettingsTabs(tabs.map { i -> when (i) { ControlsPlace.TOUCH -> stringResource(R.string.controls_tab_touch); ControlsPlace.HOTKEYS -> stringResource(R.string.controls_tab_hotkeys)
-                    ControlsPlace.CONNECTING -> stringResource(R.string.controls_tab_connecting); else -> stringResource(R.string.controls_player_n, i + 1) } },
-                tabs.indexOf(tab), onFocused = { if (it) focused = "tabs" }, down = if (connectingOpen || hotkeysOpen) null else chipsEntry) { if (tabs[it] != tab) openTab(tabs[it]) }
+            ?: if (onePage) Unit else SettingsTabs(tabs.map { tabName(words, it) },
+                tabs.indexOf(tab), onFocused = { if (it) focused = "tabs" }, onTabFocused = { focusedTab = it }, down = if (connectingOpen || hotkeysOpen) null else chipsEntry) { if (tabs[it] != tab) openTab(tabs[it]) }
+        // While a tab has focus the panel is about that tab, as on Settings.
+        val tabHelp = if (focused == "tabs" && !onePage) tabs[focusedTab.coerceIn(tabs.indices)].let { t -> com.joeysretro.joey64.launcher.components.PanelInfo(tabName(words, t),
+                stringResource(R.string.settings_help_and_tab_row, tabLine(words, t), stringResource(TAB_ROW_HELP))) }
+            else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
+        androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp) {
         if (touchOpen) {
             // The layout for the way the screen is held now; the rows below have both.
             val upright = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -749,6 +754,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     enabled = !off && twoSticks, sideways = true, dot = SECOND in changed, onFocused = { if (it) focused = SECOND }) { if (!off && twoSticks) popup = Popup.Second() }
                 }
             }
+        }
         }
         }
         }
@@ -1062,7 +1068,6 @@ private fun controlsRowHelp(words: Words, player: Int, row: String, setup: Playe
         "Turbo" -> t(R.string.controls_row_turbo) to t(R.string.controls_help_turbo)
         "Macros" -> t(R.string.controls_row_macros) to t(R.string.controls_help_macros)
         SECOND -> t(R.string.second_pad) to t(R.string.second_pad_help)
-        "tabs" -> t(R.string.controls_players) to t(TABS_HELP)
         "chipAuto" -> t(R.string.controls_chip_auto_map) to t(R.string.controls_help_chip_auto)
         "chipView" -> t(R.string.controls_chip_view) to t(R.string.controls_help_chip_view)
         "chipProfiles" -> t(R.string.controls_chip_profiles) to t(R.string.controls_help_chip_profiles)
@@ -1329,7 +1334,6 @@ private fun ConnectingPage(words: Words, store: ControlsStore, focused: String, 
         "cnBuiltIn" -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.connecting_row_builtin), words.get(com.joeysretro.joey64.controls.ConnectSettings.BUILT_IN_HELP),
             com.joeysretro.joey64.controls.BuiltInTaken.entries.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), words.get(it.detail), it == c.builtIn) }) { i ->
             set(c.copy(builtIn = com.joeysretro.joey64.controls.BuiltInTaken.entries[i])) }
-        "tabs" -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_players), words.get(TABS_HELP))
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_tab_connecting), words.get(com.joeysretro.joey64.controls.ConnectSettings.TAB_HELP))
     }
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.fillMaxSize()) {
@@ -1393,7 +1397,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
             lines = listOf(words.get(R.string.hotkeys_line_now) to hotkeyKey(words, h.button, x)))
         else HotkeyAction.entries.firstOrNull { "hk" + it.name == focused }?.let { a ->
             val mode = words.get(R.string.hotkeys_mode); val speed = words.get(R.string.hotkeys_speed)
-            com.joeysretro.joey64.launcher.components.PanelInfo(words.get(a.label), hotkeyDescription(a)?.let { words.get(it) } ?: "",
+            com.joeysretro.joey64.launcher.components.PanelInfo(words.get(a.label), (hotkeyDescription(a) ?: hotkeyPopupLine(a))?.let { words.get(it) } ?: "",
                 lines = listOf(words.get(R.string.hotkeys_line_button) to hotkeyValue(words, h, a, x)) + when (a) {
                 // D6 (2026-11-11): the panel shows each speed hotkey's mode and speed too.
                 HotkeyAction.FastForward -> listOf(mode to words.get(h.ffMode.label), speed to Hotkeys.ffSpeedLabel(words, h.ffSpeed))
@@ -1403,8 +1407,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
                     words.get(R.string.hotkeys_how_far_back) to Hotkeys.rewindSecondsLabel(words, h.rewindSeconds))
                 else -> emptyList()
             })
-        } ?: if (focused == "tabs") com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_players), words.get(TABS_HELP))
-        else com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_tab_hotkeys), "")
+        } ?: com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_tab_hotkeys), "")
     androidx.compose.runtime.key(page) {
     com.joeysretro.joey64.launcher.components.ListPanel(hkPanel, hkInfo, hints, onHints, Modifier.weight(1f)) {
         if (page != null) { for (a in page.actions) row(a) } else {
@@ -1423,10 +1426,22 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
     }
 }
 
-/** A hotkey's value on the page and in its popup: "Select + R1", just "Back" on its own, or Not set. */
-/** The tab row's help, on a player's tab and on Hotkeys (it was a bare "Hotkeys" there, Thor 2026-11-12). */
-private val TABS_HELP = R.string.controls_tabs_help
+private fun tabName(words: Words, tab: Int) = when (tab) {
+    ControlsPlace.TOUCH -> words.get(R.string.controls_tab_touch)
+    ControlsPlace.HOTKEYS -> words.get(R.string.controls_tab_hotkeys)
+    ControlsPlace.CONNECTING -> words.get(R.string.controls_tab_connecting)
+    else -> words.get(R.string.controls_player_n, tab + 1)
+}
 
+/** What a tab is for, in one line. */
+private fun tabLine(words: Words, tab: Int) = when (tab) {
+    ControlsPlace.TOUCH -> words.get(R.string.controls_tab_touch_help)
+    ControlsPlace.HOTKEYS -> words.get(R.string.controls_tab_hotkeys_help)
+    ControlsPlace.CONNECTING -> words.get(com.joeysretro.joey64.controls.ConnectSettings.TAB_HELP)
+    else -> words.get(R.string.controls_tab_player_help, tab + 1)
+}
+
+/** A hotkey's value on the page and in its popup: "Select + R1", just "Back" on its own, or Not set. */
 internal fun hotkeyValue(words: Words, h: Hotkeys, a: HotkeyAction, x: Boolean = builtInXbox()): String {
     val k = h.keys[a] ?: return InputNames.notSet(words)
     return if (h.isAlone(a)) hotkeyKey(words, k, x) else hotkeyKey(words, h.button, x) + " + " + hotkeyKey(words, k, x)

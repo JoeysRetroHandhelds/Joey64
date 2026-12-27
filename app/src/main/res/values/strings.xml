@@ -124,7 +124,7 @@
         <item quantity="one">%1$d version</item>
         <item quantity="other">%1$d versions</item>
     </plurals>
-    <string name="library_tile_widescreen">Widescreen code</string>
+    <string name="library_tile_widescreen">Widescreen</string>
     <string name="library_tile_own_widescreen">Own 16:9 mode</string>
     <string name="library_tile_fps">60 fps code</string>
     <string name="library_tile_wip">%1$s (WIP)</string>
@@ -936,7 +936,7 @@
     <string name="video_orient_use_library_detail">Games turn with the device</string>
     <string name="video_orient_value_both">%1$s · games and library</string>
     <string name="video_orient_value_library">%1$s · library only</string>
-    <string name="video_orient_game_note">This game only. The library keeps All games\' setting (%1$s).</string>
+    <string name="video_orient_game_note">This game only. The library keeps the Global setting (%1$s).</string>
     <string name="video_orient_lib_turns">it turns with the device</string>
     <string name="video_orient_lib_held">%1$s</string>
     <string name="video_help_cutout">Draws the picture behind the camera hole, for Stretch to the screen.</string>
@@ -1009,7 +1009,8 @@
     <string name="video_ls_file_today">today</string>
     <string name="video_hint_choose">Choose</string>
     <!-- Global's "When a game has one": %1$d games with a widescreen code, %2$d with a 60 fps code. -->
-    <string name="video_extras_counts">Automatic widescreen works in %1$d games, %2$d have 60 fps.</string>
+    <string name="video_extras_wide">Works in %1$d games.</string>
+    <string name="video_extras_fps">%1$d games have it.</string>
     <string name="video_codes_joey64">Codes from Joey64\'s own list.</string>
     <string name="video_codes_project64">Codes from Project64\'s enhancements.</string>
     <string name="video_codes_libretro">Codes from libretro\'s cheat database.</string>
@@ -1330,7 +1331,7 @@
     <string name="emulation_button_change">%1$s · change it in Controls › Hotkeys</string>
     <string name="emulation_ff_speed_help">How fast the game runs while fast-forward is on. Also in Controls › Hotkeys › Fast-forward: it\'s the same setting.</string>
     <string name="emulation_mode_help">How the button works.</string>
-    <string name="emulation_slow_speed_help">How slow the game runs while slow motion is on. Same setting as Controls › Hotkeys › Slow motion.</string>
+    <string name="emulation_slow_speed_help">How slow the game runs while slow motion is on. Same setting as Controls › Hotkeys › Speed and pausing › Slow motion.</string>
     <string name="emulation_slow_speed_range" formatted="false">20% to 90%</string>
     <string name="emulation_slow_speed_steps" formatted="false">In steps of 1. Default 50%</string>
     <string name="emulation_rewind_help">Records while you play, so holding the rewind button goes back in time. Takes memory and a little work every frame. A turns it on or off.</string>
@@ -1470,7 +1471,7 @@
     <string name="onscreen_cover_faster_eg">“Faster driver found · …”</string>
     <string name="onscreen_cover_back">Back to the old</string>
     <string name="onscreen_cover_back_eg">“… wasn\'t faster” / “… didn\'t start in this game”</string>
-    <string name="onscreen_gpu_always">a driver picked in Settings › Video that didn\'t load or can\'t run parallel-RDP.</string>
+    <string name="onscreen_gpu_always">a driver picked in Settings › Video › Advanced that didn\'t load or can\'t run parallel-RDP.</string>
     <string name="onscreen_cover_problems">Problems</string>
     <string name="onscreen_cover_problems_eg">a state, screenshot or reset failed</string>
     <string name="onscreen_cover_paused">Paused</string>
@@ -2098,8 +2099,9 @@
     <!-- Controls: the tabs, chips, sections and rows (Player 1-4 is controls_player_n). -->
     <string name="controls_tab_hotkeys">Hotkeys</string>
     <string name="controls_tab_connecting">New controllers</string>
-    <string name="controls_players">Players</string>
-    <string name="controls_tabs_help">Each player\'s controller and buttons, then the hotkeys and what happens when a controller connects. ◀ ▶ and A pick one.</string>
+    <string name="controls_tab_player_help">Player %1$d\'s controller, buttons, stick and rumble.</string>
+    <string name="controls_tab_touch_help">The buttons on the screen: when they show, where they sit and how they feel.</string>
+    <string name="controls_tab_hotkeys_help">Buttons that do something while you play, such as saving a state or fast-forward.</string>
     <string name="controls_chip_auto_map">Auto map</string>
     <string name="controls_chip_view">View controller</string>
     <string name="controls_chip_profiles">Profiles</string>
@@ -2407,8 +2409,8 @@
     <string name="hotkeys_desc_slow_motion">Slows the game down. Pick its button, Toggle or Hold, and how slow.</string>
     <string name="hotkeys_desc_rewind">Hold to go back in time. Turn recording on, and pick how far back and how often a moment is kept.</string>
     <string name="hotkeys_desc_stats">Steps through Off, Simple, Full, and Custom once you\'ve changed its lines. Settings › General › Performance overlay sets the rest.</string>
-    <string name="hotkeys_desc_volume_up" formatted="false">The game\'s sound 5% louder. Saved as Settings › Audio\'s Volume: the game\'s own if it has one, else global\'s.</string>
-    <string name="hotkeys_desc_volume_down" formatted="false">The game\'s sound 5% quieter. Saved as Settings › Audio\'s Volume: the game\'s own if it has one, else global\'s.</string>
+    <string name="hotkeys_desc_volume_up" formatted="false">The game\'s sound 5% louder. Changes this game\'s volume if it has its own, or the Global one.</string>
+    <string name="hotkeys_desc_volume_down" formatted="false">The game\'s sound 5% quieter. Changes this game\'s volume if it has its own, or the Global one.</string>
     <string name="hotkeys_desc_mute">Turns the game\'s sound off, and on again. It\'s Settings › Audio\'s Mute, the same for every game.</string>
     <string name="hotkeys_desc_upscale_up">Draws the game one step sharper, up to 8x. For this play only, on parallel-RDP. Settings › Video keeps its own.</string>
     <string name="hotkeys_desc_upscale_down">Draws the game one step less sharp. For this play only, on parallel-RDP. Settings › Video keeps its own.</string>
@@ -2417,8 +2419,8 @@
     <string name="hotkeys_desc_achievements">Opens the pause menu\'s Achievements page. B goes back to the game.</string>
     <string name="hotkeys_desc_undo_load">Goes back to where you were just before the last load state, if it was the wrong slot.</string>
     <string name="hotkeys_desc_undo_save">Puts back the slot the last save state wrote over, with its picture and date.</string>
-    <string name="hotkeys_desc_turbo">Turns turbo off for this play, and on again. Which buttons repeat is set in Controls › Turbo.</string>
-    <string name="hotkeys_desc_d_pad_swap">When the D-pad moves the stick, makes it the N64 D-pad for this play, and back again. Controls › Stick keeps its own.</string>
+    <string name="hotkeys_desc_turbo">Turns turbo off for this play, and on again. Which buttons repeat is set for each player: Controls › Player 1 › Turbo.</string>
+    <string name="hotkeys_desc_d_pad_swap">When the D-pad moves the stick, makes it the N64 D-pad for this play, and back again. Controls › Player 1 › Stick keeps its own.</string>
     <string name="hotkeys_desc_next_shader">Steps through the shaders and your presets for this play. Settings › Video keeps its own.</string>
     <string name="hotkeys_desc_shader_toggle">Turns the shader off for this play, and on again. Settings › Video keeps its own.</string>
     <string name="hotkeys_desc_texpack_toggle">The game\'s own textures until you press it again. For this play only.</string>
@@ -2813,7 +2815,7 @@
     <string name="touch_macro_subtitle">Pick one of Player 1\'s macros. Its button shows the macro\'s name.</string>
     <string name="touch_macro_none">Player 1 has no macros yet.</string>
     <string name="touch_macro_make">Make a macro</string>
-    <string name="touch_macro_make_value">Controls › Macros</string>
+    <string name="touch_macro_make_value">Controls › Player 1 › Macros</string>
 
     <!-- Settings › Video: the choices of each row and the line under each (video/VideoSettings.kt, VideoChoices). -->
     <string name="video_choice_auto">Auto</string>
@@ -3548,7 +3550,7 @@
     <string name="ingame_ra_expired_label">RetroAchievements · Sign-in expired</string>
     <string name="ingame_ra_expired">Sign in again to save unlocks</string>
     <string name="ingame_ra_off">Achievements off</string>
-    <string name="ingame_ra_off_line">RAOfflineProxy isn\'t running. Start it, or pick Joey64 in Settings › RetroAchievements.</string>
+    <string name="ingame_ra_off_line">RAOfflineProxy isn\'t running. Start it, or pick Joey64 in Settings › RetroAchievements › Account and offline.</string>
     <string name="ingame_nosticks_title">*No sticks on this device*</string>
     <string name="ingame_nosticks_dpad">The D-pad moves.</string>
     <!-- %1$s the hold button, %2$s the face buttons ("A B X Y"). -->
@@ -3612,7 +3614,7 @@
     <string name="ingame_ach_none">None for this game</string>
     <string name="ingame_ach_no_set">RetroAchievements has no set for it.</string>
     <string name="ingame_turbo_none">No turbo buttons</string>
-    <string name="ingame_turbo_none_line">Controls › Turbo</string>
+    <string name="ingame_turbo_none_line">Controls › Player 1 › Turbo</string>
     <string name="ingame_turbo_on">Turbo on</string>
     <string name="ingame_turbo_off">Turbo off</string>
     <!-- %1$s the turbo buttons ("A and B"); quantity by how many. -->
@@ -3621,7 +3623,7 @@
         <item quantity="other">%1$s press normally</item>
     </plurals>
     <string name="ingame_dpad_is_n64">The D-pad is the N64 D-pad</string>
-    <string name="ingame_dpad_no_stick">No player\'s stick is on the D-pad · Controls › Stick</string>
+    <string name="ingame_dpad_no_stick">No player\'s stick is on the D-pad · Controls › Player 1 › Stick</string>
     <string name="ingame_dpad_n64">D-pad: N64 D-pad</string>
     <string name="ingame_dpad_again_stick">Swap D-pad again for the stick.</string>
     <string name="ingame_dpad_stick">D-pad: moves the stick</string>
@@ -4478,7 +4480,7 @@
     <string name="import_from_ra">From RetroArch</string>
     <string name="import_from_fz">From M64Plus FZ</string>
     <string name="import_skip">Skip</string>
-    <string name="import_later">You can do this later in Settings › Saves.</string>
+    <string name="import_later">You can do this later in Settings › Saves › Import and export.</string>
     <string name="import_offer_ra_title">Copy your saves from RetroArch?</string>
     <string name="import_offer_ra_body">Joey64 can copy your N64 saves and save states from RetroArch, so your games carry on where you left off. RetroArch\'s own files aren\'t changed.</string>
     <string name="import_choose_ra">Choose RetroArch folder</string>

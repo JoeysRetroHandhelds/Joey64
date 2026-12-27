@@ -716,7 +716,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
  */
 @Composable
 private fun OfflinePopup(onOk: () -> Unit) {
-    JoeyDialog(onDismiss = onOk, hints = listOf(Hint("A", stringResource(R.string.hint_ok))), width = 440.dp) {
+    JoeyDialog(onDismiss = onOk, hints = listOf(Hint("A", stringResource(R.string.hint_ok)), Hint("B", stringResource(R.string.hint_close))), width = 440.dp) {
         Column {
             PopupTitle(stringResource(R.string.library_offline_title))
             PromptText(AnnotatedString(stringResource(R.string.library_offline_text)))

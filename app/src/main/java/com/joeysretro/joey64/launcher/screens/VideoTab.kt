@@ -563,7 +563,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             val x = extras
             val opts = when {
                 !extraValue(kind).second -> emptyList()
-                target == null -> VideoChoices.extrasAll.map { ch -> ExtraOption(ch.value, ch.label(words), if (ch.value == GameExtras.ALL) countsLine(words, counts) else ch.detail(words), false) }
+                target == null -> VideoChoices.extrasAll.map { ch -> ExtraOption(ch.value, ch.label(words), if (ch.value == GameExtras.ALL) countsLine(words, kind, counts) else ch.detail(words), false) }
                 kind == ExtraKind.Widescreen -> wideOptions()
                 x != null -> listOf(ExtraOption("off", words.get(R.string.common_off), null, false)) + x.of(kind).map { ExtraOption(it.name, it.label(words), it.detail(words), it.wip) }
                 else -> emptyList()
@@ -772,7 +772,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
             val key = if (p.kind == ExtraKind.Widescreen) VideoKey.Widescreen else VideoKey.Fps
             val x = extras
             if (target == null) ExtraPopup(stringResource(if (p.kind == ExtraKind.Widescreen) R.string.video_row_widescreen else R.string.video_row_60fps), stringResource(R.string.video_global),
-                VideoChoices.extrasAll.map { ch -> ExtraOption(ch.value, ch.label(words), if (ch.value == GameExtras.ALL) countsLine(words, counts) else ch.detail(words), false) },
+                VideoChoices.extrasAll.map { ch -> ExtraOption(ch.value, ch.label(words), if (ch.value == GameExtras.ALL) countsLine(words, p.kind, counts) else ch.detail(words), false) },
                 v[key], if (p.kind == ExtraKind.Fps) stringResource(FPS_NOTE) else null, onDismiss = { popup = null }) { set(key, it); popup = null }
             else if (p.kind == ExtraKind.Widescreen && wideListed == true) ExtraPopup(stringResource(R.string.video_row_widescreen), target,
                 wideOptions(), wideCurrent(), null, onDismiss = { popup = null }) { set(key, it); popup = null }
@@ -927,8 +927,10 @@ private fun extraText(words: Words, k: ExtraKind, hardcore: Boolean, none: Boole
     else -> words.get(R.string.video_help_fps, words.get(FPS_NOTE))
 }
 
-/** All games' "When a game has one": how many games the downloaded lists have codes for. */
-private fun countsLine(words: Words, c: Pair<Int, Int>?): String? = c?.let { (_, fps) -> words.get(R.string.video_extras_counts, com.joeysretro.joey64.video.AutoWide.QUALIFIED.size, fps) }
+/** Global's "When a game has one": how many games that is, automatic widescreen's own list or the downloaded list of 60 fps codes. */
+private fun countsLine(words: Words, kind: ExtraKind, c: Pair<Int, Int>?): String? =
+    if (kind == ExtraKind.Widescreen) words.get(R.string.video_extras_wide, com.joeysretro.joey64.video.AutoWide.QUALIFIED.size)
+    else c?.let { (_, fps) -> words.get(R.string.video_extras_fps, fps) }
 
 /** Where a game's codes came from, in small type (version A, screen 2). */
 private fun credit(words: Words, source: String?): String? = when (source) {

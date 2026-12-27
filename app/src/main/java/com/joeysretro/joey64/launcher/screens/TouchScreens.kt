@@ -178,7 +178,6 @@ private fun touchRowHelp(words: Words, row: String): Pair<String, String> = when
     "Tap" -> R.string.touch_row_tap to R.string.touch_help_tap
     "Macros" -> R.string.touch_row_macros to R.string.touch_help_macros
     PageNav.FOR -> R.string.settings_for to R.string.touch_help_global_or_game
-    "tabs" -> R.string.controls_tab_touch to R.string.controls_tabs_help
     "tChipEdit" -> R.string.touch_row_edit_layout to R.string.touch_help_edit_layout
     else -> R.string.touch_title to null
 }.let { (t, h) -> words.get(t) to (h?.let { words.get(it) } ?: "") }
