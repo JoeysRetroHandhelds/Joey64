@@ -120,9 +120,9 @@ internal object SaveCheck {
     fun hasLength(space: FileSpace, path: List<String>, length: Long): Boolean? =
         try { sizeOf(space, path)?.let { it == length } } catch (_: Exception) { null }
 
-    /** Whether [path] can be read, and all of it when the storage gives a size. */
+    /** Whether [path] can be read and holds something, and all of it when the storage gives a size. */
     fun readable(space: FileSpace, path: List<String>): Boolean = try {
-        space.openRead(path)?.use { sum(it) }?.let { hasLength(space, path, it.length) != false } == true
+        space.openRead(path)?.use { sum(it) }?.let { it.length > 0 && hasLength(space, path, it.length) != false } == true
     } catch (_: Exception) { false }
 
     /** Whether the file at [path] is known to hold nothing: the open file's own size is 0 (a stream has none), and a read ends at once. */

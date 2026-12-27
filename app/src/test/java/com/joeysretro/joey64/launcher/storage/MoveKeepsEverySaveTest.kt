@@ -867,5 +867,11 @@ class MoveKeepsEverySaveTest {
         d.put("states/G.state1", byteArrayOf(4), t0 + 60_000)
         assertEquals("G.state", taken(a, Fault(d, "G.state1", "read"))?.let { continues(d) } ?: "G.state")
         assertEquals(listOf<Byte>(4), bytes(d, "states/G.state1"))
+        // An empty one is no state either.
+        val c = dir(); val e = dir()
+        c.put("states/G.state", byteArrayOf(1), t0)
+        e.put("states/G.state1", ByteArray(0), t0 + 60_000)
+        assertEquals("G.state", taken(c, e)?.let { continues(e) } ?: "G.state")
+        assertTrue(File(e.root, "states/G.state1").exists())
     }
 }
