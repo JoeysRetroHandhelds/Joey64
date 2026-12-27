@@ -2618,18 +2618,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // for that folder once (fileNeedsFolder, after prepareGame).
             val uri = if (given.scheme != "file") given else {
                 val path = given.path.orEmpty()
-                val trees = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
                 ownExternalFile(path)?.let { Uri.fromFile(it) }
                     ?.also { JLog.i(TAG, "ROM file path in Joey64's own Android/data folder: read directly") }
-                    ?: com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(trees, path)
+                    ?: grantedDocument(given)
                     ?.also { JLog.i(TAG, "ROM file path read through a granted folder") }
                     ?: run {
                         JLog.w(TAG, "ROM file path in no granted folder: asking for its folder")
                         fileNeedsFolder = path; return null
                     }
             }
-            // A patch the library knows (a frontend or a recent game hands over the file itself) goes by its name there
-            val shown = patchRow(uri)?.name ?: displayName(uri)
+            val shown = displayName(uri)
             val inner = copyToCache(uri, shown) ?: run { JLog.e(TAG, "No N64 ROM in $uri"); return null }
             if (inner.isNotEmpty()) JLog.i(TAG, "ROM $inner from archive $uri")
             val save = saveName(shown ?: inner)
@@ -2736,7 +2734,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // A file that was moved or deleted since the library listed it makes the provider throw from query
     // (IllegalArgumentException "Failed to determine if ...: FileNotFoundException", report 97: three crashes at start,
     // Thor 0.2.7): fall back to the link's own name, and the ROM copy then fails the start the normal way.
-    private fun displayName(uri: Uri): String? =
+    private fun displayName(uri: Uri): String? = shownName(uri).let { patchRow(uri, it)?.name ?: it }
+
+    /** The document a file:// URI is under a granted folder; null for any other URI, or in no granted folder. */
+    private fun grantedDocument(uri: Uri): Uri? =
+        if (uri.scheme != "file") null
+        else com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(
+            contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }, uri.path.orEmpty())
+
+    private fun shownName(uri: Uri): String? =
         runCatching {
             contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(0) else null
@@ -2744,9 +2750,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }.onFailure { JLog.w(TAG, "display name: ${it.javaClass.simpleName}: ${it.message?.take(120)}") }.getOrNull()
             ?: uri.lastPathSegment?.substringAfterLast('/')
 
-    private fun patchRow(uri: Uri) = try {
-        if (com.joeysretro.joey64.patch.RomPatch.kindOf(uri.lastPathSegment.orEmpty().substringAfterLast('/')) == null) null
-        else com.joeysretro.joey64.launcher.data.LibraryDb.get(this).fileRow(uri.toString())
+    /**
+     * The library's row of the patch [uri], shown as [shown]: a frontend or a recent game hands over the file itself, and the
+     * save, the states and the game's settings go by the name the library gave it (PatchNames). A provider's document ID
+     * needn't end in the file's name, so the shown name counts too.
+     */
+    private fun patchRow(uri: Uri, shown: String?) = try {
+        if (listOf(shown.orEmpty(), uri.lastPathSegment.orEmpty().substringAfterLast('/')).none { com.joeysretro.joey64.patch.RomPatch.kindOf(it) != null }) null
+        else com.joeysretro.joey64.launcher.data.LibraryDb.get(this).fileRow((grantedDocument(uri) ?: uri).toString())
     } catch (e: Exception) { JLog.w(TAG, "patch: $e"); null }
 
     private val romCache get() = File(cacheDir, "current.rom")
@@ -2763,7 +2774,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val cart = launcherString(EXTRA_DD_CART)?.let { GameRead.sizeOf(contentResolver, Uri.parse(it)) } ?: 0L
             startRead.begin(GameRead.sizeOf(contentResolver, uri).let { if (it > 0) it + cart else 0L }, timed = !GameRead.is7z(name))
             if (com.joeysretro.joey64.patch.RomPatch.kindOf(name.orEmpty()) != null)
-                "".takeIf { com.joeysretro.joey64.patch.RomPatches(this).make(uri.toString(), name!!, romCache, startRead) }
+                "".takeIf { com.joeysretro.joey64.patch.RomPatches(this).make(uri.toString(), name!!, romCache,
+                    com.joeysretro.joey64.launcher.data.LibraryDb.get(this).gameOfFile(uri.toString())?.md5, startRead) }
             else RomFiles.extract({ contentResolver.openInputStream(uri)?.let(startRead::counted) }, romCache, name) { contentResolver.openChannel(uri) }
         }
         catch (e: Exception) { JLog.e(TAG, "ROM $uri can't be read: ${e.javaClass.simpleName}: ${e.message?.take(120)}"); null }

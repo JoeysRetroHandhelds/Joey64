@@ -156,9 +156,7 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
         if (target.isFile) { dir.setLastModified(System.currentTimeMillis()); return uriOf(target) }
         val part = File(dir, target.name + PART)
         try {
-            if (!com.joeysretro.joey64.patch.RomPatches(context).make(f.uri, f.name, part, read)) return null
-            val md5 = part.inputStream().buffered(256 * 1024).use { RomReader.read(it) }?.md5
-            if (md5 != game.md5) { JLog.w(TAG, "${f.name}: makes another ROM now, MD5 $md5"); return null }
+            if (!com.joeysretro.joey64.patch.RomPatches(context).make(f.uri, f.name, part, game.md5, read)) return null
             if (!part.renameTo(target)) throw IOException("can't write ${target.name}")
         } finally { part.delete(); dir.delete() }   // the folder only goes when it is empty
         trim(root)
