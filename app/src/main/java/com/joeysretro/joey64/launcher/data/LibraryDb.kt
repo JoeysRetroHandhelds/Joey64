@@ -257,6 +257,10 @@ object LibrarySchema {
             " last_played_at = NULLIF(MAX(COALESCE(last_played_at, 0), COALESCE((SELECT last_played_at FROM games WHERE id = ?), 0)), 0) WHERE id = ?", "wwwwt"),
         Move("UPDATE play_sessions SET game_id = ? WHERE game_id = ?", "tw"),
         Move("INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) SELECT collection_id, ?, position FROM collection_games WHERE game_id = ?", "tw"),
+        // A picture of their own or No box art, unless the other game has a choice of its own.
+        Move("UPDATE box_art SET kind = (SELECT kind FROM box_art WHERE game_id = ?) WHERE game_id = ? AND kind NOT IN ('custom', 'hidden')" +
+            " AND EXISTS (SELECT 1 FROM box_art WHERE game_id = ? AND kind IN ('custom', 'hidden'))", "wtw"),
+        Move("INSERT OR IGNORE INTO box_art (game_id, kind, checked_at) SELECT ?, kind, 0 FROM box_art WHERE game_id = ? AND kind IN ('custom', 'hidden')", "tw"),
         Move("DELETE FROM games WHERE id = ?", "w"),
     )
 

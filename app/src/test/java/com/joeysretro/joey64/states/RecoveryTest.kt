@@ -73,6 +73,38 @@ class RecoveryTest {
         assertNull(GameStates.Recovery.findIn(root, "DKR")!!.trigger)
     }
 
+    @Test fun anAnswerNeverStandsBesideANewerState() {
+        val root = tmp.newFolder("recovery")
+        val dir = GameStates.Recovery.dirIn(root, "DKR")
+        val state = File(dir, "state"); val info = File(dir, "info.properties")
+        GameStates.Recovery.write(dir, "DKR", byteArrayOf(1), "timer") { null }
+        GameStates.Recovery.answered(dir)
+        assertTrue(GameStates.Recovery.findIn(root, "DKR")!!.answered)
+        // The next one is in place and the app ends before its details are: right after the answer, or with a clock set back.
+        for (later in listOf(1L, 1500L, -60_000L)) {
+            state.writeBytes(byteArrayOf(1, 2))
+            assertTrue(state.setLastModified(info.lastModified() + later))
+            val r = GameStates.Recovery.findIn(root, "DKR")!!
+            assertFalse("$later ms later", r.answered); assertNull(r.trigger)
+            assertEquals(state.lastModified(), r.savedAt)
+            assertTrue(GameStates.Recovery.toOffer(GameStates.Recovery.allIn(root)) { it } != null)
+        }
+        // Not now for that one holds, and what a play notes on it too.
+        GameStates.Recovery.answered(dir)
+        assertTrue(GameStates.Recovery.findIn(root, "DKR")!!.answered)
+        GameStates.Recovery.playStarts(dir, fromIt = true, now = 5L)
+        assertEquals(5L, GameStates.Recovery.findIn(root, "DKR")!!.backAt)
+    }
+
+    @Test fun detailsFromTheVersionBeforeStillCount() {
+        val root = tmp.newFolder("recovery")
+        val dir = GameStates.Recovery.dirIn(root, "DKR")
+        write(dir, "DKR", 7L, byteArrayOf(1))
+        File(dir, "info.properties").appendText("trigger=timer\nanswered=true\n")
+        val r = GameStates.Recovery.findIn(root, "DKR")!!
+        assertTrue(r.answered); assertEquals("timer", r.trigger); assertEquals(7L, r.savedAt)
+    }
+
     private fun write(dir: File, name: String, at: Long, bytes: ByteArray) {
         dir.mkdirs()
         File(dir, "state").writeBytes(bytes)

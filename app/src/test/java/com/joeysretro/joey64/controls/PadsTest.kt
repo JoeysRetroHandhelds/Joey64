@@ -52,6 +52,37 @@ class PadsTest {
         assertEquals(was, ControlsStore(dir()).all())
     }
 
+    @Test fun aCopyOfTheOldControlsThatWasCutOffIsFinished() {
+        val names = listOf("all.json", "hotkeys.json", "seen.txt")
+        val was = set(setup(bitdo, 25), setup(DeviceChoice.BuiltIn, 15, Pak.Rumble))
+        // Stopped after each number of files, the next one there in part (or under the name it's written as).
+        for (whole in 0..2) for (cut in listOf("", "part", "half")) {
+            dir().deleteRecursively()
+            val s = before(was, Hotkeys().withButton(l3))
+            val keep = File(dir(), "before-pads").apply { mkdirs() }
+            for (f in names.take(whole)) File(dir(), f).copyTo(File(keep, f))
+            val bytes = File(dir(), names[whole]).readBytes()
+            if (cut == "half") File(keep, names[whole]).writeBytes(bytes.copyOf(bytes.size / 2))
+            if (cut == "part") File(keep, names[whole] + ".part").writeBytes(bytes.copyOf(bytes.size / 2))
+            assertEquals(was, s.all()); s.knownPads()
+            assertEquals("$whole whole, $cut", names, keep.list()!!.sorted())
+            for (f in names) assertEquals("$whole whole, $cut: $f", File(dir(), f).readText(), File(keep, f).readText())
+        }
+    }
+
+    @Test fun theCopyOfTheOldControlsStaysAsItWasTaken() {
+        val s = before(set(setup(bitdo, 25)))
+        s.knownPads()
+        val keep = File(dir(), "before-pads")
+        val had = keep.listFiles()!!.associate { it.name to it.readText() }
+        assertEquals(setOf("all.json", "seen.txt"), had.keys)
+        // The controls change later, and pads.json can't be read one day.
+        File(dir(), "all.json").appendText(" "); File(dir(), "hotkeys.json").writeText(Hotkeys().toJson().toString())
+        File(dir(), "pads.json").writeText("{")
+        ControlsStore(dir()).knownPads()
+        assertEquals(had, keep.listFiles()!!.associate { it.name to it.readText() })
+    }
+
     @Test fun aGamesOwnRowsAreTheSameAfterTheUpdate() {
         val was = set(setup(bitdo, 25), setup(DeviceChoice.BuiltIn, 15))
         File(dir(), "games").mkdirs()

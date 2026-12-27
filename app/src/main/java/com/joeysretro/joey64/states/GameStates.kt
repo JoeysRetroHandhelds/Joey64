@@ -828,6 +828,8 @@ class GameStates(
                     if (r.trigger != null) setProperty("trigger", r.trigger)
                     if (r.backAt > 0L) setProperty("back_at", r.backAt.toString())
                     if (r.answered) setProperty("answered", "true")
+                    // The state these belong to: one put in its place since doesn't have them.
+                    setProperty("state_at", File(dir, RECOVERY_STATE).lastModified().toString())
                 }
                 val infoPart = File(dir, "$RECOVERY_INFO.part")
                 infoPart.outputStream().use { info.store(it, null) }
@@ -876,6 +878,8 @@ class GameStates(
                 // Its details are written after it: older ones (the app killed in between) are an earlier state's.
                 if (info.lastModified() + 2000 >= state.lastModified())
                     try { info.inputStream().use { p.load(it) } } catch (e: IOException) { p.clear() }
+                // The date alone can't tell a state written right after them.
+                if (p.getProperty("state_at")?.toLongOrNull()?.let { it != state.lastModified() } == true) p.clear()
                 // Without them, what the file itself says: whose folder it's in, and when it was written.
                 val name = p.getProperty("save_name") ?: return Recovery(dir.name, state.lastModified(), state.length())
                 return Recovery(name, p.getProperty("saved_at")?.toLongOrNull() ?: 0L, state.length(), p.getProperty("trigger"),

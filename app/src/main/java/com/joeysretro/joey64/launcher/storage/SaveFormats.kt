@@ -146,13 +146,31 @@ internal object SaveFormats {
         val before = setup(app, tree)
         val next = Setup(to, before?.owners.orEmpty() + plan.owners)
         // The format first: from here each save is found in either one, so a change cut off can go on later ([carryOn]).
-        if (!note(app, tree, next)) return@start null
-        if (!mark(app, tree)) { note(app, tree, before); return@start null }
-        prefs(app).edit().remove(KEPT + tree).putBoolean(CHANGING + tree, true).commit()
+        if (!begin(prefs(app), tree, next) { mark(app, tree) }) return@start null
         val done = SaveFormatWork.change(DataFolders.current(app).space as SaveFormatSpace, plan.names)
         prefs(app).edit().remove(CHANGING + tree).apply()
         JLog.i(TAG, "saves changed to $to: ${done.names.size}, left ${plan.left.size}, failed ${done.failed.size}")
         State.Converted(done, plan.left)
+    }
+
+    /**
+     * Notes [to] as [tree]'s format before any save is changed, and in the same write that the change is under way: one cut
+     * off from there on goes on later ([carryOn]). [mark] writes the format into the folder. False when either can't be
+     * written, and the notes are as they were.
+     */
+    internal fun begin(p: android.content.SharedPreferences, tree: String, to: Setup, mark: () -> Boolean): Boolean {
+        val before = p.getString(FORMAT + tree, null)
+        val under = p.contains(CHANGING + tree)
+        if (p.edit().putString(FORMAT + tree, to.toJson()).putBoolean(CHANGING + tree, true).commit() &&
+            try { mark() } catch (e: Exception) { JLog.w(TAG, "can't note the format in the folder: $e"); false }) {
+            p.edit().remove(KEPT + tree).commit()
+            return true
+        }
+        p.edit().apply {
+            if (before == null) remove(FORMAT + tree) else putString(FORMAT + tree, before)
+            if (!under) remove(CHANGING + tree)
+        }.commit()
+        return false
     }
 
     /**

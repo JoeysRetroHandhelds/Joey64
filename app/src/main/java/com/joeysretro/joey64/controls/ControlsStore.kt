@@ -91,7 +91,8 @@ class ControlsStore(private val dir: File) {
         val had = listOf(all, hotkeysFile, seenFile).filter { it.isFile }
         if (had.isEmpty()) return emptyMap()
         val keep = File(dir, OLD_DIR)
-        if (!keep.exists()) try { for (f in had) f.copyTo(File(keep, f.name)) } catch (e: Exception) { JLog.e(TAG, "can't copy the controls from before: $e") }
+        // Without pads.json the copy may have been cut off: what is missing, or there in part, is copied then.
+        if (!padsFile.exists()) try { for (f in had) keepOld(f, File(keep, f.name)) } catch (e: Exception) { JLog.e(TAG, "can't copy the controls from before: $e") }
         val b = LinkedHashMap<String, PadEntry>()
         val hk = hotkeys()
         if (all.isFile) for (p in rawAll().players) {
@@ -103,6 +104,15 @@ class ControlsStore(private val dir: File) {
         writePads(b)
         JLog.i(TAG, "controls: buttons and hotkeys are each controller's own now, ${b.size} known")
         return b
+    }
+
+    private fun keepOld(f: File, to: File) {
+        val now = f.readBytes()
+        if (to.isFile) { val had = to.readBytes(); if (had.size >= now.size || !now.copyOf(had.size).contentEquals(had)) return }
+        to.parentFile?.mkdirs()
+        val part = File(to.parentFile, to.name + ".part")
+        part.writeBytes(now)
+        if (!part.renameTo(to)) { to.delete(); if (!part.renameTo(to)) throw java.io.IOException("can't rename ${part.name}") }
     }
 
     /** Before the first file is written: a fresh install has no controls from before to take over or copy. */
