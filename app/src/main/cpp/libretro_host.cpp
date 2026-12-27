@@ -1386,13 +1386,14 @@ uint32_t pcLine[kLines], pcCount[kLines];
 int pcN = 0;
 uint32_t pcOther = 0, pcSamples = 0;
 uint32_t drawnSeen = 0;
+bool lastRead = false;          // the game read a controller in the frame before this one (the emulation thread only)
 int (*cpuProbe)(uint32_t*, int) = nullptr;
 
 // After each frame (the run loop, before logStats). skip: not normal speed (fast-forward, slow motion, rewind, a frame
 // advance step, a benchmark, netplay). Pausing isn't a skip: paused, no frame runs (nothing counted, nothing broken).
 void frame(bool skip) {
     const uint32_t drawn = g_framesDrawn.load(std::memory_order_relaxed);
-    const bool read = readThisFrame.exchange(false, std::memory_order_relaxed);
+    const bool read = lastRead = readThisFrame.exchange(false, std::memory_order_relaxed);
     const uint32_t newPics = drawn - drawnSeen;
     drawnSeen = drawn;
     if (skip) { skipped.fetch_add(1, std::memory_order_relaxed); return; }
@@ -1415,7 +1416,7 @@ void frame(bool skip) {
 // The game screen's start: counts from this game only.
 void reset() {
     frames = 0; skipped = 0; pictures = 0; readFrames = 0; presses = 0; disturbed = 0; viIgnored = 0; audioFrames = 0;
-    readThisFrame = false;
+    readThisFrame = false; lastRead = false;
     drawnSeen = g_framesDrawn.load();
     std::lock_guard<std::mutex> lk(mu);
     pcN = 0; pcOther = 0; pcSamples = 0;
@@ -3593,12 +3594,14 @@ void runLoop() {
             if (g_audioStatusCb) g_audioStatusCb(!slow, g_audio.occupancyPct(), !slow && g_audio.ranDrySinceLastAsked());
             double aw = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             g_statAudioWaitMs += aw;
-            // No sound and no new picture from the game: no wait for these frames (quiet_run.h). Dev, off: N64_QUIET_RUN=1.
+            // No sound and no new picture from the game, and no look at the controllers: no wait for these frames (quiet_run.h). Dev,
+            // off: N64_QUIET_RUN=1. Never in a room (every player's game keeps the same time), nor with black frames or pictures drawn
+            // in between, which count on timed frames.
             static DevEnv eQuiet("N64_QUIET_RUN");
             const uint32_t drawnNow = g_framesDrawn.load(std::memory_order_relaxed);
             bool hurry = false;
-            if (eQuiet.is('1') && !slow && !catchUp && !devSlow && !g_netplay) {
-                hurry = quietRun.next(g_frameAudio > 0, drawnNow != quietDrawn);
+            if (eQuiet.is('1') && !slow && !catchUp && !devSlow && !g_netplay && !Display::opts().bfi && !(g_vulkan && g_vk.framegenOn())) {
+                hurry = quietRun.next(g_frameAudio > 0 || freeze::lastRead, g_frameAudio > 0, drawnNow != quietDrawn);
                 if (hurry && !quietOn) { quietAt = steadyMs(); quietFrom = quietRun.skipped; }
                 else if (!hurry && quietOn)
                     LOGI("no sound and no new picture from the game: %d frames without a wait took %lld ms, %.1f ms of sound queued (%d so far)",
