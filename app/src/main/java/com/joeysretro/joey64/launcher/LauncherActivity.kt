@@ -141,7 +141,7 @@ class LauncherActivity : ComponentActivity() {
     private val padEvents = object : android.hardware.input.InputManager.InputDeviceListener {
         private fun name(id: Int) = android.view.InputDevice.getDevice(id)?.let { "'${it.name}' id $id" } ?: "id $id"
         override fun onInputDeviceAdded(id: Int) = InputTrace.mark("input device added ${name(id)}")
-        override fun onInputDeviceRemoved(id: Int) = InputTrace.mark("input device removed id $id")
+        override fun onInputDeviceRemoved(id: Int) { com.joeysretro.joey64.controls.PadIds.gone(id); InputTrace.mark("input device removed id $id") }
         override fun onInputDeviceChanged(id: Int) = InputTrace.mark("input device changed ${name(id)}")
     }
 

@@ -6685,7 +6685,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             fpsHandler.postDelayed({ if (InputDevice.getDevice(id) != null && !destroyed) padConnected(id) },
                 com.joeysretro.joey64.controls.NewPads.SETTLE_MS)
         }
-        override fun onInputDeviceRemoved(id: Int) { padGone(id) }
+        override fun onInputDeviceRemoved(id: Int) { PadIds.gone(id); padGone(id) }
         override fun onInputDeviceChanged(id: Int) {}
     }
 

@@ -260,6 +260,31 @@ class PadsTest {
         assertEquals(1, n(6))
     }
 
+    /** Nothing asked between the copy's end and [PadNumbers]' settling: its number was only for now all the same. */
+    @Test fun aShortLivedCopyTakesNoNumberWhenNothingAsksMeanwhile() {
+        here[10] = "a"; here[11] = "a"
+        assertEquals(2, n(11)); clock = 100
+        here.remove(10); numbers.gone(10); clock = 500
+        assertEquals(1, n(11))
+    }
+
+    @Test fun aStablePairKeepsItsNumbersWhenNothingAsksMeanwhile() {
+        here[10] = "a"; here[11] = "a"
+        n(11); clock = 5000
+        here.remove(10); numbers.gone(10)
+        assertEquals(2, n(11))
+        numbers.gone(99)
+        assertEquals(2, n(11))
+    }
+
+    @Test fun aCopyThatGoesLeavesASettledControllerAlone() {
+        here[10] = "a"; here[11] = "a"
+        n(10); n(11); clock = 5000
+        here[12] = "a"; assertEquals(3, n(12)); clock = 5100
+        here.remove(12); numbers.gone(12)
+        assertEquals(listOf(1, 2), listOf(n(10), n(11)))
+    }
+
     @Test fun aDeviceGoneFromTheListStillHasANumber() = assertEquals(1, numbers.number(3, "a") { emptyList() })
 
     @Test fun identicalControllersHaveTheirOwnButtonsAndHotkeysAndAName() {
