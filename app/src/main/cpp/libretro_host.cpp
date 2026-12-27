@@ -4,6 +4,7 @@
 #include "host_events.h"
 #include <adrenotools/driver.h>
 #include "perf_hint.h"
+#include "late_stop.h"
 #include "paused_redraw.h"
 #include "gpu_clock_pin.h"
 #include "gpu_clock_boost.h"
@@ -271,6 +272,7 @@ static uint64_t (*g_rdpGpuNs)() = nullptr;
 // The core's pipeline compiles: running now (low 16 bits) and finished so far (joey64_rdp_compiling; null on an older
 // core), for the GPU trial: no picture while the driver still compiles isn't a failed driver (2026-12-01).
 static uint64_t (*g_rdpCompiling)() = nullptr;
+static int64_t coreCompiles() { return g_rdpCompiling ? (int64_t)g_rdpCompiling() : -1; }
 // Renderers the core has made so far (null on an older core): up by one, new threads wait to be moved (splitBigCores).
 static uint32_t (*g_rdpRenderers)() = nullptr;
 // 1: the core plays on at the resolution it has until a new one's shaders are built. 0: it changes at once, for
@@ -381,6 +383,7 @@ std::atomic<bool> g_coreStuck{false};   // stop() gave up on it: this process ca
 std::mutex g_threadEndMutex;
 std::condition_variable g_threadEndCv;
 bool g_threadEnded = true;              // under g_threadEndMutex
+LateStop g_lateStop;                    // under g_threadEndMutex: the last stop(), then stopLeft()
 static int64_t steadyMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -5676,8 +5679,18 @@ JNIEXPORT void JNICALL JNI(log)(JNIEnv* env, jobject, jint prio, jstring tag, js
     env->ReleaseStringUTFChars(tag, t);
 }
 
-// False when the emulation thread didn't end within STOP_WAIT_MS (a core stuck in a frame): it's left running, turned
-// down to the lowest priority, and no game starts in this process again (the next one restarts it, switchGame).
+// After a stop() that returned false: 0 the core has closed since, 1 it's closing (a shader compile holds it), 2 it's stuck.
+JNIEXPORT jint JNICALL JNI(stopLeft)(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lk(g_threadEndMutex);
+    g_lateStop.note(steadyMs(), coreCompiles());
+    const LateStop::Left left = g_lateStop.left(steadyMs(), g_threadEnded);
+    if (left == LateStop::Ended) g_coreStuck = false;
+    return left;
+}
+
+// False when the emulation thread didn't end within STOP_WAIT_MS: a shader compile holds it (stopLeft says when it's over),
+// or the core is stuck in a frame. Stuck, it's left running, turned down to the lowest priority, and no game starts in this
+// process again (the next one restarts it, switchGame).
 JNIEXPORT jboolean JNICALL JNI(stop)(JNIEnv*, jobject) {
     if (!g_running) return g_coreStuck ? JNI_FALSE : JNI_TRUE;
     g_running = false;
@@ -5697,13 +5710,19 @@ JNIEXPORT jboolean JNICALL JNI(stop)(JNIEnv*, jobject) {
         // stuck. Told again every slice: a wait that begins after the first call clears the skip when it starts.
         constexpr int STOP_WAIT_MS = 3000, STOP_SLICE_MS = 100;
         bool ended = false;
+        { std::lock_guard<std::mutex> lk(g_threadEndMutex); g_lateStop.begin(steadyMs(), coreCompiles()); }
         for (int waited = 0; !ended && waited < STOP_WAIT_MS; waited += STOP_SLICE_MS) {
             if (g_rdpPrepareSkip) g_rdpPrepareSkip();
             std::unique_lock<std::mutex> lk(g_threadEndMutex);
             ended = g_threadEndCv.wait_for(lk, std::chrono::milliseconds(STOP_SLICE_MS), [] { return g_threadEnded; });
+            g_lateStop.note(steadyMs(), coreCompiles());
         }
         if (ended) g_thread.join();
-        else {
+        else if (g_lateStop.left(steadyMs(), false) == LateStop::Closing) {
+            LOGI("stop: a shader compile holds the core after %d ms: it closes once the driver is done", STOP_WAIT_MS);
+            g_coreStuck = true; // until stopLeft() sees it end
+            g_thread.detach();
+        } else {
             const int64_t since = g_runSince;
             LOGE("stop: the core has been in one frame for %lld ms and didn't stop in %d ms: left behind, this process "
                  "runs no game again", since ? (long long)(steadyMs() - since) : -1LL, STOP_WAIT_MS);

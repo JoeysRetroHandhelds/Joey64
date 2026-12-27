@@ -173,7 +173,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             JLog.i(TAG, "closed in the background: back to the library, which asks about the state from then")
             finish(); return
         }
-        if (gameLoaded && hasRom(intent)) { switching = true; afterLauncherSaved { if (!isDestroyed) switchGame() }; return }
+        if (gameLoaded && hasRom(intent)) {
+            switching = true
+            lateClose.claim() // before the wait: a stuck core's own end doesn't take the process from this start
+            afterLauncherSaved { if (!isDestroyed) switchGame() else lateClose.release() }
+            return
+        }
         // A start with no ROM while a game is up (another app starting this exported screen bare): the setup below
         // would reload the core under the running game and end it with no quit save (code audit 4, A-H1, Thor). This
         // instance closes at once, so the game's own instance comes back to the front, untouched.
@@ -2164,9 +2169,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         plannedRestart("settings", "hardcore")
-        if (owner === this) { NativeBridge.stop(); owner = null }
-        finish()
-        RestartActivity.restart(this, next)
+        stopThenRestart(next)
     }
 
     /**
@@ -2212,9 +2215,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 plannedRestart("settings", "settings")
-                if (owner === this) { NativeBridge.stop(); owner = null }
-                finish()
-                RestartActivity.restart(this, next)
+                stopThenRestart(next)
             }
         }
     }
@@ -3927,6 +3928,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val screenCalls = LongArray(2)
     /** The game's thread was left in the driver ([screenHangs]): this process runs no other game and writes no more saves. */
     @Volatile private var leftInDriver = false
+    /** Its save RAM's write on a thread of its own ([screenHangs]). */
+    @Volatile private var stuckSave: Thread? = null
+    /** This game screen, to [lateClose]. */
+    private val lateKey = Any()
 
     /**
      * The GPU driver never came back from showing a picture ([com.joeysretro.joey64.video.PresentHang]): the GPU stopped
@@ -3942,7 +3947,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         leftInDriver = true
         quitting = true
         NativeBridge.screenLost(thread)
-        Thread({ NativeBridge.stuckFlush() }, "joey64-stuck-save").start()
+        stuckSave = Thread({ NativeBridge.stuckFlush() }, "joey64-stuck-save").also { it.start() }
         gpuGone()
         return true
     }
@@ -5578,6 +5583,45 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /**
+     * This game's [NativeBridge.stop] returned false, or its thread was left in the driver. Closing (a shader compile holds
+     * the core, seconds on a slow GPU, with the library already up): waited for off the main thread, and the library stays as it
+     * is. Stuck: the process ends ([endStuckProcess]). Either way the save goes to the data folder once, after the core's last
+     * write, and what ends the process waits for that ([LateClose]).
+     */
+    private fun closeLate(save: String?) {
+        val app = applicationContext
+        val from = android.os.SystemClock.uptimeMillis()
+        lateClose.begin(lateKey, leftInDriver,
+            // The driver's watch has the save RAM's write under way already ([screenHangs]): that one is waited for, but not for
+            // good, so a storage that hangs too doesn't keep the process.
+            flush = { stuckSave?.join(STUCK_SAVE_WAIT_MS) ?: NativeBridge.stuckFlush() },
+            push = {
+                JLog.i(TAG, "late close: the core is done after ${android.os.SystemClock.uptimeMillis() - from} ms, its save goes to the data folder")
+                if (save != null) com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save)
+            },
+            closed = {
+                JLog.i(TAG, "late close: done after ${android.os.SystemClock.uptimeMillis() - from} ms")
+                Handler(app.mainLooper).post { if (owner == null && !switching) com.joeysretro.joey64.achievements.RaBridge.localGameEnded() }
+            },
+            end = ::endStuckProcess)
+    }
+
+    /** Stops this game's core; false when its save goes out late ([closeLate]). */
+    private fun stopCore(save: String?): Boolean {
+        val stopped = NativeBridge.stop()
+        if (stopped && !leftInDriver) return true
+        closeLate(save)
+        return false
+    }
+
+    /** A restart of this game in a fresh process: right away, or once a core that's still closing has written its save. */
+    private fun stopThenRestart(next: Intent) {
+        lateClose.claim()
+        if (owner === this) { stopCore(startSave); owner = null }
+        lateClose.whenClosed { runOnUiThread { finish(); RestartActivity.restart(this, next) } }
+    }
+
+    /**
      * The core didn't stop (stuck in a frame, NativeBridge.stop): its thread would spin on a core until the process
      * ends, heating the device and draining the battery while the library or another app is up. So the process ends
      * once quit saves still being written are in: the library, when it's there, comes back in a fresh process
@@ -5591,7 +5635,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             GameStates.stopCommits()
             main.post {
+                // A start has come meanwhile: it ends this process itself, or gives it back (LateClose.release).
+                if (lateClose.yields()) return@post
                 if (com.joeysretro.joey64.launcher.LauncherActivity.started) afterLauncherSaved {
+                    if (lateClose.yields()) return@afterLauncherSaved
                     // CLEAR_TASK: without it Android gave the start to the library screen of the process just killed
                     // (delivered to top) and then dropped both, which left the home screen.
                     RestartActivity.restart(app, Intent(app, com.joeysretro.joey64.launcher.LauncherActivity::class.java)
@@ -5619,7 +5666,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (again) { JLog.i(TAG, "the same game again from another app: its recovery state stays"); owner?.keepRecovery = true }
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
-        owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); NativeBridge.stop(); it.trialClosed(); it.finish() }
+        // Its core may not have stopped yet: then its save goes out once it has (closeLate), not below.
+        var late = false
+        owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); late = !it.stopCore(closing); it.trialClosed(); it.finish() }
         owner = null
         // From a slow card the file's read here is all of the wait: the next process finds the ROM in the cache.
         fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
@@ -5629,7 +5678,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // The process restarts for the new game: a quit save still being written ([quitToLibrary]) is finished first.
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             // RestartActivity can kill this process before onDestroy's asynchronous push runs.
-            closing?.let { save ->
+            if (!late) closing?.let { save ->
                 try { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, save) }
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
@@ -5639,8 +5688,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (got != null && !again) closingStates?.endRecovery()
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
             val md5 = got?.let { knownMd5() ?: romMd5(it.first) }
-            runOnUiThread {
-                if (isDestroyed || startRead.cancelled) return@runOnUiThread
+            // A core still closing (this game's, or one quit just before) writes its save first: the restart ends the process.
+            lateClose.whenClosed { runOnUiThread {
+                if (isDestroyed || startRead.cancelled) { lateClose.release(); return@runOnUiThread }
                 val (rom, saveName) = got ?: run {
                     JLog.e(TAG, "No N64 ROM in the new intent")
                     // Started from the library: it says "<game> won't start", as for a first game.
@@ -5648,7 +5698,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         com.joeysretro.joey64.launcher.GameStartFailed.romFailed(it, com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
                     }
                     keepStartFail(com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
-                    finish(); return@runOnUiThread
+                    finish(); lateClose.release(); return@runOnUiThread
                 }
                 val next = gameStart(this).apply {
                     carriedExtras()?.let { putExtras(it) }
@@ -5670,7 +5720,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // A staged quit save going into the data folder waits for the new process (GameStates.commitAllLater).
                 GameStates.stopCommits()
                 RestartActivity.restart(this, next)
-            }
+            } }
         }
     }
     override fun surfaceRedrawNeeded(holder: SurfaceHolder) {}
@@ -6925,17 +6975,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.achievements.RaHardcore.gameEnded()
             if (stopped) com.joeysretro.joey64.achievements.RaBridge.localGameEnded()
         }
-        if (!stopped || leftInDriver) endStuckProcess()
+        // Also a game a switch has stopped already ([stopCore]), its close over or not: the save is that one's.
+        val late = !stopped || leftInDriver || lateClose.took(lateKey)
+        if (late) closeLate(startSave)
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
-        startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
+        // A core that hasn't stopped yet writes them later: closeLate has the push then.
+        if (!late) startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.endRecovery() }
         if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
         if (saveMoved != null && GameStates.onSaveMoved === saveMoved) GameStates.onSaveMoved = null
         if (states != null) { val st = states; stateHandler.post { st?.closed() }; stateThread.quitSafely() }
-        // Wait for the final save push on this same serial executor.
-        gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
+        // Wait for the final save push on this same serial executor, or for the late one.
+        if (!late) gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
+        else lateClose.whenClosed { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
         super.onDestroy()
     }
 
@@ -7093,6 +7147,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private val settingsEnvKeys = HashSet<String>()
         /** A core in one frame this long is stuck (a frame takes ms): no quit save is taken from it. */
         private const val STUCK_MS = 2000L
+        private const val STUCK_SAVE_WAIT_MS = 10_000L
         /** The folder picker for a file:// game ([askFileFolder]); GameOverlay's registry codes start at 0x10000. */
         private const val REQ_FILE_FOLDER = 4201
         /**
@@ -7153,6 +7208,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val SAVE_RAM_POLL_MS = 3_000L
         /** Game start and quit file work, one job at a time in order, for every instance (they share cache/current.rom and saves/). */
         private val gameIo = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "joey64-gameio") }
+        /** A game whose core didn't stop in time, until its save is in the data folder ([closeLate]). */
+        private val lateClose = LateClose(NativeBridge::stopLeft, watch = { Thread(it, "joey64-late-stop").start() }, io = { gameIo.execute(it) },
+            failed = { what, e -> JLog.e(TAG, "late close: $what failed: $e") })
         /** The non-exported alias Joey64's own game starts go through (manifest; [fromJoey64]). */
         const val GAME_START = "com.joeysretro.joey64.GameStart"
         /** An intent for the game screen through [GAME_START]: use it for every start from inside Joey64. */
