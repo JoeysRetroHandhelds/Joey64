@@ -98,7 +98,7 @@ public:
     void endFrame();
     void videoRefresh(const void* data, unsigned w, unsigned h); // from retro_video_refresh
     // Paused: shows the last picture again (the in-game Picture panel changed how it is drawn).
-    void showAgain(bool paused = false);
+    bool showAgain(bool paused = false); // false: there was nothing to show, or no screen for it
     void showBlack(); // one black picture: the game is about to leave this window
     void showPaused(); // with black frame insertion on: the picture again, with no black frame after it
     // Fast-forward: present without vsync. Applied (swapchain rebuilt) at the next beginFrame.
@@ -298,6 +298,7 @@ private:
     // refresh, so skipDupes_ = skipDupesWanted_ && !bfiOn_, followed at each frame start (Game settings turns it on and off live).
     bool skipDupesWanted_ = false, bfiOn_ = false;
     bool slowed_ = false;
+    bool missed_ = false;     // the last present had no swapchain image to go to
     bool pausedShow_ = false; // showAgain(true): the paused picture, no black frames after it
     bool timedSent_ = false; // a present carried a desired time: later ones without one send AUTO (present())
     bool black_ = false; // this present is black frame insertion's black refresh

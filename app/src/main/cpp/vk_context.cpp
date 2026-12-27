@@ -1284,16 +1284,19 @@ void VkContext::paceAhead() {
     pacedAhead_ = true;
 }
 
-void VkContext::showAgain(bool paused) {
+bool VkContext::showAgain(bool paused) {
     // paused (audit 0.2.9): with black frame insertion the last image queued is a black repeat, so a paused game (pause
     // menu, Pause hotkey, the in-game Picture and Crop panels) went black; the paused picture goes up with no black after it.
     if (paused && !Display::opts().bfi) paused = false;
-    if (!hasWindow() || !haveImage_ || !beginFrame(true)) return;
+    if (!hasWindow() || !haveImage_ || !beginFrame(true)) return false;
     repaint_ = true;
+    missed_ = false;
     present(false);
+    const bool shown = !missed_ && !laterLost();
     pausedShow_ = paused;
     endFrame();
     pausedShow_ = false;
+    return shown;
 }
 
 void VkContext::showBlack() {
@@ -1760,7 +1763,7 @@ void VkContext::present(bool newImage) {
         // N64_SKIP_DUPES: a repeat frame leaves the last image up (FIFO keeps showing it); presenting
         // it again was a blit, a submit and a present per refresh while games draw 20-30 frames a second.
         if (!newImage && !repaint_) { presented_ = true; newStreak_ = 0; return; }
-        if (!acquireImage()) { presented_ = true; return; }
+        if (!acquireImage()) { presented_ = true; missed_ = true; return; }
         needAcquire_ = false;
     }
     newStreak_ = newImage ? newStreak_ + 1 : 0;

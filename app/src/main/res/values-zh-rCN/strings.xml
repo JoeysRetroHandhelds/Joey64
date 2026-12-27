@@ -760,6 +760,7 @@
     <string name="video_driver_system">系统驱动</string>
     <string name="video_driver_your_own">自定义驱动</string>
     <string name="video_help_resolution">原生分辨率按 N64 的原始尺寸渲染，最准确也最快。更高分辨率更清晰，但会降低速度。下次启动游戏时生效。</string>
+    <string name="video_help_resolution_live">原生分辨率按 N64 的原始尺寸渲染，最准确也最快。更高分辨率更清晰，但会降低速度。</string>
     <string name="video_help_aspect">设置画面比例。自动模式通常使用 4:3，开启宽屏时使用 16:9。</string>
     <string name="video_help_crop">裁掉游戏画面周围的黑边，也可以继续向内裁剪。画面会按原比例放大以填满可用空间。</string>
     <string name="video_help_integer">按整数倍缩放画面，让每个像素大小一致。</string>
@@ -975,7 +976,6 @@
     <string name="picture_opacity_text" formatted="false">0% 完全隐藏图片，100% 完整显示图片。</string>
     <string name="picture_panel_title">画面</string>
     <string name="picture_panel_sub">游戏设置 › 画面</string>
-    <string name="video_panel_reset">重置</string>
     <string name="video_panel_when_moves">游戏继续后才能看到效果。请关闭菜单试试。</string>
     <string name="picture_this_game">仅此游戏</string>
     <string name="picture_your_own">自定义驱动</string>
@@ -2535,6 +2535,7 @@
     <string name="game_settings_tab_video_help">此游戏的画面表现以及所使用的渲染器与驱动。</string>
     <string name="game_settings_video_none">%1$s 使用全局画面设置。进入该页更改任一选项，即可为此游戏单独设置。</string>
     <string name="game_settings_video_in_game">%1$s 的专属视频设置。大多数选项在返回游戏时立即生效；分辨率、渲染器、GPU 驱动和帧率同步将在下次启动时生效。</string>
+    <string name="game_settings_video_in_game_live">%1$s 的专属视频设置。大多数选项在返回游戏时立即生效；渲染器、GPU 驱动和帧率同步将在下次启动时生效。</string>
     <string name="game_settings_video_own">%1$s 的专属视频设置。带圆点的选项为此游戏独有，其余沿用全局设置。</string>
     <string name="game_settings_emulation_none">%1$s 使用全局模拟设置。进入该页更改任一选项，即可为此游戏单独设置。</string>
     <string name="game_settings_emulation_in_game">%1$s 的专属模拟设置。将在下次启动时生效。</string>
