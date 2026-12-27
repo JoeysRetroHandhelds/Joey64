@@ -191,6 +191,8 @@ object AutoWide {
 
     /** Games with small letters of strokes one pixel wide, by ROM MD5: drawn column by column at Native, so no stroke is lost (the core's N64_WIDE_INK). */
     val INK_GAMES = WALL_GAMES + mapOf(
+        "73c6d87dbe50f73f3b44e0f237a546d7" to "Wipeout 64 (USA)",
+        "5783373634b11f81c86908c3d81ca988" to "Wipeout 64 (Europe)",
         "41417fce2b37eaae787c5a845a0015c4" to "Buck Bumble (USA)",
         "a2e4be02876cb0f0d1e925ff95090c96" to "Buck Bumble (Europe)",
         "aee981977d8f069003574cd10a268d47" to "Buck Bumble (Japan)",

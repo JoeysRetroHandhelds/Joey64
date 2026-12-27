@@ -282,6 +282,8 @@ internal object AutoWideGames {
 
     /** Right but for a few thin letters at Native (a pause menu, the title logo's small lines); right at 2x and up. */
     val THIN_TEXT = mapOf(
+        "73c6d87dbe50f73f3b44e0f237a546d7" to "Wipeout 64 (USA)",
+        "5783373634b11f81c86908c3d81ca988" to "Wipeout 64 (Europe)",
         "2a0a8acb61538235bc1094d297fb6556" to "Legend of Zelda, The - Majora's Mask (USA)",
         "beccfded43a2f159d03555027462a950" to "Legend of Zelda, The - Majora's Mask (Europe) (En,Fr,De,Es) (Rev 1)",
         "13fab67e603b002ceaf0eea84130e973" to "Legend of Zelda, The - Majora's Mask (Europe) (En,Fr,De,Es)",
@@ -314,6 +316,8 @@ internal object AutoWideGames {
      * a digit can read as another). Those the letters drawn by column help are in [AutoWide.INK_GAMES] too.
      */
     val ROUGH_TEXT = mapOf(
+        "aff424a1883dc7bb92c7b2ebe9342f85" to "Tony Hawk's Pro Skater (USA) (Rev 1)",
+        "5ed7e392198a5fa56ee37ea9e93a8d50" to "Tony Hawk's Pro Skater (USA)",
         "05056045447bf1fba8f9878a7f6009f3" to "AeroGauge (Europe) (En,Fr,De)",
         "72c7ffcea6c1430616867616f5e9d51a" to "AeroGauge (USA)",
         "ec39579f066a9714ff030d07dec3c9d3" to "Automobili Lamborghini (USA)",
@@ -394,6 +398,9 @@ internal object AutoWideGames {
 
     /** Right in play; a short scene or title change isn't. */
     val BRIEF = mapOf(
+        "868b37d1b66d1d994e2bad4e218bf129" to "SpaceStation Silicon Valley (USA)", // the landing film has black corners at the far left for a second
+        "f1f1c5e2b895db63348bc738c0cdc645" to "SpaceStation Silicon Valley (USA) (Rev 1)",
+        "fca7afcadcf5e5545a62919ba94dad18" to "SpaceStation Silicon Valley (Europe) (En,Fr,De,Es,It,Nl,Pt)",
         "d9030ca30e4d1af805acce1bfed988cc" to "WWF WrestleMania 2000 (USA)", // (the legal text at the start: thin letters)
         "3d3855a86fd5a1b4d30beb0f5a4a85af" to "Banjo to Kazooie no Daibouken (Japan)",
         "06a43bacf5c0687f596df9b018ca6d7f" to "Banjo-Kazooie (Europe) (En,Fr,De)",
