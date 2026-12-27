@@ -2202,60 +2202,65 @@ bool redrawPaused() {
     const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (sram && sramSize) kept.assign(sram, sram + sramSize);
     const bool armed = g_crashArmed.exchange(false); // as in runUnseen
-    auto goOn = [] { return g_running && g_paused && !g_statePending && !g_surfaceChanged && g_stepFrames == 0 && !g_coreShutDown && !gpuLost(); };
-    // One frame; false: no swapchain. Its sound goes nowhere, so the audio isn't told of it: it isn't the game being silent.
-    auto frame = [] {
-        if (!g_vk.beginFrame(false)) return false;
-#ifdef JOEY64_LS_PILOT
-        armInterpolation(false);
-#endif
-        runCoreFrame();
-        g_vk.endFrame();
-        return true;
-    };
-    uint32_t st[5] = {};
-    int pictures = 0, frames = 0;
-    bool more = true, back = true;
-    PausedRedraw round; // which frame's picture (paused_redraw.h)
-    auto idled = from;
-    while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
-        g_unseen = true;
-        bool ok = true;
-        round.start();
-        while (ok && (g_packState(st), round.goesOn(st[1] == g_packAsked.load())) && (ok = goOn())) {
-            g_raFresh = false;
-            ok = frame();
-            ++frames;
-            round.ran(g_raFresh);
+    struct Host {
+        std::vector<uint8_t>& state; std::vector<uint8_t>& cheats; std::vector<uint8_t>& kept;
+        uint8_t* sram;
+        clk::time_point from, idled;
+        uint32_t st[5] = {};
+        unsigned w = g_lastW, h = g_lastH; int up = Display::opts().upscale, down = Display::opts().downscale; // the kept picture's
+        bool goOn() {
+            return g_running && g_paused && !g_statePending && !g_surfaceChanged && g_stepFrames == 0 && !g_coreShutDown && !gpuLost();
         }
-        const bool drew = round.end(ok);
-        g_unseen = false;
-        g_raFresh = false;
-        g_packState(st);
-        back = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
-        if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
-        if (!back) break;
-        giveCheatOriginals(cheats, RunAheadLoad);
-        if (drew) { g_vk.showAgain(true); ++pictures; }
+        bool inTime() { return clk::now() - from < std::chrono::seconds(20); }
+        bool taken() { g_packState(st); return st[1] == g_packAsked.load(); }
+        void begin() { g_unseen = true; }
+        // False: no swapchain. Its sound goes nowhere, so the audio isn't told of it: it isn't the game being silent.
+        bool frame(bool& picture) {
+            g_raFresh = false;
+            if (!g_vk.beginFrame(false)) return false;
+#ifdef JOEY64_LS_PILOT
+            armInterpolation(false);
+#endif
+            runCoreFrame();
+            g_vk.endFrame();
+            picture = g_raFresh;
+            return true;
+        }
+        void end() { g_unseen = false; g_raFresh = false; g_packState(st); }
+        bool back() {
+            const bool ok = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
+            if (!kept.empty() && memcmp(sram, kept.data(), kept.size()) != 0) memcpy(sram, kept.data(), kept.size());
+            if (ok) giveCheatOriginals(cheats, RunAheadLoad);
+            return ok;
+        }
+        void show() { g_vk.showAgain(true); }
         // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
-        more = ok && (st[1] != g_packAsked.load() || st[0] == 1 || st[4] > 0);
-        if (more) {
+        bool waiting() { return st[1] != g_packAsked.load() || st[0] == 1 || st[4] > 0; }
+        void rest() {
             // What the pause does once a second goes on.
             if (clk::now() - idled >= std::chrono::seconds(1)) { idled = clk::now(); Cheevos::idle(); g_audio.whilePaused(); }
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             g_pauseCv.wait_for(lk, std::chrono::milliseconds(st[0] == 1 ? 200 : 50), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_surfaceChanged; });
         }
-    }
-    g_unseen = false;
+        void keep() { if (g_vk.keepPicture()) { w = g_lastW; h = g_lastH; up = Display::opts().upscale; down = Display::opts().downscale; } }
+        void putBack() {
+            if (!g_vk.keptPictureBack()) { LOGI("texture pack: no copy of the picture on screen to go back to"); return; }
+            g_lastW = w; g_lastH = h; Display::opts().upscale = up; Display::opts().downscale = down;
+            LOGI("texture pack: the last round's picture wasn't shown: the one on screen is kept");
+        }
+    } host{state, cheats, kept, sram, from, from};
+    PausedRedraw round; // which frame's picture (paused_redraw.h)
+    const PausedRounds r = pausedRounds(round, host);
+    g_vk.dropKeptPicture();
     g_crashArmed = armed;
 #ifdef JOEY64_LS_PILOT
     g_vk.invalidateGeneration();
 #endif
     freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
-    LOGI("texture pack: the paused picture drawn again %d times, %d frames, %.0f ms, from frame %d%s", pictures, frames,
+    LOGI("texture pack: the paused picture drawn again %d times, %d frames, %.0f ms, from frame %d%s", r.pictures, r.frames,
          std::chrono::duration<double, std::milli>(clk::now() - from).count(), round.at(),
-         !round.shown() ? "; none with this pack: the old one stays" : !round.lastRound() || more ? "; some textures may be missing" : "");
-    if (!back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("texture pack: the game's state didn't go back after the paused picture: it stops");
+         !round.shown() ? "; none with this pack: the old one stays" : !round.lastRound() || r.waiting ? "; some textures may be missing" : "");
+    if (!r.back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("texture pack: the game's state didn't go back after the paused picture: it stops");
     return !gpuLost() && !g_coreShutDown;
 }
 

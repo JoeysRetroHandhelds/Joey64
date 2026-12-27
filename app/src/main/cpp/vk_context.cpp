@@ -37,7 +37,7 @@ int64_t monoNs() {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
 }
-#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateAndroidSurfaceKHR) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceProperties2) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges) X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults)
+#define VK_FUNCS(X) X(vkAcquireNextImageKHR) X(vkAllocateCommandBuffers) X(vkBeginCommandBuffer) X(vkCmdBlitImage) X(vkCmdClearColorImage) X(vkCmdPipelineBarrier) X(vkCreateAndroidSurfaceKHR) X(vkCreateCommandPool) X(vkCreateDevice) X(vkCreateFence) X(vkCreateSemaphore) X(vkCreateSwapchainKHR) X(vkDestroyCommandPool) X(vkDestroyDevice) X(vkDestroyFence) X(vkDestroyInstance) X(vkDestroySemaphore) X(vkDestroySurfaceKHR) X(vkDestroySwapchainKHR) X(vkDeviceWaitIdle) X(vkEndCommandBuffer) X(vkEnumerateDeviceExtensionProperties) X(vkEnumeratePhysicalDevices) X(vkFreeCommandBuffers) X(vkGetDeviceQueue) X(vkGetPhysicalDeviceFeatures2) X(vkGetPhysicalDeviceProperties) X(vkGetPhysicalDeviceProperties2) X(vkGetPhysicalDeviceQueueFamilyProperties) X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) X(vkGetPhysicalDeviceSurfaceFormatsKHR) X(vkGetPhysicalDeviceSurfacePresentModesKHR) X(vkGetPhysicalDeviceSurfaceSupportKHR) X(vkGetSwapchainImagesKHR) X(vkQueuePresentKHR) X(vkQueueSubmit) X(vkResetCommandBuffer) X(vkResetFences) X(vkWaitForFences) X(vkGetFenceStatus) X(vkGetDeviceProcAddr) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements) X(vkAllocateMemory) X(vkFreeMemory) X(vkBindImageMemory) X(vkGetPhysicalDeviceMemoryProperties) X(vkQueueWaitIdle) X(vkCreateImageView) X(vkDestroyImageView) X(vkCreateBuffer) X(vkDestroyBuffer) X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkMapMemory) X(vkUnmapMemory) X(vkCmdCopyImage) X(vkCmdCopyImageToBuffer) X(vkInvalidateMappedMemoryRanges) X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool) X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults)
 #define VK_DECLARE(f) PFN_##f f = nullptr;
 VK_FUNCS(VK_DECLARE)
 PFN_vkCreateInstance vkCreateInstance = nullptr;
@@ -2780,6 +2780,7 @@ void VkContext::destroy() {
     destroyLibraImage();
     destroySharpImage();
     destroyCropImage();
+    destroyKeptImage();
     if (barsImage_) vkDestroyImage(device_, barsImage_, nullptr);
     if (barsMem_) vkFreeMemory(device_, barsMem_, nullptr);
     barsImage_ = VK_NULL_HANDLE; barsMem_ = VK_NULL_HANDLE;
@@ -2995,6 +2996,104 @@ bool VkContext::ensureCropImage(uint32_t w, uint32_t h, VkFormat format) {
     cropW_ = w; cropH_ = h; cropFormat_ = format;
     LOGI("vulkan: crop edges %ux%u", w, h);
     return true;
+}
+
+// The picture [image_] into its own image, for paused frames nobody sees. Waited for: the core may use the source again at once.
+bool VkContext::keepPicture() {
+    if (!device_ || lost_ || !haveImage_ || !imageW_ || !imageH_) return false;
+    if (keptImage_ && image_.create_info.image == keptImage_) return keptValid_; // put back before, and nothing new since
+    const VkFormat format = image_.create_info.format;
+    keptValid_ = false;
+    if (keptImage_ && (keptW_ != imageW_ || keptH_ != imageH_ || keptFormat_ != format)) {
+        if (!waitIdle()) return false; // an earlier frame may still read it
+        destroyKeptImage();
+    }
+    if (!keptImage_) {
+        VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+        ci.imageType = VK_IMAGE_TYPE_2D; ci.format = format; ci.extent = {imageW_, imageH_, 1};
+        ci.mipLevels = 1; ci.arrayLayers = 1; ci.samples = VK_SAMPLE_COUNT_1_BIT; ci.tiling = VK_IMAGE_TILING_OPTIMAL;
+        ci.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        ci.sharingMode = VK_SHARING_MODE_EXCLUSIVE; ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        if (vkCreateImage(device_, &ci, nullptr, &keptImage_) != VK_SUCCESS) { keptImage_ = VK_NULL_HANDLE; return false; }
+        VkPhysicalDeviceMemoryProperties mp;
+        vkGetPhysicalDeviceMemoryProperties(gpu_, &mp);
+        VkMemoryRequirements req;
+        vkGetImageMemoryRequirements(device_, keptImage_, &req);
+        uint32_t type = UINT32_MAX;
+        for (uint32_t t = 0; t < mp.memoryTypeCount && type == UINT32_MAX; ++t)
+            if ((req.memoryTypeBits & (1u << t)) && (mp.memoryTypes[t].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) type = t;
+        VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        mai.allocationSize = req.size; mai.memoryTypeIndex = type;
+        if (type == UINT32_MAX || vkAllocateMemory(device_, &mai, nullptr, &keptMem_) != VK_SUCCESS) {
+            LOGE("vulkan: kept picture memory failed"); destroyKeptImage(); return false;
+        }
+        vkBindImageMemory(device_, keptImage_, keptMem_, 0);
+        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        vi.image = keptImage_; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = format;
+        vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        if (vkCreateImageView(device_, &vi, nullptr, &keptView_) != VK_SUCCESS) { keptView_ = VK_NULL_HANDLE; destroyKeptImage(); return false; }
+        keptW_ = imageW_; keptH_ = imageH_; keptFormat_ = format;
+    }
+    VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    ai.commandPool = pool_; ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount = 1;
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    if (vkAllocateCommandBuffers(device_, &ai, &cmd) != VK_SUCCESS) return false;
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    vkBeginCommandBuffer(cmd, &bi);
+    VkImage src = image_.create_info.image;
+    VkImageSubresourceRange range = image_.create_info.subresourceRange;
+    range.levelCount = 1; range.layerCount = 1;
+    imageBarrier(cmd, src, range, image_.image_layout, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
+                 VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    imageBarrier(cmd, keptImage_, kColorRange, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, VK_ACCESS_TRANSFER_WRITE_BIT,
+                 VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    VkImageCopy copy{};
+    copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, range.baseMipLevel, range.baseArrayLayer, 1};
+    copy.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.extent = {imageW_, imageH_, 1};
+    vkCmdCopyImage(cmd, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, keptImage_, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+    imageBarrier(cmd, src, range, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image_.image_layout, VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_MEMORY_READ_BIT,
+                 VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+    imageBarrier(cmd, keptImage_, kColorRange, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT,
+                 VK_ACCESS_MEMORY_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+    vkEndCommandBuffer(cmd);
+    VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
+    VkResult e;
+    {
+        std::lock_guard<std::mutex> lk(queueMutex_);
+        e = vkQueueSubmit(queue_, 1, &si, VK_NULL_HANDLE);
+        if (e == VK_SUCCESS) e = vkQueueWaitIdle(queue_);
+    }
+    if (e == VK_ERROR_DEVICE_LOST) markLost("vkQueueSubmit (the paused picture's copy)", e);
+    vkFreeCommandBuffers(device_, pool_, 1, &cmd);
+    return keptValid_ = e == VK_SUCCESS;
+}
+
+bool VkContext::keptPictureBack() {
+    if (!keptValid_ || lost_) return false;
+    image_.image_view = keptView_;
+    image_.image_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    image_.create_info.image = keptImage_;
+    image_.create_info.format = keptFormat_;
+    image_.create_info.subresourceRange = kColorRange;
+    imageW_ = keptW_; imageH_ = keptH_;
+    waitSems_.clear();
+    return true;
+}
+
+void VkContext::dropKeptPicture() {
+    if (!keptImage_ || image_.create_info.image == keptImage_ || !waitIdle()) return;
+    destroyKeptImage();
+}
+
+void VkContext::destroyKeptImage() {
+    if (keptView_) vkDestroyImageView(device_, keptView_, nullptr);
+    keptView_ = VK_NULL_HANDLE;
+    if (keptImage_) vkDestroyImage(device_, keptImage_, nullptr);
+    if (keptMem_) vkFreeMemory(device_, keptMem_, nullptr);
+    keptImage_ = VK_NULL_HANDLE; keptMem_ = VK_NULL_HANDLE; keptW_ = keptH_ = 0; keptValid_ = false;
 }
 
 bool VkContext::ensureBarsImage() {

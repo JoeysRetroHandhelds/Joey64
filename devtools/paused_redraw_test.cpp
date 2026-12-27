@@ -34,7 +34,65 @@ struct Game {
     }
 };
 
+// The host around the rounds, with the renderer's few images handed out in turn: a picture stays only until its image is used again.
+struct Screen {
+    int every = 3, first = 3;          // the game: a new picture every [every] frames
+    int rounds = 3;                    // how many the textures take
+    int cutRound = 0, cutAt = 0;       // that round is cut short after so many frames, for good
+    int lost = 0;                      // from that round on no picture comes
+    bool never = false;                // the change is never taken in
+    int images[3] = {}, next = 0;
+    int* image = nullptr;              // the host's picture: what drawing it again shows
+    int kept = 0, shown = 0, copies = 0;
+    int n = 0, at = 0;
+    bool in = false, cut = false, over = false;
+    void give(int frame) { image = &images[next++ % 3]; *image = frame; }
+    Screen() { give(-1); shown = -1; } // the picture from before the pause
+    bool goOn() { return !cut; }
+    bool inTime() { return n < 50; }
+    bool taken() { return in; }
+    void begin() { ++n; at = 0; }
+    bool frame(bool& picture) {
+        ++at;
+        if (at >= first && (at - first) % every == 0 && !(lost && n >= lost)) { give(at); picture = true; if (!never) in = true; }
+        if (n == cutRound && at == cutAt) cut = true;
+        return true;
+    }
+    void end() {}
+    bool back() { return !over; }
+    void show() { shown = *image; }
+    bool waiting() { return n < rounds; }
+    void rest() {}
+    void keep() { kept = *image; ++copies; }
+    void putBack() { static int copy; copy = kept; image = &copy; }
+    int again() { return *image; }     // the Picture panel, or the window back
+};
+
 int main() {
+    { // as it goes: frame 6 each time, and drawn again it is the same; one round copies once
+        Screen s; PausedRedraw r; const PausedRounds e = pausedRounds(r, s);
+        CHECK(e.pictures == 3); CHECK(s.shown == 6); CHECK(s.again() == 6); CHECK(s.copies == 3); CHECK(!e.waiting);
+        Screen o; o.rounds = 1; PausedRedraw q; pausedRounds(q, o); CHECK(o.shown == 6); CHECK(o.again() == 6); CHECK(o.copies == 1);
+    }
+    for (int every = 1; every <= 5; ++every) for (int round = 1; round <= 3; ++round) for (int at = 1; at <= 12; ++at) {
+        // cut short anywhere in any round: drawn again, it is what was on screen, though the round gave other pictures
+        Screen s; s.every = s.first = every; s.rounds = 4; s.cutRound = round; s.cutAt = at;
+        PausedRedraw r; pausedRounds(r, s);
+        CHECK(s.again() == s.shown); CHECK(s.shown == (round == 1 && at < 2 * every ? -1 : 2 * every));
+    }
+    { // the case from the review: frame 6 shown, the next round gives 3 and is cut at 4
+        Screen s; s.cutRound = 2; s.cutAt = 4; PausedRedraw r; const PausedRounds e = pausedRounds(r, s);
+        CHECK(e.pictures == 1); CHECK(s.shown == 6); CHECK(s.again() == 6);
+    }
+    { // never taken in: frames ran and gave the old pack's pictures, the one from before the pause stays. No picture later: the same
+        Screen s; s.never = true; PausedRedraw r; const PausedRounds e = pausedRounds(r, s);
+        CHECK(!e.pictures); CHECK(s.shown == -1); CHECK(s.again() == -1);
+        Screen l; l.lost = 2; PausedRedraw q; pausedRounds(q, l); CHECK(l.shown == 6); CHECK(l.again() == 6);
+    }
+    { // the state didn't go back: it ends there, nothing shown
+        Screen s; s.over = true; PausedRedraw r; const PausedRounds e = pausedRounds(r, s);
+        CHECK(!e.back); CHECK(!e.pictures); CHECK(s.shown == -1); CHECK(s.again() == -1);
+    }
     for (int every = 1; every <= 8; ++every) for (int first = 1; first <= every; ++first) {
         // every game: each round shows the first one's picture, never one from before the change or the pause
         Game g{every, first}; PausedRedraw r;
