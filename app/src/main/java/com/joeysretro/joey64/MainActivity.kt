@@ -176,7 +176,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (gameLoaded && hasRom(intent)) {
             switching = true
             lateClose.claim() // before the wait: a stuck core's own end doesn't take the process from this start
-            afterLauncherSaved { if (!isDestroyed) switchGame() else lateClose.release() }
+            afterLauncherSaved { if (!isDestroyed && !isFinishing) switchGame() else lateClose.release() }
             return
         }
         // A start with no ROM while a game is up (another app starting this exported screen bare): the setup below
@@ -6115,7 +6115,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The same game again from another app (left with Home, then its tile in a frontend): the state from when it was left
         // stays, and this start asks about it, as after Android closed it there.
         val again = fromOutside && closing != null && earlySaveName() == closing
-        if (again) { JLog.i(TAG, "the same game again from another app: its recovery state stays"); owner?.keepRecovery = true }
+        if (again) JLog.i(TAG, "the same game again from another app: its recovery state stays")
+        // Its screen's onDestroy can come before the new game's file was read, and must not decide this: below does.
+        owner?.keepRecovery = true
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
         // Its core may not have stopped yet: then its save goes out once it has (closeLate), not below.
@@ -6135,14 +6137,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
             val got = try { resolveRom() } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
-            // Only once the new game is there (code audit 4, A-M1): a file that won't open keeps the closed game's
-            // recovery state, so its play isn't lost with it.
-            if (got != null && !again) closingStates?.endRecovery()
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
             val md5 = got?.let { knownMd5() ?: romMd5(it.first) }
             // A core still closing (this game's, or one quit just before) writes its save first: the restart ends the process.
             lateClose.whenClosed { runOnUiThread {
-                if (isDestroyed || startRead.cancelled) { lateClose.release(); return@runOnUiThread }
+                if (isDestroyed || isFinishing || startRead.cancelled) { lateClose.release(); return@runOnUiThread }
                 val (rom, saveName) = got ?: run {
                     JLog.e(TAG, "No N64 ROM in the new intent")
                     // Started from the library: it says "<game> won't start", as for a first game.
@@ -6152,6 +6151,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     keepStartFail(com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
                     finish(); lateClose.release(); return@runOnUiThread
                 }
+                // Only once the new game is there (code audit 4, A-M1): a file that won't open, or a start given up, keeps the
+                // closed game's recovery state, so its play isn't lost with it.
+                if (!again) closingStates?.endRecovery()
                 val next = gameStart(this).apply {
                     carriedExtras()?.let { putExtras(it) }
                     removeExtra("rom")
