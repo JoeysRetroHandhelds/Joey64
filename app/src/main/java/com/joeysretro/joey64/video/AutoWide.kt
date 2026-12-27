@@ -76,16 +76,24 @@ object AutoWide {
 
     /**
      * Games with a 16:9 option of their own ([OwnWidescreen]) that automatic widescreen is used for all the same, by ROM
-     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Mickey's Speedway USA: Widescreen alone is enough, nothing to turn on in the game. With the
+     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Jet Force Gemini, Mickey's Speedway USA, Top Gear Overdrive, Turok 2, Donkey Kong 64, Conker, Banjo-Tooie, South Park: Widescreen alone is enough, nothing to turn on in the game. With the
      * game's option on the core sees the game's camera is a widescreen one and stands down, so nothing is widened twice (and
      * the host gives the game's memory its own words back: Perfect Dark's in [CAMERA_GAMES]). Where automatic widescreen
-     * can't run (a netplay room, GLideN64, Perfect Dark and The World Is Not Enough in Hardcore) they are 4:3, as every game on the list.
+     * can't run (a netplay room, GLideN64, Perfect Dark, The World Is Not Enough, Turok 2, Donkey Kong 64 and South Park in Hardcore) they are 4:3, as every game on the list.
      */
     val OVER_OWN = PART_GAMES.keys + setOf(
         "d9b5cd305d228424891ce38e71bc9213", "538d2b75945eae069b29c46193e74790", // Perfect Dark (Europe), (Japan)
         "7f4171b0c8d17815be37913f535e4e93", "e03b088b6ac9e0080440efed07c1e40f", // (USA), (USA) (Rev 1)
+        "772cc6eab2620d2d3cdc17bbc26c4f68", // Jet Force Gemini (USA)
         "0bf64427cf68e49c70e9ec2c9d815209", // Mickey's Speedway USA (USA)
         "9d58996a8aa91263b5cd45c385f45fe4", "34ab1dea3111a233a8b5c5679de22e83", // The World Is Not Enough (USA), (Europe)
+        "7818696426c0a429fbfccc4efe8d5570", // Top Gear Overdrive (USA)
+        "fad4da8e17ce12f68cdf29180cdd4a90", "166221365db70d446c4206083d422dd1", // Turok 2 (USA), (USA) (Rev 1)
+        "c3005d76af42e929e5c67421a19f8235", // Violence Killer - Turok New Generation (Japan)
+        "9ec41abf2519fc386cadd0731f6e868c", "118e9ce360b97a6f8dab2c9f30660bf5", "5b677f4bf93d6578252fcad2c8ceb637", // Donkey Kong 64 (USA), (Europe), (Japan)
+        "00e2920665f2329b95797a7eaabc2390", "05194d49c14e52055df72a54d40791e1", // Conker's Bad Fur Day (USA), (Europe)
+        "40e98faa24ac3ebe1d25cb5e5ddf49e4", // Banjo-Tooie (USA) (the 50 Hz copies are drawn for a 16:9 letterbox)
+        "1730119b0455ef89c4e495dec8e950a5", // South Park (USA)
     )
     fun overOwn(md5: String?): Boolean = md5 != null && md5.lowercase() in OVER_OWN
 
@@ -145,12 +153,13 @@ object AutoWide {
      * parts. Mario Party's mini-games whose scene ends at the 4:3 picture's sides, those not seen in play, the scene before a board
      * where the players roll for the order (98, 77 and 83), Mario Party 2's opening puppet show (97 to 99) and Mario Party 3's results page.
      * Duke Nukem 64 with three or four players: the four small views would stand apart with the health cut off.
-     * Bomberman 64 - The Second Attack! and Killer Instinct Gold: titles, menus and select pages whose
-     * background or fighter is made of pieces for the 4:3 picture.
+     * Bomberman 64 - The Second Attack!, Killer Instinct Gold and Top Gear Overdrive: titles, menus and select pages whose
+     * background or fighter is made of pieces for the 4:3 picture, or drawn once and then only in part (Top Gear's car and track pages).
      */
     val KEEP_GAMES = mapOf(
         "aec1fdb0f1caad86c9f457989a4ce482" to "800a6818/1-2/29", // Bomberman 64 - The Second Attack! (USA)
         "dd0a82fcc10397afb37f12bb7f94e67a" to "8000b6b4/0/6-7", // Killer Instinct Gold (USA) (Rev 2)
+        "7818696426c0a429fbfccc4efe8d5570" to "800ffd94/0-1", // Top Gear Overdrive (USA): 0 the title and between pages, 1 every page, 2 a race
         "8bc2712139fbf0c56c8ea835802c52dc" to "800f09f4/$PARTY_1", // Mario Party (USA)
         "9773150709bd804b8e57e35f1d6b0eed" to "800fd1e4/$PARTY_1", // Mario Party (Europe)
         "3f556cc3b3a996cd2f471fa0d992d529" to "800efe54/$PARTY_1", // Mario Party (Japan)
@@ -298,6 +307,14 @@ object AutoWide {
      * Both sideways values are made 1.336 times as large there, in the place of a distance loaded again for each corner.
      * The World Is Not Enough: rooms are looked for from opening to opening inside a window that begins as the view's own sides,
      * 160 pixels to the left and right of its middle (800381C0). It begins with 214 instead.
+     * WCW-nWo Revenge, WrestleMania 2000 and No Mercy: a piece of the ring (a post, a buckle) is left out once its middle is more
+     * than 1.5 to the side for each 1 forward (80002110 in Revenge, 80002510 in No Mercy), so a rope ended in the air beside it. It is 2 instead.
+     * Donkey Kong 64: rooms are looked for from opening to opening inside the camera's window, 10 to 309 of 320 pixels, and an opening's
+     * corners are held to it (80653AF8 and on). Those loads give -40 and 360 instead.
+     * Turok - Dinosaur Hunter: the same cone in its older code (80038930): half of the angle times the shape, taken twice, is 0.656 of
+     * it instead: 41.6 degrees for the usual 31.7, where the wide picture ends at 38.
+     * South Park: scenery and the sky's strip of clouds end at the sides of a cone made from the camera's angle and shape (8005C114).
+     * The shape is made 4/3 as wide just before, in three idle instructions; the camera's own is worked out earlier and stays.
      */
     val CAMERA_GAMES = mapOf(
         "b29599651a13f681c9923d69354bf4a3" to banjo(0x277A0C), // USA
@@ -347,8 +364,24 @@ object AutoWide {
         "9feee5da895fb2e115bb15d1c4a9f906" to mario64(0x27D564), // Super Mario Land 64 (hack)
         "70059d4d7ba7ac0f0741b44aec8b44dc" to mario64(0x27D564), // SM64 Last Impact (hack)
         "7f1991b8861e7e532ec21ecf2af82191" to spiderMan(), // Spider-Man (USA)
+        "ae5107efdd3c210e1edd4acd9b3cac31" to turok(0x038930), // Turok - Dinosaur Hunter (USA)
+        "039875b92c0e4fef9797ec1744877b17" to turok(0x038A30), // USA Rev 2
+        "13faa58604597e4edc608070f8e0ae24" to turok(0x0389E0), // Europe
+        "548fc0e6035b65bc2108255039859934" to turok(0x038A30), // Europe Rev 2
+        "fad4da8e17ce12f68cdf29180cdd4a90" to turok2(0x0A99C0), // Turok 2 - Seeds of Evil (USA)
+        "166221365db70d446c4206083d422dd1" to turok2(0x0ABC70), // USA Rev 1
+        "c3005d76af42e929e5c67421a19f8235" to turok2(0x0ACBB8), // Violence Killer - Turok New Generation (Japan)
+        "9ec41abf2519fc386cadd0731f6e868c" to donkeyKong(0x653AF8, 0x658680, 0x62A954, 0x65C154), // Donkey Kong 64 (USA)
+        "118e9ce360b97a6f8dab2c9f30660bf5" to donkeyKong(0x64CF18, 0x651AA0, 0x623C74, 0x655574), // Europe
+        "5b677f4bf93d6578252fcad2c8ceb637" to donkeyKong(0x651918, 0x6565E4, 0x628454, 0x65A0C4, 0x294, 0x84580274.toInt(), 0x24180168), // Japan
+        "1730119b0455ef89c4e495dec8e950a5" to southPark(), // South Park (USA)
         "9d58996a8aa91263b5cd45c385f45fe4" to notEnough(0x0381C0), // The World Is Not Enough (USA)
         "34ab1dea3111a233a8b5c5679de22e83" to notEnough(0x0385A0), // Europe
+        "c1384f3637d7a381b29341fed3ef3ceb" to ring(0x03B0A8), // WCW-nWo Revenge (USA)
+        "d9030ca30e4d1af805acce1bfed988cc" to ring(0x04A808), // WWF WrestleMania 2000 (USA)
+        "04c492be7f89fc6f425238bd67629544" to ring(0x0558C8), // WWF No Mercy (USA)
+        "66b8ec24557a50514a814f15429bd559" to ring(0x055828), // USA Rev 1
+        "400a14f132d993f5544f8b008ec136fa" to ring(0x055728), // Europe Rev 1
         "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C) + perfectDarkRooms(0x2D5288, 0x37DB98) + perfectDarkGlow(0x2D2720), // Europe
         "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC) + perfectDarkRooms(0x2D5DE8, 0x37D028) + perfectDarkGlow(0x2D3280), // Japan
     )
@@ -362,13 +395,56 @@ object AutoWide {
         "85d61f5525af708c9f1e84dce6dc10e9", "2d727c3278aa232d94f2fb45aec4d303", // Super Mario 64
         "7f1991b8861e7e532ec21ecf2af82191", // Spider-Man
         "9feee5da895fb2e115bb15d1c4a9f906", "70059d4d7ba7ac0f0741b44aec8b44dc", // Super Mario Land 64, SM64 Last Impact
+        "c1384f3637d7a381b29341fed3ef3ceb", "d9030ca30e4d1af805acce1bfed988cc", // WCW-nWo Revenge, WWF WrestleMania 2000
+        "04c492be7f89fc6f425238bd67629544", "66b8ec24557a50514a814f15429bd559", "400a14f132d993f5544f8b008ec136fa", // WWF No Mercy
     )
+
+    /** The side planes that rooms are tested against stand at the camera's angle times its 4:3 shape times half a degree (0.0087266 radians): a third more. */
+    private fun turok2(at: Int) = listOf(Poke(at, 0x3C0EFA36, 0x3C3EA2F3))
+
+    /** lui at,0x3fe0 (0.5, a double's first half) to lui at,0x3fe5 (0.65625), for the sine and for the cosine. */
+    private fun turok(at: Int) = listOf(Poke(at, 0x3C013FE0, 0x3C013FE5), Poke(at + 0x30, 0x3C013FE0, 0x3C013FE5))
 
     /** lui at,0x4334 (180) to lui at,0x42e0 (112). */
     private fun mario64(at: Int) = listOf(Poke(at, 0x3C014334, 0x3C0142E0))
 
+    /** The first half of a double, 1.5 to 2, while its second half is 0. */
+    private fun ring(at: Int) = listOf(Poke(at, 0x3FF80000, 0x40000000), Poke(at + 4, 0, 0))
+
     /** lw v0,0x50(s2) and lw v1,0x54(s2) to lui v0,0xc356 (-214) and lui v1,0x4356 (214). */
     private fun notEnough(at: Int) = listOf(Poke(at, 0x8E420050.toInt(), 0x3C02C356), Poke(at + 4, 0x8E430054.toInt(), 0x3C034356))
+
+    /**
+     * The window's left and right side, lh from the camera's 0x270 and 0x274, to addiu with -40 and 360: for the room the camera is in ([room]),
+     * for what is looked for from there ([from] further on, the right side in another register in Japan's) and for an opening's corners ([corner]).
+     */
+    private fun donkeyKong(room: Int, corner: Int, view: Int, light: Int, from: Int = 0x264, right: Int = 0x844B0274.toInt(), wide: Int = 0x240B0168) = listOf(
+        Poke(room, 0x854D0270.toInt(), 0x240DFFD8), // t5
+        Poke(room + 0x48, 0x85D80274.toInt(), 0x24180168), // t8
+        Poke(room + from, right, wide),
+        Poke(room + from + 8, 0x84460270.toInt(), 0x2406FFD8), // a2
+        Poke(corner, 0x872A0274.toInt(), 0x240A0168), // t2
+        Poke(corner + 0x58, 0x858B0270.toInt(), 0x240BFFD8), // t3
+        Poke(corner + 0xF8, 0x84870270.toInt(), 0x2407FFD8), // a3
+        Poke(corner + 0x144, 0x84820274.toInt(), 0x24020168), // v0
+        Poke(corner + 0x154, 0x84820274.toInt(), 0x24020168),
+        // the view rooms and their parts are looked for in, 1.336 times as wide (half the angle was taken in doubles)
+        Poke(view, 0x3C013FE0, 0x3C013F00), // lui at,0x3f00 (0.5)
+        Poke(view + 4, 0x44813800, 0x44813000), // mtc1 at,f6
+        Poke(view + 8, 0x44803000, 0x3C013FAB), // lui at,0x3fab (1.336)
+        Poke(view + 12, 0x46006121, 0x44814000), // mtc1 at,f8
+        Poke(view + 20, 0x46262202, 0x46066002), // mul.s f0,f12,f6
+        Poke(view + 52, 0x46204020, 0x46087382), // mul.s f14,f14,f8
+        Poke(light, 0x3C013F80, 0x3C013F40), // a light's cone is made by the same code: 0.75 of its own width there
+        Poke(view - 0x8C, 0x11000007, 0x10000007), // Screen size Widescreen, on in a save: its cameras stay as Normal has them
+    )
+
+    private fun southPark() = listOf(
+        Poke(0x05C0C0, 0, 0x3C01800B), // lui at,0x800b
+        Poke(0x05C0E4, 0, 0xC43794EC.toInt()), // lwc1 f23,-0x6b14(at): the game's own 4/3 (800A94EC); f23 is loaded anew before its next use
+        Poke(0x05C108, 0, 0x4617B582), // mul.s f22,f22,f23
+        Poke(0x05C114, 0x4616C542, 0x4616C542), // mul.s f21,f24,f22, the angle times the shape: stays, and shows that the code is there
+    )
 
     private fun spiderMan() = listOf(
         Poke(0x0CBF4C, 0xE6640218.toInt(), 0x3C013FAB), // lui at,0x3fab (1.336)

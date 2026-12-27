@@ -173,7 +173,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             JLog.i(TAG, "closed in the background: back to the library, which asks about the state from then")
             finish(); return
         }
-        if (gameLoaded && hasRom(intent)) { switching = true; afterLauncherSaved { if (!isDestroyed) switchGame() }; return }
+        if (gameLoaded && hasRom(intent)) {
+            switching = true
+            lateClose.claim() // before the wait: a stuck core's own end doesn't take the process from this start
+            afterLauncherSaved { if (!isDestroyed) switchGame() else lateClose.release() }
+            return
+        }
         // A start with no ROM while a game is up (another app starting this exported screen bare): the setup below
         // would reload the core under the running game and end it with no quit save (code audit 4, A-H1, Thor). This
         // instance closes at once, so the game's own instance comes back to the front, untouched.
@@ -233,12 +238,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             warmSecondFor = ruleDriver; warmSecondMain = mainBefore
             JLog.i(TAG, "launch handoff: smooth start: the game's rule runs $ruleDriver; the main warm-up stops at its checkpoint, then the $ruleDriver warm-up is waited for")
         }
-        warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver, ownSetup(pack = false))
+        warmKey = com.joeysretro.joey64.video.PipelineWarmup.key(this)
+        warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver, ownSetup(pack = false), warmKey) { old, stopping -> warmReplace(old, stopping, ruleDriver) }
         warmHandedOff = true
         // A start that didn't come through the library (a frontend, a shortcut) never had the library's kick: when the main
         // warm-up hasn't run for this build and driver, nothing is warming and it builds for this start's setup, it is
         // started here and waited for as a running one is (warmKickGate). N64_WARM_KICK=0 in --es env: not started.
-        if (warmWait == null && warmSecondFor == null && devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } != true && warmSameSetup() &&
+        if (warmWait == null && warmSecondFor == null && warmStale == null && devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } != true && warmSameSetup() &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this) == null &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true) == null &&
             (if (ruleDriver == null) !com.joeysretro.joey64.video.PipelineWarmup.done(this) else {
@@ -256,7 +262,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             warmKicked(second = ruleDriver != null)
             JLog.i(TAG, "launch handoff: the ${if (ruleDriver == null) "main" else "$ruleDriver (this game's rule)"} warm-up hasn't run for this setup; started it for this start${if (warmRefusedMs == com.joeysretro.joey64.video.PipelineWarmup.KICK_AGAIN_MS) " (refused last time: $warmRefusedMs ms to show)" else ""}")
         }
-        if (warmWait != null || warmKickAt != 0L || warmSecondFor != null) warmBoost(true)
+        if (warmWait != null || warmKickAt != 0L || warmSecondFor != null || warmStale != null) warmBoost(true)
         warmAfterUpdate = firstStartSinceUpdate()
         if (warmWait != null) JLog.i(TAG, "launch handoff: the pipeline ${if (warmWait!!.second) "second-driver " else ""}warm-up is running (${warmWait!!.driver} ${warmWait!!.scale}x, ${warmWait!!.built} of ${warmWait!!.queued}): the game loads when it ends; card text: ${if (warmAfterUpdate) "update" else "import"}")
         // The bundled core (devtools/bundle-core.sh); older test builds still carry it under upstream's file names.
@@ -318,7 +324,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }
         applyGpuSettings(GpuSwitches.apply(GpuRules.settings(gpuFamily, GpuRules.littleCoresOnly(cpuinfo),
             GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, startStep().whole,
-            GpuRules.equalCores(cpuinfo), DeviceMemory.totalMb(this)), GpuSwitches.cached(this), gpuFamily))
+            GpuRules.equalCores(cpuinfo), DeviceMemory.totalMb(this), bundledDriverInUse == GpuRules.Driver.MALISX2), GpuSwitches.cached(this), gpuFamily))
         // Settings › Emulation's Overclock popup says what Auto gives here: smoother timing on this device or not.
         getSharedPreferences("device", MODE_PRIVATE).edit().putBoolean("smoother", android.system.Os.getenv("N64_SMOOTHER") == "1").apply()
         // Settings › Video: resolution and the N64 video filters (core options), the picture's shape, integer
@@ -815,9 +821,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // Until M3's profile DB:
     //  - Adreno 6xx-8xx: bundled Turnip. The stock Adreno 740 driver (676.53) fails to compile a
     //    parallel-RDP shader; Turnip renders it at 60 fps.
-    //  - Mali: the system driver (Mali-G52 runs parallel-RDP at full speed on it). malisx2
-    //    (bmdhacks' Mali driver) isn't bundled: on the G52 it measured ~14% slower than stock, and
-    //    no device we have lacks a Vulkan 1.1 system driver. It can still be dropped in (below).
+    //  - Mali: the system driver, but malisx2 (bundled, our build) on the Mali-G615 at 1x; elsewhere malisx2 is what
+    //    Auto steps down to, and a pick in Settings (GpuRules.autoDriver has the numbers).
     //  - parallel-RDP when the driver in use is known good (a custom one, or stock Mali), else GLideN64.
     // A driver dropped into <external files>/drivers/ (or files/drivers/) overrides the choice.
     // Dev: --es driver system|turnip
@@ -1088,13 +1093,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // (GLideN64 picked loads no driver, so it says nothing about either; nor does a start past the chain's end.)
         // A picked renderer on the trial's stock driver reads as GLideN64 here, though Auto runs parallel-RDP there: kept as Auto left it.
         if (!glPicked && (rendererLevel == null || parallelForGpu)) prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
-        if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level)) prefs.putString("driver", when {
-            custom == null -> "system"
-            dev != null -> "custom"
-            speedTry != null -> chain.value.getOrNull(level)?.id ?: stepDriver.id
-            gameDrv != null -> chain.value.getOrNull(runLevel)?.id ?: stepDriver.id
-            else -> stepDriver.id
-        })
+        if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level)) {
+            prefs.putString("driver", when {
+                custom == null -> "system"
+                dev != null -> "custom"
+                speedTry != null -> chain.value.getOrNull(level)?.id ?: stepDriver.id
+                gameDrv != null -> chain.value.getOrNull(runLevel)?.id ?: stepDriver.id
+                else -> stepDriver.id
+            })
+            if (trialTested && level in 1 until chain.value.size) prefs.putString(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF, install) else prefs.remove(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF)
+        }
         chain.value.firstOrNull()?.let { prefs.putString("driver_first", it.id) }
         speedNote()?.let { prefs.putString("speed_note", it) }
         prefs.apply()
@@ -1146,6 +1154,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val t = trial ?: return
         val name = trialChain.getOrNull(trialInfo?.level ?: 0)?.shown ?: "?"
         if (!t.fail(reason, anyGame = true)) return
+        noteFell(t.decide().level)
         JLog.w(TAG, "GPU trial: $name $reason, starting again with the next driver")
         trialRestarting = true
         plannedRestart("trial", when (reason) {
@@ -1155,6 +1164,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         })
         finish()
         RestartActivity.restart(this, trialNextStart())
+    }
+
+    /**
+     * The trial moved to [level]: its driver is the one the next start runs, noted now, so that start and the library's
+     * warm-up prepare that driver's pipelines and not the failed one's (PipelineWarmup.key and warmDriver). Before the start
+     * that runs it, which looks for its warm-up before [setupGpu]. Past the last driver (GLideN64) there is nothing to prepare.
+     */
+    private fun noteFell(level: Int) {
+        if (level !in 1 until trialChain.size) return
+        val e = getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain[level].id).putString("driver_first", trialChain[0].id)
+        if (trialTested) e.putString(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF, packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString())
+        e.commit()
     }
 
     // ---- Auto's speed check (drvspeed mockup 2026-11-15, scratchpad build_drvspeed.py) ----
@@ -1410,6 +1431,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!t.fail(GpuTrial.NO_PICTURE)) return
         trial = null
         val after = t.decide()
+        noteFell(after.level)
         val names = trialChain.map { it.shown }
         JLog.w(TAG, "GPU trial: ${names.getOrNull(p.level)} drew no picture, restarting with level ${after.level}")
         val card = com.joeysretro.joey64.launcher.ingame.GpuTrialCard.tryCard(com.joeysretro.joey64.launcher.text.ContextWords(this), names, after.history, after.level)
@@ -1558,7 +1580,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun swapAutoFailed(fails: Int) {
         val t = trial ?: return
         val st = speedTry
-        if (st != null) speed?.failed(st.level, true) else if (!t.fail(GpuTrial.NO_SWAPCHAIN, anyGame = true)) return
+        if (st != null) speed?.failed(st.level, true) else { if (!t.fail(GpuTrial.NO_SWAPCHAIN, anyGame = true)) return; noteFell(t.decide().level) }
         JLog.w(TAG, "GPU ${if (st != null) "speed" else "trial"}: ${chainName(st?.level ?: trialInfo?.level ?: 0)} made no swapchain in $fails tries, " +
             "starting again with ${if (st != null) chainName(speedGood) else "the next driver"}")
         trial = null; speedTry = null
@@ -2196,9 +2218,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         plannedRestart("settings", "hardcore")
-        if (owner === this) { NativeBridge.stop(); owner = null }
-        finish()
-        RestartActivity.restart(this, next)
+        stopThenRestart(next)
     }
 
     /**
@@ -2244,9 +2264,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 plannedRestart("settings", "settings")
-                if (owner === this) { NativeBridge.stop(); owner = null }
-                finish()
-                RestartActivity.restart(this, next)
+                stopThenRestart(next)
             }
         }
     }
@@ -3371,7 +3389,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (own != null && (own.pack || !warmSameSetup())) w.noteOwn(this, own)
         val r = w.running(this)?.takeIf { it.own != null } ?: return false
         // One wait a start: after one that was given up, this one isn't waited for from the beginning again.
-        if (r.own != own || warmAskAt != 0L) { w.stopAtCheckpoint(this, r); return false }
+        if (r.own != own || warmAskAt != 0L || !w.sameSetup(r.key, w.key(this, own))) { w.stopAtCheckpoint(this, r); return false }
         JLog.i(TAG, "launch handoff: this game's own setup ($own) is being built (${r.built} of ${r.queued}); waiting for it")
         // One deadline a start: what it waited before counts for this one too.
         warmWait = r; warmLastBuilt = -1; warmLastBuildAt = android.os.SystemClock.elapsedRealtime()
@@ -3415,13 +3433,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val waited = now - warmWaitFrom
         val main = warmSecondMain
         fun giveUp(why: String): Boolean { JLog.w(TAG, "launch handoff: smooth start: $why after $waited ms; loading"); warmSecondFor = null; warmCardDown(); return false }
-        com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true)?.let { r ->
+        com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true)?.takeIf { com.joeysretro.joey64.video.PipelineWarmup.sameSetup(it.key, warmKey, second = true) }?.let { r ->
             JLog.i(TAG, "launch handoff: smooth start: the $rule warm-up is running after $waited ms (${r.driver}, ${r.built} of ${r.queued}); waiting for it")
             warmSecondFor = null; warmWait = r; warmLastBuildAt = now
             return false
         }
         if (warmSecondKickAt == 0L) {
-            if (main != null && OwnProcess.alive(main.pid)) {
+            if (main != null && (OwnProcess.alive(main.pid) || warmStopping?.over(false) == false)) {
                 if (waited >= WARM2_MAIN_MS) return giveUp("the main warm-up still there")
             } else {
                 warmSecondKickAt = now
@@ -3552,11 +3570,64 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
+    /** This start's setup as the warm-up's key has it, read once: what it waits for has to be for this one (PipelineWarmup.sameSetup). */
+    private var warmKey = ""
+    /** One for this start but for a setup that has changed since it began, asked to stop: once it is gone this start's own is built. */
+    private var warmStale: com.joeysretro.joey64.video.PipelineWarmup.Running? = null
+    private var warmStaleAt = 0L
+    private var warmReplaced = false
+    /** The old one's stop, which ends whatever runs in that service: nothing is started there before it is through. */
+    private var warmStopping: com.joeysretro.joey64.video.PipelineWarmup.Stopping? = null
+
+    /** [old] is stopping, its setup isn't this start's any more: another one is started in its place ([warmStaleGate], [warmSecondGate]), once a start. */
+    private fun warmReplace(old: com.joeysretro.joey64.video.PipelineWarmup.Running, stopping: com.joeysretro.joey64.video.PipelineWarmup.Stopping, ruleDriver: String?) {
+        if (warmReplaced || devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } == true) return
+        warmReplaced = true; warmStopping = stopping
+        if (ruleDriver != null) { warmSecondFor = ruleDriver; warmSecondMain = old; warmSecondKickAt = 0L }
+        else { warmStale = old; warmStaleAt = android.os.SystemClock.elapsedRealtime() }
+    }
+
+    /** Waits for [warmStale]'s process to go (a warm-up asked for before that would be taken as the same one), then starts this start's own. */
+    private fun warmStaleGate(p: Prepared): Boolean {
+        val old = warmStale ?: return false
+        val w = com.joeysretro.joey64.video.PipelineWarmup
+        val now = android.os.SystemClock.elapsedRealtime(); val waited = now - warmStaleAt
+        if (warmStopping?.over(OwnProcess.alive(old.pid)) != true) {
+            if (waited < WARM2_MAIN_MS) {
+                val o = overlay ?: GameOverlay(this, pauseActions).also { overlay = it }
+                if (!menuOpen && (o.screen == null || o.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading))
+                    o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Preparing(
+                        launcherString(EXTRA_TITLE) ?: earlySaveName() ?: "", 0, old.queued, null, hotkeys.button, importWait = !warmAfterUpdate)
+                launchLater(p) { fpsHandler.postDelayed(it, WARM_POLL_MS) }
+                return true
+            }
+            JLog.w(TAG, "launch handoff: the warm-up for the setup before is still there after $waited ms; loading")
+            warmStale = null; warmCardDown()
+            return false
+        }
+        warmStale = null
+        if (w.done(this)) { warmCardDown(); JLog.i(TAG, "launch handoff: the warm-up for the setup before ended after $waited ms, this one's is done; loading"); return false }
+        JLog.i(TAG, "launch handoff: the warm-up for the setup before ended after $waited ms; started this one's")
+        w.kick(applicationContext, null)
+        warmKickAt = now
+        warmKicked(second = false)
+        return false
+    }
+
     /** The warm-up this start kicked (onCreate), until its progress line shows ([WARM2_START_MS] at most): then waited for. */
     private fun warmKickGate(p: Prepared): Boolean {
+        if (warmStaleGate(p)) return true
         if (warmKickAt == 0L || warmWait != null) return false
         val now = android.os.SystemClock.elapsedRealtime()
         com.joeysretro.joey64.video.PipelineWarmup.running(this)?.takeIf { it.own == null }?.let { r ->
+            if (!com.joeysretro.joey64.video.PipelineWarmup.sameSetup(r.key, warmKey)) {
+                if (warmReplaced) return@let // once a start: this one gets its time to go below, then the game loads
+                // One the library asked for just before the setup changed, seen only now.
+                JLog.i(TAG, "launch handoff: the warm-up that came is for the setup before (${r.key}, now $warmKey)")
+                val stopping = com.joeysretro.joey64.video.PipelineWarmup.stopAtCheckpoint(this, r)
+                warmKickAt = 0L; warmReplace(r, stopping, null)
+                return warmKickGate(p)
+            }
             JLog.i(TAG, "launch handoff: the kicked warm-up is running after ${now - warmKickAt} ms (${r.driver} ${r.scale}x, ${r.built} of ${r.queued}); waiting for it")
             warmKickAt = 0L; warmWait = r
             return false
@@ -3578,7 +3649,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (warmWaitFrom == 0L) { warmWaitFrom = now; warmLastBuildAt = now; warmLastBuilt = -1 }
         val waited = now - warmWaitFrom
         // Another setup's in its place is not the one this start waits for: [warmOwnGate] decides about that one.
-        val r = com.joeysretro.joey64.video.PipelineWarmup.running(this, second = last.second)?.takeIf { it.own == last.own }
+        val r = com.joeysretro.joey64.video.PipelineWarmup.running(this, second = last.second)?.takeIf { it.own == last.own && (it.own != null || com.joeysretro.joey64.video.PipelineWarmup.sameSetup(it.key, warmKey, it.second)) }
         if (r == null) {
             JLog.i(TAG, "launch handoff: the warm-up ended after $waited ms of waiting${if (warmAskAt != 0L) " (asked to stop at ${warmAskAt - warmWaitFrom} ms)" else ""}${if (warmKillAt != 0L) " (killed)" else ""}, ${last.built} of ${last.queued} last seen; loading")
             warmWait = null
@@ -3975,6 +4046,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val screenCalls = LongArray(2)
     /** The game's thread was left in the driver ([screenHangs]): this process runs no other game and writes no more saves. */
     @Volatile private var leftInDriver = false
+    /** Its save RAM's write on a thread of its own ([screenHangs]). */
+    @Volatile private var stuckSave: Thread? = null
+    /** This game screen, to [lateClose]. */
+    private val lateKey = Any()
 
     /**
      * The GPU driver never came back from showing a picture ([com.joeysretro.joey64.video.PresentHang]): the GPU stopped
@@ -3990,7 +4065,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         leftInDriver = true
         quitting = true
         NativeBridge.screenLost(thread)
-        Thread({ NativeBridge.stuckFlush() }, "joey64-stuck-save").start()
+        stuckSave = Thread({ NativeBridge.stuckFlush() }, "joey64-stuck-save").also { it.start() }
         gpuGone()
         return true
     }
@@ -5900,6 +5975,45 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /**
+     * This game's [NativeBridge.stop] returned false, or its thread was left in the driver. Closing (a shader compile holds
+     * the core, seconds on a slow GPU, with the library already up): waited for off the main thread, and the library stays as it
+     * is. Stuck: the process ends ([endStuckProcess]). Either way the save goes to the data folder once, after the core's last
+     * write, and what ends the process waits for that ([LateClose]).
+     */
+    private fun closeLate(save: String?) {
+        val app = applicationContext
+        val from = android.os.SystemClock.uptimeMillis()
+        lateClose.begin(lateKey, leftInDriver,
+            // The driver's watch has the save RAM's write under way already ([screenHangs]): that one is waited for, but not for
+            // good, so a storage that hangs too doesn't keep the process.
+            flush = { stuckSave?.join(STUCK_SAVE_WAIT_MS) ?: NativeBridge.stuckFlush() },
+            push = {
+                JLog.i(TAG, "late close: the core is done after ${android.os.SystemClock.uptimeMillis() - from} ms, its save goes to the data folder")
+                if (save != null) com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save)
+            },
+            closed = {
+                JLog.i(TAG, "late close: done after ${android.os.SystemClock.uptimeMillis() - from} ms")
+                Handler(app.mainLooper).post { if (owner == null && !switching) com.joeysretro.joey64.achievements.RaBridge.localGameEnded() }
+            },
+            end = ::endStuckProcess)
+    }
+
+    /** Stops this game's core; false when its save goes out late ([closeLate]). */
+    private fun stopCore(save: String?): Boolean {
+        val stopped = NativeBridge.stop()
+        if (stopped && !leftInDriver) return true
+        closeLate(save)
+        return false
+    }
+
+    /** A restart of this game in a fresh process: right away, or once a core that's still closing has written its save. */
+    private fun stopThenRestart(next: Intent) {
+        lateClose.claim()
+        if (owner === this) { stopCore(startSave); owner = null }
+        lateClose.whenClosed { runOnUiThread { finish(); RestartActivity.restart(this, next) } }
+    }
+
+    /**
      * The core didn't stop (stuck in a frame, NativeBridge.stop): its thread would spin on a core until the process
      * ends, heating the device and draining the battery while the library or another app is up. So the process ends
      * once quit saves still being written are in: the library, when it's there, comes back in a fresh process
@@ -5913,7 +6027,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             GameStates.stopCommits()
             main.post {
+                // A start has come meanwhile: it ends this process itself, or gives it back (LateClose.release).
+                if (lateClose.yields()) return@post
                 if (com.joeysretro.joey64.launcher.LauncherActivity.started) afterLauncherSaved {
+                    if (lateClose.yields()) return@afterLauncherSaved
                     // CLEAR_TASK: without it Android gave the start to the library screen of the process just killed
                     // (delivered to top) and then dropped both, which left the home screen.
                     RestartActivity.restart(app, Intent(app, com.joeysretro.joey64.launcher.LauncherActivity::class.java)
@@ -5941,7 +6058,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (again) { JLog.i(TAG, "the same game again from another app: its recovery state stays"); owner?.keepRecovery = true }
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
-        owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); NativeBridge.stop(); it.trialClosed(); it.finish() }
+        // Its core may not have stopped yet: then its save goes out once it has (closeLate), not below.
+        var late = false
+        owner?.let { it.sessionEnd = "next"; it.cancelTrial(); it.endSession(); late = !it.stopCore(closing); it.trialClosed(); it.finish() }
         owner = null
         // From a slow card the file's read here is all of the wait: the next process finds the ROM in the cache.
         fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
@@ -5951,7 +6070,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // The process restarts for the new game: a quit save still being written ([quitToLibrary]) is finished first.
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             // RestartActivity can kill this process before onDestroy's asynchronous push runs.
-            closing?.let { save ->
+            if (!late) closing?.let { save ->
                 try { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, save) }
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
@@ -5961,8 +6080,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (got != null && !again) closingStates?.endRecovery()
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
             val md5 = got?.let { knownMd5() ?: romMd5(it.first) }
-            runOnUiThread {
-                if (isDestroyed || startRead.cancelled) return@runOnUiThread
+            // A core still closing (this game's, or one quit just before) writes its save first: the restart ends the process.
+            lateClose.whenClosed { runOnUiThread {
+                if (isDestroyed || startRead.cancelled) { lateClose.release(); return@runOnUiThread }
                 val (rom, saveName) = got ?: run {
                     JLog.e(TAG, "No N64 ROM in the new intent")
                     // Started from the library: it says "<game> won't start", as for a first game.
@@ -5970,7 +6090,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         com.joeysretro.joey64.launcher.GameStartFailed.romFailed(it, com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
                     }
                     keepStartFail(com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
-                    finish(); return@runOnUiThread
+                    finish(); lateClose.release(); return@runOnUiThread
                 }
                 val next = gameStart(this).apply {
                     carriedExtras()?.let { putExtras(it) }
@@ -5992,7 +6112,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // A staged quit save going into the data folder waits for the new process (GameStates.commitAllLater).
                 GameStates.stopCommits()
                 RestartActivity.restart(this, next)
-            }
+            } }
         }
     }
     override fun surfaceRedrawNeeded(holder: SurfaceHolder) {}
@@ -7405,17 +7525,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.achievements.RaHardcore.gameEnded()
             if (stopped) com.joeysretro.joey64.achievements.RaBridge.localGameEnded()
         }
-        if (!stopped || leftInDriver) endStuckProcess()
+        // Also a game a switch has stopped already ([stopCore]), its close over or not: the save is that one's.
+        val late = !stopped || leftInDriver || lateClose.took(lateKey)
+        if (late) closeLate(startSave)
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
-        startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
+        // A core that hasn't stopped yet writes them later: closeLate has the push then.
+        if (!late) startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.endRecovery() }
         if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
         if (saveMoved != null && GameStates.onSaveMoved === saveMoved) GameStates.onSaveMoved = null
         if (states != null) { val st = states; stateHandler.post { st?.closed() }; stateThread.quitSafely() }
-        // Wait for the final save push on this same serial executor.
-        gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
+        // Wait for the final save push on this same serial executor, or for the late one.
+        if (!late) gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
+        else lateClose.whenClosed { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
         super.onDestroy()
     }
 
@@ -7581,6 +7705,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private val settingsEnvKeys = HashSet<String>()
         /** A core in one frame this long is stuck (a frame takes ms): no quit save is taken from it. */
         private const val STUCK_MS = 2000L
+        private const val STUCK_SAVE_WAIT_MS = 10_000L
         /** The folder picker for a file:// game ([askFileFolder]); GameOverlay's registry codes start at 0x10000. */
         private const val REQ_FILE_FOLDER = 4201
         /**
@@ -7641,6 +7766,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private const val SAVE_RAM_POLL_MS = 3_000L
         /** Game start and quit file work, one job at a time in order, for every instance (they share cache/current.rom and saves/). */
         private val gameIo = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "joey64-gameio") }
+        /** A game whose core didn't stop in time, until its save is in the data folder ([closeLate]). */
+        private val lateClose = LateClose(NativeBridge::stopLeft, watch = { Thread(it, "joey64-late-stop").start() }, io = { gameIo.execute(it) },
+            failed = { what, e -> JLog.e(TAG, "late close: $what failed: $e") })
         /** The non-exported alias Joey64's own game starts go through (manifest; [fromJoey64]). */
         const val GAME_START = "com.joeysretro.joey64.GameStart"
         /** An intent for the game screen through [GAME_START]: use it for every start from inside Joey64. */

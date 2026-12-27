@@ -203,10 +203,12 @@ object NativeBridge {
     /** Frame advance: while paused, the game runs one more frame (without sound) and stays paused. */
     external fun stepFrame()
     /**
-     * Stops the game. False when the core was stuck in a frame and didn't stop within 3 s (Thor 2026-11-13): it was
-     * left behind and this process can't start a game again.
+     * Stops the game. False when the core didn't stop within 3 s: [stopLeft] says whether it's still closing or was stuck
+     * in a frame (Thor 2026-11-13), left behind, and this process can't start a game again.
      */
     external fun stop(): Boolean
+    /** After a [stop] that returned false: 0 the core has closed since, 1 it's closing (a shader compile holds it), 2 it's stuck. */
+    external fun stopLeft(): Int
     /** How long the core has been in its current frame, 0 between frames: seconds means it's stuck. */
     external fun coreStuckMs(): Long
     /** parallel-RDP's pipeline compiles: running now in the low 16 bits, finished so far above them; -1 on an older core. */

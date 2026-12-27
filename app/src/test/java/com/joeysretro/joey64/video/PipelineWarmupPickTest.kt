@@ -17,8 +17,8 @@ class PipelineWarmupPickTest {
 
     private fun pick(id: String?, failed: Map<String, String> = emptyMap(), autoRan: String? = null, sdk: Int = 35,
                      auto: Driver = Driver.SYSTEM, chain: List<Driver> = chain830, tested: Boolean = true,
-                     firstThen: String? = null, family: Family = a830) =
-        PipelineWarmup.warmDriver(id, failed, autoRan, auto, chain, tested, true, sdk, firstThen, family)
+                     firstThen: String? = null, family: Family = a830, fell: Boolean = false) =
+        PipelineWarmup.warmDriver(id, failed, autoRan, auto, chain, tested, true, sdk, firstThen, family, fell)
 
     // The game screen's rule (MainActivity: autoInstead), to compare against.
     private fun gameRuns(id: String, failed: Map<String, String>, autoRan: String?, auto: Driver): Driver =
@@ -61,6 +61,37 @@ class PipelineWarmupPickTest {
         assertEquals(chain830.first(), pick(null, autoRan = "panvk", tested = false))
         // A failure noted for a pick doesn't touch Auto.
         assertEquals(chain830.first(), pick(null, failed = mapOf("turnip" to "load"), autoRan = "joey64"))
+    }
+
+    /** A tested GPU whose first driver failed on this install warms the one the trial moved to, whatever Settings' failed picks say. */
+    @Test fun aFallBackIsWarmed() {
+        val g52 = Family(Vendor.MALI, 52, "Mali-G52 MC2"); val chain = GpuRules.chain(g52, 34).value
+        assertEquals(listOf(Driver.SYSTEM, Driver.MALISX2), chain.take(2))
+        fun auto(ran: String?, fell: Boolean) = pick(null, autoRan = ran, sdk = 34, chain = chain, firstThen = "system", family = g52, fell = fell)
+        assertEquals(Driver.MALISX2, auto("malisx2", true))
+        // Left from an earlier install: our pick again.
+        assertEquals(Driver.SYSTEM, auto("malisx2", false))
+        // Nothing that isn't a step of the chain.
+        assertEquals(Driver.SYSTEM, auto("system", true))
+        assertEquals(Driver.SYSTEM, auto("panvk", true))
+        assertEquals(Driver.SYSTEM, auto(null, true))
+        // A pick in Settings is still the pick.
+        assertEquals(Driver.JOEY64, pick("joey64", autoRan = "turnip", firstThen = "system", fell = true))
+    }
+
+    /** The first driver's finished run doesn't stand for the one the trial fell back to; that one's run does, once. */
+    @Test fun aFallBackIsWarmedOnce() {
+        fun key(driver: String?, fell: Boolean) = "123|auto|auto|2|${PipelineWarmup.ranField(driver, "system", fell)}|sys|r|-"
+        fun done(kept: String, now: String) = PipelineWarmup.doneLine("$kept uuid 0 900 ok", now) { true }
+        val first = PipelineWarmup.keptKey(key(null, false), tested = true, ran = "system")
+        assertEquals(true, done(first, key("system", false)))
+        // A driver left from an earlier install isn't read on a tested GPU.
+        assertEquals(true, done(first, key("malisx2", false)))
+        assertEquals(false, done(first, key("malisx2", true)))
+        val fell = PipelineWarmup.keptKey(key("malisx2", true), tested = true, ran = "malisx2")
+        assertEquals(true, done(fell, key("malisx2", true)))
+        assertEquals(false, done(fell, key("system", false)))
+        assertEquals("-", PipelineWarmup.ranField("system", "system", true))
     }
 
     /** An update brings a new first pick: the driver that was only the first pick then isn't warmed, as the game drops it. */

@@ -15,42 +15,42 @@
       "bundled": "2026-11-02"
     },
     {
-      "name": "Joey64 Turnip 012: our build of bmdhacks' ARMSX2 Turnip",
+      "name": "Joey64 Turnip 013: our build of bmdhacks' ARMSX2 Turnip",
       "file": "joey64/libvulkan_freedreno.so",
-      "used_on": "Auto first on Adreno 613, 650, 710, 722 and 740",
+      "used_on": "Auto first on Adreno 610, 613, 650, 710, 722 and 740",
       "repo": "bmdhacks/armsx2-turnip",
       "match": "",
-      "release": "ours012: armsx2-turnip cc5337883e (their axfl3-012) plus eleven commits from Mesa: the nine of merge request 46978 (integer multiply-add in the shader compiler) and two for the 710, 720 and 722 from 47662 (no BV bin preamble, 32x16 tile alignment), 3da4d508938, and one of ours: submit from the calling thread on Adreno 6xx, d452c099491; NDK r29. Without a limit, 650 against ours009 (8320c584): 1x -0.5 to +1.6%, 2x +0.7 to +2.8%, 4x +1.4 to +2.5%; 613, 710, 722 and 740 at 2x within 1% of ours011 (8104ea7f), which was +0.7 to +5.3% over ours010; same pictures",
-      "shown": "Joey64 Turnip 012",
-      "tag": "cc5337883e+d452c099491",
+      "release": "ours013 (built as ours013r3): armsx2-turnip cc5337883e (their axfl3-012) plus eleven commits from Mesa: the nine of merge request 46978 (integer multiply-add in the shader compiler) and two for the 710, 720 and 722 from 47662 (no BV bin preamble, 32x16 tile alignment), 3da4d508938, and three of ours: submit from the calling thread on Adreno 6xx, d452c099491, four-word buffer reads through one RGBA32 view on Adreno 6xx without isam.v, e440a3a6921, and descriptor arrays indexed by any stride, dd25ed406d9; NDK r29. Without a limit against ours012 (6e380815): 650 at 4x +4.8 to +7.2%, 2x +5.7 to +7.4%, 613 at 1x -1.3 to +4.8%, 2x 0 to +4.0%; 610 at 1x +0.5 to +5.7% over ours009 (8320c584); 740 level, 710, 722 and 740 compile the same shaders; same pictures",
+      "shown": "Joey64 Turnip 013",
+      "tag": "cc5337883e+dd25ed406d9",
       "skip": {"axfl3-012": "this is its source, built by us"},
-      "md5": "6e380815e14ff9f8ac2321d5d9902bad",
-      "bundled": "2026-12-26"
+      "md5": "86ad81495412b61bbe031a96792456c5",
+      "bundled": "2026-12-27"
     },
     {
       "name": "Joey64 Turnip 009: our build of bmdhacks' ARMSX2 Turnip",
       "file": "joey64-009/libvulkan_freedreno.so",
-      "used_on": "Auto first on Adreno 610-640 except the 613, and 660-690; step-down on the GPUs 012 was not measured on",
+      "used_on": "Auto first on Adreno 615-640, and 660-690; step-down on the GPUs 013 was not measured on",
       "repo": "bmdhacks/armsx2-turnip",
       "match": "",
       "release": "ours009: ours007 (armsx2-turnip e7de771b6a, their axfl3-007) plus our VK_EXT_external_memory_host on KGSL (host pointers imported with KGSL_USER_MEM_TYPE_ADDR, cached IO-coherent memory only; patch c8e90d24237, joey64-notes turnip/patches.md), NDK r29; replaced ours007 (6b8c1e98) 2026-12-11: parallel-RDP imports RDRAM instead of copying it, 1x +4-13% on the 613/650/722/740, pictures identical",
       "shown": "Joey64 Turnip 009",
       "tag": "e7de771b6a+c8e90d24237",
-      "skip": {"axfl3-012": "the GPUs it was measured on use Joey64 Turnip 012, built from it"},
+      "skip": {"axfl3-012": "the GPUs it was measured on use Joey64 Turnip 013, built from it"},
       "md5": "8320c584a786acaf54b61a3e0b5f2ff6",
       "bundled": "2026-12-11"
     },
     {
-      "name": "malisx2, our build (bmdhacks/malisx2 v0.8.1, 62af14b8, plus 1 commit)",
+      "name": "malisx2, our build (bmdhacks/malisx2 v0.8.1, 62af14b8, plus 3 commits)",
       "file": "malisx2/libvulkan_malisx2.so",
       "used_on": "Mali-G615 at 1x; Mali step-down after the system driver",
       "repo": "bmdhacks/malisx2",
       "match": "",
-      "release": "malisx2 v0.8.1",
-      "shown": "malisx2 0.8.1 (Joey64 build)",
+      "release": "malisx2 v0.8.1, build 2: v0.8.1 (62af14b8, Mesa d0364bdf) without subgroup arithmetic (build 1, e109085a), plus buffer addresses in the dispatch's uniforms on v7, larger compute tasks up to v10, and cheaper buffer addresses, integer work, pairing and spills in the Bifrost and Kraid compilers (local commits 45fbc30 and, in Mesa, bfa75cb); the v11 GPUs run as in build 1. Without a limit against build 1, same pictures: G57 at 2x +34 and +39%, G52 at 1x +24 to +48% on three devices, G615 at 1x level",
+      "shown": "malisx2 0.8.1 (Joey64 build 2)",
       "tag": "v0.8.1",
-      "md5": "e109085a95072c33a972bb2f8b1e8256",
-      "bundled": "2026-12-26"
+      "md5": "8d1d1ff6993a6272c80bbe9961d9f291",
+      "bundled": "2026-12-27"
     },
     {
       "name": "PanVK kbase (zenithblue-oss)",
