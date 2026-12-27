@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 385216b6a4dbeb2bce5c5f323db1fd82ace264e1 2026-12-27 09:06:16 -0600 wide: in a 4:3 picture a scissor is cut to the viewport loaded last, in the F3DEX and F3DEX2 
+commit: 8a9921a14130a44ef60134916c6848bd8c20c69e 2026-12-27 11:10:11 -0600 paraLLEl-RDP: programs a second draw asks for are built first (N64_RDP_REUSE_AT=<factors>, of
 uncommitted: none
-built: 2026-12-27 09:07
-md5: 0526d46aec82ef364f2ea00ed92f531a
+built: 2026-12-27 11:11
+md5: 545fcd1bde49b32e4c2d313558690a6f
