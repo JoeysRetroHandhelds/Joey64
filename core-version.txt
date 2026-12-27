@@ -1,6 +1,6 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
-branch: cover-main-1226c
+branch: main
 commit: c21d49cf65be37f59187522937945950e90644d6 2026-12-26 22:12:07 -0600 parallel-RDP: tile cover: rests 64 passes at a time, not up to 2048
 uncommitted: none
 built: 2026-12-26 22:16
