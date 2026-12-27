@@ -399,7 +399,7 @@
     <string name="settings_games_for_emulation">模拟设置：</string>
     <string name="settings_games_for_audio">音频设置：</string>
     <string name="settings_games_for_note">游戏启动时将优先使用其专属设置，而非全局设置。</string>
-    <string name="settings_games_for_audio_note">游戏启动时将优先使用其专属的音量和延迟设置，而非全局设置。</string>
+    <string name="settings_games_for_audio_note">游戏启动时将优先使用其专属的音量和音频延迟设置，而非全局设置。</string>
     <string name="settings_games_for_what_video">视频</string>
     <string name="settings_games_for_what_emulation">模拟</string>
     <string name="settings_games_for_what_audio">音频</string>
@@ -1466,7 +1466,7 @@
     <string name="paks_rumble">振动包</string>
     <string name="paks_transfer">GB 转接卡</string>
     <string name="paks_none">无</string>
-    <string name="controls_rumble_controller">记忆卡</string>
+    <string name="controls_rumble_controller">手柄</string>
     <string name="controls_rumble_controller_detail">使用手柄自带马达；内置按键则由本设备震动。</string>
     <string name="controls_rumble_device">本机</string>
     <string name="controls_rumble_device_detail">无论使用哪个手柄，均由本机震动。</string>
@@ -1582,8 +1582,8 @@
     <string name="controls_chip_auto_map">自动映射</string>
     <string name="controls_chip_view">查看手柄</string>
     <string name="controls_chip_profiles">配置方案</string>
-    <string name="controls_section_controller">记忆卡</string>
-    <string name="controls_row_controller">记忆卡</string>
+    <string name="controls_section_controller">手柄</string>
+    <string name="controls_row_controller">手柄</string>
     <string name="controls_section_buttons">按键</string>
     <string name="controls_section_dpad_c">方向键与 C 键</string>
     <string name="controls_row_c_buttons">C 键</string>
@@ -2492,14 +2492,14 @@
     <string name="game_settings_changed_for">%1$s的更改</string>
     <string name="game_settings_nothing">暂无</string>
     <string name="game_settings_nothing_help">%1$s使用全局设置。在其他标签页更改任意一项即可单独设置。</string>
-    <string name="game_settings_tab_emulation_help">此游戏的超频、CPU 核心与内存扩展卡设置。</string>
+    <string name="game_settings_tab_emulation_help">此游戏的 CPU 超频、CPU 核心与内存扩展卡设置。</string>
     <string name="game_settings_tab_audio_help">此游戏的专属音量与音频延迟设置。</string>
     <string name="game_settings_tab_video_help">此游戏的画面表现以及所使用的渲染器与驱动。</string>
     <string name="game_settings_reset_row">恢复全局设置</string>
     <string name="game_settings_reset_help">清除此游戏的专属设置。</string>
     <string name="game_settings_copy_row">复制到另一款游戏</string>
     <string name="game_settings_copy_help">将这些设置应用到另一款游戏。</string>
-    <string name="game_settings_change_help">此游戏：%1$s；全局：%2$s。按 A 打开。</string>
+    <string name="game_settings_change_help">此游戏：%1$s；全局：%2$s。</string>
     <string name="game_settings_section_all_of_it">全部设置</string>
     <string name="game_settings_global_is">全局：%1$s</string>
     <plurals name="game_settings_rows">
@@ -2827,7 +2827,7 @@
     <string name="ingame_dpad_stick">方向键：控制摇杆</string>
     <string name="ingame_dpad_again_n64">再次切换方向键功能即可控制 N64 方向键。</string>
     <string name="ingame_pad_connected">手柄已连接</string>
-    <string name="ingame_pad_default_name">记忆卡</string>
+    <string name="ingame_pad_default_name">手柄</string>
     <string name="ingame_pad_player">玩家 %1$d</string>
     <string name="ingame_pad_not_playing">未参与游玩 · 可在“控制”中设置</string>
     <string name="ingame_held_player">P%1$d %2$s</string>
@@ -3320,6 +3320,9 @@
     <string name="library_filter_not_finished">未完成</string>
     <string name="game_rename_title">重命名此游戏</string>
     <string name="storage_title">存储空间</string>
+    <plurals name="storage_more_games">
+        <item quantity="other">另外 %1$d 个游戏</item>
+    </plurals>
     <string name="storage_help">查看 Joey64 在此设备上保存的内容及其占用的空间。</string>
     <string name="storage_joey64">Joey64</string>
     <string name="storage_free">此设备的可用空间</string>

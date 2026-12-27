@@ -399,7 +399,7 @@
     <string name="settings_games_for_emulation">模擬設定：</string>
     <string name="settings_games_for_audio">音訊設定：</string>
     <string name="settings_games_for_note">遊戲啟動時將優先使用其專屬設定，而非全域設定。</string>
-    <string name="settings_games_for_audio_note">遊戲啟動時將優先使用其專屬的音量和延遲設定，而非全域設定。</string>
+    <string name="settings_games_for_audio_note">遊戲啟動時將優先使用其專屬的音量和音訊延遲設定，而非全域設定。</string>
     <string name="settings_games_for_what_video">視訊</string>
     <string name="settings_games_for_what_emulation">模擬</string>
     <string name="settings_games_for_what_audio">音訊</string>
@@ -2492,14 +2492,14 @@
     <string name="game_settings_changed_for">%1$s的變更</string>
     <string name="game_settings_nothing">尚無</string>
     <string name="game_settings_nothing_help">%1$s使用全域設定。在其他分頁變更任一項即可單獨設定。</string>
-    <string name="game_settings_tab_emulation_help">此遊戲的超頻、CPU 核心與記憶體擴充卡設定。</string>
+    <string name="game_settings_tab_emulation_help">此遊戲的 CPU 超頻、CPU 核心與記憶體擴充卡設定。</string>
     <string name="game_settings_tab_audio_help">此遊戲的專屬音量與音訊延遲設定。</string>
     <string name="game_settings_tab_video_help">此遊戲的畫面表現以及所使用的渲染器與驅動程式。</string>
     <string name="game_settings_reset_row">還原為全域設定</string>
     <string name="game_settings_reset_help">清除此遊戲的專屬設定。</string>
     <string name="game_settings_copy_row">複製到另一款遊戲</string>
     <string name="game_settings_copy_help">將這些設定套用到另一款遊戲。</string>
-    <string name="game_settings_change_help">此遊戲：%1$s；全域：%2$s。按 A 開啟。</string>
+    <string name="game_settings_change_help">此遊戲：%1$s；全域：%2$s。</string>
     <string name="game_settings_section_all_of_it">全部設定</string>
     <string name="game_settings_global_is">全域：%1$s</string>
     <plurals name="game_settings_rows">
@@ -3320,6 +3320,9 @@
     <string name="library_filter_not_finished">未完成</string>
     <string name="game_rename_title">重新命名此遊戲</string>
     <string name="storage_title">儲存空間</string>
+    <plurals name="storage_more_games">
+        <item quantity="other">另外 %1$d 個遊戲</item>
+    </plurals>
     <string name="storage_help">檢視 Joey64 在此裝置上保存的內容及其占用的空間。</string>
     <string name="storage_joey64">Joey64</string>
     <string name="storage_free">此裝置的可用空間</string>
