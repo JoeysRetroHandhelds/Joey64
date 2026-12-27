@@ -311,6 +311,8 @@ object AutoWide {
      * than 1.5 to the side for each 1 forward (80002110 in Revenge, 80002510 in No Mercy), so a rope ended in the air beside it. It is 2 instead.
      * Donkey Kong 64: rooms are looked for from opening to opening inside the camera's window, 10 to 309 of 320 pixels, and an opening's
      * corners are held to it (80653AF8 and on). Those loads give -40 and 360 instead.
+     * Turok - Dinosaur Hunter: the same cone in its older code (80038930): half of the angle times the shape, taken twice, is 0.656 of
+     * it instead: 41.6 degrees for the usual 31.7, where the wide picture ends at 38.
      * South Park: scenery and the sky's strip of clouds end at the sides of a cone made from the camera's angle and shape (8005C114).
      * The shape is made 4/3 as wide just before, in three idle instructions; the camera's own is worked out earlier and stays.
      */
@@ -362,6 +364,10 @@ object AutoWide {
         "9feee5da895fb2e115bb15d1c4a9f906" to mario64(0x27D564), // Super Mario Land 64 (hack)
         "70059d4d7ba7ac0f0741b44aec8b44dc" to mario64(0x27D564), // SM64 Last Impact (hack)
         "7f1991b8861e7e532ec21ecf2af82191" to spiderMan(), // Spider-Man (USA)
+        "ae5107efdd3c210e1edd4acd9b3cac31" to turok(0x038930), // Turok - Dinosaur Hunter (USA)
+        "039875b92c0e4fef9797ec1744877b17" to turok(0x038A30), // USA Rev 2
+        "13faa58604597e4edc608070f8e0ae24" to turok(0x0389E0), // Europe
+        "548fc0e6035b65bc2108255039859934" to turok(0x038A30), // Europe Rev 2
         "fad4da8e17ce12f68cdf29180cdd4a90" to turok2(0x0A99C0), // Turok 2 - Seeds of Evil (USA)
         "166221365db70d446c4206083d422dd1" to turok2(0x0ABC70), // USA Rev 1
         "c3005d76af42e929e5c67421a19f8235" to turok2(0x0ACBB8), // Violence Killer - Turok New Generation (Japan)
@@ -395,6 +401,9 @@ object AutoWide {
 
     /** The side planes that rooms are tested against stand at the camera's angle times its 4:3 shape times half a degree (0.0087266 radians): a third more. */
     private fun turok2(at: Int) = listOf(Poke(at, 0x3C0EFA36, 0x3C3EA2F3))
+
+    /** lui at,0x3fe0 (0.5, a double's first half) to lui at,0x3fe5 (0.65625), for the sine and for the cosine. */
+    private fun turok(at: Int) = listOf(Poke(at, 0x3C013FE0, 0x3C013FE5), Poke(at + 0x30, 0x3C013FE0, 0x3C013FE5))
 
     /** lui at,0x4334 (180) to lui at,0x42e0 (112). */
     private fun mario64(at: Int) = listOf(Poke(at, 0x3C014334, 0x3C0142E0))

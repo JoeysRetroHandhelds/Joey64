@@ -60,6 +60,20 @@ class AutoWideTest {
         }
     }
 
+    @Test fun turokDrawsItsSkyToTheWideSidesAndIs43InHardcore() {
+        val ids = AutoWide.QUALIFIED.filterValues { it.startsWith("Turok - Dinosaur Hunter") }.keys; assertEquals(4, ids.size)
+        for (id in ids) {
+            val e = start(id, GameExtras.ALL, withCode = false, gameCode = "NTUE"); assertTrue(e.autoWide); assertEquals(16 to 9, e.shape)
+            val w = AutoWide.cameraWords(e).toList().chunked(3); assertEquals(2, w.size); assertEquals(0x30, w[1][0] - w[0][0])
+            for ((_, own, wide) in w) {
+                val half = Double.fromBits(own.toLong() and 0xFFFF shl 48); val ours = Double.fromBits(wide.toLong() and 0xFFFF shl 48); assertEquals(0.5, half, 0.0)
+                // 47.5 degrees from top to bottom: past the wide picture's side, and less than a fifth past it
+                val side = Math.tan(Math.toRadians(47.5 / 2)) * 16 / 9; val cone = Math.tan(Math.toRadians(47.5 * 4 / 3 * ours)); assertTrue(cone > side && cone < side * 1.2)
+            }
+            val h = start(id, GameExtras.ALL, withCode = false, gameCode = "NTUE", hardcore = true); assertTrue(AutoWide.offInHardcore(id)); assertFalse(h.autoWide); assertNull(h.shape)
+        }
+    }
+
     // (the note about an option of its own named one Turok 2 doesn't have)
     private val turok2 = mapOf("fad4da8e17ce12f68cdf29180cdd4a90" to "NT2E", "166221365db70d446c4206083d422dd1" to "NT2E", "c3005d76af42e929e5c67421a19f8235" to "NT2J")
     @Test fun turok2KeepsItsRoomsAtTheSidesAndIs43InHardcore() {
