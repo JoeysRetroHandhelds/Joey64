@@ -39,11 +39,17 @@ data class ConnectSettings(val ask: AskWhen = AskWhen.Every, val builtIn: BuiltI
 /**
  * The new controller card's rows and what a pick does, for a controller ([pad]) that connected. [seen]: Joey64 has seen it
  * before (the card then says "<name> connected", Ask every time). [layout]: Auto map's name for it, or null (by position).
- * [own]: it had a player before, so its own buttons come with it (the card says so).
+ * [own]: it had a player before, so its own buttons come with it (the card says so). [second]: Player 2 plays as player 1's second
+ * controller, so nothing is given to them here; what's saved for them stays.
  */
-class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Boolean, val layout: String?, val settings: ConnectSettings, val own: Boolean = false) {
-    /** One player row: [player] 0-3, [who] has it now, [detail] what giving it this controller does. */
-    data class Row(val player: Int, val label: String, val who: String, val detail: String?)
+class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Boolean, val layout: String?, val settings: ConnectSettings, val own: Boolean = false,
+                 val second: Boolean = false) {
+    /** One player row: [player] 0-3, [who] has it now, [detail] what giving it this controller does. [open] false: it can't
+     *  be given one now, [detail] says why. */
+    data class Row(val player: Int, val label: String, val who: String, val detail: String?, val open: Boolean = true)
+
+    private fun open(p: Int) = p != 1 || !second
+    private fun free(but: Int = -1): Int = (0..3).firstOrNull { it != but && open(it) && set.players[it].device == DeviceChoice.None } ?: -1
 
     /** The card's title, in English for the log. */
     val logTitle = if (seen) "${pad.name} connected" else "New controller: ${pad.name}"
@@ -62,9 +68,9 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
      * someone picked has it, else the next free player (2026-11-17).
      */
     val focus: Int = when {
-        seen && current >= 0 -> current
+        seen && current >= 0 && open(current) -> current
         set.players[0].device !is DeviceChoice.Pad -> 0
-        else -> set.players.indexOfFirst { it.device == DeviceChoice.None }.takeIf { it >= 0 } ?: 0
+        else -> free().coerceAtLeast(0)
     }
 
     /** The rows, the focused one first and the rest in order (the mockup's screen 6). */
@@ -77,6 +83,7 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
     }
 
     private fun row(words: Words, p: Int): Row {
+        if (!open(p)) return Row(p, words.get(R.string.controls_player_n, p + 1), words.get(R.string.second_pad_player1s), words.get(R.string.second_pad_p2_help), open = false)
         val d = set.players[p].device
         val dest = movesTo(p)
         val detail = when {
@@ -86,7 +93,7 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
                 else words.get(R.string.connecting_card_takes_no_player, d.name)
             p == focus -> words.get(R.string.connecting_card_next_free).takeIf { p != 0 || set.players.none { it.device == DeviceChoice.BuiltIn } }
             settings.builtIn == BuiltInTaken.Move && set.players.any { it.device == DeviceChoice.BuiltIn } &&
-                p == set.players.indexOfFirst { it.device == DeviceChoice.None } -> words.get(R.string.connecting_card_alongside)
+                p == free() -> words.get(R.string.connecting_card_alongside)
             else -> null
         }
         return Row(p, words.get(R.string.controls_player_n, p + 1), who(words, d), detail)
@@ -97,8 +104,8 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
         val d = set.players[p].device
         if (d == DeviceChoice.None || same(d, pad)) return -1
         if (d == DeviceChoice.BuiltIn && settings.builtIn == BuiltInTaken.Off) return -1
-        if (current >= 0) return current // a swap: it takes this controller's old player
-        return (0..3).firstOrNull { it != p && set.players[it].device == DeviceChoice.None } ?: -1
+        if (current >= 0 && open(current)) return current // a swap: it takes this controller's old player
+        return free(but = p)
     }
 
     /**
@@ -116,6 +123,7 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
         if (current >= 0) {
             val had = set.players[current]
             out = out.with(p, had.withPlayersOwn(old)).with(current, old.withPlayersOwn(had).let { if (dest == current) it else it.copy(device = DeviceChoice.None) })
+            if (dest >= 0 && dest != current) out = out.with(dest, old.withPlayersOwn(set.players[dest]))
             return out
         }
         out = out.with(p, fresh.withPlayersOwn(old).copy(device = pad))

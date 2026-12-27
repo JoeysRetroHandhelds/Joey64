@@ -45,9 +45,9 @@ fun rememberPadTry(player: Int, set: ControlsSet, store: ControlsStore, onClose:
         val original = window?.callback
         val handler = Handler(Looper.getMainLooper())
         val pads = TryPads(view.context, player, set, store) { shown = it }
-        val held = HashSet<Int>()
+        val held = HashSet<Pair<Int, Int>>() // by controller and button
         var bFrom = -1
-        val closing = Runnable { held.forEach { PadCapture.swallow(it) }; close() }
+        val closing = Runnable { held.forEach { (id, code) -> PadCapture.swallow(id, code) }; close() }
         fun letGo() { handler.removeCallbacks(closing); bFrom = -1; held.clear(); pads.release() }
         if (window != null && original != null) window.callback = object : Window.Callback by original {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -57,7 +57,7 @@ fun rememberPadTry(player: Int, set: ControlsSet, store: ControlsStore, onClose:
                     return original.dispatchKeyEvent(event)
                 if (event.repeatCount > 0) return true
                 val down = event.action == KeyEvent.ACTION_DOWN
-                if (down) { held += code; LastPad.note(event.deviceId) } else held -= code
+                if (down) { held += event.deviceId to code; LastPad.note(event.deviceId) } else held -= event.deviceId to code
                 if (code == KeyEvent.KEYCODE_BUTTON_B) {
                     if (down && bFrom < 0) { bFrom = event.deviceId; handler.postDelayed(closing, CLOSE_MS) }
                     else if (!down && bFrom == event.deviceId) { bFrom = -1; handler.removeCallbacks(closing) }
@@ -80,7 +80,7 @@ fun rememberPadTry(player: Int, set: ControlsSet, store: ControlsStore, onClose:
         val gone = object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(id: Int) {}
             override fun onInputDeviceChanged(id: Int) {}
-            override fun onInputDeviceRemoved(id: Int) { if (bFrom == id) { bFrom = -1; handler.removeCallbacks(closing) }; pads.gone(id) }
+            override fun onInputDeviceRemoved(id: Int) { if (bFrom == id) { bFrom = -1; handler.removeCallbacks(closing) }; held.removeAll { it.first == id }; pads.gone(id) }
         }
         im.registerInputDeviceListener(gone, handler)
         onDispose {

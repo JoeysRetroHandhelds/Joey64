@@ -49,7 +49,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 @Composable
 fun NewControllerCard(card: NewPadCard, onSettings: (ConnectSettings) -> Unit, inGame: Boolean = true, onPick: (Int) -> Unit) {
     var settings by remember { mutableStateOf(card.settings) }
-    val view = remember(settings) { NewPadCard(card.set, card.pad, card.seen, card.layout, settings, card.own) }
+    val view = remember(settings) { NewPadCard(card.set, card.pad, card.seen, card.layout, settings, card.own, card.second) }
     fun change(s: ConnectSettings) { settings = s; onSettings(s) }
     var ticked by remember { mutableStateOf(card.focus) }
     var at by remember { mutableStateOf(CardRow.Player) }
@@ -58,6 +58,7 @@ fun NewControllerCard(card: NewPadCard, onSettings: (ConnectSettings) -> Unit, i
     JoeyDialog(onDismiss = { onPick(-1) }, hints = listOfNotNull(
         when (at) {
             CardRow.Player -> Hint("A", stringResource(R.string.hint_tick))
+            CardRow.Taken -> null
             CardRow.Setting -> Hint("◀▶", stringResource(R.string.hint_change))
             CardRow.Done -> Hint("A", stringResource(R.string.hint_done))
             CardRow.NotNow -> Hint("A", stringResource(R.string.hint_select))
@@ -71,7 +72,8 @@ fun NewControllerCard(card: NewPadCard, onSettings: (ConnectSettings) -> Unit, i
             val c = JoeyTheme.colors
             view.rows(cardWords).forEachIndexed { i, r ->
                 val tick = r.player == ticked
-                JoeyRow(r.label, if (i == 0) Modifier.initialFocus() else Modifier, detail = r.detail.takeIf { tick }, onFocused = on(CardRow.Player),
+                JoeyRow(r.label, if (i == 0) Modifier.initialFocus() else Modifier, detail = r.detail.takeIf { tick || !r.open }, enabled = r.open,
+                    onFocused = on(if (r.open) CardRow.Player else CardRow.Taken),
                     trailing = { f ->
                         Text(r.who, style = JoeyTheme.type.note, color = com.joeysretro.joey64.launcher.components.rowTextColor(c, f, c.textDim))
                         Box(Modifier.padding(start = 10.dp).width(18.dp)) { if (tick) PickerTick() }
@@ -93,7 +95,7 @@ fun NewControllerCard(card: NewPadCard, onSettings: (ConnectSettings) -> Unit, i
 }
 
 /** Which kind of row has the focus: the hints say what A does there. */
-private enum class CardRow { Player, Setting, Done, NotNow }
+private enum class CardRow { Player, Taken, Setting, Done, NotNow }
 
 /** A row whose value ◀ ▶ step through (A steps forward). */
 @Composable

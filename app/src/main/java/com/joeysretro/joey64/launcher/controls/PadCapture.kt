@@ -23,17 +23,21 @@ import com.joeysretro.joey64.controls.PadInput
  * screen ask it first.
  */
 object PadCapture {
-    private val swallowed = HashSet<Int>()
+    /** By controller and button: two can hold the same one. */
+    private val swallowed = HashSet<Pair<Int, Int>>()
 
-    /** A button taken here and still held: its release (and repeats) go nowhere. */
-    fun swallow(code: Int) { swallowed += code }
+    /** A button taken here and still held on that controller: its release (and repeats) go nowhere. */
+    fun swallow(device: Int, code: Int) { swallowed += device to code }
 
     /** True when [e] is the release of a button a capture took; it's then consumed. */
-    fun swallowRelease(e: KeyEvent): Boolean {
-        if (e.action == KeyEvent.ACTION_UP) return swallowed.remove(e.keyCode)
+    fun swallowRelease(e: KeyEvent): Boolean = swallowRelease(e.deviceId, e.keyCode, up = e.action == KeyEvent.ACTION_UP, repeat = e.repeatCount > 0)
+
+    internal fun swallowRelease(device: Int, code: Int, up: Boolean, repeat: Boolean): Boolean {
+        val key = device to code
+        if (up) return swallowed.remove(key)
         // Its repeats while it's still held; a new press is the next window's.
-        if (e.repeatCount > 0) return e.keyCode in swallowed
-        swallowed -= e.keyCode
+        if (repeat) return key in swallowed
+        swallowed -= key
         return false
     }
 
@@ -45,7 +49,7 @@ object PadCapture {
     fun keyInput(e: KeyEvent): PadInput? {
         if (!takes(e.keyCode)) return null
         if (e.action != KeyEvent.ACTION_DOWN || e.repeatCount != 0) return null
-        swallow(e.keyCode)
+        swallow(e.deviceId, e.keyCode)
         // A pad with an Xbox/Nintendo toggle is saved as its Nintendo position sends it (Controllers.faceKey).
         return PadInput.Key(com.joeysretro.joey64.Controllers.faceKey(e.device, e.keyCode))
     }

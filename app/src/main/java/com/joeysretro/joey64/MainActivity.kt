@@ -4030,14 +4030,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var recent: RecentlyPlayed.Entry? = null
 
     /** The game's name as the launcher shows it: the user's own for it, else the file's. */
-    private fun startTitle(): String? = (launcherString(EXTRA_OWN_NAME) ?: nameHere)?.also { com.joeysretro.joey64.launcher.library.OwnNames.add(it) } ?: launcherString(EXTRA_TITLE)
+    private fun startTitle(): String? = (launcherString(EXTRA_OWN_NAME) ?: nameHere())?.also { com.joeysretro.joey64.launcher.library.OwnNames.add(it) } ?: launcherString(EXTRA_TITLE)
 
-    /** The user's own name for a game another launcher started, by its file's name; the library's starts bring theirs along. */
-    private val nameHere: String? by lazy {
-        if (launcherString(EXTRA_TITLE) != null) null
-        else try { intent?.data?.let { displayName(it) }?.let { com.joeysretro.joey64.launcher.data.LibraryDb.get(this).ownNameOf(it) } }
-        catch (e: Exception) { JLog.w(TAG, "own name: $e"); null }
+    /**
+     * The user's own name for a game another launcher started, by its file's name; the library's starts bring theirs along. Read on
+     * a thread of its own, as the file's provider and the library can take their time: the main thread has it once it's there.
+     */
+    private val nameRead by lazy {
+        val from = if (launcherString(EXTRA_TITLE) == null) intent?.data else null
+        java.util.concurrent.FutureTask<String?> {
+            try { from?.let { displayName(it) }?.let { com.joeysretro.joey64.launcher.data.LibraryDb.get(this).ownNameOf(it) } }
+            catch (e: Exception) { JLog.w(TAG, "own name: $e"); null }
+        }.also { if (from == null) it.run() else kotlin.concurrent.thread(name = "own-name") {
+            it.run()
+            if (it.get() != null) runOnUiThread { if (!destroyed && states != null) startTitle()?.let { t -> overlay?.title = t } }
+        } }
     }
+    private fun nameHere(): String? = if (nameRead.isDone || Looper.myLooper() != Looper.getMainLooper()) nameRead.get() else null
 
     private fun recentEntry(saveName: String, title: String?): RecentlyPlayed.Entry? {
         val i = intent ?: return null
@@ -6049,8 +6058,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.controls.NewPads.trackAssigned(
                 controls, dev.id, pad.descriptor, pad.name, playerOfDevice, padNames)
         }
-        // Someone left out whose controller came back while player 1 had theirs plays again.
-        for (p in leftOut.toList()) if (playerOfDevice.values.any { it == p }) { leftOut.remove(p); unplugged.remove(p) }
+        // Someone left out whose controller came back while player 1 had theirs plays again, and so does one given the built-in controls.
+        for (p in com.joeysretro.joey64.controls.NewPads.backIn(controls, leftOut, playerOfDevice.values, builtIn != null && builtInFor !in onBuiltIn)) {
+            leftOut.remove(p); unplugged.remove(p)
+        }
         val ports = com.joeysretro.joey64.controls.NewPads.reloadedPorts(controls, leftOut) or (if (train.active) 1 shl 2 else 0)
         if (ports != portsPresent) { portsPresent = ports; NativeBridge.setPortsPresent(ports) }
         val md5 = gameMd5
@@ -6224,7 +6235,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val d = InputDevice.getDevice(id) ?: return
         if (!PadDevices.isPad(d) || PadDevices.isBuiltIn(d)) return
         notNowThisPlay.remove(PadIds.of(d))
-        if (!inNetRoom() && com.joeysretro.joey64.controls.NewPads.cardFor(controlsStore, d, event = true) != null) {
+        if (!inNetRoom() && com.joeysretro.joey64.controls.NewPads.cardFor(controlsStore, d, event = true, second = secondOn) != null) {
             offerNewPad(id, event = true); showNextCard(); return
         }
         playerOfDevice.remove(id)
@@ -6286,7 +6297,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val (id, event) = newPadQueue.removeAt(0)
             val d = InputDevice.getDevice(id) ?: continue
             if (PadIds.of(d) in notNowThisPlay) continue
-            val card = com.joeysretro.joey64.controls.NewPads.cardFor(controlsStore, d, event) ?: continue
+            val card = com.joeysretro.joey64.controls.NewPads.cardFor(controlsStore, d, event, second = secondOn) ?: continue
             JLog.i(TAG, "controls: ${card.logTitle}, asking which player (focus Player ${card.focus + 1})")
             newPadShown = id to card
             openMenu(force = true)
