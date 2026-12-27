@@ -152,6 +152,127 @@ class MoveKeepsEverySaveTest {
         assertTrue(has(kept(a), srm(1)))
     }
 
+    // ---- when the new folder mustn't be selected
+
+    /** What the move said the new place can't be selected for; empty when it can. */
+    private fun stops(from: FileSpace, to: FileSpace): List<String> =
+        ArrayList<String>().also { DataMover.prepare(from, to, DataFolders.KINDS, settle = true, stop = { s -> it += s }) }
+
+    private fun noBackups(d: DirSpace) = object : FileSpace by d {
+        override fun openWrite(path: List<String>) = if (path[0] == "backups") throw IOException("full") else d.openWrite(path)
+    }
+
+    @Test fun aSaveThatCantBeKeptStopsTheMoveBeforeAnythingIsCopied() {
+        for (pending in listOf(false, true)) {
+            val a = dir(); val b = dir()
+            // Cut off half way with an older save, and a newer one in the split files since.
+            a.put("saves/$paper.srm" + if (pending) SaveFormatSpace.NEW else "", srm(1), t0)
+            a.put("saves/$fla", flash(srm(2)), t0 + 60_000)
+            a.put("states/G.state", byteArrayOf(1))
+            val before = a.names("saves")
+            assertFalse(DataMover.settled(space(noBackups(a))))
+            assertEquals(listOf("saves"), stops(space(noBackups(a)), b))
+            assertEquals(before, a.names("saves"))
+            assertArrayEquals(flash(srm(2)), File(a.root, "saves/$fla").readBytes())
+            assertEquals("$pending: states went", emptyList<String>(), b.names("states"))
+            // Room again: it all goes.
+            assertTrue(DataMover.settled(space(a)))
+            assertEquals(emptyList<String>(), stops(space(a), b))
+            assertArrayEquals(srm(2), File(b.root, "saves/$paper.srm").readBytes())
+            assertTrue(has(kept(b), srm(1)))
+        }
+    }
+
+    @Test fun aSaveInTheNewFolderThatCantBeKeptStopsTheMove() {
+        val a = dir(); val b = dir()
+        a.put("saves/$paper.srm", srm(2), t0)
+        b.put("saves/$paper.srm", srm(1), t0 + 60_000)
+        assertEquals(listOf("saves/$paper.srm"), stops(a, noBackups(b)))
+        assertArrayEquals(srm(1), File(b.root, "saves/$paper.srm").readBytes())
+        assertArrayEquals(srm(2), File(a.root, "saves/$paper.srm").readBytes())
+    }
+
+    @Test fun aFolderFurtherDownThatDoesntListStopsTheMove() {
+        val a = dir(); val b = dir()
+        a.put("saves/transferpak/Blue.srm", ByteArray(8192) { 1 })
+        val mute = object : FileSpace by a {
+            override fun list(dir: List<String>) = if (dir.size == 2) emptyList() else a.list(dir)
+            override fun unlisted(dir: List<String>) = dir.size == 2
+        }
+        assertFalse(DataMover.listed(mute, DataFolders.KINDS))
+        assertEquals(listOf("saves/transferpak"), stops(mute, b))
+        assertTrue(File(a.root, "saves/transferpak/Blue.srm").exists())
+    }
+
+    // ---- a state and its picture
+
+    private fun bytes(d: DirSpace, path: String) = File(d.root, path).takeIf { it.exists() }?.readBytes()?.toList()
+
+    @Test fun aStateAndItsPictureGoTogetherOrBothStay() {
+        // The new folder has: another state; another with its picture; only another picture; the same state.
+        for ((state, picture, goes) in listOf(Triple(9, null, false), Triple(9, 8, false), Triple(null, 8, false), Triple(1, null, true), Triple(1, 2, true), Triple(null, null, true))) {
+            val a = dir(); val b = dir()
+            a.put("states/G.state", byteArrayOf(1), t0); a.put("states/G.state.png", byteArrayOf(2), t0)
+            if (state != null) b.put("states/G.state", byteArrayOf(state.toByte()))
+            if (picture != null) b.put("states/G.state.png", byteArrayOf(picture.toByte()))
+            val r = move(a, b)
+            val case = "$state $picture: $r"
+            assertEquals(case, goes, r.complete)
+            assertEquals(case, if (goes) emptyList() else listOf("G.state", "G.state.png"), a.names("states"))
+            assertEquals(case, if (goes) listOf<Byte>(1) else state?.let { listOf(it.toByte()) }, bytes(b, "states/G.state"))
+            assertEquals(case, if (goes) listOf<Byte>(2) else picture?.let { listOf(it.toByte()) }, bytes(b, "states/G.state.png"))
+        }
+    }
+
+    @Test fun aStateWithoutAPictureGetsNoOthers() {
+        val a = dir(); val b = dir()
+        a.put("states/G.state", byteArrayOf(1)); b.put("states/G.state.png", byteArrayOf(8))
+        assertEquals(listOf("states/G.state"), move(a, b).conflicts)
+        assertEquals(null, bytes(b, "states/G.state"))
+        // Nor does a picture without its state go beside another one.
+        val c = dir(); val d = dir()
+        c.put("states/G.state.png", byteArrayOf(2)); d.put("states/G.state", byteArrayOf(9))
+        assertEquals(listOf("states/G.state.png"), move(c, d).conflicts)
+        assertEquals(null, bytes(d, "states/G.state.png"))
+    }
+
+    @Test fun halfAStateNeverGoes() {
+        for (bad in listOf("G.state", "G.state.png")) {
+            val a = dir(); val d = dir()
+            a.put("states/G.state", byteArrayOf(1)); a.put("states/G.state.png", byteArrayOf(2))
+            val b = object : FileSpace by d { override fun rename(path: List<String>, newName: String) = newName != bad && d.rename(path, newName) }
+            assertFalse(move(a, b).complete)
+            assertEquals(bad, listOf("G.state", "G.state.png"), a.names("states"))
+            assertEquals(bad, emptyList<String>(), d.names("states"))
+            // One that stays in the old folder keeps its picture there.
+            val e = dir()
+            val held = object : FileSpace by a { override fun delete(path: List<String>) = path.last() != bad && a.delete(path) }
+            assertFalse(move(held, e).complete)
+            assertEquals(bad, if (bad == "G.state") listOf("G.state", "G.state.png") else listOf("G.state.png"), a.names("states"))
+        }
+    }
+
+    // ---- names
+
+    @Test fun aNameThatDiffersOnlyByCaseIsNotReplaced() {
+        val a = dir(); val d = dir()
+        a.put("saves/G.srm", srm(1)); a.put("states/G.state", byteArrayOf(1)); a.put("states/G.state.png", byteArrayOf(2))
+        d.put("saves/g.srm", srm(3)); d.put("states/g.state", byteArrayOf(9))
+        // Listed and looked up by the exact name, as shared storage does, while a rename takes the other one's place.
+        val b = object : FileSpace by d {
+            override fun exists(path: List<String>) = d.list(path.dropLast(1)).any { it.name == path.last() }
+            override fun entry(path: List<String>) = d.list(path.dropLast(1)).firstOrNull { it.name == path.last() }
+            override fun openRead(path: List<String>) = if (exists(path)) d.openRead(path) else null
+            override fun rename(path: List<String>, newName: String) = File(d.root, path.joinToString("/")).let { f ->
+                File(f.parentFile, newName).delete(); f.renameTo(File(f.parentFile, newName)) }
+        }
+        val r = move(a, b)
+        assertEquals(setOf("saves/G.srm", "states/G.state", "states/G.state.png"), r.conflicts.toSet())
+        assertArrayEquals(srm(3), File(d.root, "saves/g.srm").readBytes())
+        assertEquals(listOf<Byte>(9), bytes(d, "states/g.state"))
+        assertEquals(listOf("saves/G.srm"), stops(a, b))
+    }
+
     // ---- one folder under two names
 
     @Test fun theSameFolderUnderAnotherIdIsNoTarget() {
@@ -217,6 +338,18 @@ class MoveKeepsEverySaveTest {
         assertTrue(move(a, b).complete)
         assertEquals(t0 + 60_000, File(b.root, "states/G.state").lastModified())
         assertEquals(t0, File(b.root, "states/G.state1").lastModified())
+    }
+
+    @Test fun whereNoDateIsTakenAnOlderStateThatWasThereIsStillTheOlder() {
+        val a = dir(); val d = dir()
+        a.put("states/G.state", byteArrayOf(1), t0 + 60_000)
+        a.put("states/G.state1", byteArrayOf(2), t0)
+        // Both there from before, dated the other way round.
+        d.put("states/G.state", byteArrayOf(1), t0 + 90_000)
+        d.put("states/G.state1", byteArrayOf(2), t0 + 120_000)
+        val b = object : FileSpace by d { override fun setModified(path: List<String>, time: Long) = false }
+        assertTrue(move(a, b).complete)
+        assertTrue(File(d.root, "states/G.state").lastModified() > File(d.root, "states/G.state1").lastModified())
     }
 
     @Test fun whereNoDateIsTakenTheNewestStateIsWrittenLast() {

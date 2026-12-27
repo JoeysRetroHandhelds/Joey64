@@ -134,11 +134,16 @@ object DataFolderMove {
             // A folder that answers but doesn't list would "move" nothing and be given up with everything in it.
             if (oldReadable && !DataMover.listed(from.space, DataFolders.KINDS)) return@withContext Outcome.Failed
             if (oldReadable && !SaveTransfer.prepare(context)) return@withContext Outcome.Failed
+            // Nor is one where a game has two saves and not both can be kept: they stay, and so does the folder.
+            if (oldReadable && !DataMover.settled(from.space)) return@withContext Outcome.Failed
             lease.clear()
             transferStarted = true
-            val data = if (!oldReadable) null else DataMover.prepare(from.space, target.space, DataFolders.KINDS, settle = true) {
+            var stopped = false
+            val data = if (!oldReadable) null else DataMover.prepare(from.space, target.space, DataFolders.KINDS, settle = true, stop = { stopped = true }) {
                 progress(Phase.Transferring)
             }
+            // Nothing has left the old folder yet.
+            if (stopped) return@withContext Outcome.Failed
             // Internal box art belongs to the library and is mirrored separately.
             val covers = if (!oldReadable || from.isInternal || target.isInternal) null
                 else DataMover.prepare(from.space, target.space, listOf(DataKind.BoxArt)) { progress(Phase.Transferring) }

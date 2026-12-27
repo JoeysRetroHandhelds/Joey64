@@ -260,17 +260,19 @@ internal class SaveFormatSpace(
 
     /**
      * Before the folder's saves move: every game with more than one gets down to the one in use, the others in the backups, so
-     * they move as those. A game that can't is left as it is ([hides] says which).
+     * they move as those. A game that can't is left as it is ([hides] says which), and the answer is false.
      */
-    fun settleToMove() = synchronized(LOCK) {
+    fun settleToMove(): Boolean = synchronized(LOCK) {
+        var all = true
         inner.invalidateListing(listOf(saves))
         for (base in list(listOf(saves)).mapNotNull { baseOf(listOf(saves, it.name)) }) try {
             val f = find(saves, base)
             if (f.new == null && !f.both && f.behind.isEmpty()) continue
-            if ((f.new != null || f.both) && !settle(base) || !keepHidden(base)) continue
+            if ((f.new != null || f.both) && !settle(base) || !keepHidden(base)) { all = false; continue }
             // Kept, or the same as the one in use: gone from here, they can't come back as the game's save.
             for (e in find(saves, base).behind) WholeFiles.remove(inner, part(saves, partOf(e)!!, e))
-        } catch (e: Exception) { JLog.w(TAG, "$base: its saves can't be told apart: $e") }
+        } catch (e: Exception) { JLog.w(TAG, "$base: its saves can't be told apart: $e"); all = false }
+        all
     }
 
     /** What a cut-off [delete] left. */

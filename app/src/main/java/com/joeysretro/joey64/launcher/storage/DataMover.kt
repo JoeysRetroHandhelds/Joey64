@@ -62,6 +62,8 @@ data class MoveResult(
 object DataMover {
     private const val TAG = "Joey64Storage"
     const val PART_SUFFIX = FileCopy.PART_SUFFIX
+    /** RetroArch's picture of a state is `<state file>.png` (StateSlots.thumbnailName). */
+    private const val PICTURE = ".png"
 
     // Only DirSpace has a non-recursive directory delete. A document provider can return
     // partial or empty listings repeatedly, and deleting a document tree takes unseen saves too.
@@ -82,9 +84,18 @@ object DataMover {
              onTransfer: () -> Unit = {}): MoveResult =
         prepare(from, to, kinds, onTransfer = onTransfer).invoke()
 
-    /** Whether everything in [from] that would move can be listed. */
-    internal fun listed(from: FileSpace, kinds: Collection<DataKind>): Boolean =
-        kinds.none { kind -> from.unlisted(listOf(kind.dir)).also { if (it) JLog.w(TAG, "${kind.dir}: can't be listed whole") } }
+    /** Whether everything in [from] that would move can be listed, in every folder below too. */
+    internal fun listed(from: FileSpace, kinds: Collection<DataKind>): Boolean {
+        fun whole(dir: List<String>): Boolean {
+            if (from.unlisted(dir)) { JLog.w(TAG, "${dir.joinToString("/")}: can't be listed whole"); return false }
+            return from.list(dir).all { !it.isDir || dir + it.name == DataKind.RING || whole(dir + it.name) }
+        }
+        return kinds.all { whole(listOf(it.dir)) }
+    }
+
+    /** Before anything is copied: every game's save in [from] is one, the others in the backups. False when one can't be. */
+    internal fun settled(from: FileSpace): Boolean =
+        !saveOpen(from, listOf(DataKind.Saves.dir)) && (from as? SaveFormatSpace)?.settleToMove() != false
 
     /** Whether [path] is a save with another one beside it, which no copy of [path] has. */
     private fun hides(from: FileSpace, path: List<String>) = (from as? SaveFormatSpace)?.hides(path) == true
@@ -104,9 +115,20 @@ object DataMover {
     /** Copy first. The caller must durably select the destination before invoking the
      * returned cleanup. Discarding it leaves both trees usable for a retry. [settle]: a save the new place
      * has another one of takes its place here already ([takePlace]), so a stop right after the switch doesn't start
-     * the game from the other one. */
+     * the game from the other one. [stop]: called when the new place mustn't be selected, with the file or folder it is
+     * for; nothing more is copied then. That is a folder that can't be listed whole, and a save that is there twice and
+     * can't be kept both times. */
     internal fun prepare(from: FileSpace, to: FileSpace, kinds: Collection<DataKind>,
-                         settle: Boolean = false, onTransfer: () -> Unit = {}): () -> MoveResult {
+                         settle: Boolean = false, stop: ((String) -> Unit)? = null, onTransfer: () -> Unit = {}): () -> MoveResult {
+        var stopped = false
+        fun halt(shown: String) {
+            JLog.w(TAG, "$shown: the move can't go on past it")
+            if (stop != null && !stopped) { stopped = true; stop(shown) }
+        }
+        /** A state's path → its picture's: they go together, or both stay. */
+        val pictures = HashMap<List<String>, List<String>>()
+        /** Each game's newest date among the states handled so far, as the new place has it. */
+        val newest = HashMap<String, Long>()
         val copies = linkedMapOf<List<String>, Boolean>()
         val directories = mutableListOf<List<String>>()
         val markers = mutableListOf<List<String>>()
@@ -124,7 +146,7 @@ object DataMover {
         val mergingPacks by lazy { from.exists(PackMetadata.path) }
 
         var metadataTime: Long? = null
-        fun moveFile(path: List<String>, shown: String, modified: Long, deferList: Boolean = true) {
+        fun moveFile(path: List<String>, shown: String, modified: Long, deferList: Boolean = true, same: Boolean? = null) {
             if (deferList && path == PackMetadata.path) {
                 metadataTime = modified
                 return
@@ -135,10 +157,12 @@ object DataMover {
             }
             var existed = to.exists(path)
             if (existed) {
-                if (!FileCopy.sameContent(from, path, to, path)) {
-                    if (!settle || !isGameSave(path) || contentOf(from, path) != Content.Some ||
-                        !takePlace(from, to, path, System.currentTimeMillis())) {
+                if (!(same ?: FileCopy.sameContent(from, path, to, path))) {
+                    val content = if (settle && isGameSave(path)) contentOf(from, path) else null
+                    if (content != Content.Some || !takePlace(from, to, path, System.currentTimeMillis())) {
                         conflicts += shown
+                        // The game would go on from the other save. Not so for an empty or a damaged one here ([settleSaves]).
+                        if (content == Content.Unsure || content == Content.Some && SaveCheck.look(from, path) != SaveCheck.Answer.Damaged) halt(shown)
                         return
                     }
                     kept++
@@ -154,6 +178,7 @@ object DataMover {
             // Another save of the game beside this one couldn't be put in the backups: both stay here too.
             if (hides(from, path)) {
                 failed += shown
+                halt(shown)
                 return
             }
             if (path.size == 2 && path.first() == DataKind.Textures.dir &&
@@ -162,10 +187,52 @@ object DataMover {
             } else copies[path] = existed
         }
 
+        /** The state [e] in [dir] with its picture [pic]: both, or neither. Never one beside the other place's own. */
+        fun moveState(dir: List<String>, e: SpaceEntry, pic: SpaceEntry?) {
+            val path = dir + e.name
+            val picture = dir + (e.name + PICTURE)
+            val shown = path.joinToString("/")
+            val shownPic = picture.joinToString("/")
+            fun same(p: List<String>) = try { FileCopy.sameContent(from, p, to, p) } catch (_: Exception) { false }
+            val there = to.exists(path)
+            val picThere = to.exists(picture)
+            if (there && !same(path) || picThere && (if (pic == null) !there else !same(picture))) {
+                conflicts += shown
+                if (pic != null) conflicts += shownPic
+                return
+            }
+            if (pic != null) {
+                moveFile(picture, shownPic, pic.modified, same = true)
+                if (picture !in copies) { failed += shown; return }
+            }
+            moveFile(path, shown, e.modified, same = true)
+            if (path !in copies) {
+                if (pic != null) {
+                    copies.remove(picture)
+                    if (!picThere) to.delete(picture)
+                    failed += shownPic
+                }
+                return
+            }
+            if (pic != null) pictures[path] = picture
+            // Where the new place takes no dates, one it had already can have a later or an earlier date than it should: the
+            // states come oldest first, so one dated before the last is written once more.
+            val game = e.name.substringBeforeLast(".state")
+            fun date() = to.entry(path)?.modified ?: 0L
+            var at = date()
+            val last = newest[game] ?: 0L
+            if (there && at in 1 until last) {
+                FileCopy.replaceChecked(from, path, to, path)
+                at = date()
+            }
+            newest[game] = maxOf(at, last)
+        }
+
         // Preserve directories that were empty from the start.
         fun walk(dir: List<String>): Boolean {
             if (from.unlisted(dir)) {
                 failed += dir.joinToString("/")
+                halt(dir.joinToString("/"))
                 return true
             }
             var entries = from.list(dir)
@@ -178,13 +245,31 @@ object DataMover {
                 if (groups) held = WholeFiles.settleGroups(from, dir)
                 entries = from.list(dir)
             }
+            val inStates = dir == listOf(DataKind.States.dir)
+            // A state whose replace was cut off gets its name back first, for its picture to be found.
+            if (inStates && entries.any { it.name.endsWith(FileCopy.OLD_SUFFIX) }) {
+                val listed = entries.mapTo(HashSet()) { it.name }
+                for (e in entries) if (!e.isDir && e.name.endsWith(FileCopy.OLD_SUFFIX))
+                    e.name.removeSuffix(FileCopy.OLD_SUFFIX).let { if (it !in listed) from.rename(dir + e.name, it) }
+                entries = from.list(dir)
+            }
             val names = entries.mapTo(HashSet()) { it.name }
             // States oldest first: where the new place takes no dates, the newest is still the one written last.
             if (dir.first() == DataKind.States.dir) entries = entries.sortedBy { it.modified }
+            val states = if (!inStates) emptySet() else entries.filter { !it.isDir && !it.name.endsWith(PICTURE) && !it.name.endsWith(PART_SUFFIX) &&
+                !it.name.endsWith(FileCopy.OLD_SUFFIX) && !WholeFiles.isGroup(it.name) && it.name != DataKind.NO_MEDIA && it.name !in held }.mapTo(HashSet()) { it.name }
+            val pics = entries.filter { !it.isDir && it.name.endsWith(PICTURE) && it.name.removeSuffix(PICTURE) in states }.associateBy { it.name }
+            // Shared storage takes "G.srm" and "g.srm" for one file, whatever it lists. Joey64's own doesn't.
+            val taken = if (to.raw() is DirSpace) null else to.list(dir).groupByTo(HashMap(), { it.name.lowercase() }, { it.name })
+            fun clash(name: String) = taken != null && name !in taken.getOrPut(name.lowercase()) { mutableListOf(name) }
             for (e in entries) {
+                if (stopped) return true
                 val path = dir + e.name
                 val shown = path.joinToString("/")
                 when {
+                    e.name in pics -> Unit
+                    e.name in states -> if (clash(e.name)) { conflicts += shown; pics[e.name + PICTURE]?.let { conflicts += (dir + it.name).joinToString("/") } }
+                        else moveState(dir, e, pics[e.name + PICTURE])
                     // The host's state ring (states/ring/<md5>, ~84 MB each) is Joey64's own scratch, never the player's:
                     // it stays in files/ and doesn't move (code audit 4, C-M4).
                     e.isDir && path == DataKind.RING -> Unit
@@ -218,6 +303,9 @@ object DataMover {
                             else -> failed += shown
                         }
                     }
+                    clash(e.name) -> { conflicts += shown; if (isGameSave(path)) halt(shown) }
+                    // The picture of a state that isn't here never goes beside the new place's own.
+                    inStates && e.name.endsWith(PICTURE) && to.exists(dir + e.name.removeSuffix(PICTURE)) && !to.exists(path) -> conflicts += shown
                     else -> moveFile(path, shown, e.modified)
                 }
             }
@@ -233,6 +321,7 @@ object DataMover {
         }
 
         for (kind in kinds) {
+            if (stopped) break
             val root = listOf(kind.dir)
             // A pack list or pack a cut-off replace set aside in the new place goes back under its name first: the moved
             // list is joined with it (without it the source's list took its place and its packs lost their names).
@@ -242,10 +331,11 @@ object DataMover {
             if (kind == DataKind.Saves && (saveOpen(from, root) || saveOpen(to, root))) {
                 JLog.w(TAG, "saves: a cut-off save can't be settled, all of them stay")
                 leave(root)
+                halt(root[0])
                 continue
             }
             // Before the backups go: the saves the ones in use hide are put there.
-            if (kind == DataKind.Saves) (from as? SaveFormatSpace)?.settleToMove()
+            if (kind == DataKind.Saves && (from as? SaveFormatSpace)?.settleToMove() == false) halt(root[0])
             val hadEntries = walk(root)
             if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
@@ -283,7 +373,7 @@ object DataMover {
             fun listMatches() = mergedList?.unchanged(from, to)
                 ?: FileCopy.sameContent(from, PackMetadata.path, to, PackMetadata.path)
             var keepList = false
-            fun retire(path: List<String>, existed: Boolean) {
+            fun retire(path: List<String>, existed: Boolean): Boolean {
                 val pack = path.size == 2 && path.first() == DataKind.Textures.dir && path.last().endsWith(".hts", true)
                 val ok = try {
                     val match = if (path == PackMetadata.path) listMatches()
@@ -294,8 +384,15 @@ object DataMover {
                     failed += path.joinToString("/")
                     if (pack) keepList = true
                 } else if (existed) already++ else moved++
+                return ok
             }
-            for ((path, existed) in copies) retire(path, existed)
+            val withState = pictures.values.toSet()
+            for ((path, existed) in copies) {
+                if (path in withState) continue
+                val gone = retire(path, existed)
+                // Its picture goes after the state, and stays with one that stays.
+                pictures[path]?.let { if (gone) retire(it, copies[it] == true) else failed += it.joinToString("/") }
+            }
             if (metadata != null && (!keepList || mergedList == null)) {
                 if (mergedList != null && !listMatches()) conflicts += PackMetadata.path.joinToString("/")
                 else retire(PackMetadata.path, metadata)
