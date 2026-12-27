@@ -225,7 +225,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
     }
     key(nav.page) {
-    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, navHints(words, focused) ?: listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_back))), onHints, modifier) {
+    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, navHints(words, focused) ?: listOf(Hint("A", words.get(R.string.hint_change)), Hint("B", words.get(R.string.hint_back))), onHints, modifier) {
         run {
             when (nav.page) {
                 null -> {

@@ -48,6 +48,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import com.joeysretro.joey64.launcher.components.tabScroll
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -424,9 +426,9 @@ internal fun SettingsTabs(
     // More tabs than the width holds (eight since Library): the row scrolls, keeping the one in use
     // in view, and a label never wraps or shrinks.
     val bring = remember(labels.size) { List(labels.size) { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
-    // A tab comes into view with 12 dp to spare each side, so its focus outline shows at the row's ends.
+    // A tab comes into view with 18 dp to spare each side, so its focus outline shows clear of the row's ends and arrows.
     val sizes = remember(labels.size) { IntArray(labels.size) }
-    val spare = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() } // light mode's outline reaches ~10 dp past a tab
+    val spare = with(androidx.compose.ui.platform.LocalDensity.current) { 18.dp.toPx() } // light mode's outline reaches ~10 dp past a tab
     suspend fun show(i: Int) {
         val w = sizes.getOrNull(i) ?: return
         bring[i].bringIntoView(androidx.compose.ui.geometry.Rect(-spare, 0f, w + spare, 1f))
@@ -439,15 +441,21 @@ internal fun SettingsTabs(
     @Composable
     fun BoxScope.arrow(back: Boolean) {
         if (if (back) !scroll.canScrollBackward else !scroll.canScrollForward) return
-        Text(if (back) "‹" else "›", style = JoeyTheme.type.tab, color = c.value, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        Text(if (back) "‹" else "›", style = JoeyTheme.type.pageTitle, color = c.value, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.align(if (back) Alignment.CenterStart else Alignment.CenterEnd).offset(x = if (back) (-18).dp else 18.dp).width(18.dp)
                 .clearAndSetSemantics { }.focusProperties { canFocus = false }
                 .clickable(remember { MutableInteractionSource() }, null) { scope.launch { scroll.animateScrollBy(scroll.viewportSize * if (back) -0.6f else 0.6f) } }
-                .padding(vertical = 6.dp))
+                .padding(vertical = 2.dp))
     }
-    Box(Modifier.fillMaxWidth()) {
+    // The tabs stop short of an arrow, so it reads on its own.
+    val cut = Modifier.drawWithContent {
+        val room = 10.dp.toPx(); val short = 3.dp.toPx()
+        clipRect(left = if (scroll.canScrollBackward) short else -room, right = size.width + if (scroll.canScrollForward) -short else room,
+            top = -room, bottom = size.height + room) { this@drawWithContent.drawContent() }
+    }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
     com.joeysretro.joey64.launcher.components.TabRow(labels.size, on,
-        Modifier.fillMaxWidth().tabScroll(scroll).padding(top = 6.dp, bottom = 8.dp), onFocused, entry, up, onTap, down) { i, m ->
+        Modifier.fillMaxWidth().then(cut).tabScroll(scroll).padding(top = 6.dp, bottom = 8.dp), onFocused, entry, up, onTap, down) { i, m ->
             val label = labels[i]
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier
                 .bringIntoViewRequester(bring[i])

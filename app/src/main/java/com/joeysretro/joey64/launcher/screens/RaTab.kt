@@ -385,7 +385,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
     val hints = navHints(words, focused) ?: when (focused) {
         "lb" -> if (hcAvailable) changeHint + backHints else backHints
         "hc" -> if (hcAvailable) changeHint + backHints else backHints
-        "out" -> listOf(Hint("A", stringResource(R.string.hint_sign_out))) + backHints
+        "out" -> listOf(Hint("A", words.get(R.string.hint_sign_out))) + backHints
         else -> changeHint + backHints
     }
     val onText = stringResource(R.string.common_on)
@@ -418,9 +418,9 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
         else listOf(w(R.string.ra_section_account) to account.display, w(R.string.ra_row_offline) to OfflineRoute.rowValue(o.offlineBy, proxyRunning, waiting), w(R.string.ra_row_badges) to on(o.saveBadges),
             w(R.string.ra_row_web_key) to w(if (webKeySet) R.string.ra_web_key_set else R.string.ra_web_key_none))
     }
-    val info = navPanel(words, nav, focused, ::inside) ?: if (focused == "hc" && hcAvailable) com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(R.string.ra_row_hardcore), stringResource(R.string.ra_hardcore_text),
-        listOf(com.joeysretro.joey64.launcher.components.PanelChoice(onText, stringResource(R.string.ra_hardcore_on_detail), on = o.hardcore),
-            com.joeysretro.joey64.launcher.components.PanelChoice(offText, stringResource(R.string.ra_hardcore_off_detail), on = !o.hardcore))) { i ->
+    val info = navPanel(words, nav, focused, ::inside) ?: if (focused == "hc" && hcAvailable) com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.ra_row_hardcore), words.get(R.string.ra_hardcore_text),
+        listOf(com.joeysretro.joey64.launcher.components.PanelChoice(onText, words.get(R.string.ra_hardcore_on_detail), on = o.hardcore),
+            com.joeysretro.joey64.launcher.components.PanelChoice(offText, words.get(R.string.ra_hardcore_off_detail), on = !o.hardcore))) { i ->
         RaSettings.setHardcore(context, i == 0)
     } else com.joeysretro.joey64.launcher.components.PanelInfo(title, text, lines = listOfNotNull(now?.let { words.get(R.string.ra_now) to it }))
     key(nav.page) {

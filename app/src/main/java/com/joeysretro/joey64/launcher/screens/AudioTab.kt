@@ -102,7 +102,7 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         else -> text
     }
     val fk = focused
-    val info = (if (onFor) navPanel(words, nav, PageNav.FOR) { emptyList() } else null) ?: if (fk == AudioKey.Volume) com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
+    val info = if (onFor) navPanel(words, nav, PageNav.FOR) { emptyList() }!! else if (fk == AudioKey.Volume) com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
             lines = listOf(words.get(R.string.audio_volume_range) to words.get(R.string.audio_volume_steps)),
             bottom = if (a.volume <= 100) null else { {
                 androidx.compose.material3.Text(stringResource(R.string.audio_volume_over), style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.note,

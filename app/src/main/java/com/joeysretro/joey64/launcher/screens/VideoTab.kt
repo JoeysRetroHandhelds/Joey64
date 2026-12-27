@@ -392,8 +392,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val onInterp = focused in InterpolationPanel.ROWS
     LaunchedEffect(focused) { if (focused != "lsfile") lsBad = false }
 
-    val hints = navHints(words, focused) ?: listOfNotNull((if (onInterp) interp.hint(focused) else R.string.hint_change.takeIf { !greyed })?.let { Hint("A", stringResource(it)) },
-        if (focused == "lsfile" || focused == "hdrcal") null else Hint("Y", stringResource(if (target == null || focused == "hdrpeak" || focused == "hdrwhite") R.string.hint_reset_to_default else R.string.hint_use_global)), Hint("B", stringResource(R.string.hint_back)))
+    val hints = navHints(words, focused) ?: listOfNotNull((if (onInterp) interp.hint(focused) else R.string.hint_change.takeIf { !greyed })?.let { Hint("A", words.get(it)) },
+        if (focused == "lsfile" || focused == "hdrcal") null else Hint("Y", words.get(if (target == null || focused == "hdrpeak" || focused == "hdrwhite") R.string.hint_reset_to_default else R.string.hint_use_global)), Hint("B", words.get(R.string.hint_back)))
 
     // One list with the panel beside it (2026-11-11, setlist_mock.png): Picture, then Look, then Advanced.
     val panel = remember(nav.page) { com.joeysretro.joey64.launcher.components.ListPanelState() }
