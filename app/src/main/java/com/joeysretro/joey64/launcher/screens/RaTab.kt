@@ -214,8 +214,7 @@ private fun SignInPopup(onDismiss: () -> Unit) {
                 else -> null
             }
             if (problem != null) Row(Modifier.padding(start = 2.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = c.error, modifier = Modifier.size(15.dp))
-                Text(problem, style = JoeyTheme.type.note, color = c.error, modifier = Modifier.padding(start = 7.dp))
+                Text(problem, style = JoeyTheme.type.note, color = c.error)
             }
             // Drawn with the keyboard up too (Fold 8, 2026-12-07: on a touch phone the button vanished with nothing
             // else to tap); the busy row owns a fresh focus landing each time it enters composition.
@@ -539,7 +538,7 @@ private fun OfflinePicker(current: OfflineBy, proxyRunning: Boolean, onDismiss: 
 private fun SignOutPrompt(count: Int, onDismiss: () -> Unit, onSignOut: () -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 440.dp) {
         Column {
-            PromptHeader(R.drawable.ic_wifi_off, pluralStringResource(R.plurals.ra_unsent_title, count, count))
+            PromptHeader(pluralStringResource(R.plurals.ra_unsent_title, count, count))
             PromptText(androidx.compose.ui.text.AnnotatedString(pluralStringResource(R.plurals.ra_unsent_text, count)))
             JoeyOption(stringResource(R.string.ra_stay_signed_in), modifier = Modifier.initialFocus()) { onDismiss() }
             JoeyOption(stringResource(R.string.ra_sign_out_anyway)) { onSignOut() }
@@ -750,8 +749,7 @@ private fun SoundPicker(current: UnlockSoundChoice, volume: Int, onDismiss: () -
             }
             problem?.let { msg ->
                 Row(Modifier.padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = JoeyTheme.colors.error, modifier = Modifier.size(15.dp))
-                    Text(msg, style = JoeyTheme.type.note, color = JoeyTheme.colors.error, modifier = Modifier.padding(start = 7.dp))
+                    Text(msg, style = JoeyTheme.type.note, color = JoeyTheme.colors.error)
                 }
             }
             PopupNote(stringResource(R.string.ra_sound_note))

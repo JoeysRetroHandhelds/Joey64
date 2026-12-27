@@ -142,9 +142,9 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 PopupTitle(title, stringResource(R.string.picture_panel_sub))
                 Row(Modifier.padding(horizontal = 8.dp).padding(bottom = 4.dp)) {
-                    PageChip(stringResource(R.string.picture_this_game), null, on = !allGames, onFocused = { if (it) focused = null }) { allGames = false }
+                    PageChip(stringResource(R.string.picture_this_game), on = !allGames, onFocused = { if (it) focused = null }) { allGames = false }
                     Spacer(Modifier.width(6.dp))
-                    PageChip(stringResource(R.string.picture_global), null, on = allGames, onFocused = { if (it) focused = null }) { allGames = true }
+                    PageChip(stringResource(R.string.picture_global), on = allGames, onFocused = { if (it) focused = null }) { allGames = true }
                 }
                 if (cant && (row == "res" || inner == "ss" || row == "filt" && inner == null))
                     Text(stringResource(R.string.video_panel_when_moves), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim,

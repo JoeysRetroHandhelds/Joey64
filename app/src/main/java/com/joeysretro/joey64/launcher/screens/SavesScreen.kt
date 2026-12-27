@@ -210,7 +210,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     val d = data
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        PageHeader(w(R.string.saves_page_title)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.shown), R.drawable.ic_device_floppy) }
+        PageHeader(w(R.string.saves_page_title)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(g.game.shown)) }
         tabs?.invoke()
         Spacer(Modifier.height(12.dp))
         if (d == null) return@Column
@@ -347,29 +347,29 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         DescriptionLine(title, text)
     }
     backedUp?.let { (made, at) ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, w(R.string.saves_page_toast),
+        com.joeysretro.joey64.launcher.components.JoeyToast(w(R.string.saves_page_toast),
             w(if (made) R.string.saves_page_backed_up else R.string.saves_page_already_backed_up),
             if (made) w(R.string.saves_page_backed_up_line, name, SlotDates.withTime(words, at, now)) else w(R.string.saves_page_same_as_backup, SlotDates.withTime(words, at, now)),
-            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp), iconTint = if (made) null else c.textDim)
+            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
     }
     copied?.let { (ok, line) ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(if (ok) R.drawable.ic_circle_check else R.drawable.ic_alert, w(R.string.saves_page_toast),
-            w(R.string.save_copy_row), line, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp), iconTint = if (ok) null else c.error)
+        com.joeysretro.joey64.launcher.components.JoeyToast(w(R.string.saves_page_toast),
+            w(R.string.save_copy_row), line, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
     }
     restored?.let { (game, at) ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, w(R.string.saves_page_toast),
+        com.joeysretro.joey64.launcher.components.JoeyToast(w(R.string.saves_page_toast),
             w(R.string.saves_pak_restored), w(R.string.saves_pak_result, game, SlotDates.withTime(words, at, now)),
             Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
     }
     putBack?.let { (slot, swapped, title) ->
         val label = SaveManager.stateLabel(words, slot)
-        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, w(R.string.saves_page_toast),
+        com.joeysretro.joey64.launcher.components.JoeyToast(w(R.string.saves_page_toast),
             w(title, label), w(if (swapped) R.string.saves_page_put_done_swapped else R.string.saves_page_put_done_empty),
             Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
     }
     problem?.let { (what, line) ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_alert, w(R.string.saves_page_toast), w(what), if (line == R.string.saves_pak_failed) w(line) else w(line, name),
-            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp), iconTint = c.error)
+        com.joeysretro.joey64.launcher.components.JoeyToast(w(R.string.saves_page_toast), w(what), if (line == R.string.saves_pak_failed) w(line) else w(line, name),
+            Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
     }
     }
 

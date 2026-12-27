@@ -42,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -51,26 +50,25 @@ import java.io.File
 /**
  * The one toast, with nothing to press: the achievement pop-up's shape (2026-11-04/05,
  * toast.html and toast2.html), also used for "Updated, Joey64 is now 0.3.0" and the in-game
- * pop-ups ("Slot 3 saved"). A badge, a small grey label, a name and a line. The caller decides
+ * pop-ups ("Slot 3 saved"). A small grey label, a name and a line, no icon. The caller decides
  * how long it stays and where.
- *  - [badge]: a picture in place of the icon (an achievement's badge, a game's icon).
+ *  - [badge]: a picture before them (an achievement's badge, a game's icon), [icon] while there is none.
  *  - [label]: a part between asterisks is drawn bold in the accent colour ("*10 points*").
  *  - [compact]: 30 dp badge, label and name only (progress, challenge failed).
  *  - [framed]: the yellow border and larger italic name of Beaten and Mastered.
- *  - [extra]: one more grey line with the offline mark ("Offline · sends when you're back online").
+ *  - [extra]: one more grey line ("Offline · sends when you're back online").
  *  - [chip]: the small chip of fast-forward, rewind and slow motion (ffchip mockup A, 2026-11-14): the icon
  *    and [name] on one line ("4x", "3 s"), [bar] as a thin line under them, [warn] draws the name in orange.
  *    On a full card [warn] draws the label in orange (a driver that didn't work, drvnote mockup 2026-11-15).
  */
 @Composable
 fun JoeyToast(
-    @DrawableRes icon: Int,
     label: String,
     name: String,
     line: String,
     modifier: Modifier = Modifier,
-    /** The badge's colour: green by default; the error colour when something didn't work. */
-    iconTint: androidx.compose.ui.graphics.Color? = null,
+    /** The chip's icon, or the badge's stand-in. */
+    @DrawableRes icon: Int? = null,
     badge: File? = null,
     compact: Boolean = false,
     framed: Boolean = false,
@@ -95,9 +93,8 @@ fun JoeyToast(
                 .padding(start = 7.dp, top = 4.dp, end = 10.dp, bottom = if (bar != null) 5.dp else 4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(icon), contentDescription = null, tint = iconTint ?: c.good, modifier = Modifier.size(18.dp))
-                Text(name, style = JoeyTheme.type.button, color = if (warn) c.tagMissable else c.text, maxLines = 1,
-                    modifier = Modifier.padding(start = 6.dp))
+                if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = c.good, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+                Text(name, style = JoeyTheme.type.button, color = if (warn) c.tagMissable else c.text, maxLines = 1)
             }
             if (bar != null) Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp).background(c.track, RoundedCornerShape(2.dp))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(bar.coerceIn(0f, 1f)).background(c.good, RoundedCornerShape(2.dp)))
@@ -107,6 +104,7 @@ fun JoeyToast(
     }
     val size = when { compact -> 30.dp; framed -> 44.dp; else -> 40.dp }
     val picture = rememberBadge(badge)
+    val pictured = picture != null || icon != null
     Row(
         modifier = modifier
             // TalkBack (code audit 3, M33): read as one, and said when it shows, as a Material snackbar is. The game's
@@ -116,16 +114,16 @@ fun JoeyToast(
             .widthIn(max = 400.dp)
             .background(c.surface, shape)
             .border(if (framed) 2.dp else 1.dp, if (framed) c.gold else c.border, shape)
-            .padding(start = 7.dp, top = if (compact) 5.dp else 7.dp, bottom = if (compact) 5.dp else 7.dp, end = 12.dp),
+            .padding(start = if (pictured) 7.dp else 12.dp, top = if (compact) 5.dp else 7.dp, bottom = if (compact) 5.dp else 7.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val badgeShape = RoundedCornerShape(5.dp)
         if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.size(size).clip(badgeShape))
-        else Box(Modifier.size(size).joeyFill(c.chip, badgeShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), contentDescription = null, tint = iconTint ?: c.good, modifier = Modifier.size(if (compact) 17.dp else 22.dp))
+        else if (icon != null) Box(Modifier.size(size).joeyFill(c.chip, badgeShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = c.gold, modifier = Modifier.size(if (compact) 17.dp else 22.dp))
         }
-        Column(Modifier.padding(start = if (compact) 9.dp else 10.dp)) {
+        Column(Modifier.padding(start = if (!pictured) 0.dp else if (compact) 9.dp else 10.dp)) {
             if (label.isNotEmpty()) Text(accented(label, c.gold), style = JoeyTheme.type.label, color = if (warn) c.tagMissable else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(name, style = if (framed) JoeyTheme.type.button.copy(fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic) else JoeyTheme.type.button,
                 color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -134,10 +132,7 @@ fun JoeyToast(
                 Box(Modifier.fillMaxHeight().fillMaxWidth(bar.coerceIn(0f, 1f)).background(c.gold, RoundedCornerShape(3.dp)))
                 if (barMark != null) Box(Modifier.align(Alignment.CenterStart).offset(x = 170.dp * barMark - 1.dp).requiredSize(2.dp, 11.dp).background(c.text))
             }
-            if (extra != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_wifi_off), contentDescription = null, tint = c.textDim, modifier = Modifier.size(13.dp))
-                Text(extra, style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 5.dp))
-            }
+            if (extra != null) Text(extra, style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }

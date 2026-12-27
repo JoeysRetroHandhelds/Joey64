@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- A bookmark (Controls › Profiles chip; Tabler "bookmark", MIT). Tinted where it's used. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M18,7V21L12,17L6,21V7A4,4 0 0 1 10,3H14A4,4 0 0 1 18,7Z"/>
-</vector>

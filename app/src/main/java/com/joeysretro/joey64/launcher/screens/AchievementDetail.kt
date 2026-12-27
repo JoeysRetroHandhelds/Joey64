@@ -163,7 +163,7 @@ internal fun AchievementPage(a: RaAchievement, now: Long, inPanel: Boolean, onHi
                     if (!loading && error == 0 && rows.isNotEmpty()) Text(stringResource(R.string.ach_detail_summary, rows.size),
                         style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 10.dp))
                 }
-                if (a.id > 0) PageChip(stringResource(R.string.ach_detail_web), null,
+                if (a.id > 0) PageChip(stringResource(R.string.ach_detail_web),
                     Modifier.initialFocus((session != null || user.isBlank()) && backTo !in rows.indices), onFocused = { onWeb = it; if (it) onComment = false }) {
                     browse("https://retroachievements.org/achievement/${a.id}")
                 }
@@ -279,7 +279,7 @@ private fun TopRow(a: RaAchievement, now: Long, credit: RaCredit?, waiting: Bool
             Column(Modifier.weight(1f)) {
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(a.title, style = JoeyTheme.type.rowBold, color = c.text)
-                    if (a.missable) RowTag(stringResource(R.string.ach_missable), c.tagMissable, c.tagMissableBg, R.drawable.ic_alert_triangle)
+                    if (a.missable) RowTag(stringResource(R.string.ach_missable), c.tagMissable, c.tagMissableBg)
                 }
                 Text(a.description, style = JoeyTheme.type.small, color = c.textSecondary)
                 if (tracked) ThinBar(a.percent / 100f, Modifier.padding(top = 5.dp).widthIn(max = 320.dp).fillMaxWidth())

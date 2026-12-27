@@ -650,7 +650,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                         // "<game> is back in the library" (D7 2026-11-11, screen 4): at the bottom for 3 s.
                         model.libraryNote.collectAsStateWithLifecycle().value?.let { note ->
                             LaunchedEffect(note) { kotlinx.coroutines.delay(3_000L); model.libraryNoteSeen() }
-                            com.joeysretro.joey64.launcher.components.JoeyToast(com.joeysretro.joey64.R.drawable.ic_circle_check, note.label, note.text, "",
+                            com.joeysretro.joey64.launcher.components.JoeyToast(note.label, note.text, "",
                                 Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 12.dp))
                         }
                     }
@@ -745,5 +745,5 @@ private fun UpdateChecks(updates: UpdateModel) {
 private fun UpdatedToast(updates: UpdateModel, modifier: Modifier) {
     val version = updates.updated.collectAsStateWithLifecycle().value ?: return
     LaunchedEffect(version) { delay(5_000L); updates.toastShown() }
-    JoeyToast(R.drawable.ic_circle_check, "Updated", "Joey64 is now $version", "What's new is in Settings \u203a About.", modifier)
+    JoeyToast(androidx.compose.ui.res.stringResource(R.string.update_done), androidx.compose.ui.res.stringResource(R.string.update_done_version, version), androidx.compose.ui.res.stringResource(R.string.update_done_where), modifier)
 }

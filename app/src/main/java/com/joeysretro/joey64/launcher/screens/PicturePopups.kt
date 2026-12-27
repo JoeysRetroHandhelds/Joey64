@@ -1065,9 +1065,9 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
         Column(Modifier.verticalScroll(rememberScrollState())) {
             PopupTitle(stringResource(R.string.picture_panel_title), stringResource(R.string.picture_panel_sub))
             Row(Modifier.padding(horizontal = 8.dp).padding(bottom = 4.dp)) {
-                com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.picture_this_game), null, on = !allGames, onFocused = { if (it) focused = null }) { allGames = false }
+                com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.picture_this_game), on = !allGames, onFocused = { if (it) focused = null }) { allGames = false }
                 Spacer(Modifier.width(6.dp))
-                com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.picture_global), null, on = allGames, onFocused = { if (it) focused = null }) { allGames = true }
+                com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.picture_global), on = allGames, onFocused = { if (it) focused = null }) { allGames = true }
             }
             SectionLabel(stringResource(R.string.video_row_shader))
             for (e in list) {

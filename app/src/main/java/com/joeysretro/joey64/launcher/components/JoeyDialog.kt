@@ -682,15 +682,13 @@ internal class DialogIme {
 }
 
 /**
- * The top of a prompt popup (the updater's, 2026-11-05): an icon over the title, and an
+ * The top of a prompt popup (the updater's, 2026-11-05): the title, and an
  * optional tag beside the title ("Testing build").
  */
 @Composable
-fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag: String? = null, @androidx.annotation.DrawableRes tagIcon: Int? = null) {
+fun PromptHeader(title: String, tag: String? = null) {
     val c = JoeyTheme.colors
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 2.dp, bottom = 4.dp)) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), contentDescription = null,
-            tint = c.gold, modifier = Modifier.padding(bottom = 6.dp).size(22.dp))
         androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = JoeyTheme.type.popupTitle, color = c.text)
             if (tag != null) {
@@ -698,8 +696,6 @@ fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag:
                     Modifier.padding(start = 8.dp).joeyFill(c.chip, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (tagIcon != null) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(tagIcon), contentDescription = null,
-                        tint = c.gold, modifier = Modifier.padding(end = 3.dp).size(12.dp))
                     Text(tag, style = JoeyTheme.type.label, color = c.gold)
                 }
             }
@@ -707,7 +703,7 @@ fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag:
     }
 }
 
-/** A note in a popup, in a box with the info icon: how a choice will work ("Y can't sense how hard it's pressed ..."). */
+/** A note in a popup, in a box: how a choice will work ("Y can't sense how hard it's pressed ..."). */
 @Composable
 fun PopupInfoNote(text: String) {
     val c = JoeyTheme.colors
@@ -716,14 +712,12 @@ fun PopupInfoNote(text: String) {
             .joeyFill(c.page, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_info), contentDescription = null,
-            tint = c.gold, modifier = Modifier.padding(end = 8.dp).size(16.dp))
         Text(text, style = JoeyTheme.type.small, color = c.textSecondary)
     }
 }
 
 /**
- * What this device makes of a choice, in a box with the alert circle (Settings › Video › Resolution, resnote
+ * What this device makes of a choice, in a box (Settings › Video › Resolution, resnote
  * mockup A 2026-11-16): the same box in the settings panel and in the choice popup.
  */
 @Composable
@@ -736,8 +730,6 @@ fun DeviceNote(text: String, modifier: Modifier = Modifier,
             .joeyFill(c.chip, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_alert), contentDescription = null,
-            tint = c.tagMissable, modifier = Modifier.padding(end = 8.dp, top = 2.dp).size(18.dp))
         androidx.compose.foundation.layout.Column {
             Text(text, style = JoeyTheme.type.note, color = c.text)
             action?.invoke()
@@ -745,7 +737,7 @@ fun DeviceNote(text: String, modifier: Modifier = Modifier,
     }
 }
 
-/** A warning in a popup, in a box with the warning triangle: what a choice takes away ("L2 is Z for Player 1 ..."). */
+/** A warning in a popup, in an orange box: what a choice takes away ("L2 is Z for Player 1 ..."). */
 @Composable
 fun PopupWarnNote(text: String) {
     val c = JoeyTheme.colors
@@ -754,8 +746,6 @@ fun PopupWarnNote(text: String) {
             .joeyFill(c.warnBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_alert_triangle), contentDescription = null,
-            tint = c.warn, modifier = Modifier.padding(end = 8.dp, top = 1.dp).size(16.dp))
         Text(text, style = JoeyTheme.type.small, color = c.warn)
     }
 }

@@ -595,7 +595,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         if (touchOpen) {
             // The layout for the way the screen is held now; the rows below have both.
             val upright = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
-            chips { PageChip(stringResource(R.string.touch_row_edit_layout), R.drawable.ic_hand_click, Modifier.focusRequester(firstChip).initialFocus(focused == "tChipEdit"),
+            chips { PageChip(stringResource(R.string.touch_row_edit_layout), Modifier.focusRequester(firstChip).initialFocus(focused == "tChipEdit"),
                 onFocused = { if (it) focused = "tChipEdit" }) { touchEdit = upright } }
             TouchControlsPage(touchNow, shown.players[0], nav, if (target == null) emptySet() else touchNow.changedFrom(touchBase),
                 editor.changed(0), focused, onFocused = { focused = it },
@@ -612,9 +612,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 HotkeysPage(editor, version, pads, focused, ctlHints, onHints, hkPage, { p -> landing?.arm(); focused = "hk" + p.actions[0].name; hkPage = p }, onFocused = { focused = it }, onOpen = { popup = it }) { popup = Popup.Remap(it) }
             } else {
             chips {
-                PageChip(stringResource(R.string.controls_chip_auto_map), R.drawable.ic_wand, Modifier.focusRequester(firstChip), onFocused = { if (it) focused = "chipAuto" }) { if (!off && !taken2) popup = Popup.AutoConfirm }
-                PageChip(stringResource(R.string.controls_chip_view), R.drawable.ic_eye, onFocused = { if (it) focused = "chipView" }) { if (!taken2) popup = Popup.Diagram }
-                PageChip(stringResource(R.string.controls_chip_profiles), R.drawable.ic_bookmark, onFocused = { if (it) focused = "chipProfiles" }) { if (!off && !taken2) popup = Popup.Profiles }
+                PageChip(stringResource(R.string.controls_chip_auto_map), Modifier.focusRequester(firstChip), onFocused = { if (it) focused = "chipAuto" }) { if (!off && !taken2) popup = Popup.AutoConfirm }
+                PageChip(stringResource(R.string.controls_chip_view), onFocused = { if (it) focused = "chipView" }) { if (!taken2) popup = Popup.Diagram }
+                PageChip(stringResource(R.string.controls_chip_profiles), onFocused = { if (it) focused = "chipProfiles" }) { if (!off && !taken2) popup = Popup.Profiles }
             }
             // One list with the panel beside it (2026-11-11): the focused row's help, and the choices of
             // Stick, Pak and Rumble on.
@@ -770,7 +770,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         }
         }
     loaded?.let { name ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(R.drawable.ic_circle_check, stringResource(R.string.controls_chip_profiles), stringResource(R.string.controls_profile_loaded, name),
+        com.joeysretro.joey64.launcher.components.JoeyToast(stringResource(R.string.controls_chip_profiles), stringResource(R.string.controls_profile_loaded, name),
             stringResource(R.string.controls_profile_loaded_where, player + 1, targetTitle ?: stringResource(R.string.settings_global)), Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 16.dp))
     }
     }

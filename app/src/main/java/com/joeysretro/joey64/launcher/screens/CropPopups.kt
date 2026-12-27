@@ -403,9 +403,9 @@ internal fun CropPanel(saveName: String, onDone: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             PopupTitle(stringResource(R.string.video_row_crop), stringResource(R.string.crop_panel_where))
             Row(Modifier.padding(horizontal = 8.dp).padding(bottom = 4.dp)) {
-                com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.crop_this_game), null, on = !allGames) { allGames = false }
+                com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.crop_this_game), on = !allGames) { allGames = false }
                 Spacer(Modifier.width(6.dp))
-                com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.crop_global), null, on = allGames) { allGames = true }
+                com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.crop_global), on = allGames) { allGames = true }
             }
             TrimRow(trim, short = true, focusFirst = false, onFocus = { showKept() }, onSet = { saveTrim(it) })
             HowRows(zoomOn, short = true,

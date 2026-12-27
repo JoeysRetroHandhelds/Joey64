@@ -9,17 +9,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
@@ -76,7 +73,6 @@ fun FolderBox(place: String, folders: List<String>, modifier: Modifier = Modifie
         // The path gives way when the box is narrow (portrait first run, issue 15: "2 games" wrapped as "2 / gam / es"):
         // it wraps, and the count at the right end keeps its one line.
         Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = c.value, modifier = Modifier.size(20.dp))
             val text = buildAnnotatedString {
                 withStyle(SpanStyle(color = c.textDim)) { append(place) }
                 for (f in folders) {
@@ -92,7 +88,7 @@ fun FolderBox(place: String, folders: List<String>, modifier: Modifier = Modifie
 
 /**
  * The line under a list of folders that adds one more ("Add another folder"): the folder box's
- * size and shape with a plus, selected like a row.
+ * size and shape, selected like a row.
  */
 @Composable
 fun AddLine(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -109,7 +105,6 @@ fun AddLine(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = rowTextColor(c, focused, c.textDim), modifier = Modifier.size(20.dp))
         Text(text, style = JoeyTheme.type.path, color = rowTextColor(c, focused, c.textDim))
     }
 }

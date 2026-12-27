@@ -251,7 +251,6 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
                 Modifier.joeyFill(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_rail_controls), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
                 Text(com.joeysretro.joey64.launcher.components.gameName(game.title), style = JoeyTheme.type.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(end = 2.dp).widthIn(max = 320.dp))
             }
@@ -264,16 +263,13 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
             Modifier.padding(top = 8.dp).fillMaxWidth().joeyFill(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = c.value, modifier = Modifier.size(16.dp))
             Text(stringResource(R.string.cheats_hardcore_line), style = JoeyTheme.type.note, color = c.text)
         }
         val gs = gameShark?.takeIf { path.isEmpty() && !hardcore }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp), state = listState) {
             if (gs != null) item(key = "gs") {
                 JoeyRow(stringResource(R.string.cheats_press_gs), Modifier.initialFocus(focusKey == "gs" || focusKey == null), value = gs.keys,
-                    onFocused = { if (it) { focused = FocusedRow.GameShark; focusKey = "gs" } },
-                    leading = { f -> Icon(painterResource(R.drawable.ic_hand_click), contentDescription = null, tint = c.gold,
-                        modifier = Modifier.padding(end = 10.dp).size(18.dp)) }) { gs.press() }
+                    onFocused = { if (it) { focused = FocusedRow.GameShark; focusKey = "gs" } }) { gs.press() }
             }
             items(own, key = { "o:" + it.name }) { o ->
                 val key = "o:" + o.name

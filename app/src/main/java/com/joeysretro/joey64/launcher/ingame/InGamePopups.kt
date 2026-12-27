@@ -163,62 +163,17 @@ class PopupQueue(var stayMs: Long = 5_000) {
 
 @Composable
 fun InGamePopupCard(p: InGamePopup) {
-    val icon = when (p.kind) {
-        InGamePopup.Kind.Saved, InGamePopup.Kind.Slot -> R.drawable.ic_state_save
-        InGamePopup.Kind.Loaded -> R.drawable.ic_state_load
-        InGamePopup.Kind.Screenshot -> R.drawable.ic_camera
-        InGamePopup.Kind.Reset -> R.drawable.ic_reset
-        InGamePopup.Kind.Problem -> R.drawable.ic_alert
-        InGamePopup.Kind.Account -> R.drawable.ic_user_alert
-        InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress, InGamePopup.Kind.Game -> R.drawable.ic_trophy
-        InGamePopup.Kind.ChallengeFailed -> R.drawable.ic_target_off
-        InGamePopup.Kind.Stats -> R.drawable.ic_sliders
-        InGamePopup.Kind.Volume -> R.drawable.ic_volume
-        InGamePopup.Kind.Mute -> if (p.off) R.drawable.ic_volume_off else R.drawable.ic_volume
-        InGamePopup.Kind.Resolution -> R.drawable.ic_zoom_in
-        InGamePopup.Kind.Paused -> R.drawable.ic_pause
-        InGamePopup.Kind.NoAchievements -> R.drawable.ic_trophy
-        InGamePopup.Kind.SlowMotion -> R.drawable.ic_clock
-        InGamePopup.Kind.Rewind -> R.drawable.ic_history
-        InGamePopup.Kind.FastForward -> R.drawable.ic_fast_forward
-        InGamePopup.Kind.Held -> R.drawable.ic_hand_click
-        InGamePopup.Kind.AchievementsOff -> R.drawable.ic_trophy_off
-        InGamePopup.Kind.Turbo -> R.drawable.ic_bolt
-        InGamePopup.Kind.TurboOff -> R.drawable.ic_bolt_off
-        InGamePopup.Kind.Undo -> R.drawable.ic_arrow_back_up
-        InGamePopup.Kind.Shader, InGamePopup.Kind.Sides -> R.drawable.ic_device_tv_old
-        InGamePopup.Kind.NetWait -> R.drawable.ic_hourglass
-        InGamePopup.Kind.NetBlocked -> R.drawable.ic_x
-        InGamePopup.Kind.PlayNote -> R.drawable.ic_history
-        InGamePopup.Kind.NoSticks -> R.drawable.ic_rail_controls
-        InGamePopup.Kind.DPadSwap -> R.drawable.ic_rail_controls
-        InGamePopup.Kind.PadConnected -> R.drawable.ic_rail_controls
-        InGamePopup.Kind.GpuOk -> R.drawable.ic_circle_check
-        InGamePopup.Kind.GpuNote -> R.drawable.ic_alert
-        InGamePopup.Kind.InterpOff -> R.drawable.ic_info
-        InGamePopup.Kind.GpuFaster -> R.drawable.ic_bolt
-        InGamePopup.Kind.GpuBack -> R.drawable.ic_arrow_back_up
-        InGamePopup.Kind.TexPack, InGamePopup.Kind.TexPackToggle -> R.drawable.ic_hd
-        InGamePopup.Kind.TexPackNote -> R.drawable.ic_alert
-        InGamePopup.Kind.Hardcore -> R.drawable.ic_alert
-        InGamePopup.Kind.HardcoreOff -> R.drawable.ic_trophy_off
-        InGamePopup.Kind.Leaderboard -> R.drawable.ic_flag
-        InGamePopup.Kind.LeaderboardResult -> R.drawable.ic_trophy
-        InGamePopup.Kind.MicOff -> R.drawable.ic_mic_off
-        InGamePopup.Kind.Reported -> R.drawable.ic_send
-    }
-    JoeyToast(icon, p.label, p.name, p.line, iconTint = when (p.kind) {
-        InGamePopup.Kind.Problem, InGamePopup.Kind.ChallengeFailed -> JoeyTheme.colors.error
-        InGamePopup.Kind.Account, InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress, InGamePopup.Kind.Game,
-        InGamePopup.Kind.NoAchievements, InGamePopup.Kind.AchievementsOff, InGamePopup.Kind.GpuFaster,
-        InGamePopup.Kind.Turbo, InGamePopup.Kind.TurboOff, InGamePopup.Kind.NetBlocked, InGamePopup.Kind.Hardcore,
-        InGamePopup.Kind.Leaderboard, InGamePopup.Kind.LeaderboardResult, InGamePopup.Kind.MicOff -> JoeyTheme.colors.gold
-        InGamePopup.Kind.NetWait, InGamePopup.Kind.GpuNote, InGamePopup.Kind.TexPackNote -> JoeyTheme.colors.tagMissable
-        InGamePopup.Kind.TexPack, InGamePopup.Kind.TexPackToggle -> JoeyTheme.colors.accent
-        InGamePopup.Kind.GpuOk -> JoeyTheme.colors.good
-        InGamePopup.Kind.GpuBack, InGamePopup.Kind.HardcoreOff, InGamePopup.Kind.InterpOff -> JoeyTheme.colors.textDim
-        else -> null
-    }, badge = p.badge, compact = p.compact, framed = p.framed, extra = p.extra, bar = p.bar, barMark = p.barMark, chip = p.chip, warn = p.warn)
+    JoeyToast(p.label, p.name, p.line, icon = popupIcon(p), badge = p.badge, compact = p.compact, framed = p.framed, extra = p.extra,
+        bar = p.bar, barMark = p.barMark, chip = p.chip, warn = p.warn)
+}
+
+/** The small boxes say only "4x", "3 s", "50%", so they keep an icon; the trophy stands in for a badge that hasn't come. Every other pop-up is words alone. */
+private fun popupIcon(p: InGamePopup): Int? = when (p.kind) {
+    InGamePopup.Kind.FastForward -> R.drawable.ic_fast_forward
+    InGamePopup.Kind.Rewind -> R.drawable.ic_rewind
+    InGamePopup.Kind.SlowMotion -> R.drawable.ic_clock
+    InGamePopup.Kind.Achievement, InGamePopup.Kind.Progress, InGamePopup.Kind.ChallengeFailed, InGamePopup.Kind.Game -> R.drawable.ic_trophy
+    else -> null
 }
 
 /**

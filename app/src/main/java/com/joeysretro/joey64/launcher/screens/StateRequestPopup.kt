@@ -4,31 +4,26 @@ import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.text.Words
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.launcher.LibraryModel
@@ -68,16 +63,9 @@ internal fun StateRequestPopup(ask: StateRequests.Ask, model: LibraryModel, onAn
             Row(Modifier.weight(1f, fill = false).padding(horizontal = 10.dp).padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.weight(if (narrow) 1f else 0.42f).verticalScroll(rememberScrollState())) {
-                    for ((a, icon, label, detail) in ROWS) {
+                    for ((a, label, detail) in ROWS) {
                         JoeyRow(stringResource(label), Modifier.initialFocus(a == Answer.Yes).onFocusChanged { if (it.hasFocus) focused = a },
-                            detail = detail?.let { stringResource(it) }, leading = {
-                                val yes = a == Answer.Yes
-                                Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(if (yes) c.buttonPrimary else c.chip),
-                                    contentAlignment = Alignment.Center) {
-                                    Icon(painterResource(icon), contentDescription = null, tint = if (yes) c.onButtonPrimary else c.textDim,
-                                        modifier = Modifier.size(20.dp))
-                                }
-                            }) { onAnswer(a) }
+                            detail = detail?.let { stringResource(it) }) { onAnswer(a) }
                     }
                 }
                 if (!narrow) Column(Modifier.weight(0.58f).padding(top = 4.dp)) { Panel(words, focused, ask, title, cover) }
@@ -93,13 +81,13 @@ internal fun StateRequestPopup(ask: StateRequests.Ask, model: LibraryModel, onAn
     }
 }
 
-private data class AnswerRow(val answer: Answer, val icon: Int, @androidx.annotation.StringRes val label: Int, @androidx.annotation.StringRes val detail: Int?)
+private data class AnswerRow(val answer: Answer, @androidx.annotation.StringRes val label: Int, @androidx.annotation.StringRes val detail: Int?)
 
 private val ROWS = listOf(
-    AnswerRow(Answer.Yes, R.drawable.ic_send, R.string.staterq_yes, R.string.staterq_yes_detail),
-    AnswerRow(Answer.No, R.drawable.ic_x, R.string.staterq_no, R.string.staterq_no_detail),
-    AnswerRow(Answer.NotThisGame, R.drawable.ic_eye_off, R.string.staterq_not_this_game, null),
-    AnswerRow(Answer.Never, R.drawable.ic_bell_off, R.string.staterq_never, R.string.staterq_never_detail),
+    AnswerRow(Answer.Yes, R.string.staterq_yes, R.string.staterq_yes_detail),
+    AnswerRow(Answer.No, R.string.staterq_no, R.string.staterq_no_detail),
+    AnswerRow(Answer.NotThisGame, R.string.staterq_not_this_game, null),
+    AnswerRow(Answer.Never, R.string.staterq_never, R.string.staterq_never_detail),
 )
 
 /** Why we want [ask]'s state: the wanted list's why (a widescreen or 60 fps code), or its need line for a problem. */

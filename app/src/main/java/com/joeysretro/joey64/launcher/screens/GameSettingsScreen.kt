@@ -236,7 +236,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
         if (row.page != pages.page) pages.go(row.page, hand = true)
     }
     copied?.let { title ->
-        com.joeysretro.joey64.launcher.components.JoeyToast(com.joeysretro.joey64.R.drawable.ic_circle_check, stringResource(R.string.game_options_game_settings),
+        com.joeysretro.joey64.launcher.components.JoeyToast(stringResource(R.string.game_options_game_settings),
             stringResource(R.string.game_settings_copied_to, com.joeysretro.joey64.launcher.components.gameName(title)), "",
             Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 12.dp))
     }
@@ -255,7 +255,7 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
     val s = JoeyTheme.spacing
     val parts = TAB_PARTS
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        if (nav.page == null) com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.rail_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), R.drawable.ic_sliders, on = true) }
+        if (nav.page == null) com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.rail_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), on = true) }
         // The tab row has focus: its own hints; the tab's come back when focus goes down (2026-11-09, D-pad tabs).
         var onTabs by remember { mutableStateOf(false) }
         val words = com.joeysretro.joey64.launcher.text.rememberWords()
@@ -336,7 +336,7 @@ private fun GamePage(game: GameRef, summary: GameSummary, inGame: Boolean, resol
         lines = focusedPart?.let { p -> summary.changes.filter { it.part == p }.map { it.name to String.format(globalLine, it.value, it.allGames) } } ?: emptyList())
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.game_options_game_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), R.drawable.ic_rail_controls) }
+        com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.game_options_game_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title)) }
         Spacer(Modifier.height(12.dp))
         com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", stringResource(R.string.hint_open)), Hint("B", stringResource(R.string.hint_back))), onHints, Modifier.weight(1f)) {
         run {

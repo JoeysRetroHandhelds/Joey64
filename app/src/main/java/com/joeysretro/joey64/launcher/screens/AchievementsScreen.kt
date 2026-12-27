@@ -574,7 +574,7 @@ private fun AchievementRow(a: RaAchievement, now: Long, live: Boolean, modifier:
         picture = { AchievementBadge(a, 40.dp) },
         tag = if (challenge || a.missable) ({
             if (challenge) RowTag(stringResource(R.string.ach_challenge_active), c.tagChallenge, c.tagChallengeBg)
-            if (a.missable) RowTag(stringResource(R.string.ach_missable), c.tagMissable, c.tagMissableBg, R.drawable.ic_alert_triangle)
+            if (a.missable) RowTag(stringResource(R.string.ach_missable), c.tagMissable, c.tagMissableBg)
         }) else null)
 }
 
@@ -592,12 +592,12 @@ private fun Header(title: String?, ready: Boolean = false, line: String, picture
     val firstChip = remember { FocusRequester() }
     val group = (if (chipsEntry != null) Modifier.focusRequester(chipsEntry) else Modifier).focusRestorer(firstChip).focusGroup()
     // Sort, its own chip by the filter (as drawn 2026-11-12, sortchip_mock.png).
-    @Composable fun sortChipView(m: Modifier = Modifier) { if (sortChip != null && chipShown) PageChip(sortChip, R.drawable.ic_sort, m, onFocused = onSortFocused, onClick = onSort) }
+    @Composable fun sortChipView(m: Modifier = Modifier) { if (sortChip != null && chipShown) PageChip(stringResource(R.string.sort_chip, sortChip), m, onFocused = onSortFocused, onClick = onSort) }
     @Composable fun gameChips() {
         // [chipFirst]: the list is empty, so focus lands on the chip (else it falls to the rail).
         if (title != null && chipShown) Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             sortChipView(Modifier.focusRequester(firstChip))
-            PageChip(chip, R.drawable.ic_filter, modifier = if (chipFirst) Modifier.initialFocus() else Modifier,
+            PageChip(chip, modifier = if (chipFirst) Modifier.initialFocus() else Modifier,
                 on = chipOn, onFocused = onChipFocused, onClick = onChip)
         }
     }
@@ -605,7 +605,7 @@ private fun Header(title: String?, ready: Boolean = false, line: String, picture
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // [title] null (the Achievements place, under the top bar): the chips first, at the start of the page.
             if (title == null && chipShown) Row(group, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PageChip(chip, R.drawable.ic_filter, modifier = Modifier.focusRequester(firstChip).then(if (chipFirst) Modifier.initialFocus() else Modifier),
+                PageChip(chip, modifier = Modifier.focusRequester(firstChip).then(if (chipFirst) Modifier.initialFocus() else Modifier),
                     on = chipOn, onFocused = onChipFocused, onClick = onChip)
                 sortChipView()
             }
@@ -806,18 +806,8 @@ private fun LeaderboardRows(boards: List<com.joeysretro.joey64.achievements.RaBo
                 else -> null
             }
             IconRow(b.title, b.description, Modifier.upTo(i == 0, up).initialFocus(b.id == landOn), rightText = right,
-                rightNote = got?.you?.let { rankLine(words, it, got.total) },
-                picture = { BoardTile(b.running) }) { onOpen(b) }
+                rightNote = got?.you?.let { rankLine(words, it, got.total) }) { onOpen(b) }
         }
-    }
-}
-
-/** A board's square: the stopwatch, gold while it runs. */
-@Composable
-private fun BoardTile(running: Boolean) {
-    val c = JoeyTheme.colors
-    Box(Modifier.size(40.dp).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_stopwatch), contentDescription = null, tint = if (running) c.gold else c.textDim, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -848,13 +838,12 @@ private fun LeaderboardDetail(board: com.joeysretro.joey64.achievements.RaBoard,
     val now = System.currentTimeMillis()
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BoardTile(board.running)
             Column(Modifier.weight(1f)) {
                 Text(board.title, style = JoeyTheme.type.pageTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(listOfNotNull(game, board.rule(words), total?.let { words.plural(R.plurals.ach_lb_entries, it, it) }).joinToString(words.get(R.string.ach_separator)),
                     style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (board.running) RowTag(words.get(R.string.ach_lb_running_tag, board.value), c.gold, c.chip, R.drawable.ic_stopwatch)
+            if (board.running) RowTag(words.get(R.string.ach_lb_running_tag, board.value), c.gold, c.chip)
         }
         if (done && top == null && around == null) {
             Empty(stringResource(R.string.ach_lb_offline), holdFocus = true)

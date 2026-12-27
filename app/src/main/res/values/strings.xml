@@ -110,6 +110,7 @@
     <string name="library_filter_has_achievements">Has achievements</string>
     <string name="library_filter_has_widescreen">Has widescreen</string>
     <string name="library_filter_has_fps">Has 60 fps</string>
+    <string name="sort_chip">Sort: %1$s</string>
     <string name="library_sort_name">Name</string>
     <string name="library_sort_recently_played">Recently played</string>
     <string name="library_sort_most_played">Most played</string>
@@ -4602,6 +4603,9 @@
     </plurals>
 
     <!-- The updater's popups (UpdatePopups.kt). <b>…</b> marks the words shown bold. -->
+    <string name="update_done">Updated</string>
+    <string name="update_done_version">Joey64 is now %1$s</string>
+    <string name="update_done_where">What\'s new is in Settings › General › About.</string>
     <string name="update_available">Update available</string>
     <string name="update_testing_tag">Testing build</string>
     <!-- %1$s the new version, %2$s the one installed. -->

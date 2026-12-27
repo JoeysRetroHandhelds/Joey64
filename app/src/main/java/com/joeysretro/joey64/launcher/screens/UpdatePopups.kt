@@ -56,10 +56,10 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
             when (prompt) {
                 is Prompt.Available -> {
                     if (r.testing) {
-                        PromptHeader(R.drawable.ic_flask, stringResource(R.string.update_available), tag = stringResource(R.string.update_testing_tag), tagIcon = R.drawable.ic_flask)
+                        PromptHeader(stringResource(R.string.update_available), tag = stringResource(R.string.update_testing_tag))
                         PromptText(bold(stringResource(R.string.update_testing_text, r.version, installed)))
                     } else {
-                        PromptHeader(R.drawable.ic_download, stringResource(R.string.update_available))
+                        PromptHeader(stringResource(R.string.update_available))
                         PromptText(bold(if (r.bytes > 0) stringResource(R.string.update_ready_size, r.version, installed, Releases.megabytes(r.bytes))
                             else stringResource(R.string.update_ready, r.version, installed)))
                     }
@@ -68,7 +68,7 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
                     JoeyOption(stringResource(R.string.update_later)) { model.later() }
                 }
                 is Prompt.Downloading -> {
-                    PromptHeader(R.drawable.ic_download, stringResource(R.string.update_updating))
+                    PromptHeader(stringResource(R.string.update_updating))
                     PromptText(bold(stringResource(R.string.update_downloading, r.version)))
                     val total = if (r.bytes > 0) r.bytes else prompt.bytes
                     ProgressLine(
@@ -80,13 +80,13 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
                     JoeyOption(stringResource(R.string.update_cancel), modifier = Modifier.initialFocus()) { model.cancel() }
                 }
                 is Prompt.NeedPermission -> {
-                    PromptHeader(R.drawable.ic_shield_check, stringResource(R.string.update_permission_title))
+                    PromptHeader(stringResource(R.string.update_permission_title))
                     PromptText(bold(stringResource(R.string.update_permission_text)))
                     JoeyOption(stringResource(R.string.update_open_settings), modifier = Modifier.initialFocus()) { model.openPermission() }
                     JoeyOption(stringResource(R.string.update_not_now)) { model.notNow() }
                 }
                 is Prompt.Failed -> {
-                    PromptHeader(R.drawable.ic_wifi_off, stringResource(R.string.update_failed_title))
+                    PromptHeader(stringResource(R.string.update_failed_title))
                     val where = if (prompt.bytes > 0 && r.bytes > 0)
                         stringResource(R.string.update_dropped, Releases.megabytes(prompt.bytes), Releases.megabytes(r.bytes))
                     else stringResource(R.string.update_not_started)

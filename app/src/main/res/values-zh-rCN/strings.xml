@@ -96,6 +96,7 @@
     <string name="library_filter_has_achievements">支持成就</string>
     <string name="library_filter_has_widescreen">支持宽屏</string>
     <string name="library_filter_has_fps">支持 60 帧</string>
+    <string name="sort_chip">排序：%1$s</string>
     <string name="library_sort_name">昵称</string>
     <string name="library_sort_recently_played">最近游玩</string>
     <string name="library_sort_most_played">最多游玩</string>
@@ -3566,6 +3567,9 @@
     <plurals name="progress_hours_left">
         <item quantity="other">预计还需 %1$d 小时</item>
     </plurals>
+    <string name="update_done">已更新</string>
+    <string name="update_done_version">Joey64 现在是 %1$s</string>
+    <string name="update_done_where">更新内容见「设置 › 常规 › 关于」。</string>
     <string name="update_available">发现新版本</string>
     <string name="update_testing_tag">测试版</string>
     <string name="update_testing_text">Joey64 &lt;b&gt;%1$s&lt;/b&gt; 已就绪，当前版本为 %2$s。测试版会优先获得修复，但也可能引入新问题；你的存档和设置将被保留。</string>

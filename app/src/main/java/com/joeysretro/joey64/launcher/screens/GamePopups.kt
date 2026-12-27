@@ -295,7 +295,6 @@ private fun VersionsBody(v: com.joeysretro.joey64.launcher.library.LibraryArrang
         val hasSet = signedIn && copy.md5.lowercase() in withSets
         JoeyRow(labels.getOrNull(i)?.ifEmpty { null } ?: copy.title, Modifier.initialFocus(plays), detail = detail,
             detailLead = if (hasSet) stringResource(R.string.game_versions_has_achievements) else null,
-            detailLeadIcon = R.drawable.ic_trophy,
             trailing = if (plays) { _ -> PickerTick() } else null) { onPick(copy) }
     }
 }

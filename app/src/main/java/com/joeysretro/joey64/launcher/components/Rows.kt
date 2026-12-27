@@ -76,7 +76,7 @@ fun JoeyRow(
     detail: String? = null,
     /** The yellow dot after the label: a game's row that differs from All games (Controls). */
     dot: Boolean = false,
-    /** A padlock after the label: locked until something else allows it (Hardcore "Not approved yet"). */
+    /** Locked until something else allows it (Hardcore "Not approved yet"): greyed by [enabled], and read out as locked. */
     lock: Boolean = false,
     /** A pin after the label (a pinned save state). */
     pin: Boolean = false,
@@ -84,10 +84,9 @@ fun JoeyRow(
     experimental: Boolean = false,
     /** The detail line in gold: a warning about the row ("Didn't load", RetroArch preset mockup screen 5). */
     detailWarn: Boolean = false,
-    /** Gold words that start the detail line, after [detailLeadIcon] (Versions' "Has achievements", vertrophy
+    /** Gold words that start the detail line (Versions' "Has achievements", vertrophy
      *  mockup C, 2026-12-10); [detail] follows them after " · ". */
     detailLead: String? = null,
-    detailLeadIcon: Int? = null,
     onLongClick: (() -> Unit)? = null,
     onFocused: ((Boolean) -> Unit)? = null,
     leading: (@Composable RowScope.(focused: Boolean) -> Unit)? = null,
@@ -138,6 +137,7 @@ fun JoeyRow(
             if (attempt < 3) androidx.compose.runtime.withFrameNanos { }
         }
     }
+    val lockedWord = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked)
     val ownSetting = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_game_own_setting)
     val lit = panel != null && seek != null && seek.lit == label
     Row(
@@ -151,7 +151,7 @@ fun JoeyRow(
             // Locked rows stay a focus stop (enabled = true) but ignore the press.
             .pressable(source, onLongClick = if (onLongClick != null) { if (enabled) onLongClick else null } else actions, onClick = tap)
             // TalkBack (code audit 3, M33): a locked row is read as disabled, the yellow dot as the row's state.
-            .semantics { if (!enabled) disabled(); if (dot) stateDescription = ownSetting }
+            .semantics { if (!enabled) disabled(); if (lock) stateDescription = lockedWord else if (dot) stateDescription = ownSetting }
             .padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = JoeyTheme.spacing.rowPadV),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -174,16 +174,14 @@ fun JoeyRow(
                 modifier = Modifier.weight(1f).semantics { contentDescription = label; stateDescription = centered },
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             StepButton(1, focused, self, fixedGlyph = true)
-        } else if (!lock && !pin && !dot && !experimental && !isNew && detail == null && detailLead == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
+        } else if (!pin && !dot && !experimental && !isNew && detail == null && detailLead == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         else androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-            // The label, then its marks: padlock, Experimental, the yellow dot.
+            // The label, then its marks: Experimental, the yellow dot.
             // Experimental goes under a name it doesn't fit beside (a long value at a large text size): the badge is
             // measured before a weighted name, which left the name no room at all.
             if (experimental) androidx.compose.foundation.layout.FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_lock), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked),
-                    tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
                 ExperimentalTag()
                 if (isNew) NewTag(enabled)
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
@@ -191,8 +189,6 @@ fun JoeyRow(
             else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
-                if (lock) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_lock), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked),
-                    tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
                 if (pin) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_pin), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.state_pinned),
                     tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
                 if (isNew) NewTag(enabled)
@@ -203,8 +199,6 @@ fun JoeyRow(
             }
             if (detailLead != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 val gold = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused)
-                if (detailLeadIcon != null) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(detailLeadIcon), contentDescription = null,
-                    tint = gold, modifier = Modifier.padding(end = 4.dp).size(12.dp))
                 Text(androidx.compose.ui.text.buildAnnotatedString {
                     withStyle(androidx.compose.ui.text.SpanStyle(color = gold)) { append(detailLead) }
                     if (detail != null) append(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.common_separator) + detail)
@@ -522,7 +516,7 @@ fun IconRow(
     /** Left / Right leave the row for the next column, as [JoeyRow]'s (the Netplay page's two lists). */
     sideways: Boolean = false,
     onFocused: ((Boolean) -> Unit)? = null,
-    picture: @Composable (focused: Boolean) -> Unit,
+    picture: (@Composable (focused: Boolean) -> Unit)? = null,
     tag: (@Composable () -> Unit)? = null,
     onClick: () -> Unit = {},
 ) {
@@ -544,7 +538,7 @@ fun IconRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        picture(focused)
+        picture?.invoke(focused)
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = JoeyTheme.type.rowBold,
@@ -583,14 +577,13 @@ fun NewTag(enabled: Boolean = true) = Box(Modifier.graphicsLayer(alpha = if (ena
     RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_new), JoeyTheme.colors.page, JoeyTheme.colors.gold)
 }
 
-/** A small tag after an achievement's name (ach3.html): "Missable" orange with a warning sign. */
+/** A small tag after an achievement's name (ach3.html): "Missable" in orange. */
 @Composable
-fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color, @androidx.annotation.DrawableRes icon: Int? = null) {
+fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color) {
     Row(
-        Modifier.padding(start = 8.dp).joeyFill(background, RoundedCornerShape(4.dp)).padding(start = 4.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
+        Modifier.padding(start = 8.dp).joeyFill(background, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(11.dp))
         Text(text, style = JoeyTheme.type.tag, color = color)
     }
 }

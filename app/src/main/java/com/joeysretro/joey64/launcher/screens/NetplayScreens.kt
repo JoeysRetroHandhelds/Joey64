@@ -197,9 +197,9 @@ fun NetplayScreen(model: LibraryModel, onHints: (List<Hint>) -> Unit, onClose: (
         // there's more (portrait, PC emulator 2026-12-05: Join by code was cut at the margin and Your name hidden).
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // A popup closing lands on the card that opened it (A8, Thor 2026-11-12: Your name's Cancel went to Host a room).
-            ActionCard(R.drawable.ic_plus, stringResource(R.string.netplay_page_host), stringResource(R.string.netplay_page_host_line), Modifier.initialFocus(back == "host"), onFocused = { focusKey = "host" }) { cardBack = "host"; picking = true }
-            ActionCard(R.drawable.ic_keyboard, stringResource(R.string.netplay_page_join_code), stringResource(R.string.netplay_page_join_code_line), Modifier.initialFocus(back == "code"), onFocused = { focusKey = "code" }) { cardBack = "code"; joinCode = true }
-            ActionCard(R.drawable.ic_user, stringResource(R.string.netplay_page_your_name), me.name, Modifier.initialFocus(back == "name"), onFocused = { focusKey = "name" }) { cardBack = "name"; naming = true }
+            ActionCard(stringResource(R.string.netplay_page_host), stringResource(R.string.netplay_page_host_line), Modifier.initialFocus(back == "host"), onFocused = { focusKey = "host" }) { cardBack = "host"; picking = true }
+            ActionCard(stringResource(R.string.netplay_page_join_code), stringResource(R.string.netplay_page_join_code_line), Modifier.initialFocus(back == "code"), onFocused = { focusKey = "code" }) { cardBack = "code"; joinCode = true }
+            ActionCard(stringResource(R.string.netplay_page_your_name), me.name, Modifier.initialFocus(back == "name"), onFocused = { focusKey = "name" }) { cardBack = "name"; naming = true }
         }
         RowHeading(stringResource(R.string.netplay_page_on_wifi), stringResource(R.string.netplay_page_on_wifi_line))
         // A line of text isn't a stop: with no rooms Down goes straight to the public rooms (mockup screen 5).
@@ -254,16 +254,15 @@ private fun RowHeading(title: String, line: String) {
     }
 }
 
-/** An action at the top of the page: icon, name and a grey line, as one stop. */
+/** An action at the top of the page: its name and a grey line, as one stop. */
 @Composable
-private fun ActionCard(icon: Int, title: String, line: String, modifier: Modifier = Modifier, onFocused: () -> Unit, onClick: () -> Unit) {
+private fun ActionCard(title: String, line: String, modifier: Modifier = Modifier, onFocused: () -> Unit, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     LaunchedEffect(focused) { if (focused) onFocused() }
     val shape = RoundedCornerShape(8.dp)
     Row(modifier.width(220.dp).then(if (focused) Modifier else Modifier.joeyFill(c.surface, shape)).rowSelection(focused, shape).pressable(source, onClick = onClick)
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(painterResource(icon), null, tint = rowTextColor(c, focused, c.gold), modifier = Modifier.size(20.dp))
         Column {
             Text(title, style = JoeyTheme.type.row, color = rowTextColor(c, focused, c.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(line, style = JoeyTheme.type.small, color = rowTextColor(c, focused, c.textDim), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -281,6 +280,7 @@ private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameT
     val c = JoeyTheme.colors
     val words = rememberWords()
     val notYours = stringResource(R.string.netplay_room_not_yours_spoken)
+    val roomLine = if (lock) stringResource(R.string.netplay_who_private) + stringResource(R.string.netplay_separator) + line else line
     val spokenSep = stringResource(R.string.netplay_spoken_separator)
     val (source, focused) = rememberFocusState()
     LaunchedEffect(focused) { if (focused) onFocused() }
@@ -292,7 +292,7 @@ private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameT
             .clip(RoundedCornerShape(4.dp)).pressable(source, onClick = onClick)
             // TalkBack reads the card as the room it joins (code audit 4, E2-M3).
             .semantics {
-                contentDescription = listOfNotNull(title, shortGame(gameTitle), line, ping?.takeIf { game != null }?.let { pingText(words, it) }).joinToString(spokenSep)
+                contentDescription = listOfNotNull(title, shortGame(gameTitle), if (lock) words.get(R.string.netplay_who_private) else null, line, ping?.takeIf { game != null }?.let { pingText(words, it) }).joinToString(spokenSep)
                 if (game == null) stateDescription = notYours
             }, contentAlignment = Alignment.Center) {
             val pic = cover
@@ -305,7 +305,7 @@ private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameT
             modifier = Modifier.padding(top = JoeyTheme.spacing.coverNameGap))
         Text(shortGame(gameTitle), style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(androidx.compose.ui.text.buildAnnotatedString {
-            append((if (lock) "🔒 " else "") + line)
+            append(roomLine)
             if (ping != null && game != null) {
                 append(words.get(R.string.netplay_separator))
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = if (ping >= com.joeysretro.joey64.netplay.NetPlayers.SLOW_MS) c.warn else c.good))
@@ -583,7 +583,6 @@ fun JoinByCodePopup(model: LibraryModel, title: String, subtitle: String, onDism
                 }
             }
             if (bad) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_alert_triangle), null, tint = c.warn, modifier = Modifier.size(15.dp).padding(end = 4.dp))
                 Text(stringResource(R.string.netplay_join_code_bad), style = JoeyTheme.type.small, color = c.warn)
             }
             val keys = RoomCode.CHARS
@@ -632,7 +631,7 @@ fun NetplayRoomPopups(model: LibraryModel) {
             tapOutsideCloses = false) {
             Column {
                 LandAgain()
-                com.joeysretro.joey64.launcher.components.PromptHeader(R.drawable.ic_loader, state.hostName?.let { stringResource(R.string.netplay_joining_named, it) } ?: stringResource(R.string.netplay_joining))
+                com.joeysretro.joey64.launcher.components.PromptHeader(state.hostName?.let { stringResource(R.string.netplay_joining_named, it) } ?: stringResource(R.string.netplay_joining))
                 PromptText(androidx.compose.ui.text.AnnotatedString(stringResource(R.string.netplay_joining_text)))
                 com.joeysretro.joey64.launcher.components.JoeyOption(stringResource(R.string.netplay_joining_cancel), Modifier.initialFocus()) { PlayTogether.leave() }
             }
@@ -665,17 +664,16 @@ fun NetplayRoomPopups(model: LibraryModel) {
 @Composable
 private fun ReachLine(reach: PlayTogether.Reach) {
     val c = JoeyTheme.colors
-    val (icon, tint, text) = when (reach) {
-        PlayTogether.Reach.Looking -> Triple(R.drawable.ic_loader, c.textDim, stringResource(R.string.netplay_reach_looking))
-        PlayTogether.Reach.Anywhere -> Triple(R.drawable.ic_world_check, c.good, stringResource(R.string.netplay_reach_anywhere))
-        PlayTogether.Reach.RouterSaidNo -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_router_no))
-        PlayTogether.Reach.SharedAddress -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_shared_address))
+    val (tint, text) = when (reach) {
+        PlayTogether.Reach.Looking -> c.textDim to stringResource(R.string.netplay_reach_looking)
+        PlayTogether.Reach.Anywhere -> c.good to stringResource(R.string.netplay_reach_anywhere)
+        PlayTogether.Reach.RouterSaidNo -> c.warn to stringResource(R.string.netplay_reach_router_no)
+        PlayTogether.Reach.SharedAddress -> c.warn to stringResource(R.string.netplay_reach_shared_address)
         // Not drawn in a mockup; wording from 2026-11-10.
-        PlayTogether.Reach.AllPortsTaken -> Triple(R.drawable.ic_world_off, c.warn, stringResource(R.string.netplay_reach_ports_taken))
+        PlayTogether.Reach.AllPortsTaken -> c.warn to stringResource(R.string.netplay_reach_ports_taken)
     }
     Row(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(16.dp).padding(end = 6.dp))
-        Text(text, style = JoeyTheme.type.small, color = if (reach == PlayTogether.Reach.Looking) c.textDim else c.textSecondary)
+        Text(text, style = JoeyTheme.type.small, color = tint)
     }
 }
 
@@ -856,11 +854,10 @@ private fun TheirRoom(s: PlayTogether.InRoom, places: Int) {
             }, right = {
                 com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.netplay_section_room))
                 Row(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_hourglass), null, tint = c.gold, modifier = Modifier.size(16.dp).padding(end = 6.dp))
                     Text(words.get(R.string.netplay_waiting_host, host), style = JoeyTheme.type.small, color = c.textSecondary)
                 }
                 Text(words.get(R.string.netplay_play_with_host, host), style = JoeyTheme.type.small, color = c.textDim,
-                    modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH + 22.dp, bottom = 6.dp))
+                    modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, bottom = 6.dp))
                 JoeyRow(stringResource(R.string.netplay_leave_room), Modifier.initialFocus(), sideways = true) { PlayTogether.leave() }
             })
         }
