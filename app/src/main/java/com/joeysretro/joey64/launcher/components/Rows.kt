@@ -221,7 +221,7 @@ fun JoeyRow(
             }
             else if (detail != null) Text(marked(detail, detailMatch), style = JoeyTheme.type.small,
                 // A greyed row's reason reads in textDim (review sheet M34); only its label is faint.
-                color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (detailWarn) rowValueColor(c, focused) else rowTextColor(c, focused, if (set == true) c.setDetail else c.textDim),
+                color = if (set == true) (if (enabled && detailWarn) rowSetColor(c, focused) else rowTextColor(c, focused, c.setDetail)) else if (!enabled) rowTextColor(c, focused, c.textDim) else if (detailWarn) rowValueColor(c, focused) else rowTextColor(c, focused, c.textDim),
                 maxLines = detailMaxLines, overflow = TextOverflow.Ellipsis)
         }
         val shown = if (choices && panel != null) RowArrow.of(value.orEmpty(), !panel.isWide && enabled) else value

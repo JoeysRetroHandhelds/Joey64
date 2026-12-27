@@ -61,6 +61,8 @@ data class JoeyColors(
     val oled: Boolean = false,
     /** The bars' own colours: only the shells with two colours have them ([ConsoleColour.twoColour]). */
     val ownBars: BarColors? = null,
+    /** A console's colours: the fill of the choice that is set, deep enough for white text. Null on the plain themes. */
+    val deepFill: Color? = null,
 ) {
     /** The top bar (the bottom one in portrait) and the hint row: [ownBars], else on [surface] as the popups are. */
     val bars: BarColors = ownBars ?: BarColors(
@@ -75,12 +77,13 @@ data class JoeyColors(
     val focusedName: Color = if (ownBars != null) accentText else gold
     /** Behind the choice that is set, a step up from [chip]; the frame around a row stays the focus. */
     val setFill: Color = when {
+        deepFill != null -> deepFill
         oled -> Color(0xFF262626)
         isDark -> androidx.compose.ui.graphics.lerp(chip, buttonPrimary, .22f)
         else -> androidx.compose.ui.graphics.lerp(chip, value, .12f)
     }
-    /** The name and value of that choice: the value's colour where it reads on [setFill], else another of the palette's. */
-    val setText: Color = readingOn(setFill, listOf(value, text, navy, onButtonPrimary, page, surface), navy)
+    /** The name and value of that choice: white on a console's [deepFill], else the value's colour where it reads on [setFill]. */
+    val setText: Color = if (deepFill != null) Color.White else readingOn(setFill, listOf(value, text, navy, onButtonPrimary, page, surface), navy)
     /** The grey line of that choice. */
     val setDetail: Color = listOf(textDim, textSecondary).firstOrNull { contrast(it, setFill) >= READS } ?: setText
     /** On the yellow of [gold]. */

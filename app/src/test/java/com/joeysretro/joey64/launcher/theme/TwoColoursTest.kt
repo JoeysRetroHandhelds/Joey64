@@ -112,7 +112,13 @@ class TwoColoursTest {
             pair("set choice", c.setText, c.setFill)
             pair("its grey line", c.setDetail, c.setFill)
             pair("ring in the place you're on", c.bars.selectedText, c.bars.selected, 3f)
-            if (contrast(c.value, c.setFill) >= 4.5f) assertEquals("$s $theme", c.value, c.setText)
+            if (s == ConsoleColour.Joey64) assertEquals("$s $theme", c.value, c.setText)
+            else {
+                assertEquals("$s $theme", Color.White, c.setText)
+                // The fill shows on the panel and on a popup.
+                pair("set choice on the panel", c.setFill, c.choicePanel.compositeOver(c.page), 1.2f)
+                pair("set choice on a popup", c.setFill, c.surface, 1.2f)
+            }
         }
         assertEquals(54, pairs)
         assertEquals("", low.joinToString("\n"))
@@ -134,5 +140,9 @@ class TwoColoursTest {
         assertEquals(yellow, ConsoleColour.Battle.palette(true, oled = true).accent)
         assertEquals(rgb(0x283e84), ConsoleColour.Battle.palette(true, oled = true).bars.selected)
         assertEquals(rgb(0x4a4a4a), ConsoleColour.Daiei.palette(true, oled = true).bars.selected)
+    }
+
+    @Test fun watermelonsSetChoiceIsTheDeepRed() {
+        for ((theme, of) in themes) assertEquals(theme, rgb(0xb9141b), of(ConsoleColour.Watermelon).setFill)
     }
 }
