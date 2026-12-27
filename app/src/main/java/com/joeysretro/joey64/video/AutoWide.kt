@@ -76,7 +76,7 @@ object AutoWide {
 
     /**
      * Games with a 16:9 option of their own ([OwnWidescreen]) that automatic widescreen is used for all the same, by ROM
-     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Jet Force Gemini, Mickey's Speedway USA: Widescreen alone is enough, nothing to turn on in the game. With the
+     * MD5 (2026-12-26). GoldenEye, Perfect Dark, The World Is Not Enough, Jet Force Gemini, Mickey's Speedway USA, Top Gear Overdrive: Widescreen alone is enough, nothing to turn on in the game. With the
      * game's option on the core sees the game's camera is a widescreen one and stands down, so nothing is widened twice (and
      * the host gives the game's memory its own words back: Perfect Dark's in [CAMERA_GAMES]). Where automatic widescreen
      * can't run (a netplay room, GLideN64, Perfect Dark and The World Is Not Enough in Hardcore) they are 4:3, as every game on the list.
@@ -87,6 +87,7 @@ object AutoWide {
         "772cc6eab2620d2d3cdc17bbc26c4f68", // Jet Force Gemini (USA)
         "0bf64427cf68e49c70e9ec2c9d815209", // Mickey's Speedway USA (USA)
         "9d58996a8aa91263b5cd45c385f45fe4", "34ab1dea3111a233a8b5c5679de22e83", // The World Is Not Enough (USA), (Europe)
+        "7818696426c0a429fbfccc4efe8d5570", // Top Gear Overdrive (USA)
     )
     fun overOwn(md5: String?): Boolean = md5 != null && md5.lowercase() in OVER_OWN
 
@@ -146,8 +147,13 @@ object AutoWide {
      * parts. Mario Party's mini-games whose scene ends at the 4:3 picture's sides, those not seen in play, the scene before a board
      * where the players roll for the order (98, 77 and 83), Mario Party 2's opening puppet show (97 to 99) and Mario Party 3's results page.
      * Duke Nukem 64 with three or four players: the four small views would stand apart with the health cut off.
+     * Bomberman 64 - The Second Attack!, Killer Instinct Gold and Top Gear Overdrive: titles, menus and select pages whose
+     * background or fighter is made of pieces for the 4:3 picture.
      */
     val KEEP_GAMES = mapOf(
+        "aec1fdb0f1caad86c9f457989a4ce482" to "800a6818/1-2/29", // Bomberman 64 - The Second Attack! (USA)
+        "dd0a82fcc10397afb37f12bb7f94e67a" to "8000b6b4/0/6-7", // Killer Instinct Gold (USA) (Rev 2)
+        "7818696426c0a429fbfccc4efe8d5570" to "800f877c/1/11", // Top Gear Overdrive (USA)
         "8bc2712139fbf0c56c8ea835802c52dc" to "800f09f4/$PARTY_1", // Mario Party (USA)
         "9773150709bd804b8e57e35f1d6b0eed" to "800fd1e4/$PARTY_1", // Mario Party (Europe)
         "3f556cc3b3a996cd2f471fa0d992d529" to "800efe54/$PARTY_1", // Mario Party (Japan)
