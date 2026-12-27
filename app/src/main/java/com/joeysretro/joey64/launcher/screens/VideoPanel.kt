@@ -55,7 +55,7 @@ private const val REDRAW_CANT = 3
 /**
  * Game settings › Video in game (see-the-game mockup 2026-12-26): one row's choices down the right with no dim, over the paused
  * game, which shows each of them at once. [onChanged] applies what is saved now; its argument is the row that was
- * picked. [onCalibrate]: HDR's first On on a screen needs its two steps; its argument says whose On it is, Global's or this game's.
+ * picked, as [playedPick] says. [onCalibrate]: HDR's first On on a screen needs its two steps; its argument says whose On it is, Global's or this game's.
  */
 @Composable
 internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) -> Unit, onCalibrate: (allGames: Boolean) -> Unit, start: String? = null, onDone: () -> Unit) {
@@ -77,7 +77,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
     fun set(changes: Map<VideoKey, String>) {
         if (allGames) store.saveAll(store.all() + changes) else store.saveGame(saveName, (store.game(saveName) ?: emptyMap()) + changes)
         version++
-        onChanged(changes.keys.firstOrNull())
+        onChanged(playedPick(changes.keys.firstOrNull(), allGames, own))
     }
     fun pick(k: VideoKey, value: String) {
         if (k == VideoKey.Hdr && value == "on" && !(com.joeysretro.joey64.video.Hdr.screen?.let { HdrStore(context).of(it) } ?: HdrPick()).done) onCalibrate(allGames)
@@ -111,7 +111,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
         if (keys.isEmpty()) return
         if (allGames) store.saveAll(store.all() - keys) else store.saveGame(saveName, (store.game(saveName) ?: emptyMap()) - keys)
         version++
-        onChanged(keys.first())
+        onChanged(playedPick(keys.first(), allGames, own))
     }
     val resets = inner == null && f != null && (row == "col" || row == "filt")
     val hints = buildList {
@@ -190,6 +190,12 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
         } }
     }
 }
+
+/**
+ * The row a pick in [VideoPanel] changes for the running game; null: none. A Global pick of a row the game has its [own]
+ * value for is only saved: taken as a pick of that value, it undid what the hotkeys had set for this play.
+ */
+internal fun playedPick(row: VideoKey?, allGames: Boolean, own: Map<VideoKey, String>): VideoKey? = row.takeIf { !allGames || it !in own }
 
 private class FilterRow(val id: String, val key: VideoKey, val label: Int)
 private val FILTER_ROWS = listOf(
