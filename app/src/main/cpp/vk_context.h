@@ -4,6 +4,7 @@
 #include "framegen_hold.h"
 #include "present_later_rule.h"
 #include "pace_aside.h"
+#include "pace_held.h"
 #include "pace_lead.h"
 #include <vulkan/vulkan.h>
 #include <android/native_window.h>
@@ -83,6 +84,9 @@ public:
     // (a 60 Hz panel, PAL on 60/120 Hz) or uncapped it returns at once and audio paces (release audit 0.2.7: the drain
     // then ran the game and its sound 1% fast for the rest of the play)
     bool timedPacing() const { return swapMode_ == 2 && (swapInterval_ >= 2 || timed1_) && !unthrottled_ && refreshNs_; }
+
+    // How long this frame waited for the audio and the speed cap before beginFrame (pace_held.h); 0 = nothing held it.
+    void setHeldMs(double ms) { heldMs_ = ms; }
 
     // Around retro_run: acquire a swapchain image (= sync index) and present it afterwards.
     // endFrame re-presents the last image if the core produced no new one.
@@ -361,6 +365,9 @@ private:
     int64_t pacedNs_ = 0; // timed pacing's sleeps, for takePacedMs
     bool pacedAhead_ = false; // paceAhead paced this frame already (run-ahead)
     bool bfiIdle_ = false;    // black frame insertion is on but the screen has no spare refresh (updateSwapInterval's log)
+    double heldMs_ = 0;       // setHeldMs, used up by paceFrame
+    pace::Held held_;
+    bool late_ = false;       // timed pacing: this frame began over half a refresh late for its slot, and the one before didn't sleep
     int noSleepRun_ = 0, reanchorN_ = 0; // timed pacing: frames in a row that started past their sleep; re-anchors made
     // N64_PACE_LOG=1 (dev): every 300 paced frames, the budget's parts and the acquire waits inside frames
     int64_t acqSumNs_ = 0, acqMaxNs_ = 0, sleepSumNs_ = 0; int acqN_ = 0, paceN_ = 0, noSleepN_ = 0; double budgetSum_ = 0, stepSumNs_ = 0;

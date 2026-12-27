@@ -973,6 +973,7 @@ void VkContext::videoRefresh(const void* data, unsigned w, unsigned h) {
 // of refreshes without presenting twice, and the queue stays short.
 void VkContext::paceFrame() {
     frameStartNs_ = 0;
+    late_ = false;
     // A black refresh: the one after this frame's picture slot, no sleep. Only when the picture had a slot: a black one
     // aimed after an older target (the first frames, before any display time) was already due with the picture still
     // queued, and SurfaceFlinger dropped the picture (15 in the first 10 s of SM64, 2026-11-28).
@@ -1180,7 +1181,14 @@ void VkContext::paceFrame() {
     // ~20 s, then 100 of 300 slots missed). A second with no frame able to sleep drops the debt and aims from now.
     static DevEnv eReanchor("N64_PACE_REANCHOR");
     const bool reanchor = !eReanchor.is('0');
-    if (reanchor && catchUp && noSleepRun_ >= 60) { start = earliest; noSleepRun_ = 0; ++reanchorN_; }
+    // Sooner, with generated pictures, when the audio or the speed cap holds the game while it is late: that debt is never made up (pace_held.h).
+    // N64_PACE_HELD=<n> (dev): after n such frames, 0 = never.
+    static DevEnv eHeld("N64_PACE_HELD");
+    const double lateMs = lastTargetNs_ ? (double)((int64_t)(earliest - lastTargetNs_ - period)) / 1e6 : 0;
+    const bool held = held_.add(!noSleepRun_, heldMs_, lateMs, (double)refreshNs_ / 2e6, !genLead() ? 0 : eHeld.get() ? atoi(eHeld.get()) : 2);
+    heldMs_ = 0;
+    late_ = catchUp && noSleepRun_ > 0 && start == 0 && lateMs > (double)refreshNs_ / 2e6;
+    if (reanchor && catchUp && (noSleepRun_ >= 60 || (held && start == 0))) { start = earliest; noSleepRun_ = 0; ++reanchorN_; late_ = false; }
     if (autoTimed_) {
         // Learned grid step: aim at the first refresh at or after the earliest start and half a refresh before the
         // last slot's period, not on the period grid of the last display time (a frame shown a refresh off the even
@@ -1731,6 +1739,11 @@ void VkContext::present(bool newImage) {
     const bool lsSplit = lsSplitOn && lsCmds_[0];
     int lsMakeNext = -1;
     const bool lsShow = lsRequested_ && !pausedShow_ && !black_;
+    // After a slow frame the GPU has little time to spare for catching up: the generated pictures kept the game a refresh late for
+    // 1 to 3 s, the sound ran dry and every other picture was dropped (Retroid Pocket 5). While late, an interval gets only
+    // its real picture. N64_LS_CATCHUP=0 (dev): always generated.
+    static DevEnv eLsCatchUp("N64_LS_CATCHUP");
+    const bool lsMakes = !late_ || eLsCatchUp.is('0');
     const bool advance = !interpSecond_ || lsDouble_;
     // The picture's size changed: generated pictures of the old size still waiting go, and so does the history they came from.
     if (lsShow && ls_ && haveImage_ && !ls_->matches({imageW_, imageH_})) {
@@ -1828,7 +1841,7 @@ void VkContext::present(bool newImage) {
                 // As long as the one before was up, or as long as this one is up already: a game between 30 and 60 fps (GoldenEye, 48)
                 // mixes one and two refreshes, and its spare ones nearly always follow a picture that had none.
                 const unsigned earlySlots = lsNextSlots_ = std::max(lsNextHold_, lsNextVi_ + 1) * (lsDouble_ ? 2u : 1u);
-                const unsigned count = earlySlots > 1 && earlySlots <= 6 ? std::min((unsigned)lsfg::LSFG_MAX_GENERATIONS, earlySlots - 1) : 0;
+                const unsigned count = lsMakes && earlySlots > 1 && earlySlots <= 6 ? std::min((unsigned)lsfg::LSFG_MAX_GENERATIONS, earlySlots - 1) : 0;
                 lsNextN_ = feed(lsNext_, count);
                 lsNextIn_ = true;
                 for (unsigned i = 0; !lsSplit && i < lsNextN_; ++i) ls_->make(cmd, i);
@@ -1861,7 +1874,7 @@ void VkContext::present(bool newImage) {
                              VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                              VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
                 lsMeasure(cmd, src);
-                const unsigned generated = ls_->input(cmd, src, slots && slots <= 6 ? std::min((unsigned)lsfg::LSFG_MAX_GENERATIONS, slots - 1) : 0);
+                const unsigned generated = ls_->input(cmd, src, lsMakes && slots && slots <= 6 ? std::min((unsigned)lsfg::LSFG_MAX_GENERATIONS, slots - 1) : 0);
                 for (unsigned i = 0; !lsSplit && i < generated; ++i) ls_->make(cmd, i);
                 imageBarrier(cmd, src, range, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, layout,
                              VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_MEMORY_READ_BIT,

@@ -3323,6 +3323,8 @@ void runLoop() {
             static DevEnv eSlow("N64_SLOW_PCT"); // dev_env.h: changes mid-game
             const double capSpeed = eSlow.get() ? std::clamp(atoi(eSlow.get()), 10, 100) / 100.0 : 1.02;
             capNext += std::chrono::microseconds((long long)(1e6 / (g_av.timing.fps * (slow ? slowPct / 100.0 : catchUp ? kCatchUpSpeed : capSpeed))));
+            // Slow motion and netplay's catch-up aren't at the game's own rate: their waits say nothing about the slots.
+            if (g_vulkan && !slow && !catchUp) g_vk.setHeldMs(aw + std::max(0.0, std::chrono::duration<double, std::milli>(capNext - now).count()));
             if (capNext > now) { hitch::Span span(hitch::PACE); std::this_thread::sleep_until(capNext); }
             else if (now - capNext > std::chrono::milliseconds(50)) capNext = now; // behind: don't sprint
             if (logResume) { // the queue item "Resume wait": what the first frame after a pause waited on
