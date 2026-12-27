@@ -22,6 +22,8 @@ interface FileSpace {
     fun invalidateListing(dir: List<String>) {}
     /** Whether a fresh listing that worked shows [path]'s folder without it. False when it can't be told: a failed or empty listing. */
     fun knownAbsent(path: List<String>): Boolean = false
+    /** Whether the folder [dir] may hold more than [list] says: its listing failed or isn't finished. False for one that isn't there. */
+    fun unlisted(dir: List<String>): Boolean = false
     /** Metadata for a named file, including providers that cannot enumerate a folder. */
     fun entry(path: List<String>): SpaceEntry? =
         if (path.isEmpty()) null else list(path.dropLast(1)).firstOrNull { it.name == path.last() }

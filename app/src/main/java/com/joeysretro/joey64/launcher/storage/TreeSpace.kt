@@ -279,6 +279,18 @@ class TreeSpace(
         return rows.isNotEmpty() && rows.none { it.entry.name == path.last() } && direct(parent, path.last()) == null
     }
 
+    override fun unlisted(dir: List<String>): Boolean {
+        if (dir.isEmpty()) return query(rootDocId, recovering = true) == null
+        val parent = dirId(dir.dropLast(1), create = false) ?: return !absent(dir.dropLast(1))
+        changed(parent)
+        val rows = childrenOrNull(parent) ?: return true
+        // Left out of its parent's listing but there by its path ([direct]): what is in it can't be trusted to be listed either.
+        val row = rows.firstOrNull { it.entry.name == dir.last() } ?: return direct(parent, dir.last()) != null
+        if (!row.entry.isDir) return false
+        changed(row.docId)
+        return query(row.docId, recovering = true) == null
+    }
+
     override fun list(dir: List<String>): List<SpaceEntry> =
         dirId(dir, create = false)?.let { id -> children(id).map { it.entry } } ?: emptyList()
 

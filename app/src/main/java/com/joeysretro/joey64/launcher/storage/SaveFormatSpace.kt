@@ -211,13 +211,9 @@ internal class SaveFormatSpace(
         val base = baseOf(path) ?: return inner.delete(path)
         return synchronized(LOCK) {
             val dir = path[0]
+            // Every save the one in use hides is kept: it goes with it.
+            if (dir == saves && !keepHidden(base)) return false
             val f = find(dir, base)
-            // What the files in use hide would turn up as the game's save next.
-            for (e in f.behind) {
-                val p = partOf(e) ?: continue
-                if (!aside(base, joined(dir, mapOf(p to e)), SaveFormat.Rmg)) return false
-                onKept(base)
-            }
             val files = listOfNotNull(f.srm) + f.parts.values + f.behind + listOfNotNull(f.new)
             if (files.size > 1) {
                 // Cut off half way, what is left isn't a save: this file says so.
@@ -231,6 +227,50 @@ internal class SaveFormatSpace(
             val ok = files.all { inner.delete(listOf(dir, it.name)) }
             ok && (files.size <= 1 || inner.delete(listOf(dir, base + SRM + GONE)))
         }
+    }
+
+    /** The files beside the one in use, as whole saves with their format. Reads nothing when there are none. */
+    private fun hidden(dir: String, base: String): List<Pair<ByteArray, SaveFormat>> {
+        val f = find(dir, base)
+        if (f.behind.isEmpty() && (if (f.new != null) f.srm == null && f.parts.isEmpty() else !f.both)) return emptyList()
+        val used = read(dir, base)!!.second().use { it.readBytes() }
+        val out = ArrayList<Pair<ByteArray, SaveFormat>>()
+        fun parts(files: Map<Part, SpaceEntry>) {
+            val w = whole(dir, files)
+            if (used.size != FzSaves.SRM_SIZE || w.any { (p, part) -> !same(part, p, used) }) out += join(w) to SaveFormat.Rmg
+        }
+        f.srm?.let { srmBytes(dir, it) }?.takeIf { !it.contentEquals(used) }?.let { out += it to SaveFormat.RetroArch }
+        if (f.parts.isNotEmpty()) parts(f.parts)
+        for (e in f.behind) parts(mapOf(partOf(e)!! to e))
+        return out
+    }
+
+    /** Whether there is another save under [path]'s name that reading [path] doesn't give; true too when that can't be told. */
+    fun hides(path: List<String>): Boolean {
+        val base = baseOf(path) ?: return false
+        return try { hidden(path[0], base).isNotEmpty() } catch (e: Exception) { JLog.w(TAG, "$base: can't read what is beside it: $e"); true }
+    }
+
+    /** Puts every save [base]'s one in use hides in the backups. False when one can't be. */
+    private fun keepHidden(base: String): Boolean = try {
+        hidden(saves, base).all { (b, kind) -> aside(base, b, kind).also { if (it) onKept(base) } }
+    } catch (e: Exception) {
+        JLog.w(TAG, "$base: can't keep the save beside it: $e"); false
+    }
+
+    /**
+     * Before the folder's saves move: every game with more than one gets down to the one in use, the others in the backups, so
+     * they move as those. A game that can't is left as it is ([hides] says which).
+     */
+    fun settleToMove() = synchronized(LOCK) {
+        inner.invalidateListing(listOf(saves))
+        for (base in list(listOf(saves)).mapNotNull { baseOf(listOf(saves, it.name)) }) try {
+            val f = find(saves, base)
+            if (f.new == null && !f.both && f.behind.isEmpty()) continue
+            if ((f.new != null || f.both) && !settle(base) || !keepHidden(base)) continue
+            // Kept, or the same as the one in use: gone from here, they can't come back as the game's save.
+            for (e in find(saves, base).behind) WholeFiles.remove(inner, part(saves, partOf(e)!!, e))
+        } catch (e: Exception) { JLog.w(TAG, "$base: its saves can't be told apart: $e") }
     }
 
     /** What a cut-off [delete] left. */

@@ -80,12 +80,33 @@ object DataMover {
 
     fun move(from: FileSpace, to: FileSpace, kinds: Collection<DataKind> = DataKind.entries,
              onTransfer: () -> Unit = {}): MoveResult =
-        prepare(from, to, kinds, onTransfer).invoke()
+        prepare(from, to, kinds, onTransfer = onTransfer).invoke()
+
+    /** Whether everything in [from] that would move can be listed. */
+    internal fun listed(from: FileSpace, kinds: Collection<DataKind>): Boolean =
+        kinds.none { kind -> from.unlisted(listOf(kind.dir)).also { if (it) JLog.w(TAG, "${kind.dir}: can't be listed whole") } }
+
+    /** Whether [path] is a save with another one beside it, which no copy of [path] has. */
+    private fun hides(from: FileSpace, path: List<String>) = (from as? SaveFormatSpace)?.hides(path) == true
+
+    /** Save RAM and disk saves in saves/, and the Transfer Pak's Game Boy copies in saves/transferpak/. */
+    private fun isGameSave(path: List<String>) = path[0] == DataKind.Saves.dir &&
+        (path.size == 2 && com.joeysretro.joey64.saves.SaveBackups.isSaveFile(path[1]) ||
+            path.size == 3 && path[1] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && path[2].endsWith(".srm"))
+
+    /** [from]'s save goes in the place of [to]'s, which is in [to]'s backups first, under a name none of [from]'s backups has. */
+    private fun takePlace(from: FileSpace, to: FileSpace, path: List<String>, now: Long): Boolean {
+        val taken = from.list(listOf(DataKind.Backups.dir)).mapTo(HashSet()) { it.name }
+        return SaveCheck.mayReplace(from, path, to, path) &&
+            com.joeysretro.joey64.saves.SaveBackups.keepAside(to, path.drop(1).joinToString("/"), now, taken = taken) && FileCopy.replaceChecked(from, path, to, path)
+    }
 
     /** Copy first. The caller must durably select the destination before invoking the
-     * returned cleanup. Discarding it leaves both trees usable for a retry. */
+     * returned cleanup. Discarding it leaves both trees usable for a retry. [settle]: a save the new place
+     * has another one of takes its place here already ([takePlace]), so a stop right after the switch doesn't start
+     * the game from the other one. */
     internal fun prepare(from: FileSpace, to: FileSpace, kinds: Collection<DataKind>,
-                         onTransfer: () -> Unit = {}): () -> MoveResult {
+                         settle: Boolean = false, onTransfer: () -> Unit = {}): () -> MoveResult {
         val copies = linkedMapOf<List<String>, Boolean>()
         val directories = mutableListOf<List<String>>()
         val markers = mutableListOf<List<String>>()
@@ -93,6 +114,7 @@ object DataMover {
         var announced = false
         var moved = 0
         var already = 0
+        var kept = 0
         val conflicts = ArrayList<String>()
         val failed = ArrayList<String>()
 
@@ -111,13 +133,26 @@ object DataMover {
                 announced = true
                 onTransfer()
             }
-            val existed = to.exists(path)
+            var existed = to.exists(path)
             if (existed) {
                 if (!FileCopy.sameContent(from, path, to, path)) {
-                    conflicts += shown
-                    return
+                    if (!settle || !isGameSave(path) || contentOf(from, path) != Content.Some ||
+                        !takePlace(from, to, path, System.currentTimeMillis())) {
+                        conflicts += shown
+                        return
+                    }
+                    kept++
+                    existed = false
+                } else if (path.first() == DataKind.States.dir && modified > 0) {
+                    // The newest state is the one Continue takes: this one's date is the one in use.
+                    try { to.setModified(path, modified) } catch (_: Exception) { /* optional metadata */ }
                 }
             } else if (!FileCopy.copyChecked(from, path, to, path, readBack = SaveCheck.isSave(path)) || !published(from, to, path, modified)) {
+                failed += shown
+                return
+            }
+            // Another save of the game beside this one couldn't be put in the backups: both stay here too.
+            if (hides(from, path)) {
                 failed += shown
                 return
             }
@@ -129,6 +164,10 @@ object DataMover {
 
         // Preserve directories that were empty from the start.
         fun walk(dir: List<String>): Boolean {
+            if (from.unlisted(dir)) {
+                failed += dir.joinToString("/")
+                return true
+            }
             var entries = from.list(dir)
             // A save's replace cut off here is finished first: which of the two copies is the good one is told by both.
             // So are files put here together, as one save; of those that can't be finished or taken back none moves.
@@ -140,6 +179,8 @@ object DataMover {
                 entries = from.list(dir)
             }
             val names = entries.mapTo(HashSet()) { it.name }
+            // States oldest first: where the new place takes no dates, the newest is still the one written last.
+            if (dir.first() == DataKind.States.dir) entries = entries.sortedBy { it.modified }
             for (e in entries) {
                 val path = dir + e.name
                 val shown = path.joinToString("/")
@@ -203,6 +244,8 @@ object DataMover {
                 leave(root)
                 continue
             }
+            // Before the backups go: the saves the ones in use hide are put there.
+            if (kind == DataKind.Saves) (from as? SaveFormatSpace)?.settleToMove()
             val hadEntries = walk(root)
             if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
@@ -245,7 +288,7 @@ object DataMover {
                 val ok = try {
                     val match = if (path == PackMetadata.path) listMatches()
                         else (!pack || metadata == null || listMatches()) && FileCopy.sameContent(from, path, to, path)
-                    match && from.delete(path)
+                    match && !hides(from, path) && from.delete(path)
                 } catch (_: Exception) { false }
                 if (!ok) {
                     failed += path.joinToString("/")
@@ -263,7 +306,7 @@ object DataMover {
             if (from is DirSpace) for (path in markers)
                 if (from.entry(path)?.size == 0L && from.list(path.dropLast(1)).all { it.name == DataKind.NO_MEDIA }) from.delete(path)
             directories.forEach { from.pruneEmpty(it) }
-            MoveResult(moved, already, conflicts, failed)
+            MoveResult(moved, already, conflicts, failed, kept)
         }
     }
 
@@ -335,9 +378,7 @@ object DataMover {
                 } catch (e: Exception) { false }
                 if (merged) { joined++; removeSource(path, shown); continue }
             }
-            // Save RAM and disk saves in saves/, and the Transfer Pak's Game Boy copies in saves/transferpak/.
-            val save = path[0] == DataKind.Saves.dir && (path.size == 2 && com.joeysretro.joey64.saves.SaveBackups.isSaveFile(path[1]) ||
-                path.size == 3 && path[1] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && path[2].endsWith(".srm"))
+            val save = isGameSave(path)
             val name = path.drop(1).joinToString("/")
             val here = if (save) contentOf(from, path) else Content.Some
             // An empty one here holds no progress (its copy went to backups/ and the game started new): the new place's save
@@ -350,7 +391,7 @@ object DataMover {
                     contentOf(from, path) == Content.Empty) { joined++; removeSource(path, shown) } else left += shown
                 continue
             }
-            if (save && here == Content.Some && SaveCheck.mayReplace(from, path, to, path) && com.joeysretro.joey64.saves.SaveBackups.keepAside(to, name, now) && FileCopy.replaceChecked(from, path, to, path)) {
+            if (save && here == Content.Some && !hides(from, path) && takePlace(from, to, path, now)) {
                 kept++
                 if (published(from, to, path, 0L)) removeSource(path, shown) else retained += shown
                 continue

@@ -126,14 +126,17 @@ object DataFolderMove {
             }
             if (!from.canMoveTo(target)) return@withContext Outcome.Failed
             // Before anything moves: a folder Joey64 can't write would take every file and keep none.
-            if (!canWrite(target.space)) return@withContext Outcome.Failed
+            // Nor one that is the folder in use under another id: each file would be its own copy, and go.
+            val oldReadable = from.isInternal || (from.space.raw() as? TreeSpace)?.readable() == true
+            if (!canWrite(target.space, notIn = from.space.raw().takeIf { oldReadable })) return@withContext Outcome.Failed
             lease = TextureDestination.acquire(context.noBackupFilesDir) ?: return@withContext Outcome.Failed
             val old = DataFolders.treeUri(context)
-            val oldReadable = from.isInternal || (from.space.raw() as? TreeSpace)?.readable() == true
+            // A folder that answers but doesn't list would "move" nothing and be given up with everything in it.
+            if (oldReadable && !DataMover.listed(from.space, DataFolders.KINDS)) return@withContext Outcome.Failed
             if (oldReadable && !SaveTransfer.prepare(context)) return@withContext Outcome.Failed
             lease.clear()
             transferStarted = true
-            val data = if (!oldReadable) null else DataMover.prepare(from.space, target.space, DataFolders.KINDS) {
+            val data = if (!oldReadable) null else DataMover.prepare(from.space, target.space, DataFolders.KINDS, settle = true) {
                 progress(Phase.Transferring)
             }
             // Internal box art belongs to the library and is mirrored separately.
@@ -193,8 +196,11 @@ object DataFolderMove {
         }
     }
 
-    /** Exercise the same publish and read-back operations the move needs before touching a save. */
-    internal fun canWrite(space: FileSpace): Boolean {
+    /**
+     * Exercise the same publish and read-back operations the move needs before touching a save. [notIn]: a folder this one must
+     * not be: false when the file written here is seen there, or when that can't be asked.
+     */
+    internal fun canWrite(space: FileSpace, notIn: FileSpace? = null): Boolean {
         val token = java.util.UUID.randomUUID().toString()
         val part = listOf(".joey64-write-check-$token")
         val published = listOf(".joey64-read-check-$token")
@@ -211,6 +217,13 @@ object DataFolderMove {
             val matched = space.openRead(published)?.use { input ->
                 bytes.all { input.read() == it.toInt() } && input.read() == -1
             } == true
+            if (notIn != null) {
+                notIn.invalidateListing(emptyList())
+                if (notIn.openRead(published)?.use { true } == true) {
+                    JLog.w(TAG, "data folder: the picked folder is the one in use, under another id")
+                    return false
+                }
+            }
             val removed = space.delete(published) && !space.exists(published)
             if (removed) owned = null
             matched && removed
