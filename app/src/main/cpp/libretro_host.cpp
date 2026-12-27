@@ -2893,7 +2893,9 @@ void runLoop() {
     // Dev (env N64_STATE=<raw save state file>): load it once the core has run a little (mupen64plus-next
     // can't load before), for repeatable benchmark scenes. RetroArch's RZIP states must be unpacked first.
     const char* statePath = getenv("N64_STATE");
-    int stateWait = statePath && *statePath ? 30 : -1;
+    // N64_STATE_AT (dev): after how many frames, 30 without it; 1 is where a Continue loads.
+    const char* stateAt = getenv("N64_STATE_AT");
+    int stateWait = statePath && *statePath ? (stateAt && *stateAt ? atoi(stateAt) : 30) : -1;
     g_bench = getenv("N64_BENCH") && atoi(getenv("N64_BENCH")) == 1;
     // Never in a netplay room (N64_NETPLAY joins one, N64_NETPLAY_SERVE hosts one): every player has to run the same
     // frames, and run-ahead's extra frames and put back would send inputs out of step.
