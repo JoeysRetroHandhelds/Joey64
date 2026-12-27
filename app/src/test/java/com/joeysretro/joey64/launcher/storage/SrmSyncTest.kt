@@ -736,6 +736,127 @@ class SrmSyncTest {
         }
     }
 
+    /** What [SrmSync.forget] leaves of the stamps when another folder is picked. */
+    private fun MapStamps.switched(same: Map<String, SrmSync.Step>) {
+        m.clear(); texts.clear()
+        for ((k, s) in same) { put(k, s.at); put("$k|size", s.size); put("$k|mod", s.modified); putText("$k|sha", s.sha) }
+    }
+
+    /** A folder that couldn't be reached for days, renamed, is picked again: the play since then goes in, no old save comes back. */
+    @Test fun aLostFolderPickedAgainUnderANewNameTakesTheNewerSaves() {
+        val old = DirSpace(tmp.newFolder("Joey64")); val work = tmp.newFolder("work"); val st = MapStamps()
+        File(work, "transferpak").mkdirs()
+        val names = listOf("Mario.srm", "transferpak/Blue.srm", name)
+        for (n in names) { File(work, n).writeText("day one"); assertTrue(SrmSync.pushFile(old, work, n, st)) }
+        for (n in names) File(work, n).apply { writeText("day five"); setLastModified(st.get(if (n == "Mario.srm") "Mario" else if (n == name) n else "transferpak/Blue") + 60_000) }
+        val to = File(tmp.root, "Joey64 renamed")
+        assertTrue(old.root.renameTo(to))
+        assertFalse(SrmSync.pushAllIn(object : FileSpace by old { override fun openWrite(path: List<String>): java.io.OutputStream = throw java.io.IOException("can't create") }, work, st))
+        val picked = DirSpace(to)
+        val same = SrmSync.lastInStepIn(picked, work, st)
+        assertEquals(3, same.size)
+        st.switched(same)
+        assertTrue(SrmSync.pushAllIn(picked, work, st))
+        for (n in names) {
+            SrmSync.pullFile(picked, work, n, st)
+            assertEquals(n, "day five", File(work, n).readText())
+            assertEquals(n, "day five", File(to, "saves/$n").readText())
+        }
+        assertFalse(File(to, "backups").exists())
+    }
+
+    /** Any other folder picked instead: a save of its own is never written over, one it hasn't goes in, and both stay to be found. */
+    @Test fun anotherFolderPickedForALostOneKeepsItsOwnSaves() {
+        val old = DirSpace(tmp.newFolder("lost")); val work = tmp.newFolder("work"); val st = MapStamps()
+        for (n in listOf("Mario.srm", "Zelda.srm", "Kirby.srm")) { File(work, n).writeText("mine"); assertTrue(SrmSync.pushFile(old, work, n, st)) }
+        File(work, "Kirby.srm").apply { writeText("newer"); setLastModified(st.get("Kirby") + 60_000) }
+        val picked = DirSpace(tmp.newFolder("other"))
+        File(picked.root, "saves").mkdirs()
+        File(picked.root, "saves/Mario.srm").writeText("theirs"); File(picked.root, "saves/Kirby.srm").writeText("theirs")
+        val same = SrmSync.lastInStepIn(picked, work, st)
+        assertTrue(same.isEmpty())
+        st.switched(same)
+        SrmSync.pushAllIn(picked, work, st)
+        assertEquals("mine", File(picked.root, "saves/Zelda.srm").readText())
+        for ((n, kept) in listOf("Mario" to "mine", "Kirby" to "newer")) {
+            SrmSync.pullFile(picked, work, "$n.srm", st)
+            assertEquals("theirs", File(picked.root, "saves/$n.srm").readText())
+            assertEquals("theirs", File(work, "$n.srm").readText())
+            assertEquals(kept, File(picked.root, "backups").listFiles()!!.single { it.name.startsWith(n) }.readText())
+        }
+    }
+
+    /** Stamps from before they held a digest: the same size and time prove nothing, so the folder's copy is kept before the newer goes over it. */
+    @Test fun anOldStampKeepsTheFoldersCopyBeforeTheNewerOneGoesIn() {
+        for (sameTime in listOf(true, false)) {
+            val old = DirSpace(tmp.newFolder("old $sameTime")); val work = tmp.newFolder("old work $sameTime"); val st = MapStamps()
+            val local = File(work, "Mario.srm").apply { writeText("AAAA") }
+            assertTrue(SrmSync.pushFile(old, work, "Mario.srm", st))
+            st.putText("Mario|sha", null)
+            local.writeText("NEWA"); local.setLastModified(st.get("Mario") + 60_000)
+            val picked = DirSpace(tmp.newFolder("picked $sameTime")); File(picked.root, "saves").mkdirs()
+            val there = File(picked.root, "saves/Mario.srm").apply { writeText("BBBB"); setLastModified(st.get("Mario|mod") + if (sameTime) 0 else 9_000) }
+            val same = SrmSync.lastInStepIn(picked, work, st)
+            assertEquals(if (sameTime) 1 else 0, same.size)
+            st.switched(same)
+            SrmSync.pushAllIn(picked, work, st)
+            val kept = File(picked.root, "backups").listFiles()!!.single { it.name.endsWith(".srm") }.readText()
+            assertEquals(if (sameTime) "NEWA" else "BBBB", there.readText())
+            assertEquals(if (sameTime) "BBBB" else "NEWA", kept)
+        }
+    }
+
+    /** A folder that leaves the save out of its answers until the copy goes in: the one that shows up stays. */
+    @Test fun aSaveThatShowsUpAsTheCopyGoesInIsNotWrittenOver() {
+        for (first in listOf(true, false)) {
+            val real = DirSpace(tmp.newFolder("shows $first")); val work = tmp.newFolder("shows work $first"); val st = MapStamps()
+            File(work, "Mario.srm").writeText("mine")
+            File(real.root, "saves").mkdirs(); File(real.root, "saves/Other.srm").writeText("other")
+            if (!first) assertTrue(SrmSync.pushFile(real, work, "Mario.srm", st))
+            val there = File(real.root, "saves/Mario.srm").apply { writeText("theirs") }
+            val path = SrmSync.savePath("Mario.srm")
+            var asked = false
+            val space = object : FileSpace by real {
+                // Hidden until the copy beside it is written, and shown right after the look that decides the copy may go in.
+                private fun hidden(p: List<String>) = p == path && !(asked && File(real.root, "saves/Mario.srm" + FileCopy.PART_SUFFIX).exists())
+                override fun entry(p: List<String>) = if (hidden(p)) null else real.entry(p)
+                override fun openRead(p: List<String>) = if (hidden(p)) null else real.openRead(p)
+                override fun exists(p: List<String>): Boolean {
+                    if (!hidden(p)) return real.exists(p)
+                    if (File(real.root, "saves/Mario.srm" + FileCopy.PART_SUFFIX).exists()) looks++
+                    if (looks == 1) asked = true
+                    return false
+                }
+                var looks = 0
+            }
+            assertFalse(SrmSync.pushFile(space, work, "Mario.srm", st, resend = !first))
+            assertEquals("theirs", there.readText())
+            assertEquals("mine", File(work, "Mario.srm").readText())
+            assertFalse(File(real.root, "saves/Mario.srm" + FileCopy.PART_SUFFIX).exists())
+        }
+    }
+
+    @Test fun aPickedFolderThatCannotBeReadIsNotTakenForTheLostOne() {
+        val old = DirSpace(tmp.newFolder("lost")); val work = tmp.newFolder("work"); val st = MapStamps()
+        File(work, "Mario.srm").writeText("mine"); assertTrue(SrmSync.pushFile(old, work, "Mario.srm", st))
+        val refused = object : FileSpace by old { override fun openRead(path: List<String>): java.io.InputStream? = throw SecurityException("no permission") }
+        assertTrue(SrmSync.lastInStepIn(refused, work, st).isEmpty())
+    }
+
+    /** The folder deleted and made again: every save goes back, also those not played since; never on a listing that failed. */
+    @Test fun aFolderMadeAgainGetsEverySaveBack() {
+        for (listing in listOf("works", "fails")) {
+            val real = DirSpace(tmp.newFolder("again $listing")); val work = tmp.newFolder("again work $listing"); val st = MapStamps()
+            for (n in listOf("Mario.srm", "Zelda.srm")) { File(work, n).writeText(n); assertTrue(SrmSync.pushFile(real, work, n, st)) }
+            assertTrue(File(real.root, "saves").deleteRecursively())
+            val space = object : FileSpace by real {
+                override fun knownAbsent(dir: List<String>, names: Collection<String>) = listing == "works" && names.none { real.exists(dir + it) }
+            }
+            SrmSync.pushAllIn(space, work, st)
+            for (n in listOf("Mario.srm", "Zelda.srm")) assertEquals(listing, listing == "works", File(real.root, "saves/$n").exists())
+        }
+    }
+
     @Test fun knownAbsentNeedsAListingWithSomethingInIt() {
         val space = DirSpace(tmp.newFolder("picked"))
         assertFalse(space.knownAbsent(listOf("saves", "a.srm")))       // no folder to list

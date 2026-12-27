@@ -53,6 +53,28 @@ class InterpolationTest {
         assertNull(of("own", more = mapOf(VideoKey.Bfi to "on"), bfi = false).off)
     }
 
+    @Test fun runsWhereTheGameTurnsRunAheadOff() {
+        for ((pick, engine) in listOf("own" to Engine.P2, "ls" to Engine.LS)) {
+            val s = Interpolation.start(true) { of(pick, runAhead = it) }
+            assertEquals(Off.RunAhead, s.now.off); assertEquals(Engine.OFF, s.now.engine)
+            assertEquals(s.now, s.loaded(true))   // a game that keeps run-ahead
+            assertNull(s.loaded(false).off); assertEquals(engine, s.loaded(false).engine)
+        }
+        // Something else keeps it off too, or run-ahead was never on.
+        assertEquals(Off.FrameSkip, Interpolation.start(true) { of("own", runAhead = it, frameSkip = true) }.loaded(false).off)
+        assertEquals(Off.Room, Interpolation.start(true) { of("own", runAhead = it, room = true) }.loaded(false).off)
+        val plain = Interpolation.start(false) { of("own", runAhead = it) }
+        assertNull(plain.without); assertEquals(Engine.P2, plain.loaded(false).engine)
+    }
+
+    @Test fun whichGamesRunWithoutRunAhead() {
+        fun runs(disk: Boolean = false, code: String? = "NSME", takesPak: Boolean = false, gameBoy: Boolean = false) =
+            Interpolation.runAheadRuns(disk, code, takesPak, gameBoy)
+        assertTrue(runs()); assertTrue(runs(code = null)); assertTrue(runs(code = "")); assertTrue(runs(takesPak = true)); assertTrue(runs(gameBoy = true))
+        assertFalse(runs(disk = true, code = null)); assertFalse(runs(takesPak = true, gameBoy = true))
+        for (c in listOf("NPGE", "NPGJ", "ND6J")) assertFalse(c, runs(code = c))
+    }
+
     @Test fun beside60FpsAnEngineRunsAt120Only() {
         assertEquals(Off.Fps, of(fps = true).off)
         for ((pick, engine) in listOf("own" to Engine.P2, "ls" to Engine.LS)) {

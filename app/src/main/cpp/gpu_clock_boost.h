@@ -30,12 +30,14 @@
 // gets only the waits inside the frame and those three (gpu_boost_rule.h).
 //
 // Other Adrenos keep the pin's rules: on the 830 at 4x the starts above still took the clock up (Tony Hawk 2: 692 to 732 MHz)
-// and saved nothing. They get only speedHold: the clock up while a game below full speed waits on the GPU (speed_hold.h).
+// and saved nothing. They get only speedHold, at the game's own GPU priority: the clock up while a game below full speed
+// waits on the GPU (speed_hold.h).
 class GpuClockBoost : GpuClockPin {
 public:
     ~GpuClockBoost() { stop(); }
     // [lateCount]: pictures shown late so far. [frames]: starts inside the frame too, not only speedHold's.
-    bool start(pthread_t emu, std::function<unsigned()> lateCount, bool frames);
+    // [gamePriority]: the KGSL priority the game's own GPU contexts have (N64_KGSL_PRIO with a custom driver), 0 = the default.
+    bool start(pthread_t emu, std::function<unsigned()> lateCount, bool frames, int gamePriority);
     void stop();
     // The emulation thread: a frame starts (after its pacing) / is over: its time without the present and with what runs
     // between frames (a rewind moment), the GPU waits in it, and what a frame may take.

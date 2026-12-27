@@ -562,6 +562,13 @@ object GpuRules {
      *  was measured to gain at. */
     val SIMPLE_BLEND_ADRENO = mapOf(722 to listOf(4), 740 to listOf(4), 650 to listOf(2))
     val SIMPLE_BLEND_MALI = mapOf(615 to listOf(4))
+    /** Where passes that compare no depth leave the read of the old depth out (N64_RDP_DEPTH_SKIP_AT), by GPU: only
+     *  Resolutions it was measured to gain at. */
+    val DEPTH_SKIP_ADRENO = mapOf(710 to listOf(2), 722 to listOf(4), 740 to listOf(4), 830 to listOf(8), 650 to listOf(2), 613 to listOf(1, 2))
+    val DEPTH_SKIP_MALI = mapOf(615 to listOf(4), 57 to listOf(2), 52 to listOf(2))
+    /** Where a graphics program a second draw asks for is built before the others that wait (N64_RDP_REUSE_AT), by GPU: only
+     *  Resolutions where first minutes had fewer sound gaps with it. */
+    val REUSE_ADRENO = mapOf(650 to listOf(2))
     /** 992 a pass takes 2 / 8 / 30 MB more than 512 at 1x / 2x / 4x: past [LEAN_ANY_RAM_AT] not with less than 6 GB of memory
      *  (which reads as 5.3 to 5.7 GB; 4 GB as 3.5 to 3.8). */
     const val LEAN_MIN_RAM_MB = 5000L
@@ -589,6 +596,17 @@ object GpuRules {
         Vendor.MALI -> SIMPLE_BLEND_MALI[f.model]
         else -> null
     }?.joinToString("_")
+
+    /** The core's N64_RDP_DEPTH_SKIP_AT, or null where it isn't used. */
+    fun depthSkipAt(f: Family): String? = when (f.vendor) {
+        Vendor.ADRENO -> DEPTH_SKIP_ADRENO[f.model]
+        Vendor.MALI -> DEPTH_SKIP_MALI[f.model]
+        else -> null
+    }?.joinToString("_")
+
+    /** The core's N64_RDP_REUSE_AT, or null where it isn't used. */
+    fun reuseAt(f: Family): String? =
+        if (f.vendor == Vendor.ADRENO) REUSE_ADRENO[f.model]?.joinToString("_") else null
 
     fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false, ramMb: Long = Long.MAX_VALUE,
                  malisx2: Boolean = false): List<Setting> = buildList {
@@ -722,6 +740,19 @@ object GpuRules {
         // G615 4x +9/+4/+3/-1% (its slowest 5 s 0%).
         simpleBlendAt(f)?.let {
             add(Setting("N64_RDP_SIMPLE_BLEND_AT", it, false, "2D and backgrounds blend on their own path at ${it.replace("_", "x and ")}x"))
+        }
+        // Passes that compare no depth don't read the old depth (N64_RDP_DEPTH_SKIP_AT, 2026-12-27). Uncapped, slowest 300
+        // refreshes, same pictures and console memory; Tony Hawk 2 / World Driver, 3 plays an arm: with the simple blends' path
+        // where it is on, 710 2x +1.6/+1.3%, 722 4x +1.8/+1.8% (2 plays), 740 4x +0.7/+1.0%, 650 2x +1.3/+1.8%, G615 4x +0.7/+0.9%, G57 2x
+        // +0.8/+0.9%; before that path 613 2x +10/+8.5% and 1x +1.1/+0.9%, 830 8x +2.7/+3.1%, G52 2x +1.0/+1.3% (1x: 0%, left
+        // out). 610 1x: within the spread, left out.
+        depthSkipAt(f)?.let {
+            add(Setting("N64_RDP_DEPTH_SKIP_AT", it, false, "passes without depth tests skip the depth read at ${it.replace("_", "x and ")}x"))
+        }
+        // What is in use is built first (N64_RDP_REUSE_AT, 2026-12-27): 650 2x, seven first minutes, 42 -> 23 sound gaps. G52 2x: no
+        // clear gain, left out; others not measured.
+        reuseAt(f)?.let {
+            add(Setting("N64_RDP_REUSE_AT", it, false, "graphics programs asked for again are built first at ${it.replace("_", "x and ")}x"))
         }
         // What a pass surely paints over later is left out of its binning (N64_RDP_TILE_COVER_AT, 2026-12-26). Uncapped, same
         // pictures and console memory; F-Zero X / Super Mario 64 / Mario Kart 64 / Star Road, 3 plays an arm: 722 4x

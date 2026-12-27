@@ -66,6 +66,12 @@ object NativeBridge {
      */
     external fun setTransferPak(gbRoms: Array<String>, gbSaves: Array<String>)
 
+    /**
+     * Before loadGame: the switches ("KEY=value") to set should the game turn out to run without run-ahead (a disk, a Game Boy
+     * save, the microphone), which the host knows once the core has it. None: empty.
+     */
+    external fun setWithoutRunAhead(env: Array<String>)
+
     /** Before loadGame: true = Vulkan (parallel-RDP/RSP), false = GLES3 (GLideN64). */
     external fun setRenderer(vulkan: Boolean)
 

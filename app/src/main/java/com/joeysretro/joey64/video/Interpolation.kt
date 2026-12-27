@@ -66,6 +66,29 @@ internal object Interpolation {
     }
 
     /**
+     * A game's start: [now] with run-ahead as it is set, and [without], what it is should the game turn out to run without
+     * run-ahead; null where that changes nothing. [of] gives the state with run-ahead on or off.
+     */
+    data class Start(val now: State, val without: State?) {
+        /** The state it runs with. [runAhead]: still on once the game is loaded. */
+        fun loaded(runAhead: Boolean) = if (runAhead) now else without ?: now
+    }
+
+    fun start(runAhead: Boolean, of: (runAhead: Boolean) -> State): Start {
+        val now = of(runAhead)
+        return Start(now, if (now.off == Off.RunAhead) of(false) else null)
+    }
+
+    /**
+     * Whether run-ahead runs in this game, for the settings page (a start asks the core): not with a disk, a voice game, or a
+     * Game Boy game ([gameBoy]) in a game that takes the Transfer Pak ([takesPak]).
+     */
+    fun runAheadRuns(disk: Boolean, gameCode: String?, takesPak: Boolean, gameBoy: Boolean) =
+        !disk && gameCode?.takeIf { it.length >= 3 }?.substring(1, 3) !in VOICE && !(takesPak && gameBoy)
+
+    private val VOICE = setOf("PG", "D6")
+
+    /**
      * Lossless Scaling's largest shader group is 1024 invocations; a GPU that reports less (the Mali-G57: 512) loses
      * the device running it. It also needs Vulkan 1.3. 0 for [group]: not known, left to the game's start.
      */

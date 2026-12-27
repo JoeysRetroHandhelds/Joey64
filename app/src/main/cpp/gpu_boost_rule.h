@@ -11,6 +11,13 @@ struct GpuBoostRule {
     static constexpr int64_t kHeavyFor = 150 * kMs; // a late picture counts this long after a heavy frame (its GPU time comes 2-3 frames late)
     enum Why { None = 0, InPresent = 1, InFrame = 2, LatePicture = 3 };
 
+    // The KGSL priority of the context that raises the clock. [frames]: holds start inside a frame, where a command on the
+    // game's own ring waits for its long draw (Adreno 710: 38-45 ms), so it goes on the first one. Without them only the
+    // speed hold uses it, for seconds at a time, and it takes the game's own ([game], 0 = the kernel's default): a command on
+    // a ring before the game's makes the GPU switch rings in the middle of its work, and on the Adreno 613 one such switch
+    // never ended (2026-12-27, F-Zero X, the GPU lost; the kernel's snapshot has CP_CONTEXT_SWITCH_CNTL still waiting).
+    static int priority(bool frames, int game) { return frames ? 1 : game; }
+
     // Both kinds of start: the frame, the running one or the last, starts one hold at most and isn't old.
     bool frameOk(int64_t now, int64_t frame) const { return frame && frame != startedIn_ && now - frame <= kFrameOld; }
 

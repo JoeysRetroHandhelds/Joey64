@@ -10,6 +10,8 @@
 #include "gpu_clock_boost.h"
 #include "present_later_rule.h"
 #include "gpu_counters.h"
+#include "rumble_ahead.h"
+#include "run_ahead_gate.h"
 #include "rumble_hold.h"
 #include "thermal.h"
 #include "thermal_rule.h"
@@ -933,6 +935,8 @@ std::mutex g_rumbleMutex;
 std::condition_variable g_rumbleChanged;
 // What waitRumble tells: no pulse lost, however short (rumble_hold.h). Under g_rumbleMutex.
 RumbleHold g_rumbleHold;
+// What run-ahead's frames that are taken back or run again do to the motors (rumble_ahead.h). The game's thread only.
+RumbleAhead g_rumbleAhead;
 // Bit p set: player p+1's motor is on.
 int rumbleMask() {
     int m = 0;
@@ -942,10 +946,12 @@ int rumbleMask() {
 bool setRumble(unsigned port, retro_rumble_effect effect, uint16_t strength) {
     if (port > 3) return false;
     if (g_unseen) return true;
+    if (g_rumbleAhead.waits()) { g_rumbleAhead.set((int)port, effect == RETRO_RUMBLE_STRONG, strength); return true; }
     int was = rumbleMask();
     (effect == RETRO_RUMBLE_STRONG ? g_rumbleStrong[port] : g_rumbleWeak[port]) = strength;
     int now = rumbleMask();
     if (now != was) {
+        if (now & ~was) g_rumbleAhead.wentOn((int)port);
         LOGI("rumble player %u %s", port + 1, (now >> port) & 1 ? "on" : "off");
         { std::lock_guard<std::mutex> lock(g_rumbleMutex); g_rumbleHold.set((int)port, (now >> port) & 1,
               std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()); }
@@ -953,6 +959,12 @@ bool setRumble(unsigned port, retro_rumble_effect effect, uint16_t strength) {
     }
     return true;
 }
+void rumbleWaits() {
+    uint16_t now[4][2];
+    for (int p = 0; p < 4; ++p) { now[p][0] = g_rumbleWeak[p]; now[p][1] = g_rumbleStrong[p]; }
+    g_rumbleAhead.begin(now);
+}
+void giveRumble(int port, int motor, uint16_t s) { setRumble((unsigned)port, motor ? RETRO_RUMBLE_STRONG : RETRO_RUMBLE_WEAK, s); }
 
 template <typename T> bool sym(T& fn, const char* name) {
     fn = reinterpret_cast<T>(dlsym(core.handle, name));
@@ -2206,9 +2218,10 @@ bool serializeOwn(void* d, size_t n) {
 }
 
 // The game reads and writes files of its own while it runs, which no state holds: a 64DD disk, a Transfer Pak's Game Boy
-// save. Set in loadGame.
+// save. Set in loadGame, from what the core has (joey64_own_files).
 bool g_ownFiles = false;
 bool g_vruGame = false; // the core gives it the Voice Recognition Unit (port 4), which asks for the microphone. Set in loadGame.
+EnvList g_withoutRunAhead; // what the app sets if this game turns run-ahead off (run_ahead_gate.h). Given before loadGame.
 bool g_startLoaded = false; // a start's state is in: N64_HASH_RAM counts its frames from here
 #ifdef JOEY64_LS_PILOT
 // Interpolation is set for each frame before it runs.
@@ -2855,7 +2868,8 @@ void runLoop() {
     bool boostOn = pinShort && g_vulkan && !(boostEnv && *boostEnv == '0');
     const bool boostFrames = boostEnv && *boostEnv == '1';
     if (boostOn) {
-        boostOn = clockBoost.start(pthread_self(), hitch::readyLate, boostFrames);
+        const char* prio = getenv("N64_KGSL_PRIO");
+        boostOn = clockBoost.start(pthread_self(), hitch::readyLate, boostFrames, prio && *prio && VkContext::customDriver() ? std::clamp(atoi(prio), 0, 15) : 0);
         LOGI("GPU clock boost %s", !boostOn ? "failed: the pin's rules stay" : boostFrames ? "on" : "on, for the speed hold only");
     }
     int64_t boostLogAt = 0;
@@ -3985,9 +3999,11 @@ void runLoop() {
                     const uint32_t from = preRing[best].frame;
                     auto l0 = clk::now();
                     saveGoesBack();
+                    rumbleWaits();
                     g_keptState = best;
                     const bool loaded = core.unserialize(preRing[best].st.data(), preRing[best].st.size());
                     g_keptState = -1;
+                    g_rumbleAhead.stateBack();
                     if (loaded) giveCheatOriginals(preRing[best].cheats, RunAheadLoad);
                     else LOGE("run-ahead: a kept state didn't load");
                     auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
@@ -4006,6 +4022,7 @@ void runLoop() {
                         g_raReplay = g_raMute = g_raHide = false; // g_raFresh stays: the frame below shows what they drew
                     }
                     saveIsBack(g_running && !(g_vulkan && g_vk.lost()));
+                    g_rumbleAhead.done(from, giveRumble);
                     const double againMs = std::chrono::duration<double, std::milli>(clk::now() - a0).count();
                     prs.loadMs += loadMs; prs.againMs += againMs; extra = loadMs + againMs;
                     ++prs.back;
@@ -4015,6 +4032,7 @@ void runLoop() {
             auto k0 = clk::now();
             preTake(preFrame);
             extra += std::chrono::duration<double, std::milli>(clk::now() - k0).count();
+            g_rumbleAhead.frame(preFrame);
             const double ms = runOne(show);
             g_preSampled = false;
             g_raFresh = false;
@@ -4081,6 +4099,7 @@ void runLoop() {
                 g_raFresh = false;
             } else {
                 g_raReplay = g_raMute = true;
+                rumbleWaits(); // until the state is back
                 for (int k = 1; k <= runAhead; ++k) {
                     g_raHide = k < runAhead;
                     double m = runOne(k == runAhead);
@@ -4092,8 +4111,9 @@ void runLoop() {
             auto l0 = clk::now();
             if (saved) {
                 g_raState = true;
-                core.unserialize(raState.data(), raState.size());
+                const bool back = core.unserialize(raState.data(), raState.size());
                 g_raState = false;
+                if (back) g_rumbleAhead.drop(); else g_rumbleAhead.stay(giveRumble);
                 giveCheatOriginals(raCheats, RunAheadLoad);
                 if (saveIsBack(false)) ++raSaveRamPutBack;
             }
@@ -5039,6 +5059,17 @@ JNIEXPORT void JNICALL JNI(setTransferPak)(JNIEnv* env, jobject, jobjectArray ro
     }
 }
 
+JNIEXPORT void JNICALL JNI(setWithoutRunAhead)(JNIEnv* env, jobject, jobjectArray pairs) {
+    g_withoutRunAhead.clear();
+    for (jsize i = 0, n = env->GetArrayLength(pairs); i < n; ++i) {
+        auto s = (jstring)env->GetObjectArrayElement(pairs, i);
+        const char* c = env->GetStringUTFChars(s, nullptr);
+        if (const char* eq = strchr(c, '=')) g_withoutRunAhead.emplace_back(std::string(c, eq), eq + 1);
+        env->ReleaseStringUTFChars(s, c);
+        env->DeleteLocalRef(s);
+    }
+}
+
 JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstring saveName, jboolean rg353p) {
     rg353pPending = false;
     rg353pRead = rg353pInvalid = false;
@@ -5261,6 +5292,11 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     }
     env->ReleaseStringUTFChars(rom, p);
     if (!ok) { LOGE("retro_load_game failed"); return failed(); }
+    // The core knows better than the way the game was started: it also takes a disk or a Game Boy game lying beside the
+    // cartridge, and a cartridge that doesn't take a Transfer Pak never writes to the Game Boy game set for all games.
+    if (auto own = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_own_files"))) g_ownFiles = own() != 0;
+    if (runAheadGate(g_ownFiles, g_vruGame, g_withoutRunAhead))
+        LOGI("run-ahead: off, %s", g_ownFiles ? "the game writes a disk or a Game Boy save of its own" : "the game listens to the microphone");
     // The core copied the ROM (libretro.c retro_load_game): the user's own bytes come back for the save name's hash and
     // RetroAchievements' hash below, so a cartridge fix changes neither (code review 2026-12-05 of 17073145).
     for (const auto& u : cartUndo) buf[u.first] = u.second;

@@ -18,6 +18,11 @@ int main() {
         check(!r.frameOk(ms(136), ms(35)), "a frame open for 101 ms doesn't start one");
         check(!r.frameOk(ms(5), 0), "nothing before the first frame");
     }
+    { // the GPU priority of the clock's context
+        check(R::priority(false, 0) == 0, "the speed hold alone: the kernel's default, the game's own ring");
+        check(R::priority(false, 1) == 1, "the speed hold alone, the game at priority 1 (Odin 3 with Turnip): 1 too");
+        check(R::priority(true, 0) == 1, "holds that start inside a frame: the first ring");
+    }
     { // late pictures
         check(R::lateCounts(ms(150), ms(0)) && !R::lateCounts(ms(151), ms(0)), "a late picture counts for 150 ms after a heavy frame");
         check(!R::lateCounts(ms(100), 0), "no heavy frame, or a driver without the GPU's time: a late picture starts nothing");

@@ -798,6 +798,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             // A crash can flush SRAM even with recovery states disabled. Check working copies on IO
             // before deciding whether there is a recovery card to show.
             try { com.joeysretro.joey64.launcher.storage.SrmSync.pushAll(app) } catch (e: Exception) { JLog.e(TAG, "recovery: can't push the saves: $e") }
+            // Quit saves the data folder couldn't take: it may be back while this process lived on.
+            GameStates.commitAllLater(app)
             // One of a game that isn't in the library (a frontend started it, or its folder was removed) can't be started from
             // here: it waits for the next start from outside, which asks (MainActivity.checkOutsideStart).
             val (r, game) = GameStates.Recovery.toOffer(GameStates.Recovery.all(app)) { db.gameWithFile(it, GameStates::saveNameOf) }

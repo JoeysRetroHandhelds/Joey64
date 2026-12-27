@@ -3732,6 +3732,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val devInterp get() = devString("env")?.let { "N64_FRAMEGEN=" in it || "N64_INTERP=" in it || "N64_LS_ACTIVE=" in it } == true
     /** Interpolation in this play; null when it isn't on. */
     private var interpRun: com.joeysretro.joey64.video.InterpRun? = null
+    private var interpStart: Interpolation.Start? = null
     private val interpWatch = object : Runnable {
         override fun run() {
             val run = interpRun ?: return
@@ -3745,18 +3746,26 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Settings › Video › Interpolation for this start: the engine it gets here, and its switches for the host and core. */
     private fun startInterpolation(gameCode: String?) {
-        interpRun = null
+        interpRun = null; interpStart = null
         val v = videoAtStart
         if (v[com.joeysretro.joey64.video.VideoKey.Interp] == "off") return
         fun on(k: String) = android.system.Os.getenv(k).let { it != null && it != "" && it != "0" }
-        val st = Interpolation.of(v, parallel, roomPlay, on("N64_RUNAHEAD"), on("N64_FRAMESKIP"), extrasOn.fps,
-            gameCode?.getOrNull(3)?.let { com.joeysretro.joey64.launcher.library.RomRegion.of(it).pal } == true, lsRunsHere, lsLoaded,
-            com.joeysretro.joey64.video.InterpList.of(this, gameMd5))
-        for ((k, value) in Interpolation.env(st.engine, st.target, extrasOn.fps, audioLow = audioAtStart?.latencyMode == 1)) {
-            if (devString("env")?.contains("$k=") == true) continue
-            android.system.Os.setenv(k, value, true)
-            settingsEnvKeys.add(k)
+        val pal = gameCode?.getOrNull(3)?.let { com.joeysretro.joey64.launcher.library.RomRegion.of(it).pal } == true
+        val notHere = com.joeysretro.joey64.video.InterpList.of(this, gameMd5)
+        val start = Interpolation.start(on("N64_RUNAHEAD")) { ahead ->
+            Interpolation.of(v, parallel, roomPlay, ahead, on("N64_FRAMESKIP"), extrasOn.fps, pal, lsRunsHere, lsLoaded, notHere)
         }
+        interpStart = start
+        fun env(st: Interpolation.State) = Interpolation.env(st.engine, st.target, extrasOn.fps, audioLow = audioAtStart?.latencyMode == 1)
+            .filterKeys { devString("env")?.contains("$it=") != true }.onEach { settingsEnvKeys.add(it.key) }
+        for ((k, value) in env(start.now)) android.system.Os.setenv(k, value, true)
+        start.without?.let { st -> NativeBridge.setWithoutRunAhead(env(st).map { "${it.key}=${it.value}" }.toTypedArray()) }
+    }
+
+    /** The game is loaded, and with it whether run-ahead runs in it: interpolation is what the host was given for that. */
+    private fun interpolationLoaded() {
+        val st = interpStart?.loaded(android.system.Os.getenv("N64_RUNAHEAD") != null) ?: return
+        val v = videoAtStart
         val pick = v[com.joeysretro.joey64.video.VideoKey.Interp]
         if (st.engine != FrameGeneration.Engine.OFF) interpRun = com.joeysretro.joey64.video.InterpRun(pick, st.target)
         JLog.i(TAG, if (interpRun != null) "interpolation: ${st.engine} to ${st.target}" else
@@ -3970,6 +3979,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (devString("env")?.contains("N64_RDP_TEXPACK_WARM=") != true) android.system.Os.unsetenv("N64_RDP_TEXPACK_WARM")
             if (parallel) setUpTexPack(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
         }
+        NativeBridge.setWithoutRunAhead(emptyArray())
         if (!devInterp) startInterpolation(code)
         else if (devBuild) {
             val engine = FrameGeneration.route(true, devString("env"), p.md5, parallel, roomPlay,
@@ -3998,6 +4008,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             swapStall = if (swapAuto) SwapStall(SWAP_AUTO_MS, SWAP_AUTO_RISES) else SwapStall(SWAP_PICK_MS, SWAP_PICK_RISES)
             if (swapPickFailed != null || swapAuto) fpsHandler.postDelayed(swapWatch, SWAP_POLL_MS)
             if (micOffWatch) fpsHandler.postDelayed(micOffCheck, MIC_POLL_MS)
+            interpolationLoaded()
             if (interpRun != null) fpsHandler.postDelayed(interpWatch, INTERP_POLL_MS)
             if (speed != null && android.system.Os.getenv("N64_NETPLAY") == null && android.system.Os.getenv("N64_NETPLAY_SERVE") == null) {
                 speedFlushAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(speedSample, SPEED_POLL_MS)

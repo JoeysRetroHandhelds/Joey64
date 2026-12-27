@@ -44,13 +44,15 @@ object FileCopy {
      * Puts the rest of [input] (read to its end, left open: a zip entry) at [toPath], a new file or in place
      * of the one there, the same checked way: a restore or a folder copy cut off leaves the old file whole. A save that can't
      * be told, or a whole one this would replace with a damaged one, stays (false) ([swapIn]). [known]: the caller has looked
-     * at the one there itself.
+     * at the one there itself. [onlyNew]: asked last; true when there was none then, so one there now stays (false).
      */
-    fun writeChecked(input: InputStream, to: FileSpace, toPath: List<String>, known: Boolean = false, stillGood: (() -> Boolean)? = null): Boolean {
+    fun writeChecked(input: InputStream, to: FileSpace, toPath: List<String>, known: Boolean = false, onlyNew: () -> Boolean = { false },
+                     stillGood: (() -> Boolean)? = null): Boolean {
         val part = writePartFrom(input, to, toPath) ?: return false
         // [stillGood]: asked once the copy is written and read back; false (its source changed while it was read) drops it.
         if (stillGood != null && !stillGood()) { to.delete(part.path); return false }
         if (!to.exists(toPath)) return putNew(to, part, toPath)
+        if (onlyNew()) { to.delete(part.path); return false }
         return swapIn(to, part, toPath, known = known)
     }
 

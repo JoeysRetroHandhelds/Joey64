@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 385216b6a4dbeb2bce5c5f323db1fd82ace264e1 2026-12-27 09:06:16 -0600 wide: in a 4:3 picture a scissor is cut to the viewport loaded last, in the F3DEX and F3DEX2 
+commit: 46299a3c741869c59eb8d3f9efe0d6d19ee3cdd3 2026-12-27 11:57:21 -0600 SRAM: 128 KB in one piece for WWF Hulkamania 64 (Beta 1 Bugfix, Full Save Version), which sav
 uncommitted: none
-built: 2026-12-27 09:07
-md5: 0526d46aec82ef364f2ea00ed92f531a
+built: 2026-12-27 11:58
+md5: 8e070f1484946501cee3180fcd956490
