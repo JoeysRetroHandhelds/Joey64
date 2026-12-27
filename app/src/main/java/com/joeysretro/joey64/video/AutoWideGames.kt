@@ -4,7 +4,6 @@ package com.joeysretro.joey64.video
 internal object AutoWideGames {
     /** Right beside 4:3 in play, menus and pause, with no text broken at Native. */
     val RELEASE = mapOf(
-        "772cc6eab2620d2d3cdc17bbc26c4f68" to "Jet Force Gemini (USA)",
         "0bf64427cf68e49c70e9ec2c9d815209" to "Mickey's Speedway USA (USA)",
         "9d58996a8aa91263b5cd45c385f45fe4" to "007 - The World Is Not Enough (USA)",
         "34ab1dea3111a233a8b5c5679de22e83" to "007 - The World Is Not Enough (Europe)",
