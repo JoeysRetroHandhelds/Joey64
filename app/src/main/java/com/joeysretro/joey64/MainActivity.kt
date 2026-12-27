@@ -2763,7 +2763,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val cart = launcherString(EXTRA_DD_CART)?.let { GameRead.sizeOf(contentResolver, Uri.parse(it)) } ?: 0L
             startRead.begin(GameRead.sizeOf(contentResolver, uri).let { if (it > 0) it + cart else 0L }, timed = !GameRead.is7z(name))
             if (com.joeysretro.joey64.patch.RomPatch.kindOf(name.orEmpty()) != null)
-                "".takeIf { com.joeysretro.joey64.patch.RomPatches(this).make(uri.toString(), name!!, romCache, startRead) }
+                "".takeIf { com.joeysretro.joey64.patch.RomPatches(this).make(uri.toString(), name!!, romCache,
+                    com.joeysretro.joey64.launcher.data.LibraryDb.get(this).gameOfFile(uri.toString())?.md5, startRead) }
             else RomFiles.extract({ contentResolver.openInputStream(uri)?.let(startRead::counted) }, romCache, name) { contentResolver.openChannel(uri) }
         }
         catch (e: Exception) { JLog.e(TAG, "ROM $uri can't be read: ${e.javaClass.simpleName}: ${e.message?.take(120)}"); null }
