@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: f7ab6c1e20a3eaef7b6acb14d653d8bb9a29f32b 2026-12-27 06:21:24 -0600 Morning core 219: a game's first draws are built ahead by default with the pre-build off
+commit: 385216b6a4dbeb2bce5c5f323db1fd82ace264e1 2026-12-27 09:06:16 -0600 wide: in a 4:3 picture a scissor is cut to the viewport loaded last, in the F3DEX and F3DEX2 
 uncommitted: none
-built: 2026-12-27 06:25
-md5: 109f1ba539d732d5cdb04eb725c28c97
+built: 2026-12-27 09:07
+md5: 0526d46aec82ef364f2ea00ed92f531a
