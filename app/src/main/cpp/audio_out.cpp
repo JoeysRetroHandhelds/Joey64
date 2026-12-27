@@ -40,7 +40,7 @@ bool AudioOut::open(int srcRate) {
     timeoutsSeen_ = timeouts_.load(std::memory_order_relaxed);
     for (auto& t : timeoutTimes_) t = 0;
     srcRate_ = srcRate;
-    { const char* fe = getenv("N64_AUDIO_START_FILL"); startFillOn_ = fe && *fe == '1'; }
+    { const char* fe = getenv("N64_AUDIO_START_FILL"); startFillOn_ = !(fe && *fe == '0'); }
     paused_ = false;
     lost_ = false;
     retryNs_ = 0;

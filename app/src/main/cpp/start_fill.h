@@ -6,7 +6,7 @@
 
 // The first sound after a Continue's second load (libretro_host.cpp runUnseen) waits until the ring holds its target. The
 // ring is empty then, and playing from the first piece on left it near empty for the next two seconds, so frames of 25 to
-// 40 ms were heard. Only silence gets longer, by [kMostMs] at most. Off unless N64_AUDIO_START_FILL=1. Checked on a PC by
+// 40 ms were heard. Only silence gets longer, by [kMostMs] at most. N64_AUDIO_START_FILL=0 turns it off. Checked on a PC by
 // devtools/start_fill_test.cpp.
 class StartFill {
 public:

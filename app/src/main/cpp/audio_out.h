@@ -320,7 +320,7 @@ private:
     void stretchReset();               // forgets the buffered sound
     std::atomic<bool> discard_{false}; // discard() was called since the last sound
     StartFill startFill_;              // fillFirst()
-    bool startFillOn_ = false;         // N64_AUDIO_START_FILL=1
+    bool startFillOn_ = true;          // N64_AUDIO_START_FILL=0: off
     bool fresh_ = false;               // the next sound starts from its own first sample, not from prev_
     long long soundNs_ = 0;            // when the last sound came (empty writes aren't sound), and at what speed
     double soundSpeed_ = 1;
