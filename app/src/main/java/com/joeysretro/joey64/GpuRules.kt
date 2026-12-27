@@ -543,33 +543,35 @@ object GpuRules {
 
     /** The Resolutions parallel-RDP's lean tile binning with up to 992 triangles a pass gained at least 2% at, by GPU. Whole
      *  steps only; one not listed (1.5x, 2.5x and 3.5x too) wasn't measured or gained less, and stays as it was. The 710, the 735 and
-     *  the Mali-G57 at 2x (level to +14%) are there for [coverAt], which needs it. */
+     *  the Mali-G57 at 2x (level to +14%) and the Mali-G52 at 2x are there for [coverAt], which needs it. */
     val LEAN_ADRENO = mapOf(710 to listOf(2), 722 to listOf(4), 735 to listOf(2, 4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2, 4), 613 to listOf(1), 610 to listOf(1))
-    val LEAN_MALI = mapOf(615 to listOf(4), 57 to listOf(2))
+    val LEAN_MALI = mapOf(615 to listOf(4), 57 to listOf(2), 52 to listOf(2))
     /** Adrenos that space the tiles' words for the triangles a pass has, at the Resolutions above only (N64_RDP_TIGHT_BIN). */
     val LEAN_TIGHT = setOf(722)
     /** Where the core also leaves out what the pass surely paints over later (N64_RDP_TILE_COVER_AT), by GPU: only
      *  Resolutions it was measured to gain at, and it needs the lean binning there. */
     val COVER_ADRENO = mapOf(710 to listOf(2), 722 to listOf(4), 735 to listOf(2, 4), 740 to listOf(4), 830 to listOf(4), 650 to listOf(2), 613 to listOf(1), 610 to listOf(1))
-    val COVER_MALI = mapOf(615 to listOf(4), 57 to listOf(2))
-    /** 992 a pass takes 2 / 8 / 30 MB more than 512 at 1x / 2x / 4x: not with less than 6 GB of memory (which reads as 5.3 to
-     *  5.7 GB; 4 GB as 3.5 to 3.8). */
+    val COVER_MALI = mapOf(615 to listOf(4), 57 to listOf(2), 52 to listOf(2))
+    /** 992 a pass takes 2 / 8 / 30 MB more than 512 at 1x / 2x / 4x: past [LEAN_ANY_RAM_AT] not with less than 6 GB of memory
+     *  (which reads as 5.3 to 5.7 GB; 4 GB as 3.5 to 3.8). */
     const val LEAN_MIN_RAM_MB = 5000L
+    const val LEAN_ANY_RAM_AT = 2
+    private fun byMemory(at: List<Int>?, ramMb: Long): String? =
+        at?.filter { it <= LEAN_ANY_RAM_AT || ramMb >= LEAN_MIN_RAM_MB }?.ifEmpty { null }?.joinToString("_")
+
     /** The core's N64_RDP_LEAN_AT ("2_4": 2x and 4x), or null where it isn't used. */
-    fun leanAt(f: Family, ramMb: Long): String? = when {
-        ramMb < LEAN_MIN_RAM_MB -> null
-        f.vendor == Vendor.ADRENO -> LEAN_ADRENO[f.model]
-        f.vendor == Vendor.MALI -> LEAN_MALI[f.model]
+    fun leanAt(f: Family, ramMb: Long): String? = byMemory(when (f.vendor) {
+        Vendor.ADRENO -> LEAN_ADRENO[f.model]
+        Vendor.MALI -> LEAN_MALI[f.model]
         else -> null
-    }?.joinToString("_")
+    }, ramMb)
 
     /** The core's N64_RDP_TILE_COVER_AT, or null where it isn't used. */
-    fun coverAt(f: Family, ramMb: Long): String? = when {
-        ramMb < LEAN_MIN_RAM_MB -> null
-        f.vendor == Vendor.ADRENO -> COVER_ADRENO[f.model]
-        f.vendor == Vendor.MALI -> COVER_MALI[f.model]
+    fun coverAt(f: Family, ramMb: Long): String? = byMemory(when (f.vendor) {
+        Vendor.ADRENO -> COVER_ADRENO[f.model]
+        Vendor.MALI -> COVER_MALI[f.model]
         else -> null
-    }?.joinToString("_")
+    }, ramMb)
 
     fun settings(f: Family, littleCoresOnly: Boolean = false, platform: String? = null, refreshHz: Float = 60f, upscale: Int = 1, equalCores: Boolean = false, ramMb: Long = Long.MAX_VALUE): List<Setting> = buildList {
         val mali = f.vendor == Vendor.MALI
