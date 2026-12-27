@@ -116,6 +116,12 @@ internal object SaveCheck {
         return own?.takeIf { it > 0 }
     }
 
+    /** Whether the file at [path] is known to hold nothing: the open file's own size is 0 (a stream has none), and a read ends at once. */
+    fun empty(space: FileSpace, path: List<String>): Boolean = try {
+        (if (space.raw() is DirSpace) space.entry(path)?.size == 0L else space.openFd(path, "r")?.use { it.statSize } == 0L) &&
+            space.openRead(path)?.use { it.read() } == -1
+    } catch (_: Exception) { false }
+
     private fun answer(kind: Kind?, length: Long) = if (kind == null || kind.fits(length)) Answer.Whole else Answer.Damaged
 
     /**

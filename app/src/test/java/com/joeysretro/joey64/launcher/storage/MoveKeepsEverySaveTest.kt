@@ -481,6 +481,148 @@ class MoveKeepsEverySaveTest {
         assertTrue(File(d.root, "states/G.state").lastModified() > File(d.root, "states/G.state1").lastModified())
     }
 
+    // ---- a save or state that can't be copied: the folder in use stays
+
+    /** As [DataFolderMove]: the new folder is taken only when nothing stopped the move, and only then anything leaves the old one. */
+    private fun taken(from: FileSpace, to: FileSpace): MoveResult? {
+        val stops = ArrayList<String>()
+        val finish = DataMover.prepare(from, to, DataFolders.KINDS, settle = true, stop = { stops += it })
+        return if (stops.isEmpty()) finish() else null
+    }
+
+    /** [d] with [name] failing one way: its read, its temporary copy's write, the rename to it, or the read under its own name after that. */
+    private class Fault(val d: DirSpace, val name: String, val how: String) : FileSpace by d {
+        private fun its(path: List<String>, what: String) = how == what && path.last().removeSuffix(FileCopy.PART_SUFFIX) == name
+        override fun openRead(path: List<String>) =
+            if (its(path, "read") || how == "back" && path.last() == name && d.exists(path)) throw IOException("unreadable")
+            else if (its(path, "gone")) null else d.openRead(path)
+        override fun openWrite(path: List<String>) = if (its(path, "write")) throw IOException("full") else d.openWrite(path)
+        override fun rename(path: List<String>, newName: String) = !(how == "rename" && newName == name) && d.rename(path, newName)
+    }
+    private val inSource = listOf("read", "gone")
+    private val faults = inSource + listOf("write", "rename", "back")
+    private fun DirSpace.all() = root.walk().filter { it.isFile && it.name != ".nomedia" }.associate { it.relativeTo(root).invariantSeparatorsPath to it.readBytes().toList() }
+
+    @Test fun aSaveThatCantBeCopiedStopsTheSwitch() {
+        val files = mapOf("$paper.srm" to srm(7), "Disk.ndd.disk_save" to ByteArray(4096) { 3 }, "Red.gb.sav" to ByteArray(32768) { 4 },
+            "transferpak/Red.srm" to ByteArray(32768) { 5 }, "Other.eep" to ByteArray(512) { 6 })
+        for ((bad, _) in files) for (how in faults) {
+            val a = dir(); val b = dir()
+            for ((name, bytes) in files) a.put("saves/$name", bytes, t0)
+            a.put("screenshots/G-261101-090000.png", byteArrayOf(1), t0)
+            val before = a.all()
+            val name = bad.substringAfterLast('/')
+            val source = if (how in inSource) Fault(a, name, how) else a
+            assertEquals("$bad $how", null, taken(source, if (how in inSource) b else Fault(b, name, how)))
+            assertEquals("$bad $how", before, a.all())
+            // Once it can be, the same move goes through with all of it.
+            assertTrue("$bad $how", taken(a, b)!!.complete)
+            assertEquals("$bad $how", before, b.all())
+        }
+    }
+
+    @Test fun aStateThatCantBeCopiedStopsTheSwitchAndContinueKeepsTheNewest() {
+        for (bad in listOf("G.state", "G.state.png")) for (how in faults) {
+            val a = dir(); val b = dir()
+            a.put("states/G.state", byteArrayOf(3), t0 + 60_000)
+            a.put("states/G.state.png", byteArrayOf(30), t0 + 60_000)
+            a.put("states/G.state1", byteArrayOf(1), t0)
+            val before = a.all()
+            assertEquals("$bad $how", null, taken(if (how in inSource) Fault(a, bad, how) else a, if (how in inSource) b else Fault(b, bad, how)))
+            assertEquals("$bad $how", before, a.all())
+            assertEquals("$bad $how", "G.state", continues(a))
+            assertTrue("$bad $how", taken(a, b)!!.complete)
+            assertEquals("$bad $how", before, b.all())
+            assertEquals("$bad $how", "G.state", continues(b))
+        }
+    }
+
+    @Test fun aStateSavedOverAfterAStoppedMoveArrivesAsItIsNow() {
+        for (how in listOf("write", "rename", "back")) {
+            val a = dir(); val b = dir()
+            a.put("states/G.state1", byteArrayOf(1), t0)
+            a.put("states/G.state1.png", byteArrayOf(10), t0)
+            a.put("states/G.state", byteArrayOf(3), t0 + 60_000)
+            b.put("states/Other.state", byteArrayOf(9), t0)
+            assertEquals(how, null, taken(a, Fault(b, "G.state", how)))
+            // Nothing of this move's stays behind, and what was there does. One that can't be read back isn't touched.
+            assertEquals(how, if (how == "back") listOf("G.state", "Other.state") else listOf("Other.state"), b.names("states"))
+            a.put("states/G.state1", byteArrayOf(5), t0 + 120_000)
+            a.put("states/G.state1.png", byteArrayOf(50), t0 + 120_000)
+            assertTrue(how, taken(a, b)!!.complete)
+            assertEquals(how, "G.state1", continues(b))
+            assertEquals(how, listOf<Byte>(5), bytes(b, "states/G.state1"))
+            assertEquals(how, listOf<Byte>(50), bytes(b, "states/G.state1.png"))
+        }
+    }
+
+    @Test fun aScreenshotOrBackupThatCantBeCopiedDoesNotStopTheSwitch() {
+        for ((sub, name) in listOf("screenshots" to "G-261101-090000.png", "backups" to "$paper 2026-11-01 0900.srm", "cheats" to "G.json"))
+            for (how in faults) {
+                val a = dir(); val b = dir()
+                a.put("saves/$paper.srm", srm(7), t0)
+                a.put("$sub/$name", srm(8), t0)
+                val r = taken(if (how in inSource) Fault(a, name, how) else a, if (how in inSource) b else Fault(b, name, how))
+                if (r == null) throw AssertionError("$sub $how stopped the move")
+                assertTrue("$sub $how", File(b.root, "saves/$paper.srm").readBytes().contentEquals(srm(7)))
+                assertTrue("$sub $how", File(b.root, "$sub/$name").isFile || r.failed == listOf("$sub/$name") && File(a.root, "$sub/$name").isFile)
+            }
+    }
+
+    @Test fun aSaveSetAsideThatCantHaveItsNameBackStopsTheSwitch() {
+        for (sub in listOf("saves/G.srm", "states/G.state")) {
+            val a = dir(); val b = dir()
+            a.put(sub + FileCopy.OLD_SUFFIX, srm(7), t0)
+            val fixed = object : FileSpace by a {
+                override fun rename(path: List<String>, newName: String) = !path.last().endsWith(FileCopy.OLD_SUFFIX) && a.rename(path, newName)
+            }
+            assertEquals(sub, null, taken(fixed, b))
+            assertEquals(1, a.all().size)
+            assertTrue(sub, taken(a, b)!!.complete)
+            assertArrayEquals(sub, srm(7), File(b.root, sub).readBytes())
+        }
+    }
+
+    @Test fun whereNoDateIsTakenANewestStateThatCantBeWrittenLastStopsTheSwitch() {
+        val a = dir(); val d = dir()
+        a.put("states/G.state", byteArrayOf(1), t0 + 60_000)
+        a.put("states/G.state1", byteArrayOf(2), t0)
+        var full = false
+        // One date for all of them, and no room by the time the newest is written again.
+        val b = object : FileSpace by d {
+            override fun setModified(path: List<String>, time: Long) = false
+            override fun openWrite(path: List<String>) = if (full) throw IOException("full") else d.openWrite(path)
+            override fun rename(path: List<String>, newName: String) = d.rename(path, newName).also { File(d.root, "states/$newName").setLastModified(t0) }
+        }
+        val waits = DataMover.pause
+        DataMover.pause = { full = true }
+        try { assertEquals(null, taken(a, b)) } finally { DataMover.pause = waits }
+        assertEquals("G.state", continues(a))
+        assertEquals(2, a.all().size)
+    }
+
+    /** [d] as a provider that gives no sizes. */
+    private class NoSizes(val d: DirSpace) : FileSpace by d {
+        override fun list(path: List<String>) = d.list(path).map { it.copy(size = 0) }
+        override fun entry(path: List<String>) = d.entry(path)?.copy(size = 0)
+        override fun openFd(path: List<String>, mode: String) = null
+    }
+
+    @Test fun aCopyThatArrivedButCantBeProvenGoesOnAndKeepsTheOriginal() {
+        val a = dir(); val b = dir()
+        a.put("saves/$paper.srm", srm(7), t0)
+        a.put("saves/transferpak/Red.srm", ByteArray(32768) { 5 }, t0)
+        a.put("states/G.state", byteArrayOf(1, 2, 3), t0)
+        val before = a.all()
+        val r = taken(NoSizes(a), b)!!
+        assertEquals(listOf("saves/transferpak/Red.srm", "states/G.state"), r.failed.sorted())
+        assertEquals(before, b.all())
+        assertEquals(before - "saves/$paper.srm", a.all())
+        // One that ends at once and says no size isn't known to be empty: it stops the move.
+        val c = dir(); c.put("states/G.state", ByteArray(0), t0)
+        assertEquals(null, taken(NoSizes(c), dir()))
+    }
+
     /** What Continue on Play, Always · Manual takes. */
     private fun continues(d: DirSpace) = d.list(listOf("states")).filter { !it.name.endsWith(".png") }.sortedBy { it.name }.maxByOrNull { it.modified }!!.name
 

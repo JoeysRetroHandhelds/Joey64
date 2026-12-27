@@ -141,14 +141,28 @@ object DataMover {
      * returned cleanup. Discarding it leaves both trees usable for a retry. [settle]: a save the new place
      * has another one of takes its place here already ([takePlace]), so a stop right after the switch doesn't start
      * the game from the other one. [stop]: called when the new place mustn't be selected, with the file or folder it is
-     * for; nothing more is copied then. That is a folder that can't be listed whole, and a save that is there twice and
-     * can't be kept both times. */
+     * for; nothing more is copied then. That is a folder that can't be listed whole, a save that is there twice and
+     * can't be kept both times, and a save or save state that didn't arrive: the new place would start the game without it,
+     * or from an older one. The states copied until then are taken out of the new place again: one saved over here
+     * before the next try would meet its older self there. Any other file that can't be copied stays, and is counted. */
     internal fun prepare(from: FileSpace, to: FileSpace, kinds: Collection<DataKind>,
                          settle: Boolean = false, stop: ((String) -> Unit)? = null, onTransfer: () -> Unit = {}): () -> MoveResult {
         var stopped = false
         fun halt(shown: String) {
             JLog.w(TAG, "$shown: the move can't go on past it")
             if (stop != null && !stopped) { stopped = true; stop(shown) }
+        }
+        /** Whether the new place's file holds what the one here does, byte for byte, also where nothing says that's all of it. */
+        fun arrived(path: List<String>) = try {
+            to.invalidateListing(path.dropLast(1))
+            from.openRead(path)?.use { SaveCheck.sum(it) }.let { it != null && it == to.openRead(path)?.use { i -> SaveCheck.sum(i) } }
+        } catch (_: Exception) { false }
+        /** States and their pictures this move wrote to the new place, where there were none. */
+        val made = ArrayList<List<String>>()
+        /** [path] couldn't be moved: a save or a state the new place doesn't have now stops the move. One known to be empty doesn't. */
+        fun missing(path: List<String>) {
+            if ((path[0] == DataKind.Saves.dir || path[0] == DataKind.States.dir && !path.last().endsWith(PICTURE)) &&
+                !arrived(path) && !SaveCheck.empty(from, path)) halt(path.joinToString("/"))
         }
         /** A state's path → its picture's: they go together, or both stay. */
         val pictures = HashMap<List<String>, List<String>>()
@@ -194,6 +208,7 @@ object DataMover {
                 onTransfer()
             }
             var existed = to.exists(path)
+            if (!existed && path[0] == DataKind.States.dir) made += path
             if (existed) {
                 if (!(same ?: FileCopy.sameContent(from, path, to, path))) {
                     val content = if (settle && isGameSave(path)) contentOf(from, path) else null
@@ -211,6 +226,7 @@ object DataMover {
                 }
             } else if (!FileCopy.copyChecked(from, path, to, path, readBack = SaveCheck.isSave(path)) || !published(from, to, path, modified)) {
                 failed += shown
+                missing(path)
                 return
             }
             // Another save of the game beside this one couldn't be put in the backups: both stay here too.
@@ -226,11 +242,14 @@ object DataMover {
         }
 
         /** The state [e] in [dir] with its picture [pic]: both, or neither. Never one beside the other place's own. */
-        fun moveState(dir: List<String>, e: SpaceEntry, pic: SpaceEntry?) {
+        fun moveState(dir: List<String>, e: SpaceEntry, itsPicture: SpaceEntry?) {
             val path = dir + e.name
             val picture = dir + (e.name + PICTURE)
             val shown = path.joinToString("/")
             val shownPic = picture.joinToString("/")
+            // An empty picture shows nothing: where it can't be copied the state goes without it.
+            val pic = itsPicture?.takeUnless { from.raw() !is DirSpace && SaveCheck.empty(from, picture) }
+            if (pic == null && itsPicture != null) failed += shownPic
             fun same(p: List<String>) = try { FileCopy.sameContent(from, p, to, p) } catch (_: Exception) { false }
             val there = to.exists(path)
             val picThere = to.exists(picture)
@@ -241,7 +260,7 @@ object DataMover {
             }
             if (pic != null) {
                 moveFile(picture, shownPic, pic.modified, same = true)
-                if (picture !in copies) { failed += shown; return }
+                if (picture !in copies) { failed += shown; missing(path); return }
             }
             moveFile(path, shown, e.modified, same = true)
             if (path !in copies) {
@@ -260,7 +279,7 @@ object DataMover {
             var at = date()
             val last = newest[game] ?: 0L
             if (there && at in 1 until last) {
-                FileCopy.replaceChecked(from, path, to, path)
+                if (!FileCopy.replaceChecked(from, path, to, path)) missing(path)
                 at = date()
             }
             newest[game] = maxOf(at, last)
@@ -277,7 +296,11 @@ object DataMover {
                 date(l.last().first).let { at -> at > 0 && l.dropLast(1).any { date(it.first) >= at } } }.map { it.last().first }
             if (again.isEmpty()) return
             pause(DATE_STEP)
-            for (path in again) if (!FileCopy.replaceChecked(from, path, to, path)) JLog.w(TAG, "${path.last()}: its date can't be made the newest")
+            for (path in again) if (!stopped && !FileCopy.replaceChecked(from, path, to, path)) {
+                JLog.w(TAG, "${path.last()}: its date can't be made the newest")
+                // Continue would take an older one. Where the new place gives no sizes it's never written again: no try gets further.
+                if ((to.entry(path)?.size ?: 0L) > 0) halt(path.joinToString("/")) else missing(path)
+            }
         }
 
         // Preserve directories that were empty from the start.
@@ -332,7 +355,7 @@ object DataMover {
                     }
                     // A list of files put here together says something only beside them.
                     WholeFiles.isGroup(e.name) -> Unit
-                    e.name in held -> failed += shown
+                    e.name in held -> { failed += shown; missing(path) }
                     // Not the player's file, and Android writes into it on shared storage: the new place gets an empty one of
                     // its own, and it's never counted.
                     e.name == DataKind.NO_MEDIA -> {
@@ -354,7 +377,8 @@ object DataMover {
                         when {
                             real in names -> if (SaveCheck.isSave(path)) failed += shown else from.delete(path)
                             from.rename(path, real) -> moveFile(dir + real, (dir + real).joinToString("/"), e.modified)
-                            else -> failed += shown
+                            // Here it gets its name back at a later start; in the new place it's missing.
+                            else -> { failed += shown; missing(path) }
                         }
                     }
                     clash(e.name) -> { conflicts += shown; if (isGameSave(path)) halt(shown) }
@@ -425,6 +449,8 @@ object DataMover {
             }
             if (hadEntries) directories.add(root)
         }
+        // Each is still here, byte for byte.
+        if (stopped) for (path in made) if (arrived(path)) to.delete(path)
         return {
             // Recheck after the preference writes. A provider may have changed either
             // side. Keep the source list until its last pack has been retired.
