@@ -224,6 +224,15 @@ internal object AutoWideGames {
 
     /** As [RELEASE]: prototypes, unlicensed copies, game jam games and rental copies. */
     val UNOFFICIAL = mapOf(
+        "b87b4ff48d645782ff1e6f568c7d3b61" to "The Legend of Zelda - The Missing Link (hack)",
+        "15a3b3f671c2161ee8c9ab18adf37eb0" to "Paper Mario - The Thousand-Year Door 64 (hack)",
+        "8310f2c30486d07c0cd5c40eadcae428" to "Paper Mario - Black Pit (hack)",
+        "848d65e7d58492aefc585ce7f201381e" to "Zelda 64 - Dawn & Dusk (hack)",
+        "33273fb052fa8ea94410352a6ce52f8f" to "Zelda - Sands of Time (hack)",
+        "193c195a5c5b28acd0d7346f050deea5" to "Super Mario 64 - Elise (hack)",
+        "9feee5da895fb2e115bb15d1c4a9f906" to "Super Mario Land 64 (hack)",
+        "7906333f41184f6cfda9d364a6f8d565" to "Shotgun Mario 64 (hack)",
+        "70059d4d7ba7ac0f0741b44aec8b44dc" to "SM64 Last Impact (hack)",
         "0b2b4d3c38426763059d68aa53b86fdf" to "Star Wars Episode I - Racer (USA) (Aftermarket) (Unl)",
         "ca19a4b2bae3b4950ff967ee9e0857ae" to "Tsumi to Batsu - Hoshi no Keishousha (Japan) (patched)",
         "fcaccc60351a9e7de6647ce71e9c56c3" to "Big Burger (World) (N64brew Game Jam 2020)",

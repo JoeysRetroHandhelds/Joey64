@@ -257,7 +257,7 @@ class AutoWideTest {
         val duke = "c7f1a43764a26da2e43f2a36a5f76e4c" // (its views stay at 4:3 with three or four players)
         assertEquals("802aabf4/3-4", AutoWide.envFor(duke)[AutoWide.KEEP_ENV]); val dukes = mapOf("8657cba95c409b74c1f5632cbc36643f" to "802aac24/3-4", "e2e79c7167bdb26e176d220904739c91" to "802ab174/3-4")
         for ((id, keep) in dukes) assertEquals(keep, AutoWide.envFor(id)[AutoWide.KEEP_ENV])
-        val fileSelects = mapOf(paper to "800a08f0/917504", "3b5c99f5e7dba06bf8237e58f6d4196b" to "8009f050/917504", "df54f17fb84fb5b5bcf6aa9af65b0942" to "8009e700/917504") // (Paper Mario: screen 14 in the word's first half)
+        val fileSelects = mapOf(paper to "800a08f0/917504", "3b5c99f5e7dba06bf8237e58f6d4196b" to "8009f050/917504", "df54f17fb84fb5b5bcf6aa9af65b0942" to "8009e700/917504", "15a3b3f671c2161ee8c9ab18adf37eb0" to "800a08f0/917504", "8310f2c30486d07c0cd5c40eadcae428" to "800a08f0/917504") // (Paper Mario: screen 14 in the word's first half)
         assertEquals(14 shl 16, 917504); for ((id, keep) in fileSelects) assertEquals(keep, AutoWide.envFor(id)[AutoWide.KEEP_ENV])
         assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys - duke - dukes.keys - menus - fileSelects.keys); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
         assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.BOARD_GAMES.keys - hotel); assertFalse(AutoWide.listed(hotel))
@@ -287,7 +287,7 @@ class AutoWideTest {
     }
     @Test fun superMario64StaysWideInHardcoreWithItsMemoryLeftAlone() {
         val spider = "7f1991b8861e7e532ec21ecf2af82191"
-        assertEquals(6, AutoWide.PLAIN_IN_HARDCORE.size); assertTrue(AutoWide.CAMERA_GAMES.keys.containsAll(AutoWide.PLAIN_IN_HARDCORE))
+        assertEquals(8, AutoWide.PLAIN_IN_HARDCORE.size); assertTrue(AutoWide.CAMERA_GAMES.keys.containsAll(AutoWide.PLAIN_IN_HARDCORE))
         assertFalse(AutoWide.offInHardcore(spider)); assertEquals(0, AutoWide.cameraWords(start(spider, GameExtras.ALL, withCode = false, hardcore = true)).size)
         assertEquals(11 * 3, AutoWide.cameraWords(start(spider, GameExtras.ALL, withCode = false)).size)
         for (id in AutoWide.PLAIN_IN_HARDCORE - spider) {
@@ -327,7 +327,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(348, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(357, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {

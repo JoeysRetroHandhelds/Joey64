@@ -168,6 +168,8 @@ object AutoWide {
         // Paper Mario's file select (screen 14): the painted sky behind it ends just past the 4:3 picture
         "a722f8161ff489943191330bf8416496" to "800a08f0/917504", // Paper Mario (USA)
         "3b5c99f5e7dba06bf8237e58f6d4196b" to "8009f050/917504", // Paper Mario (Europe)
+        "15a3b3f671c2161ee8c9ab18adf37eb0" to "800a08f0/917504", // Paper Mario - The Thousand-Year Door 64 (hack)
+        "8310f2c30486d07c0cd5c40eadcae428" to "800a08f0/917504", // Paper Mario - Black Pit (hack)
         "df54f17fb84fb5b5bcf6aa9af65b0942" to "8009e700/917504", // Mario Story (Japan)
     )
     const val KEEP_ENV = "N64_WIDE_KEEP"
@@ -333,6 +335,8 @@ object AutoWide {
         "45676429ef6b90e65b517129b700308e" to mario64(0x26D460), // Europe
         "85d61f5525af708c9f1e84dce6dc10e9" to mario64(0x27CFB4), // Japan
         "2d727c3278aa232d94f2fb45aec4d303" to mario64(0x27599C), // Japan Rev 3 (Shindou Edition)
+        "9feee5da895fb2e115bb15d1c4a9f906" to mario64(0x27D564), // Super Mario Land 64 (hack)
+        "70059d4d7ba7ac0f0741b44aec8b44dc" to mario64(0x27D564), // SM64 Last Impact (hack)
         "7f1991b8861e7e532ec21ecf2af82191" to spiderMan(), // Spider-Man (USA)
         "d9b5cd305d228424891ce38e71bc9213" to perfectDark(0x35D74C) + perfectDarkRooms(0x2D5288, 0x37DB98) + perfectDarkGlow(0x2D2720), // Europe
         "538d2b75945eae069b29c46193e74790" to perfectDark(0x35CFDC) + perfectDarkRooms(0x2D5DE8, 0x37D028) + perfectDarkGlow(0x2D3280), // Japan
@@ -346,6 +350,7 @@ object AutoWide {
         "20b854b239203baf6c961b850a4a51a2", "5c653198036c372df77289da22f790b8", "45676429ef6b90e65b517129b700308e",
         "85d61f5525af708c9f1e84dce6dc10e9", "2d727c3278aa232d94f2fb45aec4d303", // Super Mario 64
         "7f1991b8861e7e532ec21ecf2af82191", // Spider-Man
+        "9feee5da895fb2e115bb15d1c4a9f906", "70059d4d7ba7ac0f0741b44aec8b44dc", // Super Mario Land 64, SM64 Last Impact
     )
 
     /** lui at,0x4334 (180) to lui at,0x42e0 (112). */
