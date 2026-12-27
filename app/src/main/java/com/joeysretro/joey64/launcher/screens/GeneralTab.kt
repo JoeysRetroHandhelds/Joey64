@@ -37,26 +37,23 @@ import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.settings.LauncherSettings
 import com.joeysretro.joey64.launcher.settings.SettingsStore
-import com.joeysretro.joey64.launcher.theme.PopupTheme
 import com.joeysretro.joey64.launcher.theme.ThemeChoice
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 
 /**
- * Settings › Appearance (plan, Phase 8; appearance.html, 2026-11-05). Left: Theme (Dark,
- * Light, Match system) for the launcher and the pause menu. Right, During play: Pop-ups (Match
- * theme, Dark, Light) for the achievement, leaderboard and cheat pop-ups over a game. Each opens a
- * small popup with the tick on the one in use; it applies at once. Language on top (langrow mockup
- * 2026-12-07): Match system, English and each translation in itself; a pick restarts the launcher in it (AppLanguage).
+ * Settings › General: how Joey64 looks (Language, Keyboard, Theme, Theme colour), the pages for what shows while you play,
+ * and Check for updates with the About page. Each row opens a small popup with the tick on the one in use, or its choices in
+ * the panel; a pick applies at once. A new Language restarts the launcher in it (AppLanguage).
  */
 @Composable
-fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) {
+fun GeneralTab(updates: com.joeysretro.joey64.launcher.update.UpdateModel, nav: PageNav, onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val store = remember { SettingsStore(context) }
     val s by store.settings.collectAsState(initial = LauncherSettings())
     val scope = rememberCoroutineScope()
-    var focused by remember { mutableStateOf("lang") }
+    var focused by remember { mutableStateOf(nav.start("lang")) }
     var picker by remember { mutableStateOf<String?>(null) }
     // One list with the panel beside it (2026-11-11).
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
@@ -76,9 +73,7 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
         onDispose { preview?.value = null }
     }
     val themeTitle = stringResource(R.string.appearance_row_theme)
-    val popupsTitle = stringResource(R.string.appearance_row_popups)
     val themeText = stringResource(R.string.appearance_theme_text)
-    val popupsText = stringResource(R.string.appearance_popups_text)
     // Language (langrow mockup 2026-12-07): Match system, English, then each translation, each in itself.
     val langTitle = stringResource(R.string.appearance_row_language)
     val langText = stringResource(R.string.appearance_language_text)
@@ -98,6 +93,25 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
         while (c !is android.app.Activity && c is android.content.ContextWrapper) c = c.baseContext
         (c as? android.app.Activity)?.let { com.joeysretro.joey64.launcher.text.AppLanguage.choose(it, tag) }
     }
+    val check by updates.row.collectAsState()
+    val testing by updates.testing.collectAsState()
+    // "Checked 10 minutes ago" stays true as time passes.
+    var now by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30_000); now = System.currentTimeMillis() } }
+    // The pages' rows with their values, for the panel of the row that opens each.
+    val ra by com.joeysretro.joey64.achievements.RaSettings.options(context).collectAsState()
+    val inside = remember(words, ra, s.popupTheme) {
+        val o = com.joeysretro.joey64.onscreen.OnScreenStore(context).read()
+        val r = ra ?: com.joeysretro.joey64.achievements.RaOptions()
+        val about = AboutInfo.read(context)
+        mapOf(SettingsPage.Overlay to overlayRows(words, o), SettingsPage.Notifications to notificationRows(words, o, r, s.popupTheme),
+            SettingsPage.About to listOf(words.get(R.string.about_version) to "${updates.installed} (${updates.installedCode})", words.get(R.string.about_core) to about.core,
+                words.get(R.string.about_renderer) to AboutInfo.renderer(context), words.get(R.string.about_device) to about.device,
+                words.get(R.string.about_row_send_reports) to words.get(if (com.joeysretro.joey64.reports.ReportPrefs.on(context)) R.string.common_on else R.string.common_off)))
+    }
+    val back = Hint("B", stringResource(R.string.hint_back))
+    val hints = navHints(words, focused) ?: if (focused != "chk") listOf(Hint("A", stringResource(R.string.hint_change)), back)
+        else if (check == com.joeysretro.joey64.launcher.update.UpdateModel.RowState.Checking) listOf(back) else listOf(Hint("A", stringResource(R.string.hint_check)), back)
     val info = if (focused == "lang") com.joeysretro.joey64.launcher.components.PanelInfo(langTitle, langText,
         langs.map { com.joeysretro.joey64.launcher.components.PanelChoice(langName(it), on = it == language) }) { i -> pickLanguage(langs[i]) }
     else if (focused == "keys") PanelInfo(keyTitle, keyText,
@@ -108,18 +122,14 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
     } else if (focused == "colour") PanelInfo(colourTitle, colourText,
         shells.map { PanelChoice(it.title, on = it == s.consoleColour, swatch = it) }) { i ->
         scope.launch { store.setConsoleColour(shells[i]) }
-    } else PopupTheme.entries.let { all ->
-        com.joeysretro.joey64.launcher.components.PanelInfo(popupsTitle, popupsText,
-            all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), on = it == s.popupTheme) }) { i -> scope.launch { store.setPopupTheme(all[i]) } }
-    }
-    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_back))), onHints, modifier) {
-        SectionLabel(stringResource(R.string.appearance_section_language))
+    } else navPanel(words, nav, focused) { inside[it].orEmpty() } ?: PanelInfo(stringResource(R.string.about_row_check), checkText(words, check, testing, updates.installed))
+    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
+        SectionLabel(stringResource(R.string.settings_section_look))
         JoeyRow(langTitle, value = langName(language), sideways = true,
-            modifier = Modifier.initialFocus(),
+            modifier = Modifier.initialFocus(focused == "lang"),
             onFocused = { if (it) focused = "lang" }) { if (!panel.enter()) picker = "lang" }
         JoeyRow(keyTitle, value = stringResource(s.keyboard.label), sideways = true,
             onFocused = { if (it) focused = "keys" }) { if (!panel.enter()) picker = "keys" }
-        SectionLabel(stringResource(R.string.appearance_section_theme))
         JoeyRow(stringResource(R.string.appearance_row_theme), value = stringResource(s.theme.label), sideways = true,
             onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) picker = "theme" }
         JoeyRow(colourTitle, value = s.consoleColour.title, sideways = true,
@@ -130,9 +140,14 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
                 picker = "colour"
             }
         }
-        SectionLabel(stringResource(R.string.appearance_section_during_play))
-        JoeyRow(stringResource(R.string.appearance_row_popups), value = stringResource(s.popupTheme.label), sideways = true,
-            onFocused = { if (it) focused = "pop" }) { if (!panel.enter()) picker = "pop" }
+        SectionLabel(stringResource(R.string.settings_section_play))
+        PageRow(SettingsPage.Overlay, nav, focused) { focused = it }
+        PageRow(SettingsPage.Notifications, nav, focused) { focused = it }
+        SectionLabel("Joey64")
+        // The Google Play build has no Check for updates: Play updates it.
+        if (!com.joeysretro.joey64.BuildConfig.PLAY) JoeyRow(stringResource(R.string.about_row_check), Modifier.initialFocus(focused == "chk"), sideways = true, onFocused = { if (it) focused = "chk" },
+            trailing = { f -> CheckValue(check, updates.lastCheck, now, f) }) { updates.checkNow() }
+        PageRow(SettingsPage.About, nav, focused) { focused = it }
     }
 
     when (picker) {
@@ -159,9 +174,6 @@ fun AppearanceTab(onHints: (List<Hint>) -> Unit, modifier: Modifier = Modifier) 
                     }
                 }
             }
-        }
-        "pop" -> ChoicePicker(popupsTitle, PopupTheme.entries, s.popupTheme, { words.get(it.label) }, sub = popupsText, onDismiss = { picker = null }) { t ->
-            scope.launch { store.setPopupTheme(t) }; picker = null
         }
     }
 }

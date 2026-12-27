@@ -97,7 +97,7 @@ import kotlin.math.roundToInt
 
 /*
  * Touch controls (mockup 2026-11-09, scratchpad build_touch3.py / touch3_mock.png):
- * the Controls › Touch controls page (screen 8), its popups (screen 9), and the layout editor (screens 3-6).
+ * the Controls › Touch tab (screen 8), its popups (screen 9), and the layout editor (screens 3-6).
  */
 
 /** The page's rows (screen 8). [changed]: a game's rows that differ from All games (the yellow dot). */
@@ -105,12 +105,11 @@ import kotlin.math.roundToInt
 internal fun TouchControlsPage(
     t: TouchSettings,
     player1: PlayerSetup,
-    targetTitle: String?,
+    nav: PageNav,
     changed: Set<String>,
     extrasChanged: Set<String>,
     focused: String,
     onFocused: (String) -> Unit,
-    onGames: () -> Unit,
     onEdit: (portrait: Boolean) -> Unit,
     onPopup: (String) -> Unit,
     onSet: (TouchSettings) -> Unit,
@@ -131,14 +130,8 @@ internal fun TouchControlsPage(
     }
     val info = com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOfNotNull(now?.let { words.get(R.string.touch_panel_now) to it }))
     Column(modifier) {
-        PageHeader(stringResource(R.string.touch_header_controls), sub = stringResource(R.string.touch_header_sub)) {
-            PageChip((targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: stringResource(R.string.touch_global)) + "  ›", com.joeysretro.joey64.R.drawable.ic_sliders, on = targetTitle != null,
-                modifier = Modifier.initialFocus(focused == "tChipGame"), onFocused = { if (it) onFocused("tChipGame") }) { onGames() }
-            Spacer(Modifier.width(8.dp))
-            PageChip(stringResource(R.string.touch_row_edit_layout), com.joeysretro.joey64.R.drawable.ic_hand_click, modifier = Modifier.initialFocus(focused == "tChipEdit"),
-                onFocused = { if (it) onFocused("tChipEdit") }) { onEdit(false) }
-        }
-        com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.weight(1f).padding(top = 6.dp), own = own) {
+        com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.weight(1f), own = own) {
+            ForGameRow(nav, focused, onFocused)
             val on = stringResource(R.string.common_on)
             val off = stringResource(R.string.common_off)
             val edit = stringResource(R.string.touch_value_edit) + "  ›"
@@ -191,7 +184,8 @@ private fun touchRowHelp(words: Words, row: String): Pair<String, String> = when
     TouchSettings.ROW_SLIDE -> R.string.touch_row_slide to R.string.touch_help_slide
     "Tap" -> R.string.touch_row_tap to R.string.touch_help_tap
     "Macros" -> R.string.touch_row_macros to R.string.touch_help_macros
-    "tChipGame" -> R.string.touch_row_global_or_game to R.string.touch_help_global_or_game
+    PageNav.FOR -> R.string.settings_for to R.string.touch_help_global_or_game
+    "tabs" -> R.string.controls_tab_touch to R.string.controls_tabs_help
     "tChipEdit" -> R.string.touch_row_edit_layout to R.string.touch_help_edit_layout
     else -> R.string.touch_title to null
 }.let { (t, h) -> words.get(t) to (h?.let { words.get(it) } ?: "") }
@@ -223,7 +217,8 @@ internal fun touchPageHints(focused: String, game: Boolean, backLabel: String): 
     val resetPage = Hint("Start", stringResource(R.string.touch_hint_reset_page))
     val y = Hint("X", if (game) useGlobal else stringResource(R.string.hint_reset_to_default))
     return when (focused) {
-        "tChipGame", "tChipEdit" -> listOf(Hint("A", select), Hint("B", backLabel))
+        PageNav.FOR -> listOf(Hint("A", change), Hint("B", backLabel))
+        "tChipEdit", "tabs" -> listOf(Hint("A", select), Hint("B", backLabel))
         TouchSettings.ROW_OPACITY, TouchSettings.ROW_SENS, TouchSettings.ROW_DEAD, TouchSettings.ROW_FULL ->
             listOf(Hint("◀▶", change), y, resetPage, Hint("B", backLabel))
         "tResetLayouts" -> listOf(Hint("A", select), resetPage, Hint("B", backLabel))

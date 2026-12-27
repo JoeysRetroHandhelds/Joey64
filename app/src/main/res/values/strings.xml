@@ -271,10 +271,10 @@
     <string name="appearance_section_theme">Theme</string>
     <string name="appearance_section_language">Language</string>
     <string name="appearance_section_during_play">During play</string>
-    <string name="appearance_row_colours">Colours</string>
+    <string name="appearance_row_colours">Theme colour</string>
     <string name="appearance_colours_text">Browse to preview a console colour. Select to keep it or go back to cancel.</string>
     <string name="appearance_row_theme">Theme</string>
-    <string name="appearance_row_popups">Pop-ups</string>
+    <string name="appearance_row_popups">Theme</string>
     <string name="appearance_row_language">Language</string>
     <string name="appearance_row_keyboard">Keyboard</string>
     <string name="appearance_keyboard_text">What opens when you type a name, a search or a password.</string>
@@ -294,14 +294,14 @@
     <string name="video_section_picture">Picture</string>
     <string name="video_section_look">Look</string>
     <string name="video_section_advanced">Advanced</string>
-    <string name="video_row_resolution">Resolution</string>
+    <string name="video_row_resolution">Internal resolution</string>
     <string name="video_row_aspect">Aspect ratio</string>
-    <string name="video_row_crop">Crop edges</string>
+    <string name="video_row_crop">Crop</string>
     <string name="video_row_widescreen">Widescreen</string>
     <string name="video_row_60fps">60 fps</string>
     <string name="video_row_integer">Integer scaling</string>
     <string name="video_row_orientation">Screen orientation</string>
-    <string name="video_row_other">Other screen</string>
+    <string name="video_row_other">Second screen</string>
     <string name="video_help_other">What a TV on the USB-C or HDMI port shows while you play, or the second screen of a handheld that has two.</string>
     <string name="video_other_off_detail">As now: Android decides what is there</string>
     <!-- Off, on a TV: Android repeats the handheld's screen there by itself. -->
@@ -321,13 +321,13 @@
     <string name="ingame_tv_title">%1$s connected</string>
     <string name="ingame_tv_text">What should it show?</string>
     <string name="ingame_tv_game_line">Menus and touch buttons stay here</string>
-    <string name="ingame_tv_later">Change it later in Settings › Video › Other screen.</string>
-    <string name="video_row_cutout">Fill the camera cutout</string>
-    <string name="video_row_colour">Colour</string>
+    <string name="ingame_tv_later">Change it later in Settings › Video › Screens › Second screen.</string>
+    <string name="video_row_cutout">Expand to cutout area</string>
+    <string name="video_row_colour">Colour correction</string>
     <string name="video_row_sharpening">Sharpening</string>
     <string name="video_row_shader">Shader</string>
     <string name="video_row_texture_packs">Texture packs</string>
-    <string name="video_row_sides">Sides of the picture</string>
+    <string name="video_row_sides">Borders</string>
     <string name="video_row_overlay">Overlay</string>
     <string name="video_row_bfi">Black frame insertion</string>
     <string name="video_row_renderer">Renderer</string>
@@ -342,11 +342,11 @@
     <string name="emulation_row_expansion_pak">Expansion Pak</string>
     <string name="emulation_row_ff_speed">Fast-forward speed</string>
     <string name="emulation_row_slow_speed">Slow motion speed</string>
-    <string name="emulation_row_thermal">Thermal fallback</string>
+    <string name="emulation_row_thermal">Limit fast-forward when hot</string>
     <string name="emulation_row_run_ahead">Run-ahead</string>
     <string name="emulation_row_run_ahead_method">Run-ahead method</string>
     <string name="emulation_row_frame_skip">Frame skip</string>
-    <string name="emulation_row_overclock">Overclock</string>
+    <string name="emulation_row_overclock">CPU overclock</string>
     <string name="emulation_row_cpu_core">CPU core</string>
 
     <!-- Settings › Audio: section and row names (Settings search reads the same ones). -->
@@ -357,14 +357,14 @@
     <string name="audio_row_mute">Mute</string>
     <string name="audio_row_mono">Mono</string>
     <string name="audio_row_apps">Play alongside other apps</string>
-    <string name="audio_row_ff_sound">Fast-forward sound</string>
-    <string name="audio_row_keep_pitch">Keep pitch</string>
-    <string name="audio_row_latency">Latency</string>
+    <string name="audio_row_ff_sound">Sound</string>
+    <string name="audio_row_keep_pitch">Preserve pitch</string>
+    <string name="audio_row_latency">Audio latency</string>
 
     <!-- Settings › On screen: section and row names (Settings search reads the same ones). -->
     <string name="onscreen_section_stats">Stats overlay</string>
     <string name="onscreen_section_popups">Pop-ups</string>
-    <string name="onscreen_row_stats">Stats</string>
+    <string name="onscreen_row_stats">Show</string>
     <string name="onscreen_row_graph">Graph</string>
     <string name="onscreen_row_position">Position</string>
     <string name="onscreen_row_size">Size</string>
@@ -390,15 +390,15 @@
     <string name="saves_row_auto_state">Auto save state on quit</string>
     <string name="saves_row_continue">Continue on Play</string>
     <string name="saves_row_keep">Auto save states to keep</string>
-    <string name="saves_row_back_up_saves">Back up saves</string>
-    <string name="saves_row_back_up_joey64">Back up Joey64</string>
+    <string name="saves_row_back_up_saves">Automatic save backups</string>
+    <string name="saves_row_back_up_joey64">Back up everything</string>
     <string name="saves_row_restore">Restore a backup</string>
     <string name="saves_row_import_ra">Import from RetroArch</string>
     <string name="saves_row_import_fz">Import from M64Plus FZ</string>
     <string name="saves_row_data_folder">Data folder</string>
-    <string name="saves_row_timed">Timed save state</string>
+    <string name="saves_row_timed">Save state interval</string>
     <string name="saves_timed_help">Save while you play. Timed saves share Auto slots with quit saves and replace the oldest when full: with 1 kept, the first timed save replaces your last quit save. Recovery stays separate.</string>
-    <string name="saves_row_recovery">Recovery state</string>
+    <string name="saves_row_recovery">Crash recovery</string>
     <!-- Slotinc mockup 2026-12-14. -->
     <string name="saves_section_states">Save states</string>
     <string name="saves_row_increment">Increment save state automatically</string>
@@ -430,8 +430,8 @@
     <string name="library_tab_row_name_style">Name style</string>
     <string name="library_tab_row_tidy">Tidy names</string>
     <string name="library_tab_row_rom_folders">ROM folders</string>
-    <string name="library_tab_row_look_for">Look for new games</string>
-    <string name="library_tab_row_look_now">Look now</string>
+    <string name="library_tab_row_look_for">When to scan</string>
+    <string name="library_tab_row_look_now">Scan for games now</string>
     <string name="library_tab_row_bios_64dd">64DD BIOS</string>
     <string name="library_tab_row_dl_box_art">Download box art</string>
     <string name="library_tab_row_box_art_quality">Box art quality</string>
@@ -470,11 +470,11 @@
     <string name="ra_row_warning">Unknown emulator warning</string>
     <string name="ra_help_warning_on">RetroAchievements adds it while it doesn\'t know Joey64. On: it pops up as a game starts. Off: no pop-up or sound.</string>
     <string name="ra_help_warning_off">Off: the warning doesn\'t pop up when a game starts, and the Achievements pages leave it out.</string>
-    <string name="ra_row_popup_place">Pop-up place</string>
-    <string name="ra_row_badge_place">Badge place</string>
-    <string name="ra_row_stay">Pop-ups stay for</string>
+    <string name="ra_row_popup_place">Position</string>
+    <string name="ra_row_badge_place">Badge position</string>
+    <string name="ra_row_stay">Show for</string>
     <string name="ra_row_unlock_sound">Unlock sound</string>
-    <string name="ra_row_volume">Volume</string>
+    <string name="ra_row_volume">Unlock sound volume</string>
 
     <!-- Settings › About: section and row names (Settings search reads the same ones). -->
     <string name="about_section_reports">Reports</string>
@@ -494,9 +494,9 @@
     <string name="settings_tab_video">Video</string>
     <string name="settings_tab_video_help">How the picture looks and which renderer and driver draw it, for every game or one.</string>
     <string name="settings_tab_emulation">Emulation</string>
-    <string name="settings_tab_emulation_help">Overclock, the CPU core and the Expansion Pak, for every game or one. Thermal fallback, for every game.</string>
+    <string name="settings_tab_emulation_help">CPU overclock, the CPU core and the Expansion Pak, for every game or one. Fast-forward and rewind, for every game.</string>
     <string name="settings_tab_audio">Audio</string>
-    <string name="settings_tab_audio_help">Volume, latency and the fast-forward sound, for every game or one.</string>
+    <string name="settings_tab_audio_help">Volume and audio latency, for every game or one. Mute and mono, for every game.</string>
     <string name="settings_tab_onscreen">On screen</string>
     <string name="settings_tab_onscreen_help">The stats overlay and the pop-ups shown during play.</string>
     <string name="settings_tab_saves">Saves</string>
@@ -520,7 +520,7 @@
     <string name="settings_games_for_emulation">Emulation for</string>
     <string name="settings_games_for_audio">Audio for</string>
     <string name="settings_games_for_note">A game\'s own settings are used instead of global when it starts.</string>
-    <string name="settings_games_for_audio_note">A game\'s own Volume and Latency are used instead of global when it starts.</string>
+    <string name="settings_games_for_audio_note">A game\'s own Volume and Audio latency are used instead of global when it starts.</string>
     <!-- Filled into "Remove the game's %1$s settings?". -->
     <string name="settings_games_for_what_video">video</string>
     <string name="settings_games_for_what_emulation">emulation</string>
@@ -988,8 +988,8 @@
     <string name="video_help_widescreen">Experimental. Automatic widescreen shows more of the game at the sides and switches the picture to 16:9, with the HUD kept in shape. Only for games we\'ve checked. Widescreen cheat codes are in Cheats. Applies when the game next starts.</string>
     <!-- %1$s video_fps_note. -->
     <string name="video_help_fps">Experimental: some games glitch with it. %1$s Applies when the game next starts.</string>
-    <string name="video_row_interp">Interpolation</string>
-    <string name="video_row_interp_to">Interpolate to</string>
+    <string name="video_row_interp">Frame interpolation</string>
+    <string name="video_row_interp_to">Target frame rate</string>
     <string name="video_row_ls_file">Lossless Scaling file</string>
     <!-- %1$s video_interp_delay. -->
     <string name="video_help_interp">Draws extra pictures between the game\'s own, so motion looks smoother. Game speed doesn\'t change. Picture faults can happen. %1$s</string>
@@ -1008,18 +1008,18 @@
     <string name="video_interp_120_set">Set your screen to 120 Hz first</string>
     <string name="video_interp_120_pal">Not for 50 Hz (PAL) games</string>
     <string name="video_interp_off_renderer">Needs parallel-RDP</string>
-    <string name="video_interp_off_renderer_help">Interpolation only works with the parallel-RDP renderer. Choose it under Renderer to use Interpolation.</string>
+    <string name="video_interp_off_renderer_help">Frame interpolation only works with the parallel-RDP renderer. Choose it under Renderer to use Frame interpolation.</string>
     <string name="video_interp_off_room">Off in a netplay room</string>
-    <string name="video_interp_off_room_help">Interpolation doesn\'t run in a netplay room.</string>
+    <string name="video_interp_off_room_help">Frame interpolation doesn\'t run in a netplay room.</string>
     <string name="video_interp_off_bfi">Off with Black frame insertion</string>
-    <string name="video_interp_off_bfi_help">Black frame insertion is on and uses the same spare refreshes. Turn it off to use Interpolation instead.</string>
+    <string name="video_interp_off_bfi_help">Black frame insertion is on and uses the same spare refreshes. Turn it off to use Frame interpolation instead.</string>
     <string name="video_interp_off_run_ahead">Off with Run-ahead</string>
-    <string name="video_interp_off_run_ahead_help">Run-ahead is on, and the two don\'t work together yet. Turn Run-ahead off in Emulation to use Interpolation instead.</string>
+    <string name="video_interp_off_run_ahead_help">Run-ahead is on, and the two don\'t work together yet. Turn Run-ahead off in Emulation to use Frame interpolation instead.</string>
     <string name="video_interp_off_frame_skip">Off with Frame skip</string>
-    <string name="video_interp_off_frame_skip_help">Frame skip is on, and the two don\'t work together yet. Turn Frame skip off in Emulation to use Interpolation instead.</string>
+    <string name="video_interp_off_frame_skip_help">Frame skip is on, and the two don\'t work together yet. Turn Frame skip off in Emulation to use Frame interpolation instead.</string>
     <!-- %1$s video_row_60fps, or video_row_50fps for a PAL game. -->
     <string name="video_interp_off_fps">Off with %1$s</string>
-    <string name="video_interp_off_fps_help">%1$s is on for this game, and it already draws more pictures. Turn %1$s off to use Interpolation instead.</string>
+    <string name="video_interp_off_fps_help">%1$s is on for this game, and it already draws more pictures. Turn %1$s off to use Frame interpolation instead.</string>
     <string name="video_interp_note_fps">60 fps is on for this game. Adding Joey64\'s interpolation can slow down busy scenes and make the sound crackle.</string>
     <string name="video_help_ls_file">Lossless Scaling is a paid Windows program. If you own it, choose Lossless.dll from its folder. Joey64 keeps its own copy on this device and never puts it in a backup or a report.</string>
     <string name="video_ls_file_none">None</string>
@@ -1028,7 +1028,7 @@
     <string name="video_ls_file_choose_long">Choose Lossless.dll</string>
     <string name="video_ls_file_another">Choose another</string>
     <string name="video_ls_file_remove">Remove</string>
-    <string name="video_ls_file_remove_detail">Interpolation goes back to Off</string>
+    <string name="video_ls_file_remove_detail">Frame interpolation goes back to Off</string>
     <string name="video_ls_file_bad">That isn\'t a Lossless.dll Joey64 can use</string>
     <!-- %1$s video_ls_file_today, or a date. -->
     <string name="video_ls_file_line">Lossless.dll · added %1$s</string>
@@ -1332,7 +1332,7 @@
     <!-- %1$s a choice's name: "Auto gives Recompiler". -->
     <string name="emulation_auto_gives">Auto gives %1$s</string>
     <string name="emulation_auto_gives_device">Auto gives %1$s on this device</string>
-    <string name="emulation_same_for_all_help">The same for every game. Pick Global in the chip above to change it.</string>
+    <string name="emulation_same_for_all_help">The same for every game. Pick Global in Settings for to change it.</string>
     <string name="emulation_pak_all_help">On for every game. To turn it off for one game, pick that game in the chip above.</string>
     <string name="emulation_pak_needed_help">This game needs the Expansion Pak, so it\'s always on.</string>
     <string name="emulation_pak_next_fresh">Takes effect the next time the game starts fresh.</string>
@@ -1350,7 +1350,7 @@
     <string name="emulation_row_ff_mode">Fast-forward mode</string>
     <string name="emulation_row_slow_mode">Slow motion mode</string>
     <string name="emulation_row_rewind">Rewind</string>
-    <string name="emulation_row_rewind_back">Rewind: how far back</string>
+    <string name="emulation_row_rewind_back">Rewind length</string>
     <string name="emulation_normal_in_hardcore">Normal in Hardcore</string>
     <string name="emulation_line_button">Button</string>
     <string name="emulation_button_not_set">Not set · set one in Controls › Hotkeys</string>
@@ -1430,7 +1430,7 @@
     <string name="audio_latency_help">How far the sound runs behind the picture. Low is experimental. Applies when the game next starts.</string>
 
     <!-- Settings › On screen -->
-    <string name="onscreen_lines_custom_only_help">Pick Custom in Stats to choose the lines.</string>
+    <string name="onscreen_lines_custom_only_help">Pick Custom in Show to choose the lines.</string>
     <!-- A row's value that opens its choices: "Simple  ›". -->
     <string name="onscreen_value_more">"%1$s  ›"</string>
     <!-- What it shows' value: "9 of 11  ›". -->
@@ -1441,7 +1441,7 @@
         <item quantity="one">%1$d kind</item>
         <item quantity="other">%1$d kinds</item>
     </plurals>
-    <string name="onscreen_stats_help">Off, Simple (FPS, VPS and speed), Full (the stats, this game\'s settings and the device) or Custom (the lines you pick). The Stats overlay hotkey steps through them in game.</string>
+    <string name="onscreen_stats_help">Off, Simple (FPS, VPS and speed), Full (the stats, this game\'s settings and the device) or Custom (the lines you pick). The Performance overlay hotkey steps through them in game.</string>
     <string name="onscreen_graph_help">The frame times graph: a line, or bars.</string>
     <string name="onscreen_position_help">The corner the stats sit in: down the black bar on that side when it holds them, else over the picture. Pop-ups in the same corner move to the other side.</string>
     <string name="onscreen_row_background">Background</string>
@@ -1459,9 +1459,9 @@
     <string name="onscreen_startup_help">Notes as a game starts about what it starts with.</string>
     <string name="onscreen_gpu_notes_help">What Auto says when it tries drivers on this device.</string>
     <string name="onscreen_always_help">No switch: each needs an answer, says something failed, or is the only sign of what\'s happening.</string>
-    <string name="onscreen_ach_unlocks_help">Unlocks, Beaten and Mastered. The same as Settings › RetroAchievements › Unlocks.</string>
+    <string name="onscreen_ach_unlocks_help">Unlocks, Beaten and Mastered. The same as Settings › RetroAchievements › Notifications and sound › Unlocks.</string>
     <string name="onscreen_ach_progress_help">The small box with how far you are on an achievement (e.g. 7 of 10 stars).</string>
-    <string name="onscreen_start_banner_help">The game\'s achievements as it starts. The same as Settings › RetroAchievements › Game start summary.</string>
+    <string name="onscreen_start_banner_help">The game\'s achievements as it starts. The same as Settings › RetroAchievements › Notifications and sound › Game start summary.</string>
     <!-- What each pop-up switch covers (left, gold) with an example (right); then what always shows. -->
     <string name="onscreen_switch_covers">THIS SWITCH COVERS</string>
     <string name="onscreen_always_shows">"Always shows: "</string>
@@ -1471,8 +1471,8 @@
     <string name="onscreen_cover_resolution_eg">“Resolution · 3x”, “Shader · …”</string>
     <string name="onscreen_cover_turbo">Turbo</string>
     <string name="onscreen_cover_turbo_eg">“Turbo · A, B”, “Turbo off”</string>
-    <string name="onscreen_cover_stats">Stats overlay</string>
-    <string name="onscreen_cover_stats_eg">“Stats overlay · Simple”</string>
+    <string name="onscreen_cover_stats">Performance overlay</string>
+    <string name="onscreen_cover_stats_eg">“Performance overlay · Simple”</string>
     <string name="onscreen_cover_swap_dpad">Swap D-pad</string>
     <string name="onscreen_cover_swap_dpad_eg">“D-pad: moves the stick”</string>
     <string name="onscreen_hotkeys_always">“No turbo buttons”, “No stick on the D-pad”.</string>
@@ -1486,7 +1486,7 @@
     <string name="onscreen_cover_controller_eg">“Controller connected · Player 1”</string>
     <string name="onscreen_cover_texture">Texture pack</string>
     <string name="onscreen_cover_texture_eg">“Texture pack · GoldenEye 007 HD”</string>
-    <string name="onscreen_cover_sides">Sides of the picture</string>
+    <string name="onscreen_cover_sides">Borders</string>
     <string name="onscreen_cover_sides_eg">“No overlay for this game · Using …”</string>
     <string name="onscreen_cover_continue">Continue on Play</string>
     <string name="onscreen_cover_continue_eg">the note after Play\'s popup set it</string>
@@ -1518,7 +1518,7 @@
     <string name="onscreen_cover_driver_pack_eg">your driver failed, pack missing</string>
     <string name="onscreen_cover_microphone">Microphone</string>
     <string name="onscreen_cover_microphone_eg">Pikachu can\'t hear you, microphone off</string>
-    <string name="onscreen_cover_interp_eg">Interpolation is off in this game</string>
+    <string name="onscreen_cover_interp_eg">Frame interpolation is off in this game</string>
     <string name="onscreen_lines_popup_note">The lines of the stats overlay, top to bottom.</string>
 
     <!-- Settings › Saves. A working row's text ends with "…" (the tab reads that as busy): keep it last in *_busy. -->
@@ -1863,7 +1863,7 @@
     <string name="ra_popup_place_subtitle">Unlocks, progress and game start</string>
     <string name="ra_taken_by_badges">Badges</string>
     <string name="ra_badge_place_subtitle">Challenge badges and the leaderboard timer</string>
-    <string name="ra_taken_by_popups">Pop-ups</string>
+    <string name="ra_taken_by_popups">Notifications</string>
     <string name="ra_place_note">The preview is a 16:9 screen with a 4:3 game. Pop-ups sit just in from the screen\'s corner, over the black bars when there are any.</string>
     <string name="ra_stay_subtitle">Unlock and game-start pop-ups</string>
     <string name="ra_stay_note">Several unlocks at once queue up, one after another.</string>
@@ -1896,7 +1896,7 @@
     <string name="licences_note_malisx2">Vulkan driver for Mali</string>
     <string name="licences_note_adrenotools">loads the driver</string>
     <string name="licences_note_fidelityfx">Sharpening</string>
-    <string name="licences_note_framegen">Interpolation</string>
+    <string name="licences_note_framegen">Frame interpolation</string>
     <string name="licences_note_librashader">RetroArch presets</string>
     <string name="licences_note_libcxx">for librashader</string>
     <string name="licences_note_libretro_database">game names, players</string>
@@ -1933,7 +1933,7 @@
     <string name="reports_make_new_id">Make a new ID</string>
     <string name="reports_make_new_id_line">Reports after this can\'t be linked to the ones before</string>
     <string name="reports_ask_title">Help make Joey64 better?</string>
-    <string name="reports_ask_text">Send reports on how games run on this device, games without box art, and crashes? Nothing about you, and you can turn it off any time in Settings › About.</string>
+    <string name="reports_ask_text">Send reports on how games run on this device, games without box art, and crashes? Nothing about you, and you can turn it off any time in Settings › General › About.</string>
     <string name="reports_no_thanks">No thanks</string>
 
     <!-- "<What> for" (a page's games with their own settings) and Pick a game -->
@@ -2007,8 +2007,8 @@
     <string name="hotkeys_action_volume_up">Volume up</string>
     <string name="hotkeys_action_volume_down">Volume down</string>
     <string name="hotkeys_action_mute">Mute</string>
-    <string name="hotkeys_action_upscale_up">Upscale up</string>
-    <string name="hotkeys_action_upscale_down">Upscale down</string>
+    <string name="hotkeys_action_upscale_up">Resolution up</string>
+    <string name="hotkeys_action_upscale_down">Resolution down</string>
     <string name="hotkeys_action_next_shader">Next shader</string>
     <string name="hotkeys_action_shader_toggle">Shader on/off</string>
     <string name="hotkeys_action_texpack_toggle">Texture pack on/off</string>
@@ -2020,7 +2020,7 @@
     <string name="hotkeys_action_slow_motion">Slow motion</string>
     <string name="hotkeys_action_rewind">Rewind</string>
     <string name="hotkeys_action_screenshot">Screenshot</string>
-    <string name="hotkeys_action_stats">Stats overlay</string>
+    <string name="hotkeys_action_stats">Performance overlay</string>
     <string name="hotkeys_action_achievements">Achievements</string>
     <string name="hotkeys_action_undo_load">Undo load state</string>
     <string name="hotkeys_action_undo_save">Undo save state</string>
@@ -2072,7 +2072,7 @@
     <string name="connecting_ask_help">Whether Joey64 asks which player a controller is.</string>
     <string name="connecting_builtin_help">When a controller takes the built-in controls\' player.</string>
     <string name="connecting_tab_help">What happens when a controller connects, on this device for every game.</string>
-    <string name="connecting_reset_title">Reset Connecting?</string>
+    <string name="connecting_reset_title">Reset New controllers?</string>
     <string name="connecting_reset_text">When a controller connects and Built-in controls go back to Ask every time and Move to the next free player. Players keep their controllers.</string>
 
     <!-- The new controller card. %1$s the controller's name. -->
@@ -2140,7 +2140,7 @@
 
     <!-- Controls: the tabs, chips, sections and rows (Player 1-4 is controls_player_n). -->
     <string name="controls_tab_hotkeys">Hotkeys</string>
-    <string name="controls_tab_connecting">Connecting</string>
+    <string name="controls_tab_connecting">New controllers</string>
     <string name="controls_players">Players</string>
     <string name="controls_tabs_help">Each player\'s controller and buttons, then the hotkeys and what happens when a controller connects. ◀ ▶ and A pick one.</string>
     <string name="controls_chip_auto_map">Auto map</string>
@@ -2404,7 +2404,7 @@
     <string name="hotkeys_line_button">Button</string>
     <string name="hotkeys_mode">Mode</string>
     <string name="hotkeys_speed">Speed</string>
-    <string name="hotkeys_how_far_back">How far back</string>
+    <string name="hotkeys_how_far_back">Rewind length</string>
     <string name="hotkeys_how_far_back_sub">Longer takes more memory.</string>
     <string name="hotkeys_steps">Steps</string>
     <string name="hotkeys_steps_sub">How often a moment is kept. More often goes back more smoothly and takes more memory.</string>
@@ -2453,7 +2453,7 @@
     <string name="hotkeys_desc_quit">Makes an auto save state, then goes to the library or exits Joey64.</string>
     <string name="hotkeys_desc_slow_motion">Slows the game down. Pick its button, Toggle or Hold, and how slow.</string>
     <string name="hotkeys_desc_rewind">Hold to go back in time. Turn recording on, and pick how far back and how often a moment is kept.</string>
-    <string name="hotkeys_desc_stats">Steps through Off, Simple, Full, and Custom once you\'ve changed its lines. Settings › On screen sets the rest.</string>
+    <string name="hotkeys_desc_stats">Steps through Off, Simple, Full, and Custom once you\'ve changed its lines. Settings › General › Performance overlay sets the rest.</string>
     <string name="hotkeys_desc_volume_up" formatted="false">The game\'s sound 5% louder. Saved as Settings › Audio\'s Volume: the game\'s own if it has one, else global\'s.</string>
     <string name="hotkeys_desc_volume_down" formatted="false">The game\'s sound 5% quieter. Saved as Settings › Audio\'s Volume: the game\'s own if it has one, else global\'s.</string>
     <string name="hotkeys_desc_mute">Turns the game\'s sound off, and on again. It\'s Settings › Audio\'s Mute, the same for every game.</string>
@@ -2976,7 +2976,7 @@
     <string name="crop_how_crop_help">The same amount off every edge. The picture keeps its 4:3 shape, so on a wide screen the sides go too.</string>
     <string name="crop_how_zoom">Zoom</string>
     <string name="crop_how_zoom_detail">Bigger or smaller, only loses what runs off the screen</string>
-    <string name="crop_how_zoom_help">Makes the whole picture bigger or smaller. Bigger: only what runs off this screen is lost, on a wide screen the top and bottom, the sides stay. Smaller: a border all round, black or what Sides of the picture shows there. Nothing is cut.</string>
+    <string name="crop_how_zoom_help">Makes the whole picture bigger or smaller. Bigger: only what runs off this screen is lost, on a wide screen the top and bottom, the sides stay. Smaller: a border all round, black or what Borders shows there. Nothing is cut.</string>
     <string name="zoom_choice_off_detail" formatted="false">100%</string>
     <string name="zoom_choice_little">A little</string>
     <string name="zoom_choice_little_detail" formatted="false">110%</string>
@@ -2984,7 +2984,7 @@
     <string name="zoom_choice_more_detail" formatted="false">120%</string>
     <string name="zoom_choice_smaller">Smaller</string>
     <string name="zoom_choice_smaller_detail" formatted="false" translatable="false">85%</string>
-    <string name="zoom_smaller_help">The picture %1$d%% of its size, with a border all round: black, or what Sides of the picture shows there. Nothing is cut.</string>
+    <string name="zoom_smaller_help">The picture %1$d%% of its size, with a border all round: black, or what Borders shows there. Nothing is cut.</string>
     <string name="zoom_off_help">The picture at its own size.</string>
     <string name="zoom_n_help">The picture %1$d%% of its size. What runs off the screen is cut.</string>
     <string name="zoom_exact_help" formatted="false">Any size from 70% to 150%, in steps of 1%, to set it by eye.</string>
@@ -3248,7 +3248,7 @@
     <!-- Game settings page (GameSettingsScreen). %1$s in the part helps is the game's short name. -->
     <!-- %1$s the game the settings were copied to. -->
     <string name="game_settings_copied_to">Copied to %1$s</string>
-    <string name="game_settings_tab_emulation_help">This game\'s overclock, CPU core and Expansion Pak.</string>
+    <string name="game_settings_tab_emulation_help">This game\'s CPU overclock, CPU core and Expansion Pak.</string>
     <string name="game_settings_tab_audio_help">This game\'s own volume and latency.</string>
     <string name="game_settings_tab_video_help">How this game\'s picture looks and which renderer and driver draw it.</string>
     <string name="game_settings_video_none">%1$s follows global Video. Change a row there to give it its own.</string>
@@ -3258,9 +3258,9 @@
     <string name="game_settings_emulation_none">%1$s follows global Emulation. Change a row there to give it its own.</string>
     <string name="game_settings_emulation_in_game">%1$s\'s own Emulation settings. They apply when it next starts.</string>
     <string name="game_settings_emulation_own">%1$s\'s own Emulation settings. The rows with a dot are its own; the rest follow global.</string>
-    <string name="game_settings_audio_none">%1$s follows global Audio. A game can have its own Volume and Latency.</string>
-    <string name="game_settings_audio_in_game">%1$s\'s own Audio settings. Volume applies when you go back to the game, Latency when it next starts.</string>
-    <string name="game_settings_audio_own">%1$s\'s own Audio settings: Volume and Latency.</string>
+    <string name="game_settings_audio_none">%1$s follows global Audio. A game can have its own Volume and Audio latency.</string>
+    <string name="game_settings_audio_in_game">%1$s\'s own Audio settings. Volume applies when you go back to the game, Audio latency when it next starts.</string>
+    <string name="game_settings_audio_own">%1$s\'s own Audio settings: Volume and Audio latency.</string>
     <string name="game_settings_controls_none">%1$s follows global Controls. Change a row there to give it its own.</string>
     <string name="game_settings_controls_in_game">%1$s\'s own Controls. They apply when you go back to the game.</string>
     <string name="game_settings_controls_own">%1$s\'s own Controls. The rows with a dot are its own; the rest follow global.</string>
@@ -3389,7 +3389,7 @@
     <string name="library_choice_look_for_daily">Once a day</string>
     <string name="library_choice_look_for_daily_detail">The first start each day</string>
     <string name="library_choice_look_for_asked">Only when I ask</string>
-    <string name="library_choice_look_for_asked_detail">Look now on this page</string>
+    <string name="library_choice_look_for_asked_detail">Scan for games now on this page</string>
 
     <!-- Settings › Saves › Continue on Play (ContinueOnPlay). -->
     <string name="saves_choice_continue_never">Never</string>
@@ -3450,7 +3450,7 @@
     <string name="ra_choice_sound_own">Your own sound</string>
 
     <!-- In game: the pop-ups and notes over the game (MainActivity). Labels are the small top line, then the name and line. -->
-    <string name="ingame_stats_label">Stats overlay</string>
+    <string name="ingame_stats_label">Performance overlay</string>
     <string name="ingame_ff_label">Fast forward</string>
     <!-- The fast-forward chip; %1$s the speed ("4", "1.5", "1.25"). -->
     <string name="ingame_speed_times">%1$sx</string>
@@ -3479,7 +3479,7 @@
     <string name="ingame_hardcore_off_restart">Turning it back on restarts the game.</string>
     <string name="ingame_hardcore_continue_fresh">Continue starts fresh</string>
     <string name="ingame_hardcore_saves_load">In-game saves still load.</string>
-    <string name="ingame_hardcore_overclock_off">Overclock is off for this play</string>
+    <string name="ingame_hardcore_overclock_off">CPU overclock is off for this play</string>
     <string name="ingame_hardcore_overclock_line">Normal speed · it stays on for Casual plays</string>
 
     <!-- In game: Rewind. -->
@@ -3499,7 +3499,7 @@
     <string name="ingame_gpu_pick_os">%1$s needs Android %2$s or newer</string>
     <string name="ingame_gpu_pick_load">%1$s didn\'t load on this GPU</string>
     <string name="ingame_gpu_pick_using">Using %1$s, Auto\'s pick</string>
-    <string name="ingame_gpu_pick_another">Pick another in Settings › Video › GPU driver.</string>
+    <string name="ingame_gpu_pick_another">Pick another in Settings › Video › Advanced › GPU driver.</string>
     <string name="ingame_gpu_speed_gone">%1$s didn\'t start in this game</string>
     <string name="ingame_gpu_back_to">Back to %1$s</string>
     <!-- %1$s the GPU's name. -->
@@ -3556,15 +3556,15 @@
     <!-- In game: Restart to use the new settings? The rows read only at start, as the question names them. -->
     <string name="ingame_restart_row_driver">GPU driver</string>
     <string name="ingame_restart_row_pacing">Frame pacing</string>
-    <string name="ingame_restart_row_thermal">Thermal fallback</string>
+    <string name="ingame_restart_row_thermal">Limit fast-forward when hot</string>
     <string name="ingame_restart_row_supersample">Supersampling</string>
     <string name="ingame_restart_row_native_tex_lod">Native texture detail</string>
     <string name="ingame_restart_row_native_tex_rect">Native 2D (TEX_RECT)</string>
     <string name="ingame_restart_row_apps">Play alongside other apps</string>
     <string name="ingame_restart_row_fps">60 fps</string>
-    <string name="ingame_restart_row_interp">Interpolation</string>
-    <string name="ingame_restart_row_interp_to">Interpolate to</string>
-    <string name="ingame_interp_off">Interpolation is off in this game</string>
+    <string name="ingame_restart_row_interp">Frame interpolation</string>
+    <string name="ingame_restart_row_interp_to">Target frame rate</string>
+    <string name="ingame_interp_off">Frame interpolation is off in this game</string>
     <string name="ingame_interp_off_line">It couldn\'t draw enough extra pictures here</string>
     <string name="ingame_interp_off_behind">The game ran slower with it on</string>
     <string name="ingame_restart_row_cpu_core">CPU core</string>
@@ -3577,8 +3577,8 @@
     <string name="ingame_restart_row_widescreen">Widescreen</string>
     <!-- Shown today as the setting's key name. -->
     <string name="ingame_restart_row_tex_pack">TexPack</string>
-    <string name="ingame_restart_row_overclock">Overclock</string>
-    <string name="ingame_restart_row_latency">Latency</string>
+    <string name="ingame_restart_row_overclock">CPU overclock</string>
+    <string name="ingame_restart_row_latency">Audio latency</string>
     <string name="ingame_restart_tpak_row">Player %1$d\'s Transfer Pak</string>
     <!-- %1$s a row, %2$s its new value. -->
     <string name="ingame_restart_item">%1$s (%2$s)</string>
@@ -3588,7 +3588,7 @@
     <string name="ingame_restart_applies_many">%1$s apply when the game next starts.</string>
 
     <!-- In game: Picture (sides, shaders). -->
-    <string name="ingame_sides_label">Sides of the picture</string>
+    <string name="ingame_sides_label">Borders</string>
     <string name="ingame_sides_no_overlay">No overlay for this game</string>
     <string name="ingame_sides_using">Using %1$s</string>
     <string name="ingame_sides_none">None</string>
@@ -4503,7 +4503,7 @@
     <string name="import_fz_again">Joey64 now also copies the in-game saves and save state slots M64Plus FZ keeps loose in its GameData folder. Your import on %1$s may have missed them. Pick FZ\'s folder again to copy them.</string>
     <!-- %1$s the counts ("3 save states"). -->
     <string name="import_already_in">Already in Joey64: %1$s from your last import</string>
-    <string name="import_fz_again_later">You can do this later in Settings › Saves › Import from M64Plus FZ.</string>
+    <string name="import_fz_again_later">You can do this later in Settings › Saves › Import and export › Import from M64Plus FZ.</string>
     <string name="import_played_under_min">under 1 min played</string>
     <string name="import_played_min">%1$d min played</string>
     <string name="import_played_h">%1$d h played</string>
@@ -4692,7 +4692,7 @@
     <string name="staterq_no_panel">Nothing is sent. If you play this game again for 3 minutes or more, we may ask once more.</string>
     <!-- %1$s the game. -->
     <string name="staterq_not_this_game_panel">Nothing is sent, and Joey64 won\'t ask about %1$s again. Other games may still ask.</string>
-    <string name="staterq_never_panel">Nothing is sent, and Joey64 won\'t ask for a save state of any game again. You can turn it back on in Settings › About › Ask for save states.</string>
+    <string name="staterq_never_panel">Nothing is sent, and Joey64 won\'t ask for a save state of any game again. You can turn it back on in Settings › General › About › Ask for save states.</string>
     <string name="staterq_whats_sent">WHAT\'S SENT</string>
     <string name="staterq_sent_save">Your in-game save for this game</string>
     <string name="staterq_sent_version">The Joey64 version. No name, account or device details</string>
@@ -4901,7 +4901,7 @@
     <string name="stats_game_widescreen">Widescreen</string>
     <string name="stats_game_60fps">60 fps</string>
     <string name="stats_game_shader">Shader</string>
-    <string name="stats_game_overclock">Overclock</string>
+    <string name="stats_game_overclock">CPU overclock</string>
     <!-- The driver line: %1$s the driver's name and version. -->
     <string name="stats_driver_yours">Your driver %1$s</string>
     <string name="stats_driver_system">System driver</string>
@@ -5014,4 +5014,89 @@
     <string name="hdr_again">Calibrate again</string>
     <string name="hdr_reset">Reset to what the screen reports</string>
     <string name="hdr_reset_d">Peak %1$d nits, normal white by the brightness setting</string>
+
+    <!-- Settings and Controls: tabs with pages; was_ is a row's earlier name, which Search still finds. -->
+    <string name="was_video_row_resolution">Resolution</string>
+    <string name="was_hotkeys_action_upscale_up">Upscale up</string>
+    <string name="was_hotkeys_action_upscale_down">Upscale down</string>
+    <string name="was_video_row_cutout">Fill the camera cutout</string>
+    <string name="was_video_row_other">Other screen</string>
+    <string name="was_video_row_crop">Crop edges</string>
+    <string name="was_emulation_row_overclock">Overclock</string>
+    <string name="was_audio_row_keep_pitch">Keep pitch</string>
+    <string name="was_audio_row_latency">Latency</string>
+    <string name="was_hotkeys_action_stats">Stats overlay</string>
+    <string name="was_onscreen_row_stats">Stats</string>
+    <string name="was_appearance_row_popups">Pop-ups</string>
+    <string name="was_video_row_colour">Colour</string>
+    <string name="was_appearance_row_colours">Colours</string>
+    <string name="was_video_row_interp">Interpolation</string>
+    <string name="was_video_row_interp_to">Interpolate to</string>
+    <string name="was_video_row_sides">Sides of the picture</string>
+    <string name="was_emulation_row_thermal">Thermal fallback</string>
+    <string name="was_emulation_row_rewind_back">Rewind: how far back</string>
+    <string name="was_saves_row_recovery">Recovery state</string>
+    <string name="was_saves_row_timed">Timed save state</string>
+    <string name="was_saves_row_back_up_saves">Back up saves</string>
+    <string name="was_saves_row_back_up_joey64">Back up Joey64</string>
+    <string name="was_library_tab_row_look_for">Look for new games</string>
+    <string name="was_library_tab_row_look_now">Look now</string>
+    <string name="was_controls_tab_connecting">Connecting</string>
+    <string name="was_ra_row_badge_place">Badge place</string>
+    <string name="was_ra_row_popup_place">Pop-up place</string>
+    <string name="was_ra_row_stay">Pop-ups stay for</string>
+    <string name="was_ra_row_volume">Volume</string>
+    <string name="was_audio_row_ff_sound">Fast-forward sound</string>
+    <string name="was_onscreen_section_popups">Pop-ups</string>
+    <string name="was_onscreen_tab">On screen</string>
+    <string name="settings_tab_general">General</string>
+    <string name="settings_tab_general_help">Language, the theme, what shows while you play, updates and this version.</string>
+    <string name="settings_for">Settings for</string>
+    <string name="settings_section_look">Look</string>
+    <string name="settings_section_play">While you play</string>
+    <string name="settings_section_more">More</string>
+    <string name="settings_section_response">Response</string>
+    <string name="settings_section_kept">Where it\'s kept</string>
+    <string name="settings_page_overlay">Performance overlay</string>
+    <string name="settings_page_overlay_help">FPS, speed and more over the game.</string>
+    <string name="settings_page_notifications">Notifications</string>
+    <string name="settings_page_notifications_help">The short messages shown while you play.</string>
+    <string name="settings_page_about">About</string>
+    <string name="settings_page_about_help">This version, reports and logs, and who made what Joey64 uses.</string>
+    <string name="settings_page_frame_rate">Frame rate</string>
+    <string name="settings_page_frame_rate_help">How smooth the game moves.</string>
+    <string name="settings_page_size">Size and borders</string>
+    <string name="settings_page_size_help">How the picture fills the screen, and what is beside it.</string>
+    <string name="settings_page_colour">Colour and HDR</string>
+    <string name="settings_page_colour_help">How the colours look.</string>
+    <string name="settings_page_screens">Screens</string>
+    <string name="settings_page_screens_help">This screen, and a second screen or TV.</string>
+    <string name="settings_page_advanced">Advanced</string>
+    <string name="settings_page_video_advanced_help">Best left on Auto.</string>
+    <string name="settings_page_fast_forward">Fast-forward and rewind</string>
+    <string name="settings_page_fast_forward_help">The same for every game. The buttons are in Controls › Hotkeys.</string>
+    <string name="settings_page_emulation_advanced_help">Best left as they are.</string>
+    <string name="settings_page_save_states">Save states</string>
+    <string name="settings_page_save_states_help">How many are kept and when they are made.</string>
+    <string name="settings_page_backup">Backup and restore</string>
+    <string name="settings_page_backup_help">Copies to keep somewhere safe.</string>
+    <string name="settings_page_import">Import and export</string>
+    <string name="settings_page_import_help">Move saves between Joey64 and other emulators.</string>
+    <string name="settings_page_covers">Covers and names</string>
+    <string name="settings_page_covers_help">How games look in the library.</string>
+    <string name="settings_page_ra_notifications">Notifications and sound</string>
+    <string name="settings_page_ra_notifications_help">What pops up and plays for achievements.</string>
+    <string name="settings_page_ra_account">Account and offline</string>
+    <string name="settings_page_ra_account_help">Your account, and playing without a connection.</string>
+    <string name="about_section_licence_credits">Licence and credits</string>
+    <string name="controls_tab_touch">Touch</string>
+    <string name="hotkeys_section_everyday">Everyday</string>
+    <string name="hotkeys_page_slots">Save slots and undo</string>
+    <string name="hotkeys_page_slots_help">Pick a slot, or take back a mistake.</string>
+    <string name="hotkeys_page_speed">Speed and pausing</string>
+    <string name="hotkeys_page_speed_help">Everything that changes how fast the game runs.</string>
+    <string name="hotkeys_page_picture">Sound and picture</string>
+    <string name="hotkeys_page_picture_help">Hotkeys that change what you hear and see.</string>
+    <string name="hotkeys_page_other">Other buttons</string>
+    <string name="hotkeys_page_other_help">The rest.</string>
 </resources>

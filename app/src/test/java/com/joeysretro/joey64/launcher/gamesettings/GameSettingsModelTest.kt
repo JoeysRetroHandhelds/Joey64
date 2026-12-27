@@ -47,7 +47,7 @@ class GameSettingsModelTest {
         assertEquals("3 changed", s.label)
         assertEquals(2, s.count(GamePart.Video)) // Look counts as one, though it sets five filter rows
         assertEquals(listOf(
-            GameChange(GamePart.Video, "Resolution", "2x", "Native (1x)", "res"),
+            GameChange(GamePart.Video, "Internal resolution", "2x", "Native (1x)", "res"),
             GameChange(GamePart.Video, "Look", "Sharp", "Auto · Sharp", "filters:look"),
             GameChange(GamePart.Audio, "Volume", "60%", "100%", "Volume")), s.changes)
         assertEquals(setOf(GamePart.Video, GamePart.Audio), model().parts(banjo))
@@ -95,7 +95,7 @@ class GameSettingsModelTest {
         emu().saveGame(banjo, mapOf(EmuKey.Overclock to "normal", EmuKey.ExpansionPak to "off"))
         val c = model().summary(banjo).changes
         assertEquals(listOf(
-            GameChange(GamePart.Emulation, "Overclock", "Normal", "2x", "Overclock"),
+            GameChange(GamePart.Emulation, "CPU overclock", "Normal", "2x", "Overclock"),
             GameChange(GamePart.Emulation, "Expansion Pak", "Off", "On", "ExpansionPak")), c)
         assertEquals(setOf(GamePart.Emulation), model().parts(banjo))
         model().copy(banjo, tooie, setOf(GamePart.Emulation))

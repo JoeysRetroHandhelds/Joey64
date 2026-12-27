@@ -60,7 +60,8 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
     }
     val words = rememberWords()
     val rows = remember(words) { SettingsSearch.here(SettingsSearch.rows(words), com.joeysretro.joey64.video.Hdr.screen != null,
-        values.first.on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.OtherScreen.rowShown(context)) }
+        values.first.on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.OtherScreen.rowShown(context),
+        tv = com.joeysretro.joey64.launcher.layout.Tv.isTv(context), touch = com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context), play = com.joeysretro.joey64.BuildConfig.PLAY) }
     val hints = if (onResult) listOf(Hint("A", stringResource(R.string.hint_go_there)), Hint("Y", stringResource(R.string.hint_edit_search), search = true), Hint("B", stringResource(R.string.hint_close)))
         else listOf(Hint("A", stringResource(R.string.hint_type)), Hint("▼", stringResource(R.string.hint_results)), Hint("B", stringResource(R.string.hint_close)))
     val c = JoeyTheme.colors
@@ -93,7 +94,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
                     // A match in one of the row's other names ([SearchRow.also]) shows that name, without "choice".
                     val detail = when {
                         h.choice == null -> place
-                        h.choice in h.row.also -> words.get(R.string.settings_search_also_detail, place, h.choice)
+                        h.choice in h.row.also || h.choice in h.row.was -> words.get(R.string.settings_search_also_detail, place, h.choice)
                         else -> words.get(R.string.settings_search_choice_detail, place, h.choice)
                     }
                     val detailMatch = h.choiceMatch?.let { r -> val at = detail.lastIndexOf(h.choice!!); (r.first + at)..(r.last + at) }

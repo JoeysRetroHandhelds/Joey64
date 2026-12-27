@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,16 +77,19 @@ import kotlinx.coroutines.withContext
  * A row that's working shows how far it is as its value, then what came of it.
  */
 @Composable
-fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modifier = Modifier, startRow: String = "quit",
+fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modifier = Modifier, startRow: String? = null,
              /** A row is working (a backup, restore or move): Settings holds Start: Reset tab meanwhile. */
-             onBusy: (Boolean) -> Unit = {}, onFzImport: () -> Unit = {}, onStorage: () -> Unit = {}) {
+             onBusy: (Boolean) -> Unit = {}, onFzImport: () -> Unit = {}, onStorage: () -> Unit = {}, nav: PageNav = PageNav.none) {
     val context = LocalContext.current
     val words = rememberWords()
     val landing = LocalFocusLanding.current
     val scope = rememberCoroutineScope()
     val store = remember { SavesStore(context) }
     var o by remember { mutableStateOf(store.read()) }
-    var focused by remember { mutableStateOf(startRow) }
+    val opened = remember { nav.page }
+    var focused by remember(nav.page) { mutableStateOf(
+        if (startRow != null && nav.page == opened && nav.from == null) startRow else nav.start(when (nav.page) {
+            null -> "quit"; SettingsPage.SaveStates -> "inc"; SettingsPage.Backup -> "bk"; else -> "import" })) }
     var popup by remember { mutableStateOf<String?>(null) }
     // A row's progress or outcome ("Saved · 120 files"), by row key.
     var status by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -178,14 +182,27 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     LaunchedEffect(focused == "storage") { if (focused == "storage") com.joeysretro.joey64.saves.StorageUse.count(context) }
     val useTotal = (use?.takeIf { it.done }?.total ?: useBefore ?: use?.total)?.let { storageSize(it) }
     val hBack = stringResource(R.string.hint_back)
-    val hints = if (busy && status?.first == focused) listOf(Hint("B", hBack)) else listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", hBack))
+    val hints = navHints(words, focused) ?: if (busy && status?.first == focused) listOf(Hint("B", hBack)) else listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", hBack))
     // One list with the panel beside it (2026-11-11).
-    val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
+    val panel = remember(nav.page) { com.joeysretro.joey64.launcher.components.ListPanelState() }
     val (title, text) = describe(words, focused, o).let { d -> folderNote?.takeIf { focused == "folder" }?.let { d.first to it } ?: d }
     fun <T> pick(all: List<T>, cur: T, label: (T) -> String, detail: (T) -> String?, set: (T) -> Unit) =
         com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> set(all[i]) }
-    val info = when (focused) {
+    val formatValue = if (folderTree == null) words.get(SaveFormat.RetroArch.label) else status?.takeIf { it.first == "format" }?.second ?: words.get(format.label)
+    /** A page's rows with their values, for the panel of the row that opens it. */
+    fun inside(page: SettingsPage): List<Pair<String, String>> {
+        fun w(id: Int) = words.get(id)
+        fun said(key: String) = status?.takeIf { it.first == key }?.second.orEmpty()
+        return when (page) {
+            SettingsPage.SaveStates -> listOf(w(R.string.saves_row_increment) to w(if (o.increment) R.string.common_on else R.string.common_off),
+                w(R.string.saves_row_increment_keep) to incKeepLabel(words, o.incrementKeep), w(R.string.saves_row_keep) to "${o.quitSaves}",
+                w(R.string.saves_row_timed) to recoveryLabel(words, o.timedMinutes), w(R.string.saves_row_recovery) to recoveryLabel(words, o.recoveryMinutes))
+            SettingsPage.Backup -> listOf(w(R.string.saves_row_back_up_saves) to w(o.backups.label), w(R.string.saves_row_back_up_joey64) to said("backup"), w(R.string.saves_row_restore) to said("restore"))
+            else -> listOf(w(R.string.saves_row_import_ra) to "", w(R.string.saves_row_import_fz) to "", w(R.string.save_copy_row) to said("copy"), w(R.string.save_format_row) to formatValue)
+        }
+    }
+    val info = navPanel(words, nav, focused, ::inside) ?: when (focused) {
         "cont" -> pick(ContinueOnPlay.entries, o.continueOnPlay, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(continueOnPlay = it)) }
         "cfrom" -> pick(ContinueFrom.entries, o.continueFrom, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(continueFrom = it)) }
         "keep" -> pick(SavesOptions.QUIT_SAVES, o.quitSaves, { "$it" }, { if (it == 1) words.get(R.string.saves_keep_one_detail) else null }) { set(o.copy(quitSaves = it)) }
@@ -202,6 +219,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         else -> com.joeysretro.joey64.launcher.components.PanelInfo(title, text)
     }
 
+    key(nav.page) {
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier) {
         @Composable
         // Focus lands back on the row that was in use (after Android's file and folder pickers too).
@@ -211,38 +229,50 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         run {
             val opens = stringResource(R.string.saves_value_opens)
             fun more(v: String) = words.get(R.string.saves_value_more, v)
-            SectionLabel(stringResource(R.string.saves_section_quit))
-            row("quit", stringResource(R.string.saves_row_auto_state), if (o.saveOnQuit) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(saveOnQuit = !o.saveOnQuit)) }
-            row("cont", stringResource(R.string.saves_row_continue), more(words.get(o.continueOnPlay.label))) { if (!panel.enter()) popup = "cont" }
-            // Only with Always (mockup mock_continuefrom_a.png).
-            if (o.continueOnPlay == ContinueOnPlay.Always)
-                row("cfrom", stringResource(R.string.saves_row_continue_from), more(words.get(o.continueFrom.label))) { if (!panel.enter()) popup = "cfrom" }
-            row("keep", stringResource(R.string.saves_row_keep), more("${o.quitSaves}")) { if (!panel.enter()) popup = "keep" }
-            // Slotinc mockup 2026-12-14: A turns it on and off; Save states to keep greyed while it's off.
-            SectionLabel(stringResource(R.string.saves_section_states))
-            row("inc", stringResource(R.string.saves_row_increment), if (o.increment) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(increment = !o.increment)) }
-            JoeyRow(stringResource(R.string.saves_row_increment_keep), Modifier.initialFocus(focused == "inckeep").padding(start = 16.dp),
-                value = incKeepLabel(words, o.incrementKeep) + if (o.increment) "  ›" else "", enabled = o.increment, sideways = true,
-                onFocused = { if (it) focused = "inckeep" }) { if (!busy && o.increment) popup = "inckeep" }
-            SectionLabel(stringResource(R.string.saves_section_backups))
-            row("bk", stringResource(R.string.saves_row_back_up_saves), more(words.get(o.backups.label))) { popup = "bk" }
-            SectionLabel(stringResource(R.string.saves_section_data))
-            row("backup", stringResource(R.string.saves_row_back_up_joey64), opens) { popup = "backup" }
-            row("restore", stringResource(R.string.saves_row_restore), opens) { openZip.launch(arrayOf("application/zip", "application/octet-stream")) }
-            row("import", stringResource(R.string.saves_row_import_ra), opens) { onImport() }
-            row("fzimport", stringResource(R.string.saves_row_import_fz), opens) { onFzImport() }
-            JoeyRow(stringResource(R.string.save_copy_row), Modifier.initialFocus(focused == "copy"), value = status?.takeIf { it.first == "copy" }?.second ?: opens,
-                sideways = true, isNew = true, onFocused = { if (it) focused = "copy" }) { if (!busy) popup = "copy" }
-            row("folder", stringResource(R.string.saves_row_data_folder), more(folderLabel(context, words, folderTree))) { popup = "folder" }
-            JoeyRow(stringResource(R.string.storage_title), Modifier.initialFocus(focused == "storage"), value = useTotal?.let { more(it) } ?: opens,
-                sideways = true, isNew = true, onFocused = { if (it) focused = "storage" }) { if (!busy) onStorage() }
-            JoeyRow(stringResource(R.string.save_format_row), Modifier.initialFocus(focused == "format"),
-                value = if (folderTree == null) words.get(SaveFormat.RetroArch.label) else status?.takeIf { it.first == "format" }?.second ?: more(words.get(format.label)),
-                enabled = folderTree != null, sideways = true, isNew = true, onFocused = { if (it) focused = "format" }) { if (!busy && folderTree != null) popup = "format" }
-            SectionLabel(stringResource(R.string.saves_section_advanced))
-            row("rec", stringResource(R.string.saves_row_recovery), more(recoveryLabel(words, o.recoveryMinutes))) { if (!panel.enter()) popup = "rec" }
-            row("timed", stringResource(R.string.saves_row_timed), more(recoveryLabel(words, o.timedMinutes))) { if (!panel.enter()) popup = "timed" }
+            when (nav.page) {
+                null -> {
+                    SectionLabel(stringResource(R.string.saves_section_quit))
+                    row("quit", stringResource(R.string.saves_row_auto_state), if (o.saveOnQuit) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(saveOnQuit = !o.saveOnQuit)) }
+                    row("cont", stringResource(R.string.saves_row_continue), more(words.get(o.continueOnPlay.label))) { if (!panel.enter()) popup = "cont" }
+                    // Only with Always (mockup mock_continuefrom_a.png).
+                    if (o.continueOnPlay == ContinueOnPlay.Always)
+                        row("cfrom", stringResource(R.string.saves_row_continue_from), more(words.get(o.continueFrom.label))) { if (!panel.enter()) popup = "cfrom" }
+                    SectionLabel(stringResource(R.string.settings_section_more))
+                    PageRow(SettingsPage.SaveStates, nav, focused) { focused = it }
+                    PageRow(SettingsPage.Backup, nav, focused) { focused = it }
+                    PageRow(SettingsPage.ImportExport, nav, focused) { focused = it }
+                    SectionLabel(stringResource(R.string.settings_section_kept))
+                    row("folder", stringResource(R.string.saves_row_data_folder), more(folderLabel(context, words, folderTree))) { popup = "folder" }
+                    JoeyRow(stringResource(R.string.storage_title), Modifier.initialFocus(focused == "storage"), value = useTotal?.let { more(it) } ?: opens,
+                        sideways = true, isNew = true, onFocused = { if (it) focused = "storage" }) { if (!busy) onStorage() }
+                }
+                SettingsPage.SaveStates -> {
+                    // Slotinc mockup 2026-12-14: A turns it on and off; Save states to keep greyed while it's off.
+                    row("inc", stringResource(R.string.saves_row_increment), if (o.increment) stringResource(R.string.common_on) else stringResource(R.string.common_off)) { set(o.copy(increment = !o.increment)) }
+                    JoeyRow(stringResource(R.string.saves_row_increment_keep), Modifier.initialFocus(focused == "inckeep").padding(start = 16.dp),
+                        value = incKeepLabel(words, o.incrementKeep) + if (o.increment) "  ›" else "", enabled = o.increment, sideways = true,
+                        onFocused = { if (it) focused = "inckeep" }) { if (!busy && o.increment) popup = "inckeep" }
+                    row("keep", stringResource(R.string.saves_row_keep), more("${o.quitSaves}")) { if (!panel.enter()) popup = "keep" }
+                    row("timed", stringResource(R.string.saves_row_timed), more(recoveryLabel(words, o.timedMinutes))) { if (!panel.enter()) popup = "timed" }
+                    row("rec", stringResource(R.string.saves_row_recovery), more(recoveryLabel(words, o.recoveryMinutes))) { if (!panel.enter()) popup = "rec" }
+                }
+                SettingsPage.Backup -> {
+                    row("bk", stringResource(R.string.saves_row_back_up_saves), more(words.get(o.backups.label))) { popup = "bk" }
+                    row("backup", stringResource(R.string.saves_row_back_up_joey64), opens) { popup = "backup" }
+                    row("restore", stringResource(R.string.saves_row_restore), opens) { openZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                }
+                else -> {
+                    row("import", stringResource(R.string.saves_row_import_ra), opens) { onImport() }
+                    row("fzimport", stringResource(R.string.saves_row_import_fz), opens) { onFzImport() }
+                    JoeyRow(stringResource(R.string.save_copy_row), Modifier.initialFocus(focused == "copy"), value = status?.takeIf { it.first == "copy" }?.second ?: opens,
+                        sideways = true, isNew = true, onFocused = { if (it) focused = "copy" }) { if (!busy) popup = "copy" }
+                    JoeyRow(stringResource(R.string.save_format_row), Modifier.initialFocus(focused == "format"),
+                        value = if (folderTree == null) words.get(SaveFormat.RetroArch.label) else status?.takeIf { it.first == "format" }?.second ?: more(words.get(format.label)),
+                        enabled = folderTree != null, sideways = true, isNew = true, onFocused = { if (it) focused = "format" }) { if (!busy && folderTree != null) popup = "format" }
+                }
+            }
         }
+    }
     }
 
     val close = { popup = null }

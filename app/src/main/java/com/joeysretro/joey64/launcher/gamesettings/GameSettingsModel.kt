@@ -195,7 +195,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
             com.joeysretro.joey64.touch.TouchSettings.ROW_STICK to R.string.touch_row_stick, com.joeysretro.joey64.touch.TouchSettings.ROW_SENS to R.string.touch_row_sensitivity,
             com.joeysretro.joey64.touch.TouchSettings.ROW_DEAD to R.string.touch_row_dead_zone, com.joeysretro.joey64.touch.TouchSettings.ROW_FULL to R.string.touch_row_full_speed,
             com.joeysretro.joey64.touch.TouchSettings.ROW_SLIDE to R.string.touch_row_slide)
-        return names.filter { it.first in ch }.map { (row, name) -> GameChange(GamePart.Controls, words.get(R.string.game_settings_touch_row, words.get(name)), v(t, row), v(all, row), "p0") }
+        return names.filter { it.first in ch }.map { (row, name) -> GameChange(GamePart.Controls, words.get(R.string.game_settings_touch_row, words.get(name)), v(t, row), v(all, row), TOUCH_CHANGE + row) }
     }
 
     private fun rowName(r: String) = when (r) {
@@ -234,3 +234,5 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
 /** A game the Game settings page is for: its save name (the files' name) and the title shown. */
 data class GameRef(val saveName: String, val title: String)
 
+/** A changed touch row's [GameChange.row]: this and the row's own id. */
+internal const val TOUCH_CHANGE = "touch:"

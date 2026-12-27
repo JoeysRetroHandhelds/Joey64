@@ -50,6 +50,7 @@ import com.joeysretro.joey64.launcher.gamesettings.GamePart
 import com.joeysretro.joey64.launcher.gamesettings.GameRef
 import com.joeysretro.joey64.launcher.gamesettings.GameSettingsModel
 import com.joeysretro.joey64.launcher.gamesettings.GameSummary
+import com.joeysretro.joey64.launcher.gamesettings.TOUCH_CHANGE
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
@@ -117,7 +118,8 @@ private sealed interface GsView {
     data object Page : GsView
     /** Settings' Video or Audio tab set to the game; [start] is the changed row to open at. */
     data class Tabs(val part: GamePart, val start: String?) : GsView
-    data class Controls(val player: Int) : GsView
+    /** Controls set to the game at [tab] ([ControlsPlace]), on [row] when a changed row was opened. */
+    data class Controls(val tab: Int, val row: String? = null, val at: ControlsPlace? = null) : GsView
 }
 
 private sealed interface GsPopup {
@@ -148,9 +150,15 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     // Settings search on a game's tabs (setsearch mockup 2026-12-06): Y searches the rows a game can have its own
     // of, Use global is on X; a result opens its tab with focus on the row.
     var searching by remember { mutableStateOf(false) }
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
     // Focus is inside a tab row's choices, where the hints have no Y: Y doesn't search there (release audit 0.2.13, M4).
     var tabsInsideChoices by remember { mutableStateOf(false) }
     val seek = remember { com.joeysretro.joey64.launcher.components.RowSeek() }
+    /** The page a changed row is on; null: on its tab. */
+    fun pageOf(v: GsView) = (v as? GsView.Tabs)?.let { if (it.part == GamePart.Emulation) emuPage(com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { k -> k.name == it.start })
+        else if (it.part == GamePart.Video) videoPage(it.start) else null }
+    // Back from a panel over the game: the page was open before it.
+    val pages = remember { PageState(pageOf(startView), byHand = (startView as? GsView.Tabs)?.start?.startsWith(AT) == true) }
     LaunchedEffect(seek.lit) { if (seek.lit != null) { kotlinx.coroutines.delay(1200); seek.lit = null } }
     LaunchedEffect(seek.label) { if (seek.label != null) { kotlinx.coroutines.delay(1500); seek.label = null } }
     val landing = LocalFocusLanding.current
@@ -161,7 +169,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     // with nothing to land on, so focus fell to the top bar's Library for that frame.
     fun show(next: GsView) {
         if (!(next is GsView.Tabs && tabsFocused)) landing?.arm()
-        view = next
+        view = next; pages.go(pageOf(next))
     }
 
     sink.onControl = { ctl ->
@@ -183,7 +191,7 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     sink.onBack = {
         when (view) {
             GsView.Page -> false
-            is GsView.Tabs -> { show(GsView.Page); version++; true }
+            is GsView.Tabs -> { if (pages.page != null && pages.byHand) { landing?.arm(); pages.close() } else { show(GsView.Page); version++ }; true }
             is GsView.Controls -> { if (!inner.onBack()) { show(GsView.Page); version++ }; true }
         }
     }
@@ -195,7 +203,8 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
             GamePage(game, summary, inGame, "res" in videoRows, focused, onFocused = { focused = it }, onHints = onHints,
                 onOpen = { part, row ->
                     show(when (part) {
-                        GamePart.Controls -> GsView.Controls(row?.removePrefix("p")?.toIntOrNull() ?: 0)
+                        GamePart.Controls -> if (row?.startsWith(TOUCH_CHANGE) == true) GsView.Controls(ControlsPlace.TOUCH, row.removePrefix(TOUCH_CHANGE))
+                            else GsView.Controls(row?.removePrefix("p")?.toIntOrNull() ?: 0)
                         else -> GsView.Tabs(part, row)
                     })
                 },
@@ -203,24 +212,28 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
             GamePopupsFor(game, summary, model, popup, onPopup = { popup = it }, onChanged = { version++ }, onCopied = { copied = it })
         }
         is GsView.Tabs -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
-            GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, videoRows, { tabsFocused = it }, { tabsInsideChoices = it }, inGame) { show(GsView.Tabs(it, null)) }
+            GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, videoRows, { tabsFocused = it }, { tabsInsideChoices = it }, inGame,
+                PageNav(pages.page, pages.from, close = { pages.close() }) { landing?.arm(); tabsFocused = false; pages.open(it) }) { show(GsView.Tabs(it, null)) }
         }
         is GsView.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
             Column(Modifier.fillMaxSize()) {
-                GameControlsPage(game.saveName, game.title, v.player, inner, onHints, inGame, onSearch = { searching = true })
+                GameControlsPage(game.saveName, game.title, v.at ?: ControlsPlace(v.tab), v.row, inner, onHints, inGame, onSearch = { searching = true })
             }
         }
     }
     if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = game.saveName) { row ->
         searching = false
-        seek.seek(row.label, row.also)
-        if (row.tab == null) {
-            if (view !is GsView.Controls) view = GsView.Controls(0)
+        val (label, also) = SettingsSearch.landsOn(words, row, game = true, continueFrom = true)
+        seek.seek(label, also)
+        val at = row.controls
+        if (at != null) {
+            if (view is GsView.Controls) inner.goTo(at) else view = GsView.Controls(at.tab.coerceAtLeast(0), at = ControlsPlace(at.tab.coerceAtLeast(0), at.hotkeys))
             return@SettingsSearchPopup
         }
         val part = when (row.tab) { SettingsTab.Emulation -> GamePart.Emulation; SettingsTab.Audio -> GamePart.Audio; else -> GamePart.Video }
         val now = view
         if (now !is GsView.Tabs || now.part != part) view = GsView.Tabs(part, null)
+        if (row.page != pages.page) pages.go(row.page, hand = true)
     }
     copied?.let { title ->
         com.joeysretro.joey64.launcher.components.JoeyToast(com.joeysretro.joey64.R.drawable.ic_circle_check, stringResource(R.string.game_options_game_settings),
@@ -237,12 +250,12 @@ private val TAB_PARTS = listOf(GamePart.Video, GamePart.Emulation, GamePart.Audi
 @Composable
 private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit,
                      onPicturePanel: ((String) -> Unit)?, videoRows: Set<String>, onTabsFocused: (Boolean) -> Unit, onInsideChoices: (Boolean) -> Unit,
-                     inGame: Boolean, onTab: (GamePart) -> Unit) {
+                     inGame: Boolean, nav: PageNav, onTab: (GamePart) -> Unit) {
     val c = JoeyTheme.colors
     val s = JoeyTheme.spacing
     val parts = TAB_PARTS
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.rail_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), R.drawable.ic_sliders, on = true) }
+        if (nav.page == null) com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.rail_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), R.drawable.ic_sliders, on = true) }
         // The tab row has focus: its own hints; the tab's come back when focus goes down (2026-11-09, D-pad tabs).
         var onTabs by remember { mutableStateOf(false) }
         val words = com.joeysretro.joey64.launcher.text.rememberWords()
@@ -252,7 +265,9 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
             onInsideChoices(!onTabs && insideChoices(words, pageHints))
         }
         var focusedPart by remember { mutableStateOf(v.part) }
-        SettingsTabs(parts.map { stringResource(it.label) }, parts.indexOf(v.part), onFocused = { onTabs = it; onTabsFocused(it) },
+        val landing = LocalFocusLanding.current
+        if (nav.page != null) PageCrumb(nav.page, com.joeysretro.joey64.launcher.components.gameName(game.title)) { landing?.arm(); nav.close() }
+        else SettingsTabs(parts.map { stringResource(it.label) }, parts.indexOf(v.part), onFocused = { onTabs = it; onTabsFocused(it) },
             onTabFocused = { focusedPart = parts[it] }) { onTab(parts[it]) }
         // The tab row has focus: the panel shows the tab's own help (F5), as Settings' tab row does.
         val tabHelp = if (onTabs) com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(focusedPart.label), stringResource(R.string.settings_help_and_tab_row, stringResource(when (focusedPart) {
@@ -265,11 +280,11 @@ private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Uni
             val onHints: (List<Hint>) -> Unit = { pageHints = it }
             when (v.part) {
                 GamePart.Emulation -> EmulationTab(game.saveName, onHints, onControl, Modifier.weight(1f),
-                    start = v.start?.let { r -> com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == r } }, inGame = inGame)
+                    start = v.start?.let { r -> com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == r } }, inGame = inGame, nav = nav)
                 GamePart.Audio -> AudioTab(game.saveName, onHints, onControl, Modifier.weight(1f),
-                    start = v.start?.let { r -> AudioKey.entries.firstOrNull { it.name == r } })
+                    start = v.start?.let { r -> AudioKey.entries.firstOrNull { it.name == r } }, nav = nav)
                 else -> VideoTab(game.saveName, onHints, onControl, Modifier.weight(1f), start = v.start, onPicturePanel = onPicturePanel,
-                    panelRows = videoRows, onVideoPanel = { onPicturePanel?.invoke(LIVE + it) })
+                    panelRows = videoRows, onVideoPanel = { onPicturePanel?.invoke(LIVE + it) }, nav = nav)
             }
         }
         }
