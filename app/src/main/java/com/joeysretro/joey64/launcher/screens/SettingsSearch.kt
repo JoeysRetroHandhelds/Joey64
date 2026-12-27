@@ -263,7 +263,7 @@ object SettingsSearch {
         ) + (listOf<HotkeyPage?>(null) + HotkeyPage.entries).flatMap { p ->
             (p?.actions ?: HotkeyPage.EVERYDAY).map { c(ControlsPlace(ControlsPlace.HOTKEYS, p), t(p?.label ?: R.string.controls_tab_hotkeys), it.label) }
         } + listOf(
-            c(ControlsPlace(ControlsPlace.CONNECTING), t(R.string.controls_tab_connecting), R.string.connecting_row_ask, com.joeysretro.joey64.controls.AskWhen.entries.map { t(it.label) }),
+            c(ControlsPlace(ControlsPlace.CONNECTING), t(R.string.controls_tab_connecting), R.string.connecting_row_ask, com.joeysretro.joey64.controls.AskWhen.entries.map { t(it.label) } + t(R.string.controls_tab_connecting)), // found by its tab too
             c(ControlsPlace(ControlsPlace.CONNECTING), t(R.string.controls_tab_connecting), R.string.connecting_row_builtin, com.joeysretro.joey64.controls.BuiltInTaken.entries.map { t(it.label) }),
         )
         // The rows that open a page, by the page's name.

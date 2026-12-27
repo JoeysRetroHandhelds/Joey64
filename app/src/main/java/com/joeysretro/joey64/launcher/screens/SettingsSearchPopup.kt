@@ -94,7 +94,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
                     val place = SettingsSearch.place(words, h.row)
                     // A match in one of the row's other names ([SearchRow.also]) shows that name, without "choice".
                     val detail = when {
-                        h.choice == null -> place
+                        h.choice == null || h.choice == h.row.where -> place // found by the name of where it is
                         h.choice in h.row.also || h.choice in h.row.was -> words.get(R.string.settings_search_also_detail, place, h.choice)
                         else -> words.get(R.string.settings_search_choice_detail, place, h.choice)
                     }

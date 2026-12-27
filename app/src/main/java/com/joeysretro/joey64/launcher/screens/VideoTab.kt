@@ -114,13 +114,14 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
     // Where focus lands as the tab or a page opens: the row asked for on the page it opened at, else the first one or the page just left.
     val opened = remember { nav.page }
+    val onTv = remember { com.joeysretro.joey64.launcher.layout.Tv.isTv(context) }
     val landId = remember(nav.page, nav.from) {
         if (start != null && nav.page == opened && nav.from == null) startRow else nav.start(when (nav.page) {
             null -> "res"
             SettingsPage.Screens -> if (com.joeysretro.joey64.video.OtherScreen.tvRow(context)) "tvo" else if (com.joeysretro.joey64.video.OtherScreen.second(context) == null) "ori"
                 else if (com.joeysretro.joey64.video.OtherScreen.pages) "cmp" else "swp"
             else -> videoRowIds(nav.page).first()
-        })
+        }).let { if (onTv && it == SettingsPage.Screens.key) (if (nav.forGame != null) PageNav.FOR else "res") else it } // a TV has no row for that page
     }
     @Composable fun land(id: String) = Modifier.initialFocus(id == landId)
     var focused by remember(nav.page) { mutableStateOf(landId) }
@@ -477,7 +478,6 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val driver = when (val d = lastPick(context, "driver")) { "system" -> stringResource(R.string.video_driver_system); "custom" -> stringResource(R.string.video_driver_your_own)
         else -> com.joeysretro.joey64.GpuRules.autoRan(d)?.shown }
     fun advanced(k: VideoKey) = auto(k, when (k) { VideoKey.Renderer -> renderer; VideoKey.Driver -> driver; else -> autoPace })
-    val onTv = remember { com.joeysretro.joey64.launcher.layout.Tv.isTv(context) }
     val colourValue = words.get(if (COLOUR_ROW_KEYS.all { v[it] == it.default }) R.string.video_colour_default else R.string.video_colour_changed)
     val bfiValue = if (VideoKey.bfiScreen) VideoChoices.label(words, VideoKey.Bfi, v[VideoKey.Bfi]) else stringResource(BFI_NEEDS)
     val sharpValue = if (slangOn) stringResource(R.string.video_off_with_preset) else sharpenValue(words, v)

@@ -396,18 +396,26 @@ private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.jo
             }
         }
     }
+    fun leave() {
+        // Opened by a tap: Back alone doesn't leave touch mode, where the row can't take focus, and the next
+        // press then went to the first row or the top bar.
+        if (inputMode.inputMode == InputMode.Touch) inputMode.requestInputMode(InputMode.Keyboard)
+        state.leave()
+    }
+    // In a popup's window (Game settings over a game) B never gets here as a key: the window takes it and asks first.
+    val dialogBack = LocalDialogBack.current
+    if (dialogBack != null) androidx.compose.runtime.DisposableEffect(dialogBack, state) {
+        val handler = { state.inside.also { if (it) leave() } }
+        dialogBack.add(handler)
+        onDispose { dialogBack.remove(handler) }
+    }
     Column(modifier
         .joeyFill(c.choicePanel, RoundedCornerShape(10.dp))
         .onPreviewKeyEvent { e ->
             val n = e.nativeKeyEvent
             if (!state.inside) return@onPreviewKeyEvent false
             if (n.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || n.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (n.action == KeyEvent.ACTION_DOWN) {
-                    // Opened by a tap: Back alone doesn't leave touch mode, where the row can't take focus, and the next
-                    // press then went to the first row or the top bar.
-                    if (inputMode.inputMode == InputMode.Touch) inputMode.requestInputMode(InputMode.Keyboard)
-                    state.leave()
-                }
+                if (n.action == KeyEvent.ACTION_DOWN) leave()
                 true
             } else if (reading && (n.keyCode == KeyEvent.KEYCODE_DPAD_UP || n.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
                 if (n.action == KeyEvent.ACTION_DOWN)

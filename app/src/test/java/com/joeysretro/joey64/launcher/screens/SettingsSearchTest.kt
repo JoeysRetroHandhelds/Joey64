@@ -111,6 +111,7 @@ class SettingsSearchTest {
         assertEquals(ControlsPlace.HOTKEYS to HotkeyPage.Speed, at.tab to at.hotkeys)
         assertEquals(w(R.string.controls_tab_hotkeys), controlsTabName(TestWords, at.tab))
         assertEquals(w(R.string.controls_tab_connecting), controlsTabName(TestWords, ControlsPlace.CONNECTING))
+        assertEquals(ControlsPlace.CONNECTING, SettingsSearch.search(w(R.string.controls_tab_connecting), rows, gameOnly = true).first().row.controls?.tab)
     }
 
     /** A row that isn't there for what's chosen: the result goes to the row it depends on. */

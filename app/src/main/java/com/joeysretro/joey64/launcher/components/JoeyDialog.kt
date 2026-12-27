@@ -201,12 +201,12 @@ internal class PopupEntry(initial: PopupSpec) {
     val backRegistry = DialogBackRegistry()
     val ime = DialogIme()
 
-    /** The one way out, for Back, B and a tap outside alike: typing steps back first, then an open keyboard closes, then the popup (if it may). */
+    /** The one way out, for Back, B and a tap outside alike: typing or a list's choices step back first, then the page's own steps, then an open keyboard closes, then the popup (if it may). */
     fun requestClose() {
         val s = spec
         when {
-            s.interceptBack?.invoke() == true -> {}
             backRegistry.handle() -> {}
+            s.interceptBack?.invoke() == true -> {}
             ime.isUp() -> ime.hide()
             s.dismissible -> s.onDismiss()
         }
