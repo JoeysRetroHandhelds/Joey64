@@ -217,6 +217,34 @@ int main() {
         WideSet none; none.set({});
         CHECK(!none.fits(bytes));
     }
+    // A single changed word: the first half of a double (the wrestling games' ring posts) with its second half looked at, and an instruction (Turok 2)
+    for (const uint32_t at : {0x03B0A8u, 0x04A808u, 0x0558C8u, 0x055828u, 0x055728u, 0x0A99C0u, 0x0ABC70u, 0x0ACBB8u}) {
+        const bool ring = at < 0x80000;
+        const uint32_t was = ring ? 0x3FF80000 : 0x3C0EFA36, now = ring ? 0x40000000 : 0x3C3EA2F3;
+        std::vector<WideWord> w = {{at, was, now}};
+        if (ring) w.push_back({at + 4, 0, 0});
+        WideSet s; s.set(w);
+        std::vector<uint32_t> m(0x100000, 7);
+        const size_t i = at / 4;
+        CHECK(s.fits(0x400000) && !s.fits(at + 3) && s.spans.empty());
+        m[i] = was; m[i + 1] = 0x12345678; // another low half: another number, nothing is written
+        CHECK(s.pick(m.data(), false).empty() == ring);
+        m[i + 1] = 0; m[i] = now; // the wide value in a play that hasn't written it: the game's own
+        CHECK(!s.anyOurs(m.data()) && s.pick(m.data(), true).empty() && s.pick(m.data(), false).empty());
+        m[i] = was;
+        s.write(m.data(), s.pick(m.data(), false), false);
+        CHECK(m[i] == now && m[i + 1] == 0 && s.anyOurs(m.data()));
+        const auto live = m; // a save, and on
+        const auto took = s.pick(m.data(), true);
+        s.write(m.data(), took, true);
+        CHECK(m[i] == was && m[i + 1] == 0 && took.size() == 1);
+        s.write(m.data(), took, false);
+        CHECK(m == live);
+        m[i + 1] = 0x12345678; // other data there since that has the same first half
+        CHECK(s.anyOurs(m.data()) == !ring && s.pick(m.data(), true).empty() == ring);
+        m[i] = m[i + 1] = 0;
+        CHECK(!s.anyOurs(m.data()) && s.pick(m.data(), true).empty() && s.pick(m.data(), false).empty());
+    }
     // Codes that write one of the words
     {
         const std::vector<WideWord> w = {{0x381C0, 1, 2}, {0x381C4, 1, 2}};

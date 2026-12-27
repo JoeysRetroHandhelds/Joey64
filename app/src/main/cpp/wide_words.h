@@ -12,10 +12,12 @@
 struct WideWord { uint32_t addr, own, wide; };          // offset in RDRAM, the game's own word, the wide one
 struct WideSpan { uint32_t first, last; };              // offsets of a group's first and last word
 
-// Words up to 0x60 bytes apart are one group; a word on its own can't be half changed. [words] in any order.
+// Words up to 0x60 bytes apart are one group; a word on its own can't be half changed, and one that is only looked at (own and
+// wide the same) isn't changed at all. [words] in any order.
 inline std::vector<WideSpan> wideSpans(const std::vector<WideWord>& words) {
     std::vector<uint32_t> a;
     for (const auto& w : words) {
+        if (w.own == w.wide) continue;
         size_t i = a.size();
         a.push_back(w.addr);
         for (; i > 0 && a[i - 1] > w.addr; --i) a[i] = a[i - 1];
@@ -35,14 +37,19 @@ inline std::vector<WideSpan> wideSpans(const std::vector<WideWord>& words) {
 // written. A game that loads its code again, or writes one of the words itself, changes some of a set and leaves the rest,
 // so each word is told on its own; what the game wrote stays. A word changed to 0 is only ours beside a changed word that
 // holds our value or the game's own (its code loaded again around ours, which has no 0 there): memory the game cleared
-// holds 0 too. [ram]: words in the host's order, [bytes] of them.
+// holds 0 too. A set that changes a single word has nothing beside it to tell by: that word is only ours when it was written
+// here and the words looked at with it still hold what they should. [ram]: words in the host's order, [bytes] of them.
 struct WideSet {
     std::vector<WideWord> words;
     std::vector<WideSpan> spans;   // the ones among them that belong together
     std::vector<uint8_t> written;
+    bool lone = false;             // one word is changed, the others are only looked at
 
     void set(std::vector<WideWord> w) {
         words = std::move(w);
+        size_t changed = 0;
+        for (const auto& x : words) changed += x.own != x.wide;
+        lone = changed == 1;
         spans = wideSpans(words);
         written.assign(words.size(), 0);
     }
@@ -65,6 +72,7 @@ struct WideSet {
     bool ours(const uint32_t* ram, size_t i, bool whole) const {
         const WideWord& w = words[i];
         if (w.own == w.wide || ram[w.addr >> 2] != w.wide) return false;
+        if (lone) return whole && written[i];
         if (whole) return true;    // a state taken with the wide words in (Rewind's), loaded before they were written here
         if (!written[i]) return false;
         if (w.wide) return true;

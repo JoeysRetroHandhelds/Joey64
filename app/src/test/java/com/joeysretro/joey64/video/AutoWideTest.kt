@@ -266,7 +266,7 @@ class AutoWideTest {
         for ((md5, words) in AutoWide.CAMERA_GAMES) {
             assertTrue(Regex("[0-9a-f]{32}").matches(md5))
             assertEquals(words.size, words.map { it.address }.toSet().size)
-            for (w in words) { assertEquals(0, w.address and 3); assertTrue(w.address in 0 until 0x800000); assertTrue(w.wide(16 to 9) != w.own || w.own != 0) }
+            for (w in words) { assertEquals(0, w.address and 3); assertTrue(w.address in 0 until 0x800000); assertTrue(w.wide(16 to 9) != w.own || w.own != 0 || words.any { it.address == w.address - 4 && it.own != 0 }) } // (a 0 only as a double's second half)
             assertTrue(words.any { it.wide(16 to 9) != it.own }); assertTrue(words.any { it.own != 0 }) // (empty memory never matches)
         }
         val us = AutoWide.CAMERA_GAMES.getValue("b8085c2edb1c6d23e52ed8c06d92b4f8").associate { it.address to it.wide(16 to 9) }
@@ -327,8 +327,8 @@ class AutoWideTest {
     @Test fun theWrestlingRingsPostsAreDrawnToTheWideSides() {
         for ((id, at) in rings) {
             val e = start(id, GameExtras.ALL, withCode = false); assertTrue(e.autoWide); assertFalse(e.casualOnly)
-            val w = AutoWide.cameraWords(e).toList(); assertEquals(listOf(at, 0x3FF80000, 0x40000000), w)
-            assertEquals(1.5, Double.fromBits(w[1].toLong() shl 32), 0.0); assertEquals(2.0, Double.fromBits(w[2].toLong() shl 32), 0.0)
+            val w = AutoWide.cameraWords(e).toList(); assertEquals(listOf(at, 0x3FF80000, 0x40000000, at + 4, 0, 0), w)
+            assertEquals(1.5, Double.fromBits(w[1].toLong() shl 32 or w[4].toLong()), 0.0); assertEquals(2.0, Double.fromBits(w[2].toLong() shl 32 or w[5].toLong()), 0.0)
             val hard = start(id, GameExtras.ALL, withCode = false, hardcore = true)
             assertTrue(hard.autoWide); assertEquals(16 to 9, hard.shape); assertEquals(0, AutoWide.cameraWords(hard).size)
         }

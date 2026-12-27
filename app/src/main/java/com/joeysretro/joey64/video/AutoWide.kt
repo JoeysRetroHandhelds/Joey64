@@ -387,8 +387,8 @@ object AutoWide {
     /** lui at,0x4334 (180) to lui at,0x42e0 (112). */
     private fun mario64(at: Int) = listOf(Poke(at, 0x3C014334, 0x3C0142E0))
 
-    /** The first half of a double: 1.5 to 2. */
-    private fun ring(at: Int) = listOf(Poke(at, 0x3FF80000, 0x40000000))
+    /** The first half of a double, 1.5 to 2, while its second half is 0. */
+    private fun ring(at: Int) = listOf(Poke(at, 0x3FF80000, 0x40000000), Poke(at + 4, 0, 0))
 
     /** lw v0,0x50(s2) and lw v1,0x54(s2) to lui v0,0xc356 (-214) and lui v1,0x4356 (214). */
     private fun notEnough(at: Int) = listOf(Poke(at, 0x8E420050.toInt(), 0x3C02C356), Poke(at + 4, 0x8E430054.toInt(), 0x3C034356))
