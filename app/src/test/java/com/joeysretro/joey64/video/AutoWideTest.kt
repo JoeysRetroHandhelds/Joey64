@@ -78,7 +78,14 @@ class AutoWideTest {
         for ((id, code) in kong) {
             val e = start(id, GameExtras.ALL, withCode = false, gameCode = code)
             assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape)
-            val w = AutoWide.cameraWords(e).toList().chunked(3); assertEquals(9, w.size)
+            val all = AutoWide.cameraWords(e).toList().chunked(3); assertEquals(17, all.size); val w = all.take(9)
+            assertEquals(17, all.map { it[0] }.toSet().size)
+            // the view a third wider, the light made by the same code as it was, and the game's own Widescreen without effect
+            val view = all[9][0]
+            assertEquals(listOf(0, 4, 8, 12, 20, 52), all.subList(9, 15).map { it[0] - view })
+            assertEquals(listOf(0x3C013F00, 0x44813000, 0x3C013FAB, 0x44814000, 0x46066002, 0x46087382), all.subList(9, 15).map { it[2] })
+            assertEquals(1f, Float.fromBits(0x3FAB0000) * Float.fromBits(all[15][2] shl 16), 0.003f); assertEquals(0x3C013F80, all[15][1])
+            assertEquals(listOf(view - 0x8C, 0x11000007, 0x10000007), all[16])
             for ((at, own, wide) in w) {                        // lh rt,0x270 / 0x274(camera) to addiu rt,zero,-40 / 360: the same register, the same side
                 assertEquals(0, at and 3); assertEquals(0x21, own ushr 26); assertEquals(0x09, wide ushr 26); assertEquals(0, wide ushr 21 and 31)
                 assertEquals(own ushr 16 and 31, wide ushr 16 and 31)

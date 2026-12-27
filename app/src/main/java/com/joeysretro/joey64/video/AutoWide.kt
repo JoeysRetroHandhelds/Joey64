@@ -363,9 +363,9 @@ object AutoWide {
         "fad4da8e17ce12f68cdf29180cdd4a90" to turok2(0x0A99C0), // Turok 2 - Seeds of Evil (USA)
         "166221365db70d446c4206083d422dd1" to turok2(0x0ABC70), // USA Rev 1
         "c3005d76af42e929e5c67421a19f8235" to turok2(0x0ACBB8), // Violence Killer - Turok New Generation (Japan)
-        "9ec41abf2519fc386cadd0731f6e868c" to donkeyKong(0x653AF8, 0x658680), // Donkey Kong 64 (USA)
-        "118e9ce360b97a6f8dab2c9f30660bf5" to donkeyKong(0x64CF18, 0x651AA0), // Europe
-        "5b677f4bf93d6578252fcad2c8ceb637" to donkeyKong(0x651918, 0x6565E4, 0x294, 0x84580274.toInt(), 0x24180168), // Japan
+        "9ec41abf2519fc386cadd0731f6e868c" to donkeyKong(0x653AF8, 0x658680, 0x62A954, 0x65C154), // Donkey Kong 64 (USA)
+        "118e9ce360b97a6f8dab2c9f30660bf5" to donkeyKong(0x64CF18, 0x651AA0, 0x623C74, 0x655574), // Europe
+        "5b677f4bf93d6578252fcad2c8ceb637" to donkeyKong(0x651918, 0x6565E4, 0x628454, 0x65A0C4, 0x294, 0x84580274.toInt(), 0x24180168), // Japan
         "9d58996a8aa91263b5cd45c385f45fe4" to notEnough(0x0381C0), // The World Is Not Enough (USA)
         "34ab1dea3111a233a8b5c5679de22e83" to notEnough(0x0385A0), // Europe
         "c1384f3637d7a381b29341fed3ef3ceb" to ring(0x03B0A8), // WCW-nWo Revenge (USA)
@@ -406,7 +406,7 @@ object AutoWide {
      * The window's left and right side, lh from the camera's 0x270 and 0x274, to addiu with -40 and 360: for the room the camera is in ([room]),
      * for what is looked for from there ([from] further on, the right side in another register in Japan's) and for an opening's corners ([corner]).
      */
-    private fun donkeyKong(room: Int, corner: Int, from: Int = 0x264, right: Int = 0x844B0274.toInt(), wide: Int = 0x240B0168) = listOf(
+    private fun donkeyKong(room: Int, corner: Int, view: Int, light: Int, from: Int = 0x264, right: Int = 0x844B0274.toInt(), wide: Int = 0x240B0168) = listOf(
         Poke(room, 0x854D0270.toInt(), 0x240DFFD8), // t5
         Poke(room + 0x48, 0x85D80274.toInt(), 0x24180168), // t8
         Poke(room + from, right, wide),
@@ -416,6 +416,15 @@ object AutoWide {
         Poke(corner + 0xF8, 0x84870270.toInt(), 0x2407FFD8), // a3
         Poke(corner + 0x144, 0x84820274.toInt(), 0x24020168), // v0
         Poke(corner + 0x154, 0x84820274.toInt(), 0x24020168),
+        // the view rooms and their parts are looked for in, 1.336 times as wide (half the angle was taken in doubles)
+        Poke(view, 0x3C013FE0, 0x3C013F00), // lui at,0x3f00 (0.5)
+        Poke(view + 4, 0x44813800, 0x44813000), // mtc1 at,f6
+        Poke(view + 8, 0x44803000, 0x3C013FAB), // lui at,0x3fab (1.336)
+        Poke(view + 12, 0x46006121, 0x44814000), // mtc1 at,f8
+        Poke(view + 20, 0x46262202, 0x46066002), // mul.s f0,f12,f6
+        Poke(view + 52, 0x46204020, 0x46087382), // mul.s f14,f14,f8
+        Poke(light, 0x3C013F80, 0x3C013F40), // a light's cone is made by the same code: 0.75 of its own width there
+        Poke(view - 0x8C, 0x11000007, 0x10000007), // Screen size Widescreen, on in a save: its cameras stay as Normal has them
     )
 
     private fun spiderMan() = listOf(
