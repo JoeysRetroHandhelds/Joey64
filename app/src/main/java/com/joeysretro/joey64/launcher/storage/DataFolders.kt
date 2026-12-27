@@ -25,21 +25,35 @@ object DataFolders {
 
     fun current(context: Context): DataFolder = DataFolder.of(context, treeUri(context))
 
+    private val inUse = Any()
+
+    /**
+     * Runs [taken], a waiting save let go of once it's in the folder [tree], only while that is still the folder in use.
+     * False when another was picked since: the save then goes in there too.
+     */
+    fun ifStill(context: Context, tree: String?, taken: () -> Unit): Boolean = synchronized(inUse) {
+        (treeUri(context) == tree).also { if (it) taken() }
+    }
+
     /** SharedPreferences changes memory even when its disk write fails. Put the
-     * previous selection back before exposing a retry to the user. */
-    fun set(context: Context, treeUri: String?): Boolean {
+     * previous selection back before exposing a retry to the user. [oldLost]: the folder in use can't be read, so
+     * nothing moved: it may be this very one, renamed or on a card with another id ([SrmSync.lastInStep]). */
+    fun set(context: Context, treeUri: String?, oldLost: Boolean = false): Boolean {
+        val same = if (oldLost && treeUri != null) SrmSync.lastInStep(context, DataFolder.of(context, treeUri).space) else emptyMap()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val previous = prefs.getString(KEY, null)
         fun write(value: String?) = prefs.edit().apply {
             if (value == null) remove(KEY) else putString(KEY, value)
         }.commit()
         var saved = false
-        try {
-            saved = write(treeUri)
-        } finally {
-            if (!saved && !write(previous)) JLog.e("Joey64DataFolder", "folder rollback could not be persisted")
+        synchronized(inUse) {
+            try {
+                saved = write(treeUri)
+            } finally {
+                if (!saved && !write(previous)) JLog.e("Joey64DataFolder", "folder rollback could not be persisted")
+            }
         }
-        if (saved) SrmSync.forget(context)
+        if (saved) SrmSync.forget(context, same)
         return saved
     }
 }
@@ -168,15 +182,16 @@ object SrmSync {
 
     internal fun pushAllIn(space: FileSpace, work: File, st: Stamps, skipEmpty: Boolean = false, left: MutableList<File>? = null): Boolean {
         var ok = true
+        // Every save this device had in step goes back then, not only those played since.
+        val gone = savesGone(space)
         fun pushDir(dir: File, prefix: String) {
             if (!dir.exists()) return
             val files = dir.listFiles() ?: run { ok = false; return }
             for (file in files) {
                 val n = file.name
-                if (!file.isFile || !(n.endsWith(".srm") ||
-                    (prefix.isEmpty() && (n.endsWith(".disk_save") || n.endsWith(".gb.sav"))))) continue
+                if (!file.isFile || !isWorkName(n, prefix)) continue
                 if (skipEmpty && file.length() == 0L) { JLog.w(TAG, "$prefix$n: empty, not a save: left out"); continue }
-                if (!pushFile(space, work, prefix + n, st, verifyHeld = true)) { ok = false; left?.add(file) }
+                if (!pushFile(space, work, prefix + n, st, verifyHeld = true, resend = gone && st.get(key(prefix + n)) >= 0)) { ok = false; left?.add(file) }
             }
         }
         pushDir(work, "")
@@ -193,8 +208,67 @@ object SrmSync {
             .remove("$k|held").remove("$k|heldIn").remove("$k|sha").commit()
     }
 
-    /** The folder changed: nothing is in step with the new one yet. */
-    fun forget(context: Context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit(); swapsSettledIn = null }
+    /** The folder changed: nothing is in step with the new one yet, except [same] ([lastInStep]). */
+    internal fun forget(context: Context, same: Map<String, Step> = emptyMap()) {
+        val e = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear()
+        for ((k, s) in same) e.putLong(k, s.at).putLong("$k|size", s.size).putLong("$k|mod", s.modified).putString("$k|sha", s.sha)
+        e.commit(); swapsSettledIn = null
+    }
+
+    /** A save's stamp, by its key: its working copy's time when last in step, and the folder's copy as it was then. */
+    internal data class Step(val at: Long, val size: Long, val modified: Long, val sha: String?)
+
+    /**
+     * The saves whose copy in [space], a folder picked while the one in use can't be read, is still the one last in step
+     * with this device: a renamed folder picked again. Without their stamps a working copy with days of play the lost
+     * folder never got counted as never pulled: it was kept aside and the folder's old copy came back in.
+     */
+    @Synchronized
+    internal fun lastInStep(context: Context, space: FileSpace): Map<String, Step> = lastInStepIn(space, workDir(context), stamps(context))
+
+    internal fun lastInStepIn(space: FileSpace, work: File, st: Stamps): Map<String, Step> {
+        val gb = com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR
+        val names = workNames(work, "") + workNames(File(work, gb), "$gb/")
+        val out = HashMap<String, Step>()
+        for (name in names) try {
+            val k = key(name)
+            if (st.get(k) < 0) continue
+            // A copy that isn't there goes in as new, one that differs is kept apart: both as with any new folder.
+            val fs = folderStamp(space, name)
+            val there = folderSha(space, name) ?: continue
+            val was = st.text("$k|sha")
+            if (was != null) { if (there != was) continue }
+            // A stamp from before they held a digest: the size and time are the same, which doesn't prove the bytes are. The
+            // folder's copy is kept in its backups before the newer one may go over it.
+            else if (name.endsWith(".disk_save") || fs == null || fs.first != st.get("$k|size") || fs.second != st.get("$k|mod") ||
+                !com.joeysretro.joey64.saves.SaveBackups.keepAside(space, name)) continue
+            out[k] = Step(st.get(k), fs?.first ?: -1L, fs?.second ?: -1L, there)
+        } catch (e: Exception) { JLog.w(TAG, "$name: can't compare with the picked folder's copy: $e") }
+        if (names.isNotEmpty()) JLog.i(TAG, "the picked folder has ${out.size} of ${names.size} saves as they were last in step")
+        return out
+    }
+
+    /** The digest of the folder's copy of [name], read whole now; null when there's none. */
+    private fun folderSha(space: FileSpace, name: String): String? {
+        val input = space.openRead(savePath(name)) ?: return null
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        providerRead(name, input).use {
+            val buf = ByteArray(65536)
+            while (true) { val n = fill(it, buf); if (n == 0) break; digest.update(buf, 0, n) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun isWorkName(n: String, prefix: String) =
+        n.endsWith(".srm") || (prefix.isEmpty() && (n.endsWith(".disk_save") || n.endsWith(".gb.sav")))
+    private fun workNames(dir: File, prefix: String) =
+        dir.listFiles().orEmpty().filter { it.isFile && isWorkName(it.name, prefix) }.map { prefix + it.name }
+
+    /** The folder can be read and has no saves/ any more: it was deleted and made again. */
+    private fun savesGone(space: FileSpace): Boolean = try {
+        space.raw().invalidateListing(emptyList())
+        space.raw().knownAbsent(emptyList(), listOf(DataKind.Saves.dir))
+    } catch (e: Exception) { false }
 
     /** The folder whose cut-off replaces this process has put back ([pull]); null: none yet. */
     @Volatile private var swapsSettledIn: String? = null
@@ -288,8 +362,9 @@ object SrmSync {
     }
 
     /** A changed local save may replace only the folder bytes we last synchronized.
-     * A sync client can preserve both the time and size of a different save. */
-    private fun folderMovedOn(space: FileSpace, name: String, f: File, st: Stamps, publishing: Boolean = false): Boolean {
+     * A sync client can preserve both the time and size of a different save. [absent]: told when that's false because the
+     * folder has none, so nothing there was compared. */
+    private fun folderMovedOn(space: FileSpace, name: String, f: File, st: Stamps, publishing: Boolean = false, absent: () -> Unit = {}): Boolean {
         val path = savePath(name)
         val k = key(name)
         val entry = space.entry(path)
@@ -299,6 +374,7 @@ object SrmSync {
             if (publishing && name.endsWith(".disk_save") && st.get(k) >= 0 &&
                 !knownGone(space, name))
                 throw IOException("cannot verify previous disk save")
+            absent()
             return false
         }
         if (entry?.isDir == true || st.get(k) < 0) return true
@@ -542,6 +618,8 @@ object SrmSync {
             // device would otherwise pull over its own save. A disk save the core wrote to while it was read is a torn
             // copy: it's dropped, and the next push (30 s) takes it again (code audit 3, p1 L9).
             var torn = false
+            // Whether the folder had none as the copy was about to go in: one that shows up then was never compared.
+            var none = false
             // Record the bytes actually sent. The core may save again during the
             // provider rename without changing the timestamp or file length.
             val snapshot = if (size <= SNAPSHOT_MAX) f.readBytes() else null
@@ -549,10 +627,12 @@ object SrmSync {
             val sent = java.security.MessageDigest.getInstance("SHA-256")
             var published: String? = null
             val input = java.security.DigestInputStream(snapshot?.inputStream() ?: f.inputStream(), sent)
-            if (!input.use { FileCopy.writeChecked(it, space, savePath(name), known = true) {   // [folderMovedOn] has
+            if (!input.use { FileCopy.writeChecked(it, space, savePath(name), known = true, onlyNew = { none }) {   // [folderMovedOn] has
                     // Another device can save while our .part is being written.
                     // Returning false here also cleans up the staged file.
-                    val safe = try { !folderMovedOn(space, name, f, st, publishing = true) } catch (_: Exception) { false }
+                    val safe = try {
+                        !folderMovedOn(space, name, f, st, publishing = true) { none = true } && (!none || !resend || knownGone(space, name))
+                    } catch (_: Exception) { false }
                     published = sent.digest().joinToString("") { "%02x".format(it) }
                     torn = try {
                         f.lastModified() != at || f.length() != size ||

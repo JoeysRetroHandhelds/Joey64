@@ -36,6 +36,8 @@ internal class SlotSaves(
     private val encode: (ByteArray, IntArray?) -> ByteArray?,
     private val keepOld: (FileSpace, String) -> Boolean = ImportStateBackup::keep,
     private val stopping: () -> Boolean = { false },
+    /** Lets go of a save that is in the folder, unless another folder was picked meanwhile (false). */
+    private val letGo: (() -> Unit) -> Boolean = { it(); true },
     /** What the states folder holds, read now, or null when it can't be. */
     private val names: () -> List<String>? = { IncrementTarget.names(space) },
     /** An incremented save got another number, before anything can read it: from, to, and whether it is the last one made. */
@@ -297,7 +299,7 @@ internal class SlotSaves(
                 space.setModified(path(name), s.savedAt)
                 if (pictureThere) space.setModified(path(thumb), s.savedAt)
                 wrote(s.slot)
-                synchronized(shared.lock) { clear(s.dir) }
+                if (!letGo { synchronized(shared.lock) { clear(s.dir) } }) return Went.Stopping
                 true
             }
             if (!placed) return commit(s)

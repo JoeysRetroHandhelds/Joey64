@@ -311,6 +311,15 @@ class SlotSavesTest {
         restart(); assertTrue(s.commitAll()); assertEquals(1, inFolder(1)); assertTrue(leftovers().isEmpty())
     }
 
+    /** Another data folder picked as a save went in the old one: it isn't let go of until it's in the new one too. */
+    @Test fun aSaveThatWentInTheFolderJustLeftGoesInTheNewOneToo() {
+        save(1, 1)
+        val left = SlotSaves(folder, game, dir, view, shared, { c, _ -> c }, letGo = { false })
+        assertFalse(left.commitAll()); assertEquals(1, inFolder(1)); assertEquals(1, shown(1))
+        file(1).delete(); restart()
+        assertTrue(s.commitAll()); assertEquals(1, inFolder(1)); assertTrue(leftovers().isEmpty())
+    }
+
     @Test fun writtenStraightToTheFolderUndoesToo() {
         save(1, 1); s.commitAll(); val old = file(1).readBytes(); val pic = File(file(1).path + ".png").readBytes(); val at = file(1).lastModified()
         file(1).writeBytes(StateFormat.wrap(mem(2), byteArrayOf(2)))

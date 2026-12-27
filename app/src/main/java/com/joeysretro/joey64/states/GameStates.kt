@@ -40,9 +40,15 @@ class GameStates(
     private fun staged() = QuitStage.all(stagedDir, olderDir)
 
     private val shared = sharedOf(saveName)
+    /** The data folder [space] is in. Another can be picked while a commit waits: what waits then goes there. */
+    private val tree = (space.raw() as? TreeSpace)?.treeUri?.toString()
+    private fun letGo(taken: () -> Unit) = com.joeysretro.joey64.launcher.storage.DataFolders.ifStill(appContext, tree, taken).also {
+        if (!it) JLog.i(TAG, "$saveName: another data folder was picked meanwhile, the save goes in there")
+    }
+    private fun left() = com.joeysretro.joey64.launcher.storage.DataFolders.treeUri(appContext) != tree
     /** Saves by hand on their way to the data folder: until they're there, they are their slots ([SlotSaves]). */
     private val slots = SlotSaves(space, saveName, File(File(context.filesDir, SlotSaves.DIR), saveName), viewLock(saveName), shared,
-        { capture, trim -> FramePicture.encodePng(capture, PICTURE_MAX_WIDTH, trim) }, stopping = { stopping },
+        { capture, trim -> FramePicture.encodePng(capture, PICTURE_MAX_WIDTH, trim) }, stopping = { stopping || left() }, letGo = ::letGo,
         moved = { from, to, last ->
             // The slot in use goes with it here, before a load could read the other save that has the number.
             val prefs = appContext.getSharedPreferences(SLOT_PREFS, Context.MODE_PRIVATE)
@@ -338,7 +344,10 @@ class GameStates(
         val ok = synchronized(gameLock(saveName)) {
             // Earlier quit saves of this game still waiting go in first (two quits a few seconds apart). One that can't
             // (the data folder out of reach) stays staged behind this one, not written over (review 2026-11-15).
-            earlierLeft = staged().isNotEmpty() && !commitStaged()
+            // Whatever stops it, the new one is still staged.
+            earlierLeft = staged().isNotEmpty() && !try { commitStaged() } catch (e: Exception) {
+                JLog.e(TAG, "quit save of $saveName: an earlier one can't go in: $e"); false
+            } catch (e: OutOfMemoryError) { JLog.e(TAG, "quit save of $saveName: no memory for an earlier one"); false }
             // Staged as the core gave it: packing (deflate, 0.6-0.9 s on the Portal) waits for the commit.
             val png = shot.capture?.let { FramePicture.encodePng(it, PICTURE_MAX_WIDTH, shot.trim, shot.wide) }
             synchronized(viewLock(saveName)) {
@@ -376,6 +385,10 @@ class GameStates(
      */
     private fun commitOne(dir: File, st: QuitStage.Staged): Boolean {
         val t0 = SystemClock.elapsedRealtime()
+        // Asked before the packing (0.6-0.9 s): each time the library comes up tries again.
+        if ((space.raw() as? TreeSpace)?.readable() == false) {
+            JLog.w(TAG, "quit save of $saveName: the data folder can't be read now, kept staged"); return false
+        }
         val name = StateSlots.fileName(saveName, StateSlots.AUTO)
         val thumb = StateSlots.thumbnailName(saveName, StateSlots.AUTO)
         val bytes: ByteArray
@@ -383,15 +396,14 @@ class GameStates(
         try {
             bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru(), wide = st.wide(), cheats = st.cheats())
             synchronized(viewLock(saveName)) {
-                if (stopping) return false
+                if (stopping || left()) return false
                 when (install.recover(st.keep,bytes)) {
                     null -> return false
                     true -> {
                         space.setModified(path(name),st.savedAt)
                         if (space.exists(path(thumb))) space.setModified(path(thumb),st.savedAt)
-                        QuitStage.clear(dir)
                         shared.changes++
-                        return true
+                        return letGo { QuitStage.clear(dir) }
                     }
                     false -> Unit
                 }
@@ -415,11 +427,11 @@ class GameStates(
         synchronized(viewLock(saveName)) {
             // The process is about to end (switchGame): the renames wait for the next start rather than be cut off.
             if (stopping) { JLog.i(TAG, "quit save of $saveName: written beside, put in place at the next start"); return false }
-            if (!install.install(st.keep,bytes)) return false
+            if (left() || !install.install(st.keep,bytes)) return false
             space.setModified(path(name), st.savedAt)
             if (space.exists(path(thumb))) space.setModified(path(thumb), st.savedAt)
-            QuitStage.clear(dir)
             shared.changes++
+            if (!letGo { QuitStage.clear(dir) }) return false
         }
         JLog.i(TAG, "quit save of $saveName in the data folder: writing $writeMs ms, " +
             "all ${SystemClock.elapsedRealtime() - t0} ms")

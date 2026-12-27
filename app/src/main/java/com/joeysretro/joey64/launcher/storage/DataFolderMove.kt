@@ -30,7 +30,7 @@ object DataFolderMove {
          * Switched without moving anything: the folder in use couldn't be read (its card out, its permission taken away in
          * Android's settings; code audit 3, M4: it "moved" 0 files and gave the folder's permission up). Its files stay there
          * and so does the permission, so picking it again later moves them over. The newest saves come along anyway: the
-         * core's working copies go to the new folder at each game's next start.
+         * core's working copies and the waiting quit saves go to the new folder at once ([sendWaiting]).
          */
         data object OldUnreadable : Outcome
         /** Not switched: the picked folder can't be written, overlaps the one in use, or the move failed. */
@@ -84,13 +84,19 @@ object DataFolderMove {
                 to(app, tree) { phase ->
                     val current = _state.value as? State.Moving
                     if (current != null) _state.value = current.showing(phase)
-                }
+                }.also { if (it is Outcome.Unchanged || it is Outcome.OldUnreadable) sendWaiting(app) }
             } finally {
                 users.endMove()
             }
             _state.value = State.Done(tree, outcome)
         }
         return true
+    }
+
+    /** The folder was out of reach and can be written now: what waited for it goes in. The saves before a game can start. */
+    private fun sendWaiting(app: Context) {
+        try { SrmSync.pushAll(app) } catch (e: Exception) { JLog.e(TAG, "data folder: can't push the saves: $e") }
+        com.joeysretro.joey64.states.GameStates.commitAllLater(app)
     }
 
     /** The finished move's outcome, once (the screen that shows it takes it); null while none is waiting. */
@@ -148,7 +154,7 @@ object DataFolderMove {
                 else DataMover.prepare(from.space, target.space, listOf(DataKind.BoxArt)) { progress(Phase.Transferring) }
             DataFolderRules.hideFromGallery(target.space, if (covers != null) DataFolders.KINDS + DataKind.BoxArt else DataFolders.KINDS)
             if (tree != null && !SaveFormats.mark(context, tree)) return@withContext Outcome.Failed
-            if (!DataFolders.set(context, tree)) return@withContext Outcome.Failed
+            if (!DataFolders.set(context, tree, oldLost = !oldReadable)) return@withContext Outcome.Failed
             try {
                 SettingsStore(context).setDataFolder(tree)
             } catch (e: Exception) {
