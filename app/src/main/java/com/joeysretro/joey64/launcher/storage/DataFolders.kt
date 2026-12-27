@@ -205,7 +205,7 @@ object SrmSync {
     fun forgetFile(context: Context, name: String) {
         val k = key(name)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(k).remove("$k|size").remove("$k|mod")
-            .remove("$k|held").remove("$k|heldIn").remove("$k|sha").commit()
+            .remove("$k|held").remove("$k|heldIn").remove("$k|sha").remove("$k|sent").commit()
     }
 
     /** The folder changed: nothing is in step with the new one yet, except [same] ([lastInStep]). */
@@ -232,10 +232,13 @@ object SrmSync {
         val out = HashMap<String, Step>()
         for (name in names) try {
             val k = key(name)
-            if (st.get(k) < 0) continue
+            val sent = sentOf(name, st)
+            if (st.get(k) < 0 && sent == null) continue
             // A copy that isn't there goes in as new, one that differs is kept apart: both as with any new folder.
             val fs = folderStamp(space, name)
             val there = folderSha(space, name) ?: continue
+            if (there == sent?.second) { out[k] = Step(sent.first, fs?.first ?: -1L, fs?.second ?: -1L, there); continue }
+            if (st.get(k) < 0) continue
             val was = st.text("$k|sha")
             if (was != null) { if (there != was) continue }
             // A stamp from before they held a digest: the size and time are the same, which doesn't prove the bytes are. The
@@ -257,6 +260,31 @@ object SrmSync {
             while (true) { val n = fill(it, buf); if (n == 0) break; digest.update(buf, 0, n) }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** The working copy's time and digest noted right before it went in the folder ([pushFile]), until that push is recorded. */
+    private fun sentOf(name: String, st: Stamps): Pair<Long, String>? {
+        val note = st.text("${key(name)}|sent") ?: return null
+        return (note.substringBefore(' ').toLongOrNull() ?: return null) to note.substringAfter(' ')
+    }
+
+    /**
+     * A push that ended between the folder taking the copy and its stamp (the folder went away before the copy was read
+     * back, or the process ended): when the folder's copy is the very one sent, it's in step as of then. Without this it
+     * looked like another device's, and a working copy saved since was kept aside for it. False when it can't be told now:
+     * the folder has a copy that can't be read.
+     */
+    private fun settleSent(space: FileSpace, name: String, st: Stamps): Boolean {
+        val sent = sentOf(name, st) ?: return true
+        try {
+            val there = folderSha(space, name) ?: return !space.exists(savePath(name))
+            if (there != sent.second) return true
+            st.put(key(name), sent.first)
+            noteFolder(space, name, st, published = sent.second)
+            st.putText("${key(name)}|sent", null)
+            JLog.i(TAG, "$name: the data folder has the copy sent last, now noted")
+            return true
+        } catch (e: Exception) { JLog.w(TAG, "$name: can't tell yet whether the copy sent last is in the data folder: $e"); return false }
     }
 
     private fun isWorkName(n: String, prefix: String) =
@@ -422,7 +450,9 @@ object SrmSync {
                 ?: space.openFd(path, "r")?.use { fd -> fd.statSize }
             if (length != count || count == 0L) throw IOException("unverified disk save length")
         }
-        return digest.digest().joinToString("") { "%02x".format(it) } != was
+        val there = digest.digest().joinToString("") { "%02x".format(it) }
+        // The copy this device sent last is its own, also before that push was recorded ([settleSent]).
+        return there != was && there != sentOf(name, st)?.second
     }
 
     /**
@@ -450,6 +480,7 @@ object SrmSync {
 
     fun pullFile(space: FileSpace, work: File, name: String, st: Stamps) {
         val f = File(work, name)
+        settleSent(space, name, st)
         val rec = st.get(key(name))
         // A new start keeps aside its own backup: only this start's pushes replace it, never what an earlier start kept.
         st.putText("${key(name)}|heldIn", null)
@@ -547,6 +578,7 @@ object SrmSync {
             st.put("${key(name)}|held", -1L)
             st.putText("${key(name)}|heldIn", null)
             noteFolder(space, name, st, f, fs)
+            st.putText("${key(name)}|sent", null)
             JLog.i(TAG, "$name: pulled ${read.length} bytes from the data folder")
         } catch (e: Exception) {
             JLog.e(TAG, "$name: can't pull: $e")
@@ -562,6 +594,7 @@ object SrmSync {
         // file or mark it synced, even if its timestamp did not change.
         val size = f.length()
         if (size <= 0L || (name.endsWith(".disk_save") && size > DISK_MAX)) return false
+        if (!settleSent(space, name, st)) return false
         try {
             if (!workingChanged(f, name, st) && !resend) return true
         } catch (e: IOException) {
@@ -597,6 +630,8 @@ object SrmSync {
         if (st.get(key(name)) < 0 && (folderStamp(space, name) != null || space.exists(savePath(name)))) {
             try {
                 if (sameBytes(space, name, f)) { st.put(key(name), at); noteFolder(space, name, st, f); return true }
+                // The copy sent last, which couldn't be found above ([settleSent]).
+                if (sentOf(name, st)?.let { it.second == folderSha(space, name) } == true) return false
                 if (!verifyHeld && st.get("${key(name)}|held") == at) return true
                 // One backup for the whole stretch: each later push (every 30 s while the game saves) takes the place of
                 // the one kept before, so a long play leaves one backup with its newest copy, not one per push.
@@ -638,6 +673,8 @@ object SrmSync {
                         f.lastModified() != at || f.length() != size ||
                             fileSha(f) != published
                     } catch (_: IOException) { true }
+                    // Noted before it goes in: what follows can be cut off ([settleSent]).
+                    if (safe && !torn) st.putText("${key(name)}|sent", "$at $published")
                     safe && !torn
                 } }) {
                 if (torn) { JLog.i(TAG, "$name: written while it was copied, pushed next time"); return false }
@@ -645,6 +682,7 @@ object SrmSync {
             }
             st.put(key(name), at)
             noteFolder(space, name, st, published = checkNotNull(published))
+            st.putText("${key(name)}|sent", null)
             if (workingChanged(f, name, st)) return false
             JLog.i(TAG, "$name: pushed ${f.length()} bytes to the data folder")
             return true
