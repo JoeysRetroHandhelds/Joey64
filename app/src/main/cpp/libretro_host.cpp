@@ -1919,17 +1919,49 @@ static size_t g_crashSize = 0;
 static std::atomic<bool> g_crashArmed{false};
 // Netplay rollback and preemptive run-ahead put a few frames old state back, its save RAM too, and run those frames again. Until
 // that's done the memory is older than what may be on disk already, so a crash then writes the save RAM from before it.
+// Standard run-ahead's extra frames are the other way round, ahead of the game: what they save isn't the player's yet. Nor
+// is what the frames nobody sees save (runUnseen, redrawPaused).
 static std::vector<uint8_t> g_beforeBack;
 static std::atomic<const uint8_t*> g_crashKept{nullptr};
+// A crash on another thread (or the main thread's stuck driver) reads while the game goes on, so what it chose may stop
+// counting half way: the live save RAM once extra frames change it, the kept copy once the next one is taken. It works on
+// a copy of its own (g_crashCopy, made with the game) and takes it again when g_crashTurn moved meanwhile. The game's side
+// never waits: it only counts, after each change of what counts and before touching either again.
+static std::vector<uint8_t> g_crashCopy;
+static std::atomic<uint32_t> g_crashTurn{0};
+static void crashKeeps(const uint8_t* kept) {
+    g_crashKept.store(kept, std::memory_order_release);
+    g_crashTurn.fetch_add(1, std::memory_order_release);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+}
 static void saveGoesBack() {
     if (!g_crashMem || !g_crashSize) return;
     g_beforeBack.assign(g_crashMem, g_crashMem + g_crashSize);
-    g_crashKept.store(g_beforeBack.data(), std::memory_order_release);
+    crashKeeps(g_beforeBack.data());
 }
-// The frames ran again. [ran] false: they couldn't (the GPU was lost, the game stops), so the newer save RAM is what's written.
-static void saveIsBack(bool ran) {
-    const uint8_t* kept = g_crashKept.exchange(nullptr);
-    if (kept && !ran) memcpy(g_crashMem, kept, g_crashSize);
+// The frames ran. [ran] false: they don't count (they couldn't run again, the GPU was lost and the game stops; or they were
+// extra ones), so the save RAM from before them goes back, and only then counts again. True when it had changed.
+static bool saveIsBack(bool ran) {
+    const uint8_t* kept = g_crashKept.load(std::memory_order_relaxed);
+    const bool put = kept && !ran && memcmp(g_crashMem, kept, g_crashSize) != 0;
+    if (put) memcpy(g_crashMem, kept, g_crashSize);
+    if (kept) crashKeeps(nullptr);
+    return put;
+}
+// The save RAM that counts now, copied whole; null when there is none, or it changed hands at every try (then the last
+// save on disk stays). Safe in a signal handler: on the game's own thread nothing moves, so the first try holds.
+static const uint8_t* crashTakeCopy() {
+    if (!g_crashMem || !g_crashSize || g_crashCopy.size() != g_crashSize) return nullptr;
+    for (int i = 0; i < 1000; ++i) {
+        const uint32_t turn = g_crashTurn.load(std::memory_order_acquire);
+        const uint8_t* mem = g_crashKept.load(std::memory_order_acquire);
+        if (!mem) mem = g_crashMem;
+        SAVE_TEST_HOOK(10);
+        memcpy(g_crashCopy.data(), mem, g_crashSize);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (g_crashTurn.load(std::memory_order_relaxed) == turn) return g_crashCopy.data();
+    }
+    return nullptr;
 }
 static std::atomic_flag g_crashOnce = ATOMIC_FLAG_INIT;
 static const int kCrashSignals[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
@@ -1961,13 +1993,15 @@ static void crashWriteSave(int sig) {
     struct Done { ~Done() { g_crashDone.store(true); } } done;
     if (sig < 0) crashLine("crash flush: the GPU driver never came back", -1, "");
     else crashLine("crash flush: signal ", sig, sig ? "" : " (an uncaught Java exception)");
-    const uint8_t* mem = g_crashKept.load(std::memory_order_acquire); const size_t size = g_crashSize;
-    if (!mem) mem = g_crashMem;
-    if (!mem || !size || !g_crashSrm[0]) return;
+    const size_t size = g_crashSize;
+    if (!g_crashMem || !size || !g_crashSrm[0]) return;
     // The writer renames nothing after this, so this copy is the last one renamed. Settled: no write was between its
     // rename and publishing it, so g_diskPrint is what is on disk; else write without comparing.
     const bool settled = savewriter::crashEnter();
     if (g_npRoomSave.load()) { crashLine("crash flush: the room's save is in use, this device's own is left as it was", -1, ""); return; }
+    // Copied after that: no ordinary save newer than this copy can be on disk already.
+    const uint8_t* mem = crashTakeCopy();
+    if (!mem) { crashLine("crash flush: no whole copy of the save RAM, the last save stays", -1, ""); return; }
     if (!settled) crashLine("crash flush: a save write was under way, writing without comparing", -1, "");
     else if (g_diskPrint.load() == savePrint(mem, size)) { crashLine("crash flush: save RAM unchanged since the last write", -1, ""); return; }
     int fd = open(g_crashTmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
@@ -2073,6 +2107,7 @@ static void crashArm() {
     snprintf(g_crashSrm, sizeof g_crashSrm, "%s", g_savePath.c_str());
     snprintf(g_crashTmp, sizeof g_crashTmp, "%s.crash", g_savePath.c_str());
     snprintf(g_crashWriterTmp, sizeof g_crashWriterTmp, "%s.tmp", g_savePath.c_str()); // as writeSaveFile names it
+    g_crashCopy.assign(g_crashSize, 0); // now: a signal handler can't make room
     g_crashArmed.store(true, std::memory_order_release);
 }
 
@@ -2181,11 +2216,7 @@ bool gpuLost() {
 bool runUnseen(uint64_t ticket) {
     const auto from = std::chrono::steady_clock::now();
     StartRun run(1e3 / g_av.timing.fps, unseenMostMs());
-    auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
-    const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    std::vector<uint8_t> kept;
-    if (sram && sramSize) kept.assign(sram, sram + sramSize);
-    const bool armed = g_crashArmed.exchange(false); // a crash in here has nothing of the player's to write
+    saveGoesBack(); // a crash in here writes the player's, not what these frames save
     g_unseen = true;
     const char* why = nullptr;
     while (!why) {
@@ -2214,9 +2245,7 @@ bool runUnseen(uint64_t ticket) {
     }
     g_unseen = false;
     g_raFresh = false; // no unseen picture is the one to show for a repeat
-    const bool wrote = !kept.empty() && memcmp(sram, kept.data(), sramSize) != 0;
-    if (wrote) memcpy(sram, kept.data(), sramSize);
-    g_crashArmed = armed;
+    const bool wrote = saveIsBack(false);
     LOGI("state: %d frames run unseen before the start, %.0f ms (%s), slowest %.0f ms%s", run.frames(),
          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count(), why, run.slowest(),
          wrote ? ", save memory put back" : "");
@@ -2234,16 +2263,11 @@ bool redrawPaused() {
     if (!g_packState || !g_vulkan || !g_vk.hasWindow() || g_netplay || g_ownFiles || g_vruGame || g_bench ||
         !stateReady() || (g_rewindHeld && g_rewindActive)) return true;
     const auto from = clk::now();
-    std::vector<uint8_t> state(core.serialize_size()), cheats, kept;
+    std::vector<uint8_t> state(core.serialize_size()), cheats;
     if (state.empty() || !core.serialize(state.data(), state.size())) { LOGI("texture pack: no state to redraw the paused picture from"); return true; }
     takeCheatOriginals(cheats);
-    auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
-    const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (sram && sramSize) kept.assign(sram, sram + sramSize);
-    const bool armed = g_crashArmed.exchange(false); // as in runUnseen
     struct Host {
-        std::vector<uint8_t>& state; std::vector<uint8_t>& cheats; std::vector<uint8_t>& kept;
-        uint8_t* sram;
+        std::vector<uint8_t>& state; std::vector<uint8_t>& cheats;
         clk::time_point from, idled;
         uint32_t st[5] = {};
         unsigned w = g_lastW, h = g_lastH; int up = Display::opts().upscale, down = Display::opts().downscale; // the kept picture's
@@ -2252,7 +2276,7 @@ bool redrawPaused() {
         }
         bool inTime() { return clk::now() - from < std::chrono::seconds(20); }
         bool taken() { g_packState(st); return st[1] == g_packAsked.load(); }
-        void begin() { g_unseen = true; }
+        void begin() { saveGoesBack(); g_unseen = true; } // as in runUnseen
         // False: no swapchain. Its sound goes nowhere, so the audio isn't told of it: it isn't the game being silent.
         bool frame(bool& picture) {
             g_raFresh = false;
@@ -2268,7 +2292,7 @@ bool redrawPaused() {
         void end() { g_unseen = false; g_raFresh = false; g_packState(st); }
         bool back() {
             const bool ok = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
-            if (!kept.empty() && memcmp(sram, kept.data(), kept.size()) != 0) memcpy(sram, kept.data(), kept.size());
+            saveIsBack(false);
             if (ok) giveCheatOriginals(cheats, RunAheadLoad);
             return ok;
         }
@@ -2294,11 +2318,10 @@ bool redrawPaused() {
             g_lastW = w; g_lastH = h; Display::opts().upscale = up; Display::opts().downscale = down;
             LOGI("texture pack: the last round's picture wasn't shown: the one on screen is kept");
         }
-    } host{state, cheats, kept, sram, from, from};
+    } host{state, cheats, from, from};
     PausedRedraw round; // which frame's picture (paused_redraw.h)
     const PausedRounds r = pausedRounds(round, host);
     g_vk.dropKeptPicture();
-    g_crashArmed = armed;
 #ifdef JOEY64_LS_PILOT
     g_vk.invalidateGeneration();
 #endif
@@ -2878,7 +2901,7 @@ void runLoop() {
     if (runAhead) LOGI("run-ahead: %d frame%s", runAhead, runAhead > 1 ? "s" : "");
     else if (runAheadAsked) LOGI("run-ahead: off in a netplay room");
     std::vector<uint8_t> raState;
-    double raSaveMs = 0, raLoadMs = 0, raExtraMs = 0; int raFrames = 0, raRefused = 0, raSaveRamPutBack = 0; std::vector<uint8_t> raSaveRam, raCheats;
+    double raSaveMs = 0, raLoadMs = 0, raExtraMs = 0; int raFrames = 0, raRefused = 0, raSaveRamPutBack = 0; std::vector<uint8_t> raCheats;
     // Preemptive frames (N64_RA_METHOD=1): a state is kept before every frame and each frame runs once, with its sound. When
     // what the game reads from the controllers changes, the state from [runAhead] frames back goes back and the frames
     // since run again with the new buttons, hidden and silent, then this one. The press then shows as early as with
@@ -3914,11 +3937,10 @@ void runLoop() {
             if (saved) takeCheatOriginals(raCheats);
             // The cartridge's save memory (EEPROM, SRAM, FlashRAM, Controller Pak) isn't in the core's state: what the
             // extra frames write there would stay. Kept with the state and put back (a guard: none of the games tested
-            // has written it in an extra frame yet). N64_RA_SAVERAM=0 leaves it out.
+            // has written it in an extra frame yet). Until then a crash, or a driver that never comes back from showing
+            // the extra frame, writes the kept one. N64_RA_SAVERAM=0 leaves it out.
             static const bool keepSaveRam = !(getenv("N64_RA_SAVERAM") && *getenv("N64_RA_SAVERAM") == '0');
-            auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
-            size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-            if (saved && keepSaveRam && sram && sramSize) raSaveRam.assign(sram, sram + sramSize);
+            if (saved && keepSaveRam) saveGoesBack();
             auto s1 = clk::now();
             raSaveMs += std::chrono::duration<double, std::milli>(s1 - s0).count();
             double extra = 0;
@@ -3948,10 +3970,7 @@ void runLoop() {
                 core.unserialize(raState.data(), raState.size());
                 g_raState = false;
                 giveCheatOriginals(raCheats, RunAheadLoad);
-                if (keepSaveRam && sram && raSaveRam.size() == sramSize && memcmp(sram, raSaveRam.data(), sramSize) != 0) {
-                    memcpy(sram, raSaveRam.data(), sramSize);
-                    ++raSaveRamPutBack;
-                }
+                if (saveIsBack(false)) ++raSaveRamPutBack;
             }
             auto l1 = clk::now();
             raLoadMs += std::chrono::duration<double, std::milli>(l1 - l0).count();
