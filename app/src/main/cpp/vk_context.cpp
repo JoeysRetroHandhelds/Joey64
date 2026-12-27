@@ -1288,7 +1288,10 @@ bool VkContext::showAgain(bool paused) {
     // paused (audit 0.2.9): with black frame insertion the last image queued is a black repeat, so a paused game (pause
     // menu, Pause hotkey, the in-game Picture and Crop panels) went black; the paused picture goes up with no black after it.
     if (paused && !Display::opts().bfi) paused = false;
-    if (!hasWindow() || !haveImage_ || !beginFrame(true)) return false;
+    if (!hasWindow() || !haveImage_) return false;
+    struct Now { bool& on; const bool was; ~Now() { on = was; } } now{laterOn_, laterOn_}; // the present's own answer, not a later one's
+    laterOn_ = false;
+    if (!beginFrame(true)) return false;
     repaint_ = true;
     missed_ = false;
     present(false);
@@ -2388,6 +2391,7 @@ void VkContext::present(bool newImage) {
                  (unsigned long long)refreshNs_);
     }
 #endif
+    if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) missed_ = true;
     if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) hitch::presented(when.presentID, newImage, monoNs(), desired == (uint64_t)INT64_MIN ? 0 : (int64_t)desired);
     if (laterOn_ && r == VK_SUCCESS) presentLater({index_, sync_, when.presentID, desired});
     if (r == VK_ERROR_DEVICE_LOST && !lost_) markLost("vkQueuePresentKHR", r);
