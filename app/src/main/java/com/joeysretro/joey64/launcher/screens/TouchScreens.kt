@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.clickable
 import com.joeysretro.joey64.launcher.components.joeyFill
 import android.graphics.Bitmap
@@ -332,14 +333,20 @@ internal fun TouchEditor(
 
             // The bar along the top: Add, Grid, Reset, Done. 9 / 10 dp round the buttons keep the focus outline (light mode's
             // ring reaches 8 dp out) inside the bar; at 5 / 6 it ran over the bar's edge onto the game (2026-12-14).
-            Row(Modifier.align(Alignment.TopCenter).padding(top = 10.dp).background(c.surface, RoundedCornerShape(14.dp))
+            // On a small screen or with large text the buttons go under the title, all of them in view.
+            var barHeight by remember { mutableIntStateOf(0) }
+            androidx.compose.foundation.layout.FlowRow(Modifier.align(Alignment.TopCenter).padding(top = 10.dp, start = 8.dp, end = 8.dp).onSizeChanged { barHeight = it.height }
+                .background(c.surface, RoundedCornerShape(14.dp))
                 .border(1.5.dp, c.border, RoundedCornerShape(14.dp)).padding(start = 16.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.touch_editor_title), style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.padding(end = 14.dp))
-                BarButton(stringResource(R.string.touch_editor_add)) { adding = true }
-                BarButton(stringResource(R.string.touch_editor_grid), on = grid) { grid = !grid }
-                BarButton(stringResource(R.string.touch_editor_reset)) { stored = null; reset = true; selected = -1 }
-                BarButton(stringResource(R.string.touch_editor_done), primary = true, modifier = Modifier.initialFocus()) { done() }
+                itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.touch_editor_title), style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.padding(end = 20.dp))
+                androidx.compose.foundation.layout.FlowRow(itemVerticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BarButton(stringResource(R.string.touch_editor_add)) { adding = true }
+                    BarButton(stringResource(R.string.touch_editor_grid), on = grid) { grid = !grid }
+                    BarButton(stringResource(R.string.touch_editor_reset)) { stored = null; reset = true; selected = -1 }
+                    BarButton(stringResource(R.string.touch_editor_done), primary = true, modifier = Modifier.initialFocus()) { done() }
+                }
             }
 
             // The sheet for the picked control; above the bar's line when the control is low in the middle.
@@ -349,7 +356,7 @@ internal fun TouchEditor(
                 // Up under the bar only when the sheet would cover the picked control.
                 val half = minOf(with(density) { 460.dp.toPx() }, ww) / 2
                 val low = p.cy + p.h / 2 + oy > wh - with(density) { 190.dp.toPx() } && kotlin.math.abs(p.cx + ox - ww / 2) < half + p.w / 2
-                Box(Modifier.align(if (low) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (low) 64.dp else 0.dp, bottom = 14.dp)) {
+                Box(Modifier.align(if (low) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (low) with(density) { barHeight.toDp() } + 16.dp else 0.dp, bottom = 14.dp)) {
                     ControlSheet(list[sel], opacity,
                         onShows = { set(sel, list[sel].showing(it, words.get(list[sel].hotkey?.label ?: list[sel].kind.label))) },
                         onSize = { set(sel, list[sel].copy(size = it)) },
