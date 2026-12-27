@@ -405,6 +405,7 @@ class AutoWideTest {
         for (id in listOf(
             "87bf3784709cd09693cd7bcc08460c63", // WCW Mayhem (USA)
             "eb98f1b8c6898af7417f6882946da9b3", // Hexen (USA)
+            "3cb88b934572e7520f35e5458798775b", "0bd1f7bb9f4b02520e4e9285c809f099", // Star Wars Episode I - Battle for Naboo (USA, Europe): the game leaves out ground at the sides
             "dc5f1a814c8423b4b43f71c229d65a84", // NASCAR 99 (USA)
             "9b2ffe72080b03a5f92eb87ea849cac4", // Turok - Rage Wars (USA) (Rev 1)
             "91d74621ddef6d37fb845b3bc7059a38", // Power Rangers - Lightspeed Rescue (USA)
@@ -422,7 +423,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(397, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(399, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {

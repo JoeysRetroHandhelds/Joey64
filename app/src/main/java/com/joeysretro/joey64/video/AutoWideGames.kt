@@ -289,8 +289,6 @@ internal object AutoWideGames {
     val THIN_TEXT = mapOf(
         "26b5eaa13dc5b5e35307fe8c0cf5b6ba" to "LEGO Racers (USA) (En,Fr,De,Es,It,Nl,Sv,No,Da,Fi)",
         "6310c7173385ed2b06020f3b90158e9e" to "LEGO Racers (Europe) (En,Fr,De,Es,It,Nl,Sv,No,Da,Fi)",
-        "3cb88b934572e7520f35e5458798775b" to "Star Wars Episode I - Battle for Naboo (USA)",
-        "0bd1f7bb9f4b02520e4e9285c809f099" to "Star Wars Episode I - Battle for Naboo (Europe)",
         "73c6d87dbe50f73f3b44e0f237a546d7" to "Wipeout 64 (USA)",
         "5783373634b11f81c86908c3d81ca988" to "Wipeout 64 (Europe)",
         "2a0a8acb61538235bc1094d297fb6556" to "Legend of Zelda, The - Majora's Mask (USA)",
@@ -325,6 +323,10 @@ internal object AutoWideGames {
      * a digit can read as another). Those the letters drawn by column help are in [AutoWide.INK_GAMES] too.
      */
     val ROUGH_TEXT = mapOf(
+        "6a925ab624ee3b343231d799733ba898" to "Rush 2 - Extreme Racing USA (USA)",
+        "681df5a32e857e77194106b35304d6b5" to "Rush 2 - Extreme Racing USA (Europe) (En,Fr,De,Es,It,Nl)",
+        "c2907eb2f9a350793317ece878a3b8e3" to "Rocket - Robot on Wheels (USA)",
+        "427c5457d4a29a222811f0caa9cca7b9" to "Rocket - Robot on Wheels (Europe) (En,Fr,De)",
         "5cdee5503a57d14533c66b35a5848899" to "Forsaken 64 (USA)",
         "8286ded701dfa22436d311bd5b93bd29" to "Forsaken (Europe) (En,Fr,Es,It)",
         "74650f7154e0b2dd7c364f511b0d6a77" to "Forsaken (Germany)",

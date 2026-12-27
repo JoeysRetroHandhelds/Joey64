@@ -47,6 +47,8 @@ object AutoWide {
      * N64_WIDE_BAR): in others such a band is part of the background.
      */
     val BAR_GAMES = mapOf(
+        "6a925ab624ee3b343231d799733ba898" to "Rush 2 - Extreme Racing USA (USA)",
+        "681df5a32e857e77194106b35304d6b5" to "Rush 2 - Extreme Racing USA (Europe) (En,Fr,De,Es,It,Nl)",
         "96ca36d474e82c270a129d775c63167a" to "Ganbare Goemon - Dero Dero Douchuu Obake Tenkomori (Japan)",
         "29bc5c1a24d3979d376ad421000ac9cb" to "Goemon's Great Adventure (USA)",
         "e6b5c17b7bbbb7c432b3506c085d16c4" to "Mystical Ninja 2 Starring Goemon (Europe)",
@@ -207,6 +209,7 @@ object AutoWide {
         "53e2872612760133ab7b2cc2e22b847c" to "Army Men - Sarge's Heroes (Europe)",
         "31bb57c1fad0d47dc2353c1950b11886" to "Carmageddon 64 (USA)",
         "c2907eb2f9a350793317ece878a3b8e3" to "Rocket - Robot on Wheels (USA)",
+        "427c5457d4a29a222811f0caa9cca7b9" to "Rocket - Robot on Wheels (Europe) (En,Fr,De)",
         "af5be0adff51a8e9c6d771282c295810" to "San Francisco Rush 2049 (USA)",
         "d3929aadf7640f8c5b4ce8321ad4393a" to "Zelda no Densetsu - Mujura no Kamen (Japan) (GameCube)",
         "25258460f98f567497b24844abe3a05b" to "Castlevania - Legacy of Darkness (USA)",
