@@ -3154,6 +3154,7 @@ void runLoop() {
     uint32_t quietDrawn = 0;
     bool quietOn = false; // the frame about to run starts without a wait
     bool quietPaceOff = false; // its timed pacing is off: for that one frame, back on before anything else in the loop
+    bool quietFresh = false; // a pause came in between: the frame before it doesn't count
     uint32_t quietChanges = freeze::changes.load(std::memory_order_relaxed);
     int64_t quietAt = 0;
     int quietFrom = 0;
@@ -3240,6 +3241,7 @@ void runLoop() {
         bool gone = false; // the paused picture's redraw lost the game: the checks above end it
         if (wasPaused) {
             companion::clear();
+            quietFresh = true;
             restClocks(); // first: the save can take a while
             flushSave(); hitch::unmeasured();
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
@@ -3617,13 +3619,13 @@ void runLoop() {
             // frames (quiet_run.h). Dev, off: N64_QUIET_RUN=1. Never in a room (every player's game keeps the same time), with run-ahead (its hidden frames read
             // the controllers and draw too), nor with black frames or pictures drawn in between, which count on timed frames.
             static DevEnv eQuiet("N64_QUIET_RUN");
-            // A pause, a state, a reset or codes since the last frame: what it did says nothing about this one.
-            if (const uint32_t c = freeze::changes.load(std::memory_order_relaxed); wasPaused || c != quietChanges) {
-                quietChanges = c; quietOn = false; quietRun.reset();
-            }
+            // A pause, a state, a reset or codes since the last frame: what it did says nothing about this one, so it isn't counted.
+            if (const uint32_t c = freeze::changes.load(std::memory_order_relaxed); c != quietChanges) { quietChanges = c; quietFresh = true; }
+            const bool fresh = std::exchange(quietFresh, false);
             const uint32_t drawnNow = g_framesDrawn.load(std::memory_order_relaxed);
             bool hurry = false;
-            if (eQuiet.is('1') && !slow && !catchUp && !devSlow && !netplay && !runAhead && !Display::opts().bfi && !(g_vulkan && g_vk.framegenOn())) {
+            if (fresh) { quietOn = false; quietRun.reset(); }
+            else if (eQuiet.is('1') && !slow && !catchUp && !devSlow && !netplay && !runAhead && !Display::opts().bfi && !(g_vulkan && g_vk.framegenOn())) {
                 hurry = quietRun.next(g_frameAudio > 0 || freeze::lastRead || !freeze::cpuBusy(), g_frameAudio > 0, drawnNow != quietDrawn);
                 if (hurry && !quietOn) { quietAt = steadyMs(); quietFrom = quietRun.skipped; }
                 else if (!hurry && quietOn)
