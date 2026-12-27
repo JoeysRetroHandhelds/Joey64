@@ -438,7 +438,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val slangNative = playsParallel && slangWantsNative
     // The steps this GPU can't draw are greyed, and a saved one says what it plays at (above-4x mockup A, 2026-12-27).
     val resTop = remember(v, version) { com.joeysretro.joey64.video.ResTop.here(context, v, live = resLive) }
-    val resNote = com.joeysretro.joey64.video.ResTop.join(resTop?.let { com.joeysretro.joey64.video.ResTop.note(words, it, v[VideoKey.Resolution], !slangNative) }, resNoteOwn?.words { id, args -> words.get(id, *args) })
+    val resNote = com.joeysretro.joey64.video.ResTop.box(words, resTop, v[VideoKey.Resolution], !slangNative, resNoteOwn)
     val speedTried = remember { speedTried(context) }
     val changed = target != null && VIDEO_ROW_KEYS[focused].orEmpty().any { it in own }
     val (title, text) = when (focused) {

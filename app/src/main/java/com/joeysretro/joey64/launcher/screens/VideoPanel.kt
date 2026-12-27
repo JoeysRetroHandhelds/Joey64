@@ -92,6 +92,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
 
     // The steps the running game's driver can't draw: a pick here changes this play.
     val resTop = remember(version, allGames) { if (row == "res") com.joeysretro.joey64.video.ResTop.here(context, v, live = com.joeysretro.joey64.video.ResTop.played(allGames, own)) else null }
+    val resSlow = remember { if (row == "res") com.joeysretro.joey64.video.ResNote.of(context) else null }
     // A shader that takes the source size plays the game at Native, whatever is set.
     val resPlays = remember(version, allGames) { row != "res" || !com.joeysretro.joey64.video.SlangStore(context).wantsNative(
         com.joeysretro.joey64.video.Slang.of(v[VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(context)::preset)) }
@@ -152,7 +153,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
                 if (cant && (row == "res" || inner == "ss" || row == "filt" && inner == null))
                     Text(stringResource(R.string.video_panel_when_moves), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim,
                         modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 6.dp))
-                resTop?.let { com.joeysretro.joey64.launcher.components.DeviceNote(com.joeysretro.joey64.video.ResTop.note(words, it, v[VideoKey.Resolution], resPlays)) }
+                com.joeysretro.joey64.video.ResTop.box(words, resTop, v[VideoKey.Resolution], resPlays, resSlow)?.let { com.joeysretro.joey64.launcher.components.DeviceNote(it) }
                 when {
                     listKey != null -> choices(VideoChoices.of(listKey), v[listKey]) { pick(listKey, it) }
                     inner == "look" -> choices(VideoChoices.look, v.look) { set(VideoSettings.LOOKS.getValue(it)) }

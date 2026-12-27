@@ -92,6 +92,10 @@ internal object ResTop {
     fun join(top: String?, speed: String?): String? =
         if (top == null || speed == null) top ?: speed else if (top.endsWith('。')) top + speed else "$top $speed"
 
+    /** The one box over the choices, in Settings and over a game: how far the GPU goes ([here]), then this device's speed warning; null for neither. */
+    fun box(words: Words, here: Here?, saved: String, plays: Boolean, speed: ResNote.Note?): String? =
+        join(here?.let { note(words, it, saved, plays) }, speed?.words { id, args -> words.get(id, *args) })
+
     /** The choice's line, null for a step that plays as it is. */
     fun detail(words: Words, here: Here?, value: String, saved: String, plays: Boolean = true): String? {
         val s = ResStep.of(value)?.takeIf { here != null && !here.can(it) } ?: return null

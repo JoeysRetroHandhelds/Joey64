@@ -147,6 +147,17 @@ class ResTopTest {
         assertEquals("Slow at 4x.", ResTop.join(null, "Slow at 4x.")); assertEquals("Up to 4x.", ResTop.join("Up to 4x.", null)); assertNull(ResTop.join(null, null))
     }
 
+    /** Settings and the panel over a game draw this one box; a GPU with every step open still gets its speed warning. */
+    @Test fun theBoxHasTheSpeedWarningWithOrWithoutATop() {
+        val g57 = ResTop.of(kept(Vendor.MALI, 57, 256, "system"), "system")!!
+        val top = ResTop.note(words, g57, "3"); val slow = words.get(com.joeysretro.joey64.R.string.resnote_from, "2.5x")
+        assertEquals("$top $slow", ResTop.box(words, g57, "3", true, ResNote.from("2.5")))
+        assertTrue(slow, "2.5x" in slow)
+        assertEquals("G615: no top, still slow from 5x", words.get(com.joeysretro.joey64.R.string.resnote_from, "5x"), ResTop.box(words, null, "9", true, ResNote.from("5")))
+        assertEquals("740: only how far it goes", top, ResTop.box(words, g57, "3", true, null))
+        assertNull(ResTop.box(words, null, "3", true, null))
+    }
+
     @Test fun theKeptFileReadsBack() {
         val k = ResTop.Kept("turnip", 4, mapOf("turnip" to ResTop.Gpu(Vendor.ADRENO, 740, 128), "user:a|b" to ResTop.Gpu(Vendor.ADRENO, 740, 128)))
         assertEquals(k, ResTop.parse(ResTop.write(k)))

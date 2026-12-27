@@ -10,7 +10,7 @@ import java.io.File
  * Native stays the default everywhere.
  *
  * It starts at the first step where a game we played stays below 58 fps for 5 seconds, with the tile cover on
- * (2026-12-27; the six heaviest games of the bench, with the speed limit). In [text]'s order:
+ * (2026-12-27; the six heaviest games of the bench, with the speed limit; a pause while shaders are built doesn't count). In [text]'s order:
  * - 2 GB of memory or less (total RAM up to 2.2 GB as Android reports it): [RAM]. It wins over the GPU's.
  * - Adreno 610 and 613: [GPU1X]. 2x is below 60 fps in every game played, 1.5x in 2 of 4 on the 613.
  * - Mali-G52: [GPU2X_MANY]. 10 of 23 games below 60 fps at 2x.
@@ -19,8 +19,7 @@ import java.io.File
  * - None of these: no note. The Adreno 735 and 740 hold 4x, the most they can draw, in 23 of 23 games.
  *
  * The launcher doesn't open Vulkan, so the GPU comes from what the game screen found at its last start ([remember],
- * "gpu_family" in the "device" prefs), else from kgsl's gpu_model (Adreno only); a Mali shows its note after the
- * first game has started.
+ * "gpu_family" in the "device" prefs), else what the pipeline warm-up found, else kgsl's gpu_model (Adreno only).
  */
 object ResNote {
     /** A note: its string, and the step the string names (as [ResStep.value]: "2.5"), when it takes one. */
@@ -40,8 +39,8 @@ object ResNote {
     /** The first step that is slow in heavier games, for the GPUs we played (games below 58 fps, of the heaviest). */
     private val SLOW_FROM = mapOf(
         "mali57" to "2.5",    // 2x 0 of 3; 2.5x 3 of 3; 3x 5 of 6
-        "adreno710" to "2.5", // 2.5x 1 of 3; 3x 3 of 6; 4x 5 of 6
-        "adreno650" to "2.5", // 2.5x 2 of 3; 3x 2 of 6; 4x 3 of 6
+        "adreno710" to "3",   // 2.5x 0 of 3; 3x 3 of 6; 4x 5 of 6
+        "adreno650" to "3",   // 2.5x 0 of 3; 3x 2 of 6; 4x 3 of 6
         "mali615" to "5",     // 5x 2 of 6; 6x 3 of 6; 8x 6 of 6
         "adreno830" to "8",   // 8x 2 of 6; 9x 3 of 6
         "adreno840" to "8", "adreno850" to "8", // the 830's; one player's report only (GoldenEye 35-40 fps at 8x on an 850)
@@ -105,9 +104,11 @@ object ResNote {
     /** This device's note (reads the memory and the kept GPU; cheap enough for the main thread). */
     fun of(context: Context): Note? = text(totalMem(context), family(context))
 
-    /** This device's GPU family key: the one the game screen kept, else kgsl's. */
+    /** This device's GPU family key: the one the game screen kept, else the warm-up's (before the first game), else kgsl's. */
     fun family(context: Context): String? =
-        context.getSharedPreferences("device", Context.MODE_PRIVATE).getString(PREF, null) ?: kgslFamily()
+        family(context.getSharedPreferences("device", Context.MODE_PRIVATE).getString(PREF, null), PipelineWarmup.family(context), ::kgslFamily)
+
+    fun family(game: String?, warmUp: String?, kgsl: () -> String?): String? = PipelineWarmup.ruleFamily(game, warmUp) ?: kgsl()
 
     /** The game screen keeps the GPU it found ([com.joeysretro.joey64.GpuRules.familyKey]) for [of]. */
     fun remember(context: Context, familyKey: String) {
