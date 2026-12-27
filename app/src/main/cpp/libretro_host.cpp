@@ -2347,6 +2347,7 @@ bool serveStateRequest(bool ready, bool failEarly) {
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
         if (r->ok) g_audio.discard();
+        if (r->ok && ran) g_audio.fillFirst();
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
     if (ready)

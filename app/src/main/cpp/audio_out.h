@@ -13,6 +13,7 @@
 #include "soft_limit.h"
 #include "sound_stats.h"
 #include "sound_silence.h"
+#include "start_fill.h"
 
 // AAudio low-latency output fed by a lock-free SPSC ring buffer of interleaved stereo float
 // (float matches the device mixer, which the fast path needs).
@@ -41,7 +42,10 @@ public:
     void setPaused(bool p);
     // The game went somewhere else (a loaded state, a reset, the end of a rewind; any thread): the sound the time stretch and
     // Keep pitch hold back belongs to the last scene, so it is dropped before the next sound is written.
-    void discard() { discard_.store(true, std::memory_order_release); }
+    void discard() { startFill_.end(); discard_.store(true, std::memory_order_release); }
+    // After a Continue's second load, after its discard(): the next sound waits for a full ring (start_fill.h). Emulation
+    // thread. Not on Low, which keeps less than a frame.
+    void fillFirst() { if (startFillOn_ && grow_ && stream_) startFill_.arm(dstRate_); }
     // About once a second while the game is paused (emulation thread): an output that changed meanwhile (a headset gone
     // or back) is reopened then, so the resume starts a stream that is ready.
     void whilePaused();
@@ -312,6 +316,8 @@ private:
     double stDrc_ = 0;                 // the rate control's integral part when it turned on, put back when it turns off
     void stretchReset();               // forgets the buffered sound
     std::atomic<bool> discard_{false}; // discard() was called since the last sound
+    StartFill startFill_;              // fillFirst()
+    bool startFillOn_ = false;         // N64_AUDIO_START_FILL=1
     bool fresh_ = false;               // the next sound starts from its own first sample, not from prev_
     long long soundNs_ = 0;            // when the last sound came (empty writes aren't sound), and at what speed
     double soundSpeed_ = 1;

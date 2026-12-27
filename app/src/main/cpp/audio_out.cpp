@@ -40,6 +40,7 @@ bool AudioOut::open(int srcRate) {
     timeoutsSeen_ = timeouts_.load(std::memory_order_relaxed);
     for (auto& t : timeoutTimes_) t = 0;
     srcRate_ = srcRate;
+    { const char* fe = getenv("N64_AUDIO_START_FILL"); startFillOn_ = fe && *fe == '1'; }
     paused_ = false;
     lost_ = false;
     retryNs_ = 0;
@@ -121,6 +122,7 @@ void AudioOut::whilePaused() {
 }
 
 bool AudioOut::openStream(bool again) {
+    startFill_.end();
     const int srcRate = srcRate_;
     AAudioStreamBuilder* b = nullptr;
     AAudio_createStreamBuilder(&b);
@@ -483,6 +485,7 @@ void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& 
         } else LOGE("audio: can't write the capture to %s", capPath_.c_str());
         capWritten_ = true;
     }
+    if (const double held = startFill_.takeHeldMs(); held >= 0) LOGI("audio: the first sound after the state waited %.0f ms for a full queue", held);
     fillMs = fillCount_ ? ms(fillSum_ / fillCount_) : 0;
     fillSum_ = 0; fillCount_ = 0;
     underruns = underruns_.exchange(0);
@@ -861,6 +864,7 @@ void AudioOut::stretchSequences(double tempo) {
 
 void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed, float gain, bool keepPitch) {
     if (!stream_ || !cap_ || !frameCount) return;
+    startFill_.end();
     if (startsOver(speed)) gainNow_ = gain;
     soundWritten(frames, frameCount);
     if (keepPitch_ && !keepPitch) endKeepPitch();
@@ -981,12 +985,15 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
         }
         self->resumeDrop_.store(false, std::memory_order_release);
     }
-    if (self->concealing_ && ((self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_) >= 2) {
+    const size_t queued = (self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_;
+    const bool held = self->startFill_.hold(queued, self->keep_.load(std::memory_order_relaxed), frames);
+    if (held) memset(out, 0, samples * sizeof(float));
+    if (!held && self->concealing_ && ((self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_) >= 2) {
         // Sound is back: it fades in under what the replay would have played next (silence once the replay has ended).
         for (int j = 0; j < kXfadeFrames; ++j) self->replayFrame(self->concealAt_ + j, self->xfade_ + j * 2);
         self->xfadeN_ = kXfadeFrames; self->xfadeAt_ = 0; self->concealing_ = false;
     }
-    for (size_t i = 0; i < samples; ++i) {
+    for (size_t i = held ? samples : 0; i < samples; ++i) {
         size_t r = self->r_.load(std::memory_order_relaxed);
         if (r == self->w_.load(std::memory_order_acquire)) { // underrun → silence
             if (self->fed_.load(std::memory_order_relaxed)) {
@@ -1032,6 +1039,10 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
             s *= 1.0f - (float)self->fadeIn_ / (float)(kFadeFrames + 1);
             if (i & 1) --self->fadeIn_;
         }
+        if (self->startFill_.fading()) {
+            s *= self->startFill_.gain();
+            if (i & 1) self->startFill_.played();
+        }
         out[i] = s;
         if (self->fadeOn_) self->last_[i & 1] = s;
         if (self->conceal_ && !self->concealing_) {
@@ -1041,7 +1052,7 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
         }
         self->r_.store((r + 1) % self->cap_, std::memory_order_release);
     }
-    if (self->slowPath_ && self->fed_.load(std::memory_order_relaxed)) {
+    if (!held && self->slowPath_ && self->fed_.load(std::memory_order_relaxed)) {
         const int left = (int)((self->w_.load(std::memory_order_acquire) + self->cap_ - self->r_.load(std::memory_order_relaxed)) % self->cap_);
         if (left < self->slowLeft_.load(std::memory_order_relaxed)) self->slowLeft_.store(left, std::memory_order_relaxed);
     }
