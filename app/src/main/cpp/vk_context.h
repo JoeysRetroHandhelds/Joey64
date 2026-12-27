@@ -4,6 +4,7 @@
 #include "framegen_hold.h"
 #include "present_later_rule.h"
 #include "pace_aside.h"
+#include "pace_held.h"
 #include "pace_lead.h"
 #include <vulkan/vulkan.h>
 #include <android/native_window.h>
@@ -84,6 +85,9 @@ public:
     // then ran the game and its sound 1% fast for the rest of the play)
     bool timedPacing() const { return swapMode_ == 2 && (swapInterval_ >= 2 || timed1_) && !unthrottled_ && refreshNs_; }
 
+    // How long this frame waited for the audio and the speed cap before beginFrame (pace_held.h); 0 = nothing held it.
+    void setHeldMs(double ms) { heldMs_ = ms; }
+
     // Around retro_run: acquire a swapchain image (= sync index) and present it afterwards.
     // endFrame re-presents the last image if the core produced no new one.
     // show = false (fast-forward frame skip): the core's work is submitted but nothing is presented.
@@ -98,7 +102,13 @@ public:
     void endFrame();
     void videoRefresh(const void* data, unsigned w, unsigned h); // from retro_video_refresh
     // Paused: shows the last picture again (the in-game Picture panel changed how it is drawn).
-    void showAgain(bool paused = false);
+    // False: it didn't get there (no window, or it went meanwhile).
+    bool showAgain(bool paused = false);
+    // A copy of the picture on screen, for frames run unseen while paused: each hands over its own picture (setImage) and the core
+    // uses its images again. keptPictureBack: the copy is the last picture again, for showAgain and capture, until the core's next.
+    bool keepPicture();
+    bool keptPictureBack();
+    void dropKeptPicture(); // lets go of the copy: now, or if it is the picture now, once the core's next is on screen
     void showPaused(); // with black frame insertion on: the picture again, with no black frame after it
     // Fast-forward: present without vsync. Applied (swapchain rebuilt) at the next beginFrame.
     void setUnthrottled(bool on) { wantUnthrottled_ = on; }
@@ -361,6 +371,9 @@ private:
     int64_t pacedNs_ = 0; // timed pacing's sleeps, for takePacedMs
     bool pacedAhead_ = false; // paceAhead paced this frame already (run-ahead)
     bool bfiIdle_ = false;    // black frame insertion is on but the screen has no spare refresh (updateSwapInterval's log)
+    double heldMs_ = 0;       // setHeldMs, used up by paceFrame
+    pace::Held held_;
+    bool late_ = false;       // timed pacing: this frame began over half a refresh late for its slot, and the one before didn't sleep
     int noSleepRun_ = 0, reanchorN_ = 0; // timed pacing: frames in a row that started past their sleep; re-anchors made
     // N64_PACE_LOG=1 (dev): every 300 paced frames, the budget's parts and the acquire waits inside frames
     int64_t acqSumNs_ = 0, acqMaxNs_ = 0, sleepSumNs_ = 0; int acqN_ = 0, paceN_ = 0, noSleepN_ = 0; double budgetSum_ = 0, stepSumNs_ = 0;
@@ -435,6 +448,16 @@ private:
     VkFormat cropFormat_ = VK_FORMAT_UNDEFINED;
     bool ensureCropImage(uint32_t w, uint32_t h, VkFormat format);
     void destroyCropImage();
+    // keepPicture's copy.
+    VkImage keptImage_ = VK_NULL_HANDLE;
+    VkDeviceMemory keptMem_ = VK_NULL_HANDLE;
+    VkImageView keptView_ = VK_NULL_HANDLE;
+    uint32_t keptW_ = 0, keptH_ = 0;
+    VkFormat keptFormat_ = VK_FORMAT_UNDEFINED;
+    bool keptValid_ = false;
+    bool keptDone_ = false;  // not needed any more: goes with the first shown frame that has another picture
+    bool wentOut_ = false;   // a present since showAgain cleared it was taken
+    void destroyKeptImage();
     // N64_CLEAR_BARS (on; 0 = off): an 8x8 black image blitted into the bars around the
     // picture, instead of clearing the whole swapchain image before every picture.
     VkImage barsImage_ = VK_NULL_HANDLE;

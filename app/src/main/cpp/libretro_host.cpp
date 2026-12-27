@@ -4,6 +4,7 @@
 #include "host_events.h"
 #include <adrenotools/driver.h>
 #include "perf_hint.h"
+#include "paused_redraw.h"
 #include "gpu_clock_pin.h"
 #include "gpu_clock_boost.h"
 #include "present_later_rule.h"
@@ -426,9 +427,7 @@ static void runCoreFrame() {
     g_runSince = steadyMs();
     static bool said = false;
     // While the game's own widescreen camera is on, nothing is widened, so the game has its own words back.
-    const bool own = g_wideDown && g_wideDown();
-    static bool wideOwn = false; // which words the waiting is for: the other ones wait their own time
-    if (own != wideOwn) { wideOwn = own; g_wideWait = {}; }
+    const bool own = g_wideWait.towards(g_wideDown && g_wideDown());
     bool live = false;
     const bool between = wideWait(own, &live);
     if (!g_wideWait.hold(live, between)) {
@@ -438,7 +437,7 @@ static void runCoreFrame() {
             if (own) LOGI("automatic widescreen: the game's own camera is wide, its own words are back");
             else if (!said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", changed); }
         }
-        g_wideWait = {};
+        g_wideWait.done();
     }
     // Dev: N64_HANG_TEST=<frames> spins in the frame once that many have run, as a stuck core does (the stop time limit's
     // check). Read through DevEnv, so the debug ENV broadcast can start it mid-game in a play that is recorded (an --es env
@@ -2210,55 +2209,74 @@ bool redrawPaused() {
     const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (sram && sramSize) kept.assign(sram, sram + sramSize);
     const bool armed = g_crashArmed.exchange(false); // as in runUnseen
-    auto goOn = [] { return g_running && g_paused && !g_statePending && !g_surfaceChanged && g_stepFrames == 0 && !g_coreShutDown && !gpuLost(); };
-    // One frame; false: no swapchain. Its sound goes nowhere, so the audio isn't told of it: it isn't the game being silent.
-    auto frame = [] {
-        if (!g_vk.beginFrame(false)) return false;
+    struct Host {
+        std::vector<uint8_t>& state; std::vector<uint8_t>& cheats; std::vector<uint8_t>& kept;
+        uint8_t* sram;
+        clk::time_point from, idled;
+        uint32_t st[5] = {};
+        unsigned w = g_lastW, h = g_lastH; int up = Display::opts().upscale, down = Display::opts().downscale; // the kept picture's
+        bool goOn() {
+            return g_running && g_paused && !g_statePending && !g_surfaceChanged && g_stepFrames == 0 && !g_coreShutDown && !gpuLost();
+        }
+        bool inTime() { return clk::now() - from < std::chrono::seconds(20); }
+        bool taken() { g_packState(st); return st[1] == g_packAsked.load(); }
+        void begin() { g_unseen = true; }
+        // False: no swapchain. Its sound goes nowhere, so the audio isn't told of it: it isn't the game being silent.
+        bool frame(bool& picture) {
+            g_raFresh = false;
+            if (!g_vk.beginFrame(false)) return false;
 #ifdef JOEY64_LS_PILOT
-        armInterpolation(false);
+            armInterpolation(false);
 #endif
-        runCoreFrame();
-        g_vk.endFrame();
-        return true;
-    };
-    uint32_t st[5] = {};
-    int pictures = 0, frames = 0;
-    bool more = true, back = true;
-    auto idled = from;
-    while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
-        g_unseen = true;
-        bool ok = true;
-        // Until the change is taken in: it waits for a new picture, which a slow game draws every third or fourth frame.
-        for (int i = 0; ok && i < 12 && goOn() && (g_packState(st), st[1] != g_packAsked.load()); ++i, ++frames) ok = frame();
-        g_raFresh = false;
-        for (int i = 0; ok && i < 12 && goOn() && !g_raFresh; ++i, ++frames) ok = frame();
-        const bool drew = ok && g_raFresh;
-        g_unseen = false;
-        g_raFresh = false;
-        g_packState(st);
-        back = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
-        if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
-        if (!back) break;
-        giveCheatOriginals(cheats, RunAheadLoad);
-        if (drew) { g_vk.showAgain(true); ++pictures; }
+            runCoreFrame();
+            g_vk.endFrame();
+            picture = g_raFresh;
+            return true;
+        }
+        void end() { g_unseen = false; g_raFresh = false; g_packState(st); }
+        bool back() {
+            const bool ok = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
+            if (!kept.empty() && memcmp(sram, kept.data(), kept.size()) != 0) memcpy(sram, kept.data(), kept.size());
+            if (ok) giveCheatOriginals(cheats, RunAheadLoad);
+            return ok;
+        }
+        // A widescreen change that waits for the game: every round starts with it as the pause left it, and so does the game.
+        ChangeWait beside() { return g_wideWait.kept(g_wideDown && g_wideDown()); }
+        void besideBack(const ChangeWait& was) { g_wideWait = was; }
+        bool show() { return g_vk.showAgain(true); }
         // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
-        more = ok && (st[1] != g_packAsked.load() || st[0] == 1 || st[4] > 0);
-        if (more) {
+        bool waiting() { return st[1] != g_packAsked.load() || st[0] == 1 || st[4] > 0; }
+        void rest() {
             // What the pause does once a second goes on.
             if (clk::now() - idled >= std::chrono::seconds(1)) { idled = clk::now(); Cheevos::idle(); g_audio.whilePaused(); }
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             g_pauseCv.wait_for(lk, std::chrono::milliseconds(st[0] == 1 ? 200 : 50), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_surfaceChanged; });
         }
-    }
-    g_unseen = false;
+        bool keep() {
+            if (!g_vk.keepPicture()) return false;
+            w = g_lastW; h = g_lastH; up = Display::opts().upscale; down = Display::opts().downscale;
+            return true;
+        }
+        void putBack() {
+            if (!g_vk.keptPictureBack()) { LOGI("texture pack: no copy of the picture on screen to go back to"); return; }
+            g_lastW = w; g_lastH = h; Display::opts().upscale = up; Display::opts().downscale = down;
+            LOGI("texture pack: the last round's picture wasn't shown: the one on screen is kept");
+        }
+    } host{state, cheats, kept, sram, from, from};
+    PausedRedraw round; // which frame's picture (paused_redraw.h)
+    const PausedRounds r = pausedRounds(round, host);
+    g_vk.dropKeptPicture();
     g_crashArmed = armed;
 #ifdef JOEY64_LS_PILOT
     g_vk.invalidateGeneration();
 #endif
     freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
-    LOGI("texture pack: the paused picture drawn again %d times, %d frames, %.0f ms", pictures, frames,
-         std::chrono::duration<double, std::milli>(clk::now() - from).count());
-    if (!back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("texture pack: the game's state didn't go back after the paused picture: it stops");
+    LOGI("texture pack: the paused picture drawn again %d times, %d frames, %.0f ms, from frame %d%s", r.pictures, r.frames,
+         std::chrono::duration<double, std::milli>(clk::now() - from).count(), round.at(),
+         !round.shown() ? "; none with this pack: the old one stays" : !round.lastRound() || r.waiting ? "; some textures may be missing" : "");
+    if (!r.copied) LOGE("texture pack: no copy of the paused picture could be made: no more frames were run for it");
+    if (!r.shown) LOGI("texture pack: the paused picture didn't get on screen: it is there the next time it is drawn");
+    if (!r.back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("texture pack: the game's state didn't go back after the paused picture: it stops");
     return !gpuLost() && !g_coreShutDown;
 }
 
@@ -3343,6 +3361,8 @@ void runLoop() {
             static DevEnv eSlow("N64_SLOW_PCT"); // dev_env.h: changes mid-game
             const double capSpeed = eSlow.get() ? std::clamp(atoi(eSlow.get()), 10, 100) / 100.0 : 1.02;
             capNext += std::chrono::microseconds((long long)(1e6 / (g_av.timing.fps * (slow ? slowPct / 100.0 : catchUp ? kCatchUpSpeed : capSpeed))));
+            // Slow motion and netplay's catch-up aren't at the game's own rate: their waits say nothing about the slots.
+            if (g_vulkan && !slow && !catchUp) g_vk.setHeldMs(aw + std::max(0.0, std::chrono::duration<double, std::milli>(capNext - now).count()));
             if (capNext > now) { hitch::Span span(hitch::PACE); std::this_thread::sleep_until(capNext); }
             else if (now - capNext > std::chrono::milliseconds(50)) capNext = now; // behind: don't sprint
             if (logResume) { // the queue item "Resume wait": what the first frame after a pause waited on
