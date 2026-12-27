@@ -177,7 +177,8 @@ object PatchNames {
         fun name(p: Patch, name: String) { take(name, p.md5); out[p.uri] = name }
         val inOrder = patches.sortedWith(compareByDescending<Patch> { marked(it) }.thenByDescending { it.was != null }.thenBy { it.uri })
         // Every name that can stay goes first: one that has to move, or a new one, would take another's, and its save
-        for (p in inOrder) if (p.was != null && given(p.was, p.file) && free(p, p.was)) name(p, p.was)
+        // The file's own ending: it says which kind of patch it is, and one address may hold another kind by now
+        for (p in inOrder) if (p.was != null && given(p.was, p.file) && free(p, p.was)) name(p, "${ScanPlanner.titleOf(p.was)}.${p.file.substringAfterLast('.')}")
         for (p in inOrder) if (p.uri !in out) {
             val title = ScanPlanner.titleOf(p.file)
             val ext = p.file.substringAfterLast('.')

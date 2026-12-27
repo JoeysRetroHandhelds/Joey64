@@ -72,6 +72,14 @@ class PatchNamesTest {
             names(listOf(patch("Hack.bps", md5 = "1", was = null, dir = "a"), patch("Hack.ips", md5 = "2", was = "Hack.ips", dir = "b"))))
     }
 
+    /** Some providers keep a document's address when its name changes: the save's name stays, the kind of patch is the file's. */
+    @Test fun theKindOfPatchIsTheFiles() {
+        val p = patch("Hack.bps", was = "Hack (patched).ips")
+        assertEquals("Hack (patched).bps", names(listOf(p), other("Base.z64"), other("Hack.z64")).single())
+        assertEquals("Hack.bps", names(listOf(patch("Hack.bps", was = "Hack.ips")), other("Base.z64")).single())
+        assertEquals("the scan after", "Hack (patched).bps", names(listOf(p.copy(was = "Hack (patched).bps")), other("Base.z64"), other("Hack.z64")).single())
+    }
+
     @Test fun capitalsOfTheFileChange() {
         assertEquals("Hack (patched).bps", names(listOf(patch("HACK.bps", was = "Hack (patched).bps")), other("Base.z64")).single())
     }
