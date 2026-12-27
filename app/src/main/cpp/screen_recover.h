@@ -8,8 +8,9 @@
 
 namespace screenrecover {
 
-// The first failure makes the swapchain again at once. More of them within 10 s leave the window without one for 0.25 s, then
-// 0.5, 1, 2 and at most 4 s, while the game goes on: a driver that never recovers costs no more than a try every 4 s.
+// The first failure makes the swapchain again at once. After more of them within 10 s the window has none for 0.25 s, and
+// from the ninth on for 0.5, 1, 2 and at most 4 s: a driver that never recovers costs no more than a try every 4 s. The game
+// stands still meanwhile, as it does without a window.
 class Backoff {
 public:
     // True: make it again now. False: drop it, mayTry() says when the next one may be made.
@@ -17,7 +18,7 @@ public:
         if (run_ && now - last_ > kQuietNs) run_ = 0;
         last_ = now;
         if (++run_ == 1) { next_ = now; return true; }
-        next_ = now + std::min<int64_t>(kFirstNs << std::min(run_ - 2, 8), kMostNs);
+        next_ = now + std::min<int64_t>(kFirstNs << std::clamp(run_ - 8, 0, 8), kMostNs);
         return false;
     }
     bool mayTry(int64_t now) const { return now >= next_; }
