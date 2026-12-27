@@ -3192,39 +3192,29 @@
     <string name="game_settings_stick_feel_row">Stick feel · %1$s</string>
     <string name="game_settings_percent">%1$d%%</string>
 
-    <!-- Game settings page (GameSettingsScreen). %1$s in the part helps is the game's short name. -->
+    <!-- Game settings page (GameSettingsScreen). -->
     <!-- %1$s the game the settings were copied to. -->
     <string name="game_settings_copied_to">Copied to %1$s</string>
+    <string name="game_settings_tab_changed">Changed</string>
+    <string name="game_settings_tab_controls_help">One page for each player, and Touch.</string>
+    <string name="game_settings_tab_changed_help">Everything this game has of its own, in one list.</string>
+    <string name="game_settings_for_game_help">These settings are only for %1$s. Pick Global to change them for every game.</string>
+    <string name="game_settings_for_global_help">These settings are for every game. Pick %1$s to give it its own.</string>
+    <string name="game_settings_player_help">Buttons, stick and Pak for this player.</string>
+    <string name="game_settings_touch_help">The on-screen buttons.</string>
+    <string name="game_settings_changed_for">Changed for %1$s</string>
+    <string name="game_settings_nothing">Nothing yet</string>
+    <string name="game_settings_nothing_help">%1$s uses Global. Change a row on another tab to give it its own.</string>
     <string name="game_settings_tab_emulation_help">This game\'s CPU overclock, CPU core and Expansion Pak.</string>
     <string name="game_settings_tab_audio_help">This game\'s own volume and latency.</string>
     <string name="game_settings_tab_video_help">How this game\'s picture looks and which renderer and driver draw it.</string>
-    <string name="game_settings_video_none">%1$s follows global Video. Change a row there to give it its own.</string>
-    <string name="game_settings_video_in_game">%1$s\'s own Video settings. Most rows apply when you go back to the game. Resolution, Renderer, GPU driver and Frame pacing apply when it next starts.</string>
-    <string name="game_settings_video_in_game_live">%1$s\'s own Video settings. Most rows apply when you go back to the game. Renderer, GPU driver and Frame pacing apply when it next starts.</string>
-    <string name="game_settings_video_own">%1$s\'s own Video settings. The rows with a dot are its own; the rest follow global.</string>
-    <string name="game_settings_emulation_none">%1$s follows global Emulation. Change a row there to give it its own.</string>
-    <string name="game_settings_emulation_in_game">%1$s\'s own Emulation settings. They apply when it next starts.</string>
-    <string name="game_settings_emulation_own">%1$s\'s own Emulation settings. The rows with a dot are its own; the rest follow global.</string>
-    <string name="game_settings_audio_none">%1$s follows global Audio. A game can have its own Volume and Audio latency.</string>
-    <string name="game_settings_audio_in_game">%1$s\'s own Audio settings. Volume applies when you go back to the game, Audio latency when it next starts.</string>
-    <string name="game_settings_audio_own">%1$s\'s own Audio settings: Volume and Audio latency.</string>
-    <string name="game_settings_controls_none">%1$s follows global Controls. Change a row there to give it its own.</string>
-    <string name="game_settings_controls_in_game">%1$s\'s own Controls. They apply when you go back to the game.</string>
-    <string name="game_settings_controls_own">%1$s\'s own Controls. The rows with a dot are its own; the rest follow global.</string>
     <string name="game_settings_reset_row">Reset to global</string>
-    <string name="game_settings_nothing_to_reset">Nothing to reset: %1$s uses global.</string>
     <string name="game_settings_reset_help">Drops this game\'s own settings.</string>
     <string name="game_settings_copy_row">Copy to another game</string>
-    <string name="game_settings_nothing_to_copy">Nothing to copy: %1$s uses global.</string>
     <string name="game_settings_copy_help">Gives another game these settings.</string>
     <!-- %1$s the game's value, %2$s global's. -->
-    <string name="game_settings_change_help">%1$s for this game, %2$s in global. A opens it.</string>
-    <string name="game_settings_value_global">%1$s · Global: %2$s</string>
-    <string name="game_settings_section_this_game">This game</string>
-    <string name="game_settings_value_more">"%1$s  ›"</string>
+    <string name="game_settings_change_help">%1$s for this game, %2$s in Global.</string>
     <string name="game_settings_section_all_of_it">All of it</string>
-    <string name="game_settings_section_changed">Changed for this game</string>
-    <string name="game_settings_nothing_yet">Nothing yet: %1$s uses global Video, Emulation, Audio and Controls.</string>
     <string name="game_settings_global_is">Global: %1$s</string>
     <plurals name="game_settings_rows">
         <item quantity="one">%1$d row</item>

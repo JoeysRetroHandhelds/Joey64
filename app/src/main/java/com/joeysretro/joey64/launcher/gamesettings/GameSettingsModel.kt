@@ -33,9 +33,9 @@ enum class GamePart(@StringRes val label: Int) { Video(R.string.settings_tab_vid
 /**
  * One row a game changed (Game settings' right column, mockup 2026-11-07): [row] is where
  * A takes you: a Video tab row id ("res", "col", "adv:renderer", "filters:look"), an [EmuKey]'s or
- * [AudioKey]'s name, or "p<player>" for Controls.
+ * [AudioKey]'s name, or "p<player>" for Controls, whose row there is called [label].
  */
-data class GameChange(val part: GamePart, val name: String, val value: String, val allGames: String, val row: String)
+data class GameChange(val part: GamePart, val name: String, val value: String, val allGames: String, val row: String, val label: String? = null)
 
 data class GameSummary(val changes: List<GameChange>, private val words: Words) {
     fun count(p: GamePart) = changes.count { it.part == p }
@@ -170,7 +170,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
             val mine = g.players[p].copy(device = all.players[p].device)
             val base = all.players[p]
             val rows = mine.differences(base)
-            for (r in rows) out += GameChange(GamePart.Controls, words.get(R.string.game_settings_player_row, p + 1, rowName(r)), rowValue(mine, r), rowValue(base, r), "p$p")
+            for (r in rows) out += GameChange(GamePart.Controls, words.get(R.string.game_settings_player_row, p + 1, rowName(r)), rowValue(mine, r), rowValue(base, r), "p$p", shownAs(r))
         }
         return out
     }
@@ -195,7 +195,18 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
             com.joeysretro.joey64.touch.TouchSettings.ROW_STICK to R.string.touch_row_stick, com.joeysretro.joey64.touch.TouchSettings.ROW_SENS to R.string.touch_row_sensitivity,
             com.joeysretro.joey64.touch.TouchSettings.ROW_DEAD to R.string.touch_row_dead_zone, com.joeysretro.joey64.touch.TouchSettings.ROW_FULL to R.string.touch_row_full_speed,
             com.joeysretro.joey64.touch.TouchSettings.ROW_SLIDE to R.string.touch_row_slide)
-        return names.filter { it.first in ch }.map { (row, name) -> GameChange(GamePart.Controls, words.get(R.string.game_settings_touch_row, words.get(name)), v(t, row), v(all, row), TOUCH_CHANGE + row) }
+        return names.filter { it.first in ch }.map { (row, name) -> GameChange(GamePart.Controls, words.get(R.string.game_settings_touch_row, words.get(name)), v(t, row), v(all, row), TOUCH_CHANGE + row, words.get(name)) }
+    }
+
+    /** The row of a player's page [r] is on, by its name there: a direction's is its group, a Stick feel setting's is Stick feel. */
+    private fun shownAs(r: String): String {
+        val b = N64Button.entries.firstOrNull { it.name == r }
+        return when {
+            r in StickFeel.ROWS -> words.get(R.string.controls_row_stick_feel)
+            b != null && b in N64Button.DPAD -> words.get(R.string.controls_group_dpad)
+            b != null && b in N64Button.C -> words.get(R.string.controls_row_c_buttons)
+            else -> rowName(r)
+        }
     }
 
     private fun rowName(r: String) = when (r) {

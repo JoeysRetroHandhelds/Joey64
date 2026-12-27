@@ -40,7 +40,7 @@ import com.joeysretro.joey64.launcher.text.rememberWords
  * game on its chip, where the tabs with no chip (Appearance, Saves...) are still searched.
  */
 @Composable
-fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTabs: Boolean = false, onPick: (SearchRow) -> Unit) {
+fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTabs: Boolean = false, /** Only the rows a game can have its own of. */ gameOnly: Boolean = gameSave != null, onPick: (SearchRow) -> Unit) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     // Y on a result: a fresh field that starts typing again (as the Library's Search does).
@@ -71,7 +71,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
         // out outside, they reached this window a frame after the field's text did, so each letter showed the last
         // letter's results first, the lit part jumping, and a first letter "No settings match" for a frame
         // (2026-12-06; RG477M recording).
-        val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameSave != null, otherTabs = otherTabs) }
+        val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameOnly, otherTabs = otherTabs) }
         if (hits.isEmpty() && onResult) androidx.compose.runtime.SideEffect { onResult = false }
         Column {
             PopupTitle(stringResource(R.string.settings_search_title))

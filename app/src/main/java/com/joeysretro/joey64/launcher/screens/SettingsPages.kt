@@ -74,15 +74,17 @@ class PageNav(val page: SettingsPage?, val from: SettingsPage?, val forGame: For
 }
 
 /** The Settings for row: whose settings these are ("Global" or the [game]'s name), and the popup that changes it. */
-class ForGame(val value: String, val game: Boolean, val open: () -> Unit)
+class ForGame(val value: String, val game: Boolean, /** Shown in the panel instead of the popup (Game settings: the game or Global). */ val panel: PanelInfo? = null,
+              val open: () -> Unit)
 
 /** The first row of a tab whose settings can be a game's own. [at]: the focus id focus belongs on. */
 @Composable
 fun ForGameRow(nav: PageNav, at: String, onFocused: (String) -> Unit) {
     val g = nav.forGame ?: return
     if (nav.page != null) return
+    val panel = com.joeysretro.joey64.launcher.components.LocalListPanel.current
     JoeyRow(stringResource(R.string.settings_for), Modifier.initialFocus(at == PageNav.FOR), value = "${g.value} ›", sideways = true,
-        onFocused = { if (it) onFocused(PageNav.FOR) }) { g.open() }
+        onFocused = { if (it) onFocused(PageNav.FOR) }) { if (g.panel == null || panel?.enter() != true) g.open() }
 }
 
 /** A tab's row that opens [page]. [dot]: something inside is the game's own. */
@@ -101,7 +103,7 @@ fun navRow(focused: String) = focused == PageNav.FOR || SettingsPage.ofKey(focus
 
 /** The panel of the Settings for row, and of a page's row: its help and the [rows] inside with their values. */
 fun navPanel(words: Words, nav: PageNav, focused: String, rows: (SettingsPage) -> List<Pair<String, String>>): PanelInfo? {
-    if (focused == PageNav.FOR) return PanelInfo(words.get(R.string.settings_for), words.get(CHIP_HELP))
+    if (focused == PageNav.FOR) return nav.forGame?.panel ?: PanelInfo(words.get(R.string.settings_for), words.get(CHIP_HELP))
     val page = SettingsPage.ofKey(focused) ?: return null
     return PanelInfo(words.get(page.label), words.get(page.help), lines = rows(page))
 }

@@ -513,7 +513,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                     NetBlockedRow(saveState)
                     NetBlockedRow(loadState)
                 } else {
-                JoeyOption(saveState, Modifier.initialFocus(screen.from == MenuRow.Save), value = "$saveSlotName  ▸") { actions.openSave() }
+                JoeyOption(saveState, Modifier.initialFocus(screen.from == MenuRow.Save), value = "$saveSlotName  ›") { actions.openSave() }
                 if (hardcore == true) com.joeysretro.joey64.launcher.components.JoeyRow(loadState, Modifier.initialFocus(screen.from == MenuRow.Load),
                     value = "›", enabled = false, lock = true) {}
                 else JoeyOption(loadState, Modifier.initialFocus(screen.from == MenuRow.Load), value = "›") { actions.openLoad() }
@@ -521,25 +521,23 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 PopupDivider()
                 JoeyOption(stringResource(R.string.pause_game_settings), Modifier.initialFocus(screen.from == MenuRow.GameSettings),
                     value = androidx.compose.runtime.remember(screen) { actions.gameSettingsLabel } + "  ›") { actions.openGameSettings() }
-                // No Controls row of its own (2026-11-27, 5o): Game settings › Controls.
-                // Paksmenu mockup 2026-11-17, screen 5: Paks came after Controls; nothing else moves.
-                JoeyOption(stringResource(R.string.pause_paks), Modifier.initialFocus(screen.from == MenuRow.Paks),
-                    value = androidx.compose.runtime.remember(screen) { actions.paksLabel } + "  ›") { actions.openPaks() }
-                if (room) NetBlockedRow(cheats)
-                else if (hardcore == true) com.joeysretro.joey64.launcher.components.JoeyRow(cheats, Modifier.initialFocus(screen.from == MenuRow.Cheats),
-                    value = "›", enabled = false, lock = true) {}
-                else JoeyOption(cheats, Modifier.initialFocus(screen.from == MenuRow.Cheats), value = "›") { actions.openCheats() }
-                if (androidx.compose.runtime.remember(screen) { actions.canReport })
-                    JoeyOption(stringResource(R.string.pause_report), Modifier.initialFocus(screen.from == MenuRow.Report), value = "›") { actions.openReport() }
-                // NEW in part B (option A): this play's Hardcore, only when it can be picked and outside a netplay room.
-                if (hardcore != null) JoeyOption(stringResource(R.string.pause_hardcore), Modifier.initialFocus(screen.from == MenuRow.Hardcore),
-                    value = stringResource(if (hardcore) R.string.common_on else R.string.common_off) + "  ›") { actions.hardcoreRow() }
                 // Only when RetroAchievements knows the game (signed in, and it has a set).
                 val hasSet = com.joeysretro.joey64.launcher.screens.activeCasualGame() != null ||
                     androidx.compose.runtime.remember(screen) { com.joeysretro.joey64.achievements.RaBridge.gameInfo() != "null" ||
                     com.joeysretro.joey64.achievements.RaBridge.debugCache != null }
                 if (hasSet) JoeyOption(stringResource(R.string.pause_achievements), Modifier.initialFocus(screen.from == MenuRow.Achievements), value = "›") { actions.openAchievements() }
+                // This play's Hardcore, only when it can be picked and outside a netplay room.
+                if (hardcore != null) JoeyOption(stringResource(R.string.pause_hardcore), Modifier.initialFocus(screen.from == MenuRow.Hardcore),
+                    value = stringResource(if (hardcore) R.string.common_on else R.string.common_off) + "  ›") { actions.hardcoreRow() }
+                if (room) NetBlockedRow(cheats)
+                else if (hardcore == true) com.joeysretro.joey64.launcher.components.JoeyRow(cheats, Modifier.initialFocus(screen.from == MenuRow.Cheats),
+                    value = "›", enabled = false, lock = true) {}
+                else JoeyOption(cheats, Modifier.initialFocus(screen.from == MenuRow.Cheats), value = "›") { actions.openCheats() }
+                JoeyOption(stringResource(R.string.pause_paks), Modifier.initialFocus(screen.from == MenuRow.Paks),
+                    value = androidx.compose.runtime.remember(screen) { actions.paksLabel } + "  ›") { actions.openPaks() }
                 PopupDivider()
+                if (androidx.compose.runtime.remember(screen) { actions.canReport })
+                    JoeyOption(stringResource(R.string.pause_report), Modifier.initialFocus(screen.from == MenuRow.Report), value = "›") { actions.openReport() }
                 val reset = stringResource(R.string.pause_reset)
                 if (room) NetBlockedRow(reset) else JoeyOption(reset) { actions.reset() }
                 if (room) JoeyOption(com.joeysretro.joey64.netplay.NetplayWords.leave(com.joeysretro.joey64.launcher.text.rememberWords())) { actions.netLeave() }

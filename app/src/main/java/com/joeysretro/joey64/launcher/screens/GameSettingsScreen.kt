@@ -1,19 +1,17 @@
 package com.joeysretro.joey64.launcher.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,14 +32,12 @@ import com.joeysretro.joey64.R
 import com.joeysretro.joey64.audio.AudioKey
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
-import com.joeysretro.joey64.launcher.components.InfoChip
 import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyOption
 import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.PopupDivider
 import com.joeysretro.joey64.launcher.components.PopupTitle
-import com.joeysretro.joey64.launcher.components.RowTag
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.controls.Control
@@ -54,13 +50,10 @@ import com.joeysretro.joey64.launcher.gamesettings.TOUCH_CHANGE
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
- * Game settings (mockup 2026-11-07: scratchpad build_gameset.py), one page per game.
- * Left, This game: Video, Audio and Controls with how many rows the game has of its own; All of it:
- * Reset to All games, Copy to another game. Right: every row it changed, with what All games uses;
- * A opens that row. Video and Audio open Settings' tabs set to the game (only those two tabs), Controls
- * the Controls page; B comes back here. Opened from the library (a game's options, [GameSettingsScreen])
- * and from the pause menu ([InGameGameSettings]). The Picture and Texture pack panels (2026-11-05)
- * join This game when they're built.
+ * Game settings, one page per game: Settings' Video, Emulation and Audio tabs and Controls, set to the game, and Changed,
+ * the list of what it has of its own. Each tab starts with Settings for, the game or Global; what is the same for every
+ * game only shows on Global. Opened from a game's options ([GameSettingsScreen]) and from the pause menu
+ * ([InGameGameSettings]); B closes an open page, then goes back there.
  */
 @Composable
 fun GameSettingsScreen(game: GameRef, onHints: (List<Hint>) -> Unit, onClose: () -> Unit) {
@@ -71,10 +64,10 @@ fun GameSettingsScreen(game: GameRef, onHints: (List<Hint>) -> Unit, onClose: ()
         ControlBus.push(handler)
         onDispose { ControlBus.pop(handler) }
     }
-    GameSettingsContent(game, inGame = false, sink = sink, onHints = onHints)
+    GameSettingsContent(game, inGame = false, sink = sink, onHints = onHints, onClose = onClose)
 }
 
-/** Game settings over the paused game (mockup screen 9): the same page without the rail. B on the page goes back to the pause menu. */
+/** Game settings over the paused game: the same page without the rail. */
 @Composable
 fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, videoRows: Set<String> = emptySet(),
                        onVideoChanged: (com.joeysretro.joey64.video.VideoKey?) -> Unit = {}, onClose: () -> Unit) {
@@ -106,7 +99,7 @@ fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, videoRo
         onPadButton = { code -> com.joeysretro.joey64.launcher.controls.Controls.intentFor(code)?.let { sink.onControl(it) } },
     ) {
         GameSettingsContent(game, inGame = true, sink = sink, onHints = { hints = it },
-            startView = back?.let { GsView.Tabs(GamePart.Video, it) } ?: GsView.Page, onPicturePanel = { panel = it }, videoRows = videoRows)
+            startRow = back, onPicturePanel = { panel = it }, videoRows = videoRows, onClose = onClose)
     }
 }
 
@@ -114,15 +107,17 @@ fun InGameGameSettings(game: GameRef, onPictureChanged: () -> Unit = {}, videoRo
 private const val LIVE = "live:"
 internal const val AT = "at:"
 
-private sealed interface GsView {
-    data object Page : GsView
-    /** Settings' Video or Audio tab set to the game; [start] is the changed row to open at. */
-    data class Tabs(val part: GamePart, val start: String?) : GsView
-    /** Controls set to the game at [tab] ([ControlsPlace]), on [row] when a changed row was opened. */
-    data class Controls(val tab: Int, val row: String? = null, val at: ControlsPlace? = null) : GsView
+/** The tabs, in their order; [part]: the settings a tab holds, null for the list of changes. */
+private enum class GsTab(@StringRes val label: Int, val part: GamePart?, @StringRes val help: Int) {
+    Video(R.string.settings_tab_video, GamePart.Video, R.string.game_settings_tab_video_help),
+    Emulation(R.string.settings_tab_emulation, GamePart.Emulation, R.string.game_settings_tab_emulation_help),
+    Audio(R.string.settings_tab_audio, GamePart.Audio, R.string.game_settings_tab_audio_help),
+    Controls(R.string.rail_controls, GamePart.Controls, R.string.game_settings_tab_controls_help),
+    Changed(R.string.game_settings_tab_changed, null, R.string.game_settings_tab_changed_help)
 }
 
 private sealed interface GsPopup {
+    data object For : GsPopup
     data object Reset : GsPopup
     data object Copy : GsPopup
     data object PickGame : GsPopup
@@ -134,106 +129,148 @@ private fun shortTitle(t: String) = com.joeysretro.joey64.launcher.library.Libra
 
 @Composable
 private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit,
-                                startView: GsView = GsView.Page, onPicturePanel: ((String) -> Unit)? = null, videoRows: Set<String> = emptySet()) {
+                                /** Back from a panel over the game: Video's row it was opened from. */ startRow: String? = null,
+                                onPicturePanel: ((String) -> Unit)? = null, videoRows: Set<String> = emptySet(), onClose: () -> Unit) {
     val context = LocalContext.current
+    val s = JoeyTheme.spacing
     val model = remember { GameSettingsModel(context) }
-    var view by remember { mutableStateOf(startView) }
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    val name = com.joeysretro.joey64.launcher.components.gameName(game.title)
+    var tab by remember { mutableStateOf(GsTab.Video) }
+    // The row a tab opens on: a changed one, or the one a panel over the game was opened from.
+    var start by remember { mutableStateOf(startRow) }
+    // Settings for: every game instead of this one.
+    var global by remember { mutableStateOf(false) }
+    val target = game.saveName.takeIf { !global }
+    /** The page a tab's row is on; null: on the tab itself. */
+    fun pageOf(t: GsTab, row: String?) = when (t) {
+        GsTab.Video -> videoPage(row)
+        GsTab.Emulation -> emuPage(com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == row })
+        else -> null
+    }
+    val pages = remember { PageState(pageOf(GsTab.Video, startRow)) }
+    // Controls' open page, a player's or Touch's ([ControlsPlace]), and the one just left, whose row takes the focus.
+    var controls by remember { mutableStateOf<Int?>(null) }
+    var controlsFrom by remember { mutableStateOf<Int?>(null) }
     var popup by remember { mutableStateOf<GsPopup?>(null) }
     var version by remember { mutableIntStateOf(0) }
     // "Copied to <game>" at the bottom for 3 s (2026-11-12, like the library's notes).
     var copied by remember { mutableStateOf<String?>(null) }
     copied?.let { LaunchedEffect(it) { kotlinx.coroutines.delay(3_000L); copied = null } }
-    // The page's row with focus, kept so B from a part lands back on it: "Video", "Audio", "Controls", "reset", "copy", "ch<i>".
-    var focused by remember { mutableStateOf(GamePart.Video.name) }
-    val inner = remember(view) { ControlsSink() }
+    val inner = remember(controls, global) { ControlsSink() }
     var tabControl by remember { mutableStateOf<((Control) -> Boolean)?>(null) }
-    // Settings search on a game's tabs (setsearch mockup 2026-12-06): Y searches the rows a game can have its own
-    // of, Use global is on X; a result opens its tab with focus on the row.
     var searching by remember { mutableStateOf(false) }
-    val words = com.joeysretro.joey64.launcher.text.rememberWords()
-    // Focus is inside a tab row's choices, where the hints have no Y: Y doesn't search there (release audit 0.2.13, M4).
-    var tabsInsideChoices by remember { mutableStateOf(false) }
     val seek = remember { com.joeysretro.joey64.launcher.components.RowSeek() }
-    /** The page a changed row is on; null: on its tab. */
-    fun pageOf(v: GsView) = (v as? GsView.Tabs)?.let { if (it.part == GamePart.Emulation) emuPage(com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { k -> k.name == it.start })
-        else if (it.part == GamePart.Video) videoPage(it.start) else null }
-    // Back from a panel over the game: the page was open before it.
-    val pages = remember { PageState(pageOf(startView), byHand = (startView as? GsView.Tabs)?.start?.startsWith(AT) == true) }
     LaunchedEffect(seek.lit) { if (seek.lit != null) { kotlinx.coroutines.delay(1200); seek.lit = null } }
     LaunchedEffect(seek.label) { if (seek.label != null) { kotlinx.coroutines.delay(1500); seek.label = null } }
     val landing = LocalFocusLanding.current
-    // Each view lands focus on its first row, except a tab opened from the tab row, which keeps focus there.
-    var tabsFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (!(view is GsView.Tabs && tabsFocused)) landing?.arm() }
+    // The tab row has focus: its own hints and help, and a tab opened from it keeps the focus there.
+    var onTabs by remember { mutableStateOf(false) }
+    var focusedTab by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { landing?.arm() }
+
     // Armed with the change, not after it (B1): armed only once the new view had composed, the old row was gone a frame
     // with nothing to land on, so focus fell to the top bar's Library for that frame.
-    fun show(next: GsView) {
-        if (!(next is GsView.Tabs && tabsFocused)) landing?.arm()
-        view = next; pages.go(pageOf(next))
+    fun show(to: GsTab, row: String? = null) {
+        if (!onTabs) landing?.arm()
+        tab = to; start = row; controls = null; controlsFrom = null; pages.go(pageOf(to, row))
+        if (to != GsTab.Video && to != GsTab.Emulation && to != GsTab.Audio) tabControl = null
+    }
+    fun openControls(page: Int) { landing?.arm(); onTabs = false; controls = page }
+    fun closePage() {
+        landing?.arm()
+        if (controls != null) { controlsFrom = controls; controls = null; version++ } else pages.close()
+    }
+    /** To a changed row: its tab, the page it is on, the row. */
+    fun goTo(ch: com.joeysretro.joey64.launcher.gamesettings.GameChange) {
+        global = false; onTabs = false
+        if (ch.part != GamePart.Controls) return show(GsTab.entries.first { it.part == ch.part }, ch.row)
+        show(GsTab.Controls)
+        controls = if (ch.row.startsWith(TOUCH_CHANGE)) ControlsPlace.TOUCH else ch.row.removePrefix("p").toIntOrNull() ?: 0
+        ch.label?.let { seek.seek(it) }
+    }
+
+    var pageHints by remember { mutableStateOf(emptyList<Hint>()) }
+    // Focus is inside a row's choices, where the hints have no Y: Y doesn't search there (release audit 0.2.13, M4).
+    val inChoices = !onTabs && insideChoices(words, pageHints)
+    LaunchedEffect(onTabs, pageHints, words) {
+        onHints(if (onTabs) listOf(Hint("A", words.get(R.string.hint_open)), Hint("B", words.get(R.string.hint_back)))
+            else if (tab == GsTab.Changed || controls != null) pageHints else withSearchHint(words, pageHints))
     }
 
     sink.onControl = { ctl ->
-        when (val v = view) {
-            GsView.Page -> false
-            is GsView.Tabs -> when (ctl) {
-                // L2 / R2 as on Settings and Controls (2026-11-13).
-                Control.TabPrev, Control.TabNext, Control.PagePrev, Control.PageNext -> {
-                    val i = TAB_PARTS.indexOf(v.part) + if (ctl == Control.TabNext || ctl == Control.PageNext) 1 else TAB_PARTS.size - 1
-                    show(GsView.Tabs(TAB_PARTS[i % TAB_PARTS.size], null)); true
-                }
-                Control.Search -> { if (!tabsInsideChoices) searching = true; true }
-                Control.Extra -> tabControl?.invoke(Control.Search) ?: false
+        when (ctl) {
+            // L2 / R2 as on Settings and Controls (2026-11-13).
+            Control.TabPrev, Control.PagePrev -> { show(GsTab.entries[(tab.ordinal + GsTab.entries.size - 1) % GsTab.entries.size]); true }
+            Control.TabNext, Control.PageNext -> { show(GsTab.entries[(tab.ordinal + 1) % GsTab.entries.size]); true }
+            else -> when {
+                controls != null -> { inner.onControl(ctl); true }
+                ctl == Control.Search -> { if (!inChoices && tab != GsTab.Changed) searching = true; true }
+                ctl == Control.Extra -> tabControl?.invoke(Control.Search) ?: false
                 else -> tabControl?.invoke(ctl) ?: false
             }
-            is GsView.Controls -> { inner.onControl(ctl); true }
         }
     }
     sink.onBack = {
-        when (view) {
-            GsView.Page -> false
-            is GsView.Tabs -> { if (pages.page != null && pages.byHand) { landing?.arm(); pages.close() } else { show(GsView.Page); version++ }; true }
-            is GsView.Controls -> { if (!inner.onBack()) { show(GsView.Page); version++ }; true }
+        when {
+            controls != null -> { if (!inner.onBack()) closePage(); true }
+            pages.page != null -> { closePage(); true }
+            else -> false
         }
     }
 
+    val summary = remember(version, tab, controls) { model.summary(game.saveName) }
+    fun pickFor(i: Int) { if ((i == 1) != global) { landing?.arm(); start = null; controlsFrom = null; global = i == 1 } }
+    val globalWord = stringResource(R.string.settings_global)
+    val forGame = ForGame(if (global) globalWord else name, !global, com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(R.string.settings_for),
+        stringResource(if (global) R.string.game_settings_for_global_help else R.string.game_settings_for_game_help, name),
+        listOf(name, globalWord).mapIndexed { i, w -> com.joeysretro.joey64.launcher.components.PanelChoice(w, on = (i == 1) == global) }) { pickFor(it) }) { popup = GsPopup.For }
+
     Box(Modifier.fillMaxSize()) {
-    when (val v = view) {
-        GsView.Page -> {
-            val summary = remember(version) { model.summary(game.saveName) }
-            GamePage(game, summary, inGame, "res" in videoRows, focused, onFocused = { focused = it }, onHints = onHints,
-                onOpen = { part, row ->
-                    show(when (part) {
-                        GamePart.Controls -> if (row?.startsWith(TOUCH_CHANGE) == true) GsView.Controls(ControlsPlace.TOUCH, row.removePrefix(TOUCH_CHANGE))
-                            else GsView.Controls(row?.removePrefix("p")?.toIntOrNull() ?: 0)
-                        else -> GsView.Tabs(part, row)
-                    })
-                },
-                onReset = { popup = GsPopup.Reset }, onCopy = { popup = GsPopup.Copy })
-            GamePopupsFor(game, summary, model, popup, onPopup = { popup = it }, onChanged = { version++ }, onCopied = { copied = it })
+    Column(Modifier.fillMaxSize().padding(top = 6.dp, bottom = 8.dp)) {
+        Column(Modifier.padding(horizontal = s.margin)) {
+            PageCrumb(stringResource(if (inGame) R.string.hotkeys_action_pause_menu else R.string.rail_library), stringResource(R.string.game_options_game_settings), name, onClose)
+            val open = pages.page
+            val on = controls
+            if (on != null) PageCrumb(stringResource(R.string.rail_controls), controlsPageName(words, on), null) { closePage() }
+            else if (open != null) PageCrumb(open, null) { closePage() }
+            else SettingsTabs(GsTab.entries.map { stringResource(it.label) }, tab.ordinal, onFocused = { onTabs = it }, onTabFocused = { focusedTab = it }) { show(GsTab.entries[it]) }
         }
-        is GsView.Tabs -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
-            GameTabs(game, v, onHints, { tabControl = it }, onPicturePanel, videoRows, { tabsFocused = it }, { tabsInsideChoices = it }, inGame,
-                PageNav(pages.page, pages.from, close = { pages.close() }) { landing?.arm(); tabsFocused = false; pages.open(it) }) { show(GsView.Tabs(it, null)) }
-        }
-        is GsView.Controls -> androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
-            Column(Modifier.fillMaxSize()) {
-                GameControlsPage(game.saveName, game.title, v.at ?: ControlsPlace(v.tab), v.row, inner, onHints, inGame, onSearch = { searching = true })
+        val tabHelp = if (onTabs) GsTab.entries[focusedTab].let { com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(it.label),
+                stringResource(R.string.settings_help_and_tab_row, stringResource(it.help), stringResource(TAB_ROW_HELP))) }
+            else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
+        val hints: (List<Hint>) -> Unit = { pageHints = it }
+        val nav = PageNav(pages.page, pages.from, forGame, close = { pages.close() }) { landing?.arm(); onTabs = false; pages.open(it) }
+        val inside = Modifier.weight(1f).padding(horizontal = s.margin)
+        androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp,
+            com.joeysretro.joey64.launcher.components.LocalRowSeek provides seek) {
+        key(tab, start, global) {
+            when (tab) {
+                GsTab.Video -> VideoTab(target, hints, { tabControl = it }, inside, start = start, onPicturePanel = onPicturePanel.takeIf { !global },
+                    panelRows = if (global) emptySet() else videoRows, onVideoPanel = { onPicturePanel?.invoke(LIVE + it) }, nav = nav)
+                GsTab.Emulation -> EmulationTab(target, hints, { tabControl = it }, inside,
+                    start = start?.let { r -> com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == r } }, inGame = inGame, nav = nav)
+                GsTab.Audio -> AudioTab(target, hints, { tabControl = it }, inside, start = start?.let { r -> AudioKey.entries.firstOrNull { it.name == r } }, nav = nav)
+                GsTab.Controls -> {
+                    val on = controls
+                    if (on == null) ControlsPages(target, nav, controlsFrom, if (global) emptySet() else summary.changes.mapNotNullTo(HashSet()) { ch -> controlsPageOf(ch) }, hints, inside) { openControls(it) }
+                    else key(on) { Box(Modifier.weight(1f)) { GameControlsPage(target, game.title, on, inner, hints, inGame, onSearch = { searching = true }) } }
+                }
+                GsTab.Changed -> ChangedPage(shortTitle(name), summary, hints, inside, onOpen = { goTo(it) }, onReset = { popup = GsPopup.Reset }, onCopy = { popup = GsPopup.Copy })
             }
         }
+        }
     }
-    if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = game.saveName) { row ->
+    GamePopupsFor(game, summary, model, popup, onPopup = { popup = it }, onChanged = { landing?.arm(); version++ }, onCopied = { copied = it })
+    if (popup == GsPopup.For) ChoiceList(stringResource(R.string.settings_for), listOf(Triple(name, null, !global), Triple(globalWord, null, global)), { popup = null }) { popup = null; pickFor(it) }
+    if (searching) SettingsSearchPopup(onDismiss = { searching = false }, gameSave = target, gameOnly = true) { row ->
         searching = false
-        val (label, also) = SettingsSearch.landsOn(words, row, game = true, continueFrom = true)
+        val (label, also) = SettingsSearch.landsOn(words, row, game = !global, continueFrom = true)
         seek.seek(label, also)
         val at = row.controls
-        if (at != null) {
-            if (view is GsView.Controls) inner.goTo(at) else view = GsView.Controls(at.tab.coerceAtLeast(0), at = ControlsPlace(at.tab.coerceAtLeast(0), at.hotkeys))
-            return@SettingsSearchPopup
-        }
-        val part = when (row.tab) { SettingsTab.Emulation -> GamePart.Emulation; SettingsTab.Audio -> GamePart.Audio; else -> GamePart.Video }
-        val now = view
-        if (now !is GsView.Tabs || now.part != part) view = GsView.Tabs(part, null)
-        if (row.page != pages.page) pages.go(row.page, hand = true)
+        val to = if (at != null) GsTab.Controls else GsTab.entries.firstOrNull { it.name == row.tab?.name } ?: GsTab.Video
+        if (at != null) { val on = controls; show(to); controls = if (at.tab == ControlsPlace.PLAYER) on?.takeIf { it < ControlsPlace.TOUCH } ?: 0 else at.tab }
+        else { if (to != tab) show(to); if (row.page != pages.page) pages.go(row.page) }
     }
     copied?.let { title ->
         com.joeysretro.joey64.launcher.components.JoeyToast(stringResource(R.string.game_options_game_settings),
@@ -243,122 +280,69 @@ private fun GameSettingsContent(game: GameRef, inGame: Boolean, sink: ControlsSi
     }
 }
 
-/** The parts that are Settings tabs (Controls has its own page). */
-private val TAB_PARTS = listOf(GamePart.Video, GamePart.Emulation, GamePart.Audio)
+/** The Controls page a change is on. */
+private fun controlsPageOf(ch: com.joeysretro.joey64.launcher.gamesettings.GameChange): Int? = when {
+    ch.part != GamePart.Controls -> null
+    ch.row.startsWith(TOUCH_CHANGE) -> ControlsPlace.TOUCH
+    else -> ch.row.removePrefix("p").toIntOrNull()
+}
 
-/** Settings' Video, Emulation and Audio tabs, set to the game: no other tabs, the game's name in the header. */
+private fun controlsPageName(words: com.joeysretro.joey64.launcher.text.Words, page: Int) =
+    if (page == ControlsPlace.TOUCH) words.get(R.string.controls_tab_touch) else words.get(R.string.controls_player_n, page + 1)
+
+/** The Controls tab: a row for each player and Touch. [from]: the page just left; [own]: the pages with the game's own rows. */
 @Composable
-private fun GameTabs(game: GameRef, v: GsView.Tabs, onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit,
-                     onPicturePanel: ((String) -> Unit)?, videoRows: Set<String>, onTabsFocused: (Boolean) -> Unit, onInsideChoices: (Boolean) -> Unit,
-                     inGame: Boolean, nav: PageNav, onTab: (GamePart) -> Unit) {
-    val c = JoeyTheme.colors
-    val s = JoeyTheme.spacing
-    val parts = TAB_PARTS
-    Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        if (nav.page == null) com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.rail_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title), on = true) }
-        // The tab row has focus: its own hints; the tab's come back when focus goes down (2026-11-09, D-pad tabs).
-        var onTabs by remember { mutableStateOf(false) }
-        val words = com.joeysretro.joey64.launcher.text.rememberWords()
-        var pageHints by remember { mutableStateOf(listOf(Hint("B", words.get(R.string.hint_back)))) }
-        LaunchedEffect(onTabs, pageHints, words) {
-            onHints(if (onTabs) listOf(Hint("A", words.get(R.string.hint_open)), Hint("B", words.get(R.string.hint_back))) else withSearchHint(words, pageHints))
-            onInsideChoices(!onTabs && insideChoices(words, pageHints))
-        }
-        var focusedPart by remember { mutableStateOf(v.part) }
-        val landing = LocalFocusLanding.current
-        if (nav.page != null) PageCrumb(nav.page, com.joeysretro.joey64.launcher.components.gameName(game.title)) { landing?.arm(); nav.close() }
-        else SettingsTabs(parts.map { stringResource(it.label) }, parts.indexOf(v.part), onFocused = { onTabs = it; onTabsFocused(it) },
-            onTabFocused = { focusedPart = parts[it] }) { onTab(parts[it]) }
-        // The tab row has focus: the panel shows the tab's own help (F5), as Settings' tab row does.
-        val tabHelp = if (onTabs) com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(focusedPart.label), stringResource(R.string.settings_help_and_tab_row, stringResource(when (focusedPart) {
-            GamePart.Emulation -> R.string.game_settings_tab_emulation_help
-            GamePart.Audio -> R.string.game_settings_tab_audio_help
-            else -> R.string.game_settings_tab_video_help
-        }), stringResource(TAB_ROW_HELP))) else com.joeysretro.joey64.launcher.components.LocalPanelHelp.current
-        androidx.compose.runtime.CompositionLocalProvider(com.joeysretro.joey64.launcher.components.LocalPanelHelp provides tabHelp) {
-        key(v) {
-            val onHints: (List<Hint>) -> Unit = { pageHints = it }
-            when (v.part) {
-                GamePart.Emulation -> EmulationTab(game.saveName, onHints, onControl, Modifier.weight(1f),
-                    start = v.start?.let { r -> com.joeysretro.joey64.emulation.EmuKey.entries.firstOrNull { it.name == r } }, inGame = inGame, nav = nav)
-                GamePart.Audio -> AudioTab(game.saveName, onHints, onControl, Modifier.weight(1f),
-                    start = v.start?.let { r -> AudioKey.entries.firstOrNull { it.name == r } }, nav = nav)
-                else -> VideoTab(game.saveName, onHints, onControl, Modifier.weight(1f), start = v.start, onPicturePanel = onPicturePanel,
-                    panelRows = videoRows, onVideoPanel = { onPicturePanel?.invoke(LIVE + it) }, nav = nav)
-            }
-        }
-        }
+private fun ControlsPages(target: String?, nav: PageNav, from: Int?, own: Set<Int>, onHints: (List<Hint>) -> Unit, modifier: Modifier, onOpen: (Int) -> Unit) {
+    val context = LocalContext.current
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    val pages = remember { ControlsPlace.tabs(com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context)).filter { it <= ControlsPlace.TOUCH } }
+    val set = remember(target) { com.joeysretro.joey64.controls.ControlsStore(context).forGame(target) }
+    val touch = remember(target) { com.joeysretro.joey64.touch.TouchStore(context).forGame(target) }
+    // Null: the Settings for row.
+    var focused by remember { mutableStateOf(from) }
+    val on = focused
+    val info = if (on == null) navPanel(words, nav, PageNav.FOR) { emptyList() }!!
+        else com.joeysretro.joey64.launcher.components.PanelInfo(controlsPageName(words, on), stringResource(if (on == ControlsPlace.TOUCH) R.string.game_settings_touch_help else R.string.game_settings_player_help),
+            lines = if (on == ControlsPlace.TOUCH) listOf(words.get(R.string.touch_row_show) to words.get(touch.show.label), words.get(R.string.touch_row_opacity) to "${touch.opacity}%",
+                    words.get(R.string.touch_row_haptics) to words.get(if (touch.haptics) R.string.common_on else R.string.common_off), words.get(R.string.touch_row_stick) to words.get(touch.stick.label))
+                else set.players[on].let { p -> if (p.device == com.joeysretro.joey64.controls.DeviceChoice.None) listOf(words.get(R.string.controls_row_controller) to deviceName(words, p.device))
+                    else listOf(words.get(R.string.controls_row_controller) to deviceName(words, p.device), words.get(R.string.controls_row_stick) to words.get(p.stick.label),
+                        words.get(R.string.controls_row_dead_zone) to "${p.deadZone}%", words.get(R.string.controls_row_pak) to words.get(p.pak.label)) })
+    val hints = if (on == null) navHints(words, PageNav.FOR).orEmpty() else listOf(Hint("A", stringResource(R.string.hint_open)), Hint("B", stringResource(R.string.hint_back)))
+    com.joeysretro.joey64.launcher.components.ListPanel(com.joeysretro.joey64.launcher.components.rememberListPanel(), info, hints, onHints, modifier) {
+        ForGameRow(nav, if (from == null) PageNav.FOR else "") { focused = null }
+        for (p in pages) JoeyRow(controlsPageName(words, p), Modifier.initialFocus(from == p), value = "›", sideways = true, dot = p in own,
+            onFocused = { if (it) focused = p }) { onOpen(p) }
     }
 }
 
+/** The Changed tab: what the game has of its own, each row leading to where it is set, and what can be done with all of it. */
 @Composable
-private fun GamePage(game: GameRef, summary: GameSummary, inGame: Boolean, resolutionLive: Boolean, focused: String, onFocused: (String) -> Unit,
-                     onHints: (List<Hint>) -> Unit, onOpen: (GamePart, String?) -> Unit, onReset: () -> Unit, onCopy: () -> Unit) {
-    val c = JoeyTheme.colors
-    val s = JoeyTheme.spacing
-    val name = shortTitle(com.joeysretro.joey64.launcher.components.gameName(game.title))
+private fun ChangedPage(name: String, summary: GameSummary, onHints: (List<Hint>) -> Unit, modifier: Modifier,
+                        onOpen: (com.joeysretro.joey64.launcher.gamesettings.GameChange) -> Unit, onReset: () -> Unit, onCopy: () -> Unit) {
     val none = summary.total == 0
-    val focusedPart = GamePart.entries.firstOrNull { it.name == focused }
-    val (title, text) = when {
-        focusedPart != null -> stringResource(focusedPart.label) to stringResource(when (focusedPart) {
-            GamePart.Video -> when {
-                summary.count(GamePart.Video) == 0 -> R.string.game_settings_video_none
-                inGame -> if (resolutionLive) R.string.game_settings_video_in_game_live else R.string.game_settings_video_in_game
-                else -> R.string.game_settings_video_own
-            }
-            GamePart.Emulation -> when {
-                summary.count(GamePart.Emulation) == 0 -> R.string.game_settings_emulation_none
-                inGame -> R.string.game_settings_emulation_in_game
-                else -> R.string.game_settings_emulation_own
-            }
-            GamePart.Audio -> when {
-                summary.count(GamePart.Audio) == 0 -> R.string.game_settings_audio_none
-                inGame -> R.string.game_settings_audio_in_game
-                else -> R.string.game_settings_audio_own
-            }
-            GamePart.Controls -> when {
-                summary.count(GamePart.Controls) == 0 -> R.string.game_settings_controls_none
-                inGame -> R.string.game_settings_controls_in_game
-                else -> R.string.game_settings_controls_own
-            }
-        }, name)
-        focused == "reset" -> stringResource(R.string.game_settings_reset_row) to
-            (if (none) stringResource(R.string.game_settings_nothing_to_reset, name) else stringResource(R.string.game_settings_reset_help))
-        focused == "copy" -> stringResource(R.string.game_settings_copy_row) to
-            (if (none) stringResource(R.string.game_settings_nothing_to_copy, name) else stringResource(R.string.game_settings_copy_help))
-        else -> summary.changes.getOrNull(focused.removePrefix("ch").toIntOrNull() ?: -1)?.let {
-            it.name to stringResource(R.string.game_settings_change_help, it.value, it.allGames)
-        } ?: ("" to "")
+    // A changed row's place in the list; below it Reset and Copy.
+    var focused by remember(none) { mutableIntStateOf(0) }
+    val n = summary.changes.size
+    val info = when {
+        none -> com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(R.string.game_settings_nothing), stringResource(R.string.game_settings_nothing_help, name))
+        focused == n -> com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(R.string.game_settings_reset_row), stringResource(R.string.game_settings_reset_help))
+        focused > n -> com.joeysretro.joey64.launcher.components.PanelInfo(stringResource(R.string.game_settings_copy_row), stringResource(R.string.game_settings_copy_help))
+        else -> summary.changes[focused].let { com.joeysretro.joey64.launcher.components.PanelInfo(it.name, stringResource(R.string.game_settings_change_help, it.value, it.allGames)) }
     }
-    // One list with the panel beside it (2026-11-11): a part's row shows what's changed in it.
-    val globalLine = stringResource(R.string.game_settings_value_global)
-    val info = com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
-        lines = focusedPart?.let { p -> summary.changes.filter { it.part == p }.map { it.name to String.format(globalLine, it.value, it.allGames) } } ?: emptyList())
-    val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
-    Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 8.dp)) {
-        com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.game_options_game_settings)) { InfoChip(com.joeysretro.joey64.launcher.components.gameName(game.title)) }
-        Spacer(Modifier.height(12.dp))
-        com.joeysretro.joey64.launcher.components.ListPanel(panel, info, listOf(Hint("A", stringResource(R.string.hint_open)), Hint("B", stringResource(R.string.hint_back))), onHints, Modifier.weight(1f)) {
-        run {
-            SectionLabel(stringResource(R.string.game_settings_section_this_game))
-            for (p in GamePart.entries) {
-                JoeyRow(stringResource(p.label), Modifier.initialFocus(focused == p.name), value = stringResource(R.string.game_settings_value_more, summary.partLabel(p)), sideways = true,
-                    onFocused = { if (it) onFocused(p.name) }) { onOpen(p, null) }
+    val back = Hint("B", stringResource(R.string.hint_back))
+    val hints = if (none) listOf(back) else listOf(Hint("A", stringResource(if (focused < n) R.string.hint_open else R.string.hint_select)), back)
+    com.joeysretro.joey64.launcher.components.ListPanel(com.joeysretro.joey64.launcher.components.rememberListPanel(), info, hints, onHints, modifier) {
+        if (none) JoeyRow(stringResource(R.string.game_settings_nothing), Modifier.initialFocus(), sideways = true) {}
+        else {
+            SectionLabel(stringResource(R.string.game_settings_changed_for, name))
+            summary.changes.forEachIndexed { i, ch ->
+                JoeyRow(ch.name, Modifier.initialFocus(i == 0), value = ch.value, detail = stringResource(R.string.game_settings_global_is, ch.allGames), sideways = true,
+                    onFocused = { if (it) focused = i }) { onOpen(ch) }
             }
             SectionLabel(stringResource(R.string.game_settings_section_all_of_it))
-            JoeyRow(stringResource(R.string.game_settings_reset_row), Modifier.initialFocus(focused == "reset"), enabled = !none, sideways = true,
-                onFocused = { if (it) onFocused("reset") }) { if (!none) onReset() }
-            JoeyRow(stringResource(R.string.game_settings_copy_row), Modifier.initialFocus(focused == "copy"), value = "›", enabled = !none, sideways = true,
-                onFocused = { if (it) onFocused("copy") }) { if (!none) onCopy() }
-            SectionLabel(stringResource(R.string.game_settings_section_changed))
-            if (none) Text(stringResource(R.string.game_settings_nothing_yet, name), style = JoeyTheme.type.note, color = c.textDim,
-                modifier = Modifier.padding(horizontal = s.rowPadH, vertical = 6.dp))
-            summary.changes.forEachIndexed { i, ch ->
-                JoeyRow(ch.name, Modifier.initialFocus(focused == "ch$i"), value = ch.value, detail = stringResource(R.string.game_settings_global_is, ch.allGames), sideways = true,
-                    onFocused = { if (it) onFocused("ch$i") },
-                    leading = { _ -> RowTag(stringResource(ch.part.label), c.textSecondary, c.chip) }) { onOpen(ch.part, ch.row) }
-            }
-        }
+            JoeyRow(stringResource(R.string.game_settings_reset_row), sideways = true, onFocused = { if (it) focused = n }) { onReset() }
+            JoeyRow(stringResource(R.string.game_settings_copy_row), value = "›", sideways = true, onFocused = { if (it) focused = n + 1 }) { onCopy() }
         }
     }
 }
@@ -376,7 +360,7 @@ private fun GamePopupsFor(game: GameRef, summary: GameSummary, model: GameSettin
     val selectClose = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close)))
     fun copyTo(to: String, title: String) { model.copy(game.saveName, to, picked); onPopup(null); onChanged(); onCopied(title) }
     when (popup) {
-        null -> {}
+        null, GsPopup.For -> {}
         GsPopup.Reset -> JoeyDialog(onDismiss = { onPopup(null) }, hints = selectClose, width = 470.dp) {
             Column {
                 PopupTitle(stringResource(R.string.game_settings_reset_title), stringResource(R.string.game_settings_reset_text, com.joeysretro.joey64.launcher.components.gameName(game.title)))

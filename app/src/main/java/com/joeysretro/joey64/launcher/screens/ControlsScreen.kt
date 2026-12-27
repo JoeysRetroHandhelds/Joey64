@@ -202,12 +202,16 @@ fun ControlsScreen(onHints: (List<Hint>) -> Unit, onSearchPick: ((SearchRow) -> 
     }
 }
 
-/** Controls set to one game, opened from Game settings at [start] (a changed "Player 2 · ..." row), or at [startRow] of its tab. B there goes back to Game settings.
- *  [inGame]: over the paused game (the pause menu's Game settings), so the touch editor shows the paused frame. */
+/**
+ * One page of Controls inside Game settings, whose tabs and Settings for row it leaves out: [page] a player's or Touch's,
+ * set to the game [saveName] or, null, to every game. [inGame]: over the paused game (the pause menu's Game settings), so
+ * the touch editor shows the paused frame.
+ */
 @Composable
-fun GameControlsPage(saveName: String, title: String, start: ControlsPlace, startRow: String?, sink: ControlsSink, onHints: (List<Hint>) -> Unit, inGame: Boolean = false,
+fun GameControlsPage(saveName: String?, title: String, page: Int, sink: ControlsSink, onHints: (List<Hint>) -> Unit, inGame: Boolean = false,
                      onSearch: (() -> Unit)? = null) =
-    ControlsContent(game = saveName, gameTitle = title, inGame = inGame, sink = sink, onHints = onHints, start = start, startRow = startRow, onSearch = onSearch)
+    ControlsContent(game = saveName, gameTitle = title.takeIf { saveName != null }, inGame = inGame, sink = sink, onHints = onHints, start = ControlsPlace(page), onSearch = onSearch,
+        startRow = if (page == ControlsPlace.TOUCH) com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW else "Controller", onePage = true)
 
 private sealed interface Popup {
     data object Controller : Popup
@@ -310,7 +314,7 @@ private const val CGROUP = "C"
 
 @Composable
 private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit, start: ControlsPlace? = null, startRow: String? = null,
-                            onSearch: (() -> Unit)? = null, back: ControlsBack? = null, returning: ControlsBack? = null) {
+                            onSearch: (() -> Unit)? = null, back: ControlsBack? = null, returning: ControlsBack? = null, /** No tabs and no Settings for row. */ onePage: Boolean = false) {
     val context = LocalContext.current
     val words = rememberWords()
     val c = JoeyTheme.colors
@@ -569,7 +573,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 2.dp, bottom = 6.dp)) {
         val gameName = targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: target
         // Settings for, the first row of a player's tab and of Touch.
-        val nav = PageNav(null, null, ForGame(gameName ?: stringResource(R.string.settings_global), target != null) { popup = if (touchOpen) Popup.TouchGames else Popup.Games }) {}
+        val nav = PageNav(null, null, if (onePage) null else ForGame(gameName ?: stringResource(R.string.settings_global), target != null) { popup = if (touchOpen) Popup.TouchGames else Popup.Games }) {}
         // Down from the tabs lands on the chips (it went past them to the list), Up from the list on the first chip, or the
         // one last used (it went to View controller, the chip nearest the list's middle). RG 47G1 2026-12-14.
         val chipsEntry = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -584,7 +588,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         }
         // A focus stop too (2026-11-09): Up from the chips, ◀ ▶, A picks the tab.
         hkPage?.let { p -> PageCrumb(stringResource(R.string.controls_tab_hotkeys), stringResource(p.label), null) { landing?.arm(); focused = p.key; hkPage = null } }
-            ?: SettingsTabs(tabs.map { i -> when (i) { ControlsPlace.TOUCH -> stringResource(R.string.controls_tab_touch); ControlsPlace.HOTKEYS -> stringResource(R.string.controls_tab_hotkeys)
+            ?: if (onePage) Unit else SettingsTabs(tabs.map { i -> when (i) { ControlsPlace.TOUCH -> stringResource(R.string.controls_tab_touch); ControlsPlace.HOTKEYS -> stringResource(R.string.controls_tab_hotkeys)
                     ControlsPlace.CONNECTING -> stringResource(R.string.controls_tab_connecting); else -> stringResource(R.string.controls_player_n, i + 1) } },
                 tabs.indexOf(tab), onFocused = { if (it) focused = "tabs" }, down = if (connectingOpen || hotkeysOpen) null else chipsEntry) { if (tabs[it] != tab) openTab(tabs[it]) }
         if (touchOpen) {
