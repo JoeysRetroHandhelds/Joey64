@@ -38,7 +38,6 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -927,7 +926,7 @@ private fun credit(words: Words, source: String?): String? = when (source) {
 
 private data class ExtraOption(val value: String, val label: String, val detail: String?, val wip: Boolean)
 
-/** Widescreen or 60 fps (version A, screens 2 to 4): Off and the game's versions (or All games' two), the tick on the one in use. */
+/** Widescreen or 60 fps (version A, screens 2 to 4): Off and the game's versions (or All games' two), the one in use filled. */
 @Composable
 private fun ExtraPopup(title: String, subtitle: String?, options: List<ExtraOption>, current: String, note: String?,
                        onDismiss: () -> Unit, onPick: (String) -> Unit) {
@@ -938,17 +937,14 @@ private fun ExtraPopup(title: String, subtitle: String?, options: List<ExtraOpti
             for (o in options) {
                 val on = o.value == current
                 JoeyRow(o.label, Modifier.initialFocus(on), detail = o.detail,
-                    trailing = if (on || o.wip) { _ ->
-                        if (o.wip) RowTag(stringResource(R.string.video_wip), c.gold, c.chip)
-                        if (on) PickerTick()
-                    } else null) { onPick(o.value) }
+                    set = on, trailing = if (o.wip) { _ -> RowTag(stringResource(R.string.video_wip), c.gold, c.chip) } else null) { onPick(o.value) }
             }
             if (note != null) PopupNote(note)
         }
     }
 }
 
-/** The small popup: a title and the choices with their lines, the tick on the one in use. */
+/** The small popup: a title and the choices with their lines, the one in use filled. */
 @Composable
 private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteAction: Pair<String, () -> Unit>? = null,
                         onAddDriver: (() -> Unit)? = null, addDriverOff: String? = null, onUserDriver: ((String) -> Unit)? = null,
@@ -976,12 +972,12 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
                 JoeyRow(ch.label(words), Modifier.initialFocus(lands), detail = bad ?: (if (user && ch.value == already) stringResource(R.string.video_already_added) else null) ?: fastest ?: autoDetail?.takeIf { ch.value == "auto" } ?: ch.detail(words),
                     detailWarn = bad != null, experimental = ch.experimental,
                     value = if (user && !on) stringResource(R.string.video_added) else null,
-                    trailing = if (on) { _ -> PickerTick() } else null) { if (user && onUserDriver != null) onUserDriver(ch.value) else onPick(ch.value) }
+                    set = on) { if (user && onUserDriver != null) onUserDriver(ch.value) else onPick(ch.value) }
             }
             if (k == VideoKey.Orientation && onUse != null) {
                 com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.video_orient_use))
                 for (u in VideoChoices.orientationUse) JoeyRow(u.label(words), detail = u.detail(words),
-                    trailing = if (u.value == use) { _ -> PickerTick() } else null) { onUse(u.value) }
+                    set = u.value == use) { onUse(u.value) }
             }
             if (note != null) PopupNote(note)
             // Queue 5k: Add a driver…, always last; greyed with a lock off Adreno (screen 6).
@@ -993,27 +989,22 @@ private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null, noteA
     }
 }
 
-/** A row that changes its value with Left / Right, or a tap on its ◀ ▶ (review sheet M29), as fast-forward's Speed. */
+/** A number's row in a popup or a tab ([NumberRow]); [first]: focus lands on it. */
 @Composable
-internal fun StepRow(label: String, value: String, steps: List<Int>, current: Int, focused: Boolean, first: Boolean,
-                     enabled: Boolean = true, dot: Boolean = false, onFocused: (Boolean) -> Unit, onStep: (Int) -> Unit) {
-    JoeyRow(label, Modifier.initialFocus(first).onPreviewKeyEvent { e ->
-        val n = e.nativeKeyEvent
-        val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-        if (step == 0 || !enabled) return@onPreviewKeyEvent false
-        if (n.action == KeyEvent.ACTION_DOWN) {
-            val i = (steps.indexOf(current).takeIf { it >= 0 } ?: steps.indexOfFirst { it >= current }.coerceAtLeast(0)) + step
-            onStep(steps[i.coerceIn(0, steps.lastIndex)])
-        }
-        true
-    }, value = "◀ $value ▶", enabled = enabled, sideways = true, dot = dot, onFocused = onFocused)
-}
+internal fun StepRow(label: String, value: String, range: IntRange, current: Int, focused: Boolean, first: Boolean,
+                     enabled: Boolean = true, dot: Boolean = false, decimals: Int = 0, onFocused: (Boolean) -> Unit, onStep: (Int) -> Unit) =
+    com.joeysretro.joey64.launcher.components.NumberRow(label, current, range, value, Modifier.initialFocus(first), enabled = enabled, dot = dot,
+        decimals = decimals, unit = if (decimals > 0) "" else "%", onFocused = onFocused, onSet = onStep)
+
+/** The colour values' places after the point: gamma counts hundredths. */
+internal fun placesOf(k: VideoKey) = if (k == VideoKey.Gamma) 2 else 0
 
 /** Colour (mockup 3): the four values with Left / Right, the picture beside them showing the result. Y resets the
  *  focused one, Start all of them (review sheet L5, 2026-11-11; X reset all four). */
 @Composable
 private fun ColourPopup(context: Context, v: VideoSettings, onDismiss: () -> Unit, onSet: (VideoKey, String) -> Unit, onReset: () -> Unit) {
     var row by remember { mutableStateOf(VideoKey.Brightness) }
+    var blind by remember { mutableStateOf(false) }
     val source by produceSource(context)
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     val b = v.int(VideoKey.Brightness); val c = v.int(VideoKey.Contrast); val s = v.int(VideoKey.Saturation); val g = v.int(VideoKey.Gamma)
@@ -1025,7 +1016,7 @@ private fun ColourPopup(context: Context, v: VideoSettings, onDismiss: () -> Uni
         preview = withContext(Dispatchers.Default) { colourPreview(src, b, c, s, g, cb) }
     }
     JoeyDialog(onDismiss = onDismiss, width = 520.dp,
-        hints = listOf(Hint("◀▶", stringResource(R.string.hint_change)), Hint("Y", stringResource(R.string.hint_reset_to_default)),
+        hints = listOf(Hint(if (row == VideoKey.ColourBlind) "A" else "◀▶", stringResource(R.string.hint_change)), Hint("Y", stringResource(R.string.hint_reset_to_default)),
             Hint("Start", stringResource(R.string.hint_reset_all)), Hint("B", stringResource(R.string.hint_close))),
         onOptions = onReset,
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_Y) onSet(row, row.default) }) {
@@ -1040,12 +1031,12 @@ private fun ColourPopup(context: Context, v: VideoSettings, onDismiss: () -> Uni
                 Column(Modifier.weight(1f)) {
                     for ((i, k) in COLOUR_KEYS.withIndex()) {
                         val n = v.int(k)
-                        StepRow(title2(words, k), VideoSettings.colourLabel(k, n), VideoSettings.COLOUR_STEPS.getValue(k).toList(), n,
-                            focused = row == k, first = i == 0, onFocused = { if (it) row = k }) { onSet(k, it.toString()) }
+                        StepRow(title2(words, k), VideoSettings.colourLabel(k, n), VideoSettings.COLOUR_RANGE.getValue(k), n,
+                            focused = row == k, first = i == 0, decimals = placesOf(k), onFocused = { if (it) row = k }) { onSet(k, it.toString()) }
                     }
                     com.joeysretro.joey64.launcher.components.PopupDivider()
-                    StepRow(stringResource(R.string.video_colour_blind), cbChoices[cb].label(words), cbChoices.indices.toList(), cb, focused = row == VideoKey.ColourBlind, first = false,
-                        onFocused = { if (it) row = VideoKey.ColourBlind }) { onSet(VideoKey.ColourBlind, cbChoices[it].value) }
+                    JoeyRow(stringResource(R.string.video_colour_blind), value = cbChoices[cb].label(words) + "  ›", sideways = true,
+                        onFocused = { if (it) row = VideoKey.ColourBlind }) { blind = true }
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -1057,6 +1048,9 @@ private fun ColourPopup(context: Context, v: VideoSettings, onDismiss: () -> Uni
                 VideoKey.Contrast -> stringResource(R.string.video_help_contrast)
                 else -> stringResource(R.string.video_help_brightness)
             })
+        }
+        if (blind) ChoiceList(stringResource(R.string.video_colour_blind), cbChoices.mapIndexed { i, ch -> Triple(ch.label(words), ch.detail(words), i == cb) }, { blind = false }) {
+            onSet(VideoKey.ColourBlind, cbChoices[it].value); blind = false
         }
     }
 }
@@ -1071,10 +1065,10 @@ private fun produceSource(context: Context) = androidx.compose.runtime.produceSt
 }
 
 /** The same sums as the present pass (vk_context colour step), so the preview shows what the game will. */
-internal fun colourMap(x: Float, b: Int, c: Int, gTenths: Int): Float {
+internal fun colourMap(x: Float, b: Int, c: Int, gamma: Int): Float {
     var y = (x - 0.5f) * (1f + c / 100f) + 0.5f + b / 100f
     y = y.coerceIn(0f, 1f)
-    return y.pow(10f / gTenths)
+    return y.pow(100f / gamma)
 }
 
 private fun colourPreview(src: Bitmap, b: Int, c: Int, s: Int, g: Int, cb: Int = 0): ImageBitmap {
@@ -1131,10 +1125,10 @@ private fun SharpenPopup(v: VideoSettings, onDismiss: () -> Unit, onSet: (VideoK
             PopupTitle(stringResource(R.string.video_row_sharpening))
             for (ch in VideoChoices.sharpen) {
                 val on = ch.value == cur
-                JoeyRow(ch.label(words), Modifier.initialFocus(on), detail = ch.detail(words), trailing = if (on) { _ -> PickerTick() } else null) { onSet(VideoKey.Sharpen, ch.value) }
+                JoeyRow(ch.label(words), Modifier.initialFocus(on), detail = ch.detail(words), set = on) { onSet(VideoKey.Sharpen, ch.value) }
             }
             val n = v.int(VideoKey.SharpenStrength)
-            StepRow(stringResource(R.string.video_strength), stringResource(R.string.video_percent, n), VideoSettings.STRENGTH_STEPS.toList(), n, focused = strengthFocused, first = false,
+            StepRow(stringResource(R.string.video_strength), stringResource(R.string.video_percent, n), VideoSettings.STRENGTH_RANGE, n, focused = strengthFocused, first = false,
                 enabled = cur != "off", onFocused = { strengthFocused = it }) { onSet(VideoKey.SharpenStrength, it.toString()) }
         }
     }
@@ -1249,7 +1243,7 @@ private fun LookPopup(current: String, onDismiss: () -> Unit, onPick: (String) -
             for (ch in VideoChoices.look) {
                 val on = ch.value == current
                 JoeyRow(ch.label(words), Modifier.initialFocus(on || (current == "custom" && ch == VideoChoices.look.first())), detail = ch.detail(words),
-                    trailing = if (on) { _ -> PickerTick() } else null) { onPick(ch.value) }
+                    set = on) { onPick(ch.value) }
             }
         }
     }

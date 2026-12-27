@@ -52,7 +52,8 @@ class AudioSettingsTest {
     }
 
     @Test fun volumeGoesTo200InStepsOf5() {
-        assertEquals((0..200 step 5).toList(), AudioChoices.volumeSteps)
+        assertEquals(0..200, AudioChoices.volumeRange)
+        for (n in AudioChoices.volumeRange) assertEquals(n, AudioSettings.resolve(AudioSettings.fromJson(AudioSettings.toJson(mapOf(AudioKey.Volume to "$n"))), null).volume)
         assertEquals(150, AudioSettings(mapOf(AudioKey.Volume to "150")).volume)
         assertEquals(200, AudioSettings(mapOf(AudioKey.Volume to "250")).volume)
     }

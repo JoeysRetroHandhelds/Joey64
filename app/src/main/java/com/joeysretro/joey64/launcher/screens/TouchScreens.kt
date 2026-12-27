@@ -1,17 +1,15 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.foundation.clickable
 import com.joeysretro.joey64.launcher.components.joeyFill
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -50,7 +47,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -60,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.components.numberKeys
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.controls.Macro
@@ -137,8 +134,7 @@ internal fun TouchControlsPage(
             val edit = stringResource(R.string.touch_value_edit) + "  ›"
             SectionLabel(stringResource(R.string.touch_section_showing))
             TRow(stringResource(R.string.touch_row_show), TouchSettings.ROW_SHOW, stringResource(t.show.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_SHOW) }
-            TStepRow(stringResource(R.string.touch_row_opacity), TouchSettings.ROW_OPACITY, "${t.opacity}%", focused, changed, onFocused) { d ->
-                onSet(t.copy(opacity = TouchSettings.step(TouchSettings.OPACITY_STEPS, t.opacity, d))) }
+            TNumberRow(stringResource(R.string.touch_row_opacity), TouchSettings.ROW_OPACITY, t.opacity, TouchSettings.OPACITY_RANGE, focused, changed, onFocused) { onSet(t.copy(opacity = it)) }
             TRow(stringResource(R.string.touch_row_haptics), TouchSettings.ROW_HAPTICS, if (t.haptics) on else off, focused, changed, onFocused) { onSet(t.copy(haptics = !t.haptics)) }
             TRow(stringResource(R.string.touch_row_hide), TouchSettings.ROW_HIDE, TouchSettings.hideLabel(words, t.hideAfter) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_HIDE) }
             SectionLabel(stringResource(R.string.touch_section_layouts))
@@ -149,12 +145,9 @@ internal fun TouchControlsPage(
             TRow(stringResource(R.string.touch_row_reset_layouts), "tResetLayouts", null, focused, changed, onFocused) { onPopup("tResetLayouts") }
             SectionLabel(stringResource(R.string.touch_section_stick))
             TRow(stringResource(R.string.touch_row_stick), TouchSettings.ROW_STICK, stringResource(t.stick.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_STICK) }
-            TStepRow(stringResource(R.string.touch_row_sensitivity), TouchSettings.ROW_SENS, "${t.sensitivity}%", focused, changed, onFocused) { d ->
-                onSet(t.copy(sensitivity = TouchSettings.step(TouchSettings.SENS_STEPS, t.sensitivity, d))) }
-            TStepRow(stringResource(R.string.touch_row_dead_zone), TouchSettings.ROW_DEAD, "${t.deadZone}%", focused, changed, onFocused) { d ->
-                onSet(t.copy(deadZone = TouchSettings.step(TouchSettings.DEAD_STEPS, t.deadZone, d))) }
-            TStepRow(stringResource(R.string.touch_row_full_speed), TouchSettings.ROW_FULL, "${t.fullAt}%", focused, changed, onFocused) { d ->
-                onSet(t.copy(fullAt = TouchSettings.step(TouchSettings.FULL_STEPS, t.fullAt, d))) }
+            TNumberRow(stringResource(R.string.touch_row_sensitivity), TouchSettings.ROW_SENS, t.sensitivity, TouchSettings.SENS_RANGE, focused, changed, onFocused) { onSet(t.copy(sensitivity = it)) }
+            TNumberRow(stringResource(R.string.touch_row_dead_zone), TouchSettings.ROW_DEAD, t.deadZone, TouchSettings.DEAD_RANGE, focused, changed, onFocused) { onSet(t.copy(deadZone = it)) }
+            TNumberRow(stringResource(R.string.touch_row_full_speed), TouchSettings.ROW_FULL, t.fullAt, TouchSettings.FULL_RANGE, focused, changed, onFocused) { onSet(t.copy(fullAt = it)) }
             SectionLabel(stringResource(R.string.touch_section_buttons))
             TRow(stringResource(R.string.touch_row_slide), TouchSettings.ROW_SLIDE, if (t.slide) on else off, focused, changed, onFocused) { onSet(t.copy(slide = !t.slide)) }
             // Player 1's own Controls rows, shared with the controller (mockup screen 8's note).
@@ -196,17 +189,10 @@ private fun ColumnScope.TRow(label: String, key: String, value: String?, focused
         onFocused = { if (it) onFocused(key) }, onClick = onClick)
 }
 
-/** A row ◀ ▶ adjusts (as Dead zone on the Controls page). */
 @Composable
-private fun ColumnScope.TStepRow(label: String, key: String, value: String, focused: String, changed: Set<String>, onFocused: (String) -> Unit, onStep: (Int) -> Unit) {
-    JoeyRow(label, Modifier.initialFocus(focused == key).onPreviewKeyEvent { e ->
-        val n = e.nativeKeyEvent
-        val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-        if (step == 0) return@onPreviewKeyEvent false
-        if (n.action == KeyEvent.ACTION_DOWN) onStep(step)
-        true
-    }, value = "◀  $value  ▶", sideways = true, dot = key in changed, onFocused = { if (it) onFocused(key) })
-}
+private fun ColumnScope.TNumberRow(label: String, key: String, value: Int, range: IntRange, focused: String, changed: Set<String>, onFocused: (String) -> Unit, onSet: (Int) -> Unit) =
+    com.joeysretro.joey64.launcher.components.NumberRow(label, value, range, "$value%", Modifier.initialFocus(focused == key), dot = key in changed,
+        onFocused = { if (it) onFocused(key) }, onSet = onSet)
 
 /** The page's hints (screen 8): A Change, X Reset to default (a game: Use All games; it was Y until queue 39), Start Reset page, B Back. */
 @Composable
@@ -425,8 +411,8 @@ private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onShows: (TouchSho
             val other = if (now == TouchShows.Icon) TouchShows.Name else TouchShows.Icon
             SheetChoice(stringResource(R.string.touch_sheet_shows), stringResource(if (now == TouchShows.Icon) R.string.touch_shows_icon else R.string.touch_shows_name)) { onShows(other) }
         }
-        SheetSlider(stringResource(R.string.touch_sheet_size), ctl.size, TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX, 10, onSize)
-        SheetSlider(stringResource(R.string.touch_sheet_opacity), ctl.opacity ?: pageOpacity, 10, 100, 10, onOpacity)
+        SheetSlider(stringResource(R.string.touch_sheet_size), ctl.size, TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX, onSize)
+        SheetSlider(stringResource(R.string.touch_sheet_opacity), ctl.opacity ?: pageOpacity, 10, 100, onOpacity)
         Row(Modifier.padding(start = 70.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BarButton(stringResource(if (ctl.hidden) R.string.touch_sheet_show else R.string.touch_sheet_hide), onClick = onHide)
             BarButton(stringResource(R.string.touch_sheet_same_size), onClick = onSameSize)
@@ -434,7 +420,7 @@ private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onShows: (TouchSho
     }
 }
 
-/** A choice of two in the sheet: a tap, A or ◀ ▶ gives the other. */
+/** A choice of two in the sheet: a tap or A gives the other. */
 @Composable
 private fun SheetChoice(label: String, value: String, onOther: () -> Unit) {
     val c = JoeyTheme.colors
@@ -442,51 +428,26 @@ private fun SheetChoice(label: String, value: String, onOther: () -> Unit) {
     val other by rememberUpdatedState(onOther)
     Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = JoeyTheme.type.rowValue, color = c.textSecondary, modifier = Modifier.width(70.dp))
-        Box(Modifier.coverSelection(focused, corner = 6.dp).onPreviewKeyEvent { e ->
-            val n = e.nativeKeyEvent
-            if (n.keyCode != KeyEvent.KEYCODE_DPAD_LEFT && n.keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
-            if (n.action == KeyEvent.ACTION_DOWN && n.repeatCount == 0) other()
-            true
-        }.pressable(source) { other() }.padding(horizontal = 10.dp, vertical = 5.dp)) {
-            Text("◀ $value ▶", style = JoeyTheme.type.rowValue, color = c.text)
+        Box(Modifier.coverSelection(focused, corner = 6.dp).pressable(source) { other() }.padding(horizontal = 10.dp, vertical = 5.dp)) {
+            Text(value, style = JoeyTheme.type.rowValue, color = c.text)
         }
     }
 }
 
-/** A slider in the sheet: dragged or tapped, or ◀ ▶ by [step] when it has focus. */
+/** A number in the sheet: its bar dragged or tapped, ◀ ▶ when it has focus, A or a tap on the number types it. */
 @Composable
-private fun SheetSlider(label: String, value: Int, min: Int, max: Int, step: Int, onChange: (Int) -> Unit) {
+private fun SheetSlider(label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
-    val change by rememberUpdatedState(onChange)
-    val f = (value - min).toFloat() / (max - min)
+    var typing by remember { mutableStateOf(false) }
     Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = JoeyTheme.type.rowValue, color = c.textSecondary, modifier = Modifier.width(70.dp))
-        Box(Modifier.weight(1f).height(26.dp).coverSelection(focused, corner = 6.dp)
-            .onPreviewKeyEvent { e ->
-                val n = e.nativeKeyEvent
-                val d = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-                if (d == 0) return@onPreviewKeyEvent false
-                if (n.action == KeyEvent.ACTION_DOWN) change((value + d * step).coerceIn(min, max))
-                true
-            }
-            .pressable(source) {}
-            .pointerInput(min, max) {
-                fun at(x: Float) = (min + (x / size.width).coerceIn(0f, 1f) * (max - min)).roundToInt()
-                detectTapGestures { change(at(it.x)) }
-            }
-            .pointerInput(min, max) {
-                fun at(x: Float) = (min + (x / size.width).coerceIn(0f, 1f) * (max - min)).roundToInt()
-                detectDragGestures(onDragStart = { change(at(it.x)) }) { ch, _ -> change(at(ch.position.x)) }
-            }, contentAlignment = Alignment.CenterStart) {
-            Box(Modifier.fillMaxWidth().height(4.dp).background(c.track, RoundedCornerShape(2.dp)))
-            Box(Modifier.fillMaxWidth(f).height(4.dp).background(c.accent, RoundedCornerShape(2.dp)))
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                Box(Modifier.offset(x = maxWidth * f - 8.dp).size(16.dp).background(c.accent, CircleShape))
-            }
+        Box(Modifier.weight(1f).coverSelection(focused, corner = 6.dp).numberKeys(value, min..max, onSet = onChange).pressable(source) { typing = true }.padding(vertical = 2.dp)) {
+            com.joeysretro.joey64.launcher.components.NumberBar(value, min..max, onSet = onChange)
         }
-        Text("$value%", style = JoeyTheme.type.rowValue, color = c.text, modifier = Modifier.width(52.dp).padding(start = 10.dp))
+        Text("$value%", style = JoeyTheme.type.rowValue, color = c.text, modifier = Modifier.clickable { typing = true }.width(62.dp).padding(start = 10.dp, top = 6.dp, bottom = 6.dp))
     }
+    if (typing) com.joeysretro.joey64.launcher.components.NumberPad(label, value, min..max, 0, "%", onDismiss = { typing = false }) { typing = false; onChange(it) }
 }
 
 /** Add a control (screen 4). */

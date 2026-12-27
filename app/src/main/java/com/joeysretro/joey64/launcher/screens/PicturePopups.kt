@@ -537,7 +537,7 @@ private fun ShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPa
                             },
                             value = when (e) { ShEntry.Own -> if (on) null else "›"; ShEntry.Advanced -> stringResource(R.string.picture_stack_scale); else -> null },
                             enabled = e != ShEntry.Own || slangAvailable(), sideways = true,
-                            trailing = if (on && e != ShEntry.Advanced) { _ -> PickerTick() } else null,
+                            set = on && e != ShEntry.Advanced,
                             onFocused = { if (it) { focused = e; rows[PicPage.Shader] = e.key } }) { pick(e, ctx, onPage) }
                     }
                 }
@@ -564,12 +564,14 @@ private fun setParam(ctx: PictureCtx, id: String, k: Int, value: Int) {
 @Composable
 private fun AdjustPopup(def: ShaderDef, ctx: PictureCtx, onDone: () -> Unit) {
     var row by remember { mutableIntStateOf(0) }
+    // The setting whose few choices are open, or null.
+    var names by remember { mutableStateOf<Int?>(null) }
     val params = Picture.paramsOf(ctx.v[VideoKey.ShaderParams])
     val setup = ShaderSetup(listOf(def.id), params, ctx.v[VideoKey.ShaderScale])
     val values = setup.paramsOf(def.id)
     // Y the focused value, Start all of them (review sheet L5; X reset all).
     JoeyDialog(onDismiss = onDone, width = 720.dp,
-        hints = listOf(Hint("◀▶", stringResource(R.string.hint_change)), Hint("Y", stringResource(R.string.hint_reset_to_default)),
+        hints = listOf(Hint(if (def.params.getOrNull(row)?.names != null) "A" else "◀▶", stringResource(R.string.hint_change)), Hint("Y", stringResource(R.string.hint_reset_to_default)),
             Hint("Start", stringResource(R.string.hint_reset_all)), Hint("B", stringResource(R.string.hint_close))),
         onOptions = { ctx.set(VideoKey.ShaderParams, Picture.paramsString(params - def.id)) },
         onPadButton = { code ->
@@ -581,7 +583,9 @@ private fun AdjustPopup(def: ShaderDef, ctx: PictureCtx, onDone: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     for ((k, p) in def.params.withIndex()) {
                         val n = values[k]
-                        StepRow(stringResource(p.label), p.label(rememberWords(), n), p.steps, n, focused = row == k, first = k == 0, onFocused = { if (it) row = k }) {
+                        if (p.names != null) JoeyRow(stringResource(p.label), Modifier.initialFocus(k == 0), value = p.label(rememberWords(), n) + "  ›", sideways = true,
+                            onFocused = { if (it) row = k }) { names = k }
+                        else StepRow(stringResource(p.label), p.label(rememberWords(), n), p.range, n, focused = row == k, first = k == 0, onFocused = { if (it) row = k }) {
                             setParam(ctx, def.id, k, it)
                         }
                     }
@@ -591,6 +595,10 @@ private fun AdjustPopup(def: ShaderDef, ctx: PictureCtx, onDone: () -> Unit) {
             }
             Spacer(Modifier.height(6.dp))
             def.params.getOrNull(row)?.let { DescriptionLine(stringResource(it.label), paramText(def, row)) }
+        }
+        names?.let { k ->
+            val p = def.params[k]
+            ChoiceList(stringResource(p.label), p.range.map { Triple(p.label(rememberWords(), it), null, it == values[k]) }, { names = null }) { setParam(ctx, def.id, k, it); names = null }
         }
     }
 }
@@ -773,7 +781,7 @@ private fun SidesPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPag
                                 else -> ch.detail(rememberWords())
                             },
                             value = if (ch.value == "image" || ch.value == "retroarch") "›" else null, sideways = true,
-                            trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) { focused = ch.value; rows[PicPage.Sides] = ch.value } }) {
+                            set = on, onFocused = { if (it) { focused = ch.value; rows[PicPage.Sides] = ch.value } }) {
                             when (ch.value) {
                                 "image" -> picker.launch(arrayOf("image/png"))
                                 "retroarch" -> onPage(PicPage.RaOverlays)
@@ -964,12 +972,12 @@ private fun OverlayPopup(ctx: PictureCtx, onDone: () -> Unit) {
             PopupTitle(stringResource(R.string.video_row_overlay), ctx.whoName())
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    JoeyRow(stringResource(R.string.common_off), Modifier.initialFocus(!on), trailing = if (!on) { _ -> PickerTick() } else null,
+                    JoeyRow(stringResource(R.string.common_off), Modifier.initialFocus(!on), set = !on,
                         onFocused = { if (it) row = "off" }) { ctx.set(VideoKey.Overlay, "off") }
                     JoeyRow(stringResource(R.string.picture_your_own_image), Modifier.initialFocus(on), detail = image ?: stringResource(R.string.picture_png_you_pick), value = "›", sideways = true,
-                        trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) row = "image" }) { picker.launch(arrayOf("image/png")) }
+                        set = on, onFocused = { if (it) row = "image" }) { picker.launch(arrayOf("image/png")) }
                     PopupDivider()
-                    StepRow(stringResource(R.string.picture_opacity), stringResource(R.string.picture_percent, opacity), Picture.OPACITY_STEPS, opacity, focused = row == "opacity", first = false, enabled = on,
+                    StepRow(stringResource(R.string.picture_opacity), stringResource(R.string.picture_percent, opacity), Picture.OPACITY_RANGE, opacity, focused = row == "opacity", first = false, enabled = on,
                         onFocused = { if (it) row = "opacity" }) { ctx.set(VideoKey.OverlayOpacity, it.toString()) }
                 }
                 Spacer(Modifier.width(12.dp))
@@ -1077,7 +1085,7 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
                     detail = when (e) { ShEntry.Auto -> Picture.autoGives(rememberWords(), autoSharp); is ShEntry.Preset -> stringResource(R.string.picture_preset); else -> null },
                     value = if (e == ShEntry.Own) (v[VideoKey.Shader].takeIf { Slang.isSlang(it) }?.let { Slang.name(it) + "  ›" } ?: "›") else null,
                     sideways = e == ShEntry.Own,
-                    trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) { focused = e; back = "sh:" + e.key } }) { pick(e, ctx) { page = it } }
+                    set = on, onFocused = { if (it) { focused = e; back = "sh:" + e.key } }) { pick(e, ctx) { page = it } }
             }
             SectionLabel(stringResource(R.string.video_row_sides))
             val raSel = if (v[VideoKey.Sides] == "retroarch") v[VideoKey.SidesRa] else ""
@@ -1087,7 +1095,7 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
                 JoeyRow(ch.label(rememberWords()), Modifier.initialFocus(if (backTo != null) backTo == "sd:" + ch.value else row == "sd" && on),
                     value = when { ch.value == "retroarch" && raSel.isNotEmpty() -> Picture.raName(rememberWords(), raSel) + "  ›"; more -> "›"; else -> null },
                     sideways = more, detail = if (ch.value == "image") image else null,
-                    trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) { focused = null; back = "sd:" + ch.value } }) {
+                    set = on, onFocused = { if (it) { focused = null; back = "sd:" + ch.value } }) {
                     when (ch.value) {
                         "image" -> sidesPicker.launch(arrayOf("image/png"))
                         "retroarch" -> page = PicPage.RaOverlays
@@ -1100,13 +1108,13 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
                     onFocused = { if (it) { focused = null; back = "place" } }) { openPlace() }
             SectionLabel(stringResource(R.string.video_row_overlay))
             val ovOn = v[VideoKey.Overlay] == "image" && overlay != null
-            JoeyRow(stringResource(R.string.common_off), Modifier.initialFocus(backTo == null && row == "ov" && !ovOn), trailing = if (!ovOn) { _ -> PickerTick() } else null,
+            JoeyRow(stringResource(R.string.common_off), Modifier.initialFocus(backTo == null && row == "ov" && !ovOn), set = !ovOn,
                 onFocused = { if (it) focused = null }) { ctx.set(VideoKey.Overlay, "off") }
             JoeyRow(stringResource(R.string.picture_your_own_image), Modifier.initialFocus(backTo == null && row == "ov" && ovOn), detail = overlay, value = "›", sideways = true,
-                trailing = if (ovOn) { _ -> PickerTick() } else null, onFocused = { if (it) focused = null }) { overlayPicker.launch(arrayOf("image/png")) }
+                set = ovOn, onFocused = { if (it) focused = null }) { overlayPicker.launch(arrayOf("image/png")) }
             if (ovOn) {
                 val op = v.int(VideoKey.OverlayOpacity)
-                StepRow(stringResource(R.string.picture_opacity), stringResource(R.string.picture_percent, op), Picture.OPACITY_STEPS, op, focused = opFocus, first = false, onFocused = { opFocus = it; if (it) focused = null }) { ctx.set(VideoKey.OverlayOpacity, it.toString()) }
+                StepRow(stringResource(R.string.picture_opacity), stringResource(R.string.picture_percent, op), Picture.OPACITY_RANGE, op, focused = opFocus, first = false, onFocused = { opFocus = it; if (it) focused = null }) { ctx.set(VideoKey.OverlayOpacity, it.toString()) }
             }
         }
     }

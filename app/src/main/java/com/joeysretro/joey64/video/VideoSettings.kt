@@ -38,7 +38,7 @@ enum class VideoKey(val key: String, private val base: String) {
     Brightness("brightness", "0"),
     Contrast("contrast", "0"),
     Saturation("saturation", "0"),
-    Gamma("gamma", "10"),
+    Gamma("gamma", "100"),
     Sharpen("sharpen", "off"),
     SharpenStrength("sharpen_strength", "50"),
     /**
@@ -265,7 +265,7 @@ object VideoChoices {
         VideoChoice(Interpolation.OWN, R.string.video_choice_interp_own, R.string.video_choice_interp_own_detail),
         VideoChoice(Interpolation.LS, R.string.video_choice_interp_ls, R.string.video_choice_interp_ls_detail))
     val interpTo = listOf(named("60", "60", R.string.video_choice_interp_60_detail), named("120", "120", R.string.video_choice_interp_120_detail))
-    /** Crop edges' named amounts (lines of 240); Exact is a share of the picture, 0-15% ([CROP_STEPS]). */
+    /** Crop edges' named amounts (lines of 240); Exact is a share of the picture, 0-15% ([CROP_RANGE]). */
     val crop = listOf(
         VideoChoice("0", R.string.common_off, R.string.crop_choice_off_detail),
         VideoChoice("4", R.string.crop_choice_thin, R.string.crop_choice_thin_detail),
@@ -273,14 +273,14 @@ object VideoChoices {
         VideoChoice("12", R.string.crop_choice_wide, R.string.crop_choice_wide_detail),
         VideoChoice("16", R.string.crop_choice_widest, R.string.crop_choice_widest_detail))
     /** Crop edges › Exact: percent of the picture off each edge, 1% steps (zoom mockup 2026-12-11). */
-    val CROP_STEPS: List<Int> = (0..15).toList()
-    /** Crop edges › Zoom's named sizes, percent; Exact is any of [ZOOM_STEPS]. */
+    val CROP_RANGE = 0..15
+    /** Crop edges › Zoom's named sizes, percent; Exact is any of [ZOOM_RANGE]. */
     val zoom = listOf(
         VideoChoice("85", R.string.zoom_choice_smaller, R.string.zoom_choice_smaller_detail),
         VideoChoice("100", R.string.common_off, R.string.zoom_choice_off_detail),
         VideoChoice("110", R.string.zoom_choice_little, R.string.zoom_choice_little_detail),
         VideoChoice("120", R.string.zoom_choice_more, R.string.zoom_choice_more_detail))
-    val ZOOM_STEPS: List<Int> = (70..150).toList()
+    val ZOOM_RANGE = 70..150
     /** Crop edges › How. */
     val cropHow = listOf(VideoChoice("crop", R.string.crop_how_crop, R.string.crop_how_crop_detail),
         VideoChoice("zoom", R.string.crop_how_zoom, R.string.crop_how_zoom_detail))
@@ -368,15 +368,17 @@ data class VideoSettings(val values: Map<VideoKey, String>) {
             VideoKey.of(k)?.let { it to o.optString(k) }?.takeIf { it.second.isNotEmpty() }
                 // A driver saved by its old id (armsx2 until 2026-12-15) reads as the id it became.
                 ?.let { if (it.first == VideoKey.Driver) it.first to (com.joeysretro.joey64.GpuRules.Driver.canonical(it.second) ?: it.second) else it }
+                // Gamma was in tenths (5..20) until it moved by 0.01.
+                ?.let { (key, s) -> if (key == VideoKey.Gamma && s.toIntOrNull() in 5..20) key to "${s}0" else key to s }
         }.toMap()
 
-        /** Brightness, contrast and saturation in percent (-50..50); gamma in tenths (5..20). */
-        val COLOUR_STEPS: Map<VideoKey, IntProgression> = mapOf(
-            VideoKey.Brightness to (-50..50 step 5), VideoKey.Contrast to (-50..50 step 5),
-            VideoKey.Saturation to (-50..50 step 5), VideoKey.Gamma to (5..20 step 1))
-        val STRENGTH_STEPS: IntProgression = 0..100 step 10
+        /** Brightness, contrast and saturation in percent (-50..50); gamma in hundredths (50..200). */
+        val COLOUR_RANGE: Map<VideoKey, IntRange> = mapOf(
+            VideoKey.Brightness to (-50..50), VideoKey.Contrast to (-50..50),
+            VideoKey.Saturation to (-50..50), VideoKey.Gamma to (50..200))
+        val STRENGTH_RANGE = 0..100
 
-        fun colourLabel(k: VideoKey, v: Int): String = if (k == VideoKey.Gamma) "%d.%d".format(v / 10, v % 10)
+        fun colourLabel(k: VideoKey, v: Int): String = if (k == VideoKey.Gamma) "%d.%02d".format(java.util.Locale.ROOT, v / 100, v % 100)
             else if (v > 0) "+$v%" else "$v%"
     }
 }

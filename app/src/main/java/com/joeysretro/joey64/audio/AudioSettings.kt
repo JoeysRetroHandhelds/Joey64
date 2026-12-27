@@ -39,7 +39,7 @@ data class AudioChoice(val value: String, @StringRes val label: Int, @StringRes 
 }
 
 object AudioChoices {
-    val volumeSteps: List<Int> = (0..AudioSettings.VOLUME_TOP step 5).toList()
+    val volumeRange = 0..AudioSettings.VOLUME_TOP
     private val onOff = listOf(AudioChoice("off", R.string.common_off), AudioChoice("on", R.string.common_on))
     val mute = listOf(AudioChoice("off", R.string.common_off), AudioChoice("on", R.string.common_on, R.string.audio_choice_mute_on_detail))
     val mono = listOf(AudioChoice("off", R.string.common_off, R.string.audio_choice_mono_off_detail), AudioChoice("on", R.string.common_on, R.string.audio_choice_mono_on_detail))

@@ -5,7 +5,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import com.joeysretro.joey64.launcher.text.rememberWords
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,7 +21,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.R
@@ -59,7 +55,6 @@ import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.components.rowTextColor
-import com.joeysretro.joey64.launcher.components.rowValueColor
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.controls.ControlBus
 import com.joeysretro.joey64.launcher.settings.SettingsStore
@@ -356,7 +351,7 @@ private fun EmptyLine(text: String) {
         modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 12.dp, bottom = 12.dp))
 }
 
-/** A cheat with choices (mockup b): Off, then each choice, a tick on the one in use. A sets it and closes. */
+/** A cheat with choices (mockup b): Off, then each choice, the one in use filled. A sets it and closes. */
 @Composable
 private fun OptionPopup(cheat: Cheat, current: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
     val c = JoeyTheme.colors
@@ -364,14 +359,10 @@ private fun OptionPopup(cheat: Cheat, current: String?, onDismiss: () -> Unit, o
         Column {
             PopupTitle(cheat.label)
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
-                @Composable
-                fun tick(on: Boolean, f: Boolean) {
-                    if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.cheats_chosen), tint = rowValueColor(c, f), modifier = Modifier.size(16.dp))
-                }
-                JoeyRow(stringResource(R.string.common_off), Modifier.initialFocus(current == null), trailing = { f -> tick(current == null, f) }) { onPick(null) }
+                JoeyRow(stringResource(R.string.common_off), Modifier.initialFocus(current == null), set = current == null) { onPick(null) }
                 for (o in cheat.options) {
                     val on = current != null && o.value.equals(current, ignoreCase = true)
-                    JoeyRow(o.label, Modifier.initialFocus(on), trailing = { f -> tick(on, f) }) { onPick(o.value) }
+                    JoeyRow(o.label, Modifier.initialFocus(on), set = on) { onPick(o.value) }
                 }
             }
         }

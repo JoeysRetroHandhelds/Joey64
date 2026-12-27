@@ -112,9 +112,9 @@ data class StickFeel(
 
         /** The furthest the N64 stick goes each way, in full tilts (120 of the N64's 80): the host scales by it. */
         const val MAX = 1.5f
-        val RANGE_STEPS = (50..150 step 5).toList()
-        val ANTI_STEPS = (0..30 step 5).toList()
-        val TRIGGER_STEPS = (10..90 step 10).toList()
+        val RANGE_LIMITS = 50..150
+        val ANTI_LIMITS = 0..30
+        val TRIGGER_LIMITS = 10..90
         /** An N64 stick's full diagonal: about 70 each way of the 80 straight. */
         const val DIAGONAL = 70f / 80f
 

@@ -4687,7 +4687,7 @@ JNIEXPORT void JNICALL JNI(setPortraitTop)(JNIEnv*, jobject, jint perMille) {
     Display::opts().portraitTop = perMille;
 }
 
-// Settings › Video › Colour: percent (-50..50) and gamma in tenths; Sharpening: 0 off, 1 CAS, 2 FSR.
+// Settings › Video › Colour: percent (-50..50) and gamma in hundredths; Sharpening: 0 off, 1 CAS, 2 FSR.
 JNIEXPORT void JNICALL JNI(setColour)(JNIEnv*, jobject, jint brightness, jint contrast, jint saturation, jint gamma) {
     auto& o = Display::opts();
     Display::Opts::Edit edit(o.edits);

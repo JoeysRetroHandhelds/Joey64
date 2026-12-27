@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.foundation.layout.size
 import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.compose.foundation.layout.isImeVisible
 import android.graphics.BitmapFactory
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -85,8 +84,6 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.landFocus
 import com.joeysretro.joey64.launcher.components.initialFocus
-import com.joeysretro.joey64.launcher.components.rowTextColor
-import com.joeysretro.joey64.launcher.components.rowValueColor
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.launcher.theme.PictureColors
 import kotlinx.coroutines.Dispatchers
@@ -454,7 +451,7 @@ private fun SignedIn(account: RaBridge.Account, onHints: (List<Hint>) -> Unit, m
                     JoeyRow(stringResource(R.string.ra_row_badge_place), sideways = true, value = words.get(o.badgePlace.label), onFocused = { if (it) focused = "bplace" }) { picker = "bplace" }
                     JoeyRow(stringResource(R.string.ra_row_stay), sideways = true, value = seconds, onFocused = { if (it) focused = "dur" }) { picker = "dur" }
                     JoeyRow(stringResource(R.string.ra_row_unlock_sound), sideways = true, value = words.get(o.unlockSound.label), onFocused = { if (it) focused = "snd" }) { picker = "snd" }
-                    StepRow(stringResource(R.string.ra_row_volume), "${o.soundVolume}%", UnlockSound.VOLUME_STEPS, o.soundVolume, volumeFocused, first = false,
+                    StepRow(stringResource(R.string.ra_row_volume), "${o.soundVolume}%", UnlockSound.VOLUME_RANGE, o.soundVolume, volumeFocused, first = false,
                         enabled = o.unlockSound != UnlockSoundChoice.None,
                         onFocused = { volumeFocused = it; if (it) focused = "vol" }) { v ->
                         set { it.copy(soundVolume = v) }
@@ -521,9 +518,7 @@ private fun OfflinePicker(current: OfflineBy, proxyRunning: Boolean, onDismiss: 
                         OfflineBy.Proxy -> stringResource(R.string.ra_offline_proxy)
                     },
                     value = if (by == OfflineBy.Proxy) (if (proxyRunning) stringResource(R.string.ra_offline_running) else stringResource(R.string.ra_offline_not_running)) else null,
-                    trailing = { f ->
-                        if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.collection_chosen), tint = rowValueColor(c, f), modifier = Modifier.size(16.dp))
-                    }) { onPick(by) }
+                    set = on) { onPick(by) }
             }
             PopupNote(stringResource(R.string.ra_offline_note))
         }
@@ -632,13 +627,12 @@ private fun AccountBlock(account: RaBridge.Account) {
     }
 }
 
-/** A popup choice with the tick on the one in use; [note] greys it out with a word on why (the badges' spot). */
+/** A popup choice with the one in use filled; [note] greys it out with a word on why (the badges' spot). */
 @Composable
 internal fun TickOption(label: String, on: Boolean, modifier: Modifier = Modifier, note: String? = null, detail: String? = null, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
     val c = JoeyTheme.colors
-    JoeyRow(label, modifier = modifier, detail = detail, enabled = note == null, onFocused = onFocused, trailing = { f ->
+    JoeyRow(label, modifier = modifier, detail = detail, enabled = note == null, onFocused = onFocused, set = on && note == null, trailing = {
         if (note != null) Text(note, style = JoeyTheme.type.small, color = c.textFaint)
-        else if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.collection_chosen), tint = rowValueColor(c, f), modifier = Modifier.size(16.dp))
     }, onClick = onClick)
 }
 

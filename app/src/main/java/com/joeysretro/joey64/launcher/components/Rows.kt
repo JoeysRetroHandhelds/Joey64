@@ -22,15 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.focus.focusRequester
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,19 +92,21 @@ fun JoeyRow(
     labelMatch: IntRange? = null,
     detailMatch: IntRange? = null,
     detailMaxLines: Int = 2,
-    /** The popup already shows this label as its title. Reserve both chips before measuring the value. */
-    centeredStepper: Boolean = false,
+    /** The choice that is set: the row filled, its name bold in the value's colour. */
+    set: Boolean = false,
     /** The gold New tag after the label (triggers mockup 2026-12-22): a choice an update added. */
     isNew: Boolean = false,
     /** A bar between the label and [detail] (which it needs), 0 to 1: how far what the row runs is. */
     progress: Float? = null,
+    /** Under the whole row (a number's bar); touched: a finger works it, so the page is on this row. */
+    below: (@Composable (focused: Boolean, touched: () -> Unit) -> Unit)? = null,
     onClick: () -> Unit = {},
 ) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     if (onFocused != null) androidx.compose.runtime.LaunchedEffect(focused) { onFocused(focused) }
     val shape = RoundedCornerShape(JoeyTheme.spacing.rowCorner)
-    // The row's own requester: a tap on its ◀ ▶ or a long press focuses it first, so the key goes to this row.
+    // The row's own requester: a finger on its bar or a long press focuses it first, so the key goes to this row.
     val self = androidx.compose.runtime.remember { FocusRequester() }
     // A long press: the caller's own, else the row's key-only actions (review sheet M30), else a tap as before.
     val panel = LocalListPanel.current
@@ -140,26 +139,26 @@ fun JoeyRow(
     val lockedWord = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_locked)
     val ownSetting = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_game_own_setting)
     val lit = panel != null && seek != null && seek.lit == label
-    Row(
-        modifier = modifier
+    val frame = modifier
             .fillMaxWidth()
             .then(if (sideways) Modifier else Modifier.focusProperties { left = FocusRequester.Cancel; right = FocusRequester.Cancel })
             .focusRequester(self)
             .then(if (panel != null && panel.tappedRow === self) Modifier.landFocus(panel.rowLanding) else Modifier)
             .then(if (lit) Modifier.background(c.accent.copy(alpha = 0.22f), shape) else Modifier)
-            .rowSelection(focused, shape)
+            .rowSet(set, focused, shape)
+            .rowSelection(focused, shape, set)
             // Locked rows stay a focus stop (enabled = true) but ignore the press.
             .pressable(source, onLongClick = if (onLongClick != null) { if (enabled) onLongClick else null } else actions, onClick = tap)
             // TalkBack (code audit 3, M33): a locked row is read as disabled, the yellow dot as the row's state.
-            .semantics { if (!enabled) disabled(); if (lock) stateDescription = lockedWord else if (dot) stateDescription = ownSetting }
-            .padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = JoeyTheme.spacing.rowPadV),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+            .semantics { if (!enabled) disabled(); if (set) selected = true; if (lock) stateDescription = lockedWord else if (dot) stateDescription = ownSetting }
+            .padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = JoeyTheme.spacing.rowPadV)
+    val line: @Composable RowScope.() -> Unit = {
         val labelColor = when {
             !enabled -> if (!focused) c.textFaint else if (c.isDark) c.textDim else c.greyedFocused
+            set -> rowValueColor(c, focused)
             else -> rowTextColor(c, focused, c.text)
         }
+        val labelType = if (set) JoeyTheme.type.row.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else JoeyTheme.type.row
         leading?.invoke(this, focused)
         val lit = rowValueColor(c, focused)
         fun marked(text: String, at: IntRange?) = androidx.compose.ui.text.buildAnnotatedString {
@@ -167,27 +166,20 @@ fun JoeyRow(
             if (at != null && at.first >= 0 && at.last < text.length)
                 addStyle(androidx.compose.ui.text.SpanStyle(color = lit, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), at.first, at.last + 1)
         }
-        val centered = if (centeredStepper && enabled && value != null) SteppedValue.parse(value) else null
-        if (centered != null) {
-            StepButton(-1, focused, self, fixedGlyph = true)
-            Text(centered, style = JoeyTheme.type.rowValue, color = lit,
-                modifier = Modifier.weight(1f).semantics { contentDescription = label; stateDescription = centered },
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            StepButton(1, focused, self, fixedGlyph = true)
-        } else if (!pin && !dot && !experimental && !isNew && detail == null && detailLead == null) Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, modifier = Modifier.weight(1f),
+        if (!pin && !dot && !experimental && !isNew && detail == null && detailLead == null) Text(marked(label, labelMatch), style = labelType, color = labelColor, modifier = Modifier.weight(1f),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         else androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             // The label, then its marks: Experimental, the yellow dot.
             // Experimental goes under a name it doesn't fit beside (a long value at a large text size): the badge is
             // measured before a weighted name, which left the name no room at all.
             if (experimental) androidx.compose.foundation.layout.FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(marked(label, labelMatch), style = labelType, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 ExperimentalTag()
                 if (isNew) NewTag(enabled)
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
             }
             else Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(marked(label, labelMatch), style = JoeyTheme.type.row, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(marked(label, labelMatch), style = labelType, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
                 if (pin) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_pin), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.state_pinned),
                     tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))
@@ -209,23 +201,16 @@ fun JoeyRow(
                 color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (detailWarn) rowValueColor(c, focused) else rowTextColor(c, focused, c.textDim),
                 maxLines = detailMaxLines, overflow = TextOverflow.Ellipsis)
         }
-        if (centered == null && value != null) {
-            val valueColor = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused)
-            val stepped = SteppedValue.parse(value)
-            if (stepped == null) Text(value, style = JoeyTheme.type.rowValue, color = valueColor,
-                modifier = (if (experimental) Modifier.leaveRoomFor(label) else Modifier).widthIn(max = 220.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // A value that steps with Left / Right: ◀ and ▶ are buttons of their own (review sheet M29); a greyed row
-            // can't step, so it shows the value alone.
-            else if (!enabled) Text(stepped, style = JoeyTheme.type.rowValue, color = valueColor,
-                modifier = Modifier.widthIn(max = 220.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                StepButton(-1, focused, self)
-                Text(stepped, style = JoeyTheme.type.rowValue, color = valueColor,
-                    modifier = Modifier.widthIn(max = 180.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                StepButton(1, focused, self)
-            }
-        }
+        if (value != null) Text(value, style = JoeyTheme.type.rowValue, color = if (!enabled) rowTextColor(c, focused, c.textDim) else rowValueColor(c, focused),
+            modifier = (if (experimental) Modifier.leaveRoomFor(label) else Modifier).widthIn(max = 220.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         trailing?.invoke(this, focused)
+    }
+    if (below == null) Row(frame, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = line)
+    else androidx.compose.foundation.layout.Column(frame) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = line)
+        val keys = androidx.compose.ui.platform.LocalInputModeManager.current
+        // A finger on it leaves the row without focus (touch mode): it takes it as a press on the row would.
+        below(focused) { if (!focused) { keys.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard); runCatching { self.requestFocus() } } }
     }
 }
 
@@ -250,91 +235,6 @@ private val MIN_VALUE = 48.dp
 internal object RowRoom {
     /** The widest a value may be in [row] once the name and its gap ([name]) are in, never under [least] (or the row). */
     fun value(row: Int, name: Int, least: Int): Int = (row - name).coerceAtLeast(least).coerceAtMost(row)
-}
-
-/** A value written "◀ x ▶" (the rows Left / Right change): x, or null for any other value. */
-internal object SteppedValue {
-    fun parse(value: String): String? {
-        val t = value.trim()
-        if (t.length < 3 || !t.startsWith("◀") || !t.endsWith("▶")) return null
-        return t.substring(1, t.length - 1).trim().takeIf { it.isNotEmpty() }
-    }
-}
-
-/**
- * A ◀ or ▶ in a value (review sheet M29, 2026-11-11): a small chip that steps the row as Left / Right would.
- * A tap is one step; held, it repeats (after 400 ms, then every 90 ms). It focuses its row first, then sends the row
- * the key, so every row keeps its one Left / Right handler. Touch only: the D-pad changes the value as before.
- */
-@Composable
-private fun StepButton(step: Int, rowFocused: Boolean, row: FocusRequester, fixedGlyph: Boolean = false) {
-    val c = JoeyTheme.colors
-    val view = androidx.compose.ui.platform.LocalView.current
-    val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val code = if (step < 0) android.view.KeyEvent.KEYCODE_DPAD_LEFT else android.view.KeyEvent.KEYCODE_DPAD_RIGHT
-    fun send() {
-        val now = android.os.SystemClock.uptimeMillis()
-        view.dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, code, 0))
-        view.dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, code, 0))
-    }
-    suspend fun focusRow() {
-        inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
-        // Focus moves at once, and the row's Left / Right handler is on the row itself: the key can follow
-        // straight away (TV audit 4: it waited a frame).
-        row.requestFocus()
-    }
-    val glyph = if (step < 0) "◀" else "▶"
-    val stepWord = androidx.compose.ui.res.stringResource(if (step < 0) com.joeysretro.joey64.R.string.row_less else com.joeysretro.joey64.R.string.row_more)
-    Box(
-        Modifier
-            // The touch area is a little wider than the chip.
-            .padding(horizontal = 2.dp)
-            .semantics {
-                contentDescription = stepWord
-                role = androidx.compose.ui.semantics.Role.Button
-                onClick { scope.launch { focusRow(); send() }; true }
-            }
-            .pointerInput(code) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    // The first step always goes (a quick tap lifts before the row has focus); the lift stops the repeat only.
-                    val first = scope.launch { focusRow(); send() }
-                    val repeat = scope.launch {
-                        first.join()
-                        kotlinx.coroutines.delay(400)
-                        while (true) { send(); kotlinx.coroutines.delay(90) }
-                    }
-                    // Held until it lifts (or leaves); the row's own press never sees it.
-                    while (true) {
-                        val ev = awaitPointerEvent()
-                        ev.changes.forEach { it.consume() }
-                        if (ev.changes.none { it.pressed }) break
-                    }
-                    repeat.cancel()
-                }
-            }
-            .size(width = 24.dp, height = 18.dp) // no taller than the value, so a stepped row is as tall as the rest
-            .joeyFill(if (rowFocused && !c.isDark) c.navy.copy(alpha = 0.12f) else if (c.isDark && !c.oled) c.border else c.chip,
-                RoundedCornerShape(5.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        val tint = rowValueColor(c, rowFocused)
-        if (fixedGlyph) {
-            // The chip is fixed in dp. Draw the direction as an icon so enlarged text cannot crop it.
-            androidx.compose.foundation.Canvas(Modifier.size(10.dp)) {
-                val tip = if (step < 0) 0f else size.width
-                val base = size.width - tip
-                drawPath(androidx.compose.ui.graphics.Path().apply {
-                    moveTo(tip, size.height / 2)
-                    lineTo(base, 0f)
-                    lineTo(base, size.height)
-                    close()
-                }, tint)
-            }
-        } else Text(glyph, style = JoeyTheme.type.small, color = tint, maxLines = 1)
-    }
 }
 
 /** A popup option (popups use slightly tighter rows than pages). */

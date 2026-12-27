@@ -7,8 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -33,7 +30,6 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.data.LibraryDb
 import com.joeysretro.joey64.launcher.data.LibraryGame
 import com.joeysretro.joey64.launcher.library.GameLauncher
-import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -110,14 +106,14 @@ fun GamesForPopup(
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             PopupTitle(title, subtitle)
             JoeyRow(stringResource(R.string.games_for_global), Modifier.initialFocus(if (backTo != null) backTo == "" else !fromPick && target == null), detail = stringResource(R.string.games_for_global_detail),
-                trailing = if (target == null) { _ -> PickerTick() } else null) { onPick(null, null) }
+                set = target == null) { onPick(null, null) }
             if (games.isNotEmpty()) PopupDivider()
             for (g in games) {
                 val own = info[g]
                 // "" until the count is read: the row keeps its height.
                 JoeyRow(own?.title ?: g, Modifier.initialFocus(if (backTo != null) backTo == g else !fromPick && chosen(g)), detail = own?.changes?.let { n -> pluralStringResource(R.plurals.games_for_changes, n, n) } ?: "",
                     onFocused = { if (it) focusedGame = g else if (focusedGame == g) focusedGame = null },
-                    trailing = if (chosen(g)) { _ -> PickerTick() } else null) { onPick(own?.save ?: g, own?.title ?: g) }
+                    set = chosen(g)) { onPick(own?.save ?: g, own?.title ?: g) }
             }
             PopupDivider()
             JoeyRow(stringResource(R.string.games_for_pick_game), Modifier.initialFocus(backTo == null && fromPick), value = "›") { PickReturn.armed = true; onPickGame() }
@@ -178,11 +174,6 @@ fun PickGamePopup(subtitle: String, onDismiss: () -> Unit, excludeSave: String? 
             }
         }
     }
-}
-
-@Composable
-fun PickerTick() {
-    Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.collection_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
 }
 
 /** A game with its own settings in a "<what> for" list: its real save name, title and how many rows it changes. */

@@ -1,12 +1,11 @@
 package com.joeysretro.joey64.launcher.components
 
+import androidx.compose.foundation.border
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import android.view.KeyEvent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,14 +42,14 @@ import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.launch
 
-/** One choice in the panel: as a choice popup's row (its grey line, the tick on the one in use). */
+/** One choice in the panel: as a choice popup's row (its grey line, [on]: the one in use, filled). */
 class PanelChoice(val label: String, val detail: String? = null, val on: Boolean = false, val experimental: Boolean = false,
                   val enabled: Boolean = true,
                   /** The detail line in gold (a driver that didn't load, drvnote mockup 2026-11-15). */
                   val detailWarn: Boolean = false,
                   /** A group heading drawn above this choice (texture packs' PACK FOLDERS, mockup 2026-11-15). */
                   val section: String? = null,
-                  /** Shown at the row's end when it isn't the one in use ("›" for a choice that opens a popup). */
+                  /** Shown at the row's end ("›" for a choice that opens a popup). */
                   val value: String? = null,
                   /** A padlock after the label (Add a driver… on a GPU that can't take one, drivers5k screen 6). */
                   val lock: Boolean = false,
@@ -416,8 +415,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.jo
                 detail = ch.detail, detailMaxLines = ch.detailMaxLines, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental, lock = ch.lock, isNew = ch.isNew,
                 leading = ch.swatch?.let { shell -> { _ -> com.joeysretro.joey64.launcher.theme.ShellSwatch(shell) } },
                 onFocused = { if (it) state.focusedChoice = i },
-                trailing = if (ch.on) { _ -> com.joeysretro.joey64.launcher.screens.PickerTick() }
-                    else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1) } }) {
+                set = ch.on, trailing = ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1) } }) {
                 info.onPick?.invoke(i)
                 state.leave()
             }

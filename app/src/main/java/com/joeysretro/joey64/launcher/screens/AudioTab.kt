@@ -123,7 +123,7 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 onFocused = { if (it) focusedKey = k }) { if (!panel.enter()) popup = k }
         run {
             ForGameRow(nav, if (start == null) PageNav.FOR else "") { focusedKey = null }
-            StepRow(stringResource(R.string.audio_row_volume), stringResource(R.string.audio_percent, a.volume), AudioChoices.volumeSteps, a.volume, volumeFocused, first = start == AudioKey.Volume || start == null && nav.forGame == null,
+            StepRow(stringResource(R.string.audio_row_volume), stringResource(R.string.audio_percent, a.volume), AudioChoices.volumeRange, a.volume, volumeFocused, first = start == AudioKey.Volume || start == null && nav.forGame == null,
                 dot = dot(AudioKey.Volume), onFocused = { volumeFocused = it; if (it) focusedKey = AudioKey.Volume }) { set(AudioKey.Volume, it.toString()) }
             // The same for every game: only on Global.
             if (target == null) {
@@ -160,7 +160,7 @@ private fun title(words: Words, k: AudioKey) = words.get(when (k) {
     AudioKey.Latency -> R.string.audio_row_latency
 })
 
-/** The small popup (as Video's): a title and the choices with their lines, the tick on the one in use. */
+/** The small popup (as Video's): a title and the choices with their lines, the one in use filled. */
 @Composable
 private fun AudioChoicePopup(k: AudioKey, current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val words = rememberWords()
@@ -170,7 +170,7 @@ private fun AudioChoicePopup(k: AudioKey, current: String, onDismiss: () -> Unit
             PopupRows { for (ch in AudioChoices.of(k)) {
                 val on = ch.value == current
                 JoeyRow(ch.label(words), Modifier.initialFocus(on), detail = ch.detail(words), experimental = ch.experimental,
-                    trailing = if (on) { _ -> PickerTick() } else null) { onPick(ch.value) }
+                    set = on) { onPick(ch.value) }
             } }
         }
     }

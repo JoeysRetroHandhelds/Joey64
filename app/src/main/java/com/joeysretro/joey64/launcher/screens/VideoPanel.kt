@@ -4,7 +4,6 @@ import android.view.KeyEvent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -31,7 +30,6 @@ import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.PageChip
 import com.joeysretro.joey64.launcher.components.PopupTitle
-import com.joeysretro.joey64.launcher.components.ThinBar
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
@@ -132,7 +130,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
         for ((i, ch) in list.withIndex()) {
             val on = ch.value == current
             JoeyRow(ch.label(words), Modifier.initialFocus(on || i == 0 && list.none { it.value == current }), detail = ch.detail(words), experimental = ch.experimental,
-                trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) focused = null }) { onPick(ch.value) }
+                set = on, onFocused = { if (it) focused = null }) { onPick(ch.value) }
         }
     }
     JoeyDialog(onDismiss = { if (inner != null) { back = inner; sub = null } else onDone() }, sidePanel = true, width = 300.dp, hints = hints,
@@ -156,10 +154,8 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
                     row == "col" -> {
                         for ((i, k) in COLOUR_KEYS.withIndex()) {
                             val n = v.int(k)
-                            val steps = VideoSettings.COLOUR_STEPS.getValue(k).toList()
-                            StepRow(title2(words, k), VideoSettings.colourLabel(k, n), steps, n, focused = f == k.key, first = back == null && i == 0,
+                            StepRow(title2(words, k), VideoSettings.colourLabel(k, n), VideoSettings.COLOUR_RANGE.getValue(k), n, decimals = placesOf(k), focused = f == k.key, first = back == null && i == 0,
                                 onFocused = { if (it) focused = k.key }) { pick(k, it.toString()) }
-                            ThinBar((n - steps.first()).toFloat() / (steps.last() - steps.first()), Modifier.fillMaxWidth().padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 4.dp, bottom = 6.dp))
                         }
                         JoeyRow(stringResource(R.string.video_colour_blind), Modifier.initialFocus(back == "cb"),
                             value = (Picture.COLOUR_BLIND.firstOrNull { it.value == v[VideoKey.ColourBlind] } ?: Picture.COLOUR_BLIND.first()).label(words) + "  ›", sideways = true,
@@ -168,7 +164,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
                     row == "shp" -> {
                         choices(VideoChoices.sharpen, v[VideoKey.Sharpen]) { pick(VideoKey.Sharpen, it) }
                         val n = v.int(VideoKey.SharpenStrength)
-                        StepRow(stringResource(R.string.video_strength), stringResource(R.string.video_percent, n), VideoSettings.STRENGTH_STEPS.toList(), n, focused = f == "strength", first = false,
+                        StepRow(stringResource(R.string.video_strength), stringResource(R.string.video_percent, n), VideoSettings.STRENGTH_RANGE, n, focused = f == "strength", first = false,
                             enabled = v[VideoKey.Sharpen] != "off", onFocused = { if (it) focused = "strength" }) { pick(VideoKey.SharpenStrength, it.toString()) }
                     }
                     else -> {

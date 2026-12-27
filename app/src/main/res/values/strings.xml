@@ -40,6 +40,10 @@
     <string name="hint_scroll">Scroll</string>
     <string name="hint_save_as_preset">Save as preset</string>
     <string name="hint_remove">Remove</string>
+    <!-- The number pad: the range under its field, and what TalkBack says for its two signs. -->
+    <string name="number_pad_range">%1$s to %2$s</string>
+    <string name="number_pad_minus">Minus</string>
+    <string name="number_pad_point">Decimal point</string>
     <string name="hint_on_off">On / Off</string>
     <string name="hint_move">Move</string>
     <string name="hint_folder_up_down">Folder up, down</string>
@@ -64,7 +68,6 @@
     <string name="hint_go_there">Go there</string>
     <string name="hint_copy">Copy</string>
     <string name="hint_check">Check</string>
-    <string name="hint_tick">Tick</string>
     <string name="hint_hide_password">Hide password</string>
     <string name="hint_show_password">Show password</string>
 
@@ -221,7 +224,7 @@
     <string name="game_options_hide">Hide game</string>
     <string name="game_options_versions">Versions</string>
     <string name="game_versions_has_achievements">Has achievements</string>
-    <string name="game_options_versions_note">The tile plays the ticked one. Each keeps its own saves.</string>
+    <string name="game_options_versions_note">The tile plays the chosen one. Each keeps its own saves.</string>
     <!-- A copy's play time in Versions: "Played 6 h 20 min" (the time starts lower-case). -->
     <string name="game_options_played">Played %1$s</string>
     <string name="game_options_new_collection_note">%1$s goes in it.</string>
@@ -1271,8 +1274,6 @@
     <string name="slang_adjust_sub_count">%1$s · Adjust · %2$d settings</string>
     <string name="slang_reading">Reading its settings</string>
     <string name="slang_no_settings">This preset has no settings of its own.</string>
-    <!-- A setting's value between its arrows. -->
-    <string name="slang_value">◀ %1$s ▶</string>
     <!-- min, max, step, the preset's own value, each as the preset writes them. -->
     <string name="slang_param_text">From the preset: %1$s to %2$s, steps of %3$s, its own value %4$s.</string>
 
@@ -1328,12 +1329,10 @@
     <!-- %1$s the hotkey's buttons. -->
     <string name="emulation_button_change">%1$s · change it in Controls › Hotkeys</string>
     <string name="emulation_ff_speed_help">How fast the game runs while fast-forward is on. Also in Controls › Hotkeys › Fast-forward: it\'s the same setting.</string>
-    <string name="emulation_ff_speed_range" formatted="false">125% to 400%, or No limit</string>
-    <string name="emulation_ff_speed_steps" formatted="false">In steps of 25. Default 400%</string>
     <string name="emulation_mode_help">How the button works.</string>
     <string name="emulation_slow_speed_help">How slow the game runs while slow motion is on. Same setting as Controls › Hotkeys › Slow motion.</string>
     <string name="emulation_slow_speed_range" formatted="false">20% to 90%</string>
-    <string name="emulation_slow_speed_steps" formatted="false">In steps of 10. Default 50%</string>
+    <string name="emulation_slow_speed_steps" formatted="false">In steps of 1. Default 50%</string>
     <string name="emulation_rewind_help">Records while you play, so holding the rewind button goes back in time. Takes memory and a little work every frame. A turns it on or off.</string>
     <string name="emulation_line_memory">Memory</string>
     <!-- %1$d megabytes, %2$s how far back ("1 min"). -->
@@ -1390,7 +1389,7 @@
     <string name="audio_percent">%1$d%%</string>
     <string name="audio_volume_help">How loud the game is, on top of the device\'s own volume.</string>
     <string name="audio_volume_range" formatted="false">0% to 200%</string>
-    <string name="audio_volume_steps" formatted="false">In steps of 5. Default 100%</string>
+    <string name="audio_volume_steps" formatted="false">In steps of 1. Default 100%</string>
     <string name="audio_volume_over" formatted="false">Above 100%, quiet parts get louder and loud parts are held back so they don\'t crackle.</string>
     <string name="audio_mute_help">No sound. The game still runs at its own speed.</string>
     <string name="audio_mono_help">The same sound from both sides, for one earbud or a mono speaker.</string>
@@ -1717,7 +1716,7 @@
     <string name="library_tab_bios_not_set">Not set ›</string>
     <string name="library_tab_quality_low">Low</string>
     <string name="library_tab_quality_high">High</string>
-    <string name="library_tab_regions_popup_note">Games from the ticked regions show in the library.</string>
+    <string name="library_tab_regions_popup_note">Games from the regions set to On show in the library.</string>
     <string name="library_tab_folders_popup_note">Joey64 reads N64 games from these folders.</string>
     <string name="library_tab_add_folder">Add a folder</string>
     <string name="library_tab_add_folder_detail">Pick a folder with N64 games.</string>
@@ -1735,8 +1734,6 @@
     <string name="library_tab_hidden_on">Hidden %1$s</string>
     <string name="library_tab_hidden_none_note">None hidden. A game\'s options (Start in the library) have Hide game.</string>
     <string name="library_tab_hidden_popup_note">Not in the library, Search or the filters. Their saves are kept.</string>
-    <!-- TalkBack: a ticked region. -->
-    <string name="library_tab_ticked">Ticked</string>
     <string name="library_tab_rom_folder">ROM folder</string>
     <string name="library_tab_sort_help">The order of the library\'s covers.</string>
     <string name="library_tab_regions_help">Which regions\' games the library shows, from each game\'s header. One version per game shows one copy of a game you have in several regions or revisions; the game\'s options › Version picks which one, and Search still has them all.</string>
@@ -2047,7 +2044,7 @@
 
     <!-- The new controller card. %1$s the controller's name. -->
     <string name="connecting_card_title_seen">%1$s connected</string>
-    <string name="connecting_card_title_new">New controller: %1$s</string>
+    <string name="connecting_card_title_new">New controller</string>
     <!-- In a game: the controller plays no part until it connects again. In the library: nothing changes now. -->
     <string name="connecting_card_not_now_seen">Leave it unused until it connects again.</string>
     <string name="connecting_card_not_now_seen_library">Keep it as it is · asks again when it next connects</string>
@@ -2055,16 +2052,6 @@
     <!-- Who has a player now. -->
     <string name="connecting_card_built_in">Built-in controls</string>
     <string name="connecting_card_free">Free</string>
-    <!-- Under the ticked player: what giving it this controller does. -->
-    <string name="connecting_card_last_time">Last time</string>
-    <!-- %1$d the player the built-in controls move to. -->
-    <string name="connecting_card_builtin_moves_alone">The built-in controls move to Player %1$d</string>
-    <string name="connecting_card_builtin_off_alone">The built-in controls turn off</string>
-    <!-- %1$s the controller that has the player now, %2$d where it moves. -->
-    <string name="connecting_card_takes_moves">Takes it from %1$s, which moves to Player %2$d.</string>
-    <string name="connecting_card_takes_no_player">Takes it from %1$s, which then has no player.</string>
-    <string name="connecting_card_next_free">The next free player</string>
-    <string name="connecting_card_alongside">Plays alongside the built-in controls.</string>
 
     <!-- A player by number: "Player 2". -->
     <string name="controls_player_n">Player %1$d</string>
@@ -2226,8 +2213,8 @@
     <string name="controls_help_stick_feel">Range, response curve, octagon gate, invert and more. A opens them, with a live preview.</string>
     <string name="controls_help_pak">What\'s in the back of the controller: Auto picks the Rumble Pak for games that use it, the Transfer Pak for Pokémon Stadium, else the Controller Pak.</string>
     <string name="controls_help_rumble_strength">How hard it shakes. Some motors only have full strength.</string>
-    <string name="controls_help_tap">Ticked buttons stay held after a tap until the next tap.</string>
-    <string name="controls_help_turbo">Ticked buttons press again and again while held.</string>
+    <string name="controls_help_tap">Buttons set to On stay held after a tap until the next tap.</string>
+    <string name="controls_help_turbo">Buttons set to On press again and again while held.</string>
     <string name="controls_help_macros">One button plays a list of presses. Up to 8 a player.</string>
     <string name="controls_help_chip_game">Controls for every game, or for one game only.</string>
     <string name="controls_help_chip_auto">Sets this player\'s buttons from the controller\'s known layout.</string>
@@ -2535,18 +2522,18 @@
 
     <!-- Controls › Tap to hold. %1$d the player. -->
     <string name="extras_tap_title">Player %1$d tap to hold</string>
-    <string name="extras_tap_subtitle">A ticked button stays held after one tap, until it\'s tapped again. For holding Z to aim, R to shield, A to run.</string>
+    <string name="extras_tap_subtitle">A button set to On stays held after one tap, until it\'s tapped again. For holding Z to aim, R to shield, A to run.</string>
     <!-- %1$s the button, twice. -->
     <string name="extras_tap_help">Tap %1$s and the game sees it held; tap it again to let go. The other buttons work as always.</string>
 
     <!-- Controls › Turbo. %1$d the player. -->
     <string name="turbo_title">Player %1$d turbo</string>
-    <string name="turbo_subtitle">A ticked button presses itself again and again while you hold it. For mashing A through text, firing with Z or B.</string>
+    <string name="turbo_subtitle">A button set to On presses itself again and again while you hold it. For mashing A through text, firing with Z or B.</string>
     <string name="turbo_tap_to_hold_value">Tap to hold</string>
     <string name="turbo_speed">Speed</string>
     <string name="turbo_speed_detail">How many presses a second</string>
     <!-- %1$d presses a second. -->
-    <string name="turbo_speed_value">◀ %1$d a second ▶</string>
+    <string name="turbo_speed_value">%1$d a second</string>
     <string name="turbo_speed_help">5, 8, 10, 15 or 20 presses a second, with Left and Right. 10 is the default.</string>
     <!-- %1$s the button, %2$d presses a second. -->
     <string name="turbo_button_help">Hold %1$s and the game sees it pressed and let go %2$d times a second. Let go and it stops. Unticked buttons work as always.</string>
@@ -2605,7 +2592,7 @@
     <!-- %1$d the step's number. -->
     <string name="macro_step_title">Step %1$d</string>
     <string name="macro_time">Time</string>
-    <string name="macro_step_help">Ticked buttons and stick directions are held together for its time; nothing ticked is a wait. A frame is 1/60 s.</string>
+    <string name="macro_step_help">Buttons and stick directions set to On are held together for its time; with none on it\'s a wait. A frame is 1/60 s.</string>
 
     <!-- Controls › Macros and Profiles: the name popup, and Profiles. -->
     <string name="extras_hint_edit">Edit</string>
@@ -2706,9 +2693,7 @@
     <!-- The new controller card -->
     <string name="newpad_seen_subtitle">Which player is it this time?</string>
     <string name="newpad_seen_own_subtitle">Which player is it this time? Its own buttons and hotkeys come back.</string>
-    <!-- %1$s the layout Auto map knows it by. -->
-    <string name="newpad_known_subtitle">Auto map knows it: %1$s. Which player is it?</string>
-    <string name="newpad_by_position_subtitle">Its buttons are set by where they sit. Which player is it?</string>
+    <string name="newpad_which_player">Which player is it?</string>
     <string name="newpad_not_now">Not now</string>
     <string name="newpad_section_every">For every controller</string>
     <string name="newpad_row_when">When a controller connects</string>
@@ -2755,7 +2740,7 @@
     <string name="touch_help_dead_zone">How far your thumb moves before the stick does.</string>
     <string name="touch_help_full_speed">How far out counts as a full tilt.</string>
     <string name="touch_help_slide">Slide your thumb from one button to the next without lifting it.</string>
-    <string name="touch_help_tap">Player 1\'s: ticked buttons stay held after a tap. Shared with the controller.</string>
+    <string name="touch_help_tap">Player 1\'s: buttons set to On stay held after a tap. Shared with the controller.</string>
     <string name="touch_help_macros">Player 1\'s macros, shared with the controller. A Macro button on the screen plays one.</string>
     <string name="touch_help_global_or_game">Touch controls for every game, or for one game only.</string>
     <string name="touch_help_edit_layout">Move and resize the buttons.</string>
@@ -4887,9 +4872,6 @@
     <string name="row_game_own_setting">This game\'s own setting</string>
     <!-- TalkBack: a row's padlock. -->
     <string name="row_locked">Locked</string>
-    <!-- TalkBack: a row's ◀ and ▶ chips. -->
-    <string name="row_less">Less</string>
-    <string name="row_more">More</string>
     <!-- The tag after an experimental row's name. -->
     <string name="row_experimental">Experimental</string>
     <string name="row_new">NEW</string>

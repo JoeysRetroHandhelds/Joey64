@@ -508,10 +508,10 @@ data class TouchSettings(
         const val ROW_STICK = "tStick"; const val ROW_SENS = "tSens"; const val ROW_DEAD = "tDead"; const val ROW_FULL = "tFull"
         const val ROW_SLIDE = "tSlide"; const val ROW_LANDSCAPE = "tLandscape"; const val ROW_PORTRAIT = "tPortrait"
 
-        val OPACITY_STEPS = (10..100 step 10).toList()
-        val SENS_STEPS = (50..200 step 10).toList()
-        val DEAD_STEPS = listOf(0, 2, 4, 6, 8, 10, 12, 15, 20, 25, 30)
-        val FULL_STEPS = (50..100 step 5).toList()
+        val OPACITY_RANGE = 10..100
+        val SENS_RANGE = 50..200
+        val DEAD_RANGE = 0..30
+        val FULL_RANGE = 50..100
         val HIDE_STEPS = listOf(0, 5, 10, 30)
         fun hideLabel(words: Words, s: Int) = if (s == 0) words.get(R.string.touch_hide_never) else words.get(R.string.touch_hide_after, s)
 
@@ -532,12 +532,6 @@ data class TouchSettings(
                 landscapePreset = TouchPreset.entries.find { it.name == o.optString("landscapePreset") },
                 portraitPreset = TouchPreset.entries.find { it.name == o.optString("portraitPreset") },
             )
-        }
-
-        /** The next step of [steps] from [now] by [dir] (◀ ▶). */
-        fun step(steps: List<Int>, now: Int, dir: Int): Int {
-            val i = (steps.indexOfFirst { it >= now }.takeIf { it >= 0 } ?: steps.lastIndex) + dir
-            return steps[i.coerceIn(0, steps.lastIndex)]
         }
     }
 }

@@ -44,7 +44,7 @@ import com.joeysretro.joey64.R
 
 /**
  * Settings › General: how Joey64 looks (Language, Keyboard, Theme, Theme colour), the pages for what shows while you play,
- * and Check for updates with the About page. Each row opens a small popup with the tick on the one in use, or its choices in
+ * and Check for updates with the About page. Each row opens a small popup with the one in use filled, or its choices in
  * the panel; a pick applies at once. A new Language restarts the launcher in it (AppLanguage).
  */
 @Composable
@@ -167,8 +167,7 @@ fun GeneralTab(updates: com.joeysretro.joey64.launcher.update.UpdateModel, nav: 
                 for (shell in shells) {
                     val chosen = shell == s.consoleColour
                     JoeyRow(shell.title, if (chosen) Modifier.initialFocus() else Modifier,
-                        leading = { ShellSwatch(shell) }, onFocused = { if (it) narrowPreview = shell },
-                        trailing = { if (chosen) PickerTick() }) {
+                        leading = { ShellSwatch(shell) }, onFocused = { if (it) narrowPreview = shell }, set = chosen) {
                         scope.launch { store.setConsoleColour(shell) }
                         picker = null
                     }
@@ -178,7 +177,7 @@ fun GeneralTab(updates: com.joeysretro.joey64.launcher.update.UpdateModel, nav: 
     }
 }
 
-/** The small popup: a title and the choices, the tick on the one in use. */
+/** The small popup: a title and the choices, the one in use filled. */
 @Composable
 private fun <T> ChoicePicker(title: String, choices: List<T>, current: T, label: (T) -> String, sub: String? = null, detail: (T) -> String? = { null },
                              onDismiss: () -> Unit, onPick: (T) -> Unit) {

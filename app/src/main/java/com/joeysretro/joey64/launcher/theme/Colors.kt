@@ -73,6 +73,12 @@ data class JoeyColors(
     val accentText: Color = if (ownBars != null && !isDark) value else accent
     /** The focused game's name, and a focused badge's outline. */
     val focusedName: Color = if (ownBars != null) accentText else gold
+    /** Behind the choice that is set, a step up from [chip]; the frame around a row stays the focus. */
+    val setFill: Color = when {
+        oled -> Color(0xFF262626)
+        isDark -> androidx.compose.ui.graphics.lerp(chip, buttonPrimary, .22f)
+        else -> androidx.compose.ui.graphics.lerp(chip, value, .12f)
+    }
     /** On the yellow of [gold]. */
     val onGold: Color = if (ownBars != null || !isDark) page else navy
     /** A greyed row's name while focused in light mode: it stands on the highlight. */

@@ -441,7 +441,7 @@ private fun BackupsPopup(o: SavesOptions, fromKeep: Boolean, onDismiss: () -> Un
         Column {
             PopupTitle(stringResource(R.string.saves_row_back_up_saves), stringResource(R.string.saves_backups_popup_note))
             for (w in BackupWhen.entries) JoeyRow(stringResource(w.label), Modifier.initialFocus(!fromKeep && w == o.backups), detail = stringResource(w.detail).ifEmpty { null },
-                trailing = if (w == o.backups) { _ -> PickerTick() } else null) { onPick(w) }
+                set = w == o.backups) { onPick(w) }
             PopupDivider()
             JoeyRow(stringResource(R.string.saves_copies_to_keep), Modifier.initialFocus(fromKeep), value = stringResource(R.string.saves_value_more, "${o.backupsKeep}"),
                 detail = stringResource(R.string.saves_copies_detail), onClick = onKeep)
@@ -483,9 +483,9 @@ private fun FolderPopup(own: Boolean, onDismiss: () -> Unit, onPick: (Boolean) -
         Column {
             PopupTitle(stringResource(R.string.saves_row_data_folder), stringResource(R.string.saves_folder_popup_note))
             JoeyRow(stringResource(R.string.saves_app_storage), Modifier.initialFocus(own), detail = stringResource(R.string.saves_app_storage_detail),
-                trailing = if (own) { _ -> PickerTick() } else null) { onPick(false) }
+                set = own) { onPick(false) }
             JoeyRow(stringResource(R.string.saves_pick_a_folder), Modifier.initialFocus(!own), value = stringResource(R.string.saves_value_opens), detail = stringResource(R.string.saves_pick_a_folder_detail),
-                trailing = if (!own) { _ -> PickerTick() } else null) { onPick(true) }
+                set = !own) { onPick(true) }
         }
     }
 }
@@ -494,32 +494,25 @@ private fun incKeepLabel(words: Words, n: Int) = if (n == 0) words.get(R.string.
 
 /**
  * Save states to keep's picker (slotinc mockup 2026-12-14, screen 3): 0-999, ◀ ▶ by 1, L1 / R1 by 10 (held keeps
- * going: key repeats), A done. Each step is saved as it changes.
+ * going: key repeats), A types it. Each step is saved as it changes.
  */
 @Composable
 private fun IncrementKeepPopup(start: Int, onDone: () -> Unit, onSet: (Int) -> Unit) {
     val words = rememberWords()
     var n by remember { mutableStateOf(start) }
-    fun step(by: Int) { n = (n + by).coerceIn(0, SavesOptions.INCREMENT_KEEP_MAX); onSet(n) }
+    fun set(to: Int) { n = to.coerceIn(0, SavesOptions.INCREMENT_KEEP_MAX); onSet(n) }
     JoeyDialog(onDismiss = onDone, hints = listOf(Hint("◀▶", stringResource(R.string.hint_change)), Hint("L1 R1", stringResource(R.string.hint_by_ten)),
-        Hint("A", stringResource(R.string.hint_done)), Hint("B", stringResource(R.string.hint_back))), width = 470.dp, rowHandlesShoulders = true) {
+        Hint("B", stringResource(R.string.hint_back))), width = 470.dp, rowHandlesShoulders = true) {
         Column {
             PopupTitle(stringResource(R.string.saves_row_increment_keep), stringResource(R.string.saves_increment_keep_sub))
-            androidx.compose.foundation.layout.BoxWithConstraints {
-                val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-                JoeyRow(stringResource(R.string.saves_row_increment_keep), Modifier.initialFocus().onPreviewKeyEvent { e ->
+            com.joeysretro.joey64.launcher.components.NumberRow(stringResource(R.string.saves_row_increment_keep), n, 0..SavesOptions.INCREMENT_KEEP_MAX, incKeepLabel(words, n),
+                Modifier.initialFocus().onPreviewKeyEvent { e ->
                     val k = e.nativeKeyEvent
-                    val by = when (k.keyCode) {
-                        android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1; android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
-                        android.view.KeyEvent.KEYCODE_BUTTON_L1 -> -10; android.view.KeyEvent.KEYCODE_BUTTON_R1 -> 10
-                        else -> 0
-                    }
+                    val by = when (k.keyCode) { android.view.KeyEvent.KEYCODE_BUTTON_L1 -> -10; android.view.KeyEvent.KEYCODE_BUTTON_R1 -> 10; else -> 0 }
                     if (by == 0) return@onPreviewKeyEvent false
-                    if (k.action == android.view.KeyEvent.ACTION_DOWN) step(by)
+                    if (k.action == android.view.KeyEvent.ACTION_DOWN) set(n + by)
                     true
-                }, value = "◀ " + incKeepLabel(words, n) + " ▶", sideways = true,
-                    centeredStepper = centerKeepStepper(maxWidth.value, scale)) { onDone() }
-            }
+                }, unit = "") { set(it) }
             androidx.compose.material3.Text(if (n == 0) words.get(R.string.saves_increment_keep_note_all) else words.get(R.string.saves_increment_keep_note_n, n),
                 Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
                 style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.label, color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.textDim)
@@ -527,7 +520,3 @@ private fun IncrementKeepPopup(start: Int, onDone: () -> Unit, onSet: (Int) -> U
     }
 }
 
-// Use the widest choice for every step, so moving off zero never shifts the arrows or the focus target.
-// At 1x allow 32dp for row padding and gap, 64 for chips and gaps, 80 for unlimited and 144 for the label.
-internal fun centerKeepStepper(rowWidthDp: Float, fontScale: Float): Boolean =
-    fontScale > 1.1f || rowWidthDp < 96f + 224f * fontScale

@@ -263,14 +263,16 @@ object Slang {
      * A value as the settings list shows it (mockup screen 3: 2.40, 1.00, 0.030, 1000): two decimals,
      * three for a step finer than 0.01, none for a step of 10 or more.
      */
-    fun format(v: Float, step: Float): String {
+    fun format(v: Float, step: Float): String = String.format(Locale.ROOT, "%.${places(step)}f", v)
+
+    /** The places after the point [format] shows. */
+    fun places(step: Float): Int {
         val s = num(step)
-        val d = when {
+        return when {
             step >= 10f -> 0
             '.' in s && s.substringAfter('.').length > 2 -> 3
             else -> 2
         }
-        return String.format(Locale.ROOT, "%.${d}f", v)
     }
 
     private fun num(v: Float): String {
@@ -281,18 +283,22 @@ object Slang {
     /** One of a preset's settings, from the host (NativeBridge.slangParams). */
     data class Param(val name: String, val description: String, val value: Float, val min: Float, val max: Float, val step: Float) {
         val label: String get() = description.ifBlank { name }
-        /** One step up (+1) or down (-1), kept in range and on the step's grid from the minimum. */
-        fun stepped(from: Float, dir: Int): Float {
-            // Shader audit 2026-12-06 (5): librashader passes a #pragma parameter's range through unchecked, and a shader
-            // that declares its maximum below its minimum made coerceIn throw on the UI thread (the app closed on ◀ / ▶).
-            // No range, or a value that isn't a number: nothing to step.
-            if (!(max > min) || from.isNaN()) return from
-            val st = if (step > 0f) step else (max - min) / 100f
-            if (st <= 0f) return from
-            val k = Math.round((from - min) / st) + dir
-            return (min + k * st).coerceIn(min, max)
-        }
+        // librashader passes a #pragma parameter's range through unchecked: a shader can declare its maximum below its
+        // minimum, or a step that isn't one.
+        private val grid: Float get() = maxOf(if (step > 0f) step else (max - min) / 100f, (max - min) / MOST_STEPS)
+        /** How many steps the range has; 0: nothing to set. */
+        val steps: Int get() = if (!(max > min) || value.isNaN()) 0 else Math.ceil((max - min) / grid - 1e-3).toInt().coerceIn(1, MOST_STEPS)
+        /** The step nearest [v], from the minimum. */
+        fun stepOf(v: Float): Int = if (steps == 0 || v.isNaN()) 0 else Math.round((v - min) / grid).coerceIn(0, steps)
+        fun at(step: Int): Float = if (steps == 0) value else (min + step * grid).coerceIn(min, max)
+        /** The range in the last place [format] shows, for typing an exact value. */
+        val typed: IntRange get() = Math.round(min * unit)..Math.round(max * unit)
+        fun typedOf(v: Float): Int = Math.round(v * unit)
+        fun fromTyped(n: Int): Float = (n / unit).coerceIn(min, max)
+        private val unit: Float get() = Math.pow(10.0, places(step).toDouble()).toFloat()
     }
+
+    private const val MOST_STEPS = 10_000
 
     /** NativeBridge.slangParams' strings as settings; null with the message when it failed. */
     fun parseParams(a: Array<String>): Pair<List<Param>?, String?> {

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,7 +51,6 @@ import com.joeysretro.joey64.launcher.components.SetupHeading
 import com.joeysretro.joey64.launcher.components.SetupPage
 import com.joeysretro.joey64.launcher.components.SetupSmall
 import com.joeysretro.joey64.launcher.components.initialFocus
-import com.joeysretro.joey64.launcher.components.rowTextColor
 import com.joeysretro.joey64.launcher.components.rowValueColor
 import com.joeysretro.joey64.launcher.library.FzClash
 import com.joeysretro.joey64.launcher.library.FzGame
@@ -262,10 +259,7 @@ private fun FzClashPopup(clash: FzClash, index: Int, total: Int, onCancel: () ->
                 value = ImportText.date(words, clash.item.modified, now, zone, h24, fzNewer)) { onAnswer(true, forRest) }
             if (others > 0) {
                 PopupDivider()
-                JoeyRow(ImportText.doTheSame(words, others), leading = { focused ->
-                    Icon(painterResource(if (forRest) R.drawable.ic_check_on else R.drawable.ic_check_off), contentDescription = null,
-                        tint = rowTextColor(JoeyTheme.colors, focused, JoeyTheme.colors.text), modifier = Modifier.size(18.dp))
-                }) { forRest = !forRest }
+                JoeyRow(ImportText.doTheSame(words, others), value = stringResource(if (forRest) R.string.common_on else R.string.common_off)) { forRest = !forRest }
             }
         }
     }

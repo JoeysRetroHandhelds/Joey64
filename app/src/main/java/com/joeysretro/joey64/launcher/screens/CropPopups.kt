@@ -131,34 +131,20 @@ private fun HowRows(zoom: Boolean, short: Boolean, onFocus: (Boolean) -> Unit, o
     for (ch in VideoChoices.cropHow) {
         val z = ch.value == "zoom"
         JoeyRow(ch.label(words), detail = if (short) null else ch.detail(words),
-            trailing = if (z == zoom) { _ -> PickerTick() } else null, onFocused = { if (it) onFocus(z) }) { onPick(z) }
+            set = z == zoom, onFocused = { if (it) onFocus(z) }) { onPick(z) }
     }
     com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(R.string.crop_how_much))
 }
 
-/** A row whose ◀ ▶ steps through [steps] from [current]; A does nothing more (the value is set as it moves). */
+/** The Exact row: a number of its own beside the named sizes. */
 @Composable
-private fun ExactRow(label: String, detail: String?, value: String, focusFirst: Boolean, ticked: Boolean, steps: List<Int>, current: Int,
-                     onFocus: () -> Unit, onPick: (Int) -> Unit) {
-    // The row's own count: presses (a held ◀ ▶ repeats) can come faster than the saved value comes back.
-    val at = remember(current) { intArrayOf(current) }
-    JoeyRow(label, Modifier.initialFocus(focusFirst).onPreviewKeyEvent { e ->
-        val k = e.nativeKeyEvent
-        val step = when (k.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-        if (step == 0) return@onPreviewKeyEvent false
-        if (k.action == KeyEvent.ACTION_DOWN) {
-            val now = at[0]
-            val i = (steps.indexOf(now).takeIf { it >= 0 } ?: steps.indexOfFirst { it >= now }.coerceAtLeast(0)) + step
-            at[0] = steps[i.coerceIn(0, steps.lastIndex)]
-            onPick(at[0])
-        }
-        true
-    }, detail = detail, value = "◀ $value ▶", sideways = true,
-        trailing = if (ticked) { _ -> PickerTick() } else null, onFocused = { if (it) onFocus() })
-}
+private fun ExactRow(label: String, title: String, detail: String?, value: String, focusFirst: Boolean, on: Boolean, range: IntRange, current: Int,
+                     onFocus: () -> Unit, onPick: (Int) -> Unit) =
+    com.joeysretro.joey64.launcher.components.NumberRow(label, current, range, value, Modifier.initialFocus(focusFirst), detail = detail, set = on, padTitle = title,
+        onFocused = { if (it) onFocus() }, onSet = onPick)
 
 /**
- * Crop's amounts: Off, Thin, Normal, Wide, Widest (lines of 240; the tick on the one in use), then Exact: ◀ ▶ steps
+ * Crop's amounts: Off, Thin, Normal, Wide, Widest (lines of 240; the one in use filled), then Exact: its bar steps
  * it 1% of the picture from 0 to 15% ("8%"). [current]: the value in use ("8", "8%"). [short]: the in-game panel's form.
  */
 @Composable
@@ -169,11 +155,11 @@ private fun CropRows(current: String, short: Boolean, focusFirst: Boolean, onFoc
         val on = ch.value == current
         JoeyRow(ch.label(words), Modifier.initialFocus(focusFirst && on),
             detail = if (short) (if (ch.value == "0") null else stringResource(R.string.crop_pct, GameCrop.percentOf(ch.value))) else ch.detail(words),
-            trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) onFocus(ch.value) }) { onPick(ch.value) }
+            set = on, onFocused = { if (it) onFocus(ch.value) }) { onPick(ch.value) }
     }
     val pct = GameCrop.percentOf(current)
-    ExactRow(stringResource(R.string.crop_exact), if (short) null else stringResource(R.string.crop_exact_detail), "$pct%",
-        focusFirst && exact, exact, VideoChoices.CROP_STEPS, pct, onFocus = { onFocus(null) }) { onPick("$it%") }
+    ExactRow(stringResource(R.string.crop_exact), stringResource(R.string.crop_how_crop), if (short) null else stringResource(R.string.crop_exact_detail), "$pct%",
+        focusFirst && exact, exact, VideoChoices.CROP_RANGE, pct, onFocus = { onFocus(null) }) { onPick("$it%") }
 }
 
 /** Zoom's sizes: Smaller (85%), Off (100%), A little (110%), More (120%), then Exact, 70-150% in 1% steps. */
@@ -185,10 +171,10 @@ private fun ZoomRows(current: Int, short: Boolean, focusFirst: Boolean, onFocus:
         val n = ch.value.toInt()
         val on = n == current
         JoeyRow(ch.label(words), Modifier.initialFocus(focusFirst && on), detail = if (short) ch.detail(words) else ch.detail(words),
-            trailing = if (on) { _ -> PickerTick() } else null, onFocused = { if (it) onFocus(n) }) { onPick(n) }
+            set = on, onFocused = { if (it) onFocus(n) }) { onPick(n) }
     }
-    ExactRow(stringResource(R.string.crop_exact), if (short) null else stringResource(R.string.zoom_exact_detail), "$current%",
-        focusFirst && exact, exact, VideoChoices.ZOOM_STEPS, current, onFocus = { onFocus(null) }) { onPick(it) }
+    ExactRow(stringResource(R.string.crop_exact), stringResource(R.string.crop_how_zoom), if (short) null else stringResource(R.string.zoom_exact_detail), "$current%",
+        focusFirst && exact, exact, VideoChoices.ZOOM_RANGE, current, onFocus = { onFocus(null) }) { onPick(it) }
 }
 
 /**

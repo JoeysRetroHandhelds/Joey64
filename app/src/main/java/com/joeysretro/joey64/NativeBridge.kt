@@ -122,7 +122,7 @@ object NativeBridge {
     /** The game's own border as the core last reported it: left, top, right, bottom in ten thousandths (all 0: none). */
     external fun viTrim(): IntArray?
 
-    /** Settings › Video › Colour: brightness, contrast, saturation in percent (-50..50), gamma in tenths (5..20). Any time. */
+    /** Settings › Video › Colour: brightness, contrast, saturation in percent (-50..50), gamma in hundredths (50..200). Any time. */
     external fun setColour(brightness: Int, contrast: Int, saturation: Int, gamma: Int)
 
     /** Settings › Video › Sharpening: 0 off, 1 CAS, 2 FSR, 3 SGSR; strength in percent. Any time. */

@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.NativeBridge
@@ -45,6 +44,8 @@ import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupDivider
 import com.joeysretro.joey64.launcher.components.PopupNote
+import com.joeysretro.joey64.launcher.components.NumberPad
+import com.joeysretro.joey64.launcher.components.NumberRow
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
@@ -238,7 +239,7 @@ internal fun SlangFolderPopup(ctx: PictureCtx, store: SlangStore, at: SlangAt, o
                                     val failed = r.value in failures
                                     JoeyRow(Slang.name(r.value), m,
                                         detail = if (failed) stringResource(R.string.picture_didnt_load) else if (r.recent) r.folder.ifEmpty { null } else null, detailWarn = failed,
-                                        trailing = if (r.value == current && !failed) { _ -> PickerTick() } else null,
+                                        set = r.value == current && !failed,
                                         onFocused = { if (it) focused = r }) {
                                         scope.launch {
                                             val e = useSlang(store, ctx, r.value)
@@ -294,6 +295,7 @@ internal fun SlangAdjustPopup(ctx: PictureCtx, value: String, onDone: () -> Unit
     }
     val changed = Slang.paramsOf(ctx.v[VideoKey.SlangParams])
     var row by remember { mutableIntStateOf(0) }
+    var typing by remember { mutableStateOf<Slang.Param?>(null) }
     val params = loaded?.first
     // Y the focused setting, Start all of them (review sheet L5; X reset all).
     JoeyDialog(onDismiss = onDone, width = 760.dp,
@@ -318,19 +320,16 @@ internal fun SlangAdjustPopup(ctx: PictureCtx, value: String, onDone: () -> Unit
                             itemsIndexed(params) { i, p ->
                                 val v = changed[p.name] ?: p.value
                                 val text = Slang.format(v, p.step)
-                                JoeyRow(p.label, (if (i == 0) Modifier.initialFocus() else Modifier).onPreviewKeyEvent { e ->
-                                    val n = e.nativeKeyEvent
-                                    val dir = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-                                    if (dir == 0) return@onPreviewKeyEvent false
-                                    if (n.action == KeyEvent.ACTION_DOWN) {
-                                        val nv = p.stepped(v, dir)
-                                        val m = changed.toMutableMap()
-                                        if (Math.abs(nv - p.value) < 1e-6f) m.remove(p.name) else m[p.name] = nv
-                                        ctx.set(VideoKey.SlangParams, Slang.paramsString(m))
-                                    }
-                                    true
-                                }, value = stringResource(R.string.slang_value, text), sideways = true, dot = p.name in changed,
-                                    onFocused = { if (it) row = i })
+                                fun keep(nv: Float) {
+                                    val m = changed.toMutableMap()
+                                    if (Math.abs(nv - p.value) < 1e-6f) m.remove(p.name) else m[p.name] = nv
+                                    ctx.set(VideoKey.SlangParams, Slang.paramsString(m))
+                                }
+                                val first = if (i == 0) Modifier.initialFocus() else Modifier
+                                if (p.steps == 0) JoeyRow(p.label, first, value = text, sideways = true, dot = p.name in changed, onFocused = { if (it) row = i })
+                                else NumberRow(p.label, p.stepOf(v), 0..p.steps, text, first, dot = p.name in changed, onPress = { typing = p },
+                                    onFocused = { if (it) row = i }) { keep(p.at(it)) }
+                                if (typing == p) NumberPad(p.label, p.typedOf(v), p.typed, Slang.places(p.step), "", onDismiss = { typing = null }) { typing = null; keep(p.fromTyped(it)) }
                             }
                         }
                     }

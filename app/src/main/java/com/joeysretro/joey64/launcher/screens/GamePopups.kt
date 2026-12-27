@@ -4,7 +4,6 @@ import com.joeysretro.joey64.launcher.components.joeyFill
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -54,7 +51,6 @@ import com.joeysretro.joey64.launcher.components.coverSelection
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.components.pressable
 import com.joeysretro.joey64.launcher.components.rememberFocusState
-import com.joeysretro.joey64.launcher.components.rowTextColor
 import com.joeysretro.joey64.launcher.data.ArtKind
 import com.joeysretro.joey64.launcher.data.GameDetails
 import com.joeysretro.joey64.launcher.data.LibraryGame
@@ -295,7 +291,7 @@ private fun VersionsBody(v: com.joeysretro.joey64.launcher.library.LibraryArrang
         val hasSet = signedIn && copy.md5.lowercase() in withSets
         JoeyRow(labels.getOrNull(i)?.ifEmpty { null } ?: copy.title, Modifier.initialFocus(plays), detail = detail,
             detailLead = if (hasSet) stringResource(R.string.game_versions_has_achievements) else null,
-            trailing = if (plays) { _ -> PickerTick() } else null) { onPick(copy) }
+            set = plays) { onPick(copy) }
     }
 }
 
@@ -391,13 +387,9 @@ private fun BoxArtPopup(game: LibraryGame, d: GameDetails?, model: LibraryModel,
     JoeyDialog(onDismiss = { onDone(false) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 300.dp) {
         Column {
             PopupTitle(stringResource(R.string.game_box_art_title))
-            val inUseWords = stringResource(R.string.game_box_art_in_use)
             @Composable
             fun Choice(label: String, on: Boolean, land: Boolean, onClick: () -> Unit) =
-                JoeyRow(label, modifier = Modifier.initialFocus(land), trailing = { focused ->
-                    if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = inUseWords,
-                        tint = rowTextColor(c, focused, c.value), modifier = Modifier.size(18.dp))
-                }, onClick = onClick)
+                JoeyRow(label, modifier = Modifier.initialFocus(land), set = on, onClick = onClick)
             // Focus lands on the one in use, as in every choice popup (A8 2026-11-12: it was always Choose image…).
             val downloaded = model.hasDownloaded(game)
             val none = inUse == ArtKind.Hidden || inUse == ArtKind.None

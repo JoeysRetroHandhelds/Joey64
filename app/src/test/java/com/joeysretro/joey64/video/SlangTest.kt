@@ -161,9 +161,17 @@ class SlangTest {
 
     @Test fun stepsStayOnTheGridAndInRange() {
         val p = Slang.Param("g", "Gamma", 2.4f, 0.1f, 5f, 0.1f)
-        assertEquals(2.5f, p.stepped(2.4f, 1), 1e-4f)
-        assertEquals(5f, p.stepped(5f, 1), 1e-4f)
-        assertEquals(0.1f, p.stepped(0.1f, -1), 1e-4f)
+        assertEquals(49, p.steps)
+        assertEquals(2.5f, p.at(p.stepOf(2.4f) + 1), 1e-4f)
+        assertEquals(5f, p.at(p.steps), 1e-4f)
+        assertEquals(0.1f, p.at(0), 1e-4f)
+        assertEquals(10..500, p.typed)
+        assertEquals(240, p.typedOf(2.4f)); assertEquals(2.37f, p.fromTyped(237), 1e-4f)
+        // The last step is short when the range isn't a whole number of them.
+        assertEquals(listOf(0f, 0.4f, 0.8f, 1f), Slang.Param("u", "U", 0f, 0f, 1f, 0.4f).let { q -> (0..q.steps).map { q.at(it) } })
+        // No step, or one far too fine for the range.
+        assertEquals(100, Slang.Param("n", "N", 0f, 0f, 1f, 0f).steps)
+        assertTrue(Slang.Param("f", "F", 0f, 0f, 1e6f, 1e-3f).steps <= 10_000)
         assertEquals("Gamma", p.label)
         assertEquals("g", p.copy(description = " ").label)
     }
@@ -184,9 +192,9 @@ class SlangTest {
     @Test fun aBackwardsRangeDoesNotStep() {
         // Shader audit 2026-12-06 (5): min > max used to throw in coerceIn.
         val p = Slang.Param("x", "X", 1f, 2f, 0f, 0.1f)
-        assertEquals(1f, p.stepped(1f, 1), 0f)
-        assertEquals(1f, p.stepped(1f, -1), 0f)
-        assertEquals(3f, Slang.Param("y", "Y", 3f, 3f, 3f, 0.5f).stepped(3f, 1), 0f)
+        assertEquals(0, p.steps)
+        assertEquals(1f, p.at(p.stepOf(1f) + 1), 0f)
+        assertEquals(0, Slang.Param("y", "Y", 3f, 3f, 3f, 0.5f).steps)
     }
 
     @Test fun hostParamsParse() {

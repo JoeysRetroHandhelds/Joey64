@@ -454,7 +454,7 @@ fun TexInfoPopup(info: PanelInfo, onDismiss: () -> Unit) {
                 ch.section?.let { Text(it.uppercase(), style = JoeyTheme.type.small, color = c.textDim,
                     modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 6.dp)) }
                 JoeyRow(ch.label, Modifier.initialFocus(ch.on), detail = ch.detail,
-                    trailing = if (ch.on) { _ -> PickerTick() } else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim) } }) {
+                    set = ch.on, trailing = ch.value.takeIf { !ch.on }?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim) } }) {
                     info.onPick?.invoke(i)
                 }
             }
@@ -485,7 +485,7 @@ fun TexPacksPopup(info: PanelInfo, onDismiss: () -> Unit) {
         JoeyRow(ch.label, Modifier.initialFocus(i == land)
             .then(if (end) Modifier.focusProperties { down = androidx.compose.ui.focus.FocusRequester.Cancel } else Modifier),
             detail = ch.detail, sideways = true,
-            trailing = if (ch.on) { _ -> PickerTick() } else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.body, color = c.textDim) } }) { info.onPick?.invoke(i) }
+            set = ch.on, trailing = ch.value.takeIf { !ch.on }?.let { v -> { _ -> Text(v, style = JoeyTheme.type.body, color = c.textDim) } }) { info.onPick?.invoke(i) }
     }
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_pick)), Hint("B", stringResource(R.string.hint_close))), width = 720.dp) {
         Column {
@@ -547,7 +547,7 @@ internal fun TexPanel(saveName: String, onDone: () -> Unit) {
             PopupTitle(stringResource(R.string.texpack_title_one), stringResource(R.string.texpack_panel_where))
             if (info != null) for ((i, ch) in info.choices.withIndex()) {
                 JoeyRow(ch.label, Modifier.initialFocus(ch.on), detail = ch.detail,
-                    trailing = if (ch.on) { _ -> PickerTick() } else null) { info.onPick?.invoke(i) }
+                    set = ch.on) { info.onPick?.invoke(i) }
             }
             Text(stringResource(if (live != null) R.string.texpack_game_help_playing else R.string.texpack_panel_note),
                 style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 8.dp))

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.joeysretro.joey64.touch.TouchPreset
@@ -47,9 +45,7 @@ import com.joeysretro.joey64.launcher.components.tabScroll
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.R
@@ -84,6 +80,7 @@ import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.PageChip
 import com.joeysretro.joey64.launcher.components.PopupDivider
 import com.joeysretro.joey64.launcher.components.PopupNote
+import com.joeysretro.joey64.launcher.components.NumberRow
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.PopupInfoNote
 import com.joeysretro.joey64.launcher.components.PopupWarnNote
@@ -310,8 +307,6 @@ private fun dirLabel(words: Words, b: N64Button) = words.get(when (b) {
 })
 private val DPAD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
 private const val CGROUP = "C"
-private val DEAD_ZONES = listOf(0, 5, 10, 15, 20, 25, 30)
-private val STRENGTHS = PlayerSetup.RUMBLE_STRENGTHS
 
 @Composable
 private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, sink: ControlsSink, onHints: (List<Hint>) -> Unit, start: ControlsPlace? = null, startRow: String? = null,
@@ -709,18 +704,10 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 JoeyRow(stringResource(R.string.controls_row_stick), value = stringResource(setup.stick.label) + "  ›", enabled = !off, sideways = true,
                     dot = "Stick" in changed,
                     onFocused = { if (it) focused = "Stick" }) { if (!enterFrom("Stick")) popup = Popup.Stick }
-                JoeyRow(stringResource(R.string.controls_row_dead_zone), Modifier.onPreviewKeyEvent { e ->
-                    val n = e.nativeKeyEvent
-                    val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-                    if (step == 0 || off || stickless) return@onPreviewKeyEvent false
-                    if (n.action == KeyEvent.ACTION_DOWN) {
-                        val i = (DEAD_ZONES.indexOfFirst { it >= setup.deadZone }.takeIf { it >= 0 } ?: DEAD_ZONES.lastIndex) + step
-                        edit { editor.set(player, setup.copy(deadZone = DEAD_ZONES[i.coerceIn(0, DEAD_ZONES.lastIndex)])) }
-                    }
-                    true
-                }, value = if (stickless) stringResource(R.string.controls_no_stick) else "◀ ${setup.deadZone}% ▶", enabled = !off && !stickless, sideways = true,
-                    dot = "DeadZone" in changed,
-                    onFocused = { if (it) focused = "DeadZone" })
+                if (stickless) JoeyRow(stringResource(R.string.controls_row_dead_zone), value = stringResource(R.string.controls_no_stick), enabled = false, sideways = true,
+                    dot = "DeadZone" in changed, onFocused = { if (it) focused = "DeadZone" })
+                else NumberRow(stringResource(R.string.controls_row_dead_zone), setup.deadZone, PlayerSetup.DEAD_ZONE_RANGE, "${setup.deadZone}%", enabled = !off,
+                    dot = "DeadZone" in changed, onFocused = { if (it) focused = "DeadZone" }) { edit { editor.set(player, setup.copy(deadZone = it)) } }
                 JoeyRow(stringResource(R.string.controls_row_stick_feel), value = if (stickless) stringResource(R.string.controls_no_stick) else stickFeelValue(words, setup.feel) + "  ›", enabled = !off && !stickless, sideways = true,
                     dot = changed.any { it.startsWith("Feel.") },
                     onFocused = { if (it) focused = "StickFeel" }) { popup = Popup.StickFeel() }
@@ -740,18 +727,10 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     dot = "RumbleOn" in changed,
                     onFocused = { if (it) focused = "RumbleOn" }) { if (rumble && !enterFrom("RumbleOn")) popup = Popup.RumbleOnChoice }
                 val strengthWorks = remember(setup.device, setup.rumbleOn, pads, editor.shown.players.map { it.device }) { rumbleStrengthWorks(context, dev, setup, editor.shown.players) }
-                JoeyRow(stringResource(R.string.controls_row_rumble_strength), Modifier.onPreviewKeyEvent { e ->
-                    val n = e.nativeKeyEvent
-                    val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-                    if (step == 0) return@onPreviewKeyEvent false
-                    if (rumble && strengthWorks && n.action == KeyEvent.ACTION_DOWN) {
-                        val i = (STRENGTHS.indexOfFirst { it >= setup.rumbleStrength }.takeIf { it >= 0 } ?: STRENGTHS.lastIndex) + step
-                        edit { editor.set(player, setup.copy(rumbleStrength = STRENGTHS[i.coerceIn(0, STRENGTHS.lastIndex)])) }
-                    }
-                    true
-                }, value = if (strengthWorks) "◀ ${setup.rumbleStrength}% ▶" else stringResource(R.string.controls_full_only), enabled = rumble, sideways = true,
-                    dot = "RumbleStrength" in changed,
-                    onFocused = { if (it) focused = "RumbleStrength" })
+                if (!strengthWorks) JoeyRow(stringResource(R.string.controls_row_rumble_strength), value = stringResource(R.string.controls_full_only), enabled = rumble, sideways = true,
+                    dot = "RumbleStrength" in changed, onFocused = { if (it) focused = "RumbleStrength" })
+                else NumberRow(stringResource(R.string.controls_row_rumble_strength), setup.rumbleStrength, PlayerSetup.RUMBLE_RANGE, "${setup.rumbleStrength}%", enabled = rumble,
+                    dot = "RumbleStrength" in changed, onFocused = { if (it) focused = "RumbleStrength" }) { edit { editor.set(player, setup.copy(rumbleStrength = it)) } }
                 SectionLabel(stringResource(R.string.controls_section_extras))
                 JoeyRow(stringResource(R.string.controls_row_tap), value = com.joeysretro.joey64.controls.latchLabel(words, setup.latch) + "  ›", enabled = !off, sideways = true,
                     dot = "Tap" in changed, onFocused = { if (it) focused = "Tap" }) { popup = Popup.Tap }
@@ -1565,12 +1544,13 @@ private fun FastForwardPopup(editor: ControlsEditor, version: Int, startRow: Str
     val h = editor.hotkeys
     val x = hotkeysXbox(editor)
     var row by remember { mutableStateOf(startRow) }
+    var speeds by remember { mutableStateOf(false) }
     val button = h.keys[HotkeyAction.FastForward]
     val words = rememberWords()
     val buttonName = hotkeyValue(words, h, HotkeyAction.FastForward, x)
     JoeyDialog(onDismiss = onDismiss, width = 400.dp,
         hints = when (row) {
-            "speed" -> listOf(Hint("◀▶", words.get(R.string.hint_change)), Hint("B", words.get(R.string.hint_close)))
+            "speed" -> listOf(Hint("A", words.get(R.string.hint_change)), Hint("B", words.get(R.string.hint_close)))
             else -> buttonHints(words, row)
         },
         onPadButton = { code -> if (code == KeyEvent.KEYCODE_BUTTON_X && row == "button") onSet(h.withKey(HotkeyAction.FastForward, null)) }) {
@@ -1580,16 +1560,8 @@ private fun FastForwardPopup(editor: ControlsEditor, version: Int, startRow: Str
             NeedsHotkeyRow(x, h, HotkeyAction.FastForward, startRow == "alone", { row = "alone" }, onSet)
             JoeyRow(stringResource(R.string.hotkeys_mode), Modifier.initialFocus(startRow == "mode"), value = stringResource(h.ffMode.label) + "  ›", experimental = h.ffMode.experimental,
                 onFocused = { if (it) row = "mode" }, onClick = onMode)
-            JoeyRow(stringResource(R.string.hotkeys_speed), Modifier.initialFocus(startRow == "speed").onPreviewKeyEvent { e ->
-                val n = e.nativeKeyEvent
-                val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-                if (step == 0) return@onPreviewKeyEvent false
-                if (n.action == KeyEvent.ACTION_DOWN) {
-                    val i = (Hotkeys.FF_SPEEDS.indexOf(h.ffSpeed).takeIf { it >= 0 } ?: Hotkeys.FF_SPEEDS.lastIndex) + step
-                    onSet(h.copy(ffSpeed = Hotkeys.FF_SPEEDS[i.coerceIn(0, Hotkeys.FF_SPEEDS.lastIndex)]))
-                }
-                true
-            }, value = "◀ ${Hotkeys.ffSpeedLabel(words, h.ffSpeed)} ▶", sideways = true, onFocused = { if (it) row = "speed" })
+            JoeyRow(stringResource(R.string.hotkeys_speed), Modifier.initialFocus(startRow == "speed"), value = Hotkeys.ffSpeedLabel(words, h.ffSpeed) + "  ›",
+                onFocused = { if (it) row = "speed" }) { speeds = true }
             if (h.ffMode == FastForwardMode.Adaptive && button != null && !Hotkeys.hasPressure(button))
                 PopupInfoNote(stringResource(R.string.hotkeys_ff_no_pressure, hotkeyKey(words, button, x)))
             if (row == "alone") TakenFromPlayer1(x, h, HotkeyAction.FastForward, player1)
@@ -1601,6 +1573,34 @@ private fun FastForwardPopup(editor: ControlsEditor, version: Int, startRow: Str
                 else -> DescriptionLine(stringResource(R.string.hotkeys_line_button), buttonLine(words, h, HotkeyAction.FastForward, x))
             }
         }
+        if (speeds) FfSpeedPopup(stringResource(R.string.hotkeys_speed), h.ffSpeed, { speeds = false }) { onSet(h.copy(ffSpeed = it)); speeds = false }
+    }
+}
+
+/** Fast-forward's speeds as choices, the last one Exact, any number in between. */
+internal fun ffSpeedChoices(words: Words, now: Int): List<com.joeysretro.joey64.launcher.components.PanelChoice> {
+    val own = now !in Hotkeys.FF_SPEEDS
+    return Hotkeys.FF_SPEEDS.map { com.joeysretro.joey64.launcher.components.PanelChoice(Hotkeys.ffSpeedLabel(words, it), on = it == now) } +
+        com.joeysretro.joey64.launcher.components.PanelChoice(words.get(R.string.crop_exact), on = own, value = if (own) Hotkeys.ffSpeedLabel(words, now) + "  ›" else "›")
+}
+
+/** Types the exact fast-forward speed. */
+@Composable
+internal fun FfSpeedPad(title: String, now: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) =
+    com.joeysretro.joey64.launcher.components.NumberPad(title, if (now == Hotkeys.FF_NO_LIMIT) Hotkeys.FF_RANGE.last else now, Hotkeys.FF_RANGE, 0, "%", onDismiss, onPick)
+
+@Composable
+internal fun FfSpeedPopup(title: String, now: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val words = rememberWords()
+    var typing by remember { mutableStateOf(false) }
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 400.dp) {
+        Column {
+            PopupTitle(title)
+            PopupRows { ffSpeedChoices(words, now).forEachIndexed { i, ch ->
+                JoeyRow(ch.label, Modifier.initialFocus(ch.on), value = ch.value, set = ch.on) { Hotkeys.FF_SPEEDS.getOrNull(i)?.let(onPick) ?: run { typing = true } }
+            } }
+        }
+        if (typing) FfSpeedPad(title, now, { typing = false }) { typing = false; onPick(it) }
     }
 }
 
@@ -1632,16 +1632,8 @@ private fun SlowMotionPopup(editor: ControlsEditor, version: Int, startRow: Stri
             JoeyRow(stringResource(R.string.hotkeys_line_button), Modifier.initialFocus(startRow == "button"), value = hotkeyValue(words, h, a, x) + "  ›", onFocused = { if (it) row = "button" }, onClick = onButton)
             NeedsHotkeyRow(x, h, a, startRow == "alone", { row = "alone" }, onSet)
             JoeyRow(stringResource(R.string.hotkeys_mode), Modifier.initialFocus(startRow == "mode"), value = stringResource(h.slowMode.label) + "  ›", onFocused = { if (it) row = "mode" }, onClick = onMode)
-            JoeyRow(stringResource(R.string.hotkeys_speed), Modifier.initialFocus(startRow == "speed").onPreviewKeyEvent { e ->
-                val n = e.nativeKeyEvent
-                val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-                if (step == 0) return@onPreviewKeyEvent false
-                if (n.action == KeyEvent.ACTION_DOWN) {
-                    val i = (Hotkeys.SLOW_SPEEDS.indexOf(h.slowSpeed).takeIf { it >= 0 } ?: Hotkeys.SLOW_SPEEDS.indexOf(Hotkeys.SLOW_SPEED_DEFAULT)) + step
-                    onSet(h.copy(slowSpeed = Hotkeys.SLOW_SPEEDS[i.coerceIn(0, Hotkeys.SLOW_SPEEDS.lastIndex)]))
-                }
-                true
-            }, value = "◀ ${h.slowSpeed}% ▶", sideways = true, onFocused = { if (it) row = "speed" })
+            NumberRow(stringResource(R.string.hotkeys_speed), h.slowSpeed, Hotkeys.SLOW_RANGE, "${h.slowSpeed}%", Modifier.initialFocus(startRow == "speed"),
+                onFocused = { if (it) row = "speed" }) { onSet(h.copy(slowSpeed = it)) }
             if (row == "alone") TakenFromPlayer1(x, h, a, player1)
             Spacer(Modifier.height(6.dp))
             when (row) {
@@ -1783,11 +1775,6 @@ private fun TakenByStickNote(t: Pair<String, String>) {
 }
 
 @Composable
-private fun Tick() {
-    Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.controls_chosen), tint = JoeyTheme.colors.gold, modifier = Modifier.size(18.dp))
-}
-
-@Composable
 internal fun ChoicePopup(title: String, subtitle: String?, choices: List<Choice>, onDismiss: () -> Unit,
                          /** Boxed over the choices, its first part in gold (the Stick choices' "Z was on L2."). */ note: Pair<String, String>? = null, onPick: (Int) -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
@@ -1796,7 +1783,7 @@ internal fun ChoicePopup(title: String, subtitle: String?, choices: List<Choice>
             if (note != null) TakenByStickNote(note)
             PopupRows { choices.forEachIndexed { i, ch ->
                 JoeyRow(ch.label, Modifier.initialFocus(ch.on), value = ch.value, detail = ch.detail, experimental = ch.experimental, isNew = ch.isNew, detailMaxLines = ch.detailMaxLines,
-                    enabled = ch.enabled, trailing = if (ch.on) { _ -> Tick() } else null) { if (ch.enabled) onPick(i) }
+                    enabled = ch.enabled, set = ch.on) { if (ch.enabled) onPick(i) }
             } }
         }
     }
@@ -1824,11 +1811,11 @@ private fun ControllerPopup(player: Int, devices: List<DeviceChoice>, pads: List
             for ((choice, d, detail) in entries) {
                 val on = choice == mine
                 JoeyRow(deviceName(words, choice), Modifier.initialFocus(on), detail = detail, value = takenBy(choice),
-                    trailing = if (on) { _ -> Tick() } else null) { onPick(choice, d) }
+                    set = on) { onPick(choice, d) }
             }
             PopupDivider()
             JoeyRow(words.get(R.string.controls_none), Modifier.initialFocus(mine == DeviceChoice.None), detail = words.get(R.string.controls_controller_none_detail, player + 1),
-                trailing = if (mine == DeviceChoice.None) { _ -> Tick() } else null) { onPick(DeviceChoice.None, null) }
+                set = mine == DeviceChoice.None) { onPick(DeviceChoice.None, null) }
         }
     }
 }
@@ -1853,7 +1840,7 @@ private fun HotkeysForPopup(editor: ControlsEditor, pads: List<android.view.Inpu
                         d == DeviceChoice.BuiltIn -> R.string.hotkeys_for_built_in_detail
                         connected -> R.string.hotkeys_for_connected_detail
                         else -> R.string.hotkeys_for_not_connected_detail }, key),
-                    trailing = if (on) { _ -> Tick() } else null) { onPick(d) }
+                    set = on) { onPick(d) }
             }
         }
     }

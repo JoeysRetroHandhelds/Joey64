@@ -45,7 +45,7 @@ inline float colour(float* v) {
     v[0] = o.brightness / 100.0f;
     v[1] = 1.0f + o.contrast / 100.0f;
     v[2] = 1.0f + o.saturation / 100.0f;
-    v[3] = 10.0f / (float)std::max(1, o.gamma.load());
+    v[3] = 100.0f / (float)std::max(1, o.gamma.load());
     return o.colourOn() ? 1.0f : 0.0f;
 }
 

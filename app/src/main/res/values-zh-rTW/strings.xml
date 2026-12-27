@@ -33,6 +33,9 @@
     <string name="hint_scroll">捲動</string>
     <string name="hint_save_as_preset">另存為預設</string>
     <string name="hint_remove">移除</string>
+    <string name="number_pad_range">%1$s 到 %2$s</string>
+    <string name="number_pad_minus">負號</string>
+    <string name="number_pad_point">小數點</string>
     <string name="hint_on_off">開 / 關</string>
     <string name="hint_move">移動</string>
     <string name="hint_folder_up_down">上移、下移資料夾</string>
@@ -57,7 +60,6 @@
     <string name="hint_go_there">前往</string>
     <string name="hint_copy">複製</string>
     <string name="hint_check">檢查</string>
-    <string name="hint_tick">勾選</string>
     <string name="hint_hide_password">隱藏密碼</string>
     <string name="hint_show_password">顯示密碼</string>
     <string name="common_ok">確定</string>
@@ -183,7 +185,7 @@
     <string name="game_options_hide">隱藏遊戲</string>
     <string name="game_options_versions">版本</string>
     <string name="game_versions_has_achievements">支援成就</string>
-    <string name="game_options_versions_note">圖塊將啟動勾選的版本，各版本會分開保留存檔。</string>
+    <string name="game_options_versions_note">圖塊將啟動所選的版本，各版本會分開保留存檔。</string>
     <string name="game_options_played">上次遊玩：%1$s</string>
     <string name="game_options_new_collection_note">%1$s 將放入其中。</string>
     <string name="game_details_last_played">上次遊玩</string>
@@ -962,7 +964,6 @@
     <string name="slang_adjust_sub_count">%1$s · 調整 · %2$d 項參數</string>
     <string name="slang_reading">正在讀取參數</string>
     <string name="slang_no_settings">此預設集沒有可調參數。</string>
-    <string name="slang_value">◀ %1$s ▶</string>
     <string name="slang_param_text">預設集範圍：%1$s 至 %2$s，間隔 %3$s，預設值 %4$s。</string>
     <string name="raoverlay_title">RetroArch 疊加層</string>
     <string name="raoverlay_games_without">無配對的遊戲</string>
@@ -1005,12 +1006,10 @@
     <string name="emulation_button_not_set">未設定 · 可在控制 › 快捷鍵中設定</string>
     <string name="emulation_button_change">%1$s · 可在「控制 › 快捷鍵」中更改</string>
     <string name="emulation_ff_speed_help">設定快轉時的遊戲執行速度。與控制 › 快捷鍵 › 快轉中的選項相同。</string>
-    <string name="emulation_ff_speed_range" formatted="false">125% 至 400%，或無限制</string>
-    <string name="emulation_ff_speed_steps" formatted="false">間隔 25%，預設 400%</string>
     <string name="emulation_mode_help">設定按鍵的觸發方式。</string>
     <string name="emulation_slow_speed_help">設定慢動作時的遊戲執行速度。與控制 › 快捷鍵 › 慢動作中的選項相同。</string>
     <string name="emulation_slow_speed_range" formatted="false">20% 至 90%</string>
-    <string name="emulation_slow_speed_steps" formatted="false">間隔 10%，預設 50%</string>
+    <string name="emulation_slow_speed_steps" formatted="false">間隔 1%，預設 50%</string>
     <string name="emulation_rewind_help">遊玩時記錄狀態，按住倒帶鍵可回到之前的進度。會佔用記憶體，並增加每幀的處理開銷。按 A 開關。</string>
     <string name="emulation_line_memory">記憶體</string>
     <string name="emulation_rewind_memory">%2$s 約佔 %1$d MB</string>
@@ -1062,7 +1061,7 @@
     <string name="audio_percent">%1$d%%</string>
     <string name="audio_volume_help">在裝置音量基礎上調整遊戲聲音的大小。</string>
     <string name="audio_volume_range" formatted="false">0% 至 200%</string>
-    <string name="audio_volume_steps" formatted="false">間隔 5%，預設 100%</string>
+    <string name="audio_volume_steps" formatted="false">間隔 1%，預設 100%</string>
     <string name="audio_volume_over" formatted="false">超過 100% 時，較輕的聲音會變大，較響的聲音會受到限制，避免爆音。</string>
     <string name="audio_mute_help">關閉聲音，遊戲仍以原速度執行。</string>
     <string name="audio_mono_help">左右聲道播放相同的聲音，適用於只戴一隻耳機或使用單聲道喇叭。</string>
@@ -1286,7 +1285,6 @@
     <string name="library_tab_hidden_on">已隱藏 %1$s</string>
     <string name="library_tab_hidden_none_note">目前沒有已隱藏的遊戲。在遊戲庫中按 Start 開啟遊戲選項即可選擇「隱藏遊戲」。</string>
     <string name="library_tab_hidden_popup_note">不會出現在遊戲庫、搜尋或篩選清單中，存檔仍會保留。</string>
-    <string name="library_tab_ticked">已勾選</string>
     <string name="library_tab_rom_folder">ROM 資料夾</string>
     <string name="library_tab_sort_help">設定遊戲庫中封面的排列順序。</string>
     <string name="library_tab_regions_help">根據遊戲檔案標頭決定遊戲庫顯示哪些地區的版本。「每款遊戲只顯示一個版本」會在多地區或多修訂版中只顯示一份；可在遊戲選項 › 版本中指定顯示哪一版，搜尋仍會列出全部版本。</string>
@@ -1538,19 +1536,12 @@
     <string name="connecting_reset_title">重設新手把設定？</string>
     <string name="connecting_reset_text">「手把連接時」與「內建按鍵」將還原為「每次詢問」和「移至下一個閒置玩家」。現有玩家的手把分配保持不變。</string>
     <string name="connecting_card_title_seen">%1$s 已連接</string>
-    <string name="connecting_card_title_new">新手把：%1$s</string>
+    <string name="connecting_card_title_new">新手把</string>
     <string name="connecting_card_not_now_seen">在重新連接前暫不使用。</string>
     <string name="connecting_card_not_now_seen_library">保持現狀 · 下次連接時再詢問</string>
     <string name="connecting_card_not_now_new">暫不使用 · 可在「控制」中設定</string>
     <string name="connecting_card_built_in">內建按鍵</string>
     <string name="connecting_card_free">閒置</string>
-    <string name="connecting_card_last_time">上次使用</string>
-    <string name="connecting_card_builtin_moves_alone">內建按鍵移至玩家 %1$d</string>
-    <string name="connecting_card_builtin_off_alone">內建按鍵關閉</string>
-    <string name="connecting_card_takes_moves">從 %1$s 接管，後者將移至玩家 %2$d。</string>
-    <string name="connecting_card_takes_no_player">從 %1$s 接管，後者將不再分配玩家。</string>
-    <string name="connecting_card_next_free">下一個閒置玩家</string>
-    <string name="connecting_card_alongside">與內建控制同時使用。</string>
     <string name="controls_player_n">玩家 %1$d</string>
     <string name="controls_not_set">未設定</string>
     <string name="controls_face_with_place">%1$s（%2$s）</string>
@@ -1688,8 +1679,8 @@
     <string name="controls_help_stick_feel">調整範圍、反應曲線、八角限位、反轉等。按 A 開啟並即時預覽。</string>
     <string name="controls_help_pak">選擇手把背面的配件。自動模式優先為支援震動的遊戲選擇震動包，為《寶可夢競技場》選擇 GB 轉接卡，其他遊戲使用手把記憶卡。</string>
     <string name="controls_help_rumble_strength">調整震動強度。部分馬達只支援全強度。</string>
-    <string name="controls_help_tap">勾選的按鍵輕按後會保持按下，直到再次輕按。</string>
-    <string name="controls_help_turbo">按住勾選的按鍵時會連續觸發。</string>
+    <string name="controls_help_tap">設為「開」的按鍵輕按後會保持按下，直到再次輕按。</string>
+    <string name="controls_help_turbo">按住設為「開」的按鍵時會連續觸發。</string>
     <string name="controls_help_macros">用一個按鍵執行一串輸入。每位玩家最多 8 個巨集。</string>
     <string name="controls_help_chip_game">為所有遊戲設定控制，或只為目前遊戲單獨設定。</string>
     <string name="controls_help_chip_auto">依已知的手把配置為此玩家自動分配按鍵。</string>
@@ -1944,14 +1935,14 @@
     <string name="extras_stick_left">搖桿左</string>
     <string name="extras_stick_right">搖桿右</string>
     <string name="extras_tap_title">玩家 %1$d 的點按保持</string>
-    <string name="extras_tap_subtitle">勾選的按鍵點按一次後會保持按下，再點按一次則放開。適合用 Z 瞄準、R 防禦或 A 奔跑。</string>
+    <string name="extras_tap_subtitle">設為「開」的按鍵點按一次後會保持按下，再點按一次則放開。適合用 Z 瞄準、R 防禦或 A 奔跑。</string>
     <string name="extras_tap_help">輕按 %1$s 後遊戲會視為持續按住，再次輕按即可放開。其餘按鍵功能不變。</string>
     <string name="turbo_title">玩家 %1$d 的連發</string>
-    <string name="turbo_subtitle">按住勾選的按鍵時會持續連發，可用 A 快速跳過對話，或用 Z、B 連續射擊。</string>
+    <string name="turbo_subtitle">按住設為「開」的按鍵時會持續連發，可用 A 快速跳過對話，或用 Z、B 連續射擊。</string>
     <string name="turbo_tap_to_hold_value">輕點保持按下</string>
     <string name="turbo_speed">速度</string>
     <string name="turbo_speed_detail">每秒觸發按鍵的次數</string>
-    <string name="turbo_speed_value">◀ 每秒 %1$d 次 ▶</string>
+    <string name="turbo_speed_value">每秒 %1$d 次</string>
     <string name="turbo_speed_help">用左／右鍵切換每秒 5、8、10、15 或 20 次連發，預設為 10 次。</string>
     <string name="turbo_button_help">按住 %1$s 時，遊戲會每秒觸發 %2$d 次按下與放開，放手即停。未勾選的按鍵功能不變。</string>
     <string name="macro_step_nothing">無</string>
@@ -1991,7 +1982,7 @@
     <string name="macro_keeps">未按鍵時保留 %1$s。</string>
     <string name="macro_step_title">步驟 %1$d</string>
     <string name="macro_time">持續時間</string>
-    <string name="macro_step_help">勾選的按鍵與搖桿方向會在該時長內同時按住；未勾選任何項目則視為等待。1 幀為 1/60 秒。</string>
+    <string name="macro_step_help">設為「開」的按鍵與搖桿方向會在該時長內同時按住；全部為「關」則視為等待。1 幀為 1/60 秒。</string>
     <string name="extras_hint_edit">編輯</string>
     <string name="extras_name">暱稱</string>
     <string name="extras_name_taken">已存在名為「%1$s」的項目。</string>
@@ -2070,8 +2061,7 @@
     <string name="diagram_c_buttons">C 鍵</string>
     <string name="newpad_seen_subtitle">這次要指派給哪位玩家？</string>
     <string name="newpad_seen_own_subtitle">這次要指派給哪位玩家？它自己的按鍵和快捷鍵會恢復。</string>
-    <string name="newpad_known_subtitle">自動對應已識別：%1$s。要指派給哪位玩家？</string>
-    <string name="newpad_by_position_subtitle">按鍵已依實體位置對應。要指派給哪位玩家？</string>
+    <string name="newpad_which_player">要指派給哪位玩家？</string>
     <string name="newpad_not_now">暫不</string>
     <string name="newpad_section_every">適用於所有手把</string>
     <string name="newpad_row_when">手把連線時</string>
@@ -2115,7 +2105,7 @@
     <string name="touch_help_dead_zone">搖桿開始反應前拇指需要移動的距離。</string>
     <string name="touch_help_full_speed">向外推到多少比例即視為滿幅傾斜。</string>
     <string name="touch_help_slide">無需抬起拇指，可直接從一個按鍵滑向另一個按鍵。</string>
-    <string name="touch_help_tap">玩家 1 專用：勾選的按鍵輕點後會保持按下狀態，與手把共用設定。</string>
+    <string name="touch_help_tap">玩家 1 專用：設為「開」的按鍵輕點後會保持按下狀態，與手把共用設定。</string>
     <string name="touch_help_macros">玩家 1 的巨集設定，與手把共用。螢幕上的巨集按鍵可觸發對應巨集。</string>
     <string name="touch_help_global_or_game">對所有遊戲生效，或僅為個別遊戲單獨設定觸控按鍵。</string>
     <string name="touch_help_edit_layout">移動與縮放螢幕上的觸控按鍵。</string>
@@ -3773,8 +3763,6 @@
     <string name="problem_lost_your_roms_folder">你的 ROM 資料夾</string>
     <string name="row_game_own_setting">此遊戲的獨立設定</string>
     <string name="row_locked">未解鎖</string>
-    <string name="row_less">收起</string>
-    <string name="row_more">更多</string>
     <string name="row_experimental">實驗性功能</string>
     <string name="row_new">新</string>
     <string name="library_tab_bios_set">已設定</string>

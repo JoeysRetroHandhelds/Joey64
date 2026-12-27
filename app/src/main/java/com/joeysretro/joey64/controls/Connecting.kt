@@ -44,16 +44,16 @@ data class ConnectSettings(val ask: AskWhen = AskWhen.Every, val builtIn: BuiltI
  */
 class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Boolean, val layout: String?, val settings: ConnectSettings, val own: Boolean = false,
                  val second: Boolean = false) {
-    /** One player row: [player] 0-3, [who] has it now, [detail] what giving it this controller does. [open] false: it can't
+    /** One player row: [player] 0-3, [who] has it once this controller is given to the chosen one. [open] false: it can't
      *  be given one now, [detail] says why. */
-    data class Row(val player: Int, val label: String, val who: String, val detail: String?, val open: Boolean = true)
+    data class Row(val player: Int, val label: String, val who: String, val detail: String? = null, val open: Boolean = true)
 
     private fun open(p: Int) = p != 1 || !second
     private fun free(but: Int = -1): Int = (0..3).firstOrNull { it != but && open(it) && set.players[it].device == DeviceChoice.None } ?: -1
 
     /** The card's title, in English for the log. */
     val logTitle = if (seen) "${pad.name} connected" else "New controller: ${pad.name}"
-    fun title(words: Words) = if (seen) words.get(R.string.connecting_card_title_seen, pad.name) else words.get(R.string.connecting_card_title_new, pad.name)
+    fun title(words: Words) = if (seen) words.get(R.string.connecting_card_title_seen, pad.name) else words.get(R.string.connecting_card_title_new)
     /** [inGame]: a seen controller's Not now leaves it unused for the play there; in the library it changes nothing (W1, 2026-12-14). */
     fun notNowDetail(words: Words, inGame: Boolean = true) = words.get(when {
         !seen -> R.string.connecting_card_not_now_new
@@ -64,7 +64,7 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
     val current = set.players.indexOfFirst { same(it.device, pad) }
 
     /**
-     * The row ticked and focused first: a controller seen before, the player it has (its last); a new one, Player 1 unless a controller
+     * The row set and focused first: a controller seen before, the player it has (its last); a new one, Player 1 unless a controller
      * someone picked has it, else the next free player (2026-11-17).
      */
     val focus: Int = when {
@@ -73,30 +73,20 @@ class NewPadCard(val set: ControlsSet, val pad: DeviceChoice.Pad, val seen: Bool
         else -> free().coerceAtLeast(0)
     }
 
-    /** The rows, the focused one first and the rest in order (the mockup's screen 6). */
-    fun rows(words: Words): List<Row> = (listOf(focus) + (0..3).filter { it != focus }).map { row(words, it) }
+    /** The rows as they are after Done with [chosen] set: the players in order. */
+    fun rows(words: Words, chosen: Int = focus): List<Row> {
+        val after = pick(chosen, set.players[chosen]).players
+        return (0..3).map { p ->
+            val label = words.get(R.string.controls_player_n, p + 1)
+            if (open(p)) Row(p, label, who(words, after[p].device))
+            else Row(p, label, words.get(R.string.second_pad_player1s), words.get(R.string.second_pad_p2_help), open = false)
+        }
+    }
 
     private fun who(words: Words, d: DeviceChoice) = when (d) {
         DeviceChoice.BuiltIn -> words.get(R.string.connecting_card_built_in)
         DeviceChoice.None, DeviceChoice.Second -> words.get(R.string.connecting_card_free)
         is DeviceChoice.Pad -> d.name
-    }
-
-    private fun row(words: Words, p: Int): Row {
-        if (!open(p)) return Row(p, words.get(R.string.controls_player_n, p + 1), words.get(R.string.second_pad_player1s), words.get(R.string.second_pad_p2_help), open = false)
-        val d = set.players[p].device
-        val dest = movesTo(p)
-        val detail = when {
-            same(d, pad) -> R.string.connecting_card_last_time.takeIf { seen && p == focus }?.let { words.get(it) }
-            d == DeviceChoice.BuiltIn -> words.get(if (dest >= 0) R.string.connecting_card_builtin_moves_alone else R.string.connecting_card_builtin_off_alone, dest + 1)
-            d is DeviceChoice.Pad -> if (dest >= 0) words.get(R.string.connecting_card_takes_moves, d.name, dest + 1)
-                else words.get(R.string.connecting_card_takes_no_player, d.name)
-            p == focus -> words.get(R.string.connecting_card_next_free).takeIf { p != 0 || set.players.none { it.device == DeviceChoice.BuiltIn } }
-            settings.builtIn == BuiltInTaken.Move && set.players.any { it.device == DeviceChoice.BuiltIn } &&
-                p == free() -> words.get(R.string.connecting_card_alongside)
-            else -> null
-        }
-        return Row(p, words.get(R.string.controls_player_n, p + 1), who(words, d), detail)
     }
 
     /** Where player [p]'s controller goes when this one takes [p]: a player, or -1 (it has none then). */

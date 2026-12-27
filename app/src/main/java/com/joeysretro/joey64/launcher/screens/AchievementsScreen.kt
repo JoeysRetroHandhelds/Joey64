@@ -756,7 +756,7 @@ private fun AchPickPopup(title: String, labels: List<String>, counts: List<Int?>
             PopupTitle(title)
             labels.forEachIndexed { i, label ->
                 JoeyRow(label, Modifier.initialFocus(i == picked),
-                    trailing = { f -> TickCount(i == picked, counts?.getOrNull(i), f) }) { onPick(i); onDismiss() }
+                    set = i == picked, trailing = { f -> RowCount(counts?.getOrNull(i), f) }) { onPick(i); onDismiss() }
             }
         }
     }

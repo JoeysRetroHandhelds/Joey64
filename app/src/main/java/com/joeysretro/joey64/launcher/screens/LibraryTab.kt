@@ -4,17 +4,11 @@ import com.joeysretro.joey64.launcher.settings.lastSettings
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -24,10 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.joeysretro.joey64.JLog
@@ -61,7 +53,6 @@ import com.joeysretro.joey64.launcher.storage.BiosImport
 import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.FolderNames
 import com.joeysretro.joey64.launcher.storage.RomFolders
-import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -96,7 +87,7 @@ fun LibrarySortPopup(onDismiss: () -> Unit) {
         Column {
             PopupTitle(stringResource(R.string.library_tab_row_sort))
             for (by in SortBy.entries) JoeyRow(stringResource(sortLabel(by)), Modifier.initialFocus(by == s.sortBy), detail = stringResource(by.detail),
-                trailing = if (by == s.sortBy) { _ -> PickerTick() } else null) { set { setSortBy(by) }; onDismiss() }
+                set = by == s.sortBy) { set { setSortBy(by) }; onDismiss() }
             PopupDivider()
             JoeyRow(stringResource(R.string.library_tab_favourites_first), detail = stringResource(R.string.library_tab_favourites_first_detail),
                 value = if (s.favouritesFirst) stringResource(R.string.common_on) else stringResource(R.string.common_off),
@@ -126,7 +117,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
     LaunchedEffect(folders, games, reading == null) { if (reading == null) counts = library.folderCounts() }
     var focused by remember(nav.page) { mutableStateOf(nav.start(if (nav.page == null) "folders" else "size")) }
     var popup by remember { mutableStateOf<LibPopup?>(null) }
-    // Regions: the hint says Select on Betas and demos (a popup, not a tick); back from its choices, focus lands on it.
+    // Regions: the hint says Select on Betas and demos (a popup, not On / Off); back from its choices, focus lands on it.
     var onBetas by remember { mutableStateOf(false) }
     var backFromBetas by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<String?>(null) }
@@ -265,14 +256,14 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
     val close = { popup = null }
     when (popup) {
         LibPopup.Sort -> LibrarySortPopup(close)
-        LibPopup.Regions -> JoeyDialog(onDismiss = close, hints = listOf(Hint("A", if (onBetas) stringResource(R.string.hint_select) else stringResource(R.string.hint_tick)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
+        LibPopup.Regions -> JoeyDialog(onDismiss = close, hints = listOf(Hint("A", if (onBetas) stringResource(R.string.hint_select) else stringResource(R.string.hint_on_off)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
             Column {
                 PopupTitle(stringResource(R.string.library_tab_row_regions), stringResource(R.string.library_tab_regions_popup_note))
                 RegionGroup.entries.forEachIndexed { i, r ->
-                    val on = r in s.regions
-                    JoeyRow(stringResource(r.label), Modifier.initialFocus(i == 0 && !backFromBetas), detail = r.detail?.let { stringResource(it) }, leading = { _ -> TickBox(on) }) {
-                        // The last tick stays: an empty library would look like lost games.
-                        if (!on) set { setRegions(s.regions + r) } else if (s.regions.size > 1) set { setRegions(s.regions - r) }
+                    val has = r in s.regions
+                    JoeyRow(stringResource(r.label), Modifier.initialFocus(i == 0 && !backFromBetas), detail = r.detail?.let { stringResource(it) }, value = if (has) on else off) {
+                        // The last one stays on: an empty library would look like lost games.
+                        if (!has) set { setRegions(s.regions + r) } else if (s.regions.size > 1) set { setRegions(s.regions - r) }
                     }
                 }
                 PopupDivider()
@@ -390,17 +381,6 @@ private fun HiddenPopup(hidden: List<LibraryGame>, onDismiss: () -> Unit, onShow
                 }
             }
         }
-    }
-}
-
-/** The Regions popup's tick box: gold and ticked when on. */
-@Composable
-internal fun TickBox(on: Boolean) {
-    val c = JoeyTheme.colors
-    val shape = RoundedCornerShape(4.dp)
-    Box(Modifier.padding(end = 10.dp).size(18.dp).then(if (on) Modifier.background(c.gold, shape) else Modifier.border(2.dp, c.textDim, shape)),
-        contentAlignment = Alignment.Center) {
-        if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.library_tab_ticked), tint = c.page, modifier = Modifier.size(14.dp))
     }
 }
 
