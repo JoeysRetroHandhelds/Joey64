@@ -28,7 +28,7 @@ class AutoWideTest {
     }
 
     @Test fun goldenEyeGetsOursInsteadOfTheWatchsOption() {
-        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(9, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
+        assertEquals(5, AutoWide.PART_GAMES.size); assertEquals(12, AutoWide.OVER_OWN.size); assertFalse(AutoWide.overOwn(null)); assertFalse(AutoWide.overOwn(other))
         for ((n, id) in AutoWide.PART_GAMES.keys.withIndex()) {
             assertTrue(AutoWide.overOwn(id)); assertTrue(AutoWide.QUALIFIED.getValue(id).startsWith("GoldenEye 007")); val code = "NGE" + "JEPJE"[n]
             for (hardcore in listOf(false, true)) {
@@ -48,8 +48,30 @@ class AutoWideTest {
         for ((id, name) in AutoWide.QUALIFIED) if (!AutoWide.overOwn(id)) assertTrue(name, start(id, GameExtras.ALL, withCode = false, gameCode = "NB7E").ownMode)
     }
 
+    private val rare = mapOf("0bf64427cf68e49c70e9ec2c9d815209" to "NMLE")
+    @Test fun mickeyGetsOursInsteadOfItsOption() {
+        for ((id, code) in rare) for (hardcore in listOf(false, true)) {
+            val e = start(id, GameExtras.ALL, withCode = false, gameCode = code, hardcore = hardcore)
+            assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape); assertEquals(0, AutoWide.cameraWords(e).size)
+            val off = start(id, "off", withCode = false, gameCode = code, hardcore = hardcore)
+            assertFalse(off.autoWide); assertNull(off.shape)
+        }
+    }
+
+    private val bond = listOf("9d58996a8aa91263b5cd45c385f45fe4", "34ab1dea3111a233a8b5c5679de22e83")
+    @Test fun theWorldIsNotEnoughGetsOursInsteadOfItsOptionButNotInHardcore() {
+        for ((id, at) in bond.zip(listOf(0x0381C0, 0x0385A0))) {
+            val e = start(id, GameExtras.ALL, withCode = false, gameCode = "NO7E")
+            assertTrue(e.autoWide); assertFalse(e.ownMode); assertEquals(16 to 9, e.shape)
+            assertEquals(listOf(at, 0x8E420050.toInt(), 0x3C02C356, at + 4, 0x8E430054.toInt(), 0x3C034356), AutoWide.cameraWords(e).toList())
+            // Hardcore changes nothing in the game's memory: 4:3, as the rooms past the sides would be missing
+            val h = start(id, GameExtras.ALL, withCode = false, gameCode = "NO7E", hardcore = true)
+            assertFalse(h.autoWide); assertNull(h.shape); assertEquals(0, AutoWide.cameraWords(h).size)
+        }
+    }
+
     @Test fun perfectDarkGetsOursInsteadOfItsOptionButNotInHardcore() {
-        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys; val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
+        val pd = AutoWide.OVER_OWN - AutoWide.PART_GAMES.keys - rare.keys - bond.toSet(); val v = VideoSettings(mapOf(VideoKey.Widescreen to GameExtras.ALL))
         assertEquals(AutoWide.QUALIFIED.filterValues { it.startsWith("Perfect Dark") }.keys, pd); assertEquals(4, pd.size)
         for (id in pd) for (code in listOf("NPDE", "NPDP", "NPDJ")) {
             val e = start(id, GameExtras.ALL, withCode = true, gameCode = code)
@@ -204,7 +226,7 @@ class AutoWideTest {
     @Test fun banjoDrawsTheSceneryAtTheSides() {
         val all = AutoWide.CAMERA_GAMES.filterKeys { AutoWide.QUALIFIED[it].orEmpty().startsWith("Banjo") }
         org.junit.Assume.assumeTrue(banjo in AutoWide.QUALIFIED)
-        assertEquals(4, all.size)
+        assertEquals(5, all.size) // (four of the game, The Gruntch)
         for (md5 in all.keys) {
             assertTrue(md5 in AutoWide.QUALIFIED)
             val e = start(md5, GameExtras.ALL, withCode = false, gameCode = "NBKE")
@@ -259,7 +281,9 @@ class AutoWideTest {
         for ((id, keep) in dukes) assertEquals(keep, AutoWide.envFor(id)[AutoWide.KEEP_ENV])
         val fileSelects = mapOf(paper to "800a08f0/917504", "3b5c99f5e7dba06bf8237e58f6d4196b" to "8009f050/917504", "df54f17fb84fb5b5bcf6aa9af65b0942" to "8009e700/917504", "15a3b3f671c2161ee8c9ab18adf37eb0" to "800a08f0/917504", "8310f2c30486d07c0cd5c40eadcae428" to "800a08f0/917504") // (Paper Mario: screen 14 in the word's first half)
         assertEquals(14 shl 16, 917504); for ((id, keep) in fileSelects) assertEquals(keep, AutoWide.envFor(id)[AutoWide.KEEP_ENV])
-        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys - duke - dukes.keys - menus - fileSelects.keys); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
+        val pages = mapOf("aec1fdb0f1caad86c9f457989a4ce482" to "800a6818/1-2/29", "dd0a82fcc10397afb37f12bb7f94e67a" to "8000b6b4/0/6-7")
+        for ((id, keep) in pages) assertEquals(keep, AutoWide.envFor(id)[AutoWide.KEEP_ENV])
+        assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.KEEP_GAMES.keys - duke - dukes.keys - menus - fileSelects.keys - pages.keys); val hotel = "5f157c80a9a6941a8986ac9e292b01cb" // (Mario Party 3's LodgeNet copy: not seen running, so not on the list)
         assertEquals(AutoWideGames.PARTS_43.keys, AutoWide.BOARD_GAMES.keys - hotel); assertFalse(AutoWide.listed(hotel))
         fun parts(id: String) = AutoWide.KEEP_GAMES.getValue(id).split("/").drop(1).flatMap { r -> r.split("-").map { it.toInt() }.let { it.first()..it.last() } }
         for ((id, name) in AutoWideGames.PARTS_43) {
@@ -327,7 +351,7 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(357, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(364, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
     }
     @Test fun offWithGLideN64() {

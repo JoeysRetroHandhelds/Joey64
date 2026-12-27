@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 0f2e528cb42c00ac36d4c8cd37857ba3e30472ba 2026-12-26 22:38:50 -0600 AI: sound goes out when it starts playing by default (N64_AUDIO_EARLY=0 turns it off)
+commit: f7ab6c1e20a3eaef7b6acb14d653d8bb9a29f32b 2026-12-27 06:21:24 -0600 Morning core 219: a game's first draws are built ahead by default with the pre-build off
 uncommitted: none
-built: 2026-12-26 22:40
-md5: 0c39942d1877eb145a979e3c3da5f160
+built: 2026-12-27 06:25
+md5: 109f1ba539d732d5cdb04eb725c28c97

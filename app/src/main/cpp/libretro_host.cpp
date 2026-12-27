@@ -4,6 +4,7 @@
 #include "host_events.h"
 #include <adrenotools/driver.h>
 #include "perf_hint.h"
+#include "paused_redraw.h"
 #include "gpu_clock_pin.h"
 #include "gpu_clock_boost.h"
 #include "present_later_rule.h"
@@ -405,23 +406,29 @@ static int64_t steadyMs() {
 static void (*rg353pLaunch)(unsigned) = nullptr;
 static std::atomic<bool> rg353pPending{false};
 static bool rg353pExact();
+// The core asked to shut down (RETRO_ENVIRONMENT_SHUTDOWN): it could not start the game; MainActivity polls it.
+std::atomic<bool> g_coreShutDown{false};
+// Emulation thread, reset at load. Frame counters can include a previous game. A refused
+// start returns from retro_run with shutdown set and no CPU frame to inspect.
+bool g_coreRan = false;
 namespace freeze { extern int (*cpuProbe)(uint32_t*, int); } // the core's joey64_cpu_probe, below
 // Automatic widescreen's changes to the game's memory (setWideCamera, before the game starts): all of them, and only while
 // the memory holds the value each is changed from. Put back word by word (wide_words.h, WideSet).
 static WideSet g_wideCamera;
 static uint32_t g_wideBase = 0x80000000u; // where the game runs the memory's first byte from (loadGame)
 static ChangeWait g_wideWait;             // a change in play that waits for the game to leave the code it changes
+static WideAside g_wideAside;             // a cheat writes one of the words: they are the game's own (applyCheats)
 static void (*g_codeChanged)(uint32_t, unsigned) = nullptr; // the core's joey64_code_changed: instructions among them
 // The memory as words in the host's order, when there are words to change in it.
 static uint32_t* wideRam() {
-    if (g_wideCamera.words.empty() || !g_codeChanged) return nullptr;
+    if (g_wideCamera.words.empty() || !g_codeChanged || g_wideAside.aside) return nullptr;
     auto* ram = static_cast<uint32_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
     return ram && g_wideCamera.fits(core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM)) ? ram : nullptr;
 }
 // The words are about to change ([own]: ours back to the game's) and the game stands between two that belong together
 // (wide_words.h): the change waits. [live]: the CPU itself stands there.
 static bool wideWait(bool own, bool* live = nullptr) {
-    if (g_wideCamera.spans.empty()) return false;
+    if (!g_coreRan || g_coreShutDown || g_wideCamera.spans.empty()) return false;
     const uint32_t* ram = wideRam();
     if (!ram || !(own ? g_wideCamera.anyOurs(ram) : g_wideCamera.allOwn(ram))) return false;
     uint32_t v[6] = {}; // PC, Status, two of the MI's, return address, exception address (an older core gives four)
@@ -441,23 +448,22 @@ static std::vector<size_t> wideWords(bool own, bool quiet = false) {
     return which;
 }
 static int (*g_wideDown)() = nullptr; // the core's joey64_wide_down: the game draws a wide picture itself (an option of its own)
-static bool g_wideOwn = false; // which words g_wideWait is for: the other ones wait their own time
-static void runCoreFrame() {
+static bool runCoreFrame() {
     g_runSince = steadyMs();
     static bool said = false;
     // While the game's own widescreen camera is on, nothing is widened, so the game has its own words back.
-    const bool own = g_wideDown && g_wideDown();
-    if (own != g_wideOwn) { g_wideOwn = own; g_wideWait = {}; }
+    // They go back for a cheat that writes one of them too, before the core gets it.
+    const bool own = g_wideWait.towards(g_wideDown && g_wideDown(), g_wideAside.back);
     bool live = false;
     const bool between = wideWait(own, &live);
     if (!g_wideWait.hold(live, between)) {
         const size_t changed = wideWords(own).size();
         if (changed) {
             if (g_wideWait.frames) LOGI("automatic widescreen: the change waited %d frames, the game was in the code it changes", g_wideWait.frames);
-            if (own) LOGI("automatic widescreen: the game's own camera is wide, its own words are back");
+            if (own) LOGI("automatic widescreen: %s, the game's own words are back", g_wideAside.back ? "a cheat changes the same memory" : "the game's own camera is wide");
             else if (!said) { said = true; LOGI("automatic widescreen: the game's sides are widened, %zu words", changed); }
         }
-        g_wideWait = {};
+        g_wideWait.done();
     }
     // Dev: N64_HANG_TEST=<frames> spins in the frame once that many have run, as a stuck core does (the stop time limit's
     // check). Read through DevEnv, so the debug ENV broadcast can start it mid-game in a play that is recorded (an --es env
@@ -476,6 +482,10 @@ static void runCoreFrame() {
     core.run();
     if (rg353p) rg353pLaunch(0);
     g_runSince = 0;
+    if (!g_coreRan) {
+        if (g_coreShutDown) return false;
+        g_coreRan = true;
+    }
     // Dev (2026-12-06, texture pack check layer 2): N64_PAUSE_AT=<frame> pauses after that many frames from boot, the
     // picture left on screen, so GLideN64 and parallel-RDP can be screenshotted at the same emulated frame (with
     // N64_PRESS_SCRIPT for presses on fixed frames).
@@ -485,6 +495,7 @@ static void runCoreFrame() {
         static bool done = false;
         if (!done) { done = true; g_paused = true; LOGI("pause at frame %ld (N64_PAUSE_AT)", pauseAt); }
     }
+    return true;
 }
 // Frame advance (the hotkey): frames still to run while paused, one per press.
 std::atomic<int> g_stepFrames{0};
@@ -740,32 +751,54 @@ std::string gameSharkHeld(const std::string& line) {
     return out;
 }
 
-// Gives the core the cheats in g_cheats, replacing what it had. On the emulation thread (or before it starts).
-void applyCheats() {
+uint32_t g_cheatLists = 0; // lists the core was given
+// Gives the core the cheats in g_cheats, replacing what it had. On the emulation thread (or before it starts). False: not
+// yet, one of them writes memory automatic widescreen has changed, which goes back first (WideAside); [now]: whatever is there.
+// The list before it stays meanwhile, its button codes following the GameShark button.
+bool applyCheats(bool now) {
+    static std::vector<std::string> had; // the last list the core took, as the player has it, and the button then
+    static bool hadHeld = false;
+    std::lock_guard<std::mutex> lk(g_cheatsMutex);
+    const bool held = g_gsButton.load(); // once: the whole list goes by one state of the button
+    // A netplay room (settings audit 2026-12-10, N1/P1): no cheats, codes or GameShark button for any player, so every
+    // player runs the same game. N64_ROOM_CHEATS=1 gives the old way (each player's own).
+    const bool room = g_netplay && !(getenv("N64_ROOM_CHEATS") && atoi(getenv("N64_ROOM_CHEATS")) == 1);
+    // RetroAchievements Hardcore: no cheats (and no GameShark button), whatever the list holds; only the widescreen code.
+    const bool hardcore = !room && Cheevos::hardcore();
+    std::vector<std::string> give;
+    if (hardcore) give = g_hcCheats;
+    else if (!room) give = g_cheats;
+    const bool coded = wideCoded(g_wideCamera.words, give), was = g_wideAside.aside;
+    const uint32_t* ram = coded ? wideRam() : nullptr;
+    const bool take = g_wideAside.take(coded, ram && g_wideCamera.anyOurs(ram), now);
+    if (!take) {
+        if (had.empty() || held == hadHeld || hardcore) return false;
+        give = had;
+    }
+    if (take && coded && !was) {
+        g_rewind.clear(); // its moments have the wide words in
+        LOGI("automatic widescreen: a cheat changes the same memory, the game's sides stay as they are");
+    }
 #ifdef JOEY64_LS_PILOT
     g_vk.invalidateGeneration();
 #endif
-    std::lock_guard<std::mutex> lk(g_cheatsMutex);
     core.cheat_reset();
-    // A netplay room (settings audit 2026-12-10, N1/P1): no cheats, codes or GameShark button for any player, so every
-    // player runs the same game. N64_ROOM_CHEATS=1 gives the old way (each player's own).
-    if (g_netplay && !(getenv("N64_ROOM_CHEATS") && atoi(getenv("N64_ROOM_CHEATS")) == 1)) {
+    ++g_cheatLists;
+    had = hardcore ? std::vector<std::string>() : give;
+    hadHeld = held;
+    if (room) {
         LOGI("cheats: %zu not used in a netplay room", g_cheats.size());
-        return;
+        return true;
     }
-    // RetroAchievements Hardcore: no cheats (and no GameShark button), whatever the list holds; only the widescreen code.
-    if (Cheevos::hardcore()) {
-        for (size_t i = 0; i < g_hcCheats.size(); ++i) { core.cheat_set((unsigned)i, true, g_hcCheats[i].c_str()); LOGI("Hardcore keeps widescreen code: %s", g_hcCheats[i].c_str()); }
-        LOGI("cheats: %zu not used in Hardcore", g_cheats.size() > g_hcCheats.size() ? g_cheats.size() - g_hcCheats.size() : 0);
-        return;
-    }
-    const bool held = g_gsButton.load();
-    for (size_t i = 0; i < g_cheats.size(); ++i) {
-        const std::string line = held ? gameSharkHeld(g_cheats[i]) : g_cheats[i];
+    for (size_t i = 0; i < give.size(); ++i) {
+        const std::string line = held && !hardcore ? gameSharkHeld(give[i]) : give[i];
         core.cheat_set((unsigned)i, true, line.c_str());
-        LOGI("cheat %zu: %s", i, line.c_str());
+        if (hardcore) LOGI("Hardcore keeps widescreen code: %s", line.c_str());
+        else LOGI("cheat %zu: %s", i, line.c_str());
     }
-    if (g_cheats.empty()) LOGI("cheats: none");
+    if (hardcore) LOGI("cheats: %zu not used in Hardcore", g_cheats.size() > g_hcCheats.size() ? g_cheats.size() - g_hcCheats.size() : 0);
+    else if (give.empty()) LOGI("cheats: none");
+    return take;
 }
 
 void applyPorts() {
@@ -870,8 +903,6 @@ void noteDrawn() {
     if (g_framesDrawn.fetch_add(1) == 0)
         g_firstFrameMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - g_loadStart).count();
 }
-// The core asked to shut down (RETRO_ENVIRONMENT_SHUTDOWN): it could not start the game; MainActivity polls it.
-std::atomic<bool> g_coreShutDown{false};
 // The core said it could not load the 64DD IPL (its region's file, else IPL.n64, is missing): why a disk didn't start,
 // as against a disk or disk save it could not read.
 std::atomic<bool> g_ddIplMissing{false};
@@ -1920,17 +1951,49 @@ static size_t g_crashSize = 0;
 static std::atomic<bool> g_crashArmed{false};
 // Netplay rollback and preemptive run-ahead put a few frames old state back, its save RAM too, and run those frames again. Until
 // that's done the memory is older than what may be on disk already, so a crash then writes the save RAM from before it.
+// Standard run-ahead's extra frames are the other way round, ahead of the game: what they save isn't the player's yet. Nor
+// is what the frames nobody sees save (runUnseen, redrawPaused).
 static std::vector<uint8_t> g_beforeBack;
 static std::atomic<const uint8_t*> g_crashKept{nullptr};
+// A crash on another thread (or the main thread's stuck driver) reads while the game goes on, so what it chose may stop
+// counting half way: the live save RAM once extra frames change it, the kept copy once the next one is taken. It works on
+// a copy of its own (g_crashCopy, made with the game) and takes it again when g_crashTurn moved meanwhile. The game's side
+// never waits: it only counts, after each change of what counts and before touching either again.
+static std::vector<uint8_t> g_crashCopy;
+static std::atomic<uint32_t> g_crashTurn{0};
+static void crashKeeps(const uint8_t* kept) {
+    g_crashKept.store(kept, std::memory_order_release);
+    g_crashTurn.fetch_add(1, std::memory_order_release);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+}
 static void saveGoesBack() {
     if (!g_crashMem || !g_crashSize) return;
     g_beforeBack.assign(g_crashMem, g_crashMem + g_crashSize);
-    g_crashKept.store(g_beforeBack.data(), std::memory_order_release);
+    crashKeeps(g_beforeBack.data());
 }
-// The frames ran again. [ran] false: they couldn't (the GPU was lost, the game stops), so the newer save RAM is what's written.
-static void saveIsBack(bool ran) {
-    const uint8_t* kept = g_crashKept.exchange(nullptr);
-    if (kept && !ran) memcpy(g_crashMem, kept, g_crashSize);
+// The frames ran. [ran] false: they don't count (they couldn't run again, the GPU was lost and the game stops; or they were
+// extra ones), so the save RAM from before them goes back, and only then counts again. True when it had changed.
+static bool saveIsBack(bool ran) {
+    const uint8_t* kept = g_crashKept.load(std::memory_order_relaxed);
+    const bool put = kept && !ran && memcmp(g_crashMem, kept, g_crashSize) != 0;
+    if (put) memcpy(g_crashMem, kept, g_crashSize);
+    if (kept) crashKeeps(nullptr);
+    return put;
+}
+// The save RAM that counts now, copied whole; null when there is none, or it changed hands at every try (then the last
+// save on disk stays). Safe in a signal handler: on the game's own thread nothing moves, so the first try holds.
+static const uint8_t* crashTakeCopy() {
+    if (!g_crashMem || !g_crashSize || g_crashCopy.size() != g_crashSize) return nullptr;
+    for (int i = 0; i < 1000; ++i) {
+        const uint32_t turn = g_crashTurn.load(std::memory_order_acquire);
+        const uint8_t* mem = g_crashKept.load(std::memory_order_acquire);
+        if (!mem) mem = g_crashMem;
+        SAVE_TEST_HOOK(10);
+        memcpy(g_crashCopy.data(), mem, g_crashSize);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (g_crashTurn.load(std::memory_order_relaxed) == turn) return g_crashCopy.data();
+    }
+    return nullptr;
 }
 static std::atomic_flag g_crashOnce = ATOMIC_FLAG_INIT;
 static const int kCrashSignals[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
@@ -1962,13 +2025,15 @@ static void crashWriteSave(int sig) {
     struct Done { ~Done() { g_crashDone.store(true); } } done;
     if (sig < 0) crashLine("crash flush: the GPU driver never came back", -1, "");
     else crashLine("crash flush: signal ", sig, sig ? "" : " (an uncaught Java exception)");
-    const uint8_t* mem = g_crashKept.load(std::memory_order_acquire); const size_t size = g_crashSize;
-    if (!mem) mem = g_crashMem;
-    if (!mem || !size || !g_crashSrm[0]) return;
+    const size_t size = g_crashSize;
+    if (!g_crashMem || !size || !g_crashSrm[0]) return;
     // The writer renames nothing after this, so this copy is the last one renamed. Settled: no write was between its
     // rename and publishing it, so g_diskPrint is what is on disk; else write without comparing.
     const bool settled = savewriter::crashEnter();
     if (g_npRoomSave.load()) { crashLine("crash flush: the room's save is in use, this device's own is left as it was", -1, ""); return; }
+    // Copied after that: no ordinary save newer than this copy can be on disk already.
+    const uint8_t* mem = crashTakeCopy();
+    if (!mem) { crashLine("crash flush: no whole copy of the save RAM, the last save stays", -1, ""); return; }
     if (!settled) crashLine("crash flush: a save write was under way, writing without comparing", -1, "");
     else if (g_diskPrint.load() == savePrint(mem, size)) { crashLine("crash flush: save RAM unchanged since the last write", -1, ""); return; }
     int fd = open(g_crashTmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
@@ -2074,6 +2139,7 @@ static void crashArm() {
     snprintf(g_crashSrm, sizeof g_crashSrm, "%s", g_savePath.c_str());
     snprintf(g_crashTmp, sizeof g_crashTmp, "%s.crash", g_savePath.c_str());
     snprintf(g_crashWriterTmp, sizeof g_crashWriterTmp, "%s.tmp", g_savePath.c_str()); // as writeSaveFile names it
+    g_crashCopy.assign(g_crashSize, 0); // now: a signal handler can't make room
     g_crashArmed.store(true, std::memory_order_release);
 }
 
@@ -2122,9 +2188,9 @@ std::atomic<bool> g_showAgain{false};
 // mupen64plus-next can't serialize before its emulation has started, so a request waits for the first
 // frame. 1 frame (2026-11-06, was 30 like the dev N64_STATE load, which keeps 30): the Thor's
 // 14-game test loaded all 56 Continues either way, done ~400 ms sooner. Dev env N64_STATE_READY=<frames>.
-int stateReadyFrames() {
+bool stateReady() {
     static const int n = getenv("N64_STATE_READY") && *getenv("N64_STATE_READY") ? atoi(getenv("N64_STATE_READY")) : 1;
-    return n;
+    return g_coreRan && g_framesRun >= (uint32_t)n;
 }
 
 // A save state gets the game's own values where automatic widescreen changed them, so it loads the same with widescreen
@@ -2182,11 +2248,7 @@ bool gpuLost() {
 bool runUnseen(uint64_t ticket) {
     const auto from = std::chrono::steady_clock::now();
     StartRun run(1e3 / g_av.timing.fps, unseenMostMs());
-    auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
-    const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    std::vector<uint8_t> kept;
-    if (sram && sramSize) kept.assign(sram, sram + sramSize);
-    const bool armed = g_crashArmed.exchange(false); // a crash in here has nothing of the player's to write
+    saveGoesBack(); // a crash in here writes the player's, not what these frames save
     g_unseen = true;
     const char* why = nullptr;
     while (!why) {
@@ -2215,9 +2277,7 @@ bool runUnseen(uint64_t ticket) {
     }
     g_unseen = false;
     g_raFresh = false; // no unseen picture is the one to show for a repeat
-    const bool wrote = !kept.empty() && memcmp(sram, kept.data(), sramSize) != 0;
-    if (wrote) memcpy(sram, kept.data(), sramSize);
-    g_crashArmed = armed;
+    const bool wrote = saveIsBack(false);
     LOGI("state: %d frames run unseen before the start, %.0f ms (%s), slowest %.0f ms%s", run.frames(),
          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count(), why, run.slowest(),
          wrote ? ", save memory put back" : "");
@@ -2233,116 +2293,161 @@ bool runUnseen(uint64_t ticket) {
 // [look]: a resolution or a filter was changed too. What the state's moment had drawn already is in it at 1x, so the picture shown is the second new
 // one from that moment, begun at the new resolution.
 // [pause]: the pause it was asked in (g_pausesOver, read as the request was taken): not for the next one.
-bool redrawPaused(bool look, uint32_t pause) {
-    using clk = std::chrono::steady_clock;
-    struct Told { // however this ends, unless another ask came meanwhile or the game went on
-        bool look; uint32_t pause; int how = LookCant;
-        bool same() const { return g_paused && g_pausesOver == pause; }
-        ~Told() { std::lock_guard<std::mutex> lk(g_pauseMutex); if (look && !g_lookRedraw && same()) g_lookDrawn = how; }
-    } told{look, pause};
-    if (!told.same()) return true;
-    if (gpuLost() || g_coreShutDown) return false;
-    if (!(g_packState || look) || !g_vulkan || !g_vk.hasWindow() || g_netplay || g_ownFiles || g_vruGame || g_bench ||
-        g_framesRun < (uint32_t)stateReadyFrames() || (g_rewindHeld && g_rewindActive)) return true;
-    const auto from = clk::now();
-    std::vector<uint8_t> state(core.serialize_size()), cheats, kept;
-    if (state.empty() || !core.serialize(state.data(), state.size())) { LOGI("paused picture: no state to draw it again from"); return true; }
-    takeCheatOriginals(cheats);
-    auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
-    const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (sram && sramSize) kept.assign(sram, sram + sramSize);
-    // Without it a save would get a picture from after the pause: this one isn't drawn then.
-    if (!g_pausedShot.aside() && (!g_vk.capture(g_pausedShot.data, g_pausedShot.w, g_pausedShot.h) || g_pausedShot.data.empty())) {
-        g_pausedShot = {};
-        LOGI("paused picture: the one on screen couldn't be kept, not drawn again");
-        return true;
-    }
-    const bool armed = g_crashArmed.exchange(false); // as in runUnseen
-    auto goOn = [&told] { return g_running && told.same() && !g_statePending && !g_surfaceChanged && g_stepFrames == 0 && !g_coreShutDown && !gpuLost(); };
-    // One frame; false: no swapchain. Its sound goes nowhere, so the audio isn't told of it: it isn't the game being silent.
-    auto frame = [] {
+struct PausedHost {
+    const uint32_t pause;
+    std::vector<uint8_t> state, cheats;
+    std::chrono::steady_clock::time_point from = std::chrono::steady_clock::now(), idled = from;
+    uint32_t st[5] = {};
+    unsigned w = g_lastW, h = g_lastH; int up = Display::opts().upscale, down = Display::opts().downscale; // the kept picture's
+    bool same() const { return g_paused && g_pausesOver == pause; }
+    bool goOn() { return g_running && same() && !g_statePending && !g_surfaceChanged && g_stepFrames == 0 && !g_coreShutDown && !gpuLost(); }
+    bool inTime() { return std::chrono::steady_clock::now() - from < std::chrono::seconds(20); }
+    bool taken() { if (!g_packState) return true; g_packState(st); return st[1] == g_packAsked.load(); }
+    void begin() { saveGoesBack(); g_unseen = true; } // as in runUnseen
+    // False: no swapchain. Its sound goes nowhere, so the audio isn't told of it: it isn't the game being silent.
+    bool frame(bool& picture) {
+        g_raFresh = false;
         if (!g_vk.beginFrame(false)) return false;
 #ifdef JOEY64_LS_PILOT
         armInterpolation(false);
 #endif
         runCoreFrame();
         g_vk.endFrame();
+        picture = g_raFresh;
         return true;
-    };
-    // No play to keep smooth: the core changes its resolution at once, building the shaders it needs as it draws.
-    if (look && g_rdpSwitchWait) g_rdpSwitchWait(0);
-    uint32_t st[5] = {};
-    int pictures = 0, frames = 0;
-    bool more = true, back = true;
-    auto idled = from;
-    auto packWaits = [&st] { if (!g_packState) return false; g_packState(st); return st[1] != g_packAsked.load(); };
+    }
+    void end() { g_unseen = false; g_raFresh = false; if (g_packState) g_packState(st); }
+    // The cartridge's save memory goes back whether or not the state does: the game's end writes what is there.
+    bool back() {
+        const bool ok = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
+        saveIsBack(false);
+        if (ok) giveCheatOriginals(cheats, RunAheadLoad);
+        return ok;
+    }
+    // A widescreen change that waits for the game: every round starts with it as the pause left it, and so does the game.
+    ChangeWait beside() { return g_wideWait.kept(g_wideDown && g_wideDown()); }
+    void besideBack(const ChangeWait& was) { g_wideWait = was; }
+    bool show() { return g_vk.showAgain(true); }
+    // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
+    bool waiting() { return g_packState && (st[1] != g_packAsked.load() || st[0] == 1 || st[4] > 0); }
+    void rest() {
+        // What the pause does once a second goes on.
+        if (std::chrono::steady_clock::now() - idled >= std::chrono::seconds(1)) { idled = std::chrono::steady_clock::now(); Cheevos::idle(); g_audio.whilePaused(); }
+        std::unique_lock<std::mutex> lk(g_pauseMutex);
+        g_pauseCv.wait_for(lk, std::chrono::milliseconds(st[0] == 1 ? 200 : 50), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_surfaceChanged; });
+    }
+    bool keep() {
+        if (!g_vk.keepPicture()) return false;
+        w = g_lastW; h = g_lastH; up = Display::opts().upscale; down = Display::opts().downscale;
+        return true;
+    }
+    void putBack() {
+        if (!g_vk.keptPictureBack()) { LOGI("paused picture: no copy of the picture on screen to go back to"); return; }
+        g_lastW = w; g_lastH = h; Display::opts().upscale = up; Display::opts().downscale = down;
+        LOGI("paused picture: the last round's picture wasn't shown: the one on screen is kept");
+    }
+};
+
+// The rounds for a changed resolution or filter, and a pack changed with it. [shown]: its picture is on screen.
+static PausedRounds lookRounds(PausedHost& host, bool& shown) {
+    PausedRounds r;
+    bool seen = true; // the host's picture is the one on screen
     auto scaleWaits = [] { return g_optionsDirty || (g_rdpSwitchPending && g_rdpSwitchPending()); };
-    const ChangeWait wideWait = g_wideWait; // of the state's moment too
-    const bool wideOwn = g_wideOwn;
-    auto putBack = [&] {
-        const bool loaded = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
-        // Whether or not the state went back: the game's end writes what is here.
-        if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
-        if (!loaded) return false;
-        giveCheatOriginals(cheats, RunAheadLoad);
-        g_wideWait = wideWait; g_wideOwn = wideOwn;
-        return true;
-    };
-    while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
-        g_unseen = true;
-        bool ok = true;
-        if (look) { settleResolution(); if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); }
+    // No play to keep smooth: the core changes its resolution at once, building the shaders it needs as it draws.
+    if (g_rdpSwitchWait) g_rdpSwitchWait(0);
+    const ChangeWait beside = host.beside();
+    r.copied = host.keep();
+    while (r.copied && r.shown && r.waiting && host.goOn() && host.inTime()) {
+        bool ok = true, picture = false;
+        auto run = [&] { ok = host.frame(picture); seen = false; ++r.frames; };
+        host.begin();
+        settleResolution();
+        if (g_liveOptionsChanged.exchange(false)) applyLiveOptions();
         // Until the change is taken in: it waits for a new picture, which a slow game draws every third or fourth frame.
-        for (int i = 0; ok && i < 12 && goOn() && packWaits(); ++i, ++frames) ok = frame();
+        for (int i = 0; ok && i < 12 && host.goOn() && !host.taken(); ++i) run();
         // The core reads a new resolution as a frame begins and changes over as one ends.
-        for (int i = 0; look && ok && i < 3 && goOn() && scaleWaits(); ++i, ++frames) ok = frame();
-        const bool settled = !look || !scaleWaits();
+        for (int i = 0; ok && i < 3 && host.goOn() && scaleWaits(); ++i) run();
+        const bool settled = !scaleWaits();
         // From the state's moment again, now that the resolution is in: the frames that took the change in had begun pictures
         // at the old one. The first frame after a load counts as a new picture whatever it shows, so it isn't one of the two.
-        if (look && settled && ok && goOn()) {
-            if (!putBack()) { back = false; g_unseen = g_raFresh = false; break; }
-            ok = frame(); ++frames;
+        if (settled && ok && host.goOn()) {
+            r.back = host.back();
+            host.besideBack(beside);
+            if (!r.back) { host.end(); break; }
+            host.begin();
+            run();
         }
         bool drew = false;
-        for (int n = 0; n < (look && settled ? 2 : 1); ++n) {
-            g_raFresh = false;
-            for (int i = 0; ok && i < 12 && goOn() && !g_raFresh; ++i, ++frames) ok = frame();
-            drew = ok && g_raFresh;
+        for (int n = 0; n < (settled ? 2 : 1); ++n) {
+            picture = false;
+            for (int i = 0; ok && i < 12 && host.goOn() && !picture; ++i) run();
+            drew = ok && picture;
         }
-        g_unseen = false;
-        g_raFresh = false;
-        const bool packLate = packWaits();
-        back = putBack();
-        if (!back) break;
+        host.end();
+        r.back = host.back();
+        host.besideBack(beside);
+        if (!r.back) break;
         // Not once the game goes on or its window goes: something asked for meanwhile comes first.
-        if (drew && goOn() && g_vk.showAgain(true)) { ++pictures; if (settled) told.how = LookShown; }
-        // 1: the index is being read. Else as long as a draw of the last frame still waits for its texture.
-        more = ok && (!settled || packLate || st[0] == 1 || st[4] > 0);
-        if (more) {
-            // What the pause does once a second goes on.
-            if (clk::now() - idled >= std::chrono::seconds(1)) { idled = clk::now(); Cheevos::idle(); g_audio.whilePaused(); }
-            std::unique_lock<std::mutex> lk(g_pauseMutex);
-            g_pauseCv.wait_for(lk, std::chrono::milliseconds(st[0] == 1 ? 200 : 50), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_surfaceChanged; });
+        if (drew && host.goOn()) {
+            r.shown = host.show();
+            seen = true;
+            r.pictures += r.shown;
+            if (r.shown && settled) shown = true;
+        }
+        r.waiting = ok && (!settled || host.waiting());
+        if (r.waiting && r.shown) {
+            if (seen) r.copied = host.keep();
+            if (r.copied) host.rest();
         }
     }
-    g_unseen = false;
-    if (frames) g_soundJoin.arm();
-    g_crashArmed = armed;
-    if (look && g_rdpSwitchWait) g_rdpSwitchWait(g_ffUpscale.atOnce() ? 0 : 1);
-    if (look) settleResolution(); // the UI thread is told which resolution it became
+    if (!seen) host.putBack();
+    if (g_rdpSwitchWait) g_rdpSwitchWait(g_ffUpscale.atOnce() ? 0 : 1);
+    settleResolution(); // the UI thread is told which resolution it became
+    return r;
+}
+
+bool redrawPaused(bool look, uint32_t pause) {
+    PausedHost host{pause};
+    struct Told { // however this ends, unless another ask came meanwhile or the game went on
+        bool look; PausedHost& host; int how = LookCant;
+        ~Told() { std::lock_guard<std::mutex> lk(g_pauseMutex); if (look && !g_lookRedraw && host.same()) g_lookDrawn = how; }
+    } told{look, host};
+    if (!host.same()) return true;
+    if (gpuLost() || g_coreShutDown) return false;
+    if (!(g_packState || look) || !g_vulkan || !g_vk.hasWindow() || g_netplay || g_ownFiles || g_vruGame || g_bench ||
+        !stateReady() || (g_rewindHeld && g_rewindActive)) return true;
+    host.state.resize(core.serialize_size());
+    if (host.state.empty() || !core.serialize(host.state.data(), host.state.size())) { LOGI("paused picture: no state to draw it again from"); return true; }
+    takeCheatOriginals(host.cheats);
+    // Without it a save would get a picture from after the pause: this one isn't drawn then.
+    if (!g_pausedShot.aside() && (!g_vk.capture(g_pausedShot.data, g_pausedShot.w, g_pausedShot.h) || g_pausedShot.data.empty())) {
+        g_pausedShot = {};
+        LOGI("paused picture: the one on screen couldn't be kept, not drawn again");
+        return true;
+    }
+    PausedRedraw round; // which frame's picture after a pack alone (paused_redraw.h)
+    bool lookShown = false;
+    const PausedRounds r = look ? lookRounds(host, lookShown) : pausedRounds(round, host);
+    if (lookShown) told.how = LookShown;
+    g_vk.dropKeptPicture();
+    if (r.frames) g_soundJoin.arm();
     // A new window or a state request came between: they go first, then this again.
-    if (back && g_running && g_paused && !goOn()) {
+    if (r.back && g_running && g_paused && !host.goOn()) {
         std::lock_guard<std::mutex> lk(g_pauseMutex);
-        if (look && told.same() && told.how != LookShown) g_lookRedraw = true;
-        else if (!look && told.same() && !pictures) g_packRedraw = true;
+        if (look && host.same() && !lookShown) g_lookRedraw = true;
+        else if (!look && host.same() && !r.pictures) g_packRedraw = true;
     }
 #ifdef JOEY64_LS_PILOT
     g_vk.invalidateGeneration();
 #endif
     freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
-    LOGI("paused picture: drawn again %d times, %d frames, %.0f ms", pictures, frames,
-         std::chrono::duration<double, std::milli>(clk::now() - from).count());
-    if (!back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("paused picture: the game's state didn't go back after it: it stops");
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - host.from).count();
+    if (look) LOGI("paused picture: drawn again %d times, %d frames, %.0f ms", r.pictures, r.frames, ms);
+    else LOGI("texture pack: the paused picture drawn again %d times, %d frames, %.0f ms, from frame %d%s", r.pictures, r.frames, ms, round.at(),
+              !round.shown() ? "; none with this pack: the old one stays" : !round.lastRound() || r.waiting ? "; some textures may be missing" : "");
+    if (!r.copied) LOGE("paused picture: no copy of it could be made: no more frames were run for it");
+    if (!r.shown) LOGI("paused picture: it didn't get on screen: it is there the next time it is drawn");
+    if (!r.back && !gpuLost() && !g_coreShutDown.exchange(true)) LOGE("paused picture: the game's state didn't go back after it: it stops");
     return !gpuLost() && !g_coreShutDown;
 }
 
@@ -2915,7 +3020,7 @@ void runLoop() {
     if (runAhead) LOGI("run-ahead: %d frame%s", runAhead, runAhead > 1 ? "s" : "");
     else if (runAheadAsked) LOGI("run-ahead: off in a netplay room");
     std::vector<uint8_t> raState;
-    double raSaveMs = 0, raLoadMs = 0, raExtraMs = 0; int raFrames = 0, raRefused = 0, raSaveRamPutBack = 0; std::vector<uint8_t> raSaveRam, raCheats;
+    double raSaveMs = 0, raLoadMs = 0, raExtraMs = 0; int raFrames = 0, raRefused = 0, raSaveRamPutBack = 0; std::vector<uint8_t> raCheats;
     // Preemptive frames (N64_RA_METHOD=1): a state is kept before every frame and each frame runs once, with its sound. When
     // what the game reads from the controllers changes, the state from [runAhead] frames back goes back and the frames
     // since run again with the new buttons, hidden and silent, then this one. The press then shows as early as with
@@ -3048,9 +3153,9 @@ void runLoop() {
         // The core shut down (RETRO_ENVIRONMENT_SHUTDOWN: the game didn't start, or stopped): it runs no more frames,
         // so neither does this loop; it waits for the stop the game screen sends once it has polled coreShutDown
         // (release audit 2026-11-22: a core that never started left stop() waiting its whole 3 s, then the process was
-        // ended as stuck). N64_SHUTDOWN_RUN=1 keeps running frames as before.
+        // ended as stuck). N64_SHUTDOWN_RUN=1 can continue only a game that actually started.
         static const bool shutRun = getenv("N64_SHUTDOWN_RUN") && *getenv("N64_SHUTDOWN_RUN") == '1';
-        if (g_coreShutDown && !shutRun) {
+        if (g_coreShutDown && (!g_coreRan || !shutRun)) {
             restClocks();
             // The window is still let go of at once (stopt-rp5 2026-11-22: without this, surfaceDestroyed waited its
             // whole 500 ms for a thread that no longer passed the frame loop's surface step).
@@ -3122,7 +3227,7 @@ void runLoop() {
                 // advance that ended between two words that belong together.
                 lk.unlock();
                 if (wideSteps.left && saveAsked() && wideSteps.step(wideWait(true))) { lk.lock(); stepped = true; break; }
-                serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), true);
+                serveStateRequest(stateReady(), true);
                 lk.lock();
             }
         }
@@ -3132,7 +3237,7 @@ void runLoop() {
         if (wasPaused && !g_paused) { hitch::resumed(); logResume = true; }
         if (wasPaused) speedDrop("a pause");
         if (g_statePending || g_surfaceChanged) { speedDrop("a state or another window size"); missSkip = 3; }
-        if (serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), false)) {
+        if (serveStateRequest(stateReady(), false)) {
             hitch::unmeasured(); // a start's unseen run is up to 0.7 s of loading, not the longest freeze
             continue;
         }
@@ -3140,7 +3245,11 @@ void runLoop() {
         // port on one device only changes that device's controller set and the room desyncs; loadGame applies the
         // start's ports either way.
         if (g_portsChanged.exchange(false) && !g_netplay) applyPorts();
-        if (g_cheatsChanged.exchange(false)) { applyCheats(); freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed); } // the Cheats page, from the pause menu
+        if (g_cheatsChanged.exchange(false)) { // the Cheats page, from the pause menu
+            const uint32_t lists = g_cheatLists;
+            if (!applyCheats(false)) g_cheatsChanged = true; // looked at again after the next frame
+            if (g_cheatLists != lists) { freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed); }
+        }
         settleResolution();
         if (g_liveOptionsChanged.exchange(false)) applyLiveOptions(); // Game settings, from the pause menu
         if (devenv::queued()) devenv::applyQueued(); // debug ENV broadcast
@@ -3433,6 +3542,8 @@ void runLoop() {
             static DevEnv eSlow("N64_SLOW_PCT"); // dev_env.h: changes mid-game
             const double capSpeed = eSlow.get() ? std::clamp(atoi(eSlow.get()), 10, 100) / 100.0 : 1.02;
             capNext += std::chrono::microseconds((long long)(1e6 / (g_av.timing.fps * (slow ? slowPct / 100.0 : catchUp ? kCatchUpSpeed : capSpeed))));
+            // Slow motion and netplay's catch-up aren't at the game's own rate: their waits say nothing about the slots.
+            if (g_vulkan && !slow && !catchUp) g_vk.setHeldMs(aw + std::max(0.0, std::chrono::duration<double, std::milli>(capNext - now).count()));
             if (capNext > now) { hitch::Span span(hitch::PACE); std::this_thread::sleep_until(capNext); }
             else if (now - capNext > std::chrono::milliseconds(50)) capNext = now; // behind: don't sprint
             if (logResume) { // the queue item "Resume wait": what the first frame after a pause waited on
@@ -3493,7 +3604,10 @@ void runLoop() {
                 const uint64_t presentNsBefore = g_vk.presentNs(), fenceNsBefore = g_vk.fenceWaitNs();
                 const uint64_t pinWaitNsBefore = pinCheck && g_rdpWaitNs ? g_rdpWaitNs() : 0;
                 if (boostOn) { clockBoost.enable(!ff && !g_bench && !rewinding && !slow && !devSlow && !g_paused); clockBoost.frameStart(); }
-                runCoreFrame();
+                if (!runCoreFrame()) {
+                    g_vk.endFrame(); // release any acquired image, then go straight to the shutdown wait
+                    return -1;
+                }
                 auto t3 = std::chrono::steady_clock::now();
                 // The core's own present (video_refresh inside retro_run) is present time, not emulation.
                 const double presentInRunMs = (g_vk.presentNs() - presentNsBefore) / 1e6;
@@ -3668,7 +3782,7 @@ void runLoop() {
             }
             auto t0 = std::chrono::steady_clock::now();
             glBindFramebuffer(GL_FRAMEBUFFER, g_egl.fbo());
-            runCoreFrame(); // includes the swap, so the vsync wait lands here
+            if (!runCoreFrame()) return -1; // includes the swap, so the vsync wait lands here
             double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             g_statRunMs += ms;
             return ms;
@@ -3676,10 +3790,10 @@ void runLoop() {
         // Run-ahead: not while fast-forwarding, rewinding, stepping paused, before the core can take a state, or in the
         // frames before N64_STATE loads.
         const bool ahead = runAhead > 0 && !ff && !rewinding && !g_paused && stateWait <= 0 &&
-                           g_framesRun >= (uint32_t)stateReadyFrames();
+                           stateReady();
         if (probeAt >= 0 && probeFrame >= 0) g_probeMask = probePress && probeFrame >= probeAt && probeFrame < probeAt + 20 ? 1 : 0;
         const int rbWindow = rbHave ? rbWindowFn() : 0;
-        const bool rb = rbWindow > 0 && !rewinding && !g_paused && g_framesRun >= (uint32_t)stateReadyFrames();
+        const bool rb = rbWindow > 0 && !rewinding && !g_paused && stateReady();
         if (!ahead && rb) {
             using clk = std::chrono::steady_clock;
             if (rbRing.empty()) {
@@ -3945,11 +4059,10 @@ void runLoop() {
             if (saved) takeCheatOriginals(raCheats);
             // The cartridge's save memory (EEPROM, SRAM, FlashRAM, Controller Pak) isn't in the core's state: what the
             // extra frames write there would stay. Kept with the state and put back (a guard: none of the games tested
-            // has written it in an extra frame yet). N64_RA_SAVERAM=0 leaves it out.
+            // has written it in an extra frame yet). Until then a crash, or a driver that never comes back from showing
+            // the extra frame, writes the kept one. N64_RA_SAVERAM=0 leaves it out.
             static const bool keepSaveRam = !(getenv("N64_RA_SAVERAM") && *getenv("N64_RA_SAVERAM") == '0');
-            auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
-            size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-            if (saved && keepSaveRam && sram && sramSize) raSaveRam.assign(sram, sram + sramSize);
+            if (saved && keepSaveRam) saveGoesBack();
             auto s1 = clk::now();
             raSaveMs += std::chrono::duration<double, std::milli>(s1 - s0).count();
             double extra = 0;
@@ -3979,10 +4092,7 @@ void runLoop() {
                 core.unserialize(raState.data(), raState.size());
                 g_raState = false;
                 giveCheatOriginals(raCheats, RunAheadLoad);
-                if (keepSaveRam && sram && raSaveRam.size() == sramSize && memcmp(sram, raSaveRam.data(), sramSize) != 0) {
-                    memcpy(sram, raSaveRam.data(), sramSize);
-                    ++raSaveRamPutBack;
-                }
+                if (saveIsBack(false)) ++raSaveRamPutBack;
             }
             auto l1 = clk::now();
             raLoadMs += std::chrono::duration<double, std::milli>(l1 - l0).count();
@@ -4026,7 +4136,7 @@ void runLoop() {
                 freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
                 g_rewind.clear();
                 g_gsButton = false;
-                applyCheats();
+                applyCheats(true);
                 LOGI("Hardcore on: game restarted");
             }
             if (g_framesRun > 60) {
@@ -4934,6 +5044,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_startScale.reset();
     g_loadStart = std::chrono::steady_clock::now();
     vruGameLoading();   // Hey You, Pikachu!'s speech model, off this thread
+    g_coreRan = false;
     g_coreShutDown = false;
     g_gpuLost = false;
     g_ddIplMissing = false;
@@ -5154,7 +5265,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     g_portsChanged = false;
     applyPorts();
     g_cheatsChanged = false;
-    applyCheats();
+    applyCheats(true);
 
     uint64_t hash = 1469598103934665603ull; // FNV-1a of the ROM
     for (uint8_t b : buf) hash = (hash ^ b) * 1099511628211ull;
@@ -5452,6 +5563,7 @@ JNIEXPORT void JNICALL JNI(setWideCamera)(JNIEnv* env, jobject, jintArray pokes)
     for (jsize i = 0; i + 2 < n; i += 3) words.push_back({(uint32_t)v[i], (uint32_t)v[i + 1], (uint32_t)v[i + 2]});
     g_wideCamera.set(std::move(words));
     g_wideWait = {};
+    g_wideAside = {};
 }
 
 // Replaces every cheat; a running game takes them between frames (a paused one when it resumes).

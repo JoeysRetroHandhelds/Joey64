@@ -435,7 +435,7 @@ class GameStates(
         val name = StateSlots.fileName(saveName, StateSlots.AUTO)
         val thumb = StateSlots.thumbnailName(saveName, StateSlots.AUTO)
         val bytes: ByteArray
-        val install = AutoInstall(space,saveName,dir,(space as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.treeUri?.toString() ?: "internal")
+        val install = AutoInstall(space,saveName,dir,(space.raw() as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.treeUri?.toString() ?: "internal")
         try {
             bytes = StateFormat.wrap(st.mem(), st.achv(), vru = st.vru(), wide = st.wide(), cheats = st.cheats())
             synchronized(viewLock(saveName)) {
@@ -852,8 +852,11 @@ class GameStates(
                 val file = File(dir, RECOVERY_STATE)
                 val part = File(dir, "$RECOVERY_STATE.part")
                 part.writeBytes(packed)
-                // An interruption after publishing the state must never leave the last save's preview beside it.
+                // An interruption after publishing the state must never leave the last save's preview beside it, nor its
+                // details: an answer to the old one would keep the new one from being offered. A stop before the rename asks
+                // about the old one once more.
                 File(dir, RECOVERY_PICTURE).delete()
+                File(dir, RECOVERY_INFO).delete()
                 if (!part.renameTo(file)) throw IOException("can't rename ${part.name}")
                 // The state is whole and counts without its details; an earlier one's never stand beside it.
                 try {

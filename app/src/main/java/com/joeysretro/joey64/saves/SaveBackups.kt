@@ -75,10 +75,11 @@ object SaveBackups {
      * copy in its place (code audit 3, H1). Save RAM and disk saves are named as the per-start backups, so the Saves
      * page's Restore a backup lists them; a Transfer Pak copy (the old "<save name>.gb.sav", or "transferpak/<Game Boy
      * game>.srm" kept as "<game> (Transfer Pak) <stamp>.srm") is kept the same way. The current picks are listed by TransferBackups.
-     * Nothing older is removed. True when it's kept (or its newest backup is the same), false when it couldn't be.
+     * Nothing older is removed. True when it's kept (or its newest backup is the same), false when it couldn't be. [taken]:
+     * names the backup can't have, as those of the backups still to come from the other folder.
      */
-    fun keepAside(space: FileSpace, file: String, now: Long = System.currentTimeMillis(), from: java.io.File? = null): Boolean = try {
-        aside(space, file, now, from); true
+    fun keepAside(space: FileSpace, file: String, now: Long = System.currentTimeMillis(), from: java.io.File? = null, taken: Set<String> = emptySet()): Boolean = try {
+        aside(space, file, now, from, taken); true
     } catch (e: Exception) {
         JLog.e(TAG, "can't keep $file aside: $e"); false
     }
@@ -102,7 +103,7 @@ object SaveBackups {
     }
 
     /** [file]'s save (or [from], a working copy in files/saves) as a new backup; its name, or null when the newest is the same. */
-    private fun aside(space: FileSpace, file: String, now: Long, from: java.io.File?): String? {
+    private fun aside(space: FileSpace, file: String, now: Long, from: java.io.File?, taken: Set<String> = emptySet()): String? {
         val ending = SAVE_ENDINGS.first { file.endsWith(it) }
         // A Transfer Pak copy ("transferpak/<game>.srm") as "<game> (Transfer Pak) <stamp>.srm": a Game Boy name can be an N64
         // game's (Perfect Dark (USA)), and that game's Restore a backup, keep-N and Daily read "<its name> <stamp>".
@@ -115,26 +116,26 @@ object SaveBackups {
             else space.openRead(SrmSync.savePath(file)) ?: throw java.io.IOException("save unavailable")
         }
         return when (ending) {
-            ".srm", ".gb.sav" -> backUpPlain(space, saveName, file, ending, BackupWhen.OnStart, Int.MAX_VALUE, now, read, from)
-            else -> backUpDisk(space, saveName, file, BackupWhen.OnStart, Int.MAX_VALUE, now, read, from = from)
+            ".srm", ".gb.sav" -> backUpPlain(space, saveName, file, ending, BackupWhen.OnStart, Int.MAX_VALUE, now, read, from, taken)
+            else -> backUpDisk(space, saveName, file, BackupWhen.OnStart, Int.MAX_VALUE, now, read, from = from, taken = taken)
         }
     }
 
     /** [file] ("<save name>.srm", or a Transfer Pak copy) copied as it is to "<save name> <stamp>[ext]". Throws when it can't be. */
     private fun backUpPlain(space: FileSpace, saveName: String, file: String, ext: String, mode: BackupWhen, keep: Int, now: Long,
-                            read: () -> InputStream? = { openSave(space, file) }, from: java.io.File? = null): String? {
+                            read: () -> InputStream? = { openSave(space, file) }, from: java.io.File? = null, taken: Set<String> = emptySet()): String? {
         val bytes = read()?.use { it.readBytes() } ?: return null
         val whole = checkRead(space, file, from, SaveCheck.Sum.of(bytes))
         val mine = BackupRules.backupsOf(saveName, backupNames(space), ext)
         val newest = mine.lastOrNull()
         val same = newest != null && space.openRead(listOf(DataKind.Backups.dir, newest))?.use { it.readBytes() }?.contentEquals(bytes) == true
         if (newest != null && (same || !BackupRules.due(mode, BackupRules.stampOf(saveName, newest, ext), now))) return null
-        return put(space, saveName, mine, if (whole) keep else Int.MAX_VALUE, now, ext) { it.write(bytes) }.also { JLog.i(TAG, "backed up $file as $it (${bytes.size} bytes)") }
+        return put(space, saveName, mine, if (whole) keep else Int.MAX_VALUE, now, ext, taken) { it.write(bytes) }.also { JLog.i(TAG, "backed up $file as $it (${bytes.size} bytes)") }
     }
 
     /** [file] is "<save name>.ndd.disk_save" (or .d64): zipped into "<save name> <stamp>.ndd.disk_save.zip". Throws when it can't be. */
     private fun backUpDisk(space: FileSpace, saveName: String, file: String, mode: BackupWhen, keep: Int, now: Long,
-                           read: () -> InputStream? = { openSave(space, file) }, verifyDisk: Boolean = true, from: java.io.File? = null): String? {
+                           read: () -> InputStream? = { openSave(space, file) }, verifyDisk: Boolean = true, from: java.io.File? = null, taken: Set<String> = emptySet()): String? {
         val sum = read()?.use { DiskZip.sum(it) } ?: return null
         val whole = checkRead(space, file, from, SaveCheck.Sum(sum.second, sum.first))
         val ext = file.removePrefix(saveName) + ".zip"
@@ -147,7 +148,7 @@ object SaveBackups {
         } == true
         if (newest != null && (same || !BackupRules.due(mode, BackupRules.stampOf(saveName, newest, ext), now))) return null
         val t0 = System.nanoTime()
-        val name = put(space, saveName, mine, if (whole) keep else Int.MAX_VALUE, now, ext) { out ->
+        val name = put(space, saveName, mine, if (whole) keep else Int.MAX_VALUE, now, ext, taken) { out ->
             read()?.use { DiskZip.write(it, out, file, sum, now) } ?: throw IOException("$file went away")
         }
         JLog.i(TAG, "backed up $file as $name (${sum.second} bytes, ${(System.nanoTime() - t0) / 1_000_000} ms)")
@@ -178,9 +179,9 @@ object SaveBackups {
     private fun backupNames(space: FileSpace) = space.list(listOf(DataKind.Backups.dir)).filter { !it.isDir }.map { it.name }
 
     /** Writes a new backup through "<name>.part", then drops the oldest past [keep]. Its name. */
-    private fun put(space: FileSpace, saveName: String, mine: List<String>, keep: Int, now: Long, ext: String, write: (java.io.OutputStream) -> Unit): String {
+    private fun put(space: FileSpace, saveName: String, mine: List<String>, keep: Int, now: Long, ext: String, taken: Set<String>, write: (java.io.OutputStream) -> Unit): String {
         if (!space.exists(listOf(DataKind.Backups.dir, DataKind.NO_MEDIA))) space.openWrite(listOf(DataKind.Backups.dir, DataKind.NO_MEDIA)).close()
-        val name = BackupRules.freeName(saveName, now, mine.toSet(), ext)
+        val name = BackupRules.freeName(saveName, now, mine.toSet() + taken, ext)
         val part = listOf(DataKind.Backups.dir, "$name.${java.util.UUID.randomUUID()}.part")
         val final = listOf(DataKind.Backups.dir, name)
         val expected = java.security.MessageDigest.getInstance("SHA-256")

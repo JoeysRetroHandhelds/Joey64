@@ -4,6 +4,11 @@ package com.joeysretro.joey64.video
 internal object AutoWideGames {
     /** Right beside 4:3 in play, menus and pause, with no text broken at Native. */
     val RELEASE = mapOf(
+        "0bf64427cf68e49c70e9ec2c9d815209" to "Mickey's Speedway USA (USA)",
+        "9d58996a8aa91263b5cd45c385f45fe4" to "007 - The World Is Not Enough (USA)",
+        "34ab1dea3111a233a8b5c5679de22e83" to "007 - The World Is Not Enough (Europe)",
+        "aec1fdb0f1caad86c9f457989a4ce482" to "Bomberman 64 - The Second Attack! (USA)",
+        "dd0a82fcc10397afb37f12bb7f94e67a" to "Killer Instinct Gold (USA) (Rev 2)",
         "fa27089c425dbab99f19245c5c997613" to "1080 Snowboarding (Japan, USA) (En,Ja)",
         "632c98cf281cda776e66685b278a4fa6" to "1080 Snowboarding (Europe) (En,Ja,Fr,De)",
         "c6061ad1b4446c4db57cdf094da7c534" to "1080 Snowboarding (USA) (En,Ja) (LodgeNet)",
@@ -233,6 +238,8 @@ internal object AutoWideGames {
         "9feee5da895fb2e115bb15d1c4a9f906" to "Super Mario Land 64 (hack)",
         "7906333f41184f6cfda9d364a6f8d565" to "Shotgun Mario 64 (hack)",
         "70059d4d7ba7ac0f0741b44aec8b44dc" to "SM64 Last Impact (hack)",
+        "7a688e9898b6ee98dcf3904cf1094d04" to "Banjo-Kazooie - The Gruntch (hack)",
+        "d8ab932afd1ced97acd33fa984b309ed" to "Smash Remix 1.1.0 (hack)",
         "0b2b4d3c38426763059d68aa53b86fdf" to "Star Wars Episode I - Racer (USA) (Aftermarket) (Unl)",
         "ca19a4b2bae3b4950ff967ee9e0857ae" to "Tsumi to Batsu - Hoshi no Keishousha (Japan) (patched)",
         "fcaccc60351a9e7de6647ce71e9c56c3" to "Big Burger (World) (N64brew Game Jam 2020)",

@@ -50,11 +50,6 @@ class PatchBasesTest {
         assertEquals(false, RomPatches.noRoom(java.io.IOException("the ROM can't be read")))
     }
 
-    @Test fun ownNameAndSave() {
-        assertEquals("Star Road.bps", RomPatches.nameFor("Star Road.bps", "Super Mario 64 (USA).z64"))
-        assertEquals("Super Mario 64 (USA) (patched).bps", RomPatches.nameFor("Super Mario 64 (USA).bps", "Super Mario 64 (USA).zip"))
-    }
-
     @Test fun known() {
         for (k in listOf(RomPatches.Known(1, 2, -3, "content://a/tree/x%3Ay/document/x%7Cz|q"), RomPatches.Known(1, 0, 3, null))) assertEquals(k, RomPatches.Known.of(k.kept()))
         for (s in listOf(null, "", "1|2", "a|2|3|", "1|2|3")) assertNull(RomPatches.Known.of(s))

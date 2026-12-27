@@ -315,7 +315,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     fun pickDriver() = drvPicker.launch(arrayOf("application/zip", "application/x-zip-compressed"))
     // Add packs from a folder / Add a pack file (queue 5ad): the pick is looked through, then card 2 asks before anything is copied.
     val texPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) texLookAt(uri, false)
+        if (uri != null) { rememberPicked(context, PickedFolder.TexturePacks, uri); texLookAt(uri, false) }
     }
     // Add a pack file (queue 5t): a .zip, .7z, .hts or .htc; the picker shows archives and plain binary files (it can't
     // filter by extension, and .rar's own types are left out), and anything else picked isn't added. Android's type for
@@ -338,7 +338,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         if (texConverting.isNotEmpty() && withContext(Dispatchers.IO) { com.joeysretro.joey64.video.TexConvert.shouldAsk(context) }) texAsk = true
     }
     val notifyAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-    val texInfo = if (target == null) texAllPanel(words, tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { p, i -> texBack = i; texPackOpen = p }, { i -> texBack = i; texPicker.launch(null) },
+    val texInfo = if (target == null) texAllPanel(words, tex, v[VideoKey.TexPack], { set(VideoKey.TexPack, it) }, { p, i -> texBack = i; texPackOpen = p }, { i -> texBack = i; texPicker.launch(pickerStart(context, PickedFolder.TexturePacks)) },
             { i -> texBack = i; texFilePicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/octet-stream", "text/x-component")) }, texBack)
         else texGamePanel(words, context, tex, v[VideoKey.TexPack], target) { set(VideoKey.TexPack, it) }
 

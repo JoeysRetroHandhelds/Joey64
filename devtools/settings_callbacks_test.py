@@ -91,7 +91,7 @@ fun backFromAudio(): String {
     var searchedFrom: String? = "packs"
     var returning = false
     fun onClose(): Nothing = error("unexpected close")
-    ''' + between(settings, 'onTexturePacks = {', '}) { storage = false') + '''
+    ''' + between(settings, 'onTexturePacks = {', '}, onTab') + '''
     val destination = SettingsTab.Audio
     val row = object { val page: String? = null }
     ''' + between(settings, 'seek.seek(label, also)', '\n    }') + '''

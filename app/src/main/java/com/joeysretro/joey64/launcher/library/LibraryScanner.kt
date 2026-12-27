@@ -313,23 +313,48 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val library = roms.sortedBy { it.uri }.hashCode()
         val byUri = roms.associateBy { it.uri }
         val games = known.filter { it.gameId != null }.mapTo(HashSet()) { it.uri }
+        // What each patch goes by, against every file of the library, those of a folder that isn't there now too
+        val files = db.namesOfFiles()
+        val here = patches.associateBy { it.uri }
+        val others = files.filterKeys { it !in here }.values.map { (name, md5) -> com.joeysretro.joey64.patch.PatchNames.Other(name, md5) }
+        val named = HashMap<String, com.joeysretro.joey64.patch.PatchNames.Patch>()
+        for (p in patches) files[p.uri]?.let { (name, md5) ->
+            named[p.uri] = com.joeysretro.joey64.patch.PatchNames.Patch(p.uri, p.name, byUri[store.known(p.uri)?.base]?.name.orEmpty(), md5, name) }
+        /** One saved under the name of another game gets its own; the save that is there stays with the other. */
+        fun settle() {
+            for ((uri, name) in com.joeysretro.joey64.patch.PatchNames.of(named.values, others)) {
+                val old = named.getValue(uri)
+                if (old.was == name) continue
+                db.renameFile(uri, name)
+                store.known(uri)?.let { store.keep(uri, it.copy(name = name)) }
+                named[uri] = old.copy(was = name)
+                JLog.i(TAG, "patch ${old.file}: was ${old.was}, goes by $name now")
+            }
+        }
+        settle()
         store.keepOnly(patches.mapTo(HashSet()) { it.uri })
         for (p in patches) {
             GameInFront.waitWhilePlaying { job?.isActive != false }
             if (job?.isActive == false) return
-            val was = store.known(p.uri)?.takeIf { it.size == p.size && it.modified == p.modified }
-            if (was?.base != null && was.base in byUri && p.uri in games) { db.markSeen(listOf(p.uri), now); continue }
+            val last = store.known(p.uri)
+            val was = last?.takeIf { it.size == p.size && it.modified == p.modified }
+            // Its ROM's file may hold another game by now
+            if (was?.base != null && was.holds(byUri[was.base]) && p.uri in games) { db.markSeen(listOf(p.uri), now); continue }
             if (was != null && was.base == null && was.library == library) { skips.files += p.name; continue }
             val made = try { store.find(p, folderOf[p.uri].orEmpty(), roms) }
                 catch (e: Exception) { JLog.w(TAG, "patch ${p.name}: can't be tried now: $e"); skips.files += p.name; continue }
-            if (made == null) { db.forgetFiles(listOf(p.uri)); skips.files += p.name }
+            var name = named[p.uri]?.was ?: last?.name
+            if (made == null) { db.forgetFiles(listOf(p.uri)); named -= p.uri; skips.files += p.name }
             else {
-                val name = com.joeysretro.joey64.patch.RomPatches.nameFor(p.name, made.base.name)
+                named[p.uri] = com.joeysretro.joey64.patch.PatchNames.Patch(p.uri, p.name, made.base.name, made.info.md5, name)
+                name = com.joeysretro.joey64.patch.PatchNames.of(named.values, others).getValue(p.uri)
+                named[p.uri] = named.getValue(p.uri).copy(was = name)
                 db.saveRead(p.copy(name = name), made.info, ScanPlanner.titleOf(name), now)
                 JLog.i(TAG, "patch ${p.name}: for ${made.base.name}, MD5 ${made.info.md5}")
             }
-            store.keep(p.uri, com.joeysretro.joey64.patch.RomPatches.Known(p.size, p.modified, library, made?.base?.uri))
+            store.keep(p.uri, com.joeysretro.joey64.patch.RomPatches.Known(p.size, p.modified, library, made?.base?.uri, made?.base?.crc32, name))
         }
+        settle()
     }
 
     /**

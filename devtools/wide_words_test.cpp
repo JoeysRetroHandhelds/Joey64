@@ -6,6 +6,46 @@
 static int fails = 0, checks = 0;
 #define CHECK(e) do { ++checks; if (!(e)) { ++fails; printf("FAIL line %d: %s\n", __LINE__, #e); } } while (0)
 
+// A play with a code that changes part of a word, saved, then loaded with widescreen and cheats off: the words in memory then.
+// The core's side as in its cheat.c: a word's first write keeps what was there, undoing puts those bytes back.
+// [aside]: the host sets the words aside for such a code (WideAside). [early]: the code is there from the start. [busy]:
+// frames the game stands in the words.
+static std::vector<uint32_t> codedPlay(const std::vector<WideWord>& words, uint32_t addr, uint16_t value, bool aside, bool early, int busy) {
+    struct { uint32_t orig = 0, last = 0, mask = 0; } kept;
+    std::vector<uint32_t> m(0x400, 7);
+    for (const auto& w : words) m[w.addr >> 2] = w.own;
+    WideSet set; set.set(words);
+    WideAside a; ChangeWait wait;
+    char line[32]; snprintf(line, sizeof line, "81%06X %04X", addr, value);
+    const bool coded = wideCoded(words, {line});
+    bool given = false;
+    for (int f = 0; f < 100; ++f) {
+        const bool asked = early || f >= 5;
+        if (asked && !given) {
+            const bool ours = set.anyOurs(m.data());
+            given = aside ? a.take(coded, ours, f == 0) : true;
+            if (given && aside) CHECK(!set.anyOurs(m.data()));
+        }
+        if (!a.aside && !wait.hold(false, f >= 5 && f < 5 + busy)) { set.write(m.data(), set.pick(m.data(), a.back), a.back); wait = {}; }
+        if (given) {
+            uint32_t& w = m[addr >> 2];
+            const uint32_t mask = addr & 2 ? 0xFFFF : 0xFFFF0000, v = (uint32_t)value << (addr & 2 ? 0 : 16);
+            if ((w & mask) != v) {
+                if (!kept.mask) kept.orig = kept.last = w;
+                kept.last = (kept.last & ~mask) | v; kept.mask = mask;
+                w = (w & ~mask) | v;
+            }
+        }
+    }
+    CHECK(given && kept.mask);
+    const auto live = m;
+    if (!a.aside) set.write(m.data(), set.pick(m.data(), true), true); // the state (serializeOwn)
+    if (aside) CHECK(m == live);
+    uint32_t& w = m[addr >> 2];
+    if (!((w ^ kept.last) & kept.mask)) w = (w & ~kept.mask) | (kept.orig & kept.mask);
+    return m;
+}
+
 int main() {
     // Rogue Squadron (USA): a float on its own, and the same two instructions in two places.
     const std::vector<WideWord> rogue = {{0x3A51C, 1, 2}, {0x1DE98, 1, 2}, {0x1DE9C, 1, 2}, {0x1E160, 1, 2}, {0x1E164, 1, 2}};
@@ -176,6 +216,36 @@ int main() {
         CHECK(!odd.fits(bytes));
         WideSet none; none.set({});
         CHECK(!none.fits(bytes));
+    }
+    // Codes that write one of the words
+    {
+        const std::vector<WideWord> w = {{0x381C0, 1, 2}, {0x381C4, 1, 2}};
+        for (const char* c : {"810381C0 0001", "810381C2 0001", "800381C7 0001", "810381c4+0001", "890381C4 0001", "D1000000 0001 810381C0 0001",
+                              "F10381C0 0001", "A00381C5 0001", "810381BF 0001\n800381C0 0001", "50001004 0000 81038188 0001", "50000204 0000 810381BE 0001"})
+            CHECK(wideCoded(w, {"80000000 0001", c}));
+        for (const char* c : {"810381BE 0001", "810381C8 0001", "D10381C0 0001", "80100000 0001", "0381C0 0001", "810381C0", "50000E04 0000 81038188 0001",
+                              "80100000 810381C0", "50001004 0000", "EE000000 0000"})
+            CHECK(!wideCoded(w, {c}));
+        CHECK(!wideCoded({}, {"810381C0 0001"}) && !wideCoded(w, {}));
+        CHECK(wideCoded({{0x318, 1, 2}}, {"EE000000 0000"}));
+    }
+    // One that changes half of a word: after a state with it, loaded with both off, the game has its own words
+    {
+        const std::vector<std::vector<WideWord>> games = {{{0x1C0, 0x8E420050, 0x3C02C356}, {0x1C4, 0x8E430054, 0x44826000}},
+            {{0x20C, 0x4234AC8F, 0x4270E614}, {0x210, 0x4234AC8F, 0x4270E614}}, {{0x59C, 0x3C013FAA, 0x3C013FE4}}};
+        int left = 0;
+        for (const auto& g : games) {
+            std::vector<uint32_t> own(0x400, 7);
+            for (const auto& w : g) own[w.addr >> 2] = w.own;
+            for (const auto& w : g)
+                for (uint32_t half : {0u, 2u})
+                    for (int busy : {0, 1, 30, 90}) {
+                        CHECK(codedPlay(g, w.addr + half, 0x1234, true, false, busy) == own);
+                        CHECK(codedPlay(g, w.addr + half, 0x1234, true, true, busy) == own);
+                        left += codedPlay(g, w.addr + half, 0x1234, false, false, busy) != own;
+                    }
+        }
+        CHECK(left > 0); // (without it one stays wide)
     }
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;

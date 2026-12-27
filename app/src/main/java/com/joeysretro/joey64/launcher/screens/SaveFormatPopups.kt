@@ -138,6 +138,7 @@ internal fun SaveCopyFlow(only: String?, onSay: (String?, Boolean) -> Unit, onCl
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree: Uri? ->
         landing?.arm()
         val f = format
+        if (tree != null) rememberPicked(context, PickedFolder.SaveCopy, tree)
         if (tree == null || f == null) { onClose(); return@rememberLauncherForActivityResult }
         onSay(words.get(R.string.save_format_looking), true)
         scope.launch {
@@ -171,7 +172,7 @@ internal fun SaveCopyFlow(only: String?, onSay: (String?, Boolean) -> Unit, onCl
         Column {
             PopupTitle(words.get(R.string.save_copy_row), if (only == null) words.plural(R.plurals.save_copy_count, all.size, all.size) else null)
             for ((i, f) in listOf(SaveFormat.Rmg, SaveFormat.RetroArch).withIndex())
-                JoeyRow(words.get(f.label), Modifier.initialFocus(i == 0), value = words.get(R.string.saves_value_opens), detail = words.get(f.detail)) { format = f; pick.launch(null) }
+                JoeyRow(words.get(f.label), Modifier.initialFocus(i == 0), value = words.get(R.string.saves_value_opens), detail = words.get(f.detail)) { format = f; pick.launch(pickerStart(context, PickedFolder.SaveCopy)) }
         }
     }
 }
