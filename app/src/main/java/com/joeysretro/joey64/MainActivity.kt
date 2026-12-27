@@ -2153,8 +2153,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         "NativeTexRect" -> R.string.ingame_restart_row_native_tex_rect; "Apps" -> R.string.ingame_restart_row_apps; "Fps" -> R.string.ingame_restart_row_fps
         "Interp" -> R.string.ingame_restart_row_interp; "InterpTo" -> R.string.ingame_restart_row_interp_to
         "CpuCore" -> R.string.ingame_restart_row_cpu_core; "ExpansionPak" -> R.string.ingame_restart_row_expansion_pak; "RunAhead" -> R.string.ingame_restart_row_run_ahead
-        "RunAheadMethod" -> R.string.ingame_restart_row_run_ahead_method; "FrameSkip" -> R.string.ingame_restart_row_frame_skip; "Resolution" -> R.string.ingame_restart_row_resolution; "Renderer" -> R.string.ingame_restart_row_renderer
-        "Widescreen" -> R.string.ingame_restart_row_widescreen; "TexPack" -> R.string.ingame_restart_row_tex_pack; "Overclock" -> R.string.ingame_restart_row_overclock
+        "RunAheadMethod" -> R.string.ingame_restart_row_run_ahead_method; "FrameSkip" -> R.string.ingame_restart_row_frame_skip; "Resolution" -> R.string.video_row_resolution; "Renderer" -> R.string.ingame_restart_row_renderer
+        "Widescreen" -> R.string.ingame_restart_row_widescreen; "TexPack" -> R.string.texpack_title_one; "Overclock" -> R.string.ingame_restart_row_overclock
         "Latency" -> R.string.ingame_restart_row_latency; "ViRefresh" -> R.string.ingame_restart_row_vi_refresh; "SaveType" -> R.string.ingame_restart_row_save_type
         else -> null
     }?.let { getString(it) } ?: key
@@ -4180,12 +4180,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         } }
         GameStates.onSaveWaits = saveWaits
         // An incremented save whose number was taken in the data folder: the pop-up again, with the slot it went to.
-        saveMoved = { game, slot -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) { overlay?.saveSlotName = slotName(currentSlot()); popSaved(slot, true, twoLines = true) } } }
+        saveMoved = { game, slot -> if (game == saveName) runOnUiThread { if (!destroyed && states === st) { showSaveSlot(); popSaved(slot, true, twoLines = true) } } }
         GameStates.onSaveMoved = saveMoved
         val givenTitle = launcherString(EXTRA_TITLE)
         overlay = (overlay ?: newOverlay()).also {
             it.title = startTitle() ?: saveName
-            it.saveSlotName = slotName(currentSlot())
             it.onScreen = onScreen
             for (p in earlyPops) it.show(p)
             earlyPops.clear()
@@ -4613,7 +4612,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = states ?: return
         if (slot !in 1..StateSlots.SLOT_MAX) return
         slotPrefs.edit().putInt(GameStates.SLOT_KEY + st.saveName, slot).apply()
-        overlay?.saveSlotName = slotName(slot)
+        showSaveSlot()
+    }
+    /**
+     * The slot on the pause menu's Save state: where it saves. With Increment save state automatically on, the one after
+     * the newest; until the folder's numbers are read, none.
+     */
+    private fun showSaveSlot() {
+        if (!savesOpts.increment) { overlay?.saveSlotName = slotName(currentSlot()); return }
+        val st = states ?: return
+        val next = st.nextSlot()
+        overlay?.saveSlotName = next?.let { slotName(it) }.orEmpty()
+        if (next == null) stateHandler.post { st.findNumbers(); val n = st.nextSlot(); runOnUiThread { if (states === st && n != null) overlay?.saveSlotName = slotName(n) } }
     }
     private fun slotName(slot: Int) = StateSlots.label(com.joeysretro.joey64.launcher.text.ContextWords(this), slot)
 
@@ -4636,6 +4646,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The motors stop with the game (settings audit 2026-12-10: a rumble's 10 s one-shot ran on over the menu).
         setRumbling(0)
         releaseAll()
+        showSaveSlot()
         o.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu()
         touch?.setActive(false)
         return true
@@ -4764,6 +4775,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (gameSharkDown && left > 0) fpsHandler.postDelayed(gameSharkUp, left) else gameSharkButton(false)
     }
 
+    /** The game goes on from the menu (Resume, a state saved or loaded, Reset), after the restart question when one is due. */
+    private fun resumeOrAsk() { if (!askRestart()) closeMenu() }
+
     private fun closeMenu() {
         lostPause.closed(seen = overlay?.screen != null)
         overlay?.screen = null
@@ -4803,7 +4817,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val pauseActions = object : com.joeysretro.joey64.launcher.ingame.PauseActions {
         override fun pickStartAnswered(slot: Int?, always: Boolean) = outsidePicked(slot, always)
         override fun recoverAnswered(carryOn: Boolean?) = this@MainActivity.recoverAnswered(carryOn)
-        override fun resume() { if (!askRestart()) closeMenu() }
+        override fun resume() = resumeOrAsk()
+        override val savePicks: Boolean get() = !savesOpts.increment
         override fun openGameSettings() {
             val st = states ?: return
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.GameSettings(st.saveName)
@@ -4838,8 +4853,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (savesOpts.increment && st != null) {
                 overlay?.screen = null
                 var closed = false
-                saveIncrement(st) { closed = true; runOnUiThread { closeMenu() } }
-                stateHandler.post { runOnUiThread { if (!closed) closeMenu() } }
+                saveIncrement(st) { closed = true; runOnUiThread { resumeOrAsk() } }
+                stateHandler.post { runOnUiThread { if (!closed) resumeOrAsk() } }
             } else openPicker(save = true)
         }
         override fun openLoad() = openPicker(save = false)
@@ -4905,6 +4920,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override val paksLabel: String get() = com.joeysretro.joey64.controls.PakSummary.label(com.joeysretro.joey64.launcher.text.ContextWords(this@MainActivity),
             controls.players.mapIndexed { i, p -> if (p.plugged) paks[i] else null })
         override fun backToMenu(from: com.joeysretro.joey64.launcher.ingame.MenuRow) {
+            showSaveSlot() // a state deleted or kept there changes the next one
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu(from)
         }
         override fun clock() = com.joeysretro.joey64.onscreen.clockNow(this@MainActivity)
@@ -4928,7 +4944,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             overlay?.screen = null
             stateHandler.post {
                 val ok = resetNow()
-                runOnUiThread { closeMenu(); popReset(ok) }
+                runOnUiThread { resumeOrAsk(); popReset(ok) }
             }
         }
         override fun quit() {
@@ -4983,12 +4999,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 // A save closes the menu as soon as the moment is taken; writing it goes on behind the game
                 // (2026-11-14, : the menu stayed 1-4 s on the Thor).
                 var closed = false
-                val ok = if (save) stateAction("stateSave") { st.save(slot) { closed = true; runOnUiThread { closeMenu() } } } else stateAction("stateLoad") { st.load(slot, undoable = true) }
+                val ok = if (save) stateAction("stateSave") { st.save(slot) { closed = true; runOnUiThread { resumeOrAsk() } } } else stateAction("stateLoad") { st.load(slot, undoable = true) }
                 if (ok && !save) loadedThisPlay = true
                 if (ok && save) savedThisPlay = true
                 runOnUiThread {
                     if (ok && slot != StateSlots.AUTO) setCurrentSlot(slot)
-                    if (!closed) closeMenu()
+                    if (!closed) resumeOrAsk()
                     if (save) popSaved(slot, ok) else popLoaded(slot, ok, savedAt)
                 }
             }

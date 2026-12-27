@@ -76,6 +76,12 @@ class GameStates(
     /** Reads which numbered slots there are, behind the game, for [saveNext] (the game opened, or came back to the front). */
     fun lookAgain() = committer.execute { try { slots.lookAtNumbers() } catch (e: Exception) { JLog.w(TAG, "numbered slots of $saveName: $e") } }
 
+    /** Reads the folder's numbers now when they aren't known (not on the main thread). */
+    fun findNumbers() { if (!slots.known()) try { slots.lookAtNumbers() } catch (e: Exception) { JLog.w(TAG, "numbered slots of $saveName: $e") } }
+
+    /** The slot [saveNext] would give now; null until the folder's numbers are known. */
+    fun nextSlot(): Int? = slots.nextFree()
+
     /** The game screen closed: Undo save state's copy goes. */
     fun closed() = slots.closed()
 

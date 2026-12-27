@@ -241,6 +241,8 @@ interface PauseActions {
     fun recoverAnswered(carryOn: Boolean?) {}
     fun resume()
     fun openSave()
+    /** Whether Save state opens the slots; false when it saves to the next one at once. */
+    val savePicks: Boolean get() = true
     fun openLoad()
     /** Start on a state in the picker: its name and pin, a copy of an auto save state in the first empty slot, and Delete. The picker comes back up to date. */
     fun labelState(save: Boolean, slot: Int, label: com.joeysretro.joey64.states.StateLabels.Label) {}
@@ -497,7 +499,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                     NetBlockedRow(saveState)
                     NetBlockedRow(loadState)
                 } else {
-                JoeyOption(saveState, Modifier.initialFocus(screen.from == MenuRow.Save), value = "$saveSlotName  ›") { actions.openSave() }
+                JoeyOption(saveState, Modifier.initialFocus(screen.from == MenuRow.Save), value = if (actions.savePicks) "$saveSlotName  ›" else saveSlotName) { actions.openSave() }
                 if (hardcore == true) com.joeysretro.joey64.launcher.components.JoeyRow(loadState, Modifier.initialFocus(screen.from == MenuRow.Load),
                     value = "›", enabled = false, lock = true) {}
                 else JoeyOption(loadState, Modifier.initialFocus(screen.from == MenuRow.Load), value = "›") { actions.openLoad() }
