@@ -63,17 +63,42 @@ object ControlsCarry {
     /** seen.txt brought onto another model: this device's and the copy's, together. */
     fun mergeSeen(local: List<String>, incoming: List<String>): List<String> = (local + incoming).filter { it.isNotBlank() }.distinct()
 
+    /**
+     * One install's controls files, [files]: the controllers a handheld passed on, saved under the descriptor they all
+     * share, get their names as ids ([PadIds.moves]). Which of the files changed.
+     */
+    fun byName(files: List<JSONObject>): List<Int> {
+        /** Each controller in a file: where its id is, the key and the name. */
+        fun pads(o: JSONObject): List<Triple<JSONObject, String, String>> {
+            fun each(key: String) = o.optJSONArray(key)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+            return each("players").mapNotNull { p -> p.optJSONObject("device")?.takeIf { it.optString("kind") == "pad" }?.let { Triple(it, "descriptor", it.optString("name")) } } +
+                each("pads").map { Triple(it, "id", it.optString("name")) }
+        }
+        val moves = PadIds.moves(files.map { o -> pads(o).map { (at, key, name) -> at.optString(key) to name } })
+        if (moves.isEmpty()) return emptyList()
+        return files.indices.filter { i ->
+            var changed = false
+            for ((at, key, name) in pads(files[i])) moves[at.optString(key) to name]?.let { at.put(key, it); changed = true }
+            changed
+        }
+    }
+
     /** pads.json brought onto another model: the copy's controllers over this device's, the built-in controls this device's own. */
     fun mergePads(local: JSONObject?, incoming: JSONObject): JSONObject {
         fun list(o: JSONObject?) = o?.optJSONArray("pads")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
         val out = LinkedHashMap<String, JSONObject>()
-        for (p in list(local)) out[p.optString("id")] = p
+        fun PadIds.Moving.of(p: JSONObject) = current(p.optString("id"), p.optString("name"))
+        val here = PadIds.Moving(); val there = PadIds.Moving()
+        for (p in list(local)) here.of(p).let { out[it] = JSONObject(p.toString()).put("id", it) }
         for (p in list(incoming)) {
-            val id = p.optString("id")
+            val id = there.of(p)
             if (id.isEmpty() || id == ControlsStore.BUILT_IN) continue
             val names = out.mapValues { it.value.optString("name") }
             val name = p.optString("name").ifEmpty { names[id].orEmpty() }
-            out[id] = JSONObject(p.toString()).put("name", if (name.isEmpty()) "" else PadIds.name(id, name, names))
+            val apart = out[id]?.optBoolean("apart") == true
+            out[id] = JSONObject(p.toString()).put("id", id).put("name", if (name.isEmpty()) "" else PadIds.name(id, name, names))
+            // Two controllers here are two, whatever the copy knows of them ([ControlsStore.keepApart]).
+            if (apart) out.getValue(id).put("apart", true)
         }
         return JSONObject(incoming.toString()).put("pads", JSONArray().apply { out.values.forEach { put(it) } })
     }

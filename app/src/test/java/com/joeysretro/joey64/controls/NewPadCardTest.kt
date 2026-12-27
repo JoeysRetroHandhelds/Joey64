@@ -2,7 +2,6 @@ package com.joeysretro.joey64.controls
 
 import com.joeysretro.joey64.TestWords
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,20 +36,27 @@ class NewPadCardTest {
 
     @Test fun aNewControllerFocusesPlayer1AndTheBuiltInControlsMove() {
         val c = card()
-        assertEquals("New controller: 8BitDo 64 BT", c.title(TestWords))
+        assertEquals("New controller", c.title(TestWords))
         assertEquals(0, c.focus)
         assertEquals(listOf(0, 1, 2, 3), c.rows(TestWords).map { it.player })
-        assertEquals("You play on it · the built-in controls move to Player 2", c.rows(TestWords)[0].detail)
-        assertEquals("Built-in controls", c.rows(TestWords)[0].who)
-        assertEquals("Plays alongside the built-in controls.", c.rows(TestWords)[1].detail)
-        assertEquals("Free", c.rows(TestWords)[1].who)
+        assertEquals(listOf("8BitDo 64 BT", "Built-in controls", "Free", "Free"), c.rows(TestWords).map { it.who })
+        // Another player set: the built-in controls stay with Player 1.
+        assertEquals(listOf("Built-in controls", "Free", "8BitDo 64 BT", "Free"), c.rows(TestWords, 2).map { it.who })
         assertEquals(1, c.movesTo(0))
+    }
+
+    @Test fun aRowChangedBeforeDoneCountsForTheChosenPlayer() {
+        // The card opened with Move; Turn off was chosen on it before Done: the rows and the pick follow.
+        val before = card()
+        val now = NewPadCard(before.set, before.pad, before.seen, before.layout, ConnectSettings(builtIn = BuiltInTaken.Off), before.own)
+        assertEquals(listOf("8BitDo 64 BT", "Free", "Free", "Free"), now.rows(TestWords).map { it.who })
+        assertTrue(now.pick(0, fresh()).players.none { it.device == DeviceChoice.BuiltIn })
+        assertEquals(before.focus, now.focus)
     }
 
     @Test fun turnOffLeavesTheBuiltInControlsWithNoPlayer() {
         val c = card(s = ConnectSettings(builtIn = BuiltInTaken.Off))
-        assertEquals("You play on it · the built-in controls turn off", c.rows(TestWords)[0].detail)
-        assertNull(c.rows(TestWords)[1].detail)
+        assertEquals(listOf("8BitDo 64 BT", "Free", "Free", "Free"), c.rows(TestWords).map { it.who })
         assertEquals(-1, c.movesTo(0))
         val out = c.pick(0, fresh())
         assertEquals(pad, out.players[0].device)
@@ -69,9 +75,8 @@ class NewPadCardTest {
         val set = card().pick(0, fresh()) // P1 8BitDo, P2 built in
         val c = card(set, p = xbox)
         assertEquals(2, c.focus)
-        assertEquals(listOf(2, 0, 1, 3), c.rows(TestWords).map { it.player })
-        assertEquals("The next free player", c.rows(TestWords)[0].detail)
-        assertEquals("Takes it from 8BitDo 64 BT, which moves to Player 3.", c.rows(TestWords)[1].detail)
+        assertEquals(listOf("8BitDo 64 BT", "Built-in controls", "Xbox Wireless Controller", "Free"), c.rows(TestWords).map { it.who })
+        assertEquals(listOf("Xbox Wireless Controller", "Built-in controls", "8BitDo 64 BT", "Free"), c.rows(TestWords, 0).map { it.who })
     }
 
     @Test fun aControllerSeenBeforeFocusesItsLastPlayer() {
@@ -80,7 +85,8 @@ class NewPadCardTest {
         assertEquals("8BitDo 64 BT connected", c.title(TestWords))
         assertEquals(2, c.current)
         assertEquals(2, c.focus)
-        assertEquals("Last time", c.rows(TestWords)[0].detail)
+        assertEquals("8BitDo 64 BT", c.rows(TestWords)[2].who)
+        assertEquals("a swap", listOf("8BitDo 64 BT", "Free", "Built-in controls", "Free"), c.rows(TestWords, 0).map { it.who })
         assertEquals("Leave it unused until it connects again.", c.notNowDetail(TestWords))
         assertEquals("Keep it as it is · asks again when it next connects", c.notNowDetail(TestWords, inGame = false))
         assertEquals(set, c.pick(2, fresh()))
@@ -118,5 +124,54 @@ class NewPadCardTest {
         // 2026-11-26 (queue 5p): Ask every time is the default, and what a file without the row reads as.
         assertEquals(AskWhen.Every, ConnectSettings().ask)
         assertEquals(AskWhen.Every, ConnectSettings.fromJson(org.json.JSONObject()).ask)
+    }
+
+    // Player 1 plays with two N64 controllers: Player 2 can't be given one.
+    private fun second(set: ControlsSet, seen: Boolean = false, s: ConnectSettings = ConnectSettings(), p: DeviceChoice.Pad = pad) =
+        NewPadCard(set, p, seen, "8BitDo 64", s, second = true)
+
+    @Test fun player2IsClosedWhilePlayer1HasTheSecondController() {
+        val set = card(p = xbox).pick(0, fresh()).with(1, defaults.players[1].copy(device = DeviceChoice.None))
+        val c = second(set)
+        assertEquals("the next free one after it", 2, c.focus)
+        val two = c.rows(TestWords).first { it.player == 1 }
+        assertEquals(false, two.open)
+        assertEquals("Player 1's second", two.who)
+        assertEquals("Player 1 plays with both. Turn it off in Player 1 › Extras to give Player 2 a controller.", two.detail)
+        assertTrue(c.rows(TestWords).filter { it.player != 1 }.all { it.open })
+    }
+
+    @Test fun whoMakesRoomSkipsPlayer2() {
+        val c = second(defaults)
+        assertEquals("the built-in controls", 2, c.movesTo(0))
+        val out = c.pick(0, fresh())
+        assertEquals(listOf(pad, DeviceChoice.None, DeviceChoice.BuiltIn, DeviceChoice.None), out.players.map { it.device })
+    }
+
+    @Test fun aControllerSavedAsPlayer2GetsAnotherAndNobodyIsPutThere() {
+        val set = card(p = xbox).pick(0, fresh()).with(1, fresh().copy(device = pad))
+        val c = second(set, seen = true)
+        assertEquals(2, c.focus)
+        val out = c.pick(0, fresh())
+        assertEquals(listOf(pad, DeviceChoice.None, xbox, DeviceChoice.None), out.players.map { it.device })
+        assertEquals(listOf(xbox, DeviceChoice.None, pad, DeviceChoice.None), c.pick(2, fresh()).players.map { it.device })
+    }
+
+    @Test fun whatIsSavedForPlayer2Stays() {
+        val kept = fresh().copy(device = xbox)
+        val out = second(defaults.with(1, kept)).pick(0, fresh())
+        assertEquals(kept, out.players[1])
+        assertEquals(DeviceChoice.BuiltIn, out.players[2].device)
+    }
+
+    @Test fun someoneLeftOutPlaysAgainOnTheBuiltInControls() {
+        for (p in 1..3) {
+            val set = defaults.with(0, fresh().copy(device = xbox)).with(p, fresh().copy(device = DeviceChoice.BuiltIn))
+            assertEquals(setOf(p), NewPads.backIn(set, setOf(p), listOf(0), builtIn = true))
+            assertEquals("someone else has them for now", emptySet<Int>(), NewPads.backIn(set, setOf(p), listOf(0), builtIn = false))
+        }
+        val gone = defaults.with(2, fresh().copy(device = pad))
+        assertEquals("their controller is still away", emptySet<Int>(), NewPads.backIn(gone, setOf(2), listOf(0), builtIn = true))
+        assertEquals(setOf(2), NewPads.backIn(gone, setOf(2), listOf(0, 2), builtIn = true))
     }
 }

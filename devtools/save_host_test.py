@@ -28,7 +28,7 @@ block = host[a:b]
 a = host.index('            size_t n = core.serialize_size();\n            sizeState(raState, n);')
 ahead = host[a:host.index('            raLoadMs += ', a)]
 # A Continue's unseen frames, and the paused picture drawn again with another texture pack.
-unseen = ''.join(host[host.index(f'bool {f}('):host.index('\n}\n', host.index(f'bool {f}(')) + 3] for f in ('runUnseen', 'redrawPaused'))
+unseen = ''.join(host[host.index(f):host.index('\n}\n', host.index(g)) + 3] for f, g in (('bool runUnseen(',) * 2, ('struct PausedHost {', 'bool redrawPaused(')))
 if 'SAVE_TEST_HOOK(' not in block:  # the host from before the hooks
     def put(old, new):
         global block
@@ -143,6 +143,7 @@ static struct {
     bool showAgain(bool = false) { return true; } void dropPaceAhead() {} bool lost() { return false; }
     bool beginFrame(bool) { return true; } void endFrame() {} bool hasWindow() { return true; }
     bool keepPicture() { return true; } bool keptPictureBack() { return true; } void dropKeptPicture() {}
+    bool capture(std::vector<uint8_t>& d, unsigned& w, unsigned& h) { d.assign(4, 0); w = h = 1; return true; }
 } g_vk;
 static struct { bool hasWindow() { return false; } void present(int, int, bool) {} } g_egl;
 enum { RunAheadLoad };
@@ -176,6 +177,15 @@ static bool gpuLost() { return false; }
 static bool stateReady() { return true; }
 static ChangeWait g_wideWait; static bool (*g_wideDown)() = nullptr;
 namespace Display { struct Opts { int upscale = 1, downscale = 1; }; static Opts& opts() { static Opts o; return o; } }
+static std::atomic<bool> g_lookRedraw{false}, g_packRedraw{false}, g_liveOptionsChanged{false}, g_optionsDirty{false};
+enum LookRedraw { LookNone = 0, LookWaits = 1, LookShown = 2, LookCant = 3 };
+static std::atomic<int> g_lookDrawn{LookNone};
+static struct PausedShot { std::vector<uint8_t> data; unsigned w = 0, h = 0; bool aside() const { return !data.empty(); } } g_pausedShot;
+static std::atomic<uint32_t> g_pausesOver{0};
+static void (*g_rdpSwitchWait)(int) = nullptr; static bool (*g_rdpSwitchPending)() = nullptr;
+static struct { bool atOnce() { return false; } } g_ffUpscale;
+static struct { void arm() {} } g_soundJoin;
+static void settleResolution() {} static void applyLiveOptions() {}
 static double unseenMostMs() { return 50; }
 static struct { struct { double fps = 60; } timing; } g_av;
 static struct { void whilePaused() {} void frameRan() {} } g_audio;
@@ -192,7 +202,7 @@ static bool runCoreFrame() { g_frame(g_frames++); g_raFresh = true; return true;
 // The one a case names: "redraw" or "unseen". False: the game can't go on.
 static bool unseenFrames(const std::string& which) {
     if (which == "unseen") return runUnseen(1);
-    g_paused = true; const bool ok = redrawPaused(); g_paused = false; return ok;
+    g_paused = true; const bool ok = redrawPaused(which == "look", 0); g_paused = false; return ok;
 }
 '''
 
@@ -406,8 +416,8 @@ int main(int argc, char** argv) {
         for (int i = 0; ms() < 1500; ++i) { setLive(2 + i % 100 * 2); aheadFrames(1 + i % 4, [&](bool) { setLive(3 + i % 100 * 2); return 1.0; }); }
         end = true; w.join();
         check(!odd, "only real frames' saves reach the disk"); check(wrote > 50, "it wrote many times");
-    } else if (c.rfind("redraw-", 0) == 0 || c.rfind("unseen-", 0) == 0) {   // frames nobody sees, whose saves are taken back
-        const std::string which = c.substr(0, 6), how = c.substr(7);
+    } else if (c.rfind("redraw-", 0) == 0 || c.rfind("look-", 0) == 0 || c.rfind("unseen-", 0) == 0) {   // frames nobody sees, whose saves are taken back
+        const std::string which = c.substr(0, c.find('-')), how = c.substr(which.size() + 1);
         static std::thread w; static int sig; sig = how == "signal" ? SIGUSR1 : how == "stuck" ? -1 : 0;
         setLive(3);
         if (how == "crash") {                  // a crash in such a frame: the real save wasn't on disk yet and goes out
@@ -460,7 +470,7 @@ CASES = ['exit-once', 'pause-once', 'gpulost-once', 'exit-always', 'pause-always
          'ahead-stuck-1', 'ahead-stuck-2', 'ahead-stuck-3', 'ahead-stuck-4', 'ahead-same', 'ahead-crash',
          'ahead-crash-load', 'ahead-other-signal', 'ahead-other-java', 'ahead-other-stuck', 'ahead-reused', 'ahead-copy-live',
          'ahead-copy-kept', 'ahead-newer-saved', 'ahead-race', 'ahead-done', 'ahead-refused',
-         *(f'{w}-{h}' for w in ('redraw', 'unseen') for h in ('signal', 'java', 'stuck', 'crash', 'during')), 'redraw-again']
+         *(f'{w}-{h}' for w in ('redraw', 'look', 'unseen') for h in ('signal', 'java', 'stuck', 'crash', 'during')), 'redraw-again', 'look-again']
 RESTART = {'crash-renamed': 1, 'crash-renamed-self': 1, 'java-renamed': 1, 'crash-stalled-rename': 3, 'crash-before': 3}
 
 if len(sys.argv) > 2 and sys.argv[1] == '--emit':  # the C++ alone, for a device build (cases as CASES, one a process)

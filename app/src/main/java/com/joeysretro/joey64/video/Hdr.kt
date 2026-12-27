@@ -133,6 +133,9 @@ class HdrStore(private val file: File) {
         }
     }
 
+    /** Peak and Normal white of [s] as they come; what the calibration found out about the screen stays. */
+    fun resetNumbers(s: HdrScreen) { val p = of(s); val back = p.copy(peak = 0, white = 1f); if (back != p) save(s, back) }
+
     private fun all(): JSONObject = try { if (file.isFile) JSONObject(file.readText()) else JSONObject() } catch (e: Exception) { JSONObject() }
 
     companion object {

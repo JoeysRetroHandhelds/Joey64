@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.launcher.storage
 
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.states.StateLabels
 
 /**
  * The data Joey64 keeps, one subfolder each in the data folder (plan: Storage). [hiddenFromGallery]
@@ -168,7 +169,7 @@ object DataMover {
         fun takeBack(path: List<String>) { if (path in made && arrived(path, sure = !path.last().endsWith(PICTURE))) to.delete(path) }
         /** [path] couldn't be moved: a save or a state the new place doesn't have now stops the move. One known to be empty doesn't. */
         fun missing(path: List<String>) {
-            if ((path[0] == DataKind.Saves.dir || path[0] == DataKind.States.dir && !path.last().endsWith(PICTURE)) &&
+            if ((path[0] == DataKind.Saves.dir || path[0] == DataKind.States.dir && path.dropLast(1) != StateLabels.DIR && !path.last().endsWith(PICTURE)) &&
                 !arrived(path) && !SaveCheck.empty(from, path)) halt(path.joinToString("/"))
         }
         /** A state's path → its picture's: they go together, or both stay. */
@@ -248,6 +249,40 @@ object DataMover {
                 path.last().endsWith(".hts", ignoreCase = true) && mergingPacks) {
                 pendingPacks[path] = existed
             } else copies[path] = existed
+        }
+
+        // A state's name and pin go with it: looked at after the states.
+        val labels = ArrayList<Pair<List<String>, Long>>()
+        fun moveLabels(states: Set<String>) {
+            // Its picture stays with it.
+            fun stay(state: List<String>) {
+                if (copies.remove(state) == null) return
+                failed += state.joinToString("/")
+                pictures.remove(state)?.let { copies.remove(it); failed += it.joinToString("/") }
+            }
+            val moving = copies.keys.filter { it.size == 2 && it[0] == DataKind.States.dir && StateLabels.slotIn(it[1]) != null }
+            // Which of them have a label can't be told: they stay with it.
+            if (moving.isNotEmpty() && from.listKnown(StateLabels.DIR) == null) moving.forEach(::stay)
+            // One without a label takes over none that was there without a state.
+            else for (state in moving) if (copies[state] == false && labels.none { StateLabels.stateOf(it.first.last()) == state[1] } &&
+                !StateLabels.replaced(to, state[1])) stay(state)
+            for ((path, modified) in labels) {
+                val shown = path.joinToString("/")
+                val state = listOf(DataKind.States.dir, StateLabels.stateOf(path.last()))
+                when (copies[state]) {
+                    // The state stays (it differs from the one there, or couldn't be copied), and its label beside it. One of a
+                    // state that's gone says nothing, and stays too.
+                    null -> { if (state.last() in states) failed += shown else JLog.i(TAG, "$shown is of no state: it stays"); continue }
+                    // The new place had no such state, so a label there was of none: not this one's.
+                    false -> if (to.exists(path) && !FileCopy.sameContent(from, path, to, path)) to.delete(path)
+                    // The same state is there. Its own label there wins over none, never over another one.
+                    true -> Unit
+                }
+                moveFile(path, shown, modified)
+                // Not taken over: the state here stays with it, and what's there is as it was.
+                if (path !in copies) stay(state)
+            }
+            labels.clear()
         }
 
         /** The state [e] in [dir] with its picture [pic]: both, or neither. Never one beside the other place's own. */
@@ -418,11 +453,12 @@ object DataMover {
                         val real = e.name.removeSuffix(FileCopy.OLD_SUFFIX)
                         when {
                             real in names -> if (SaveCheck.isSave(path)) failed += shown else from.delete(path)
-                            from.rename(path, real) -> moveFile(dir + real, (dir + real).joinToString("/"), e.modified)
+                            from.rename(path, real) -> if (dir == StateLabels.DIR) labels += (dir + real) to e.modified else moveFile(dir + real, (dir + real).joinToString("/"), e.modified)
                             // Here it gets its name back at a later start; in the new place it's missing.
                             else -> { failed += shown; missing(path) }
                         }
                     }
+                    dir == StateLabels.DIR -> labels += path to e.modified
                     clash(e.name) -> { conflicts += shown; if (isGameSave(path)) halt(shown) }
                     // The picture of a state that isn't here never goes beside the new place's own.
                     inStates && e.name.endsWith(PICTURE) && to.exists(dir + e.name.removeSuffix(PICTURE)) && !to.exists(path) -> conflicts += shown
@@ -461,6 +497,7 @@ object DataMover {
             // So are those in the new place, before one of them is taken for the game's only save there ([takePlace] looks again).
             if (kind == DataKind.Saves && !stopped) oneEach(to, backupNames(from))
             val hadEntries = walk(root)
+            if (kind == DataKind.States && !stopped) moveLabels(if (labels.isEmpty()) emptySet() else from.list(root).mapTo(HashSet()) { it.name })
             if (kind == DataKind.States && !stopped) newestLast()
             if (kind == DataKind.Textures) {
                 val file = PackMetadata.path.joinToString("/")
@@ -500,6 +537,11 @@ object DataMover {
                 ?: FileCopy.sameContent(from, PackMetadata.path, to, PackMetadata.path)
             var keepList = false
             fun retire(path: List<String>, existed: Boolean): Boolean {
+                // A state that changed since stays, and so does its label.
+                if (path.dropLast(1) == StateLabels.DIR && listOf(DataKind.States.dir, StateLabels.stateOf(path.last())).joinToString("/") in failed) {
+                    failed += path.joinToString("/")
+                    return false
+                }
                 val pack = path.size == 2 && path.first() == DataKind.Textures.dir && path.last().endsWith(".hts", true)
                 val ok = try {
                     val match = if (path == PackMetadata.path) listMatches()

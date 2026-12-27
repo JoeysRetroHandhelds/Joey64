@@ -91,6 +91,9 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     // -1 / 1 while ◀ / ▶ is down.
     var dir by remember { mutableIntStateOf(0) }
     val game = remember { HdrGame.now }
+    // Its own test picture is a picture for the device's screen: with the menu on another one it can't be set there.
+    val elsewhere = com.joeysretro.joey64.launcher.components.LocalPopupLayers.current
+    if (game == null && elsewhere != null) { LaunchedEffect(Unit) { elsewhere.bringHere() }; return }
     var preview by remember { mutableStateOf<HdrPreview?>(null) }
     val reported = Hdr.reported(screen)
     // The sun never goes: this screen's peak is what it reports.

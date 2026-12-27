@@ -9,8 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.R
@@ -43,12 +40,10 @@ import com.joeysretro.joey64.launcher.components.SetupHeading
 import com.joeysretro.joey64.launcher.components.SetupPage
 import com.joeysretro.joey64.launcher.components.SetupSmall
 import com.joeysretro.joey64.launcher.components.initialFocus
-import com.joeysretro.joey64.launcher.components.rowTextColor
 import com.joeysretro.joey64.launcher.library.ImportText
 import com.joeysretro.joey64.launcher.library.RaClash
 import com.joeysretro.joey64.launcher.library.RaFile
 import com.joeysretro.joey64.launcher.storage.DataKind
-import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import java.time.ZoneId
 
 /**
@@ -233,10 +228,7 @@ private fun ClashPopup(clash: RaClash, index: Int, total: Int, onCancel: () -> U
                 value = ImportText.date(words, clash.file.modified, now, zone, h24, theirsNewer)) { onAnswer(true, forRest) }
             if (others > 0) {
                 PopupDivider()
-                JoeyRow(ImportText.doTheSame(words, others), leading = { focused ->
-                    Icon(painterResource(if (forRest) R.drawable.ic_check_on else R.drawable.ic_check_off), contentDescription = null,
-                        tint = rowTextColor(JoeyTheme.colors, focused, JoeyTheme.colors.text), modifier = Modifier.size(18.dp))
-                }) { forRest = !forRest }
+                JoeyRow(ImportText.doTheSame(words, others), value = stringResource(if (forRest) R.string.common_on else R.string.common_off)) { forRest = !forRest }
             }
         }
     }

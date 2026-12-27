@@ -108,6 +108,10 @@ class HdrTest {
             assertEquals(p, HdrStore(f).of(screen()))
             assertEquals(HdrPick(gone = false, done = true, failed = true), HdrStore(f).of(tv))
             assertEquals(HdrPick(), HdrStore(f).of(screen(id = "other")))
+            // Reset: the two numbers of this screen only, its calibration stays done.
+            HdrStore(f).resetNumbers(screen())
+            assertEquals(p.copy(peak = 0, white = 1f), HdrStore(f).of(screen()))
+            assertEquals(HdrPick(gone = false, done = true, failed = true), HdrStore(f).of(tv))
             f.writeText("not json")
             assertEquals(HdrPick(), HdrStore(f).of(screen()))
         } finally { dir.deleteRecursively() }

@@ -253,6 +253,38 @@ function event(e) {
   }
 }
 
+/** What the pause menu's Report a problem can say. */
+export const PROBLEMS = ["picture", "sound", "slow", "frozen", "controls", "other"];
+
+/** The facts of one reported problem (problem.js), checked as a report's fields are. */
+export function problem(b) {
+  if (typeof b !== "object" || b === null || Array.isArray(b)) throw new Invalid("not an object");
+  if (b.format !== 1) throw new Invalid("unknown format");
+  const d = b.device;
+  if (typeof d !== "object" || d === null || Array.isArray(d)) throw new Invalid("device not an object");
+  return {
+    problem_id: md5(b.id, "id"),
+    what: oneOf(b.what, "what", PROBLEMS),
+    app: str(b.app, "app", 32, { optional: false }),
+    core: str(b.core, "core", 64),
+    maker: str(d.maker, "maker", 64),
+    model: str(d.model, "model", 64),
+    soc: str(d.soc, "soc", 64),
+    gpu: str(d.gpu, "gpu", 64),
+    driver: str(d.driver, "driver", 96),
+    android: num(d.android, "android", 21, 99, { int: true }),
+    board: str(d.board, "board", 64),
+    hardware: str(d.hardware, "hardware", 64),
+    md5: md5(b.md5, "md5"),
+    header: header(b.header),
+    title: str(b.title, "title", 200),
+    renderer: str(b.renderer, "renderer", 16),
+    scale: scale(b.scale),
+    driver_id: b.driverId === undefined || b.driverId === null ? null : driverId(b.driverId),
+    settings: settings(b.settings),
+  };
+}
+
 /** FZ's game data layout (per-game folders, flat, both) or RetroArch's (files in per-core folders, loose, both). */
 export const LAYOUTS = ["pergame", "flat", "mixed", "folders"];
 

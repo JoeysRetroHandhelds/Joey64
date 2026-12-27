@@ -432,4 +432,20 @@ class SaveCheckTest {
         assertFalse(SaveCheck.possible(listOf("backups", "Demo 2026-01-01 1200.srm"), 32768))
         assertFalse(SaveCheck.possible(listOf("saves", "a.srm" + FileCopy.OLD_SUFFIX), 1))
     }
+
+    @Test fun aBackupsSaveStateNamesComeBackOnlyToTheirOwnState() {
+        val label = com.joeysretro.joey64.states.StateLabels.Label("Before Bowser", true)
+        val from = DirSpace(tmp.newFolder("labels"))
+        run {
+            assertTrue(com.joeysretro.joey64.states.StateLabels.write(from, "A", 3, 7, label))
+            val path = com.joeysretro.joey64.states.StateLabels.path("A", 3)
+            assertTrue(AppBackup.isLabel(listOf("data") + path))
+            assertFalse(AppBackup.isLabel(listOf("data", "states", "A.state2")))
+            val bytes = from.openRead(path)!!.use { it.readBytes() }
+            from.delete(path)
+            assertTrue(AppBackup.restoreData(bytes.inputStream(), from, path))
+            assertEquals(mapOf(3 to label), com.joeysretro.joey64.states.StateLabels.all(from, "A", mapOf(3 to 7L)))
+            assertTrue(com.joeysretro.joey64.states.StateLabels.all(from, "A", mapOf(3 to 8L)).isEmpty())
+        }
+    }
 }

@@ -27,11 +27,19 @@ struct Opts {
     // shown at 4:3 with black sides whatever the shape above says. Set with each picture the core gives.
     std::atomic<bool> flat43{false};
     std::atomic<bool> bfi{false};         // black frame between pictures (screens at twice the game's rate)
+    // Up by one as Colour, Sharpening or the look's rows begin to change and once more when they have (odd: in between), so a draw
+    // knows that none of them changed under it, also when one went there and back.
+    std::atomic<uint32_t> edits{0};
+    struct Edit {
+        std::atomic<uint32_t>& n;
+        explicit Edit(std::atomic<uint32_t>& e) : n(e) { ++n; }
+        ~Edit() { ++n; }
+    };
     std::atomic<int> brightness{0}, contrast{0}, saturation{0}; // percent, -50..50
-    std::atomic<int> gamma{10};           // tenths, 5..20
+    std::atomic<int> gamma{100};          // hundredths, 50..200
     std::atomic<int> sharpen{0};          // 0 off, 1 CAS, 2 FSR, 3 SGSR (Vulkan)
     std::atomic<int> strength{50};        // percent
-    bool colourOn() const { return brightness || contrast || saturation || gamma != 10; }
+    bool colourOn() const { return brightness || contrast || saturation || gamma != 100; }
     bool postOn() const { return colourOn() || sharpen != 0; }
 
     // Settings › Video's Picture rows (mockup 2026-11-08; shaders/look.glsl): the shader stack
@@ -197,6 +205,13 @@ struct LookPush {
     uint32_t ids[4], pa[4], pb[4], mode[4];
 };
 static_assert(sizeof(LookPush) == 112, "look push block");
+
+// LCD grid's Ghosting mixes in the last drawn picture (look.glsl ghosting(): shader 5, its second setting).
+inline bool lookGhosts() {
+    Opts& o = opts();
+    for (int i = 0; i < 4; ++i) if (o.ids[i] == 5u) return ((o.pa[i] >> 8) & 255u) != 0;
+    return false;
+}
 
 // imgW x imgH: the picture in the pixels it is read at; rect: where it is in the winW x winH window (y from the top).
 inline LookPush lookPush(int winW, int winH, int imgW, int imgH, int coreH, int x, int y, int w, int h, float uvScale) {

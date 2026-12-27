@@ -18,6 +18,9 @@ enum class AutoFilter(@androidx.annotation.StringRes val label: Int) {
     HasWidescreen(com.joeysretro.joey64.R.string.library_filter_has_widescreen),
     /** A 60 fps code in the game's cheat lists. */
     HasFps(com.joeysretro.joey64.R.string.library_filter_has_fps),
+    /** The games the user set Finished, and the rest; both listed while at least one is (mockup 2026-12-26). */
+    Finished(com.joeysretro.joey64.R.string.library_filter_finished),
+    NotFinished(com.joeysretro.joey64.R.string.library_filter_not_finished),
 }
 
 /** What the library shows: one at a time, named on the Filter button (blue when it isn't All games). */
@@ -82,6 +85,8 @@ object LibraryViews {
             AutoFilter.HasAchievements -> game.md5.lowercase() in facts.withSets
             AutoFilter.HasWidescreen -> hasWidescreen(game, facts)
             AutoFilter.HasFps -> "60fps" in extrasOf(game, facts)
+            AutoFilter.Finished -> game.finishedAt != null
+            AutoFilter.NotFinished -> game.finishedAt == null
         }
     }
 
@@ -118,7 +123,9 @@ object LibraryViews {
         val words = fold(query).split(' ').filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
         return games.filter { g ->
-            val t = folded.getOrPut(g.title) { fold(g.title).let { it + "\n" + it.replace(" ", "") } }
+            // A renamed game is found by its new name and by its own.
+            val all = g.ownName?.let { it + "\n" + g.title } ?: g.title
+            val t = folded.getOrPut(all) { all.split("\n").joinToString("\n") { n -> fold(n).let { it + "\n" + it.replace(" ", "") } } }
             words.all { it in t }
         }
     }

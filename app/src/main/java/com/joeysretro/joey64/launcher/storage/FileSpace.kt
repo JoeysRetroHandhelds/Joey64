@@ -17,6 +17,8 @@ data class SpaceEntry(val name: String, val isDir: Boolean, val size: Long, val 
 interface FileSpace {
     /** The entries directly inside [dir], or an empty list when it doesn't exist. */
     fun list(dir: List<String>): List<SpaceEntry>
+    /** [list], or null when the folder couldn't be read; one that isn't there is empty. */
+    fun listKnown(dir: List<String>): List<SpaceEntry>? = try { list(dir) } catch (e: Exception) { null }
     fun exists(path: List<String>): Boolean
     /** Drop a cached listing before verifying external changes. Uncached spaces need no action. */
     fun invalidateListing(dir: List<String>) {}
@@ -65,6 +67,8 @@ class DirSpace(val root: File) : FileSpace {
     override fun list(dir: List<String>): List<SpaceEntry> =
         file(dir).listFiles()?.map { SpaceEntry(it.name, it.isDirectory, if (it.isDirectory) 0 else it.length(), it.lastModified()) }
             ?: emptyList()
+
+    override fun listKnown(dir: List<String>): List<SpaceEntry>? = file(dir).let { if (it.exists() && it.list() == null) null else list(dir) }
 
     override fun exists(path: List<String>) = file(path).exists()
 

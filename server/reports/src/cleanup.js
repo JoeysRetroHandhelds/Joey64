@@ -1,4 +1,5 @@
 import { recountLogs } from "./logs.js";
+import { recountProblems } from "./problem.js";
 
 /**
  * How long things are kept (2026-12-07, for the privacy policy). The daily cron trigger
@@ -7,6 +8,7 @@ import { recountLogs } from "./logs.js";
  */
 export const REPORT_DAYS = 730; // reports and every row that belongs to one: 2 years from the day they arrived
 export const LOG_DAYS = 90; // whole session logs (R2 joey64-logs, logs/<report day>/<id>.log.gz)
+export const PROBLEM_DAYS = 90; // reported problems, with their pictures and logs (R2 joey64-logs, problems/<day>/, D1 problems)
 export const STATE_DAYS = 365; // sent save states and in-game saves (R2 joey64-states, D1 states)
 
 /** The yyyy-mm-dd day [days] before [now] (UTC): rows of a day before it are past the period. */
@@ -17,33 +19,38 @@ export function cutoff(now, days) {
 /** Tables whose rows belong to a report (report = reports.id). */
 const CHILDREN = ["sessions", "covers", "crashes", "imports", "library_scans", "start_failures"];
 
+/** Deletes the objects under [prefix]<day>/ of every day before [before]; how many went. */
+async function deleteDays(bucket, prefix, before) {
+  let gone = 0;
+  let cursor;
+  do {
+    const page = await bucket.list({ prefix, delimiter: "/", cursor });
+    for (const dir of page.delimitedPrefixes ?? []) {
+      const day = dir.slice(prefix.length, -1);
+      if (day >= before) continue;
+      let inner;
+      do {
+        const objs = await bucket.list({ prefix: dir, cursor: inner });
+        const keys = objs.objects.map((o) => o.key);
+        if (keys.length) { await bucket.delete(keys); gone += keys.length; }
+        inner = objs.truncated ? objs.cursor : undefined;
+      } while (inner);
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return gone;
+}
+
 /** One run: deletes reports, logs and states past their period. Returns what it deleted, for the log line. */
 export async function cleanup(env, now = new Date()) {
-  const out = { reports: 0, logs: 0, states: 0 };
+  const out = { reports: 0, logs: 0, states: 0, problems: 0 };
   const logDay = cutoff(now, LOG_DAYS);
   const reportDay = cutoff(now, REPORT_DAYS);
   const stateDay = cutoff(now, STATE_DAYS);
 
   // Whole logs: the R2 objects of report days before the cutoff, and the sessions' pointers to them (log_bytes also
   // counts toward logs.js's storage cap, so clearing it frees that room).
-  if (env.LOGS) {
-    let cursor;
-    do {
-      const page = await env.LOGS.list({ prefix: "logs/", delimiter: "/", cursor });
-      for (const dir of page.delimitedPrefixes ?? []) {
-        const day = dir.slice("logs/".length, -1);
-        if (day >= logDay) continue;
-        let inner;
-        do {
-          const objs = await env.LOGS.list({ prefix: dir, cursor: inner });
-          const keys = objs.objects.map((o) => o.key);
-          if (keys.length) { await env.LOGS.delete(keys); out.logs += keys.length; }
-          inner = objs.truncated ? objs.cursor : undefined;
-        } while (inner);
-      }
-      cursor = page.truncated ? page.cursor : undefined;
-    } while (cursor);
-  }
+  if (env.LOGS) out.logs = await deleteDays(env.LOGS, "logs/", logDay);
   // The running total of log_bytes goes with it, as the real sum: whatever put it off (rows deleted by hand, logs taken
   // by a Worker from before the total) is right again the next morning.
   await env.DB.batch([
@@ -69,5 +76,16 @@ export async function cleanup(env, now = new Date()) {
       env.DB.prepare("DELETE FROM reports WHERE day < ?").bind(reportDay),
     ]);
   }
+  // Reported problems. Last, and on its own: a database without the table yet (0022) mustn't stop the rest.
+  try {
+    const problemDay = cutoff(now, PROBLEM_DAYS);
+    if (env.LOGS) await deleteDays(env.LOGS, "problems/", problemDay);
+    out.problems = await env.DB.prepare("SELECT count(*) AS n FROM problems WHERE day < ?").bind(problemDay).first("n");
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM problems WHERE day < ?").bind(problemDay),
+      env.DB.prepare("UPDATE problems SET who = NULL WHERE who IS NOT NULL AND day < ?").bind(cutoff(now, 0)),
+      recountProblems(env.DB),
+    ]);
+  } catch (e) { console.error(`cleanup: problems: ${e.message}`); }
   return out;
 }

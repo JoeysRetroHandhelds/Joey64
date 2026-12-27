@@ -128,7 +128,7 @@ object NativeBridge {
     /** The game's own border as the core last reported it: left, top, right, bottom in ten thousandths (all 0: none). */
     external fun viTrim(): IntArray?
 
-    /** Settings › Video › Colour: brightness, contrast, saturation in percent (-50..50), gamma in tenths (5..20). Any time. */
+    /** Settings › Video › Colour: brightness, contrast, saturation in percent (-50..50), gamma in hundredths (50..200). Any time. */
     external fun setColour(brightness: Int, contrast: Int, saturation: Int, gamma: Int)
 
     /** Settings › Video › Sharpening: 0 off, 1 CAS, 2 FSR, 3 SGSR; strength in percent. Any time. */
@@ -156,6 +156,14 @@ object NativeBridge {
 
     /** Paused: draws the last picture again with the display settings as they are now (the in-game Picture panel). */
     external fun showAgain()
+
+    /**
+     * Paused, after [setOptionsLive]: the game's picture is drawn again with the new resolution or filters, by frames nobody sees
+     * or hears, and the game's state goes back. False: not paused.
+     */
+    external fun redrawPaused(): Boolean
+    /** How the last [redrawPaused] went: 0 none, 1 waits (a resolution's shaders can take seconds), 2 on screen, 3 not possible here. */
+    external fun redrawState(): Int
 
     /**
      * Where an [imgW] x [imgH] picture goes in a [winW] x [winH] window with the display settings now: x, y, w, h, then
@@ -191,6 +199,9 @@ object NativeBridge {
     external fun slangPreviewClose()
 
     external fun setSurface(surface: Surface?)
+
+    /** The window in use gets a black picture before the next [setSurface] takes the game off it. */
+    external fun surfaceBlack()
     /** The surface set by setSurface changed size (e.g. once the system bars are hidden). */
     external fun surfaceResized(w: Int, h: Int)
     external fun start()

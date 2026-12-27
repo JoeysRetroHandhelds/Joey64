@@ -40,7 +40,7 @@ import com.joeysretro.joey64.launcher.text.rememberWords
  * game on its chip, where the tabs with no chip (Appearance, Saves...) are still searched.
  */
 @Composable
-fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTabs: Boolean = false, onPick: (SearchRow) -> Unit) {
+fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTabs: Boolean = false, /** Only the rows a game can have its own of. */ gameOnly: Boolean = gameSave != null, onPick: (SearchRow) -> Unit) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     // Y on a result: a fresh field that starts typing again (as the Library's Search does).
@@ -60,7 +60,9 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
     }
     val words = rememberWords()
     val rows = remember(words) { SettingsSearch.here(SettingsSearch.rows(words), com.joeysretro.joey64.video.Hdr.screen != null,
-        values.first.on(com.joeysretro.joey64.video.VideoKey.Hdr)) }
+        values.first.on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.OtherScreen.tvRow(context),
+        com.joeysretro.joey64.video.OtherScreen.second(context) != null, com.joeysretro.joey64.video.OtherScreen.pages,
+        tv = com.joeysretro.joey64.launcher.layout.Tv.isTv(context), touch = com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context), play = com.joeysretro.joey64.BuildConfig.PLAY) }
     val hints = if (onResult) listOf(Hint("A", stringResource(R.string.hint_go_there)), Hint("Y", stringResource(R.string.hint_edit_search), search = true), Hint("B", stringResource(R.string.hint_close)))
         else listOf(Hint("A", stringResource(R.string.hint_type)), Hint("▼", stringResource(R.string.hint_results)), Hint("B", stringResource(R.string.hint_close)))
     val c = JoeyTheme.colors
@@ -70,7 +72,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
         // out outside, they reached this window a frame after the field's text did, so each letter showed the last
         // letter's results first, the lit part jumping, and a first letter "No settings match" for a frame
         // (2026-12-06; RG477M recording).
-        val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameSave != null, otherTabs = otherTabs) }
+        val hits = remember(query, rows) { SettingsSearch.search(query, rows, gameOnly = gameOnly, otherTabs = otherTabs) }
         if (hits.isEmpty() && onResult) androidx.compose.runtime.SideEffect { onResult = false }
         Column {
             PopupTitle(stringResource(R.string.settings_search_title))
@@ -80,7 +82,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
                         .focusProperties { if (hits.isNotEmpty()) down = firstResult }
                         .padding(horizontal = JoeyTheme.spacing.rowPadH),
                     startTyping = true,
-                    onDone = { hits.isNotEmpty() && runCatching { firstResult.requestFocus() }.isSuccess })
+                    onDone = { hits.isNotEmpty() && runCatching { firstResult.requestFocus() }.getOrDefault(false) })
             }
             if (query.isNotBlank()) {
                 Text(if (hits.isEmpty()) stringResource(R.string.settings_search_no_match) else pluralStringResource(R.plurals.settings_search_count, hits.size, hits.size),
@@ -92,8 +94,8 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
                     val place = SettingsSearch.place(words, h.row)
                     // A match in one of the row's other names ([SearchRow.also]) shows that name, without "choice".
                     val detail = when {
-                        h.choice == null -> place
-                        h.choice in h.row.also -> words.get(R.string.settings_search_also_detail, place, h.choice)
+                        h.choice == null || h.choice == h.row.where -> place // found by the name of where it is
+                        h.choice in h.row.also || h.choice in h.row.was -> words.get(R.string.settings_search_also_detail, place, h.choice)
                         else -> words.get(R.string.settings_search_choice_detail, place, h.choice)
                     }
                     val detailMatch = h.choiceMatch?.let { r -> val at = detail.lastIndexOf(h.choice!!); (r.first + at)..(r.last + at) }

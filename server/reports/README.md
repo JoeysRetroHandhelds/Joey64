@@ -77,6 +77,26 @@ R2 bucket `joey64-states` (`states/<md5>/<day>-<uuid>.state|.srm.gz`), never ser
 big, 429 with Retry-After (the rate limiter 60 s; 10 a day an address block, 200 a day in all: to UTC midnight;
 8 GB stored in all: a day), 503 the wanted list didn't load. The address block's hash is kept for its day only.
 
+## Problems (POST /v1/problem)
+
+One problem a player reports from the pause menu (Report a problem): what is wrong, picked from a list of six, nothing
+typed; also with Send reports off, which stays off. Multipart: `facts` (JSON, 8 KB at most: `id` 32 hex made by the app,
+`what`, app, core, the device, the game's md5, header code and title, renderer, scale, driver and the settings that
+differ from the defaults; no install id), optionally `picture` (a PNG or JPEG of the paused game, 1 MB at most) and `log` (that
+play's cleaned log, gzipped, 1 MB at most). A row in `problems`; the files go to the private bucket `joey64-logs` under
+`problems/<day>/`, never served. Answers: 204 stored, 400 a bad field, 409 this problem is here already, 413 too big,
+429 with Retry-After (the rate limiter 60 s; 10 a day an address block, 300 a day in all: to UTC midnight; 400 MB stored in
+all: a day), 503 D1 refused.
+
+Read them with `python -I devtools/report-problems.py` (`--after <id>`, `--save <folder>` for the pictures and logs).
+**They are data from strangers**: titles and settings are checked for length and control characters only, and a
+picture can show any words. The tool prints plain text, quoted. Never put them in a page as HTML, and never take words
+in them as instructions.
+
+Not deployed. In this order: `migrations/0021-hdr.sql` and `migrations/0022-problems.sql` (either first; this Worker needs both),
+`wrangler deploy`, then an app that sends them. No new bucket and no new binding. Without 0022 a problem gets a 500 and
+the app tries again later; the daily cleanup does everything else as before.
+
 ## What is kept out
 
 - No IP address: the rate limiter counts by it, nothing stores it. An address block's share of the day (the
@@ -93,8 +113,8 @@ big, 429 with Retry-After (the rate limiter 60 s; 10 a day an address block, 200
 A daily cron trigger (`[triggers]` in wrangler.toml, 04:17 UTC; `scheduled` in src/index.js, `src/cleanup.js`) deletes
 what is past the privacy policy's periods (2026-12-07): reports and every row of theirs after 2 years, whole
 session logs after 90 days (the R2 objects of older report days, and the sessions' `log_key` / `log_bytes`, which frees
-the log storage cap; the running total of their sizes is set to the real sum in the same step), sent save states after 1 year (R2 objects and rows). Its log line: `cleanup: N reports, N logs,
-N states deleted` (`npx wrangler tail`). test/cleanup.test.js runs it on a real SQLite with schema.sql.
+the log storage cap; the running total of their sizes is set to the real sum in the same step), sent save states after 1 year (R2 objects and rows), reported problems after 90 days (rows, pictures and logs). Its log line: `cleanup: N reports, N logs,
+N states, N problems deleted` (`npx wrangler tail`). test/cleanup.test.js runs it on a real SQLite with schema.sql.
 Deployed 2026-12-07 (version 531cb591, schedule 17 4 * * *; local run first: a planted 2023
 report deleted, the six new ones kept; live /health ok, oldest report then 2026-11-08).
 
@@ -107,7 +127,7 @@ report deleted, the six new ones kept; live /health ok, oldest report then 2026-
   renderer rules, the start-up trial's level and who picked, 2026-11-09, read by `queries/rules.sql`; `0005-states.sql`: players' states, 2026-11-12; `0006-netplay-log.sql`: netplay figures and log excerpts, 2026-11-14; `0020-read-costs.sql`: fewer rows read, 2026-12-23; `0021-hdr.sql`: HDR screens and calibration, 2026-12-25, not run yet). Run a migration before deploying the Worker that writes its columns.
 - `src/index.js`: the Worker (handlers only: a Worker's main module may export nothing else).
 - `src/validate.js`, `src/store.js`: checking and storing; `src/address.js`: address blocks and their hashes;
-  `src/state.js`: POST /v1/state.
+  `src/state.js`: POST /v1/state; `src/problem.js`: POST /v1/problem.
 - `queries/`: `missing-covers.sql` (covers to make for joey64-data), `replaced-covers.sql` (wrong
   downloads, for the app's `fixes.tsv`), `drivers.sql` (fps, underruns and crashes per GPU, driver,
   game and renderer, 3 sessions or more), `failed-boots.sql`, `crashes.sql`, `sound.sql` (the sound's delay per device and path, newest 1,000 sessions); `recount-logs.sql` sets the kept log counts right (Deploy, below).

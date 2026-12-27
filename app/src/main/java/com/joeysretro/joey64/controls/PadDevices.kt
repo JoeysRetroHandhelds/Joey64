@@ -51,6 +51,16 @@ object PadDevices {
         d.hasKeys(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR).none { it }
 
     /**
+     * Whether [choice] has two sticks to play two N64 controllers with ([SecondPad]). A controller that isn't connected is
+     * taken to have them; this device's own controls need both stick buttons, as [noSticks] says why.
+     */
+    fun twoSticks(choice: DeviceChoice): Boolean {
+        val d = deviceFor(choice) ?: return choice is DeviceChoice.Pad
+        if (isBuiltIn(d) && d.hasKeys(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR).any { !it }) return false
+        return d.getMotionRange(android.view.MotionEvent.AXIS_X) != null && d.getMotionRange(android.view.MotionEvent.AXIS_Z) != null
+    }
+
+    /**
      * [set] with each player on this device's own pad moved to the stickless setup when that pad has no sticks and the
      * player still has the stick-pad defaults (left stick, C on the right stick, no Hold for C), or null when none is.
      * For sets made before stickless pads were known (2026-11-13).
@@ -123,6 +133,18 @@ object PadDevices {
     /** [names]: the controllers Joey64 knows ([ControlsStore.padNames]). */
     fun choiceFor(d: InputDevice, names: Map<String, String>): DeviceChoice = if (isBuiltIn(d)) DeviceChoice.BuiltIn else pad(d, names)
 
+    private fun outside() = pads().filter { !isBuiltIn(it) }
+
+    /** Each connected controller has what it was saved with under its other id ([ControlsStore.samePad]); true when one took it over now. */
+    fun samePads(store: ControlsStore): Boolean {
+        val pads = outside().map { Triple(it, PadIds.of(it), it.name ?: "") }
+        val here = pads.map { it.second to it.third }
+        return pads.count { (d, id, name) -> store.samePad(id, name, here) { s -> AutoMap.withKeysOf(s, { d.hasKeys(*it) }) { autoSetup(d, s.device) } } } > 0
+    }
+
+    /** The connected controllers that are [playing] are not one and the same ([ControlsStore.keepApart]). */
+    fun keepApart(store: ControlsStore, playing: (InputDevice) -> Boolean = { true }) = store.keepApart(outside().filter(playing).map { PadIds.of(it) to (it.name ?: "") })
+
     fun pad(d: InputDevice, names: Map<String, String>): DeviceChoice.Pad {
         val id = PadIds.of(d)
         return DeviceChoice.Pad(id, PadIds.name(id, d.name ?: "Controller", names))
@@ -139,7 +161,7 @@ object PadDevices {
 
     fun matches(choice: DeviceChoice, d: InputDevice): Boolean = when (choice) {
         DeviceChoice.BuiltIn -> isBuiltIn(d)
-        DeviceChoice.None -> false
+        DeviceChoice.None, DeviceChoice.Second -> false
         is DeviceChoice.Pad -> !isBuiltIn(d) && choice.descriptor == PadIds.of(d)
     }
 

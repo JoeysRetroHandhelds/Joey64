@@ -22,7 +22,7 @@ import com.joeysretro.joey64.launcher.library.ScanPlanner
  * the file is renamed or moved, or the same ROM sits in two folders.
  */
 object LibrarySchema {
-    const val VERSION = 11
+    const val VERSION = 12
 
     val V1 = listOf(
         // md5: RetroAchievements' N64 hash, the MD5 of the ROM in big-endian (.z64) byte order.
@@ -235,6 +235,15 @@ object LibrarySchema {
         """,
     )
 
+    /**
+     * Version 12 (finished-rename mockup 2026-12-26): when the user set the game Finished, and the name they gave it. Both are
+     * for the game, so every copy of it has them; [title] stays the file's name, which saves, matching and reports go by.
+     */
+    val V12 = listOf(
+        "ALTER TABLE games ADD COLUMN finished_at INTEGER",
+        "ALTER TABLE games ADD COLUMN own_name TEXT",
+    )
+
     /** The upgrade step for a version that adds a column read from the ROM header (see [V9]). */
     const val REREAD_HEADER = "UPDATE files SET reread = 'header' WHERE game_id IS NOT NULL AND (reread IS NULL OR reread NOT LIKE 'whole%')"
 
@@ -254,8 +263,10 @@ object LibrarySchema {
     ) else listOf(
         Move("UPDATE games SET favorite = MAX(favorite, (SELECT favorite FROM games WHERE id = ?))," +
             " hidden_at = COALESCE(hidden_at, (SELECT hidden_at FROM games WHERE id = ?))," +
+            " finished_at = COALESCE(finished_at, (SELECT finished_at FROM games WHERE id = ?))," +
+            " own_name = COALESCE(own_name, (SELECT own_name FROM games WHERE id = ?))," +
             " play_seconds = play_seconds + (SELECT play_seconds FROM games WHERE id = ?)," +
-            " last_played_at = NULLIF(MAX(COALESCE(last_played_at, 0), COALESCE((SELECT last_played_at FROM games WHERE id = ?), 0)), 0) WHERE id = ?", "wwwwt"),
+            " last_played_at = NULLIF(MAX(COALESCE(last_played_at, 0), COALESCE((SELECT last_played_at FROM games WHERE id = ?), 0)), 0) WHERE id = ?", "wwwwwwt"),
         Move("UPDATE play_sessions SET game_id = ? WHERE game_id = ?", "tw"),
         Move("INSERT OR IGNORE INTO collection_games (collection_id, game_id, position) SELECT collection_id, ?, position FROM collection_games WHERE game_id = ?", "tw"),
         // A picture of their own or No box art, unless the other game has a choice of its own.
@@ -297,7 +308,14 @@ data class LibraryGame(
     val pickedAt: Long? = null,
     /** The header name texture packs are filed under (V8, RomHeader.packName); null until the file is read again. */
     val packName: String? = null,
-)
+    /** When the user set it Finished; null = not. */
+    val finishedAt: Long? = null,
+    /** The name the user gave it (Rename); null = its own. */
+    val ownName: String? = null,
+) {
+    /** The name every screen shows. [title] is the file's name, for matching, saves, logs and reports. */
+    val shown: String get() = ownName ?: title
+}
 
 /** A collection the user made (Phase 5). Favourites isn't one: it's games.favorite, always first. */
 data class GameCollection(val id: Long, val name: String)
@@ -368,7 +386,7 @@ class LibraryDb private constructor(context: Context) :
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-        for (sql in LibrarySchema.V1 + LibrarySchema.V2 + LibrarySchema.V3 + LibrarySchema.V4 + LibrarySchema.V5 + LibrarySchema.V6 + LibrarySchema.V7 + LibrarySchema.V8 + LibrarySchema.V9 + LibrarySchema.V11) db.execSQL(sql)
+        for (sql in LibrarySchema.V1 + LibrarySchema.V2 + LibrarySchema.V3 + LibrarySchema.V4 + LibrarySchema.V5 + LibrarySchema.V6 + LibrarySchema.V7 + LibrarySchema.V8 + LibrarySchema.V9 + LibrarySchema.V11 + LibrarySchema.V12) db.execSQL(sql)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -395,6 +413,7 @@ class LibraryDb private constructor(context: Context) :
         if (oldVersion < 9) for (sql in LibrarySchema.V9) LibrarySchema.step(db, sql)
         if (oldVersion < 10) db.execSQL(LibrarySchema.REREAD_NOT_ROMS)
         if (oldVersion < 11) for (sql in LibrarySchema.V11) LibrarySchema.step(db, sql)
+        if (oldVersion < 12) for (sql in LibrarySchema.V12) LibrarySchema.step(db, sql)
         // A later version that adds a header column: its SQL, then db.execSQL(LibrarySchema.REREAD_HEADER).
         // Every step goes through LibrarySchema.step and only adds, so a database a downgrade left can be upgraded again.
     }
@@ -424,6 +443,18 @@ class LibraryDb private constructor(context: Context) :
     fun gameIdByMd5(md5: String): Long? =
         readableDatabase.rawQuery("SELECT id FROM games WHERE md5 = ?", arrayOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
 
+    /** A game's title (its file's name, never the user's own) and header code. */
+    fun titleAndHeader(md5: String): Pair<String?, String?>? =
+        readableDatabase.rawQuery("SELECT title, header_id FROM games WHERE md5 = ?", arrayOf(md5.lowercase())).use { c -> if (c.moveToFirst()) c.getString(0) to c.getString(1) else null }
+
+    /** Every name in the library, for leaving out of what is sent: of [md5]'s game its own name only, of the others the title and file name too. */
+    fun namesToHide(md5: String): List<String> = buildList {
+        readableDatabase.rawQuery("SELECT own_name FROM games WHERE own_name IS NOT NULL", null).use { c -> while (c.moveToNext()) add(c.getString(0)) }
+        readableDatabase.rawQuery("SELECT title FROM games WHERE md5 != ? AND title IS NOT NULL", arrayOf(md5.lowercase())).use { c -> while (c.moveToNext()) add(c.getString(0)) }
+        readableDatabase.rawQuery("SELECT f.name FROM files f JOIN games g ON g.id = f.game_id WHERE g.md5 != ?", arrayOf(md5.lowercase()))
+            .use { c -> while (c.moveToNext()) c.getString(0)?.let { add(it.substringBeforeLast('.')) } }
+    }
+
     /** Adds a finished play session and keeps the game's total and last-played in step. */
     fun recordPlay(gameId: Long, startedAt: Long, seconds: Long) {
         if (seconds <= 0) return
@@ -450,7 +481,7 @@ class LibraryDb private constructor(context: Context) :
     fun exportLists(): org.json.JSONObject {
         val db = readableDatabase
         val games = org.json.JSONArray()
-        db.rawQuery("SELECT g.md5, g.crc32, g.header_id, g.title, g.added_at, g.last_played_at, g.favorite, g.hidden_at, g.picked_at, a.kind" +
+        db.rawQuery("SELECT g.md5, g.crc32, g.header_id, g.title, g.added_at, g.last_played_at, g.favorite, g.hidden_at, g.picked_at, a.kind, g.finished_at, g.own_name" +
             " FROM games g LEFT JOIN box_art a ON a.game_id = g.id", null).use { c ->
             while (c.moveToNext()) games.put(org.json.JSONObject().apply {
                 put("md5", c.getString(0)); put("crc32", c.getString(1)); if (!c.isNull(2)) put("header_id", c.getString(2))
@@ -460,6 +491,7 @@ class LibraryDb private constructor(context: Context) :
                 // Box-art choices (2026-12-07): No box art travels here; a chosen picture
                 // travels as the data folder's boxart/custom/ copy (CoverMirror), so only the mark is needed.
                 if (c.getString(9) == ArtKind.Hidden.db) put("art", ArtKind.Hidden.db)
+                if (!c.isNull(10)) put("finished_at", c.getLong(10)); if (!c.isNull(11)) put("own_name", c.getString(11))
             })
         }
         val sessions = org.json.JSONArray()
@@ -475,7 +507,7 @@ class LibraryDb private constructor(context: Context) :
                 collections.put(org.json.JSONObject().apply { put("name", c.getString(1)); put("position", c.getInt(2)); put("created_at", c.getLong(3)); put("games", list) })
             }
         }
-        return org.json.JSONObject().apply { put("games", games); put("sessions", sessions); put("collections", collections); put("art_choices", true) }
+        return org.json.JSONObject().apply { put("games", games); put("sessions", sessions); put("collections", collections); put("art_choices", true); put("own_names", true) }
     }
 
     /**
@@ -499,6 +531,12 @@ class LibraryDb private constructor(context: Context) :
                     if (g.has("hidden_at")) put("hidden_at", g.optLong("hidden_at")) else putNull("hidden_at")
                     // A backup from before Versions keeps the picks made here.
                     if (g.has("picked_at")) put("picked_at", g.optLong("picked_at"))
+                    // One from before Finished and Rename keeps what was set here.
+                    if (o.optBoolean("own_names")) {
+                        if (g.has("finished_at")) put("finished_at", g.optLong("finished_at")) else putNull("finished_at")
+                        val own = com.joeysretro.joey64.launcher.library.OwnNames.clean(g.optString("own_name"))
+                        if (own != null) put("own_name", own) else putNull("own_name")
+                    }
                 }, "md5 = ?", arrayOf(md5))
                 // No box art comes back; a backup that carries the choices ("art_choices") and doesn't hide this
                 // game's cover takes a No box art made here away, so it is looked up again.
@@ -561,7 +599,7 @@ class LibraryDb private constructor(context: Context) :
 
     /** The library's files with their game's title, header code and MD5, the newest seen first (OwnSettings names games by them). */
     fun ownFiles(): List<com.joeysretro.joey64.launcher.gamesettings.OwnFile> =
-        readableDatabase.rawQuery("SELECT f.name, g.title, g.header_id, g.md5 FROM files f JOIN games g ON g.id = f.game_id ORDER BY f.seen_at DESC", null).use { c ->
+        readableDatabase.rawQuery("SELECT f.name, COALESCE(g.own_name, g.title), g.header_id, g.md5 FROM files f JOIN games g ON g.id = f.game_id ORDER BY f.seen_at DESC", null).use { c ->
             buildList { while (c.moveToNext()) add(com.joeysretro.joey64.launcher.gamesettings.OwnFile(c.getString(0), c.getString(1), c.getString(2), c.getString(3))) }
         }
 
@@ -745,8 +783,8 @@ class LibraryDb private constructor(context: Context) :
     fun libraryGames(): List<LibraryGame> =
         readableDatabase.rawQuery(
             "SELECT g.id, g.title, g.md5, a.kind, g.crc32, g.last_played_at IS NOT NULL, g.favorite, g.header_key, g.header_id," +
-                " g.last_played_at, g.play_seconds, g.added_at, g.region, g.revision, g.hidden_at, g.picked_at, g.header_name FROM games g LEFT JOIN box_art a ON a.game_id = g.id" +
-                " WHERE EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id) ORDER BY g.title COLLATE NOCASE",
+                " g.last_played_at, g.play_seconds, g.added_at, g.region, g.revision, g.hidden_at, g.picked_at, g.header_name, g.finished_at, g.own_name FROM games g LEFT JOIN box_art a ON a.game_id = g.id" +
+                " WHERE EXISTS (SELECT 1 FROM files f WHERE f.game_id = g.id) ORDER BY COALESCE(g.own_name, g.title) COLLATE NOCASE",
             null,
         ).use { c ->
             buildList {
@@ -755,9 +793,10 @@ class LibraryDb private constructor(context: Context) :
                     headerId = c.getString(8), lastPlayedAt = if (c.isNull(9)) null else c.getLong(9), playSeconds = c.getLong(10),
                     addedAt = c.getLong(11), region = if (c.isNull(12)) null else c.getInt(12).toChar(),
                     revision = if (c.isNull(13)) null else c.getInt(13), hiddenAt = if (c.isNull(14)) null else c.getLong(14),
-                    pickedAt = if (c.isNull(15)) null else c.getLong(15), packName = c.getString(16)))
+                    pickedAt = if (c.isNull(15)) null else c.getLong(15), packName = c.getString(16),
+                    finishedAt = if (c.isNull(17)) null else c.getLong(17), ownName = c.getString(18)))
             }
-        }
+        }.also { com.joeysretro.joey64.launcher.library.OwnNames.set(it) }
 
     // ---- Collections (Phase 5; tables from V1) -----------------------------------------------------
 
@@ -779,6 +818,22 @@ class LibraryDb private constructor(context: Context) :
     fun setHidden(gameId: Long, at: Long?) {
         writableDatabase.execSQL("UPDATE games SET hidden_at = ? WHERE id = ?", arrayOf<Any?>(at, gameId))
     }
+
+    /** Finished: [at] when, null to take it off. [ids]: every copy of the game. */
+    fun setFinished(ids: Collection<Long>, at: Long?) = writableDatabase.transaction {
+        for (id in ids) execSQL("UPDATE games SET finished_at = ? WHERE id = ?", arrayOf<Any?>(at, id))
+    }
+
+    /** Rename: null gives the game its own name back. [ids]: every copy of the game. */
+    fun setOwnName(ids: Collection<Long>, name: String?) = writableDatabase.transaction {
+        for (id in ids) execSQL("UPDATE games SET own_name = ? WHERE id = ?", arrayOf<Any?>(name, id))
+    }
+
+    /** The user's own name for the game in a file named [file], or null. */
+    fun ownNameOf(file: String): String? =
+        readableDatabase.rawQuery("SELECT g.own_name FROM files f JOIN games g ON g.id = f.game_id WHERE f.name = ? AND g.own_name IS NOT NULL LIMIT 1", arrayOf(file)).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
 
     /** Versions › Select: the copy its game's tile plays from now on (until another is played or picked). */
     fun setPicked(gameId: Long, at: Long) {

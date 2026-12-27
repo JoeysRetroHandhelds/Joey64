@@ -6,6 +6,7 @@ import com.joeysretro.joey64.launcher.storage.FileCopy.readNBytesCompat
 import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.ReadOnlySpace
 import com.joeysretro.joey64.launcher.storage.SpaceEntry
+import com.joeysretro.joey64.states.StateLabels
 import java.io.InputStream
 import java.util.zip.InflaterInputStream
 
@@ -228,17 +229,38 @@ object RetroArchImport {
         val failed = java.util.Collections.synchronizedList(ArrayList<String>())
         // One revoked or unreachable document must not abort the other
         // workers or prevent the UI from receiving a complete count.
-        fun attempt(file: RaFile, overwrite: Boolean): Boolean = try {
-            put(space, joey, file, overwrite)
+        fun attempt(file: RaFile, overwrite: Boolean, to: List<String> = target(file)): Boolean = try {
+            put(space, joey, file, overwrite, to)
         } catch (_: java.io.IOException) { false }
           catch (_: SecurityException) { false }
 
+        // A pinned state stays: RetroArch's goes to another slot, one at a time so no two take the same.
+        val elsewhere = Any()
+        fun besidePinned(f: RaFile): Boolean? {
+            if (!replace || f.kind != DataKind.States) return null
+            return synchronized(elsewhere) {
+                val place = try { StateLabels.placeFor(joey, f.name) } catch (_: Exception) { return false }
+                if (!place.create) return null
+                val dir = target(f).dropLast(1)
+                attempt(f, false, dir + place.fileName).also { ok ->
+                    if (!ok) return@also
+                    StateLabels.replaced(joey, place.fileName)
+                    val picture = dir + "${place.fileName}.png"
+                    if (f.thumbnail?.let { attempt(it, true, picture) } != true) runCatching { joey.delete(picture) }
+                }
+            }
+        }
+
         fun one(f: RaFile) {
-            if (attempt(f, replace)) {
+            val beside = besidePinned(f)
+            if (beside != null) {
+                if (beside) copied.incrementAndGet() else failed += f.path.joinToString("/")
+            } else if (attempt(f, replace)) {
                 copied.incrementAndGet()
                 // A state's picture follows its state (a missing one is no failure). The picture already
                 // in Joey64 under that name was of another moment: RetroArch's replaces it, or it goes.
                 if (f.kind == DataKind.States) {
+                    StateLabels.replaced(joey, f.name)
                     val t = f.thumbnail
                     if (t == null || !attempt(t, true)) {
                         runCatching { joey.delete(target(f).dropLast(1) + (f.name + ".png")) }
@@ -264,8 +286,7 @@ object RetroArchImport {
         return RaImportResult(copied.get(), failed.toList())
     }
 
-    private fun put(ra: FileSpace, joey: FileSpace, f: RaFile, replace: Boolean): Boolean {
-        val t = target(f)
+    private fun put(ra: FileSpace, joey: FileSpace, f: RaFile, replace: Boolean, t: List<String>): Boolean {
         // Joey64's save replaced: kept in backups/ first (settings audit 2026-12-10, import I1), where Restore a backup lists it.
         if (replace && t.size == 2 && t[0] == DataKind.Saves.dir && joey.exists(t) && !com.joeysretro.joey64.saves.SaveBackups.keepAside(joey, t[1])) return false
         if (replace && f.kind == DataKind.States && !f.name.endsWith(".png") &&

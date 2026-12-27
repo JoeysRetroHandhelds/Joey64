@@ -119,20 +119,20 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
             PopupTitle(stringResource(R.string.stickfeel_title, player + 1))
             com.joeysretro.joey64.launcher.components.TwoColumns(Modifier.weight(1f, fill = false), gap = 18.dp, left = {
                     @Composable
-                    fun step(k: String, steps: List<Int>, cur: Int, set: (Int) -> StickFeel) =
+                    fun step(k: String, steps: IntRange, cur: Int, set: (Int) -> StickFeel) =
                         StepRow(feelLabel(words, k), feelValue(words, f, k), steps, cur, row == k, first = startRow == k, dot = k in changed,
                             onFocused = { if (it) row = k }) { onSet(set(it)) }
                     @Composable
                     fun pick(k: String) = JoeyRow(feelLabel(words, k), Modifier.initialFocus(startRow == k), value = feelValue(words, f, k) + "  ›",
                         sideways = true, dot = k in changed, onFocused = { if (it) row = k }) { onChoice(k) }
-                    step(StickFeel.RANGE, StickFeel.RANGE_STEPS, f.range) { f.copy(range = it) }
+                    step(StickFeel.RANGE, StickFeel.RANGE_LIMITS, f.range) { f.copy(range = it) }
                     pick(StickFeel.CURVE)
                     pick(StickFeel.GATE)
                     pick(StickFeel.INVERT)
                     pick(StickFeel.SWAP)
                     SectionLabel(stringResource(R.string.stickfeel_section_advanced))
-                    step(StickFeel.ANTI, StickFeel.ANTI_STEPS, f.antiDeadZone) { f.copy(antiDeadZone = it) }
-                    step(StickFeel.TRIGGER, StickFeel.TRIGGER_STEPS, f.triggerThreshold) { f.copy(triggerThreshold = it) }
+                    step(StickFeel.ANTI, StickFeel.ANTI_LIMITS, f.antiDeadZone) { f.copy(antiDeadZone = it) }
+                    step(StickFeel.TRIGGER, StickFeel.TRIGGER_LIMITS, f.triggerThreshold) { f.copy(triggerThreshold = it) }
             }) {
                 // Beside the rows; under them in one column.
                 StickPreview(setup, axes, Modifier.width(228.dp).align(Alignment.CenterHorizontally))

@@ -43,15 +43,15 @@ enum class StatsBackground(@StringRes val label: Int) { Dimmed(R.string.onscreen
 /** Graph (stats mockup 2): the frame times as a line (default) or bars. */
 enum class StatsGraph(@StringRes val label: Int) { Line(R.string.onscreen_choice_graph_line), Bars(R.string.onscreen_choice_graph_bars) }
 
-/** The twelve lines of What it shows (Full is Custom's default ten). Game settings: stats mockup 2, 2026-11-10. */
+/** The thirteen lines of What it shows (Full is Custom's default ten). Game settings: stats mockup 2, 2026-11-10. */
 enum class StatsLine(@StringRes val label: Int) {
     Fps(R.string.onscreen_choice_line_fps), Vps(R.string.onscreen_choice_line_vps), Speed(R.string.onscreen_choice_line_speed), Graph(R.string.onscreen_choice_line_graph), Load(R.string.onscreen_choice_line_load),
-    Battery(R.string.onscreen_choice_line_battery), Ram(R.string.onscreen_choice_line_ram), Device(R.string.onscreen_choice_line_device), Driver(R.string.onscreen_choice_line_driver),
+    Battery(R.string.onscreen_choice_line_battery), Clock(R.string.onscreen_choice_line_clock), Ram(R.string.onscreen_choice_line_ram), Device(R.string.onscreen_choice_line_device), Driver(R.string.onscreen_choice_line_driver),
     Renderer(R.string.onscreen_choice_line_renderer), Game(R.string.onscreen_choice_line_game), TexPack(R.string.ingame_texpack_label);
 
     companion object {
-        /** Custom's lines until changed, as the mockups show them (10 of 12). */
-        val CUSTOM_DEFAULT: Set<StatsLine> = entries.toSet() - Ram - Driver
+        /** Custom's lines until changed, as the mockups show them (10 of 13). */
+        val CUSTOM_DEFAULT: Set<StatsLine> = entries.toSet() - Clock - Ram - Driver
     }
 }
 
@@ -187,12 +187,13 @@ enum class PopSwitch {
                 K.GpuOk, K.GpuFaster, K.GpuBack -> Gpu
                 K.Achievement, K.Game, K.Progress, K.ChallengeFailed, K.Leaderboard, K.LeaderboardResult -> RetroAchievements
                 K.Problem, K.Paused, K.Held, K.NetWait, K.NetBlocked, K.Hardcore, K.HardcoreOff, K.Account, K.AchievementsOff,
-                K.NoAchievements, K.TexPackNote, K.GpuNote, K.InterpOff, K.MicOff -> Always
+                K.NoAchievements, K.TexPackNote, K.GpuNote, K.InterpOff, K.MicOff, K.Reported -> Always
             }
         }
 
-        /** The kinds with no switch (the "Always shown" row's count). */
-        val always get() = com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind.entries.filter { of(it) == Always }
+        /** The kinds with no switch (the "Always shown" row's count): Report a problem's only while it is offered. */
+        val always get() = com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind.entries.filter {
+            of(it) == Always && (it != com.joeysretro.joey64.launcher.ingame.InGamePopup.Kind.Reported || com.joeysretro.joey64.reports.ProblemReports.OFFERED) }
     }
 }
 

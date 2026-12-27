@@ -55,6 +55,7 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  *  - While typing, B / Back stops typing and leaves it highlighted; the keyboard's Done stops
  *    typing and moves on ([onDone], or the next item down).
  *  - While the keyboard is up the D-pad belongs to the keyboard.
+ *  - The keyboard is Joey64's own ([PadKeyboard]) or Android's, by Settings › Appearance › Keyboard ([KeyboardChoice]).
  */
 @Composable
 fun ControllerTextField(
@@ -78,6 +79,10 @@ fun ControllerTextField(
      * shows or hides the password ([showPassword] is the caller's, so its Y press can do the same).
      */
     onToggleShow: (() -> Unit)? = null,
+    /** A name: Joey64's keyboard starts it with a capital. */
+    name: Boolean = false,
+    /** What the keyboard's Done says: Save where it saves, Sign in where it signs in. */
+    @androidx.annotation.StringRes doneWord: Int = com.joeysretro.joey64.R.string.hint_done,
 ) {
     val c = JoeyTheme.colors
     var typing by remember { mutableStateOf(startTyping) }
@@ -109,15 +114,51 @@ fun ControllerTextField(
             if (!typing && fieldHasFocus && !runCatching { boxFocus.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) letGo = true
         }
     }
+    // Which keyboard this typing is on, settled when it starts. Android's key on ours changes it until typing stops.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val chinese = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
+    fun pick() = (com.joeysretro.joey64.launcher.settings.lastSettings?.keyboard ?: KeyboardChoice.Auto).ours(PadKeyboard.tapped, chinese)
+    var ours by remember { mutableStateOf(startTyping && pick()) }
+    var session by remember { mutableStateOf<PadKeyboard.Session?>(null) }
     // A B / Back press that stopped typing: its key-up is eaten as well.
     var eatBackUp by remember { mutableStateOf(false) }
+
+    // In a popup on another screen Android's keyboard opens on the device's own: what's typed there shows here.
+    val far = LocalPopupLayers.current?.typing
+    val changed by androidx.compose.runtime.rememberUpdatedState(onValueChange)
+    val submit by androidx.compose.runtime.rememberUpdatedState(onSubmit)
+    if (far != null) DisposableEffect(far) { onDispose { if (typing) far.close() } }
 
     fun stopTyping(moveOn: Boolean) {
         val movedOn = moveOn && (if (onDone != null) onDone() else focusManager.moveFocus(FocusDirection.Down))
         if (!movedOn) backToBox.arm()
         keyboard?.hide()
+        PadKeyboard.close(session); session = null
+        far?.close()
         typing = false
     }
+
+    val latestValue by androidx.compose.runtime.rememberUpdatedState(value)
+    val latestChange by androidx.compose.runtime.rememberUpdatedState(onValueChange)
+    val latestSubmit by androidx.compose.runtime.rememberUpdatedState(onSubmit)
+    val latestShow by androidx.compose.runtime.rememberUpdatedState(onToggleShow)
+    val latestDone by androidx.compose.runtime.rememberUpdatedState({ stopTyping(moveOn = true) })
+    val latestStop by androidx.compose.runtime.rememberUpdatedState({ stopTyping(moveOn = false) })
+    fun changed(to: TextFieldValue) { field = to; if (to.text != latestValue) latestChange(to.text) }
+    val keys = remember {
+        object : KeyboardField {
+            override fun insert(c: Char) = changed(FieldEdit.insert(field, c))
+            override fun delete(): Boolean { val to = FieldEdit.delete(field); if (to.text == field.text) return false; changed(to); return true }
+            override fun cursor(by: Int) { field = FieldEdit.cursor(field, by) }
+            override fun clear() = changed(TextFieldValue(""))
+            override fun isEmpty() = field.text.isEmpty()
+            override fun done() { latestSubmit?.invoke() ?: latestDone() }
+            override fun android() { PadKeyboard.close(session); session = null; ours = false }
+            override fun close() = latestStop()
+            override fun retire() { PadKeyboard.close(session); session = null; far?.close(); typing = false }
+        }
+    }
+    DisposableEffect(Unit) { onDispose { PadKeyboard.close(session); PadKeyboard.ends(keys) } }
 
     val registry = LocalDialogBack.current
     val backHandler: () -> Boolean = remember { { if (typing) { stopTyping(moveOn = false); true } else false } }
@@ -129,14 +170,19 @@ fun ControllerTextField(
     // The field is always composed (only its canFocus follows typing), so it is attached when this
     // runs, after the recomposition that turned typing on.
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
-    LaunchedEffect(typing) {
+    LaunchedEffect(typing, ours) {
         if (typing) {
-            field = field.copy(selection = TextRange(field.text.length))
+            PadKeyboard.starts(keys)
+            if (session == null) field = field.copy(selection = TextRange(field.text.length))
             // A popup that opens typing (New collection): Android ignores the keyboard until the
             // popup's window has focus (found on the Thor: the field had the cursor, no keyboard).
             androidx.compose.runtime.snapshotFlow { windowInfo.isWindowFocused }.first { it }
             fieldFocus.requestFocus()
-            keyboard?.show()
+            if (ours) session = PadKeyboard.Session(view, KeyboardModel(code, name, field.text.isEmpty()), keys, doneWord,
+                if (isPassword && onToggleShow != null) ({ latestShow?.invoke() }) else null).also(PadKeyboard::open)
+            else if (far == null) keyboard?.show()
+            else far.open(field.text, isPassword, code, { if (it != field.text) { field = TextFieldValue(it, TextRange(it.length)); changed(it) } },
+                onDone = { submit?.invoke() ?: stopTyping(moveOn = true) }, onClosed = { if (typing) stopTyping(moveOn = false) })
         }
     }
 
@@ -149,11 +195,12 @@ fun ControllerTextField(
             .joeyFill(c.chip, shape)
             .border(1.dp, c.border, shape)
             .rowSelection(lit, shape)
+            .padKeyboardField(session)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.weight(1f)) {
-            BasicTextField(
+            NoAndroidKeyboard(ours) { BasicTextField(
                 value = field,
                 onValueChange = { field = it; if (it.text != value) onValueChange(it.text) },
                 singleLine = !code,
@@ -210,7 +257,7 @@ fun ControllerTextField(
                     // the box; 2026-12-06, Thor).
                     .onFocusChanged { fieldHasFocus = it.hasFocus }
                     .focusProperties { canFocus = typing || (fieldHasFocus && !letGo) },
-            )
+            ) }
             if (!typing) {
                 // The focus stop while not typing. Pressing it (A or a tap) starts typing.
                 Box(
@@ -218,7 +265,7 @@ fun ControllerTextField(
                         .matchParentSize()
                         .focusRequester(boxFocus)
                         .landFocus(backToBox)
-                        .clickable(interactionSource = boxSource, indication = null) { typing = true },
+                        .clickable(interactionSource = boxSource, indication = null) { PadKeyboard.starts(keys); ours = pick(); typing = true },
                 )
             }
         }
@@ -232,5 +279,39 @@ fun ControllerTextField(
             )
         }
         trailing?.invoke()
+    }
+}
+
+/** [content]'s field without Android's keyboard while [on]: no connection to it is made, so it can't open or take keys. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun NoAndroidKeyboard(on: Boolean, content: @Composable () -> Unit) {
+    val interceptor = remember(on) {
+        androidx.compose.ui.platform.PlatformTextInputInterceptor { request, next -> if (on) kotlinx.coroutines.awaitCancellation() else next.startInputMethod(request) }
+    }
+    androidx.compose.ui.platform.InterceptPlatformTextInput(interceptor, content)
+}
+
+/** What Joey64's keyboard does to a field's text and cursor. */
+internal object FieldEdit {
+    fun insert(f: TextFieldValue, c: Char): TextFieldValue {
+        val s = f.selection
+        return TextFieldValue(f.text.replaceRange(s.min, s.max, c.toString()), TextRange(s.min + 1))
+    }
+
+    /** What's selected, else the character before the cursor (a pair of code units is one). */
+    fun delete(f: TextFieldValue): TextFieldValue {
+        val s = f.selection
+        val from = if (!s.collapsed || s.min == 0) s.min else f.text.offsetByCodePoints(s.min, -1)
+        return TextFieldValue(f.text.removeRange(from, s.max), TextRange(from))
+    }
+
+    fun cursor(f: TextFieldValue, by: Int): TextFieldValue {
+        val s = f.selection
+        val at = if (!s.collapsed) (if (by < 0) s.min else s.max) else if (by < 0) s.min - 1 else s.max + 1
+        if (at !in 0..f.text.length) return f
+        // Never between the two halves of one character.
+        val half = at in 1 until f.text.length && f.text[at].isLowSurrogate() && f.text[at - 1].isHighSurrogate()
+        return f.copy(selection = TextRange(if (half) at + (if (by < 0) -1 else 1) else at))
     }
 }

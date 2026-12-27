@@ -92,7 +92,7 @@ fun readTexState(context: Context, target: String?, rescan: Boolean): TexState {
     val index = store.index().orEmpty()
     val db = com.joeysretro.joey64.launcher.data.LibraryDb.get(context)
     val library = try { db.libraryGames().filter { !it.packName.isNullOrEmpty() } } catch (e: Exception) { emptyList() }
-    val games = library.groupBy({ it.packName!!.uppercase() }, { it.title })
+    val games = library.groupBy({ it.packName!!.uppercase() }, { it.shown })
     val name = LivePack.of(target)?.romName ?: target?.let { t -> try { db.gameWithFile(t, com.joeysretro.joey64.states.GameStates::saveNameOf)?.packName } catch (e: Exception) { null } }
     // PNG packs for library games are converted in the background (mockup texpacks4).
     TexConvert.kick(context)
@@ -144,7 +144,7 @@ private fun join(words: Words, a: String, b: String) = words.get(R.string.texpac
 fun texStored(s: TexState, p: TexPack): Long = s.conv[p.id]?.htsSize ?: p.size
 
 /** "Mario Kart 64" from "Mario Kart 64 (USA)", as the panel's rows name games. */
-private fun shortGame(title: String) = title.substringBefore(" (").ifBlank { title }
+private fun shortGame(title: String) = com.joeysretro.joey64.launcher.library.LibraryArrange.untagged(title)
 
 /** "MK64 4K.7z, Nov 28": what a pack was added from and when (card 3, the game panel's Added from). */
 private fun addedFrom(s: TexState, p: TexPack): String {
@@ -454,7 +454,7 @@ fun TexInfoPopup(info: PanelInfo, onDismiss: () -> Unit) {
                 ch.section?.let { Text(it.uppercase(), style = JoeyTheme.type.small, color = c.textDim,
                     modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 6.dp)) }
                 JoeyRow(ch.label, Modifier.initialFocus(ch.on), detail = ch.detail,
-                    trailing = if (ch.on) { _ -> PickerTick() } else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim) } }) {
+                    set = ch.on, trailing = ch.value.takeIf { !ch.on }?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim) } }) {
                     info.onPick?.invoke(i)
                 }
             }
@@ -485,7 +485,7 @@ fun TexPacksPopup(info: PanelInfo, onDismiss: () -> Unit) {
         JoeyRow(ch.label, Modifier.initialFocus(i == land)
             .then(if (end) Modifier.focusProperties { down = androidx.compose.ui.focus.FocusRequester.Cancel } else Modifier),
             detail = ch.detail, sideways = true,
-            trailing = if (ch.on) { _ -> PickerTick() } else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.body, color = c.textDim) } }) { info.onPick?.invoke(i) }
+            set = ch.on, trailing = ch.value.takeIf { !ch.on }?.let { v -> { _ -> Text(v, style = JoeyTheme.type.body, color = c.textDim) } }) { info.onPick?.invoke(i) }
     }
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_pick)), Hint("B", stringResource(R.string.hint_close))), width = 720.dp) {
         Column {
@@ -547,7 +547,7 @@ internal fun TexPanel(saveName: String, onDone: () -> Unit) {
             PopupTitle(stringResource(R.string.texpack_title_one), stringResource(R.string.texpack_panel_where))
             if (info != null) for ((i, ch) in info.choices.withIndex()) {
                 JoeyRow(ch.label, Modifier.initialFocus(ch.on), detail = ch.detail,
-                    trailing = if (ch.on) { _ -> PickerTick() } else null) { info.onPick?.invoke(i) }
+                    set = ch.on) { info.onPick?.invoke(i) }
             }
             Text(stringResource(if (live != null) R.string.texpack_game_help_playing else R.string.texpack_panel_note),
                 style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 8.dp))

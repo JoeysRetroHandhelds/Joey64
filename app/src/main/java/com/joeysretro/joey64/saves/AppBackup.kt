@@ -94,7 +94,7 @@ object AppBackup {
      * packs' pictures). In the Settings part the 0.2.3 settings mirror zipped a 446 MB pack through `run/` in memory
      * and the launcher ran out of it (reports 63-64, Duo).
      */
-    private val NOT_SETTINGS = listOf("video/texpacks", CONTROLS_OLD)
+    private val NOT_SETTINGS = listOf("video/texpacks", CONTROLS_OLD, "controls/" + com.joeysretro.joey64.controls.ControlsStore.BY_NAME_DONE)
 
     /** Whether `files/<path>` ([path] relative to files/, '/' separated) goes in and comes out of the Settings part. */
     fun settingsFile(path: String): Boolean {
@@ -161,6 +161,14 @@ object AppBackup {
         return data.list(dir).filter { !it.isDir && (it.name.endsWith(".srm") || it.name == com.joeysretro.joey64.controls.GameBoyFiles.PORTS) }.map { (dir + it.name) to it.size }
     }
 
+    /** The save states' names and pins, beside the states in a folder of their own. */
+    private fun labels(data: FileSpace): List<Pair<List<String>, Long>> = com.joeysretro.joey64.states.StateLabels.DIR.let { dir ->
+        data.list(dir).filter { !it.isDir && it.name.endsWith(".json") }.map { (dir + it.name) to it.size }
+    }
+
+    /** A backup entry that is a save state's name and pin. */
+    internal fun isLabel(seg: List<String>) = seg.size == 4 && seg[0] == "data" && seg.subList(1, 3) == com.joeysretro.joey64.states.StateLabels.DIR && seg[3].endsWith(".json")
+
     /** A backup entry's path segments ("data", "saves", "transferpak", "<game>.srm") that is a Game Boy copy. */
     internal fun isGbCopy(seg: List<String>) = seg.size == 4 && seg[0] == "data" && seg[1] == DataKind.Saves.dir &&
         seg[2] == com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR && (seg[3].endsWith(".srm") || seg[3] == com.joeysretro.joey64.controls.GameBoyFiles.PORTS)
@@ -198,6 +206,7 @@ object AppBackup {
             put(MANIFEST, info.toJson().toString(1).toByteArray())
             for ((k, files) in saveFiles) for (f in files) putData(listOf(k.dir, f.name), f.size)
             // The Transfer Pak's Game Boy copies, in their own folder in saves/ (GameBoyFiles.COPY_DIR).
+            if (BackupPart.Saves in parts) for ((path, size) in labels(data)) putData(path, size)
             if (BackupPart.Saves in parts) for ((path, size) in gbEntries(data)) if (!knownEmpty(data, path, size)) putData(path, size)
             for (f in shots) putStream("data/${DataKind.Screenshots.dir}/${f.name}", f.size, data.openRead(listOf(DataKind.Screenshots.dir, f.name)))
             if (BackupPart.Settings in parts) {
@@ -224,7 +233,7 @@ object AppBackup {
                 put("launcher.json", JSONObject().apply {
                     GameBoyFolders.write(this, s.gbFolders)
                     put("console_colour", s.consoleColour.name)
-                    put("theme", s.theme.name); put("popup_theme", s.popupTheme.name)
+                    put("theme", s.theme.name); put("popup_theme", s.popupTheme.name); put("keyboard", s.keyboard.name)
                     put("download_box_art", s.downloadBoxArt); put("download_cheats", s.downloadCheats)
                     put("box_art_low", s.boxArtLow)
                     put("library_sort", s.sortBy.name); put("library_favourites_first", s.favouritesFirst)
@@ -293,9 +302,66 @@ object AppBackup {
         return false
     }
 
+    /**
+     * The save states of a backup and their labels, in whatever order they come. A label is brought back only with its own
+     * state, and a state brought back without one loses the label of the state it replaced.
+     */
+    internal class StateRestore(private val data: FileSpace) {
+        private val back = HashSet<String>()
+        private val labels = HashMap<String, ByteArray>()
+
+        /** The state [fileName]. False when it was left out. */
+        fun state(zip: InputStream, fileName: String): Boolean {
+            val path = listOf(DataKind.States.dir, fileName)
+            val slot = com.joeysretro.joey64.states.StateLabels.slotIn(fileName) != null
+            // The same state again keeps the label it has here.
+            val sum = java.util.zip.CRC32()
+            val there = if (slot) data.entry(path) else null
+            val before = if (slot) here(path, there?.size ?: 0L) else null
+            // Whose label it is can't be told then: the one here stays.
+            if (slot && before == null && (there != null || data.exists(path))) { JLog.w(TAG, "a save state here can't be read: it stays"); return false }
+            if (!restoreData(java.util.zip.CheckedInputStream(zip, sum), data, path)) return false
+            if (!slot) return true
+            if (before == null || before != sum.value) com.joeysretro.joey64.states.StateLabels.replaced(data, fileName)
+            back += fileName
+            labels.remove(fileName)?.let { put(fileName, it) }
+            return true
+        }
+
+        private fun here(path: List<String>, size: Long): Long? = try {
+            data.openRead(path)?.use { i ->
+                val sum = java.util.zip.CRC32(); val buf = ByteArray(1 shl 16); var all = 0L
+                while (true) { val n = i.read(buf); if (n < 0) break; sum.update(buf, 0, n); all += n }
+                sum.value.takeIf { size <= 0 || all == size }
+            }
+        } catch (_: Exception) { null }
+
+        fun label(zip: InputStream, fileName: String) {
+            val bytes = ByteArray(MOST_LABEL + 1).let { buf -> buf.copyOf(with(FileCopy) { zip.readNBytesCompat(buf) }) }
+            if (bytes.size > MOST_LABEL) return
+            val state = com.joeysretro.joey64.states.StateLabels.stateOf(fileName)
+            if (state in back) put(state, bytes) else labels[state] = bytes
+        }
+
+        /** Not worth ending the restore for: the state is back. */
+        private fun put(state: String, bytes: ByteArray) {
+            val (save, slot) = com.joeysretro.joey64.states.StateLabels.slotIn(state) ?: return
+            val ok = try { FileCopy.writeChecked(bytes.inputStream(), data, com.joeysretro.joey64.states.StateLabels.path(save, slot), known = true) } catch (_: Exception) { false }
+            if (!ok) JLog.w(TAG, "a save state's name wasn't brought back")
+        }
+        private companion object { const val MOST_LABEL = 64 shl 10 }
+    }
+
     /** Brings back [parts] of the backup in [input]. The number of files written. */
     suspend fun restore(context: Context, data: FileSpace, parts: Set<BackupPart>, input: InputStream, onFile: (Int) -> Unit = {},
                         here: String = deviceModel()): Int {
+        // The copy's controls may be from before passed-on controllers went by their names: also when it stops halfway.
+        fun lookAgain() { if (BackupPart.Settings in parts) com.joeysretro.joey64.controls.ControlsStore.restored(File(context.filesDir, "controls")) }
+        lookAgain()
+        try { return restoreParts(context, data, parts, input, onFile, here) } finally { lookAgain() }
+    }
+
+    private suspend fun restoreParts(context: Context, data: FileSpace, parts: Set<BackupPart>, input: InputStream, onFile: (Int) -> Unit, here: String): Int {
         var n = 0
         // Another model (C4): the controls that follow the built-in pad are merged after the loop, not written over.
         var otherModel = false
@@ -305,6 +371,7 @@ object AppBackup {
         var padsIn = false
         var launcher: JSONObject? = null
         var library: JSONObject? = null
+        val states = StateRestore(data)
         ZipInputStream(input.buffered()).use { zip ->
             var e = zip.nextEntry
             while (e != null) {
@@ -324,6 +391,7 @@ object AppBackup {
                                 (it.startsWith(CONTROLS_GAMES) && seg.size == 4) } -> {
                             heldControls[seg.drop(1).joinToString("/")] = zip.readBytes()
                         }
+                        isLabel(seg) -> if (BackupPart.Saves in parts) states.label(zip, seg[3])
                         // The Transfer Pak's Game Boy copies (data/saves/transferpak/<game>.srm).
                         isGbCopy(seg) -> {
                             if (BackupPart.Saves in parts && seg[3] == com.joeysretro.joey64.controls.GameBoyFiles.PORTS) {
@@ -347,7 +415,8 @@ object AppBackup {
                                 DataKind.Cheats -> BackupPart.Settings
                                 else -> null
                             }
-                            if (kind != null && part in parts && restoreData(zip, data, listOf(kind.dir, seg[2]))) onFile(++n)
+                            if (kind != null && part in parts &&
+                                (if (kind == DataKind.States) states.state(zip, seg[2]) else restoreData(zip, data, listOf(kind.dir, seg[2])))) onFile(++n)
                         }
                         BackupPart.Settings !in parts -> {}
                         seg.size >= 3 && seg[0] == "files" && settingsFile(seg.drop(1).joinToString("/")) -> {
@@ -367,6 +436,8 @@ object AppBackup {
             }
         }
         if (heldControls.isNotEmpty()) n += carryControls(context.filesDir, heldControls)
+        // Before the files are read below.
+        if (BackupPart.Settings in parts) com.joeysretro.joey64.controls.ControlsStore.restored(File(context.filesDir, "controls"))
         if (BackupPart.Settings in parts && hotkeysIn && !padsIn) com.joeysretro.joey64.controls.ControlsStore(context).hotkeysToAll()
         if (BackupPart.Settings in parts) {
             com.joeysretro.joey64.achievements.RaSettings.reload(context)
@@ -376,6 +447,7 @@ object AppBackup {
                 store.restoreGbFolders(GameBoyFolders.read(l))
                 ConsoleColour.entries.firstOrNull { it.name == l.optString("console_colour") }?.let { store.setConsoleColour(it) }
                 PopupTheme.entries.firstOrNull { it.name == l.optString("popup_theme") }?.let { store.setPopupTheme(it) }
+                com.joeysretro.joey64.launcher.components.KeyboardChoice.entries.firstOrNull { it.name == l.optString("keyboard") }?.let { store.setKeyboard(it) }
                 if (l.has("download_box_art")) store.setDownloadBoxArt(l.optBoolean("download_box_art"))
                 if (l.has("download_cheats")) store.setDownloadCheats(l.optBoolean("download_cheats"))
                 if (l.has("box_art_low")) store.setBoxArtLow(l.optBoolean("box_art_low"))
@@ -410,8 +482,13 @@ object AppBackup {
      * Controls from another model (C4): all.json and each game's own merged slot by slot ([com.joeysretro.joey64.controls.ControlsCarry]),
      * seen.txt and pads.json joined, toggleface.done left as this device has it. The number of files written.
      */
-    internal fun carryControls(files: File, held: Map<String, ByteArray>): Int {
+    internal fun carryControls(files: File, held0: Map<String, ByteArray>): Int {
         val carry = com.joeysretro.joey64.controls.ControlsCarry
+        // Both sides' passed-on controllers by their names first, each side's files together.
+        com.joeysretro.joey64.controls.ControlsStore(File(files, "controls")).goByName()
+        val held = held0.toMutableMap()
+        held0.entries.filter { it.key.endsWith(".json") }.mapNotNull { (k, b) -> runCatching { k to JSONObject(b.decodeToString()) }.getOrNull() }
+            .let { of -> for (i in carry.byName(of.map { it.second })) held[of[i].first] = of[i].second.toString().toByteArray() }
         fun local(rel: String) = File(files, rel).takeIf { it.isFile }
         fun json(b: ByteArray?) = b?.let { runCatching { JSONObject(it.decodeToString()) }.getOrNull() }
         fun put(rel: String, bytes: ByteArray) {

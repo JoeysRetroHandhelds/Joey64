@@ -58,7 +58,7 @@ test("cleanup keeps each period and deletes what is past it", async () => {
   const STATES = r2(["states/m/old.state", "states/m/old.srm.gz", "states/m/new.state", "states/m/new.srm.gz"]);
   const out = await cleanup({ DB: db, LOGS, STATES }, NOW);
 
-  assert.deepEqual(out, { reports: 1, logs: 2, states: 1 });
+  assert.deepEqual(out, { reports: 1, logs: 2, states: 1, problems: 0 });
   assert.deepEqual([...LOGS.set].sort(), ["logs/2026-09-08/y.log.gz", "logs/2026-12-01/c.log.gz"]);
   assert.deepEqual([...STATES.set].sort(), ["states/m/new.srm.gz", "states/m/new.state"]);
   const ids = (t, col = "report") => db.raw.prepare(`SELECT ${col} AS v FROM ${t} ORDER BY 1`).all().map((r) => r.v);
@@ -73,7 +73,7 @@ test("cleanup keeps each period and deletes what is past it", async () => {
   assert.deepEqual(ids("states", "id"), [2]);
 
   // A second run the same day finds nothing.
-  assert.deepEqual(await cleanup({ DB: db, LOGS, STATES }, NOW), { reports: 0, logs: 0, states: 0 });
+  assert.deepEqual(await cleanup({ DB: db, LOGS, STATES }, NOW), { reports: 0, logs: 0, states: 0, problems: 0 });
 });
 
 test("the cron trigger runs the cleanup", async () => {

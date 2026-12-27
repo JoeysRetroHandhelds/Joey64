@@ -22,7 +22,7 @@ class PaksTest {
         assertEquals(100, old.rumbleStrength)
         assertNull(old.gbGame)
         // A strength off the steps falls back.
-        assertEquals(100, PlayerSetup.fromJson(d.toJson().put("rumbleStrength", 33), d).rumbleStrength)
+        assertEquals(100, PlayerSetup.fromJson(d.toJson().put("rumbleStrength", 133), d).rumbleStrength)
     }
 
     @Test fun differencesNameTheRows() {

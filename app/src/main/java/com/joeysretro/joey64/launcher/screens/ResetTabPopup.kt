@@ -41,9 +41,9 @@ internal fun NothingToResetPopup(title: String, note: String, onDismiss: () -> U
     }
 }
 
-/** The hints with "Start Reset tab" before L/R (the mockup's place), or before the last one (Back). */
-internal fun withResetHint(words: Words, hints: List<Hint>): List<Hint> {
-    val start = Hint("Start", words.get(R.string.hint_reset_tab))
+/** The hints with "Start Reset tab", or "Reset page" on a [page] inside one, before L/R (the mockup's place), or before the last one (Back). */
+internal fun withResetHint(words: Words, hints: List<Hint>, page: Boolean = false): List<Hint> {
+    val start = Hint("Start", words.get(if (page) R.string.touch_hint_reset_page else R.string.hint_reset_tab))
     if (start in hints || hints.isEmpty()) return hints
     val at = hints.indexOfFirst { it.key == "L/R" }.takeIf { it >= 0 } ?: hints.lastIndex
     return hints.take(at) + start + hints.drop(at)

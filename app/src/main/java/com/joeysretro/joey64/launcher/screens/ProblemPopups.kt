@@ -53,14 +53,14 @@ internal fun StartFailedPopup(model: LibraryModel) {
             if (!details) {
                 val folders = f.folders.joinToString(" › ")
                 val where = if (folders.isEmpty()) f.file else w(R.string.problem_start_where, f.file, folders)
-                val title = com.joeysretro.joey64.launcher.components.gameName(f.game.title)
+                val title = com.joeysretro.joey64.launcher.components.gameName(f.game.shown)
                 if (playing) PopupTitle(w(R.string.problem_playing_title, title), where)
                 else PopupTitle(w(R.string.problem_start_title, title),
                     w(if (f.damaged) R.string.problem_start_damaged else R.string.problem_start_couldnt) + "\n" + where)
                 JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.startFailedSeen() }
                 JoeyOption(w(R.string.problem_start_details)) { details = true }
             } else {
-                PopupTitle(com.joeysretro.joey64.launcher.components.gameName(f.game.title), w(if (playing) R.string.problem_why_what_happened else R.string.problem_why_title))
+                PopupTitle(com.joeysretro.joey64.launcher.components.gameName(f.game.shown), w(if (playing) R.string.problem_why_what_happened else R.string.problem_why_title))
                 @Composable
                 fun Row(label: String, value: String, code: Boolean = false) =
                     InfoRow(label, value, labelColor = c.textDim, valueColor = c.text,
@@ -90,6 +90,7 @@ internal fun StartFailedPopup(model: LibraryModel) {
 @Composable
 internal fun NetEndedPopup(model: LibraryModel) {
     val n = model.netEnded.collectAsStateWithLifecycle().value ?: return
+    if (n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetVersion) { OtherVersionPopup(n.hostName, n.version) { model.netEndedSeen() }; return }
     var details by remember(n) { mutableStateOf(false) }
     val c = JoeyTheme.colors
     val context = LocalContext.current
@@ -101,7 +102,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
         hints = when {
             details -> listOf(Hint("A", w(R.string.hint_ok)), Hint("B", w(R.string.hint_back)))
             turned -> listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_close)))
-            else -> listOf(Hint("A", w(if (n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetMismatch) R.string.hint_select else R.string.hint_ok)))
+            else -> listOf(Hint("A", w(if (n.need == com.joeysretro.joey64.launcher.GameStartFailed.Need.NetMismatch) R.string.hint_select else R.string.hint_ok)), Hint("B", w(R.string.hint_close)))
         },
         interceptBack = { if (details) { details = false; true } else false },
         width = 470.dp,
@@ -111,7 +112,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
             fun bold(s: String) = SpanStyle(fontWeight = FontWeight.Bold, color = c.text)
             when {
                 details && n.game != null -> {
-                    PopupTitle(com.joeysretro.joey64.launcher.components.gameName(n.game.title), w(R.string.netplay_ended_your_copy))
+                    PopupTitle(com.joeysretro.joey64.launcher.components.gameName(n.game.shown), w(R.string.netplay_ended_your_copy))
                     InfoRow(w(R.string.netplay_ended_file), n.file, labelColor = c.textDim, valueColor = c.text)
                     InfoRow(w(R.string.netplay_ended_md5), n.game.md5, labelColor = c.textDim, valueColor = c.text, valueStyle = JoeyTheme.type.code)
                     JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.netEndedSeen() }
@@ -148,7 +149,7 @@ internal fun NetEndedPopup(model: LibraryModel) {
                 else -> {
                     PopupTitle(w(R.string.netplay_ended_mismatch_title))
                     // As drawn (v2 screen f): "The host has <theirs>; yours is <mine>." once the room says its copy.
-                    val named = com.joeysretro.joey64.launcher.components.gameName(n.hostGame ?: n.game?.title ?: "")
+                    val named = com.joeysretro.joey64.launcher.components.gameName(n.hostGame ?: n.game?.shown ?: "")
                     val short = com.joeysretro.joey64.launcher.library.LibraryArrange.shortTitle(named)
                     PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(when {
                         n.hostGame != null && n.game != null -> w(R.string.netplay_ended_mismatch_both, short, n.hostGame, n.file)
@@ -163,7 +164,84 @@ internal fun NetEndedPopup(model: LibraryModel) {
     }
 }
 
+/** A room of another version of Joey64: who has to update. Without the host's name it says the host. */
+@Composable
+private fun OtherVersionPopup(hostName: String?, version: String, close: () -> Unit) {
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    val context = LocalContext.current
+    val c = JoeyTheme.colors
+    val own = com.joeysretro.joey64.netplay.PlayTogether.VERSION
+    val weUpdate = com.joeysretro.joey64.netplay.LobbyLines.compareVersions(own, version) < 0
+    val host = hostName?.let { boldName(it) } ?: words.get(R.string.netplay_the_host_start)
+    // The update card takes this one's place; "Up to date" and "Couldn't check" stand on the row that asked.
+    val updates = com.joeysretro.joey64.launcher.update.LocalUpdates.current
+    var asked by remember { mutableStateOf(false) }
+    if (asked && updates?.prompt?.collectAsStateWithLifecycle()?.value != null) androidx.compose.runtime.LaunchedEffect(Unit) { close() }
+    JoeyDialog(
+        onDismiss = close,
+        hints = if (weUpdate) listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))) else listOf(Hint("A", words.get(R.string.hint_ok)), Hint("B", words.get(R.string.hint_close))),
+        width = 470.dp,
+    ) {
+        Column {
+            LandAgain()
+            PopupTitle(if (weUpdate) words.get(R.string.netplay_version_update) else words.get(R.string.netplay_version_host_updates, host))
+            PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(
+                if (version.isEmpty()) words.get(R.string.netplay_version_text_older, host, own) else words.get(R.string.netplay_version_text, host, boldName(version), own),
+                SpanStyle(fontWeight = FontWeight.Bold, color = c.text)))
+            if (weUpdate && com.joeysretro.joey64.BuildConfig.PLAY) JoeyOption(words.get(R.string.netplay_version_play), Modifier.initialFocus()) { close(); openPlay(context) }
+            else if (weUpdate && updates != null) {
+                val row = updates.row.collectAsStateWithLifecycle().value
+                com.joeysretro.joey64.launcher.components.JoeyRow(words.get(R.string.about_row_check), Modifier.initialFocus(),
+                    trailing = { f -> if (asked) CheckValue(row, updates.lastCheck, System.currentTimeMillis(), f) }) { asked = true; updates.checkNow() }
+            }
+            JoeyOption(words.get(R.string.common_ok), if (weUpdate) Modifier else Modifier.initialFocus()) { close() }
+        }
+    }
+}
+
+/** A name or version from another device in a text with bold parts: it can't start one. */
+internal fun boldName(s: String) = s.replace('<', '\u2039')
+
+/** Joey64 in Google Play, or its page in the browser without the Play app. */
+private fun openPlay(context: android.content.Context) {
+    fun open(url: String) = try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))); true } catch (e: android.content.ActivityNotFoundException) { false }
+    open("market://details?id=" + context.packageName) || open("https://play.google.com/store/apps/details?id=" + context.packageName)
+}
+
 private fun AnnotatedStringOf(s: String) = androidx.compose.ui.text.AnnotatedString(s)
+
+/**
+ * The data folder can't be reached (its card is out, Android took the permission away, or it was renamed or deleted): why,
+ * that the saves are safe, and what to do. Before a game with no save in Joey64 it says that instead, Play anyway starts it
+ * and B doesn't. [onlyGame]: on pages other than the library, which says the rest.
+ */
+@Composable
+internal fun DataLostPopup(model: LibraryModel, onlyGame: Boolean = false) {
+    val ask = model.dataLost.collectAsStateWithLifecycle().value ?: return
+    if (onlyGame && ask.game == null) return
+    val context = LocalContext.current
+    fun start(i: android.content.Intent) = context.startActivity(i)
+    val picker = rememberBiosPicker(ask.tree) { uri -> uri?.let { model.dataLostChosen(it, ::start) } }
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    fun w(id: Int, vararg args: Any) = words.get(id, *args)
+    val game = ask.game
+    JoeyDialog(onDismiss = { model.dataLostClosed() },
+        hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(if (game != null) R.string.hint_back else R.string.hint_not_now))), width = 470.dp) {
+        // Built again only for another question: a new reason after Try again keeps the focus where it is.
+        key(game?.id) { Column {
+            LandAgain()
+            val bold = SpanStyle(fontWeight = FontWeight.Bold, color = JoeyTheme.colors.text)
+            PopupTitle(w(R.string.data_lost_title))
+            PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(
+                com.joeysretro.joey64.launcher.storage.DataFolderLost.text(words, ask.why, boldName(ask.path), game != null), bold))
+            PromptText(com.joeysretro.joey64.launcher.ingame.boldParts(
+                if (game != null) w(R.string.data_lost_game_text, boldName(ask.name)) else w(R.string.data_lost_safe), bold))
+            JoeyOption(w(R.string.problem_lost_try_again), Modifier.initialFocus()) { model.dataLostTryAgain(::start) }
+            JoeyOption(w(R.string.problem_lost_choose_again)) { picker() }
+            JoeyOption(w(if (game != null) R.string.data_lost_play_anyway else R.string.problem_lost_not_now)) { model.dataLostCarryOn(::start) }
+        } }
+    }
+}
 
 /**
  * Screen 3: a ROM folder that can't be reached (the SD card is out, or Android took the permission away). Its games are

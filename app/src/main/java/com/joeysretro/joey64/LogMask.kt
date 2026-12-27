@@ -69,7 +69,7 @@ object LogMask {
     /** An intent extra's value as the session log keeps it. */
     fun extra(key: String, value: Any?): String = when {
         value == null -> "null"
-        key.endsWith("NETPLAY_NAME") -> "<name>"
+        key.endsWith("NETPLAY_NAME") || key.endsWith("OWN_NAME") -> "<name>"
         key.endsWith("NETPLAY_KEY") || key.endsWith("NETPLAY_KEYS") -> "<key>" // one-time netplay keys (M21)
         value is String && looksLikeUri(value) -> uri(value)
         else -> addresses(value.toString())

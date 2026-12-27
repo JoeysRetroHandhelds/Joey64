@@ -19,8 +19,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
@@ -47,6 +45,7 @@ import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.PopupDivider
 import com.joeysretro.joey64.launcher.components.PopupNote
+import com.joeysretro.joey64.launcher.components.NumberRow
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.PopupWarnNote
 import com.joeysretro.joey64.launcher.components.SectionLabel
@@ -60,15 +59,6 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
  * Each is opened from the Controls page and keeps its own steps; B steps back.
  */
 
-/** Left / Right on a row: [onStep] with -1 or 1, on the down edge. */
-private fun Modifier.sideways(enabled: Boolean = true, onStep: (Int) -> Unit) = onPreviewKeyEvent { e ->
-    val n = e.nativeKeyEvent
-    val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-    if (step == 0 || !enabled) return@onPreviewKeyEvent false
-    if (n.action == KeyEvent.ACTION_DOWN) onStep(step)
-    true
-}
-
 /** The Macros popup's button name: "R3", "Hotkey + Y", Not set. */
 internal fun macroKeyLabel(words: Words, m: Macro, xbox: Boolean = builtInXbox()): String {
     val k = m.key ?: return InputNames.notSet(words)
@@ -81,14 +71,14 @@ internal fun macroKeyLabel(words: Words, m: Macro, xbox: Boolean = builtInXbox()
 internal fun TapToHoldPopup(player: Int, latch: Set<N64Button>, onSet: (Set<N64Button>) -> Unit, onDismiss: () -> Unit) {
     var focused by remember { mutableStateOf(LATCHABLE.firstOrNull { it in latch } ?: N64Button.A) }
     val words = rememberWords()
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_tick)), Hint("B", stringResource(R.string.hint_close))), width = 560.dp) {
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_on_off)), Hint("B", stringResource(R.string.hint_close))), width = 560.dp) {
         Column {
             PopupTitle(stringResource(R.string.extras_tap_title, player + 1), stringResource(R.string.extras_tap_subtitle))
             Row {
                 for (col in listOf(LATCHABLE.take(5), LATCHABLE.drop(5))) Column(Modifier.weight(1f)) {
                     for (b in col) {
                         val on = b in latch
-                        JoeyRow(b.fullLabel(words), Modifier.initialFocus(b == focused), leading = { _ -> TickBox(on) }, sideways = true,
+                        JoeyRow(b.fullLabel(words), Modifier.initialFocus(b == focused), value = stringResource(if (on) R.string.common_on else R.string.common_off), sideways = true,
                             onFocused = { if (it) focused = b }) { onSet(if (on) latch - b else latch + b) }
                     }
                 }
@@ -105,10 +95,11 @@ internal fun TapToHoldPopup(player: Int, latch: Set<N64Button>, onSet: (Set<N64B
 @Composable
 internal fun TurboPopup(player: Int, turbo: Set<N64Button>, speed: Int, latch: Set<N64Button>,
                         onSet: (Set<N64Button>, Int) -> Unit, onDismiss: () -> Unit) {
+    var speeds by remember { mutableStateOf(false) }
     // null: the Speed row.
     var focused by remember { mutableStateOf<N64Button?>(TURBO_BUTTONS.firstOrNull { it in turbo && it !in latch } ?: TURBO_BUTTONS.firstOrNull { it !in latch }) }
     val words = rememberWords()
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_tick)), Hint("◀▶", stringResource(R.string.hint_change)),
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(if (focused == null) R.string.hint_change else R.string.hint_on_off)),
         Hint("B", stringResource(R.string.hint_close))), width = 560.dp) {
         Column {
             PopupTitle(stringResource(R.string.turbo_title, player + 1), stringResource(R.string.turbo_subtitle))
@@ -117,21 +108,17 @@ internal fun TurboPopup(player: Int, turbo: Set<N64Button>, speed: Int, latch: S
                     for (b in col) {
                         val held = b in latch
                         val on = b in turbo && !held
-                        JoeyRow(b.fullLabel(words), Modifier.initialFocus(b == focused), value = if (held) stringResource(R.string.turbo_tap_to_hold_value) else null,
-                            enabled = !held, leading = { _ -> Box(Modifier.alpha(if (held) 0.35f else 1f)) { TickBox(on) } }, sideways = true,
+                        JoeyRow(b.fullLabel(words), Modifier.initialFocus(b == focused), value = stringResource(if (held) R.string.turbo_tap_to_hold_value else if (on) R.string.common_on else R.string.common_off),
+                            enabled = !held, sideways = true,
                             onFocused = { if (it) focused = b }) { if (!held) onSet(if (on) turbo - b else turbo + b, speed) }
                     }
                 }
             }
             PopupDivider()
-            val step: (Int) -> Unit = { by ->
-                val i = (TURBO_SPEEDS.indexOf(speed).takeIf { it >= 0 } ?: TURBO_SPEEDS.indexOf(com.joeysretro.joey64.controls.DEFAULT_TURBO_SPEED)) + by
-                onSet(turbo, TURBO_SPEEDS[i.coerceIn(0, TURBO_SPEEDS.lastIndex)])
-            }
             // Every button on Tap to hold: nothing above can take the focus, so the popup starts here (code audit 4, D-L2).
-            JoeyRow(stringResource(R.string.turbo_speed), Modifier.initialFocus(focused == null).sideways(onStep = step), detail = stringResource(R.string.turbo_speed_detail),
-                value = stringResource(R.string.turbo_speed_value, speed), sideways = true,
-                onFocused = { if (it) focused = null }) { }
+            JoeyRow(stringResource(R.string.turbo_speed), Modifier.initialFocus(focused == null), detail = stringResource(R.string.turbo_speed_detail),
+                value = stringResource(R.string.turbo_speed_value, speed) + "  ›", sideways = true,
+                onFocused = { if (it) focused = null }) { speeds = true }
             Spacer(Modifier.height(6.dp))
             val f = focused
             if (f == null) DescriptionLine(stringResource(R.string.turbo_speed), stringResource(R.string.turbo_speed_help))
@@ -139,6 +126,9 @@ internal fun TurboPopup(player: Int, turbo: Set<N64Button>, speed: Int, latch: S
                 val n = f.fullLabel(words)
                 DescriptionLine(n, stringResource(R.string.turbo_button_help, n, speed))
             }
+        }
+        if (speeds) ChoiceList(stringResource(R.string.turbo_speed), TURBO_SPEEDS.map { Triple(stringResource(R.string.turbo_speed_value, it), null, it == speed) }, { speeds = false }) {
+            onSet(turbo, TURBO_SPEEDS[it]); speeds = false
         }
     }
 }
@@ -252,9 +242,9 @@ private fun MacroEditor(m: Macro, hotkeys: Hotkeys, xbox: Boolean, startRow: Str
     val words = rememberWords()
     val stepRow = row.startsWith("s") && row.drop(1).toIntOrNull() != null
     val stepIdx = if (stepRow) row.drop(1).toInt() else -1
-    fun time(i: Int, d: Int) {
+    fun time(i: Int, frames: Int) {
         val s = m.steps.getOrNull(i) ?: return
-        onSet(m.copy(steps = m.steps.toMutableList().also { it[i] = s.copy(frames = (s.frames + d).coerceIn(MacroStep.MIN_FRAMES, MacroStep.MAX_FRAMES)) }))
+        onSet(m.copy(steps = m.steps.toMutableList().also { it[i] = s.copy(frames = frames) }))
     }
     JoeyDialog(onDismiss = onDismiss, width = 520.dp,
         hints = if (stepRow) listOf(Hint("A", stringResource(R.string.extras_hint_edit)), Hint("◀▶", stringResource(R.string.hint_change)),
@@ -280,10 +270,9 @@ private fun MacroEditor(m: Macro, hotkeys: Hotkeys, xbox: Boolean, startRow: Str
             SectionLabel(stringResource(R.string.macro_section_steps))
             m.steps.forEachIndexed { i, s ->
                 val on = row == "s$i"
-                JoeyRow(s.label(words), Modifier.initialFocus(startRow == "s$i").sideways { d -> time(i, d) },
-                    value = "◀ ${s.framesLabel(words)} ▶", sideways = true,
+                NumberRow(s.label(words), s.frames, MacroStep.MIN_FRAMES..MacroStep.MAX_FRAMES, s.framesLabel(words), Modifier.initialFocus(startRow == "s$i"),
                     leading = { _ -> Text("${i + 1}", style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.width(22.dp)) },
-                    onFocused = { if (it) row = "s$i" }) { onStep(i) }
+                    onPress = { onStep(i) }, onFocused = { if (it) row = "s$i" }) { time(i, it) }
             }
             JoeyRow(stringResource(R.string.macro_add_step), Modifier.initialFocus(startRow == "add" || (startRow.startsWith("s") && m.steps.isEmpty())), value = "›", sideways = true,
                 onFocused = { if (it) row = "add" }, onClick = onAddStep)
@@ -331,31 +320,30 @@ private fun StepPopup(index: Int, s: MacroStep, onDismiss: () -> Unit, onSet: (M
         listOf(N64Button.A, N64Button.B, N64Button.Z, N64Button.Start, N64Button.L),
         listOf(N64Button.R, N64Button.CUp, N64Button.CDown, N64Button.CLeft, N64Button.CRight),
     )
-    fun frames(d: Int) = onSet(s.copy(frames = (s.frames + d).coerceIn(MacroStep.MIN_FRAMES, MacroStep.MAX_FRAMES)))
     val words = rememberWords()
     val hClose = Hint("B", stringResource(R.string.hint_close))
     JoeyDialog(onDismiss = onDismiss, width = 680.dp,
-        hints = if (row == "time") listOf(Hint("◀▶", stringResource(R.string.hint_change)), hClose) else listOf(Hint("A", stringResource(R.string.hint_tick)), hClose)) {
+        hints = if (row == "time") listOf(Hint("◀▶", stringResource(R.string.hint_change)), hClose) else listOf(Hint("A", stringResource(R.string.hint_on_off)), hClose)) {
         Column {
             PopupTitle(stringResource(R.string.macro_step_title, index + 1))
             Row {
                 for (col in cols) Column(Modifier.weight(1f)) {
                     for (b in col) {
                         val on = b in s.buttons
-                        JoeyRow(b.fullLabel(words), Modifier.initialFocus(b == N64Button.A), leading = { _ -> TickBox(on) }, sideways = true,
+                        JoeyRow(b.fullLabel(words), Modifier.initialFocus(b == N64Button.A), value = stringResource(if (on) R.string.common_on else R.string.common_off), sideways = true,
                             onFocused = { if (it) row = b.name }) { onSet(s.copy(buttons = if (on) s.buttons - b else s.buttons + b)) }
                     }
                 }
                 Column(Modifier.weight(1f)) {
                     for (d in StickDir.entries) {
                         val on = d in s.stick
-                        JoeyRow(stringResource(d.label), leading = { _ -> TickBox(on) }, sideways = true,
+                        JoeyRow(stringResource(d.label), value = stringResource(if (on) R.string.common_on else R.string.common_off), sideways = true,
                             onFocused = { if (it) row = d.name }) { onSet(s.copy(stick = if (on) s.stick - d else s.stick + d)) }
                     }
                 }
             }
-            JoeyRow(stringResource(R.string.macro_time), Modifier.sideways { frames(it) }, detail = s.msLabel(words), value = "◀ ${s.framesLabel(words)} ▶", sideways = true,
-                onFocused = { if (it) row = "time" })
+            NumberRow(stringResource(R.string.macro_time), s.frames, MacroStep.MIN_FRAMES..MacroStep.MAX_FRAMES, s.framesLabel(words), detail = s.msLabel(words), unit = "",
+                onFocused = { if (it) row = "time" }) { onSet(s.copy(frames = it)) }
             Spacer(Modifier.height(4.dp))
             DescriptionLine(stringResource(R.string.macro_step_title, index + 1), stringResource(R.string.macro_step_help))
         }
@@ -379,7 +367,7 @@ internal fun NameEntryPopup(title: String, initial: String, note: String?, taken
         Column {
             PopupTitle(title)
             ControllerTextField(name, { name = it; clash = null }, stringResource(R.string.extras_name), Modifier.initialFocus().padding(horizontal = 4.dp),
-                startTyping = true, onSubmit = ::save)
+                startTyping = true, onSubmit = ::save, name = true, doneWord = R.string.hint_save)
             val line = clash?.let { stringResource(R.string.extras_name_taken, it) } ?: note
             if (line != null) Text(line, style = JoeyTheme.type.small, color = if (clash != null) c.error else c.textDim,
                 modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 6.dp))
@@ -481,7 +469,7 @@ private fun SaveProfilePopup(who: String, deviceName: String, onDismiss: () -> U
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_cancel))), width = 460.dp, atTop = true) {
         Column {
             PopupTitle(stringResource(R.string.extras_profile_save_as, who), stringResource(R.string.extras_profile_save_subtitle))
-            ControllerTextField(name, { name = it }, stringResource(R.string.extras_name), Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = ::save)
+            ControllerTextField(name, { name = it }, stringResource(R.string.extras_name), Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = ::save, name = true, doneWord = R.string.hint_save)
             ButtonRow(Modifier.padding(horizontal = 10.dp).padding(top = 12.dp, bottom = 2.dp)) {
                 JoeyButton(stringResource(R.string.extras_cancel), primary = false, onClick = onDismiss)
                 JoeyButton(stringResource(R.string.extras_save), primary = true, onClick = ::save)

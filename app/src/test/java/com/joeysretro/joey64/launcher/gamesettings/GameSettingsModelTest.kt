@@ -47,7 +47,7 @@ class GameSettingsModelTest {
         assertEquals("3 changed", s.label)
         assertEquals(2, s.count(GamePart.Video)) // Look counts as one, though it sets five filter rows
         assertEquals(listOf(
-            GameChange(GamePart.Video, "Resolution", "2x", "Native (1x)", "res"),
+            GameChange(GamePart.Video, "Internal resolution", "2x", "Native (1x)", "res"),
             GameChange(GamePart.Video, "Look", "Sharp", "Auto · Sharp", "filters:look"),
             GameChange(GamePart.Audio, "Volume", "60%", "100%", "Volume")), s.changes)
         assertEquals(setOf(GamePart.Video, GamePart.Audio), model().parts(banjo))
@@ -95,7 +95,7 @@ class GameSettingsModelTest {
         emu().saveGame(banjo, mapOf(EmuKey.Overclock to "normal", EmuKey.ExpansionPak to "off"))
         val c = model().summary(banjo).changes
         assertEquals(listOf(
-            GameChange(GamePart.Emulation, "Overclock", "Normal", "2x", "Overclock"),
+            GameChange(GamePart.Emulation, "CPU overclock", "Normal", "2x", "Overclock"),
             GameChange(GamePart.Emulation, "Expansion Pak", "Off", "On", "ExpansionPak")), c)
         assertEquals(setOf(GamePart.Emulation), model().parts(banjo))
         model().copy(banjo, tooie, setOf(GamePart.Emulation))
@@ -107,11 +107,88 @@ class GameSettingsModelTest {
     // Settings audit 2026-12-10: every Video row a game can have its own of is counted, so the page, Reset and Copy see it
     // (a game's own shader, sides or overlay used to read "Global").
     @Test fun everyGameVideoKeyIsCounted() {
-        val allOnly = setOf(VideoKey.OrientationUse)
+        val allOnly = VideoKey.ALL_GAMES
         for (k in VideoKey.entries.filter { it !in allOnly }) {
             video().removeGame(banjo)
             video().saveGame(banjo, mapOf(k to if (k.default == "x") "y" else "x"))
             assertEquals("$k", 1, model().summary(banjo).count(GamePart.Video))
         }
+    }
+
+    /** A game's own value stays listed where Global has the same one now: it is still the game's when Global changes. */
+    @Test fun ownControlsStayListedOnceGlobalIsTheSame() {
+        val ed = ControlsEditor(controls(), banjo) { it }
+        ed.set(0, ed.shown.players[0].copy(deadZone = 20))
+        val all = controls().all()
+        controls().saveAll(all.with(0, all.players[0].copy(deadZone = 20)))
+        val c = model().summary(banjo).changes.single()
+        assertEquals("Player 1 · Dead zone", c.name); assertEquals(c.allGames, c.value)
+        assertEquals(setOf(GamePart.Controls), model().parts(banjo))
+        controls().saveAll(all.with(0, all.players[0].copy(deadZone = 5)))
+        assertEquals(20, controls().forGame(banjo).players[0].deadZone)
+        model().reset(banjo)
+        assertEquals(0, model().summary(banjo).total)
+        assertEquals(5, controls().forGame(banjo).players[0].deadZone)
+    }
+
+    @Test fun ownTouchControlsStayListedOnceGlobalIsTheSame() {
+        val touch = com.joeysretro.joey64.touch.TouchStore(File(File(tmp.root, "controls"), "touch"))
+        touch.saveGame(banjo, touch.all().copy(opacity = 33))
+        touch.saveAll(touch.all().copy(opacity = 33))
+        assertEquals(1, model().summary(banjo).total)
+    }
+
+    @Test fun everyControlsRowHasItsName() {
+        val p = controls().all().players[0]
+        val ed = ControlsEditor(controls(), banjo) { it }
+        ed.set(0, p.copy(rumbleStrength = 40, latch = setOf(com.joeysretro.joey64.controls.N64Button.Z), turbo = setOf(com.joeysretro.joey64.controls.N64Button.A)))
+        assertEquals(setOf("Player 1 · Rumble strength", "Player 1 · Tap to hold", "Player 1 · Turbo"), model().summary(banjo).changes.map { it.name }.toSet())
+        assertTrue(model().summary(banjo).changes.all { it.value.isNotEmpty() })
+    }
+
+    private fun globalDeadZone(n: Int) = controls().run { saveAll(all().with(0, all().players[0].copy(deadZone = n))) }
+    private fun ownDeadZoneSameAsGlobal() {
+        ControlsEditor(controls(), banjo) { it }.let { it.set(0, it.shown.players[0].copy(deadZone = 20)) }
+        globalDeadZone(20)
+    }
+
+    /** Another row edited, a value of the game's own that Global has too stays the game's. */
+    @Test fun ownControlsSurviveAnEditOfAnotherRow() {
+        ownDeadZoneSameAsGlobal()
+        val ed = ControlsEditor(controls(), banjo) { it }
+        assertEquals(setOf("DeadZone"), ed.changed(0)); assertEquals(false, ed.rowAtBase(0, "DeadZone"))
+        ed.set(0, ed.shown.players[0].copy(rumbleStrength = 40))
+        ed.set(1, ed.shown.players[1].copy(deadZone = 7))
+        assertEquals(setOf("DeadZone", "RumbleStrength"), ed.changed(0))
+        globalDeadZone(5)
+        assertEquals(20, controls().forGame(banjo).players[0].deadZone)
+        // A copy takes it along.
+        globalDeadZone(20); model().copy(banjo, tooie, setOf(GamePart.Controls)); globalDeadZone(5)
+        assertEquals(20, controls().forGame(tooie).players[0].deadZone)
+    }
+
+    /** Use Global on such a row takes it away, for one row and for the player. */
+    @Test fun ownControlsSameAsGlobalCanBeReset() {
+        ownDeadZoneSameAsGlobal()
+        ControlsEditor(controls(), banjo) { it }.let { it.resetRow(0, "DeadZone"); assertTrue(it.changed(0).isEmpty()); assertTrue(it.rowAtBase(0, "DeadZone")) }
+        assertTrue(controls().gamesWithOwn().isEmpty())
+        globalDeadZone(5); ownDeadZoneSameAsGlobal()
+        ControlsEditor(controls(), banjo) { it }.resetPlayer(0)
+        assertTrue(controls().gamesWithOwn().isEmpty())
+    }
+
+    @Test fun ownTouchControlsSurviveAnEditOfAnotherRow() {
+        val touch = com.joeysretro.joey64.touch.TouchStore(File(File(tmp.root, "controls"), "touch"))
+        val opacity = com.joeysretro.joey64.touch.TouchSettings.ROW_OPACITY
+        touch.saveGame(banjo, touch.all().copy(opacity = 33)); touch.saveAll(touch.all().copy(opacity = 33))
+        touch.saveGame(banjo, touch.forGame(banjo).copy(haptics = !touch.all().haptics))
+        assertEquals(2, touch.changeCount(banjo))
+        model().copy(banjo, tooie, setOf(GamePart.Controls))
+        touch.saveAll(touch.all().copy(opacity = 60))
+        assertEquals(33, touch.forGame(banjo).opacity); assertEquals(33, touch.forGame(tooie).opacity)
+        touch.saveAll(touch.all().copy(opacity = 33))
+        touch.saveGame(banjo, touch.forGame(banjo).rowFrom(opacity, touch.all()), setOf(opacity))
+        touch.saveAll(touch.all().copy(opacity = 60))
+        assertEquals(60, touch.forGame(banjo).opacity)
     }
 }

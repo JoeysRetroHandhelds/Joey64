@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,7 +17,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,14 +40,13 @@ import com.joeysretro.joey64.launcher.library.LibraryViews
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.launch
 
-/** A row's tick (this game is in it, or this is what's shown) and its count, in the value colour. */
+/** A collection's or filter's count at the end of its row; [on]: On or Off after it, where a game can be in several. */
 @Composable
-internal fun TickCount(on: Boolean, count: Int?, focused: Boolean) {
+internal fun RowCount(count: Int?, focused: Boolean, on: Boolean? = null) {
     val c = JoeyTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.collection_chosen),
-            tint = rowValueColor(c, focused), modifier = Modifier.size(16.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (count != null) Text("$count", style = JoeyTheme.type.rowValue, color = rowTextColor(c, focused, c.textDim))
+        if (on != null) Text(stringResource(if (on) R.string.common_on else R.string.common_off), style = JoeyTheme.type.rowValue, color = rowValueColor(c, focused))
     }
 }
 
@@ -103,7 +99,7 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
         Column {
             PopupTitle(stringResource(R.string.collection_show_title))
             JoeyRow(viewLabel(LibraryView.All), land(LibraryView.All, null),
-                trailing = { f -> TickCount(view == LibraryView.All, counts[LibraryView.All], f) }) { pick(LibraryView.All) }
+                set = view == LibraryView.All, trailing = { f -> RowCount(counts[LibraryView.All], f) }) { pick(LibraryView.All) }
             // One list, Down through every row (as drawn 2026-11-12, showlist_mock.png; it was two columns).
             androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false).fillMaxWidth()
                 .focusRestorer().focusGroup().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
@@ -114,19 +110,23 @@ fun ShowPopup(model: LibraryModel, onDismiss: () -> Unit) {
                     JoeyRow(viewLabel(v), land(v, own),
                         onFocused = { on -> if (on) focusedCollection = own else if (focusedCollection == own) focusedCollection = null },
                         onLongClick = own?.let { { options = it } },
-                        trailing = { f -> TickCount(view == v, counts[v], f) }) { pick(v) }
+                        set = view == v, trailing = { f -> RowCount(counts[v], f) }) { pick(v) }
                 }
                 JoeyRow(stringResource(R.string.collection_new_row), Modifier.initialFocus(landOn == "new")) { naming = true }
                 GroupLabel(stringResource(R.string.collection_group_filters))
                 // Has achievements only while signed in to RetroAchievements (as the Achievements rows).
+                val finished = games.any { it.finishedAt != null }
                 for (f in AutoFilter.entries.filter { it != AutoFilter.HasAchievements || signedIn }) {
                     val v = LibraryView.Filter(f)
-                    JoeyRow(viewLabel(v), land(v, null),
-                        trailing = { fo -> TickCount(view == v, counts[v], fo) }) { pick(v) }
+                    // Finished and Not finished while at least one game is (mockup 2026-12-26).
+                    val new = f == AutoFilter.Finished || f == AutoFilter.NotFinished
+                    if (new && !finished && view != v) continue
+                    JoeyRow(viewLabel(v), land(v, null), isNew = new,
+                        set = view == v, trailing = { fo -> RowCount(counts[v], fo) }) { pick(v) }
                 }
                 // Hidden, last, only while a game is hidden (D7 2026-11-11, hidden_mock.png screen 1).
                 if (hidden.isNotEmpty() || view == LibraryView.Hidden) JoeyRow(viewLabel(LibraryView.Hidden), land(LibraryView.Hidden, null),
-                    trailing = { fo -> TickCount(view == LibraryView.Hidden, hidden.size, fo) }) { pick(LibraryView.Hidden) }
+                    set = view == LibraryView.Hidden, trailing = { fo -> RowCount(hidden.size, fo) }) { pick(LibraryView.Hidden) }
             }
         }
     }
@@ -152,7 +152,7 @@ private fun CollectionOptionsPopup(col: GameCollection, model: LibraryModel, onD
 
 /**
  * Add to collection (coll.html), from a game's options: every collection with its game
- * count, a tick where this game is in it; A puts it in or takes it out. New collection… at the
+ * count, On where this game is in it; A puts it in or takes it out. New collection… at the
  * bottom, and the game goes into the new one. Shown inside [GamePopups]' window.
  */
 @Composable
@@ -163,15 +163,15 @@ fun AddToCollectionBody(game: LibraryGame, model: LibraryModel, landOnNew: Boole
     // The game as it is now: Favourites is a column on it, read again after a change.
     val now = games.firstOrNull { it.id == game.id } ?: game
     Column {
-        PopupTitle(stringResource(R.string.collection_add_title), com.joeysretro.joey64.launcher.components.gameName(game.title))
+        PopupTitle(stringResource(R.string.collection_add_title), com.joeysretro.joey64.launcher.components.gameName(game.shown))
         JoeyRow(stringResource(R.string.library_view_favourites), Modifier.initialFocus(!landOnNew),
-            trailing = { f -> TickCount(now.favourite, games.count { it.favourite }, f) }) {
+            trailing = { f -> RowCount(games.count { it.favourite }, f, on = now.favourite) }) {
             model.setInCollection(now, null, !now.favourite)
         }
         for (col in collections) {
             val members = facts.members[col.id].orEmpty()
             val inIt = game.id in members
-            JoeyRow(col.name, trailing = { f -> TickCount(inIt, games.count { it.id in members }, f) }) {
+            JoeyRow(col.name, trailing = { f -> RowCount(games.count { it.id in members }, f, on = inIt) }) {
                 model.setInCollection(now, col.id, !inIt)
             }
         }
@@ -202,7 +202,7 @@ fun NamePopup(title: String, initial: String, note: String?, renaming: Long?, mo
         Column {
             PopupTitle(title)
             ControllerTextField(name, { name = it; taken = null }, stringResource(R.string.collection_name), Modifier.initialFocus().padding(horizontal = 4.dp),
-                startTyping = true, onSubmit = ::save)
+                startTyping = true, onSubmit = ::save, name = true, doneWord = R.string.hint_save)
             val line = taken?.let { stringResource(R.string.collection_name_taken, it) } ?: note
             if (line != null) Text(line, style = JoeyTheme.type.small, color = if (taken != null) c.error else c.textDim,
                 modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 6.dp))

@@ -86,7 +86,7 @@ object LibraryLetters {
         fun letters(off: Int) {
             // Normalize each title once, even when most letters are absent.
             val starts = mutableMapOf<Char, Int>()
-            for (i in off until list.size) starts.getOrPut(of(list[i].title)) { i }
+            for (i in off until list.size) starts.getOrPut(of(list[i].shown)) { i }
             for (l in LETTERS) entries += RailEntry(l.toString(), start = starts[l] ?: -1)
         }
         fun played(icon: RailIcon, isPlayed: (LibraryGame) -> Boolean) {

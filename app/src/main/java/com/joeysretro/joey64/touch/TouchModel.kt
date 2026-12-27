@@ -2,6 +2,7 @@ package com.joeysretro.joey64.touch
 
 import androidx.annotation.StringRes
 import com.joeysretro.joey64.R
+import com.joeysretro.joey64.controls.HotkeyAction
 import com.joeysretro.joey64.controls.N64Button
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.controls.StickFeel
@@ -26,7 +27,9 @@ enum class TouchKind(@StringRes val label: Int) {
     L(com.joeysretro.joey64.R.string.touch_kind_l), R(com.joeysretro.joey64.R.string.touch_kind_r), Z(com.joeysretro.joey64.R.string.touch_kind_z), Start(com.joeysretro.joey64.R.string.touch_kind_start), Menu(com.joeysretro.joey64.R.string.touch_kind_menu),
     Stick(com.joeysretro.joey64.R.string.touch_kind_stick), C(com.joeysretro.joey64.R.string.touch_kind_c), B(com.joeysretro.joey64.R.string.touch_kind_b), A(com.joeysretro.joey64.R.string.touch_kind_a),
     DPad(com.joeysretro.joey64.R.string.touch_kind_dpad), FastForward(com.joeysretro.joey64.R.string.touch_kind_fast_forward), SaveState(com.joeysretro.joey64.R.string.touch_kind_save_state),
-    LoadState(com.joeysretro.joey64.R.string.touch_kind_load_state), Screenshot(com.joeysretro.joey64.R.string.touch_kind_screenshot), Macro(com.joeysretro.joey64.R.string.touch_kind_macro);
+    LoadState(com.joeysretro.joey64.R.string.touch_kind_load_state), Screenshot(com.joeysretro.joey64.R.string.touch_kind_screenshot), Macro(com.joeysretro.joey64.R.string.touch_kind_macro),
+    /** What a hotkey does, on a button ([TouchControl.action] says which one; [TouchActions]). */
+    Action(com.joeysretro.joey64.R.string.touch_kind_action);
 
     val added: Boolean get() = ordinal >= DPad.ordinal
 
@@ -39,10 +42,34 @@ enum class TouchKind(@StringRes val label: Int) {
 
 enum class TouchShape { Pill, Circle, Stick, Diamond, Cross }
 
+/** What a button of an action shows: the action's icon on a round button, or its name on a wide one. */
+enum class TouchShows(@StringRes val label: Int) { Icon(R.string.touch_shows_icon), Name(R.string.touch_shows_name) }
+
+/** The hotkeys a touch button can have, in the Hotkeys page's groups; the ones with a control of their own aren't here. */
+object TouchActions {
+    val groups: List<Pair<Int, List<HotkeyAction>>> = listOf(
+        R.string.hotkeys_section_states to listOf(HotkeyAction.NextSlot, HotkeyAction.PrevSlot, HotkeyAction.UndoLoad, HotkeyAction.UndoSave),
+        R.string.hotkeys_section_sound to listOf(HotkeyAction.VolumeUp, HotkeyAction.VolumeDown, HotkeyAction.Mute),
+        R.string.hotkeys_section_picture to listOf(HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown, HotkeyAction.NextShader,
+            HotkeyAction.ShaderToggle, HotkeyAction.TexPackToggle, HotkeyAction.Stats),
+        R.string.hotkeys_section_game to listOf(HotkeyAction.Pause, HotkeyAction.FrameAdvance, HotkeyAction.SlowMotion, HotkeyAction.Rewind,
+            HotkeyAction.Turbo, HotkeyAction.DPadSwap, HotkeyAction.GameShark, HotkeyAction.Achievements, HotkeyAction.Reset, HotkeyAction.Quit),
+    )
+    val all: Set<HotkeyAction> = groups.flatMap { it.second }.toSet()
+
+    /** These end the play: they go off after [HOLD_MS] of pressing, filling up meanwhile. */
+    fun held(a: HotkeyAction?) = a == HotkeyAction.Reset || a == HotkeyAction.Quit
+    const val HOLD_MS = 1000L
+
+    /** Both edges count (going back, the cheat device's button, a volume that goes on while held); the rest act on the press. */
+    fun edges(a: HotkeyAction?) = a == HotkeyAction.Rewind || a == HotkeyAction.GameShark || a == HotkeyAction.VolumeUp || a == HotkeyAction.VolumeDown
+}
+
 /**
  * One control: [x], [y] its centre in units from the left (or, [fromRight], the right) edge and from the top
  * (or, [fromBottom], the bottom); [w], [h] its drawn size at 100% (a circle's are its diameter); [size]
  * scales it; [opacity] is its own (null: the page's Opacity); [macro] names Player 1's macro on a Macro button.
+ * [action] is an Action button's hotkey; [shows]: its icon or its name (null: as the button has always been drawn).
  */
 data class TouchControl(
     val kind: TouchKind,
@@ -56,33 +83,65 @@ data class TouchControl(
     val opacity: Int? = null,
     val hidden: Boolean = false,
     val macro: String? = null,
+    val action: HotkeyAction? = null,
+    val shows: TouchShows? = null,
 ) {
     val shape: TouchShape get() = when (kind) {
         TouchKind.Stick -> TouchShape.Stick
         TouchKind.C -> TouchShape.Diamond
         TouchKind.DPad -> TouchShape.Cross
-        TouchKind.L, TouchKind.R, TouchKind.Z, TouchKind.Start, TouchKind.SaveState, TouchKind.LoadState, TouchKind.Macro -> TouchShape.Pill
+        TouchKind.L, TouchKind.R, TouchKind.Z, TouchKind.Start, TouchKind.Macro -> TouchShape.Pill
+        TouchKind.SaveState, TouchKind.LoadState, TouchKind.Action -> if (face == TouchShows.Icon) TouchShape.Circle else TouchShape.Pill
         else -> TouchShape.Circle
     }
 
-    /** What the editor's sheet calls it ("Z button", or the macro's name). */
-    fun title(words: Words): String = if (kind == TouchKind.Macro) macro ?: words.get(R.string.touch_kind_macro) else words.get(kind.label)
+    /** The hotkey it stands for, when it has an icon to show: an Action button's, or Save state's and Load state's. */
+    val hotkey: HotkeyAction? get() = when (kind) {
+        TouchKind.Action -> action
+        TouchKind.SaveState -> HotkeyAction.Save
+        TouchKind.LoadState -> HotkeyAction.Load
+        else -> null
+    }
 
-    /** Same control (the editor keeps its pick across edits): the kind, and the macro for a macro button. */
-    fun sameAs(o: TouchControl) = kind == o.kind && macro == o.macro
+    /** Its face now: an Action button starts with its icon, Save state and Load state with their word; null: the kind has no choice. */
+    val face: TouchShows? get() = when (kind) {
+        TouchKind.Action -> shows ?: TouchShows.Icon
+        TouchKind.SaveState, TouchKind.LoadState -> shows ?: TouchShows.Name
+        else -> null
+    }
+
+    /** The same button with [s] on it: round for its icon, as wide as its [name] needs for the name; its place stays. */
+    fun showing(s: TouchShows, name: String): TouchControl {
+        val (w, h) = if (s == TouchShows.Icon) TouchLayouts.ICON_SIZE to TouchLayouts.ICON_SIZE else TouchLayouts.nameSize(kind, name)
+        return copy(shows = s, w = w, h = h)
+    }
+
+    /** What the editor's sheet calls it ("Z button", the macro's name, or the action's). */
+    fun title(words: Words): String = when {
+        kind == TouchKind.Macro && macro != null -> macro
+        kind == TouchKind.Action && action != null -> words.get(action.label)
+        else -> words.get(kind.label)
+    }
+
+    /** Same control (the editor keeps its pick across edits): the kind, and the macro or the action for a button of one. */
+    fun sameAs(o: TouchControl) = kind == o.kind && macro == o.macro && action == o.action
 
     fun toJson(): JSONObject = JSONObject().put("kind", kind.name).put("x", x.toDouble()).put("y", y.toDouble())
         .put("w", w.toDouble()).put("h", h.toDouble()).put("right", fromRight).put("bottom", fromBottom).put("size", size)
-        .also { o -> opacity?.let { o.put("opacity", it) }; if (hidden) o.put("hidden", true); macro?.let { o.put("macro", it) } }
+        .also { o -> opacity?.let { o.put("opacity", it) }; if (hidden) o.put("hidden", true); macro?.let { o.put("macro", it) }
+            action?.let { o.put("action", it.name) }; shows?.let { o.put("shows", it.name) } }
 
     companion object {
         fun fromJson(o: JSONObject): TouchControl? {
             val kind = TouchKind.entries.firstOrNull { it.name == o.optString("kind") } ?: return null
+            val action = HotkeyAction.entries.firstOrNull { it.name == o.optString("action") && it in TouchActions.all }
+            if (kind == TouchKind.Action && action == null) return null
             return TouchControl(kind, o.optDouble("x", 0.0).toFloat(), o.optDouble("y", 0.0).toFloat(),
                 o.optDouble("w", 40.0).toFloat().coerceIn(8f, 400f), o.optDouble("h", 40.0).toFloat().coerceIn(8f, 400f),
                 o.optBoolean("right"), o.optBoolean("bottom"), o.optInt("size", 100).coerceIn(TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX),
                 if (o.has("opacity")) o.optInt("opacity").coerceIn(10, 100) else null, o.optBoolean("hidden"),
-                o.optString("macro").takeIf { o.has("macro") })
+                o.optString("macro").takeIf { o.has("macro") }, action.takeIf { kind == TouchKind.Action },
+                TouchShows.entries.firstOrNull { it.name == o.optString("shows") })
         }
     }
 }
@@ -186,17 +245,25 @@ object TouchLayouts {
     }
 
     /** What Add puts in the middle: its drawn size. */
-    fun newControl(kind: TouchKind, screenW: Float, screenH: Float, portrait: Boolean, macro: String? = null): TouchControl {
+    fun newControl(kind: TouchKind, screenW: Float, screenH: Float, portrait: Boolean, macro: String? = null, action: HotkeyAction? = null): TouchControl {
         val (w, h) = when (kind) {
             TouchKind.DPad -> 110f to 110f
             TouchKind.SaveState, TouchKind.LoadState -> 72f to 28f
             TouchKind.Macro -> 96f to 30f
-            else -> 40f to 40f
+            else -> ICON_SIZE to ICON_SIZE
         }
         val u = unit(screenW, screenH, portrait)
         val cy = if (portrait) screenH * 0.62f / u else screenH / 2 / u
-        return TouchControl(kind, screenW / 2 / u, if (portrait) screenH / u - cy else cy, w, h, fromBottom = portrait, macro = macro)
+        return TouchControl(kind, screenW / 2 / u, if (portrait) screenH / u - cy else cy, w, h, fromBottom = portrait, macro = macro, action = action)
     }
+
+    /** A round added button's size, and an icon's. */
+    const val ICON_SIZE = 40f
+
+    /** A name's button: Save state's and Load state's are the size they've always been, an action's is as wide as its name. */
+    fun nameSize(kind: TouchKind, name: String): Pair<Float, Float> =
+        if (kind != TouchKind.Action) 72f to 28f
+        else (name.sumOf { if (it.code > 0x2E7F) 13.0 else 7.0 }.toFloat() + 26f).coerceIn(60f, 170f) to 30f
 
     /** Keep the same hit targets and anchors in the editor and during play. */
     fun sized(base: List<TouchControl>, vertical: Boolean, large: Boolean): List<TouchControl> {
@@ -260,6 +327,39 @@ object TouchLayouts {
     /** How far the editor's marks reach past a control's outline, in units: the ring 5 out, a corner handle 4.5 past it. */
     const val MARK = 9.5f
     const val GRID = 8f
+
+    /** How far outside a button or the stick a touch still counts when nothing else is nearer, in units (about 4 mm on a phone). */
+    const val REACH = 24f
+
+    /** A touch on no button but this close to two presses both, in units: about the middle third of the gap between A and B. */
+    const val BOTH = 14f
+
+    /** A control this close to the screen's side is reached from there: Android's Back swipe is kept off all of it, in units. */
+    private const val SIDE = 40f
+
+    /**
+     * Where Android's Back swipe is kept off ([left, top, right, bottom] in pixels): each control by a side of the
+     * screen, out to that side; with Anywhere on the left half, the stick's whole half.
+     */
+    fun backSwipeRects(list: List<TouchControl>, screenW: Float, screenH: Float, portrait: Boolean, stick: TouchStick): List<FloatArray> {
+        val u = unit(screenW, screenH, portrait)
+        val shown = list.filter { !it.hidden }
+        if (stick == TouchStick.LeftHalf && shown.any { it.kind == TouchKind.Stick })
+            return listOf(floatArrayOf(0f, 0f, screenW / 2, screenH)) + sides(shown, screenW, screenH, portrait, u).filter { it[2] >= screenW }
+        return sides(shown, screenW, screenH, portrait, u)
+    }
+
+    private fun sides(list: List<TouchControl>, screenW: Float, screenH: Float, portrait: Boolean, u: Float) = list.mapNotNull { c ->
+        val p = place(c, screenW, screenH, portrait)
+        val l = p.cx - p.w / 2; val r = p.cx + p.w / 2
+        val m = 10 * u
+        val top = max(0f, p.cy - p.h / 2 - m); val bottom = min(screenH, p.cy + p.h / 2 + m)
+        when {
+            l <= SIDE * u -> floatArrayOf(0f, top, r + m, bottom)
+            r >= screenW - SIDE * u -> floatArrayOf(l - m, top, screenW, bottom)
+            else -> null
+        }
+    }
 
     /**
      * [c] moved so its centre is at ([cx], [cy]) pixels: kept from the nearer side (and in portrait from the bottom),
@@ -408,10 +508,10 @@ data class TouchSettings(
         const val ROW_STICK = "tStick"; const val ROW_SENS = "tSens"; const val ROW_DEAD = "tDead"; const val ROW_FULL = "tFull"
         const val ROW_SLIDE = "tSlide"; const val ROW_LANDSCAPE = "tLandscape"; const val ROW_PORTRAIT = "tPortrait"
 
-        val OPACITY_STEPS = (10..100 step 10).toList()
-        val SENS_STEPS = (50..200 step 10).toList()
-        val DEAD_STEPS = listOf(0, 2, 4, 6, 8, 10, 12, 15, 20, 25, 30)
-        val FULL_STEPS = (50..100 step 5).toList()
+        val OPACITY_RANGE = 10..100
+        val SENS_RANGE = 50..200
+        val DEAD_RANGE = 0..30
+        val FULL_RANGE = 50..100
         val HIDE_STEPS = listOf(0, 5, 10, 30)
         fun hideLabel(words: Words, s: Int) = if (s == 0) words.get(R.string.touch_hide_never) else words.get(R.string.touch_hide_after, s)
 
@@ -432,12 +532,6 @@ data class TouchSettings(
                 landscapePreset = TouchPreset.entries.find { it.name == o.optString("landscapePreset") },
                 portraitPreset = TouchPreset.entries.find { it.name == o.optString("portraitPreset") },
             )
-        }
-
-        /** The next step of [steps] from [now] by [dir] (◀ ▶). */
-        fun step(steps: List<Int>, now: Int, dir: Int): Int {
-            val i = (steps.indexOfFirst { it >= now }.takeIf { it >= 0 } ?: steps.lastIndex) + dir
-            return steps[i.coerceIn(0, steps.lastIndex)]
         }
     }
 }

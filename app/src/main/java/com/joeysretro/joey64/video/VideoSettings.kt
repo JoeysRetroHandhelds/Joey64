@@ -32,11 +32,17 @@ enum class VideoKey(val key: String, private val base: String) {
     Orientation("orientation", "landscape"),
     /** Screen orientation › Use it for (orient mockup 2026-12-07; video/ScreenTurn.kt): games, both, library. All games only. */
     OrientationUse("orientation_use", "games"),
+    /** What a connected TV shows while a game plays: tv, info or mirror ([com.joeysretro.joey64.video.OtherScreen]). All games only, as the two below. */
+    TvOutput("tv_output", "tv"),
+    /** The device's second screen shows a page from the game, without a TV or with Mirror. */
+    CompanionScreen("companion_screen", "off"),
+    /** The game on the device's second screen, without a TV. */
+    SwapScreens("swap_screens", "off"),
     Cutout("cutout", "off"),
     Brightness("brightness", "0"),
     Contrast("contrast", "0"),
     Saturation("saturation", "0"),
-    Gamma("gamma", "10"),
+    Gamma("gamma", "100"),
     Sharpen("sharpen", "off"),
     SharpenStrength("sharpen_strength", "50"),
     /**
@@ -132,6 +138,17 @@ enum class VideoKey(val key: String, private val base: String) {
         val LOOK_KEYS = listOf(ViAa, ViBilinear, DitherFilter, Divot, GammaDither)
         /** Rows that only do something when the game is drawn above Native (1x). */
         val UPSCALE_ONLY = setOf(Supersample, NativeTexLod, NativeTexRect)
+        /** Of [AT_START], what parallel-RDP takes between frames: a change in Game settings needs no restart there. */
+        val LIVE_PARALLEL = setOf(Resolution, Supersample, NativeTexLod, NativeTexRect)
+        /** Those for this play: none with GLideN64, or where the play's 1x isn't the setting's ([fixed]: a room, a RetroArch preset). */
+        fun live(parallel: Boolean, fixed: Boolean): Set<VideoKey> = if (parallel && !fixed) LIVE_PARALLEL else emptySet()
+        /** Every game's: a game has none of its own. */
+        val ALL_GAMES = setOf(OrientationUse, TvOutput, CompanionScreen, SwapScreens)
+        /**
+         * A row's [keys] put back on a game's page: those that are the game's own. A row with none of those is every game's
+         * and goes back to its default there too ([ALL_GAMES]); one with both leaves every game's as it is.
+         */
+        fun resetOnGame(keys: Collection<VideoKey>): Set<VideoKey> = (keys - ALL_GAMES).ifEmpty { keys }.toSet()
         /** Rows read when the game starts, not while it runs. */
         val AT_START = setOf(Resolution, Renderer, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, Interp, InterpTo, TexPack)
     }
@@ -185,6 +202,10 @@ object VideoChoices {
         VideoChoice("both", R.string.video_orient_use_both, R.string.video_orient_use_both_detail),
         VideoChoice("games", R.string.video_orient_use_games, R.string.video_orient_use_games_detail),
         VideoChoice("library", R.string.video_orient_use_library, R.string.video_orient_use_library_detail))
+    val tvOutput get() = listOfNotNull(
+        VideoChoice(com.joeysretro.joey64.video.OtherScreen.TV, R.string.video_tv_only, R.string.video_tv_only_detail),
+        VideoChoice(com.joeysretro.joey64.video.OtherScreen.INFO, R.string.video_tv_info, R.string.video_tv_info_detail).takeIf { com.joeysretro.joey64.video.OtherScreen.pages },
+        VideoChoice(com.joeysretro.joey64.video.OtherScreen.MIRROR, R.string.video_tv_mirror, R.string.video_tv_mirror_detail))
     val sharpen = listOf(
         VideoChoice("off", R.string.common_off), VideoChoice("cas", R.string.video_choice_cas, R.string.video_choice_cas_detail),
         VideoChoice("fsr", R.string.video_choice_fsr, R.string.video_choice_fsr_detail),
@@ -253,7 +274,7 @@ object VideoChoices {
         VideoChoice(Interpolation.OWN, R.string.video_choice_interp_own, R.string.video_choice_interp_own_detail),
         VideoChoice(Interpolation.LS, R.string.video_choice_interp_ls, R.string.video_choice_interp_ls_detail))
     val interpTo = listOf(named("60", "60", R.string.video_choice_interp_60_detail), named("120", "120", R.string.video_choice_interp_120_detail))
-    /** Crop edges' named amounts (lines of 240); Exact is a share of the picture, 0-15% ([CROP_STEPS]). */
+    /** Crop edges' named amounts (lines of 240); Exact is a share of the picture, 0-15% ([CROP_RANGE]). */
     val crop = listOf(
         VideoChoice("0", R.string.common_off, R.string.crop_choice_off_detail),
         VideoChoice("4", R.string.crop_choice_thin, R.string.crop_choice_thin_detail),
@@ -261,14 +282,14 @@ object VideoChoices {
         VideoChoice("12", R.string.crop_choice_wide, R.string.crop_choice_wide_detail),
         VideoChoice("16", R.string.crop_choice_widest, R.string.crop_choice_widest_detail))
     /** Crop edges › Exact: percent of the picture off each edge, 1% steps (zoom mockup 2026-12-11). */
-    val CROP_STEPS: List<Int> = (0..15).toList()
-    /** Crop edges › Zoom's named sizes, percent; Exact is any of [ZOOM_STEPS]. */
+    val CROP_RANGE = 0..15
+    /** Crop edges › Zoom's named sizes, percent; Exact is any of [ZOOM_RANGE]. */
     val zoom = listOf(
         VideoChoice("85", R.string.zoom_choice_smaller, R.string.zoom_choice_smaller_detail),
         VideoChoice("100", R.string.common_off, R.string.zoom_choice_off_detail),
         VideoChoice("110", R.string.zoom_choice_little, R.string.zoom_choice_little_detail),
         VideoChoice("120", R.string.zoom_choice_more, R.string.zoom_choice_more_detail))
-    val ZOOM_STEPS: List<Int> = (70..150).toList()
+    val ZOOM_RANGE = 70..150
     /** Crop edges › How. */
     val cropHow = listOf(VideoChoice("crop", R.string.crop_how_crop, R.string.crop_how_crop_detail),
         VideoChoice("zoom", R.string.crop_how_zoom, R.string.crop_how_zoom_detail))
@@ -282,6 +303,8 @@ object VideoChoices {
         VideoKey.Integer -> integer
         VideoKey.Orientation -> orientation
         VideoKey.OrientationUse -> orientationUse
+        VideoKey.TvOutput -> tvOutput
+        VideoKey.CompanionScreen, VideoKey.SwapScreens -> onOff
         VideoKey.Sharpen -> sharpen
         VideoKey.Renderer -> renderer
         VideoKey.Driver -> driver
@@ -355,15 +378,17 @@ data class VideoSettings(val values: Map<VideoKey, String>) {
             VideoKey.of(k)?.let { it to o.optString(k) }?.takeIf { it.second.isNotEmpty() }
                 // A driver saved by its old id (armsx2 until 2026-12-15) reads as the id it became.
                 ?.let { if (it.first == VideoKey.Driver) it.first to (com.joeysretro.joey64.GpuRules.Driver.canonical(it.second) ?: it.second) else it }
+                // Gamma was in tenths (5..20) until it moved by 0.01.
+                ?.let { (key, s) -> if (key == VideoKey.Gamma && s.toIntOrNull() in 5..20) key to "${s}0" else key to s }
         }.toMap()
 
-        /** Brightness, contrast and saturation in percent (-50..50); gamma in tenths (5..20). */
-        val COLOUR_STEPS: Map<VideoKey, IntProgression> = mapOf(
-            VideoKey.Brightness to (-50..50 step 5), VideoKey.Contrast to (-50..50 step 5),
-            VideoKey.Saturation to (-50..50 step 5), VideoKey.Gamma to (5..20 step 1))
-        val STRENGTH_STEPS: IntProgression = 0..100 step 10
+        /** Brightness, contrast and saturation in percent (-50..50); gamma in hundredths (50..200). */
+        val COLOUR_RANGE: Map<VideoKey, IntRange> = mapOf(
+            VideoKey.Brightness to (-50..50), VideoKey.Contrast to (-50..50),
+            VideoKey.Saturation to (-50..50), VideoKey.Gamma to (50..200))
+        val STRENGTH_RANGE = 0..100
 
-        fun colourLabel(k: VideoKey, v: Int): String = if (k == VideoKey.Gamma) "%d.%d".format(v / 10, v % 10)
+        fun colourLabel(k: VideoKey, v: Int): String = if (k == VideoKey.Gamma) "%d.%02d".format(java.util.Locale.ROOT, v / 100, v % 100)
             else if (v > 0) "+$v%" else "$v%"
     }
 }
@@ -448,7 +473,7 @@ class VideoStore(private val dir: File) {
 
     private fun read(f: File): Map<VideoKey, String>? {
         if (!f.isFile) return null
-        return try { VideoSettings.fromJson(JSONObject(f.readText())) } catch (e: Exception) { JLog.e(TAG, "can't read ${f.name}: $e"); null }
+        return try { VideoSettings.fromJson(JSONObject(f.readText())) } catch (e: Exception) { JLog.e(TAG, "can't read ${f.name}: ${e.javaClass.simpleName}"); null }
     }
 
     private fun write(f: File, m: Map<VideoKey, String>) {

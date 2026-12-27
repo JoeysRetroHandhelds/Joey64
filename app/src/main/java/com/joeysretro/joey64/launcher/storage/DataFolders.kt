@@ -613,6 +613,10 @@ object SrmSync {
             JLog.i(TAG, "$name: pulled ${read.length} bytes from the data folder")
         } catch (e: Exception) {
             JLog.e(TAG, "$name: can't pull: $e")
+        } finally {
+            // Nothing came in and there's no working copy to go on from: the game's save starts over, and that one never
+            // counts as following the folder's.
+            if (f.length() == 0L) { if (st.get(key(name)) >= 0) st.put(key(name), -1L); st.putText("${key(name)}|sent", null) }
         }
     }
 

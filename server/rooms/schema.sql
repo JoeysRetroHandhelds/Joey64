@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS rooms (
   created  INTEGER NOT NULL,  -- ms, first post
   seen     INTEGER NOT NULL,  -- ms, last post
   verified INTEGER NOT NULL DEFAULT 0,  -- 1: posted over IPv4 from the code's own address (code audit 3, M24)
-  via      TEXT               -- posted over IPv6: SHA-256 of the day's salt and the poster's /64 (one room each)
+  via      TEXT,              -- posted over IPv6: SHA-256 of the day's salt and the poster's /64 (one room each)
+  version  TEXT NOT NULL DEFAULT ''  -- the host's Joey64 ("0.2.20"); empty from 0.2.19 and older
 );
 CREATE INDEX IF NOT EXISTS rooms_seen ON rooms (seen);
 

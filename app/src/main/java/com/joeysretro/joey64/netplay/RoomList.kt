@@ -29,9 +29,10 @@ object RoomList {
     private const val LIST_EVERY_MS = 10_000L
     private const val POST_EVERY_MS = 30_000L
 
-    data class Listing(val name: String, val device: String, val game: String, val md5: String, val players: Int, val code: String)
+    data class Listing(val name: String, val device: String, val game: String, val md5: String, val players: Int, val code: String, val version: String = "")
     data class Room(val id: String, val name: String, val device: String, val game: String, val md5: String, val players: Int,
-                    val ip: String, val port: Int, val code: String)
+                    val ip: String, val port: Int, val code: String,
+                    /** Empty: 0.2.19 or older; null: the list doesn't say, so joining asks the room itself. */ val version: String? = null)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var base = SERVER
@@ -81,7 +82,8 @@ object RoomList {
             // It names its cover's file: only an MD5, as the Worker and the Wi-Fi beacons check (code audit 3, p3 L6).
             val md5 = o.optString("md5").lowercase().takeIf { LobbyLines.isMd5(it) } ?: return@mapNotNull null
             Room(o.optString("id"), o.optString("name").take(48), o.optString("device").take(48), o.optString("game").take(80),
-                md5, o.optInt("players", 1).coerceIn(1, 4), room.ip, room.port, RoomCode.clean(code))
+                md5, o.optInt("players", 1).coerceIn(1, 4), room.ip, room.port, RoomCode.clean(code),
+                if (o.has("version")) LobbyLines.versionField(o.optString("version")) else null)
         }
     }
 
@@ -115,7 +117,7 @@ object RoomList {
             while (isActive) {
                 val now = listing ?: break
                 send("POST", "$base/rooms", JSONObject().put("id", id).put("secret", secret).put("name", now.name).put("device", now.device)
-                    .put("game", now.game).put("md5", now.md5).put("players", now.players).put("code", now.code).toString())
+                    .put("game", now.game).put("md5", now.md5).put("players", now.players).put("code", now.code).put("version", now.version).toString())
                 delay(POST_EVERY_MS)
             }
         }

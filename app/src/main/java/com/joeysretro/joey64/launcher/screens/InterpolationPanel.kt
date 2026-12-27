@@ -125,7 +125,7 @@ fun InterpolationPopup(info: PanelInfo, onDismiss: () -> Unit) {
                 val land = info.choices.indexOfFirst { it.on && it.enabled }.takeIf { it >= 0 } ?: info.choices.indexOfFirst { it.enabled }
                 for ((i, ch) in info.choices.withIndex())
                     JoeyRow(ch.label, Modifier.initialFocus(i == land), detail = ch.detail, detailMaxLines = Int.MAX_VALUE, enabled = ch.enabled,
-                        trailing = if (ch.on) { _ -> PickerTick() } else null) { if (ch.enabled) { onDismiss(); info.onPick?.invoke(i) } }
+                        set = ch.on) { if (ch.enabled) { onDismiss(); info.onPick?.invoke(i) } }
                 info.bottom?.invoke()
             }
         }

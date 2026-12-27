@@ -130,15 +130,22 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     val lost = model.lostFolder.collectAsStateWithLifecycle().value
     var offlineUp by remember { mutableStateOf(false) }
     var lostUp by remember { mutableStateOf(false) }
-    LaunchedEffect(offline, lost, cardsOpen) {
+    // The data folder's: at once before a game, which was just asked for; else after the others.
+    val dataLost = model.dataLost.collectAsStateWithLifecycle().value
+    var dataUp by remember { mutableStateOf(false) }
+    val recovering = model.recovery.collectAsStateWithLifecycle().value != null
+    LaunchedEffect(offline, lost, cardsOpen, dataLost, recovering) {
         if (!offline) offlineUp = false
         if (lost == null) lostUp = false
+        if (dataLost == null) dataUp = false
+        else if (dataLost.game != null) dataUp = true
         if (cardsOpen == 0 && offline && !offlineUp) offlineUp = true
         else if (cardsOpen == 0 && lost != null && !lostUp && !offlineUp) lostUp = true
+        else if (cardsOpen == 0 && dataLost != null && !dataUp && !offlineUp && !lostUp && !recovering) dataUp = true
     }
     if (offline && offlineUp) OfflinePopup(model::offlineSeen)
     model.recovery.collectAsStateWithLifecycle().value?.let { offer ->
-        RecoveryPopup(offer.game.title, offer.minutesBefore, offer.leftAt) { carryOn -> model.recoveryAnswered(carryOn) { context.startActivity(it) } }
+        RecoveryPopup(offer.game.shown, offer.minutesBefore, offer.leftAt) { carryOn -> model.recoveryAnswered(carryOn) { context.startActivity(it) } }
     }
     model.askContinue.collectAsStateWithLifecycle().value?.let { ask ->
         CarryOnPopup(ask, model) { slot, always -> model.continueAnswered(slot, always) { context.startActivity(it) } }
@@ -154,7 +161,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     // never over another question: it waits for the updater, the offline note, a lost folder, recovery and Continue.
     val askingSomething = model.recovery.collectAsStateWithLifecycle().value != null || model.askContinue.collectAsStateWithLifecycle().value != null ||
         model.askHardcoreState.collectAsStateWithLifecycle().value != null ||
-        updateAsking || model.offline.collectAsStateWithLifecycle().value || model.lostFolder.collectAsStateWithLifecycle().value != null
+        updateAsking || model.offline.collectAsStateWithLifecycle().value || model.lostFolder.collectAsStateWithLifecycle().value != null || dataLost != null
     if (model.askReports.collectAsStateWithLifecycle().value && !askingSomething) AskReportsPopup(model::reportsAnswered)
     // A save state of a game on the wanted list (mockup 2026-11-12): after reports' question, never over another.
     val askState = model.askState.collectAsStateWithLifecycle().value
@@ -177,6 +184,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     StartFailedPopup(model)
     NetEndedPopup(model)
     if (lostUp) LostFolderPopup(model)
+    if (dataUp) DataLostPopup(model)
     var showing by remember { mutableStateOf(false) }
     if (showing) ShowPopup(model) { showing = false }
     var sorting by remember { mutableStateOf(false) }
@@ -226,17 +234,16 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         // (2026-11-26, Odin 3 Portal); the grid keeps 8 dp (the focus ring), so the first row sits where it did.
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp, bottom = 3.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            com.joeysretro.joey64.launcher.components.PageChip(viewLabel(view), com.joeysretro.joey64.R.drawable.ic_filter,
+            com.joeysretro.joey64.launcher.components.PageChip(viewLabel(view),
                 on = view != com.joeysretro.joey64.launcher.library.LibraryView.All,
                 onFocused = { model.chipFocused.value = it }) { showing = true }
             // Sort, its own chip by the filter (as drawn 2026-11-12, sortchip_mock.png): what the library is
             // sorted by; A opens Settings › Library's Sort by popup (one setting, both places).
-            com.joeysretro.joey64.launcher.components.PageChip(stringResource(sortLabel(sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name)),
-                com.joeysretro.joey64.R.drawable.ic_sort, modifier = Modifier.padding(start = 8.dp),
+            com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.sort_chip, stringResource(sortLabel(sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name))), modifier = Modifier.padding(start = 8.dp),
                 onFocused = { model.chipFocused.value = it }) { sorting = true }
             // Search sits by the filter on every screen, not on the bar (2026-11-12; it was portrait's only, as
             // the bottom bar holds five), and Y opens it from anywhere on the Library. B on Search comes back here.
-            com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.library_search_chip), com.joeysretro.joey64.R.drawable.ic_rail_search,
+            com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.library_search_chip),
                 modifier = Modifier.padding(start = 8.dp).initialFocus(chipBack),
                 onFocused = { searchChipFocused = it; model.searchChipFocused.value = it }) { model.searchFromChip = true; onSearch() }
         }
@@ -260,7 +267,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         val hiddenGames by model.hidden.collectAsStateWithLifecycle()
         val list = remember(all, view, f, hiddenGames) {
             when {
-                view == com.joeysretro.joey64.launcher.library.LibraryView.Hidden -> hiddenGames.sortedBy { it.title.lowercase() }
+                view == com.joeysretro.joey64.launcher.library.LibraryView.Hidden -> hiddenGames.sortedBy { it.shown.lowercase() }
                 f == null -> all
                 else -> com.joeysretro.joey64.launcher.library.LibraryViews.show(all, view, f)
             }
@@ -664,6 +671,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
     // names were cut off by the hint row (2026-11-10). The whole tile comes into view instead.
     val described = if (copyLine != null) stringResource(R.string.library_tile_name_copy, name, copyLine) else name
     val unreachable = stringResource(R.string.library_tile_unreachable)
+    val finished = stringResource(R.string.library_filter_finished)
     Column(modifier.fillMaxWidth().revealWholeOnFocus()) {
     Box(
         modifier = Modifier
@@ -673,7 +681,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
             .joeyFill(c.chip, shape)
             .pressable(source, onLongClick = onOptions, onClick = onClick)
             // TalkBack (code audit 3, M33): the game's name, picture or not, and why it's greyed.
-            .semantics { contentDescription = described; if (greyed) stateDescription = unreachable },
+            .semantics { contentDescription = described; if (greyed) stateDescription = unreachable else if (game.finishedAt != null) stateDescription = finished },
         contentAlignment = Alignment.Center,
     ) {
         val p = picture
@@ -685,6 +693,10 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
             cover == null && names == com.joeysretro.joey64.launcher.library.NamesMode.NoArt ->
                 Text(name, style = JoeyTheme.type.tile, color = if (greyed) c.textFaint else c.textSecondary, textAlign = TextAlign.Center,
                     maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp).clearAndSetSemantics { })
+        }
+        // Finished (mockup 2026-12-26): a tick in the cover's corner.
+        if (game.finishedAt != null) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).joeyFill(c.gold, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_tick), contentDescription = null, tint = com.joeysretro.joey64.launcher.theme.DarkColors.surface, modifier = Modifier.size(12.dp))
         }
     }
     if (names == com.joeysretro.joey64.launcher.library.NamesMode.Under) {
@@ -712,7 +724,7 @@ private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey
  */
 @Composable
 private fun OfflinePopup(onOk: () -> Unit) {
-    JoeyDialog(onDismiss = onOk, hints = listOf(Hint("A", stringResource(R.string.hint_ok))), width = 440.dp) {
+    JoeyDialog(onDismiss = onOk, hints = listOf(Hint("A", stringResource(R.string.hint_ok)), Hint("B", stringResource(R.string.hint_close))), width = 440.dp) {
         Column {
             PopupTitle(stringResource(R.string.library_offline_title))
             PromptText(AnnotatedString(stringResource(R.string.library_offline_text)))
@@ -731,7 +743,7 @@ private fun OfflinePopup(onOk: () -> Unit) {
 @Composable
 internal fun CarryOnPopup(ask: LibraryModel.AskContinue, model: LibraryModel, onAnswer: (Int?, Boolean) -> Unit) {
     val cover by com.joeysretro.joey64.launcher.boxart.rememberCover(model.cover(ask.game))
-    PickStartPopup(ask.game.title, ask.states, ask.focus, cover, onAnswer)
+    PickStartPopup(ask.game.shown, ask.states, ask.focus, cover, onAnswer)
 }
 
 /**
@@ -752,7 +764,8 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
     val canAlways = focused == com.joeysretro.joey64.states.StateSlots.AUTO || focused == FRESH
     val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
     val w = com.joeysretro.joey64.launcher.text.rememberWords()
-    fun name(slot: Int) = if (slot == com.joeysretro.joey64.states.StateSlots.AUTO) w.get(R.string.library_start_auto) else com.joeysretro.joey64.states.StateSlots.label(w, slot)
+    fun name(slot: Int) = if (slot == com.joeysretro.joey64.states.StateSlots.AUTO) w.get(R.string.library_start_auto)
+        else states.firstOrNull { it.slot == slot }?.label?.name?.ifEmpty { null } ?: com.joeysretro.joey64.states.StateSlots.label(w, slot)
     fun date(at: Long): String {
         val d = com.joeysretro.joey64.launcher.ingame.SlotDates.withTime(w, at, now)
         return if (now - at < 24 * 60 * 60 * 1000L) w.get(R.string.library_start_date_ago, d, quitAgo(at, now, w)) else d
@@ -776,11 +789,11 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
                         }
                         if (group != lastGroup && group.isNotEmpty()) com.joeysretro.joey64.launcher.components.SectionLabel(group)
                         lastGroup = group
-                        CarryOnRow(name(s.slot), date(s.savedAt!!), pictures[s.slot], null,
+                        CarryOnRow(name(s.slot), date(s.savedAt!!), pictures[s.slot], true,
                             Modifier.initialFocus(s.slot == landOn).onFocusChanged { if (it.hasFocus) focused = s.slot }) { onAnswer(s.slot, false) }
                     }
                     Spacer(Modifier.height(8.dp))
-                    CarryOnRow(stringResource(R.string.library_start_fresh), stringResource(R.string.library_start_fresh_detail), null, R.drawable.ic_play,
+                    CarryOnRow(stringResource(R.string.library_start_fresh), stringResource(R.string.library_start_fresh_detail), null, false,
                         Modifier.onFocusChanged { if (it.hasFocus) focused = FRESH }) { onAnswer(FRESH, false) }
                 }
                 if (!narrow) Column(Modifier.weight(0.54f)) {
@@ -806,14 +819,13 @@ internal fun PickStartPopup(gameTitle: String, states: List<com.joeysretro.joey6
     }
 }
 
-/** One row of [CarryOnPopup]: the state's small picture (or an icon), its name and date. */
+/** One row of [CarryOnPopup]: the state's small picture, its name and date; Start fresh has no picture ([pictured] false). */
 @Composable
-private fun CarryOnRow(title: String, detail: String, picture: androidx.compose.ui.graphics.ImageBitmap?, icon: Int?, modifier: Modifier, onClick: () -> Unit) {
+private fun CarryOnRow(title: String, detail: String, picture: androidx.compose.ui.graphics.ImageBitmap?, pictured: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = JoeyTheme.colors
-    com.joeysretro.joey64.launcher.components.JoeyRow(title, modifier, detail = detail, leading = {
+    com.joeysretro.joey64.launcher.components.JoeyRow(title, modifier, detail = detail, leading = if (!pictured) null else { _ ->
         Box(Modifier.size(52.dp, 39.dp).clip(RoundedCornerShape(3.dp)).joeyFill(c.chip, RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
             if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = c.textDim, modifier = Modifier.size(20.dp))
         }
     }, onClick = onClick)
 }

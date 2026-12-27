@@ -94,7 +94,7 @@ object DataFolderMove {
     }
 
     /** The folder was out of reach and can be written now: what waited for it goes in. The saves before a game can start. */
-    private fun sendWaiting(app: Context) {
+    internal fun sendWaiting(app: Context) {
         try { SrmSync.pushAll(app) } catch (e: Exception) { JLog.e(TAG, "data folder: can't push the saves: $e") }
         com.joeysretro.joey64.states.GameStates.commitAllLater(app)
     }

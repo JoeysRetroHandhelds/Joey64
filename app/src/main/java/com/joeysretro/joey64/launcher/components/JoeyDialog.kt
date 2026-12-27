@@ -59,8 +59,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -132,6 +130,8 @@ fun JoeyDialog(
     sidePanel: Boolean = false,
     /** A line on the right of the hint row (the screenshot viewer's game, date and "1 of 8"). */
     hintEnd: String? = null,
+    /** More after [hintEnd], each shown only when it fits (the pause menu's battery). */
+    hintMore: List<HintEnd> = emptyList(),
     /**
      * The whole window is the content's, with nothing of the popup's own: no dim, blur, card or hint row
      * (the touch controls' layout editor, mockup 2026-11-09 screen 3, draws its own over the game).
@@ -147,7 +147,7 @@ fun JoeyDialog(
     content: @Composable () -> Unit,
 ) {
     val spec = PopupSpec(onDismiss, hints, dismissible, tapOutsideCloses, onOptions, interceptBack, onPadButton, onPadButtonUp, width,
-        fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, bare, wrap, rowHandlesShoulders,
+        fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, hintMore, bare, wrap, rowHandlesShoulders,
         JoeyTheme.colors, JoeyTheme.type, JoeyTheme.spacing, content)
     val entry = remember { PopupEntry(spec) }
     // Handed over while composing, not after: a popup whose contents follow its own state (Options turning into
@@ -166,19 +166,10 @@ fun JoeyDialog(
     // it share one window above it, so one taking another's place there keeps it too. A card in its own window (no
     // host where it was called) keeps the old way: what it opens opens its own window.
     val inner = if (fullScreen || sidePanel || bare) remember { PopupHost() } else null
-    Dialog(
-        onDismissRequest = { entry.requestClose() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = true,
-            // The window fills the screen, so "outside" is our own dim: handled below.
-            dismissOnClickOutside = false,
-        ),
-    ) {
+    PopupWindow({ entry.requestClose() }) { top ->
         PopupWindowSetup(blur = !sidePanel && !bare)
         CompositionLocalProvider(LocalPopupHost provides inner) {
-            PopupFrame(listOf(entry))
+            PopupFrame(listOf(entry), top)
             if (inner != null) PopupHostWindow(inner)
         }
     }
@@ -198,7 +189,7 @@ internal class PopupSpec(
     val onDismiss: () -> Unit, val hints: List<Hint>, val dismissible: Boolean, val tapOutsideCloses: Boolean,
     val onOptions: (() -> Unit)?, val interceptBack: (() -> Boolean)?, val onPadButton: ((Int) -> Unit)?, val onPadButtonUp: ((Int) -> Unit)?,
     val width: Dp, val fullScreen: Boolean, val atTop: Boolean, val riseWithKeyboard: Boolean, val sidePanel: Boolean,
-    val hintEnd: String?, val bare: Boolean, val wrap: Boolean, val rowHandlesShoulders: Boolean,
+    val hintEnd: String?, val hintMore: List<HintEnd>, val bare: Boolean, val wrap: Boolean, val rowHandlesShoulders: Boolean,
     val colors: com.joeysretro.joey64.launcher.theme.JoeyColors, val type: com.joeysretro.joey64.launcher.theme.JoeyType,
     val spacing: com.joeysretro.joey64.launcher.theme.JoeySpacing, val content: @Composable () -> Unit,
 )
@@ -210,12 +201,12 @@ internal class PopupEntry(initial: PopupSpec) {
     val backRegistry = DialogBackRegistry()
     val ime = DialogIme()
 
-    /** The one way out, for Back, B and a tap outside alike: typing steps back first, then an open keyboard closes, then the popup (if it may). */
+    /** The one way out, for Back, B and a tap outside alike: typing or a list's choices step back first, then the page's own steps, then an open keyboard closes, then the popup (if it may). */
     fun requestClose() {
         val s = spec
         when {
-            s.interceptBack?.invoke() == true -> {}
             backRegistry.handle() -> {}
+            s.interceptBack?.invoke() == true -> {}
             ime.isUp() -> ime.hide()
             s.dismissible -> s.onDismiss()
         }
@@ -231,18 +222,10 @@ internal class PopupEntry(initial: PopupSpec) {
 @Composable
 fun PopupHostWindow(host: PopupHost) {
     if (host.entries.isEmpty()) return
-    Dialog(
-        onDismissRequest = { host.entries.lastOrNull()?.requestClose() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-        ),
-    ) {
+    PopupWindow({ host.entries.lastOrNull()?.requestClose() }) { top ->
         PopupWindowSetup(blur = true)
         CompositionLocalProvider(LocalPopupHost provides host) {
-            PopupFrame(host.entries.toList())
+            PopupFrame(host.entries.toList(), top)
         }
     }
 }
@@ -262,7 +245,7 @@ private fun PopupWindowSetup(blur: Boolean) {
             // Analog-only triggers press L2 / R2 in popups and the pause menu too (TriggerKeys.Callback).
             if (window.callback !is com.joeysretro.joey64.controls.TriggerKeys.Callback)
                 window.callback = com.joeysretro.joey64.controls.TriggerKeys.Callback(
-                    KeyOrTouch(com.joeysretro.joey64.controls.LidTouch.Callback(window.callback)))
+                    KeyOrTouch(com.joeysretro.joey64.controls.LidTouch.Callback(window.callback), com.joeysretro.joey64.launcher.layout.Tv.isTv(view.context), window.decorView))
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             com.joeysretro.joey64.video.HdrDim.attach(window.decorView)
@@ -300,10 +283,11 @@ private fun PopupWindowSetup(blur: Boolean) {
 
 /**
  * What a popup window draws: one dim above the hint row (a tap on it is the top popup's "outside"), each popup's
- * card over the ones before, and the top popup's hint row. [entries] bottom first; the last has focus and keys.
+ * card over the ones before, and the top popup's hint row. [entries] bottom first; the last has focus and keys, while its
+ * window is [inFront].
  */
 @Composable
-private fun PopupFrame(entries: List<PopupEntry>) {
+private fun PopupFrame(entries: List<PopupEntry>, inFront: Boolean = true) {
     val top = entries.lastOrNull() ?: return
     val ts = top.spec
     CompositionLocalProvider(LocalJoeyColors provides ts.colors, LocalJoeyType provides ts.type, LocalJoeySpacing provides ts.spacing) {
@@ -336,11 +320,15 @@ private fun PopupFrame(entries: List<PopupEntry>) {
                 for (e in entries) androidx.compose.runtime.key(e) {
                     val es = e.spec
                     CompositionLocalProvider(LocalJoeyColors provides es.colors, LocalJoeyType provides es.type, LocalJoeySpacing provides es.spacing) {
-                        PopupCard(e, active = e === top)
+                        PopupCard(e, active = inFront && e === top)
                     }
                 }
+                PadKeyboardBar(Modifier.align(Alignment.BottomCenter))
             }
-            if (!bare) CompositionLocalProvider(LocalPageHints provides null) { HintRow(ts.hints, end = ts.hintEnd) }
+            if (!bare) CompositionLocalProvider(LocalPageHints provides null) {
+                val typing = padKeyboardHints()
+                HintRow(typing ?: ts.hints, end = ts.hintEnd.takeIf { typing == null }, endMore = if (typing == null) ts.hintMore else emptyList())
+            }
         }
         } } }
     }
@@ -360,6 +348,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     }
     val isActive by rememberUpdatedState(active)
     val landing = remember { FocusLanding() }
+    val layered = LocalPopupLayers.current != null
+    val cardFocus = remember(layered) { if (layered) CardFocus() else null }
     val body = remember { FocusRequester() }
     // Whether focus is somewhere in this card now (read by the open step below, not drawn).
     val bodyHasFocus = remember { BooleanArray(1) }
@@ -412,8 +402,9 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     val sidePanel = sp.sidePanel
     val bare = sp.bare
     // The window's own insets: the keyboard opens over this window, not the activity's.
+    val typing = PadKeyboard.on(view) != null
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    val atTop = sp.atTop || (sp.riseWithKeyboard && androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible)
+    val atTop = typing || sp.atTop || (sp.riseWithKeyboard && androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible)
     val isTv = remember { com.joeysretro.joey64.launcher.layout.Tv.isTv(view.context) }
     val okHold = remember { com.joeysretro.joey64.launcher.layout.RemoteKeys.OkHold() }
     // Each popup puts focus back on show (a popup in the shared window after a tap on the one under it, F2).
@@ -422,7 +413,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (atTop) Modifier.padding(top = 44.dp) else Modifier)
+            .abovePadKeyboard()
+            .then(if (atTop) Modifier.padding(top = if (typing) 0.dp else 44.dp) else Modifier)
             // A card never touches the screen's edges: on a narrow screen it's the screen's width less these.
             .then(if (fullScreen || sidePanel || bare) Modifier else Modifier.padding(horizontal = 16.dp, vertical = 8.dp)),
         contentAlignment = if (sidePanel) Alignment.CenterEnd else if (atTop) Alignment.TopCenter else Alignment.Center,
@@ -464,7 +456,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                                 if (!wasBelow) landing.landedAt = landing.armedAt
                             }
                             // A popup window over this one (a tap here opened it): back to the row tapped, not the first.
-                            else if (!landing.pending && PressedFocus.popupWindows > 1) PressedFocus.restore(view)
+                            // Not with popups that share a window: the element pressed last may be another popup's.
+                            else if (!landing.pending && !layered && PressedFocus.popupWindows > 1) PressedFocus.restore(view)
                         }
                     }
                 }
@@ -475,7 +468,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                     val native = event.nativeKeyEvent
                     val p = latest
                     // a card's own window: its keys never reach the activity's dispatchKeyEvent (InputTrace)
-                    com.joeysretro.joey64.launcher.InputTrace.key(native, "card")
+                    if (PadKeyboard.session == null) com.joeysretro.joey64.launcher.InputTrace.key(native, "card")
                     com.joeysretro.joey64.launcher.layout.RemoteKeys.note(native, isTv)
                     if (native.action == KeyEvent.ACTION_DOWN && native.keyCode in DPAD_MOVES) movedAt[0] = landing.armedAt
                     // A TV remote's OK: a press on release, Hold OK is Start (TV mockup screen 5).
@@ -553,7 +546,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
                 },
         ) {
             CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides openSpec,
-                LocalDialogBack provides entry.backRegistry, LocalFocusLanding provides landing, LocalRowActions provides rowActions,
+                LocalDialogBack provides entry.backRegistry, LocalFocusLanding provides landing, LocalCardFocus provides cardFocus, LocalRowActions provides rowActions,
                 LocalPageHints provides null, LocalListPanel provides null,
                 LocalPopupBack provides (if (fullScreen && !bare) ({ entry.requestClose() }) else null)) {
                 sp.content()
@@ -583,6 +576,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
         else if (windowFocused && landing.pending && !bodyHasFocus[0]) body.requestFocus(FocusDirection.Enter)
         else if (windowFocused && wasBelow) {
             wasBelow = false
+            if (cardFocus?.restore() == true) return@LaunchedEffect
             // The popup over this one closed by a key after a tap: leave touch mode, or the row stays unlit ([PressedFocus.keyed]).
             // The row tapped to open it never had focus (touch mode), so the card's focusRestorer has nothing: go to
             // the row pressed last in this window (Flip 2026-12-21: Add to collection tapped, B, nothing lit).
@@ -597,13 +591,14 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
 }
 
 /** Notes whether a popup window's last press was a key or a touch ([PressedFocus.keyed]). */
-private class KeyOrTouch(private val inner: android.view.Window.Callback) : android.view.Window.Callback by inner {
+internal class KeyOrTouch(private val inner: android.view.Window.Callback, private val tv: Boolean, private val root: android.view.View) :
+    android.view.Window.Callback by inner {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) PressedFocus.keyed = true
-        return inner.dispatchKeyEvent(event)
+        return PadKeyboard.key(event, tv, root) || inner.dispatchKeyEvent(event)
     }
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) PressedFocus.keyed = false
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) { PressedFocus.keyed = false; PadKeyboard.tapped = true }
         return inner.dispatchTouchEvent(event)
     }
 }
@@ -687,15 +682,13 @@ internal class DialogIme {
 }
 
 /**
- * The top of a prompt popup (the updater's, 2026-11-05): an icon over the title, and an
+ * The top of a prompt popup (the updater's, 2026-11-05): the title, and an
  * optional tag beside the title ("Testing build").
  */
 @Composable
-fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag: String? = null, @androidx.annotation.DrawableRes tagIcon: Int? = null) {
+fun PromptHeader(title: String, tag: String? = null) {
     val c = JoeyTheme.colors
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 2.dp, bottom = 4.dp)) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), contentDescription = null,
-            tint = c.gold, modifier = Modifier.padding(bottom = 6.dp).size(22.dp))
         androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = JoeyTheme.type.popupTitle, color = c.text)
             if (tag != null) {
@@ -703,8 +696,6 @@ fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag:
                     Modifier.padding(start = 8.dp).joeyFill(c.chip, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (tagIcon != null) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(tagIcon), contentDescription = null,
-                        tint = c.gold, modifier = Modifier.padding(end = 3.dp).size(12.dp))
                     Text(tag, style = JoeyTheme.type.label, color = c.gold)
                 }
             }
@@ -712,7 +703,7 @@ fun PromptHeader(@androidx.annotation.DrawableRes icon: Int, title: String, tag:
     }
 }
 
-/** A note in a popup, in a box with the info icon: how a choice will work ("Y can't sense how hard it's pressed ..."). */
+/** A note in a popup, in a box: how a choice will work ("Y can't sense how hard it's pressed ..."). */
 @Composable
 fun PopupInfoNote(text: String) {
     val c = JoeyTheme.colors
@@ -721,36 +712,27 @@ fun PopupInfoNote(text: String) {
             .joeyFill(c.page, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_info), contentDescription = null,
-            tint = c.gold, modifier = Modifier.padding(end = 8.dp).size(16.dp))
         Text(text, style = JoeyTheme.type.small, color = c.textSecondary)
     }
 }
 
 /**
- * What this device makes of a choice, in a box with the alert circle (Settings › Video › Resolution, resnote
+ * What this device makes of a choice, in a box (Settings › Video › Resolution, resnote
  * mockup A 2026-11-16): the same box in the settings panel and in the choice popup.
  */
 @Composable
-fun DeviceNote(text: String, modifier: Modifier = Modifier,
-               /** One row inside the box under the text (8 Gen 2's "Use 2x and the Sharp look", resnote2 A 2026-11-17). */
-               action: (@Composable () -> Unit)? = null) {
+fun DeviceNote(text: String, modifier: Modifier = Modifier) {
     val c = JoeyTheme.colors
     androidx.compose.foundation.layout.Row(
         modifier.padding(horizontal = 6.dp).padding(top = 2.dp, bottom = 6.dp).fillMaxWidth()
             .joeyFill(c.chip, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_alert), contentDescription = null,
-            tint = c.tagMissable, modifier = Modifier.padding(end = 8.dp, top = 2.dp).size(18.dp))
-        androidx.compose.foundation.layout.Column {
-            Text(text, style = JoeyTheme.type.note, color = c.text)
-            action?.invoke()
-        }
+        Text(text, style = JoeyTheme.type.note, color = c.text)
     }
 }
 
-/** A warning in a popup, in a box with the warning triangle: what a choice takes away ("L2 is Z for Player 1 ..."). */
+/** A warning in a popup, in an orange box: what a choice takes away ("L2 is Z for Player 1 ..."). */
 @Composable
 fun PopupWarnNote(text: String) {
     val c = JoeyTheme.colors
@@ -759,8 +741,6 @@ fun PopupWarnNote(text: String) {
             .joeyFill(c.warnBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_alert_triangle), contentDescription = null,
-            tint = c.warn, modifier = Modifier.padding(end = 8.dp, top = 1.dp).size(16.dp))
         Text(text, style = JoeyTheme.type.small, color = c.warn)
     }
 }

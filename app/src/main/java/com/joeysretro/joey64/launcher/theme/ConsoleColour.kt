@@ -52,9 +52,24 @@ internal fun Color.mix(to: Color, amount: Float) = Color(
     red + (to.red - red) * amount, green + (to.green - green) * amount, blue + (to.blue - blue) * amount
 )
 
+/** The shell's colour, darkened until white text reads on it. The two red ones take the red of their own rows. */
+internal fun ConsoleColour.deepFill(): Color {
+    if (this == ConsoleColour.Watermelon || this == ConsoleColour.RedWhite) return rgb(0xb9141b)
+    val shell = rgb(top)
+    var c = shell
+    var steps = 0
+    while (contrast(Color.White, c) < 4.6f) c = shell.mix(Color.Black, ++steps * .02f)
+    return c
+}
+
 internal fun ConsoleColour.palette(dark: Boolean, oled: Boolean = false): JoeyColors {
+    val colours = shellPalette(dark, oled)
+    return if (this == ConsoleColour.Joey64) colours else colours.copy(deepFill = deepFill())
+}
+
+private fun ConsoleColour.shellPalette(dark: Boolean, oled: Boolean): JoeyColors {
     if (twoColour) return twoColourPalette(dark, oled)
-    if (oled) return palette(true).oledBlack()
+    if (oled) return shellPalette(true, false).oledBlack()
     val original = if (dark) DarkColors else LightColors
     if (this == ConsoleColour.Joey64) return original
     val shell = rgb(top)

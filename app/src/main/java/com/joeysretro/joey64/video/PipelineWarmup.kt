@@ -257,9 +257,8 @@ object PipelineWarmup {
         if (!gameMark(app).ready()) { JLog.w(TAG, "pipeline warm-up: not asked for: a game has started, or its file can't be made"); return false }
         if (!libraryKicks.reserve(turn, a)) { JLog.i(TAG, "pipeline warm-up: not asked for: a game has started (the library's kick waits for its end) or a newer kick came"); return false }
         noteAsked(app, a.second)
-        try { start(app, if (a.second) PipelineWarmup2Service::class.java else PipelineWarmupService::class.java, a.own?.toString(), library = true) }
-        finally { libraryKicks.sent(a) }
-        return true
+        return try { start(app, if (a.second) PipelineWarmup2Service::class.java else PipelineWarmupService::class.java, a.own?.toString(), library = true) }
+            finally { libraryKicks.sent(a) }
     }
 
     /** There from the library's ask until the service comes, whatever it then does ([PipelineWarmupService.onStartCommand]). */
@@ -589,10 +588,34 @@ object PipelineWarmup {
     /** The warm-up's [key] into [f] when it doesn't already read as it. */
     fun noteFamilyIn(f: File, key: String) { if (readFamily(f) != key) writeWhole(f, "$key\n") }
 
-    /** Every start of a warm-up's service goes through here. [own]: the own setup it builds instead of Global's; [library]: [EXTRA_LIBRARY]. */
-    private fun start(app: Context, service: Class<*>, own: String? = null, library: Boolean = false) {
-        app.startService(Intent(app, service).apply { if (own != null) putExtra(EXTRA_OWN, own); if (library) putExtra(EXTRA_LIBRARY, true) })
+    /** Held for a moment while a warm-up's start is noted, and while Settings' Clear begins: one or the other. Never while Android is asked. */
+    val starts = Any()
+    /** Being asked for, however long Android takes, and when it last took one. */
+    private var asking = 0
+    private var startedAt = 0L
+
+    /**
+     * Every start of a warm-up's service goes through here. [own]: the own setup it builds instead of Global's; [library]: [EXTRA_LIBRARY].
+     * False: not asked for, Clear is taking the prepared graphics away; the next kick finds them gone and makes them again.
+     */
+    private fun start(app: Context, service: Class<*>, own: String? = null, library: Boolean = false): Boolean {
+        synchronized(starts) {
+            if (com.joeysretro.joey64.saves.StorageUse.clearing) return false
+            asking++
+        }
+        var asked = false
+        try {
+            app.startService(Intent(app, service).apply { if (own != null) putExtra(EXTRA_OWN, own); if (library) putExtra(EXTRA_LIBRARY, true) })
+            asked = true
+        } finally {
+            synchronized(starts) { asking--; if (asked) startedAt = android.os.SystemClock.elapsedRealtime() }
+        }
+        return true
     }
+
+    /** A warm-up is being started or just was, or its process is there, with no progress to read yet. */
+    fun starting(ctx: Context) = synchronized(starts) { asking > 0 || startedAt > 0 && android.os.SystemClock.elapsedRealtime() - startedAt < KICK_REFUSED_MS } ||
+        processUp(ctx) || processUp(ctx, second = true)
 
     private fun secondWanted(app: Context) = ruleGames(app).isNotEmpty() && !done(app, secondKey(app), second = true)
 
@@ -601,7 +624,7 @@ object PipelineWarmup {
         val app = ctx.applicationContext
         if (!secondWanted(app)) return false
         if (library) noteAsked(app, second = true)
-        return try { start(app, PipelineWarmup2Service::class.java, library = library); true }
+        return try { start(app, PipelineWarmup2Service::class.java, library = library) }
         catch (e: Exception) { JLog.w(TAG, "second-driver warm-up not started: $e"); false }
     }
 
@@ -1073,6 +1096,7 @@ open class PipelineWarmupService : Service() {
         InterpGpu.remember(ctx, pickedDriver, probed, NativeBridge.computeGroupLimit(custom != null))
         val gpu = custom ?: system
         val family = GpuRules.family(gpu.vendor, gpu.name, kgsl)
+        ResTop.remember(ctx, if (custom == null) GpuRules.Driver.SYSTEM.id else driver.id, family, gpu.rangeMb, upscale.takeIf { !second && pickId == null })
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (_: Exception) { null }
         val renderer = GpuRules.autoRenderer(system.vk11, system.parallel, custom != null, family, GpuRules.littleCoresOnly(cpuinfo), upscale)
         if (renderer.value != "parallel" && pickedRenderer != "parallel") return none("GLideN64 on this GPU")

@@ -42,7 +42,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.onscreen.OnScreen
+import com.joeysretro.joey64.launcher.theme.PopupTheme
 import com.joeysretro.joey64.onscreen.OnScreenStore
+import kotlinx.coroutines.launch
 import com.joeysretro.joey64.onscreen.StatsCorner
 import com.joeysretro.joey64.onscreen.StatsGraph
 import com.joeysretro.joey64.onscreen.StatsBackground
@@ -51,7 +53,7 @@ import com.joeysretro.joey64.onscreen.StatsMode
 import com.joeysretro.joey64.onscreen.StatsSize
 
 /**
- * Settings › On screen (Stats overlay mockup, 2026-11-07: scratchpad build_stats.py): what
+ * Settings › General's Performance overlay and Notifications pages (Stats overlay mockup, 2026-11-07: scratchpad build_stats.py): what
  * shows over the game, the same for every game. Left, Stats overlay: Stats, Layout, Graph (Left / Right),
  * Position, Size (Left / Right), What it shows (Custom only); Layout and Graph from stats mockup 2 (2026-11-10,
  * scratchpad build_stats2.py). Right, Pop-ups by type; the three achievement rows are
@@ -60,14 +62,19 @@ import com.joeysretro.joey64.onscreen.StatsSize
  * listing what it covers and what always shows, and an Always shown row whose panel is the list of kinds with no switch.
  */
 @Composable
-fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit, modifier: Modifier = Modifier) {
+fun OnScreenTab(page: SettingsPage, onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val words = rememberWords()
     val store = remember { OnScreenStore(context) }
     var o by remember { mutableStateOf(store.read()) }
     val ra by RaSettings.options(context).collectAsState()
     val r = ra ?: RaOptions()
-    var focused by remember { mutableStateOf("stats") }
+    var focused by remember { mutableStateOf(if (page == SettingsPage.Overlay) "stats" else "place") }
+    // The notifications' colours are the launcher's own setting.
+    val looks = remember { com.joeysretro.joey64.launcher.settings.SettingsStore(context) }
+    val look by looks.settings.collectAsState(initial = com.joeysretro.joey64.launcher.settings.LauncherSettings())
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun setTheme(to: PopupTheme) { scope.launch { looks.setPopupTheme(to) } }
     var popup by remember { mutableStateOf<String?>(null) }
     val d = OnScreen()
     val dr = RaOptions()
@@ -90,6 +97,9 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
         "su" -> set(o.copy(popStartup = d.popStartup))
         "gd" -> set(o.copy(popGpu = d.popGpu))
         "always" -> Unit
+        // Badges keep their spot: two things never show in one place.
+        "place" -> if (r.badgePlace != dr.popPlace) setRa { it.copy(popPlace = dr.popPlace) } else Unit
+        "theme" -> setTheme(com.joeysretro.joey64.launcher.settings.LauncherSettings().popupTheme)
         "ach" -> setRa { it.copy(popUnlocks = dr.popUnlocks) }
         "pr" -> setRa { it.copy(popProgress = dr.popProgress) }
         else -> setRa { it.copy(popSummary = dr.popSummary) }
@@ -106,7 +116,6 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
     val hChange = stringResource(R.string.hint_change)
     val hints = when {
         focused == "what" && !custom -> listOf(Hint("B", hBack))
-        focused == "size" || focused == "graph" -> listOf(Hint("◀▶", hChange), y, Hint("B", hBack))
         focused == "always" -> listOf(Hint("B", hBack))
         focused in TOGGLES -> listOf(Hint("A", stringResource(R.string.hint_on_off)), y, Hint("B", hBack))
         else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
@@ -123,6 +132,11 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> set(all[i]) }
     val info = when (focused) {
         "stats" -> pick(StatsMode.entries, o.stats, { words.get(it.label) }, { words.get(it.detail) }) { set(o.copy(stats = it)) }
+        "theme" -> pick(PopupTheme.entries, look.popupTheme, { words.get(it.label) }, { null }) { setTheme(it) }
+        "place" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOf(words.get(R.string.ra_now) to words.get(r.popPlace.label)))
+        "graph" -> pick(StatsGraph.entries, o.graph, { words.get(it.label) }, { null }) { set(o.copy(graph = it)) }
+        "size" -> pick(StatsSize.entries, o.size, { words.get(it.label) }, { null }) { set(o.copy(size = it)) }
+        "bg" -> pick(StatsBackground.entries, o.background, { words.get(it.label) }, { null }) { set(o.copy(background = it)) }
         "pos" -> pick(StatsCorner.entries, o.corner, { words.get(it.label) }, { null }) { set(o.copy(corner = it)) }
         "what" -> com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
             lines = if (custom) StatsLine.entries.map { words.get(it.label) to (if (it in o.custom) on else off) } else emptyList())
@@ -136,24 +150,23 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
         @Composable
         fun toggle(key: String, label: String, on: Boolean, change: () -> Unit) =
             JoeyRow(label, value = if (on) words.get(R.string.common_on) else words.get(R.string.common_off), sideways = true, onFocused = { if (it) focused = key }) { change() }
-        run {
-            SectionLabel(stringResource(R.string.onscreen_section_stats))
+        @Composable
+        fun choice(key: String, label: Int, value: Int) = JoeyRow(stringResource(label), value = String.format(more, words.get(value)), sideways = true,
+            choices = true, onFocused = { if (it) focused = key }) { if (!panel.enter()) popup = key }
+        if (page == SettingsPage.Overlay) {
             JoeyRow(stringResource(R.string.onscreen_row_stats), Modifier.initialFocus(), value = String.format(more, words.get(o.stats.label)), sideways = true,
-                onFocused = { if (it) focused = "stats" }) { if (!panel.enter()) popup = "stats" }
-            val graphs = StatsGraph.entries
-            StepRow(stringResource(R.string.onscreen_row_graph), words.get(o.graph.label), graphs.indices.toList(), o.graph.ordinal, focused == "graph", first = false,
-                onFocused = { if (it) focused = "graph" }) { set(o.copy(graph = graphs[it])) }
-            JoeyRow(stringResource(R.string.onscreen_row_position), value = String.format(more, words.get(o.corner.label)), sideways = true, onFocused = { if (it) focused = "pos" }) { if (!panel.enter()) popup = "pos" }
-            val sizes = StatsSize.entries
-            StepRow(stringResource(R.string.onscreen_row_size), words.get(o.size.label), sizes.indices.toList(), o.size.ordinal, focused == "size", first = false,
-                onFocused = { if (it) focused = "size" }) { set(o.copy(size = sizes[it])) }
-            // Statsbg mockup 2026-12-14.
-            val bgs = StatsBackground.entries
-            StepRow(stringResource(R.string.onscreen_row_background), words.get(o.background.label), bgs.indices.toList(), o.background.ordinal, focused == "bg", first = false,
-                onFocused = { if (it) focused = "bg" }) { set(o.copy(background = bgs[it])) }
+                choices = true, onFocused = { if (it) focused = "stats" }) { if (!panel.enter()) popup = "stats" }
+            choice("graph", R.string.onscreen_row_graph, o.graph.label)
+            JoeyRow(stringResource(R.string.onscreen_row_position), value = String.format(more, words.get(o.corner.label)), sideways = true, choices = true, onFocused = { if (it) focused = "pos" }) { if (!panel.enter()) popup = "pos" }
+            choice("size", R.string.onscreen_row_size, o.size.label)
+            choice("bg", R.string.onscreen_row_background, o.background.label)
             JoeyRow(stringResource(R.string.onscreen_row_lines), value = if (custom) stringResource(R.string.onscreen_lines_count, o.custom.size, StatsLine.entries.size) else stringResource(R.string.onscreen_custom_only),
                 enabled = custom, sideways = true, onFocused = { if (it) focused = "what" }) { popup = "what" }
-            SectionLabel(stringResource(R.string.onscreen_section_popups))
+        } else {
+            JoeyRow(stringResource(R.string.ra_row_popup_place), Modifier.initialFocus(), value = String.format(more, words.get(r.popPlace.label)), sideways = true,
+                onFocused = { if (it) focused = "place" }) { popup = "place" }
+            JoeyRow(stringResource(R.string.appearance_row_popups), value = String.format(more, words.get(look.popupTheme.label)), sideways = true,
+                choices = true, onFocused = { if (it) focused = "theme" }) { if (!panel.enter()) popup = "theme" }
             toggle("st", stringResource(R.string.onscreen_row_save_states), o.popStates) { set(o.copy(popStates = !o.popStates)) }
             toggle("sh", stringResource(R.string.onscreen_row_screenshots), o.popScreenshots) { set(o.copy(popScreenshots = !o.popScreenshots)) }
             toggle("rs", stringResource(R.string.onscreen_row_reset), o.popReset) { set(o.copy(popReset = !o.popReset)) }
@@ -172,11 +185,25 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
     }
 
     when (popup) {
+        "place" -> PlacePicker(stringResource(R.string.ra_row_popup_place), stringResource(R.string.ra_popup_place_subtitle), r.popPlace, taken = r.badgePlace, takenBy = stringResource(R.string.ra_taken_by_badges),
+            onDismiss = { popup = null }) { spot -> setRa { it.copy(popPlace = spot) }; popup = null }
+        "theme" -> ChoiceList(stringResource(R.string.appearance_row_popups), PopupTheme.entries.map { Triple(words.get(it.label), null, it == look.popupTheme) }, { popup = null }, sub = describe(words, "theme").second) {
+            setTheme(PopupTheme.entries[it]); popup = null
+        }
         "stats" -> ChoiceList(stringResource(R.string.onscreen_row_stats), StatsMode.entries.map { Triple(words.get(it.label), words.get(it.detail), it == o.stats) }, { popup = null }, sub = describe(words, "stats").second) {
             set(o.copy(stats = StatsMode.entries[it])); popup = null
         }
         "pos" -> ChoiceList(stringResource(R.string.onscreen_row_position), StatsCorner.entries.map { Triple(words.get(it.label), null, it == o.corner) }, { popup = null }, sub = describe(words, "pos").second) {
             set(o.copy(corner = StatsCorner.entries[it])); popup = null
+        }
+        "graph" -> ChoiceList(stringResource(R.string.onscreen_row_graph), StatsGraph.entries.map { Triple(words.get(it.label), null, it == o.graph) }, { popup = null }, sub = describe(words, "graph").second) {
+            set(o.copy(graph = StatsGraph.entries[it])); popup = null
+        }
+        "size" -> ChoiceList(stringResource(R.string.onscreen_row_size), StatsSize.entries.map { Triple(words.get(it.label), null, it == o.size) }, { popup = null }, sub = describe(words, "size").second) {
+            set(o.copy(size = StatsSize.entries[it])); popup = null
+        }
+        "bg" -> ChoiceList(stringResource(R.string.onscreen_row_background), StatsBackground.entries.map { Triple(words.get(it.label), null, it == o.background) }, { popup = null }, sub = describe(words, "bg").second) {
+            set(o.copy(background = StatsBackground.entries[it])); popup = null
         }
         "what" -> LinesPopup(o.custom, { popup = null }) { line ->
             set(o.copy(custom = if (line in o.custom) o.custom - line else o.custom + line))
@@ -184,7 +211,25 @@ fun OnScreenTab(onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean
     }
 }
 
+private fun Words.onOff(on: Boolean) = get(if (on) R.string.common_on else R.string.common_off)
+
+/** The Performance overlay page's rows with their values. */
+internal fun overlayRows(words: Words, o: OnScreen): List<Pair<String, String>> = listOf(R.string.onscreen_row_stats to words.get(o.stats.label), R.string.onscreen_row_graph to words.get(o.graph.label),
+    R.string.onscreen_row_position to words.get(o.corner.label), R.string.onscreen_row_size to words.get(o.size.label), R.string.onscreen_row_background to words.get(o.background.label),
+    R.string.onscreen_row_lines to if (o.stats == StatsMode.Custom) words.get(R.string.onscreen_lines_count, o.custom.size, StatsLine.entries.size) else words.get(R.string.onscreen_custom_only))
+    .map { (l, v) -> words.get(l) to v }
+
+/** The Notifications page's rows with their values. */
+internal fun notificationRows(words: Words, o: OnScreen, r: RaOptions, theme: PopupTheme): List<Pair<String, String>> =
+    listOf(words.get(R.string.ra_row_popup_place) to words.get(r.popPlace.label), words.get(R.string.appearance_row_popups) to words.get(theme.label)) +
+        listOf(R.string.onscreen_row_save_states to o.popStates, R.string.onscreen_row_screenshots to o.popScreenshots, R.string.onscreen_row_reset to o.popReset,
+            R.string.onscreen_row_hotkeys to o.popHotkeys, R.string.onscreen_row_speed to o.popSpeed, R.string.onscreen_row_controller to o.popPads,
+            R.string.onscreen_row_startup to o.popStartup, R.string.onscreen_row_gpu_notes to o.popGpu, R.string.onscreen_row_ach_unlocks to r.popUnlocks,
+            R.string.onscreen_row_ach_progress to r.popProgress, R.string.onscreen_row_start_banner to r.popSummary).map { (l, on) -> words.get(l) to words.onOff(on) }
+
 private fun describe(words: Words, row: String): Pair<String, String> = when (row) {
+    "place" -> R.string.ra_row_popup_place to R.string.ra_help_popup_place
+    "theme" -> R.string.appearance_row_popups to R.string.appearance_popups_text
     "stats" -> R.string.onscreen_row_stats to R.string.onscreen_stats_help
     "bg" -> R.string.onscreen_row_background to R.string.onscreen_background_help
     "graph" -> R.string.onscreen_row_graph to R.string.onscreen_graph_help
@@ -224,11 +269,12 @@ private fun covers(words: Words, row: String): Pair<List<Pair<String, String>>, 
     "gd" -> listOf(w(R.string.onscreen_cover_driver_found, R.string.onscreen_cover_driver_found_eg), w(R.string.onscreen_cover_trying, R.string.onscreen_cover_trying_eg),
         w(R.string.onscreen_cover_faster, R.string.onscreen_cover_faster_eg), w(R.string.onscreen_cover_back, R.string.onscreen_cover_back_eg)) to
         words.get(R.string.onscreen_gpu_always)
-    "always" -> listOf(w(R.string.onscreen_cover_problems, R.string.onscreen_cover_problems_eg), w(R.string.onscreen_cover_paused, R.string.onscreen_cover_paused_eg),
+    "always" -> listOfNotNull(w(R.string.onscreen_cover_problems, R.string.onscreen_cover_problems_eg), w(R.string.onscreen_cover_paused, R.string.onscreen_cover_paused_eg),
         w(R.string.onscreen_cover_held, R.string.onscreen_cover_held_eg), w(R.string.onscreen_cover_netplay, R.string.onscreen_cover_netplay_eg),
         w(R.string.onscreen_cover_hardcore, R.string.onscreen_cover_hardcore_eg), w(R.string.onscreen_cover_achievements, R.string.onscreen_cover_achievements_eg),
         w(R.string.onscreen_cover_driver_pack, R.string.onscreen_cover_driver_pack_eg), w(R.string.onscreen_cover_microphone, R.string.onscreen_cover_microphone_eg),
-        w(R.string.video_row_interp, R.string.onscreen_cover_interp_eg)) to null
+        w(R.string.video_row_interp, R.string.onscreen_cover_interp_eg), 
+        if (com.joeysretro.joey64.reports.ProblemReports.OFFERED) w(R.string.pause_report, R.string.onscreen_cover_report_eg) else null) to null
     else -> emptyList<Pair<String, String>>() to null
     }
 }
@@ -256,7 +302,7 @@ private fun SwitchCovers(items: List<Pair<String, String>>, always: String?, hea
     }
 }
 
-/** The small popup: a title and the choices with their lines, the tick on the one in use. */
+/** The small popup: a title and the choices with their lines, the one in use filled. */
 @Composable
 internal fun ChoiceList(title: String, choices: List<Triple<String, String?, Boolean>>, onDismiss: () -> Unit, sub: String? = null, onPick: (Int) -> Unit) {
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
@@ -264,7 +310,7 @@ internal fun ChoiceList(title: String, choices: List<Triple<String, String?, Boo
             PopupTitle(title, sub)
             choices.forEachIndexed { i, (label, detail, on) ->
                 JoeyRow(label, Modifier.initialFocus(on), detail = detail,
-                    trailing = if (on) { _ -> PickerTick() } else null) { onPick(i) }
+                    set = on) { onPick(i) }
             }
         }
     }

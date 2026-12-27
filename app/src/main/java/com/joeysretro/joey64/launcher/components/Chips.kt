@@ -1,6 +1,5 @@
 package com.joeysretro.joey64.launcher.components
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
@@ -9,9 +8,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,34 +20,32 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /**
  * A page's button chip (Controls mockups: "All games ›", "Hotkeys", "Auto map", "View
- * controller"): an icon and a label on a chip. [on] is the blue one (a game's own controls chosen);
+ * controller"): a label on a chip, no icon. [on] is the blue one (a game's own controls chosen);
  * focused, it's blue with the yellow outline, as a button is.
  */
 @Composable
-fun PageChip(text: String, @DrawableRes icon: Int?, modifier: Modifier = Modifier, on: Boolean = false, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
+fun PageChip(text: String, modifier: Modifier = Modifier, /** One of several, and whether it's the one in use; null: a button. */ on: Boolean? = null, onFocused: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     if (onFocused != null) androidx.compose.runtime.LaunchedEffect(focused) { onFocused(focused) }
     val shape = RoundedCornerShape(7.dp)
-    val blue = on || focused
+    val blue = on == true || focused
     Row(
         modifier = modifier
             .coverSelection(focused, corner = 7.dp)
             .joeyFill(if (blue) c.buttonPrimary else c.chip, shape)
             .pressable(source, onClick = onClick)
+            .semantics { if (on != null) { role = Role.RadioButton; selected = on } }
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val color = if (blue) c.onButtonPrimary else c.textSecondary
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
-        Text(text, style = JoeyTheme.type.tab, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(text, style = JoeyTheme.type.tab, color = if (blue) c.onButtonPrimary else c.textSecondary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -133,16 +128,14 @@ fun Modifier.tabScroll(state: androidx.compose.foundation.ScrollState): Modifier
  * 2026-11-07), plain on its own page, blue ([on]) over the Video and Audio tabs set to that game.
  */
 @Composable
-fun InfoChip(text: String, @DrawableRes icon: Int?, on: Boolean = false) {
+fun InfoChip(text: String, on: Boolean = false) {
     val c = JoeyTheme.colors
     Row(
         modifier = Modifier.joeyFill(if (on) c.buttonPrimary else c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val color = if (on) c.onButtonPrimary else c.text
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
-        Text(text, style = JoeyTheme.type.tab, color = color, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(text, style = JoeyTheme.type.tab, color = if (on) c.onButtonPrimary else c.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

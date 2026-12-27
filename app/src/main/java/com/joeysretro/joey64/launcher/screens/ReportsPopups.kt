@@ -52,9 +52,9 @@ fun SendReportsPopup(on: Boolean, onDismiss: () -> Unit, onSet: (Boolean) -> Uni
         Column {
             PopupTitle(stringResource(R.string.reports_title), stringResource(R.string.reports_subtitle))
             JoeyRow(stringResource(R.string.common_off), Modifier.initialFocus(!fromSent && !on), detail = stringResource(R.string.reports_off_detail),
-                trailing = if (!on) { _ -> PickerTick() } else null) { onSet(false) }
+                set = !on) { onSet(false) }
             JoeyRow(stringResource(R.string.common_on), Modifier.initialFocus(!fromSent && on), detail = stringResource(R.string.reports_on_detail),
-                trailing = if (on) { _ -> PickerTick() } else null) { onSet(true) }
+                set = on) { onSet(true) }
             // Send now (feedback1 screen 7): what's waiting goes at once, even if a report already went today.
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val scope = androidx.compose.runtime.rememberCoroutineScope()

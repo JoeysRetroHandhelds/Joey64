@@ -36,7 +36,7 @@ data class ImportHold(val why: Why, val place: NoSpace.Place? = null) {
         /** [sizes]: the bytes of each save still waiting in Joey64's own storage; [written]: no save is still being written there. */
         fun of(context: Context, written: Boolean, sizes: List<Long>): ImportHold {
             val tree = DataFolders.current(context).treeUri
-            val out = tree != null && cardOut(tree.authority, volumeOf(tree)) { stateOf(context, it) }
+            val out = tree != null && cardOut(context, tree)
             val held = tree == null || context.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission }
             val place = NoSpace.placeOf(context, tree)
             return ImportHold(why(out, held, place.free, sizes, written), place)
@@ -51,6 +51,8 @@ data class ImportHold(val why: Why, val place: NoSpace.Place? = null) {
             written && sizes.isNotEmpty() -> Why.StillHere
             else -> Why.Unknown
         }
+
+        fun cardOut(context: Context, tree: Uri): Boolean = cardOut(tree.authority, volumeOf(tree)) { stateOf(context, it) }
 
         /** Android's own storage only, and a card's volume id ("1A2B-3C4D"): "primary" and "home" are internal storage. */
         internal fun cardOut(authority: String?, volume: String?, state: (String) -> String?): Boolean =

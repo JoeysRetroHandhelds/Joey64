@@ -49,7 +49,28 @@ test("a posted room is listed without its secret, and refreshed by the same id",
   const rooms = await list(env);
   assert.equal(rooms.length, 1);
   assert.deepEqual(rooms[0], { id: hex("a"), name: "Player x", device: "AYN Thor", game: "Mario Kart 64 (USA)",
-    md5: "0123456789abcdef0123456789abcdef", players: 3, code: encode("203.0.113.7", 45000) });
+    md5: "0123456789abcdef0123456789abcdef", players: 3, code: encode("203.0.113.7", 45000), version: "" });
+});
+
+test("the host's version is listed, empty without one, and follows an update", async () => {
+  const env = { DB: d1() };
+  const post = async (over) => (await worker.fetch(req("POST", "/rooms", room(over)), env)).status;
+  assert.equal(await post({ version: "0.2.20" }), 204);
+  assert.equal((await list(env))[0].version, "0.2.20");
+  assert.equal(await post({ version: " 0.2.21\t" }), 204);
+  assert.equal((await list(env))[0].version, "0.2.21");
+  assert.equal(await post({}), 204);
+  assert.equal((await list(env))[0].version, "");
+  for (const bad of [5, null, "1".repeat(25)]) assert.equal(await post({ version: bad }), 400);
+});
+
+test("the version column's migration gives the same table as the schema", () => {
+  const cols = (db) => db.prepare("PRAGMA table_info(rooms)").all().map((c) => [c.name, c.type, c.notnull, c.dflt_value]);
+  const read = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
+  const now = new DatabaseSync(":memory:"); now.exec(read("schema.sql"));
+  const old = new DatabaseSync(":memory:"); old.exec(read("schema.sql")); old.exec("ALTER TABLE rooms DROP COLUMN version");
+  old.exec(read("migrations/0003-version.sql"));
+  assert.deepEqual(cols(old), cols(now));
 });
 
 test("only the secret changes or removes a room", async () => {

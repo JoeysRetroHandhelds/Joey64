@@ -61,11 +61,13 @@ data class JoeyColors(
     val oled: Boolean = false,
     /** The bars' own colours: only the shells with two colours have them ([ConsoleColour.twoColour]). */
     val ownBars: BarColors? = null,
+    /** A console's colours: the fill of the choice that is set, deep enough for white text. Null on the plain themes. */
+    val deepFill: Color? = null,
 ) {
     /** The top bar (the bottom one in portrait) and the hint row: [ownBars], else on [surface] as the popups are. */
     val bars: BarColors = ownBars ?: BarColors(
         top = surface, text = text, icon = textSecondary,
-        selected = accent, selectedText = navy, selectedRing = if (isDark) text else navy, selectedLabel = accent,
+        selected = accent, selectedText = navy, selectedLabel = accent,
         focusFill = if (isDark) chip else accent, focusEdge = if (isDark) accent else navy,
         focusText = if (isDark) accent else navy, focusIcon = if (isDark) textSecondary else navy, pill = surface,
         hint = surface, hintText = textSecondary, hintEdge = separator, key = keyBadge, keyText = keyBadgeText)
@@ -73,10 +75,33 @@ data class JoeyColors(
     val accentText: Color = if (ownBars != null && !isDark) value else accent
     /** The focused game's name, and a focused badge's outline. */
     val focusedName: Color = if (ownBars != null) accentText else gold
+    /** Behind the choice that is set, a step up from [chip]; the frame around a row stays the focus. */
+    val setFill: Color = when {
+        deepFill != null -> deepFill
+        oled -> Color(0xFF262626)
+        isDark -> androidx.compose.ui.graphics.lerp(chip, buttonPrimary, .22f)
+        else -> androidx.compose.ui.graphics.lerp(chip, value, .12f)
+    }
+    /** The name and value of that choice: white on a console's [deepFill], else the value's colour where it reads on [setFill]. */
+    val setText: Color = if (deepFill != null) Color.White else readingOn(setFill, listOf(value, text, navy, onButtonPrimary, page, surface), navy)
+    /** The grey line of that choice. */
+    val setDetail: Color = listOf(textDim, textSecondary).firstOrNull { contrast(it, setFill) >= READS } ?: setText
     /** On the yellow of [gold]. */
     val onGold: Color = if (ownBars != null || !isDark) page else navy
     /** A greyed row's name while focused in light mode: it stands on the highlight. */
     val greyedFocused: Color = if (ownBars != null) navy.copy(alpha = .7f) else textFaint
+}
+
+/** Text reads from here up (WCAG AA). */
+private const val READS = 4.5f
+
+/** The first of [inks] that reads on [fill]; with none, [shade] darkened until it does. */
+private fun readingOn(fill: Color, inks: List<Color>, shade: Color): Color {
+    inks.firstOrNull { contrast(it, fill) >= READS }?.let { return it }
+    var c = shade
+    var steps = 0
+    while (steps < 100 && contrast(c, fill) < READS) c = shade.mix(Color.Black, ++steps * .01f)
+    return c
 }
 
 /** What the bar of places and the hint row are drawn in. */
@@ -86,10 +111,9 @@ data class BarColors(
     /** A place's name on the top bar, and its icon (in portrait the icon and the name under it). */
     val text: Color,
     val icon: Color,
-    /** The place you're on: its fill, what's on it, its ring while focused, and its name under the icon in portrait. */
+    /** The place you're on: its fill, what's on it (and its ring while focused), and its name under the icon in portrait. */
     val selected: Color,
     val selectedText: Color,
-    val selectedRing: Color,
     val selectedLabel: Color,
     /** Another place while focused; [focusIcon]: its icon and name in portrait. */
     val focusFill: Color,

@@ -1,12 +1,14 @@
 package com.joeysretro.joey64.launcher.components
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import android.view.KeyEvent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,14 +45,14 @@ import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.launch
 
-/** One choice in the panel: as a choice popup's row (its grey line, the tick on the one in use). */
+/** One choice in the panel: as a choice popup's row (its grey line, [on]: the one in use, filled). */
 class PanelChoice(val label: String, val detail: String? = null, val on: Boolean = false, val experimental: Boolean = false,
                   val enabled: Boolean = true,
                   /** The detail line in gold (a driver that didn't load, drvnote mockup 2026-11-15). */
                   val detailWarn: Boolean = false,
                   /** A group heading drawn above this choice (texture packs' PACK FOLDERS, mockup 2026-11-15). */
                   val section: String? = null,
-                  /** Shown at the row's end when it isn't the one in use ("›" for a choice that opens a popup). */
+                  /** Shown at the row's end ("›" for a choice that opens a popup). */
                   val value: String? = null,
                   /** A padlock after the label (Add a driver… on a GPU that can't take one, drivers5k screen 6). */
                   val lock: Boolean = false,
@@ -71,8 +73,6 @@ class PanelInfo(val title: String, val help: String, val choices: List<PanelChoi
                 val top: (@Composable () -> Unit)? = null,
                 /** Drawn after the lines (a texture pack's conversion bar, mockup texpacks4 screen 2). */
                 val bottom: (@Composable () -> Unit)? = null,
-                /** A row inside the [note]'s box, above the choices (8 Gen 2's "Use 2x and the Sharp look", resnote2 A). */
-                val noteAction: Pair<String, () -> Unit>? = null,
                 /** The row's "▶ ..." hint (null: "Choices"; a button's "Add more", multimap mockup A1). */
                 val enterLabel: String? = null,
                 /** The hints while inside, by the focused choice (a button's inputs: A Change, X Remove, ◀ Back). */
@@ -106,6 +106,19 @@ class ListPanelState {
      * back to it. The list's focusRestorer didn't (A8 2026-11-12, Thor: focus went to the tab's first row).
      */
     internal var lastRow: FocusRequester? = null
+    internal var lastLabel: String? = null
+    /** The row focus goes back to after the layout changed between one column and two: its rows are all new then. */
+    internal var returnTo by mutableStateOf<String?>(null)
+    private var laidOut = false
+
+    internal fun lay(wide: Boolean) {
+        if (laidOut && wide != this.wide) {
+            if (inside || listFocused) returnTo = lastLabel
+            inside = false
+        }
+        laidOut = true
+        this.wide = wide
+    }
     /** The row tapped last, and focus waiting to go to it: touch mode refuses it, the first key press lands it ([landFocus]). */
     internal var tappedRow by mutableStateOf<FocusRequester?>(null)
     internal val rowLanding = FocusLanding(armed = false)
@@ -143,7 +156,7 @@ class ListPanelState {
     internal fun leave() {
         val row = lastRow
         if (row != null && row === tappedRow) rowLanding.arm()
-        if (row == null || runCatching { row.requestFocus() }.isFailure) runCatching { list.requestFocus() }
+        if (row == null || !runCatching { row.requestFocus() }.getOrDefault(false)) runCatching { list.requestFocus() }
         inside = false
     }
 }
@@ -237,9 +250,8 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
               own: com.joeysretro.joey64.launcher.gamesettings.OwnLine? = null,
               list: @Composable ColumnScope.() -> Unit) {
     val wide = !com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
-    state.wide = wide
+    state.lay(wide)
     state.info = info
-    if (!wide && state.inside) state.inside = false
     val inside = state.inside
     val shownInfo = LocalPanelHelp.current ?: info
     val shownOwn = own.takeIf { shownInfo === info }
@@ -294,7 +306,7 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
         Column(modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).fillMaxWidth().then(tracked).focusRequester(state.list).focusRestorer().focusGroup()
                 .verticalScroll(listScroll)) { androidx.compose.runtime.CompositionLocalProvider(LocalListPanel provides state) { list() } }
-            Spacer(Modifier.height(6.dp))
+            MoreBelow(listScroll.canScrollForward)
             DescriptionLine(shownInfo.title, shownInfo.help, lead = shownOwn?.text)
         }
         return
@@ -314,6 +326,28 @@ fun ListPanel(state: ListPanelState, info: PanelInfo, hints: List<Hint>, onHints
         Panel(state, shownInfo, shownOwn, Modifier.weight(0.44f).fillMaxHeight().padding(top = 8.dp, bottom = 6.dp))
     }
 }
+
+/** The gap between a list and the line under it, with an arrow while more rows follow (as the tab row's at its ends). */
+@Composable
+internal fun MoreBelow(more: Boolean) {
+    val c = JoeyTheme.colors
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+        if (!more) return@Canvas
+        val w = 6.dp.toPx(); val h = 5.dp.toPx(); val x = size.width / 2; val y = (size.height - h) / 2
+        for (side in listOf(-w, w)) drawLine(c.value, androidx.compose.ui.geometry.Offset(x + side, y), androidx.compose.ui.geometry.Offset(x, y + h),
+            2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+/** What runs on past the lower edge fades out there. Not while [off] (inside: the focused choice can be the last one in view). */
+private fun Modifier.fadeBelow(scroll: androidx.compose.foundation.ScrollState, off: Boolean): Modifier =
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        if (off || !scroll.canScrollForward) return@drawWithContent
+        val tall = 40.dp.toPx().coerceAtMost(size.height / 3)
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - tall, size.height),
+            androidx.compose.ui.geometry.Offset(0f, size.height - tall), androidx.compose.ui.geometry.Size(size.width, tall), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }
 
 /** The box under the help on Global: "Paper Mario has its own: 16:9". Not a focus stop. */
 @Composable
@@ -360,18 +394,26 @@ private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.jo
             }
         }
     }
+    fun leave() {
+        // Opened by a tap: Back alone doesn't leave touch mode, where the row can't take focus, and the next
+        // press then went to the first row or the top bar.
+        if (inputMode.inputMode == InputMode.Touch) inputMode.requestInputMode(InputMode.Keyboard)
+        state.leave()
+    }
+    // In a popup's window (Game settings over a game) B never gets here as a key: the window takes it and asks first.
+    val dialogBack = LocalDialogBack.current
+    if (dialogBack != null) androidx.compose.runtime.DisposableEffect(dialogBack, state) {
+        val handler = { state.inside.also { if (it) leave() } }
+        dialogBack.add(handler)
+        onDispose { dialogBack.remove(handler) }
+    }
     Column(modifier
         .joeyFill(c.choicePanel, RoundedCornerShape(10.dp))
         .onPreviewKeyEvent { e ->
             val n = e.nativeKeyEvent
             if (!state.inside) return@onPreviewKeyEvent false
             if (n.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || n.keyCode == KeyEvent.KEYCODE_BACK) {
-                if (n.action == KeyEvent.ACTION_DOWN) {
-                    // Opened by a tap: Back alone doesn't leave touch mode, where the row can't take focus, and the next
-                    // press then went to the first row or the top bar.
-                    if (inputMode.inputMode == InputMode.Touch) inputMode.requestInputMode(InputMode.Keyboard)
-                    state.leave()
-                }
+                if (n.action == KeyEvent.ACTION_DOWN) leave()
                 true
             } else if (reading && (n.keyCode == KeyEvent.KEYCODE_DPAD_UP || n.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
                 if (n.action == KeyEvent.ACTION_DOWN)
@@ -384,6 +426,7 @@ private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.jo
         .then(if (reading) Modifier.border(2.dp, c.accent, RoundedCornerShape(10.dp)) else Modifier)
         .focusable(reading)
         .focusGroup()
+        .fadeBelow(panelScroll, off = inside && !reading)
         .verticalScroll(panelScroll)
         .padding(horizontal = 6.dp, vertical = 10.dp)) {
         Text(info.title, style = JoeyTheme.type.popupTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -391,33 +434,25 @@ private fun Panel(state: ListPanelState, info: PanelInfo, own: com.joeysretro.jo
         if (info.help.isNotEmpty()) Text(info.help, style = JoeyTheme.type.note, color = c.textDim,
             modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 2.dp, bottom = 8.dp))
         own?.let { OwnNote(it) }
-        val noteAction = info.noteAction.takeIf { info.note != null }
-        info.note?.let { n ->
-            DeviceNote(n, action = noteAction?.let { (label, act) -> {
-                JoeyRow(label, Modifier.focusProperties { canFocus = inside; up = FocusRequester.Cancel },
-                    trailing = { _ -> Text("›", style = JoeyTheme.type.row, color = c.textDim) }) { act(); state.leave() }
-            } })
-        }
+        info.note?.let { DeviceNote(it) }
         info.top?.invoke()
         val firstAt = info.landAt?.takeIf { shown.getOrNull(it)?.enabled == true }
             ?: shown.indexOfFirst { it.on && it.enabled }.takeIf { it >= 0 } ?: shown.indexOfFirst { it.enabled }.coerceAtLeast(0)
         shown.forEachIndexed { i, ch ->
-            ch.section?.let { Text(it.uppercase(), style = JoeyTheme.type.small, color = c.textDim, maxLines = 1,
-                modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = 8.dp, bottom = 2.dp)) }
+            ch.section?.let { SectionLabel(it) }
             JoeyRow(ch.label,
                 Modifier
                     .landFocus(state.landing, enabled = inside && i == firstAt)
                     .then(if (i == shown.lastIndex) Modifier.onGloballyPositioned { lastRowY = it.positionInParent().y.toInt() } else Modifier)
                     .focusProperties {
                         canFocus = inside
-                        if (i == 0 && noteAction == null) up = FocusRequester.Cancel
+                        if (i == 0) up = FocusRequester.Cancel
                         if (i == shown.lastIndex) down = FocusRequester.Cancel
                     },
                 detail = ch.detail, detailMaxLines = ch.detailMaxLines, detailWarn = ch.detailWarn, enabled = ch.enabled, experimental = ch.experimental, lock = ch.lock, isNew = ch.isNew,
                 leading = ch.swatch?.let { shell -> { _ -> com.joeysretro.joey64.launcher.theme.ShellSwatch(shell) } },
                 onFocused = { if (it) state.focusedChoice = i },
-                trailing = if (ch.on) { _ -> com.joeysretro.joey64.launcher.screens.PickerTick() }
-                    else ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1) } }) {
+                set = ch.on, trailing = ch.value?.let { v -> { _ -> Text(v, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1) } }) {
                 info.onPick?.invoke(i)
                 state.leave()
             }

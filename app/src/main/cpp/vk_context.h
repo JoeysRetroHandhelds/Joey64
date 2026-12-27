@@ -111,6 +111,7 @@ public:
     bool keepPicture();
     bool keptPictureBack();
     void dropKeptPicture(); // lets go of the copy: now, or if it is the picture now, once the core's next is on screen
+    void showBlack(); // one black picture: the game is about to leave this window
     void showPaused(); // with black frame insertion on: the picture again, with no black frame after it
     // Fast-forward: present without vsync. Applied (swapchain rebuilt) at the next beginFrame.
     void setUnthrottled(bool on) { wantUnthrottled_ = on; }
@@ -472,6 +473,23 @@ private:
     VkDeviceMemory barsMem_ = VK_NULL_HANDLE;
     bool ensureBarsImage();
     void clearBars(VkCommandBuffer cmd, VkImage dst, int32_t winW, int32_t winH, int32_t x, int32_t y, int32_t w, int32_t h);
+
+    // The shaders' result for the picture on screen, still in the pass's own image, and everything it was drawn from: a
+    // repeat of that picture is copied from here and the shaders don't run again. Dev N64_KEEP_DRAWN=0 draws it again.
+    struct DrawnFrom {
+        VkImage src;
+        uint32_t picture[2], images[2];
+        int32_t cut[4], rect[4], win[2], colour[6];
+        uint32_t passes, sharpK, edits; // edits: Display::Opts::edits, odd while one is being made
+        Display::LookPush look;
+    };
+    struct {
+        VkImage image = VK_NULL_HANDLE; // none: nothing kept
+        VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
+        bool whole = false;             // the whole window, else only the picture's rectangle
+        DrawnFrom from;
+        unsigned again = 0, drawn = 0;
+    } kept_;
 
     // State handed over by the core for the next video_refresh.
     retro_vulkan_image image_{};

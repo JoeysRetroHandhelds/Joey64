@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
 import com.joeysretro.joey64.controls.AxisPicker
 import com.joeysretro.joey64.controls.PadInput
 
@@ -23,24 +22,33 @@ import com.joeysretro.joey64.controls.PadInput
  * screen ask it first.
  */
 object PadCapture {
-    private var swallowUp = -1
+    /** By controller and button: two can hold the same one. */
+    private val swallowed = HashSet<Pair<Int, Int>>()
+
+    /** A button taken here and still held on that controller: its release (and repeats) go nowhere. */
+    fun swallow(device: Int, code: Int) { swallowed += device to code }
 
     /** True when [e] is the release of a button a capture took; it's then consumed. */
-    fun swallowRelease(e: KeyEvent): Boolean {
-        if (e.action != KeyEvent.ACTION_UP || e.keyCode != swallowUp) return false
-        swallowUp = -1
-        return true
+    fun swallowRelease(e: KeyEvent): Boolean = swallowRelease(e.deviceId, e.keyCode, up = e.action == KeyEvent.ACTION_UP, repeat = e.repeatCount > 0)
+
+    internal fun swallowRelease(device: Int, code: Int, up: Boolean, repeat: Boolean): Boolean {
+        val key = device to code
+        if (up) return swallowed.remove(key)
+        // Its repeats while it's still held; a new press is the next window's.
+        if (repeat) return key in swallowed
+        swallowed -= key
+        return false
     }
 
     /** A key a capture takes: any pad button, the D-pad, Back, or a keyboard key. Volume and power stay Android's. */
-    private fun takes(code: Int) = code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN &&
+    internal fun takes(code: Int) = code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN &&
         code != KeyEvent.KEYCODE_POWER && code != KeyEvent.KEYCODE_HOME
 
     /** The input a key event names, or null (consumed either way while capturing). */
     fun keyInput(e: KeyEvent): PadInput? {
         if (!takes(e.keyCode)) return null
         if (e.action != KeyEvent.ACTION_DOWN || e.repeatCount != 0) return null
-        swallowUp = e.keyCode
+        swallow(e.deviceId, e.keyCode)
         // A pad with an Xbox/Nintendo toggle is saved as its Nintendo position sends it (Controllers.faceKey).
         return PadInput.Key(com.joeysretro.joey64.Controllers.faceKey(e.device, e.keyCode))
     }
@@ -85,8 +93,9 @@ object PadCapture {
 fun StickWatch(onAxes: (FloatArray) -> Unit) {
     val view = LocalView.current
     val current = rememberUpdatedState(onAxes)
+    val layers = com.joeysretro.joey64.launcher.components.LocalPopupLayers.current
     DisposableEffect(view) {
-        val window = (view.parent as? DialogWindowProvider)?.window
+        val window = com.joeysretro.joey64.launcher.components.popupKeys(view, layers)
         val original = window?.callback
         if (window != null && original != null) {
             window.callback = object : Window.Callback by original {
@@ -117,8 +126,9 @@ fun StickWatch(onAxes: (FloatArray) -> Unit) {
 fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput, KeyEvent?) -> Unit) {
     val view = LocalView.current
     val current = rememberUpdatedState(onInput)
+    val layers = com.joeysretro.joey64.launcher.components.LocalPopupLayers.current
     DisposableEffect(view, active, keysOnly) {
-        val window = (view.parent as? DialogWindowProvider)?.window
+        val window = com.joeysretro.joey64.launcher.components.popupKeys(view, layers)
         val original = window?.callback
         val picker = PadCapture.picker(keysOnly)
         // A stick held still sends no events: time moves the pick on (window, release wait).

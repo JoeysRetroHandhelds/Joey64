@@ -43,11 +43,19 @@ class TouchStore(private val dir: File) {
         val own = o.optJSONArray("own") ?: return@let t
         (0 until own.length()).map { own.optString(it) }.fold(all()) { s, r -> s.rowFrom(r, t) }
     }
+    /** The rows [saveName] has of its own: they stay the game's where All games has the same value now. */
+    fun ownRows(saveName: String): Set<String> = read(gameFile(saveName))?.let { o ->
+        o.optJSONArray("own")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: TouchSettings.fromJson(o).changedFrom(all())
+    } ?: emptySet()
     fun forGame(saveName: String?): TouchSettings = saveName?.let { game(it) } ?: all()
 
-    /** A game's settings: removed when they're All games' again. */
-    fun saveGame(saveName: String, t: TouchSettings) {
-        val own = t.changedFrom(all())
+    /**
+     * A game's settings: the rows that differ from All games' and the ones the game had that [t] leaves as they were,
+     * without [drop] (rows put back on All games'); none, and the file goes. [from]: the game [t] comes from (a copy).
+     */
+    fun saveGame(saveName: String, t: TouchSettings, drop: Set<String> = emptySet(), from: String = saveName) {
+        val kept = game(from)?.let { ownRows(from) - t.changedFrom(it) - drop }.orEmpty()
+        val own = t.changedFrom(all()) + kept
         if (own.isEmpty()) removeGame(saveName) else write(gameFile(saveName), t.toJson().put("own", org.json.JSONArray(own.sorted())))
     }
     fun removeGame(saveName: String) { val f = gameFile(saveName); if (!f.delete() && f.exists()) JLog.e(TAG, "can't remove $saveName's touch controls") }
@@ -55,16 +63,16 @@ class TouchStore(private val dir: File) {
     fun gamesWithOwn(): List<String> = games.listFiles { f -> f.isFile && f.name.endsWith(".json") }
         ?.map { it.name.removeSuffix(".json") }?.sorted() ?: emptyList()
 
-    fun changeCount(saveName: String): Int = game(saveName)?.changedFrom(all())?.size ?: 0
+    fun changeCount(saveName: String): Int = ownRows(saveName).size
 
     /** Save for [saveName] (null: All games). */
-    fun save(saveName: String?, t: TouchSettings) = if (saveName == null) saveAll(t) else saveGame(saveName, t)
+    fun save(saveName: String?, t: TouchSettings, drop: Set<String> = emptySet()) = if (saveName == null) saveAll(t) else saveGame(saveName, t, drop)
 
     private fun gameFile(saveName: String) = File(games, ControlsStore.safe(saveName) + ".json")
 
     private fun read(f: File): JSONObject? {
         if (!f.isFile) return null
-        return try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read ${f.name}: $e"); null }
+        return try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read ${f.name}: ${e.javaClass.simpleName}"); null }
     }
 
     private fun write(f: File, o: JSONObject) {

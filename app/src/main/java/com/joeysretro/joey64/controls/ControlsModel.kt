@@ -109,8 +109,10 @@ sealed interface DeviceChoice {
     data object BuiltIn : DeviceChoice
     /** No controller in this port: the game sees it empty. */
     data object None : DeviceChoice
+    /** Player 1's own controller as controller 2 ([SecondPad]); only while a game plays ([ControlsSet.playing]), never saved. */
+    data object Second : DeviceChoice
     /** A controller by its [descriptor] (InputDevice.getDescriptor, kept across reconnects). */
-    /** ([PadIds]: with a number for the second of two identical ones); the [name] it's listed under doesn't tell two apart. */
+    /** ([PadIds]: by its name when a handheld passed it on; with a number for the second of two identical ones); the [name] it's listed under doesn't tell two apart. */
     data class Pad(val descriptor: String, val name: String) : DeviceChoice {
         override fun equals(other: Any?) = other is Pad && other.descriptor == descriptor
         override fun hashCode() = descriptor.hashCode()
@@ -150,6 +152,8 @@ data class PlayerSetup(
      * mockup A, 2026-11-17): up to [MAX_INPUTS] in all. Any of them presses it ("A or R2").
      */
     val extra: Map<N64Button, List<PadInput>> = emptyMap(),
+    /** Second N64 controller (Controls extras); Player 1's is the one that counts. */
+    val second: SecondPad = SecondPad(),
 ) {
     /** This setup for [p]'s player: the pak and its Game Boy game are the player's, everything else is the controller's. */
     fun withPlayersOwn(p: PlayerSetup) = copy(pak = p.pak, gbGame = p.gbGame, gbSave = p.gbSave)
@@ -219,6 +223,7 @@ data class PlayerSetup(
         if (macros != other.macros) add("Macros")
         if (turbo != other.turbo || turboSpeed != other.turboSpeed) add("Turbo")
         if (cHold != other.cHold) add("CHold")
+        if (second != other.second) add("Second")
     }
 
     /** This setup with [rows] ([differences]' names) as [from] has them: a game's own rows over All games'. */
@@ -233,6 +238,7 @@ data class PlayerSetup(
             "Macros" -> s.copy(macros = from.macros)
             "Turbo" -> s.copy(turbo = from.turbo, turboSpeed = from.turboSpeed)
             "CHold" -> s.copy(cHold = from.cHold)
+            "Second" -> s.copy(second = from.second)
             in StickFeel.ROWS -> s.copy(feel = s.feel.withRow(r, from.feel))
             else -> N64Button.entries.firstOrNull { it.name == r }?.let { s.withInputs(it, from.inputs(it)) } ?: s
         }
@@ -241,7 +247,7 @@ data class PlayerSetup(
     fun toJson(): JSONObject = JSONObject().apply {
         put("device", when (device) {
             DeviceChoice.BuiltIn -> JSONObject().put("kind", "builtin")
-            DeviceChoice.None -> JSONObject().put("kind", "none")
+            DeviceChoice.None, DeviceChoice.Second -> JSONObject().put("kind", "none")
             is DeviceChoice.Pad -> JSONObject().put("kind", "pad").put("descriptor", device.descriptor).put("name", device.name)
         })
         put("buttons", JSONObject().apply { for (b in N64Button.entries) put(b.name, buttons[b]?.encode() ?: "") })
@@ -256,6 +262,7 @@ data class PlayerSetup(
         put("rumbleOn", rumbleOn.name)
         put("rumbleStrength", rumbleStrength)
         put("cHold", cHold?.encode() ?: "")
+        put("second", second.toJson())
         if (extra.isNotEmpty()) put("extra", JSONObject().apply {
             for (b in N64Button.entries) extra[b]?.takeIf { it.isNotEmpty() }?.let { l -> put(b.name, JSONArray().apply { l.forEach { put(it.encode()) } }) }
         })
@@ -267,19 +274,19 @@ data class PlayerSetup(
         const val DEFAULT_DEAD_ZONE = 10
         /** What can press one N64 button: its own input and up to three more (multimap mockup A4). */
         const val MAX_INPUTS = 4
-        /** Rumble strength's steps (◀ ▶ like Dead zone). */
-        val RUMBLE_STRENGTHS = (10..100 step 10).toList()
+        val DEAD_ZONE_RANGE = 0..30
+        val RUMBLE_RANGE = 10..100
 
         private fun found(o: JSONObject?) = o?.optString("uri")?.takeIf { it.isNotEmpty() }?.let {
             com.joeysretro.joey64.controls.GameBoyFiles.Found(it, o.optString("name"))
         }
 
-        fun fromJson(o: JSONObject, fallback: PlayerSetup): PlayerSetup {
+        fun fromJson(o: JSONObject, fallback: PlayerSetup, ids: PadIds.Moving = PadIds.Moving()): PlayerSetup {
             val d = o.optJSONObject("device")
             val device = when (d?.optString("kind")) {
                 "builtin" -> DeviceChoice.BuiltIn
                 "none" -> DeviceChoice.None
-                "pad" -> DeviceChoice.Pad(d.optString("descriptor"), d.optString("name"))
+                "pad" -> d.optString("name").let { DeviceChoice.Pad(ids.current(d.optString("descriptor"), it), it) }
                 else -> fallback.device
             }
             val bo = o.optJSONObject("buttons")
@@ -315,8 +322,9 @@ data class PlayerSetup(
                 } ?: fallback.turbo,
                 turboSpeed = o.optInt("turboSpeed", fallback.turboSpeed).takeIf { it in TURBO_SPEEDS } ?: fallback.turboSpeed,
                 rumbleOn = RumbleOn.entries.firstOrNull { it.name == o.optString("rumbleOn") } ?: fallback.rumbleOn,
-                rumbleStrength = o.optInt("rumbleStrength", fallback.rumbleStrength).takeIf { it in RUMBLE_STRENGTHS } ?: fallback.rumbleStrength,
+                rumbleStrength = o.optInt("rumbleStrength", fallback.rumbleStrength).takeIf { it in RUMBLE_RANGE } ?: fallback.rumbleStrength,
                 cHold = if (o.has("cHold")) PadInput.decode(o.optString("cHold")) as? PadInput.Key else fallback.cHold,
+                second = o.optJSONObject("second")?.let { SecondPad.fromJson(it) } ?: fallback.second,
                 gbGame = if (o.has("gbGame")) found(o.optJSONObject("gbGame")) else fallback.gbGame,
                 gbSave = if (o.has("gbSave")) found(o.optJSONObject("gbSave")) else fallback.gbSave,
             )
@@ -340,7 +348,8 @@ data class ControlsSet(val players: List<PlayerSetup>) {
         fun fromJson(o: JSONObject): ControlsSet {
             val d = defaults()
             val a = o.optJSONArray("players") ?: return d
-            return ControlsSet(List(4) { i -> a.optJSONObject(i)?.let { PlayerSetup.fromJson(it, d.players[i]) } ?: d.players[i] })
+            val ids = PadIds.Moving()
+            return ControlsSet(List(4) { i -> a.optJSONObject(i)?.let { PlayerSetup.fromJson(it, d.players[i], ids) } ?: d.players[i] })
         }
     }
 }
@@ -425,11 +434,11 @@ data class Hotkeys(
     val button: Int = KeyEvent.KEYCODE_BUTTON_SELECT,
     val keys: Map<HotkeyAction, Int?> = HotkeyAction.entries.associateWith { it.default },
     val ffMode: FastForwardMode = FastForwardMode.Toggle,
-    /** Fast-forward's top speed in percent, one of [FF_SPEEDS]; [FF_NO_LIMIT]: as fast as the device can. */
+    /** Fast-forward's top speed in percent, one of [FF_SPEEDS] or typed ([FF_RANGE]); [FF_NO_LIMIT]: as fast as the device can. */
     val ffSpeed: Int = FF_SPEED_DEFAULT,
     val quitTo: QuitTo = QuitTo.Library,
     val slowMode: SlowMode = SlowMode.Toggle,
-    /** Slow motion's speed in percent, one of [SLOW_SPEEDS]. */
+    /** Slow motion's speed in percent, in [SLOW_RANGE]. */
     val slowSpeed: Int = SLOW_SPEED_DEFAULT,
     /** Rewind records while playing (Off by default: it takes memory and a little work every frame). */
     val rewindOn: Boolean = false,
@@ -495,8 +504,9 @@ data class Hotkeys(
         /** Fast-forward's No limit, the choice after 400%. A version without it reads it as the default. */
         const val FF_NO_LIMIT = 0
         val FF_SPEEDS = (125..400 step 25).toList() + FF_NO_LIMIT
+        val FF_RANGE = 125..400
         const val FF_SPEED_DEFAULT = 400
-        val SLOW_SPEEDS = (20..90 step 10).toList()
+        val SLOW_RANGE = 20..90
         const val SLOW_SPEED_DEFAULT = 50
         val REWIND_SECONDS = listOf(10, 30, 60, 120, 300)
         const val REWIND_SECONDS_DEFAULT = 60
@@ -572,10 +582,10 @@ data class Hotkeys(
                 button = button,
                 keys = picked,
                 ffMode = FastForwardMode.entries.firstOrNull { it.name == o.optString("ffMode") } ?: d.ffMode,
-                ffSpeed = o.optInt("ffSpeed", d.ffSpeed).takeIf { it in FF_SPEEDS } ?: d.ffSpeed,
+                ffSpeed = o.optInt("ffSpeed", d.ffSpeed).takeIf { it in FF_RANGE || it == FF_NO_LIMIT } ?: d.ffSpeed,
                 quitTo = QuitTo.entries.firstOrNull { it.name == o.optString("quitTo") } ?: d.quitTo,
                 slowMode = SlowMode.entries.firstOrNull { it.name == o.optString("slowMode") } ?: d.slowMode,
-                slowSpeed = o.optInt("slowSpeed", d.slowSpeed).takeIf { it in SLOW_SPEEDS } ?: d.slowSpeed,
+                slowSpeed = o.optInt("slowSpeed", d.slowSpeed).takeIf { it in SLOW_RANGE } ?: d.slowSpeed,
                 rewindOn = o.optBoolean("rewindOn", d.rewindOn),
                 rewindSeconds = o.optInt("rewindSeconds", d.rewindSeconds).takeIf { it in REWIND_SECONDS } ?: d.rewindSeconds,
                 rewindEvery = o.optInt("rewindEvery", d.rewindEvery).takeIf { it in REWIND_STEPS } ?: d.rewindEvery,

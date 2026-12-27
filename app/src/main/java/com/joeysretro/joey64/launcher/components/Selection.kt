@@ -31,10 +31,10 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /** The background and outline of a focused row. Pair with [rowTextColor] for the text on it. */
 @Composable
-fun Modifier.rowSelection(focused: Boolean, shape: RoundedCornerShape = RoundedCornerShape(JoeyTheme.spacing.rowCorner)): Modifier {
+fun Modifier.rowSelection(focused: Boolean, shape: RoundedCornerShape = RoundedCornerShape(JoeyTheme.spacing.rowCorner), set: Boolean = false): Modifier {
     val c = JoeyTheme.colors
     if (!focused) return this
-    return if (c.isDark) this.background(c.chip, shape).border(JoeyTheme.spacing.focusOutline, c.accent, shape)
+    return if (c.isDark) this.then(if (set) Modifier else Modifier.background(c.chip, shape)).border(JoeyTheme.spacing.focusOutline, c.accent, shape)
     else this.background(c.accent, shape).border(JoeyTheme.spacing.focusOutline, c.navy, shape)
 }
 
@@ -48,6 +48,14 @@ fun Modifier.joeyFill(color: Color, shape: androidx.compose.ui.graphics.Shape): 
     return background(color, shape).then(if (c.oled && color == Color.Black) Modifier.border(1.dp, c.border, shape) else Modifier)
 }
 
+/** Behind the choice that is set, focused or not; pair with a bold name in [rowValueColor]. */
+@Composable
+fun Modifier.rowSet(set: Boolean, focused: Boolean, shape: RoundedCornerShape = RoundedCornerShape(JoeyTheme.spacing.rowCorner)): Modifier {
+    val c = JoeyTheme.colors
+    // Light mode's focus fills the row itself.
+    return if (!set || focused && !c.isDark) this else background(c.setFill, shape)
+}
+
 /** Text colour on a row: navy on light mode's yellow fill, else [normal]. */
 fun rowTextColor(colors: JoeyColors, focused: Boolean, normal: Color): Color =
     if (focused && !colors.isDark) colors.navy else normal
@@ -55,6 +63,10 @@ fun rowTextColor(colors: JoeyColors, focused: Boolean, normal: Color): Color =
 /** A row's value colour (on the right): blue in light mode, yellow in dark, navy on a light fill. */
 fun rowValueColor(colors: JoeyColors, focused: Boolean): Color =
     if (focused && !colors.isDark) colors.navy else colors.value
+
+/** The name and value of the choice that is set, on its own fill ([rowSet]). */
+fun rowSetColor(colors: JoeyColors, focused: Boolean): Color =
+    if (focused && !colors.isDark) colors.navy else colors.setText
 
 /** A selected cover: yellow outline outside the art (plus a navy ring in light mode) and a slight scale. */
 @Composable

@@ -278,7 +278,10 @@ object FzImport {
      */
     fun writeWhy(fz: FileSpace, joey: FileSpace, item: FzItem, replace: Boolean): String? = try {
         val space = fz as? ReadOnlySpace ?: ReadOnlySpace(fz)
-        val exists = joey.exists(item.target)
+        // A pinned state stays: FZ's goes to another slot.
+        val place = if (item.kind == DataKind.States && replace) com.joeysretro.joey64.states.StateLabels.placeFor(joey, item.name) else null
+        val target = if (place == null) item.target else item.target.dropLast(1) + place.fileName
+        val exists = place?.create != true && joey.exists(target)
         if (exists && !replace) "already there"
         else {
             val bytes = if (item.kind == DataKind.Saves) {
@@ -294,13 +297,16 @@ object FzImport {
             // Joey64's save replaced: kept in backups/ first (settings audit 2026-12-10, import I1), where Restore a backup lists it.
             else if (exists && item.kind == DataKind.Saves && !com.joeysretro.joey64.saves.SaveBackups.keepAside(joey, item.target.last())) "backup failed"
             else if (exists && item.kind == DataKind.States && !ImportStateBackup.keep(joey, item.name)) "backup failed"
-            else if (exists && !FileCopy.writeChecked(ByteArrayInputStream(bytes), joey, item.target)) "write failed"
-            else if (!exists && !FileCopy.createChecked(ByteArrayInputStream(bytes), joey, item.target)) "already there or write failed"
-            else if (!published(joey, item.target, bytes)) "write failed"
+            else if (exists && !FileCopy.writeChecked(ByteArrayInputStream(bytes), joey, target)) "write failed"
+            else if (!exists && !FileCopy.createChecked(ByteArrayInputStream(bytes), joey, target)) "already there or write failed"
+            else if (!published(joey, target, bytes)) "write failed"
             else {
-                joey.setModified(item.target, item.modified)
+                joey.setModified(target, item.modified)
                 // A state Joey64 had here had its own picture; it isn't of this moment.
-                if (item.kind == DataKind.States) runCatching { joey.delete(listOf(item.kind.dir, item.name + ".png")) }
+                if (item.kind == DataKind.States) runCatching {
+                    joey.delete(target.dropLast(1) + (target.last() + ".png"))
+                    com.joeysretro.joey64.states.StateLabels.replaced(joey, target.last())
+                }
                 null
             }
         }

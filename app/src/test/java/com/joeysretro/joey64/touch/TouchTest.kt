@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.touch
 
+import com.joeysretro.joey64.controls.HotkeyAction
 import com.joeysretro.joey64.controls.N64Button
 import com.joeysretro.joey64.controls.PlayerInput
 import com.joeysretro.joey64.launcher.gamesettings.GameSettingsModel
@@ -272,6 +273,62 @@ class TouchTest {
         assertEquals(bit(N64Button.B), off.buttonBits())
     }
 
+    /** Beside a button counts for the nearest one; the menu and the like take no more than before. */
+    @Test fun besideAButtonCountsForTheNearest() {
+        val (t, e) = input()
+        fun at(x: Float, y: Float): Int { t.down(0, x, y); return t.buttonBits().also { t.up(0) } }
+        assertEquals(bit(N64Button.A), at(774f, 335f))   // 21 under A
+        assertEquals(bit(N64Button.B), at(668f, 222f))   // 18 left of B
+        assertEquals(bit(N64Button.R), at(762f, 60f))
+        assertEquals(0, at(600f, 200f))
+        assertEquals(0, at(774f, 345f))                  // 31 under A
+        e.log.clear()
+        assertEquals(0, at(145f, 72f)); assertEquals(emptyList<String>(), e.log)   // 15 beside the menu: nothing
+        at(136f, 72f); assertEquals(listOf("Menu down", "Menu up"), e.log)
+        // The stick too, tilted at once when its place is fixed.
+        val (f, _) = input(TouchSettings(stick = TouchStick.Fixed))
+        f.down(0, 195f, 262f); near(f.stick()!!.first, 1f)
+        // Anywhere on the left half: beside a control there is the stick's.
+        val (l, _) = input(TouchSettings(stick = TouchStick.LeftHalf))
+        l.down(0, 160f, 142f); assertEquals(0, l.buttonBits()); assertNotNull(l.stick())
+        l.down(1, 774f, 335f); assertEquals(bit(N64Button.A), l.buttonBits())
+    }
+
+    /** A thumb in the gap between two buttons holds both; on either one, only that one; never Start. */
+    @Test fun oneThumbOnTwoButtons() {
+        val both = bit(N64Button.A) or bit(N64Button.B)
+        val (t, e) = input()
+        t.down(0, 740f, 255f)
+        assertEquals(both, t.buttonBits())
+        assertEquals(2, t.drawState().pressed.size); assertEquals(1, e.presses)
+        t.move(0, 712f, 232f); assertEquals(bit(N64Button.B), t.buttonBits()); assertEquals(1, e.presses)
+        t.move(0, 740f, 255f); assertEquals(both, t.buttonBits()); assertEquals(2, e.presses)
+        t.move(0, 774f, 282f); assertEquals(bit(N64Button.A), t.buttonBits())
+        t.up(0); assertEquals(0, t.buttonBits())
+        // Just inside A's outline, towards B: A alone.
+        t.down(0, 751f, 263f); assertEquals(bit(N64Button.A), t.buttonBits()); t.up(0)
+        // Two C buttons beside each other; not in the middle of the four, and never two opposite ones.
+        t.down(0, 767f, 119f); assertEquals(bit(N64Button.CUp) or bit(N64Button.CRight), t.buttonBits()); t.up(0)
+        t.down(0, 753f, 134f); assertEquals(bit(N64Button.CRight), t.buttonBits()); t.up(0)
+        // Between L and Start: the nearer one.
+        t.down(0, 50f, 51f); assertEquals(bit(N64Button.L), t.buttonBits()); t.up(0)
+        // Slide off: the two it came down on stay.
+        val (off, _) = input(TouchSettings(slide = false))
+        off.down(0, 740f, 255f); off.move(0, 712f, 232f); assertEquals(both, off.buttonBits())
+    }
+
+    /** Where Android's Back swipe is kept off: the controls by the sides, out to the side, and gaps left for the swipe. */
+    @Test fun backSwipeLeavesTheControls() {
+        val list = TouchLayouts.LANDSCAPE
+        fun off(rects: List<FloatArray>, x: Float, y: Float) = rects.any { x >= it[0] && x < it[2] && y >= it[1] && y < it[3] }
+        val r = TouchLayouts.backSwipeRects(list, 832f, 374f, false, TouchStick.Recentre)
+        assertTrue(off(r, 0f, 262f)); assertTrue(off(r, 831f, 282f)); assertTrue(off(r, 831f, 134f)); assertTrue(off(r, 0f, 29f))
+        assertFalse(off(r, 0f, 360f)); assertFalse(off(r, 831f, 200f)); assertFalse(off(r, 416f, 187f))
+        val l = TouchLayouts.backSwipeRects(list, 832f, 374f, false, TouchStick.LeftHalf)
+        assertTrue(off(l, 0f, 360f)); assertFalse(off(l, 831f, 200f)); assertTrue(off(l, 831f, 282f))
+        assertTrue(TouchLayouts.backSwipeRects(list.map { it.copy(hidden = true) }, 832f, 374f, false, TouchStick.LeftHalf).isEmpty())
+    }
+
     @Test fun cButtonsByTheNearestOne() {
         val (t, _) = input()
         t.down(0, 752f, 104f)
@@ -392,5 +449,78 @@ class TouchTest {
         assertEquals(listOf(null, "Hop"), store.all().landscape!!.map { it.macro })
         // The default layout (no file of its own) is left alone.
         assertNull(TouchSettings().withMacros(mapOf("Hop" to "X"), setOf("Spin"), emptySet()).landscape)
+    }
+
+    // ---- Buttons for the hotkeys' actions (touch-actions mockup 2026-12-26) ----
+
+    private fun action(a: HotkeyAction) = TouchLayouts.newControl(TouchKind.Action, 832f, 374f, false, action = a)
+
+    @Test fun aLayoutSavedBeforeActionsLoadsUnchanged() {
+        val save = JSONObject("""{"kind":"SaveState","x":300.0,"y":40.0,"w":72.0,"h":28.0,"right":false,"bottom":false,"size":120}""")
+        val c = TouchControl.fromJson(save)!!
+        assertEquals(TouchShape.Pill, c.shape); assertEquals(TouchShows.Name, c.face)
+        assertNull(c.shows); assertNull(c.action)
+        // Written back it has nothing new, so an older version reads it too.
+        assertEquals(save.keys().asSequence().toSet(), c.toJson().keys().asSequence().toSet())
+        for (l in TouchLayouts.LANDSCAPE + TouchLayouts.PORTRAIT) assertEquals(l, TouchControl.fromJson(JSONObject(l.toJson().toString())))
+    }
+
+    @Test fun anActionButtonIsKeptAndAnUnknownOneIsLeftOut() {
+        val c = action(HotkeyAction.SlowMotion)
+        assertEquals(TouchShape.Circle, c.shape); assertEquals(TouchShows.Icon, c.face)
+        assertEquals(c, TouchControl.fromJson(JSONObject(c.toJson().toString())))
+        val named = c.showing(TouchShows.Name, "Slow motion")
+        assertEquals(TouchShape.Pill, named.shape); assertTrue(named.w > c.w)
+        assertEquals(c.x to c.y, named.x to named.y)
+        assertEquals(c.copy(shows = TouchShows.Icon), named.showing(TouchShows.Icon, "Slow motion"))
+        assertNull(TouchControl.fromJson(c.toJson().put("action", "SomethingNewer")))
+        assertFalse(c.sameAs(action(HotkeyAction.Mute))); assertTrue(c.sameAs(named))
+    }
+
+    @Test fun everyActionIsInOneGroupAndTheFirstListsAreNot() {
+        val listed = TouchActions.groups.flatMap { it.second }
+        assertEquals(listed.size, listed.toSet().size)
+        val first = setOf(HotkeyAction.Save, HotkeyAction.Load, HotkeyAction.Screenshot, HotkeyAction.FastForward, HotkeyAction.FastForwardHold, HotkeyAction.PauseMenu)
+        assertEquals(HotkeyAction.entries.toSet(), listed.toSet() + first)
+        assertTrue(listed.none { it in first })
+    }
+
+    @Test fun aTapActsOnReleaseAndHeldOnesFollowTheFinger() {
+        fun run(a: HotkeyAction, also: HotkeyAction? = null, body: (TouchInput, Placed) -> Unit): List<String> {
+            val log = ArrayList<String>()
+            val c = action(a)
+            val t = TouchInput(object : TouchInput.Listener {
+                override fun onAction(c: TouchControl, down: Boolean) { log += if (down) "down" else "up" }
+                override fun onCancelled(c: TouchControl) { log += "cancelled" }
+                override fun follows(a: HotkeyAction?) = a == also || TouchActions.edges(a)
+                override fun onPress() {}
+            })
+            t.setup(listOf(c), 832f, 374f, false, TouchSettings())
+            body(t, TouchLayouts.place(c, 832f, 374f, false))
+            return log
+        }
+        val tap = { t: TouchInput, p: Placed -> t.down(0, p.cx, p.cy); t.up(0) }
+        val lost = { t: TouchInput, p: Placed -> t.down(0, p.cx, p.cy); t.cancel() }
+        assertEquals(listOf("up"), run(HotkeyAction.Mute, null, tap)); assertEquals(emptyList<String>(), run(HotkeyAction.Mute, null, lost))
+        for (a in listOf(HotkeyAction.Rewind, HotkeyAction.GameShark, HotkeyAction.VolumeUp, HotkeyAction.Reset, HotkeyAction.Quit)) {
+            assertEquals(listOf("down", "up"), run(a, null, tap)); assertEquals(listOf("down", "cancelled"), run(a, null, lost))
+        }
+        // Two fingers on one button are one press, from the first down to the last up.
+        val two = { t: TouchInput, p: Placed -> t.down(0, p.cx, p.cy); t.down(1, p.cx, p.cy); t.up(1); t.down(2, p.cx, p.cy); t.up(0); t.up(2) }
+        assertEquals(listOf("up"), run(HotkeyAction.Mute, null, two))
+        for (a in listOf(HotkeyAction.Rewind, HotkeyAction.VolumeUp, HotkeyAction.Reset)) assertEquals(listOf("down", "up"), run(a, null, two))
+        assertEquals(listOf("down", "cancelled"), run(HotkeyAction.Reset) { t, p -> t.down(0, p.cx, p.cy); t.down(1, p.cx, p.cy); t.cancel() })
+        // Reset and Quit end when the last finger slides off, and stay so; the rest keep the finger.
+        val slid = { t: TouchInput, p: Placed -> t.down(0, p.cx, p.cy); t.move(0, p.cx + p.w * 0.55f, p.cy); t.move(0, p.cx + p.w * 2, p.cy); t.move(0, p.cx, p.cy); t.up(0) }
+        assertEquals(listOf("down", "cancelled"), run(HotkeyAction.Quit, null, slid)); assertEquals(listOf("down", "up"), run(HotkeyAction.Rewind, null, slid))
+        assertEquals(listOf("down"), run(HotkeyAction.Quit) { t, p -> t.down(0, p.cx, p.cy); t.move(0, p.cx + p.w * 0.55f, p.cy) })
+        assertEquals(listOf("down", "up"), run(HotkeyAction.Quit) { t, p -> t.down(0, p.cx, p.cy); t.down(1, p.cx, p.cy); t.move(0, p.cx + p.w * 2, p.cy); t.up(0); t.up(1) })
+        // Slow motion set to Hold runs while the finger is on it; set to Toggle, a tap switches it.
+        val slow = HotkeyAction.SlowMotion
+        assertEquals(listOf("up"), run(slow, null, tap)); assertEquals(listOf("down", "up"), run(slow, slow, tap)); assertEquals(listOf("down", "cancelled"), run(slow, slow, lost))
+        // An action belongs to an Action button only.
+        assertNull(TouchControl.fromJson(action(HotkeyAction.Quit).toJson().put("kind", "SaveState"))!!.action)
+        assertTrue(TouchActions.held(HotkeyAction.Reset) && TouchActions.held(HotkeyAction.Quit) && !TouchActions.held(HotkeyAction.Mute))
+        assertTrue(TouchActions.edges(HotkeyAction.Rewind) && !TouchActions.edges(HotkeyAction.Reset))
     }
 }

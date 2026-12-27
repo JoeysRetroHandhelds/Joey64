@@ -28,7 +28,7 @@ object UnlockSound {
     private const val OWN = "unlock-own"
     /** Bigger files aren't taken: an unlock sound is a second or two, and backups carry it. */
     const val MAX_BYTES = 5L * 1024 * 1024
-    val VOLUME_STEPS = (0..100 step 10).toList()
+    val VOLUME_RANGE = 0..100
 
     private val lock = Any()
     private var player: MediaPlayer? = null

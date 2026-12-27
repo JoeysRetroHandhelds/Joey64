@@ -477,7 +477,7 @@ private fun SlangPackPopup(ctx: PictureCtx, store: SlangStore, pack: SlangPackSt
                                     JoeyRow(Slang.name(r.value), m,
                                         value = when { on || r.recent -> null; searching -> r.folder.ifEmpty { null }; r.passes > 0 -> passes(r.passes); else -> null },
                                         detail = if (failed) stringResource(R.string.picture_didnt_load) else if (r.recent) r.folder.ifEmpty { null } else null, detailWarn = failed,
-                                        trailing = if (on) { _ -> PickerTick() } else null, sideways = true,
+                                        set = on, sideways = true,
                                         onFocused = { if (it) focused = r }) {
                                         scope.launch {
                                             val e = useSlang(store, ctx, r.value)

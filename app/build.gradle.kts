@@ -41,11 +41,32 @@ val copyCoreVersion by tasks.registering(Copy::class) {
     into(buildInfoAssets)
 }
 
+// Every build that packs a core: the commit id inside it (retro_get_system_info's version, "3.0 <id>") has to be the one
+// core-version.txt names. A core built on top of another commit's objects keeps that commit's id, and the logs and reports
+// then name the wrong core (2026-12-26). No core at all is checkBundledFiles' business. -PanyCore packs one all the same,
+// for a test core that isn't bundled.
+val checkCoreId by tasks.registering {
+    val core = file("src/main/jniLibs/arm64-v8a/libjoey64_libretro_android.so")
+    val coreVersion = rootProject.file("core-version.txt")
+    val any = providers.gradleProperty("anyCore").isPresent
+    doLast {
+        if (!core.isFile) return@doLast
+        val id = Regex("3\\.0[ -~]{0,20}? ([0-9a-f]{7,40})\u0000").find(String(core.readBytes(), Charsets.ISO_8859_1))?.groupValues?.get(1)
+        val named = Regex("(?m)^commit: *([0-9a-f]{40})").find(coreVersion.readText())?.groupValues?.get(1)
+        if (id != null && named != null && named.startsWith(id)) return@doLast
+        val what = "Core check: $core says it is ${id ?: "no commit"}, core-version.txt says ${named?.take(8) ?: "no commit"}"
+        if (any) logger.warn("$what (-PanyCore: packed all the same)")
+        else throw GradleException("$what.\n  Bundle the right core with devtools/bundle-core.sh; if that core is the right one, build it again from an " +
+            "empty libretro/obj.\n  For a test core on purpose: -PanyCore")
+    }
+}
+
 // Release check (code audit 3, p7 L1): the core and the bundled drivers aren't committed (*.so), so a release build from
 // a clean checkout packed an APK that runs no game, and a hand-copied core named the wrong commit in About, the reports
 // and the source offer. Fails on a missing file or one whose md5 isn't the one core-version.txt or
 // devtools/drivers/bundled.json records; librashader and libc++_shared only have to be there. Runs before preReleaseBuild.
 val checkBundledFiles by tasks.registering {
+    dependsOn(checkCoreId)
     val jni = file("src/main/jniLibs/arm64-v8a")
     val drivers = file("src/main/assets/drivers")
     val coreVersion = rootProject.file("core-version.txt")
@@ -228,4 +249,5 @@ dependencies {
 }
 
 tasks.named("preBuild") { dependsOn(copyCoreVersion) }
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach { dependsOn(checkCoreId) }
 afterEvaluate { listOf("preReleaseBuild", "prePlayBuild").forEach { tasks.named(it) { dependsOn(checkBundledFiles, checkReleaseLogin) } } }

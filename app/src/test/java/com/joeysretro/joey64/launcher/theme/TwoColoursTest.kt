@@ -37,7 +37,7 @@ class TwoColoursTest {
             assertNull(c.ownBars)
             assertEquals(listOf(c.accent, if (c.isDark) c.navy else c.page, c.textFaint, c.gold), listOf(c.accentText, c.onGold, c.greyedFocused, c.focusedName))
             assertEquals("$shell $theme", BarColors(top = c.surface, text = c.text, icon = c.textSecondary, selected = c.accent,
-                selectedText = c.navy, selectedRing = if (c.isDark) c.text else c.navy, selectedLabel = c.accent,
+                selectedText = c.navy, selectedLabel = c.accent,
                 focusFill = if (c.isDark) c.chip else c.accent, focusEdge = if (c.isDark) c.accent else c.navy,
                 focusText = rowTextColor(c, c.accent), focusIcon = rowTextColor(c, c.textSecondary), pill = c.surface,
                 hint = c.surface, hintText = c.textSecondary, hintEdge = c.separator, key = c.keyBadge, keyText = c.keyBadgeText), c.bars)
@@ -86,15 +86,41 @@ class TwoColoursTest {
             pair("focused place in portrait", b.focusIcon, b.focusFill)
             pair("hint", b.hintText, b.hint)
             pair("key badge", b.keyText, b.key)
-            // A focused place shows on the bar, and so does the ring round the one you're on.
+            // A focused place shows on the bar.
             pair("focus on the bar", b.focusEdge, if (contrast(b.focusFill, b.top) < 1.1f) b.top else b.focusFill, 3f)
-            pair("ring", b.selectedRing, b.selected, 3f)
             pair("place you're on against the bar", b.selected, b.top, 1.5f)
             if (theme == "dark") pair("outline of a focused row", c.accent, c.chip)
             // A greyed row's name is faint by design: no fainter than on the plain theme.
             val plain = if (theme == "light") LightColors else if (theme == "oled") DarkColors.oledBlack() else DarkColors
             pair("greyed", c.textFaint, c.page, contrast(plain.textFaint, plain.page) - .2f)
         }
+        assertEquals("", low.joinToString("\n"))
+    }
+
+    /** On all 54 pairs of a console and a theme: a focused tab, the choice that is set, and the ring of the place you're on. */
+    @Test fun focusAndTheSetChoiceReadOnEveryConsole() {
+        val low = mutableListOf<String>()
+        var pairs = 0
+        for (s in ConsoleColour.entries) for ((theme, of) in themes) {
+            pairs++
+            val c = of(s)
+            fun pair(what: String, fg: Color, bg: Color, need: Float = 4.5f) {
+                val r = contrast(fg, bg)
+                if (r < need) low += "$s $theme $what %.2f".format(r)
+            }
+            pair("focused tab", c.onButtonPrimary, c.buttonPrimary)
+            pair("set choice", c.setText, c.setFill)
+            pair("its grey line", c.setDetail, c.setFill)
+            pair("ring in the place you're on", c.bars.selectedText, c.bars.selected, 3f)
+            if (s == ConsoleColour.Joey64) assertEquals("$s $theme", c.value, c.setText)
+            else {
+                assertEquals("$s $theme", Color.White, c.setText)
+                // The fill shows on the panel and on a popup.
+                pair("set choice on the panel", c.setFill, c.choicePanel.compositeOver(c.page), 1.2f)
+                pair("set choice on a popup", c.setFill, c.surface, 1.2f)
+            }
+        }
+        assertEquals(54, pairs)
         assertEquals("", low.joinToString("\n"))
     }
 
@@ -114,5 +140,9 @@ class TwoColoursTest {
         assertEquals(yellow, ConsoleColour.Battle.palette(true, oled = true).accent)
         assertEquals(rgb(0x283e84), ConsoleColour.Battle.palette(true, oled = true).bars.selected)
         assertEquals(rgb(0x4a4a4a), ConsoleColour.Daiei.palette(true, oled = true).bars.selected)
+    }
+
+    @Test fun watermelonsSetChoiceIsTheDeepRed() {
+        for ((theme, of) in themes) assertEquals(theme, rgb(0xb9141b), of(ConsoleColour.Watermelon).setFill)
     }
 }

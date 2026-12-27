@@ -1314,14 +1314,26 @@ bool VkContext::showAgain(bool paused) {
     // paused (audit 0.2.9): with black frame insertion the last image queued is a black repeat, so a paused game (pause
     // menu, Pause hotkey, the in-game Picture and Crop panels) went black; the paused picture goes up with no black after it.
     if (paused && !Display::opts().bfi) paused = false;
-    if (!hasWindow() || !haveImage_ || !beginFrame(true)) return false;
+    if (!hasWindow() || !haveImage_) return false;
+    struct Now { bool& on; const bool was; ~Now() { on = was; } } now{laterOn_, laterOn_}; // the present's own answer, not a later one's
+    laterOn_ = false;
+    if (!beginFrame(true)) return false;
     wentOut_ = false;
     repaint_ = true;
     present(false);
+    const bool shown = wentOut_ && !laterLost();
     pausedShow_ = paused;
     endFrame();
     pausedShow_ = false;
-    return wentOut_;
+    return shown;
+}
+
+void VkContext::showBlack() {
+    if (!hasWindow() || lost_ || !beginFrame(true)) return;
+    repaint_ = black_ = pausedShow_ = true;
+    present(false);
+    endFrame();
+    black_ = pausedShow_ = false;
 }
 
 void VkContext::showPaused() {
@@ -1796,7 +1808,7 @@ void VkContext::present(bool newImage) {
     VkImage dst = images_[index_];
     VkExtent2D dstExtent = extent_;
     const bool pq = hdr_.on(); // the swapchain is HDR10
-    const bool hdr = hdr_.prepare(extent_.width, extent_.height); // drawn into its SDR image first
+    const bool hdr = !black_ && hdr_.prepare(extent_.width, extent_.height); // drawn into its SDR image first
     const bool noPicture = black_ || (pq && !hdr); // the normal picture's numbers would be wrong light on an HDR10 swapchain
     if (hdr) dst = hdr_.source();
     vkResetFences(device_, 1, &frameFences_[sync_]);
@@ -1813,6 +1825,7 @@ void VkContext::present(bool newImage) {
     static const bool barsOnly = [] { const char* e = getenv("N64_CLEAR_BARS"); return !(e && e[0] == '0'); }();
     const bool clearBarsOnly = barsOnly && haveImage_ && imageW_ && imageH_ && !noPicture && ensureBarsImage();
     VkClearColorValue black{};
+    if (pq && black_) black.float32[3] = 1.0f; // as the HDR pass writes it
     const bool picture = haveImage_ && imageW_ && imageH_ && !noPicture;
     if (!picture) vkCmdClearColorImage(cmd, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &kColorRange);
 
@@ -1965,6 +1978,24 @@ void VkContext::present(bool newImage) {
                      cut0.r, cut0.b, shape, x, y, dstW, dstH);
             }
         }
+        const auto drawnFrom = [&] { // everything the passes below draw from
+            DrawnFrom f;
+            memset(&f, 0, sizeof f); // compared as bytes, padding too
+            auto& o = Display::opts();
+            f.edits = o.edits;
+            f.src = src;
+            f.picture[0] = imageW_; f.picture[1] = imageH_;
+            f.images[0] = Display::sidesImage().gen; f.images[1] = Display::overlayImage().gen;
+            const int32_t cut[4] = {cut0.l, cut0.t, cut0.r, cut0.b}, rect[4] = {x, y, dstW, dstH},
+                          colour[6] = {o.brightness, o.contrast, o.saturation, o.gamma, o.sharpen, o.strength};
+            memcpy(f.cut, cut, sizeof cut);
+            memcpy(f.rect, rect, sizeof rect);
+            memcpy(f.colour, colour, sizeof colour);
+            f.win[0] = winW; f.win[1] = winH;
+            f.look = Display::lookPush(winW, winH, (int)cropW, (int)cropH, (int)cropH, x, y, dstW, dstH, 1.0f);
+            return f;
+        };
+        const DrawnFrom asked = drawnFrom();
         // Colour or sharpening changed: the compute pass (vk_post.cpp) samples the picture into an
         // image at the shown size, which is copied in; else the plain blit (no extra cost).
         // Your own RetroArch preset (libra.h): Colour first at the game's size (no Sharpening), then the
@@ -2010,8 +2041,34 @@ void VkContext::present(bool newImage) {
                 LOGI("vulkan: sharp pixels %ux%u -> %dx%d in %s", cropW, cropH, dstW, dstH, sharpOne ? "one draw" : sharpPass ? "one pass" : "two draws");
             }
         }
+        // The same picture again, with nothing changed since the shaders drew it: their result is still there. Not for a
+        // RetroArch preset or LCD grid's ghosting: those also draw from their last frames, so a repeat isn't the same.
+        // A setting changed since the passes got ready ([asked]) is drawn, and not kept.
+        static const bool keepDrawn = [] { const char* e = getenv("N64_KEEP_DRAWN"); return !(e && e[0] == '0'); }();
+        DrawnFrom from = drawnFrom();
+        const bool keepable = sampled && keepDrawn && !libra && !(look && Display::lookGhosts()) && !memcmp(&from, &asked, sizeof from) && !(from.edits & 1);
+        from.passes = (post ? 1u : 0u) | (look ? 2u : 0u);
+        from.sharpK = std::max(kx, ky);
+        const bool again = keepable && !newImage && kept_.image && src == image_.create_info.image && !memcmp(&from, &kept_.from, sizeof from);
+        if (!again) kept_.image = VK_NULL_HANDLE; // what is drawn below may write over it
+        const auto keep = [&](VkImage image, VkImageLayout l, bool wholeWindow) {
+            if (!keepable || src != image_.create_info.image) return; // a generated picture: the next one has the same image
+            // Recording reads the settings again: one changed meanwhile isn't what this result is kept under.
+            DrawnFrom now = drawnFrom();
+            now.passes = from.passes; now.sharpK = from.sharpK;
+            if (memcmp(&now, &from, sizeof now) != 0) return;
+            kept_.image = image; kept_.layout = l; kept_.whole = wholeWindow;
+            memcpy(&kept_.from, &from, sizeof from);
+        };
+        if (sampled) {
+            ++(again ? kept_.again : kept_.drawn);
+            if (kept_.again + kept_.drawn == 600) {
+                LOGI("vulkan: shaders ran for %u of 600 pictures shown, %u were the one before again", kept_.drawn, kept_.again);
+                kept_.again = kept_.drawn = 0;
+            }
+        }
         const bool sampledHere = sampled || sharpPass; // the picture is read by a shader, not by a blit
-        const bool cropCopy = crop && !sharpPass;      // the sharp pass reads the kept part itself
+        const bool cropCopy = crop && !sharpPass && !again;      // the sharp pass reads the kept part itself
         // The sharp pass clears as it begins; the bars are all it leaves black.
         if (!clearBarsOnly && !sharpPass) vkCmdClearColorImage(cmd, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &kColorRange);
         if (clearBarsOnly && !look && !sharpPass) clearBars(cmd, dst, winW, winH, x, y, dstW, dstH);
@@ -2058,7 +2115,15 @@ void VkContext::present(bool newImage) {
         whole.srcOffsets[1] = {winW, winH, 1};
         whole.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
         whole.dstOffsets[1] = {winW, winH, 1};
-        if (libra) {
+        VkImageBlit placed{}; // only the picture, already at the shown size, to its place
+        placed.srcSubresource = whole.srcSubresource; placed.dstSubresource = whole.dstSubresource;
+        placed.srcOffsets[1] = {dstW, dstH, 1};
+        placed.dstOffsets[0] = {x, y, 0};
+        placed.dstOffsets[1] = {x + dstW, y + dstH, 1};
+        if (again) {
+            vkCmdBlitImage(cmd, kept_.image, kept_.layout, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, kept_.whole ? &whole : &placed,
+                           VK_FILTER_NEAREST);
+        } else if (libra) {
             static bool told = false;
             if (!told) {
                 told = true;
@@ -2096,14 +2161,8 @@ void VkContext::present(bool newImage) {
                 imageBarrier(cmd, libraImage_, one, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                              VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                              VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
-                VkImageBlit copy{};
-                copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-                copy.srcOffsets[1] = {dstW, dstH, 1};
-                copy.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-                copy.dstOffsets[0] = {x, y, 0};
-                copy.dstOffsets[1] = {x + dstW, y + dstH, 1};
                 vkCmdBlitImage(cmd, libraImage_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                               1, &copy, VK_FILTER_NEAREST);
+                               1, &placed, VK_FILTER_NEAREST);
             }
         } else if (post && look) {
             VkImage out = VK_NULL_HANDLE, win = VK_NULL_HANDLE;
@@ -2115,27 +2174,24 @@ void VkContext::present(bool newImage) {
                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
             Display::LookPush lp = Display::lookPush(winW, winH, dstW, dstH, (int)cropH, x, y, dstW, dstH, 1.0f);
             look_.record(cmd, sync_, post_.outView(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, lp, &win);
+            keep(win, VK_IMAGE_LAYOUT_GENERAL, true);
             vkCmdBlitImage(cmd, win, VK_IMAGE_LAYOUT_GENERAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &whole,
                            VK_FILTER_NEAREST);
         } else if (look) {
             VkImage win = VK_NULL_HANDLE;
             Display::LookPush lp = Display::lookPush(winW, winH, (int)cropW, (int)cropH, (int)cropH, x, y, dstW, dstH, 1.0f);
             look_.record(cmd, sync_, picView, blitLayout, lp, &win);
+            keep(win, VK_IMAGE_LAYOUT_GENERAL, true);
             vkCmdBlitImage(cmd, win, VK_IMAGE_LAYOUT_GENERAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &whole,
                            VK_FILTER_NEAREST);
         } else if (post) {
             VkImage out = VK_NULL_HANDLE;
             post_.record(cmd, sync_, picView, blitLayout, cropW, cropH, (uint32_t)dstW, (uint32_t)dstH,
                          std::max(kx, ky), &out);
-            VkImageBlit copy{};
-            copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-            copy.srcOffsets[1] = {dstW, dstH, 1};
-            copy.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-            copy.dstOffsets[0] = {x, y, 0};
-            copy.dstOffsets[1] = {x + dstW, y + dstH, 1};
             // A blit, not a copy: the swapchain may be BGRA. Same size, so nearest is exact.
             vkCmdBlitImage(cmd, out, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                           1, &copy, VK_FILTER_NEAREST);
+                           1, &placed, VK_FILTER_NEAREST);
+            keep(out, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, false);
         } else if (sharpOne) {
             vkCmdBlitImage(cmd, pic, blitLayout, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
         } else if (sharpPass) {
@@ -2834,6 +2890,7 @@ void VkContext::destroy() {
     for (auto& t : gpuTimed_) t = false;
     hdr_.destroy();
     libra_.destroy();
+    kept_.image = VK_NULL_HANDLE;
     destroyLibraImage();
     destroySharpImage();
     destroyCropImage();
@@ -3237,6 +3294,7 @@ void VkContext::setImage(void* h, const retro_vulkan_image* img, uint32_t n, con
     auto* self = static_cast<VkContext*>(h);
     self->image_ = *img; // create_info.pNext is not followed
     self->haveImage_ = true;
+    self->kept_.image = VK_NULL_HANDLE; // another picture, maybe in the same image
     if (self->onImage) self->onImage();
     self->waitSems_.assign(sems, sems + n);
     self->srcQueueFamily_ = fam;

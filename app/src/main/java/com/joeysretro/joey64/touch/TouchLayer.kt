@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -13,8 +14,11 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.controls.HotkeyAction
 
 /**
  * The touch controls over the game (mockup 2026-11-09). The game draws straight into the activity's
@@ -29,6 +33,10 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         fun onTouchAction(c: TouchControl, down: Boolean)
         /** [c]'s press was taken away (TouchInput.Listener.onCancelled). */
         fun onTouchCancelled(c: TouchControl) = onTouchAction(c, false)
+        /** [TouchInput.Listener.follows]. */
+        fun touchFollows(a: HotkeyAction?): Boolean = TouchActions.edges(a)
+        /** The actions that are on now: their buttons stay yellow. */
+        fun touchActionsOn(): Set<HotkeyAction> = emptySet()
         /** A closing lid's touch was taken back (LidTouch): [bits], the buttons it pressed, must not reach the game. */
         fun onTouchTakenBack(bits: Int)
         /** One finger came down and went up on no control, at these screen points. */
@@ -53,21 +61,62 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     } catch (e: Exception) { null }
 
     private val input = TouchInput(object : TouchInput.Listener {
-        override fun onAction(c: TouchControl, down: Boolean) = host.onTouchAction(c, down)
-        override fun onCancelled(c: TouchControl) = host.onTouchCancelled(c)
+        override fun follows(a: HotkeyAction?) = host.touchFollows(a)
+        override fun onAction(c: TouchControl, down: Boolean) {
+            if (TouchActions.held(c.action)) hold(c, down) else host.onTouchAction(c, down)
+        }
+        override fun onCancelled(c: TouchControl) {
+            if (TouchActions.held(c.action)) hold(c, false) else host.onTouchCancelled(c)
+        }
         override fun onPress() {
             if (!settings.haptics) return
             try { vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) } catch (e: Exception) {}
         }
     })
 
+    /** Reset game and Quit game: when each one's press began; it goes off once [TouchActions.HOLD_MS] have passed. */
+    private val holdSince = HashMap<HotkeyAction, Long>()
+    private val holdDone = HashMap<HotkeyAction, Runnable>()
+
+    private fun hold(c: TouchControl, down: Boolean) {
+        val a = c.action ?: return
+        holdDone.remove(a)?.let { handler.removeCallbacks(it) }
+        holdSince.remove(a)
+        if (down) {
+            holdSince[a] = android.os.SystemClock.uptimeMillis()
+            val done = Runnable { holdDone.remove(a); holdSince.remove(a); view.invalidate(); host.onTouchAction(c, true) }
+            holdDone[a] = done
+            handler.postDelayed(done, TouchActions.HOLD_MS)
+        }
+        view.invalidate()
+    }
+
+    /** How full each held button is, 0 to 1. */
+    private fun holdFill(): Map<HotkeyAction, Float> {
+        val now = android.os.SystemClock.uptimeMillis()
+        return holdSince.mapValues { ((now - it.value).toFloat() / TouchActions.HOLD_MS).coerceIn(0f, 1f) }
+    }
+
+    private var on: Set<HotkeyAction> = emptySet()
+
+    /** Something an action switches may have changed: the buttons of what's on are drawn yellow. */
+    fun actionsChanged() {
+        if (!added) return
+        val now = host.touchActionsOn()
+        if (now != on) { on = now; view.invalidate() }
+    }
+
     private val fadeOut = Runnable { if (!input.holding) hide("not touched") else touched() }
 
     private val view: View = object : View(activity) {
         val draw = TouchDraw(activity)
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { setupInput() }
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); keepBarsHidden(this) }
         override fun onDraw(canvas: Canvas) {
-            draw.draw(canvas, controls, width.toFloat(), height.toFloat(), portrait(), settings.opacity, input.drawState())
+            on = host.touchActionsOn()
+            draw.draw(canvas, controls, width.toFloat(), height.toFloat(), portrait(), settings.opacity,
+                input.drawState().copy(on = on, fill = holdFill()))
+            if (holdSince.isNotEmpty()) postInvalidateOnAnimation()
         }
         @SuppressLint("ClickableViewAccessibility")
         val lid = com.joeysretro.joey64.controls.LidTouch()
@@ -107,6 +156,8 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     private fun setupInput() {
         controls = settings.resolved(portrait(), view.width.toFloat(), view.height.toFloat())
         input.setup(controls, view.width.toFloat(), view.height.toFloat(), portrait(), settings)
+        view.systemGestureExclusionRects = TouchLayouts.backSwipeRects(controls, view.width.toFloat(), view.height.toFloat(), portrait(), settings.stick)
+            .map { Rect(it[0].toInt(), it[1].toInt(), it[2].toInt(), it[3].toInt()) }
         // A turn or resize lets every finger go (TouchInput.setup): the game hears it now (settings audit 2026-12-10, T4).
         send()
     }
@@ -166,6 +217,8 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     }
 
     val showing: Boolean get() = added
+    /** They are up whenever nothing covers the game, so also while the pause menu has them put away. */
+    val inUse: Boolean get() = !hidden && settings.show != TouchShow.Never
 
     private fun hide(why: String) {
         hidden = true
@@ -178,6 +231,9 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         handler.removeCallbacks(fadeOut)
         if (settings.hideAfter > 0) handler.postDelayed(fadeOut, settings.hideAfter * 1000L)
     }
+
+    /** Every finger lets go of what it holds; the layer stays up, for a new press. */
+    fun letGo() { if (added) release() }
 
     private fun release() {
         input.cancel()
@@ -192,8 +248,21 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         host.onTouchInput(bits, stick)
     }
 
+    /**
+     * Android honours only 200 dp a side of the places kept off its Back swipe, unless the window itself asks for hidden
+     * bars that a swipe brings back for a moment, as the game's own window does.
+     */
+    private fun keepBarsHidden(v: View) {
+        if (Build.VERSION.SDK_INT >= 30) v.windowInsetsController?.let {
+            it.hide(WindowInsets.Type.systemBars())
+            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else @Suppress("DEPRECATION") {
+            v.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        }
+    }
+
     private fun update() {
-        val want = active && !hidden && settings.show != TouchShow.Never
+        val want = active && inUse
         if (want == added) return
         if (want) {
             val lp = WindowManager.LayoutParams(

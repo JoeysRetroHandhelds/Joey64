@@ -145,6 +145,8 @@ internal class SaveFormatSpace(
         }
     }
 
+    override fun listKnown(dir: List<String>): List<SpaceEntry>? = if (inner.listKnown(dir) == null) null else list(dir)
+
     override fun list(dir: List<String>): List<SpaceEntry> {
         val rows = inner.list(dir)
         val d = dir.singleOrNull()?.takeIf { it == saves || it == backups } ?: return rows

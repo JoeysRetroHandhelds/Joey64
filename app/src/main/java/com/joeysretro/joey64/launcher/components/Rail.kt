@@ -1,7 +1,16 @@
 package com.joeysretro.joey64.launcher.components
 
-import androidx.annotation.DrawableRes
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,21 +42,21 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /** A place the rail leads to. Only the ones that are built are shown. */
 // Continue (the last game from its auto slot) was the first place until 2026-11-11: removed, it read as the way to the library and started Mario Kart 64 instead. The library's Continue on Play stays.
-enum class RailPlace(@DrawableRes val icon: Int, @StringRes val label: Int, /** The panel's help while its tab on the bar has focus (F5). */ @StringRes val help: Int) {
-    Library(R.drawable.ic_rail_library, R.string.rail_library, R.string.rail_library_help),
-    Search(R.drawable.ic_rail_search, R.string.rail_search, R.string.rail_search_help),
+enum class RailPlace(@StringRes val label: Int, /** The panel's help while its tab on the bar has focus (F5). */ @StringRes val help: Int) {
+    Library(R.string.rail_library, R.string.rail_library_help),
+    Search(R.string.rail_search, R.string.rail_search_help),
     /** Every open Netplay room (netplay6 mockup 2026-11-10). */
-    Netplay(R.drawable.ic_rail_netplay, R.string.rail_netplay, R.string.rail_netplay_help),
+    Netplay(R.string.rail_netplay, R.string.rail_netplay_help),
     /** Only while signed in to RetroAchievements (no signed-out state). */
-    Achievements(R.drawable.ic_trophy, R.string.rail_achievements, R.string.rail_achievements_help),
-    Controls(R.drawable.ic_rail_controls, R.string.rail_controls, R.string.rail_controls_help),
-    Settings(R.drawable.ic_rail_settings, R.string.rail_settings, R.string.rail_settings_help),
+    Achievements(R.string.rail_achievements, R.string.rail_achievements_help),
+    Controls(R.string.rail_controls, R.string.rail_controls_help),
+    Settings(R.string.rail_settings, R.string.rail_settings_help),
 }
 
 /**
  * The places along the top with the page under them (2026-11-11, topbar2_mock.png: Google TV's top navigation,
  * pill tabs with a name; docs/tv-guidelines-audit-2026-11-11.md), or the page with a bar along the bottom in portrait
- * (Material's navigation bar: an icon with its name under it, five places at most, so Search is left out there and
+ * (the names alone, five places at most, so Search is left out there and
  * opened from the library; portrait_mock.png option A).
  */
 @Composable
@@ -70,8 +79,8 @@ class BarFocus {
 
 /**
  * The bar of places (top bar, 2026-11-11): J64 at the start (not a stop), then each place as a pill with
- * its icon and name; the place you're on is filled yellow. On a narrow screen the bar scrolls sideways to the focused
- * one (4:3, topbar2 screen 6). [bottom]: the portrait bar, icons with names under them, Search left out.
+ * its name; the place you're on is filled yellow. On a narrow screen the bar scrolls sideways to the focused
+ * one (4:3, topbar2 screen 6). [bottom]: the portrait bar, Search left out.
  * Every way into the bar lands on the place you're on (JoeyOS's dock rule).
  */
 @Composable
@@ -89,9 +98,9 @@ fun LauncherRail(selected: RailPlace, focus: BarFocus, modifier: Modifier = Modi
     if (bottom) {
         // Places as wide as each other, but one whose name needs more gets it ("Achievements" at 1080 wide lost its s).
         val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-        val pad = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.toPx() }
+        val pad = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.toPx() }
         val names = places.map { measurer.measure(stringResource(it.label), JoeyTheme.type.note, maxLines = 1, softWrap = false).size.width + pad }
-        androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().height(64.dp).background(c.bars.top).padding(horizontal = 4.dp).then(group)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().height(52.dp).background(c.bars.top).padding(horizontal = 4.dp).then(group)) {
           val widths = barWidths(names, constraints.maxWidth.toFloat())
           androidx.compose.foundation.layout.Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             for ((i, place) in places.withIndex()) BottomItem(place, place == selected, enabled,
@@ -128,13 +137,19 @@ private fun Modifier.barFocus(focused: Boolean, shape: RoundedCornerShape): Modi
     return background(b.focusFill, shape).border(JoeyTheme.spacing.focusOutline, b.focusEdge, shape)
 }
 
-/** A pill on the top bar: icon and name; filled yellow when it's the place you're on. */
+/** The ring of the place you're on while it has focus: inside its fill, in its text's colour, so it stands out on every theme. */
+private fun Modifier.insideRing(color: Color): Modifier = drawBehind {
+    val in3 = 3.dp.toPx() // the middle of a 2 dp line, 2 dp in from the fill's edge
+    drawRoundRect(color, Offset(in3, in3), Size(size.width - 2 * in3, size.height - 2 * in3), CornerRadius(5.dp.toPx()), Stroke(2.dp.toPx()))
+}
+
+/** A pill on the top bar; filled yellow when it's the place you're on. */
 @Composable
 private fun TopItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val b = JoeyTheme.colors.bars
     val (source, focused) = rememberFocusState()
     val shape = RoundedCornerShape(8.dp)
-    val look = if (on) Modifier.background(b.selected, shape).then(if (focused) Modifier.border(2.dp, b.selectedRing, shape) else Modifier)
+    val look = if (on) Modifier.background(b.selected, shape).then(if (focused) Modifier.insideRing(b.selectedText) else Modifier)
         else Modifier.barFocus(focused, shape)
     androidx.compose.foundation.layout.Row(
         modifier = modifier
@@ -142,12 +157,10 @@ private fun TopItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: M
             .then(look)
             .focusProperties { canFocus = enabled }
             .pressable(source, onClick = onClick)
+            .semantics { role = Role.Tab; selected = on }
             .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val color = if (on) b.selectedText else if (focused) b.focusText else b.icon
-        Icon(painterResource(place.icon), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
         androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.row, maxLines = 1, softWrap = false,
             color = if (on) b.selectedText else if (focused) b.focusText else b.text)
     }
@@ -165,25 +178,17 @@ internal fun barWidths(needs: List<Float>, total: Float): List<Float> {
     }
 }
 
-/** A place on the portrait bar: the icon in a pill (yellow when it's the place you're on) with its name under it. */
+/** A place on the portrait bar: its name in a pill, yellow when it's the place you're on. The whole height is the tap area. */
 @Composable
 private fun BottomItem(place: RailPlace, on: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val b = JoeyTheme.colors.bars
     val (source, focused) = rememberFocusState()
     val shape = RoundedCornerShape(8.dp)
-    Column(
-        modifier = modifier.barFocus(focused, shape).focusProperties { canFocus = enabled }.pressable(source, onClick = onClick)
-            .padding(vertical = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Box(Modifier.size(width = 46.dp, height = 28.dp).background(if (on) b.selected else b.pill, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center) {
-            Icon(painterResource(place.icon), contentDescription = null, modifier = Modifier.size(20.dp),
-                tint = if (on) b.selectedText else if (focused) b.focusIcon else b.icon)
-        }
+    Box(modifier.fillMaxSize().focusProperties { canFocus = enabled }.pressable(source, onClick = onClick).semantics { role = Role.Tab; selected = on }, contentAlignment = Alignment.Center) {
+        val look = if (on) Modifier.background(b.selected, shape).then(if (focused) Modifier.insideRing(b.selectedText) else Modifier)
+            else Modifier.barFocus(focused, shape)
         androidx.compose.material3.Text(stringResource(place.label), style = JoeyTheme.type.note, maxLines = 1, softWrap = false,
-            color = if (on) (if (focused) b.focusText else b.selectedLabel) else if (focused) b.focusIcon else b.icon)
+            color = if (on) b.selectedText else if (focused) b.focusText else b.icon, modifier = look.padding(horizontal = 6.dp, vertical = 7.dp))
     }
 }
 

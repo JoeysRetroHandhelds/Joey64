@@ -14,6 +14,11 @@ data class StatsSample(
     val slowestMs: Double? = null,
     val cpu: Int? = null, val gpu: Int? = null,
     val battery: Int? = null, val heatC: Double? = null,
+    val charging: Boolean = false,
+    /** Minutes the battery still lasts at this play's use; null while there's no telling ([BatteryLeft]). */
+    val minutesLeft: Int? = null,
+    /** The time of day as the device shows it, "9:12 PM" or "21:12". */
+    val clock: String = "",
     val ramUsedGb: Double? = null, val ramTotalGb: Double? = null,
     val device: String = "", val driver: String = "", val renderer: String = "", val app: String = "",
     /** This game's settings that change how it runs, only those not at their default, as name to value ([GameSetting]). */
@@ -65,9 +70,10 @@ object StatsText {
             if (l.isNotEmpty()) out += StatsRow(l.joinToString(dot))
         }
         if (StatsLine.Battery in lines) {
-            val l = listOfNotNull(s.battery?.let { w.get(R.string.stats_battery, it) }, s.heatC?.let { w.get(R.string.stats_heat, it.roundToInt()) })
+            val l = listOfNotNull(BatteryLeft.line(w, BatteryNow(s.battery, s.charging, s.minutesLeft)), s.heatC?.let { w.get(R.string.stats_heat, it.roundToInt()) })
             if (l.isNotEmpty()) out += StatsRow(l.joinToString(dot))
         }
+        if (StatsLine.Clock in lines && s.clock.isNotEmpty()) out += StatsRow(s.clock)
         if (StatsLine.Ram in lines && s.ramUsedGb != null && s.ramTotalGb != null)
             out += StatsRow(w.get(R.string.stats_ram, f1(s.ramUsedGb), s.ramTotalGb.roundToInt()))
         // The game's settings fold into one line here (mockup 2 screen 3): "Widescreen 16:9 · Run-ahead 2".
@@ -104,8 +110,13 @@ object StatsText {
         }
         if (StatsLine.Load in lines) { s.cpu?.let { r(w.get(R.string.stats_name_cpu), pc(it)) }; s.gpu?.let { r(w.get(R.string.stats_name_gpu), pc(it)) } }
         if (StatsLine.Battery in lines) {
-            s.battery?.let { r(w.get(R.string.stats_name_battery), pc(it)) }; s.heatC?.let { r(w.get(R.string.stats_name_heat), w.get(R.string.stats_heat, it.roundToInt())) }
+            s.battery?.let {
+                r(w.get(R.string.stats_name_battery), if (s.charging) pc(it) + w.get(R.string.common_separator) + w.get(R.string.stats_charging) else pc(it))
+                if (!s.charging && s.minutesLeft != null) r(w.get(R.string.stats_name_time_left), BatteryLeft.text(w, s.minutesLeft))
+            }
+            s.heatC?.let { r(w.get(R.string.stats_name_heat), w.get(R.string.stats_heat, it.roundToInt())) }
         }
+        if (StatsLine.Clock in lines && s.clock.isNotEmpty()) r(w.get(R.string.stats_name_clock), s.clock)
         if (StatsLine.Ram in lines && s.ramUsedGb != null && s.ramTotalGb != null)
             r(w.get(R.string.stats_name_ram), w.get(R.string.stats_ram_side, f1(s.ramUsedGb), s.ramTotalGb.roundToInt()))
         val tex = if (StatsLine.TexPack in lines) s.texPack?.let { GameSetting(w.get(R.string.ingame_texpack_label), w.get(R.string.stats_n_of, it.first, it.second)) } else null

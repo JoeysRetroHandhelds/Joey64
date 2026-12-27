@@ -1,17 +1,16 @@
 package com.joeysretro.joey64.launcher.screens
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.clickable
 import com.joeysretro.joey64.launcher.components.joeyFill
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -50,7 +48,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -60,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.components.numberKeys
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.controls.Macro
@@ -78,14 +76,18 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.components.pressable
 import com.joeysretro.joey64.launcher.components.rememberFocusState
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
+import com.joeysretro.joey64.controls.HotkeyAction
 import com.joeysretro.joey64.touch.Placed
+import com.joeysretro.joey64.touch.TouchActions
 import com.joeysretro.joey64.touch.TouchControl
 import com.joeysretro.joey64.touch.TouchDraw
+import com.joeysretro.joey64.touch.TouchDraw.Companion.touchIcon
 import com.joeysretro.joey64.touch.TouchEditMarks
 import com.joeysretro.joey64.touch.TouchKind
 import com.joeysretro.joey64.touch.TouchLayouts
 import com.joeysretro.joey64.touch.TouchMath
 import com.joeysretro.joey64.touch.TouchSettings
+import com.joeysretro.joey64.touch.TouchShows
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.hypot
@@ -93,7 +95,7 @@ import kotlin.math.roundToInt
 
 /*
  * Touch controls (mockup 2026-11-09, scratchpad build_touch3.py / touch3_mock.png):
- * the Controls › Touch controls page (screen 8), its popups (screen 9), and the layout editor (screens 3-6).
+ * the Controls › Touch tab (screen 8), its popups (screen 9), and the layout editor (screens 3-6).
  */
 
 /** The page's rows (screen 8). [changed]: a game's rows that differ from All games (the yellow dot). */
@@ -101,12 +103,11 @@ import kotlin.math.roundToInt
 internal fun TouchControlsPage(
     t: TouchSettings,
     player1: PlayerSetup,
-    targetTitle: String?,
+    nav: PageNav,
     changed: Set<String>,
     extrasChanged: Set<String>,
     focused: String,
     onFocused: (String) -> Unit,
-    onGames: () -> Unit,
     onEdit: (portrait: Boolean) -> Unit,
     onPopup: (String) -> Unit,
     onSet: (TouchSettings) -> Unit,
@@ -127,21 +128,14 @@ internal fun TouchControlsPage(
     }
     val info = com.joeysretro.joey64.launcher.components.PanelInfo(title, help, lines = listOfNotNull(now?.let { words.get(R.string.touch_panel_now) to it }))
     Column(modifier) {
-        PageHeader(stringResource(R.string.touch_header_controls), sub = stringResource(R.string.touch_header_sub)) {
-            PageChip((targetTitle?.let { com.joeysretro.joey64.launcher.components.gameName(it) } ?: stringResource(R.string.touch_global)) + "  ›", com.joeysretro.joey64.R.drawable.ic_sliders, on = targetTitle != null,
-                modifier = Modifier.initialFocus(focused == "tChipGame"), onFocused = { if (it) onFocused("tChipGame") }) { onGames() }
-            Spacer(Modifier.width(8.dp))
-            PageChip(stringResource(R.string.touch_row_edit_layout), com.joeysretro.joey64.R.drawable.ic_hand_click, modifier = Modifier.initialFocus(focused == "tChipEdit"),
-                onFocused = { if (it) onFocused("tChipEdit") }) { onEdit(false) }
-        }
-        com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.weight(1f).padding(top = 6.dp), own = own) {
+        com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, Modifier.weight(1f), own = own) {
+            ForGameRow(nav, focused, onFocused)
             val on = stringResource(R.string.common_on)
             val off = stringResource(R.string.common_off)
             val edit = stringResource(R.string.touch_value_edit) + "  ›"
             SectionLabel(stringResource(R.string.touch_section_showing))
             TRow(stringResource(R.string.touch_row_show), TouchSettings.ROW_SHOW, stringResource(t.show.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_SHOW) }
-            TStepRow(stringResource(R.string.touch_row_opacity), TouchSettings.ROW_OPACITY, "${t.opacity}%", focused, changed, onFocused) { d ->
-                onSet(t.copy(opacity = TouchSettings.step(TouchSettings.OPACITY_STEPS, t.opacity, d))) }
+            TNumberRow(stringResource(R.string.touch_row_opacity), TouchSettings.ROW_OPACITY, t.opacity, TouchSettings.OPACITY_RANGE, focused, changed, onFocused) { onSet(t.copy(opacity = it)) }
             TRow(stringResource(R.string.touch_row_haptics), TouchSettings.ROW_HAPTICS, if (t.haptics) on else off, focused, changed, onFocused) { onSet(t.copy(haptics = !t.haptics)) }
             TRow(stringResource(R.string.touch_row_hide), TouchSettings.ROW_HIDE, TouchSettings.hideLabel(words, t.hideAfter) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_HIDE) }
             SectionLabel(stringResource(R.string.touch_section_layouts))
@@ -152,12 +146,9 @@ internal fun TouchControlsPage(
             TRow(stringResource(R.string.touch_row_reset_layouts), "tResetLayouts", null, focused, changed, onFocused) { onPopup("tResetLayouts") }
             SectionLabel(stringResource(R.string.touch_section_stick))
             TRow(stringResource(R.string.touch_row_stick), TouchSettings.ROW_STICK, stringResource(t.stick.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_STICK) }
-            TStepRow(stringResource(R.string.touch_row_sensitivity), TouchSettings.ROW_SENS, "${t.sensitivity}%", focused, changed, onFocused) { d ->
-                onSet(t.copy(sensitivity = TouchSettings.step(TouchSettings.SENS_STEPS, t.sensitivity, d))) }
-            TStepRow(stringResource(R.string.touch_row_dead_zone), TouchSettings.ROW_DEAD, "${t.deadZone}%", focused, changed, onFocused) { d ->
-                onSet(t.copy(deadZone = TouchSettings.step(TouchSettings.DEAD_STEPS, t.deadZone, d))) }
-            TStepRow(stringResource(R.string.touch_row_full_speed), TouchSettings.ROW_FULL, "${t.fullAt}%", focused, changed, onFocused) { d ->
-                onSet(t.copy(fullAt = TouchSettings.step(TouchSettings.FULL_STEPS, t.fullAt, d))) }
+            TNumberRow(stringResource(R.string.touch_row_sensitivity), TouchSettings.ROW_SENS, t.sensitivity, TouchSettings.SENS_RANGE, focused, changed, onFocused) { onSet(t.copy(sensitivity = it)) }
+            TNumberRow(stringResource(R.string.touch_row_dead_zone), TouchSettings.ROW_DEAD, t.deadZone, TouchSettings.DEAD_RANGE, focused, changed, onFocused) { onSet(t.copy(deadZone = it)) }
+            TNumberRow(stringResource(R.string.touch_row_full_speed), TouchSettings.ROW_FULL, t.fullAt, TouchSettings.FULL_RANGE, focused, changed, onFocused) { onSet(t.copy(fullAt = it)) }
             SectionLabel(stringResource(R.string.touch_section_buttons))
             TRow(stringResource(R.string.touch_row_slide), TouchSettings.ROW_SLIDE, if (t.slide) on else off, focused, changed, onFocused) { onSet(t.copy(slide = !t.slide)) }
             // Player 1's own Controls rows, shared with the controller (mockup screen 8's note).
@@ -187,7 +178,7 @@ private fun touchRowHelp(words: Words, row: String): Pair<String, String> = when
     TouchSettings.ROW_SLIDE -> R.string.touch_row_slide to R.string.touch_help_slide
     "Tap" -> R.string.touch_row_tap to R.string.touch_help_tap
     "Macros" -> R.string.touch_row_macros to R.string.touch_help_macros
-    "tChipGame" -> R.string.touch_row_global_or_game to R.string.touch_help_global_or_game
+    PageNav.FOR -> R.string.settings_for to R.string.touch_help_global_or_game
     "tChipEdit" -> R.string.touch_row_edit_layout to R.string.touch_help_edit_layout
     else -> R.string.touch_title to null
 }.let { (t, h) -> words.get(t) to (h?.let { words.get(it) } ?: "") }
@@ -198,17 +189,10 @@ private fun ColumnScope.TRow(label: String, key: String, value: String?, focused
         onFocused = { if (it) onFocused(key) }, onClick = onClick)
 }
 
-/** A row ◀ ▶ adjusts (as Dead zone on the Controls page). */
 @Composable
-private fun ColumnScope.TStepRow(label: String, key: String, value: String, focused: String, changed: Set<String>, onFocused: (String) -> Unit, onStep: (Int) -> Unit) {
-    JoeyRow(label, Modifier.initialFocus(focused == key).onPreviewKeyEvent { e ->
-        val n = e.nativeKeyEvent
-        val step = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-        if (step == 0) return@onPreviewKeyEvent false
-        if (n.action == KeyEvent.ACTION_DOWN) onStep(step)
-        true
-    }, value = "◀  $value  ▶", sideways = true, dot = key in changed, onFocused = { if (it) onFocused(key) })
-}
+private fun ColumnScope.TNumberRow(label: String, key: String, value: Int, range: IntRange, focused: String, changed: Set<String>, onFocused: (String) -> Unit, onSet: (Int) -> Unit) =
+    com.joeysretro.joey64.launcher.components.NumberRow(label, value, range, "$value%", Modifier.initialFocus(focused == key), dot = key in changed,
+        onFocused = { if (it) onFocused(key) }, onSet = onSet)
 
 /** The page's hints (screen 8): A Change, X Reset to default (a game: Use All games; it was Y until queue 39), Start Reset page, B Back. */
 @Composable
@@ -219,7 +203,8 @@ internal fun touchPageHints(focused: String, game: Boolean, backLabel: String): 
     val resetPage = Hint("Start", stringResource(R.string.touch_hint_reset_page))
     val y = Hint("X", if (game) useGlobal else stringResource(R.string.hint_reset_to_default))
     return when (focused) {
-        "tChipGame", "tChipEdit" -> listOf(Hint("A", select), Hint("B", backLabel))
+        PageNav.FOR -> listOf(Hint("A", change), Hint("B", backLabel))
+        "tChipEdit", "tabs" -> listOf(Hint("A", select), Hint("B", backLabel))
         TouchSettings.ROW_OPACITY, TouchSettings.ROW_SENS, TouchSettings.ROW_DEAD, TouchSettings.ROW_FULL ->
             listOf(Hint("◀▶", change), y, resetPage, Hint("B", backLabel))
         "tResetLayouts" -> listOf(Hint("A", select), resetPage, Hint("B", backLabel))
@@ -257,6 +242,8 @@ internal fun TouchEditor(
     var grid by remember { mutableStateOf(true) }
     var adding by remember { mutableStateOf(false) }
     var macroPick by remember { mutableStateOf(false) }
+    var actionPick by remember { mutableStateOf(false) }
+    val words = rememberWords()
     var makingMacro by remember { mutableStateOf(false) }
     val draw = remember { TouchDraw(context) }
     // In game the paused frame (the Controls page is under this window, not the game); in the launcher the newest screenshot.
@@ -346,14 +333,20 @@ internal fun TouchEditor(
 
             // The bar along the top: Add, Grid, Reset, Done. 9 / 10 dp round the buttons keep the focus outline (light mode's
             // ring reaches 8 dp out) inside the bar; at 5 / 6 it ran over the bar's edge onto the game (2026-12-14).
-            Row(Modifier.align(Alignment.TopCenter).padding(top = 10.dp).background(c.surface, RoundedCornerShape(14.dp))
+            // On a small screen or with large text the buttons go under the title, all of them in view.
+            var barHeight by remember { mutableIntStateOf(0) }
+            androidx.compose.foundation.layout.FlowRow(Modifier.align(Alignment.TopCenter).padding(top = 10.dp, start = 8.dp, end = 8.dp).onSizeChanged { barHeight = it.height }
+                .background(c.surface, RoundedCornerShape(14.dp))
                 .border(1.5.dp, c.border, RoundedCornerShape(14.dp)).padding(start = 16.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.touch_editor_title), style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.padding(end = 14.dp))
-                BarButton(stringResource(R.string.touch_editor_add)) { adding = true }
-                BarButton(stringResource(R.string.touch_editor_grid), on = grid) { grid = !grid }
-                BarButton(stringResource(R.string.touch_editor_reset)) { stored = null; reset = true; selected = -1 }
-                BarButton(stringResource(R.string.touch_editor_done), primary = true, modifier = Modifier.initialFocus()) { done() }
+                itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.touch_editor_title), style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.padding(end = 20.dp))
+                androidx.compose.foundation.layout.FlowRow(itemVerticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BarButton(stringResource(R.string.touch_editor_add)) { adding = true }
+                    BarButton(stringResource(R.string.touch_editor_grid), on = grid) { grid = !grid }
+                    BarButton(stringResource(R.string.touch_editor_reset)) { stored = null; reset = true; selected = -1 }
+                    BarButton(stringResource(R.string.touch_editor_done), primary = true, modifier = Modifier.initialFocus()) { done() }
+                }
             }
 
             // The sheet for the picked control; above the bar's line when the control is low in the middle.
@@ -363,8 +356,9 @@ internal fun TouchEditor(
                 // Up under the bar only when the sheet would cover the picked control.
                 val half = minOf(with(density) { 460.dp.toPx() }, ww) / 2
                 val low = p.cy + p.h / 2 + oy > wh - with(density) { 190.dp.toPx() } && kotlin.math.abs(p.cx + ox - ww / 2) < half + p.w / 2
-                Box(Modifier.align(if (low) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (low) 64.dp else 0.dp, bottom = 14.dp)) {
+                Box(Modifier.align(if (low) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (low) with(density) { barHeight.toDp() } + 16.dp else 0.dp, bottom = 14.dp)) {
                     ControlSheet(list[sel], opacity,
+                        onShows = { set(sel, list[sel].showing(it, words.get(list[sel].hotkey?.label ?: list[sel].kind.label))) },
                         onSize = { set(sel, list[sel].copy(size = it)) },
                         onOpacity = { set(sel, list[sel].copy(opacity = it)) },
                         onHide = { set(sel, list[sel].copy(hidden = !list[sel].hidden)) },
@@ -375,9 +369,16 @@ internal fun TouchEditor(
             if (adding) AddControlPopup(onDismiss = { adding = false }) { kind ->
                 adding = false
                 if (kind == TouchKind.Macro) { macroPick = true; return@AddControlPopup }
+                if (kind == TouchKind.Action) { actionPick = true; return@AddControlPopup }
                 val have = list.indexOfFirst { it.kind == kind }
                 if (have >= 0) { set(have, list[have].copy(hidden = false)); selected = have }
                 else { stored = list + TouchLayouts.newControl(kind, aw, ah, portrait); selected = list.size }
+            }
+            if (actionPick) ActionButtonPopup(onDismiss = { actionPick = false; adding = true }) { a ->
+                actionPick = false
+                val have = list.indexOfFirst { it.kind == TouchKind.Action && it.action == a }
+                if (have >= 0) { set(have, list[have].copy(hidden = false)); selected = have }
+                else { stored = list + TouchLayouts.newControl(TouchKind.Action, aw, ah, portrait, action = a); selected = list.size }
             }
             if (macroPick) MacroButtonPopup(macros, onDismiss = { macroPick = false }, onMake = { makingMacro = true }) { m ->
                 macroPick = false
@@ -401,9 +402,9 @@ private fun BarButton(text: String, primary: Boolean = false, on: Boolean = fals
     }
 }
 
-/** The picked control's sheet (screen 3): Size, Opacity, Hide, Same size for all. */
+/** The picked control's sheet (screen 3): Shows for a button with an icon, Size, Opacity, Hide, Same size for all. */
 @Composable
-private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onSize: (Int) -> Unit, onOpacity: (Int) -> Unit, onHide: () -> Unit, onSameSize: () -> Unit) {
+private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onShows: (TouchShows) -> Unit, onSize: (Int) -> Unit, onOpacity: (Int) -> Unit, onHide: () -> Unit, onSameSize: () -> Unit) {
     val c = JoeyTheme.colors
     Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().background(c.surface, RoundedCornerShape(12.dp))
         .border(1.5.dp, c.border, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -412,8 +413,12 @@ private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onSize: (Int) -> U
             Spacer(Modifier.weight(1f))
             Text(stringResource(R.string.touch_sheet_drag), style = JoeyTheme.type.note, color = c.textDim)
         }
-        SheetSlider(stringResource(R.string.touch_sheet_size), ctl.size, TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX, 10, onSize)
-        SheetSlider(stringResource(R.string.touch_sheet_opacity), ctl.opacity ?: pageOpacity, 10, 100, 10, onOpacity)
+        ctl.face?.let { now ->
+            val other = if (now == TouchShows.Icon) TouchShows.Name else TouchShows.Icon
+            SheetChoice(stringResource(R.string.touch_sheet_shows), stringResource(if (now == TouchShows.Icon) R.string.touch_shows_icon else R.string.touch_shows_name)) { onShows(other) }
+        }
+        SheetSlider(stringResource(R.string.touch_sheet_size), ctl.size, TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX, onSize)
+        SheetSlider(stringResource(R.string.touch_sheet_opacity), ctl.opacity ?: pageOpacity, 10, 100, onOpacity)
         Row(Modifier.padding(start = 70.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BarButton(stringResource(if (ctl.hidden) R.string.touch_sheet_show else R.string.touch_sheet_hide), onClick = onHide)
             BarButton(stringResource(R.string.touch_sheet_same_size), onClick = onSameSize)
@@ -421,46 +426,41 @@ private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onSize: (Int) -> U
     }
 }
 
-/** A slider in the sheet: dragged or tapped, or ◀ ▶ by [step] when it has focus. */
+/** A choice of two in the sheet: a tap or A gives the other. */
 @Composable
-private fun SheetSlider(label: String, value: Int, min: Int, max: Int, step: Int, onChange: (Int) -> Unit) {
+private fun SheetChoice(label: String, value: String, onOther: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
-    val change by rememberUpdatedState(onChange)
-    val f = (value - min).toFloat() / (max - min)
+    val other by rememberUpdatedState(onOther)
     Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = JoeyTheme.type.rowValue, color = c.textSecondary, modifier = Modifier.width(70.dp))
-        Box(Modifier.weight(1f).height(26.dp).coverSelection(focused, corner = 6.dp)
-            .onPreviewKeyEvent { e ->
-                val n = e.nativeKeyEvent
-                val d = when (n.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> 0 }
-                if (d == 0) return@onPreviewKeyEvent false
-                if (n.action == KeyEvent.ACTION_DOWN) change((value + d * step).coerceIn(min, max))
-                true
-            }
-            .pressable(source) {}
-            .pointerInput(min, max) {
-                fun at(x: Float) = (min + (x / size.width).coerceIn(0f, 1f) * (max - min)).roundToInt()
-                detectTapGestures { change(at(it.x)) }
-            }
-            .pointerInput(min, max) {
-                fun at(x: Float) = (min + (x / size.width).coerceIn(0f, 1f) * (max - min)).roundToInt()
-                detectDragGestures(onDragStart = { change(at(it.x)) }) { ch, _ -> change(at(ch.position.x)) }
-            }, contentAlignment = Alignment.CenterStart) {
-            Box(Modifier.fillMaxWidth().height(4.dp).background(c.track, RoundedCornerShape(2.dp)))
-            Box(Modifier.fillMaxWidth(f).height(4.dp).background(c.accent, RoundedCornerShape(2.dp)))
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                Box(Modifier.offset(x = maxWidth * f - 8.dp).size(16.dp).background(c.accent, CircleShape))
-            }
+        Box(Modifier.coverSelection(focused, corner = 6.dp).pressable(source) { other() }.padding(horizontal = 10.dp, vertical = 5.dp)) {
+            Text(value, style = JoeyTheme.type.rowValue, color = c.text)
         }
-        Text("$value%", style = JoeyTheme.type.rowValue, color = c.text, modifier = Modifier.width(52.dp).padding(start = 10.dp))
     }
+}
+
+/** A number in the sheet: its bar dragged or tapped, ◀ ▶ when it has focus, A or a tap on the number types it. */
+@Composable
+private fun SheetSlider(label: String, value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+    val c = JoeyTheme.colors
+    val (source, focused) = rememberFocusState()
+    var typing by remember { mutableStateOf(false) }
+    Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = JoeyTheme.type.rowValue, color = c.textSecondary, modifier = Modifier.width(70.dp))
+        Box(Modifier.weight(1f).coverSelection(focused, corner = 6.dp).numberKeys(value, min..max, onSet = onChange).pressable(source) { typing = true }.padding(vertical = 2.dp)) {
+            com.joeysretro.joey64.launcher.components.NumberBar(value, min..max, onSet = onChange)
+        }
+        Text("$value%", style = JoeyTheme.type.rowValue, color = c.text, modifier = Modifier.clickable { typing = true }.width(62.dp).padding(start = 10.dp, top = 6.dp, bottom = 6.dp))
+    }
+    if (typing) com.joeysretro.joey64.launcher.components.NumberPad(label, value, min..max, 0, "%", onDismiss = { typing = false }) { typing = false; onChange(it) }
 }
 
 /** Add a control (screen 4). */
 @Composable
 private fun AddControlPopup(onDismiss: () -> Unit, onPick: (TouchKind) -> Unit) {
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.touch_hint_add)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
+    var more by remember { mutableStateOf(false) } // Another action opens its own list
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(if (more) R.string.hint_select else R.string.touch_hint_add)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
             PopupTitle(stringResource(R.string.touch_add_title), stringResource(R.string.touch_add_subtitle))
             JoeyRow(stringResource(R.string.touch_kind_dpad), Modifier.initialFocus(), detail = stringResource(R.string.touch_add_dpad_detail)) { onPick(TouchKind.DPad) }
@@ -469,6 +469,35 @@ private fun AddControlPopup(onDismiss: () -> Unit, onPick: (TouchKind) -> Unit) 
             JoeyRow(stringResource(R.string.touch_kind_load_state), detail = stringResource(R.string.touch_add_load_state_detail)) { onPick(TouchKind.LoadState) }
             JoeyRow(stringResource(R.string.touch_kind_screenshot)) { onPick(TouchKind.Screenshot) }
             JoeyRow(stringResource(R.string.touch_kind_macro), detail = stringResource(R.string.touch_add_macro_detail)) { onPick(TouchKind.Macro) }
+            JoeyRow(stringResource(R.string.touch_kind_action), value = "›", detail = stringResource(R.string.touch_add_action_detail), onFocused = { more = it }) { onPick(TouchKind.Action) }
+        }
+    }
+}
+
+/** Another action (touch-actions mockup 2026-12-26, screens 2 and 3): the hotkeys' groups and names, each with its button's icon. */
+@Composable
+private fun ActionButtonPopup(onDismiss: () -> Unit, onPick: (HotkeyAction) -> Unit) {
+    val c = JoeyTheme.colors
+    val across = if (com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings) 1 else 2
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.touch_hint_add)), Hint("B", stringResource(R.string.hint_back))), width = 600.dp) {
+        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+            PopupTitle(stringResource(R.string.touch_kind_action), stringResource(R.string.touch_action_subtitle))
+            TouchActions.groups.forEachIndexed { g, (label, actions) ->
+                com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(label))
+                actions.chunked(across).forEachIndexed { r, row ->
+                    Row(Modifier.fillMaxWidth()) {
+                        row.forEachIndexed { i, a ->
+                            Box(Modifier.weight(1f)) {
+                                JoeyRow(stringResource(a.label), if (g == 0 && r == 0 && i == 0) Modifier.initialFocus() else Modifier,
+                                    detail = if (TouchActions.held(a)) stringResource(R.string.touch_action_hold) else null, sideways = across > 1,
+                                    leading = a.touchIcon?.let { id -> { _ -> androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(id), null,
+                                        tint = c.gold, modifier = Modifier.padding(end = 10.dp).size(18.dp)) } }) { onPick(a) }
+                            }
+                        }
+                        repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
         }
     }
 }

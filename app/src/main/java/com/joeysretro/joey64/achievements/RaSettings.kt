@@ -107,7 +107,7 @@ object RaSettings {
             saveBadges = p.getBoolean("saveBadges", d.saveBadges),
             richPresence = p.getBoolean("richPresence", d.richPresence),
             unlockSound = UnlockSoundChoice.of(p.getString("unlockSound", null), d.unlockSound),
-            soundVolume = p.getInt("soundVolume", d.soundVolume).takeIf { it in UnlockSound.VOLUME_STEPS } ?: d.soundVolume,
+            soundVolume = p.getInt("soundVolume", d.soundVolume).takeIf { it in UnlockSound.VOLUME_RANGE } ?: d.soundVolume,
             offlineBy = OfflineBy.of(p.getString("offlineBy", null)),
             hardcore = p.getBoolean("hardcore", d.hardcore),
         )

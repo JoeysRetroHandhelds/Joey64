@@ -39,6 +39,9 @@ object InputTrace {
         add(what)
     }
 
+    /** Cards that spell something with the buttons (a room's code): nothing pressed or tapped is noted while one is up. */
+    @Volatile var quiet = 0
+
     private fun dev(d: InputDevice?): String {
         if (d == null) return "no device"
         val ext = if (android.os.Build.VERSION.SDK_INT >= 29 && d.isExternal) " ext" else ""
@@ -47,6 +50,7 @@ object InputTrace {
     }
 
     fun key(e: KeyEvent, where: String = "library") {
+        if (quiet > 0) return
         val act = when (e.action) { KeyEvent.ACTION_DOWN -> "down"; KeyEvent.ACTION_UP -> "up"; else -> "multiple" }
         // held: how long since its press (a key-up whose press came before the sleep shows a long one)
         val held = e.eventTime - e.downTime
@@ -59,6 +63,7 @@ object InputTrace {
     }
 
     fun touch(e: MotionEvent) {
+        if (quiet > 0) return
         val a = e.actionMasked
         if (a != MotionEvent.ACTION_DOWN && a != MotionEvent.ACTION_UP && a != MotionEvent.ACTION_CANCEL &&
             a != MotionEvent.ACTION_POINTER_DOWN) return

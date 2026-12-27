@@ -124,6 +124,16 @@ class FocusLanding(armed: Boolean = true) {
     fun settle() { landedAt = armedAt }
 }
 
+/**
+ * The element of one popup that had focus last, for popups drawn in one window ([PopupLayers]): Android keeps each
+ * window's own focus while another is over it, but not a popup's among several in the same window.
+ */
+internal class CardFocus {
+    var last: FocusRequester? = null
+    fun restore(): Boolean = runCatching { last?.requestFocus() }.getOrNull() == true
+}
+internal val LocalCardFocus = staticCompositionLocalOf<CardFocus?> { null }
+
 /** The landing a popup or page provides for its content ([initialFocus]). */
 val LocalFocusLanding = staticCompositionLocalOf<FocusLanding?> { null }
 
@@ -207,9 +217,11 @@ fun Modifier.pressable(
     // Noted for [PressedFocus]: the element a popup opened from, even when a tap left it unfocused.
     val view = androidx.compose.ui.platform.LocalView.current
     val self = remember { FocusRequester() }
-    val click = { PressedFocus.note(view, self); onClick() }
-    val long = onLongClick?.let { l -> { PressedFocus.note(view, self); l() } }
-    this.focusRequester(self).then(
+    val card = LocalCardFocus.current
+    val note = { PressedFocus.note(view, self); card?.last = self }
+    val click = { note(); onClick() }
+    val long = onLongClick?.let { l -> { note(); l() } }
+    this.focusRequester(self).then(if (card == null) Modifier else Modifier.onFocusChanged { if (it.isFocused) card.last = self }).then(
         if (long == null) Modifier.clickable(interactionSource = source, indication = null, enabled = enabled, onClick = click)
         else Modifier.combinedClickable(interactionSource = source, indication = null, enabled = enabled,
             onLongClick = long, onClick = click))

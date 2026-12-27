@@ -6,39 +6,56 @@ import java.io.File
 
 /**
  * The note in Settings › Video › Resolution (resnote layout A, 2026-11-16; picked by specs, never by model name): one
- * box under the panel's text when this device's memory or GPU
- * makes the higher sizes slow. It never changes the setting; Native stays the default everywhere.
+ * box under the panel's text when this device's memory or GPU makes the higher sizes slow. It never changes the setting;
+ * Native stays the default everywhere.
  *
- * - 2 GB of memory or less (total RAM up to 2.2 GB as Android reports it): [RAM]. Pocket Block (1934 MB): every test
- *   game below 60 fps at 2x, and 4x died at start twice.
- * - A GPU in the lower tier: an Adreno below 730 but the 722, or a Mali below the G610: G31/G51/G52/G57 (the Flip's G52:
- *   every bench game below 60 at 2x), and since 2026-12-14 the G71/G72/G76 and G68/G77/G78 too (players' 4x reports: a
- *   Mali-G76 ran NNSE at 40 fps with 15779 underruns; Adreno 613 and 710 players, already in this tier, 12-13 fps): [GPU].
- * - Both: the 2 GB text, the stronger one.
- * - A GPU in the middle tier: an Adreno 730-749 (8 Gen 1, 8 Gen 2, 2026-11-17: 2x with Sharp looks
- *   as good as 4x where 4x runs slow; Thor reports 53-57 4x: Mario Tennis
- *   51.3 fps with 320 slow frames in 72 s, Smash 50.8): [GPU4X], with "Use 2x and the Sharp look" in the box
- *   (resnote2 mockup A). The 750 isn't measured, so it has none. The Duo's Adreno 722 too since 2026-12-09
- *   (it was in the lower tier: GoldenEye's mission folder 53.8 fps at 2x; now 2x holds full speed in 22 of the 23
- *   short-list games, only The New Tetris misses, and 4x on the system driver in 13 of 23). Run-ahead's note stays on
- *   it ([runAhead]: 4 frames 54-65 fps).
- * - Adreno 830 (Odin 3 and Portal): [GPU8X_HEAVIER]. Both reached 59.5 fps in 21/23 short uncapped 8x tests (2026-12-19).
- * - An Adreno 840 or 850: [GPU8X_HEAVIER] (2026-11-30: only one game
- *   measured, player report 200, Red Magic NX819J, Adreno 850: GoldenEye at 8x 35-40 fps; 4x not measured on either).
- * - None of these: no note.
+ * It starts at the first step where a game we played stays below 58 fps for 5 seconds, with the tile cover on
+ * (2026-12-27; the six heaviest games of the bench, with the speed limit; a pause while shaders are built doesn't count). In [text]'s order:
+ * - 2 GB of memory or less (total RAM up to 2.2 GB as Android reports it): [RAM]. It wins over the GPU's.
+ * - Adreno 610 and 613: [GPU1X]. 2x is below 60 fps in every game played, 1.5x in 2 of 4 on the 613.
+ * - Mali-G52: [GPU2X_MANY]. 10 of 23 games below 60 fps at 2x.
+ * - Adreno 722: [GPU4X_FEW]. One of 33 scenes at 4x (Gauntlet Legends, 57 fps).
+ * - A GPU with a first step in [slowFrom]: [FROM] with that step.
+ * - None of these: no note. The Adreno 735 and 740 hold 4x, the most they can draw, in 23 of 23 games.
  *
  * The launcher doesn't open Vulkan, so the GPU comes from what the game screen found at its last start ([remember],
- * "gpu_family" in the "device" prefs), else from kgsl's gpu_model (Adreno only); a Mali shows its note after the
- * first game has started.
+ * "gpu_family" in the "device" prefs), else what the pipeline warm-up found, else kgsl's gpu_model (Adreno only).
  */
 object ResNote {
-    val GPU = R.string.resnote_gpu
-    val GPU1X = R.string.resnote_gpu1x
-    val RAM = R.string.resnote_ram
-    // 4x and 8x stay choosable on a 2 GB device (2026-12-11; greyed and capped at 2x from 2026-12-06): the [RAM] note
-    // says they will run out of memory (2026-12-12: the Pocket Block closed all 5 games at 4x on both builds). Pocket Block: Perfect Dark 4x killed at ~1.2 GB on every build, RG353P 4x 8 fps in swap.
+    /** A note: its string, and the step the string names (as [ResStep.value]: "2.5"), when it takes one. */
+    data class Note(val text: Int, val step: String? = null) {
+        fun words(get: (Int, Array<Any>) -> String): String =
+            get(text, if (step == null) emptyArray() else arrayOf(ResStep.of(step)?.label ?: step))
+    }
 
-    /** Whether [totalMem] bytes is a 2 GB device (the note's [RAM_LIMIT] rule). */
+    val RAM = Note(R.string.resnote_ram)
+    val GPU1X = Note(R.string.resnote_gpu1x)
+    val GPU2X_MANY = Note(R.string.resnote_gpu2x_many)
+    val GPU4X_FEW = Note(R.string.resnote_gpu4x_few)
+
+    /** "On this device [step] and higher can run below full speed in heavier games." */
+    fun from(step: String) = Note(R.string.resnote_from, step)
+
+    /** The first step that is slow in heavier games, for the GPUs we played (games below 58 fps, of the heaviest). */
+    private val SLOW_FROM = mapOf(
+        "mali57" to "2.5",    // 2x 0 of 3; 2.5x 3 of 3; 3x 5 of 6
+        "adreno710" to "3",   // 2.5x 0 of 3; 3x 3 of 6; 4x 5 of 6
+        "adreno650" to "3",   // 2.5x 0 of 3; 3x 2 of 6; 4x 3 of 6
+        "mali615" to "5",     // 5x 2 of 6; 6x 3 of 6; 8x 6 of 6
+        "adreno830" to "8",   // 8x 2 of 6; 9x 3 of 6
+        "adreno840" to "8", "adreno850" to "8", // the 830's; one player's report only (GoldenEye 35-40 fps at 8x on an 850)
+        "adreno735" to null, "adreno740" to null, // 4x at full speed in 23 of 23
+    )
+
+    /** The first slow step for the GPU of [familyKey], or null: [SLOW_FROM], else the tier it was in before (not measured). */
+    fun slowFrom(familyKey: String?): String? = when {
+        familyKey in SLOW_FROM -> SLOW_FROM[familyKey]
+        lowGpu(familyKey) -> "2"
+        adreno(familyKey) in 730..749 -> "4"
+        else -> null
+    }
+
+    /** Whether [totalMem] bytes is a 2 GB device (the note's [RAM_LIMIT] rule). 4x and up stay choosable on one. */
     fun lowRam(totalMem: Long) = totalMem in 1..RAM_LIMIT
 
     /** This device's total memory, as ActivityManager counts it. */
@@ -48,72 +65,50 @@ object ResNote {
     }
 
     fun lowRam(context: Context) = lowRam(totalMem(context))
-    val GPU4X = R.string.resnote_gpu4x
-    /** Warn about demanding games without guaranteeing a speed at a lower resolution. */
-    val GPU8X_HEAVIER = R.string.resnote_gpu8x_heavier
-    val SHARP_LINK = R.string.resnote_sharp_link
+
     /**
-     * Settings › Emulation › Run-ahead's note (runahead mockup screen 2, 2026-11-17): the
-     * same lower tier as [GPU] and [RAM] (Flip 2 frames 27-34 fps uncapped), and the Duo's Adreno 722 (4 frames 54-65),
-     * which left that tier for [GPU4X]; not the rest of the middle tier.
+     * Settings › Emulation › Run-ahead's note (runahead mockup screen 2, 2026-11-17). Run-ahead costs processor time, so
+     * it has a list of its own, whatever Resolution's note says: 2 GB devices and [lowGpu] (Flip: 2 frames 27-34 fps
+     * without the limit; the Duo's 722: 4 frames 54-65).
      */
     val RUN_AHEAD = R.string.resnote_run_ahead
 
-    /** Run-ahead's note for this device's Resolution [note] and GPU [familyKey], or null. */
-    fun runAhead(note: Int?, familyKey: String? = null): Int? =
-        if (note == GPU || note == GPU1X || note == RAM || duo(familyKey)) RUN_AHEAD else null
+    /** Run-ahead's note for a device with [totalMem] bytes and the GPU [familyKey], or null. */
+    fun runAhead(totalMem: Long, familyKey: String?): Int? = if (lowRam(totalMem) || lowGpu(familyKey)) RUN_AHEAD else null
 
-    /** Run-ahead's note for this device ([of]'s memory and GPU). */
-    fun runAhead(context: Context): Int? = runAhead(of(context), family(context))
-
-    /** Whether the GPU of [familyKey] is the Duo's Adreno 722 (middle tier for Resolution, run-ahead note kept). */
-    fun duo(familyKey: String?): Boolean = familyKey == "adreno722"
-
-    fun gpu8xHeavier(familyKey: String?): Boolean =
-        familyKey == "adreno830" || familyKey == "adreno840" || familyKey == "adreno850"
-
-    /** Whether the GPU of [familyKey] is in the middle tier (8 Gen 1 / 8 Gen 2, and the Duo's 722: 4x slows in heavier games). */
-    fun midGpu(familyKey: String?): Boolean {
-        val k = familyKey ?: return false
-        if (duo(k)) return true
-        return k.startsWith("adreno") && (k.removePrefix("adreno").toIntOrNull() ?: return false) in 730..749
-    }
-
-    /** Whether [note] gets the "Use 2x and the Sharp look" line, shown while the setting isn't already 2x + Sharp. */
-    fun sharpLink(note: Int?, resolution: String, look: String) = note == GPU4X && !(resolution == "2" && (look == "sharp" || look == "auto"))
+    /** Run-ahead's note for this device. */
+    fun runAhead(context: Context): Int? = runAhead(totalMem(context), family(context))
 
     /** 2.2 GB, in bytes, as ActivityManager's totalMem counts them. */
     const val RAM_LIMIT = 2_200L * 1024 * 1024
 
     private val LOW_MALI = setOf(31, 51, 52, 57, 68, 71, 72, 76, 77, 78)
 
-    /** Whether the GPU of [familyKey] (GpuRules.familyKey: "adreno722", "mali52") is in the lower tier. */
-    fun lowGpu(familyKey: String?): Boolean {
-        val k = familyKey ?: return false
-        val n = k.dropWhile { !it.isDigit() }.toIntOrNull() ?: return false
-        return when {
-            k.startsWith("adreno") -> n in 1..729 && !duo(k)
-            k.startsWith("mali") -> n in LOW_MALI
-            else -> false
-        }
-    }
+    /** The Adreno's number in [familyKey] (GpuRules.familyKey: "adreno722"), 0 for another GPU or none known. */
+    private fun adreno(familyKey: String?): Int =
+        familyKey?.takeIf { it.startsWith("adreno") }?.removePrefix("adreno")?.toIntOrNull() ?: 0
 
-    /** The note (a string resource) for a device with [totalMem] bytes and the GPU [familyKey], or null for none. */
-    fun text(totalMem: Long, familyKey: String?): Int? = when {
+    /** Whether the GPU of [familyKey] is in a slower chip: an Adreno below 730, or a Mali below the G610. */
+    fun lowGpu(familyKey: String?): Boolean = adreno(familyKey) in 1..729 ||
+        familyKey?.takeIf { it.startsWith("mali") }?.removePrefix("mali")?.toIntOrNull() in LOW_MALI
+
+    /** The note for a device with [totalMem] bytes and the GPU [familyKey], or null for none. */
+    fun text(totalMem: Long, familyKey: String?): Note? = when {
         lowRam(totalMem) -> RAM
         familyKey == "adreno610" || familyKey == "adreno613" -> GPU1X
-        lowGpu(familyKey) -> GPU
-        midGpu(familyKey) -> GPU4X
-        gpu8xHeavier(familyKey) -> GPU8X_HEAVIER
-        else -> null
+        familyKey == "mali52" -> GPU2X_MANY
+        familyKey == "adreno722" -> GPU4X_FEW
+        else -> slowFrom(familyKey)?.let(::from)
     }
 
     /** This device's note (reads the memory and the kept GPU; cheap enough for the main thread). */
-    fun of(context: Context): Int? = text(totalMem(context), family(context))
+    fun of(context: Context): Note? = text(totalMem(context), family(context))
 
-    /** This device's GPU family key: the one the game screen kept, else kgsl's. */
+    /** This device's GPU family key: the one the game screen kept, else the warm-up's (before the first game), else kgsl's. */
     fun family(context: Context): String? =
-        context.getSharedPreferences("device", Context.MODE_PRIVATE).getString(PREF, null) ?: kgslFamily()
+        family(context.getSharedPreferences("device", Context.MODE_PRIVATE).getString(PREF, null), PipelineWarmup.family(context), ::kgslFamily)
+
+    fun family(game: String?, warmUp: String?, kgsl: () -> String?): String? = PipelineWarmup.ruleFamily(game, warmUp) ?: kgsl()
 
     /** The game screen keeps the GPU it found ([com.joeysretro.joey64.GpuRules.familyKey]) for [of]. */
     fun remember(context: Context, familyKey: String) {

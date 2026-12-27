@@ -49,7 +49,7 @@ import androidx.compose.ui.res.stringResource
 @Composable
 fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Control) -> Boolean)?) -> Unit, modifier: Modifier = Modifier,
              /** Game settings' changed row to open at. */
-             start: AudioKey? = null) {
+             start: AudioKey? = null, nav: PageNav = PageNav.none) {
     val context = LocalContext.current
     val words = rememberWords()
     val store = remember { AudioStore(context) }
@@ -58,7 +58,10 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val all = remember(version) { store.all() }
     val own = remember(version, target) { target?.let { store.game(it) } ?: emptyMap() }
     val a = AudioSettings.resolve(all, own)
-    var focused by remember { mutableStateOf(start ?: AudioKey.Volume) }
+    // Null: the Settings for row.
+    var focusedKey by remember { mutableStateOf(start ?: AudioKey.Volume.takeIf { nav.forGame == null }) }
+    val focused = focusedKey ?: AudioKey.Volume
+    val onFor = focusedKey == null
     var volumeFocused by remember { mutableStateOf(false) } // the ◀ ▶ only while it really has focus
     var popup by remember { mutableStateOf<AudioKey?>(null) }
     val game = target != null
@@ -78,14 +81,14 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     fun fixed(k: AudioKey) = game && k !in AudioKey.PER_GAME
 
     // The handler is set once per target; it calls this composition's Y through rememberUpdatedState.
-    val onY by rememberUpdatedState { if (popup == null && !fixed(focused)) { reset(focused); true } else false }
+    val onY by rememberUpdatedState { if (popup == null && !onFor && !fixed(focused)) { reset(focused); true } else false }
     LaunchedEffect(target) {
         onControl { ctl -> if (ctl == Control.Search) onY() else false }
     }
     val y = Hint("Y", if (target == null) stringResource(R.string.hint_reset_to_default) else stringResource(R.string.hint_use_global))
     val hBack = stringResource(R.string.hint_back)
     val hChange = stringResource(R.string.hint_change)
-    val hints = when {
+    val hints = if (onFor) navHints(words, PageNav.FOR).orEmpty() else when {
         fixed(focused) -> listOf(Hint("B", hBack))
         focused == AudioKey.Volume -> listOf(Hint("◀▶", hChange), y, Hint("B", hBack))
         else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
@@ -94,12 +97,12 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = describe(words, focused)
     val help = when {
-        dot(focused) -> words.get(R.string.audio_changed_for_game, AudioChoices.label(words, focused, AudioSettings.resolve(all, null)[focused]))
+        dot(focused) -> words.get(R.string.audio_changed_for_game, AudioChoices.label(words, focused, AudioSettings.resolve(all, null)[focused])) + "\n\n" + text
         fixed(focused) -> words.get(R.string.audio_same_for_every_game)
         else -> text
     }
     val fk = focused
-    val info = if (fk == AudioKey.Volume) com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
+    val info = if (onFor) navPanel(words, nav, PageNav.FOR) { emptyList() }!! else if (fk == AudioKey.Volume) com.joeysretro.joey64.launcher.components.PanelInfo(title, help,
             lines = listOf(words.get(R.string.audio_volume_range) to words.get(R.string.audio_volume_steps)),
             bottom = if (a.volume <= 100) null else { {
                 androidx.compose.material3.Text(stringResource(R.string.audio_volume_over), style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.note,
@@ -112,23 +115,22 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 chs.map { com.joeysretro.joey64.launcher.components.PanelChoice(it.label(words), it.detail(words), it.value == a[fk], it.experimental) }) { i -> set(fk, chs[i].value) }
         }
 
-    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier, own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null, version, focused.name) { audio() }) {
+    com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier, own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null, version, if (onFor) PageNav.FOR else focused.name) { audio() }) {
         @Composable
         fun row(k: AudioKey, label: String) =
             JoeyRow(label, Modifier.initialFocus(start == k), value = AudioChoices.label(words, k, a[k]), sideways = true, enabled = !fixed(k),
                 dot = dot(k), experimental = AudioChoices.of(k).any { it.value == a[k] && it.experimental },
-                onFocused = { if (it) focused = k }) { if (!panel.enter()) popup = k }
+                choices = true, onFocused = { if (it) focusedKey = k }) { if (!panel.enter()) popup = k }
         run {
-            SectionLabel(stringResource(R.string.audio_section_sound))
-            StepRow(stringResource(R.string.audio_row_volume), stringResource(R.string.audio_percent, a.volume), AudioChoices.volumeSteps, a.volume, volumeFocused, first = start == null || start == AudioKey.Volume,
-                dot = dot(AudioKey.Volume), onFocused = { volumeFocused = it; if (it) focused = AudioKey.Volume }) { set(AudioKey.Volume, it.toString()) }
-            row(AudioKey.Mute, stringResource(R.string.audio_row_mute))
-            row(AudioKey.Mono, stringResource(R.string.audio_row_mono))
-            row(AudioKey.Apps, stringResource(R.string.audio_row_apps))
-            SectionLabel(stringResource(R.string.audio_section_fast_forward))
-            row(AudioKey.FfSound, stringResource(R.string.audio_row_ff_sound))
-            row(AudioKey.KeepPitch, stringResource(R.string.audio_row_keep_pitch))
-            SectionLabel(stringResource(R.string.audio_section_advanced))
+            ForGameRow(nav, if (start == null) PageNav.FOR else "") { focusedKey = null }
+            StepRow(stringResource(R.string.audio_row_volume), stringResource(R.string.audio_percent, a.volume), AudioChoices.volumeRange, a.volume, volumeFocused, first = start == AudioKey.Volume || start == null && nav.forGame == null,
+                dot = dot(AudioKey.Volume), onFocused = { volumeFocused = it; if (it) focusedKey = AudioKey.Volume }) { set(AudioKey.Volume, it.toString()) }
+            // The same for every game: only on Global.
+            if (target == null) {
+                row(AudioKey.Mute, stringResource(R.string.audio_row_mute))
+                row(AudioKey.Mono, stringResource(R.string.audio_row_mono))
+                row(AudioKey.Apps, stringResource(R.string.audio_row_apps))
+            }
             row(AudioKey.Latency, stringResource(R.string.audio_row_latency))
         }
     }
@@ -158,7 +160,7 @@ private fun title(words: Words, k: AudioKey) = words.get(when (k) {
     AudioKey.Latency -> R.string.audio_row_latency
 })
 
-/** The small popup (as Video's): a title and the choices with their lines, the tick on the one in use. */
+/** The small popup (as Video's): a title and the choices with their lines, the one in use filled. */
 @Composable
 private fun AudioChoicePopup(k: AudioKey, current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val words = rememberWords()
@@ -168,7 +170,7 @@ private fun AudioChoicePopup(k: AudioKey, current: String, onDismiss: () -> Unit
             PopupRows { for (ch in AudioChoices.of(k)) {
                 val on = ch.value == current
                 JoeyRow(ch.label(words), Modifier.initialFocus(on), detail = ch.detail(words), experimental = ch.experimental,
-                    trailing = if (on) { _ -> PickerTick() } else null) { onPick(ch.value) }
+                    set = on) { onPick(ch.value) }
             } }
         }
     }

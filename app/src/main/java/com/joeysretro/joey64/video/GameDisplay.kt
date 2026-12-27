@@ -1,0 +1,192 @@
+package com.joeysretro.joey64.video
+
+import android.app.Activity
+import android.app.Presentation
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Display
+import android.view.SurfaceHolder
+import android.view.WindowManager
+import com.joeysretro.joey64.JLog
+
+/** Another screen's window as other windows are put on it: the pop-ups, the pause menu, the stats. */
+class OtherWindow(val display: Display, val context: Context, val windows: WindowManager, val token: android.os.IBinder?, val builtIn: Boolean)
+
+/**
+ * The other screens while a game plays: a TV on HDMI or USB-C and the second screen of a handheld with two, each with a
+ * window of its own where [OtherScreen.plan] has a use for it. For the game a [Presentation] gives its window's surface to
+ * the host, as the game screen gives its own; one for a page is black until the page is put on it. The game screen keeps
+ * the controller either way. Main thread.
+ */
+class GameDisplay(private val activity: Activity, private val host: Host) {
+    interface Host {
+        /** The other screen's surface is there: the game draws to it from now on. */
+        fun gameMoved(holder: SurfaceHolder, display: Display)
+        fun gameMovedSize(holder: SurfaceHolder, w: Int, h: Int)
+        /** The other screen's surface is going: nothing may draw to it once this returns. */
+        fun gameCameBack()
+        /** Windows can be put on the screen the game is on ([w]), or must be off it now (null). */
+        fun windowsOn(w: OtherWindow?)
+        /** The screen the game was on is gone (the cable, or the TV off) while the game screen is in front. */
+        fun gameScreenLost()
+        /** A screen was connected in play. */
+        fun connected(d: Display)
+        /** The mode to ask for on [d], 0 for none. */
+        fun modeFor(d: Display): Int
+    }
+
+    private val manager = activity.getSystemService(DisplayManager::class.java)
+    private val handler = Handler(Looper.getMainLooper())
+    private var front = false
+    /** The windows that are up, by display. */
+    private val shown = LinkedHashMap<Int, Screen>()
+    /** The display the game was last shown on in this stretch in front: gone without [want] changing, it was lost. */
+    private var gameOn = -1
+    /** Displays whose window went away before it was up: not tried again until the displays change. */
+    private val refused = HashSet<Int>()
+
+    /** The display the game is on now, null for the game screen's own. */
+    var on: Display? = null
+        private set
+
+    /** Settings › Video › Screens. */
+    var want = ScreenWants(OtherScreen.MIRROR)
+        set(v) { if (field == v) return; field = v; refused.clear(); gameOn = -1; update() }
+
+    /** The game screen is in front ([up]) or has gone: the other screen is given back while Joey64 isn't shown. */
+    fun front(up: Boolean) { front = up; if (!up) gameOn = -1; update() }
+
+    private val listener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) {
+            if (others().any { it.displayId == id }) refused.clear()
+            update()
+            val d = manager.getDisplay(id) ?: return
+            if (!looked(id)) JLog.i(TAG, "display $id left out: type ${OtherScreen.typeOf(d)}, flags ${d.flags}, state ${d.state}")
+        }
+        override fun onDisplayRemoved(id: Int) { refused.remove(id); there.remove(id); update() }
+        override fun onDisplayChanged(id: Int) { update(); looked(id) }
+    }
+
+    /** The other screens there are now: one that Android lists before the TV is on counts as connected once it is. */
+    private val there = HashSet<Int>()
+    private fun looked(id: Int): Boolean {
+        val d = others().firstOrNull { it.displayId == id } ?: return false
+        if (there.add(id) && front) host.connected(d)
+        return true
+    }
+
+    init { there += others().map { it.displayId }; manager.registerDisplayListener(listener, handler) }
+    fun destroy() { manager.unregisterDisplayListener(listener); handler.removeCallbacksAndMessages(null); front(false) }
+
+    private fun others(): List<Display> {
+        @Suppress("DEPRECATION") val own = (if (Build.VERSION.SDK_INT >= 30) activity.display else activity.windowManager.defaultDisplay)?.displayId ?: Display.DEFAULT_DISPLAY
+        return OtherScreen.others(activity, own)
+    }
+
+    private fun update() {
+        val all = others()
+        val (seconds, tvs) = all.partition { OtherScreen.builtIn(it) }
+        fun pick(l: List<Display>) = (l.firstOrNull { it.displayId !in refused } ?: l.firstOrNull())?.displayId
+        val plan = if (front) OtherScreen.plan(want, pick(tvs), pick(seconds)).filterKeys { it !in refused } else emptyMap()
+        for ((id, s) in shown.toList()) if (plan[id] != s.role || !s.isShowing || seconds.any { it.displayId == id } != s.builtIn) { shown.remove(id); s.dismiss() }
+        if (activity.isFinishing || activity.isDestroyed) return
+        if (gameOn != -1 && plan[gameOn] != ScreenRole.Game) {
+            val lost = all.none { it.displayId == gameOn }
+            gameOn = -1
+            if (lost) host.gameScreenLost()
+        }
+        for ((id, role) in plan) if (id !in shown) show(all.first { it.displayId == id }, role)
+    }
+
+    private fun show(to: Display, role: ScreenRole) {
+        val id = to.displayId
+        val s = Screen(activity, to, role)
+        s.setOnDismissListener {
+            // Android closes the window itself when its display goes or changes its mode.
+            if (shown[id] !== s) return@setOnDismissListener
+            shown.remove(id)
+            if (!s.wasUp) refused += id
+            handler.post { update() }
+        }
+        shown[id] = s
+        try {
+            s.show()
+            JLog.i(TAG, "${role.name.lowercase()} display: ${describe(to)}")
+        } catch (e: RuntimeException) { // InvalidDisplayException, BadTokenException: it went away meanwhile
+            shown.remove(id)
+            refused += id
+            JLog.w(TAG, "${role.name.lowercase()} display: can't show on $id: $e")
+        }
+    }
+
+    private fun describe(d: Display) = "${d.displayId}, ${if (OtherScreen.builtIn(d)) "built in" else "connected"}, type ${OtherScreen.typeOf(d)}, ${d.mode.physicalWidth}x${d.mode.physicalHeight} at " +
+        "${"%.2f".format(d.mode.refreshRate)} Hz, modes ${d.supportedModes.joinToString { "${it.physicalWidth}x${it.physicalHeight}@${"%.0f".format(it.refreshRate)}" }}, " +
+        "HDR10 ${Hdr.read(d) != null}, deadline ${d.presentationDeadlineNanos / 1000} us"
+
+    private inner class Screen(ctx: Context, display: Display, val role: ScreenRole) : Presentation(ctx, display), SurfaceHolder.Callback2 {
+        private val game = role == ScreenRole.Game
+        /** What it counted as when the window was made: the size it says can come later, and then it gets a new one. */
+        val builtIn = OtherScreen.builtIn(display)
+        /** It got as far as showing something. */
+        var wasUp = false
+        private var windowsUp = false
+
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+            val w = window ?: return
+            // With the focus it would take the controller from the game screen, and Back would close it.
+            w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+            w.attributes = w.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                if (game) preferredDisplayModeId = host.modeFor(display)
+            }
+            // A TV's game mode (HDMI's low latency or content type), only while the game is on it.
+            if (game && !builtIn && Build.VERSION.SDK_INT >= 30) {
+                w.setPreferMinimalPostProcessing(true)
+                JLog.i(TAG, "game mode: asked for, the screen has one: ${display.isMinimalPostProcessingSupported}")
+            }
+            if (game) { w.setBackgroundDrawable(null); w.takeSurface(this) }
+            else w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
+            if (Build.VERSION.SDK_INT >= 30) {
+                w.setDecorFitsSystemWindows(false)
+                w.decorView.windowInsetsController?.hide(android.view.WindowInsets.Type.systemBars())
+            } else @Suppress("DEPRECATION") {
+                w.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            }
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            val w = window ?: return
+            if (!game) { wasUp = true; return }
+            windowsUp = true
+            host.windowsOn(OtherWindow(display, context, w.windowManager, w.decorView.windowToken, builtIn))
+        }
+
+        override fun surfaceCreated(holder: SurfaceHolder) { wasUp = true; on = display; gameOn = display.displayId; host.gameMoved(holder, display) }
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) = host.gameMovedSize(holder, w, h)
+        override fun surfaceDestroyed(holder: SurfaceHolder) = letGo()
+
+        // A window whose surface was taken isn't told that it goes when the window closes: the game leaves it first,
+        // whoever closes it (Android does when the display goes).
+        override fun dismiss() {
+            if (windowsUp) { windowsUp = false; host.windowsOn(null) }
+            letGo()
+            super.dismiss()
+        }
+
+        private fun letGo() {
+            if (on !== display) return
+            on = null
+            host.gameCameBack()
+        }
+        override fun surfaceRedrawNeeded(holder: SurfaceHolder) {}
+    }
+
+    companion object { private const val TAG = "Joey64Display" }
+}

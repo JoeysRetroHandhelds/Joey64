@@ -201,7 +201,7 @@ class ControlsTest {
         val h = d.copy(slowMode = SlowMode.Hold, slowSpeed = 30, rewindOn = true, rewindSeconds = 120, rewindEvery = 4)
         assertEquals(h, Hotkeys.fromJson(h.toJson()))
         // Odd values in the file fall back to the defaults.
-        val odd = Hotkeys.fromJson(JSONObject("""{"version":4,"slowSpeed":55,"rewindSeconds":45,"rewindEvery":3}"""))
+        val odd = Hotkeys.fromJson(JSONObject("""{"version":4,"slowSpeed":95,"rewindSeconds":45,"rewindEvery":3}"""))
         assertEquals(50, odd.slowSpeed); assertEquals(60, odd.rewindSeconds); assertEquals(2, odd.rewindEvery)
         // A version 4 file gets Rewind on Select + L2, unless the user already gave L2 to a hotkey.
         assertEquals(KeyEvent.KEYCODE_BUTTON_L2, Hotkeys.fromJson(JSONObject("""{"version":4,"button":109,"keys":{"Save":103}}""")).keys[HotkeyAction.Rewind])
@@ -218,7 +218,11 @@ class ControlsTest {
         assertTrue(h.ffAdaptive) // Select + R2: a trigger
         assertFalse(h.copy(keys = h.keys + (HotkeyAction.FastForward to KeyEvent.KEYCODE_BUTTON_Y)).ffAdaptive)
         // An odd speed in the file falls back to the default.
-        assertEquals(Hotkeys.FF_SPEED_DEFAULT, Hotkeys.fromJson(JSONObject("""{"version":3,"ffSpeed":333}""")).ffSpeed)
+        assertEquals(Hotkeys.FF_SPEED_DEFAULT, Hotkeys.fromJson(JSONObject("""{"version":3,"ffSpeed":433}""")).ffSpeed)
+        // Typed speeds between the listed ones stay.
+        for (n in Hotkeys.FF_RANGE) assertEquals(n, Hotkeys.fromJson(Hotkeys().copy(ffSpeed = n).toJson()).ffSpeed)
+        for (n in Hotkeys.SLOW_RANGE) assertEquals(n, Hotkeys.fromJson(Hotkeys().copy(slowSpeed = n).toJson()).slowSpeed)
+        assertEquals("210%", Hotkeys.ffSpeedLabel(TestWords, 210))
         assertEquals(100, Hotkeys.adaptiveSpeed(0.05f, 400))
         assertEquals(400, Hotkeys.adaptiveSpeed(1f, 400))
         assertEquals(175, Hotkeys.adaptiveSpeed(0.525f, 250))

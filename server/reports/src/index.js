@@ -3,6 +3,7 @@ import { BLOCK_DAY_BYTES, BLOCK_DAY_ROWS, DAY_ROWS, PER_INSTALL_DAY, rowsOf, sto
 import { blockOf, limiterKeyOf, scramble } from "./address.js";
 import { handleState } from "./state.js";
 import { handleLog } from "./logs.js";
+import { handleProblem } from "./problem.js";
 import { cleanup } from "./cleanup.js";
 import { refusedFor } from "./refused.js";
 
@@ -23,7 +24,7 @@ export default {
   /** The daily cron trigger (wrangler.toml): deletes what is past the privacy policy's periods (cleanup.js). */
   async scheduled(event, env) {
     const out = await cleanup(env, new Date(event.scheduledTime));
-    console.log(`cleanup: ${out.reports} reports, ${out.logs} logs, ${out.states} states deleted`);
+    console.log(`cleanup: ${out.reports} reports, ${out.logs} logs, ${out.states} states, ${out.problems} problems deleted`);
   },
   async fetch(request, env) {
     try {
@@ -43,6 +44,7 @@ async function handle(request, env) {
   if (url.pathname === "/health") return text(200, "ok");
   if (url.pathname === "/v1/state") return handleState(request, env, text);
   if (url.pathname === "/v1/log") return handleLog(request, env, text);
+  if (url.pathname === "/v1/problem") return handleProblem(request, env, text);
   if (url.pathname !== "/v1/report") return text(404, "not found");
   if (request.method !== "POST") return text(405, "POST only");
 

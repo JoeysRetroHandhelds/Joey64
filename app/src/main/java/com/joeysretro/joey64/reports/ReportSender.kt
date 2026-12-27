@@ -315,7 +315,7 @@ object ReportSender {
     }
 
     /** The bundled core as About shows it: "dd 0ac9d17". */
-    private fun core(ctx: Context): String? {
+    internal fun core(ctx: Context): String? {
         val lines = try { ctx.assets.open("core-version.txt").bufferedReader().readLines() } catch (e: Exception) { return null }
         fun field(k: String) = lines.firstOrNull { it.startsWith("$k:") }?.substringAfter(':')?.trim().orEmpty()
         return listOf(field("branch"), field("commit").substringBefore(' ').take(7)).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { null }

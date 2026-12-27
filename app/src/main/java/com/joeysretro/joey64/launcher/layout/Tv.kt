@@ -60,8 +60,10 @@ object Tv {
      * The safe area in pixels for the game's panel windows (pop-ups, badges, stats, the netplay chip), sides and ends;
      * 0, 0 off a TV (TV audit 2026-11-29: those windows sat in the overscan zone a TV can cut off).
      */
-    fun safePx(ctx: Context): Pair<Int, Int> {
-        if (!isTv(ctx)) return 0 to 0
+    fun safePx(ctx: Context): Pair<Int, Int> = if (isTv(ctx)) edgePx(ctx) else 0 to 0
+
+    /** The same for a window on a TV the device is connected to: [ctx] is that window's. */
+    fun edgePx(ctx: Context): Pair<Int, Int> {
         val d = ctx.resources.displayMetrics.density
         return (SAFE_SIDES.value * d).toInt() to (SAFE_ENDS.value * d).toInt()
     }

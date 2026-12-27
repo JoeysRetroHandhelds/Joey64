@@ -147,6 +147,15 @@ class VideoSettingsTest {
         assertEquals(mapOf(VideoKey.Resolution to "4"), VideoSettings.fromJson(o))
     }
 
+    @Test fun gammaSavedInTenthsBecomesHundredths() {
+        fun read(v: String) = VideoSettings.fromJson(org.json.JSONObject("""{"version":1,"gamma":"$v"}"""))[VideoKey.Gamma]
+        assertEquals("50", read("5")); assertEquals("100", read("10")); assertEquals("200", read("20"))
+        for (n in VideoSettings.COLOUR_RANGE.getValue(VideoKey.Gamma)) assertEquals("$n", read("$n"))
+        assertEquals("1.00", VideoSettings.colourLabel(VideoKey.Gamma, VideoSettings.DEFAULTS.int(VideoKey.Gamma)))
+        assertEquals("1.05", VideoSettings.colourLabel(VideoKey.Gamma, 105))
+        assertEquals("0.50", VideoSettings.colourLabel(VideoKey.Gamma, 50))
+    }
+
     @Test fun cropEdges() {
         // Off by default; named amounts, any other even amount up to 32 is Exact.
         assertEquals(0, VideoSettings.DEFAULTS.int(VideoKey.Crop))
@@ -154,9 +163,8 @@ class VideoSettingsTest {
         assertEquals("Normal", VideoChoices.label(com.joeysretro.joey64.TestWords, VideoKey.Crop, "8"))
         assertEquals("Crop · 4%", VideoChoices.label(com.joeysretro.joey64.TestWords, VideoKey.Crop, "10"))
         assertEquals("Crop · 8%", VideoChoices.label(com.joeysretro.joey64.TestWords, VideoKey.Crop, "8%"))
-        assertEquals(listOf(0, 1, 2), VideoChoices.CROP_STEPS.take(3))
-        assertEquals(15, VideoChoices.CROP_STEPS.last())
-        assertEquals(70 to 150, VideoChoices.ZOOM_STEPS.first() to VideoChoices.ZOOM_STEPS.last())
+        assertEquals(0..15, VideoChoices.CROP_RANGE)
+        assertEquals(70..150, VideoChoices.ZOOM_RANGE)
         assertEquals("crop", VideoSettings.DEFAULTS[VideoKey.CropHow]); assertEquals(100, VideoSettings.DEFAULTS.int(VideoKey.Zoom))
         // It changes while the game runs, so it isn't a start-only row.
         assertFalse(VideoKey.Crop in VideoKey.AT_START)
@@ -179,5 +187,29 @@ class VideoSettingsTest {
             assertFalse(v.filterOn(VideoKey.ViBilinear))
             assertTrue(v.filterOn(VideoKey.DitherFilter))
         }
+    }
+
+    @Test fun parallelTakesResolutionAndItsRowsBetweenFrames() {
+        val live = VideoKey.live(parallel = true, fixed = false)
+        assertEquals(setOf(VideoKey.Resolution, VideoKey.Supersample, VideoKey.NativeTexLod, VideoKey.NativeTexRect), live)
+        // Each is a start row otherwise, and what needs a restart everywhere stays one.
+        assertTrue(VideoKey.AT_START.containsAll(live))
+        for (k in listOf(VideoKey.Renderer, VideoKey.Driver, VideoKey.Pacing, VideoKey.Widescreen)) assertFalse(k in live)
+    }
+
+    @Test fun gliden64AndPlaysAtAFixedScaleStillAskForARestart() {
+        assertTrue(VideoKey.live(parallel = false, fixed = false).isEmpty())
+        assertTrue(VideoKey.live(parallel = true, fixed = true).isEmpty())
+    }
+
+    /** Use Global on a game's Screen orientation takes the game's own away and leaves Global's Which way and Use it for. */
+    @Test fun useGlobalOnAGameLeavesGlobal() {
+        assertEquals(setOf(VideoKey.Orientation), VideoKey.resetOnGame(listOf(VideoKey.Orientation, VideoKey.OrientationUse)))
+        assertEquals(setOf(VideoKey.Sharpen, VideoKey.SharpenStrength), VideoKey.resetOnGame(listOf(VideoKey.Sharpen, VideoKey.SharpenStrength)))
+        // A row that is only every game's goes back to its default.
+        assertEquals(setOf(VideoKey.SwapScreens), VideoKey.resetOnGame(listOf(VideoKey.SwapScreens)))
+        // Every other row is all the game's or all Global's.
+        val mixed = com.joeysretro.joey64.launcher.screens.VIDEO_ROW_KEYS.filterValues { k -> k.any { it in VideoKey.ALL_GAMES } && k.any { it !in VideoKey.ALL_GAMES } }.keys
+        assertEquals(setOf("ori"), mixed)
     }
 }

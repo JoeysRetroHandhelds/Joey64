@@ -5,7 +5,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import com.joeysretro.joey64.launcher.text.rememberWords
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,7 +21,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.R
@@ -59,7 +55,6 @@ import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.components.rowTextColor
-import com.joeysretro.joey64.launcher.components.rowValueColor
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.controls.ControlBus
 import com.joeysretro.joey64.launcher.settings.SettingsStore
@@ -245,35 +240,21 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
         })
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 14.dp, bottom = 6.dp)) {
-        com.joeysretro.joey64.launcher.components.PageHeader(stringResource(R.string.cheats_title)) {
-            Row(
-                Modifier.joeyFill(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_rail_controls), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
-                Text(com.joeysretro.joey64.launcher.components.gameName(game.title), style = JoeyTheme.type.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 2.dp).widthIn(max = 320.dp))
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(if (hardcore) stringResource(R.string.cheats_hardcore) else stringResource(R.string.cheats_count_on, current.count), style = JoeyTheme.type.note, color = c.textDim)
-        }
-        if (path.isNotEmpty()) Text(path.joinToString("  ›  "), style = JoeyTheme.type.small, color = c.textDim,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = s.rowPadH, top = 4.dp))
+    Column(Modifier.fillMaxSize().padding(horizontal = s.margin).padding(top = 2.dp, bottom = 6.dp)) {
+        // As a page inside Settings; a folder by its own name.
+        PageHeading(path.lastOrNull() ?: stringResource(R.string.cheats_title), com.joeysretro.joey64.launcher.components.gameName(game.title),
+            note = if (hardcore) stringResource(R.string.cheats_hardcore) else stringResource(R.string.cheats_count_on, current.count))
         if (hardcore) Row(
             Modifier.padding(top = 8.dp).fillMaxWidth().joeyFill(c.chip, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = c.value, modifier = Modifier.size(16.dp))
             Text(stringResource(R.string.cheats_hardcore_line), style = JoeyTheme.type.note, color = c.text)
         }
         val gs = gameShark?.takeIf { path.isEmpty() && !hardcore }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp), state = listState) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             if (gs != null) item(key = "gs") {
                 JoeyRow(stringResource(R.string.cheats_press_gs), Modifier.initialFocus(focusKey == "gs" || focusKey == null), value = gs.keys,
-                    onFocused = { if (it) { focused = FocusedRow.GameShark; focusKey = "gs" } },
-                    leading = { f -> Icon(painterResource(R.drawable.ic_hand_click), contentDescription = null, tint = c.gold,
-                        modifier = Modifier.padding(end = 10.dp).size(18.dp)) }) { gs.press() }
+                    onFocused = { if (it) { focused = FocusedRow.GameShark; focusKey = "gs" } }) { gs.press() }
             }
             items(own, key = { "o:" + it.name }) { o ->
                 val key = "o:" + o.name
@@ -316,7 +297,8 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
             is Lists.Empty -> EmptyLine(l.why)
             is Lists.Ready -> if (l.nodes.isEmpty()) EmptyLine(stringResource(R.string.cheats_none_yet))
         } else if (path.isEmpty() && l is Lists.Empty) EmptyLine(l.why)
-        if (gs != null) Text(
+        // The GameShark row's own help: only while that row is the one chosen.
+        if (gs != null && focused == FocusedRow.GameShark) Text(
             gs.keys?.let { stringResource(R.string.cheats_gs_help_keys, it) } ?: stringResource(R.string.cheats_gs_help),
             style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(start = s.rowPadH, top = 8.dp, bottom = 4.dp))
     }
@@ -360,7 +342,7 @@ private fun EmptyLine(text: String) {
         modifier = Modifier.padding(start = JoeyTheme.spacing.rowPadH, top = 12.dp, bottom = 12.dp))
 }
 
-/** A cheat with choices (mockup b): Off, then each choice, a tick on the one in use. A sets it and closes. */
+/** A cheat with choices (mockup b): Off, then each choice, the one in use filled. A sets it and closes. */
 @Composable
 private fun OptionPopup(cheat: Cheat, current: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
     val c = JoeyTheme.colors
@@ -368,14 +350,10 @@ private fun OptionPopup(cheat: Cheat, current: String?, onDismiss: () -> Unit, o
         Column {
             PopupTitle(cheat.label)
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
-                @Composable
-                fun tick(on: Boolean, f: Boolean) {
-                    if (on) Icon(painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.cheats_chosen), tint = rowValueColor(c, f), modifier = Modifier.size(16.dp))
-                }
-                JoeyRow(stringResource(R.string.common_off), Modifier.initialFocus(current == null), trailing = { f -> tick(current == null, f) }) { onPick(null) }
+                JoeyRow(stringResource(R.string.common_off), Modifier.initialFocus(current == null), set = current == null) { onPick(null) }
                 for (o in cheat.options) {
                     val on = current != null && o.value.equals(current, ignoreCase = true)
-                    JoeyRow(o.label, Modifier.initialFocus(on), trailing = { f -> tick(on, f) }) { onPick(o.value) }
+                    JoeyRow(o.label, Modifier.initialFocus(on), set = on) { onPick(o.value) }
                 }
             }
         }
@@ -409,7 +387,7 @@ private fun AddCodePopup(editing: OwnCode?, taken: Set<String>, onDismiss: () ->
             PopupTitle(stringResource(if (editing == null) R.string.cheats_add_code else R.string.cheats_edit_code))
             Text(stringResource(R.string.cheats_name), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 3.dp))
             ControllerTextField(name, { name = it; error = null }, stringResource(R.string.cheats_name), Modifier.initialFocus().padding(horizontal = 4.dp),
-                startTyping = editing == null)
+                startTyping = editing == null, name = true)
             Text(stringResource(R.string.cheats_code_label), style = JoeyTheme.type.small, color = c.textDim, modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 3.dp))
             ControllerTextField(code, { code = it; error = null }, "8018ED10 0001", Modifier.padding(horizontal = 4.dp), code = true)
             error?.let { Text(it, style = JoeyTheme.type.small, color = c.error, modifier = Modifier.padding(start = 4.dp, top = 6.dp)) }

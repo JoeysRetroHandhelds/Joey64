@@ -35,4 +35,43 @@ class PaceDeadlineTest {
         assertEquals(15393, PaceDeadline.kept(m, PaceDeadline.keyHz(61.0f, 30.5f), 31786))
         assertEquals(30, PaceDeadline.keyHz(0f, 30.0f))
     }
+
+    private val panel = PaceScreen(0, 60)
+    private val tv = PaceScreen(2, 60)
+
+    @Test fun aFrameStillUnderWayIsNotTheNextScreens() {
+        val f = PaceSamples(30)
+        val run = f.begin(panel)
+        repeat(29) { assertEquals(PaceSamples.MORE, f.add(run, panel, 1_000_000)) }
+        // Frame 30 is asked for, the game moves to the TV, then the frame comes.
+        f.end()
+        assertEquals(PaceSamples.OLD, f.add(run, tv, 1_000_000))
+        assertEquals(false, f.runs(run))
+    }
+    @Test fun aFrameOfTheOldMeasurementIsNotTheNewOnes() {
+        val f = PaceSamples(2)
+        val old = f.begin(panel)
+        f.add(old, panel, 1_000_000)
+        val new = f.begin(tv)
+        assertEquals(PaceSamples.OLD, f.add(old, tv, 1_000_000))
+        assertEquals(PaceSamples.MORE, f.add(new, tv, 8_500_000))
+        assertEquals(8_500_000, f.add(new, tv, 8_500_000))
+    }
+    @Test fun aScreenOrRateThatChangesUnderItEndsNothingWrongly() {
+        val f = PaceSamples(2)
+        val run = f.begin(panel)
+        f.add(run, panel, 1_000_000)
+        assertEquals(PaceSamples.OLD, f.add(run, PaceScreen(0, 120), 1_000_000))
+        assertEquals(PaceSamples.OLD, f.add(run, tv, 1_000_000))
+        assertEquals(true, f.runs(run)) // so it is measured again
+    }
+    @Test fun theMedianOfWhatCounts() {
+        val f = PaceSamples(3)
+        val run = f.begin(panel)
+        assertEquals(PaceSamples.MORE, f.add(run, panel, -5))
+        assertEquals(PaceSamples.MORE, f.add(run, panel, 200_000_000))
+        f.add(run, panel, 30); f.add(run, panel, 10)
+        assertEquals(20, f.add(run, panel, 20))
+        assertEquals(PaceSamples.OLD, f.add(run, panel, 20))
+    }
 }

@@ -20,7 +20,7 @@ import java.io.File
  * [label] and [detail] are its words, [help] the Adjust popup's longer line.
  */
 data class ShaderParam(val id: String, @StringRes val label: Int, @StringRes val detail: Int, @StringRes val help: Int, val default: Int,
-                       val steps: List<Int>, @StringRes val names: List<Int>? = null, val signed: Boolean = false) {
+                       val range: IntRange, @StringRes val names: List<Int>? = null, val signed: Boolean = false) {
     fun label(words: Words, v: Int): String = names?.getOrNull(v)?.let { words.get(it) } ?: if (signed && v > 0) "+$v%" else "$v%"
 }
 
@@ -30,7 +30,7 @@ data class ShaderDef(val id: String, val nativeId: Int, @StringRes val label: In
 }
 
 object Shaders {
-    private val PCT = (0..100 step 10).toList()
+    private val PCT = 0..100
     val SHARP = ShaderDef("sharp", 1, R.string.picture_choice_sharp, R.string.picture_choice_sharp_detail, emptyList())
     val SMOOTH = ShaderDef("smooth", 2, R.string.picture_choice_smooth, R.string.picture_choice_smooth_detail, emptyList())
     private fun scanlines(default: Int) = ShaderParam("scanlines", R.string.picture_choice_param_scanlines,
@@ -42,12 +42,12 @@ object Shaders {
     val CRT_HEAVY = ShaderDef("crt_heavy", 4, R.string.picture_choice_crt_heavy, R.string.picture_choice_crt_heavy_detail, listOf(
         scanlines(60),
         ShaderParam("mask", R.string.picture_choice_param_mask, R.string.picture_choice_param_mask_detail, R.string.picture_param_mask, 0,
-            listOf(0, 1, 2), listOf(R.string.picture_choice_mask_aperture, R.string.picture_choice_mask_slot, R.string.common_off)),
+            0..2, listOf(R.string.picture_choice_mask_aperture, R.string.picture_choice_mask_slot, R.string.common_off)),
         ShaderParam("curve", R.string.picture_choice_param_curve, R.string.picture_choice_param_curve_detail, R.string.picture_param_curve, 1,
-            listOf(0, 1, 2), listOf(R.string.common_off, R.string.picture_choice_curve_low, R.string.picture_choice_curve_high)),
+            0..2, listOf(R.string.common_off, R.string.picture_choice_curve_low, R.string.picture_choice_curve_high)),
         glow(20),
         ShaderParam("brightness", R.string.picture_choice_param_brightness, R.string.picture_choice_param_brightness_detail,
-            R.string.picture_param_brightness, 10, (0..30 step 5).toList(), signed = true)))
+            R.string.picture_param_brightness, 10, 0..30, signed = true)))
     val LCD = ShaderDef("lcd", 5, R.string.picture_choice_lcd, R.string.picture_choice_lcd_detail, listOf(
         ShaderParam("grid", R.string.picture_choice_param_grid, R.string.picture_choice_param_grid_detail, R.string.picture_param_grid, 50, PCT),
         ShaderParam("ghosting", R.string.picture_choice_param_ghosting, R.string.picture_choice_param_ghosting_detail,
@@ -177,7 +177,7 @@ object Picture {
     val SIDES_OTHER = SIDES.filter { it.value == "none" || it.value == "blur" || it.value == "frame" }
     val COLOUR_BLIND = listOf(VideoChoice("off", R.string.common_off), VideoChoice("red", R.string.picture_choice_red_weak),
         VideoChoice("green", R.string.picture_choice_green_weak), VideoChoice("blue", R.string.picture_choice_blue_weak))
-    val OPACITY_STEPS = (0..100 step 10).toList()
+    val OPACITY_RANGE = 0..100
 
     /** A 16:9 picture fills a screen of this shape (long side over short), as display_opts.h fitWhole fills a bar under 3%. */
     private fun wideFills(screen: Float): Boolean {
@@ -314,7 +314,7 @@ class PictureStore(private val dir: File) {
         write(file(p.name), p.setup.toJson(p.name))
     }
 
-    fun remove(name: String) { val f = file(name); if (!f.delete() && f.exists()) JLog.e(TAG, "can't remove preset $name") }
+    fun remove(name: String) { val f = file(name); if (!f.delete() && f.exists()) JLog.e(TAG, "can't remove a shader preset") }
 
     /**
      * Deletes a preset (the Delete card: "Games that use it go back to Auto"): every Shader row set to it is set to Auto, as
@@ -345,7 +345,8 @@ class PictureStore(private val dir: File) {
 
     private fun file(name: String) = File(presetsDir, ControlsStore.safe(name.lowercase()) + ".json")
 
-    private fun read(f: File): JSONObject? = try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read ${f.name}: $e"); null }
+    // The file's name is the player's, and an exception quotes it or what it can't parse.
+    private fun read(f: File): JSONObject? = try { JSONObject(f.readText()) } catch (e: Exception) { JLog.e(TAG, "can't read a shader preset: ${e.javaClass.simpleName}"); null }
 
     private fun write(f: File, o: JSONObject) { written(f, o) }
 
@@ -354,10 +355,10 @@ class PictureStore(private val dir: File) {
         f.parentFile?.mkdirs()
         val part = File(f.parentFile, f.name + ".part")
         part.writeText(o.toString(1))
-        if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw java.io.IOException("can't rename ${part.name}") }
+        if (!part.renameTo(f)) { f.delete(); if (!part.renameTo(f)) throw java.io.IOException("can't rename the part file") }
         true
     } catch (e: Exception) {
-        JLog.e(TAG, "can't write ${f.name}: $e"); false
+        JLog.e(TAG, "can't write a shader preset: ${e.javaClass.simpleName}"); false
     }
 
     private companion object { const val TAG = "Joey64Video" }

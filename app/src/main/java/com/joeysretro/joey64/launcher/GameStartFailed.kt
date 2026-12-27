@@ -23,7 +23,9 @@ object GameStartFailed {
         /** The room turned the player down: full, or the player asked for is taken (mockup B 2026-11-10, with Try again). */
         NetTurnedDown,
         /** The host closed the room mid-game (2026-11-12, not "lost the connection"). */
-        NetHostClosed }
+        NetHostClosed,
+        /** The room's host has another version of Joey64. */
+        NetVersion }
 
     /** Why a game didn't start, for its Details' What happened line. */
     enum class Why(@androidx.annotation.StringRes val text: Int) {

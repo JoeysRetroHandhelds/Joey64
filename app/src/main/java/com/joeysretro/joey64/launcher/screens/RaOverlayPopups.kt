@@ -258,7 +258,7 @@ internal fun RaOverlayPopup(ctx: PictureCtx, onPage: (PicPage?) -> Unit) {
                                     JoeyRow(RaOverlay.name(r.value), m, enabled = !r.touch,
                                         detail = when { r.touch -> stringResource(R.string.raoverlay_touch); failed -> stringResource(R.string.picture_didnt_load); r.recent -> r.folder.ifEmpty { null }; else -> null },
                                         detailWarn = failed && !r.touch,
-                                        trailing = if (raOn && !matchOn && r.value == sel && !failed) { _ -> PickerTick() } else null,
+                                        set = raOn && !matchOn && r.value == sel && !failed,
                                         onFocused = { if (it) focused = r }) { if (!r.touch) use(r.value) }
                                 }
                             }
