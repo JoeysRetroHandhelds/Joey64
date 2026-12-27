@@ -881,11 +881,6 @@ object GpuRules {
         // USA) or halts (New Tetris), and sync costs ~1-2 ms a frame. On Mali sync can cost a third of the frame
         // rate, so async plus kSyncRdpGames.
         if (adreno) add(Setting("mupen64plus-parallel-rdp-synchronous", "True", true, "Adreno: parallel-RDP synchronous"))
-        // Native-first (core, smart sync only; 2026-11-14): upscaled passes go after the 1x ones
-        // while the game waits on the GPU, so a CPU wait waits for the 1x work. Odin 2 Portal 4x: Paper Mario 7.08 ->
-        // 3.37 ms, Perfect Dark 9.96 -> 3.86, Banjo 7.56 -> 3.90, OoT 4.32 -> 2.83, GoldenEye unchanged (no waits).
-        // Adreno only: Mali runs smart sync for Snap alone and wasn't measured.
-        if (adreno) add(Setting("N64_RDP_NATIVE_FIRST", "1", false, "Adreno: native-first upscaled passes"))
         // Pipeline pre-build on Adreno too (shader-prep 1221 branch, after the audio lane's pre-build A/B 2026-12-21: with
         // the core's 1 s limit it cut cold-start underruns on the 650, 722 Turnip and stock, 735, 740 and 830 stock and
         // never made a warm start worse; ~1.0-1.3 s held picture only after a cache loss). It was off since 2026-11-07
