@@ -8,7 +8,8 @@ Ported from Codex's devtools/rg353-review-saves.py (2026-12-17 review). The host
 taken whole from "// ---- save RAM" to the end of crashArm(), and standard run-ahead's part of the frame loop from the
 state it takes to the state it puts back (the ahead-* cases), so nothing here copies it. The writer thread is held at
 SAVE_TEST_HOOK(n) points: 0 before it writes, 1 after its rename and before it publishes what is on disk, 2 after,
-3 (save_writer.h) after the crash gate and before rename(); 9 is the crash flush's own temp file open (test_open).
+3 (save_writer.h) after the crash gate and before rename(); 9 is the crash flush's own temp file open (test_open),
+10 is in the crash flush too, between choosing which save RAM counts and copying it.
 A host or header without the hooks gets them put in by text (as at cand-1217 ff890f85 and 9eff54e1); the header is
 built from a copy beside the test file. Cases in RESTART then run a fresh process that loads the save. Failures come from
 open(): a ".tmp" open fails once or every time. Each case runs in its own process (the crash flush runs once a process).
@@ -323,6 +324,42 @@ int main(int argc, char** argv) {
     } else if (c == "ahead-crash-load") {      // a crash while the state goes back
         setLive(3); g_atLoad = [] { raise(SIGUSR1); }; aheadFrames(1, [&](bool) { setLive(5); return 1.0; });
         check(disk() == 3, "the real frame's save is on disk");
+    } else if (c.rfind("ahead-other-", 0) == 0) {   // a crash or a stuck driver on another thread as the extra frame starts:
+        static std::thread w; static int sig;       // it chose the live save RAM, and writes once that is an extra frame's
+        sig = c == "ahead-other-signal" ? SIGUSR1 : c == "ahead-other-java" ? 0 : -1;
+        setLive(3); g_holdAt = 9; g_holdCrashOpen = true;
+        w = std::thread([] { if (sig > 0) pthread_kill(pthread_self(), sig); else crashWriteSave(sig); });
+        waitHeld();
+        aheadFrames(1, [&](bool) { setLive(9); release(); w.join(); return 1.0; });
+        check(disk() == 3, "the real frame's save is on disk, not the extra frame's"); check(live[0] == 3, "the real frame's save RAM is back");
+    } else if (c == "ahead-reused") {          // it writes the kept copy while the next frame's copy is taken
+        static std::thread w; setLive(3); g_holdAt = 9; g_holdCrashOpen = true;
+        aheadFrames(1, [&](bool) { setLive(9); w = std::thread([] { crashWriteSave(-1); }); waitHeld(); return 1.0; });
+        setLive(4);
+        aheadFrames(1, [&](bool) { setLive(10); release(); w.join(); return 1.0; });
+        check(disk() == 3, "the copy it began with is on disk, whole");
+    } else if (c == "ahead-copy-live") {       // the extra frame starts between its choice of the live save RAM and the copy
+        static std::thread w; setLive(3); g_holdAt = 10;
+        w = std::thread([] { crashWriteSave(-1); }); waitHeld();
+        aheadFrames(1, [&](bool) { setLive(9); release(); w.join(); return 1.0; });
+        check(disk() == 3, "the real frame's save is on disk");
+    } else if (c == "ahead-copy-kept") {       // the kept copy is let go and taken again between its choice and the copy
+        static std::thread w; setLive(3); g_holdAt = 10;
+        aheadFrames(1, [&](bool) { setLive(9); w = std::thread([] { crashWriteSave(-1); }); waitHeld(); return 1.0; });
+        setLive(4);
+        aheadFrames(1, [&](bool) { setLive(10); release(); w.join(); return 1.0; });
+        check(disk() == 4, "the newer real frame's save is on disk");
+    } else if (c == "ahead-newer-saved") {     // an ordinary save goes out before its gate shuts: never an older copy over it
+        static std::thread w; g_holdAt = 1; setLive(2); flushSave(true); waitHeld();   // the writer is between rename and publishing
+        w = std::thread([] { crashWriteSave(-1); }); std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        setLive(3); release(); w.join(); saveWriter().drain();
+        check(disk() == 3, "the newest save is on disk");
+    } else if (c == "ahead-race") {            // over and over on two threads: real frames save even values, extra ones odd
+        setLive(2); flushSave(); std::atomic<bool> end{false}; std::atomic<int> odd{0}, wrote{0};
+        std::thread w([&] { while (!end) { g_crashOnce.clear(); const int k = g_crashOpens; crashWriteSave(-1); wrote += g_crashOpens - k; odd += disk() < 0 || disk() % 2; } });
+        for (int i = 0; ms() < 1500; ++i) { setLive(2 + i % 100 * 2); aheadFrames(1 + i % 4, [&](bool) { setLive(3 + i % 100 * 2); return 1.0; }); }
+        end = true; w.join();
+        check(!odd, "only real frames' saves reach the disk"); check(wrote > 50, "it wrote many times");
     } else if (c == "ahead-done") {            // frame after frame: every ordinary save goes out as always
         for (int v = 2; v < 6; ++v) {
             setLive(v); const int back = aheadFrames(1, [&](bool) { if (v & 1) setLive(9); return 1.0; });
@@ -353,7 +390,8 @@ CASES = ['exit-once', 'pause-once', 'gpulost-once', 'exit-always', 'pause-always
          'netplay', 'unarmed', 'load-none', 'load-open-once', 'load-open-always', 'load-denied', 'load-read-error', 'load-fallback',
          'back-crash', 'back-crash-unsaved', 'back-done', 'back-gpulost',
          'ahead-stuck-1', 'ahead-stuck-2', 'ahead-stuck-3', 'ahead-stuck-4', 'ahead-same', 'ahead-crash',
-         'ahead-crash-load', 'ahead-done', 'ahead-refused']
+         'ahead-crash-load', 'ahead-other-signal', 'ahead-other-java', 'ahead-other-stuck', 'ahead-reused', 'ahead-copy-live',
+         'ahead-copy-kept', 'ahead-newer-saved', 'ahead-race', 'ahead-done', 'ahead-refused']
 RESTART = {'crash-renamed': 1, 'crash-renamed-self': 1, 'java-renamed': 1, 'crash-stalled-rename': 3, 'crash-before': 3}
 
 if len(sys.argv) > 2 and sys.argv[1] == '--emit':  # the C++ alone, for a device build (cases as CASES, one a process)
