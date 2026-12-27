@@ -1096,6 +1096,7 @@ open class PipelineWarmupService : Service() {
         InterpGpu.remember(ctx, pickedDriver, probed, NativeBridge.computeGroupLimit(custom != null))
         val gpu = custom ?: system
         val family = GpuRules.family(gpu.vendor, gpu.name, kgsl)
+        ResTop.remember(ctx, if (custom == null) GpuRules.Driver.SYSTEM.id else driver.id, family, gpu.rangeMb, upscale.takeIf { !second && pickId == null })
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (_: Exception) { null }
         val renderer = GpuRules.autoRenderer(system.vk11, system.parallel, custom != null, family, GpuRules.littleCoresOnly(cpuinfo), upscale)
         if (renderer.value != "parallel" && pickedRenderer != "parallel") return none("GLideN64 on this GPU")

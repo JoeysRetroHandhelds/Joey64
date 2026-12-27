@@ -90,6 +90,11 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
         cant = redraw() == REDRAW_CANT
     }
 
+    // The steps this GPU can't draw, as Settings has them.
+    val resTop = remember(version, allGames) { if (row == "res") com.joeysretro.joey64.video.ResTop.here(context, v) else null }
+    // A shader that takes the source size plays the game at Native, whatever is set.
+    val resPlays = remember(version, allGames) { row != "res" || !com.joeysretro.joey64.video.SlangStore(context).wantsNative(
+        com.joeysretro.joey64.video.Slang.of(v[VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(context)::preset)) }
     val inner = sub
     val listKey = LIVE_ROWS[row] ?: when (inner) { "di" -> VideoKey.Deinterlace; "ss" -> VideoKey.Supersample; else -> null }
     val stepped = inner == null && (row == "col" && focused != "cb" || row == "shp" && focused == "strength")
@@ -129,8 +134,8 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
     fun choices(list: List<VideoChoice>, current: String, onPick: (String) -> Unit) {
         for ((i, ch) in list.withIndex()) {
             val on = ch.value == current
-            JoeyRow(ch.label(words), Modifier.initialFocus(on || i == 0 && list.none { it.value == current }), detail = ch.detail(words), experimental = ch.experimental,
-                set = on, onFocused = { if (it) focused = null }) { onPick(ch.value) }
+            JoeyRow(ch.label(words), Modifier.initialFocus(on || i == 0 && list.none { it.value == current }), detail = com.joeysretro.joey64.video.ResTop.detail(words, resTop, ch.value, current, resPlays) ?: ch.detail(words), experimental = ch.experimental,
+                enabled = com.joeysretro.joey64.video.ResTop.open(resTop, ch.value, current), set = on, onFocused = { if (it) focused = null }) { onPick(ch.value) }
         }
     }
     JoeyDialog(onDismiss = { if (inner != null) { back = inner; sub = null } else onDone() }, sidePanel = true, width = 300.dp, hints = hints,
@@ -147,6 +152,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
                 if (cant && (row == "res" || inner == "ss" || row == "filt" && inner == null))
                     Text(stringResource(R.string.video_panel_when_moves), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim,
                         modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 6.dp))
+                resTop?.let { com.joeysretro.joey64.launcher.components.DeviceNote(com.joeysretro.joey64.video.ResTop.note(words, it, v[VideoKey.Resolution], resPlays)) }
                 when {
                     listKey != null -> choices(VideoChoices.of(listKey), v[listKey]) { pick(listKey, it) }
                     inner == "look" -> choices(VideoChoices.look, v.look) { set(VideoSettings.LOOKS.getValue(it)) }
