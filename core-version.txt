@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 8a9921a14130a44ef60134916c6848bd8c20c69e 2026-12-27 11:10:11 -0600 paraLLEl-RDP: programs a second draw asks for are built first (N64_RDP_REUSE_AT=<factors>, of
+commit: a8c5d370b3ac5d814d849304b07c15e4229b5f17 2026-12-27 11:38:56 -0600 The host can ask whether a game writes a disk or a Game Boy save of its own
 uncommitted: none
-built: 2026-12-27 11:11
-md5: 545fcd1bde49b32e4c2d313558690a6f
+built: 2026-12-27 11:40
+md5: 69ab191f00f50906c3251f35869ac255
