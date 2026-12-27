@@ -961,6 +961,71 @@
     <string name="slang_uses_it_from">來自 %1$s。按 A 使用，按 X 調整參數。</string>
     <string name="slang_pick_text">選擇 RetroArch 的 shaders_slang 資料夾或任意包含 .slangp 預設集的資料夾。Joey64 僅讀取內容，並在使用時複製所需檔案。</string>
     <string name="slang_pick_another_text">選擇其他包含 .slangp 預設集的資料夾，Joey64 僅讀取內容。</string>
+    <string name="slangpack_get">取得 RetroArch 著色器套件</string>
+    <string name="slangpack_get_detail">%1$s 個預設集，%2$d MB，來自 RetroArch 的 GitHub</string>
+    <string name="slangpack_get_text">下載 RetroArch 自己使用的著色器套件，無需自備資料夾。</string>
+    <string name="slangpack_ask_title">取得 RetroArch 著色器套件？</string>
+    <string name="slangpack_ask_text">直接從 github.com/libretro/slang-shaders 下載。Joey64 不代管也不修改其內容。</string>
+    <string name="slangpack_download">下載</string>
+    <string name="slangpack_on_device">佔用本機空間</string>
+    <string name="slangpack_room">下載期間所需的可用空間</string>
+    <string name="slangpack_free">目前可用空間</string>
+    <string name="slangpack_mobile">你正在使用行動數據。</string>
+    <string name="slangpack_mobile_text">將消耗約 %1$d MB 數據用量。</string>
+    <string name="slangpack_licence_line">這些著色器由許多作者製作，各有自己的授權條款。約 %1$d 個檔案未註明授權，約 %2$d 個不可用於商業用途。</string>
+    <string name="slangpack_no_space">空間不足：還需要 %1$d MB</string>
+    <string name="slangpack_cancel">取消</string>
+    <string name="slangpack_getting">正在取得著色器套件</string>
+    <string name="slangpack_getting_text">下載完成後，Joey64 會解壓縮並檢查每個檔案。如果你仍停留在此頁，清單會自動開啟。</string>
+    <string name="slangpack_checking">正在解壓縮並檢查</string>
+    <string name="slangpack_stop">停止</string>
+    <string name="slangpack_stop_title">停止下載？</string>
+    <string name="slangpack_stop_text">已下載的部分不會保留。</string>
+    <string name="slangpack_stop_keep">繼續下載</string>
+    <string name="slangpack_offline">無網路連線。請連線後再試一次</string>
+    <string name="slangpack_broke_off">下載中斷。按 A 重新開始</string>
+    <string name="slangpack_damaged">下載的檔案已損毀。按 A 重試</string>
+    <string name="slangpack_gone">無法存取 RetroArch 著色器套件</string>
+    <string name="slangpack_full">空間不足</string>
+    <string name="slangpack_title">RetroArch 著色器套件</string>
+    <string name="slangpack_sub">%1$s · RetroArch 著色器套件</string>
+    <plurals name="slangpack_presets">
+        <item quantity="other">%1$s 個預設集</item>
+    </plurals>
+    <plurals name="slangpack_folder_text">
+        <item quantity="other">%1$s 個預設集。</item>
+    </plurals>
+    <plurals name="slangpack_passes">
+        <item quantity="other">%1$d 個通道</item>
+    </plurals>
+    <string name="slangpack_uses_it">%1$s。通道越多，對裝置效能要求越高。按 A 使用，按 X 檢視其內建設定。</string>
+    <string name="slangpack_search">搜尋</string>
+    <string name="slangpack_search_field">預設集名稱的一部分</string>
+    <string name="slangpack_search_none">沒有符合的預設集</string>
+    <string name="slangpack_search_text">以部分名稱在整個著色器套件中尋找。</string>
+    <string name="slangpack_hint_stop">停止</string>
+    <string name="slangpack_hint_folders">資料夾</string>
+    <string name="slangpack_page_sub">%1$s 的版本 · %2$d MB</string>
+    <string name="slangpack_page_text">可更新、檢視授權條款或移除。</string>
+    <string name="slangpack_update">更新</string>
+    <string name="slangpack_update_detail">%1$s 的版本，需下載 %2$d MB</string>
+    <string name="slangpack_licences">授權條款</string>
+    <string name="slangpack_licences_detail">各著色器使用的授權條款，以及哪些未註明</string>
+    <string name="slangpack_licences_sub">根據搜尋各著色器檔案的文字得出。一個檔案可能適用多種授權條款。</string>
+    <string name="slangpack_own_folder">使用自己的資料夾</string>
+    <string name="slangpack_own_folder_detail">著色器套件仍保留在本機</string>
+    <string name="slangpack_remove">移除著色器套件</string>
+    <string name="slangpack_remove_detail">用過的預設集仍可使用：Joey64 已保留副本</string>
+    <string name="slangpack_remove_failed">無法移除</string>
+    <plurals name="slangpack_files">
+        <item quantity="other">%1$s 個檔案</item>
+    </plurals>
+    <string name="slangpack_lic_none">未註明授權條款</string>
+    <string name="slangpack_lic_nc">創用 CC，不可用於商業用途</string>
+    <string name="slangpack_lic_bsd">BSD、ISC 或 Apache</string>
+    <string name="slangpack_lic_public">公有領域</string>
+    <string name="slangpack_lic_folder">以所在資料夾中的授權檔案為準</string>
+    <string name="slangpack_lic_reserved">僅註明保留所有權利</string>
     <string name="slang_adjust_sub_count">%1$s · 調整 · %2$d 項參數</string>
     <string name="slang_reading">正在讀取參數</string>
     <string name="slang_no_settings">此預設集沒有可調參數。</string>
@@ -1226,6 +1291,70 @@
     <string name="saves_app_storage_detail">應用程式內部儲存空間。解除安裝 Joey64 時會被刪除</string>
     <string name="saves_pick_a_folder">選擇資料夾</string>
     <string name="saves_pick_a_folder_detail">例如儲存在 SD 卡中。解除安裝 Joey64 後仍會保留</string>
+    <string name="save_format_row">存檔格式</string>
+    <string name="save_format_ra">RetroArch</string>
+    <string name="save_format_rmg">RMG 和 simple64</string>
+    <string name="save_format_ra_detail">每款遊戲一個 .srm 檔案，以 ROM 檔名命名</string>
+    <string name="save_format_rmg_detail">.eep、.sra、.fla 或 .mpk 檔案，以遊戲名稱命名</string>
+    <string name="save_format_help">設定 Joey64 在資料資料夾中命名和寫入遊戲內存檔的方式，讓其他模擬器也能開啟。</string>
+    <string name="save_format_needs_folder">需要先選擇資料資料夾。使用應用程式儲存空間時，其他模擬器無法開啟存檔。</string>
+    <string name="save_format_popup_note">僅適用於遊戲內存檔，即時存檔維持不變。</string>
+    <string name="save_format_example">Paper Mario 的檔名為</string>
+    <string name="save_format_change_title">變更為 %1$s？</string>
+    <plurals name="save_format_change_sub">
+        <item quantity="other">將轉換你的 %1$d 個存檔。現有檔案會先放入存檔備份。之後 %2$s 將無法在此資料夾中找到這些存檔。</item>
+    </plurals>
+    <string name="save_format_can">可以轉換</string>
+    <string name="save_format_cant">無法轉換</string>
+    <string name="save_format_cant_library">%1$s：其 ROM 不在遊戲庫中，無法確定新名稱，因此維持不變</string>
+    <string name="save_format_left_library">%1$s：其 ROM 不在遊戲庫中。</string>
+    <string name="save_format_left_same">%1$s：同一 ROM 的另一份副本有較新的存檔。</string>
+    <string name="save_format_left_size">%1$s：檔案大小與 N64 存檔不符。</string>
+    <plurals name="save_format_more">
+        <item quantity="other">另外還有 %1$d 個。</item>
+    </plurals>
+    <plurals name="save_format_games">
+        <item quantity="other">%1$d 款遊戲</item>
+    </plurals>
+    <plurals name="save_format_files">
+        <item quantity="other">%1$d 個檔案</item>
+    </plurals>
+    <plurals name="save_format_convert">
+        <item quantity="other">轉換 %1$d 個存檔</item>
+    </plurals>
+    <string name="save_format_looking">正在尋找…</string>
+    <string name="save_format_converting">正在轉換…</string>
+    <string name="save_format_failed">無法變更</string>
+    <string name="save_format_line_converted">已轉換</string>
+    <string name="save_format_line_left">維持不變</string>
+    <string name="save_format_line_failed">尚未轉換</string>
+    <string name="save_format_failed_one">%1$s：無法轉換。舊存檔仍在使用，下次遊玩時 Joey64 會再次嘗試。</string>
+    <string name="save_format_kept_one">%1$s 有兩種格式的存檔。較舊的一份已放入其存檔備份。</string>
+    <string name="save_copy_row">存檔副本另存為…</string>
+    <string name="save_copy_help">為其他模擬器寫入一份遊戲內存檔的副本，儲存在你選擇的資料夾中。你自己的存檔不會改變。</string>
+    <string name="save_copy_help_game">為其他模擬器寫入一份 %1$s 遊戲內存檔的副本，儲存在你選擇的資料夾中。</string>
+    <plurals name="save_copy_count">
+        <item quantity="other">%1$d 款遊戲有遊戲內存檔。</item>
+    </plurals>
+    <plurals name="save_copy_there">
+        <item quantity="other">已有 %1$d 個存檔存在</item>
+    </plurals>
+    <plurals name="save_copy_there_sub">
+        <item quantity="other">位於 %1$s。其餘 %2$d 個無論如何都會複製。</item>
+    </plurals>
+    <string name="save_copy_there_sub_all">位於 %1$s。</string>
+    <string name="save_copy_keep">保留現有存檔</string>
+    <string name="save_copy_replace">取代現有存檔</string>
+    <string name="save_copy_replace_detail">現有的存檔將會遺失</string>
+    <string name="save_copy_copying">正在複製…</string>
+    <plurals name="save_copy_done">
+        <item quantity="other">已複製 · %1$d 個存檔</item>
+    </plurals>
+    <string name="save_copy_done_part">已複製 %1$d 個 · 略過 %2$d 個</string>
+    <string name="save_copy_failed_one">%1$s：無法複製。</string>
+    <string name="save_copy_done_none">沒有可複製的內容</string>
+    <string name="save_copy_no_saves">尚無存檔</string>
+    <string name="save_copy_failed">無法複製</string>
     <string name="bios_none_in_folder">該資料夾中未找到 64DD BIOS</string>
     <string name="bios_found">已找到 64DD BIOS：%1$s</string>
     <string name="bios_list_separator">"、"</string>

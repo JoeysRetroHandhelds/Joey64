@@ -7,19 +7,18 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /** The Chinese files have every text, with the same numbers and names filled in: a missing one shows in English. */
 class TranslationsTest {
-    /** Texts from before this check that still wait for their translation. Take a line out once it's done; add none. */
-    private val waiting = listOf("slangpack_", "save_format_", "save_copy_")
     private val locales = listOf("values-zh-rCN", "values-zh-rTW")
 
+    /** Texts and plurals; a plural's text is all its forms together. */
     private fun texts(dir: String): Map<String, String> {
-        val list = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$dir/strings.xml")).getElementsByTagName("string")
-        return (0 until list.length).map { list.item(it) as org.w3c.dom.Element }.filter { it.getAttribute("translatable") != "false" }
-            .associate { it.getAttribute("name") to it.textContent }
+        val file = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$dir/strings.xml"))
+        return listOf("string", "plurals").flatMap { tag -> file.getElementsByTagName(tag).let { l -> (0 until l.length).map { l.item(it) as org.w3c.dom.Element } } }
+            .filter { it.getAttribute("translatable") != "false" }.associate { it.getAttribute("name") to it.textContent.trim() }
     }
 
     @Test fun everyTextIsTranslated() {
-        val all = texts("values").keys.filter { k -> waiting.none { k.startsWith(it) } }
-        for (l in locales) assertEquals("$l lacks", emptyList<String>(), all - texts(l).keys)
+        val all = texts("values").filterValues { it.isNotEmpty() }.keys
+        for (l in locales) texts(l).let { own -> assertEquals("$l lacks", emptyList<String>(), all.filter { own[it].isNullOrEmpty() }) }
     }
 
     @Test fun theSameThingsAreFilledIn() {

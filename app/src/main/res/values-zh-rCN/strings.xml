@@ -961,6 +961,71 @@
     <string name="slang_uses_it_from">来自 %1$s。按 A 使用，按 X 调整参数。</string>
     <string name="slang_pick_text">选择 RetroArch 的 shaders_slang 文件夹或任意包含 .slangp 预设的文件夹。Joey64 仅读取内容，并在使用时复制所需文件。</string>
     <string name="slang_pick_another_text">选择其他包含 .slangp 预设的文件夹，Joey64 仅读取内容。</string>
+    <string name="slangpack_get">获取 RetroArch 着色器包</string>
+    <string name="slangpack_get_detail">%1$s 个预设，%2$d MB，来自 RetroArch 的 GitHub</string>
+    <string name="slangpack_get_text">下载 RetroArch 自己使用的着色器包，无需自备文件夹。</string>
+    <string name="slangpack_ask_title">获取 RetroArch 着色器包？</string>
+    <string name="slangpack_ask_text">直接从 github.com/libretro/slang-shaders 下载。Joey64 不托管也不修改其内容。</string>
+    <string name="slangpack_download">下载</string>
+    <string name="slangpack_on_device">占用本机空间</string>
+    <string name="slangpack_room">下载期间所需的可用空间</string>
+    <string name="slangpack_free">当前可用空间</string>
+    <string name="slangpack_mobile">你正在使用移动数据。</string>
+    <string name="slangpack_mobile_text">将消耗约 %1$d MB 流量。</string>
+    <string name="slangpack_licence_line">这些着色器由许多作者制作，各有自己的许可证。约 %1$d 个文件未注明许可证，约 %2$d 个不可用于商业用途。</string>
+    <string name="slangpack_no_space">空间不足：还需要 %1$d MB</string>
+    <string name="slangpack_cancel">取消</string>
+    <string name="slangpack_getting">正在获取着色器包</string>
+    <string name="slangpack_getting_text">下载完成后，Joey64 会解压并检查每个文件。如果你仍停留在此页，列表会自动打开。</string>
+    <string name="slangpack_checking">正在解压并检查</string>
+    <string name="slangpack_stop">停止</string>
+    <string name="slangpack_stop_title">停止下载？</string>
+    <string name="slangpack_stop_text">已下载的部分不会保留。</string>
+    <string name="slangpack_stop_keep">继续下载</string>
+    <string name="slangpack_offline">无网络连接。请联网后重试</string>
+    <string name="slangpack_broke_off">下载中断。按 A 重新开始</string>
+    <string name="slangpack_damaged">下载的文件已损坏。按 A 重试</string>
+    <string name="slangpack_gone">无法访问 RetroArch 着色器包</string>
+    <string name="slangpack_full">空间不足</string>
+    <string name="slangpack_title">RetroArch 着色器包</string>
+    <string name="slangpack_sub">%1$s · RetroArch 着色器包</string>
+    <plurals name="slangpack_presets">
+        <item quantity="other">%1$s 个预设</item>
+    </plurals>
+    <plurals name="slangpack_folder_text">
+        <item quantity="other">%1$s 个预设。</item>
+    </plurals>
+    <plurals name="slangpack_passes">
+        <item quantity="other">%1$d 个通道</item>
+    </plurals>
+    <string name="slangpack_uses_it">%1$s。通道越多，对设备性能要求越高。按 A 使用，按 X 查看其自带设置。</string>
+    <string name="slangpack_search">搜索</string>
+    <string name="slangpack_search_field">预设名称的一部分</string>
+    <string name="slangpack_search_none">没有匹配的预设</string>
+    <string name="slangpack_search_text">按部分名称在整个着色器包中查找。</string>
+    <string name="slangpack_hint_stop">停止</string>
+    <string name="slangpack_hint_folders">文件夹</string>
+    <string name="slangpack_page_sub">%1$s 的版本 · %2$d MB</string>
+    <string name="slangpack_page_text">可更新、查看许可证或移除。</string>
+    <string name="slangpack_update">更新</string>
+    <string name="slangpack_update_detail">%1$s 的版本，需下载 %2$d MB</string>
+    <string name="slangpack_licences">许可证</string>
+    <string name="slangpack_licences_detail">各着色器使用的许可证，以及哪些未注明</string>
+    <string name="slangpack_licences_sub">根据搜索各着色器文件的文本得出。一个文件可能适用多种许可证。</string>
+    <string name="slangpack_own_folder">使用自己的文件夹</string>
+    <string name="slangpack_own_folder_detail">着色器包仍保留在本机</string>
+    <string name="slangpack_remove">移除着色器包</string>
+    <string name="slangpack_remove_detail">用过的预设仍可使用：Joey64 已保留副本</string>
+    <string name="slangpack_remove_failed">无法移除</string>
+    <plurals name="slangpack_files">
+        <item quantity="other">%1$s 个文件</item>
+    </plurals>
+    <string name="slangpack_lic_none">未注明许可证</string>
+    <string name="slangpack_lic_nc">知识共享，不可用于商业用途</string>
+    <string name="slangpack_lic_bsd">BSD、ISC 或 Apache</string>
+    <string name="slangpack_lic_public">公有领域</string>
+    <string name="slangpack_lic_folder">以所在文件夹中的许可证文件为准</string>
+    <string name="slangpack_lic_reserved">仅注明保留所有权利</string>
     <string name="slang_adjust_sub_count">%1$s · 调整 · %2$d 项参数</string>
     <string name="slang_reading">正在读取参数</string>
     <string name="slang_no_settings">此预设没有可调参数。</string>
@@ -1226,6 +1291,70 @@
     <string name="saves_app_storage_detail">应用内部存储。卸载 Joey64 时会被删除</string>
     <string name="saves_pick_a_folder">选择文件夹</string>
     <string name="saves_pick_a_folder_detail">例如保存在 SD 卡中。卸载 Joey64 后仍会保留</string>
+    <string name="save_format_row">存档格式</string>
+    <string name="save_format_ra">RetroArch</string>
+    <string name="save_format_rmg">RMG 和 simple64</string>
+    <string name="save_format_ra_detail">每款游戏一个 .srm 文件，以 ROM 文件名命名</string>
+    <string name="save_format_rmg_detail">.eep、.sra、.fla 或 .mpk 文件，以游戏名称命名</string>
+    <string name="save_format_help">设置 Joey64 在数据文件夹中命名和写入游戏内存档的方式，以便其他模拟器也能打开。</string>
+    <string name="save_format_needs_folder">需要先选择数据文件夹。使用应用存储时，其他模拟器无法打开存档。</string>
+    <string name="save_format_popup_note">仅适用于游戏内存档，即时存档保持不变。</string>
+    <string name="save_format_example">Paper Mario 的文件名为</string>
+    <string name="save_format_change_title">更改为 %1$s？</string>
+    <plurals name="save_format_change_sub">
+        <item quantity="other">将转换你的 %1$d 个存档。现有文件会先放入存档备份。之后 %2$s 将无法在此文件夹中找到这些存档。</item>
+    </plurals>
+    <string name="save_format_can">可以转换</string>
+    <string name="save_format_cant">无法转换</string>
+    <string name="save_format_cant_library">%1$s：其 ROM 不在游戏库中，无法确定新名称，因此保持不变</string>
+    <string name="save_format_left_library">%1$s：其 ROM 不在游戏库中。</string>
+    <string name="save_format_left_same">%1$s：同一 ROM 的另一份副本有更新的存档。</string>
+    <string name="save_format_left_size">%1$s：文件大小与 N64 存档不符。</string>
+    <plurals name="save_format_more">
+        <item quantity="other">另外还有 %1$d 个。</item>
+    </plurals>
+    <plurals name="save_format_games">
+        <item quantity="other">%1$d 款游戏</item>
+    </plurals>
+    <plurals name="save_format_files">
+        <item quantity="other">%1$d 个文件</item>
+    </plurals>
+    <plurals name="save_format_convert">
+        <item quantity="other">转换 %1$d 个存档</item>
+    </plurals>
+    <string name="save_format_looking">正在查找…</string>
+    <string name="save_format_converting">正在转换…</string>
+    <string name="save_format_failed">无法更改</string>
+    <string name="save_format_line_converted">已转换</string>
+    <string name="save_format_line_left">保持不变</string>
+    <string name="save_format_line_failed">尚未转换</string>
+    <string name="save_format_failed_one">%1$s：无法转换。旧存档仍在使用，下次游玩时 Joey64 会再次尝试。</string>
+    <string name="save_format_kept_one">%1$s 有两种格式的存档。较旧的一份已放入其存档备份。</string>
+    <string name="save_copy_row">存档副本另存为…</string>
+    <string name="save_copy_help">为其他模拟器写入一份游戏内存档的副本，保存在你选择的文件夹中。你自己的存档不会改变。</string>
+    <string name="save_copy_help_game">为其他模拟器写入一份 %1$s 游戏内存档的副本，保存在你选择的文件夹中。</string>
+    <plurals name="save_copy_count">
+        <item quantity="other">%1$d 款游戏有游戏内存档。</item>
+    </plurals>
+    <plurals name="save_copy_there">
+        <item quantity="other">已有 %1$d 个存档存在</item>
+    </plurals>
+    <plurals name="save_copy_there_sub">
+        <item quantity="other">位于 %1$s。其余 %2$d 个无论如何都会复制。</item>
+    </plurals>
+    <string name="save_copy_there_sub_all">位于 %1$s。</string>
+    <string name="save_copy_keep">保留现有存档</string>
+    <string name="save_copy_replace">替换现有存档</string>
+    <string name="save_copy_replace_detail">现有的存档将会丢失</string>
+    <string name="save_copy_copying">正在复制…</string>
+    <plurals name="save_copy_done">
+        <item quantity="other">已复制 · %1$d 个存档</item>
+    </plurals>
+    <string name="save_copy_done_part">已复制 %1$d 个 · 跳过 %2$d 个</string>
+    <string name="save_copy_failed_one">%1$s：无法复制。</string>
+    <string name="save_copy_done_none">没有可复制的内容</string>
+    <string name="save_copy_no_saves">暂无存档</string>
+    <string name="save_copy_failed">无法复制</string>
     <string name="bios_none_in_folder">该文件夹中未找到 64DD BIOS</string>
     <string name="bios_found">已找到 64DD BIOS：%1$s</string>
     <string name="bios_list_separator">"、"</string>
