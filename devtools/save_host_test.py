@@ -6,7 +6,8 @@ schedules that race the writer thread, with synthetic 4-byte saves in a temporar
 
 Ported from Codex's devtools/rg353-review-saves.py (2026-12-17 review). The host code is
 taken whole from "// ---- save RAM" to the end of crashArm(), and standard run-ahead's part of the frame loop from the
-state it takes to the state it puts back (the ahead-* cases), so nothing here copies it. The writer thread is held at
+state it takes to the state it puts back (the ahead-* cases), and runUnseen() and redrawPaused() (the unseen-* and
+redraw-* cases), so nothing here copies it. The writer thread is held at
 SAVE_TEST_HOOK(n) points: 0 before it writes, 1 after its rename and before it publishes what is on disk, 2 after,
 3 (save_writer.h) after the crash gate and before rename(); 9 is the crash flush's own temp file open (test_open),
 10 is in the crash flush too, between choosing which save RAM counts and copying it.
@@ -26,6 +27,8 @@ block = host[a:b]
 # Standard run-ahead's frame, from after the real one: its state taken, the extra frames, the state put back.
 a = host.index('            size_t n = core.serialize_size();\n            sizeState(raState, n);')
 ahead = host[a:host.index('            raLoadMs += ', a)]
+# A Continue's unseen frames, and the paused picture drawn again with another texture pack.
+unseen = ''.join(host[host.index(f'bool {f}('):host.index('\n}\n', host.index(f'bool {f}(')) + 3] for f in ('runUnseen', 'redrawPaused'))
 if 'SAVE_TEST_HOOK(' not in block:  # the host from before the hooks
     def put(old, new):
         global block
@@ -132,7 +135,10 @@ static bool g_raState, g_raReplay, g_raMute, g_raHide, g_raFresh, g_raPrevShown;
 static const bool g_vulkan = true;
 static unsigned g_lastW, g_lastH;
 static struct { bool bottom_left_origin; } g_hw;
-static struct { void showAgain() {} void dropPaceAhead() {} bool lost() { return false; } } g_vk;
+static struct {
+    void showAgain(bool = false) {} void dropPaceAhead() {} bool lost() { return false; }
+    bool beginFrame(bool) { return true; } void endFrame() {} bool hasWindow() { return true; }
+} g_vk;
 static struct { bool hasWindow() { return false; } void present(int, int, bool) {} } g_egl;
 enum { RunAheadLoad };
 static void sizeState(std::vector<uint8_t>& v, size_t n) { v.resize(n); }
@@ -147,6 +153,37 @@ template <class RunOne> static int aheadFrames(int runAhead, RunOne runOne) {   
 ''' + ahead + r'''
     (void)l0; (void)l1; (void)extra; (void)raSaveMs;
     return raSaveRamPutBack;
+}
+'''
+
+# The names those two use. The core's frame is the case's own (g_frame).
+unseen = r'''
+#include "start_run.h"
+static bool g_unseen, g_netplay, g_ownFiles, g_vruGame, g_bench, g_rewindHeld, g_rewindActive, g_statePending, g_surfaceChanged;
+static bool g_running = true, g_paused = false;
+static std::atomic<bool> g_coreShutDown{false};
+static int g_stepFrames = 0, g_stateAsking = 0;
+static uint32_t g_framesRun = 100;
+static uint64_t g_stateTicket = 1;
+static bool gpuLost() { return false; }
+static int stateReadyFrames() { return 0; }
+static double unseenMostMs() { return 50; }
+static struct { struct { double fps = 60; } timing; } g_av;
+static struct { void whilePaused() {} void frameRan() {} } g_audio;
+namespace Cheevos { static void idle() {} }
+namespace freeze { static std::atomic<int> disturbed{0}, changes{0}; }
+static std::mutex g_pauseMutex; static std::condition_variable g_pauseCv;
+static std::atomic<uint32_t> g_packAsked{1};
+static int g_packBusy = 0;   // that many more redraws: a draw still waits for its texture
+static void packState(uint32_t* s) { s[0] = 0; s[1] = 1; s[4] = g_packBusy; }
+static void (*g_packState)(uint32_t*) = packState;
+static void (*g_frame)(int) = nullptr; static int g_frames = 0;
+static void runCoreFrame() { g_frame(g_frames++); g_raFresh = true; }
+''' + unseen + r'''
+// The one a case names: "redraw" or "unseen". False: the game can't go on.
+static bool unseenFrames(const std::string& which) {
+    if (which == "unseen") return runUnseen(1);
+    g_paused = true; const bool ok = redrawPaused(); g_paused = false; return ok;
 }
 '''
 
@@ -360,6 +397,28 @@ int main(int argc, char** argv) {
         for (int i = 0; ms() < 1500; ++i) { setLive(2 + i % 100 * 2); aheadFrames(1 + i % 4, [&](bool) { setLive(3 + i % 100 * 2); return 1.0; }); }
         end = true; w.join();
         check(!odd, "only real frames' saves reach the disk"); check(wrote > 50, "it wrote many times");
+    } else if (c.rfind("redraw-", 0) == 0 || c.rfind("unseen-", 0) == 0) {   // frames nobody sees, whose saves are taken back
+        const std::string which = c.substr(0, 6), how = c.substr(7);
+        static std::thread w; static int sig; sig = how == "signal" ? SIGUSR1 : how == "stuck" ? -1 : 0;
+        setLive(3);
+        if (how == "crash") {                  // a crash in such a frame: the real save wasn't on disk yet and goes out
+            g_frame = [](int) { setLive(9); raise(SIGUSR1); };
+            check(unseenFrames(which), "the game goes on");
+        } else if (how == "during") {          // a stuck driver's save, from start to end during them
+            g_frame = [](int i) { setLive(9); if (!i) { std::thread t([] { crashWriteSave(-1); }); t.join(); } };
+            check(unseenFrames(which), "the game goes on");
+        } else if (how == "again") {           // drawn again and again, and a crash after it: what is live counts
+            g_packBusy = 1; g_frame = [](int i) { setLive(9 + i); if (i == 2) g_packBusy = 0; };
+            check(unseenFrames(which), "the game goes on"); check(live[0] == 3 && live[3] == 3, "the save RAM is back each time");
+            check(g_frames >= 3, "drawn more than once"); setLive(4); raise(SIGUSR1); check(disk() == 4, "the live save is on disk");
+            return fails ? 1 : 0;
+        } else {                               // Codex C 003: a crash save chose what to copy just before they start
+            flushSave(); g_holdAt = 10;
+            w = std::thread([] { if (sig > 0) raise(sig); else crashWriteSave(sig); }); waitHeld();
+            g_frame = [](int i) { setLive(9); if (!i) { release(); w.join(); } };
+            check(unseenFrames(which), "the game goes on");
+        }
+        check(live[0] == 3 && live[3] == 3, "the save RAM is back"); check(disk() == 3, "the real save is on disk, not theirs");
     } else if (c == "ahead-done") {            // frame after frame: every ordinary save goes out as always
         for (int v = 2; v < 6; ++v) {
             setLive(v); const int back = aheadFrames(1, [&](bool) { if (v & 1) setLive(9); return 1.0; });
@@ -391,18 +450,19 @@ CASES = ['exit-once', 'pause-once', 'gpulost-once', 'exit-always', 'pause-always
          'back-crash', 'back-crash-unsaved', 'back-done', 'back-gpulost',
          'ahead-stuck-1', 'ahead-stuck-2', 'ahead-stuck-3', 'ahead-stuck-4', 'ahead-same', 'ahead-crash',
          'ahead-crash-load', 'ahead-other-signal', 'ahead-other-java', 'ahead-other-stuck', 'ahead-reused', 'ahead-copy-live',
-         'ahead-copy-kept', 'ahead-newer-saved', 'ahead-race', 'ahead-done', 'ahead-refused']
+         'ahead-copy-kept', 'ahead-newer-saved', 'ahead-race', 'ahead-done', 'ahead-refused',
+         *(f'{w}-{h}' for w in ('redraw', 'unseen') for h in ('signal', 'java', 'stuck', 'crash', 'during')), 'redraw-again']
 RESTART = {'crash-renamed': 1, 'crash-renamed-self': 1, 'java-renamed': 1, 'crash-stalled-rename': 3, 'crash-before': 3}
 
 if len(sys.argv) > 2 and sys.argv[1] == '--emit':  # the C++ alone, for a device build (cases as CASES, one a process)
-    Path(sys.argv[2]).write_text(head + block + ahead + main)
+    Path(sys.argv[2]).write_text(head + block + ahead + unseen + main)
     (Path(sys.argv[2]).parent / 'save_writer.h').write_text(header)
     print(' '.join(CASES))
     print(' '.join(f'{c}:{v}' for c, v in RESTART.items()))
     sys.exit(0)
 
 with tempfile.TemporaryDirectory() as d:
-    (Path(d) / 't.cpp').write_text(head + block + ahead + main)
+    (Path(d) / 't.cpp').write_text(head + block + ahead + unseen + main)
     (Path(d) / 'save_writer.h').write_text(header)
     subprocess.run(['g++', '-std=c++17', '-O1', '-pthread', '-Wno-unused-function', '-I', str(src), 't.cpp', '-o', 'trial'],
                    cwd=d, check=True)

@@ -1888,7 +1888,8 @@ static size_t g_crashSize = 0;
 static std::atomic<bool> g_crashArmed{false};
 // Netplay rollback and preemptive run-ahead put a few frames old state back, its save RAM too, and run those frames again. Until
 // that's done the memory is older than what may be on disk already, so a crash then writes the save RAM from before it.
-// Standard run-ahead's extra frames are the other way round, ahead of the game: what they save isn't the player's yet.
+// Standard run-ahead's extra frames are the other way round, ahead of the game: what they save isn't the player's yet. Nor
+// is what the frames nobody sees save (runUnseen, redrawPaused).
 static std::vector<uint8_t> g_beforeBack;
 static std::atomic<const uint8_t*> g_crashKept{nullptr};
 // A crash on another thread (or the main thread's stuck driver) reads while the game goes on, so what it chose may stop
@@ -2184,11 +2185,7 @@ bool gpuLost() {
 bool runUnseen(uint64_t ticket) {
     const auto from = std::chrono::steady_clock::now();
     StartRun run(1e3 / g_av.timing.fps, unseenMostMs());
-    auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
-    const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    std::vector<uint8_t> kept;
-    if (sram && sramSize) kept.assign(sram, sram + sramSize);
-    const bool armed = g_crashArmed.exchange(false); // a crash in here has nothing of the player's to write
+    saveGoesBack(); // a crash in here writes the player's, not what these frames save
     g_unseen = true;
     const char* why = nullptr;
     while (!why) {
@@ -2217,9 +2214,7 @@ bool runUnseen(uint64_t ticket) {
     }
     g_unseen = false;
     g_raFresh = false; // no unseen picture is the one to show for a repeat
-    const bool wrote = !kept.empty() && memcmp(sram, kept.data(), sramSize) != 0;
-    if (wrote) memcpy(sram, kept.data(), sramSize);
-    g_crashArmed = armed;
+    const bool wrote = saveIsBack(false);
     LOGI("state: %d frames run unseen before the start, %.0f ms (%s), slowest %.0f ms%s", run.frames(),
          std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count(), why, run.slowest(),
          wrote ? ", save memory put back" : "");
@@ -2237,13 +2232,9 @@ bool redrawPaused() {
     if (!g_packState || !g_vulkan || !g_vk.hasWindow() || g_netplay || g_ownFiles || g_vruGame || g_bench ||
         g_framesRun < (uint32_t)stateReadyFrames() || (g_rewindHeld && g_rewindActive)) return true;
     const auto from = clk::now();
-    std::vector<uint8_t> state(core.serialize_size()), cheats, kept;
+    std::vector<uint8_t> state(core.serialize_size()), cheats;
     if (state.empty() || !core.serialize(state.data(), state.size())) { LOGI("texture pack: no state to redraw the paused picture from"); return true; }
     takeCheatOriginals(cheats);
-    auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
-    const size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (sram && sramSize) kept.assign(sram, sram + sramSize);
-    const bool armed = g_crashArmed.exchange(false); // as in runUnseen
     auto goOn = [] { return g_running && g_paused && !g_statePending && !g_surfaceChanged && g_stepFrames == 0 && !g_coreShutDown && !gpuLost(); };
     // One frame; false: no swapchain. Its sound goes nowhere, so the audio isn't told of it: it isn't the game being silent.
     auto frame = [] {
@@ -2260,6 +2251,7 @@ bool redrawPaused() {
     bool more = true, back = true;
     auto idled = from;
     while (more && goOn() && clk::now() - from < std::chrono::seconds(20)) {
+        saveGoesBack(); // as in runUnseen
         g_unseen = true;
         bool ok = true;
         // Until the change is taken in: it waits for a new picture, which a slow game draws every third or fourth frame.
@@ -2271,7 +2263,7 @@ bool redrawPaused() {
         g_raFresh = false;
         g_packState(st);
         back = !gpuLost() && !g_coreShutDown && core.unserialize(state.data(), state.size());
-        if (!kept.empty() && memcmp(sram, kept.data(), sramSize) != 0) memcpy(sram, kept.data(), sramSize);
+        saveIsBack(false);
         if (!back) break;
         giveCheatOriginals(cheats, RunAheadLoad);
         if (drew) { g_vk.showAgain(true); ++pictures; }
@@ -2285,7 +2277,6 @@ bool redrawPaused() {
         }
     }
     g_unseen = false;
-    g_crashArmed = armed;
 #ifdef JOEY64_LS_PILOT
     g_vk.invalidateGeneration();
 #endif
