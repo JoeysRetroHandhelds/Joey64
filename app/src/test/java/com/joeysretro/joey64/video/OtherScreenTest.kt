@@ -70,4 +70,22 @@ class OtherScreenTest {
         assertEquals(OtherScreen.OFF, VideoSettings.resolve(emptyMap(), null)[VideoKey.OtherScreen])
         assertEquals(listOf(OtherScreen.OFF, OtherScreen.GAME, OtherScreen.MENU), VideoChoices.of(VideoKey.OtherScreen).map { it.value })
     }
+
+    @Test fun aScreenBackBeforeTheSaveEndsStillLeavesThePauseOwed() {
+        val p = LostPause()
+        p.lost(menuThere = false) // the picker is hidden, the save runs
+        // the game's surface comes back on the other screen: nothing here
+        p.closed(seen = false) // the save ends
+        assertTrue(p.owed)
+        p.shown()
+        assertFalse(p.owed)
+    }
+    @Test fun aMenuThatWasThereIsThePause() {
+        val p = LostPause()
+        p.lost(menuThere = true)
+        assertFalse(p.owed)
+        p.lost(menuThere = false)
+        p.closed(seen = true)
+        assertFalse(p.owed)
+    }
 }

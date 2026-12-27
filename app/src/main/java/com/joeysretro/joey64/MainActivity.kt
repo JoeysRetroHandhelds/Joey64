@@ -4558,7 +4558,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun closeMenu() {
-        if (overlay?.screen != null) otherLost = false // the menu was there to see since
+        lostPause.closed(seen = overlay?.screen != null)
         overlay?.screen = null
         sessionMark(); menuOpen = false
         achievementsDirect = false
@@ -4574,7 +4574,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** The next controller card waiting (newpad3 mockup): never over another card, so after the one that went. */
     private fun nextCardSoon() {
-        if (otherLost || goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty() || ownWideWaiting || tvToAsk != null) fpsHandler.post { showNextCard() }
+        if (lostPause.owed || goneQueue.isNotEmpty() || missingAtStart.isNotEmpty() || newPadQueue.isNotEmpty() || ownWideWaiting || tvToAsk != null) fpsHandler.post { showNextCard() }
     }
 
     /** The picker's cells: each slot's date and its picture, shrunk for a 100 x 75 dp cell. */
@@ -5674,7 +5674,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             moveHdr(away = true)
             placeForTouch()
             surfaceIs(holder)
-            otherLost = false
             applyVideoDisplay() // no black frames there
             paceDeadline.other = display
             overlay?.noteAway(touch?.inUse != true)
@@ -5689,9 +5688,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun gameScreenLost() {
             if (!mine || quitting || destroyed) return
             JLog.i(TAG, "the other screen is gone: the game is back here, paused")
-            if (menuOpen && overlay?.screen != null) return // the menu came along
             // Or once it can: the game still loads, or a save or load picked in the menu runs behind it.
-            otherLost = true
+            lostPause.lost(menuThere = menuOpen && overlay?.screen != null)
             pauseIfLost()
         }
         override fun connected(d: android.view.Display) {
@@ -5716,12 +5714,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun modeFor(d: android.view.Display) = topRefreshMode(d)?.modeId ?: 0
     }
 
-    /** The other screen went while the menu couldn't come up: the pause is still to come ([pauseIfLost]). */
-    private var otherLost = false
+    private val lostPause = com.joeysretro.joey64.video.LostPause()
     private fun pauseIfLost(): Boolean {
-        if (!otherLost || !gameLoaded || quitting || destroyed || menuOpen || overlay?.let { it.screen == null } != true) return false
-        otherLost = false
+        if (!lostPause.owed || !gameLoaded || quitting || destroyed || menuOpen || overlay?.let { it.screen == null } != true) return false
         if (!openMenu(force = true)) return false
+        lostPause.shown()
         // The surface came while the game still ran, so nothing was drawn on it before the pause: black behind the menu.
         NativeBridge.showAgain()
         return true

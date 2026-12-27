@@ -27,11 +27,11 @@ class PaceDeadline(private val activity: Activity) {
     private var stopped = false
     /** The other screen the game is on (GameDisplay): the frame timelines are the device's own screen's, so its display says. */
     var other: Display? = null
-        set(d) { if (field === d) return; field = d; if (listener != null) schedule(CHANGE_DELAY_MS) }
+        set(d) { if (field === d) return; field = d; frames.end(); if (listener != null) schedule(CHANGE_DELAY_MS) }
     private var lastUs = -1
     /** The lowest deadline measured this play per display and refresh rate (whole Hz): two 60 Hz screens have their own. */
     private val lowest = HashMap<Int, HashMap<Int, Int>>()
-    private val samples = ArrayList<Long>()
+    private val frames = PaceSamples(SAMPLES)
     private val measure = Runnable { measureNow() }
 
     /** The header line (always), then the first measurement once the game's frames are on screen. Main thread. */
@@ -51,6 +51,7 @@ class PaceDeadline(private val activity: Activity) {
 
     fun stop() {
         stopped = true
+        frames.end()
         handler.removeCallbacks(measure)
         listener?.let { activity.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(it) }
         listener = null
@@ -67,32 +68,33 @@ class PaceDeadline(private val activity: Activity) {
     private fun measureNow() {
         if (stopped) return
         if (Build.VERSION.SDK_INT >= 33 && other == null) {
-            samples.clear()
-            sampleFrame()
+            sampleFrame(frames.begin(screen()))
         } else {
             val d = display() ?: return
-            publish(((d.presentationDeadlineNanos - 1_000_000L) / 1000).toInt(), "display")
+            publish(((d.presentationDeadlineNanos - 1_000_000L) / 1000).toInt(), "display", PaceScreen.of(d))
         }
     }
 
-    private fun sampleFrame() {
+    private fun screen() = PaceScreen.of(display())
+
+    /** One frame of measurement [run]: a callback still under way when the game changed screens belongs to none. */
+    private fun sampleFrame(run: Int) {
         if (Build.VERSION.SDK_INT < 33 || stopped || other != null) return
         Choreographer.getInstance().postVsyncCallback { data ->
             val t = data.preferredFrameTimeline
-            val lead = t.expectedPresentationTimeNanos - t.deadlineNanos
-            if (lead in 1..MAX_NS) samples.add(lead)
-            if (samples.size >= SAMPLES) {
-                samples.sort()
-                publish((samples[samples.size / 2] / 1000).toInt(), "choreographer")
-            } else if (!stopped) sampleFrame()
+            val on = screen()
+            when (val s = frames.add(run, on, t.expectedPresentationTimeNanos - t.deadlineNanos)) {
+                PaceSamples.OLD -> if (frames.runs(run)) schedule(CHANGE_DELAY_MS) // the screen or its rate changed under it
+                PaceSamples.MORE -> if (!stopped) sampleFrame(run)
+                else -> publish((s / 1000).toInt(), "choreographer", on)
+            }
         }
     }
 
-    private fun publish(measured: Int, source: String) {
+    private fun publish(measured: Int, source: String, on: PaceScreen) {
         if (stopped || measured <= 0) return
-        val d = display()
-        val hz = keyHz(d?.mode?.refreshRate ?: 0f, d?.refreshRate ?: 0f)
-        val us = kept(lowest.getOrPut(d?.displayId ?: Display.DEFAULT_DISPLAY) { HashMap() }, hz, measured)
+        val hz = on.hz
+        val us = kept(lowest.getOrPut(on.id) { HashMap() }, hz, measured)
         NativeBridge.setPaceDeadline(us)
         if (us != lastUs || us != measured) JLog.i(TAG, "pacing: Android deadline $us us ($source" +
             (if (us != measured) ", measured $measured us, kept this play's lowest at $hz Hz)" else ")"))
@@ -112,9 +114,45 @@ class PaceDeadline(private val activity: Activity) {
         }
         private const val TAG = "Joey64"
         private const val SAMPLES = 30
-        private const val MAX_NS = 100_000_000L
         /** After the game's first frames, so a GPU-composed layer's early-GL deadline is what the timeline shows. */
         private const val START_DELAY_MS = 3000L
         private const val CHANGE_DELAY_MS = 1000L
+    }
+}
+
+/** The screen a deadline belongs to, at its refresh rate (whole Hz). */
+internal data class PaceScreen(val id: Int, val hz: Int) {
+    companion object {
+        fun of(d: Display?) = PaceScreen(d?.displayId ?: Display.DEFAULT_DISPLAY, PaceDeadline.keyHz(d?.mode?.refreshRate ?: 0f, d?.refreshRate ?: 0f))
+    }
+}
+
+/**
+ * The frames of one measurement, [count] of them on one screen. A frame callback can't be called back, so each names its
+ * measurement: one from before the game changed screens, or on another screen or rate than it began on, isn't counted.
+ */
+internal class PaceSamples(private val count: Int) {
+    private val leads = ArrayList<Long>()
+    private var run = 0
+    private var on: PaceScreen? = null
+
+    /** A new measurement on [screen]; the one before it ends. */
+    fun begin(screen: PaceScreen): Int { end(); on = screen; return run }
+    fun end() { run++; on = null; leads.clear() }
+    fun runs(of: Int) = of == run && on != null
+
+    /** The median lead (ns) once there are enough, [MORE] until then, [OLD] when this frame isn't the measurement's. */
+    fun add(of: Int, screen: PaceScreen, leadNs: Long): Long {
+        if (!runs(of) || screen != on) return OLD
+        if (leadNs in 1..MAX_NS) leads.add(leadNs)
+        if (leads.size < count) return MORE
+        leads.sort()
+        return leads[leads.size / 2].also { end() }
+    }
+
+    companion object {
+        const val MORE = 0L
+        const val OLD = -1L
+        private const val MAX_NS = 100_000_000L
     }
 }

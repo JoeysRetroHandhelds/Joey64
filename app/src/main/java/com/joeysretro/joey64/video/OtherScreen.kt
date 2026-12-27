@@ -120,3 +120,17 @@ object OtherScreen {
     /** How long a separate controller has been quiet before the device's own controls take the stats back. */
     const val FAR_QUIET_MS = 5_000L
 }
+
+/**
+ * The pause owed once the game's other screen went. It is owed until the pause menu was there to see: a screen that comes
+ * back while a save or load still runs behind the hidden menu doesn't take it away.
+ */
+internal class LostPause {
+    var owed = false
+        private set
+    /** The screen went; with the menu up ([menuThere]) the menu came along, and that is the pause. */
+    fun lost(menuThere: Boolean) { if (!menuThere) owed = true }
+    fun shown() { owed = false }
+    /** The menu closed; [seen]: it was on screen, not hidden behind a save or load. */
+    fun closed(seen: Boolean) { if (seen) owed = false }
+}
