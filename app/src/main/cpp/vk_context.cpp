@@ -1009,6 +1009,7 @@ void VkContext::paceFrame() {
     }
     if (swapMode_ != 2 || (swapInterval_ < 2 && !timed1_ && !fracTimed_) || unthrottled_ || paceOff_ || !refreshNs_) {
         if (paceOff_) lastTargetNs_ = 0; // aim from now when pacing comes back
+        held_ = {};
         return;
     }
     uint64_t anchor; double extra;
@@ -1185,10 +1186,10 @@ void VkContext::paceFrame() {
     // N64_PACE_HELD=<n> (dev): after n such frames, 0 = never.
     static DevEnv eHeld("N64_PACE_HELD");
     const double lateMs = lastTargetNs_ ? (double)((int64_t)(earliest - lastTargetNs_ - period)) / 1e6 : 0;
-    const bool held = held_.add(!noSleepRun_, heldMs_, lateMs, (double)refreshNs_ / 2e6, !genLead() ? 0 : eHeld.get() ? atoi(eHeld.get()) : 2);
+    const bool held = held_.add(!noSleepRun_, heldMs_, lateMs, (double)refreshNs_ / 2e6, !genLead() || !catchUp || start ? 0 : eHeld.get() ? atoi(eHeld.get()) : 2);
     heldMs_ = 0;
     late_ = catchUp && noSleepRun_ > 0 && start == 0 && lateMs > (double)refreshNs_ / 2e6;
-    if (reanchor && catchUp && (noSleepRun_ >= 60 || (held && start == 0))) { start = earliest; noSleepRun_ = 0; ++reanchorN_; late_ = false; }
+    if (reanchor && catchUp && (noSleepRun_ >= 60 || held)) { start = earliest; noSleepRun_ = 0; ++reanchorN_; late_ = false; }
     if (autoTimed_) {
         // Learned grid step: aim at the first refresh at or after the earliest start and half a refresh before the
         // last slot's period, not on the period grid of the last display time (a frame shown a refresh off the even

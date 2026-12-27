@@ -15,9 +15,9 @@ struct Held {
     // slept: the frame before this one slept for its slot. heldMs: this frame's wait for the audio and the speed cap.
     // lateMs: how far past its slot's start this frame begins, limitMs: half a refresh. True: aim from now.
     bool add(bool slept, double heldMs, double lateMs, double limitMs, int frames = 2) {
-        if (slept) n = 0;
-        else if (heldMs > kHeldMs && lateMs > limitMs) ++n;
-        if (frames <= 0 || n < frames) return false;
+        // In a row: a frame that isn't one of them, or the rule being off, starts the count over.
+        if (frames <= 0 || slept || !(heldMs > kHeldMs && lateMs > limitMs)) { n = 0; return false; }
+        if (++n < frames) return false;
         n = 0;
         return true;
     }
