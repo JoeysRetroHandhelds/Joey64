@@ -2714,7 +2714,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val shown = displayName(uri)
             val inner = copyToCache(uri, shown) ?: run { JLog.e(TAG, "No N64 ROM in $uri"); return null }
             if (inner.isNotEmpty()) JLog.i(TAG, "ROM $inner from archive $uri")
-            val save = saveName(shown ?: inner)
+            val save = saveName(com.joeysretro.joey64.launcher.library.startFileName(
+                launcherString(EXTRA_LOAD_STATE), launcherString(EXTRA_SOURCE_NAME), shown) ?: inner)
             return placeDisk(inner.ifEmpty { shown }, save) to save
         }
         // Some Android 11 devices (Retroid Pocket Flip) block adb from Android/data: there, copy the

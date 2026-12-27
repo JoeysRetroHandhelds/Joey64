@@ -16,5 +16,14 @@ class CopiesNamedTest {
 
     @Test fun noOtherCopyStandsInForOneThatIsGone() = assertEquals(emptyList<GameFile>(), copiesNamed(listOf(b), "Game A"))
 
+    @Test fun aRecoveryStateGoesByTheNameItWasFoundUnder() {
+        val recovery = com.joeysretro.joey64.MainActivity.STATE_RECOVERY
+        assertEquals("X.z64", startFileName(recovery, "X.z64", "Y.z64"))
+        assertEquals("X.z64", startFileName(recovery, "X.z64", null))
+        assertEquals("Y.z64", startFileName(recovery, null, "Y.z64"))
+        assertEquals("Y.z64", startFileName(null, "X.z64", "Y.z64"))
+        assertEquals(null, startFileName(null, "X.z64", null))
+    }
+
     @Test fun anyCopyWithoutAName() = assertEquals(listOf(b, a), copiesNamed(listOf(b, a), null))
 }

@@ -313,3 +313,10 @@ class GameLauncher(private val context: Context, private val db: LibraryDb,
 /** [files] whose save goes by [saveName], all of them when that is null. */
 internal fun copiesNamed(files: List<GameFile>, saveName: String?): List<GameFile> =
     if (saveName == null) files else files.filter { com.joeysretro.joey64.states.GameStates.saveNameOf(it.name) == saveName }
+
+/**
+ * The file name a start's save and states go by: [shown], as its provider names it now. Continue from a recovery state goes by
+ * [source], the name in the library the state was found under, also when the file was renamed since or can't be asked its name.
+ */
+internal fun startFileName(loadState: String?, source: String?, shown: String?): String? =
+    if (loadState == MainActivity.STATE_RECOVERY && source != null) source else shown
