@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.joeysretro.joey64.touch.TouchPreset
+import com.joeysretro.joey64.touch.TouchSettings
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -479,7 +480,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                     "tResetLayouts", PageNav.FOR, "tabs", "tChipEdit" -> {}
                     "tPresetLand", "tPresetPort" -> {
                         val vertical = row == "tPresetPort"
-                        setTouch(touchNow.withPreset(vertical, touchBase.preset(vertical)), row)
+                        if (target == null) setTouch(touchNow.withPreset(vertical, touchBase.preset(vertical)))
+                        // The preset and the layout are one of a game's own rows: Global's layout comes with its preset.
+                        else (if (vertical) TouchSettings.ROW_PORTRAIT else TouchSettings.ROW_LANDSCAPE).let { setTouch(touchNow.rowFrom(it, touchBase), it) }
                     }
                     else -> setTouch(touchNow.rowFrom(row, touchBase), row)
                 }

@@ -11,6 +11,9 @@ import com.joeysretro.joey64.onscreen.OnScreen
 import com.joeysretro.joey64.onscreen.OnScreenStore
 import com.joeysretro.joey64.saves.SavesOptions
 import com.joeysretro.joey64.saves.SavesStore
+import com.joeysretro.joey64.video.Hdr
+import com.joeysretro.joey64.video.HdrGame
+import com.joeysretro.joey64.video.HdrStore
 import com.joeysretro.joey64.video.VideoKey
 import com.joeysretro.joey64.video.VideoStore
 
@@ -55,6 +58,12 @@ internal fun resetPopups(context: Context) {
     }
 }
 
+/** HDR's Peak and Normal white, which are kept with the screen in use and are the same for every game. */
+internal fun resetHdrNumbers(context: Context) {
+    Hdr.screen?.let { HdrStore(context).resetNumbers(it) }
+    HdrGame.now?.saved()
+}
+
 /** How many of [game]'s own settings are on [page]. */
 internal fun pageChanges(context: Context, page: SettingsPage, game: String): Int = when (page.tab) {
     SettingsTab.Video -> VideoStore(context).game(game).orEmpty().keys.count { it in pageVideoKeys(page) }
@@ -72,6 +81,7 @@ internal fun resetPage(context: Context, page: SettingsPage, game: String?) {
         SettingsTab.Video -> VideoStore(context).let { s ->
             val keys = pageVideoKeys(page)
             if (game == null) s.saveAll(s.all() - keys) else s.game(game)?.let { s.saveGame(game, it - keys) }
+            if (game == null && page == SettingsPage.Colour) resetHdrNumbers(context)
         }
         SettingsTab.Emulation -> EmuStore(context).let { s ->
             val keys = pageEmuKeys(page)

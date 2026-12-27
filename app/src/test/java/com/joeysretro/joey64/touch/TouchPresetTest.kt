@@ -40,6 +40,21 @@ class TouchPresetTest {
         assertNull(store.game("Demo"))
     }
 
+    @Test fun useGlobalOnThePresetTakesGlobalsOwnLayout() {
+        val store = TouchStore(tmp.newFolder())
+        fun sized(n: Int) = TouchLayouts.LANDSCAPE.map { it.copy(size = n) }
+        store.saveAll(TouchSettings().withLayout(false, sized(80)))
+        store.saveGame("Demo", store.all().withLayout(false, sized(120)).withPreset(false, TouchPreset.Classic).copy(opacity = 40))
+        val row = TouchSettings.ROW_LANDSCAPE
+        store.save("Demo", store.forGame("Demo").rowFrom(row, store.all()), setOf(row))
+        assertEquals(TouchPreset.Custom, store.forGame("Demo").preset(false))
+        assertEquals(sized(80), store.forGame("Demo").resolved(false, 1920f, 1080f))
+        assertEquals(setOf(TouchSettings.ROW_OPACITY), store.ownRows("Demo"))
+        // And follows Global from then on.
+        store.saveAll(store.all().withPreset(false, TouchPreset.Large))
+        assertEquals(TouchPreset.Large, store.forGame("Demo").preset(false))
+    }
+
     @Test fun sizeOrderAndBounds() {
         for (vertical in listOf(false, true)) for (long in 1081..2400) {
             val w = if (vertical) 1080f else long.toFloat()

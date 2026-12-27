@@ -358,7 +358,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                             (c as? android.app.Activity)?.let { com.joeysretro.joey64.launcher.text.AppLanguage.choose(it, "") }
                         }
                     }
-                    SettingsTab.Video -> videoStore.saveAll(emptyMap())
+                    SettingsTab.Video -> { videoStore.saveAll(emptyMap()); resetHdrNumbers(context) }
                     SettingsTab.Emulation -> {
                         emuStore.saveAll(emptyMap())
                         // Its Speed rows live in hotkeys.json: "every row" means them too (code audit 4, E1-M3).
