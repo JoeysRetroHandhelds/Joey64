@@ -146,6 +146,17 @@ struct ChangeWait {
     }
 };
 
+// A pause that lands in a group: up to 3 frames more run first, so a state saved while paused has its registers and its
+// code from the same side. The game's thread has gone on by then; an old address on a stack still says so, hence the limit.
+struct PauseSteps {
+    int left = 3;
+    bool step(bool between) {
+        if (!between || !left) { left = 0; return false; }
+        --left;
+        return true;
+    }
+};
+
 // How long a save state waits for the game to leave a group: 10 frames of the game at most, counted for this request alone
 // and only when a frame ran since the last look (going back in Rewind holds a picture for several looks). [still]: no frame
 // is coming (paused, Rewind at its oldest moment, no window), so it doesn't wait. [ms]: since the save was asked for; a

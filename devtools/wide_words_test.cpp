@@ -83,6 +83,14 @@ int main() {
     // The CPU's own frames don't use up the leftover address's 60.
     { ChangeWait w; for (int i = 0; i < 130; ++i) CHECK(w.hold(true, true)); int f = 0; while (w.hold(false, true)) ++f; CHECK(f == 60); CHECK(w.frames == 190); }
     { ChangeWait w; int f = 0; for (int i = 0; i < 120; ++i) { const bool live = i & 1; CHECK(w.hold(live, true)); f += !live; } CHECK(f == 60); CHECK(!w.hold(false, true)); CHECK(w.hold(true, true)); }
+    // PauseSteps: a pause outside a group runs nothing, one inside goes on until it is out, 3 frames at most, and never again.
+    { PauseSteps p; CHECK(!p.step(false)); CHECK(!p.step(true)); }
+    for (int out = 1; out <= 6; ++out) {
+        PauseSteps p; int f = 0;
+        while (p.step(f < out)) ++f;
+        CHECK(f == (out < 3 ? out : 3));
+        CHECK(p.left == 0 && !p.step(true));
+    }
     CHECK(wideLive(wideSpans(rogue), 0x8001DE9Cu, 0, 0));
     CHECK(!wideLive(wideSpans(rogue), 0x80001000u, 0x8001DE9Cu, 0xFF01)); // no exception: an old place
     CHECK(wideLive(wideSpans(rogue), 0x80000180u, 0x8001DE9Cu, 0xFF03));

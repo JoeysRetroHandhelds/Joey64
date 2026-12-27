@@ -2077,6 +2077,8 @@ std::atomic<bool> g_loadUnseen{false}; // the last load wasn't [seen]: not ready
 std::condition_variable g_stateCv;
 StateRequest* g_stateReq = nullptr;
 std::atomic<bool> g_statePending{false};
+// The waiting request is a save. Not with g_pauseMutex held: an asker takes that one inside this one.
+bool saveAsked() { std::lock_guard<std::mutex> lk(g_stateMutex); return g_stateReq && g_stateReq->save; }
 std::atomic<int> g_stateAsking{0}; // requests other than a picture waiting for the one being served: they end an unseen run
 // An unseen run is frames of the core, and one can hang: it runs without g_stateMutex, on its own copy of the state, so stop()
 // and an asker out of time can still leave. [g_stateRunning]: one is going on (under the mutex). [g_stateTicket] changes with
@@ -2940,6 +2942,8 @@ void runLoop() {
     std::chrono::steady_clock::time_point ffKeptAt{};
     int rewindTick = 0;
     bool rewindStepped = false;
+    PauseSteps wideSteps;  // of this pause, or since the last frame advance in it (wide_words.h)
+    bool widePaused = false; // this pause has settled
     if (!g_vulkan) g_egl.makeCurrent();
     while (g_running) {
         // The GPU stopped answering: the save RAM is written, the game screen is told (coreShutDown 7) and closes, and this
@@ -2980,13 +2984,18 @@ void runLoop() {
             flushSave(); hitch::unmeasured();
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
             if (g_vulkan) g_vk.showPaused();
-        }
+        } else { wideSteps = {}; widePaused = false; }
         {
             std::unique_lock<std::mutex> lk(g_pauseMutex);
             for (;;) {
                 // Paused only since the check above: not waited out here, or the clock stays held and the save unwritten
                 // through it. The next round sees it.
                 if (!wasPaused) break;
+                // Paused between two words that belong together: a frame more, as frame advance runs one (PauseSteps).
+                if (!widePaused && g_paused && g_running) {
+                    if (wideSteps.step(wideWait(true))) { stepped = true; break; }
+                    widePaused = true;
+                }
                 // Wakes once a second while paused so rc_client can keep the session alive (pings, retries).
                 if (!g_pauseCv.wait_for(lk, std::chrono::seconds(1), [] { return !g_paused || !g_running || g_statePending || g_stepFrames > 0 || g_showAgain || g_surfaceChanged || g_packRedraw; })) {
                     lk.unlock(); Cheevos::idle(); g_audio.whilePaused(); lk.lock();
@@ -2994,7 +3003,7 @@ void runLoop() {
                 }
                 if (!g_paused || !g_running) break;
                 // Frame advance: one frame while staying paused (its sound is dropped, see audio_batch).
-                if (g_stepFrames > 0) { --g_stepFrames; stepped = true; break; }
+                if (g_stepFrames > 0) { --g_stepFrames; stepped = true; wideSteps = {}; break; }
                 if (g_showAgain.exchange(false)) {
                     lk.unlock();
                     applySurfaceIfChanged();
@@ -3019,8 +3028,10 @@ void runLoop() {
                     if (gone) break;
                     continue;
                 }
-                // Paused with a state request (the pause menu): served without running a frame.
+                // Paused with a state request (the pause menu): served without running a frame, but for a save after a frame
+                // advance that ended between two words that belong together.
                 lk.unlock();
+                if (wideSteps.left && saveAsked() && wideSteps.step(wideWait(true))) { lk.lock(); stepped = true; break; }
                 serveStateRequest(g_framesRun >= (uint32_t)stateReadyFrames(), true);
                 lk.lock();
             }
