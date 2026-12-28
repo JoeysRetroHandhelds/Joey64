@@ -204,6 +204,7 @@ bool AudioOut::openStream(bool again) {
     const bool speaker = outId > 0 && (outId == speakers_[0] || outId == speakers_[1]);
     slowPath_ = !(sl && *sl == '0') && !(sm && atoi(sm) > 0) && autoStartB > slowpath::kShortMs &&
                 slowpath::applies(!plain_, AAudioStream_getPerformanceMode(stream_), speaker, mode == 0, netplay, burstMs);
+    loadFrames_ = 0;
     slowLongMs_ = autoStartB;
     const int startMs = mode == 1 ? lowMs : mode == 2 ? std::max(60, autoStartB) : autoStartB;
     grow_ = mode != 1;
@@ -366,6 +367,12 @@ soundstats::Path AudioOut::path() {
     return p;
 }
 
+void AudioOut::stateLoaded() {
+    discard();
+    const char* off = getenv("N64_AUDIO_LOAD_DRAIN");
+    loadFrames_ = slowPath_ && steady_ && !(off && *off == '0') ? 1500 : 0;
+}
+
 void AudioOut::waitForRoom() {
     watchStream();
     if (!stream_) return;
@@ -405,6 +412,14 @@ void AudioOut::waitForRoom() {
             excess_ = std::max(-lim, std::min(lim, 0.97 * excess_ + (wrote - avgWrite_)));
         }
         ceiling = (size_t)std::max(0.0, (double)ceiling + excess_);
+    }
+    // Waiting for a 20 ms mixer burst can miss a refresh and suppress the positive rate correction
+    // below. After a load let that correction drain the surplus as the target steps down.
+    // Withdraw the extra frame over the last five seconds at 60 Hz.
+    if (loadFrames_ > 0) {
+        if (smooth_ && !stActive_ && !keepDrain_ && stCarry_ <= 0 && !startFill_.waiting())
+            ceiling += frameAudio * std::min(loadFrames_, 300) / 300;
+        --loadFrames_;
     }
     if (stCarry_ > 0) { // after the time stretch: the rest of its sound drains by the rate control below, not by a wait
         stCarry_ = std::max(0.0, stCarry_ - 0.008 * (double)frameAudio);

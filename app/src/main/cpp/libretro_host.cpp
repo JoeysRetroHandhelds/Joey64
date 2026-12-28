@@ -2575,7 +2575,7 @@ bool serveStateRequest(bool ready, bool failEarly) {
 #endif
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
-        if (r->ok) { g_audio.discard(); g_pausedShot.drop(); }
+        if (r->ok) { g_audio.stateLoaded(); g_pausedShot.drop(); }
         if (r->ok && ran) g_audio.fillFirst();
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
@@ -4299,7 +4299,7 @@ void runLoop() {
             }
             companion::jumped();
             bool ok = !s.empty() && core.unserialize(s.data(), s.size());
-            if (ok) { giveCheatOriginals({}, PlayerLoad); g_audio.discard(); }
+            if (ok) { giveCheatOriginals({}, PlayerLoad); g_audio.stateLoaded(); }
             freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
             LOGI("state %s: %s (%zu bytes)", statePath, ok ? "loaded" : "FAILED", s.size());
             if (probeAt >= 0) probeFrame = 0;

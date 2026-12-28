@@ -43,6 +43,7 @@ public:
     // The game went somewhere else (a loaded state, a reset, the end of a rewind; any thread): the sound the time stretch and
     // Keep pitch hold back belongs to the last scene, so it is dropped before the next sound is written.
     void discard() { startFill_.end(); discard_.store(true, std::memory_order_release); }
+    void stateLoaded(); // successful load, emulation thread
     // After a Continue's second load, after its discard(): the next sound waits for a full ring (start_fill.h). Emulation
     // thread. Not on Low, which keeps less than a frame.
     void fillFirst() { if (startFillOn_ && grow_ && stream_) startFill_.arm(dstRate_); }
@@ -69,7 +70,7 @@ public:
     // The stall watchdog and the reopen of a lost stream (route change, error), at the start of waitForRoom. Each frame
     // that skips waitForRoom (fast-forward, slow motion, rewind) calls it alone, so the sound comes back there too. The first
     // sound after a Continue doesn't wait there (fillFirst), also with their sound off.
-    void keepAlive() { startFill_.end(); watchStream(); }
+    void keepAlive() { loadFrames_ = 0; startFill_.end(); watchStream(); }
     // The panel's refresh period (0 = unknown), each frame before waitForRoom: smoothing is automatic on panels
     // faster than 60 Hz (see smooth_).
     void setPanelRefreshNs(uint64_t ns);
@@ -213,6 +214,7 @@ private:
     // forces it on/off. smoothMode_: -1 auto, 0 off, 1 on.
     int smoothMode_ = -1;
     bool smooth_ = false;
+    int loadFrames_ = 0;
     bool displayPaces_ = false; // setDisplayPaces
     size_t lastW_ = 0;       // write index at the last waitForRoom
     double avgWrite_ = -1;   // running average of samples written per frame (-1 = none yet)
