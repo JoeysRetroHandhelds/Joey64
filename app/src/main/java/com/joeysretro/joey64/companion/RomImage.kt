@@ -8,6 +8,11 @@ import java.security.MessageDigest
 internal object RomImage {
     const val MOST = 64 * 1024 * 1024
     private const val BLOCK = 64 * 1024
+    /** Left free for the rest of the app: an allocation on another thread that fails meanwhile would close it. */
+    const val SPARE = 48L * 1024 * 1024
+
+    /** Whether [keep] bytes of a cartridge fit in the [free] heap with [SPARE] left. */
+    fun fits(keep: Long, free: Long) = free - keep >= SPARE
 
     /** The four characters that name the game and its region ("NSME"), null for a file that isn't a cartridge or names none. */
     fun code(file: File): String? {

@@ -77,6 +77,11 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             val size = if (scenes) piece?.getInt("size")?.also { require(it in 1..1048576) } ?: 0 else null
             // The title may lie anywhere on the cartridge.
             val whole = scenes && spec.has("logo") && spec.optJSONObject("logo")?.has("resident") != true
+            val keep = if (whole || size == null) rom.length() else size.toLong()
+            val free = Runtime.getRuntime().run { maxMemory() - (totalMemory() - freeMemory()) }
+            val room = "${free shr 20} MB of memory free, ${keep shr 20} MB to keep"
+            if (!RomImage.fits(keep, free)) { JLog.w(TAG, "$code: no page, $room"); return }
+            JLog.i(TAG, "$code: $room")
             val (sum, read) = RomImage.read(rom, if (whole) 0 else base, if (whole) null else size) { closed } ?: return
             if (sum != spec.getString("sha256")) { JLog.i(TAG, "another version of $code: no page"); return }
             val bytes = if (whole && size != null) read.copyOfRange(base, base + size) else read
@@ -100,7 +105,8 @@ internal class GamePage(context: Context, private val rom: File, private val hos
     /** The page as a view for one window; the one before it is no longer drawn. Null when there is none. */
     fun attach(context: Context): View? {
         val spec = profile?.takeIf { ready && !closed } ?: return null
-        val v = try { PagePanel(context, spec) { ui.post { fail("a picture is missing") } } } catch (e: Exception) { fail("$e"); return null }
+        val v = try { PagePanel(context, spec) { ui.post { fail("a picture is missing") } } } catch (e: Exception) { fail("$e"); return null
+        } catch (e: OutOfMemoryError) { fail("$e"); return null }
         panel = v
         ui.removeCallbacks(tick)
         host.visible(token, true)
@@ -137,7 +143,8 @@ internal class GamePage(context: Context, private val rom: File, private val hos
     private val tick = object : Runnable {
         override fun run() {
             if (closed || panel == null) return
-            try { poll() } catch (e: Exception) { fail("$e"); return }
+            try { poll() } catch (e: Exception) { fail("$e"); return
+            } catch (e: OutOfMemoryError) { fail("$e"); return }
             ui.postDelayed(this, EVERY_MS)
         }
     }

@@ -50,7 +50,7 @@ internal object PubBoard {
             p.color = color
             c.drawRect(l,t,r,b,p)
         }
-        // Keep the approved center crop. Reflect the grain at each outer edge.
+        // Keep the center crop. Reflect the grain at each outer edge.
         fun extend(draw: () -> Unit) {
             draw()
             for (edge in listOf(0f,1240f)) {

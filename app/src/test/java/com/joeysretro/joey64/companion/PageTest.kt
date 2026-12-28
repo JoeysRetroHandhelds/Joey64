@@ -141,6 +141,15 @@ class PageTest {
         }
     }
 
+    @Test fun aCartridgeIsReadOnlyWithMemoryToSpare() {
+        val mb = 1024L * 1024
+        assertTrue(RomImage.fits(64 * mb, 112 * mb))
+        assertTrue(!RomImage.fits(64 * mb, 112 * mb - 1))
+        assertTrue(!RomImage.fits(64 * mb, 20 * mb))
+        assertTrue(RomImage.fits(0, RomImage.SPARE))
+        assertTrue(!RomImage.fits(0, RomImage.SPARE - 1))
+    }
+
     @Test fun whatIsNoCartridge() {
         assertNull(RomImage.code(file(ByteArray(0x2000))))
         assertNull(RomImage.code(file(rom().copyOf(0x80))))

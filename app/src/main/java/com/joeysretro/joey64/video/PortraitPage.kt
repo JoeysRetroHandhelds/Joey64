@@ -88,6 +88,9 @@ internal class PortraitPage(
         } catch (e: Exception) {
             JLog.w("Joey64Page", "No portrait panel: $e")
             close()
+        } catch (e: OutOfMemoryError) {
+            JLog.w("Joey64Page", "No portrait panel: $e")
+            close()
         }
     }
 

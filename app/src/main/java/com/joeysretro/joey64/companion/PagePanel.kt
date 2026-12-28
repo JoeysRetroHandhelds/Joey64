@@ -307,16 +307,22 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
     }
     override fun onDraw(c: Canvas) {
         val checkpoint=c.save()
-        try {
-            drawPage(c)
-            if (dimmed && (data!=null || belowGame)) c.drawColor(0x80000000.toInt())
-        } catch (e:Exception) {
+        fun refuse(e:Throwable) {
             com.joeysretro.joey64.JLog.e("Joey64Page","not drawn: $e")
             // A broken dependency, including an absent glyph, rejects the entire frame.
             c.restoreToCount(checkpoint)
             c.drawColor(Color.BLACK)
             data=null
             reject()
+        }
+        try {
+            drawPage(c)
+            if (dimmed && (data!=null || belowGame)) c.drawColor(0x80000000.toInt())
+        } catch (e:Exception) {
+            refuse(e)
+            return
+        } catch (e:OutOfMemoryError) {
+            refuse(e)
             return
         }
         c.restoreToCount(checkpoint)
