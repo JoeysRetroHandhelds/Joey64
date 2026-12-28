@@ -901,9 +901,11 @@ internal object PageBanks {
         val brush=Paint(Paint.FILTER_BITMAP_FLAG)
         if (layout.optString("scene")=="barrelTitle") {
             val bounds=c.clipBounds
-            val scale=maxOf(bounds.width()/440f,1080f/299f)
-            val left=maxOf(bounds.right-440*scale,minOf(665f-264*scale,bounds.left.toFloat()))
+            // The opening in the middle of the page. The picture ends in black on its right side.
+            val scale=maxOf(bounds.width()/528f,1080f/299f)
+            val left=bounds.exactCenterX()-264*scale
             val top=maxOf(1080-299*scale,minOf(540f-163*scale,0f))
+            c.drawColor(Color.BLACK)
             c.drawBitmap(art.getValue("barrel"),null,RectF(left,top,left+440*scale,top+299*scale),brush)
             c.drawBitmap(art.getValue("figure"),null,RectF(left+205*scale,top+104*scale,left+323*scale,top+222*scale),brush)
             c.drawBitmap(mark,44f,755f,brush)

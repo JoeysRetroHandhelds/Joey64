@@ -26,7 +26,7 @@ internal object BarrelTitle {
                 val y = i/440
                 // The display list changes the intensity on each line. The open center has its own light.
                 val aperture = (x-264)*(x-264) + (y-163)*(y-163) < 59*59
-                val light = if (aperture) ((y-106)/114f).coerceIn(0f,1f)*.61f+.035f else y/299f*.61f
+                val light = if (aperture) ((y-98)/95f).coerceIn(.02f,1f) else (y/299f*1.23f-.02f).coerceIn(0f,1f)
                 val gray = (value*light).roundToInt()
                 pixels[i++] = -0x1000000 or (gray*0x10101)
             }
