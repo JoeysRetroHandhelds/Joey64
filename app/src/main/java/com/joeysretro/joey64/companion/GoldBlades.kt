@@ -161,9 +161,9 @@ internal object GoldBlades {
         stamp(digits[0],606f-widths[1]/2,32f,161f)
         stamp(digits[1],634f+widths[0]/2,32f,161f)
         for (i in 0..1) {
-            val name = if (i==0) "jago" else "sabre"
+            val side = if (i==0) "left" else "right"
             val y = 248f+i*385
-            stamp(name,620f,y,93f)
+            stamp("fighter"+values.getValue(side+"ID"),620f,y,93f)
             c.save()
             if (i==1) c.scale(-1f,1f,620f,0f)
             fun blade(left: Float, top: Float, right: Float, bottom: Float, color: Long) {
@@ -179,7 +179,7 @@ internal object GoldBlades {
             blade(119f,y+108,1170f,y+292,0xfff4bd44)
             blade(129f,y+117,1161f,y+283,0xff251121)
             for (row in 0..1) {
-                val value = values.getValue(name+if (row==0) "Green" else "Red")
+                val value = values.getValue(side+if (row==0) "Green" else "Red")
                 val top = y+130+row*77
                 val left = 1111f-8*value
                 p.color = 0xff09070e.toInt()
