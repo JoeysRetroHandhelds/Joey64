@@ -253,7 +253,8 @@ class SettingsSearchTest {
         assertEquals(rows, SettingsSearch.here(rows, hdr = true, on = true))
         // Other screen's row is only there with a second screen or a TV, now or once.
         assertEquals(1, rows.size - SettingsSearch.here(rows, hdr = true, on = true, tvRow = false).size)
-        assertEquals(1, rows.size - SettingsSearch.here(rows, hdr = true, on = true, pages = false).size)
         assertEquals(2, rows.size - SettingsSearch.here(rows, hdr = true, on = true, twoScreens = false).size)
+        // A build without a page from a game: no Companion screen.
+        assertEquals(listOf(R.string.video_row_companion), (rows - SettingsSearch.here(rows, hdr = true, on = true, pages = false).toSet()).map { it.labelRes })
     }
 }

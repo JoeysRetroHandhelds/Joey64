@@ -1,0 +1,2004 @@
+{
+  "sha256": "dcf54c82a58f6b38603b5865e90c3baabfe553a4d141a1ea2b282170a2e98876",
+  "compute": {
+    "current": [
+      "plus",
+      "lap",
+      1
+    ],
+    "through": [
+      "add",
+      "ticks0",
+      "ticks1"
+    ],
+    "total": [
+      "add",
+      "through",
+      "ticks2"
+    ],
+    "clock": [
+      "tickHundredths",
+      "total",
+      60
+    ]
+  },
+  "blur": 9,
+  "wash": [
+    "#141029",
+    0.79
+  ],
+  "fields": {
+    "racers": [
+      "11aef0",
+      4,
+      1,
+      8
+    ],
+    "driver": [
+      "11aeec",
+      2,
+      0,
+      0,
+      [
+        "ptr",
+        0,
+        100,
+        0
+      ]
+    ],
+    "highlight": [
+      "11aeec",
+      2,
+      1,
+      8,
+      [
+        "ptr",
+        0,
+        100,
+        430
+      ]
+    ],
+    "fruit": [
+      "11aeec",
+      1,
+      0,
+      99,
+      [
+        "ptr",
+        0,
+        100,
+        389
+      ]
+    ],
+    "lap": [
+      "11aeec",
+      1,
+      0,
+      2,
+      [
+        "ptr",
+        0,
+        100,
+        403
+      ]
+    ],
+    "limit": [
+      "dc91c",
+      1,
+      3,
+      3,
+      [
+        "ptr",
+        75
+      ]
+    ],
+    "active": [
+      "115d40",
+      1,
+      1,
+      1
+    ],
+    "loading": [
+      "11ae01",
+      1,
+      0,
+      0
+    ],
+    "pause": [
+      "123515",
+      1,
+      0,
+      1
+    ],
+    "countdown": [
+      "11adb0",
+      4,
+      0,
+      0
+    ],
+    "world": [
+      "dc91c",
+      1,
+      0,
+      254,
+      [
+        "ptr",
+        0
+      ]
+    ],
+    "kind": [
+      "dc91c",
+      1,
+      0,
+      5,
+      [
+        "ptr",
+        76
+      ]
+    ],
+    "ticks0": [
+      "11aeec",
+      4,
+      0,
+      359999,
+      [
+        "ptr",
+        0,
+        100,
+        296
+      ]
+    ],
+    "ticks1": [
+      "11aeec",
+      4,
+      0,
+      359999,
+      [
+        "ptr",
+        0,
+        100,
+        300
+      ]
+    ],
+    "ticks2": [
+      "11aeec",
+      4,
+      0,
+      359999,
+      [
+        "ptr",
+        0,
+        100,
+        304
+      ]
+    ],
+    "balloons": [
+      "123510",
+      2,
+      0,
+      99,
+      [
+        "ptr",
+        0,
+        0
+      ]
+    ],
+    "course": [
+      "dc91c",
+      2,
+      0,
+      65535,
+      [
+        "ptr",
+        52
+      ]
+    ]
+  },
+  "banks": [
+    {
+      "codec": "deflate",
+      "offset": "2e3555",
+      "length": 2378,
+      "size": 10560,
+      "images": [
+        [
+          "0",
+          "20",
+          16,
+          16,
+          2048,
+          null
+        ],
+        [
+          "1",
+          "440",
+          16,
+          16,
+          2048,
+          null
+        ],
+        [
+          "2",
+          "860",
+          16,
+          16,
+          2048,
+          null
+        ],
+        [
+          "3",
+          "c80",
+          16,
+          16,
+          2048,
+          null
+        ],
+        [
+          "4",
+          "10a0",
+          16,
+          16,
+          2048,
+          null
+        ],
+        [
+          "5",
+          "14c0",
+          16,
+          16,
+          2048,
+          null
+        ],
+        [
+          "6",
+          "18e0",
+          16,
+          16,
+          2048,
+          null
+        ],
+        [
+          "7",
+          "1d00",
+          16,
+          16,
+          2048,
+          null
+        ],
+        [
+          "8",
+          "2120",
+          16,
+          16,
+          2048,
+          null
+        ],
+        [
+          "9",
+          "2540",
+          16,
+          16,
+          2048,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "346b15",
+      "length": 1903,
+      "size": 3680,
+      "images": [
+        [
+          "banana",
+          "20",
+          24,
+          38,
+          2048,
+          null,
+          null
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          96,
+          38,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "2e4265",
+      "length": 238,
+      "size": 1184,
+      "images": [
+        [
+          "lap",
+          "20",
+          24,
+          12,
+          2048,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "2e4525",
+      "length": 186,
+      "size": 1056,
+      "images": [
+        [
+          "/",
+          "20",
+          16,
+          16,
+          2048,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "157605",
+      "length": 2267,
+      "size": 4128,
+      "images": [
+        [
+          "bg",
+          "20",
+          32,
+          32,
+          2048,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "3472b5",
+      "length": 989,
+      "size": 1600,
+      "images": [
+        [
+          "fruitEnd",
+          "20",
+          28,
+          14,
+          2048,
+          null,
+          null
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          112,
+          14,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "336445",
+      "length": 2798,
+      "size": 4080,
+      "images": [
+        [
+          "upper",
+          "20",
+          44,
+          23,
+          2048,
+          null
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          176,
+          23,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "336f65",
+      "length": 2747,
+      "size": 4032,
+      "images": [
+        [
+          "lower",
+          "20",
+          40,
+          25,
+          2048,
+          null
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          160,
+          25,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "2e4385",
+      "length": 237,
+      "size": 1184,
+      "images": [
+        [
+          "time",
+          "20",
+          24,
+          12,
+          2048,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "2e4165",
+      "length": 112,
+      "size": 1056,
+      "images": [
+        [
+          "'",
+          "20",
+          16,
+          16,
+          2048,
+          null
+        ],
+        [
+          "\"",
+          "20",
+          16,
+          16,
+          2048,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "13d5b5",
+      "length": 2606,
+      "size": 4128,
+      "images": [
+        [
+          "water",
+          "20",
+          32,
+          32,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "15b745",
+      "length": 2349,
+      "size": 4128,
+      "images": [
+        [
+          "leaves",
+          "20",
+          32,
+          32,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "15f625",
+      "length": 2153,
+      "size": 4128,
+      "images": [
+        [
+          "tree",
+          "20",
+          32,
+          32,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "2c63e5",
+      "length": 1490,
+      "size": 2272,
+      "images": [
+        [
+          "P",
+          "20",
+          20,
+          28,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "2c4f05",
+      "length": 1072,
+      "size": 1824,
+      "images": [
+        [
+          "L",
+          "20",
+          16,
+          28,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "2c1685",
+      "length": 1666,
+      "size": 2720,
+      "images": [
+        [
+          "A",
+          "20",
+          24,
+          28,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "2c22f5",
+      "length": 1189,
+      "size": 1824,
+      "images": [
+        [
+          "C",
+          "20",
+          16,
+          28,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "2c2d85",
+      "length": 1265,
+      "size": 1824,
+      "images": [
+        [
+          "E",
+          "20",
+          16,
+          28,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "32e165",
+      "length": 2080,
+      "size": 4080,
+      "images": [
+        [
+          "blueTop",
+          "20",
+          44,
+          23,
+          2048
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          176,
+          23,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "32e9b5",
+      "length": 2134,
+      "size": 4080,
+      "images": [
+        [
+          "blueBase",
+          "20",
+          44,
+          23,
+          2048
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          176,
+          23,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "32f235",
+      "length": 494,
+      "size": 1136,
+      "images": [
+        [
+          "blueTail",
+          "20",
+          12,
+          23,
+          2048
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          48,
+          23,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "32f455",
+      "length": 1432,
+      "size": 4080,
+      "images": [
+        [
+          "redTop",
+          "20",
+          44,
+          23,
+          2048
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          176,
+          23,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "32fa15",
+      "length": 1367,
+      "size": 4080,
+      "images": [
+        [
+          "redBase",
+          "20",
+          44,
+          23,
+          2048
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          176,
+          23,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "32ff95",
+      "length": 463,
+      "size": 1136,
+      "images": [
+        [
+          "redTail",
+          "20",
+          12,
+          23,
+          2048
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          48,
+          23,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "330195",
+      "length": 1794,
+      "size": 4080,
+      "images": [
+        [
+          "leafTop",
+          "20",
+          44,
+          23,
+          2048
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          176,
+          23,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "3308c5",
+      "length": 1966,
+      "size": 4080,
+      "images": [
+        [
+          "leafBase",
+          "20",
+          44,
+          23,
+          2048
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          176,
+          23,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "3310a5",
+      "length": 470,
+      "size": 1136,
+      "images": [
+        [
+          "leafTail",
+          "20",
+          12,
+          23,
+          2048
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          48,
+          23,
+          8
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29a405",
+      "length": 417,
+      "size": 2208,
+      "images": [
+        [
+          "course5",
+          "20",
+          32,
+          68,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          32,
+          68,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29a185",
+      "length": 588,
+      "size": 2912,
+      "images": [
+        [
+          "course3",
+          "20",
+          48,
+          60,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          48,
+          60,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29df75",
+      "length": 531,
+      "size": 3040,
+      "images": [
+        [
+          "course30",
+          "20",
+          64,
+          47,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          64,
+          47,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29a855",
+      "length": 530,
+      "size": 3584,
+      "images": [
+        [
+          "course8",
+          "20",
+          48,
+          74,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          48,
+          74,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29b9e5",
+      "length": 651,
+      "size": 3008,
+      "images": [
+        [
+          "course6",
+          "20",
+          56,
+          53,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          56,
+          53,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29e315",
+      "length": 552,
+      "size": 2208,
+      "images": [
+        [
+          "course32",
+          "20",
+          32,
+          68,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          32,
+          68,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29ad15",
+      "length": 604,
+      "size": 2592,
+      "images": [
+        [
+          "course7",
+          "20",
+          40,
+          64,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          40,
+          64,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29a5d5",
+      "length": 602,
+      "size": 2592,
+      "images": [
+        [
+          "course4",
+          "20",
+          40,
+          64,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          40,
+          64,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29afa5",
+      "length": 636,
+      "size": 2912,
+      "images": [
+        [
+          "course11",
+          "20",
+          64,
+          45,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          64,
+          45,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29ce75",
+      "length": 588,
+      "size": 3056,
+      "images": [
+        [
+          "course31",
+          "20",
+          48,
+          63,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          48,
+          63,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29b495",
+      "length": 624,
+      "size": 3056,
+      "images": [
+        [
+          "course14",
+          "20",
+          56,
+          54,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          56,
+          54,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29aa95",
+      "length": 590,
+      "size": 3536,
+      "images": [
+        [
+          "course9",
+          "20",
+          48,
+          73,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          48,
+          73,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29dab5",
+      "length": 588,
+      "size": 2784,
+      "images": [
+        [
+          "course29",
+          "20",
+          64,
+          43,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          64,
+          43,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29bf25",
+      "length": 631,
+      "size": 2672,
+      "images": [
+        [
+          "course23",
+          "20",
+          56,
+          47,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          56,
+          47,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29d0f5",
+      "length": 560,
+      "size": 2336,
+      "images": [
+        [
+          "course20",
+          "20",
+          64,
+          36,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          64,
+          36,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29d865",
+      "length": 549,
+      "size": 2864,
+      "images": [
+        [
+          "course24",
+          "20",
+          48,
+          59,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          48,
+          59,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29cc15",
+      "length": 556,
+      "size": 3104,
+      "images": [
+        [
+          "course21",
+          "20",
+          48,
+          64,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          48,
+          64,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29d355",
+      "length": 740,
+      "size": 3232,
+      "images": [
+        [
+          "course33",
+          "20",
+          56,
+          57,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          56,
+          57,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29d665",
+      "length": 472,
+      "size": 2432,
+      "images": [
+        [
+          "course34",
+          "20",
+          40,
+          60,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          40,
+          60,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29c905",
+      "length": 732,
+      "size": 3424,
+      "images": [
+        [
+          "course18",
+          "20",
+          64,
+          53,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          64,
+          53,
+          4
+        ]
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "29c2b5",
+      "length": 1162,
+      "size": 4032,
+      "images": [
+        [
+          "course0",
+          "20",
+          80,
+          50,
+          "ia8"
+        ]
+      ],
+      "swizzle": [
+        [
+          32,
+          80,
+          50,
+          4
+        ]
+      ]
+    }
+  ],
+  "combine": {
+    "fruit": [
+      [
+        "banana",
+        0,
+        0
+      ],
+      [
+        "fruitEnd",
+        4,
+        38
+      ]
+    ],
+    "balloon": [
+      [
+        "upper",
+        0,
+        0
+      ],
+      [
+        "lower",
+        2,
+        23
+      ]
+    ],
+    "blue": [
+      [
+        "blueTop",
+        0,
+        0
+      ],
+      [
+        "blueBase",
+        0,
+        23
+      ]
+    ],
+    "red": [
+      [
+        "redTop",
+        0,
+        0
+      ],
+      [
+        "redBase",
+        0,
+        23
+      ]
+    ],
+    "leaf": [
+      [
+        "leafTop",
+        0,
+        0
+      ],
+      [
+        "leafBase",
+        0,
+        23
+      ]
+    ]
+  },
+  "page": [
+    [
+      "balloonCourse",
+      0,
+      0,
+      1
+    ]
+  ],
+  "allowed": {
+    "kind": [
+      0,
+      5
+    ]
+  },
+  "ranges": [
+    [
+      "world",
+      1,
+      254,
+      {
+        "when": "kind",
+        "in": [
+          0
+        ]
+      }
+    ],
+    [
+      "world",
+      0,
+      254,
+      {
+        "when": "kind",
+        "in": [
+          5
+        ]
+      }
+    ],
+    [
+      "racers",
+      1,
+      1,
+      {
+        "when": "kind",
+        "in": [
+          5
+        ]
+      }
+    ]
+  ],
+  "variants": {
+    "field": "kind",
+    "rows": {
+      "0": [
+        [
+          "text",
+          1028,
+          121,
+          51,
+          "PLACE",
+          0,
+          {
+            "when": "racers",
+            "in": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        ],
+        [
+          "text",
+          1028,
+          222,
+          133,
+          "{highlight}",
+          0,
+          {
+            "when": "racers",
+            "in": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        ],
+        [
+          "icon",
+          952,
+          481,
+          63,
+          "lap",
+          {
+            "when": "racers",
+            "in": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        ],
+        [
+          "text",
+          946,
+          578,
+          66,
+          "{current}/{limit}",
+          -4,
+          {
+            "when": "racers",
+            "in": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        ],
+        [
+          "icon",
+          1030,
+          831,
+          92,
+          "fruit",
+          {
+            "when": "racers",
+            "in": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        ],
+        [
+          "text",
+          1030,
+          947,
+          91,
+          "{fruit}",
+          -4,
+          {
+            "when": "racers",
+            "in": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        ],
+        [
+          "icon",
+          422,
+          874,
+          61,
+          "time"
+        ],
+        [
+          "clock",
+          422,
+          968,
+          82,
+          "clock"
+        ],
+        [
+          "icon",
+          952,
+          224,
+          63,
+          "lap",
+          {
+            "when": "racers",
+            "in": [
+              1
+            ]
+          }
+        ],
+        [
+          "text",
+          946,
+          321,
+          66,
+          "{current}/{limit}",
+          -4,
+          {
+            "when": "racers",
+            "in": [
+              1
+            ]
+          }
+        ],
+        [
+          "icon",
+          1030,
+          659,
+          92,
+          "fruit",
+          {
+            "when": "racers",
+            "in": [
+              1
+            ]
+          }
+        ],
+        [
+          "text",
+          1030,
+          775,
+          91,
+          "{fruit}",
+          -4,
+          {
+            "when": "racers",
+            "in": [
+              1
+            ]
+          }
+        ]
+      ],
+      "5": [
+        [
+          "icon",
+          620,
+          823,
+          407,
+          "balloon",
+          {
+            "when": "course",
+            "in": [
+              0
+            ]
+          }
+        ],
+        [
+          "text",
+          620,
+          833,
+          144,
+          "{balloons}",
+          0,
+          {
+            "when": "course",
+            "in": [
+              0
+            ]
+          }
+        ],
+        [
+          "icon",
+          620,
+          513,
+          407,
+          "balloon",
+          {
+            "when": "course",
+            "in": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60,
+              61,
+              62,
+              63
+            ]
+          }
+        ],
+        [
+          "text",
+          620,
+          523,
+          144,
+          "{balloons}",
+          0,
+          {
+            "when": "course",
+            "in": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60,
+              61,
+              62,
+              63
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "pauseWhen": [
+    [
+      "pause",
+      1
+    ]
+  ],
+  "logo": {
+    "width": 896,
+    "banks": [
+      {
+        "codec": "deflate",
+        "offset": "2f88c5",
+        "length": 1169,
+        "size": 4128,
+        "images": [
+          [
+            "piece0",
+            "20",
+            16,
+            64,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "2f8d85",
+        "length": 2158,
+        "size": 4128,
+        "images": [
+          [
+            "piece1",
+            "20",
+            16,
+            64,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "2f9625",
+        "length": 2631,
+        "size": 4128,
+        "images": [
+          [
+            "piece2",
+            "20",
+            16,
+            64,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "2fa095",
+        "length": 2656,
+        "size": 4128,
+        "images": [
+          [
+            "piece3",
+            "20",
+            16,
+            64,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "2fab25",
+        "length": 2824,
+        "size": 4128,
+        "images": [
+          [
+            "piece4",
+            "20",
+            16,
+            64,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "2fb655",
+        "length": 2723,
+        "size": 4128,
+        "images": [
+          [
+            "piece5",
+            "20",
+            16,
+            64,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "2fc125",
+        "length": 2550,
+        "size": 4128,
+        "images": [
+          [
+            "piece6",
+            "20",
+            16,
+            64,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "2fcb45",
+        "length": 2681,
+        "size": 4128,
+        "images": [
+          [
+            "piece7",
+            "20",
+            16,
+            64,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "2fd5e5",
+        "length": 2227,
+        "size": 4128,
+        "images": [
+          [
+            "piece8",
+            "20",
+            16,
+            64,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "2fdec5",
+        "length": 1283,
+        "size": 4128,
+        "images": [
+          [
+            "piece9",
+            "20",
+            16,
+            64,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "2fe3f5",
+        "length": 99,
+        "size": 416,
+        "images": [
+          [
+            "piece10",
+            "20",
+            12,
+            8,
+            2048
+          ]
+        ]
+      }
+    ],
+    "combine": {
+      "logo": [
+        [
+          "piece0",
+          0,
+          0
+        ],
+        [
+          "piece1",
+          15,
+          0
+        ],
+        [
+          "piece2",
+          30,
+          0
+        ],
+        [
+          "piece3",
+          45,
+          0
+        ],
+        [
+          "piece4",
+          60,
+          0
+        ],
+        [
+          "piece5",
+          75,
+          0
+        ],
+        [
+          "piece6",
+          90,
+          0
+        ],
+        [
+          "piece7",
+          105,
+          0
+        ],
+        [
+          "piece8",
+          120,
+          0
+        ],
+        [
+          "piece9",
+          135,
+          0
+        ],
+        [
+          "piece10",
+          150,
+          0
+        ]
+      ]
+    },
+    "scene": "balloonCourse",
+    "dim": 0.27
+  }
+}

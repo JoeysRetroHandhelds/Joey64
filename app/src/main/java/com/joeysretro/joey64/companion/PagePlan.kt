@@ -1,0 +1,88 @@
+package com.joeysretro.joey64.companion
+
+import org.json.JSONObject
+
+/** What the host reads for a page (companion.h): [rows] of [STRIDE] numbers each, the values' [names] in their order first. */
+internal class PagePlan(val names: List<String>, val rows: IntArray, val title: ResidentTitle? = null) {
+    companion object {
+        const val MAX_DEPTH = 5
+        const val STRIDE = 9 + MAX_DEPTH
+
+        /** Throws for a profile that isn't whole. */
+        fun of(spec: JSONObject): PagePlan {
+            val fields = spec.getJSONObject("fields")
+            // A value another one's place depends on is read before it.
+            fun depth(name: String): Int {
+                var n = 0; var at = name
+                while (true) {
+                    val path = fields.getJSONArray(at).optJSONArray(4) ?: return n
+                    if (path.optString(0) == "ptr" || path.optString(0) == "mask") return n
+                    at = path.getString(0)
+                    require(++n <= fields.length())
+                }
+            }
+            val names = fields.keys().asSequence().toList().sortedWith(compareBy({ depth(it) }, { when (it) { "mode" -> 0; "map" -> 1; else -> 2 } }))
+            val rows = names.flatMap { name ->
+                val row = fields.getJSONArray(name)
+                if (spec.has("indexedRows16")) require(spec.getInt("indexedRows16") in 1..64)
+                val plane=spec.optJSONArray("indexedMap")
+                if (plane!=null && plane.getString(0)==name) {
+                    require(row.length()==4 && row.getInt(1)==4)
+                    return@flatMap listOf(row.getString(0).toInt(16),4,row.getLong(2).toInt(),row.getLong(3).toInt(),
+                        4,-1,plane.getInt(1),plane.getInt(2),0,plane.getInt(3),0,0,0,0)
+                }
+                val path = row.optJSONArray(4)
+                if(path?.optString(0)=="mask") {
+                    return@flatMap listOf(row.getString(0).toInt(16),row.getInt(1),row.getInt(2),row.getInt(3),
+                        3,-1,path.getInt(1),path.getInt(2),0,path.getInt(3),path.getInt(4),0,0,0)
+                }
+                val ptr = path?.optString(0) == "ptr"
+                val mode = when(row.optString(row.length()-1)) { "float" -> 1; "signed" -> 2; else -> 0 }
+                val index = if (path == null || ptr) -1 else names.indexOf(path.getString(0)).also { require(it>=0) }
+                val depth = if (ptr) path!!.length()-1 else 0
+                val maxDepth=MAX_DEPTH
+                require(depth in 0..maxDepth)
+                listOf(row.getString(0).toInt(16),row.getInt(1),row.getLong(2).toInt(),row.getLong(3).toInt(),
+                    mode,index,path?.optInt(1) ?: 0,path?.optInt(2) ?: 0,depth) +
+                    List(maxDepth) { path?.optInt(it+1) ?: 0 }
+            }.toIntArray()
+            // A page drawn from the cartridge alone can still take its title from memory.
+            val chunks = spec.optJSONArray("chunks") ?: org.json.JSONArray()
+            val tail = IntArray(STRIDE * chunks.length())
+            for (i in 0 until chunks.length()) {
+                val part = chunks.getJSONArray(i)
+                tail[STRIDE * i] = part.getInt(0)
+                tail[STRIDE * i + 2] = part.getInt(1)
+                tail[STRIDE * i + 3] = part.optInt(2, 0)
+            }
+            if (spec.optBoolean("fixedRosterArt")) {
+                val n = spec.getJSONObject("residentWords").length()
+                require(n > 0 && names.size == 2 * n && !spec.has("route") && !spec.has("survey"))
+                val offsets = spec.optJSONArray("rosterOffsets")
+                if (offsets != null) {
+                    require(offsets.length() in 1..256 && spec.has("artSha256"))
+                }
+                repeat(n) { i ->
+                    val row = fields.getJSONArray("id$i")
+                    require(fields.has("rank$i"))
+                    if (offsets == null) {
+                        require(row.getInt(2) == row.getInt(3))
+                    } else {
+                        // A variable ID selects a label, never an address or a different bank.
+                        require(row.length() == 4 && row.getInt(1) == 1)
+                        require(row.getInt(2) == 0 && row.getInt(3) == offsets.length()-1)
+                        require(spec.getJSONObject("residentWords").getString("model$i") == "id$i")
+                    }
+                }
+            }
+            // Bad optional title metadata must leave the existing gameplay plan alone.
+            val layout = spec.optJSONObject("logo")?.optJSONObject("resident")
+            if (layout != null && !spec.has("indexedMap")) {
+                val title = try { ResidentTitle(layout) } catch (_: Exception) { null }
+                if (title != null && rows.size + tail.size + title.requests.size + STRIDE <= 320*STRIDE)
+                    return PagePlan(names + "@resident", rows + title.indicator + tail + title.requests, title)
+            }
+            return PagePlan(names, rows + tail)
+        }
+    }
+}

@@ -202,9 +202,9 @@ object VideoChoices {
         VideoChoice("both", R.string.video_orient_use_both, R.string.video_orient_use_both_detail),
         VideoChoice("games", R.string.video_orient_use_games, R.string.video_orient_use_games_detail),
         VideoChoice("library", R.string.video_orient_use_library, R.string.video_orient_use_library_detail))
-    val tvOutput get() = listOfNotNull(
+    val tvOutput = listOfNotNull(
         VideoChoice(com.joeysretro.joey64.video.OtherScreen.TV, R.string.video_tv_only, R.string.video_tv_only_detail),
-        VideoChoice(com.joeysretro.joey64.video.OtherScreen.INFO, R.string.video_tv_info, R.string.video_tv_info_detail).takeIf { com.joeysretro.joey64.video.OtherScreen.pages },
+        VideoChoice(com.joeysretro.joey64.video.OtherScreen.INFO, R.string.video_tv_info, R.string.video_tv_info_detail, experimental = true).takeIf { com.joeysretro.joey64.video.OtherScreen.PAGES },
         VideoChoice(com.joeysretro.joey64.video.OtherScreen.MIRROR, R.string.video_tv_mirror, R.string.video_tv_mirror_detail))
     val sharpen = listOf(
         VideoChoice("off", R.string.common_off), VideoChoice("cas", R.string.video_choice_cas, R.string.video_choice_cas_detail),

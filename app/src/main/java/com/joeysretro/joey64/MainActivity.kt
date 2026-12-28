@@ -730,7 +730,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (on) {
             for (p in 0 until 4) NativeBridge.stopMacro(p, true)
             setSlowMotion(false); rewindRelease()
-        } else overlay?.show(hardcoreOffPop())
+            endPage()
+        } else { overlay?.show(hardcoreOffPop()); startPage() }
         applyRewind()
     }
 
@@ -4045,6 +4046,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             fpsHandler.post(pictureWatch)
             RestartActivity.gameStarted(this)
+            startPage()
             for (line in RumbleTo.sayAll(this)) JLog.i(TAG, "motors: $line")
             if (notStartedYet === this) notStartedYet = null
             // No Vulkan GPU: the reports name the chip by the GL context's renderer (Android 10-11 has no SoC name).
@@ -5969,6 +5971,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             pad = lastPad, players = farPlayers(), about = goingPad ?: newPadShown?.first) }
         it.otherScreen(otherWindow)
         it.noteAway(gameDisplay?.on != null && touch?.inUse != true)
+        it.noteGone = ::placeOwnPage
     }
 
     /** What the player pressed last: the device's own controls, a controller that isn't part of it, or the touchscreen. */
@@ -6044,26 +6047,52 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         override fun veiled(on: Boolean) { overlay?.veil(on); stats?.veil(on) }
         override fun modeFor(d: android.view.Display) = topRefreshMode(d)?.modeId ?: 0
+        override fun pageAsked(on: Boolean) = if (on) startPage() else endPage()
+        override fun pageOn(context: android.content.Context) = gamePage?.attach(context)
+        override fun pageOff(v: android.view.View) { gamePage?.detach(v) }
+        override fun pageHere(on: Boolean) { ownPageWanted = on; placeOwnPage() }
     }
 
-    /** Over the game screen while the game is on another one. */
+    // The page from the game (companion/GamePage): made once a screen has a use for it, for a cartridge played alone in Casual.
+    private var gamePage: com.joeysretro.joey64.companion.GamePage? = null
+    private fun startPage() {
+        val rom = startRom ?: return
+        if (gameDisplay?.pageWanted != true || gamePage != null || quitting || destroyed || !com.joeysretro.joey64.companion.GamePage.may(wanted = true,
+                playing = gameLoaded, room = roomPlay, hardcore = com.joeysretro.joey64.achievements.RaHardcore.on(), disk = RomFiles.isDiskName(rom))) return
+        gamePage = com.joeysretro.joey64.companion.GamePage(this, File(rom)) { gameDisplay?.page = gamePage?.ready == true }
+    }
+    private fun endPage() {
+        ownPageWanted = false; placeOwnPage()
+        gameDisplay?.page = false
+        gamePage?.close()
+        gamePage = null
+    }
+
+    /** Over the game screen while the game is on another one; the page is put on it once the words about that are gone. */
     private var away: com.joeysretro.joey64.video.AwayWindow? = null
     private fun gameAway(on: Boolean) {
-        if (!on) { away?.hide(); away = null; return }
+        if (!on) { val w = away ?: return; away = null; w.page?.let { gamePage?.detach(it) }; w.hide(); return }
         if (away != null || destroyed || gameDisplay?.on == null) return
         // A start on the other screen comes before this window is attached.
         if (window.decorView.windowToken == null) { attachSoon(); return }
-        away = com.joeysretro.joey64.video.AwayWindow(this).takeIf { it.show() } ?: return
+        val w = com.joeysretro.joey64.video.AwayWindow(this).takeIf { it.show() } ?: return
         // The touch controls, the words, the pop-ups and the stats go over it, those that couldn't be placed before it too.
         touch?.raise()
         overlay?.let { it.noteAway(false); it.noteAway(touch?.inUse != true) }
+        away = w // after the words: the page waits for them to go
         overlay?.raisePopups()
         if (stats != null && statsOn == null) makeStats()
     }
     private fun attachSoon() = window.decorView.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(v: android.view.View) { v.removeOnAttachStateChangeListener(this); gameAway(true) }
+        override fun onViewAttachedToWindow(v: android.view.View) { v.removeOnAttachStateChangeListener(this); gameAway(true); placeOwnPage() }
         override fun onViewDetachedFromWindow(v: android.view.View) {}
     })
+    private var ownPageWanted = false
+    private fun placeOwnPage() {
+        val w = away ?: return
+        if (!ownPageWanted) { w.page?.let { w.page = null; gamePage?.detach(it) }; return }
+        if (w.page == null && !destroyed && overlay?.noteUp != true) w.page = gamePage?.attach(this)
+    }
 
     private val lostPause = com.joeysretro.joey64.video.LostPause()
     private fun pauseIfLost(): Boolean {
@@ -7685,6 +7714,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        endPage()
         gameAway(false)
         if (folderPickedInSwitch != null) { folderPickedInSwitch = null; lateClose.release() }
         val hadTurn = switchTurn.end(this)

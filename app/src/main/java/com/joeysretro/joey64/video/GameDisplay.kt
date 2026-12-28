@@ -19,7 +19,8 @@ class OtherWindow(val display: Display, val context: Context, val windows: Windo
 /**
  * The other screens while a game plays: a TV on HDMI or USB-C and the second screen of a handheld with two, each with a
  * window of its own where [OtherScreen.plan] has a use for it. For the game a [Presentation] gives its window's surface to
- * the host, as the game screen gives its own; one for a page is black until the page is put on it. The game screen keeps
+ * the host, as the game screen gives its own; one for a page has the page's view, black where it has nothing to show. It takes
+ * touches and does nothing with them, so none reach what is under it. The game screen keeps
  * the controller either way. Main thread.
  */
 class GameDisplay(private val activity: Activity, private val host: Host) {
@@ -35,6 +36,13 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         fun gameScreenLost()
         /** A screen was connected in play. */
         fun connected(d: Display)
+        /** A screen has a use for a page from the game that plays; [page] says when there is one. Not [on]: no screen has any more. */
+        fun pageAsked(on: Boolean)
+        /** The page for a window on another screen, null when it can't be made; [pageOff]: that window is going. */
+        fun pageOn(context: Context): android.view.View?
+        fun pageOff(v: android.view.View)
+        /** The page belongs on the device's own screen now, or no longer. */
+        fun pageHere(on: Boolean)
         /** The game's window on the TV is hidden ([on]) or back: the windows that belong to it go along. */
         fun veiled(on: Boolean)
         /** The mode to ask for on [d], 0 for none. */
@@ -58,6 +66,14 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
     /** Settings › Video › Screens. */
     var want = ScreenWants(OtherScreen.MIRROR)
         set(v) { if (field == v) return; field = v; refused.clear(); gameOn = -1; update() }
+
+    /** The game that plays has a page to show. */
+    var page = false
+        set(v) { if (field == v) return; field = v; update() } // a screen that refused a window still does
+    /** A screen that is connected has a use for a page: nothing of it is read before. */
+    var pageWanted = false
+        private set
+    private var pageIsHere = false
 
     /** The game screen is in front ([up]) or has gone: the other screen is given back while Joey64 isn't shown. */
     fun front(up: Boolean) {
@@ -118,7 +134,11 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         val all = others()
         val (seconds, tvs) = all.partition { OtherScreen.builtIn(it) }
         fun pick(l: List<Display>) = (l.firstOrNull { it.displayId !in refused } ?: l.firstOrNull())?.displayId
-        val plan = if (front) OtherScreen.plan(want, pick(tvs), pick(seconds)).filterKeys { it !in refused } else emptyMap()
+        val tv = pick(tvs)
+        val second = pick(seconds)
+        val plan = if (front) OtherScreen.plan(want, tv, second, page).filterKeys { it !in refused } else emptyMap()
+        val wanted = front && OtherScreen.pageWanted(want, tv, second, refused)
+        if (wanted != pageWanted) { pageWanted = wanted; handler.post { if (pageWanted == wanted) host.pageAsked(wanted) } }
         for ((id, s) in shown.toList()) if (plan[id] != s.role || !s.isShowing && !veiled || seconds.any { it.displayId == id } != s.builtIn) { shown.remove(id); s.dismiss() }
         if (activity.isFinishing || activity.isDestroyed) return
         if (gameOn != -1 && plan[gameOn] != ScreenRole.Game) {
@@ -128,11 +148,22 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         }
         if (veiled) return
         for ((id, role) in plan) if (id !in shown) show(all.first { it.displayId == id }, role)
+        pageHere()
+    }
+
+    /** The device's own screen has the page only while the game is away from it. */
+    private fun pageHere() {
+        val all = others()
+        val (seconds, tvs) = all.partition { OtherScreen.builtIn(it) }
+        val here = front && page && on != null && OtherScreen.pageHere(want, tvs.firstOrNull()?.displayId, seconds.firstOrNull()?.displayId)
+        if (here == pageIsHere) return
+        pageIsHere = here
+        host.pageHere(here)
     }
 
     private fun show(to: Display, role: ScreenRole) {
         val id = to.displayId
-        val s = Screen(activity, to, role)
+        val s = try { Screen(activity, to, role) } catch (e: RuntimeException) { refuse(id, role, e); return }
         s.setOnDismissListener {
             // Android closes the window itself when its display goes or changes its mode.
             if (shown[id] !== s) return@setOnDismissListener
@@ -146,9 +177,15 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             JLog.i(TAG, "${role.name.lowercase()} display: ${describe(to)}")
         } catch (e: RuntimeException) { // InvalidDisplayException, BadTokenException: it went away meanwhile
             shown.remove(id)
-            refused += id
-            JLog.w(TAG, "${role.name.lowercase()} display: can't show on $id: $e")
+            s.dismiss() // it may have the page already
+            refuse(id, role, e)
         }
+    }
+
+    private fun refuse(id: Int, role: ScreenRole, e: RuntimeException) {
+        refused += id
+        JLog.w(TAG, "${role.name.lowercase()} display: can't show on $id: $e")
+        handler.post { update() } // whether a page is still of use
     }
 
     private fun describe(d: Display) = "${d.displayId}, ${if (OtherScreen.builtIn(d)) "built in" else "connected"}, type ${OtherScreen.typeOf(d)}, ${d.mode.physicalWidth}x${d.mode.physicalHeight} at " +
@@ -162,6 +199,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         /** It got as far as showing something. */
         var wasUp = false
         private var windowsUp = false
+        private var pageView: android.view.View? = null
 
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
@@ -178,7 +216,10 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
                 JLog.i(TAG, "game mode: asked for, the screen has one: ${display.isMinimalPostProcessingSupported}")
             }
             if (game) { w.setBackgroundDrawable(null); w.takeSurface(this) }
-            else w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
+            else {
+                w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
+                pageView = host.pageOn(context)?.also { setContentView(it) }
+            }
             if (Build.VERSION.SDK_INT >= 30) {
                 w.setDecorFitsSystemWindows(false)
                 w.decorView.windowInsetsController?.hide(android.view.WindowInsets.Type.systemBars())
@@ -205,11 +246,11 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         override fun surfaceCreated(holder: SurfaceHolder) { surface = holder; surfaceW = 0; if (!hidden) moved(holder) }
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) { surfaceW = w; surfaceH = h; if (!hidden) host.gameMovedSize(holder, w, h) }
         override fun surfaceDestroyed(holder: SurfaceHolder) { surface = null; letGo() }
-        private fun moved(holder: SurfaceHolder) { wasUp = true; on = display; gameOn = display.displayId; host.gameMoved(holder, display) }
+        private fun moved(holder: SurfaceHolder) { wasUp = true; on = display; gameOn = display.displayId; host.gameMoved(holder, display); pageHere() }
 
         /** Hidden, the window loses its surface at Android's next look; back before that, it still has the old one. */
         fun veil(on: Boolean) {
-            if (hidden == on) return
+            if (hidden == on || !game && builtIn) return // a page on the device's second screen is in nobody's way
             hidden = on
             if (on) { letGo(); hide(); return }
             show()
@@ -223,12 +264,15 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         override fun dismiss() {
             if (windowsUp) { windowsUp = false; host.windowsOn(null) }
             letGo()
+            pageView?.let { host.pageOff(it) }
+            pageView = null
             super.dismiss()
         }
 
         private fun letGo() {
             if (on !== display) return
             on = null
+            pageHere()
             host.gameCameBack()
         }
         override fun surfaceRedrawNeeded(holder: SurfaceHolder) {}

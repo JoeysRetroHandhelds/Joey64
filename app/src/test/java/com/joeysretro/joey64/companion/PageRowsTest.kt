@@ -1,0 +1,241 @@
+package com.joeysretro.joey64.companion
+
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class PageRowsTest {
+    @Test fun fullPalettePreservesAlphaAndUsesUnsignedIndices() {
+        val data = java.nio.ByteBuffer.allocate(1026)
+        data.putInt(0, 0x12345678).putInt(1020, 0x23456700)
+        data.put(1025, (-1).toByte())
+        assertArrayEquals(intArrayOf(0x78123456,0x00234567),PageBanks.indexed32(data,1024,2,0))
+        assertTrue(runCatching { PageBanks.indexed32(data,1024,3,0) }.isFailure)
+        assertTrue(runCatching { PageBanks.indexed32(data,1024,2,3) }.isFailure)
+    }
+
+    @Test fun maskedActionsAndBoundedCountdowns() {
+        val spec = JSONObject("""{"pauseWhen":[["action",{"mask":448,"equals":256}],["intro",{"min":1,"max":600}]]}""")
+        assertTrue(PageRows.paused(spec, mapOf("action" to 4865)))
+        assertFalse(PageRows.paused(spec, mapOf("action" to 513)))
+        assertTrue(PageRows.paused(spec, mapOf("intro" to 600)))
+        assertFalse(PageRows.paused(spec, mapOf("intro" to 601)))
+    }
+
+    @Test fun titleListRejectsCyclesAndMissingVertices() {
+        val list = java.nio.ByteBuffer.allocate(16)
+        list.putInt(0,0x06000000).putInt(4,0x07000000)
+        assertTrue(runCatching { TitlePixels.model(list,0) }.isFailure)
+        list.putInt(0,0xbf000000.toInt()).putInt(4,0)
+        assertTrue(runCatching { TitlePixels.model(list,0) }.isFailure)
+    }
+
+    @Test fun filmRequiresTheEntireGroup() {
+        val p = JSONObject("""{"pauseWhen":[["pause",1],{"all":[["area",6],["room",2],["ability",0,36]]}]}""")
+        val scene = mapOf("area" to 6, "room" to 2, "ability" to 36)
+        assertTrue(PageRows.paused(p, scene))
+        assertFalse(PageRows.paused(p, scene + ("area" to 5)))
+        assertFalse(PageRows.paused(p, scene - "room"))
+        assertTrue(PageRows.paused(p, mapOf("pause" to 1)))
+    }
+
+    @Test fun lostReadingsExpireOnceAndSceneSignalsCancelTheDeadline() {
+        val hold = PageHold()
+        val rules = JSONObject("""{"titleWhen":[["mode",0]],"pauseWhen":[["mode",0,2]]}""")
+        fun scene(mode: Int) = PageRules.values(rules, listOf("mode"), intArrayOf(mode), emptySet())
+        val live = mapOf("score" to 8)
+        assertFalse(hold.retain(live, 0))
+        assertTrue(hold.retain(null, 100))
+        assertTrue(hold.retain(null, 3099))
+        assertFalse(hold.retain(null, 3100))
+        assertFalse(hold.retain(null, 5000))
+        assertFalse(hold.retain(live, 5100))
+        assertTrue(hold.retain(null, 5200))
+        assertTrue(hold.retain(scene(2), 5300))
+        assertTrue(hold.retain(scene(2), 30000))
+        assertTrue(hold.retain(null, 30100))
+        assertEquals(mapOf(PageRows.TITLE to 1), scene(0))
+        assertFalse(hold.retain(scene(0), 30200))
+        assertFalse(hold.retain(live, 30300))
+    }
+
+    @Test fun aHeldGameKeepsItsPageAndPlayHasNoSignal() {
+        val hold = PageHold()
+        assertFalse(hold.retain(mapOf("score" to 8), 0))
+        assertTrue(hold.retain(PageRules.HELD, 100))
+        assertTrue(hold.retain(PageRules.HELD, 600_000))
+        assertTrue(hold.retain(null, 600_100)) // played on: the first readings are still to come
+        assertFalse(hold.retain(null, 603_100))
+        val rules = JSONObject("""{"titleWhen":[["mode",0]],"pauseWhen":[["mode",2]]}""")
+        fun signal(mode: Int) = PageRules.signal(rules, listOf("mode", "score"), intArrayOf(mode, 8, 5, 6))
+        assertEquals(mapOf(PageRows.TITLE to 1), signal(0))
+        assertEquals(PageRules.HELD, signal(2))
+        assertEquals(null, signal(1))
+    }
+
+    @Test fun aPageOfAnotherMomentIsNotKeptThroughAFilm() {
+        val past = PagePast()
+        past.at(4)
+        assertFalse(past.over(PageRules.HELD)) // a pause in the same moment
+        past.at(5)
+        assertFalse(past.over(null)) // nothing read yet
+        past.at(5)
+        assertTrue(past.over(PageRules.HELD))
+        assertFalse(past.over(PageRules.HELD))
+        past.at(6)
+        assertFalse(past.over(mapOf("score" to 8)))
+        assertFalse(past.over(PageRules.HELD)) // the new moment's own page
+    }
+
+    @Test fun aPageOfAnotherMomentIsNotKeptWhileTheGameStaysHeld() {
+        val past = PagePast()
+        past.at(4)
+        repeat(20) { assertFalse(past.unread(true)) } // held in the same moment
+        past.at(5)
+        repeat(7) { assertFalse(past.unread(true)) }
+        assertFalse(past.unread(false)) // the menu closed: the three seconds of a lost reading count
+        repeat(7) { assertFalse(past.unread(true)) }
+        assertTrue(past.unread(true))
+        assertFalse(past.unread(true))
+    }
+
+    @Test fun missingCourseKeepsOnlyLiveCountersAndPauseIgnoresChangingInputs() {
+        val p=JSONObject("""{
+          "fields":{"x":["0",4,-999,999,"float"]},
+          "pauseWhen":[["mode",3,4],["paused",1]],
+          "allowed":{"mode":[1]},
+          "placeWhen":[["course",[2,5]],["x",-10,10]],
+          "fallback":[["text",2,3,4,"{score}",0]],
+          "page":[["icon",2,3,4,"map"]],
+          "variants":{"field":"course","rows":{"5":[["icon",1,1,1,"pin"]]}}
+        }""")
+        fun row(mode:Int,course:Int,x:Float,paused:Int=0)=PageRules.values(p,
+            listOf("mode","course","x","paused","score"),
+            intArrayOf(mode,course,x.toBits(),paused,72),emptySet())
+        assertEquals(2,PageRows.select(p,row(1,5,10f)!!).length())
+        for (sample in listOf(row(1,4,1f),row(1,5,-12f))) {
+            val layout=PageRows.select(p,sample!!)
+            assertEquals(1,layout.length())
+            assertEquals("text",layout.getJSONArray(0).getString(0))
+            assertEquals(72,sample["score"])
+        }
+        assertNull(row(0,5,0f))
+        assertEquals(mapOf(PageRows.PAUSED to 1),row(4,99,0f))
+        assertEquals(mapOf(PageRows.PAUSED to 1),row(1,5,0f,1))
+    }
+
+    @Test fun formulasFollowInputsRegardlessOfKeyOrder() {
+        fun values(formulas:String)=PageRules.values(
+            JSONObject("""{"compute":{$formulas},"page":[]}"""),
+            listOf("n","out","mask0"),intArrayOf(30,3,5),emptySet())
+        val tail=""""left":["subtract","n","out"],"mask":["count","mask",1,255]"""
+        val head=""""total":["add","others","mask"],"others":["plus","left",-1]"""
+        for (formula in listOf("$head,$tail","$tail,$head")) {
+            assertEquals(28,values(formula)!!["total"])
+        }
+        assertNull(values(""""a":["plus","b",1],"b":["plus","a",1]"""))
+        assertNull(values(""""a":["plus","absent",1]"""))
+    }
+
+    @Test fun compareUnsignedWordsFromTheVerifiedCartridgeSlice() {
+        val profile=JSONObject("""{"fields":{"a":["0",4,0,0],"b":["4",2,0,0]},
+            "chunks":[],"cartridge":{"base":16},"cartridgeChecks":{"a":"11","b":"13"}}""")
+        val bytes=byteArrayOf(0,-128,1,2,3)
+        PageRules.cartridgeChecks(profile,bytes)
+        val fields=profile.getJSONObject("fields")
+        assertEquals(0x80010203L,fields.getJSONArray("a").getLong(2))
+        assertEquals(0x80010203L,fields.getJSONArray("a").getLong(3))
+        assertEquals(515,fields.getJSONArray("b").getInt(3))
+        assertThrows(IllegalArgumentException::class.java) { PageRules.cartridgeChecks(profile,bytes.copyOf(4)) }
+        profile.getJSONObject("cartridgeChecks").put("a","f")
+        assertThrows(IllegalArgumentException::class.java) { PageRules.cartridgeChecks(profile,bytes) }
+    }
+
+    @Test fun malformedCountsAndWrappedRanksHideThePage() {
+        fun read(page:String,check:String="[]")=PageRules.values(
+            JSONObject("""{"page":$page,"permutations":$check}"""),
+            listOf("id0","id1"),intArrayOf(Int.MAX_VALUE,Int.MIN_VALUE),emptySet())
+        assertNull(read("[]","""[["id",2147483647]]"""))
+        assertNull(read("[]","""[["id",2,2147483647]]"""))
+        assertNull(read("[]","""[["missing",1]]"""))
+        assertNull(read("""[["fill",0,0,1,[],"id0","id0"]]"""))
+        assertNull(read("""[["bits",0,0,1,[],"id0",33]]"""))
+        assertNotNull(read("[]","""[["id",1,2147483647]]"""))
+    }
+
+    private val spec = JSONObject("""
+        {
+          "allowed":{"course":[8,18,20]},
+          "permutations":[["id",2,{"when":"mode","in":[0]}]],
+          "page":[["clock",1,2,3,"time"],
+                  ["standings",5,6,7,2,{"when":"mode","in":[0]}]],
+          "variants":{"field":"course","rows":{
+            "8":[["markers",100,200,50,2,"id","face","x","z",0.25,{"when":"mode","in":[0,1]}]],
+            "18":[["markers",300,400,50,1,"id","face","x","z",0.5],
+                  ["bar",1,2,3,"time",15,{"when":"mode","in":[1]}]]
+          }}
+        }
+    """)
+
+    private fun values(course:Int,mode:Int,id:Int,time:Int=10) = PageRules.values(
+        spec,listOf("course","mode","id0","id1","time"),intArrayOf(course,mode,0,id,time),emptySet())
+
+    @Test fun filtersBeforeCheckingTheSelectedRows() {
+        assertNull(values(9,0,1))
+        assertNull(values(8,0,0))
+        assertNotNull(values(8,1,0))
+        assertNotNull(values(8,1,0,16))
+        assertNotNull(values(18,0,1,16))
+        assertNull(values(18,1,0,16))
+    }
+
+    @Test fun sharedFieldsHaveInclusiveLimitsOnlyInTheirOwnPhase() {
+        spec.put("ranges",org.json.JSONArray("""[
+            ["time",0,15,{"when":"mode","in":[0,2]}],
+            ["time",50,99,{"when":"mode","in":[1]}]
+        ]"""))
+        assertNotNull(values(8,0,1,0))
+        assertNotNull(values(8,2,1,15))
+        assertNull(values(8,0,1,16))
+        assertNull(values(8,1,0,49))
+        assertNotNull(values(8,1,0,50))
+        assertNotNull(values(8,1,0,99))
+        assertNull(values(8,1,0,100))
+    }
+
+    @Test fun rangesUseNumericValuesForFloatAndUnsignedFields() {
+        val profile=JSONObject("""{"page":[],"fields":{"x":["0",4,-5,5,"float"],"points":["4",4,0,4294967295]},
+            "ranges":[["x",-1.5,2],["points",2147483648,4294967295]]}""")
+        fun read(x:Float,points:Int)=PageRules.values(profile,listOf("x","points"),intArrayOf(x.toRawBits(),points),emptySet())
+        assertNotNull(read(-1.5f,Int.MIN_VALUE))
+        assertNotNull(read(2f,-1))
+        assertNull(read(Float.NaN,-1))
+        assertNull(read(0f,Int.MAX_VALUE))
+    }
+
+    @Test fun switchesOriginScaleAndRosterWithoutModifyingRows() {
+        val original=spec.toString()
+        val race=PageRows.select(spec,values(8,0,1)!!)
+        assertEquals(3,race.length())
+        assertEquals(5,race.getJSONArray(1).length())
+        val markers=race.getJSONArray(2)
+        assertEquals(10,markers.length())
+        assertEquals(100,markers.getInt(1))
+        assertEquals(0.25,markers.getDouble(9),0.0)
+        val trial=PageRows.select(spec,values(18,1,0)!!)
+        assertEquals(400,trial.getJSONArray(1).getInt(2))
+        assertEquals(0.5,trial.getJSONArray(1).getDouble(9),0.0)
+        assertEquals(1,PageRows.select(spec,values(20,1,0)!!).length())
+        assertEquals(1,PageRows.select(spec,values(8,2,0)!!).length())
+        assertEquals(original,spec.toString())
+    }
+
+    /** A second drawing under a used name takes the rows of every page that had it (the race clock, 2026-12-27). */
+    @Test fun everyRowNameHasOneDrawing() {
+        val source=java.io.File("src/main/java/com/joeysretro/joey64/companion/PagePanel.kt").readText()
+        val names=Regex("(?m)^ {16}((?:\"\\w+\"(?:, *)?)+) *->").findAll(source)
+            .flatMap { Regex("\"(\\w+)\"").findAll(it.groupValues[1]).map { n -> n.groupValues[1] } }.toList()
+        org.junit.Assert.assertTrue(names.size>50)
+        assertEquals(emptySet<String>(),names.groupingBy { it }.eachCount().filterValues { it>1 }.keys)
+    }
+}

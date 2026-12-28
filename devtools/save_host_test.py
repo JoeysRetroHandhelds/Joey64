@@ -48,6 +48,7 @@ if 'SAVE_TEST_HOOK(' not in header:  # the header from before its hook (cand-121
 
 head = r'''
 #include "rumble_ahead.h"
+namespace companion { static void giveUp(const char*) {} }  // no page here
 #include <algorithm>
 #include <atomic>
 #include <cerrno>

@@ -216,12 +216,16 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
 
     /** The words on the device's own screen for a few seconds after the game went to the other one. */
     private var awayView: ComposeView? = null
+    /** The words are up; [noteGone]: they went. */
+    val noteUp get() = awayView != null
+    var noteGone: (() -> Unit)? = null
     fun noteAway(on: Boolean) {
         if (on == (awayView != null)) return
         val old = awayView
         if (old != null) {
             awayView = null
             try { activity.windowManager.removeViewImmediate(old) } catch (e: Exception) {}
+            noteGone?.invoke()
             return
         }
         // A window of its own: the game screen's surface is the game's, so Android draws none of its views.

@@ -1,0 +1,118 @@
+package com.joeysretro.joey64.companion
+
+import android.graphics.Bitmap
+import org.json.JSONObject
+import org.json.JSONArray
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+
+/** A page's pictures, its map and its profile with the game's own words in it. */
+internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitmap>, val map: MapLayer?) {
+    companion object {
+        /** From the cartridge [rom], for a profile whose pictures are all there. */
+        fun ofCartridge(profile: JSONObject, rom: ByteArray): PageArtwork {
+            val spec = JSONObject(profile.toString())
+            val source = ByteBuffer.wrap(rom)
+            if (spec.has("stringBanks")) PackedArt(source).strings(spec)
+            words(spec, "words", rom)
+            return PageArtwork(spec, PageBanks.decode(source, spec), spec.optJSONArray("lineMap")?.let { LineMap(source, it) })
+        }
+
+        /** From [bytes] of the running game's memory, checked against the profile's sum, and [extra], a part of the cartridge. */
+        fun ofScene(profile: JSONObject, bytes: ByteArray, extra: ByteArray?): PageArtwork {
+            val spec = JSONObject(profile.toString())
+            val sha=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            require(sha==spec.getString("artSha256")) { "unknown texture bank" }
+            for(i in bytes.indices step 4) {
+                val a=bytes[i]
+                val b=bytes[i+1]
+                bytes[i]=bytes[i+3]
+                bytes[i+1]=bytes[i+2]
+                bytes[i+2]=b
+                bytes[i+3]=a
+            }
+            val banks=spec.getJSONArray("banks")
+            for (i in 0 until banks.length()) {
+                val rows=banks.getJSONObject(i).optJSONArray("swizzle") ?: continue
+                for (k in 0 until rows.length()) {
+                    val row=rows.getJSONArray(k)
+                    val stride=row.getInt(1)
+                    val unit=row.getInt(3)
+                    require(unit in listOf(4,8) && stride%(2*unit)==0)
+                    for (y in 1 until row.getInt(2) step 2) {
+                        for (x in 0 until stride step 2*unit) {
+                            val p=row.getInt(0)+y*stride+x
+                            for (d in p until p+unit) {
+                                val t=bytes[d]
+                                bytes[d]=bytes[d+unit]
+                                bytes[d+unit]=t
+                            }
+                        }
+                    }
+                }
+            }
+            words(spec,"residentWords",bytes)
+            val source=ByteBuffer.wrap(bytes)
+            val decodedRoute=spec.optJSONArray("lineMap")?.let { LineMap(source,it) }
+                ?: spec.optJSONArray("survey")?.let { Survey(source,it) }
+                ?: spec.optJSONArray("route")?.let { layout ->
+                val widget=spec.getJSONArray("page").let { rows ->
+                    (0 until rows.length()).map { rows.getJSONArray(it) }.first { it.getString(0)=="route" }
+                }
+                Course(source,layout,widget)
+            }
+            val decoded=when {
+                extra==null -> PageBanks.decode(source,spec)
+                // A live indexed tile may use a fixed palette from the cartridge.
+                spec.getJSONObject("cartridge").optBoolean("append") ->
+                    PageBanks.decode(ByteBuffer.wrap(bytes+extra),spec)
+                else -> PageBanks.decode(source,spec) + PageBanks.decode(
+                    ByteBuffer.wrap(extra),spec.getJSONObject("cartridge"))
+            }
+            return PageArtwork(spec, decoded, decodedRoute)
+        }
+
+        fun words(spec: JSONObject, key: String, archive: ByteArray) {
+            spec.optJSONObject(key)?.let { words ->
+                // Build this table once, after checking the whole resident bank. PagePanel
+                // resolves each label from the same snapshot as its rank, even on rewind.
+                val offsets = if (key=="residentWords") spec.optJSONArray("rosterOffsets") else null
+                val labels = offsets?.let {
+                    require(spec.getBoolean("fixedRosterArt") && it.length() in 1..256)
+                    val table = JSONObject()
+                    for (i in 0 until it.length()) {
+                        val start = it.getInt(i)
+                        require(start in archive.indices)
+                        val limit = minOf(archive.size,start+64)
+                        val end = (start until limit).first { j -> archive[j].toInt()==0 }
+                        val name = String(archive,start,end-start,Charsets.US_ASCII).trimEnd().uppercase(java.util.Locale.ROOT)
+                        require(name.isNotBlank() && name.all { c ->
+                            c in 'A'..'Z' || c in '0'..'9' || c==' ' || c=='-' || c.code==39
+                        })
+                        table.put(i.toString(),name)
+                    }
+                    table
+                }
+                val layout=spec.getJSONArray("page")
+                for(k in 0 until layout.length()) {
+                    val w=layout.getJSONArray(k)
+                    if (w.getString(0)!="word") continue
+                    if (labels != null) {
+                        val model = w.getString(4)
+                        val compute = spec.optJSONObject("compute") ?: JSONObject().also { spec.put("compute",it) }
+                        compute.put(model,JSONArray().put("label").put(words.getString(model)).put(labels))
+                        w.put(0,"text")
+                        w.put(4,"{$model}")
+                        continue
+                    }
+                    val pos=words.getString(w.getString(4)).toInt(16)
+                    val length=(1..63).first { archive[pos+it].toInt()==0 }
+                    val text=String(archive,pos,length,Charsets.US_ASCII).trimEnd().uppercase(java.util.Locale.ROOT)
+                    require(text.isNotEmpty() && text.all { it in 'A'..'Z' || it in '0'..'9' || it==' ' || it=='.' || it==':' || it.code==39 })
+                    w.put(0,"text")
+                    w.put(4,text)
+                }
+            }
+        }
+    }
+}

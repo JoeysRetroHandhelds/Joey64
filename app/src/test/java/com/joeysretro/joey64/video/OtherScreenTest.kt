@@ -8,7 +8,7 @@ import org.junit.Test
 class OtherScreenTest {
     private val tv = 5
     private val second = 2
-    private fun plan(want: ScreenWants, tv: Int? = null, second: Int? = null, pages: Boolean = true) = OtherScreen.plan(want, tv, second, pages)
+    private fun plan(want: ScreenWants, tv: Int? = null, second: Int? = null, page: Boolean = true) = OtherScreen.plan(want, tv, second, page)
 
     @Test fun theGameGoesToATvByItself() {
         val on = ScreenWants()
@@ -24,8 +24,8 @@ class OtherScreenTest {
         assertEquals(mapOf(tv to ScreenRole.Game, second to ScreenRole.Page), plan(ScreenWants(OtherScreen.INFO), tv, second))
         // On a device with one screen the page is the device's own to show.
         assertEquals(mapOf(tv to ScreenRole.Game), plan(ScreenWants(OtherScreen.INFO), tv))
-        // Until the pages are there it is TV only.
-        assertEquals(mapOf(tv to ScreenRole.Game), plan(ScreenWants(OtherScreen.INFO), tv, second, pages = false))
+        // A game without a page: as TV only.
+        assertEquals(mapOf(tv to ScreenRole.Game), plan(ScreenWants(OtherScreen.INFO), tv, second, page = false))
     }
 
     @Test fun companionIsForNoTvOrMirror() {
@@ -33,7 +33,7 @@ class OtherScreenTest {
         assertEquals(mapOf(second to ScreenRole.Page), plan(ScreenWants(OtherScreen.MIRROR, companion = true), tv, second))
         // With the game on a TV, TV output alone decides.
         assertEquals(mapOf(tv to ScreenRole.Game), plan(ScreenWants(companion = true), tv, second))
-        assertEquals(emptyMap<Int, ScreenRole>(), plan(ScreenWants(companion = true), second = second, pages = false))
+        assertEquals(emptyMap<Int, ScreenRole>(), plan(ScreenWants(companion = true), second = second, page = false))
     }
 
     @Test fun swapRestsWhileATvIsConnected() {
@@ -157,11 +157,47 @@ class OtherScreenTest {
         assertTrue(small(640, 480, 64f, 48f))         // 3.1 inches
     }
 
-    @Test fun theChoicesWithoutPages() {
+    @Test fun thePageIsHereOnlyWhileTheGameIsAway() {
+        assertTrue(OtherScreen.pageHere(ScreenWants(OtherScreen.INFO), tv, null))
+        assertFalse(OtherScreen.pageHere(ScreenWants(OtherScreen.INFO), tv, second)) // on the second screen
+        assertTrue(OtherScreen.pageHere(ScreenWants(companion = true, swap = true), null, second))
+        assertFalse(OtherScreen.pageHere(ScreenWants(swap = true), null, second))
+        assertFalse(OtherScreen.pageHere(ScreenWants(companion = true), null, second))
+        // Swap screens rests while a TV is connected, and nothing is away without another screen.
+        assertFalse(OtherScreen.pageHere(ScreenWants(OtherScreen.MIRROR, companion = true, swap = true), tv, second))
+        assertFalse(OtherScreen.pageHere(ScreenWants(companion = true, swap = true), tv, second))
+        for (w in listOf(ScreenWants(OtherScreen.INFO), ScreenWants(companion = true, swap = true))) assertFalse(OtherScreen.pageHere(w, null, null))
+    }
+
+    /** The defaults ask for no page with any screens connected, so none is made. */
+    @Test fun offAsksForNoPage() {
+        for (t in listOf(null, tv)) for (s in listOf(null, second)) {
+            assertFalse(ScreenRole.Page in plan(ScreenWants(), t, s).values)
+            assertFalse(OtherScreen.pageHere(ScreenWants(), t, s))
+        }
+    }
+
+    @Test fun theChoices() {
         val w = com.joeysretro.joey64.TestWords
-        assertFalse(OtherScreen.pages)
-        assertEquals(listOf("TV only", "Mirror"), VideoChoices.of(VideoKey.TvOutput).map { it.label(w) })
+        val tv = VideoChoices.of(VideoKey.TvOutput)
+        assertEquals(listOf("TV only", "TV + Game info", "Mirror"), tv.map { it.label(w) })
+        assertEquals(listOf("info"), tv.filter { it.experimental }.map { it.value })
         assertEquals("tv", VideoKey.TvOutput.default)
+        assertEquals("off", VideoKey.CompanionScreen.default)
+        assertEquals("off", VideoKey.SwapScreens.default)
+    }
+
+    @Test fun aPageIsOnlyWantedWhereItCanShow() {
+        val swapped = ScreenWants(companion = true, swap = true)
+        for (w in listOf(ScreenWants(companion = true), swapped)) {
+            assertTrue(OtherScreen.pageWanted(w, null, 5)); assertFalse(OtherScreen.pageWanted(w, null, null))
+            assertFalse(OtherScreen.pageWanted(w, null, 5, refused = setOf(5)))
+        }
+        val info = ScreenWants(OtherScreen.INFO)
+        for (w in listOf(info, ScreenWants(companion = true))) assertFalse("no page in the build", OtherScreen.pageWanted(w, null, 5, pages = false) || OtherScreen.pageWanted(w, 7, 5, pages = false))
+        assertTrue(OtherScreen.pageWanted(info, 7, null)); assertTrue(OtherScreen.pageWanted(info, 7, 5))
+        assertFalse(OtherScreen.pageWanted(info, 7, null, refused = setOf(7))); assertFalse(OtherScreen.pageWanted(info, 7, 5, refused = setOf(5)))
+        for (w in listOf(ScreenWants(), ScreenWants(swap = true), ScreenWants(OtherScreen.MIRROR))) assertFalse(OtherScreen.pageWanted(w, 7, 5))
     }
 
     @Test fun onlyScreensSomebodyCanSee() {

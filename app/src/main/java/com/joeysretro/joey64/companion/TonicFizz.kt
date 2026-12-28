@@ -1,0 +1,147 @@
+package com.joeysretro.joey64.companion
+
+import android.graphics.*
+
+internal object TonicFizz {
+    private const val purple = 0xff34104a.toInt()
+    private const val ink = 0xff1a092a.toInt()
+    private const val lime = 0xffbaec43.toInt()
+
+    private fun soda(c: Canvas,p: Paint) {
+        p.shader = LinearGradient(0f,0f,0f,1080f,0xfffdce32.toInt(),0xfff74828.toInt(),Shader.TileMode.CLAMP)
+        c.drawRect(-340f,0f,1580f,1080f,p)
+        p.shader = null
+        val rng = kotlin.random.Random(95)
+        repeat(175) {
+            val x = rng.nextFloat()*1920f-340f
+            val y = rng.nextFloat()*1080f
+            val r = 6f+rng.nextFloat()*43f
+            p.color = 0x35ffffff
+            c.drawCircle(x,y,r,p)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = r*.07f
+            p.color = 0x99fff9ab.toInt()
+            c.drawCircle(x,y,r,p)
+            p.style = Paint.Style.FILL
+            p.color = 0xcaffffeb.toInt()
+            c.drawCircle(x-r*.42f,y-r*.45f,r*.17f,p)
+        }
+    }
+
+    private fun rim(c: Canvas,p: Paint,y: Float,w: Float) {
+        p.color = ink
+        c.drawRect(610f-w,y-37f,630f+w,y+37f,p)
+        p.shader = LinearGradient(0f,y-29f,0f,y+29f,Color.WHITE,0xff55517f.toInt(),Shader.TileMode.CLAMP)
+        c.drawRect(620f-w,y-29f,620f+w,y+29f,p)
+        p.shader = null
+        p.color = 0xffbaf0ff.toInt()
+        c.drawRect(620f-w,y+16f,620f+w,y+21f,p)
+    }
+
+    fun title(c: Canvas,mark: Bitmap) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        soda(c,p)
+        p.color = ink
+        c.drawRect(28f,89f,1212f,991f,p)
+        p.color = Color.WHITE
+        c.drawBitmap(mark,null,RectF(40f,105f,1200f,975f),p)
+        rim(c,p,68f,596f)
+        rim(c,p,1012f,596f)
+    }
+
+    fun draw(c: Canvas,art: Map<String,Bitmap>,values: Map<String,Int>) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        soda(c,p)
+        p.color = ink
+        c.drawRect(79f,75f,1161f,1005f,p)
+        p.shader = RadialGradient(620f,402f,710f,
+            intArrayOf(0xff98257d.toInt(),0xff641688.toInt(),purple),
+            floatArrayOf(0f,.63f,1f),Shader.TileMode.CLAMP)
+        c.drawRect(92f,75f,1148f,1005f,p)
+        p.shader = null
+        rim(c,p,63f,559f)
+        rim(c,p,1017f,559f)
+
+        fun numeral(value: Int,x: Float,y: Float,h: Float,pair: Boolean=false) {
+            val digits = value.toString().padStart(if (pair) 2 else 1,'0')
+            p.color = Color.WHITE
+            for ((i,ch) in digits.withIndex()) {
+                val cx = x+(i-(digits.length-1)*.5f)*h*.87f
+                c.drawBitmap(art.getValue(ch.toString()),null,
+                    RectF(cx-h/2,y-h/2,cx+h/2,y+h/2),p)
+            }
+        }
+        fun disk(x: Float,y: Float,r: Float) {
+            p.color = ink
+            c.drawCircle(x,y,r,p)
+            p.color = lime
+            c.drawCircle(x,y,r-10f,p)
+            p.color = purple
+            c.drawCircle(x,y,r-21f,p)
+        }
+        for ((x,key) in listOf(372f to "life",868f to "swirl")) {
+            disk(x,285f,164f)
+            val w = if (key=="life") 71f else 132f
+            p.color = Color.WHITE
+            c.drawBitmap(art.getValue(key),null,RectF(x-w,153f,x+w,417f),p)
+        }
+        numeral(values.getValue("lives"),372f,520f,123f)
+        val found = values.getValue("swirls")
+        val shift = if (found<10) -42f else 0f
+        numeral(found,752f,520f,95f)
+        c.save()
+        c.translate(shift,0f)
+        numeral(values.getValue("total"),984f,520f,95f)
+        p.color = lime
+        c.drawPath(Path().apply {
+            moveTo(840f,561f)
+            lineTo(881f,476f)
+            lineTo(898f,476f)
+            lineTo(857f,561f)
+            close()
+        },p)
+
+        c.restore()
+
+        fun clock(y: Float,t: Int) {
+            p.color = ink
+            c.drawRect(227f,y-79f,1102f,y+79f,p)
+            disk(224f,y,86f)
+            if (y<800f) {
+                c.save()
+                c.translate(224f,y)
+                c.scale(.84f,.84f)
+                c.translate(-224f,-y)
+                p.color = Color.WHITE
+                c.drawRect(185f,y-49f,194f,y+50f,p)
+                for (i in 0..3) for (j in 0..2) {
+                    p.color = if ((i+j)%2==0) Color.WHITE else Color.BLACK
+                    c.drawRect(194f+i*17,y-49f+j*17,211f+i*17,y-32f+j*17,p)
+                }
+                c.restore()
+            } else {
+                p.color = lime
+                c.drawRect(208f,y-58f,240f,y-39f,p)
+                c.drawCircle(224f,y+6f,48f,p)
+                p.color = ink
+                c.drawCircle(224f,y+6f,39f,p)
+                p.color = Color.WHITE
+                c.drawRect(220f,y-23f,228f,y+9f,p)
+                c.drawRect(224f,y+1f,247f,y+9f,p)
+            }
+            numeral(t/6000,451f,y,122f,true)
+            numeral(t/100%60,711f,y,122f,true)
+            numeral(t%100,971f,y,122f,true)
+            p.color = lime
+            c.drawCircle(581f,y-25f,10f,p)
+            c.drawCircle(581f,y+20f,10f,p)
+            c.drawCircle(841f,y+30f,10f,p)
+        }
+        clock(681f,values.getValue("goal"))
+        clock(871f,values.getValue("time"))
+    }
+}
+
+
+
+

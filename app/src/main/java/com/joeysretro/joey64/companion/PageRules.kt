@@ -1,0 +1,253 @@
+package com.joeysretro.joey64.companion
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** The numbers of a page from the ones the game was read for, and whether they make sense together. */
+internal object PageRules {
+    /** Resolve exact memory checks once from the verified ROM, before building the host plan. */
+    fun cartridgeChecks(spec:JSONObject, bytes:ByteArray) {
+        val checks=spec.optJSONObject("cartridgeChecks") ?: return
+        val fields=spec.getJSONObject("fields")
+        val base=if (spec.has("chunks")) spec.getJSONObject("cartridge").getInt("base") else 0
+        require(base>=0)
+        for (key in checks.keys()) {
+            val field=fields.getJSONArray(key)
+            val width=field.getInt(1)
+            val address=checks.getString(key).toInt(16)
+            require(address>=base && width in listOf(1,2,4) && field.length()==4)
+            val start=address-base
+            require(start<=bytes.size-width)
+            var value=0L
+            for (i in 0 until width) value=value*256+(bytes[start+i].toInt() and 255)
+            field.put(2,value).put(3,value)
+        }
+    }
+
+    /**
+     * What [spec]'s page draws from [snapshot], the values of [names] in their order; null when they contradict each other or
+     * the profile, or need a picture that isn't among [pictures]: then nothing is shown, never a part.
+     */
+    fun values(spec: JSONObject, names: List<String>, snapshot: IntArray, pictures: Set<String>): Map<String, Int>? = try {
+        val raw=reading(spec,names,snapshot)
+        signal(spec,raw) ?: computed(spec,raw).takeIf { agrees(spec, it, pictures) }
+    } catch (_: Exception) { null } // a value outside what the rules know, seen for a moment between two scenes
+
+    /** What to show while the game is held: the last page, dimmed. */
+    val HELD = mapOf(PageRows.PAUSED to 1)
+
+    /** The title, or a pause or film, as [snapshot] tells it, whatever its other values are; null while the game is played. */
+    fun signal(spec: JSONObject, names: List<String>, snapshot: IntArray): Map<String, Int>? =
+        signal(spec, reading(spec, names, snapshot))
+
+    /** The fields by name. While the instrument is played, the scene's own film sign doesn't count as one. */
+    private fun reading(spec: JSONObject, names: List<String>, snapshot: IntArray): Map<String, Int> {
+        val read = names.mapIndexed { i, key -> key to snapshot[i] }.toMap()
+        val second = spec.optString("instrument")=="town"
+        if (!spec.has("instrument") || !InstrumentPage.active(second,read)) return read
+        return read + (if (second) "hud" to 50 else "scripted" to 0) + ("@instrument" to 1)
+    }
+
+    private fun signal(spec: JSONObject, raw: Map<String, Int>) =
+        if (PageRows.title(spec,raw)) mapOf(PageRows.TITLE to 1) else if (PageRows.paused(spec,raw)) HELD else null
+
+    private fun computed(spec: JSONObject, read: Map<String, Int>): Map<String, Int> = read.toMutableMap().apply {
+        // Solo and multiplayer share the same fixed slots. Only occupied slots have ranks.
+        spec.optJSONObject("raceOrder")?.let { order ->
+            val count=read.getValue(order.getString("count"))
+            require(count in 1..30)
+            val columns=order.getJSONArray("columns")
+            val prefix=order.getString("rank")
+            val seen=BooleanArray(count)
+            for (slot in 0 until count) {
+                val rank=read.getValue(prefix+slot)
+                require(rank in 1..count && !seen[rank-1])
+                seen[rank-1]=true
+                this["id"+(rank-1)]=slot
+                for (j in 0 until columns.length()) {
+                    val key=columns.getString(j)
+                    this[key+(rank-1)]=read.getValue(key+slot)
+                }
+            }
+        }
+        val ops = spec.optJSONObject("compute") ?: JSONObject()
+        // JSON object iteration order differs between Android and desktop readers.
+        // Evaluate a dependency only once, rejecting cycles and excessive nesting.
+        val pending=mutableSetOf<String>()
+        fun number(name:String):Int {
+            this[name]?.let { return it }
+            require(pending.size<32 && pending.add(name))
+            val op = ops.getJSONArray(name)
+            val result = when(op.getString(0)) {
+                "count" -> (0 until op.getInt(2).also { require(it in 0..320) }).sumOf {
+                    Integer.bitCount(number(op.getString(1)+it) and op.getInt(3))
+                }
+                "weightedScore" -> {
+                    val count = number(op.getString(1)).coerceAtMost(op.getInt(4))
+                    val prefix = op.getString(2)
+                    val weights = op.getJSONArray(3)
+                    val limit = op.getInt(4)
+                    (0 until count).sumOf { i ->
+                        weights.getInt(number(prefix+i))
+                    }.coerceAtMost(limit)
+                }
+                "floorAt" -> maxOf(number(op.getString(1)),op.getInt(2))
+                "threshold" -> if (number(op.getString(1)) >= op.getInt(2)) op.getInt(4) else op.getInt(3)
+                "times" -> number(op.getString(1))*op.getInt(2)
+                "scale" -> kotlin.math.round(Float.fromBits(number(op.getString(1))).toDouble()*op.getDouble(2)).toInt()
+                "tickHundredths" -> {
+                    val ticks = number(op.getString(1))
+                    val rate = op.getInt(2)
+                    require(ticks in 0..Int.MAX_VALUE/100 && rate > 0)
+                    ticks * 100 / rate
+                }
+                "hundredths" -> number(op.getString(1)) / 10
+                "whole" -> Float.fromBits(number(op.getString(1))).toInt()
+                "ceil" -> kotlin.math.ceil(Float.fromBits(number(op.getString(1))).toDouble()/op.optInt(2,1)).toInt()
+                "capAt" -> minOf(number(op.getString(1)),number(op.getString(2)))
+                "plus" -> number(op.getString(1))+op.getInt(2)
+                "subtract" -> number(op.getString(1))-number(op.getString(2))-op.optInt(3,0)
+                "bits" -> (number(op.getString(1)) ushr op.getInt(2)) and op.getInt(3)
+                "add" -> (1 until op.length()).sumOf { number(op.getString(it)) }
+                "percent" -> ((2 until op.length()).sumOf { number(op.getString(it)) }*100 + op.getInt(1)/2)/op.getInt(1)
+                else -> error("page rule")
+            }
+            pending.remove(name)
+            this[name]=result
+            return result
+        }
+        for (name in ops.keys()) {
+            when (ops.getJSONArray(name).getString(0)) {
+                "label","timer","elapsedHigh" -> continue
+                else -> number(name)
+            }
+        }
+    }
+
+    private fun agrees(spec: JSONObject, row: Map<String, Int>, pictures: Set<String>): Boolean {
+        val allowed=spec.optJSONObject("allowed")
+        if (allowed!=null) for (key in allowed.keys()) {
+            val list=allowed.getJSONArray(key)
+            if ((0 until list.length()).none { list.getInt(it)==row[key] }) return false
+        }
+        spec.optJSONArray("ranges")?.let { ranges ->
+            for (i in 0 until ranges.length()) {
+                val range=PageRows.active(ranges.getJSONArray(i),row) ?: continue
+                val field=range.getString(0)
+                val value=row.getValue(field)
+                val type=spec.optJSONObject("fields")?.optJSONArray(field)
+                val number=when {
+                    type?.optString(type.length()-1)=="float" -> Float.fromBits(value).toDouble()
+                    type!=null && type.getLong(3)>Int.MAX_VALUE -> (value.toLong() and 0xffffffffL).toDouble()
+                    else -> value.toDouble()
+                }
+                if (number !in range.getDouble(1)..range.getDouble(2)) return false
+            }
+        }
+        val layout=PageRows.select(spec,row)
+        if (!consistent(spec,row,layout)) return false
+        for (k in 0 until layout.length()) {
+            val w=layout.getJSONArray(k)
+            when (w.getString(0)) {
+                "arena", "teamSheet" -> {
+                    val arena=w.getString(0)=="arena"
+                    val count=row.getValue(if (arena) "party" else "size")
+                    if (count !in 1..6) return false
+                    if (arena) {
+                        val slots=spec.getJSONObject("allowed").getJSONArray("active")
+                        if ((0 until count).none { slots.getInt(it)==row["active"] }) return false
+                    } else if ("ball" !in pictures) return false
+                    for (i in 0 until count) {
+                        if ("face"+row.getValue("index$i") !in pictures) return false
+                        if (row.getValue("hp$i") !in 0..row.getValue("cap$i")) return false
+                    }
+                }
+                "scorecard" -> {
+                    val hole=row.getValue("hole")
+                    if(row["par"]!=row["par$hole"]) return false
+                    for(i in 0..17) {
+                        val strokes=row.getValue("score$i")
+                        if((strokes>0)!=(i<hole) || strokes>3*row.getValue("par$i")) return false
+                    }
+                }
+                "inventory" -> repeat(w.getInt(6)) { slot ->
+                    val id=row.getValue(w.getString(4)+slot)
+                    if (id!=w.getInt(10)) {
+                        if (!pictures.contains(w.getString(5)+id)) return false
+                        w.optJSONArray(12)?.getJSONArray(slot)?.let { range ->
+                            if (id !in range.getInt(0)..range.getInt(1)) return false
+                        }
+                    }
+                }
+                "meter" -> {
+                    val max=row.getValue(w.getString(6))
+                    val step=w.getInt(7)
+                    if (step<=0 || max/step !in 0..320 || max%step!=0 || row.getValue(w.getString(5))>max) return false
+                }
+            }
+        }
+        val checks=spec.optJSONArray("permutations") ?: return true
+        return (0 until checks.length()).all { k ->
+            val test=PageRows.active(checks.getJSONArray(k),row) ?: return@all true
+            val n=test.getInt(1)
+            val first=test.optInt(2,0)
+            if (n !in 1..minOf(320,row.size)) return@all false
+            val seen=BooleanArray(n)
+            val prefix=test.getString(0)
+            for (i in 0 until n) {
+                val index=row.getValue(prefix+i).toLong()-first
+                if (index !in 0L until n.toLong() || seen[index.toInt()]) return@all false
+                seen[index.toInt()]=true
+            }
+            true
+        }
+    }
+
+    private fun consistent(spec:JSONObject,row:Map<String,Int>,rows:JSONArray):Boolean {
+        spec.optJSONArray("healthStatus")?.let { rules ->
+            for (i in 0 until rules.length()) {
+                val pair=rules.getJSONArray(i)
+                if ((row.getValue(pair.getString(0))==0)!=(row.getValue(pair.getString(1))==1)) return false
+            }
+        }
+        for(i in 0 until rows.length()) {
+            val widget=rows.getJSONArray(i)
+            // Validate loop bounds before checking or drawing the selected widgets.
+            val count=when(widget.getString(0)) {
+                "entries","field","rankGrid","markers2d","standings","markers" -> widget.getInt(4)
+                "inventory","project" -> widget.getInt(6)
+                "raceMap" -> widget.getInt(5).also { require(widget.getInt(6) in 1..320) }
+                "fill" -> widget.optInt(6,-1).takeIf { it>=0 } ?: row.getValue(widget.getString(6))
+                "bits" -> widget.getInt(6).also { require(it in 0..32) }
+                else -> 0
+            }
+            if (count !in 0..320) return false
+            when(widget.getString(0)) {
+                "raceMap" -> {
+                    for (i in 0 until widget.getInt(5)) {
+                        val lap=row.getValue("lap$i")
+                        val progress=Float.fromBits(row.getValue("distance$i"))/widget.getDouble(7)
+                        if (progress !in (lap-.25)..(lap+1.03)) return false
+                    }
+                }
+                "splits" -> {
+                    val keys=widget.getJSONArray(4)
+                    val lap=row.getValue(widget.getString(6))
+                    if(lap !in 0 until keys.length()) return false
+                    var remaining=row.getValue(widget.getString(5))
+                    for (k in 0 until keys.length()) {
+                        val t=row.getValue(keys.getString(k))
+                        if(t !in 0..remaining || (k<lap)!=(t>0)) return false
+                        remaining-=t
+                    }
+                }
+                "bar" -> {
+                    val limit=widget.get(5)
+                    val cap=if(limit is String) row.getValue(limit) else widget.getInt(5)
+                    if(cap<=0 || row.getValue(widget.getString(4)) !in 0..cap) return false
+                }
+            }
+        }
+        return true
+    }
+}

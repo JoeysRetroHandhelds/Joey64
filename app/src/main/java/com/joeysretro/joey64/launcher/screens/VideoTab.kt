@@ -123,7 +123,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         if (start != null && nav.page == opened && nav.from == null) startRow else nav.start(when (nav.page) {
             null -> "res"
             SettingsPage.Screens -> if (com.joeysretro.joey64.video.OtherScreen.tvRow(context)) "tvo" else if (com.joeysretro.joey64.video.OtherScreen.second(context) == null) "ori"
-                else if (com.joeysretro.joey64.video.OtherScreen.pages) "cmp" else "swp"
+                else if (com.joeysretro.joey64.video.OtherScreen.PAGES) "cmp" else "swp"
             else -> videoRowIds(nav.page).first()
         }).let { if (onTv && it == SettingsPage.Screens.key) (if (nav.forGame != null) PageNav.FOR else "res") else it } // a TV has no row for that page
     }
@@ -460,7 +460,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val tvRow = remember { com.joeysretro.joey64.video.OtherScreen.tvRow(context) }
     val twoScreens = remember { com.joeysretro.joey64.video.OtherScreen.second(context) != null }
     val screenRows = listOfNotNull(Triple("tvo", R.string.video_row_tv, VideoKey.TvOutput).takeIf { tvRow },
-        Triple("cmp", R.string.video_row_companion, VideoKey.CompanionScreen).takeIf { twoScreens && com.joeysretro.joey64.video.OtherScreen.pages },
+        Triple("cmp", R.string.video_row_companion, VideoKey.CompanionScreen).takeIf { twoScreens && com.joeysretro.joey64.video.OtherScreen.PAGES },
         Triple("swp", R.string.video_row_swap, VideoKey.SwapScreens).takeIf { twoScreens })
     val otherNow by androidx.compose.runtime.produceState<com.joeysretro.joey64.video.OtherScreenInfo?>(null) {
         fun read() = com.joeysretro.joey64.video.OtherScreen.tv(context)?.let { com.joeysretro.joey64.video.OtherScreen.info(it) }
@@ -591,9 +591,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     com.joeysretro.joey64.launcher.components.ListPanel(panel, info, hints, onHints, modifier, own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null, version, focused) { video() }) {
         run {
             @Composable
-            fun row(id: String, label: String, k: VideoKey) =
+            fun row(id: String, label: String, k: VideoKey, experimental: Boolean = false) =
                 JoeyRow(label, land(id), value = VideoChoices.label(words, k, v[k]).let { if (k == VideoKey.Resolution && !slangNative) com.joeysretro.joey64.video.ResTop.value(words, resTop, v[k], it) else it } + if (id in panelRows) "  ›" else "", sideways = true, choices = id !in panelRows,
-                    dot = dot(k), onFocused = { if (it) focused = id }) { if (id in panelRows) onVideoPanel(id) else if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
+                    dot = dot(k), experimental = experimental, onFocused = { if (it) focused = id }) { if (id in panelRows) onVideoPanel(id) else if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
             @Composable
             fun extra(id: String, k: ExtraKind) {
                 val key = if (k == ExtraKind.Widescreen) VideoKey.Widescreen else VideoKey.Fps
@@ -681,7 +681,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 // There only the rows a game has its own of (set on another device): opened from Changed, to look at or reset.
                 SettingsPage.Screens -> {
                     val here = remember(target) { videoRowIds(SettingsPage.Screens).filterTo(HashSet()) { id -> !onTv || dot(*VIDEO_ROW_KEYS[id].orEmpty().toTypedArray()) } }
-                    for ((id, label, key) in screenRows) if (id in here) row(id, stringResource(label), key)
+                    for ((id, label, key) in screenRows) if (id in here) row(id, stringResource(label), key,
+                        experimental = key == VideoKey.CompanionScreen || VideoChoices.of(key).any { it.value == v[key] && it.experimental })
                     if ("ori" in here) JoeyRow(stringResource(R.string.video_row_orientation), land("ori"),
                         value = orientValue(words, v, target == null), sideways = true, dot = dot(VideoKey.Orientation),
                         choices = true, onFocused = { if (it) focused = "ori" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Orientation, row = "ori") }
@@ -867,7 +868,7 @@ private fun describe(words: Words, row: String, v: VideoSettings): Pair<String, 
     "ori" -> R.string.video_row_orientation to R.string.video_help_orientation
     "tvo" -> R.string.video_row_tv to R.string.video_help_tv
     "cmp" -> R.string.video_row_companion to R.string.video_help_companion
-    "swp" -> R.string.video_row_swap to (if (com.joeysretro.joey64.video.OtherScreen.pages) R.string.video_help_swap_page else R.string.video_help_swap)
+    "swp" -> R.string.video_row_swap to (if (com.joeysretro.joey64.video.OtherScreen.PAGES) R.string.video_help_swap_page else R.string.video_help_swap)
     "cut" -> R.string.video_row_cutout to R.string.video_help_cutout
     "col" -> R.string.video_row_colour to R.string.video_help_colour
     "shp" -> R.string.video_row_sharpening to (if (com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader]))

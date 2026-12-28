@@ -1,0 +1,129 @@
+package com.joeysretro.joey64.companion
+
+import android.graphics.*
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+internal object SmashStage {
+    /** 44 RGBA16 strips. The extra scanline in each full strip overlaps the next strip. */
+    fun stage(decodedBank: ByteBuffer): Bitmap {
+        val bank = decodedBank.duplicate().order(ByteOrder.BIG_ENDIAN)
+        require(bank.limit() == 158928)
+        val pixels = IntArray(300*220)
+        for (y in 0 until 220) {
+            val row = y % 5
+            val start = 8 + (y/5)*3608 + row*600
+            for (x in 0 until 300) {
+                val raw = bank.getShort(start + 2*(x xor ((row and 1)*2))).toInt()
+                val rgb = ((raw and 0xf800) shl 8) or ((raw and 0x7c0) shl 5) or ((raw and 62) shl 2)
+                pixels[y*300+x] = -0x1000000 or rgb or ((rgb ushr 5) and 0x070707)
+            }
+        }
+        return Bitmap.createBitmap(pixels, 300, 220, Bitmap.Config.ARGB_8888)
+    }
+
+    // The two fire frames used together by the title and its watermark.
+    fun background(c: Canvas, art: Map<String, Bitmap>) {
+        val pen = Paint(Paint.FILTER_BITMAP_FLAG)
+        pen.shader = LinearGradient(0f, 0f, 0f, 1080f, 0xffad4a39.toInt(), 0xffffdaa0.toInt(), Shader.TileMode.CLAMP)
+        c.drawRect(-340f, 0f, 1580f, 1080f, pen)
+        pen.shader = null
+        for (frame in listOf("fire25", "fire13")) {
+            c.drawBitmap(art.getValue(frame), null, RectF(-340f, -504f, 1580f, 1416f), pen)
+        }
+        pen.alpha = 68
+        c.drawBitmap(art.getValue("cross"), null, RectF(764f, -80f, 1276f, 416f), pen)
+    }
+
+    fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val stage = art["arena"+values.getValue("stage")]
+        if (stage != null) {
+            val width = maxOf(c.clipBounds.width().toFloat(), 1080f*stage.width/stage.height)
+            val height = width*stage.height/stage.width
+            c.drawBitmap(stage, null, RectF(620f-width/2, 540f-height/2, 620f+width/2, 540f+height/2), pen)
+        } else {
+            pen.shader = BitmapShader(art.getValue("stone"), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+            c.drawRect(-340f, 0f, 1580f, 1080f, pen)
+        }
+        pen.shader = LinearGradient(0f, 0f, 0f, 245f, 0xc3090913.toInt(), 0x00090913, Shader.TileMode.CLAMP)
+        c.drawRect(-340f, 0f, 1580f, 580f, pen)
+        pen.shader = LinearGradient(0f, 410f, 0f, 860f, 0x00070511, 0xf7080711.toInt(), Shader.TileMode.CLAMP)
+        c.drawRect(-340f, 410f, 1580f, 1080f, pen)
+        pen.shader = null
+
+        fun picture(key: String, x: Float, y: Float, height: Float) {
+            val image = art.getValue(key)
+            val dx = height*image.width/image.height/2
+            pen.alpha = 255
+            c.drawBitmap(image, null, RectF(x-dx, y-height/2, x+dx, y+height/2), pen)
+        }
+        fun label(text: String, x: Float, y: Float, h: Float, limit: Float) {
+            fun glyph(ch: Char) = if (ch.isDigit()) "hit$ch" else ch.toString()
+            fun width(ch: Char) = if (ch == ' ') .35f else art.getValue(glyph(ch)).let { it.width.toFloat()/it.height }
+            val units = text.fold(0f) { total, ch -> total+width(ch)+.13f }-.13f
+            val height = minOf(h, limit/units)
+            var left = x - units*height/2
+            for (ch in text) {
+                val span = width(ch)*height
+                if (ch != ' ') picture(glyph(ch), left+span/2, y, height)
+                left += span+.13f*height
+            }
+        }
+        val active = (0..3).filter { values.getValue("type$it") in 0..1 }
+        val colors = intArrayOf(0xffe83936.toInt(), 0xff428bec.toInt(), 0xffffd635.toInt(), 0xff45c453.toInt())
+        if (active.isEmpty()) return
+        val spacing = minOf(486f, 1210f/active.size)
+        val width = spacing*.89f
+        val h = minOf(width*31/45, 256f)
+        val damage = active.associateWith { i ->
+            if (values.getValue("id$i") == 12) emptyList()
+            else values.getValue("damage$i").toString().map { "hit$it" } + "%"
+        }
+        fun span(keys: List<String>) = keys.sumOf { art.getValue(it).width }
+        val scale = minOf(6.3f, width/maxOf(1, damage.values.maxOf { span(it) }))
+        val lift = when (values.getValue("display")) {
+            17, 37, 89 -> 0f
+            else -> 82f
+        }
+        active.forEachIndexed { index, i ->
+            val x = 620f + (index-(active.size-1)/2f)*spacing
+            val id = values.getValue("id$i")
+            val dx = h*45f/62f
+            pen.color = 0xee100a19.toInt()
+            c.drawOval(x-width/2, 564f-lift, x+width/2, 634f-lift, pen)
+            pen.color = colors[i]
+            c.drawOval(x-width/2, 547f-lift, x+width/2, 617f-lift, pen)
+            pen.color = 0xf10a0913.toInt()
+            c.drawRect(x-dx, 501f-lift-h, x+dx, 580f-lift, pen)
+            label(if (id>12 || values.getValue("type$i")==0) "${i+1}P" else "CPU ${i+1}", x, 541f-lift-h, 43f, width)
+            when (id) {
+                in 0..11 -> picture("card$id", x, 580f-lift-h/2, h)
+                12 -> label("BOSS", x, 580f-lift-h/2, 55f, width)
+                else -> label("CPU", x, 580f-lift-h/2, 52f, width)
+            }
+            val keys = damage.getValue(i)
+            var edge = x-span(keys)*scale/2
+            for (key in keys) {
+                val image = art.getValue(key)
+                val advance = image.width*scale
+                picture(key, edge+advance/2, 718f-lift, image.height*scale)
+                edge += advance
+            }
+            fun tally(key: String, field: String, y: Float) {
+                val number = values.getValue(field+i).toString()
+                val word = if (key=="KOs") 84f else 134f
+                val n = minOf(width-word-20f, number.length*53f)
+                label(key, x-(n+20f)/2, y, 31f, word)
+                label(number, x+(word+20f)/2, y, 58f, n)
+            }
+            when (values.getValue("show$i")) {
+                17 -> {
+                    tally("KOs", "kos", 861f-lift)
+                    tally("FALLS", "falls", 982f-lift)
+                }
+                18, 89 -> tally("LIVES", "left", 905f-lift)
+            }
+        }
+    }
+}

@@ -127,6 +127,8 @@ val checkReleaseLogin by tasks.registering {
     }
 }
 
+fun hasPages(sources: String) = !fileTree("src/$sources/assets/companion") { include("*.json") }.isEmpty
+
 android {
     namespace = "com.joeysretro.joey64"
     compileSdk = 36
@@ -145,6 +147,8 @@ android {
         externalNativeBuild { cmake { cppFlags += "-std=c++17"; arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON" } }
         // The Google Play build (build type "play"): no GitHub updater, no install permission (src/play/AndroidManifest.xml).
         buildConfigField("boolean", "PLAY", "false")
+        // Whether this build holds a page from a game (assets/companion): without one, Companion screen and TV + Game info aren't offered.
+        buildConfigField("boolean", "GAME_PAGES", "${hasPages("main")}")
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
         buildConfigField("boolean", "GIT_DIRTY", "$gitDirty")
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
@@ -194,6 +198,7 @@ android {
             buildConfigField("boolean", "PLAY", "true")
         }
         debug {
+            buildConfigField("boolean", "GAME_PAGES", "${hasPages("main") || hasPages("debug")}")
             // Languages (issue #10): debug builds carry the en-XA / ar-XB pseudo-locales, so text still in Kotlin
             // shows up as plain English beside the accented strings.xml text, and long/RTL layouts can be checked.
             isPseudoLocalesEnabled = true

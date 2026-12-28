@@ -219,6 +219,7 @@ static void npPauseStop() {
 // below error (Retroid Pocket Duo).
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
 #define LOGE(...) joeyLog(ANDROID_LOG_ERROR, "joey64host", __VA_ARGS__)
+#include "companion.h"
 
 // vru.cpp: the Voice Recognition Unit (Hey You, Pikachu!)
 void vruAttach(void* coreHandle, const char* systemDir);
@@ -261,6 +262,8 @@ std::string g_ddCart; // a 64DD disk's cartridge (NativeBridge.setDdCart), "" = 
 std::string g_diskHash; // a 64DD disk's RetroAchievements hash (NativeBridge.setDiskHash), "" for a cartridge
 // The core's smart-sync CPU waits on the GPU so far (joey64_rdp_waits; null on an older core).
 static unsigned (*g_rdpWaits)() = nullptr;
+// Whether the core has pictures the GPU is still drawing (joey64_rdp_drawing; null on an older core).
+static int (*g_rdpDrawing)() = nullptr;
 // Nanoseconds the core has waited for the GPU so far (joey64_rdp_wait_ns; null on an older core), for the stats line.
 static uint64_t (*g_rdpWaitNs)() = nullptr;
 // Nanoseconds the game has waited for code and shaders to be prepared so far (joey64_prepare_ns; null on an older core).
@@ -2493,6 +2496,7 @@ bool serveStateRequest(bool ready, bool failEarly) {
         r->ok = false;
         LOGE("state: %s asked for before the core was ready", what);
     } else if (r->reset) {
+        companion::jumped();
         core.reset();
         g_pausedShot.drop();
 #ifdef JOEY64_LS_PILOT
@@ -2542,6 +2546,7 @@ bool serveStateRequest(bool ready, bool failEarly) {
         // retro_unserialize gives the load's own result: false for another ROM's state, another major version or
         // data cut short (core libretro.c); the core logs why.
         auto load = [&] {
+            companion::jumped();
             if (!core.unserialize(r->data.data(), r->data.size())) return false;
             if (r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
             if (!r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
@@ -3183,6 +3188,7 @@ void runLoop() {
         // ended as stuck). N64_SHUTDOWN_RUN=1 can continue only a game that actually started.
         static const bool shutRun = getenv("N64_SHUTDOWN_RUN") && *getenv("N64_SHUTDOWN_RUN") == '1';
         if (g_coreShutDown && (!g_coreRan || !shutRun)) {
+            companion::clear();
             restClocks();
             // The window is still let go of at once (stopt-rp5 2026-11-22: without this, surfaceDestroyed waited its
             // whole 500 ms for a thread that no longer passed the frame loop's surface step).
@@ -3199,6 +3205,7 @@ void runLoop() {
         bool stepped = false;
         bool gone = false; // the paused picture's redraw lost the game: the checks above end it
         if (wasPaused) {
+            companion::clear();
             restClocks(); // first: the save can take a while
             flushSave(); hitch::unmeasured();
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
@@ -3284,11 +3291,12 @@ void runLoop() {
         // A state loaded or the game reset (also from the pause menu), the codes changed, another swapchain, another resolution.
         if (const uint32_t c = freeze::changes.load(std::memory_order_relaxed), b = g_vk.swapBuilds(), w = g_rdpSwitches ? g_rdpSwitches() : 0;
             c != laterChanges || b != laterBuilds || w != laterSwitches) {
+            companion::clear();
             laterStop(c != laterChanges ? "a state, a reset or codes" : b != laterBuilds ? "a new swapchain" : "another resolution");
             laterChanges = c; laterBuilds = b; laterSwitches = w;
         }
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
-        if (!hasWindow) { speedDrop("no window"); laterStop("no window"); restClocks(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
+        if (!hasWindow) { companion::clear(); speedDrop("no window"); laterStop("no window"); restClocks(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
         if (!g_paused) wakeClocks();
         if (g_bench && !benchApplied) {
             benchApplied = true;
@@ -3299,6 +3307,8 @@ void runLoop() {
         // Rewind (rewind.h): settings from the UI, and the hotkey held. Going back runs at about normal speed:
         // one moment every [every] frames, each shown by running one frame from it, the picture held between.
         if (g_rewindCfgChanged.exchange(false)) g_rewind.configure(g_rewindOnCfg, g_rewindEveryCfg, g_rewindMaxCfg);
+        companion::take(); // a page asked for or given up since the last frame
+        const unsigned pageEpoch = companion::active() ? companion::timeline.load() : 0;
         const bool rewinding = g_rewindHeld && g_rewind.on() && !g_paused && !g_bench && !Cheevos::hardcore();
         if (rewinding) speedDrop("going back"); // may continue without running a frame
         if (rewinding) laterStop("not normal play");
@@ -3923,6 +3933,7 @@ void runLoop() {
                     saveGoesBack();
                     g_rbState = true;
                     const bool loaded = core.unserialize(rbRing[best].st.data(), rbRing[best].st.size());
+                    if (!loaded) companion::giveUp("a state that did not load");
                     g_rbState = false;
                     if (!loaded) LOGE("netplay rollback: the state from frame %u didn't load", rbRing[best].frame);
                     auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
@@ -4021,6 +4032,7 @@ void runLoop() {
                     rumbleWaits();
                     g_keptState = best;
                     const bool loaded = core.unserialize(preRing[best].st.data(), preRing[best].st.size());
+                    if (!loaded) companion::giveUp("a state that did not load");
                     g_keptState = -1;
                     g_rumbleAhead.stateBack();
                     if (loaded) giveCheatOriginals(preRing[best].cheats, RunAheadLoad);
@@ -4131,6 +4143,7 @@ void runLoop() {
             if (saved) {
                 g_raState = true;
                 const bool back = core.unserialize(raState.data(), raState.size());
+                if (!back) companion::giveUp("a state that did not load");
                 g_raState = false;
                 if (back) g_rumbleAhead.drop(); else g_rumbleAhead.stay(giveRumble);
                 giveCheatOriginals(raCheats, RunAheadLoad);
@@ -4165,11 +4178,19 @@ void runLoop() {
             ++probeFrame;
         }
         const auto betweenFrom = std::chrono::steady_clock::now();
+        if (companion::active() && companion::visible) {
+            if (rewinding || g_paused || g_netplay || Cheevos::hardcore() || !g_running || g_surfaceChanged || g_packRedraw ||
+                g_liveOptionsChanged || g_vk.swapBuilds() != laterBuilds || (g_rdpSwitches && g_rdpSwitches() != laterSwitches) ||
+                g_coreShutDown || g_gpuLost || stateWait > 0 || g_statePending) companion::clear();
+            else companion::sample(pageEpoch, static_cast<const uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)),
+                                   core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM), g_rdpWaits, g_rdpDrawing);
+        }
         if (Cheevos::waitingForRam())
             Cheevos::ramReady(static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)), core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM));
         if (!rewinding) {
             Cheevos::doFrame();
             if (Cheevos::takeReset()) {
+                companion::jumped();
                 // Hardcore turned on mid-game: the game restarts (RetroAchievements' rule), its cheats go, and
                 // rewind starts over.
                 core.reset();
@@ -4276,6 +4297,7 @@ void runLoop() {
                 fseek(f, 0, SEEK_END); sizeState(s, (size_t)ftell(f)); fseek(f, 0, SEEK_SET);
                 s.resize(fread(s.data(), 1, s.size(), f)); fclose(f);
             }
+            companion::jumped();
             bool ok = !s.empty() && core.unserialize(s.data(), s.size());
             if (ok) { giveCheatOriginals({}, PlayerLoad); g_audio.discard(); }
             freeze::disturbed.fetch_add(1, std::memory_order_relaxed); freeze::changes.fetch_add(1, std::memory_order_relaxed);
@@ -4419,6 +4441,7 @@ void runLoop() {
     Cheevos::gameUnloaded();
     if (g_hw.context_destroy) g_hw.context_destroy();
     vruDetach();
+    companion::end();
     core.unload_game();
     g_audioStatusCb = nullptr;
     npPauseStop();
@@ -4605,6 +4628,17 @@ const char* get(const char* name) {
 }
 
 extern "C" {
+// The page from the game (companion.h). A plan, or null to give it up; the game thread takes it over at its next frame.
+JNIEXPORT jboolean JNICALL JNI(pagePlan)(JNIEnv* env, jobject, jint token, jintArray plan) {
+    return companion::offer(env, token, plan) ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT void JNICALL JNI(pageVisible)(JNIEnv*, jobject, jint token, jboolean visible) { companion::show(token, visible); }
+JNIEXPORT jboolean JNICALL JNI(pagePaused)(JNIEnv*, jobject) { return g_paused ? JNI_TRUE : JNI_FALSE; }
+JNIEXPORT jint JNICALL JNI(pageJumps)(JNIEnv*, jobject) { return jint(companion::jumps.load()); }
+JNIEXPORT jintArray JNICALL JNI(pageValues)(JNIEnv* env, jobject, jint token) { return companion::copy(env, token); }
+JNIEXPORT jbyteArray JNICALL JNI(pageTextures)(JNIEnv* env, jobject, jint token, jint epoch) { return companion::pictureCopy(env, token, epoch); }
+JNIEXPORT void JNICALL JNI(pageRetry)(JNIEnv*, jobject, jint token, jint epoch) { companion::again(token, epoch); }
+
 JNIEXPORT void JNICALL JNI(crashFlush)(JNIEnv*, jobject) { crashWriteSave(0); }
 
 // Since when (ns, 0: not in one) the game thread and the present thread have been in a call that shows a picture.
@@ -4655,7 +4689,8 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
     core.load_game_special = reinterpret_cast<decltype(core.load_game_special)>(dlsym(core.handle, "retro_load_game_special"));
     g_rdpWaits = reinterpret_cast<unsigned (*)()>(dlsym(core.handle, "joey64_rdp_waits"));
     g_rdpWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_wait_ns"));
-    g_rewind.setGpu({reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_rdp_drawing")), g_rdpWaitNs});
+    g_rdpDrawing = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_rdp_drawing"));
+    g_rewind.setGpu({g_rdpDrawing, g_rdpWaitNs});
     g_prepareNs = reinterpret_cast<void (*)(uint64_t*)>(dlsym(core.handle, "joey64_prepare_ns"));
     g_slotWaitNs = reinterpret_cast<uint64_t (*)()>(dlsym(core.handle, "joey64_rdp_slot_wait_ns"));
     rg353pLaunch = reinterpret_cast<void (*)(unsigned)>(dlsym(core.handle, "joey64_rg353p_launch"));
@@ -4712,6 +4747,7 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
 }
 
 JNIEXPORT void JNICALL JNI(setSurface)(JNIEnv* env, jobject, jobject surface) {
+    companion::clear();
     uint64_t asked;
     g_vk.wantSize(0, 0); // a new window: its surfaceChanged gives the size
     {
@@ -5035,6 +5071,7 @@ JNIEXPORT void JNICALL JNI(setSharp)(JNIEnv*, jobject, jboolean on) {
 }
 
 JNIEXPORT void JNICALL JNI(setRenderer)(JNIEnv*, jobject, jboolean vulkan) {
+    companion::clear();
     g_vulkan = vulkan;
     g_optionOverrides["mupen64plus-rdp-plugin"] = vulkan ? "parallel" : "gliden64";
     g_optionOverrides["mupen64plus-rsp-plugin"] = vulkan ? "parallel" : "hle";
@@ -5093,6 +5130,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     rg353pPending = false;
     rg353pRead = rg353pInvalid = false;
     resetSessionStats();
+    companion::end();
     freeze::reset();
     g_startScale.reset();
     g_loadStart = std::chrono::steady_clock::now();
@@ -5491,6 +5529,7 @@ JNIEXPORT void JNICALL JNI(stepFrame)(JNIEnv*, jobject) {
 }
 
 JNIEXPORT void JNICALL JNI(pause)(JNIEnv*, jobject, jboolean p) {
+    companion::clear();
     { // one step for a paused picture that ends just now (redrawPaused)
         std::lock_guard<std::mutex> pl(g_pauseMutex);
         if (!p) { g_stepFrames = 0; g_packRedraw = false; g_lookRedraw = false; g_lookDrawn = LookNone; ++g_pausesOver; }
@@ -5555,12 +5594,14 @@ JNIEXPORT void JNICALL JNI(setOptionsLive)(JNIEnv* env, jobject, jobjectArray ke
     {
         std::lock_guard<std::mutex> lk(g_liveOptionsMutex);
         for (auto& kv : next) g_liveOptions.push_back(std::move(kv));
+        companion::clear();
         g_settledScale.ask();
     }
     g_liveOptionsChanged = true;
 }
 
 static void packAsked(uint32_t number) {
+    companion::clear();
     g_packAsked = number;
     {
         std::lock_guard<std::mutex> pl(g_pauseMutex);
@@ -5676,6 +5717,7 @@ JNIEXPORT void JNICALL JNI(setRewind)(JNIEnv*, jobject, jboolean on, jint every,
 }
 
 JNIEXPORT void JNICALL JNI(setRewinding)(JNIEnv*, jobject, jboolean held) {
+    companion::clear();
     g_rewindHeld = held && !g_netplay;
 }
 
@@ -5895,6 +5937,7 @@ JNIEXPORT jint JNICALL JNI(stopLeft)(JNIEnv*, jobject) {
 // process again (the next one restarts it, switchGame).
 JNIEXPORT jboolean JNICALL JNI(stop)(JNIEnv*, jobject) {
     if (!g_running) return g_coreStuck ? JNI_FALSE : JNI_TRUE;
+    companion::clear();
     g_running = false;
     g_pauseCv.notify_all();
     // A host's core can be waiting in its own room (for players to register, up to 30 s, or for their input):

@@ -1,0 +1,341 @@
+{
+  "sha256": "f6070df42b54b32b64beac42dd77e2f69fb74fa3f93740b9fdd7862d55e75bf4",
+  "banks": [
+    {
+      "codec": "yay",
+      "offset": "a3451a",
+      "flipY": true,
+      "images": [
+        [
+          "0",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            224,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "a3458a",
+      "flipY": true,
+      "images": [
+        [
+          "1",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            224,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "a345bc",
+      "flipY": true,
+      "images": [
+        [
+          "2",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            224,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "a3462c",
+      "flipY": true,
+      "images": [
+        [
+          "3",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            224,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "a34690",
+      "flipY": true,
+      "images": [
+        [
+          "4",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            224,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "a346e6",
+      "flipY": true,
+      "images": [
+        [
+          "5",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            224,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "a3474e",
+      "flipY": true,
+      "images": [
+        [
+          "6",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            224,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "a347c2",
+      "flipY": true,
+      "images": [
+        [
+          "7",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            224,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "a3480e",
+      "flipY": true,
+      "images": [
+        [
+          "8",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            224,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "a34886",
+      "flipY": true,
+      "images": [
+        [
+          "9",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            224,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "7df9f0",
+      "savePalette": [
+        "life",
+        0
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "bb7998",
+      "appendPalette": "life",
+      "flipY": true,
+      "images": [
+        [
+          "life",
+          "0",
+          16,
+          32,
+          4,
+          "200"
+        ]
+      ]
+    },
+    {
+      "codec": "yay",
+      "offset": "a2ec4e",
+      "saveMask": "s"
+    },
+    {
+      "codec": "yay",
+      "offset": "bc3dcc",
+      "alphaMask": "s",
+      "alpha": 0,
+      "flipY": true,
+      "images": [
+        [
+          "swirl",
+          "0",
+          32,
+          32,
+          1024
+        ]
+      ]
+    }
+  ],
+  "fields": {
+    "target": [
+      "363a60",
+      4,
+      95000,
+      95000
+    ],
+    "elapsed": [
+      "2e9868",
+      4,
+      1,
+      5999999
+    ],
+    "lives": [
+      "1135c0",
+      1,
+      0,
+      99
+    ],
+    "swirls": [
+      "2aa896",
+      2,
+      0,
+      20
+    ],
+    "total": [
+      "2aa888",
+      2,
+      20,
+      20
+    ],
+    "menuA": [
+      "1b8438",
+      4,
+      0,
+      1
+    ],
+    "menuB": [
+      "1b8534",
+      4,
+      0,
+      1
+    ]
+  },
+  "compute": {
+    "goal": [
+      "hundredths",
+      "target"
+    ],
+    "time": [
+      "hundredths",
+      "elapsed"
+    ]
+  },
+  "page": [
+    [
+      "tonicFizz",
+      0,
+      0,
+      1
+    ]
+  ],
+  "logo": {
+    "scene": "tonicFizz",
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "0",
+        "images": [
+          [
+            "logo",
+            "8a2df2",
+            320,
+            240,
+            4,
+            "7de290"
+          ]
+        ]
+      }
+    ]
+  },
+  "pauseWhen": [
+    [
+      "menuA",
+      1
+    ],
+    [
+      "menuB",
+      1
+    ]
+  ]
+}

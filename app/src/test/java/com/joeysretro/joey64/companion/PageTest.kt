@@ -1,0 +1,187 @@
+package com.joeysretro.joey64.companion
+
+import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.security.MessageDigest
+
+class PageTest {
+    @Test fun fieldRequiresAnActiveMemberAndOnlyChecksTheSelectedTeam() {
+        val profile=JSONObject(File("src/main/assets/companion/NP3E.json").readText())
+        val fields=profile.getJSONObject("fields")
+        val keys=fields.keys().asSequence().toList()
+        val values=keys.associateWith { fields.getJSONArray(it).getInt(2) }.toMutableMap()
+        val slots=profile.getJSONObject("allowed").getJSONArray("active")
+        fun page(pictures:Set<String>)=PageRules.values(profile,keys,keys.map { values.getValue(it) }.toIntArray(),pictures)
+        for (size in 1..6) {
+            values["party"]=size
+            val portraits=(0 until size).map { "face$it" }.toSet()
+            for (i in 0 until size) {
+                values["species$i"]=i+1
+                values["level$i"]=10
+                values["cap$i"]=10
+                values["hp$i"]=0
+                values["move${i}0"]=1
+            }
+            for (i in 0..5) {
+                values["active"]=slots.getInt(i)
+                if (i<size) assertEquals(size,page(portraits)?.get("party"))
+                else assertNull(page(portraits))
+            }
+            values["active"]=slots.getInt(0)
+            assertNull(page(portraits-"face0"))
+            values["hp0"]=11
+            assertNull(page(portraits))
+        }
+    }
+
+    @Test fun capacityChangesAtUpgradeThreshold() {
+        val rules = spec(""","compute":{"maximum":["threshold","hp",3,255,383]}""")
+        assertEquals(255, values(rules, 2, 5)?.get("maximum"))
+        assertEquals(383, values(rules, 3, 5)?.get("maximum"))
+    }
+
+    private fun files(folder: String) = File("src/$folder/assets/companion").listFiles().orEmpty().toList()
+    /** Every game's: those in the app, and those still being checked, which only a debug build has. */
+    private val profiles = (files("main") + files("debug")).sortedBy { it.name }
+
+    /** A page ships once it is checked at the start, middle and end of the game, in a menu and in a film: its file goes from src/debug to src/main, with a line in companion-whole.tsv. */
+    @Test fun onlyListedGamesAreInTheApp() {
+        val whole = File("src/test/resources/companion-whole.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.split('\t') }.associate { "${it[0]}.json" to it[1] }
+        assertEquals("not on the list, or listed without its file, or another version",
+            whole.toSortedMap(), files("main").associate { it.name to JSONObject(it.readText()).getString("sha256") }.toSortedMap())
+        assertEquals("a game in both folders", emptySet<String>(), files("main").map { it.name }.toSet() intersect files("debug").map { it.name }.toSet())
+        val elsewhere = File("src").listFiles()!!.map { it.name }.filter { it != "main" && it != "debug" && files(it).isNotEmpty() }
+        assertEquals("pages in another build's assets", emptyList<String>(), elsewhere)
+    }
+
+    /** companion.h's check(): a plan it turns down means a game without a page, so none of ours may be. */
+    private fun fault(p: IntArray): String? {
+        val memory = 0x800000L
+        if (p.isEmpty() || p.size % PagePlan.STRIDE != 0 || p.size > 320 * PagePlan.STRIDE) return "size ${p.size}"
+        var art = 0; var ranges = 0; var planes = 0
+        var title = false; var tiles = 0; var titleBytes = 0
+        for (r in 0 until p.size / PagePlan.STRIDE) {
+            val f = p.copyOfRange(r * PagePlan.STRIDE, (r + 1) * PagePlan.STRIDE)
+            val at = f[0].toLong(); val width = f[1]
+            if (width == 0) {
+                val length = f[2]; val step = f[3]
+                if (f[4] == 5) {
+                    if (!title || step != 0 || length <= 0 || length % 4 != 0 || at < 0 || at % 4 != 0L ||
+                        at > memory-length || ++tiles > 96 || length > 528*1024-titleBytes) return "tile $r"
+                    titleBytes += length
+                    continue
+                }
+                if (tiles > 0) return "scene after title"
+                if (length <= 0 || length % 4 != 0 || at < 0 || at % 4 != 0L || at > memory - length || ++ranges > 48) return "range $r"
+                if (step != 0 && (step !in 8..256 || step % 4 != 0 || length % 8 != 0 || at + (length / 8 - 1L) * step > memory - 8)) return "step $r"
+                art += length
+                if (art > 65536) return "pictures $art"
+                continue
+            }
+            if (ranges > 0 || title) return "a value after a range or title indicator $r"
+            if (f[4] == 5) {
+                if (r == 0 || width != 4 || planes > 0 || f[0] == f[6] || f[10] !in 0..1) return "indicator $r"
+                for (k in listOf(0,6,8).take(2+f[10]))
+                    if (f[k] < 0 || f[k] > memory-4 || f[k]%4 != 0) return "indicator address $r"
+                title = true
+                continue
+            }
+            if (f[4] == 4) { if (++planes > 1 || width != 4 || f[5] != -1 || f[8] != 0) return "map $r"
+                for (k in listOf(6, 7, 9)) if (f[k] < 0 || f[k] % 4 != 0 || f[k] > memory - (if (k == 9) 1024 else 4096)) return "map $r" }
+            if (f[4] == 3 && (width != 2 || f[5] != -1 || f[8] != 0 || f[6] !in 1..30 || f[7] !in 2..256 || f[7] % 2 != 0 ||
+                    at + (f[6] - 1L) * f[7] > memory - 2 || f[9] !in 1..65535 || f[10] and f[9].inv() != 0)) return "flags $r"
+            if (width !in listOf(1, 2, 4) || at < 0 || at > memory - width || at % width != 0L || f[5] >= r || f[5] < -1 || f[8] !in 0..PagePlan.MAX_DEPTH) return "row $r"
+        }
+        return if (title && tiles == 0) "no title tiles" else null
+    }
+
+    @Test fun everyGameFileHolds() {
+        assertTrue(profiles.size > 100)
+        val bad = profiles.mapNotNull { f ->
+            try {
+                val spec = JSONObject(f.readText())
+                val plan = PagePlan.of(spec)
+                when {
+                    spec.optJSONObject("logo")?.has("resident") == true && plan.title == null -> "title missing"
+                    !f.name.matches(Regex("[A-Z0-9]{4}\\.json")) -> "name"
+                    !spec.getString("sha256").matches(Regex("[0-9a-f]{64}")) -> "sum"
+                    spec.has("chunks") && !spec.getString("artSha256").matches(Regex("[0-9a-f]{64}")) -> "picture sum"
+                    spec.getJSONArray("page").length() == 0 -> "empty"
+                    else -> fault(plan.rows)
+                }
+            } catch (e: Exception) { "$e" }?.let { "${f.name}: $it" }
+        }
+        assertEquals(emptyList<String>(), bad)
+        assertEquals("each cartridge once", profiles.size, profiles.map { JSONObject(it.readText()).getString("sha256") }.toSet().size)
+    }
+
+    private fun rom(size: Int = 0x21000): ByteArray = ByteArray(size) { (it * 31 + it / 251).toByte() }.also {
+        byteArrayOf(0x80.toByte(), 0x37, 0x12, 0x40).copyInto(it); "NTSE".toByteArray().copyInto(it, 0x3b) }
+    private fun file(b: ByteArray) = File.createTempFile("page", ".rom").also { it.deleteOnExit(); it.writeBytes(b) }
+    private fun sum(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    @Test fun theCartridgeInAnyByteOrder() {
+        val z = rom()
+        val v = ByteArray(z.size) { z[it xor 1] }; val n = ByteArray(z.size) { z[it xor 3] }
+        for (f in listOf(z, v, n).map(::file)) {
+            assertEquals("NTSE", RomImage.code(f))
+            val (all, bytes) = RomImage.read(f, 0, null) { false }!!
+            assertEquals(sum(z), all); assertArrayEquals(z, bytes)
+            // Only a part is kept, across two blocks, and the sum is still the whole's.
+            val (again, part) = RomImage.read(f, 0xfff0, 0x40) { false }!!
+            assertEquals(sum(z), again); assertArrayEquals(z.copyOfRange(0xfff0, 0x10030), part)
+            assertEquals(0, RomImage.read(f, 0, 0) { false }!!.second.size)
+        }
+    }
+
+    @Test fun whatIsNoCartridge() {
+        assertNull(RomImage.code(file(ByteArray(0x2000))))
+        assertNull(RomImage.code(file(rom().copyOf(0x80))))
+        assertNull(RomImage.code(file(rom().also { it[0x3c] = '/'.code.toByte() }))) // never a path
+        assertNull(RomImage.code(File("no such file")))
+        assertNull("stopped", RomImage.read(file(rom()), 0, null) { true })
+    }
+
+    /** Another version of a game has the same code and other bytes: its sum isn't the profile's. */
+    @Test fun anotherVersionHasAnotherSum() {
+        val a = rom(); val b = rom().also { it[0x20000] = (it[0x20000] + 1).toByte() }
+        assertEquals(RomImage.code(file(a)), RomImage.code(file(b)))
+        assertTrue(RomImage.read(file(a), 0, 0) { false }!!.first != RomImage.read(file(b), 0, 0) { false }!!.first)
+    }
+
+    private fun spec(more: String) = JSONObject("""{"fields":{"hp":["100",4,0,99],"cap":["104",4,1,99]},"banks":[],"page":[["bar",0,0,10,"hp","cap"]]$more}""")
+    private fun values(spec: JSONObject, vararg n: Int, pictures: Set<String> = emptySet()) = PageRules.values(spec, listOf("hp", "cap"), n, pictures)
+
+    @Test fun valuesThatContradictShowNothing() {
+        val s = spec("")
+        assertEquals(mapOf("hp" to 5, "cap" to 10), values(s, 5, 10))
+        assertNull(values(s, 11, 10))
+        val allowed = spec(""","allowed":{"cap":[10,20]}""")
+        assertNotNull(values(allowed, 5, 20)); assertNull(values(allowed, 5, 15))
+        assertEquals(6, values(spec(""","compute":{"next":["plus","hp",1]}"""), 5, 10)!!["next"])
+        // A rule that can't be worked out, for a moment or for good: nothing, and no crash.
+        assertNull(values(spec(""","compute":{"next":["tickHundredths","hp",0]}"""), 5, 10))
+        assertNull(values(spec(""","compute":{"next":["no such rule","hp"]}"""), 5, 10))
+        assertNull(PageRules.values(s, listOf("hp", "cap"), intArrayOf(5), emptySet()))
+    }
+
+    @Test fun onlyAPlainCasualPlayHasOne() {
+        fun may(wanted: Boolean = true, playing: Boolean = true, room: Boolean = false, hardcore: Boolean = false, disk: Boolean = false) =
+            GamePage.may(wanted, playing, room, hardcore, disk)
+        assertTrue(may())
+        assertTrue(listOf(may(wanted = false), may(playing = false), may(room = true), may(hardcore = true), may(disk = true)).none { it })
+    }
+
+    @Test fun aDamagedFileIsNoPlan() {
+        for (bad in listOf("""{"page":[]}""", """{"fields":{"hp":["100",4]},"page":[]}""", """{"fields":{"hp":["xyz",4,0,1]},"page":[]}""",
+            """{"fields":{"a":["100",4,0,1,["b",0,4]],"b":["104",4,0,1,["a",0,4]]},"page":[]}"""))
+            assertTrue(bad, runCatching { PagePlan.of(JSONObject(bad)) }.isFailure)
+    }
+}

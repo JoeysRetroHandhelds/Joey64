@@ -6,6 +6,15 @@ import android.view.Surface
 object NativeBridge {
     init { System.loadLibrary("joey64host") }
 
+    /** The page from the game (companion.h, companion/GamePage): what to read, null to give it up. False: not a plan the host takes. */
+    external fun pagePlan(token: Int, plan: IntArray?): Boolean
+    external fun pageVisible(token: Int, visible: Boolean)
+    /** The values of the last frame, then its place in time, the map's words and the copy's number; null when there are none to show now. */
+    external fun pageValues(token: Int): IntArray?
+    /** The scene's picture bytes, once they were copied for the place in time [epoch]; [pageRetry]: copy them again. */
+    external fun pageTextures(token: Int, epoch: Int): ByteArray?
+    external fun pageRetry(token: Int, epoch: Int)
+
     /** Blocking, caller owns the read-only descriptor. -1 clears the pending import. */
     external fun importPlayerModules(fd: Int): Boolean
 
@@ -206,6 +215,10 @@ object NativeBridge {
     external fun surfaceResized(w: Int, h: Int)
     external fun start()
     external fun pause(paused: Boolean)
+    /** The game is held by [pause]. */
+    external fun pagePaused(): Boolean
+    /** A number that changes with every state loaded and every reset. */
+    external fun pageJumps(): Int
     /** Frame advance: while paused, the game runs one more frame (without sound) and stays paused. */
     external fun stepFrame()
     /**

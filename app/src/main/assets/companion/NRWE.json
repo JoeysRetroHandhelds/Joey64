@@ -1,0 +1,326 @@
+{
+  "sha256": "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089",
+  "fields": {
+    "hpRaw": ["692b84", 4, 1, 51200],
+    "blue": ["692b94", 2, 0, 255],
+    "green": ["692b96", 2, 0, 255],
+    "red": ["692b98", 2, 0, 255],
+    "frags": ["693620", 4, 0, 2],
+    "trial": ["692b8c", 4, 3010, 3010],
+    "active": ["693484", 4, 0, 0]
+  },
+  "compute": {
+    "padded": ["plus", "hpRaw", 255],
+    "hp": ["bits", "padded", 8, 255]
+  },
+  "blur": 0,
+  "wash": ["#101723", 1.0],
+  "logo": {
+    "scene": "trophyWall",
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "0",
+        "images": [
+          [
+            "logo",
+            "23bc3c",
+            288,
+            222,
+            4,
+            "24b5fc",
+            null,
+            [0, 0, 284, 222]
+          ]
+        ]
+      }
+    ]
+  },
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [
+        [
+          "rock",
+          "24b7fc",
+          288,
+          183,
+          4,
+          "2585dc",
+          null,
+          [88, 0, 284, 183]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "76c098",
+      "length": 1743,
+      "size": 6800,
+      "alpha": 624,
+      "images": [
+        [
+          "0",
+          "70",
+          16,
+          16,
+          1024,
+          null,
+          null,
+          [2, 0, 13, 16]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "76c098",
+      "length": 1743,
+      "size": 6800,
+      "alpha": 1280,
+      "images": [
+        [
+          "1",
+          "300",
+          16,
+          16,
+          1024,
+          null,
+          null,
+          [2, 0, 10, 15]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "76c098",
+      "length": 1743,
+      "size": 6800,
+      "alpha": 1936,
+      "images": [
+        [
+          "2",
+          "590",
+          16,
+          16,
+          1024,
+          null,
+          null,
+          [2, 0, 13, 15]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "76c098",
+      "length": 1743,
+      "size": 6800,
+      "alpha": 2592,
+      "images": [
+        [
+          "3",
+          "820",
+          16,
+          16,
+          1024,
+          null,
+          null,
+          [2, 0, 13, 16]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "76c098",
+      "length": 1743,
+      "size": 6800,
+      "alpha": 3248,
+      "images": [
+        [
+          "4",
+          "ab0",
+          16,
+          16,
+          1024,
+          null,
+          null,
+          [2, 0, 14, 16]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "76c098",
+      "length": 1743,
+      "size": 6800,
+      "alpha": 3904,
+      "images": [
+        [
+          "5",
+          "d40",
+          16,
+          16,
+          1024,
+          null,
+          null,
+          [2, 0, 13, 16]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "76c098",
+      "length": 1743,
+      "size": 6800,
+      "alpha": 4560,
+      "images": [
+        [
+          "6",
+          "fd0",
+          16,
+          16,
+          1024,
+          null,
+          null,
+          [2, 0, 13, 16]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "76c098",
+      "length": 1743,
+      "size": 6800,
+      "alpha": 5216,
+      "images": [
+        [
+          "7",
+          "1260",
+          16,
+          16,
+          1024,
+          null,
+          null,
+          [2, 0, 13, 16]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "76c098",
+      "length": 1743,
+      "size": 6800,
+      "alpha": 5872,
+      "images": [
+        [
+          "8",
+          "14f0",
+          16,
+          16,
+          1024,
+          null,
+          null,
+          [2, 0, 13, 16]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "76c098",
+      "length": 1743,
+      "size": 6800,
+      "alpha": 6528,
+      "images": [
+        [
+          "9",
+          "1780",
+          16,
+          16,
+          1024,
+          null,
+          null,
+          [2, 0, 13, 16]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "790c58",
+      "length": 632,
+      "size": 1952,
+      "alpha": 1568,
+      "images": [
+        [
+          "blue",
+          "20",
+          32,
+          24,
+          1024,
+          null,
+          null,
+          [0, 0, 24, 24]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "790ed0",
+      "length": 720,
+      "size": 1952,
+      "alpha": 1568,
+      "images": [
+        [
+          "green",
+          "20",
+          32,
+          24,
+          1024,
+          null,
+          null,
+          [0, 0, 24, 24]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "7911a0",
+      "length": 751,
+      "size": 1952,
+      "alpha": 1568,
+      "images": [
+        [
+          "red",
+          "20",
+          32,
+          24,
+          1024,
+          null,
+          null,
+          [0, 0, 24, 24]
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "770688",
+      "length": 6715,
+      "size": 19496,
+      "alpha": 1400,
+      "images": [
+        [
+          "frag",
+          "78",
+          32,
+          20,
+          1024,
+          null,
+          null,
+          [2, 0, 22, 20]
+        ]
+      ]
+    }
+  ],
+  "page": [
+    ["trophyWall", 0, 0, 1]
+  ]
+}

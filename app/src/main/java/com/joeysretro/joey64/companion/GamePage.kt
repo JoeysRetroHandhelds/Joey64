@@ -1,0 +1,225 @@
+package com.joeysretro.joey64.companion
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import com.joeysretro.joey64.JLog
+import org.json.JSONObject
+import java.io.File
+import java.io.FileNotFoundException
+import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * The page from the running game on another screen (Settings › Video › Screens): a map, items or goals, drawn with the
+ * pictures of the player's own cartridge from a few numbers the host reads between frames (companion.h). Made only when a
+ * screen has a use for it. A game has one when its cartridge is exactly the one a profile in assets/companion was made for.
+ * Main thread, but for reading the cartridge and its pictures.
+ */
+internal class GamePage(context: Context, private val rom: File, private val host: Host = Native, private val changed: () -> Unit) {
+    /** The host's side ([com.joeysretro.joey64.NativeBridge]). */
+    interface Host {
+        fun plan(token: Int, rows: IntArray?): Boolean
+        fun visible(token: Int, on: Boolean)
+        fun values(token: Int): IntArray?
+        fun textures(token: Int, epoch: Int): ByteArray?
+        fun retry(token: Int, epoch: Int)
+        /** The app holds the game still (its menu, a pop-up): nothing is read then. */
+        fun paused(): Boolean
+        /** Changes when the game goes to another moment: a state, a reset. */
+        fun jumps(): Int
+    }
+    object Native : Host {
+        override fun plan(token: Int, rows: IntArray?) = com.joeysretro.joey64.NativeBridge.pagePlan(token, rows)
+        override fun visible(token: Int, on: Boolean) = com.joeysretro.joey64.NativeBridge.pageVisible(token, on)
+        override fun values(token: Int) = com.joeysretro.joey64.NativeBridge.pageValues(token)
+        override fun textures(token: Int, epoch: Int) = com.joeysretro.joey64.NativeBridge.pageTextures(token, epoch)
+        override fun retry(token: Int, epoch: Int) = com.joeysretro.joey64.NativeBridge.pageRetry(token, epoch)
+        override fun paused() = com.joeysretro.joey64.NativeBridge.pagePaused()
+        override fun jumps() = com.joeysretro.joey64.NativeBridge.pageJumps()
+    }
+
+    private val assets = context.applicationContext.assets
+    private val token = tokens.incrementAndGet()
+    private val ui = Handler(Looper.getMainLooper())
+    @Volatile private var closed = false
+
+    /** This game has a page and it can be shown. [changed] is called when that turns. */
+    var ready = false
+        private set
+
+    private var names = emptyList<String>()
+    private var profile: JSONObject? = null
+    /** Pictures that come with each scene, read from the game's memory; else all are from the cartridge. */
+    private var perScene = false
+    private var resident: ResidentTitle? = null
+    private var part: ByteArray? = null
+    private var artwork: PageArtwork? = null
+    /** The cartridge's own pictures, the background and the title among them: there before the game gives a first reading. */
+    private var still = emptyMap<String, Bitmap>()
+    private var epoch: Int? = null
+    private var tries = 0
+    private val past = PagePast()
+    private var decoding = false
+    private var panel: PagePanel? = null
+
+    init { Thread({ prepare() }, "joey64-page").start() }
+
+    private fun prepare() {
+        try {
+            val code = RomImage.code(rom) ?: return
+            val spec = try { assets.open("companion/$code.json").bufferedReader().use { JSONObject(it.readText()) } } catch (_: FileNotFoundException) { return }
+            val scenes = spec.has("chunks")
+            val piece = spec.optJSONObject("cartridge")
+            val base = if (scenes) piece?.getInt("base") ?: 0 else 0
+            val size = if (scenes) piece?.getInt("size")?.also { require(it in 1..1048576) } ?: 0 else null
+            // The title may lie anywhere on the cartridge.
+            val whole = scenes && spec.has("logo") && spec.optJSONObject("logo")?.has("resident") != true
+            val (sum, read) = RomImage.read(rom, if (whole) 0 else base, if (whole) null else size) { closed } ?: return
+            if (sum != spec.getString("sha256")) { JLog.i(TAG, "another version of $code: no page"); return }
+            val bytes = if (whole && size != null) read.copyOfRange(base, base + size) else read
+            PageRules.cartridgeChecks(spec, bytes)
+            val plan = PagePlan.of(spec)
+            val art = if (scenes) null else PageArtwork.ofCartridge(spec, bytes)
+            val first = art?.pictures ?: if (whole) PageBanks.titlePictures(ByteBuffer.wrap(read), spec) else emptyMap()
+            ui.post {
+                if (closed) return@post
+                resident = plan.title
+                names = plan.names; profile = art?.spec ?: spec; perScene = scenes; part = bytes.takeIf { scenes && it.isNotEmpty() }; artwork = art; still = first
+                if (!host.plan(token, plan.rows)) { JLog.e(TAG, "$code: the host didn't take it"); return@post }
+                JLog.i(TAG, "$code: ${names.size} values")
+                ready = true
+                changed()
+            }
+        } catch (e: Exception) { JLog.e(TAG, "no page: $e")
+        } catch (e: OutOfMemoryError) { JLog.e(TAG, "no page: no memory for the cartridge") }
+    }
+
+    /** The page as a view for one window; the one before it is no longer drawn. Null when there is none. */
+    fun attach(context: Context): View? {
+        val spec = profile?.takeIf { ready && !closed } ?: return null
+        val v = try { PagePanel(context, spec) { ui.post { fail("a picture is missing") } } } catch (e: Exception) { fail("$e"); return null }
+        panel = v
+        ui.removeCallbacks(tick)
+        host.visible(token, true)
+        ui.post(tick)
+        return v
+    }
+
+    /** The window [v] was on is gone. */
+    fun detach(v: View) {
+        if (v !== panel) return
+        panel = null
+        ui.removeCallbacks(tick)
+        host.visible(token, false)
+    }
+
+    /** The game is over, or may have no page any more. */
+    fun close() {
+        if (closed) return
+        closed = true
+        ready = false
+        panel?.let { it.present(null, emptyMap(), null); detach(it) }
+        ui.removeCallbacksAndMessages(null)
+        host.plan(token, null)
+        artwork = null; still = emptyMap(); part = null; profile = null
+    }
+
+    private fun fail(why: String) {
+        if (closed) return
+        JLog.e(TAG, "page closed: $why")
+        close()
+        changed()
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (closed || panel == null) return
+            try { poll() } catch (e: Exception) { fail("$e"); return }
+            ui.postDelayed(this, EVERY_MS)
+        }
+    }
+
+    private fun poll() {
+        val to = panel ?: return
+        val spec = profile ?: return
+        past.at(host.jumps())
+        val got = host.values(token)
+        val map = spec.has("indexedMap")
+        if (got == null || got.size != names.size + 2 + (if (map) MAP_WORDS else 0)) {
+            val held = host.paused()
+            if (past.unread(held)) to.forget()
+            to.present(if (held) PageRules.HELD else null, still, null)
+            return
+        }
+        val now = got[names.size]
+        if (now != epoch) {
+            epoch = now
+            tries = 0
+            to.present(null, still, null)
+            // A fixed roster's names and letters are the cartridge's for good, so they stay once they were right.
+            if (perScene && !(spec.optBoolean("fixedRosterArt") && artwork != null && artwork?.map == null)) artwork = null
+        }
+        if (resident != null && got[names.lastIndex] == 1) {
+            val title = mapOf(PageRows.TITLE to 1)
+            if (past.over(title)) to.forget()
+            to.present(title, still, null)
+            if ("logo" !in still && !decoding && tries < TRIES)
+                host.textures(token, now)?.let { decode(it, now, resident) }
+            return
+        }
+        if (artwork == null) {
+            // The title, a film and the game's pause need no pictures of the scene.
+            // Without a sign of those the wait goes on, so a page kept from before still runs out after a pause.
+            val signal = PageRules.signal(spec, names, got)
+            if (past.over(signal)) to.forget()
+            to.present(signal, still, null)
+            if (!decoding && tries < TRIES) host.textures(token, now)?.let { decode(it, now) }
+            return
+        }
+        val art = artwork ?: return
+        val row = PageRules.values(spec, names, got, art.pictures.keys)
+        if (past.over(row)) to.forget()
+        to.present(row, art.pictures, art.map, got.takeIf { map && row != null })
+    }
+
+    private fun decode(bytes: ByteArray, at: Int, title: ResidentTitle? = null) {
+        decoding = true
+        tries++
+        val spec = profile ?: return
+        val extra = part
+        Thread({
+            var mark: Bitmap? = null
+            val art = try {
+                if (title == null) PageArtwork.ofScene(spec, bytes, extra)
+                else {
+                    mark = ResidentDrawing.bitmap(title, bytes)
+                    null
+                }
+            } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
+            // Another scene's pictures still loading: once more in a moment.
+            ui.postDelayed({
+                decoding = false
+                if (closed || epoch != at) return@postDelayed
+                if (mark != null) still = still + ("logo" to requireNotNull(mark))
+                else if (art != null) { profile = art.spec; artwork = art; panel?.bind(art.spec) }
+                else if (tries < TRIES) host.retry(token, at)
+            }, if (art != null || mark != null) 0L else RETRY_MS)
+        }, "joey64-page-art").start()
+    }
+
+    companion object {
+        /** Whether a play may have a page: a cartridge played alone, not in Hardcore, with a screen that has a use for it. */
+        fun may(wanted: Boolean, playing: Boolean, room: Boolean, hardcore: Boolean, disk: Boolean) = wanted && playing && !room && !hardcore && !disk
+
+        private const val TAG = "Joey64Page"
+        private val tokens = AtomicInteger()
+        private const val EVERY_MS = 125L
+        private const val RETRY_MS = 300L
+        private const val TRIES = 3
+        /** One 64 x 64 map of bytes and its 256 colours, as words. */
+        private const val MAP_WORDS = 1280
+    }
+}

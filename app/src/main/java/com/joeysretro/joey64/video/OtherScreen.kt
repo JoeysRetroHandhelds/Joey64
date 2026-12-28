@@ -15,10 +15,11 @@ enum class ScreenRole { Game, Page }
 data class ScreenWants(val tv: String = OtherScreen.TV, val companion: Boolean = false, val swap: Boolean = false) {
     companion object {
         fun of(v: VideoSettings) = ScreenWants(v[VideoKey.TvOutput], v.on(VideoKey.CompanionScreen), v.on(VideoKey.SwapScreens))
-        /** Debug builds, `--es screen tv|info|mirror|companion|swap`. */
+        /** Debug builds, `--es screen tv|info|mirror|companion|swap|swappage`. */
         fun dev(s: String) = when (s) {
             "companion" -> ScreenWants(OtherScreen.MIRROR, companion = true)
             "swap" -> ScreenWants(swap = true)
+            "swappage" -> ScreenWants(companion = true, swap = true)
             else -> ScreenWants(s)
         }
     }
@@ -34,23 +35,34 @@ object OtherScreen {
     const val INFO = "info"
     const val MIRROR = "mirror"
 
-    /** The pages from the game are in the app: Companion screen and TV + Game info are offered. */
-    @Volatile var pages = false
-        private set
+    /** A build with a page from a game in it (companion/): only then Companion screen and TV + Game info are offered and asked for. */
+    const val PAGES = com.joeysretro.joey64.BuildConfig.GAME_PAGES
 
     /**
      * What goes on which screen: [tv] and [second], display ids, null when there is none. A TV that takes the game decides
-     * alone, and Swap screens rests while any TV is connected.
+     * alone, and Swap screens rests while any TV is connected. [page]: the game that plays has a page; without one a screen
+     * is as if the page weren't asked for.
      */
-    fun plan(want: ScreenWants, tv: Int?, second: Int?, pages: Boolean = this.pages): Map<Int, ScreenRole> = when {
+    fun plan(want: ScreenWants, tv: Int?, second: Int?, page: Boolean): Map<Int, ScreenRole> = when {
         tv != null && want.tv != MIRROR -> buildMap {
             put(tv, ScreenRole.Game)
-            if (pages && want.tv == INFO && second != null) put(second, ScreenRole.Page)
+            if (page && want.tv == INFO && second != null) put(second, ScreenRole.Page)
         }
         second == null -> emptyMap()
         tv == null && want.swap -> mapOf(second to ScreenRole.Game)
-        pages && want.companion -> mapOf(second to ScreenRole.Page)
+        page && want.companion -> mapOf(second to ScreenRole.Page)
         else -> emptyMap()
+    }
+
+    /** Whether the page is on the device's own screen, which the game left: a TV has it, or the second screen (Swap screens). */
+    fun pageHere(want: ScreenWants, tv: Int?, second: Int?): Boolean =
+        if (tv != null) want.tv == INFO && second == null else want.swap && want.companion && second != null
+
+    /** Whether a screen would show a page if the game has one; [refused]: the screens that take no window. */
+    fun pageWanted(want: ScreenWants, tv: Int?, second: Int?, refused: Set<Int> = emptySet(), pages: Boolean = PAGES): Boolean {
+        if (!pages || !want.companion && want.tv != INFO) return false
+        val plan = plan(want, tv, second, page = true).filterKeys { it !in refused }
+        return ScreenRole.Page in plan.values || (ScreenRole.Game in plan.values && pageHere(want, tv, second))
     }
 
     private const val TV_SEEN = "tv_seen"
@@ -60,7 +72,6 @@ object OtherScreen {
     fun others(c: Context, own: Int = Display.DEFAULT_DISPLAY): List<Display> =
         c.getSystemService(DisplayManager::class.java).getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
             .filter { it.displayId != own && it.isValid && it.state != Display.STATE_OFF && (seen(it) || anyDisplay(c)) }
-            .also { if (anyDisplay(c, "dev_live_pages")) pages = true }
 
     /** The TV there is, not the device's own second screen; [second]: that one, not a TV. */
     fun tv(c: Context): Display? = others(c).firstOrNull { !builtIn(it) }
@@ -86,7 +97,7 @@ object OtherScreen {
     private val getType by lazy { try { Display::class.java.getMethod("getType") } catch (_: Exception) { null } }
 
     /** Debug builds with `files/dev_any_display`: simulated displays count too, for checks without a TV. */
-    private fun anyDisplay(c: Context, file: String = "dev_any_display") = com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(c.filesDir, file).exists()
+    private fun anyDisplay(c: Context) = com.joeysretro.joey64.BuildConfig.DEBUG && java.io.File(c.filesDir, "dev_any_display").exists()
 
     /** Part of the device, as far as Android says, or a small screen on its cable port: one clipped to the device, not a TV. */
     fun builtIn(d: Display): Boolean = typeOf(d) == INTERNAL || Build.VERSION.SDK_INT >= 31 &&
