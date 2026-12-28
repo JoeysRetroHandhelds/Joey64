@@ -642,6 +642,8 @@ class TexPackStore(private val context: Context,
         var failed = 0
         for ((n, f) in pngs.withIndex()) {
             val (path, e) = f
+            // The storage filled meanwhile: stopped with the rest free, not each file failed and the pack given up for good.
+            if (freeSpace() < TexArchives.MIN_ROOM) return Copied(pngs.size, TexArchives.NO_ROOM)
             if (n % 256 == 255 && index().orEmpty().none { it.id == p.id }) return Copied(pngs.size, TexFail(TexFail.Reason.Removed))
             val to = File(out, (listOf(romName) + path).joinToString("/"))
             // Display names come from the documents provider (audit 0.2.9): one that is "..", or holds a '/', must not

@@ -194,6 +194,8 @@ class TexConvertService : Service() {
                 if (why == null) { if (!onlyLz4) ready.add(job); store.noteFailure(job.pack, null) }
                 else {
                     failed[job.pack.id] = why
+                    // What was made so far goes: it holds the storage full, and the next try needs the whole pack's room again.
+                    if (why.reason == TexFail.Reason.NoRoom && !store.isConverted(job.pack)) store.convDir(job.pack).deleteRecursively()
                     if (!why.reason.retried) store.noteFailure(job.pack, why)
                     JLog.w(TAG, "texture packs: ${job.pack.shown} not converted: $why")
                 }
@@ -331,14 +333,17 @@ class TexConvertService : Service() {
         publish(status.copy(cur = cur(2, 0, copied.pngs.toLong())), force = true)
         val t0 = System.currentTimeMillis()
         building = true
+        var short = false // the storage ran out on the way: tried again when there is room
         val n = try {
             TexBuild.build(core, store.convDir(p).path, job.romName) { k ->
+                if (store.freeSpace() < TexArchives.MIN_ROOM) short = true
                 publish(status.copy(cur = cur(2, k.toLong(), copied.pngs.toLong())))
                 hold(job, after)
             }
         } finally { building = false }
         if (timedOut) throw TimedOut()
         val hts = store.converted(p)
+        if (short && (n <= 0 || hts == null || !TexPacks.htsLoads(hts))) return TexArchives.NO_ROOM
         if (n <= 0 || hts == null || !TexPacks.htsLoads(hts)) return TexFail(TexFail.Reason.NotMade)
         store.dropPngs(p)
         JLog.i(TAG, "texture packs: ${p.shown} made into ${hts.name} (${TexPacks.sizeLabel(hts.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
@@ -443,9 +448,11 @@ class TexConvertService : Service() {
         } catch (e: Exception) { null } ?: return TexFail(TexFail.Reason.Unreadable)
         val t0 = System.currentTimeMillis()
         building = true
+        var short = false
         val n = try {
             pfd.use { fd ->
                 TexBuild.htc(core, "/proc/self/fd/${fd.fd}", out.path) { kb ->
+                    if (store.freeSpace() < TexArchives.MIN_ROOM) short = true
                     publish(status.copy(cur = cur(kb.toLong() shl 10)))
                     hold(job, after)
                 }
@@ -454,6 +461,7 @@ class TexConvertService : Service() {
         if (timedOut) throw TimedOut()
         source.delete()
         if (n == -1) return TexFail(TexFail.Reason.NoHtc)
+        if (short && (n <= 0 || !out.isFile || !TexPacks.htsLoads(out))) return TexArchives.NO_ROOM
         if (n <= 0 || !out.isFile || !TexPacks.htsLoads(out)) { dir.deleteRecursively(); return TexFail(TexFail.Reason.NotMade) }
         JLog.i(TAG, "texture packs: ${p.shown} (${p.file}) made into ${out.name} (${TexPacks.sizeLabel(out.length())}, $n textures) in ${(System.currentTimeMillis() - t0) / 1000} s")
         repack(job, after, out)
@@ -501,6 +509,8 @@ class TexConvertService : Service() {
                         if (pos > total) { dst.truncate(0); pos = 0 }
                         if (pos > 0) JLog.i(TAG, "texture packs: going on with ${p.shown} at ${TexPacks.sizeLabel(pos)}")
                         while (pos < total) {
+                            // Never the storage's last 64 MB, as in TexArchives (something else filled it meanwhile).
+                            if (store.freeSpace() < TexArchives.MIN_ROOM) return TexArchives.NO_ROOM
                             val n = src.transferTo(pos, minOf(16L shl 20, total - pos), dst)
                             if (n <= 0) break
                             pos += n
@@ -513,7 +523,8 @@ class TexConvertService : Service() {
                 }
             }
         } catch (e: TimedOut) { throw e } catch (e: Exception) {
-            JLog.w(TAG, "texture packs: copying ${p.shown}: $e"); return TexFail(TexFail.Reason.Unreadable)
+            JLog.w(TAG, "texture packs: copying ${p.shown}: $e")
+            return if (com.joeysretro.joey64.patch.RomPatches.noRoom(e)) TexArchives.NO_ROOM else TexFail(TexFail.Reason.Unreadable)
         }
         if (!part.renameTo(out)) { dir.deleteRecursively(); return TexFail(TexFail.Reason.NotCopied) }
         if (!TexPacks.htsLoads(out)) { dir.deleteRecursively(); return TexFail(TexFail.Reason.NotWhole) }

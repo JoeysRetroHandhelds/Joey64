@@ -120,6 +120,21 @@ class TexArchivesTest {
         assertTrue(TexPacks.findInArchive(list(f).entries, "t", "u", "photos.zip").isEmpty())
     }
 
+    // The storage filling between two PNGs (each under the 4 MB between the checks inside one): stopped as "no room",
+    // tried again later, with no `.part` left.
+    @Test fun aFullStorageBetweenSmallFilesStops() {
+        val f = zip("small.zip", mapOf("G/a.png" to png, "G/b.png" to png, "G/c.png" to png))
+        val dir = File(tmp, "small")
+        val before = TexArchives.roomAt
+        var asked = 0
+        try {
+            TexArchives.roomAt = { if (++asked <= 1) 1L shl 30 else TexArchives.MIN_ROOM - 1 }
+            assertEquals(TexArchives.NO_ROOM, extract(f, 3L * png.size) { n -> File(dir, n) })
+        } finally { TexArchives.roomAt = before }
+        assertTrue(TexArchives.NO_ROOM.reason.retried)
+        assertEquals(listOf("a.png"), File(dir, "G").list()!!.toList())
+    }
+
     // Audit 0.2.9: in a solid .7z the entries before the wanted one are unpacked inside the library's read; [hold] (which
     // waits while a game is played) is called during that too, not only between files.
     @Test fun solid7zSkipCallsHold() {

@@ -52,7 +52,9 @@ object TexArchives {
     val OUTSIDE = TexFail(TexFail.Reason.Outside)
     /** Taking a file out stopped with less than [MIN_ROOM] left on Joey64's storage. */
     val NO_ROOM = TexFail(TexFail.Reason.NoRoom)
-    private const val MIN_ROOM = 64L shl 20
+    const val MIN_ROOM = 64L shl 20
+    /** The room free where [f] is; a test sets it. */
+    internal var roomAt: (File) -> Long = { f -> f.usableSpace }
 
     /** Lists the archive at [uri] (named [name]). */
     fun list(context: Context, uri: Uri, name: String): Listing = try {
@@ -118,7 +120,7 @@ object TexArchives {
             pfd.use { FileInputStream(it.fileDescriptor).channel.use { ch -> extractChannel(ch, name, total, want, progress, hold) } }
         } catch (e: Exception) {
             JLog.e(TAG, "texture packs: can't take files out of $name: $e")
-            if (passwordError(e)) PASSWORD else damaged(name)
+            if (com.joeysretro.joey64.patch.RomPatches.noRoom(e)) NO_ROOM else if (passwordError(e)) PASSWORD else damaged(name)
         }
     }
 
@@ -144,6 +146,8 @@ object TexArchives {
             hold()
             to.parentFile?.mkdirs()
             val part = File(to.path + ".part")
+            // Each file, not only every 4 MB of one: a PNG pack's are smaller.
+            if (part.parentFile?.let { roomAt(it) < MIN_ROOM } == true) return NO_ROOM
             // Never more than the entry says it holds, and never the storage's last 64 MB (audit 0.2.9: a zip that
             // unpacks to more than it claims filled internal storage, then read as "damaged").
             var wrote = 0L
@@ -161,7 +165,7 @@ object TexArchives {
                         done += n; sinceHold += n
                         if (sinceHold >= 4L shl 20) {
                             sinceHold = 0
-                            if ((part.parentFile?.usableSpace ?: Long.MAX_VALUE) < MIN_ROOM) { why = NO_ROOM; break }
+                            if (part.parentFile?.let { roomAt(it) < MIN_ROOM } == true) { why = NO_ROOM; break }
                             progress(done, total); hold()
                         }
                     }
