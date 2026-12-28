@@ -41,7 +41,7 @@ constexpr double kTryLate = 2.0;
 // before a slow second has been seen. A game the thread helped before has it from the first frame. Any other gets it once this
 // many frames in a row, none of them a stall, took longer than the game's frame through the present, with the CPU's half
 // fitting by itself (while shaders and code are compiled it doesn't, and the thread wouldn't help).
-constexpr int kQuick = 20;
+constexpr int kQuick = 60; // of 20, the load itself still counted: The New Tetris, at full speed without it, got it each time
 constexpr double kQuickCpu = 0.80;         // of a frame, the CPU's half at most
 
 struct Sample { // one emulated frame
