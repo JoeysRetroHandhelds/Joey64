@@ -43,6 +43,11 @@ A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://yo
 | <img src="docs/pictures/0.3.0/widescreen-off-super-mario-64.jpg" alt="Super Mario 64 in 4:3" width="100%"> | <img src="docs/pictures/0.3.0/widescreen-on-super-mario-64.jpg" alt="Super Mario 64 with automatic widescreen" width="100%"> |
 | <img src="docs/pictures/0.3.0/widescreen-off-f-zero-x.jpg" alt="F-Zero X in 4:3" width="100%"> | <img src="docs/pictures/0.3.0/widescreen-on-f-zero-x.jpg" alt="F-Zero X with automatic widescreen" width="100%"> |
 
+| Second screen on the title | Second screen while you play |
+|---|---|
+| <img src="docs/pictures/0.3.0/second-screen-super-mario-64-title.jpg" alt="Super Mario 64, second screen on the title" width="100%"> | <img src="docs/pictures/0.3.0/second-screen-super-mario-64-play.jpg" alt="Super Mario 64, second screen while you play" width="100%"> |
+| <img src="docs/pictures/0.3.0/second-screen-yoshis-story-title.jpg" alt="Yoshi's Story, second screen on the title" width="100%"> | <img src="docs/pictures/0.3.0/second-screen-yoshis-story-play.jpg" alt="Yoshi's Story, second screen while you play" width="100%"> |
+
 | Settings | Pause menu |
 |---|---|
 | <img src="docs/pictures/0.3.0/settings-video.jpg" alt="Settings, Video tab" width="100%"> | <img src="docs/pictures/0.3.0/pause-menu.jpg" alt="The pause menu over Super Mario 64" width="100%"> |
