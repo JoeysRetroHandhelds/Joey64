@@ -2456,24 +2456,6 @@
     ]
   ],
   "logo": {
-    "width": 980,
-    "banks": [
-      {
-        "codec": "projection",
-        "key": "logo",
-        "offset": "7e1230",
-        "length": 3753,
-        "size": 11248,
-        "lists": [
-          10168
-        ],
-        "front": true,
-        "scale": 0.375,
-        "originX": 490,
-        "originY": 110,
-        "width": 980,
-        "height": 220
-      }
-    ]
+    "scene": "barrelTitle"
   }
 }

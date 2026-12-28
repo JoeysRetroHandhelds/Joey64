@@ -838,6 +838,11 @@ internal object PageBanks {
         val layout=profile.optJSONObject("logo") ?: return emptyMap()
         if (layout.has("resident")) return emptyMap()
         return try {
+            if (layout.optString("scene")=="barrelTitle") {
+                val bg=Bitmap.createBitmap(BarrelTitle.backdrop(rom),440,299,Bitmap.Config.ARGB_8888)
+                val mark=Bitmap.createBitmap(BarrelTitle.emblem(rom),BarrelTitle.WIDTH,BarrelTitle.HEIGHT,Bitmap.Config.ARGB_8888)
+                return mapOf("@title/barrel" to bg,"logo" to mark)
+            }
             val layers=decodeBanks(rom.duplicate(),layout)
             if(layout.optString("scene")=="nightGame") return NightGame.pack(layers)
             if(layout.optString("scene")=="grandTour") return GrandTour.pack(layers)
@@ -893,6 +898,15 @@ internal object PageBanks {
         if (layout.optJSONObject("resident")?.optString("layout")=="commandPost") return CommandPost.title(c,art,mark)
         layout.optJSONObject("resident")?.let { return ResidentDrawing.draw(c,it.getString("layout"),mark) }
         val brush=Paint(Paint.FILTER_BITMAP_FLAG)
+        if (layout.optString("scene")=="barrelTitle") {
+            val bounds=c.clipBounds
+            val scale=maxOf(bounds.width()/440f,1080f/299f)
+            val left=maxOf(bounds.right-440*scale,minOf(665f-264*scale,bounds.left.toFloat()))
+            val top=maxOf(1080-299*scale,minOf(540f-163*scale,0f))
+            c.drawBitmap(art.getValue("barrel"),null,RectF(left,top,left+440*scale,top+299*scale),brush)
+            c.drawBitmap(mark,44f,713f,brush)
+            return
+        }
         fun cover(bg:Bitmap) {
             val edges=c.clipBounds
             val scale=maxOf(edges.width().toFloat()/bg.width,1080f/bg.height)
