@@ -9,6 +9,7 @@
 #include "gpu_clock_pin.h"
 #include "gpu_clock_boost.h"
 #include "present_later_rule.h"
+#include "present_later_memory.h"
 #include "gpu_counters.h"
 #include "rumble_ahead.h"
 #include "run_ahead_gate.h"
@@ -262,6 +263,7 @@ struct Core {
 } core;
 
 std::string g_systemDir, g_saveDir;
+uint64_t g_romHash = 0; // FNV-1a of the ROM as the user has it, set before the emulation thread starts
 std::string g_ddCart; // a 64DD disk's cartridge (NativeBridge.setDdCart), "" = the disk alone
 std::string g_diskHash; // a 64DD disk's RetroAchievements hash (NativeBridge.setDiskHash), "" for a cartridge
 // The core's smart-sync CPU waits on the GPU so far (joey64_rdp_waits; null on an older core).
@@ -3067,16 +3069,29 @@ void runLoop() {
     const int runAheadAsked = getenv("N64_RUNAHEAD") ? std::clamp(atoi(getenv("N64_RUNAHEAD")), 0, 4) : 0;
     const int runAhead = netplay ? 0 : runAheadAsked;
     // N64_PRESENT_LATER: pictures presented by a thread of their own once drawn (VkContext::laterLoop). 2 while the game runs
-    // behind (present_later_rule.h; GpuRules has the GPUs), 1 always (dev). Not while pictures are drawn in between: two can go
+    // behind (present_later_rule.h; GpuRules has the GPUs), 3 the same and from a load on, 1 always (dev). Not while pictures are drawn in between: two can go
     // out in one frame then, each with its own time. Interpolation turns itself off and on again in a play, so 2 asks each frame.
     const auto envOne = [](const char* key) { const char* v = getenv(key); return v && !strcmp(v, "1"); };
     const bool laterPairs = envOne("N64_INTERP") || envOne("N64_LS_ACTIVE");
     const int laterAsked = g_vulkan && getenv("N64_PRESENT_LATER") ? atoi(getenv("N64_PRESENT_LATER")) : 0;
-    const int laterMode = laterPairs && laterAsked == 1 ? 0 : laterAsked;
+    const int laterMode = laterPairs && laterAsked == 1 ? 0 : laterAsked == 3 ? 2 : laterAsked;
+    const bool laterEarly = laterAsked == 3; // as 2, and from a load on (Rule::early), sooner in a game it helped before
     // Never in a room or with run-ahead: a picture more of delay is what those are there to avoid.
     const bool laterNever = netplay || runAhead > 0;
     uint32_t laterChanges = freeze::changes.load(std::memory_order_relaxed), laterBuilds = g_vk.swapBuilds(), laterSwitches = g_rdpSwitches ? g_rdpSwitches() : 0;
     presentlater::Rule laterRule;
+    presentlater::Memory laterMemory(laterEarly ? g_systemDir + "/present-thread.txt" : std::string());
+    std::string laterKey;
+    const auto laterLearn = [&] { // the game and the Resolution it is drawn at now
+        if (!laterEarly) return;
+        char hash[24];
+        snprintf(hash, sizeof hash, "%016llx ", (unsigned long long)g_romHash);
+        const std::string key = hash + upscaleName(drawnStep());
+        if (key == laterKey) return;
+        laterKey = key;
+        laterRule.early(laterMemory.has(key));
+    };
+    laterLearn();
     uint64_t laterHeld = g_vk.presentNs(), laterWork = g_vk.laterWorkNs();
     g_vk.setPresentLater(laterMode == 1);
     if (laterAsked) LOGI("present thread: %s (N64_PRESENT_LATER=%d)", laterNever ? "never: a room or run-ahead" : laterPairs && !laterMode ? "never: pictures drawn in between" : laterMode == 1 ? "always"
@@ -3347,6 +3362,7 @@ void runLoop() {
             companion::clear();
             laterStop(c != laterChanges ? "a state, a reset or codes" : b != laterBuilds ? "a new swapchain" : "another resolution");
             laterChanges = c; laterBuilds = b; laterSwitches = w;
+            laterLearn();
         }
         bool hasWindow = g_vulkan ? g_vk.hasWindow() : g_egl.hasWindow();
         if (!hasWindow) { companion::clear(); speedDrop("no window"); laterStop("no window"); restClocks(); hitch::unmeasured(); retrySwapchainIfDue(); std::this_thread::sleep_for(std::chrono::milliseconds(16)); continue; }
@@ -4363,9 +4379,14 @@ void runLoop() {
                 g_vk.setPresentLater(laterRule.on());
                 if (st.useless) LOGI("present thread off: no faster with it, %.1f%% speed against %.1f%% before (not again for %d s)", st.speed * 100,
                                      laterRule.before() * 100, laterRule.secondsBlocked());
+                else if (st.known) LOGI("present thread on: it helped this game before");
                 else if (st.tried) LOGI("present thread on again: slower without it (next try after %d s)", laterRule.secondsToTry());
-                else LOGI("present thread %s: %.1f%% speed, %.0f%% of the second in present, CPU and GPU in a row %.0f%% (ends after %d s of room, tried without after %d s)",
-                          laterRule.on() ? "on" : "off", st.speed * 100, st.held * 100, st.serial * 100, laterRule.secondsNeeded(), laterRule.secondsToTry());
+                else LOGI("present thread %s%s: %.1f%% speed, %.0f%% of the second in present, CPU and GPU in a row %.0f%% (ends after %d s of room, tried without after %d s)",
+                          laterRule.on() ? "on" : "off", st.quick ? " in the first seconds" : "", st.speed * 100, st.held * 100, st.serial * 100, laterRule.secondsNeeded(), laterRule.secondsToTry());
+            }
+            if (laterEarly && laterMemory.has(laterKey) != laterRule.helped()) {
+                const bool kept = laterMemory.set(laterKey, laterRule.helped());
+                LOGI("present thread: this game at this resolution %s it from now on%s", laterRule.helped() ? "starts with" : "starts without", kept ? "" : " (not kept: couldn't write it)");
             }
         }
         freeze::frame(ff || g_bench || stepped || rewinding || slow || catchUp || g_netplay);
@@ -5516,6 +5537,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
 
     uint64_t hash = 1469598103934665603ull; // FNV-1a of the ROM
     for (uint8_t b : buf) hash = (hash ^ b) * 1099511628211ull;
+    g_romHash = hash;
     char hashName[32];
     snprintf(hashName, sizeof hashName, "/%016llx.srm", (unsigned long long)hash);
     const char* sn = env->GetStringUTFChars(saveName, nullptr);

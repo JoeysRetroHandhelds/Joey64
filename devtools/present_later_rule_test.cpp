@@ -2,6 +2,7 @@
 // zig c++ -std=c++17 -O2 -o present_later_rule_test devtools/present_later_rule_test.cpp && ./present_later_rule_test
 // Exit code 0 when every check passes.
 #include "../app/src/main/cpp/present_later_rule.h"
+#include "../app/src/main/cpp/present_later_memory.h"
 #include <cstdio>
 
 static int fails = 0, checks = 0;
@@ -40,10 +41,32 @@ struct Play {
         if (st.tried) ++tries;
         if (st.changed) { if (r.on()) ++ons; else ++offs; }
     }
+    double seconds() const { return (t - 1000) / 1000; }
     void run(double seconds, double emu, double gpu) { const double e = t + seconds * 1000; while (t < e) one(emu, gpu); }
 };
 
 int main() {
+    // early(): the first seconds after a load
+    { Play p; p.r.early(false); p.run(0.6, 7, 14); check(p.r.on() && p.ons == 1, "early, 7 + 14 ms: on within 0.6 s"); 
+      p.run(40, 7, 14); check(p.r.on() && p.r.helped() && p.tries >= 1, "and kept: helps this game"); }
+    { Play p; p.r.early(false); p.run(120, 3, 8); check(p.ons == 0 && !p.r.helped(), "early, full speed for 2 minutes: never on, not kept"); }
+    { Play p; p.r.early(false); p.run(120, 6, 10.2); check(p.ons == 0 && !p.r.helped(), "early, 16.2 of 16.7 ms: never on"); }
+    { Play p; p.r.early(true); p.run(0.1, 7, 14); check(p.r.on(), "helped before: on from the first frame");
+      p.run(0.2, 7, 14); p.r.stop(); p.run(0.1, 7, 14); check(p.r.on(), "a loaded state: on again at once"); }
+    { Play p; p.r.early(true); p.run(40, 3, 8); check(!p.r.on() && !p.r.helped() && p.ons == 1, "kept by mistake, at full speed without: off and forgotten");
+      p.r.stop(); p.run(40, 3, 8); check(p.ons == 1, "and not on after the next state"); }
+    { Play p; p.r.early(true); p.run(40, 7, 14); p.run(60, 3, 6); check(!p.r.on() && p.r.helped(), "needed it, then a light place: off, still kept"); }
+    { Play p; p.r.early(false); p.share = 0.8; p.run(20, 4, 22); check(!p.r.on() && !p.r.helped() && p.ons == 1, "early, the GPU alone too slow, nothing gained: off, not kept");
+      p.r.stop(); p.run(1, 4, 22); check(!p.r.on(), "and not tried again right after a state"); }
+    { Play p; p.r.early(false); p.run(2, 20, 6); check(p.ons == 0, "early, the CPU too slow (shaders compiled): not on"); }
+    { Play p; p.r.early(false); for (int i = 0; i < 40; ++i) { p.run(0.05, 5, 8); p.one(5, 8, 24); } check(p.ons == 0, "early, a stall now and then: not on"); }
+    { Play p; p.run(0.6, 7, 14); check(p.ons == 0, "without early: as before, not in the first seconds"); }
+    { const char* f = "present_later_memory_test.txt"; std::remove(f);
+      { presentlater::Memory m(f); check(!m.has("a 2x") && m.set("a 2x", true) && m.set("b 1x", true) && m.set("a 1x", false), "memory: written"); }
+      { presentlater::Memory m(f); check(m.has("a 2x") && m.has("b 1x") && !m.has("a 1x"), "memory: read back"); m.set("a 2x", false); }
+      { presentlater::Memory m(f); check(!m.has("a 2x") && m.has("b 1x"), "memory: taken out"); for (int i = 0; i < 450; ++i) m.set("g" + std::to_string(i) + " 2x", true); }
+      { presentlater::Memory m(f); check(!m.has("b 1x") && !m.has("g49 2x") && m.has("g50 2x") && m.has("g449 2x"), "memory: the newest 400"); }
+      std::remove(f); }
     { Play p; p.run(60, 5, 8); check(p.ons == 0, "full speed: never on"); }
     { Play p; p.run(5.3, 7, 14); check(p.ons == 1, "7 + 14 ms: on after a slow second");
       p.lost = 0; p.run(900, 7, 14);

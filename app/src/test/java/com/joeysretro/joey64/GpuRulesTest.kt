@@ -518,7 +518,7 @@ class GpuRulesTest {
         val k = "N64_PRESENT_LATER"
         fun list(vendor: Int, n: String, x: Int = 1) = GpuRules.settings(GpuRules.family(vendor, n, null), upscale = x)
         fun v(vendor: Int, n: String, x: Int = 1) = list(vendor, n, x).singleOrNull { it.key == k }?.value
-        for (n in listOf("Mali-G57", "Mali-G57 MC2", "Mali-G57 MC3")) for (x in 1..4) assertEquals("$n ${x}x", "2", v(arm, n, x))
+        for (n in listOf("Mali-G57", "Mali-G57 MC2", "Mali-G57 MC3")) for (x in 1..4) assertEquals("$n ${x}x", "3", v(arm, n, x))
         for (n in listOf("Mali-G31 MP2", "Mali-G51", "Mali-G52", "Mali-G52 MC2", "Mali-G68 MC4", "Mali-G76", "Mali-G77 MC9", "Mali-G610 MC4", "Mali-G615 MC2", "Mali-G615 MC6"))
             for (x in 1..4) assertNull("$n ${x}x", v(arm, n, x))
         for (m in listOf(610, 613, 650, 710, 722, 740, 830)) for (n in listOf("Adreno (TM) $m", "Turnip Adreno (TM) $m")) assertNull(n, v(adreno, n, 2))
