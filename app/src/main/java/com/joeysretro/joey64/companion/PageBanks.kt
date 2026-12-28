@@ -841,7 +841,8 @@ internal object PageBanks {
             if (layout.optString("scene")=="barrelTitle") {
                 val bg=Bitmap.createBitmap(BarrelTitle.backdrop(rom),440,299,Bitmap.Config.ARGB_8888)
                 val mark=Bitmap.createBitmap(BarrelTitle.emblem(rom),BarrelTitle.WIDTH,BarrelTitle.HEIGHT,Bitmap.Config.ARGB_8888)
-                return mapOf("@title/barrel" to bg,"logo" to mark)
+                val figure=Bitmap.createBitmap(BarrelTitle.figure(rom),512,512,Bitmap.Config.ARGB_8888)
+                return mapOf("@title/barrel" to bg,"@title/figure" to figure,"logo" to mark)
             }
             val layers=decodeBanks(rom.duplicate(),layout)
             if(layout.optString("scene")=="nightGame") return NightGame.pack(layers)
@@ -904,7 +905,8 @@ internal object PageBanks {
             val left=maxOf(bounds.right-440*scale,minOf(665f-264*scale,bounds.left.toFloat()))
             val top=maxOf(1080-299*scale,minOf(540f-163*scale,0f))
             c.drawBitmap(art.getValue("barrel"),null,RectF(left,top,left+440*scale,top+299*scale),brush)
-            c.drawBitmap(mark,44f,713f,brush)
+            c.drawBitmap(art.getValue("figure"),null,RectF(left+205*scale,top+104*scale,left+323*scale,top+222*scale),brush)
+            c.drawBitmap(mark,44f,755f,brush)
             return
         }
         fun cover(bg:Bitmap) {
