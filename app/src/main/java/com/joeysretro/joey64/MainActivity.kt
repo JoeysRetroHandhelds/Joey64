@@ -951,12 +951,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             devString("opts") == null && GpuRules.gameRenderer(md5Now) == null) {
             val sp = GpuSpeed(trialStore(), install, trialKey, chain.value.size, startStep().packed).also { it.pid = { android.os.Process.myPid() } }
             val listLevel = GpuOrder.pick(GpuOrder.cached(this, trialGpuName), chain.value, level)
-            when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt, lastMemoryKillPid)) {
+            val skip = trialPick.history.map { it.first }.toSet() + GpuRules.speedSkip(systemFamily, chain.value)
+            when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt, lastMemoryKillPid, skip, roomPlay)) {
                 is GpuSpeed.Start.Run -> speedTry = st.t
                 is GpuSpeed.Start.Gone -> speedGone = st
                 GpuSpeed.Start.None -> {}
             }
-            speed = sp; speedMd5 = md5Now; speedInstall = install
+            if (!roomPlay) { speed = sp; speedMd5 = md5Now; speedInstall = install }
         }
         val runLevel = speedTry?.level ?: level
         speedLevel = runLevel
@@ -1129,7 +1130,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // (GLideN64 picked loads no driver, so it says nothing about either; nor does a start past the chain's end.)
         // A picked renderer on the trial's stock driver reads as GLideN64 here, though Auto runs parallel-RDP there: kept as Auto left it.
         if (!glPicked && (rendererLevel == null || parallelForGpu)) prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
-        if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level)) {
+        // (A game on its own level, after a driver failed with it alone, says nothing about the others.)
+        if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level) && trialPick?.gameOnly != true) {
             prefs.putString("driver", when {
                 level > sharedLevel -> chain.value.getOrNull(sharedLevel)?.id
                 custom == null -> "system"
@@ -1328,10 +1330,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         when (val v = sp.judge(md5, speedLevel, speedGood, NativeBridge.contentFps(), skip)) {
             is GpuSpeed.Verdict.Next -> JLog.i(TAG, "GPU speed: ${chainName(speedGood)} is slow in this game, ${chainName(v.level)} next start")
             is GpuSpeed.Verdict.Kept -> {
-                GpuTrial(trialStore(), speedInstall, trialKey, trialChain.size).keep(v.level)
+                GpuTrial(trialStore(), speedInstall, trialKey, trialChain.size, md5).keep(v.level)
                 speedGood = v.level; speedTry = null
                 JLog.i(TAG, "GPU speed: ${chainName(v.level)} kept, faster than ${chainName(v.from)}")
-                getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain.getOrNull(v.level)?.id).apply()
+                if (trialInfo?.gameOnly != true) getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain.getOrNull(v.level)?.id).apply()
                 if (popups) overlay?.show(InGamePopup("gpuspeed", InGamePopup.Kind.GpuOk, getString(R.string.ingame_gpu_faster_found), chainName(v.level),
                     getString(R.string.ingame_gpu_from_now_on)))
             }

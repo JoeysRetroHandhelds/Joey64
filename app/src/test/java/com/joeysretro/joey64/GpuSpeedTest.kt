@@ -287,6 +287,24 @@ class GpuSpeedTest {
     }
 
     /** A GPU key with an '@' of its own ("Mali-G615 MC2@system"): 1x's summary has 1x's plays, and 2x's only 2x's. */
+    /** The reports' list never brings back a driver the trial failed here, nor does a try that was already waiting. */
+    @Test fun aFailedDriverIsNotTriedFromTheList() {
+        val sp = GpuSpeed(MapStore(), "1", "gpu", 4)
+        assertEquals(GpuSpeed.Start.None, sp.start("g", 2, 0, skip = setOf(0)))
+        assertTrue(sp.start("g", 2, 1) is GpuSpeed.Start.Run)
+        assertEquals(GpuSpeed.Start.None, sp.start("g", 2, 1, skip = setOf(1)))
+        assertEquals(GpuSpeed.Start.None, sp.start("g", 2, null))
+    }
+
+    @Test fun aRoomRunsTheGoodDriverAndKeepsTheWaitingTry() {
+        val st = MapStore(); val sp = GpuSpeed(st, "1", "gpu", 4)
+        assertEquals(GpuSpeed.Start.None, sp.start("g", 2, 1, inRoom = true))
+        val waiting = sp.start("g", 2, 1); assertTrue(waiting is GpuSpeed.Start.Run)
+        val before = st.m.toMap()
+        assertEquals(GpuSpeed.Start.None, sp.start("g", 2, null, inRoom = true)); assertEquals(before, st.m)
+        assertEquals(waiting, sp.start("g", 2, null))
+    }
+
     @Test fun summaryWithAnAtInTheGpuKey() {
         val st = MapStore(); val high = "Mali-G615 MC2@system"
         val one = GpuSpeed(st, "1", high, 3).apply { measure("g", 0, play(12.0, 60)); measure("g", 1, play(10.0, 60)) }

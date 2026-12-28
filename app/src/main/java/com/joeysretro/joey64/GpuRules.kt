@@ -1074,12 +1074,13 @@ class GpuTrial(private val store: Store, private val install: String, private va
             a.own -> "trial at level ${a.level} for this game (the GPU's is ${s.level})"
             else -> "trial at level ${a.level}"
         }
-        return Pick(a.level, what, a.good, history(), s.told)
+        return Pick(a.level, what, a.good, history(), s.told, a.own)
     }
 
-    /** [level]: this start's; [good]: a picture has shown at it; [history]: the failed levels before it; [told]: the end card was answered. */
+    /** [level]: this start's; [good]: a picture has shown at it; [history]: the failed levels before it; [told]: the end card was answered;
+     * [gameOnly]: the game's own level, not the GPU's. */
     data class Pick(val level: Int, val what: String, val good: Boolean = false, val history: List<Pair<Int, String>> = emptyList(),
-                    val told: Boolean = false) {
+                    val told: Boolean = false, val gameOnly: Boolean = false) {
         /** A driver before this level stopped or drew nothing with a game, so what is new on this GPU stays off. */
         val fellInPlay: Boolean get() = history.any { it.first < level && (it.second == STOPPED || it.second == NO_PICTURE) }
     }
@@ -1127,8 +1128,11 @@ class GpuTrial(private val store: Store, private val install: String, private va
         return failAt(a.level, if (anyGame) null else game, reason)
     }
 
-    /** A faster level was found ([GpuSpeed]): it's the good one from now on. */
-    fun keep(level: Int) { val s = read(); write(State(level, 0, true, s.told)) }
+    /** A faster level was found ([GpuSpeed]): it's the good one from now on, for this game alone when it runs at its own level. */
+    fun keep(level: Int) {
+        val s = read()
+        if (game != null && at(s).own) store.put(gameKey(game), "$level,good") else write(State(level, 0, true, s.told))
+    }
 
     /**
      * After an update (no record for this install yet, a good one from an earlier install on this GPU): the trial
