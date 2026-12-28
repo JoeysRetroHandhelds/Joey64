@@ -4135,7 +4135,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
             val mem = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem shr 20
             val mhz = com.joeysretro.joey64.netplay.RollbackCap.maxCpuMhz()
-            val cap = com.joeysretro.joey64.netplay.RollbackCap.of(mem, mhz, gpuFamilyKey)
+            val cap = com.joeysretro.joey64.netplay.RollbackCap.of(mem, mhz, gpuFamilyKey,
+                ownFiles = ddCart != null || RomFiles.isDiskName(rom) || p.tpak?.any { it.first.isNotEmpty() } == true)
             android.system.Os.setenv("N64_NETPLAY_RB_CAP", cap.toString(), true)
             JLog.i(TAG, "netplay: this device can guess $cap inputs ahead for rollback ($mem MB, ${mhz} MHz, ${gpuFamilyKey ?: "GPU unknown"})")
         }
