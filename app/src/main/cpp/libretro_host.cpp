@@ -3089,7 +3089,9 @@ void runLoop() {
         const std::string key = hash + upscaleName(drawnStep());
         if (key == laterKey) return;
         laterKey = key;
-        laterRule.early(laterMemory.has(key));
+        // Dev N64_PRESENT_LATER_FORGET=1: as in a game never played before.
+        static const char* forget = getenv("N64_PRESENT_LATER_FORGET");
+        laterRule.early(!(forget && forget[0] == '1') && laterMemory.has(key));
     };
     laterLearn();
     uint64_t laterHeld = g_vk.presentNs(), laterWork = g_vk.laterWorkNs();
