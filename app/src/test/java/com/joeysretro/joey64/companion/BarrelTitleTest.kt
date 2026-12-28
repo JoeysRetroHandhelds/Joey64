@@ -19,7 +19,7 @@ class BarrelTitleTest {
         val image = BarrelTitle.backdrop(rom)
         assertEquals(440*299,image.size)
         assertEquals(0xff000000.toInt(),image.first())
-        assertTrue((image.last() and 255) in 140..160)
+        assertEquals(255,image.last() and 255)
         rom.put(1)
         assertTrue(runCatching { BarrelTitle.backdrop(rom) }.isFailure)
         assertTrue(runCatching { BarrelTitle.emblem(rom) }.isFailure)
