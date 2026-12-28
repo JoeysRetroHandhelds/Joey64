@@ -217,6 +217,13 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
     }
 
     val showing: Boolean get() = added
+
+    /** Over a window that was put on the game's after this one, or up at last when Android refused it before. */
+    fun raise() {
+        if (added) { release(); try { activity.windowManager.removeViewImmediate(view) } catch (e: Exception) {}; added = false }
+        update()
+    }
+
     /** They are up whenever nothing covers the game, so also while the pause menu has them put away. */
     val inUse: Boolean get() = !hidden && settings.show != TouchShow.Never
 

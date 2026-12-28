@@ -6002,6 +6002,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             surfaceIs(holder)
             applyVideoDisplay() // no black frames there
             paceDeadline.other = display
+            gameAway(true)
             overlay?.noteAway(touch?.inUse != true)
         }
         override fun gameMovedSize(holder: SurfaceHolder, w: Int, h: Int) { if (mine) surfaceSize(holder, w, h) }
@@ -6025,6 +6026,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override fun gameCameBack() {
             if (!mine) return // another game screen has the window now
             overlay?.noteAway(false)
+            gameAway(false)
             surfaceGone()
             paceDeadline.other = null
             moveHdr(away = false)
@@ -6036,6 +6038,25 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         override fun modeFor(d: android.view.Display) = topRefreshMode(d)?.modeId ?: 0
     }
+
+    /** Over the game screen while the game is on another one. */
+    private var away: com.joeysretro.joey64.video.AwayWindow? = null
+    private fun gameAway(on: Boolean) {
+        if (!on) { away?.hide(); away = null; return }
+        if (away != null || destroyed || gameDisplay?.on == null) return
+        // A start on the other screen comes before this window is attached.
+        if (window.decorView.windowToken == null) { attachSoon(); return }
+        away = com.joeysretro.joey64.video.AwayWindow(this).takeIf { it.show() } ?: return
+        // The touch controls, the words, the pop-ups and the stats go over it, those that couldn't be placed before it too.
+        touch?.raise()
+        overlay?.let { it.noteAway(false); it.noteAway(touch?.inUse != true) }
+        overlay?.raisePopups()
+        if (stats != null && statsOn == null) makeStats()
+    }
+    private fun attachSoon() = window.decorView.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: android.view.View) { v.removeOnAttachStateChangeListener(this); gameAway(true) }
+        override fun onViewDetachedFromWindow(v: android.view.View) {}
+    })
 
     private val lostPause = com.joeysretro.joey64.video.LostPause()
     private fun pauseIfLost(): Boolean {
@@ -7628,6 +7649,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        gameAway(false)
         if (folderPickedInSwitch != null) { folderPickedInSwitch = null; lateClose.release() }
         switchTurn.end(this)
         startRead.cancel() // a start left while its file is read: the next one doesn't wait for the rest of it

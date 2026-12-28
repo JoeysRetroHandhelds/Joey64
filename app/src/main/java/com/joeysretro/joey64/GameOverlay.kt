@@ -181,7 +181,13 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
             farMenu?.destroy(); farMenu = null
             farMenuOn = w
         }
-        if (w === popupsOn) return
+        if (w !== popupsOn) placePopupWindows(w)
+    }
+
+    /** Over a window that was put on the game's after the pop-ups'. */
+    fun raisePopups() { if (popupsOn == null) placePopupWindows(null) }
+
+    private fun placePopupWindows(w: com.joeysretro.joey64.video.OtherWindow?) {
         removePopupWindows()
         popupsOn = w
         popupView = makePopupView(w?.context ?: activity)
