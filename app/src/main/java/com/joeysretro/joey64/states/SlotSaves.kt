@@ -116,8 +116,11 @@ internal class SlotSaves(
 
     private fun all(): List<Staged> = allIn(dir)
 
-    /** The picture of [s] as PNG, made from its capture when the commit hasn't yet. */
-    fun picture(s: Staged): ByteArray? = try { s.png() ?: s.capture()?.let { encode(it, s.trim) }?.let { FramePicture.withShape(it, s.wide()) } } catch (e: IOException) { null } catch (e: OutOfMemoryError) { null }
+    /**
+     * The picture of [s] as PNG, made from its capture when the commit hasn't yet. The commit renames the PNG into place and
+     * then deletes the capture, so when both reads miss, the PNG has come in between: it is read once more.
+     */
+    fun picture(s: Staged): ByteArray? = try { s.png() ?: (try { s.capture() } catch (e: java.io.FileNotFoundException) { null })?.let { encode(it, s.trim) }?.let { FramePicture.withShape(it, s.wide()) } ?: s.png() } catch (e: IOException) { null } catch (e: OutOfMemoryError) { null }
 
     // ---- saving ----
 
