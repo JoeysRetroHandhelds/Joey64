@@ -898,10 +898,14 @@ bool VkContext::beginFrame(bool show) {
         static DevEnv eFif("N64_FRAMES_IN_FLIGHT");
         const char* e = eFif.get();
         const int n = e ? atoi(e) : gameFlightCap_;
-        const int cap = n >= 1 && n <= (int)kSyncFrames ? n : 0;
+        int cap = n >= 1 && n <= (int)kSyncFrames ? n : 0;
+        // Our own pictures in between need two: with one, the CPU's half of a frame (which waits for the picture's commands)
+        // and the GPU's (two pictures) take turns. RG 55G1, Paper Mario with a texture pack: 56-58 -> 59-61 fps, and
+        // interpolation no longer turns itself off; poll->display 29 -> 35 ms.
+        if (cap == 1 && interpEnabled_ && framegenOn()) cap = 2;
         if (cap != capN_) {
             capN_ = cap;
-            if (cap) LOGI("vulkan: frames in flight capped at %d (%s)", cap, e ? "N64_FRAMES_IN_FLIGHT" : "this game on this GPU");
+            if (cap) LOGI("vulkan: frames in flight capped at %d (%s)", cap, cap != n ? "pictures are drawn in between" : e ? "N64_FRAMES_IN_FLIGHT" : "this game on this GPU");
             else LOGI("vulkan: frames in flight cap off");
         }
         if (cap && !unthrottled_) {

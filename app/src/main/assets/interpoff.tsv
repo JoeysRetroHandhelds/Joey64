@@ -2,4 +2,8 @@
 # Only games not filled on fast devices too. These two draw with a microcode our engine has no recording for (no picture on the Odin 3 Portal and the RG477M, at 60 and at 120, 2026-12-22).
 7c567a5bb1ad4cbe414fb6bbff66e336	own	World Driver Championship (USA)
 e8b666a429fedb2a1a1228cd450cd4fc	own	Stunt Racer 64 (USA)
+# Nor these (no picture on the Retroid Pocket 5 and the TG4070, 2026-12-27).
+1280c78f286fc1c437a4905ee42c47f1	own	Hey You, Pikachu! (USA)
+e0bcb2758edf0ac6ab7db36d98e1e57c	own	Pikachuu Genki de Chuu (Japan)
+e0901d23a7e24e938fa62975856bd7f0	own	Pikachuu Genki de Chuu (Japan) (Beta)
 # own120: our engine fills it at 60, few or none at 120. None now: Yoshi's Story, The New Tetris and Tony Hawk's Pro Skater 2 fill at 120 (Adreno 830 or 740, and RG477M, 2026-12-24).
