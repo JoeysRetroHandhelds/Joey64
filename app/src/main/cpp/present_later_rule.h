@@ -80,7 +80,7 @@ public:
             on_ = s.changed = s.quick = true; easy_ = full_ = slow_ = 0; need_ = kEasy; tryNeed_ = kTry;
             s.speed = base_ = quickN_ * 1e9 / f.fps / quickNs_; s.held = (double)quickHeld_ / quickNs_;
             s.serial = (quickEmu_ + quickHeld_) * f.fps / 1e9 / quickN_;
-            prove_ = kProve + 1; proved_ = 0; quickBase_ = true; quickN_ = 0;
+            prove_ = kProve + 1; proved_ = 0; quickN_ = 0;
             window(f);
             return s;
         }
@@ -93,7 +93,7 @@ public:
             tryLate_ = std::max(tryLate_ + std::min(gap - frame / trySpeed_, (double)f.heldNs), -frame);
             if (tryLate_ > kTryLate * frame) {
                 on_ = s.changed = s.tried = true;
-                helped_ = sure_ = true;
+                helped_ = sure_ = true; // slower without it: the one proof a game is kept on
                 tryFrom_ = 0; easy_ = full_ = slow_ = prove_ = 0;
                 need_ = std::min(need_ * 2, kEasyMost);
                 tryNeed_ = std::min(tryNeed_ * 4, kTryMost);
@@ -102,7 +102,7 @@ public:
             }
             if (f.now - tryFrom_ >= kTryNs) {
                 tryFrom_ = 0;
-                if (!sure_) helped_ = false; // nothing in this play has shown that it helps
+                if (!sure_ && !light_) helped_ = false; // as heavy as before and it does without; a light place says nothing
             }
         }
         ++frames_; emu_ += f.emuNs; held_ += f.heldNs; later_ += f.laterNs;
@@ -129,13 +129,13 @@ public:
                     need_ = soon ? std::min(need_ * 2, kEasyMost) : kEasy;
                     tryNeed_ = soon ? std::min(tryNeed_ * 4, kTryMost) : kTry;
                     on_ = s.changed = true; easy_ = full_ = slow_ = 0; tryFrom_ = 0;
-                    prove_ = kProve + 1; proved_ = 0; quickBase_ = false;
+                    prove_ = kProve + 1; proved_ = 0;
                 }
             } else if (prove_ > 0) {
                 if (prove_-- <= kProve) proved_ += s.speed / kProve;
                 if (!prove_) {
                     s.speed = proved_;
-                    if (proved_ >= kFull || proved_ >= base_ * kGain) { block_ = kBlock; helped_ = true; sure_ = sure_ || !quickBase_; }
+                    if (proved_ >= kFull || proved_ >= base_ * kGain) block_ = kBlock; // no reason to keep the game: one slow second at its start looks the same
                     else {
                         on_ = helped_ = sure_ = false; s.changed = s.useless = true;
                         blocked_ = second_ + block_;
@@ -151,7 +151,7 @@ public:
                 full_ = s.speed >= kBehind ? full_ + 1 : 0;      // a little under full speed too: nothing else looks at it again
                 if (easy_ >= need_ || full_ >= tryNeed_) {
                     on_ = false; s.changed = true; endedAt_ = second_;
-                    tryFrom_ = f.now; tryLate_ = 0;
+                    tryFrom_ = f.now; tryLate_ = 0; light_ = easy_ >= need_;
                     trySpeed_ = fullSum_ / full_ >= kFull ? 1.0 : fullSum_ / full_;
                 }
             }
@@ -187,7 +187,7 @@ private:
         return false;
     }
     void window(const Sample& f) { from_ = f.now; fps_ = f.fps; frames_ = stalls_ = loads_ = 0; emu_ = held_ = later_ = stallNs_ = 0; }
-    bool on_ = false, early_ = false, helped_ = false, sure_ = false, fresh_ = true, quickBase_ = false;
+    bool on_ = false, early_ = false, helped_ = false, sure_ = false, fresh_ = true, light_ = false;
     int quickN_ = 0;
     int64_t quickNs_ = 0, quickEmu_ = 0, quickHeld_ = 0;
     int frames_ = 0, stalls_ = 0, easy_ = 0, need_ = kEasy, second_ = 0, endedAt_ = 0, full_ = 0, tryNeed_ = kTry, loads_ = 0, settle_ = kSettle;

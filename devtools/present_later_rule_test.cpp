@@ -54,8 +54,10 @@ int main() {
     { Play p; p.r.early(false); p.run(120, 6, 10.2); check(p.ons == 0 && !p.r.helped(), "early, 16.2 of 16.7 ms: never on"); }
     { Play p; p.r.early(true); p.run(0.1, 7, 14); check(p.r.on(), "helped before: on from the first frame");
       p.run(0.2, 7, 14); p.r.stop(); p.run(0.1, 7, 14); check(p.r.on(), "a loaded state: on again at once"); }
-    { Play p; p.r.early(true); p.run(40, 3, 8); check(!p.r.on() && !p.r.helped() && p.ons == 1, "kept by mistake, at full speed without: off and forgotten");
+    { Play p; p.r.early(true); p.run(40, 6, 10); check(!p.r.on() && !p.r.helped() && p.ons == 1, "kept, as heavy as that and at full speed without: off and forgotten");
       p.r.stop(); p.run(40, 3, 8); check(p.ons == 1, "and not on after the next state"); }
+    { Play p; p.r.early(true); p.run(60, 3, 6); check(!p.r.on() && p.r.helped(), "kept, a start in a light place: off, still kept"); }
+    { Play p; p.r.early(false); p.run(4, 3, 8); p.run(1.2, 10, 8); p.run(60, 3, 8); check(p.ons == 1 && !p.r.on() && !p.r.helped(), "one slow second at the start: on once as before, not kept"); }
     { Play p; p.r.early(true); p.run(40, 7, 14); p.run(60, 3, 6); check(!p.r.on() && p.r.helped(), "needed it, then a light place: off, still kept"); }
     { Play p; p.r.early(false); p.share = 0.8; p.run(20, 4, 22); check(!p.r.on() && !p.r.helped() && p.ons == 1, "early, the GPU alone too slow, nothing gained: off, not kept");
       p.r.stop(); p.run(1, 4, 22); check(!p.r.on(), "and not tried again right after a state"); }

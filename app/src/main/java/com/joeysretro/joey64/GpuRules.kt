@@ -802,7 +802,7 @@ object GpuRules {
         // 51.8 -> 60.3 fps, sound gaps 2257 -> 1, the lag level; Episode I Racer 2x 49.5 -> 52.9. It turns itself off where it gains
         // nothing and a game at full speed never starts it. Not the G52: its GPU alone was too slow in every scene tried.
         // 3 (2026-12-27): from the first frame in a game it helped before, and within the first seconds after a load where the
-        // two halves don't fit; every sound gap of the heavy games was in the first 5 seconds.
+        // two halves don't fit. Gauntlet Legends 2x, limit on: sound gaps in the first 10 seconds 73-170 -> 20-25 once kept.
         if (mali && f.model == 57) add(Setting("N64_PRESENT_LATER", "3", false, "Mali-G57: a present thread while the game runs behind, from a load on"))
         // Tiles hidden behind a nearer triangle of the same pass are not shaded (core N64_RDP_TILE_HIDE=1, 2026-12-22), on every
         // GPU at every Resolution: GoldenEye +10 to +29% on nearly every device, Perfect Dark and Ocarina of Time next, the
