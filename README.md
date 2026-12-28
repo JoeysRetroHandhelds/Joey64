@@ -28,7 +28,7 @@ be used with a gamepad (touch and TV remotes work too).
 
 **The best GPU drivers are built in.** Both versions include the Vulkan drivers that ran fastest in our tests, and Joey64 picks the right one for your device by itself, or keeps the device's own driver where that works best. Most players never need to add one. If you like to experiment with other drivers, the GitHub version also lets you add your own.
 
-**[What's new in 0.2.19](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.2.19)** · Faster games, most of all on weaker devices and when upscaling, automatic widescreen in 174 games (experimental, off by default), an OLED black theme, timed save states and much faster saving of states.
+**[What's new in 0.3.0](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.3.0)** · Faster games on most devices, automatic widescreen in more than 240 games, new menus, a proper picture on a TV, and two experimental features: frame interpolation and HDR.
 
 ## Video guide
 
@@ -100,6 +100,8 @@ A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://yo
 - One tile per game: regional copies, revisions and betas fold together (USA, Europe, Japan and others), and
   the game's options pick which version plays. A short grey line tells apart copies that share a name.
   When you're signed in to RetroAchievements, Joey64 prefers a copy with achievements and marks it in gold under Versions.
+- ROM patches (.bps, .ips, .xdelta) in your ROM folders show up as games of their own.
+- Mark a game as Finished, and give a game your own name.
 - Search, Favourites, your own collections, and filters (4 players, hacks and translations, never played, has
   achievements, has a widescreen or 60 fps code). Sort by name, recently played, most played or recently added. Hide games you don't want to
   see.
@@ -124,7 +126,7 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
 - GPU driver: Auto, any of the bundled drivers, or a Vulkan driver you add yourself, on Adreno or Mali (a driver
   .zip with its meta.json, as other emulators use; not in the Google Play build).
   The driver previously listed as ARMSX2 is now **Joey64 Turnip**. I started with [bmdhacks' ARMSX2 Turnip](https://github.com/bmdhacks/armsx2-turnip) and adapted it so parallel-RDP can read the emulated N64's memory directly on supported Adreno devices. Your driver selection carries over.
-- Resolution: native by default, upscaling up to 4x or 8x where the GPU allows it. On devices where the higher
+- Resolution: native by default, upscaling from 1.5x up to 4x or 8x where the GPU allows it. Steps your device can't draw are greyed out. On devices where the higher
   sizes run slow, the setting says so. Snapdragon 865 devices keep the previous upscaling method.
   On the Odin 3 and Odin 3 Portal, heavier games can still slow down at 8x.
 - Texture packs (on parallel-RDP): GLideN64 .hts and .htc packs and PNG packs, from a folder or a pack file, also
@@ -132,8 +134,11 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
   background) and matches it to its game, including packs made with GLideN64's strong checksum and packs dumped with Rice Video. They work on GPUs
   without 8-bit storage too (Adreno 650, Adreno 613).
 - Picture shape: Auto, 4:3, 16:9, stretch, integer scaling (Fit, Fill or Smart).
-- Automatic widescreen (experimental, off by default) in 174 games: shows more at the sides instead of stretching the picture.
+- Automatic widescreen (experimental, off by default) in more than 240 games: shows more at the sides instead of stretching the picture.
   Games with their own 16:9 mode get the 16:9 picture for it. Widescreen codes for other games are in Cheats.
+- Frame interpolation (experimental, off by default): extra pictures between the game's own for smoother motion at 60 or 120, with Joey64's own or Lossless Scaling and your own Lossless.dll.
+- HDR (experimental, off by default) on screens that support it, with a short calibration.
+- TV output: the game fills the TV without the handheld's menus on it, or mirrors the device. Swap screens puts the game on the other screen of a handheld with two screens.
 - 60 fps: switch it on and each game that has a code for it gets one, or pick a game's version yourself.
 - Crop, or zoom the whole picture bigger or smaller, and trim the game's own black border (one border for the whole play, for the games we have measured).
 - Look: Auto (the N64's filters at native, sharp when upscaled), the N64's filters (VI anti-aliasing, dither
@@ -142,7 +147,7 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
 - Colour (brightness, contrast, saturation, gamma), sharpening (AMD CAS, FSR 1 or SGSR 1), colour-blind help, black
   frame insertion on 120 Hz screens.
 - Shaders: sharp pixels, smooth, CRT light and heavy, LCD grid, NTSC composite, up to 4 stacked, each adjustable,
-  your own saved presets, and RetroArch .slangp presets.
+  your own saved presets, and RetroArch .slangp presets. RetroArch's shader pack can be downloaded from inside Joey64.
 - Sides of the picture: a blurred copy of the game, a Joey64 frame, your own image, or a RetroArch overlay pack
   (bezels), matched to each game by name. An overlay image can also go over everything.
 - Previews in the settings, and a side panel in game that changes the picture live.
@@ -159,6 +164,7 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
 - Stick feel: range, response curve, octagon gate like a real N64 stick, invert, swap, dead zone and
   anti-dead zone, trigger threshold, with a live preview. Analog-only triggers also work as L2 / R2 for hotkeys and menus.
 - Analog triggers can work as the stick, for throttle and brake in racing games. Densha de Go! 64 can use train controls on your sticks.
+- One controller as two N64 controllers, for two-stick aiming in GoldenEye 007 and Perfect Dark.
 - Tap to hold, turbo (5-20 presses a second) and button macros.
 - Paks per player: Controller Pak, Rumble Pak (with strength, on the controller or the device), Transfer Pak,
   chosen automatically for each game (games that only use the Controller Pak never get a Rumble Pak), and
@@ -172,9 +178,9 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
 - A controller that disconnects pauses the game until it comes back (or another player takes over).
 
 ### Playing
-- Save states use RetroArch's format. You get 10 slots with pictures by default, an auto save state when you quit and up to 10 older auto saves. You can undo the last load or save.
+- Save states use RetroArch's format. You get 10 slots with pictures by default, an auto save state when you quit and up to 10 older auto saves. You can undo the last load or save, give a state a name, and pin it so it's never saved over.
 - **Incremental save states.** Turn on **Settings › Saves › Save states › Increment save state automatically** to make the save state hotkey create a new numbered slot each time, even past slot 10. Set **Save states to keep** to 0 to keep them all. With a limit, Joey64 deletes the oldest numbered state when a new save takes you past that limit.
-- Rewind (up to 5 minutes back), fast-forward (125-400%, toggle, hold or by trigger pressure), slow motion, frame
+- Rewind (up to 5 minutes back), fast-forward (125-400% or no limit, toggle, hold or by trigger pressure), slow motion, frame
   advance.
 - Cheats: GameShark lists downloaded for each game, with notes, and a GameShark button for codes that need one.
 - RetroAchievements: sign in, unlock pop-ups and sounds, progress, subsets as tabs, and a page for each achievement with its comments. Games marked
@@ -182,7 +188,7 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
   To hide the startup warning, turn off **Settings › RetroAchievements › Notifications and sound › Unknown emulator warning**.
 - Emulation settings per game: CPU overclock, CPU core, Expansion Pak, save type, limit fast-forward when hot, run-ahead, frame skip
   (when behind or every other frame, for devices that can't quite keep up).
-- Audio settings: volume, latency, mono, fast-forward sound (with Keep pitch), playing alongside music from other apps.
+- Audio settings: volume up to 200%, latency, mono, fast-forward sound (with Keep pitch), playing alongside music from other apps.
 - On-screen stats: frame rate, speed, a frame-time graph, CPU, GPU, battery, temperature, RAM, driver and
   renderer, in a corner or down the side of the picture. Simple shows FPS, VPS and speed. You can choose an extra small font and a dimmed or AMOLED black background.
 - Turn pop-ups for states, screenshots and hotkeys on or off individually.
