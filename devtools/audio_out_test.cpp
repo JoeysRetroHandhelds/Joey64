@@ -110,7 +110,39 @@ static void stretch() { // the time stretch, with g_switch
     }
 }
 
+static void loadDrain() {
+    AudioOut a;
+    a.open(kRate);
+    a.setPanelRefreshNs(8333333);
+    a.stateLoaded();
+    check(!a.loadFrames_, "load", "fast output keeps its wait");
+    a.slowPath_ = true;
+    a.discard();
+    check(!a.loadFrames_, "load", "ordinary discard does not arm");
+    setenv("N64_AUDIO_LOAD_DRAIN", "0", 1);
+    a.stateLoaded();
+    check(!a.loadFrames_, "load", "dev switch off");
+    unsetenv("N64_AUDIO_LOAD_DRAIN");
+    a.stateLoaded();
+    check(a.loadFrames_ > 0, "load", "slow mixer armed");
+    a.keepAlive();
+    check(!a.loadFrames_, "load", "a speed change cancels it");
+
+    // Stand in for the mixer just before a burst. At 20 ms above target the ordinary
+    // wait would suppress the positive correction. The stopped test clock has no callback.
+    a.target_ = 60 * 96;
+    a.w_ = a.lastW_ = a.target_ + 20 * 96;
+    a.stateLoaded();
+    a.waitForRoom();
+    check(a.step_ > a.baseStep_ && a.step_ <= a.baseStep_ * 1.0051, "load", "bounded rate correction");
+    check(a.fill() == a.target_ + 20 * 96, "load", "no samples cut");
+    a.w_ = a.lastW_ = a.target_;
+    for (int i = 1; i < 1500; ++i) a.waitForRoom();
+    check(!a.loadFrames_, "load", "normal ceiling restored");
+}
+
 int main() {
+    loadDrain();
     // Keep pitch and the plain ways of playing, with the stretch off as in the app.
     const char* ways[] = {"normal speed", "fast-forward", "Keep pitch, fast-forward", "Keep pitch, slow motion", "Keep pitch playing off"};
     const auto play = [](AudioOut& a, int way, int16_t v) {
