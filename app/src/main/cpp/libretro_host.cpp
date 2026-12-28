@@ -309,6 +309,10 @@ static struct PausedShot {
     bool aside() const { return gone || !data.empty(); }
     void drop() { if (aside()) { *this = {}; gone = true; } }
 } g_pausedShot;
+// The paused picture was drawn again (redrawPaused) and is still on screen. The first frame after Resume is from the state of
+// before: its picture is the old pack's or resolution's once more, so it isn't shown (stands, in the run loop). A copy of the
+// one on screen stays the host's until the game's next. Emulation thread. N64_RESUME_FIRST=1 (dev): shown as before.
+bool g_redrawnStands = false;
 // Counts the times the game went on: a paused picture still being drawn then answers for a pause that is over (redrawPaused).
 static std::atomic<uint32_t> g_pausesOver{0};
 // The core's Preparing graphics wait (joey64_rdp_prepare: done, total, state; joey64_rdp_prepare_skip; null on an older
@@ -2456,7 +2460,9 @@ bool redrawPaused(bool look, uint32_t pause) {
     bool lookShown = false;
     const PausedRounds r = look ? lookRounds(host, lookShown) : pausedRounds(round, host);
     if (lookShown) told.how = LookShown;
-    g_vk.dropKeptPicture();
+    static const bool resumeFirst = getenv("N64_RESUME_FIRST") && *getenv("N64_RESUME_FIRST") == '1';
+    g_redrawnStands = !resumeFirst && r.back && r.shown && (look ? lookShown : round.shown()) && g_vk.keepPicture();
+    if (!g_redrawnStands) g_vk.dropKeptPicture();
     if (r.frames) g_soundJoin.arm();
     // A new window or a state request came between: they go first, then this again.
     if (r.back && g_running && g_paused && !host.goOn()) {
@@ -2577,7 +2583,7 @@ bool serveStateRequest(bool ready, bool failEarly) {
 #endif
         // Achievements carry on from the progress saved with the state, or start over without one.
         if (r->ok) Cheevos::stateLoaded(r->achv.data(), r->achv.size());
-        if (r->ok) { g_audio.stateLoaded(); g_pausedShot.drop(); }
+        if (r->ok) { g_audio.stateLoaded(); g_pausedShot.drop(); g_redrawnStands = false; }
         if (r->ok && ran) g_audio.fillFirst();
         if (r->ok) g_rewind.clear(); // rewind starts over from the loaded moment
     }
@@ -4080,7 +4086,9 @@ void runLoop() {
             }
         } else if (!ahead) {
             g_preRan = false;
-            double ms = runOne(show);
+            const bool stands = std::exchange(g_redrawnStands, false);
+            double ms = runOne(show && !stands);
+            if (stands && g_vulkan) { g_vk.keptPictureBack(); g_vk.dropKeptPicture(); }
             if (ms < 0) continue;
             noteFrameTime(ms);
         } else {
@@ -4103,6 +4111,7 @@ void runLoop() {
             g_raHide = true;
             double ms = runOne(false); // the real frame: its sound plays, its picture is replaced below
             g_raHide = false;
+            if (std::exchange(g_redrawnStands, false) && g_vulkan) { g_raFresh = false; g_vk.keptPictureBack(); g_vk.dropKeptPicture(); }
             if (ms < 0) { if (g_vulkan) g_vk.dropPaceAhead(); continue; }
             auto s0 = clk::now();
             size_t n = core.serialize_size();
