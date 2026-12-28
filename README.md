@@ -28,7 +28,7 @@ be used with a gamepad (touch and TV remotes work too).
 
 **The best GPU drivers are built in.** Both versions include the Vulkan drivers that ran fastest in our tests, and Joey64 picks the right one for your device by itself, or keeps the device's own driver where that works best. Most players never need to add one. If you like to experiment with other drivers, the GitHub version also lets you add your own.
 
-**[What's new in 0.3.0](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.3.0)** · Faster games on most devices, automatic widescreen in more than 240 games, new menus, a proper picture on a TV, and two experimental features: frame interpolation and HDR.
+**[What's new in 0.3.0](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.3.0)** · Faster games on most devices, automatic widescreen in more than 240 games, new menus, a proper picture on a TV, and three experimental features: frame interpolation, HDR, and pages for your games on a second screen.
 
 ## Video guide
 
@@ -154,6 +154,7 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
   Games with their own 16:9 mode get the 16:9 picture for it. Widescreen codes for other games are in Cheats.
 - Frame interpolation (experimental, off by default): extra pictures between the game's own for smoother motion at 60 or 120, with Joey64's own or Lossless Scaling and your own Lossless.dll.
 - HDR (experimental, off by default) on screens that support it, with a short calibration.
+- Companion screen (experimental, off by default): on a handheld with two screens, the second screen shows a page for the game you're playing, such as a map, your lives or the score. Only some games have a page so far, mostly their USA versions, and more come later. If something on a page is wrong, please tell us on Discord or in a GitHub issue.
 - TV output: the game fills the TV, with the library and pause menu on it too, or the TV mirrors the device. Swap screens puts the game on the other screen of a handheld with two screens.
 - 60 fps: switch it on and each game that has a code for it gets one, or pick a game's version yourself.
 - Crop, or zoom the whole picture bigger or smaller, and trim the game's own black border (one border for the whole play, for the games we have measured).
