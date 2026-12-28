@@ -105,6 +105,8 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
 
     fun start() { lastTime = 0L; handler.removeCallbacks(tick); handler.post(tick) }
     fun stop() { handler.removeCallbacks(tick) }
+    /** Hidden with the window they are over (GameDisplay.covered). */
+    fun veil(on: Boolean) { view.visibility = if (on) android.view.View.INVISIBLE else android.view.View.VISIBLE }
     fun destroy() { stop(); if (added) { try { wm.removeViewImmediate(view) } catch (e: Exception) {}; added = false } }   // Immediate: see GameOverlay.destroy
 
     private val tick = object : Runnable {

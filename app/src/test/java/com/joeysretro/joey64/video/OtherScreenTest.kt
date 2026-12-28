@@ -45,17 +45,44 @@ class OtherScreenTest {
         assertEquals(emptyMap<Int, ScreenRole>(), plan(ScreenWants(swap = true)))
     }
 
-    @Test fun theMenuIsWhereItsControllerIs() {
-        assertFalse(OtherScreen.menuThere(away = true, farPad = false, pad = 7, players = listOf(7)))
-        assertTrue(OtherScreen.menuThere(away = true, farPad = true, pad = 7, players = listOf(7)))
+    private fun onSecond(away: Boolean, farPad: Boolean, pad: Int, players: Collection<Int>, about: Int? = null, touch: Boolean = false) =
+        OtherScreen.menuThere(away, tv = false, touch, farPad, pad, players, about)
+    private fun onTv(farPad: Boolean, touch: Boolean = false, pad: Int = 7, players: Collection<Int> = listOf(7), away: Boolean = true) =
+        OtherScreen.menuThere(away, tv = true, touch, farPad, pad, players)
+
+    @Test fun onTheSecondScreenTheMenuIsWhereItsControllerIs() {
+        assertFalse(onSecond(away = true, farPad = false, pad = 7, players = listOf(7)))
+        assertTrue(onSecond(away = true, farPad = true, pad = 7, players = listOf(7)))
         // A connected controller no player has: its menu button pauses, on the device.
-        assertFalse(OtherScreen.menuThere(away = true, farPad = true, pad = 7, players = emptyList()))
-        assertFalse(OtherScreen.menuThere(away = true, farPad = true, pad = 7, players = listOf(9)))
+        assertFalse(onSecond(away = true, farPad = true, pad = 7, players = emptyList()))
+        assertFalse(onSecond(away = true, farPad = true, pad = 7, players = listOf(9)))
         // The card that asks about it, new or just gone, is where its player looks.
-        assertTrue(OtherScreen.menuThere(away = true, farPad = true, pad = 7, players = emptyList(), about = 7))
-        assertFalse(OtherScreen.menuThere(away = true, farPad = true, pad = 7, players = emptyList(), about = 9))
+        assertTrue(onSecond(away = true, farPad = true, pad = 7, players = emptyList(), about = 7))
+        assertFalse(onSecond(away = true, farPad = true, pad = 7, players = emptyList(), about = 9))
         // The game is on the device: so is its menu.
-        assertFalse(OtherScreen.menuThere(away = false, farPad = true, pad = 7, players = listOf(7)))
+        assertFalse(onSecond(away = false, farPad = true, pad = 7, players = listOf(7)))
+        // Nor for the device's own controls or a finger there.
+        assertFalse(onSecond(away = true, farPad = false, pad = OtherScreen.NOBODY, players = emptyList(), touch = true))
+    }
+
+    @Test fun onATvTheMenuIsThereUnlessAFingerAskedForIt() {
+        assertTrue(onTv(farPad = false))                                  // the device's own controls
+        assertTrue(onTv(farPad = false, pad = OtherScreen.NOBODY, players = emptyList())) // nothing pressed yet: a start's cards
+        assertTrue(onTv(farPad = true))                                   // a separate controller
+        assertTrue(onTv(farPad = true, players = emptyList()))            // one no player has
+        assertFalse(onTv(farPad = false, touch = true))
+        assertFalse(onTv(farPad = false, touch = true, players = emptyList()))
+        // The game is on the device: so is its menu.
+        assertFalse(onTv(farPad = false, away = false))
+    }
+
+    @Test fun onATvTheStatsAreThereWhoeverPlays() {
+        val s = OtherScreen.StatsPlace()
+        s.press(farPad = false, now = 100)
+        assertTrue(OtherScreen.statsThere(tv = true, s))
+        assertFalse(OtherScreen.statsThere(tv = false, s))
+        s.press(farPad = true, now = 200)
+        assertTrue(OtherScreen.statsThere(tv = true, s)); assertTrue(OtherScreen.statsThere(tv = false, s))
     }
 
     @Test fun theStatsFollowWhoPlays() {

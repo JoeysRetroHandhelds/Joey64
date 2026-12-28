@@ -150,7 +150,6 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         if (every.isNotEmpty()) store.saveAll(store.all() + every)
         if (target != null && every.size < changes.size) store.saveGame(target, (store.game(target) ?: emptyMap()) + (changes - every.keys))
         version++
-        if (VideoKey.TvOutput in changes) launcher(context)?.libraryTv?.update()
         // All games' Screen orientation turns the library at once (orient mockup 2026-12-07); in game it waits for the library.
         if (target == null && (VideoKey.Orientation in changes || VideoKey.OrientationUse in changes)) turnLibrary(context)
         if (VideoKey.Hdr in changes) com.joeysretro.joey64.video.HdrGame.now?.saved()
@@ -182,7 +181,6 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         val back = if (target == null) keys.toSet() else VideoKey.resetOnGame(keys)
         if (target == null || back.any { it in VideoKey.ALL_GAMES }) store.saveAll(store.all() - back) else store.saveGame(target, (store.game(target) ?: emptyMap()) - back)
         version++
-        if (VideoKey.TvOutput in keys) launcher(context)?.libraryTv?.update()
         if (target == null && (VideoKey.Orientation in keys || VideoKey.OrientationUse in keys)) turnLibrary(context)
         if (VideoKey.Hdr in keys) com.joeysretro.joey64.video.HdrGame.now?.saved()
     }

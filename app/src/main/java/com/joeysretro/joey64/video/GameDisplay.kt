@@ -35,6 +35,8 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         fun gameScreenLost()
         /** A screen was connected in play. */
         fun connected(d: Display)
+        /** The game's window on the TV is hidden ([on]) or back: the windows that belong to it go along. */
+        fun veiled(on: Boolean)
         /** The mode to ask for on [d], 0 for none. */
         fun modeFor(d: Display): Int
     }
@@ -58,7 +60,32 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         set(v) { if (field == v) return; field = v; refused.clear(); gameOn = -1; update() }
 
     /** The game screen is in front ([up]) or has gone: the other screen is given back while Joey64 isn't shown. */
-    fun front(up: Boolean) { front = up; if (!up) gameOn = -1; update() }
+    fun front(up: Boolean) {
+        front = up
+        if (!up) gameOn = -1
+        if (veiled) {
+            veiled = false
+            if (up) { for (s in shown.values.toList()) s.veil(false); host.veiled(false) }
+        }
+        update()
+    }
+
+    /** The windows are hidden, not closed ([covered]). */
+    var veiled = false
+        private set
+
+    /**
+     * Another screen came over the game screen (a file picker, a question of Android's): a TV shows the device's screen
+     * once no window of ours is on it. [keep]: the menu there opened it and waits for its answer, so its window stays, hidden.
+     */
+    fun covered(keep: Boolean) {
+        if (!keep) { front(false); return }
+        if (veiled) return
+        veiled = true
+        gameOn = -1
+        host.veiled(true)
+        for (s in shown.values.toList()) s.veil(true)
+    }
 
     private val listener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) {
@@ -92,13 +119,14 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         val (seconds, tvs) = all.partition { OtherScreen.builtIn(it) }
         fun pick(l: List<Display>) = (l.firstOrNull { it.displayId !in refused } ?: l.firstOrNull())?.displayId
         val plan = if (front) OtherScreen.plan(want, pick(tvs), pick(seconds)).filterKeys { it !in refused } else emptyMap()
-        for ((id, s) in shown.toList()) if (plan[id] != s.role || !s.isShowing || seconds.any { it.displayId == id } != s.builtIn) { shown.remove(id); s.dismiss() }
+        for ((id, s) in shown.toList()) if (plan[id] != s.role || !s.isShowing && !veiled || seconds.any { it.displayId == id } != s.builtIn) { shown.remove(id); s.dismiss() }
         if (activity.isFinishing || activity.isDestroyed) return
         if (gameOn != -1 && plan[gameOn] != ScreenRole.Game) {
             val lost = all.none { it.displayId == gameOn }
             gameOn = -1
             if (lost) host.gameScreenLost()
         }
+        if (veiled) return
         for ((id, role) in plan) if (id !in shown) show(all.first { it.displayId == id }, role)
     }
 
@@ -168,9 +196,27 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             host.windowsOn(OtherWindow(display, context, w.windowManager, w.decorView.windowToken, builtIn))
         }
 
-        override fun surfaceCreated(holder: SurfaceHolder) { wasUp = true; on = display; gameOn = display.displayId; host.gameMoved(holder, display) }
-        override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) = host.gameMovedSize(holder, w, h)
-        override fun surfaceDestroyed(holder: SurfaceHolder) = letGo()
+        /** The surface while there is one, and its size. */
+        private var surface: SurfaceHolder? = null
+        private var surfaceW = 0
+        private var surfaceH = 0
+        private var hidden = false
+
+        override fun surfaceCreated(holder: SurfaceHolder) { surface = holder; surfaceW = 0; if (!hidden) moved(holder) }
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) { surfaceW = w; surfaceH = h; if (!hidden) host.gameMovedSize(holder, w, h) }
+        override fun surfaceDestroyed(holder: SurfaceHolder) { surface = null; letGo() }
+        private fun moved(holder: SurfaceHolder) { wasUp = true; on = display; gameOn = display.displayId; host.gameMoved(holder, display) }
+
+        /** Hidden, the window loses its surface at Android's next look; back before that, it still has the old one. */
+        fun veil(on: Boolean) {
+            if (hidden == on) return
+            hidden = on
+            if (on) { letGo(); hide(); return }
+            show()
+            val s = surface ?: return
+            moved(s)
+            if (surfaceW > 0) host.gameMovedSize(s, surfaceW, surfaceH)
+        }
 
         // A window whose surface was taken isn't told that it goes when the window closes: the game leaves it first,
         // whoever closes it (Android does when the display goes).

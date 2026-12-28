@@ -38,7 +38,7 @@ interface FarTyping {
  * window of its own ([PopupWindow]). The top layer counts as the focused window, as a popup's own window would.
  */
 @Stable
-class PopupLayers(val typing: FarTyping, /** Brings what is open to the device's own screen, for what only works there. */ val bringHere: () -> Unit) : PopupKeys {
+class PopupLayers(val typing: FarTyping, /** They are on a TV, not on the device's second screen. */ val tv: Boolean, /** Brings what is open to the device's own screen, for what only works there. */ val bringHere: () -> Unit) : PopupKeys {
     internal class Layer(val close: () -> Unit) {
         var locals by mutableStateOf<CompositionLocalContext?>(null)
         var content by mutableStateOf<@Composable () -> Unit>({})

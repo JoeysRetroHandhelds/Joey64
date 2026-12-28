@@ -117,14 +117,16 @@ fun ControllerTextField(
     // Which keyboard this typing is on, settled when it starts. Android's key on ours changes it until typing stops.
     val view = androidx.compose.ui.platform.LocalView.current
     val chinese = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
-    fun pick() = (com.joeysretro.joey64.launcher.settings.lastSettings?.keyboard ?: KeyboardChoice.Auto).ours(PadKeyboard.tapped, chinese)
+    // On a TV Joey64's own first: Android's is on the device's screen, which may be off.
+    val layers = LocalPopupLayers.current
+    fun pick() = layers?.tv == true || (com.joeysretro.joey64.launcher.settings.lastSettings?.keyboard ?: KeyboardChoice.Auto).ours(PadKeyboard.tapped, chinese)
     var ours by remember { mutableStateOf(startTyping && pick()) }
     var session by remember { mutableStateOf<PadKeyboard.Session?>(null) }
     // A B / Back press that stopped typing: its key-up is eaten as well.
     var eatBackUp by remember { mutableStateOf(false) }
 
     // In a popup on another screen Android's keyboard opens on the device's own: what's typed there shows here.
-    val far = LocalPopupLayers.current?.typing
+    val far = layers?.typing
     val changed by androidx.compose.runtime.rememberUpdatedState(onValueChange)
     val submit by androidx.compose.runtime.rememberUpdatedState(onSubmit)
     if (far != null) DisposableEffect(far) { onDispose { if (typing) far.close() } }

@@ -139,14 +139,19 @@ object OtherScreen {
     fun noteTv(c: Context) { if (!prefs(c).getBoolean(TV_SEEN, false)) prefs(c).edit().putBoolean(TV_SEEN, true).apply() }
 
     /**
-     * Whether the pause menu opens on the screen the game went to ([away]) and not on the device: only for a separate
-     * controller ([farPad]: the last press came from one, [pad]) that one of the [players] has, or that the card is about.
+     * Whether the pause menu opens on the screen the game went to ([away]) and not on the device. On a [tv]: always, a handheld
+     * may turn its own screens off while one is connected; only a finger ([touch]: the last press was one) gets it on the
+     * device, where it can be touched. On the device's second screen: only for a separate controller ([farPad]: the last press
+     * came from one, [pad]) that one of the [players] has, or that the card is about.
      */
-    fun menuThere(away: Boolean, farPad: Boolean, pad: Int, players: Collection<Int>, about: Int? = null): Boolean =
-        away && farPad && (pad in players || pad == about)
+    fun menuThere(away: Boolean, tv: Boolean, touch: Boolean, farPad: Boolean, pad: Int, players: Collection<Int>, about: Int? = null): Boolean =
+        away && if (tv) !touch else farPad && (pad in players || pad == about)
+
+    /** Whether the stats are on the screen the game went to: always on a [tv], on the second screen while [StatsPlace.there]. */
+    fun statsThere(tv: Boolean, place: StatsPlace): Boolean = tv || place.there
 
     /**
-     * Where the stats are while the other screen has the game: there while a separate controller plays, else on the device.
+     * Where the stats are while the device's second screen has the game: there while a separate controller plays, else on the device.
      * With both in use the separate controller counts, so two players don't send them back and forth.
      */
     class StatsPlace {

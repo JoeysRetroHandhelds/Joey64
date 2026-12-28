@@ -455,8 +455,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private val statsPlace = com.joeysretro.joey64.video.OtherScreen.StatsPlace()
-    /** The screen the game went to, when the stats belong there: while a separate controller plays. */
-    private fun statsWindow() = otherWindow?.takeIf { it !== statsRefused && statsPlace.there }
+    /** The screen the game went to, when the stats belong there: a TV, or the second screen while a separate controller plays. */
+    private fun statsWindow() = otherWindow?.takeIf { it !== statsRefused && com.joeysretro.joey64.video.OtherScreen.statsThere(tv = !it.builtIn, statsPlace) }
     private var statsOn: com.joeysretro.joey64.video.OtherWindow? = null
     /** A window the stats couldn't be placed on (its screen was going): they are on the device until there is another. */
     private var statsRefused: com.joeysretro.joey64.video.OtherWindow? = null
@@ -2967,14 +2967,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
-    /** How far this start's file has been read, and the loading screen's watch: up when it takes long, unless the state's picture is. */
+    /** How far this start's file has been read, and the loading screen's watch: up when it takes long, unless the state's picture is (on the device's own screen only). */
     private val startRead = GameRead()
     private val loadingTick = object : Runnable {
         override fun run() {
             if (destroyed || isFinishing || started || !(preparing || switching)) return
             val o = overlay
             val up = o?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading
-            if (up || (startRead.slow() && held?.showing != true && o?.screen == null)) {
+            if (up || (startRead.slow() && (held?.showing != true || onTv()) && o?.screen == null)) {
                 if (!up) JLog.i(TAG, "loading screen: up")
                 (o ?: newOverlay().also { overlay = it }).screen =
                     com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading(startTitle() ?: earlySaveName() ?: "", startRead.progress())
@@ -4714,7 +4714,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             lastPress = Press.Touch; playedBy(com.joeysretro.joey64.video.OtherScreen.OWN)
             // The menu is on a TV, which can't be touched: a finger here asks for it here (the controller may be gone).
-            if (overlay?.farOpen != null && otherWindow?.builtIn == false) { overlay?.bringHere(); return true }
+            if (overlay?.farOpen != null && onTv()) { overlay?.bringHere(); return true }
         }
         lidTouch.filter(ev) { tapDown = null; super.dispatchTouchEvent(it) }?.let { return it }
         val o = overlay
@@ -5962,8 +5962,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The window the game has on another screen while it is up, for the pop-ups, the menu and the stats. */
     private var otherWindow: com.joeysretro.joey64.video.OtherWindow? = null
 
+    private fun onTv() = otherWindow?.builtIn == false
+
     private fun newOverlay() = GameOverlay(this, pauseActions).also {
-        it.menuThere = { com.joeysretro.joey64.video.OtherScreen.menuThere(away = otherWindow != null, farPad = lastPress == Press.FarPad,
+        it.menuThere = { com.joeysretro.joey64.video.OtherScreen.menuThere(away = otherWindow != null, tv = onTv(), touch = lastPress == Press.Touch, farPad = lastPress == Press.FarPad,
             pad = lastPad, players = farPlayers(), about = goingPad ?: newPadShown?.first) }
         it.otherScreen(otherWindow)
         it.noteAway(gameDisplay?.on != null && touch?.inUse != true)
@@ -5978,7 +5980,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var goingPad: Int? = null
     /** The id of the controller [d], [OtherScreen.OWN] for the device's own controls, null for no controller. */
     private fun pressedOn(d: InputDevice?): Int? {
-        if (d == null || !PadDevices.isPad(d)) return null
+        if (d == null) return null
+        // A button of the device beside its pad (Back on some): not a finger. Android's own Back gesture comes from no real device.
+        if (!PadDevices.isPad(d)) { if (lastPress == Press.Touch && !d.isVirtual) lastPress = Press.Own; return null }
         val own = PadDevices.isBuiltIn(d)
         lastPress = if (own) Press.Own else Press.FarPad
         lastPad = d.id
@@ -6038,6 +6042,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             surfaceIs(h)
             if (ownW > 0) surfaceSize(h, ownW, ownH)
         }
+        override fun veiled(on: Boolean) { overlay?.veil(on); stats?.veil(on) }
         override fun modeFor(d: android.view.Display) = topRefreshMode(d)?.modeId ?: 0
     }
 
@@ -7563,6 +7568,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gameSharkButton(false)
         setRumbling(0)
         stickCals.values.forEach { it.save(stickPrefs) }
+        // A TV shows what is over the game screen now only without the game's window on it, and some of it (a permission) never stops this screen.
+        if (onTv()) gameDisplay?.covered(keep = overlay?.farOpen != null && !isFinishing)
     }
     /**
      * Gone to the background (home, another app, the screen off): Android may end the process there without a word,
@@ -7573,7 +7580,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun onStop() {
         warmBoost(false) // off screen: nobody watches the wait (launchGame binds again when the surface is back)
         super.onStop()
-        gameDisplay?.front(false)
+        if (gameDisplay?.veiled != true) gameDisplay?.front(false)
         held?.hide()
         if (mine && started && speed != null) { speedMeter.cut(); speedFlush(false); speed?.ended() }
         // Problems sent without a connection: the library sends them too, but someone who starts games from a frontend never sees it.

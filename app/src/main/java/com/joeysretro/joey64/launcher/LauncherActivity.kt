@@ -156,13 +156,21 @@ class LauncherActivity : ComponentActivity() {
 
     // A picked data folder holds a copy of the settings (SettingsMirror): a changed copy comes in
     // when the launcher comes up, and changes (Settings, a game's pause menu or hotkeys) go out.
-    /** The logo on a connected TV. */
-    val libraryTv by lazy { com.joeysretro.joey64.video.LibraryTv(this) }
+    /** A TV connected while the library is up brings Settings' TV output row. Android repeats the library on it by itself. */
+    private val tvWatch = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) = note()
+        override fun onDisplayChanged(id: Int) = note()
+        override fun onDisplayRemoved(id: Int) {}
+        fun note() { if (com.joeysretro.joey64.video.OtherScreen.tv(this@LauncherActivity) != null) com.joeysretro.joey64.video.OtherScreen.noteTv(this@LauncherActivity) }
+    }
 
     override fun onStart() {
         super.onStart()
         started = true
-        libraryTv.start()
+        if (!isTv) {
+            getSystemService(android.hardware.display.DisplayManager::class.java).registerDisplayListener(tvWatch, android.os.Handler(android.os.Looper.getMainLooper()))
+            tvWatch.note()
+        }
         // Settings that came in: every screen starts again, so none keeps (and later saves) the old ones.
         com.joeysretro.joey64.saves.SettingsMirror.sync(this) { runOnUiThread { if (!isFinishing && !isDestroyed) recreate() } }
         com.joeysretro.joey64.video.DriverMirror.syncSoon(this)
@@ -218,7 +226,7 @@ class LauncherActivity : ComponentActivity() {
         model.loadingCovered()
         super.onStop()
         started = false
-        libraryTv.stop()
+        getSystemService(android.hardware.display.DisplayManager::class.java).unregisterDisplayListener(tvWatch)
     }
 
     override fun onDestroy() {

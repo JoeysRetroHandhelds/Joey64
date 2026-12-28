@@ -2,7 +2,10 @@ package com.joeysretro.joey64
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.graphics.PixelFormat
+import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -35,12 +38,18 @@ import com.joeysretro.joey64.video.OtherWindow
  */
 class FarMenu(private val activity: Activity, private val w: OtherWindow, private val owner: LifecycleOwner,
               dress: (View) -> Unit, bringHere: () -> Unit, content: @Composable () -> Unit) {
-    val layers = PopupLayers(Typing(activity), bringHere)
+    val layers = PopupLayers(Typing(activity), tv = !w.builtIn, bringHere)
     private val back = OnBackPressedDispatcher {}
     private var backDown = false
     private var added = false
 
-    private val root = object : FocusSafeFrame(w.context) {
+    // The window's own context isn't an activity's: a page of Android's or a browser is opened by the game screen, on the device.
+    private val context = object : ContextWrapper(w.context) {
+        override fun startActivity(intent: Intent) = activity.startActivity(intent)
+        override fun startActivity(intent: Intent, options: Bundle?) = activity.startActivity(intent, options)
+    }
+
+    private val root = object : FocusSafeFrame(context) {
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean = layers.callback?.dispatchTouchEvent(ev) ?: super.dispatchTouchEvent(ev)
         fun touch(ev: MotionEvent) = super.dispatchTouchEvent(ev)
     }
@@ -58,7 +67,7 @@ class FarMenu(private val activity: Activity, private val w: OtherWindow, privat
             override val lifecycle get() = owner.lifecycle
             override val onBackPressedDispatcher get() = back
         })
-        root.addView(ComposeView(w.context).apply { setContent { PopupLayersHost(layers, content) } },
+        root.addView(ComposeView(context).apply { setContent { PopupLayersHost(layers, content) } },
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
@@ -84,6 +93,13 @@ class FarMenu(private val activity: Activity, private val w: OtherWindow, privat
         root.visibility = if (on) View.VISIBLE else View.GONE
         if (!on) layers.typing.close()
         return true
+    }
+
+    /** Hidden for a while with what is open in it: a window's root that is invisible, not gone, keeps its focus. */
+    fun veil(on: Boolean) {
+        backDown = false
+        root.visibility = if (on) View.INVISIBLE else View.VISIBLE
+        if (on) layers.typing.close()
     }
 
     fun key(event: KeyEvent): Boolean = layers.callback?.dispatchKeyEvent(event) ?: false

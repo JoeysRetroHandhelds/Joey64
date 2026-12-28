@@ -73,12 +73,16 @@ import java.io.File
  */
 class GameOverlay(private val activity: Activity, private val actions: PauseActions) {
     private var shownScreen by mutableStateOf<PauseScreen?>(null)
-    /** What is up over the paused game. Its screen is picked as it opens ([menuThere]) and kept until it closes. */
+    /**
+     * What is up over the paused game. Its screen is picked as it opens ([menuThere]) and kept until it closes; one that was
+     * brought from a TV to the device goes back with its next page, unless a finger asked for it.
+     */
     var screen: PauseScreen?
         get() = shownScreen
         set(v) {
             if (v == null) moveMenu(false)
             else if (shownScreen == null) moveMenu(farMenuOn != null && canBeFar(v) && menuThere())
+            else if (!far && onTv && menuThere()) moveMenu(true)
             shownScreen = v
         }
     /** Whether a menu opening now goes to the other screen (MainActivity: who pressed last, Settings › Video › Other screen). */
@@ -115,7 +119,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
      */
     private var popup: InGamePopup?
         get() = popupState
-        set(v) { popupState = v; popupView.visibility = if (v == null) View.INVISIBLE else View.VISIBLE }
+        set(v) { popupState = v; popupView.visibility = if (v == null || veiled) View.INVISIBLE else View.VISIBLE }
     private var popupState by mutableStateOf<InGamePopup?>(null)
     private val handler = Handler(Looper.getMainLooper())
     private val popupTick = Runnable { advancePopups() }
@@ -170,8 +174,10 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
     /** The menu that is up comes to the device's own screen, as it was opened. */
     fun bringHere() { if (far) moveMenu(false) }
 
-    /** What the start of a game puts up stays on the device: the other screen may come and go meanwhile. */
-    private fun canBeFar(s: PauseScreen) = !(s is PauseScreen.Loading || s is PauseScreen.Preparing || s is PauseScreen.GpuTry || s is PauseScreen.GpuNone ||
+    private val onTv get() = farMenuOn?.builtIn == false
+
+    /** What the start of a game puts up stays on the device, unless the game is on a TV. */
+    private fun canBeFar(s: PauseScreen) = onTv || !(s is PauseScreen.Loading || s is PauseScreen.Preparing || s is PauseScreen.GpuTry || s is PauseScreen.GpuNone ||
         s is PauseScreen.PickStart || s is PauseScreen.Recover)
 
     /** The window of the screen the game went to is there ([w]) or going (null): the pop-ups go along. */
@@ -180,8 +186,19 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
             moveMenu(false)
             farMenu?.destroy(); farMenu = null
             farMenuOn = w
+            // A TV that comes while something is up, as the start of a game does: it goes there.
+            if (onTv && shownScreen != null && menuThere()) moveMenu(true)
         }
         if (w !== popupsOn) placePopupWindows(w)
+    }
+
+    /** What is on the other screen is hidden while its window is (GameDisplay.covered); the menu there stays as it is. */
+    private var veiled = false
+    fun veil(on: Boolean) {
+        veiled = on
+        if (far) farMenu?.veil(on)
+        popup = popupState
+        showBadges()
     }
 
     /** Over a window that was put on the game's after the pop-ups'. */
@@ -397,8 +414,9 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
         badgeFiles = files
         badgeTimers = timers
         if (timers.isEmpty()) timerBox = null
-        badgeView.visibility = if (files.isEmpty() && timers.isEmpty()) View.INVISIBLE else View.VISIBLE
+        showBadges()
     }
+    private fun showBadges() { badgeView.visibility = if (veiled || badgeFiles.isEmpty() && badgeTimers.isEmpty()) View.INVISIBLE else View.VISIBLE }
 
     private fun advancePopups() {
         popups.tick(SystemClock.uptimeMillis())
