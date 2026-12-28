@@ -60,18 +60,50 @@ internal object Pennant {
         val clip = c.clipBounds
         c.drawRect(clip.left.toFloat(),530f,clip.right.toFloat(),1080f,paint)
         paint.shader = null
-        fun plate(src: Bitmap, x: Float) {
+        // The cartridge uses magenta for the transparent parts of its uniform lettering.
+        fun lettering(text: String, x: Float, y: Float, scale: Float) {
+            val advance = if (text.first().isDigit()) 28f else 9f
+            text.forEachIndexed { index, ch ->
+                val image = art.getValue("ink$ch")
+                val glyph = centered.getOrPut(image) {
+                    val pixels = IntArray(image.width*image.height)
+                    image.getPixels(pixels,0,image.width,0,0,image.width,image.height)
+                    for (i in pixels.indices) {
+                        val color = pixels[i]
+                        pixels[i] = when {
+                            (color and 255)>200 && (color ushr 16 and 255)>200 -> 0
+                            (color and 0xffffff)==0 -> 0xff00180a.toInt()
+                            ch.isDigit() -> 0xffffd667.toInt()
+                            (color and 255)==0 -> 0xff997128.toInt()
+                            else -> 0xfffff3d2.toInt()
+                        }
+                    }
+                    Bitmap.createBitmap(pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
+                }
+                val cx = x+(index-(text.length-1)*.5f)*advance*scale
+                val w = glyph.width*scale/2
+                val h = glyph.height*scale/2
+                c.drawBitmap(glyph,null,RectF(cx-w,y-h,cx+w,y+h),paint)
+            }
+        }
+        fun plate(src: Bitmap, x: Float, runs: Int) {
             val logo = crest(src)
-            val scale = minOf(484f/logo.width,392f/logo.height)
+            val scale = minOf(386f/logo.width,238f/logo.height)
             val w = scale*logo.width/2
             val h = scale*logo.height/2
             paint.color = 0xffefbd3e.toInt()
-            c.drawRect(x-270f,549f,x+270f,1019f,paint)
+            c.drawRect(x-235f,501f,x+235f,1007f,paint)
             paint.color = 0xff002911.toInt()
-            c.drawRect(x-265f,554f,x+265f,1014f,paint)
-            c.drawBitmap(logo,null,RectF(x-w,784f-h,x+w,784f+h),paint)
+            c.drawRect(x-230f,506f,x+230f,1002f,paint)
+            c.drawBitmap(logo,null,RectF(x-w,652f-h,x+w,652f+h),paint)
+            lettering(runs.toString(),x,890f,4.8f)
         }
-        plate(visitor,325f)
-        plate(home,915f)
+        plate(visitor,278f,values.getValue("visitorRuns"))
+        plate(home,962f,values.getValue("homeRuns"))
+        lettering(if (values.getValue("top")==1) "TOP" else "BOT",620f,610f,5f)
+        lettering(values.getValue("inning").toString(),620f,719f,3.2f)
+        val outs = values.getValue("outs")
+        lettering(outs.toString(),620f,875f,2.5f)
+        lettering(if (outs==1) "OUT" else "OUTS",620f,968f,4f)
     }
 }

@@ -1,0 +1,51 @@
+package com.joeysretro.joey64.companion
+
+import java.io.File
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SportsPageTest {
+    private fun profile(code: String) =
+        JSONObject(File("src/main/assets/companion/$code.json").readText())
+
+    private fun read(spec: JSONObject, vararg changes: Pair<String,Int>): Map<String,Int>? {
+        val fields = spec.getJSONObject("fields")
+        val keys = fields.keys().asSequence().toList()
+        val values = keys.associateWith { fields.getJSONArray(it).getInt(2) } + changes
+        return PageRules.values(spec,keys,keys.map { values.getValue(it) }.toIntArray(),emptySet())
+    }
+
+    @Test fun baseballKeepsTheLastLineScoreDuringPause() {
+        val spec = profile("N3PE")
+        val live = read(spec,"visitorRuns" to 5,"homeRuns" to 2,"inning" to 6,"outs" to 2)!!
+        assertEquals(listOf(5,2,6,2),listOf("visitorRuns","homeRuns","inning","outs").map { live[it] })
+        assertEquals(PageRules.HELD,read(spec,"paused" to 1))
+    }
+
+    @Test fun soccerAcceptsOnlyDigitsOrTheTerminatorInTheSecondPosition() {
+        val spec = profile("N8WE")
+        for (side in listOf("home","away")) {
+            for (byte in 0..57) {
+                val row = read(spec,side+"First" to 49,side+"Next" to byte)
+                if (byte==0 || byte in 48..57) assertNotNull(row) else assertNull(row)
+            }
+        }
+        assertEquals(PageRules.HELD,read(spec,"paused" to 1))
+        assertEquals(2,read(spec,"half" to 2,"seconds" to 2707)?.get("half"))
+    }
+
+    @Test fun bothShieldsCheckTheirOwnHeaderAndPixelsRelativeToTheLoadedAddress() {
+        val fields = profile("N8WE").getJSONObject("fields")
+        for ((side,base) in listOf("home" to "104f8c","away" to "104fe8")) {
+            for ((suffix,offset) in "0123ABC".toList().zip(listOf(0,2,4,6,16,1946,1040))) {
+                val field = fields.getJSONArray(side+suffix)
+                assertEquals(base,field.getString(0))
+                assertEquals("ptr",field.getJSONArray(4).getString(0))
+                assertEquals(offset,field.getJSONArray(4).getInt(1))
+            }
+        }
+    }
+}

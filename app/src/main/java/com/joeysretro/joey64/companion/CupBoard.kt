@@ -3,6 +3,7 @@ package com.joeysretro.joey64.companion
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import java.nio.ByteBuffer
 
@@ -100,5 +101,51 @@ internal object CupBoard {
         badge(295f,home)
         badge(945f,away)
         c.drawBitmap(art.getValue("ball"),null,RectF(540f,456f,700f,616f),paint)
+
+        // FN07 stores proportional figures in three rows on the same intensity sheet.
+        val digits = art.getValue("digits")
+        fun number(text: String, center: Float, y: Float, scale: Float) {
+            val width = text.sumOf { if (it==':') 14 else figures[it-'0'].width()+2 }
+            var x = center-width*scale/2
+            for (ch in text) {
+                if (ch==':') {
+                    paint.color = 0xffffffff.toInt()
+                    for (dy in listOf(-6f,6f)) c.drawCircle(x+7*scale,y+dy*scale,2.5f*scale,paint)
+                    x += 14*scale
+                } else {
+                    val cell = figures[ch-'0']
+                    val right = x+(cell.width()+1)*scale
+                    c.drawBitmap(digits,cell,RectF(x+scale,y-14*scale,right,y+14*scale),paint)
+                    x = right+scale
+                }
+            }
+        }
+        fun goals(side: String, center: Float) {
+            val first = values.getValue(side+"First").toChar()
+            val next = values.getValue(side+"Next")
+            val text = if (next==0) first.toString() else "$first${next.toChar()}"
+            paint.color = 0xff302323.toInt()
+            c.drawRect(center-204f,776f,center+204f,1010f,paint)
+            paint.color = 0xffebce83.toInt()
+            c.drawRect(center-204f,1010f,center+204f,1018f,paint)
+            number(text,center,890f,6f)
+        }
+        goals("home",295f)
+        goals("away",945f)
+        val seconds = values.getValue("seconds")
+        val clock = "${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"
+        paint.color = 0xe6302323.toInt()
+        c.drawRect(210f,66f,1030f,254f,paint)
+        c.drawBitmap(art.getValue("letters"),Rect(176,9,191,20),RectF(254f,116f,374f,204f),paint)
+        number(values.getValue("half").toString(),420f,160f,3.2f)
+        paint.color = 0xffebce83.toInt()
+        c.drawRect(491f,103f,497f,217f,paint)
+        number(clock,760f,160f,if (clock.length>5) 2.7f else 3.3f)
     }
+
+    private val figures = arrayOf(
+        Rect(28,28,54,56), Rect(30,0,49,28), Rect(50,0,81,28), Rect(82,0,112,28),
+        Rect(0,28,27,56), Rect(0,0,30,28), Rect(54,28,79,56), Rect(80,28,110,56),
+        Rect(0,56,29,84), Rect(30,56,56,84)
+    )
 }
