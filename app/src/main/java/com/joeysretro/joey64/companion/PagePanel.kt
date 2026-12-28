@@ -206,6 +206,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         colorFilter = PorterDuffColorFilter(0x95000000.toInt(), PorterDuff.Mode.SRC_IN)
     }
     private var data: Map<String, Int>? = null
+    internal var belowGame = false
     private var dimmed=false
     private val hold = PageHold()
     private var title = true
@@ -308,7 +309,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         val checkpoint=c.save()
         try {
             drawPage(c)
-            if (dimmed && data!=null) c.drawColor(0x80000000.toInt())
+            if (dimmed && (data!=null || belowGame)) c.drawColor(0x80000000.toInt())
         } catch (e:Exception) {
             com.joeysretro.joey64.JLog.e("Joey64Page","not drawn: $e")
             // A broken dependency, including an absent glyph, rejects the entire frame.
@@ -1272,7 +1273,10 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                             val key=counts.optString(slot.toString())
                             if (key.isNotEmpty()) {
                                 val count=values.getValue(key).toString()
-                                if (spec.optBoolean("countBelow")) text(count,xx,yy+55f,36f,3)
+                                if (spec.optBoolean("countBelow")) {
+                                    val size = if (belowGame) (28f/s).coerceIn(36f,46f) else 36f
+                                    text(count,xx,yy+55f,size,3)
+                                }
                                 else text(count,xx+h*.28f,yy+h*.35f,h*.42f,1)
                             }
                         }

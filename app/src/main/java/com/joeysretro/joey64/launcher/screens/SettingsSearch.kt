@@ -141,6 +141,7 @@ object SettingsSearch {
             // Every game's, on a game's page too.
             v(SettingsPage.Screens, R.string.video_row_tv, VideoKey.TvOutput),
             v(SettingsPage.Screens, R.string.video_row_companion, VideoKey.CompanionScreen),
+            v(SettingsPage.Screens, R.string.video_row_portrait_page, VideoKey.PortraitPage),
             v(SettingsPage.Screens, R.string.video_row_swap, VideoKey.SwapScreens),
             v(SettingsPage.Screens, R.string.video_row_orientation, VideoKey.Orientation),
             v(SettingsPage.Screens, R.string.video_row_cutout, VideoKey.Cutout),
@@ -321,6 +322,7 @@ object SettingsSearch {
     fun here(rows: List<SearchRow>, hdr: Boolean, on: Boolean, tvRow: Boolean = true, twoScreens: Boolean = true, pages: Boolean = true, tv: Boolean = false, touch: Boolean = true, play: Boolean = false): List<SearchRow> =
         rows.filter { (it.labelRes !in HDR_ROWS || (hdr && (on || it.labelRes == R.string.video_row_hdr))) && (tvRow || it.labelRes != R.string.video_row_tv) &&
             (twoScreens || it.labelRes != R.string.video_row_swap) && (twoScreens && pages || it.labelRes != R.string.video_row_companion) &&
+            (!twoScreens && pages || it.labelRes != R.string.video_row_portrait_page) &&
             !(tv && (it.page == SettingsPage.Screens || it.labelRes == SettingsPage.Screens.label)) && (touch || it.controls?.tab != ControlsPlace.TOUCH) && !(play && it.labelRes == R.string.about_row_check) }
 
     /**

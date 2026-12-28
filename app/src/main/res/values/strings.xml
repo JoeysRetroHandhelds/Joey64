@@ -308,6 +308,8 @@
     <string name="video_tv_info_detail">The game is on the TV. This device shows a live page from the game.</string>
     <string name="video_tv_mirror">Mirror</string>
     <string name="video_tv_mirror_detail">The TV shows the same as this device.</string>
+    <string name="video_row_portrait_page">Companion screen in portrait</string>
+    <string name="video_help_portrait_page">Show a live page below the game when you play with a controller. Touch the screen to bring back the buttons.</string>
     <string name="video_row_companion">Companion screen</string>
     <string name="video_help_companion">A live page from the game on the second screen, without a TV or with Mirror.</string>
     <string name="video_row_swap">Swap screens</string>

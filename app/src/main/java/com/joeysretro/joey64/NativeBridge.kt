@@ -112,6 +112,8 @@ object NativeBridge {
 
     /** Touch controls in portrait: the picture's top in per mille of the screen's height (-1: centred, as without them). Any time. */
     external fun setPortraitTop(perMille: Int)
+    /** Last actual game bottom in millionths of the window, or zero until the first portrait frame. */
+    external fun portraitPageEdge(): Int
     /** Fill the camera cutout Off: the cutout's safe insets (px of a refW x refH window) the picture keeps out of; zeros for none. */
     external fun setSafeArea(l: Int, t: Int, r: Int, b: Int, refW: Int, refH: Int)
 

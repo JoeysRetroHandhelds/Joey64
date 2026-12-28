@@ -38,6 +38,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         fun connected(d: Display)
         /** A screen has a use for a page from the game that plays; [page] says when there is one. Not [on]: no screen has any more. */
         fun pageAsked(on: Boolean)
+        fun otherScreensChanged() {}
         /** The page for a window on another screen, null when it can't be made; [pageOff]: that window is going. */
         fun pageOn(context: Context): android.view.View?
         fun pageOff(v: android.view.View)
@@ -74,6 +75,8 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
     var pageWanted = false
         private set
     private var pageIsHere = false
+    var hasOtherScreen = false
+        private set
 
     /** The game screen is in front ([up]) or has gone: the other screen is given back while Joey64 isn't shown. */
     fun front(up: Boolean) {
@@ -132,6 +135,10 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
 
     private fun update() {
         val all = others()
+        if (hasOtherScreen != all.isNotEmpty()) {
+            hasOtherScreen = all.isNotEmpty()
+            host.otherScreensChanged()
+        }
         val (seconds, tvs) = all.partition { OtherScreen.builtIn(it) }
         fun pick(l: List<Display>) = (l.firstOrNull { it.displayId !in refused } ?: l.firstOrNull())?.displayId
         val tv = pick(tvs)

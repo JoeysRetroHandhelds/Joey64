@@ -36,6 +36,7 @@ enum class VideoKey(val key: String, private val base: String) {
     TvOutput("tv_output", "tv"),
     /** The device's second screen shows a page from the game, without a TV or with Mirror. */
     CompanionScreen("companion_screen", "off"),
+    PortraitPage("portrait_page", "off"),
     /** The game on the device's second screen, without a TV. */
     SwapScreens("swap_screens", "off"),
     Cutout("cutout", "off"),
@@ -143,7 +144,7 @@ enum class VideoKey(val key: String, private val base: String) {
         /** Those for this play: none with GLideN64, or where the play's 1x isn't the setting's ([fixed]: a room, a RetroArch preset). */
         fun live(parallel: Boolean, fixed: Boolean): Set<VideoKey> = if (parallel && !fixed) LIVE_PARALLEL else emptySet()
         /** Every game's: a game has none of its own. */
-        val ALL_GAMES = setOf(OrientationUse, TvOutput, CompanionScreen, SwapScreens)
+        val ALL_GAMES = setOf(OrientationUse, TvOutput, CompanionScreen, PortraitPage, SwapScreens)
         /**
          * A row's [keys] put back on a game's page: those that are the game's own. A row with none of those is every game's
          * and goes back to its default there too ([ALL_GAMES]); one with both leaves every game's as it is.
@@ -304,7 +305,7 @@ object VideoChoices {
         VideoKey.Orientation -> orientation
         VideoKey.OrientationUse -> orientationUse
         VideoKey.TvOutput -> tvOutput
-        VideoKey.CompanionScreen, VideoKey.SwapScreens -> onOff
+        VideoKey.CompanionScreen, VideoKey.PortraitPage, VideoKey.SwapScreens -> onOff
         VideoKey.Sharpen -> sharpen
         VideoKey.Renderer -> renderer
         VideoKey.Driver -> driver

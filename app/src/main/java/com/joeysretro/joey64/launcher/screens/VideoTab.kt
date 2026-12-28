@@ -122,7 +122,8 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val landId = remember(nav.page, nav.from) {
         if (start != null && nav.page == opened && nav.from == null) startRow else nav.start(when (nav.page) {
             null -> "res"
-            SettingsPage.Screens -> if (com.joeysretro.joey64.video.OtherScreen.tvRow(context)) "tvo" else if (com.joeysretro.joey64.video.OtherScreen.second(context) == null) "ori"
+            SettingsPage.Screens -> if (com.joeysretro.joey64.video.OtherScreen.tvRow(context)) "tvo" else if (com.joeysretro.joey64.video.OtherScreen.second(context) == null)
+                (if (com.joeysretro.joey64.video.OtherScreen.PAGES) "portrait" else "ori")
                 else if (com.joeysretro.joey64.video.OtherScreen.PAGES) "cmp" else "swp"
             else -> videoRowIds(nav.page).first()
         }).let { if (onTv && it == SettingsPage.Screens.key) (if (nav.forGame != null) PageNav.FOR else "res") else it } // a TV has no row for that page
@@ -461,6 +462,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val twoScreens = remember { com.joeysretro.joey64.video.OtherScreen.second(context) != null }
     val screenRows = listOfNotNull(Triple("tvo", R.string.video_row_tv, VideoKey.TvOutput).takeIf { tvRow },
         Triple("cmp", R.string.video_row_companion, VideoKey.CompanionScreen).takeIf { twoScreens && com.joeysretro.joey64.video.OtherScreen.PAGES },
+        Triple("portrait", R.string.video_row_portrait_page, VideoKey.PortraitPage).takeIf { !twoScreens && com.joeysretro.joey64.video.OtherScreen.PAGES },
         Triple("swp", R.string.video_row_swap, VideoKey.SwapScreens).takeIf { twoScreens })
     val otherNow by androidx.compose.runtime.produceState<com.joeysretro.joey64.video.OtherScreenInfo?>(null) {
         fun read() = com.joeysretro.joey64.video.OtherScreen.tv(context)?.let { com.joeysretro.joey64.video.OtherScreen.info(it) }
@@ -477,7 +479,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val otherLines = otherNow?.let { listOf(words.get(R.string.video_other_connected) to (it.name ?: words.get(R.string.video_other_tv)),
         words.get(R.string.video_other_picture) to it.picture) }.orEmpty()
     val choiceKey = mapOf("res" to VideoKey.Resolution, "asp" to VideoKey.Aspect, "int" to VideoKey.Integer, "ori" to VideoKey.Orientation,
-        "tvo" to VideoKey.TvOutput, "cmp" to VideoKey.CompanionScreen, "swp" to VideoKey.SwapScreens, "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "hdr" to VideoKey.Hdr, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
+        "tvo" to VideoKey.TvOutput, "cmp" to VideoKey.CompanionScreen, "portrait" to VideoKey.PortraitPage, "swp" to VideoKey.SwapScreens, "cut" to VideoKey.Cutout, "bfi" to VideoKey.Bfi, "hdr" to VideoKey.Hdr, "rend" to VideoKey.Renderer, "drv" to VideoKey.Driver, "pace" to VideoKey.Pacing)[focused]
         ?.takeIf { it != VideoKey.Bfi || VideoKey.bfiScreen } // greyed on a 60 Hz screen: its help only, no choices
     fun interpInfo(row: String, title: String, help: String) = interp.panel(row, title, help, onSet = { k, value -> set(k, value) },
         onChoose = { lsBad = false; lsPicker.launch(arrayOf("*/*")) },
@@ -682,7 +684,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                 SettingsPage.Screens -> {
                     val here = remember(target) { videoRowIds(SettingsPage.Screens).filterTo(HashSet()) { id -> !onTv || dot(*VIDEO_ROW_KEYS[id].orEmpty().toTypedArray()) } }
                     for ((id, label, key) in screenRows) if (id in here) row(id, stringResource(label), key,
-                        experimental = key == VideoKey.CompanionScreen || VideoChoices.of(key).any { it.value == v[key] && it.experimental })
+                        experimental = key == VideoKey.CompanionScreen || key == VideoKey.PortraitPage || VideoChoices.of(key).any { it.value == v[key] && it.experimental })
                     if ("ori" in here) JoeyRow(stringResource(R.string.video_row_orientation), land("ori"),
                         value = orientValue(words, v, target == null), sideways = true, dot = dot(VideoKey.Orientation),
                         choices = true, onFocused = { if (it) focused = "ori" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Orientation, row = "ori") }
@@ -802,12 +804,12 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
 }
 
 /** Screens' rows that are every game's, on a game's page too. */
-private val EVERY_GAME_ROWS = setOf("tvo", "cmp", "swp")
+private val EVERY_GAME_ROWS = setOf("tvo", "cmp", "portrait", "swp")
 
 /** What each row of the tab and its pages sets, by the rows' focus ids. */
 internal val VIDEO_ROW_KEYS: Map<String, List<VideoKey>> by lazy { mapOf(
     "res" to listOf(VideoKey.Resolution), "asp" to listOf(VideoKey.Aspect), "crop" to listOf(VideoKey.Crop, VideoKey.Trim, VideoKey.CropHow, VideoKey.Zoom), "int" to listOf(VideoKey.Integer),
-    "ori" to listOf(VideoKey.Orientation, VideoKey.OrientationUse), "tvo" to listOf(VideoKey.TvOutput), "cmp" to listOf(VideoKey.CompanionScreen), "swp" to listOf(VideoKey.SwapScreens), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
+    "ori" to listOf(VideoKey.Orientation, VideoKey.OrientationUse), "tvo" to listOf(VideoKey.TvOutput), "cmp" to listOf(VideoKey.CompanionScreen), "portrait" to listOf(VideoKey.PortraitPage), "swp" to listOf(VideoKey.SwapScreens), "cut" to listOf(VideoKey.Cutout), "col" to COLOUR_ROW_KEYS,
     "sh" to SHADER_KEYS, "sd" to SIDES_KEYS, "ov" to OVERLAY_KEYS,
     "ws" to listOf(VideoKey.Widescreen), "fps" to listOf(VideoKey.Fps), "interp" to listOf(VideoKey.Interp), "interpto" to listOf(VideoKey.InterpTo),
     "shp" to listOf(VideoKey.Sharpen, VideoKey.SharpenStrength), "bfi" to listOf(VideoKey.Bfi), "hdr" to listOf(VideoKey.Hdr),
@@ -819,7 +821,7 @@ internal fun videoRowIds(page: SettingsPage): List<String> = when (page) {
     SettingsPage.FrameRate -> listOf("fps", "interp", "interpto", "lsfile", "bfi")
     SettingsPage.Size -> listOf("crop", "int", "sd", "ov")
     SettingsPage.Colour -> listOf("col", "shp", "filt", "hdr", "hdrcal", "hdrpeak", "hdrwhite")
-    SettingsPage.Screens -> listOf("tvo", "cmp", "swp", "ori", "cut")
+    SettingsPage.Screens -> listOf("tvo", "cmp", "portrait", "swp", "ori", "cut")
     SettingsPage.VideoAdvanced -> listOf("rend", "drv", "pace")
     else -> emptyList()
 }
@@ -867,6 +869,7 @@ private fun describe(words: Words, row: String, v: VideoSettings): Pair<String, 
     "int" -> R.string.video_row_integer to R.string.video_help_integer
     "ori" -> R.string.video_row_orientation to R.string.video_help_orientation
     "tvo" -> R.string.video_row_tv to R.string.video_help_tv
+    "portrait" -> R.string.video_row_portrait_page to R.string.video_help_portrait_page
     "cmp" -> R.string.video_row_companion to R.string.video_help_companion
     "swp" -> R.string.video_row_swap to (if (com.joeysretro.joey64.video.OtherScreen.PAGES) R.string.video_help_swap_page else R.string.video_help_swap)
     "cut" -> R.string.video_row_cutout to R.string.video_help_cutout
@@ -918,6 +921,7 @@ private fun title(words: Words, k: VideoKey) = when (k) {
     VideoKey.Integer -> words.get(R.string.video_row_integer)
     VideoKey.Orientation -> words.get(R.string.video_row_orientation)
     VideoKey.TvOutput -> words.get(R.string.video_row_tv)
+    VideoKey.PortraitPage -> words.get(R.string.video_row_portrait_page)
     VideoKey.CompanionScreen -> words.get(R.string.video_row_companion)
     VideoKey.SwapScreens -> words.get(R.string.video_row_swap)
     VideoKey.Cutout -> words.get(R.string.video_row_cutout)

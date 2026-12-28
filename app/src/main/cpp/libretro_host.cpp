@@ -4910,7 +4910,13 @@ JNIEXPORT void JNICALL JNI(setSafeArea)(JNIEnv*, jobject, jint l, jint t, jint r
 
 // Touch controls in portrait: the picture's top in per mille of the window's height, -1 centred.
 JNIEXPORT void JNICALL JNI(setPortraitTop)(JNIEnv*, jobject, jint perMille) {
-    Display::opts().portraitTop = perMille;
+    auto& o = Display::opts();
+    if (perMille == 0 && o.portraitTop != 0) o.pageEdge = 0;
+    o.portraitTop = perMille;
+}
+
+JNIEXPORT jint JNICALL JNI(portraitPageEdge)(JNIEnv*, jobject) {
+    return Display::opts().pageEdge.load();
 }
 
 // Settings › Video › Colour: percent (-50..50) and gamma in hundredths; Sharpening: 0 off, 1 CAS, 2 FSR.

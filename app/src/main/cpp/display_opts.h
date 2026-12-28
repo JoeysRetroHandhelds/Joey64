@@ -51,6 +51,9 @@ struct Opts {
     std::atomic<int> scale{0}, sides{0}, colourBlind{0}, overlay{0};
     std::atomic<int> placeX{0}, placeY{0}, placeW{0};
     std::atomic<int> portraitTop{-1};
+    // The game window's lower edge in millionths of its height, including the cutout.
+    // Only published for a companion below the picture (portraitTop == 0).
+    std::atomic<int> pageEdge{0};
     // A panel down the right over the paused game (the in-game Crop edges panel, 2026-11-12):
     // per mille of the window's width it covers; the whole picture fits the space left of it (0 = none).
     std::atomic<int> panelRight{0};
@@ -415,7 +418,7 @@ inline void fitWhole(int winW, int winH, int imgW, int imgH, int& x, int& y, int
 // fitWhole, kept out of the camera cutout when Fill the camera cutout is Off (Opts::safe): a picture that would cover
 // part of the cutout's strip is fitted again in the space inside it. One that clears it (a 4:3 game whose bar holds
 // the cutout) stays where it was. Place the game and a panel beside the picture place it on the whole window as before.
-inline void fit(int winW, int winH, int imgW, int imgH, int& x, int& y, int& w, int& h, double shape = 1.0) {
+inline void fitSafe(int winW, int winH, int imgW, int imgH, int& x, int& y, int& w, int& h, double shape = 1.0) {
     fitWhole(winW, winH, imgW, imgH, x, y, w, h, shape);
     const Opts& o = opts();
     if (o.panelRight > 0 || ((o.sides == 3 || o.sides == 4) && o.placeW > 0)) return;
@@ -437,6 +440,15 @@ inline void fit(int winW, int winH, int imgW, int imgH, int& x, int& y, int& w, 
     }
     fitWhole(iw, ih, imgW, imgH, x, y, w, h, shape);
     x += sl; y += st;
+}
+
+inline void fit(int winW, int winH, int imgW, int imgH, int& x, int& y, int& w, int& h, double shape = 1.0) {
+    fitSafe(winW, winH, imgW, imgH, x, y, w, h, shape);
+    // Never use the held save-state preview or a layout query as a rendered frame.
+    if (winH > winW && winW > 0 && opts().portraitTop == 0 && heldFlat() < 0) {
+        const int bottom = std::clamp(y + h, 0, winH);
+        opts().pageEdge = (int)((1000000LL * bottom + winH - 1) / winH);
+    }
 }
 
 } // namespace Display

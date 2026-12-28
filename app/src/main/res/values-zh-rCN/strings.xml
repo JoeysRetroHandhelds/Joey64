@@ -4032,6 +4032,8 @@
     <string name="video_tv_mirror_detail">电视显示与此设备相同的画面。</string>
     <string name="video_row_companion">伴随屏幕</string>
     <string name="video_help_companion">未连接电视或使用镜像时，在第二块屏幕上显示游戏的实时信息页。</string>
+    <string name="video_row_portrait_page">竖屏伴随屏幕</string>
+    <string name="video_help_portrait_page">使用手柄游玩时，在游戏画面下方显示实时信息页。触摸屏幕即可恢复按键。</string>
     <string name="video_row_swap">交换屏幕</string>
     <string name="video_help_swap">未连接电视时，游戏显示在第二块屏幕上。</string>
     <string name="video_help_swap_page">未连接电视时，游戏显示在第二块屏幕上，信息页显示在主屏幕上。</string>
