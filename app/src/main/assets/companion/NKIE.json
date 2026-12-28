@@ -2,42 +2,12 @@
   "sha256": "660bc99b0023b731348535d160d894700fa4bab5b750dff70bd3ce79596f5793",
   "banks": [
     {
-      "codec": "raw",
-      "offset": "0",
+      "codec": "deflate",
+      "offset": "a94d82",
       "images": [
         [
-          "jago",
           "0",
-          32,
-          11,
-          "ia8",
-          null,
-          null,
-          [
-            2,
-            0,
-            30,
-            11
-          ]
-        ],
-        [
-          "sabre",
-          "160",
-          64,
-          11,
-          "ia8",
-          null,
-          null,
-          [
-            0,
-            0,
-            63,
-            11
-          ]
-        ],
-        [
-          "0",
-          "420",
+          "36818",
           24,
           19,
           "ia8",
@@ -52,7 +22,7 @@
         ],
         [
           "1",
-          "5e8",
+          "369e8",
           16,
           19,
           "ia8",
@@ -67,7 +37,7 @@
         ],
         [
           "2",
-          "718",
+          "36b20",
           24,
           19,
           "ia8",
@@ -82,7 +52,7 @@
         ],
         [
           "3",
-          "8e0",
+          "36cf0",
           24,
           19,
           "ia8",
@@ -97,7 +67,7 @@
         ],
         [
           "4",
-          "aa8",
+          "36ec0",
           24,
           19,
           "ia8",
@@ -112,7 +82,7 @@
         ],
         [
           "5",
-          "c70",
+          "37090",
           24,
           20,
           "ia8",
@@ -127,7 +97,7 @@
         ],
         [
           "6",
-          "e50",
+          "37278",
           16,
           19,
           "ia8",
@@ -142,7 +112,7 @@
         ],
         [
           "7",
-          "f80",
+          "373b0",
           24,
           20,
           "ia8",
@@ -157,7 +127,7 @@
         ],
         [
           "8",
-          "1160",
+          "37598",
           24,
           19,
           "ia8",
@@ -172,7 +142,7 @@
         ],
         [
           "9",
-          "1328",
+          "37768",
           24,
           19,
           "ia8",
@@ -187,7 +157,7 @@
         ],
         [
           "clear",
-          "420",
+          "36818",
           24,
           19,
           "ia8",
@@ -203,85 +173,481 @@
       ],
       "swizzle": [
         [
-          0,
-          32,
-          11,
-          4
-        ],
-        [
-          352,
-          64,
-          11,
-          4
-        ],
-        [
-          1056,
+          223256,
           24,
           19,
           4
         ],
         [
-          1512,
+          223720,
           16,
           19,
           4
         ],
         [
-          1816,
+          224032,
           24,
           19,
           4
         ],
         [
-          2272,
+          224496,
           24,
           19,
           4
         ],
         [
-          2728,
+          224960,
           24,
           19,
           4
         ],
         [
-          3184,
+          225424,
           24,
           20,
           4
         ],
         [
-          3664,
+          225912,
           16,
           19,
           4
         ],
         [
-          3968,
+          226224,
           24,
           20,
           4
         ],
         [
-          4448,
+          226712,
           24,
           19,
           4
         ],
         [
-          4904,
+          227176,
           24,
           19,
           4
         ]
       ],
+      "size": 239824,
+      "length": 133753
+    },
+    {
+      "codec": "deflate",
+      "offset": "121f72",
+      "length": 125,
+      "size": 360,
+      "images": [
+        [
+          "fighter1",
+          "8",
+          32,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            2,
+            0,
+            30,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          32,
+          11,
+          4
+        ]
+      ],
       "ia8Bases": {
-        "jago": [
+        "fighter1": [
           110,
           60,
           10
-        ],
-        "sabre": [
+        ]
+      }
+    },
+    {
+      "codec": "deflate",
+      "offset": "1f4202",
+      "length": 142,
+      "size": 448,
+      "images": [
+        [
+          "fighter2",
+          "8",
+          40,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            2,
+            0,
+            38,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          40,
+          11,
+          4
+        ]
+      ],
+      "ia8Bases": {
+        "fighter2": [
+          110,
+          60,
+          10
+        ]
+      }
+    },
+    {
+      "codec": "deflate",
+      "offset": "2d00a2",
+      "length": 140,
+      "size": 448,
+      "images": [
+        [
+          "fighter3",
+          "8",
+          40,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            0,
+            0,
+            39,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          40,
+          11,
+          4
+        ]
+      ],
+      "ia8Bases": {
+        "fighter3": [
+          110,
+          60,
+          10
+        ]
+      }
+    },
+    {
+      "codec": "deflate",
+      "offset": "39d622",
+      "length": 123,
+      "size": 360,
+      "images": [
+        [
+          "fighter4",
+          "8",
+          32,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            2,
+            0,
+            30,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          32,
+          11,
+          4
+        ]
+      ],
+      "ia8Bases": {
+        "fighter4": [
+          110,
+          60,
+          10
+        ]
+      }
+    },
+    {
+      "codec": "deflate",
+      "offset": "471392",
+      "length": 164,
+      "size": 536,
+      "images": [
+        [
+          "fighter5",
+          "8",
+          48,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            1,
+            0,
+            46,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          48,
+          11,
+          4
+        ]
+      ],
+      "ia8Bases": {
+        "fighter5": [
+          110,
+          60,
+          10
+        ]
+      }
+    },
+    {
+      "codec": "deflate",
+      "offset": "54e722",
+      "length": 173,
+      "size": 624,
+      "images": [
+        [
+          "fighter6",
+          "8",
+          56,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            3,
+            0,
+            52,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          56,
+          11,
+          4
+        ]
+      ],
+      "ia8Bases": {
+        "fighter6": [
+          110,
+          60,
+          10
+        ]
+      }
+    },
+    {
+      "codec": "deflate",
+      "offset": "60ba02",
+      "length": 99,
+      "size": 272,
+      "images": [
+        [
+          "fighter7",
+          "8",
+          24,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            3,
+            0,
+            21,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          24,
+          11,
+          4
+        ]
+      ],
+      "ia8Bases": {
+        "fighter7": [
+          110,
+          60,
+          10
+        ]
+      }
+    },
+    {
+      "codec": "deflate",
+      "offset": "6cf792",
+      "length": 203,
+      "size": 712,
+      "images": [
+        [
+          "fighter8",
+          "8",
+          64,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            0,
+            0,
+            63,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          64,
+          11,
+          4
+        ]
+      ],
+      "ia8Bases": {
+        "fighter8": [
+          110,
+          60,
+          10
+        ]
+      }
+    },
+    {
+      "codec": "deflate",
+      "offset": "785882",
+      "length": 134,
+      "size": 448,
+      "images": [
+        [
+          "fighter9",
+          "8",
+          40,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            1,
+            0,
+            39,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          40,
+          11,
+          4
+        ]
+      ],
+      "ia8Bases": {
+        "fighter9": [
+          110,
+          60,
+          10
+        ]
+      }
+    },
+    {
+      "codec": "deflate",
+      "offset": "82ee72",
+      "length": 115,
+      "size": 360,
+      "images": [
+        [
+          "fighter10",
+          "8",
+          32,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            1,
+            0,
+            30,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          32,
+          11,
+          4
+        ]
+      ],
+      "ia8Bases": {
+        "fighter10": [
+          110,
+          60,
+          10
+        ]
+      }
+    },
+    {
+      "codec": "deflate",
+      "offset": "8e28d2",
+      "length": 161,
+      "size": 536,
+      "images": [
+        [
+          "fighter11",
+          "8",
+          48,
+          11,
+          "ia8",
+          null,
+          null,
+          [
+            3,
+            0,
+            45,
+            11
+          ]
+        ]
+      ],
+      "swizzle": [
+        [
+          8,
+          48,
+          11,
+          4
+        ]
+      ],
+      "ia8Bases": {
+        "fighter11": [
           110,
           60,
           10
@@ -290,17 +656,17 @@
     }
   ],
   "fields": {
-    "jagoID": [
+    "leftID": [
       "1d3430",
       1,
       1,
-      1
+      11
     ],
-    "sabreID": [
+    "rightID": [
       "1d3530",
       1,
-      8,
-      8
+      1,
+      11
     ],
     "tens": [
       "1d5d52",
@@ -320,86 +686,99 @@
       0,
       70
     ],
-    "jago": [
+    "left": [
       "1d3484",
       1,
       0,
       120
     ],
-    "jagoStage": [
+    "leftStage": [
       "1d34bf",
       1,
       0,
       1
     ],
-    "sabre": [
+    "right": [
       "1d3584",
       1,
       0,
       120
     ],
-    "sabreStage": [
+    "rightStage": [
       "1d35bf",
       1,
       0,
       1
+    ],
+    "leftWidth": [
+      "11e670",
+      4,
+      24,
+      64
+    ],
+    "leftHeight": [
+      "11e674",
+      4,
+      11,
+      11
+    ],
+    "rightWidth": [
+      "11e990",
+      4,
+      24,
+      64
+    ],
+    "rightHeight": [
+      "11e994",
+      4,
+      11,
+      11
     ]
   },
   "compute": {
-    "cap": [
-      "times",
-      "jagoID",
-      120
+    "leftReserve": [
+      "threshold",
+      "leftStage",
+      1,
+      120,
+      0
     ],
-    "jagoSpent": [
-      "times",
-      "jagoStage",
-      120
+    "leftGreen": [
+      "capAt",
+      "left",
+      "leftReserve"
     ],
-    "jagoReserve": [
+    "leftSpent": [
       "subtract",
-      "cap",
-      "jagoSpent"
+      "left",
+      "leftGreen"
     ],
-    "jagoHP": [
+    "leftRed": [
       "add",
-      "jago",
-      "jagoReserve"
+      "leftReserve",
+      "leftSpent"
     ],
-    "jagoRed": [
+    "rightReserve": [
+      "threshold",
+      "rightStage",
+      1,
+      120,
+      0
+    ],
+    "rightGreen": [
       "capAt",
-      "jagoHP",
-      "cap"
+      "right",
+      "rightReserve"
     ],
-    "jagoGreen": [
-      "capAt",
-      "jago",
-      "jagoReserve"
-    ],
-    "sabreSpent": [
-      "times",
-      "sabreStage",
-      120
-    ],
-    "sabreReserve": [
+    "rightSpent": [
       "subtract",
-      "cap",
-      "sabreSpent"
+      "right",
+      "rightGreen"
     ],
-    "sabreHP": [
+    "rightRed": [
       "add",
-      "sabre",
-      "sabreReserve"
-    ],
-    "sabreRed": [
-      "capAt",
-      "sabreHP",
-      "cap"
-    ],
-    "sabreGreen": [
-      "capAt",
-      "sabre",
-      "sabreReserve"
+      "rightReserve",
+      "rightSpent"
     ]
   },
   "page": [
@@ -415,57 +794,6 @@
     "#252135",
     1.0
   ],
-  "chunks": [
-    [
-      1173112,
-      352
-    ],
-    [
-      1173912,
-      704
-    ],
-    [
-      287096,
-      456
-    ],
-    [
-      287560,
-      304
-    ],
-    [
-      287872,
-      456
-    ],
-    [
-      288336,
-      456
-    ],
-    [
-      288800,
-      456
-    ],
-    [
-      289264,
-      480
-    ],
-    [
-      289752,
-      304
-    ],
-    [
-      290064,
-      480
-    ],
-    [
-      290552,
-      456
-    ],
-    [
-      291016,
-      456
-    ]
-  ],
-  "artSha256": "15bad4b11f4544dc36627cf95c8c0a96f147adde77eb8558af5f66222b3d730c",
   "logo": {
     "scene": "goldBlades",
     "padLogo": true,
@@ -489,37 +817,13 @@
             "0",
             504,
             70,
-            1024
+            "1024"
           ]
         ]
       }
     ]
   },
   "combine": {
-    "padjago": [
-      [
-        "jago",
-        1,
-        1
-      ],
-      [
-        "clear",
-        29,
-        12
-      ]
-    ],
-    "padsabre": [
-      [
-        "sabre",
-        1,
-        1
-      ],
-      [
-        "clear",
-        64,
-        12
-      ]
-    ],
     "pad0": [
       [
         "0",
@@ -639,6 +943,282 @@
         18,
         20
       ]
+    ],
+    "padfighter1": [
+      [
+        "fighter1",
+        1,
+        1
+      ],
+      [
+        "clear",
+        29,
+        12
+      ]
+    ],
+    "padfighter2": [
+      [
+        "fighter2",
+        1,
+        1
+      ],
+      [
+        "clear",
+        37,
+        12
+      ]
+    ],
+    "padfighter3": [
+      [
+        "fighter3",
+        1,
+        1
+      ],
+      [
+        "clear",
+        40,
+        12
+      ]
+    ],
+    "padfighter4": [
+      [
+        "fighter4",
+        1,
+        1
+      ],
+      [
+        "clear",
+        29,
+        12
+      ]
+    ],
+    "padfighter5": [
+      [
+        "fighter5",
+        1,
+        1
+      ],
+      [
+        "clear",
+        46,
+        12
+      ]
+    ],
+    "padfighter6": [
+      [
+        "fighter6",
+        1,
+        1
+      ],
+      [
+        "clear",
+        50,
+        12
+      ]
+    ],
+    "padfighter7": [
+      [
+        "fighter7",
+        1,
+        1
+      ],
+      [
+        "clear",
+        19,
+        12
+      ]
+    ],
+    "padfighter8": [
+      [
+        "fighter8",
+        1,
+        1
+      ],
+      [
+        "clear",
+        64,
+        12
+      ]
+    ],
+    "padfighter9": [
+      [
+        "fighter9",
+        1,
+        1
+      ],
+      [
+        "clear",
+        39,
+        12
+      ]
+    ],
+    "padfighter10": [
+      [
+        "fighter10",
+        1,
+        1
+      ],
+      [
+        "clear",
+        30,
+        12
+      ]
+    ],
+    "padfighter11": [
+      [
+        "fighter11",
+        1,
+        1
+      ],
+      [
+        "clear",
+        43,
+        12
+      ]
     ]
-  }
+  },
+  "ranges": [
+    [
+      "leftWidth",
+      32,
+      32,
+      {
+        "when": "leftID",
+        "in": [
+          1,
+          4,
+          10
+        ]
+      }
+    ],
+    [
+      "leftWidth",
+      40,
+      40,
+      {
+        "when": "leftID",
+        "in": [
+          2,
+          3,
+          9
+        ]
+      }
+    ],
+    [
+      "leftWidth",
+      48,
+      48,
+      {
+        "when": "leftID",
+        "in": [
+          5,
+          11
+        ]
+      }
+    ],
+    [
+      "leftWidth",
+      56,
+      56,
+      {
+        "when": "leftID",
+        "in": [
+          6
+        ]
+      }
+    ],
+    [
+      "leftWidth",
+      24,
+      24,
+      {
+        "when": "leftID",
+        "in": [
+          7
+        ]
+      }
+    ],
+    [
+      "leftWidth",
+      64,
+      64,
+      {
+        "when": "leftID",
+        "in": [
+          8
+        ]
+      }
+    ],
+    [
+      "rightWidth",
+      32,
+      32,
+      {
+        "when": "rightID",
+        "in": [
+          1,
+          4,
+          10
+        ]
+      }
+    ],
+    [
+      "rightWidth",
+      40,
+      40,
+      {
+        "when": "rightID",
+        "in": [
+          2,
+          3,
+          9
+        ]
+      }
+    ],
+    [
+      "rightWidth",
+      48,
+      48,
+      {
+        "when": "rightID",
+        "in": [
+          5,
+          11
+        ]
+      }
+    ],
+    [
+      "rightWidth",
+      56,
+      56,
+      {
+        "when": "rightID",
+        "in": [
+          6
+        ]
+      }
+    ],
+    [
+      "rightWidth",
+      24,
+      24,
+      {
+        "when": "rightID",
+        "in": [
+          7
+        ]
+      }
+    ],
+    [
+      "rightWidth",
+      64,
+      64,
+      {
+        "when": "rightID",
+        "in": [
+          8
+        ]
+      }
+    ]
+  ]
 }
