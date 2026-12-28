@@ -792,12 +792,15 @@ class GameStates(
      * until a newer one is written; one this play started from isn't asked about again, unless it never loaded.
      */
     fun endRecovery() {
-        when (recoveryHold.end(recoveryOwn, recoveryFrom)) {
+        when (recoveryEnd()) {
             RecoveryHold.End.CLEAR -> Recovery.clear(recoveryDir)
             RecoveryHold.End.ANSWERED -> Recovery.answered(recoveryDir)
             RecoveryHold.End.KEEP -> if (recoveryHold.waiting) JLog.i(TAG, "recovery state: kept, it hasn't loaded in this play")
         }
     }
+
+    /** What closing the game now does with its recovery state ([endRecovery]). */
+    fun recoveryEnd(): RecoveryHold.End = recoveryHold.end(recoveryOwn, recoveryFrom)
 
     /** The game is in front again after its state was written on leaving it. */
     fun recoveryCameBack() = Recovery.cameBack(recoveryDir, System.currentTimeMillis())
@@ -842,7 +845,7 @@ class GameStates(
 
             /** The folder [saveName]'s recovery state lives in. */
             fun dirOf(context: Context, saveName: String) = dirIn(rootOf(context), saveName)
-            private fun rootOf(context: Context) = File(context.filesDir, RECOVERY_DIR)
+            internal fun rootOf(context: Context) = File(context.filesDir, RECOVERY_DIR)
             internal fun dirIn(root: File, saveName: String) = File(File(root, GAMES_DIR), saveName)
 
             /** [saveName]'s waiting recovery state. */

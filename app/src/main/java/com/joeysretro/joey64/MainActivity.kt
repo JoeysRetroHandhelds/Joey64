@@ -189,6 +189,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             afterLauncherSaved { if (!isDestroyed && !isFinishing) switchGame() else lateClose.release() }
             return
         }
+        if (savedInstanceState == null && fromJoey64) endsAtPicture.take(try { intent?.getStringArrayExtra(EXTRA_ENDS_AT_PICTURE) } catch (e: RuntimeException) { null })
         // A start with no ROM while a game is up (another app starting this exported screen bare): the setup below
         // would reload the core under the running game and end it with no quit save (code audit 4, A-H1, Thor). This
         // instance closes at once, so the game's own instance comes back to the front, untouched.
@@ -4042,6 +4043,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (NativeBridge.loadGame(rom, saveName, rg353pEligible.getAndSet(false) && playUpscale == "1x")) {
             drawnAtStart = NativeBridge.framesDrawn()
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
+            fpsHandler.post(pictureWatch)
             RestartActivity.gameStarted(this)
             for (line in RumbleTo.sayAll(this)) JLog.i(TAG, "motors: $line")
             if (notStartedYet === this) notStartedYet = null
@@ -6155,7 +6157,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!switchTurn.free(over)) { fpsHandler.postDelayed({ stopThenRestart(next) }, 50); return }
         lateClose.claim()
         switchTurn.begin(this, waits = true, over = over)
-        val late = !stopCore(startSave); owner = null
+        val late = !stopCore(startSave); owner = null; handedOver = true
         switchTurn.closed = ClosedGame(startSave, states, late)
         lateClose.whenClosed { runOnUiThread {
             if (switchTurn.replaced(this)) { JLog.i(TAG, "a newer start came: not restarted"); lateClose.release() }
@@ -6197,6 +6199,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // library's Play after Quit to library): the task keeps the library under the new game screen, so its Quit to
         // library goes back there (2026-11-07: CLEAR_TASK here sent every second game's quit to the home screen).
         // A start this one took over from has closed the game already: what it knew of that game holds here.
+        owner?.endClosedOnes()
         val before = switchTurn.closed.takeIf { owner == null }
         val clearTask = owner != null || before != null
         // A start from another app stays one through the relaunch, so Continue on Play is looked at there.
@@ -6209,7 +6212,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val again = fromOutside && closing != null && earlySaveName() == closing
         if (again) JLog.i(TAG, "the same game again from another app: its recovery state stays")
         // Its screen's onDestroy can come before the new game's file was read, and must not decide this: below does.
-        owner?.keepRecovery = true
+        owner?.keepRecovery = true; owner?.handedOver = true
         // The process is ended for the new game before the old screen's onDestroy runs: a start that hadn't shown a
         // picture yet is let off here (it was counted as one that died, and the trial stepped down).
         // Its core may not have stopped yet: then its save goes out once it has (closeLate), not below.
@@ -6251,11 +6254,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         com.joeysretro.joey64.launcher.GameStartFailed.romFailed(it, com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
                     }
                     keepStartFail(com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
+                    endsAtPicture.drop()
                     finish(); lateClose.release(); return@runOnUiThread
                 }
-                // Only once the new game is there (code audit 4, A-M1): a file that won't open, or a start given up, keeps the
-                // closed game's recovery state, so its play isn't lost with it.
-                if (!again) closingStates?.endRecovery()
+                // Only once the new game shows a picture ([endClosedOnes], in the next process): a file that won't open or
+                // is no game, or a start given up, keeps the closed game's recovery state, so its play isn't lost with it.
+                if (!again && closingStates != null && closing != null) {
+                    if (closing == saveName) closingStates.endRecovery()
+                    else endsAtPicture.add(closing, closingStates.recoveryEnd(), System.currentTimeMillis())
+                }
+                handedOver = true
                 val next = gameStart(this).apply {
                     carriedExtras()?.let { putExtras(it) }
                     removeExtra("rom")
@@ -6268,6 +6276,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     putExtra(EXTRA_SAVE_NAME, saveName)
                     if (fromOutside) putExtra(EXTRA_OUTSIDE_START, true) else removeExtra(EXTRA_OUTSIDE_START)
                     md5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
+                    if (endsAtPicture.any) putExtra(EXTRA_ENDS_AT_PICTURE, endsAtPicture.packed()) else removeExtra(EXTRA_ENDS_AT_PICTURE)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     if (clearTask) addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 }
@@ -6279,6 +6288,26 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             } }
         }
         readNew(asked = false)
+    }
+
+    /** This screen's game made way for another start, or this start went to a new process: what it closed goes on there. */
+    private var handedOver = false
+
+    private fun pictureShown() = gameLoaded && started && NativeBridge.framesDrawn() > drawnAtStart
+
+    /** The game's first picture is there: the recovery states of the games closed for it end. False: not yet. */
+    private fun endClosedOnes(): Boolean {
+        if (!endsAtPicture.any) return true
+        if (!pictureShown()) return false
+        val root = GameStates.Recovery.rootOf(applicationContext)
+        for (c in endsAtPicture.shown(startSave)) {
+            val ended = com.joeysretro.joey64.states.EndsAtPicture.end(root, c)
+            JLog.i(TAG, "the new game shows its picture: the recovery state of the one closed for it ${if (ended) "ends" else "is gone or newer"}")
+        }
+        return true
+    }
+    private val pictureWatch = object : Runnable {
+        override fun run() { if (!destroyed && !endClosedOnes()) fpsHandler.postDelayed(this, PICTURE_POLL_MS) }
     }
     override fun surfaceRedrawNeeded(holder: SurfaceHolder) {}
 
@@ -7651,7 +7680,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun onDestroy() {
         gameAway(false)
         if (folderPickedInSwitch != null) { folderPickedInSwitch = null; lateClose.release() }
-        switchTurn.end(this)
+        val hadTurn = switchTurn.end(this)
+        // Closed before its picture, with no newer start to take them on: the games closed for it keep their places.
+        if (isFinishing && !(owner === this && endClosedOnes()) && !handedOver && (hadTurn || !switching) && (owner == null || owner === this)) endsAtPicture.drop()
         startRead.cancel() // a start left while its file is read: the next one doesn't wait for the rest of it
         warmBoost(false)
         if (warmHandedOff) { warmHandedOff = false; com.joeysretro.joey64.video.PipelineWarmup.gameEnded(applicationContext) }
@@ -7903,6 +7934,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         /** The game [switchGame] closed: its save name, its states, and whether its core hadn't stopped yet. */
         private class ClosedGame(val save: String?, val states: GameStates?, val late: Boolean)
         private val switchTurn = SwitchTurn<MainActivity, ClosedGame>()
+        /** The games closed for a start that hasn't shown its picture yet. */
+        private val endsAtPicture = com.joeysretro.joey64.states.EndsAtPicture()
+        private const val PICTURE_POLL_MS = 100L
         /** A game is being played in a netplay room (its Settings pages grey what a room can't have). */
         val playingInRoom: Boolean get() = owner?.roomPlay == true
         private const val INTERP_POLL_MS = 1_000L
@@ -7991,6 +8025,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
          * [EXTRA_MD5] it doesn't mean the library started the game.
          */
         const val EXTRA_KNOWN_MD5 = "com.joeysretro.joey64.KNOWN_MD5"
+        /** [EndsAtPicture][com.joeysretro.joey64.states.EndsAtPicture]'s games, from the process that closed them. */
+        const val EXTRA_ENDS_AT_PICTURE = "com.joeysretro.joey64.ENDS_AT_PICTURE"
         /**
          * The launcher's mark for a game on the state-request wanted list (boolean): the host keeps the state ring in
          * [stateRingDir] this play. Read after quit: meta.json there, {"version":1,"playSeconds":N,"entries":[{"path",
@@ -8019,7 +8055,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private val NETPLAY_ENV = listOf("N64_NETPLAY", "N64_NETPLAY_SERVE", "N64_NETPLAY_NAME", "N64_NETPLAY_KEYS", "N64_NETPLAY_KEY", "N64_NETPLAY_RB_CAP")
         /** Extras only Joey64's own starts may carry ([fromJoey64]); a start from another app has them dropped. */
         private val LAUNCHER_EXTRAS = listOf(EXTRA_ROM_PATH, EXTRA_SAVE_NAME, EXTRA_LOAD_STATE, EXTRA_SOURCE_URI, EXTRA_SOURCE_NAME,
-            EXTRA_TITLE, EXTRA_OWN_NAME, EXTRA_MD5, EXTRA_GAME_CODE, EXTRA_KNOWN_MD5, EXTRA_DD_CART, EXTRA_NETPLAY_HOST, EXTRA_NETPLAY_JOIN, EXTRA_NETPLAY_NAME,
+            EXTRA_TITLE, EXTRA_OWN_NAME, EXTRA_MD5, EXTRA_GAME_CODE, EXTRA_KNOWN_MD5, EXTRA_ENDS_AT_PICTURE, EXTRA_DD_CART, EXTRA_NETPLAY_HOST, EXTRA_NETPLAY_JOIN, EXTRA_NETPLAY_NAME,
             EXTRA_NETPLAY_KEYS, EXTRA_NETPLAY_KEY, EXTRA_PLAY_NOTE, EXTRA_CASUAL_STATE, EXTRA_WAS_HARDCORE, EXTRA_HARDCORE_PLAY, EXTRA_OUTSIDE_START,
             com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_IS_DISK, com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_NEEDS_CART)
         const val STATE_AUTO = "auto"

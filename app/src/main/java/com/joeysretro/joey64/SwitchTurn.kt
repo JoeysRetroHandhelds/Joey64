@@ -31,6 +31,10 @@ internal class SwitchTurn<S : Any, C : Any> {
     /** A newer start took the turn from [s], whatever became of that one: [s] must not go on. */
     fun replaced(s: S): Boolean = s in gone
 
-    /** [s]'s screen went. */
-    fun end(s: S) { if (start === s && !waits) { start = null; closed = null } }
+    /** [s]'s screen went. True: it had the turn, so no newer start took over from it. */
+    fun end(s: S): Boolean {
+        if (start !== s || waits) return false
+        start = null; closed = null
+        return true
+    }
 }
