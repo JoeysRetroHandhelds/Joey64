@@ -36,6 +36,21 @@ A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://yo
 
 <a href="https://youtu.be/C5irosIq14s"><img src="https://img.youtube.com/vi/C5irosIq14s/hqdefault.jpg" alt="Joey64 walkthrough and setup guide on YouTube" width="480"></a>
 
+## Pictures
+
+| Widescreen off | Widescreen on |
+|---|---|
+| <img src="docs/pictures/0.3.0/widescreen-off-super-mario-64.jpg" alt="Super Mario 64 in 4:3" width="100%"> | <img src="docs/pictures/0.3.0/widescreen-on-super-mario-64.jpg" alt="Super Mario 64 with automatic widescreen" width="100%"> |
+| <img src="docs/pictures/0.3.0/widescreen-off-f-zero-x.jpg" alt="F-Zero X in 4:3" width="100%"> | <img src="docs/pictures/0.3.0/widescreen-on-f-zero-x.jpg" alt="F-Zero X with automatic widescreen" width="100%"> |
+
+| Settings | Pause menu |
+|---|---|
+| <img src="docs/pictures/0.3.0/settings-video.jpg" alt="Settings, Video tab" width="100%"> | <img src="docs/pictures/0.3.0/pause-menu.jpg" alt="The pause menu over Super Mario 64" width="100%"> |
+
+| A game's own settings | Picture settings beside the game |
+|---|---|
+| <img src="docs/pictures/0.3.0/game-settings-video-widescreen.jpg" alt="Game settings, Video tab" width="100%"> | <img src="docs/pictures/0.3.0/game-settings-video-shader.jpg" alt="Shader choices beside the running game" width="100%"> |
+
 ## What's special
 
 - **It sets itself up for your device.** Joey64 looks at the GPU and its driver and picks the renderer
@@ -135,6 +150,7 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
   without 8-bit storage too (Adreno 650, Adreno 613).
 - Picture shape: Auto, 4:3, 16:9, stretch, integer scaling (Fit, Fill or Smart).
 - Automatic widescreen (experimental, off by default) in more than 240 games: shows more at the sides instead of stretching the picture.
+  The HUD (lives, timers, maps) stays centered for now, where it sits in 4:3. Moving it out to the edges of the screen is a goal for a later version.
   Games with their own 16:9 mode get the 16:9 picture for it. Widescreen codes for other games are in Cheats.
 - Frame interpolation (experimental, off by default): extra pictures between the game's own for smoother motion at 60 or 120, with Joey64's own or Lossless Scaling and your own Lossless.dll.
 - HDR (experimental, off by default) on screens that support it, with a short calibration.
