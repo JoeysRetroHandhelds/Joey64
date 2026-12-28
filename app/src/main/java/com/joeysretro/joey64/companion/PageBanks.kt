@@ -499,8 +499,12 @@ internal object PageBanks {
 
     private fun rnc1(src:ByteBuffer,start:Int,length:Int,size:Int,magic:Int=0x524e4301):ByteBuffer {
         require(size in 1..1048576 && start>=0 && length in 18..(src.limit()-start))
-        require(src.getInt(start)==magic && src.getInt(start+4)==size &&
-                src.getInt(start+8)==length-18)
+        require(src.getInt(start)==magic && src.getInt(start+4)==size)
+        val indexed=magic==0x524e4381
+        val entries=if (indexed) src.getShort(start+12).toInt() and 65535 else 0
+        // Some Acclaim banks omit the directory from the stored byte count.
+        val stored=src.getInt(start+8)
+        require(stored>0 && (stored==length-18 || indexed && stored==length-18-2*entries))
         val end=start+length
         var pos=start+18
         var word=0
@@ -545,10 +549,20 @@ internal object PageBanks {
             }
             error("Invalid RNC symbol")
         }
-        require(bits(2)==0)
+        // RNC 81 stores one length per block. Blocks start on word
+        // boundaries with fresh control streams.
+        pos+=2*entries
+        require(pos<end)
+        var nextBlock=pos
+        if (!indexed) require(bits(2)==0)
         val out=ByteArray(size)
         var cursor=0
-        repeat(src.get(start+17).toInt() and 255) {
+        repeat(if (indexed) entries else src.get(start+17).toInt() and 255) { block ->
+            if (indexed) {
+                word=0
+                left=0
+                require(bits(2)==0)
+            }
             val literals=table()
             val distances=table()
             val runs=table()
@@ -567,6 +581,12 @@ internal object PageBanks {
                 val n=number(literals)
                 require(n<=end-pos && n<=size-cursor)
                 repeat(n) { out[cursor++]=src.get(pos++) }
+            }
+            if (indexed && block+1<entries) {
+                val packed=src.getShort(start+18+2*block).toInt() and 65535
+                nextBlock+=(packed+1) and -2
+                require(packed>0 && nextBlock<end)
+                pos=nextBlock
             }
         }
         require(cursor==size)
@@ -816,14 +836,18 @@ internal object PageBanks {
 
     fun titlePictures(rom:ByteBuffer,profile:JSONObject):Map<String,Bitmap> {
         val layout=profile.optJSONObject("logo") ?: return emptyMap()
+        if (layout.has("resident")) return emptyMap()
         return try {
             val layers=decodeBanks(rom.duplicate(),layout)
+            if(layout.optString("scene")=="nightGame") return NightGame.pack(layers)
+            if(layout.optString("scene")=="grandTour") return GrandTour.pack(layers)
+            if(layout.optString("scene")=="showtime") return mapOf("logo" to Showtime.pack(layers))
             if(layout.optString("scene")=="fuseClock") return mapOf("logo" to FuseClock.pack(layers))
             if(layout.optString("scene")=="wreckTour") return mapOf("logo" to WreckTour.pack(layers))
             if(layout.optString("scene")=="harvestAtlas") return mapOf("logo" to HarvestAtlas.pack(layers))
             val image=layers.getValue("logo")
             // A full-screen picture the scene masks by position: its clear edges stay.
-            if(layout.optString("scene")=="runeArch") return mapOf("logo" to image)
+            if(layout.optString("scene") in setOf("runeArch","zone2000")) return mapOf("logo" to image)
             var left=image.width
             var top=image.height
             var right=-1
@@ -866,6 +890,7 @@ internal object PageBanks {
 
     /** The background may bleed past the center. Keep the entire mark in the safe area. */
     fun drawTitle(c:Canvas,layout:JSONObject,art:Map<String,Bitmap>,mark:Bitmap) {
+        if (layout.optJSONObject("resident")?.optString("layout")=="commandPost") return CommandPost.title(c,art,mark)
         layout.optJSONObject("resident")?.let { return ResidentDrawing.draw(c,it.getString("layout"),mark) }
         val brush=Paint(Paint.FILTER_BITMAP_FLAG)
         fun cover(bg:Bitmap) {
@@ -974,7 +999,72 @@ internal object PageBanks {
         if (layout.optString("scene")=="skyTrial") return SkyTrial.title(c,art,mark)
         if (layout.optString("scene")=="boutClock") return BoutClock.title(c,art,mark)
         if (layout.optString("scene")=="spiderDials") return SpiderDials.title(c,mark)
+        if (layout.optString("scene")=="rift") return Rift.title(c,art,mark)
+        if (layout.optString("scene")=="blades") return Blades.title(c,art,mark)
+        if (layout.optString("scene")=="offRoad") return OffRoad.title(c,art,mark)
+        if (layout.optString("scene")=="chicago") return Chicago.title(c,art,mark)
+        if (layout.optString("scene")=="pocketBoard") return PocketBoard.title(c,art,mark)
+        if (layout.optString("scene")=="quiz") return Quiz.title(c,art,mark)
+        if (layout.optString("scene")=="diamondCount") return DiamondCount.title(c,mark)
+        if (layout.optString("scene")=="zone2000") return ZoneCourt.fullTitle(c,mark)
+        if (layout.optString("scene")=="zoneCourt") return ZoneCourt.title(c,art,mark)
+        if (layout.optString("scene")=="lakeCast") return LakeCast.title(c,art,mark)
+        if (layout.optString("scene")=="dirtSprint") return DirtSprint.title(c,art,mark)
+        if (layout.optString("scene")=="hoops") return Hoops.title(c,art,mark)
+        if (layout.optString("scene")=="showtime") return Showtime.title(c,art,mark)
         if (layout.optString("scene")=="partyTable") return PartyTable.title(c,art,mark)
+        if (layout.optString("scene")=="nightGame") return NightGame.title(c,art,mark)
+        if (layout.optString("scene")=="grandTour") return GrandTour.title(c,art,mark)
+        if (layout.optString("scene")=="breachMap") return BreachMap.title(c,art,mark)
+        if (layout.optString("scene")=="gridiron") return Gridiron.title(c,mark)
+        if (layout.optString("scene")=="marshAltar") return MarshAltar.title(c,art,mark)
+        if (layout.optString("scene")=="nightWatch") return NightWatch.title(c,art,mark)
+        if (layout.optString("scene")=="palmSign") return PalmSign.title(c,mark)
+        if (layout.optString("scene")=="cupBoard") return CupBoard.title(c,art,mark)
+        if (layout.optString("scene")=="rinkBoard") return RinkBoard.title(c,art,mark)
+        if (layout.optString("scene")=="beastGrid") return BeastGrid.title(c,art,mark)
+        if (layout.optString("scene")=="blastIsland") return BlastIsland.title(c,mark)
+        if (layout.optString("scene")=="furry") return Furry.title(c,art,mark)
+        if (layout.optString("scene")=="circusOrbit") return CircusOrbit.title(c,mark)
+        if (layout.optString("scene")=="fairway") return WaialaeBoard.title(c,art,mark)
+        if (layout.optString("scene")=="hyper") return Hyper.title(c,art,mark)
+        if (layout.optString("scene")=="rescueScope") return RescueScope.title(c,mark,art)
+        if (layout.optString("scene")=="pennant") return Pennant.title(c,art,mark)
+        if (layout.optString("scene")=="touchline") return Touchline.title(c,mark)
+        if (layout.optString("scene")=="salvageGauge") return SalvageGauge.title(c,mark)
+        if (layout.optString("scene")=="blackDogs") return BlackDogs.title(c,art,mark)
+        if (layout.optString("scene")=="cupPitch") return CupPitch.title(c,mark)
+        if (layout.optString("scene")=="dirtOrder") return DirtOrder.title(c,mark)
+        if (layout.optString("scene")=="bowlRack") return BowlRack.title(c,art,mark)
+        if (layout.optString("scene")=="streetBlocks") return StreetBlocks.title(c,art,mark)
+        if (layout.optString("scene")=="mudTrack") return MudTrack.title(c,mark)
+        if (layout.optString("scene")=="talisman") return Talisman.title(c,art,mark)
+        if (layout.optString("scene")=="rallyTime") return RallyTime.title(c,mark)
+        if (layout.optString("scene")=="countryRun") return CountryRun.title(c,art,mark)
+        if (layout.optString("scene")=="jetRace") return JetRace.title(c,art,mark)
+        if (layout.optString("scene")=="summit") return Summit.title(c,art,mark)
+        if (layout.optString("scene")=="mysteryVan") return MysteryVan.title(c,art,mark)
+        if (layout.optString("scene")=="monacoPit") return MonacoPit.title(c,mark)
+        if (layout.optString("scene")=="runner") return RunnerPage.title(c,art,mark)
+        if (layout.optString("scene")=="speedway") return Speedway.title(c,mark)
+        if (layout.optString("scene")=="iceTime") return IceTime.title(c,art,mark)
+        if (layout.optString("scene")=="poleGrid") return PoleGrid.title(c,mark)
+        if (layout.optString("scene")=="huntBook") return HuntBook.title(c,art,mark)
+        if (layout.optString("scene")=="courtClock") return CourtClock.title(c,art,mark)
+        if (layout.optString("scene")=="rainbowOps") return RainbowOps.title(c,mark)
+        if (layout.optString("scene")=="townsville") return Townsville.title(c,art,mark)
+        if (layout.optString("scene")=="firstCourt") return FirstCourt.title(c,art,mark)
+        if (layout.optString("scene")=="snoCircuit") return SnoCircuit.title(c,art,mark)
+        if (layout.optString("scene")=="snowGames") return SnowGames.title(c,art,mark)
+        if (layout.optString("scene")=="fifaTime") return FifaTime.title(c,art,mark)
+        if (layout.optString("scene")=="tourGuide") return TourGuide.title(c,art,mark)
+        if (layout.optString("scene")=="tapCounter") return TapCounter.title(c,mark)
+        if (layout.optString("scene")=="wrestle") return Wrestle.title(c,art,mark)
+        if (layout.optString("scene")=="breakaway") return Breakaway.title(c,art,mark)
+        if (layout.optString("scene")=="breakaway98") return Breakaway.title98(c,art,mark)
+        if (layout.optString("scene")=="iceCup") return IceCup.title(c,art,mark)
+        if (layout.optString("scene")=="partyTable") return PartyTable.title(c,art,mark)
+        if (layout.optString("scene")=="iceVisor") return IceVisor.title(c,mark)
         if (layout.optString("scene")=="tennisBoard") return TennisBoard.title(c,mark)
         if (layout.optString("scene")=="beetleDash") return BeetleDash.title(c,mark)
         if (layout.optBoolean("cover")) return cover(mark)
@@ -1023,6 +1113,8 @@ internal object PageBanks {
 
     fun decode(rom:ByteBuffer,profile:JSONObject):Map<String,Bitmap> {
         val art=decodeBanks(rom,profile)
+        if (profile.optJSONObject("logo")?.optString("scene")=="grandTour")
+            art["course"]=GrandTour.track(art)
         if (profile.has("instrument")) {
             // Optional layer. Never discard the ordinary page for a bad prompt or missing label.
             try {
@@ -1042,6 +1134,74 @@ internal object PageBanks {
         val masks=mutableMapOf<String,ByteBuffer>()
         for (i in 0 until banks.length()) {
             val bank=banks.getJSONObject(i)
+            if (bank.optBoolean("riftArt")) {
+                result.putAll(Rift.art(rom,bank.optBoolean("riftTitle")))
+                continue
+            }
+            if (bank.optBoolean("offRoadArt")) {
+                result.putAll(OffRoad.art(rom,bank.optBoolean("offRoadTitle")))
+                continue
+            }
+            if (bank.optBoolean("chicagoArt")) {
+                result.putAll(Chicago.art(rom,bank.optBoolean("chicagoTitle")))
+                continue
+            }
+            if (bank.optBoolean("quizArt")) {
+                result.putAll(Quiz.art(rom,bank.optBoolean("quizTitle")))
+                continue
+            }
+            if (bank.optBoolean("ninthArt")) {
+                result.putAll(Ninth.art(rom))
+                continue
+            }
+            if (bank.optBoolean("sprintArt")) {
+                result.putAll(Sprint.art(rom))
+                continue
+            }
+            if (bank.optBoolean("hoopsArt")) {
+                result.putAll(Hoops.art(rom,bank.optBoolean("hoopsTitle")))
+                continue
+            }
+            if (bank.optBoolean("dogsArt")) {
+                result.putAll(BlackDogs.art(rom,bank.optBoolean("dogsTitle")))
+                continue
+            }
+            if (bank.optBoolean("hyperArt")) {
+                result.putAll(Hyper.art(rom,bank.optBoolean("hyperTitle")))
+                continue
+            }
+            if (bank.optBoolean("talismanArt")) {
+                result.putAll(Talisman.art(rom,bank.optBoolean("talismanTitle")))
+                continue
+            }
+            if (bank.optBoolean("iceArt")) {
+                result.putAll(IceTime.art(rom,bank.optBoolean("iceTitle")))
+                continue
+            }
+            if (bank.optBoolean("courtArt")) {
+                result.putAll(CourtClock.art(rom,bank.optBoolean("courtTitle")))
+                continue
+            }
+            if (bank.optBoolean("firstCourtArt")) {
+                result.putAll(FirstCourt.art(rom,bank.optBoolean("firstCourtTitle")))
+                continue
+            }
+            if (bank.optBoolean("snowGamesArt")) {
+                result.putAll(SnowGames.art(rom,bank.optBoolean("snowGamesTitle")))
+                continue
+            }
+            if (bank.optBoolean("fifaTimeArt")) {
+                result.putAll(FifaTime.art(rom,bank.optBoolean("fifaTimeTitle")))
+                continue
+            }
+            if (bank.optBoolean("wrestleArt")) {
+                result.putAll(Wrestle.art(rom,bank.optBoolean("wrestleTitle")))
+                continue
+            }
+            if (bank.optBoolean("furryArt")) {
+                result.putAll(Furry.art(rom,bank.optBoolean("furryTitle")))
+                continue
+            }
             val start=bank.getString("offset").toInt(16)
             // A few areas have two maps. Compare a differing word in the live
             // texture with both cartridge versions, keeping the words in memory.
@@ -1058,6 +1218,16 @@ internal object PageBanks {
                 }
             }
             val decoded=when(bank.getString("codec")) {
+                "blades" -> Blades.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "driveType" -> DriveTime.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "maddenType" -> MaddenDrive.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "snoTiles" -> SnoCircuit.unpack(lzo(rom,start,bank.getInt("length"),bank.getInt("size")),bank)
+                "puffRun" -> Townsville.unpack(rom,start,bank.getInt("width"),bank.getInt("height"),bank.optInt("mask"))
+                "razorPack" -> RazorClock.unpack(rom,start)
+                "huntPack" -> HuntBook.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "humanExs" -> PoleGrid.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "monacoMbm" -> MonacoPit.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "rallyLz" -> RallyTime.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "racdym" -> RacdymArt.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "rush-ring" -> RushBank.decode(rom,start,bank)
                 "pokeLh" -> ForestHelper.unpack(rom,start)
@@ -1155,7 +1325,15 @@ internal object PageBanks {
                 "rnx1" -> readBlocks(rom,bank.getJSONArray("blocks"),true)
                 "erz2" -> erz2(rom,bank.getJSONArray("blocks"))
                 "rnc1" -> rnc1(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "rnc81" -> rnc1(rom,start,bank.getInt("length"),bank.getInt("size"),0x524e4381)
                 "rnc2" -> rnc2(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "night30" -> NightWatch.unpack(rom,start,bank.getInt("size"),bank.getInt("length"))
+                "rinkPack" -> RinkBoard.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "fairway" -> WaialaeBoard.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "rescueLz" -> RescueScope.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "cupTiles" -> CupPitch.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "dirtPack" -> DirtOrder.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "cupPack" -> CupBoard.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "ring-lz" -> ring(rom,start,bank.getInt("length"),bank.getInt("size"),bank.optBoolean("tagged"),bank.optBoolean("wideRing"),bank.optBoolean("zeroRing"))
                 "yay" -> yay(rom,start)
                 "packed-i4" -> {
@@ -1229,6 +1407,8 @@ internal object PageBanks {
             }
             // PageArtwork already swaps the original resident chunks before slicing.
             val decodedBank=if (profile.has("artSha256")) decoded else CartridgeBank.swizzle(decoded,bank)
+            if (bank.optBoolean("jetModel")) JetRace.badges(decodedBank,result)
+            if (bank.optBoolean("summitMesh")) result["logo"]=Summit.mesh(decodedBank)
             if (bank.has("saveMask")) masks[bank.getString("saveMask")]=decodedBank.asReadOnlyBuffer()
             if (bank.has("snowSprite")) SnowTown.load(decodedBank,bank.getString("snowSprite"),result)
             bank.optJSONArray("pdText")?.let { PerfectFile.prepare(decodedBank.duplicate(),it,profile) }
@@ -1265,6 +1445,7 @@ internal object PageBanks {
             } else decodedBank
             bank.optJSONArray("bubbleTiles")?.let { BubblePress.pictures(data,it,result) }
             if (bank.optBoolean("visorLogo")) result["logo"]=RacingVisor.logo(data)
+            if (bank.optBoolean("nightLogo")) result["logo"]=NightWatch.logo(rom.duplicate())
             if (bank.optBoolean("poolLogo")) result["logo"]=WaterWorks.logo(data)
             if (bank.optBoolean("skyLogo")) {
                 val length=bank.getInt("length")
@@ -1346,10 +1527,11 @@ internal object PageBanks {
                 for (j in 0 until images.length()) {
                     val row=images.getJSONArray(j)
                     val palette=if(row.isNull(5)) null else row.getString(5).toInt(16)
-                    val little=row.getString(4)=="ci4le"
+                    val little=row.getString(4)=="ci4le" || row.getString(4)=="ci8le"
                     val fmt=when(row.getString(4)) {
                         "rgb555le" -> -555
                         "ci4le" -> 1
+                        "ci8le" -> 4
                         "i8-swap4" -> -64
                         "a5" -> -5
                         "ci8-rgb" -> -84
@@ -1451,6 +1633,14 @@ internal object PageBanks {
                         im=Bitmap.createBitmap(px,im.width,im.height,Bitmap.Config.ARGB_8888)
                     }
                     val keys=row.optJSONArray(0)
+                    if (bank.optBoolean("goldInk")) {
+                        val pixels=IntArray(im.width*im.height)
+                        im.getPixels(pixels,0,im.width,0,0,im.width,im.height)
+                        for ((i,c) in pixels.withIndex()) {
+                            if (Color.green(c)<52) pixels[i]=Color.TRANSPARENT
+                        }
+                        im=Bitmap.createBitmap(pixels,im.width,im.height,Bitmap.Config.ARGB_8888)
+                    }
                     if (bank.optBoolean("padGlyphs")) {
                         val padded=Bitmap.createBitmap(im.width+2,im.height+2,Bitmap.Config.ARGB_8888)
                         Canvas(padded).drawBitmap(im,1f,1f,null)
@@ -1563,6 +1753,18 @@ internal object PageBanks {
                 val canvas=android.graphics.Canvas(target)
                 for ((im,x,y) in layers) canvas.drawBitmap(im,x.toFloat(),y.toFloat(),null)
                 result[key]=target
+            }
+        }
+        if (profile.has("routeName")) {
+            CountryRun.prepare(rom,profile.getString("routeName").toInt(16),result)
+        }
+        if (profile.optBoolean("summitMap")) {
+            result["haze"]=Bitmap.createScaledBitmap(result.getValue("world"),24,18,true)
+        }
+        if (profile.optString("scene")=="summit") {
+            val strip=result.getValue("legend")
+            result["legend"]=Bitmap.createBitmap(strip.width,strip.height+1,Bitmap.Config.ARGB_8888).also {
+                Canvas(it).drawBitmap(strip,0f,1f,null)
             }
         }
         return result

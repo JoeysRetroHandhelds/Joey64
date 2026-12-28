@@ -1,0 +1,149 @@
+{
+  "sha256": "db8871295af1083038d959f1a4c8ac43a8b7cafb84bcc9717ef0c9f4bd6b60b8",
+  "fields": {
+    "multi": [
+      "7fb1c",
+      1,
+      0,
+      255
+    ],
+    "pause": [
+      "6df34",
+      4,
+      0,
+      2147483647
+    ],
+    "hold": [
+      "78dd0",
+      4,
+      0,
+      2147483647
+    ],
+    "score": [
+      "7f8fc",
+      4,
+      0,
+      2147483647
+    ],
+    "ships": [
+      "7f90c",
+      4,
+      0,
+      2147483647
+    ],
+    "hud": [
+      "8ce40",
+      4,
+      0,
+      2147483647
+    ],
+    "icon0": [
+      "24274b",
+      1,
+      0,
+      255
+    ],
+    "icon1": [
+      "24274c",
+      1,
+      0,
+      255
+    ]
+  },
+  "compute": {
+    "delta": [
+      "subtract",
+      "ships",
+      "hud"
+    ]
+  },
+  "ranges": [
+    [
+      "score",
+      0,
+      9999999
+    ],
+    [
+      "ships",
+      0,
+      9
+    ]
+  ],
+  "allowed": {
+    "multi": [
+      0
+    ],
+    "pause": [
+      0
+    ],
+    "hold": [
+      0
+    ],
+    "delta": [
+      0
+    ],
+    "icon0": [
+      232
+    ],
+    "icon1": [
+      142
+    ]
+  },
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "multi",
+          0
+        ],
+        [
+          "pause",
+          1
+        ],
+        [
+          "icon0",
+          232
+        ],
+        [
+          "icon1",
+          142
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "hyper",
+      0,
+      0,
+      1
+    ]
+  ],
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "0",
+      "length": 16,
+      "images": [],
+      "hyperArt": true
+    }
+  ],
+  "wash": [
+    "#000000",
+    1.0
+  ],
+  "blur": 0,
+  "logo": {
+    "scene": "hyper",
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "0",
+        "length": 16,
+        "images": [],
+        "hyperArt": true,
+        "hyperTitle": true
+      }
+    ]
+  }
+}

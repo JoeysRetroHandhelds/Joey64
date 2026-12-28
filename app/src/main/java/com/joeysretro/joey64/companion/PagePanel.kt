@@ -49,6 +49,7 @@ internal class LineMap(source:ByteBuffer, layout:org.json.JSONArray):MapLayer {
 // The geometry is read once and verified against the exact level bank.
 // A frame carries only the player's pose and packed discovery flags.
 internal class Survey(source:ByteBuffer,layout:org.json.JSONArray):MapLayer {
+    private val framed:Boolean
     private val va=layout.getInt(0)
     private val vc=layout.getInt(1)
     private val count=layout.getInt(3)
@@ -63,7 +64,11 @@ internal class Survey(source:ByteBuffer,layout:org.json.JSONArray):MapLayer {
         close()
     }
     init {
-        require(vc in 1..4096 && count in 1..4096 && source.limit()==vc*8+count*16)
+        require(vc in 1..4096 && count in 1..4096)
+        // Optional pair of 64-square textures with one shared palette.
+        val tail=source.limit()-vc*8-count*16
+        require(tail==0 || tail==2*4096+512)
+        framed=tail!=0
         points=FloatArray(4*count)
         walls=BooleanArray(count)
         for(i in 0 until count) {
@@ -80,6 +85,10 @@ internal class Survey(source:ByteBuffer,layout:org.json.JSONArray):MapLayer {
     }
     override fun draw(c:Canvas,row:org.json.JSONArray,values:Map<String,Int>) {
         c.save()
+        if(framed) {
+            val bounds=c.clipBounds
+            c.clipRect(bounds.left,64,bounds.right,1016)
+        }
         c.translate(row.getInt(1).toFloat(),row.getInt(2).toFloat())
         val scale=row.getDouble(3).toFloat()
         val x=values.getValue("px")/65536f
@@ -421,6 +430,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "starName" -> CourseStars.name(row,spec,values,art,::draw)
                 "redCoins" -> CourseStars.coins(row,values,::draw)
                 "commandDeck" -> CommandDeck.draw(c,art,values,spec,requireNotNull(minimap))
+                "rescueScope" -> RescueScope.draw(c,art,values)
                 "indexedMap" -> {
                     val tile=requireNotNull(minimap)
                     if (spec.has("indexedRows16")) {
@@ -508,13 +518,22 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     c.drawRect(rect(x,y,h,h/2),ink)
                     for(i in -1..1) for(j in listOf(-1,1))
                         disk(x+i*h,y+j*h/2,27f,0xff080f15.toInt())
-                    for(i in 15 downTo 0) {
-                        if(values.getValue("state$i")==0) continue
+                    val centers=Array(16) { i ->
+                        if(values.getValue("state$i")==0) return@Array null
                         // The high word of each double preserves more than enough precision at table scale.
                         fun coord(prefix:String)=Double.fromBits(values.getValue(prefix+i).toLong() shl 32).toFloat()
                         val side=coord("side")
                         val length=coord("long")
                         require(kotlin.math.abs(side)<=extent*.6f && kotlin.math.abs(length)<=extent*1.1f)
+                        android.graphics.PointF(length,side)
+                    }
+                    for(i in 15 downTo 0) {
+                        val center=centers[i] ?: continue
+                        var nearest=6f
+                        for(other in centers) {
+                            if(other==null || other===center) continue
+                            nearest=minOf(nearest,kotlin.math.hypot(center.x-other.x,center.y-other.y))
+                        }
                         val color=Color.parseColor(colors.getString(if(i<=8) i else i-8))
                         fun ball(u:Float,v:Float,r:Float) {
                             disk(u,v+2,r+1,0xff09131e.toInt())
@@ -524,13 +543,13 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                                 c.drawRect(rect(u,v,.86f*r,.5f*r),ink)
                             }
                             if(i==0) disk(u,v,r*.18f,0xffb5382b.toInt())
-                            else {
-                                disk(u,v,r*.56f,Color.WHITE)
+                            else if(r>=24f) {
+                                disk(u,v,r*.61f,Color.WHITE)
                                 c.drawBitmap(art.getValue(i.toString()),null,rect(u,v,r*.42f,r*.42f),ink)
                             }
                         }
                         if(i!=0) ball(x+(if(i<=8) i-4.5f else i-12f)*139,y+(if(i<=8) -420 else 420),56f)
-                        ball(x+length*h/extent,y+side*h/extent,h/extent)
+                        ball(x+center.x*h/extent,y+center.y*h/extent,maxOf(1f,nearest/2)*h/extent)
                     }
                     ink.color=Color.WHITE
                 }
@@ -768,6 +787,149 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "skyTrial" -> SkyTrial.draw(c,art,values)
                 "boutClock" -> BoutClock.draw(c,art,values)
                 "spiderDials" -> SpiderDials.draw(c,art,values)
+                "rift" -> Rift.draw(c,art,values)
+                "blades" -> Blades.draw(c,art,values)
+                "metalRally" -> MetalRally.draw(c,art,values)
+                "duelStone" -> DuelStone.draw(c,art,values)
+                "ravine" -> Ravine.draw(c,art,values)
+                "snowRun" -> SnowRun.draw(c,art,values)
+                "alpineRace" -> AlpineRace.draw(c,art,values)
+                "grandTour" -> GrandTour.draw(c,art,values)
+                "offRoad" -> OffRoad.draw(c,art,values)
+                "chicago" -> Chicago.draw(c,art,values)
+                "catClub" -> CatClub.draw(c,art,values)
+                "pocketBoard" -> PocketBoard.draw(c,art,values)
+                "letterStage" -> LetterStage.draw(c,art,values)
+                "ivoryBoard" -> IvoryBoard.draw(c,art,values)
+                "grassCourt" -> GrassCourt.draw(c,art,values)
+                "quiz" -> Quiz.draw(c,art,values)
+                "diamondCount" -> DiamondCount.draw(c,art,values)
+                "homePlate" -> HomePlate.draw(c,art,values)
+                "nightGame" -> NightGame.draw(c,art,values)
+                "lakeTime" -> LakeTime.draw(c,art,values)
+                "pinDeck" -> PinDeck.draw(c,art,values)
+                "desertTee" -> DesertTee.draw(c,art,values)
+                "ninth" -> Ninth.draw(c,art,values)
+                "velvetTable" -> VelvetTable.draw(c,art,values)
+                "zoneCourt" -> ZoneCourt.draw(c,art,values)
+                "stadiumClock" -> StadiumClock.draw(c,art,values)
+                "lakeCast" -> LakeCast.draw(c,art,values,lastPlane)
+                "dirtSprint" -> DirtSprint.draw(c,art,values)
+                "strikeCount" -> StrikeCount.draw(c,art,values)
+                "sprint" -> Sprint.draw(c,art,values)
+                "collegeCourt" -> CollegeCourt.draw(c,art,values)
+                "starBowl" -> StarBowl.draw(c,art,values)
+                "stockOval" -> StockOval.draw(c,art,values)
+                "stockTrack" -> StockTrack.draw(c,art,values)
+                "hoops" -> Hoops.draw(c,art,values)
+                "showtime" -> Showtime.draw(c,art,values)
+                "hardwood99" -> Hardwood99.draw(c,art,values)
+                "breachMap" -> BreachMap.draw(c,art,values)
+                "genePods" -> GenePods.draw(c,art,values)
+                "fieldOrders" -> FieldOrders.draw(c,art,values,spec)
+                "ringGold" -> RingGold.draw(c,art,values,spec)
+                "flightMap" -> FlightMap.draw(c,art,values)
+                "extremeClock" -> ExtremeClock.draw(c,art,values)
+                "torqueClock" -> TorqueClock.draw(c,art,values)
+                "museumCabinet" -> MuseumCabinet.draw(c,art,values)
+                "quizStage" -> QuizStage.draw(c,art,values)
+                "strikeOps" -> StrikeOps.draw(c,art,values)
+                "razorClock" -> RazorClock.draw(c,art,values)
+                "rescueSphere" -> RescueSphere.draw(c,art,values)
+                "diamondSpeed" -> DiamondSpeed.draw(c,art,values)
+                "ringside" -> Ringside.draw(c,art,values)
+                "steelClock" -> SteelClock.draw(c,art,values)
+                "stoneGate" -> StoneGate.draw(c,art,values)
+                "rallyGarage" -> RallyGarage.draw(c,art,values)
+                "paperRoute" -> PaperRoute.draw(c,art,values)
+                "goalNet" -> GoalNet.draw(c,art,values)
+                "anthill" -> Anthill.draw(c,art,values)
+                "orbitScore" -> OrbitScore.draw(c,art,values)
+                "ironClock" -> IronClock.draw(c,art,values)
+                "duelSteel" -> DuelSteel.draw(c,art,values)
+                "towerRace" -> TowerRace.draw(c,art,values)
+                "wormCrates" -> WormCrates.draw(c,art,values)
+                "iceVisor" -> IceVisor.draw(c,art,values,spec)
+                "dossier" -> Dossier.draw(c,art,values)
+                "skateDeck" -> SkateDeck.draw(c,art,values)
+                "gridiron" -> Gridiron.draw(c,art,values)
+                "marshAltar" -> MarshAltar.draw(c,art,values)
+                "nightWatch" -> NightWatch.draw(c,art,values)
+                "palmSign" -> PalmSign.draw(c,art,values)
+                "cupBoard" -> CupBoard.draw(c,art,values)
+                "raceGrid" -> RaceGrid.draw(c,art,values)
+                "poolRoom" -> PoolRoom.draw(c,art,values)
+                "tourRing" -> TourRing.draw(c,art,values)
+                "rinkBoard" -> RinkBoard.draw(c,art,values)
+                "beastGrid" -> BeastGrid.draw(c,art,values)
+                "blastIsland" -> BlastIsland.draw(c,art,values)
+                "wreckDash" -> WreckDash.draw(c,art,values)
+                "furry" -> Furry.draw(c,art,values)
+                "baseArmory" -> BaseArmory.draw(c,art,values)
+                "circusOrbit" -> CircusOrbit.draw(c,art,values)
+                "fairway" -> WaialaeBoard.draw(c,art,values)
+                "hyper" -> Hyper.draw(c,art,values)
+                "relicBook" -> RelicBook.draw(c,art,values)
+                "pennant" -> Pennant.draw(c,art,values)
+                "touchline" -> Touchline.draw(c,art,values)
+                "hardwood" -> Hardwood.draw(c,art,values)
+                "salvageGauge" -> SalvageGauge.draw(c,art,values)
+                "blackDogs" -> BlackDogs.draw(c,art,values)
+                "cupPitch" -> CupPitch.draw(c,art,values)
+                "dirtOrder" -> {
+                    DirtOrder.draw(c,art,values,List(10) { widgets.getJSONArray(it+1).getString(4) })
+                    break
+                }
+                "coastRally" -> CoastRally.draw(c,art,values)
+                "bowlRack" -> BowlRack.draw(c,art,values)
+                "frostBar" -> FrostBar.draw(c,art,values)
+                "streetBlocks" -> StreetBlocks.draw(c,art,values)
+                "commandPost" -> CommandPost.draw(c,art,values)
+                "attitudeClock" -> AttitudeClock.draw(c,art,values)
+                "mudTrack" -> MudTrack.draw(c,art,values)
+                "talisman" -> Talisman.draw(c,art,values)
+                "hallMap" -> HallMap.draw(c,art,values)
+                "rallyTime" -> RallyTime.draw(c,art,values)
+                "countryRun" -> CountryRun.draw(c,art,values)
+                "summit" -> Summit.draw(c,art,values)
+                "pitchSpeed" -> PitchSpeed.draw(c,art,values)
+                "mysteryVan" -> MysteryVan.draw(c,art,values)
+                "secondRound" -> SecondRound.draw(c,art,values)
+                "monacoPit" -> MonacoPit.draw(c,art,values)
+                "runner" -> RunnerPage.draw(c,art,values)
+                "speedway" -> Speedway.draw(c,art,values)
+                "snowCircuit" -> SnowCircuit.draw(c,art,values)
+                "iceTime" -> IceTime.draw(c,art,values)
+                "airportArmor" -> AirportArmor.draw(c,art,values)
+                "poleGrid" -> PoleGrid.draw(c,art,values)
+                "coastTrail" -> CoastTrail.draw(c,art,values)
+                "huntBook" -> HuntBook.draw(c,art,values)
+                "courtClock" -> CourtClock.draw(c,art,values)
+                "bubbleDrop" -> BubbleDrop.draw(c,art,values)
+                "rainbowOps" -> RainbowOps.draw(c,art,values)
+                "jetRace" -> JetRace.draw(c,art,values)
+                "townsville" -> Townsville.draw(c,art,values)
+                "marshHud" -> MarshHud.draw(c,art,values)
+                "firstCourt" -> FirstCourt.draw(c,art,values)
+                "snoCircuit" -> SnoCircuit.draw(c,art,values)
+                "maddenDrive" -> MaddenDrive.draw(c,art,values)
+                "jamBoard" -> JamBoard.draw(c,art,values)
+                "snowGames" -> SnowGames.draw(c,art,values)
+                "driveTime" -> DriveTime.draw(c,art,values)
+                "jamClock" -> JamClock.draw(c,art,values)
+                "ravenDrive" -> RavenDrive.draw(c,art,values)
+                "fifaTime" -> FifaTime.draw(c,art,values)
+                "tourGuide" -> TourGuide.draw(c,art,values)
+                "honeyBook" -> HoneyBook.draw(c,art,values)
+                "nagano" -> Nagano.draw(c,art,values)
+                "tapCounter" -> TapCounter.draw(c,art,values)
+                "dogTags" -> DogTags.draw(c,art,values)
+                "wrestle" -> Wrestle.draw(c,art,values)
+                "breakaway" -> Breakaway.draw(c,art,values)
+                "breakaway98" -> Breakaway.draw98(c,art,values)
+                "templeFight" -> TempleFight.draw(c,art,values)
+                "steelArena" -> SteelArena.draw(c,art,values)
+                "iceCup" -> IceCup.draw(c,art,values)
                 "icon" -> draw(row.getString(4),x,y,h)
                 "fill" -> {
                     val n=row.optInt(6,-1).takeIf { it>=0 } ?: values.getValue(row.getString(6))

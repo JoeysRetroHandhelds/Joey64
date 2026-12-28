@@ -1,0 +1,161 @@
+{
+  "sha256": "8c7d23b9d9a349561f922c90aa128d85abf5ccafc696a2bcd36a434738bf72bc",
+  "banks": [
+    {
+      "codec": "deflate",
+      "offset": "3ebbce",
+      "length": 517,
+      "size": 512,
+      "images": [],
+      "savePalette": [
+        "world",
+        0,
+        true
+      ]
+    },
+    {
+      "codec": "deflate",
+      "offset": "3ebdda",
+      "length": 45234,
+      "size": 75440,
+      "images": [
+        [
+          "world",
+          "0",
+          328,
+          230,
+          4,
+          "126b0",
+          null,
+          [
+            17,
+            17,
+            304,
+            230
+          ]
+        ]
+      ],
+      "appendPalette": "world"
+    },
+    {
+      "codec": "deflate",
+      "offset": "33d252",
+      "length": 1428,
+      "size": 2896,
+      "images": [
+        [
+          "portrait",
+          "10",
+          24,
+          30,
+          2048,
+          null
+        ]
+      ]
+    }
+  ],
+  "fields": {
+    "playing": [
+      "cf938",
+      4,
+      0,
+      65534
+    ],
+    "sceneTag": [
+      "3253e8",
+      4,
+      0,
+      0
+    ],
+    "resourceTag": [
+      "34ed68",
+      4,
+      0,
+      0
+    ]
+  },
+  "page": [
+    [
+      "summit",
+      620,
+      540,
+      1
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#121b24",
+    1.0
+  ],
+  "cartridgeChecks": {
+    "sceneTag": "b60a4",
+    "resourceTag": "b60a4"
+  },
+  "logo": {
+    "scene": "summit",
+    "banks": [
+      {
+        "codec": "deflate",
+        "offset": "728bf6",
+        "length": 517,
+        "size": 512,
+        "images": [],
+        "savePalette": [
+          "sky",
+          0,
+          true
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "728e02",
+        "length": 53345,
+        "size": 77824,
+        "images": [
+          [
+            "range",
+            "0",
+            512,
+            152,
+            4,
+            "13000",
+            null
+          ]
+        ],
+        "appendPalette": "sky"
+      },
+      {
+        "codec": "deflate",
+        "offset": "3e5862",
+        "length": 959,
+        "size": 16432,
+        "images": [
+          [
+            "legend",
+            "10",
+            228,
+            18,
+            2048,
+            null,
+            null,
+            [
+              23,
+              0,
+              202,
+              18
+            ]
+          ]
+        ]
+      },
+      {
+        "codec": "deflate",
+        "offset": "726892",
+        "length": 8998,
+        "size": 23224,
+        "images": [],
+        "summitMesh": true
+      }
+    ]
+  },
+  "summitMap": true
+}

@@ -1,0 +1,760 @@
+{
+  "sha256": "ddafa01182ae8a6a7fa76a3b3cc1211ff5702bc3e9aa0d5ba60ca20408193c29",
+  "fields": {
+    "rink": [
+      "7bd14",
+      4,
+      2149580800,
+      2150629375
+    ],
+    "home": [
+      "52b28",
+      2,
+      0,
+      38
+    ],
+    "away": [
+      "52b2a",
+      2,
+      0,
+      38
+    ],
+    "game": [
+      "7b934",
+      4,
+      0,
+      2490406
+    ],
+    "lineup": [
+      "88bf8",
+      4,
+      0,
+      2490406
+    ]
+  },
+  "banks": [
+    {
+      "codec": "rnc1",
+      "offset": "5c9640",
+      "length": 64316,
+      "size": 168200,
+      "flipY": true,
+      "images": [
+        [
+          "logo",
+          "1108",
+          640,
+          240,
+          4,
+          "26908"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "480f50",
+      "length": 383930,
+      "size": 584044,
+      "flipY": true,
+      "images": [
+        [
+          "at",
+          "52e78",
+          56,
+          23,
+          4,
+          "53380"
+        ],
+        [
+          "ice",
+          "2ae08",
+          640,
+          240,
+          4,
+          "50608"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "38ff60",
+      "length": 6173,
+      "size": 14592,
+      "flipY": true,
+      "images": [
+        [
+          "team0",
+          "268",
+          178,
+          72,
+          4,
+          "3478"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "392f90",
+      "length": 6324,
+      "size": 12568,
+      "flipY": true,
+      "images": [
+        [
+          "team1",
+          "268",
+          152,
+          71,
+          4,
+          "2c90"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "396100",
+      "length": 9420,
+      "size": 16032,
+      "flipY": true,
+      "images": [
+        [
+          "team2",
+          "268",
+          176,
+          81,
+          4,
+          "3a18"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "39aa90",
+      "length": 6419,
+      "size": 11856,
+      "flipY": true,
+      "images": [
+        [
+          "team3",
+          "268",
+          146,
+          69,
+          4,
+          "29c8"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "39dcb0",
+      "length": 5160,
+      "size": 13920,
+      "flipY": true,
+      "images": [
+        [
+          "team4",
+          "268",
+          184,
+          66,
+          4,
+          "31d8"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3a0500",
+      "length": 7006,
+      "size": 12568,
+      "flipY": true,
+      "images": [
+        [
+          "team5",
+          "268",
+          152,
+          71,
+          4,
+          "2c90"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3a3bc0",
+      "length": 4622,
+      "size": 12576,
+      "flipY": true,
+      "images": [
+        [
+          "team6",
+          "268",
+          150,
+          72,
+          4,
+          "2c98"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3a5fe0",
+      "length": 5836,
+      "size": 11440,
+      "flipY": true,
+      "images": [
+        [
+          "team7",
+          "268",
+          138,
+          70,
+          4,
+          "2828"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3a8d60",
+      "length": 6119,
+      "size": 11944,
+      "flipY": true,
+      "images": [
+        [
+          "team8",
+          "1a8",
+          182,
+          58,
+          4,
+          "2ae8"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3abd20",
+      "length": 5628,
+      "size": 10928,
+      "flipY": true,
+      "images": [
+        [
+          "team9",
+          "1a8",
+          180,
+          53,
+          4,
+          "26f0"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3ae920",
+      "length": 6572,
+      "size": 12672,
+      "flipY": true,
+      "images": [
+        [
+          "team10",
+          "1a8",
+          182,
+          62,
+          4,
+          "2dc0"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3b1c60",
+      "length": 6090,
+      "size": 13368,
+      "flipY": true,
+      "images": [
+        [
+          "team11",
+          "268",
+          168,
+          69,
+          4,
+          "2fb0"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3b4c00",
+      "length": 4838,
+      "size": 13640,
+      "flipY": true,
+      "images": [
+        [
+          "team12",
+          "268",
+          154,
+          77,
+          4,
+          "30c0"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3b71c0",
+      "length": 7011,
+      "size": 13872,
+      "flipY": true,
+      "images": [
+        [
+          "team13",
+          "268",
+          168,
+          72,
+          4,
+          "31a8"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3ba880",
+      "length": 5301,
+      "size": 11760,
+      "flipY": true,
+      "images": [
+        [
+          "team14",
+          "1a8",
+          182,
+          57,
+          4,
+          "2a30"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3bd1f0",
+      "length": 6995,
+      "size": 13880,
+      "flipY": true,
+      "images": [
+        [
+          "team15",
+          "268",
+          178,
+          68,
+          4,
+          "31b0"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3c0890",
+      "length": 4974,
+      "size": 13872,
+      "flipY": true,
+      "images": [
+        [
+          "team16",
+          "268",
+          168,
+          72,
+          4,
+          "31a8"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3c2f60",
+      "length": 4920,
+      "size": 11568,
+      "flipY": true,
+      "images": [
+        [
+          "team17",
+          "268",
+          136,
+          72,
+          4,
+          "28a8"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3c55d0",
+      "length": 5320,
+      "size": 11416,
+      "flipY": true,
+      "images": [
+        [
+          "team18",
+          "268",
+          132,
+          73,
+          4,
+          "2810"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3c7f80",
+      "length": 6418,
+      "size": 12856,
+      "flipY": true,
+      "images": [
+        [
+          "team19",
+          "268",
+          156,
+          71,
+          4,
+          "2db0"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3cb190",
+      "length": 5582,
+      "size": 14680,
+      "flipY": true,
+      "images": [
+        [
+          "team20",
+          "268",
+          172,
+          75,
+          4,
+          "34d0"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3cdd10",
+      "length": 7769,
+      "size": 14952,
+      "flipY": true,
+      "images": [
+        [
+          "team21",
+          "268",
+          178,
+          74,
+          4,
+          "35e0"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3d19d0",
+      "length": 6608,
+      "size": 12440,
+      "flipY": true,
+      "images": [
+        [
+          "team22",
+          "268",
+          146,
+          73,
+          4,
+          "2c10"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3d4d60",
+      "length": 7145,
+      "size": 14448,
+      "flipY": true,
+      "images": [
+        [
+          "team23",
+          "268",
+          176,
+          72,
+          4,
+          "33e8"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3d8540",
+      "length": 5489,
+      "size": 14080,
+      "flipY": true,
+      "images": [
+        [
+          "team24",
+          "268",
+          164,
+          75,
+          4,
+          "3278"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3db040",
+      "length": 5791,
+      "size": 12576,
+      "flipY": true,
+      "images": [
+        [
+          "team25",
+          "268",
+          150,
+          72,
+          4,
+          "2c98"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3ddd80",
+      "length": 6835,
+      "size": 12568,
+      "flipY": true,
+      "images": [
+        [
+          "team26",
+          "268",
+          152,
+          71,
+          4,
+          "2c90"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3e12f0",
+      "length": 2742,
+      "size": 11808,
+      "flipY": true,
+      "images": [
+        [
+          "team27",
+          "268",
+          152,
+          66,
+          4,
+          "2998"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3e2870",
+      "length": 6660,
+      "size": 14800,
+      "flipY": true,
+      "images": [
+        [
+          "team28",
+          "268",
+          176,
+          74,
+          4,
+          "3548"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3e5c90",
+      "length": 6886,
+      "size": 14800,
+      "flipY": true,
+      "images": [
+        [
+          "team29",
+          "268",
+          176,
+          74,
+          4,
+          "3548"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3eb110",
+      "length": 3796,
+      "size": 9528,
+      "flipY": true,
+      "images": [
+        [
+          "team31",
+          "1a8",
+          138,
+          59,
+          4,
+          "2178"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3eced0",
+      "length": 4435,
+      "size": 9528,
+      "flipY": true,
+      "images": [
+        [
+          "team32",
+          "1a8",
+          138,
+          59,
+          4,
+          "2178"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3ef190",
+      "length": 3181,
+      "size": 9528,
+      "flipY": true,
+      "images": [
+        [
+          "team33",
+          "1a8",
+          138,
+          59,
+          4,
+          "2178"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3f0a70",
+      "length": 2632,
+      "size": 9528,
+      "flipY": true,
+      "images": [
+        [
+          "team34",
+          "1a8",
+          138,
+          59,
+          4,
+          "2178"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3f1f10",
+      "length": 2840,
+      "size": 9528,
+      "flipY": true,
+      "images": [
+        [
+          "team35",
+          "1a8",
+          138,
+          59,
+          4,
+          "2178"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3f3550",
+      "length": 3690,
+      "size": 9528,
+      "flipY": true,
+      "images": [
+        [
+          "team36",
+          "1a8",
+          138,
+          59,
+          4,
+          "2178"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3f5230",
+      "length": 2756,
+      "size": 9528,
+      "flipY": true,
+      "images": [
+        [
+          "team37",
+          "1a8",
+          138,
+          59,
+          4,
+          "2178"
+        ]
+      ]
+    },
+    {
+      "codec": "rnc1",
+      "offset": "3f67d0",
+      "length": 2901,
+      "size": 9528,
+      "flipY": true,
+      "images": [
+        [
+          "team38",
+          "1a8",
+          138,
+          59,
+          4,
+          "2178"
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "breakaway",
+      0,
+      0,
+      1
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#0c0918",
+    1.0
+  ],
+  "logo": {
+    "scene": "breakaway",
+    "banks": [
+      {
+        "codec": "rnc1",
+        "offset": "5c9640",
+        "length": 64316,
+        "size": 168200,
+        "flipY": true,
+        "images": [
+          [
+            "logo",
+            "1108",
+            640,
+            240,
+            4,
+            "26908"
+          ]
+        ]
+      }
+    ]
+  }
+}

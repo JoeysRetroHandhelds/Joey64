@@ -24,7 +24,7 @@ constexpr int memory = 0x800000;
 // One 64 x 64 indexed map plus 256 RGBX entries, copied in the same frame as the values.
 constexpr size_t planeBytes = 4096, paletteBytes = 1024;
 // The game's own small pictures (letters, icons, a map), copied once a scene.
-constexpr size_t artLimit = 64 * 1024;
+constexpr size_t artLimit = 96 * 1024;
 // A tiled title can include a 32-bit backdrop. It replaces, never joins, the scene request.
 constexpr size_t titleLimit = 528 * 1024;
 

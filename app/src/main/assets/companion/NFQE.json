@@ -1,0 +1,98 @@
+{
+  "sha256": "bdb827e672625c795e1c8be7645c8a4ea3fd5c6ed41cdd16b16980d86481f5f4",
+  "fields": {
+    "ticks": [
+      "ce4ec",
+      4,
+      1,
+      491520
+    ],
+    "phase": [
+      "ce4f8",
+      4,
+      0,
+      0
+    ],
+    "park": [
+      "ce4dc",
+      4,
+      2150537576,
+      2150537576
+    ]
+  },
+  "banks": [
+    {
+      "codec": "razorPack",
+      "offset": "8f483",
+      "images": [
+        [
+          "font",
+          "0",
+          64,
+          128,
+          32
+        ]
+      ]
+    },
+    {
+      "codec": "razorPack",
+      "offset": "9a5ab",
+      "images": [
+        [
+          "plate",
+          "0",
+          320,
+          240,
+          1024
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "razorClock",
+      0,
+      0,
+      1
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#313131",
+    1.0
+  ],
+  "logo": {
+    "resident": {
+      "layout": "razorClock",
+      "size": [
+        320,
+        240
+      ],
+      "format": "RGBA16",
+      "tiles": [
+        [
+          2505888,
+          320,
+          240,
+          0,
+          0
+        ]
+      ],
+      "indicators": [
+        [
+          2530348,
+          1255754523
+        ],
+        [
+          2541488,
+          4120376659
+        ],
+        [
+          2545612,
+          2909483405
+        ]
+      ],
+      "artSha256": "2020a42bcb5901c80a4d00261db077f952b420bd030b6ebbb154f30d8b7830b8"
+    }
+  }
+}

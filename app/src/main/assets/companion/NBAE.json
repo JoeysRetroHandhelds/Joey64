@@ -1,0 +1,177 @@
+{
+  "sha256": "0422b2364cf1f7822dbdf4a64e297ea36155a99a6497368d4e844e51692957a2",
+  "fields": {
+    "home": [
+      "140430",
+      1,
+      0,
+      28
+    ],
+    "away": [
+      "140431",
+      1,
+      0,
+      28
+    ],
+    "ready": [
+      "144724",
+      2,
+      1542,
+      1542
+    ],
+    "pair": [
+      "144720",
+      2,
+      0,
+      7196
+    ],
+    "copy1": [
+      "144732",
+      2,
+      0,
+      7196
+    ],
+    "copy2": [
+      "14473c",
+      2,
+      0,
+      7196
+    ]
+  },
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "aab8c8",
+      "savePalette": [
+        "blue",
+        0
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "8ae220",
+      "savePalette": [
+        "white",
+        0
+      ]
+    },
+    {
+      "codec": "blades",
+      "offset": "8b2eb4",
+      "length": 4056,
+      "size": 8192,
+      "images": [
+        [
+          "type",
+          "0",
+          128,
+          48,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "white"
+    },
+    {
+      "codec": "blades",
+      "offset": "a89254",
+      "length": 9972,
+      "size": 16384,
+      "images": [
+        [
+          "tile0",
+          "0",
+          128,
+          128,
+          4,
+          "4000"
+        ]
+      ],
+      "appendPalette": "blue"
+    },
+    {
+      "codec": "blades",
+      "offset": "a8b94c",
+      "length": 9976,
+      "size": 16384,
+      "images": [
+        [
+          "tile1",
+          "0",
+          128,
+          128,
+          4,
+          "4000"
+        ]
+      ],
+      "appendPalette": "blue"
+    },
+    {
+      "codec": "blades",
+      "offset": "a8e048",
+      "length": 12494,
+      "size": 16384,
+      "images": [
+        [
+          "tile2",
+          "0",
+          128,
+          128,
+          4,
+          "4000"
+        ]
+      ],
+      "appendPalette": "blue"
+    },
+    {
+      "codec": "blades",
+      "offset": "a9111a",
+      "length": 10875,
+      "size": 16384,
+      "images": [
+        [
+          "tile3",
+          "0",
+          128,
+          128,
+          4,
+          "4000"
+        ]
+      ],
+      "appendPalette": "blue"
+    }
+  ],
+  "page": [
+    [
+      "zoneCourt",
+      0,
+      0,
+      1
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#050d1b",
+    1.0
+  ],
+  "logo": {
+    "scene": "zoneCourt",
+    "banks": [
+      {
+        "codec": "blades",
+        "offset": "b89bfe",
+        "length": 56668,
+        "size": 156432,
+        "images": [
+          [
+            "logo",
+            "8",
+            320,
+            194,
+            1024
+          ]
+        ]
+      }
+    ]
+  }
+}

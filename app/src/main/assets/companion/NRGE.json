@@ -1,0 +1,273 @@
+{
+  "sha256": "d2dab1d3e46d6da4d0b98b2ce26494388e10392bf0fc70255802c4184105439e",
+  "fields": {
+    "started": [
+      "52f10",
+      4,
+      1,
+      1
+    ],
+    "board": [
+      "52f18",
+      4,
+      0,
+      2
+    ],
+    "setup": [
+      "59df0",
+      2,
+      0,
+      2
+    ],
+    "game": [
+      "52f4c",
+      4,
+      0,
+      2
+    ],
+    "portrait0": [
+      "5a9d4",
+      4,
+      0,
+      2151677951
+    ],
+    "portrait1": [
+      "5a9d8",
+      4,
+      0,
+      2151677951
+    ],
+    "portrait2": [
+      "5a9dc",
+      4,
+      0,
+      2151677951
+    ],
+    "portrait3": [
+      "5a9e0",
+      4,
+      0,
+      2151677951
+    ],
+    "portrait4": [
+      "5a9e8",
+      4,
+      0,
+      2151677951
+    ],
+    "portrait5": [
+      "5a9ec",
+      4,
+      0,
+      2151677951
+    ],
+    "portrait6": [
+      "5a9f0",
+      4,
+      0,
+      2151677951
+    ],
+    "portrait7": [
+      "5a9f4",
+      4,
+      0,
+      2151677951
+    ]
+  },
+  "banks": [
+    {
+      "codec": "huntPack",
+      "offset": "f0ee70",
+      "length": 105390,
+      "size": 124184,
+      "images": [
+        [
+          "paper",
+          "200",
+          512,
+          240,
+          4,
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "huntPack",
+      "offset": "549010",
+      "length": 2788,
+      "size": 4680,
+      "images": [
+        [
+          "statue",
+          "200",
+          64,
+          64,
+          4,
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "huntPack",
+      "offset": "549b00",
+      "length": 2441,
+      "size": 3480,
+      "images": [
+        [
+          "chest",
+          "200",
+          72,
+          40,
+          4,
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "huntPack",
+      "offset": "f28a20",
+      "length": 2031,
+      "size": 3480,
+      "images": [
+        [
+          "baby0",
+          "200",
+          72,
+          40,
+          4,
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "huntPack",
+      "offset": "f29210",
+      "length": 2686,
+      "size": 3800,
+      "images": [
+        [
+          "baby1",
+          "200",
+          80,
+          40,
+          4,
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "huntPack",
+      "offset": "f29c90",
+      "length": 1671,
+      "size": 3128,
+      "images": [
+        [
+          "baby2",
+          "200",
+          64,
+          40,
+          4,
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "huntPack",
+      "offset": "f2a320",
+      "length": 1744,
+      "size": 3800,
+      "images": [
+        [
+          "baby3",
+          "200",
+          80,
+          40,
+          4,
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "huntPack",
+      "offset": "f3aab0",
+      "length": 910,
+      "size": 1320,
+      "images": [
+        [
+          "treat0",
+          "200",
+          32,
+          24,
+          4,
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "huntPack",
+      "offset": "f3ae40",
+      "length": 862,
+      "size": 1320,
+      "images": [
+        [
+          "treat1",
+          "200",
+          32,
+          24,
+          4,
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "huntPack",
+      "offset": "f3b1a0",
+      "length": 912,
+      "size": 1320,
+      "images": [
+        [
+          "treat2",
+          "200",
+          32,
+          24,
+          4,
+          "0"
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "huntBook",
+      0,
+      0,
+      1
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#211534",
+    1.0
+  ],
+  "logo": {
+    "scene": "huntBook",
+    "banks": [
+      {
+        "codec": "huntPack",
+        "offset": "503a20",
+        "length": 78943,
+        "size": 124184,
+        "images": [
+          [
+            "logo",
+            "200",
+            512,
+            240,
+            4,
+            "0"
+          ]
+        ]
+      }
+    ]
+  }
+}

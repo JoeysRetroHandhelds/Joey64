@@ -1,0 +1,315 @@
+{
+  "sha256": "4f0b777a71734e59a3fddce59f98661cba4ef653e0c4b1828b5891fd9814d160",
+  "fields": {
+    "star": [
+      "a21b0",
+      4,
+      2148532224,
+      2151677951
+    ],
+    "head0": [
+      "a2234",
+      4,
+      0,
+      2151677951
+    ],
+    "head1": [
+      "a224c",
+      4,
+      0,
+      2151677951
+    ],
+    "head2": [
+      "a2264",
+      4,
+      0,
+      2151677951
+    ],
+    "head3": [
+      "a227c",
+      4,
+      0,
+      2151677951
+    ],
+    "head4": [
+      "a2294",
+      4,
+      0,
+      2151677951
+    ],
+    "head5": [
+      "a22ac",
+      4,
+      0,
+      2151677951
+    ],
+    "head6": [
+      "a22c4",
+      4,
+      0,
+      2151677951
+    ],
+    "head7": [
+      "a22dc",
+      4,
+      0,
+      2151677951
+    ],
+    "head8": [
+      "a22f4",
+      4,
+      0,
+      2151677951
+    ],
+    "head9": [
+      "a230c",
+      4,
+      0,
+      2151677951
+    ]
+  },
+  "banks": [
+    {
+      "codec": "puffRun",
+      "offset": "1c2390",
+      "width": 320,
+      "height": 160,
+      "mask": 0,
+      "images": [
+        [
+          "city",
+          "0",
+          320,
+          160,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "211208",
+      "width": 64,
+      "height": 48,
+      "mask": 2169772,
+      "images": [
+        [
+          "vs",
+          "0",
+          64,
+          48,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "20e888",
+      "width": 160,
+      "height": 48,
+      "mask": 2161508,
+      "images": [
+        [
+          "brand",
+          "0",
+          160,
+          48,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "19bb90",
+      "width": 40,
+      "height": 40,
+      "mask": 1687824,
+      "images": [
+        [
+          "face0",
+          "0",
+          40,
+          40,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "19c4d0",
+      "width": 40,
+      "height": 40,
+      "mask": 1689868,
+      "images": [
+        [
+          "face1",
+          "0",
+          40,
+          40,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "19cccc",
+      "width": 40,
+      "height": 40,
+      "mask": 1692160,
+      "images": [
+        [
+          "face2",
+          "0",
+          40,
+          40,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "19d5c0",
+      "width": 40,
+      "height": 40,
+      "mask": 1694304,
+      "images": [
+        [
+          "face3",
+          "0",
+          40,
+          40,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "19de20",
+      "width": 40,
+      "height": 40,
+      "mask": 1696288,
+      "images": [
+        [
+          "face4",
+          "0",
+          40,
+          40,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "19e5e0",
+      "width": 40,
+      "height": 40,
+      "mask": 1698404,
+      "images": [
+        [
+          "face5",
+          "0",
+          40,
+          40,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "19ee24",
+      "width": 40,
+      "height": 40,
+      "mask": 1700828,
+      "images": [
+        [
+          "face6",
+          "0",
+          40,
+          40,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "19f79c",
+      "width": 40,
+      "height": 40,
+      "mask": 1703348,
+      "images": [
+        [
+          "face7",
+          "0",
+          40,
+          40,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "1a0174",
+      "width": 40,
+      "height": 40,
+      "mask": 1705968,
+      "images": [
+        [
+          "face8",
+          "0",
+          40,
+          40,
+          2048
+        ]
+      ]
+    },
+    {
+      "codec": "puffRun",
+      "offset": "1a0bb0",
+      "width": 40,
+      "height": 40,
+      "mask": 1709200,
+      "images": [
+        [
+          "face9",
+          "0",
+          40,
+          40,
+          2048
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "townsville",
+      0,
+      0,
+      1
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#badaff",
+    1.0
+  ],
+  "logo": {
+    "scene": "townsville",
+    "banks": [
+      {
+        "codec": "puffRun",
+        "offset": "1fc0e4",
+        "width": 320,
+        "height": 240,
+        "mask": 0,
+        "images": [
+          [
+            "logo",
+            "0",
+            320,
+            240,
+            2048
+          ]
+        ]
+      }
+    ]
+  }
+}

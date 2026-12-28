@@ -1,0 +1,633 @@
+{
+  "sha256": "4189751eb5fc07932c7a440c7b448f8929ef8eba104aa1425f430737f284d609",
+  "fields": {
+    "pair": [
+      "296718",
+      2,
+      0,
+      7196
+    ],
+    "home": [
+      "292fe4",
+      1,
+      0,
+      28
+    ],
+    "away": [
+      "294538",
+      1,
+      0,
+      28
+    ],
+    "home1": [
+      "293428",
+      1,
+      0,
+      28
+    ],
+    "home2": [
+      "29386c",
+      1,
+      0,
+      28
+    ],
+    "home3": [
+      "293cb0",
+      1,
+      0,
+      28
+    ],
+    "home4": [
+      "2940f4",
+      1,
+      0,
+      28
+    ],
+    "homePtr": [
+      "292fe0",
+      4,
+      2149868064,
+      2149868064
+    ],
+    "away1": [
+      "29497c",
+      1,
+      0,
+      28
+    ],
+    "away2": [
+      "294dc0",
+      1,
+      0,
+      28
+    ],
+    "away3": [
+      "295204",
+      1,
+      0,
+      28
+    ],
+    "away4": [
+      "295648",
+      1,
+      0,
+      28
+    ],
+    "awayPtr": [
+      "294534",
+      4,
+      2149867664,
+      2149867664
+    ]
+  },
+  "banks": [
+    {
+      "codec": "blades",
+      "offset": "a5accc",
+      "length": 1465,
+      "size": 1568,
+      "images": [],
+      "savePalette": [
+        "blue",
+        8
+      ]
+    },
+    {
+      "codec": "blades",
+      "offset": "997d2c",
+      "length": 36638,
+      "size": 65536,
+      "images": [
+        [
+          "map",
+          "0",
+          256,
+          256,
+          4,
+          "10000"
+        ]
+      ],
+      "appendPalette": "blue"
+    },
+    {
+      "codec": "blades",
+      "offset": "9e98ac",
+      "length": 5799,
+      "size": 33792,
+      "images": [],
+      "savePalette": [
+        "silver",
+        480
+      ]
+    },
+    {
+      "codec": "blades",
+      "offset": "a4169e",
+      "length": 3109,
+      "size": 8192,
+      "images": [
+        [
+          "club19",
+          "0",
+          128,
+          81,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a422c8",
+      "length": 2878,
+      "size": 8192,
+      "images": [
+        [
+          "club14",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a42e0a",
+      "length": 3976,
+      "size": 8192,
+      "images": [
+        [
+          "club3",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a43d96",
+      "length": 3286,
+      "size": 8192,
+      "images": [
+        [
+          "club4",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a44a70",
+      "length": 4975,
+      "size": 8192,
+      "images": [
+        [
+          "club1",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a45de4",
+      "length": 2959,
+      "size": 8192,
+      "images": [
+        [
+          "club11",
+          "0",
+          128,
+          89,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a46978",
+      "length": 3898,
+      "size": 8192,
+      "images": [
+        [
+          "club27",
+          "0",
+          128,
+          100,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a478b6",
+      "length": 2401,
+      "size": 8192,
+      "images": [
+        [
+          "club0",
+          "0",
+          128,
+          71,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4821c",
+      "length": 3161,
+      "size": 8192,
+      "images": [
+        [
+          "club13",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a48e7a",
+      "length": 4371,
+      "size": 8192,
+      "images": [
+        [
+          "club2",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a49f92",
+      "length": 3346,
+      "size": 8192,
+      "images": [
+        [
+          "club26",
+          "0",
+          128,
+          88,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4aca8",
+      "length": 4192,
+      "size": 8192,
+      "images": [
+        [
+          "club22",
+          "0",
+          128,
+          127,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4bd0c",
+      "length": 2997,
+      "size": 8192,
+      "images": [
+        [
+          "club17",
+          "0",
+          128,
+          106,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4c8c6",
+      "length": 4249,
+      "size": 8192,
+      "images": [
+        [
+          "club18",
+          "1000",
+          128,
+          51,
+          1,
+          "2000"
+        ],
+        [
+          "club5",
+          "0",
+          128,
+          58,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4d964",
+      "length": 3945,
+      "size": 8192,
+      "images": [
+        [
+          "club16",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4e8d2",
+      "length": 2688,
+      "size": 8192,
+      "images": [
+        [
+          "club6",
+          "0",
+          128,
+          88,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4f356",
+      "length": 2188,
+      "size": 8192,
+      "images": [
+        [
+          "club10",
+          "0",
+          128,
+          98,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4fbe6",
+      "length": 4037,
+      "size": 8192,
+      "images": [
+        [
+          "club7",
+          "0",
+          128,
+          101,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a50bb0",
+      "length": 4234,
+      "size": 8192,
+      "images": [
+        [
+          "club25",
+          "0",
+          128,
+          112,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a51c3e",
+      "length": 3254,
+      "size": 8192,
+      "images": [
+        [
+          "club9",
+          "0",
+          128,
+          95,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a528f8",
+      "length": 3992,
+      "size": 8192,
+      "images": [
+        [
+          "club24",
+          "0",
+          128,
+          116,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a53894",
+      "length": 3746,
+      "size": 8192,
+      "images": [
+        [
+          "club23",
+          "0",
+          128,
+          64,
+          1,
+          "2000"
+        ],
+        [
+          "club21",
+          "1000",
+          128,
+          48,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a5473a",
+      "length": 3930,
+      "size": 8192,
+      "images": [
+        [
+          "club20",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a55698",
+      "length": 3872,
+      "size": 8192,
+      "images": [
+        [
+          "club15",
+          "0",
+          128,
+          100,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a565bc",
+      "length": 4146,
+      "size": 8192,
+      "images": [
+        [
+          "club8",
+          "0",
+          128,
+          126,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a575f2",
+      "length": 2737,
+      "size": 8192,
+      "images": [
+        [
+          "club28",
+          "0",
+          128,
+          91,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a580a8",
+      "length": 2693,
+      "size": 8192,
+      "images": [
+        [
+          "club12",
+          "0",
+          128,
+          81,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    }
+  ],
+  "page": [
+    [
+      "zoneCourt",
+      0,
+      0,
+      1
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#050d1b",
+    1.0
+  ],
+  "logo": {
+    "scene": "zoneCourt",
+    "banks": [
+      {
+        "codec": "blades",
+        "offset": "ba74f4",
+        "length": 18342,
+        "size": 63888,
+        "images": [
+          [
+            "logo",
+            "8",
+            288,
+            170,
+            4,
+            "f790"
+          ]
+        ]
+      }
+    ]
+  }
+}

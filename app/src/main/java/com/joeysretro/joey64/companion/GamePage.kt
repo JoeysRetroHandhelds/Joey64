@@ -166,7 +166,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             val title = mapOf(PageRows.TITLE to 1)
             if (past.over(title)) to.forget()
             to.present(title, still, null)
-            if ("logo" !in still && !decoding && tries < TRIES)
+            if ("logo" !in still && !decoding && tries < TITLE_TRIES)
                 host.textures(token, now)?.let { decode(it, now, resident) }
             return
         }
@@ -205,8 +205,8 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 if (closed || epoch != at) return@postDelayed
                 if (mark != null) still = still + ("logo" to requireNotNull(mark))
                 else if (art != null) { profile = art.spec; artwork = art; panel?.bind(art.spec) }
-                else if (tries < TRIES) host.retry(token, at)
-            }, if (art != null || mark != null) 0L else RETRY_MS)
+                else if (tries < (if (title != null) TITLE_TRIES else TRIES)) host.retry(token, at)
+            }, if (art != null || mark != null) 0L else if (title != null) TITLE_RETRY_MS else RETRY_MS)
         }, "joey64-page-art").start()
     }
 
@@ -219,6 +219,9 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         private const val EVERY_MS = 125L
         private const val RETRY_MS = 300L
         private const val TRIES = 3
+        /** A title is known before its picture has finished loading, and may stay up for a while. */
+        private const val TITLE_RETRY_MS = 1000L
+        private const val TITLE_TRIES = 60
         /** One 64 x 64 map of bytes and its 256 colours, as words. */
         private const val MAP_WORDS = 1280
     }

@@ -82,7 +82,7 @@ class PageTest {
                 if (length <= 0 || length % 4 != 0 || at < 0 || at % 4 != 0L || at > memory - length || ++ranges > 48) return "range $r"
                 if (step != 0 && (step !in 8..256 || step % 4 != 0 || length % 8 != 0 || at + (length / 8 - 1L) * step > memory - 8)) return "step $r"
                 art += length
-                if (art > 65536) return "pictures $art"
+                if (art > 96 * 1024) return "pictures $art"
                 continue
             }
             if (ranges > 0 || title) return "a value after a range or title indicator $r"

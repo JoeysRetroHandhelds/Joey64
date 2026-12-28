@@ -1,0 +1,107 @@
+package com.joeysretro.joey64.companion
+
+import android.graphics.*
+import java.nio.ByteBuffer
+
+internal object DirtOrder {
+    // RefPack-compressed SHPN title. Both the full ROM and a bounded slice are accepted.
+    fun unpack(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
+        require(size==197176 && length in 5..size && start in 0..rom.limit()-length)
+        val input=rom.duplicate().apply { position(start); limit(start+length) }
+        fun next()=input.get().toInt() and 255
+        require(next()==16 && next()==251 && next()*65536+next()*256+next()==size)
+        val bytes=ByteArray(size)
+        var pos=0
+        fun copy(n: Int) {
+            require(n<=size-pos)
+            input.get(bytes,pos,n)
+            pos+=n
+        }
+        while (true) {
+            val op=next()
+            val distance: Int
+            val count: Int
+            when {
+                op<128 -> {
+                    distance=(op and 96)*8+next()+1
+                    count=((op ushr 2) and 7)+3
+                    copy(op and 3)
+                }
+                op<192 -> {
+                    val hi=next()
+                    distance=(hi and 63)*256+next()+1
+                    count=(op and 63)+4
+                    copy(hi ushr 6)
+                }
+                op<224 -> {
+                    distance=(op and 16)*4096+next()*256+next()+1
+                    count=(op and 12)*64+next()+5
+                    copy(op and 3)
+                }
+                op<252 -> {
+                    copy((op-223)*4)
+                    continue
+                }
+                else -> {
+                    copy(op and 3)
+                    break
+                }
+            }
+            require(distance in 1..pos && count<=size-pos)
+            repeat(count) {
+                bytes[pos]=bytes[pos-distance]
+                pos++
+            }
+        }
+        require(pos==size && !input.hasRemaining())
+        return ByteBuffer.wrap(bytes)
+    }
+
+    fun title(c: Canvas, mark: Bitmap) {
+        val half=maxOf(765f,621f-c.clipBounds.left,c.clipBounds.right-619f)
+        c.drawBitmap(mark,null,RectF(620f-half,-1f,620f+half,1081f),Paint(Paint.FILTER_BITMAP_FLAG))
+    }
+
+    fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>, names: List<String>) {
+        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val photo=art.getValue("bikes")
+        val half=maxOf(725f,621f-c.clipBounds.left,c.clipBounds.right-619f)
+        c.drawBitmap(photo,null,RectF(620f-half,-1f,620f+half,1081f),p)
+        p.color=0x92010b20.toInt()
+        c.drawRect(-342f,0f,1582f,1080f,p)
+        fun bar(left: Float,right: Float,y: Float,h: Float,color: Int) {
+            val shape=Path().apply {
+                moveTo(left+22f,y-h)
+                lineTo(right,y-h)
+                lineTo(right-22f,y+h)
+                lineTo(left,y+h)
+                close()
+            }
+            p.color=color
+            c.drawPath(shape,p)
+        }
+        fun word(text: String, x: Float, y: Float, height: Float) {
+            val glyphs=text.map { art.getValue("@padded/"+it) }
+            val gap=-height*.045f
+            val width=glyphs.sumOf { it.width.toDouble()/it.height }.toFloat()*height+gap*(glyphs.size-1)
+            var cursor=x-width/2
+            for (im in glyphs) {
+                val w=height*im.width/im.height
+                c.drawBitmap(im,null,RectF(cursor,y-height/2,cursor+w,y+height/2),p)
+                cursor+=w+gap
+            }
+        }
+        // The permutation maps places to roster IDs. ID zero is the local rider.
+        for (place in 0..9) {
+            val id=values.getValue("slot"+place)
+            val y=90f+place*100f
+            val accent=if (id==0) 0xffc5e147.toInt() else 0xff8490a9.toInt()
+            bar(111f,1129f,y,47f,accent)
+            bar(115f,1125f,y,43f,if (id==0) 0xff435d07.toInt() else 0xff09142c.toInt())
+            bar(115f,313f,y,43f,if (id==0) 0xff728e0a.toInt() else 0xff203957.toInt())
+            bar(290f,320f,y,43f,accent)
+            word((place+1).toString(),210f,y,67f)
+            word(names[id],710f,y,73f)
+        }
+    }
+}

@@ -1,0 +1,99 @@
+{
+  "sha256": "2ebd827db509397f27c557e017bdcdaaed0a748a73babc25f322bb2faab66100",
+  "fields": {
+    "clue": [
+      "599e0",
+      4,
+      0,
+      1
+    ],
+    "timer": [
+      "cd594",
+      4,
+      1,
+      15
+    ],
+    "phase": [
+      "cd59c",
+      4,
+      1,
+      10
+    ],
+    "price": [
+      "d7778",
+      4,
+      607203376,
+      607662128
+    ],
+    "priceEnd": [
+      "d777c",
+      1,
+      0,
+      48
+    ]
+  },
+  "allowed": {
+    "clue": [
+      1
+    ],
+    "phase": [
+      1,
+      10
+    ],
+    "price": [
+      607203376,
+      607268912,
+      607334448,
+      607399984,
+      607465520,
+      607531056,
+      607662128
+    ],
+    "priceEnd": [
+      0,
+      48
+    ]
+  },
+  "ranges": [
+    [
+      "timer",
+      1,
+      15
+    ]
+  ],
+  "page": [
+    [
+      "quiz",
+      0,
+      0,
+      1
+    ]
+  ],
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "0",
+      "length": 16,
+      "images": [],
+      "quizArt": true
+    }
+  ],
+  "wash": [
+    "#000000",
+    1.0
+  ],
+  "blur": 0,
+  "logo": {
+    "scene": "quiz",
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "0",
+        "length": 16,
+        "images": [],
+        "quizArt": true,
+        "quizTitle": true
+      }
+    ]
+  }
+}

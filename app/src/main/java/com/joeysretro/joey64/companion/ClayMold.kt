@@ -50,6 +50,12 @@ internal object ClayMold {
         }
     }
 
+    fun slate(c: Canvas, image: Bitmap) {
+        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        table(c,p)
+        c.drawBitmap(image,null,RectF(-20f,52f,1260f,1028f),p)
+    }
+
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         table(c,p)
@@ -99,7 +105,9 @@ internal object ClayMold {
             portraitFrame(140f,shadow)
             portraitFrame(130f,light)
             portraitFrame(119f,0xff000000.toInt())
-            c.drawBitmap(art.getValue(key),null,RectF(170f,y-108,386f,y+108),p)
+            val padded=art["@padded/"+key]
+            val halfWidth=if (padded==null) 108f else 108f*padded.width/padded.height
+            c.drawBitmap(padded ?: art.getValue(key),null,RectF(278-halfWidth,y-108,278+halfWidth,y+108),p)
             fun meter(x: Float, top: Float, w: Float, h: Float, field: String, max: Int, color: Int) {
                 roll(x-7,top-7,w+14,h+14,light)
                 roll(x-7,top-10,w+14,h+14,shadow)

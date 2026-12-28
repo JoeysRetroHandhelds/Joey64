@@ -1,0 +1,366 @@
+{
+  "sha256": "3b09a12895b177f483940d1bcc7c8306f15ab0f2c7dcd1ff2ec450ea48f50c30",
+  "fields": {
+    "targets": [
+      "24b018",
+      4,
+      2149953552,
+      2150150160
+    ],
+    "trees": [
+      "24b014",
+      4,
+      2149953552,
+      2150150160
+    ],
+    "sections": [
+      "24b02c",
+      4,
+      14,
+      14
+    ]
+  },
+  "banks": [
+    {
+      "codec": "jpeg",
+      "offset": "ee5b90",
+      "length": 37776,
+      "width": 320,
+      "height": 224,
+      "key": "palms"
+    },
+    {
+      "codec": "fairway",
+      "offset": "f70510",
+      "length": 14620,
+      "size": 61464,
+      "images": [
+        [
+          "club",
+          "18",
+          240,
+          128,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "837c70",
+      "length": 97987,
+      "size": 205584,
+      "images": [
+        [
+          "hole204800_201352",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "84fb40",
+      "length": 87902,
+      "size": 185456,
+      "images": [
+        [
+          "hole184768_181728",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "8652a0",
+      "length": 110254,
+      "size": 230080,
+      "images": [
+        [
+          "hole229336_226192",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "880150",
+      "length": 79075,
+      "size": 159552,
+      "images": [
+        [
+          "hole158848_156048",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "893640",
+      "length": 108441,
+      "size": 229776,
+      "images": [
+        [
+          "hole228896_225856",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "8adde0",
+      "length": 102112,
+      "size": 213808,
+      "images": [
+        [
+          "hole212720_209720",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "8c6cc0",
+      "length": 76950,
+      "size": 160512,
+      "images": [
+        [
+          "hole159888_156768",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "8d9960",
+      "length": 117565,
+      "size": 236336,
+      "images": [
+        [
+          "hole235472_232088",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "8f64a0",
+      "length": 96925,
+      "size": 204256,
+      "images": [
+        [
+          "hole203440_200280",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "90df40",
+      "length": 100488,
+      "size": 210608,
+      "images": [
+        [
+          "hole209776_206168",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "9267d0",
+      "length": 58074,
+      "size": 120192,
+      "images": [
+        [
+          "hole119552_116456",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "934ab0",
+      "length": 105163,
+      "size": 217008,
+      "images": [
+        [
+          "hole216208_212720",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "94e580",
+      "length": 113256,
+      "size": 234928,
+      "images": [
+        [
+          "hole234144_230896",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "969ff0",
+      "length": 111197,
+      "size": 223200,
+      "images": [
+        [
+          "hole222336_218856",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "985250",
+      "length": 84591,
+      "size": 182416,
+      "images": [
+        [
+          "hole181672_178456",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "999cc0",
+      "length": 106052,
+      "size": 222992,
+      "images": [
+        [
+          "hole222160_218640",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "9b3b10",
+      "length": 86605,
+      "size": 178992,
+      "images": [
+        [
+          "hole178480_174968",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "fairway",
+      "offset": "9c8d60",
+      "length": 111109,
+      "size": 229760,
+      "images": [
+        [
+          "hole228824_224928",
+          "0",
+          192,
+          576,
+          1024
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "fairway",
+      0,
+      0,
+      1
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#023322",
+    1.0
+  ],
+  "logo": {
+    "scene": "fairway",
+    "padLogo": true,
+    "banks": [
+      {
+        "codec": "jpeg",
+        "offset": "ed39a0",
+        "length": 23532,
+        "width": 320,
+        "height": 240,
+        "key": "sky",
+        "crop": [
+          0,
+          0,
+          320,
+          145
+        ]
+      },
+      {
+        "codec": "fairway",
+        "offset": "f70510",
+        "length": 14620,
+        "size": 61464,
+        "images": [
+          [
+            "logo",
+            "18",
+            240,
+            128,
+            1024
+          ]
+        ]
+      }
+    ]
+  }
+}
