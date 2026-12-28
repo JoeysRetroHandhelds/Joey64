@@ -243,6 +243,21 @@ internal fun DataLostPopup(model: LibraryModel, onlyGame: Boolean = false) {
     }
 }
 
+/** A picked ROM folder that Android gives no lasting access to: it wasn't added. OK only; also over first run. */
+@Composable
+internal fun FolderRefusedPopup(model: LibraryModel) {
+    if (!model.folderRefused.collectAsStateWithLifecycle().value) return
+    val words = com.joeysretro.joey64.launcher.text.rememberWords()
+    fun w(id: Int) = words.get(id)
+    JoeyDialog(onDismiss = { model.folderRefusedSeen() }, hints = listOf(Hint("A", w(R.string.hint_ok)), Hint("B", w(R.string.hint_close))), width = 470.dp) {
+        Column {
+            LandAgain()
+            PopupTitle(w(R.string.problem_refused_title), w(R.string.problem_refused_text))
+            JoeyOption(w(R.string.common_ok), Modifier.initialFocus()) { model.folderRefusedSeen() }
+        }
+    }
+}
+
 /**
  * Screen 3: a ROM folder that can't be reached (the SD card is out, or Android took the permission away). Its games are
  * greyed; this asks once when the library opens, and again on A on a greyed game. Try again reads the folder; Choose the

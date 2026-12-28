@@ -3405,6 +3405,8 @@
     <string name="problem_lost_try_again">重试</string>
     <string name="problem_lost_choose_again">重新选择文件夹</string>
     <string name="problem_lost_not_now">暂不</string>
+    <string name="problem_refused_title">无法添加此文件夹</string>
+    <string name="problem_refused_text">Android 未授予 Joey64 访问该文件夹的权限。请重新选择该文件夹，或选择其他文件夹。</string>
     <string name="saves_page_title">存档</string>
     <string name="saves_page_tab_saves">存档</string>
     <string name="saves_page_tab_screenshots">截图</string>

@@ -2055,6 +2055,12 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         _netEnded.value = NetEnded(need, game, game.title + ".z64")
     }
 
+    private val _folderRefused = MutableStateFlow(false)
+    /** The Couldn't add this folder popup: Android gave no lasting access to a picked ROM folder, so it wasn't added. */
+    val folderRefused: StateFlow<Boolean> = _folderRefused
+    fun folderWasRefused() { _folderRefused.value = true }
+    fun folderRefusedSeen() { _folderRefused.value = false }
+
     /** Screen 3: a ROM folder that can't be reached ([path]: "SD card › ROMs › n64"). */
     data class LostFolder(val tree: String, val path: String)
 
@@ -2142,7 +2148,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             }
             val look = try { look(uri) } catch (e: Exception) { JLog.e(TAG, "can't look in $uri: $e"); null }
             if (look == null || look.roms == 0) { JLog.i(TAG, "Choose the folder again: no N64 games in $uri"); return@launch }
-            RomFolders.keep(app, uri, write = false)
+            if (!RomFolders.tryKeep(app, uri)) { folderWasRefused(); return@launch }
             settings.addRomFolder(uri.toString())
             settings.removeRomFolder(ask.tree)
             withContext(Dispatchers.IO) { db.forgetFolder(ask.tree) }

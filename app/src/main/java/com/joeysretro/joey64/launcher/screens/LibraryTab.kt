@@ -166,8 +166,8 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             addStatus = when {
                 look == null -> words.get(R.string.library_tab_add_unreadable)
                 look.roms == 0 -> words.get(R.string.library_tab_add_no_games, look.folders.lastOrNull() ?: look.place)
+                !RomFolders.tryKeep(context, uri) -> { library.folderWasRefused(); null }
                 else -> {
-                    RomFolders.keep(context, uri, write = false)
                     store.addRomFolder(uri.toString())
                     JLog.i(TAG, "ROM folder added: ${look.roms} games")
                     words.plural(R.plurals.library_tab_added_games, look.roms, look.roms)

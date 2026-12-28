@@ -4217,6 +4217,9 @@
     <string name="problem_lost_try_again">Try again</string>
     <string name="problem_lost_choose_again">Choose the folder again</string>
     <string name="problem_lost_not_now">Not now</string>
+    <!-- Adding a ROM folder that Android gives no lasting access to: popup, OK only. -->
+    <string name="problem_refused_title">Couldn\'t add this folder</string>
+    <string name="problem_refused_text">Android didn\'t give Joey64 access to it. Pick the folder again, or choose a different one.</string>
 
     <!-- A game's Saves page (SavesScreen.kt, SaveManager) and its Saves | Screenshots tabs (SavesTabs.kt). -->
     <string name="saves_page_title">Saves</string>

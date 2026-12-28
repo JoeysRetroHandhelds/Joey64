@@ -135,6 +135,17 @@ object RomFolders {
     }
 
     /**
+     * [keep], read only, for a picked ROM folder: false when Android gives no lasting access to it (some devices throw here
+     * on a folder their own picker returned). A folder whose grant is already held counts as kept.
+     */
+    fun tryKeep(context: Context, treeUri: Uri): Boolean = try {
+        keep(context, treeUri, write = false); true
+    } catch (e: SecurityException) {
+        com.joeysretro.joey64.JLog.w("Joey64Folders", "no lasting access to the picked folder: $e")
+        try { context.contentResolver.persistedUriPermissions.any { it.uri == treeUri && it.isReadPermission } } catch (_: SecurityException) { false }
+    }
+
+    /**
      * Gives [tree]'s grant back unless another role still uses the folder: a ROM folder, a Game Boy folder, the data
      * folder, the RetroArch presets or overlays folder (code audit 3, M3: moving the data folder off a folder that was
      * also a ROM folder, or replacing a lost ROM folder, took the permission the other role still needed). Call it once the

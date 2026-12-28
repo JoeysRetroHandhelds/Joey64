@@ -336,6 +336,7 @@ class LauncherActivity : ComponentActivity() {
                     else if (what == "reports-ask") model.debugAskReports()
                     else if (what == "state-ask" || what == "state-ask-problem") model.debugAskState(what.endsWith("problem"))
                     else if (what == "reports-send") model.debugSendReports()
+                    else if (what == "folder-refused") model.folderWasRefused()
                     else if (what == "lost-folder" || what == "lost-folder-off") model.debugLostFolder(what == "lost-folder")
                     else if (what.startsWith("net-reach-")) com.joeysretro.joey64.netplay.PlayTogether.debugRouterState = what.removePrefix("net-reach-").toIntOrNull()
                     else if (what == "net-room") model.debugRoom()
@@ -571,7 +572,10 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 debugPage == "ra-setup" -> com.joeysretro.joey64.launcher.screens.RaSetupStep(debugOnly = true) { model.debugSetupPage(null) }
                                 !s.setupDone && backToRoms && folders.isNotEmpty() -> FirstRunScreen(model, initial = folders) { trees ->
                                     scope.launch {
-                                        for (tree in trees) if (tree !in folders) { RomFolders.keep(context, tree, write = false); store.addRomFolder(tree.toString()) }
+                                        var refused = false
+                                        for (tree in trees) if (tree !in folders) { if (RomFolders.tryKeep(context, tree)) store.addRomFolder(tree.toString()) else refused = true }
+                                        // Nothing leaves the list while a picked folder couldn't take its place.
+                                        if (refused) { model.folderWasRefused(); return@launch }
                                         // As Settings › Library's Remove: the read under way stops and the folder's files go, so its games
                                         // don't stay in the library (audit 0.2.9 low: first-run Back kept a removed folder's games).
                                         for (old in folders) if (old !in trees) { model.removeFolder(old.toString()); store.removeRomFolder(old.toString()); RomFolders.releaseIfUnused(context, old.toString()) }
@@ -581,8 +585,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                 folders.isEmpty() -> FirstRunScreen(model) { trees ->
                                     scope.launch {
                                         for (tree in trees) {
-                                            RomFolders.keep(context, tree, write = false)
-                                            store.addRomFolder(tree.toString())
+                                            if (RomFolders.tryKeep(context, tree)) store.addRomFolder(tree.toString()) else model.folderWasRefused()
                                         }
                                     }
                                 }
@@ -715,6 +718,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             }, end = tileEnd.takeIf { home && setupShown == null && !importAgain && !fzAgain && !onRail && !onPage && heldPage == null })
             if (home) updates.prompt.collectAsStateWithLifecycle().value?.let { UpdatePopup(it, updates) }
             com.joeysretro.joey64.launcher.screens.NeedsControllerPopup(model)
+            com.joeysretro.joey64.launcher.screens.FolderRefusedPopup(model)
             // A controller that connects: which player it is (newpad3 mockup 2026-11-17).
             com.joeysretro.joey64.launcher.screens.NewControllerHost(enabled = home && s?.setupDone == true && place != RailPlace.Controls && gameSettingsFor == null)
             // Netplay: a game's options › Netplay, and the room screens wherever a room was opened or joined.
