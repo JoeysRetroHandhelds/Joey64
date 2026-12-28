@@ -26,6 +26,8 @@ object JLog {
     fun i(tag: String, msg: String) = line(Log.INFO, tag, msg)
     fun w(tag: String, msg: String) = line(Log.WARN, tag, msg)
     fun e(tag: String, msg: String) = line(Log.ERROR, tag, msg)
+    /** The lines so far are in the session log: before this process ends itself, and before the file is read or measured. */
+    fun flush() { try { NativeBridge.flushLog() } catch (e: LinkageError) {} }
     private fun line(prio: Int, tag: String, msg: String): Int {
         // LinkageError: no native library (UnsatisfiedLinkError), or NativeBridge couldn't load it (NoClassDefFoundError
         // in JVM unit tests, where android.util.Log is a stub that throws too).
@@ -69,6 +71,7 @@ object LogFiles {
     private var headerEnd = 0L
 
     private fun playFrom(ctx: Context): Play {
+        JLog.flush()
         val app = File(dir(ctx), "$session-app.log"); val system = File(dir(ctx), "$session-system.log")
         return Play(app, headerEnd, app.length(), system, system.length())
     }
@@ -103,6 +106,7 @@ object LogFiles {
         captureLogcat(File(dir, "$session-system.log"))
         catchUncaught(ctx.applicationContext)
         header(ctx)
+        JLog.flush()
         headerEnd = File(dir, "$session-app.log").length()
         previousExits(ctx, dir)
         play = playFrom(ctx)
@@ -156,6 +160,7 @@ object LogFiles {
                 val stack = Log.getStackTraceString(e)
                 com.joeysretro.joey64.reports.ReportSender.keepJavaCrash(app, stack)
                 JLog.e(TAG, "uncaught exception on thread ${t.name}:\n$stack")
+                JLog.flush()
             } catch (_: Throwable) {}
             try { com.joeysretro.joey64.reports.CrashPosts.awaitExisting() } catch (_: Throwable) {}
             previous?.uncaughtException(t, e)
@@ -268,7 +273,7 @@ object LogFiles {
      * (they read the attachment when they send), and a player's zip arrived without its closing index (11-28). Zips
      * over a day old go; younger ones may still be on their way.
      */
-    fun zip(ctx: Context): File = zipTo(File(ctx.cacheDir, "share"), dir(ctx), System.currentTimeMillis())
+    fun zip(ctx: Context): File = JLog.flush().let { zipTo(File(ctx.cacheDir, "share"), dir(ctx), System.currentTimeMillis()) }
 
     /** [zip]'s work: [logs]' files into a new zip in [share], named for [now]. */
     internal fun zipTo(share: File, logs: File, now: Long): File {

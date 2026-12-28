@@ -36,6 +36,9 @@ object NativeBridge {
     /** One line from the Kotlin side into logcat and the session log (JLog). */
     external fun log(prio: Int, tag: String, msg: String)
 
+    /** Waits (at most a second) until every line logged so far is in the session log file (JLog.flush). */
+    external fun flushLog()
+
     /** dlopen the core and call retro_init. corePath = absolute path of the core .so. */
     external fun loadCore(corePath: String, systemDir: String, saveDir: String): Boolean
 

@@ -2128,6 +2128,7 @@ static void crashTrace(void* uc) {
 }
 
 static void crashHandler(int sig, siginfo_t* info, void* uc) {
+    joeyLogFlush(500);
     crashWriteSave(sig);
     crashTrace(uc);
     const struct sigaction& o = g_crashOld[sig];
@@ -5951,6 +5952,8 @@ JNIEXPORT void JNICALL JNI(openLog)(JNIEnv* env, jobject, jstring path) {
     joeyLogOpen(p);
     env->ReleaseStringUTFChars(path, p);
 }
+
+JNIEXPORT void JNICALL JNI(flushLog)(JNIEnv*, jobject) { joeyLogFlush(1000); }
 
 JNIEXPORT void JNICALL JNI(log)(JNIEnv* env, jobject, jint prio, jstring tag, jstring msg) {
     const char* t = env->GetStringUTFChars(tag, nullptr);
