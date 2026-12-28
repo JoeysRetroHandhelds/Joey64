@@ -159,7 +159,7 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
   Games with their own 16:9 mode get the 16:9 picture for it. Widescreen codes for other games are in Cheats.
 - Frame interpolation (experimental, off by default): extra pictures between the game's own for smoother motion at 60 or 120, with Joey64's own or Lossless Scaling and your own Lossless.dll.
 - HDR (experimental, off by default) on screens that support it, with a short calibration.
-- Companion screen (experimental, off by default): on a handheld with two screens, the second screen shows a page for the game you're playing, such as a map, your lives or the score. Almost every USA game has a page; other regions come later. If something on a page is wrong, please tell us on Discord or in a GitHub issue.
+- Companion screen (experimental, off by default): on a handheld with two screens, the second screen shows a page for the game you're playing, such as a map, your lives or the score. Almost every USA game has a title page, and most show a live page while you play. Other regions come later. If something on a page is wrong, please tell us on Discord or in a GitHub issue.
 - Companion screen in portrait (experimental, off by default): hold your phone or tablet upright and play with a controller, and the page sits below the game. Touch the screen to bring back the buttons.
 - TV output: the game fills the TV, with the library and pause menu on it too, or the TV mirrors the device. Swap screens puts the game on the other screen of a handheld with two screens.
 - 60 fps: switch it on and each game that has a code for it gets one, or pick a game's version yourself.
