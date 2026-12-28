@@ -326,6 +326,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val renderer = setupGpu()
         // The trial's driver can't work here: the game screen is starting again with the next one.
         if (trialRestarting) return
+        // Dev: --es restart_test <any>: starts again once as after a driver that doesn't load ("alone": without the library).
+        devString("restart_test")?.let { how ->
+            intent.removeExtra("restart_test"); JLog.i(TAG, "restart test $how")
+            trialRestarting = true; plannedRestart("trial", "load"); finish()
+            if (how == "alone") RestartActivity.restart(this, trialNextStart()) else trialRestart()
+            return
+        }
         parallel = renderer == "parallel"
         val tvWindow = hdrTv
         if (tvWindow != null) gameDisplay?.on?.let { moveHdr(true, tvWindow, it) }
@@ -1016,7 +1023,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 trialRestarting = true
                 plannedRestart("settings", if (why == GpuRules.LOAD) "load" else "unsupported")
                 finish()
-                RestartActivity.restart(this, trialNextStart())
+                trialRestart()
                 return "gliden64"
             }
             // It loads and has what parallel-RDP needs, but its swapchain may never come (RG477M,
@@ -1203,7 +1210,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             else -> "unsupported"
         })
         finish()
-        RestartActivity.restart(this, trialNextStart())
+        trialRestart()
     }
 
     /**
@@ -1244,7 +1251,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             else -> "unsupported"
         })
         finish()
-        RestartActivity.restart(this, trialNextStart())
+        trialRestart()
     }
 
     /** At the start: pop-up 1 or 4 for a try's first start, or the word that the last try didn't start. */
@@ -1349,6 +1356,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** The same start again (the same game, state and extras), for the trial's next driver. */
+    /** Starts this game again in a new process, over the library when that is where it came from. */
+    private fun trialRestart() =
+        RestartActivity.restart(this, trialNextStart(), library = com.joeysretro.joey64.launcher.LauncherActivity.started)
+
     private fun trialNextStart(): Intent = Intent(intent).apply {
         component = intent.component
         removeExtra(EXTRA_PLAY_NOTE)
@@ -1490,7 +1501,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         plannedRestart("trial", why)
         if (owner === this) { NativeBridge.stop(); owner = null }
         finish()
-        RestartActivity.restart(this, trialNextStart())
+        trialRestart()
     }
 
     /** /sys/class/kgsl/kgsl-3d0/gpu_model ("Adreno740v2"), when this device lets the app read it. */
@@ -1646,7 +1657,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             trialRestarting = true
             plannedRestart("swapWatch", "swapchain")
             finish()
-            RestartActivity.restart(this@MainActivity, trialNextStart())
+            trialRestart()
         }
     }
 
@@ -8083,6 +8094,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     // The screenshot hotkey without the chord (taking the stock preview pictures, 2026-11-12).
                     "screenshot" -> hotkeyScreenshot()
                     "nospace" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, 4 * mb, slotName(currentSlot()), devFree = mb)
+                    // Any hotkey by its name: --es what hotkey --es name TexPackToggle
+                    "hotkey" -> HotkeyAction.entries.firstOrNull { it.name == i.getStringExtra("name") }?.let { hotkey(it) }
                     "nospace-shot" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.Screenshot, 900 * 1024L, devFree = mb / 2)
                     "nospace-save" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.GameSave, 290 * 1024L, devFree = 100 * 1024L)
                     "resolution" -> stepUpscale(i.getIntExtra("step", 1))
