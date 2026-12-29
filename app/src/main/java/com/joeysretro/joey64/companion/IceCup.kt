@@ -3,6 +3,7 @@ package com.joeysretro.joey64.companion
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 
 internal object IceCup {
@@ -71,17 +72,49 @@ internal object IceCup {
         val right = team("home") ?: return
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         field(c,art.getValue("ice"),paint)
-        stamp(c,art.getValue("banner"),620f,181f,4.5f,paint)
+
+        stamp(c,art.getValue("banner"),620f,156f,3.8f,paint)
         fun club(pair: Pair<Bitmap,Bitmap>, x: Float) {
             val (crest,name) = pair
-            stamp(c,crest,x,580f,minOf(484f/crest.width,398f/crest.height),paint)
+            stamp(c,crest,x,455f,minOf(405f/crest.width,300f/crest.height),paint)
             paint.color = 0xff9c713c.toInt()
-            c.drawRect(x-272f,828f,x+272f,988f,paint)
+            c.drawRect(x-272f,618f,x+272f,778f,paint)
             paint.color = 0xffdae3ed.toInt()
-            c.drawRect(x-272f,835f,x+272f,981f,paint)
-            stamp(c,name,x,908f,minOf(4f,502f/name.width),paint)
+            c.drawRect(x-272f,625f,x+272f,771f,paint)
+            stamp(c,name,x,698f,minOf(4f,502f/name.width),paint)
         }
-        club(left,313f)
-        club(right,927f)
+        club(left,304f)
+        club(right,936f)
+        val sheet = art.getValue("arena")
+        val ink = lettering.getOrPut(sheet) {
+            val pixels = IntArray(128*94)
+            sheet.getPixels(pixels,0,128,0,0,128,94)
+            for (i in pixels.indices) pixels[i] = (pixels[i] and -0x1000000) or 0xf4faff
+            Bitmap.createBitmap(pixels,128,94,Bitmap.Config.ARGB_8888)
+        }
+        fun label(text: String, cx: Float, cy: Float, scale: Float) {
+            var x = cx-(text.sumOf { glyphs.getValue(it).width()+1 }-1)*scale/2
+            for (ch in text) {
+                val r = glyphs.getValue(ch)
+                val width = r.width()*scale
+                val height = r.height()*scale
+                c.drawBitmap(ink,r,RectF(x,cy-height/2,x+width,cy+height/2),paint)
+                x += width+scale
+            }
+        }
+        label(values.getValue("awayScore").toString(),304f,900f,13f)
+        label(values.getValue("homeScore").toString(),936f,900f,13f)
+        val time = values.getValue("seconds")
+        label(listOf("1ST","2ND","3RD","OT")[values.getValue("period")],620f,842f,5f)
+        label("${time/60}:${(time%60).toString().padStart(2,'0')}",620f,943f,6.5f)
     }
+
+    private val lettering = java.util.WeakHashMap<Bitmap,Bitmap>()
+    private val glyphs = "0123456789:DNORST".toList().zip(listOf(
+        Rect(66,49,73,62), Rect(60,49,66,62), Rect(36,49,44,62), Rect(28,49,36,62),
+        Rect(20,49,28,62), Rect(88,36,96,49), Rect(72,36,80,49), Rect(56,36,64,49),
+        Rect(72,23,80,36), Rect(56,23,64,36), Rect(24,10,27,20), Rect(70,10,79,23),
+        Rect(28,23,37,36), Rect(94,49,103,62), Rect(74,49,83,62), Rect(8,62,17,75),
+        Rect(80,23,88,36)
+    )).toMap()
 }
