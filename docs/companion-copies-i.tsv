@@ -63,9 +63,9 @@ rank	code	revision	source	sha256	decision	PC evidence
 62	NR6F	0	NR6E	13783f667340351ddd75e08786191f42849601b4370b721d1f1c0cc84d0f3912	held	Weapon pixels found in RNC1 at 0xdebf10, but the campaign retry screen never produced a valid operator or gun.
 63	NR6D	0	NR6E	23dcc7183e762d7d80052b189279f1cbd153bb47db2751f21e02f070fb61bc86	held	Weapon pixels found in RNC1 at 0xdec560. Operator and gun still unresolved after the longer replay.
 64	NGRX	0	NGRE	159b558f1f6810fbf2b9081fe7f1d100af5765b61bef2fc223c8d8cfc4506f43	enabled	Asian title address 0xa8250, identical rendered pixels to reference. All 27 route ranges matched, 20 vehicles, six accepted race samples.
-65	NTHF	0	NTHE	5ff7efb853a66959e1a8a96d94942d96ea97d5409769edcb4952db41b0c82a04	held	Compared all RNC1 blocks of 33344 bytes. No full HUD match. Replay at title without active player.
-66	NTHD	0	NTHE	04392e31d7be9b6b138e3030a08d256326071a0dbe16398d2ea7b1836427249b	held	Compared all RNC1 blocks of 33344 bytes. No full HUD match. Replay at title without active player.
-67	NTHD	1	NTHE	ff1103ff721d26b0d4807de88ad2229bf2ac8957a2b862f631ee22c473be4842	held	Compared all RNC1 blocks of 33344 bytes. No full HUD match. No verified live stamps.
+65	NTHF	0	NTHE	5ff7efb853a66959e1a8a96d94942d96ea97d5409769edcb4952db41b0c82a04	enabled	Raw HUD at 0x232438. Two title samples and four live bedroom samples with 5 lives, 0 coins and 14 power. Checked battery and local number art.
+66	NTHD	0	NTHE	04392e31d7be9b6b138e3030a08d256326071a0dbe16398d2ea7b1836427249b	enabled	Raw HUD at 0x231c98. Two title samples and four live bedroom samples with 5 lives, 0 coins and 14 power. Checked battery and local number art.
+67	NTHD	1	NTHE	ff1103ff721d26b0d4807de88ad2229bf2ac8957a2b862f631ee22c473be4842	enabled	Raw HUD at 0x233d28. Two title samples and four live bedroom samples with 5 lives, 0 coins and 14 power. Checked battery and local number art.
 68	NTUD	0	NTUE	5bf631a7a35a44ce8f5f29e30c6882bb533a7ec09074549e21d32f8163d1ecf0	enabled	Five live HUD matches. All five title glyphs at -432 in RNC1 0x75fd80. Combined selector reproduced all ten readings.
 69	NTUD	1	NTUE	516cd32e66166cce82e49c4b6bb8054a677fb482141282b1cc682bff6dce1371	enabled	Five live HUD matches. Title glyphs at -272 in RNC1 0x75fd80. Combined selector reproduced all ten readings.
 70	NTUD	2	NTUE	f608a67ab6c3262683da4d207c029ff8d2a08e5aa6375e583935c094503b10b7	enabled	Five live HUD matches. Title glyphs at -272 in RNC1 0x75fd80. Combined selector reproduced all ten readings.
