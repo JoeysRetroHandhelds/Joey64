@@ -130,6 +130,27 @@ class PageRowsTest {
         assertEquals(mapOf(PageRows.TITLE to 1), signal(14))
     }
 
+    @Test fun storybookNumbersStartAfterTheVisibleIconAndShareABaseline() {
+        val game = profile("NMQE")
+        for (page in listOf("page", "fallback")) {
+            val main = page == "page"
+            val rows = game.getJSONArray(page)
+            val centre = if (main) 213.0 else 230.0
+            val baseline = centre + (if (main) 43 else 58) * 0.375
+            for (i in 0..2) {
+                val icon = rows.getJSONArray((if (main) 2 else 0) + 2 * i)
+                val number = rows.getJSONArray((if (main) 3 else 1) + 2 * i)
+                // Nontransparent pixels in the 24, 32 and 24 pixel source images.
+                val scale = icon.getDouble(3) / listOf(24, 32, 24)[i]
+                val right = icon.getDouble(1) + scale * listOf(9, 11, 8)[i]
+                assertEquals(centre, icon.getDouble(2) + scale * listOf(4, 0, 4)[i], 0.001)
+                assertEquals(if (main) 42.0 else 52.0, number.getDouble(1) - right, 0.001)
+                assertEquals("left", number.getString(6))
+                assertEquals(baseline, number.getDouble(2) + number.getDouble(3) * 0.375, 0.001)
+            }
+        }
+    }
+
     @Test fun missingCourseKeepsOnlyLiveCountersAndPauseIgnoresChangingInputs() {
         val p=JSONObject("""{
           "fields":{"x":["0",4,-999,999,"float"]},
