@@ -110,3 +110,9 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 - The title pairs a CI8 mark and its IA16 halo. The play page uses the dungeon water and stone, the HUD font and the live yellow cursor position and direction. The HUD guard admits the observed single-digit floor, level and gold with two-digit current and maximum HP on the first two floors.
 - At 0x143450 the 76-column terrain grid marks explored cells with 0x400 and impassable edges with 0x100. Rows 6 through 47 cover the observed route. Three masks per row per layer fit alongside the title in the 320-row plan. Unexplored rooms stay hidden.
 - Nine runs yielded five title samples and 169 gameplay samples. The room and corridor count went from 42 to 86 to 148 walkable cells, then reset to 43 on the next floor. The bridge prompt and transition lost the HUD guard. Comparison at VI 3597 and 8071, with the opening room checked at VI 5380.
+
+## Puyo Puyo Sun 64 (NPYJ)
+
+- Five overlapping CI4 layers recreate the sun and logo. A palette check excludes fades. Gameplay shows both upcoming pairs for each side using all five original colours, the central sun, NEXT and the two score palettes.
+- The first match uses the shared sequence at 0x163720. The independent indices at 0x163a2a and 0x163e5a select the large pair at -3 and -4 and the small pair at -1 and -2. The reader requires both pointers, valid indices, stage word 356 and the exact art digest. It shows the queued pair during the short slide into position.
+- Five PC runs yielded 33 titles with matching digests, 78 match samples, 11 pauses and 131 excluded startup, menu, film and result samples. Checked scores at 0x1632cc and 0x1632d0 through the first match and a seven-digit width case. Comparison at VI 3334 and 2596.
