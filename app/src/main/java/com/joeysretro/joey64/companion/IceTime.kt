@@ -4,7 +4,7 @@ import android.graphics.*
 import java.nio.ByteBuffer
 
 internal object IceTime {
-    fun art(rom:ByteBuffer,title:Boolean):Map<String,Bitmap> {
+    fun art(rom:ByteBuffer,title:Boolean,menuStart:Int,hudStart:Int):Map<String,Bitmap> {
         // LSB-first LZSS, absolute 12-bit ring index with origin 1.
         fun decode(start:Int,end:Int,size:Int):ByteBuffer {
             val data=ByteArray(size)
@@ -35,7 +35,7 @@ internal object IceTime {
             }
             return Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
         }
-        val menu=decode(0x4fcdb0,0x50b83f,0x25950)
+        val menu=decode(menuStart,menuStart+0xea8f,0x25950)
         val art=mutableMapOf("logo" to bitmap(320,240) { x,y ->
             val index=if(x<256) y*256+x else 256*240+y*64+x-256
             menu.getShort(0x150+2*index).toInt()
@@ -52,7 +52,7 @@ internal object IceTime {
             pixels[i]=(color and 0xffffff) or (alpha shl 24)
         }
         art["logo"]=Bitmap.createBitmap(pixels,320,240,Bitmap.Config.ARGB_8888)
-        val hud=decode(0x232aa0,0x256a0b,0x4c5b0)
+        val hud=decode(hudStart,hudStart+0x23f6b,0x4c5b0)
         val crowd=IntArray(384*76)
         for(i in crowd.indices) {
             val x=i%384

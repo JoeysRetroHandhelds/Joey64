@@ -1200,7 +1200,8 @@ internal object PageBanks {
                 continue
             }
             if (bank.optBoolean("iceArt")) {
-                result.putAll(IceTime.art(rom,bank.optBoolean("iceTitle")))
+                result.putAll(IceTime.art(rom,bank.optBoolean("iceTitle"),
+                    bank.getInt("menuStart"),bank.getInt("hudStart")))
                 continue
             }
             if (bank.optBoolean("courtArt")) {
