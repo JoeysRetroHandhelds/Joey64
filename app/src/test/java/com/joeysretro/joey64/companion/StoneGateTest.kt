@@ -6,6 +6,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StoneGateTest {
+    @Test fun clockPaletteDoesNotReadRoundState() {
+        val spec = JSONObject(File("src/main/assets/companion/NWAE.json").readText())
+        val chunks = spec.getJSONArray("chunks")
+        // Digits use indices through 52. The game writes the next round's
+        // state at byte 396 of the nominal 512-byte palette.
+        val roundWord = 0x32ec40 + 396
+        var size = 0
+        for (i in 0 until chunks.length()) {
+            val chunk = chunks.getJSONArray(i)
+            val address = chunk.getInt(0)
+            val length = chunk.getInt(1)
+            assertFalse(roundWord in address until address + length)
+            if (address == 0x32ec40) {
+                assertTrue(length >= 53 * 2)
+                size += length
+            }
+        }
+        assertEquals(512, size)
+    }
+
     @Test fun onlySelectedActorsSupplyHealth() {
         val spec = JSONObject(File("src/main/assets/companion/NWAE.json").readText())
         val fields = spec.getJSONObject("fields")
