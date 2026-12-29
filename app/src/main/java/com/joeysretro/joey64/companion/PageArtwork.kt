@@ -22,8 +22,12 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
         // copy with the original checksum, never a mixture of two locations.
         internal fun verifiedBank(spec: JSONObject, snapshot: ByteArray): ByteArray {
             val count = spec.optInt("artCopies", 1)
-            require(count in 1..48 && snapshot.size % count == 0)
-            val length = snapshot.size / count
+            // Relocated portraits can share one font and roster within the host byte limit.
+            val tail = spec.optInt("sharedTail", 0)
+            require(tail in 0 until snapshot.size && tail % 4 == 0)
+            val split = snapshot.size - tail
+            require(count in 1..48 && split % count == 0)
+            val length = split / count
             require(length > 0 && length % 4 == 0)
             val expected = spec.getString("artSha256")
             val courses = spec.optJSONObject("courseArt")
@@ -32,6 +36,7 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             repeat(count) { i ->
                 val start = i * length
                 digest.update(snapshot, start, length)
+                digest.update(snapshot, split, tail)
                 val hash = digest.digest().joinToString("") { "%02x".format(it) }
                 if (courses != null) {
                     // Each candidate includes the live course ID. Bind the decoded
@@ -43,7 +48,11 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                     require(teams.length() == 2)
                     spec.put("decodedTeams", teams)
                 } else if (hash != expected) return@repeat
-                return if (count == 1) snapshot else snapshot.copyOfRange(start, start + length)
+                if (count == 1) return snapshot
+                return ByteArray(length + tail).also {
+                    snapshot.copyInto(it, 0, start, start + length)
+                    snapshot.copyInto(it, length, split)
+                }
             }
             error("unknown texture bank")
         }

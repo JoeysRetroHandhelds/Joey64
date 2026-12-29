@@ -131,7 +131,10 @@ internal object PageRules {
         if ("tennisPair" in row && !GrassCourt.matches(row)) return false
         if (spec.has("matchArt")) {
             val teams = spec.getJSONArray("decodedTeams")
-            if (row["teamA"] != teams.getInt(0) || row["teamB"] != teams.getInt(1)) return false
+            val fields = spec.optJSONArray("matchFields")
+            val first = fields?.getString(0) ?: "teamA"
+            val second = fields?.getString(1) ?: "teamB"
+            if (row[first] != teams.getInt(0) || row[second] != teams.getInt(1)) return false
         }
         val allowed=spec.optJSONObject("allowed")
         if (allowed!=null) for (key in allowed.keys()) {
