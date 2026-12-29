@@ -10,6 +10,8 @@ class CrystalCompassTest {
         val spec=JSONObject(File("src/debug/assets/companion/ND2J.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("crystalCompass",plan.title?.scene)
+        assertEquals(0x2158e0,plan.title?.requests?.first())
+        assertEquals(14*PagePlan.STRIDE,plan.title?.requests?.size)
         val row=mutableMapOf("heading" to 181,"crystals" to 3,"playing" to 1,"input" to 1,
             "scene" to 6,"@resident" to 0)
         fun read()=PageRules.values(spec,plan.names,plan.names.map { row.getValue(it) }.toIntArray(),emptySet())

@@ -15,7 +15,7 @@ internal class ResidentTitle(layout: JSONObject) {
     // Some CI4 logos sit over a sequence of CI8 scene tiles.
     private val indexedLayers = when (scene) {
         "streetHearts","valleyTrail" -> 2
-        "sunPairs" -> 1
+        "sunPairs","crystalCompass" -> 1
         else -> 0
     }
     private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair")
@@ -141,7 +141,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "photoRoom" -> require(width == 560 && height == 358 && format == "RGBA16" && tiles.size == 1)
             "parcelRoute" -> require(width == 128 && height == 96 && format == "RGBA32" && tiles.size == 1)
             "bellPocket" -> require(width == 256 && height == 138 && format == "CI4" && tiles.size == 9)
-            "crystalCompass" -> require(width == 344 && height == 118 && format == "CI4" && tiles.size == 3)
+            "crystalCompass" -> require(width == 480 && height == 342 && format == "CI4" && tiles.size == 7)
             "streetHearts" -> require(width == 320 && height == 240 && format == "CI4" && tiles.size == 4)
             "boardGoods" -> require(width == 288 && height == 208 && format == "CI8" && tiles.size == 19)
             "eggTurn" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 3)
