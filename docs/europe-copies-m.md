@@ -18,3 +18,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 81 | NPNP | Time Zone 2D easy, mode 96, scene 26, checked grid and row 5 cursor moving left then swapping cyan and red. Matched tile and number banks, decoded PAL title from its own BFF2 packet. |
 | 82, 83 | NPOP | Both revisions, mode 32 Poké Cup. Verified 151 names and portraits including the changed Jynx image, 165 move labels, title, digits, and 126/126 Charmander in battle. Quit dialog 3 and 4 at 0x285188 and 0x285358 respectively. |
 | 84 | NP3P | Matched 251 portraits, names and moves, title and five Yay0 banks. Poké Cup active pointer 0x801453c8, Alakazam 136/136, first move PP 20 to 19. Quit prompt 4 and 8 cleared on return. |
+| 85 | NQKP | Slipgate Complex. Health 100, shells 25 to 23 to 19 on firing, five secrets and 24 enemies. Player fields +0x840, level counters and all 24 banks +0x30. |
