@@ -165,3 +165,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - The first hand uses the last three card draws, with the front card at 0x97c34 and its frame or cross at 0x97ca4. The flanking cards follow draw order, which can differ from menu navigation order. Eight verified designs only. The board, die and later hands without these draws stay out.
 - Nine PC runs, 45 title frames, 74 hand frames and 631 excluded. Followed five successive selections and the reverse trip to the hammer. Compared VI 970 and 7048, then 7400 for the uncrossed frame. Logo overlays the patterned background in 18 pieces.
+
+## 64 de Hakken!! Tamagotchi (NTWJ)
+
+- Opening board only. The game draws the same case with four palettes. Read all four board counts at 0xb56d6, stride 968, and enlarge the case indexed by 0x108a14. The first circuit moved from 64 each to 61, 62, 64, 61 in the comparison. The first minigame changes the texture bank and the later board is outside this profile.
+- Four PC sequences, 19 titles, 83 live, 3 held for instructions and 186 excluded. Compared VI 803 and 10434. Checked 0, 99, 88 and 11 separately.

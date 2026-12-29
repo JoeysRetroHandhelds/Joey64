@@ -135,6 +135,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "crystalCompass" -> require(width == 344 && height == 118 && format == "CI4" && tiles.size == 3)
             "streetHearts" -> require(width == 320 && height == 240 && format == "CI4" && tiles.size == 4)
             "boardGoods" -> require(width == 288 && height == 208 && format == "CI8" && tiles.size == 19)
+            "eggTurn" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 3)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
@@ -284,7 +285,7 @@ internal class ResidentTitle(layout: JSONObject) {
                         palette!![base+byte(index)]
                     }
                 }
-                result[pos] = if (scene == "claySlate" || scene == "boardGoods") over(pixel,result[pos]) else pixel
+                result[pos] = if (scene == "claySlate" || scene == "boardGoods" || scene == "eggTurn") over(pixel,result[pos]) else pixel
                 pos++
                 offset += unit
             }
