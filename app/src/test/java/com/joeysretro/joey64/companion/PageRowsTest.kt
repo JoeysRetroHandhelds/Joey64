@@ -225,6 +225,30 @@ class PageRowsTest {
         assertEquals(mapOf(PageRows.TITLE to 1), signal(14))
     }
 
+    @Test fun itemColumnsUseVisibleEdgesInBothLayouts() {
+        for (layout in listOf("page", "fallback")) {
+            val rows = profile("NBKE").getJSONArray(layout)
+            val offsets = listOf(-3.5, -1.5, 0.5, 0.5, 0.0, 0.0)
+            val bottoms = listOf(15, 14, 15, 15, 14, 12)
+            for (j in offsets.indices) {
+                val icon = rows.getJSONArray(4 + j * 2)
+                val num = rows.getJSONArray(5 + j * 2)
+                val scale = icon.getDouble(3) / 32
+                assertEquals(num.getDouble(1), icon.getDouble(1) + offsets[j] * scale, 0.001)
+                assertEquals(942.0, icon.getDouble(2) + bottoms[j] * scale, 0.001)
+            }
+        }
+        val party = profile("NMVE").getJSONArray("page")
+        for (i in 0 until party.length()) {
+            val icon = party.getJSONArray(i)
+            if (icon.getString(0) != "icon" || icon.getString(4) !in setOf("coin", "star")) continue
+            val number = party.getJSONArray(i + 1)
+            val right = if (icon.getString(4) == "star") 34.0 else 29.75
+            assertEquals("left", number.getString(6))
+            assertEquals(18.0, number.getDouble(1) - icon.getDouble(1) - right, 0.001)
+        }
+    }
+
     @Test fun storybookNumbersStartAfterTheVisibleIconAndShareABaseline() {
         val game = profile("NMQE")
         for (page in listOf("page", "fallback")) {
