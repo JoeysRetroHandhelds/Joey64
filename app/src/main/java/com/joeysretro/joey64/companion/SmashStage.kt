@@ -43,26 +43,120 @@ internal object SmashStage {
             v["type0"] == 0 && v["cpus"] == 0 && v["targetCount"] in 0..10 &&
             v["targetTicks"] in 0 until 360000
 
+    fun validPlatforms(v: Map<String,Int>): Boolean =
+        v["scene"] == 53 && v["battle"] == 2 && v["rule"] == 5 &&
+            v["stage"] in 29..40 && v["id0"] == v.getValue("stage")-29 &&
+            v["type0"] == 0 && v["cpus"] == 0 && v["platformCount"] in 0..10 &&
+            when (v["minutes"]) {
+                2 -> v["ticks"] in 0..7200 && v["targetTicks"] == 7200-v.getValue("ticks")
+                100 -> v["targetTicks"] in 0 until 360000
+                else -> false
+            }
+
+    // The fighter object moves between characters, but the first model slot
+    // points back to its owner. Never follow these pointers in another scene.
+    fun validRace(v: Map<String,Int>): Boolean {
+        if (v["scene"] != 1 || v["battle"] != 5 || v["rule"] != 9 || v["stage"] != 15 ||
+            v["type0"] != 0 || v["cpus"] != 3 || v["minutes"] != 1 ||
+            v["ticks"] !in 0..3600 || v["targetTicks"] != 3600-v.getValue("ticks")) return false
+        val fighter = v["fighter"] ?: return false
+        if (fighter !in 0x80000000.toInt()..0x807ffff8.toInt() || fighter and 7 != 0 ||
+            fighter != v["modelOwner"]) return false
+        val x = Float.fromBits(v["raceX"] ?: return false)
+        val y = Float.fromBits(v["raceY"] ?: return false)
+        return x in -7500f..7200f && y in -7200f..7200f
+    }
+
+    fun raceTime(ticks: Int) = targetTime((ticks+59)/60*60).take(5)
+
+    // Course collision surfaces in world coordinates. Leave the gaps open
+    // so jumps and falls can be drawn directly, even between two floors.
+    private fun mapX(x: Float) = 682f+x*.061f
+    private fun mapY(y: Float) = 607f-y*.047f
+    private val floors = listOf(
+        intArrayOf(-7500,4650,4500,4650,4500,5550,4800,5550),
+        intArrayOf(-4800,2400,6900,1814),
+        intArrayOf(-7500,-1200,4500,-1200,4500,-300,4800,-300),
+        intArrayOf(-5100,-3000,-4800,-3000,-4800,-3900,7200,-3900),
+        intArrayOf(-7200,-7200,6900,-7200)
+    )
+
+    fun race(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        fun tile(name: String, x: Float, y: Float, w: Float, h: Float) {
+            c.drawBitmap(art.getValue(name), null, RectF(x,y,x+w,y+h), pen)
+        }
+        for (i in -3..2) {
+            val x = 620f+384*i
+            for (j in 0..2) tile("raceWall",x,384f*j,384f,384f)
+            tile("raceTrim",x,-56f,384f,192f)
+            tile("raceTrim",x,928f,384f,192f)
+        }
+        pen.color = 0x9e060516.toInt()
+        c.drawRect(-340f,0f,1580f,1080f,pen)
+        pen.color = Color.WHITE
+        var at = 278f
+        val scale = 138f/art.getValue("0").width
+        for (ch in raceTime(values.getValue("ticks"))) {
+            val digit = art.getValue(ch.toString())
+            val span = if (ch == ':') 72f else 138f
+            val w = digit.width*scale
+            val h = digit.height*scale
+            tile(ch.toString(),at+(span-w)/2,209f-h/2,w,h)
+            at += span+15
+        }
+        for (floor in floors) {
+            val line = Path()
+            line.moveTo(mapX(floor[0].toFloat()),mapY(floor[1].toFloat()))
+            for (i in 2 until floor.size step 2)
+                line.lineTo(mapX(floor[i].toFloat()),mapY(floor[i+1].toFloat()))
+            pen.style = Paint.Style.STROKE
+            pen.strokeCap = Paint.Cap.SQUARE
+            pen.strokeWidth = 23f
+            pen.color = 0xff0a0819.toInt()
+            c.drawPath(line,pen)
+            pen.strokeWidth = 11f
+            pen.color = 0xff45ffe6.toInt()
+            c.drawPath(line,pen)
+        }
+        pen.style = Paint.Style.FILL
+        c.save()
+        c.scale(1f,-1f)
+        for (i in 0..4) tile("floor"+(i+1),61f,-961f+i*138,91f,91f)
+        c.restore()
+        tile("raceExit",1000f,830f,106f,106f)
+        val x = mapX(Float.fromBits(values.getValue("raceX")))
+        val y = mapY(Float.fromBits(values.getValue("raceY")))-27f
+        pen.color = Color.BLACK
+        c.drawCircle(x,y,33f,pen)
+        pen.color = Color.WHITE
+        c.drawCircle(x,y,27f,pen)
+        pen.color = 0xffff2820.toInt()
+        c.drawCircle(x,y,20f,pen)
+    }
+
+
     fun targetTime(ticks: Int): String {
         fun pair(n: Int) = n.toString().padStart(2,'0')
         return pair(ticks/3600)+":"+pair(ticks/60%60)+":"+pair(ticks%60*100/60)
     }
 
-    fun targets(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
+    fun targets(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>, platforms: Boolean = false) {
         val pen = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val backdrop = art.getValue("targetsBackdrop")
         val scale = maxOf(c.clipBounds.width().toFloat()/backdrop.width,1080f/backdrop.height)
         val w = backdrop.width*scale/2
         val h = backdrop.height*scale/2
         c.drawBitmap(backdrop,null,RectF(620f-w,540f-h,620f+w,540f+h),pen)
-        val target = art.getValue("target")
-        repeat(values.getValue("targetCount")) { i ->
+        val target = art.getValue(if (platforms) "platform" else "target")
+        repeat(values.getValue(if (platforms) "platformCount" else "targetCount")) { i ->
             val x = 620f+(i%5-2)*222f
             val y = 207f+i/5*237f
             c.drawBitmap(target,null,RectF(x-93f,y-93f,x+93f,y+93f),pen)
         }
         var x = 108f
-        targetTime(values.getValue("targetTicks")).forEachIndexed { i, ch ->
+        val clock = if (platforms && values["minutes"] == 2) "ticks" else "targetTicks"
+        targetTime(values.getValue(clock)).forEachIndexed { i, ch ->
             val digit = art.getValue(ch.toString())
             val width = when {
                 ch==':' -> 72f

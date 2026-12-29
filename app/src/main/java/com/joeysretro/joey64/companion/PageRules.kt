@@ -174,6 +174,9 @@ internal object PageRules {
         for (k in 0 until layout.length()) {
             val w=layout.getJSONArray(k)
             when (w.getString(0)) {
+                "smashPlatforms" -> if (!SmashStage.validPlatforms(row)) return false
+                "smashRace" -> if (!SmashStage.validRace(row)) return false
+                "smashStage" -> if (row["scene"] == 53) return false
                 "smashTargets" -> if (!SmashStage.validTargets(row)) return false
                 "arena", "teamSheet" -> {
                     val arena=w.getString(0)=="arena"

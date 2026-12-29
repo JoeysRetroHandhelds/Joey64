@@ -25,7 +25,7 @@ class SmashStageTest {
     @Test fun onlyTargetPracticeUsesTheBonusClock() {
         assertEquals(listOf("smashTargets"),widgets(read()!!))
         assertEquals(listOf("smashTargets"),widgets(read("id0" to 0,"stage" to 17)!!))
-        assertEquals(listOf("smashStage"),widgets(read("stage" to 29)!!))
+        assertNull(read("stage" to 29))
         val match = read("scene" to 22,"battle" to 1,"rule" to 1,"minutes" to 3,
             "stage" to 0,"targetCount" to 255,"targetTicks" to -1)!!
         assertEquals(listOf("smashStage","text"),widgets(match))
@@ -40,5 +40,43 @@ class SmashStageTest {
         assertNotNull(read("targetCount" to 0))
         assertEquals("00:04:25",SmashStage.targetTime(255))
         assertEquals("01:00:00",SmashStage.targetTime(3600))
+    }
+
+    @Test fun platformPracticeAndCampaignUseTheSameStageAndDifferentClocks() {
+        fun board(vararg change: Pair<String,Int>) = read("stage" to 35,"platformCount" to 9,
+            "ticks" to 360000,"targetCount" to 128,*change)
+        assertEquals(listOf("smashPlatforms"),widgets(board()!!))
+        assertEquals(listOf("smashPlatforms"),widgets(board("stage" to 29,"id0" to 0,
+            "minutes" to 2,"ticks" to 6812,"targetTicks" to 388)!!))
+        assertNotNull(board("stage" to 40,"id0" to 11,"platformCount" to 0))
+        assertNull(board("stage" to 41))
+        assertNull(board("minutes" to 2))
+        assertNull(board("platformCount" to 11))
+        assertNull(board("targetTicks" to -1))
+        assertNull(board("cpus" to 1))
+        assertNull(board("scene" to 22,"battle" to 1,"rule" to 1))
+        assertEquals(PageRules.HELD,board("phase" to 2))
+    }
+
+    @Test fun raceRequiresTheOnePlayerMatchAndThePlayersOwnModel() {
+        val owner = 0x802c7160.toInt()
+        fun race(vararg change: Pair<String,Int>) = read("stage" to 15,"scene" to 1,
+            "battle" to 5,"rule" to 9,"minutes" to 1,"ticks" to 2833,"targetTicks" to 767,
+            "matchPtr" to 0x800a4b18.toInt(),"fighter" to owner,"modelOwner" to owner,"cpus" to 3,"type1" to 1,"type2" to 1,
+            "type3" to 1,"raceX" to 3818f.toBits(),"raceY" to 1968f.toBits(),*change)
+        assertEquals(listOf("smashRace"),widgets(race()!!))
+        assertEquals(listOf("smashStage","text"),widgets(race("stage" to 0)!!))
+        assertEquals(PageRules.HELD,race("phase" to 2))
+        assertNull(race("scene" to 53,"battle" to 2,"rule" to 5))
+        assertNull(race("minutes" to 2))
+        assertNull(race("ticks" to 3601))
+        assertNull(race("fighter" to 0))
+        assertNull(race("modelOwner" to owner+8))
+        assertNull(race("raceX" to Float.NaN.toBits()))
+        assertNull(race("raceY" to (-8000f).toBits()))
+        assertEquals("00:48",SmashStage.raceTime(2833))
+        assertEquals("01:00",SmashStage.raceTime(3600))
+        assertEquals("00:01",SmashStage.raceTime(1))
+        assertEquals("00:00",SmashStage.raceTime(0))
     }
 }
