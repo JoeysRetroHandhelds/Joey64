@@ -170,6 +170,35 @@ class JapanCopiesMTest {
         assertThrows(IllegalArgumentException::class.java) { decode(0xfd) }
     }
 
+    @Test fun perfectDarkExcludesTrainingAndTheEntryFilm() {
+        val d = profile("NPDJ")
+        val names = PagePlan.of(d).names
+        val row = names.map {
+            when (it) {
+                "stage", "selected" -> 48
+                "tick", "ammoType" -> 1
+                "frame" -> 528
+                "player" -> 2149602032L.toInt()
+                "objective" -> 2152663184L.toInt()
+                "update", "clip", "capacity" -> 8
+                "spare1" -> 72
+                "weapon" -> 3
+                "switch" -> 255
+                else -> 0
+            }
+        }.toIntArray()
+        fun read() = PageRules.values(d, names, row, emptySet())
+        assertEquals(72, read()?.get("spare1"))
+        row[names.indexOf("update")] = 0
+        assertEquals(PageRules.HELD, read())
+        row[names.indexOf("update")] = 8
+        row[names.indexOf("tick")] = 6
+        assertNull(read())
+        row[names.indexOf("tick")] = 1
+        row[names.indexOf("stage")] = 38
+        assertNull(read())
+    }
+
     @Test fun boardSceneTablesRequireMatchingBoardNumbers() {
         val tables = mapOf(
             "CLBJ" to (54..61).toList(),

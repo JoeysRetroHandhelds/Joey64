@@ -16,6 +16,7 @@ The PC checks use the local big-endian collection. Match the header and the SHA-
 | 66 | NMWJ | Matched the board sequence 62, 65, 67, 69, 71, 73. The Japanese title is scene 97. Verified the three indicators and the digest of all 20 tiles at VI 1749, 2099 and 2449. The title includes Japanese writing. The last island uses a different compressed image. The tutorial in scene 76 was excluded. |
 | 67 | NMVJ | Confirmed the board sequence at 0x9e200, player stride and separate turn address shift. Decoded the two title images and inspected the Japanese copy’s digits and Latin letters. The title, file creation and hub never admitted a board. |
 | 68 | NMQJ | Matched on follow-up. The pure interpreter showed the house, town and castle (locations 44, 1 and 25). Playable area 4, map 0 showed HP 10/10, FP 5/5 and zero coins. Verified all 143 caption entries and the Japanese title with its matching backdrop. |
+| 76 | NPDJ | Matched on follow-up. Title 90, training 38, solo 48. The solo intro had tick 6, then tick 1 with 8 loaded and 72 in reserve. Pause held frame 597. The cartridge contains the same 40 Latin tiles, 120 English mission labels and 3D model used by the existing file page. |
 | 78 | NPWJ | Matched the decoded sky, number bank and logo. Inspected all three aircraft and the alphabet, which differs at one pixel in the letter strip. The glider reached speed 58 and altitude 45.1. Flight mode 131072 and active 1 cleared to zero at the results and replay screens. |
 
 ### Copies still under investigation
@@ -28,7 +29,6 @@ Each row below was checked against the full local image and replayed on the PC. 
 | 70 | NMLJ | No match for the required map pointer. 38 of 58 compressed banks differ, including title fragments. |
 | 73 | NALJ | The player pointer moved by −0x2040, two other fields by −0x2470. The initial input path produced invalid player reads. Five VPK banks including title art require a separate check. |
 | 74 | NOBJ | The stage and camera references moved by −0xfe0. The campaign and practice map require separate checks of the four live chunks and six strongholds. |
-| 76 | NPDJ | Portraits move independently. The font and two more banks did not match and the original stage and player fields did not activate. |
 | 77 | NPGJ | Both garden references move by 0x6da80, but the device, letters and numerals differ. The helper read 0xa4b3a4a8 instead of the reference word. Mode 19 appeared, play mode 6 did not. |
 | 79 | NPFJ | Photo and level reads moved, but the supposed live flag read 58 and the camera callback was invalid. The existing full-width Latin species lookup and island graphic need a Japanese map. |
 | 80 | CP2J | The reference team pointer stayed zero. The 151-name list and moves require the Japanese encoding. Two banks including the portrait source did not match. |
@@ -97,3 +97,7 @@ The complete item sheet is in file 8. It includes all 102 entries in inventory o
 ## Follow-up for rank 68
 
 The Japanese game moves area, map and location by -0x20, mode by -0x21f0 and the inventory by +0x1c0. The item names follow the Japanese item records at 0x63cb0. The app decoded the names, headings and locations using the three font banks. Checked the complete proof sheet, including mixed kana and kanji and the Latin abbreviations. The PC cached interpreter repeated the last picture during the letter transition. A private pure interpreter build reached play on the stairs. No device result or live battle check is implied.
+
+## Follow-up for rank 76
+
+Compared decompressed code references for the player and stage (+0x670), objectives (+0x6c0) and selection (+0x700). The file page retains the original English layout. The local Japanese cartridge also shows Japanese lettering over its title animation. Here the model is taken from the matching compressed bank at 0x1377405. Compared every mission and objective string after decoding, including the two banks where other text differs. Played the first solo mission only.
