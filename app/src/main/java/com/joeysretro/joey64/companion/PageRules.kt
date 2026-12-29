@@ -182,6 +182,10 @@ internal object PageRules {
         for (k in 0 until layout.length()) {
             val w=layout.getJSONArray(k)
             when (w.getString(0)) {
+                "liveWord" -> {
+                    val name = PageRows.liveWord(row, w.getString(4)) ?: return false
+                    if (name.any { it != ' ' && it.toString() !in pictures }) return false
+                }
                 "cupBoard" -> if (!CupBoard.matches(row, pictures)) return false
                 "hardwood" -> if (!Hardwood.active(row)) return false
                 "arena", "teamSheet" -> {

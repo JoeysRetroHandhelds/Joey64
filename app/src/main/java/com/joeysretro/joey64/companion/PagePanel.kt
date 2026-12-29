@@ -971,10 +971,12 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     val label=table.getJSONObject("decoded").optString(key,"")
                     if (label.isNotEmpty()) text(label,x,y,h,row.getInt(6))
                 }
-                "text" -> {
+                "text", "liveWord" -> {
                     val showIf=row.optJSONObject(6)?.optString("showIf")
                     if(!showIf.isNullOrEmpty() && values.getValue(showIf)==0) continue
-                    val content=Regex("\\{(\\w+)(:0[2-4])?\\}").replace(row.getString(4)) {
+                    val content=if (row.getString(0) == "liveWord") {
+                        PageRows.liveWord(values, row.getString(4)) ?: continue
+                    } else Regex("\\{(\\w+)(:0[2-4])?\\}").replace(row.getString(4)) {
                         val key=it.groupValues[1]
                         val rule=spec.optJSONObject("compute")?.optJSONArray(key)
                         if (rule?.optString(0)=="label") rule.getJSONObject(2).getString(values.getValue(rule.getString(1)).toString()).also { require(it.isNotBlank()) }

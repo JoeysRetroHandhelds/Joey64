@@ -9,6 +9,22 @@ internal object PageRows {
     const val PAUSED = "@paused"
     const val TITLE = "@title"
 
+    // Names and standings come from the same frame, including after a rewind.
+    // The profile supplies up to three aligned words per null-terminated name.
+    fun liveWord(values: Map<String, Int>, key: String): String? {
+        val name = StringBuilder()
+        for (i in 0..2) {
+            val word = values["${key}_$i"] ?: return null
+            for (shift in 24 downTo 0 step 8) {
+                val code = word ushr shift and 255
+                if (code == 0) return name.toString().trimEnd().takeIf { it.isNotEmpty() }
+                if (code !in 32..126) return null
+                name.append(code.toChar().uppercaseChar())
+            }
+        }
+        return null
+    }
+
     fun paused(spec:JSONObject,values:Map<String,Int>) = matches(spec, values, "pauseWhen")
     fun held(spec:JSONObject,values:Map<String,Int>) = matches(spec, values, "holdWhen")
     fun title(spec:JSONObject,values:Map<String,Int>) = matches(spec, values, "titleWhen")
