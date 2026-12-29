@@ -17,3 +17,7 @@ On PC, run the cached interpreter with parallel RSP and RDP at 1x, controller pa
 At 350-refresh intervals, compare direct integer and float fields within the first 4 MiB of byte-normalized RAM with the reference ranges. Skip pointer chains and other transformed fields. min_invalid is the fewest out-of-range reads in a sample. max_nonzero_in_range counts the most in-range nonzero reads in one sample. last_invalid_examples gives up to three field names from the last sample. Zero-filled memory can pass broad ranges. These checks screen for mismatches and never authorize a page by themselves.
 
 Coverage is PC cartridge review only. No device, renderer change or performance claim.
+
+## Totals
+
+Across 103 images and 91 codes, 90 images need new pages and 13 need substantial changes. No copy qualified for a direct match or a small change. The table counts 1,186 screen captures and 721 RAM samples from the uniform pass. Extra play checks for NF2P, NJLJ, both NPSJ revisions, NMJJ and NVPJ inform the observations and are excluded from those counts. Addresses are hexadecimal unless explicitly marked decimal. Similarity counts between review rows use the earlier image as the reference.
