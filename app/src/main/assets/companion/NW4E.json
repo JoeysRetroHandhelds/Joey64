@@ -495,5 +495,37 @@
       113,
       120
     ]
+  },
+  "copies": {
+    "fc561fce443010b114cc8ea41226772b7b2a2d33055be163fad91ac9c3b096cb": [
+      ["fields/count/0", "1533f6", "151ed6"],
+      ["fields/live/0", "1533fa", "151eda"],
+      ["fields/hold/0", "72230", "70d00"],
+      ["fields/home/0", "72232", "70d02"],
+      ["fields/away/0", "72234", "70d04"],
+      ["fields/left/0", "155b5c", "15463c"],
+      ["fields/right/0", "155b68", "154648"],
+      ["fields/x1/0", "155b60", "154640"],
+      ["fields/x2/0", "155b6c", "15464c"],
+      ["fields/y1/0", "155b62", "154642"],
+      ["fields/y2/0", "155b6e", "15464e"],
+      ["fields/frames/0", "1547e4", "1532c4"],
+      ["banks/0/offset", "2c358e", "2c352e"],
+      ["banks/1/offset", "2c35ae", "2c354e"],
+      ["banks/2/offset", "2c3636", "2c35d6"],
+      ["banks/3/offset", "2c36a0", "2c3640"],
+      ["banks/4/offset", "2c371a", "2c36ba"],
+      ["banks/5/offset", "2c379a", "2c373a"],
+      ["banks/6/offset", "2c380e", "2c37ae"],
+      ["banks/7/offset", "2c3896", "2c3836"],
+      ["banks/8/offset", "2c391a", "2c38ba"],
+      ["banks/9/offset", "2c3988", "2c3928"],
+      ["banks/10/offset", "2c3a0a", "2c39aa"],
+      ["banks/11/offset", "2c3a8c", "2c3a2c"],
+      ["banks/12/offset", "14f851a", "14f84ba"],
+      ["banks/13/offset", "14fae24", "14fadc4"],
+      ["banks/14/offset", "14f8a8c", "14f8a2c"],
+      ["logo/banks/0/offset", "14ef270", "14ef210"]
+    ]
   }
 }
