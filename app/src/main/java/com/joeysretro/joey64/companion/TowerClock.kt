@@ -114,7 +114,6 @@ internal object TowerClock {
         pen.color=-1
         // The outer and inner rims are twelve-sided, with mirrored pairs of textures.
         c.save()
-        c.rotate((time*720/65536%30)*12f)
         val transform=Matrix()
         val source=floatArrayOf(0f,0f,32f,0f,32f,16f,0f,16f)
         val cos30=sqrt(.75f)
