@@ -139,6 +139,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "stageMeter" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 2)
             "solidFlight" -> require(width == 240 && height == 76 && format == "CI8" && tiles.size == 11)
             "pandaDay" -> require(width == 280 && height == 136 && format == "CI8" && tiles.size == 1)
+            "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||

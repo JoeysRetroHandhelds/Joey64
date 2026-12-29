@@ -145,6 +145,7 @@ internal object ResidentDrawing {
             "stageMeter" -> StageMeter.title(c,image)
             "solidFlight" -> SolidFlight.title(c,image)
             "pandaDay" -> PandaDay.title(c,image)
+            "legionLock" -> LegionLock.title(c,image)
             "partyStacks" -> PartyStacks.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)
             "torqueClock" -> TorqueClock.title(c,image)

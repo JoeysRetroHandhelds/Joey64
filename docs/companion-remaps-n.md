@@ -185,3 +185,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - Normal mode. Use the original numbered markers and the two labels from the status screen. Appearance starts at 0x120844 and stamina at 0x120848, one byte per player. All start at 120. The first player reached 220 appearance and the fourth fell to 100 appearance and 115 stamina.
 - Four runs, 5 title, 153 live and 282 excluded. Compared VI 1796 and 13947 on the status screen. Checked the bars at 255. The game also shows the same stats on a later visit to this screen.
+
+## Last Legion UX (NLLJ)
+
+- First story arena. Use the original paired gauge clip edges at 0x323ca8 and 0x3241f8 and the exact pointer for one of nine targeting frames. The top edge moved from 384 through 372 to 312. The enemy bar stayed full in this run.
+- Three runs, 6 title, 35 live, 2 paused and 60 excluded. Compared VI 829 and 9021. Also checked both gauges full.
