@@ -125,3 +125,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NGBP Top Gear Hyper-Bike | 10 | All five title pieces and four race textures matched. Followed the player and eleven opponents around the first dirt course with all twelve bike checks in place. |
 | NHWP Hot Wheels Turbo Racing | 17 | Located the European compressed title and 21-pixel cartridge font. All six positions and car names rendered in the canyon race with the complete model table checked. |
 | NSGY Shadowgate 64 | 5 | Played the Italian opening cell, spoke to the prisoner, ate and collected the bone. The inventory changed from empty to item 43. Its frame, icons and all four title layers matched. |
+| NWKX Michael Owen WLS 2000 | 8 | The signature and wordmark come from the European title and retain their proportions on the same pitch page. Checked the moving ball, 22 players and all 23 pitch vertices in Betis versus Lyon. |

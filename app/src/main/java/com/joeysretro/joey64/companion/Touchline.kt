@@ -7,6 +7,13 @@ internal object Touchline {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         p.color=Color.BLACK
         c.drawRect(-341f,0f,1581f,1080f,p)
+        // The European cartridge supplies a wide signature and wordmark.
+        if (mark.width > 2 * mark.height) {
+            val halfWidth = minOf(620 - c.clipBounds.left, c.clipBounds.right - 620) * .95f
+            val halfHeight = halfWidth * mark.height / mark.width
+            c.drawBitmap(mark,null,RectF(620f-halfWidth,540f-halfHeight,620f+halfWidth,540f+halfHeight),p)
+            return
+        }
         val half=maxOf(684f,621f-c.clipBounds.left,c.clipBounds.right-619f)
         c.drawBitmap(mark,null,RectF(620f-half,-1f,620f+half,1081f),p)
     }
