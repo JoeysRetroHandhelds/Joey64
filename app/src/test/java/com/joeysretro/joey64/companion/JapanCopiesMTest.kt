@@ -39,6 +39,37 @@ class JapanCopiesMTest {
         for ((i, digit) in listOf(10,8,5,6).withIndex())
             assertEquals(0x80266710.toInt()+32*digit, live["digit$i"])
     }
+    @Test fun snowSpeederHoldsAtPauseAndExcludesTheEmptyClock() {
+        val d = profile("NSNJ")
+        val names = PagePlan.of(d).names
+        fun sample(pause: Int, seconds: Int): Map<String, Int>? {
+            val row = mapOf("pause" to pause, "seconds" to seconds, "speed" to 4,
+                "rank" to 4, "elapsed" to 50094, "@resident" to 0)
+            return PageRules.values(d, names, names.map(row::getValue).toIntArray(), emptySet())
+        }
+        assertEquals(4, sample(0, 10)?.get("rank"))
+        assertEquals(PageRules.HELD, sample(1, 10))
+        val clock = names.indexOf("seconds") * PagePlan.STRIDE
+        val rows = PagePlan.of(d).rows
+        assertEquals(0xa8550, rows[clock])
+        assertEquals(1, rows[clock + 2])
+        assertEquals(60, rows[clock + 3])
+    }
+
+    @Test fun overdriveRelocatesCarsAndTitleIndependentlyOfTheTrack() {
+        val d = profile("NRCJ")
+        val fields = d.getJSONObject("fields")
+        assertEquals("382a30", fields.getJSONArray("mapScale").getString(0))
+        assertEquals("f51cc", fields.getJSONArray("lap").getString(0))
+        val bank = d.getJSONObject("logo").getJSONArray("banks").getJSONObject(0)
+        assertEquals("b75b0", bank.getString("offset"))
+        for (i in 0 until 16) {
+            val image = bank.getJSONArray("images").getJSONArray(i)
+            assertEquals(212168 + i * 1032, image.getString(1).toInt(16))
+            assertEquals(image.getString(1).toInt(16), bank.getJSONArray("swizzle").getJSONArray(i).getInt(0))
+        }
+    }
+
     @Test fun boardSceneTablesRequireMatchingBoardNumbers() {
         val tables = mapOf(
             "CLBJ" to (54..61).toList(),

@@ -36,3 +36,29 @@ Each row below was checked against the full local image and replayed on the PC. 
 | 82 | NPBJ | Board and reserve data moved by 0x800. The tested mode stayed zero with color 5 present beyond the known range. The title bank and two memory markers also need a new match. |
 
 The board checks include synthetic valid and mismatched scene rows for every board in the three Mario Party profiles. Live regular board play is confirmed only for CLBJ. NMWJ and NMVJ need follow-up regular board captures. The other replay limits above remain open.
+
+## Ranks 83–102
+
+All 20 cartridges ran on the PC. Entries marked held have no selectable profile. The US plan alone is insufficient for these copies.
+
+| Rank | Code | Checks |
+| --- | --- | --- |
+| 83 | NRAJ | Held. The first replay reached the menu and demo without a verified set of the 29 timing graphics. |
+| 84 | NRHJ | Held for a title sheet. All eight gameplay chunks matched at +0x80d0, with separate flag, mask and cell shifts. Read 80 HP. Found the full Japanese logo but the two US background pictures do not carry over. |
+| 85 | NSGJ | Relocated the scene and slots by +0x490. Checked the directory at 0x136000 against cartridge offset 0x24f912. Three matching live chunks, title decode, empty inventory and pickup of item 43 in slot one. |
+| 86 | NSKJ | Held. Both gameplay sheets expanded at 0x245850 and 0x1e6800 with changed pixels. No equivalent 24340-byte title sheet. |
+| 87 | NSNJ | Verified the whole Japanese mark inside the central 8 by 6 tiles and its palette across six samples. Compared all 25 race images and each palette entry used by their pixels. Address words after the colors account for changed bytes. Saw fourth place, ten seconds left, then pause at elapsed 55968 and resume. |
+| 88 | NSAJ | Held. The model and two picture banks need separate matches. The replay stayed in the pilot menus. |
+| 89 | NDKJ | Held. The replay reached character selection. The fighter health relocation does not establish the timer or the cartridge offsets in the rift reader. |
+| 90 | NFXJ | Held. Corneria showed shield 235, two lives and three bombs at +0xf930. Found the model and all 19 HUD image samples, but could not verify the Japanese name and title banks. |
+| 91 | NS6J | Checked title, ship pictures and digits. The pause flag at 0xabd8c switched twice. First pause held score 239256. |
+| 92 | NJFJ | Held. The replay stayed in name entry. Seventeen compressed banks need independent matches. |
+| 93 | NRSJ | Held. The longer run reached four lives but the 2716-byte live chunk did not match. |
+| 94 | NSWJ | Held. Found the 4096-byte display bank at +0x8e8 and nine code references. The Japanese compressed candidate at 0x697014 did not yield the US title tiles. |
+| 95 | NEPJ | All five image groups checked with three different offsets. Matched the complete 91-entry path archive at 0x12cb180 and scene signature at 0xa59f0. Read route 74, twelfth place and pause at 39.84 seconds, then resume. |
+| 96 | NBWJ | Matched lane and marker by content. Decoded both sides of the Japanese title from 0x2a975c. The deck and pins moved by -0x140. Checked the menu, all ten heads at 30.25 with the four expected depth rows, pause and return. |
+| 97–98 | NSMJ | Held both revisions. The existing caption reader assumes the US letter table. Japanese mission and course text needs its own checks. |
+| 99 | NLCJ | Held. Identical track, flag and glyph banks. The Japanese mark extends above the 48-row US rectangle. The default replay reached lap one, sixth of six, but the scene check and countdown need remapping. |
+| 100 | NGBJ | Held. The longer run matched the four course chunks at +0xb88 and +0xb78 and the rider table pointer at 0x95604. The title digest and racing flag remain unverified. |
+| 101 | NRCJ | Matched all 19 live chunks, both map constants, all 16 decompressed title tiles at +56 and the car records at +0xc0. All twelve ranks formed a permutation. Saw the start, lap one, pause and resume. |
+| 102 | NTRJ | Held. Verified all 27 strided route chunks. The Japanese title does not supply the geometry used by the fixed US display lists. |
