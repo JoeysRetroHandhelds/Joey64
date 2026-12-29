@@ -182,6 +182,7 @@ internal object PageRules {
         for (k in 0 until layout.length()) {
             val w=layout.getJSONArray(k)
             when (w.getString(0)) {
+                "cupBoard" -> if (!CupBoard.matches(row, pictures)) return false
                 "arena", "teamSheet" -> {
                     val arena=w.getString(0)=="arena"
                     val count=row.getValue(if (arena) "party" else "size")
