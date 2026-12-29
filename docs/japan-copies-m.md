@@ -67,7 +67,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 
 | Rank | Code | Checks |
 | --- | --- | --- |
-| 103 | NL2J | Held. Race damage updated at +0x10e0. The resident lettering and title hashes remain unverified. |
+| 103 | NL2J | Matched on follow-up. Full 21-part title digest and all three indicators passed at 449, 524 and 599 VI. Race wear and limits moved by +0x10e0, the five labels by +0x1110. Verified the single font copy at 0x7e44e0 and decoded 52 pictures. Tire readings fell below 3600 from a 4900 limit. |
 | 104 | NTBJ | Matched the single Japanese title texture and sky from the title display list. Verified all eight faces, ten digits, both match values, the 52-second countdown and a separate pause at 51. Both bouts use round flag 1. |
 | 105 | NVYJ | Held. Both compressed banks moved by +0xf0. The four live car records were not verified in the menu replay. |
 | 106 | NT2J | Used the second title bank, matching the Japanese mark, and verified all nine letters in the larger font. After the intro the 24 live layout blocks matched at -0x7e0, distinct from the cutscene shift. Checked the active dock at 100 health, three lives and zero bullets. |
