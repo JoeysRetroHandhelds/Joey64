@@ -197,3 +197,5 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 - Four PC runs, 16 title, 27 live and 333 excluded, including capsule openings and corridor visits. Compared VI 552 and 16251. Checked 888888 separately.
 
 NSSJ Super Robot Spirits (debug). Two resident title layers. 64 Mode opening R-1 vs Daitarn 3 only, gated on both name textures. Two opposing HUD clip edges followed damage, KO and round reset. Six PC runs, 130 title/menu, 52 live, 2 held on Start, 53 excluded. NSSJ-compare.jpg uses VIs 1341 and 4233.
+
+NS4J Super Robot Taisen 64 (debug). Resident logo and flame strip. Scenario selection and confirmation only. The scenario index and live portrait pointer select four verified hero/rival banks across two slots. Three PC runs with right and left wrap, confirm and back, 6 title, 23 live, 125 excluded including name entry. NS4J-compare.jpg uses VIs 930 and 4769.

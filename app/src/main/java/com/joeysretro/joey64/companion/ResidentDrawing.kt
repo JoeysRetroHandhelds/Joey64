@@ -148,6 +148,7 @@ internal object ResidentDrawing {
             "legionLock" -> LegionLock.title(c,image)
             "capsuleBank" -> CapsuleBank.title(c,image)
             "spiritRound" -> SpiritRound.title(c,image)
+            "scenarioPair" -> ScenarioPair.title(c,image)
             "partyStacks" -> PartyStacks.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)
             "torqueClock" -> TorqueClock.title(c,image)
