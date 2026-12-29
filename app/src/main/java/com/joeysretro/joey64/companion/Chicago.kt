@@ -6,7 +6,9 @@ import java.util.zip.Inflater
 
 internal object Chicago {
     private fun load(rom:ByteBuffer,at:Int,size:Int):ByteBuffer {
-        val source=rom.duplicate().apply { position(at) }
+        // All 14 compressed art blocks move together on the verified NBPP cartridge.
+        val shift = if (rom.getInt(0x3b) == 0x4e425050) 0x11b0 else 0
+        val source=rom.duplicate().apply { position(at+shift) }
         val block=ByteArray(minOf(65536,source.remaining()))
         source.get(block)
         val data=ByteArray(size)

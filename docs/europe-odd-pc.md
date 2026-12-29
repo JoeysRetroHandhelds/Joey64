@@ -48,3 +48,15 @@ The checks cover the states listed here. They do not establish later-level cover
 | NT2P | 5 | Port of Adia with 100 HP and three lives. All 24 spans matched. The game kept the same HUD data on pause. |
 | NRSP revision 0 | 5 | Mos Eisley flight with four goals, three lives and six shots. Pause and panel cleared together at VI 13319. The briefing moved back 64 bytes. |
 | NRSP revision 1 | 5 | Same flight and resume. The briefing moved back 27296 bytes. The four title banks and four mission banks moved back 127384 bytes. |
+| NBUP | 8 | Puzzle mode with score 30 then 60. The shot count fell from 7 to 1. Versus excluded. The puzzle pointer moved 32 bytes and all 48 art spans matched. |
+| NB7P | 12 | Spiral Mountain with five health. Phase 4 excluded on pause. Verified 38 European IA4 glyph bounds and all eleven English map names. |
+| NDUP | 16 | Area 68 with four health and five lives. Ten tiles form the European sign. Compared the gameplay pixels including transparent padding. |
+| NCFP | 19 | Portrait IDs 63487 and 63357 matched the same four spans while health fell from 170 to 20 on the left and 170 to 158 on the right. |
+| NDHP | 9 | Time fell from 60 to 50, left health to 215 and right health to 235. Checked the title indicators and all four live art spans. |
+| NDEP | 21 | Tracked all twelve map positions. The player record moved 47104 bytes and the other records moved 47936. The PAL cartridge stores the identical title in a compressed object. |
+| NBPP | 4 | Three lives in the prison after the dialogue. The play indicator excluded the menus and introduction. All 14 art blocks matched after decompression. |
+| NCOP | 3 | Timer held at 9.19 on pause and reached 12.12 after resuming. All three compressed banks matched. |
+| NGVP | 15 | Stage 0, five lives and three health. Verified the cloud pixels in the larger European block. |
+| NEGP | 27 | Eighth place, three nitros, shield fell from 28 to 2. Pause set to 1. Compared all three decoded banks. |
+| NGXP | 9 | The first occupied controller had 500 health. Turbo rose from 57 to 100. All six compressed banks matched. |
+| NDOP | 0 | The inventory fallback drew 17 times in the treehouse, with four health and one melon. Pause and resume checked. All 221 map-to-level entries and all level captions matched. No level-specific panel was reached in play. |
