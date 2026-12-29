@@ -4046,7 +4046,7 @@
     <string name="video_row_companion">伴隨螢幕</string>
     <string name="video_help_companion">未連接電視或使用鏡像時，在第二個螢幕上顯示遊戲的即時資訊頁。</string>
     <string name="video_row_portrait_page">直向伴隨螢幕</string>
-    <string name="video_help_portrait_page">使用手把遊玩時，在遊戲畫面下方顯示即時資訊頁。觸碰螢幕即可恢復按鍵。</string>
+    <string name="video_help_portrait_page">直向時，在遊戲畫面下方顯示遊戲資訊頁。觸控按鍵會顯示在資訊頁上，無需手把。</string>
     <string name="video_row_swap">交換螢幕</string>
     <string name="video_help_swap">未連接電視時，遊戲顯示在第二個螢幕上。</string>
     <string name="video_help_swap_page">未連接電視時，遊戲顯示在第二個螢幕上，資訊頁顯示在主螢幕上。</string>
