@@ -12,6 +12,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
     private val separatePalettes = scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail")
+    private val diamond = if (scene == "inningLights") layout.getJSONArray("tiles") else null
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -46,6 +47,7 @@ internal class ResidentTitle(layout: JSONObject) {
         require(indicator[0] != indicator[6])
         val parts = layout.getJSONArray("tiles")
         val count = parts.length() + when {
+            diamond != null -> 3
             layers != null -> 6
             separatePalettes -> parts.length()
             format == "CI8" -> 1
@@ -75,7 +77,11 @@ internal class ResidentTitle(layout: JSONObject) {
             }
             range(i,row.getInt(0),length)
         }
-        if (layers != null) {
+        if (diamond != null) {
+            val addresses=layout.getJSONArray("palettes")
+            require(addresses.length()==3)
+            for (i in 0..2) range(tiles.size+i,addresses.getInt(i),if (i==0) 32 else 512)
+        } else if (layers != null) {
             val addresses=layout.getJSONArray("palettes")
             require(addresses.length()==6)
             for (i in 0..5) range(tiles.size+i,addresses.getInt(i),32)
@@ -103,6 +109,8 @@ internal class ResidentTitle(layout: JSONObject) {
             "stadiumClock" -> require(width == 288 && height == 150 && format == "I8" && tiles.size == 3)
             "leagueClock" -> require(width == 384 && height == 200 && format == "I8" && tiles.size == 4)
             "strikeCount" -> require(width == 256 && height == 61 && format == "I8" && tiles.size == 1)
+            "inningLights" -> require(width==320 && height==264 && format=="CI8" &&
+                tiles.size>=3 && tiles.first().w==16 && tiles.first().h==256)
             "sprint" -> {
                 require(width == 320 && format == "RGBA16" && tiles.size == 2)
                 require(height == 270 || height == 293 || (height == 334 && tiles[0].w == 320 && tiles[0].h == 240 &&
@@ -204,6 +212,7 @@ internal class ResidentTitle(layout: JSONObject) {
             return (if (v and 1 == 1) -0x1000000 else 0) or (channel(11) shl 16) or (channel(6) shl 8) or channel(1)
         }
         if (scene == "stadiumFight") return StadiumMark.pixels(raw,IntArray(0x300){rgba16(it*2)})
+        if (diamond != null) return InningLights.pixels(raw,diamond,IntArray(528){rgba16(bytes-1056+2*it)})
         if (layers != null) return QuizStage.layers(raw,layers,IntArray(96){rgba16(bytes-192+it*2)})
         val palette = when (format) {
             "CI8" -> {
