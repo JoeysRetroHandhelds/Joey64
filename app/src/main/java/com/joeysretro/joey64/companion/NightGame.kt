@@ -76,8 +76,12 @@ internal object NightGame {
             word(values.getValue(key).toChar().toString(),x,y,s,Color.WHITE)
         }
         word("TOP 1ST",620f,98f,6.5f)
-        centered(c,art.getValue("@padded/sf"),345f,323f,215f/37,p)
-        centered(c,art.getValue("@padded/cin"),895f,323f,215f/40,p)
+        fun club(field:String,x:Float) {
+            val badge=art.getValue("@padded/club"+values.getValue(field))
+            centered(c,badge,x,323f,215f/(badge.height-2),p)
+        }
+        club("awayTeam",345f)
+        club("homeTeam",895f)
         digit("away",345f,553f,13f)
         digit("home",895f,553f,13f)
         word("BALLS",234f,782f,4.5f)
