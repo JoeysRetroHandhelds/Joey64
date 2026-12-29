@@ -77,7 +77,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 112 | NWTJ | Held. Found all six title meshes at -0x3aa40. No full match for the game glyphs and player checks. |
 | 113 | NWCJ | Held. Tank 1440000 and fuel 99 to 98 after weapon selection. The complete 31-chunk map and its positions remain unverified. |
 | 114–115 | NWDJ | Both Japanese title screens decoded with the full mark above the crop. All four icon and palette regions matched. Read 8 of 8 rounds and HP 100 during play, with the active byte at 0x10de0c and 0x10de1c respectively. |
-| 116 | NYSJ | Held. The replay reached the first course but did not pass the fruit table and mode checks. |
+| 116 | NYSJ | Checked the Japanese book cover and font, including different I, O and S crops. The table read advanced from 15 to 29 on a retry. Require the course flag at 0xe2148, which cleared on losing a life and returned on the retry. Verified 14 on a separate route, a coin in play and one apple worth eight with one enemy on the retry. |
 | 117 | NTMJ | Held. Stage 257, HP 1000 and red gems 30. The title and the play and scene checks need separate remaps. |
 | 118–119 | NZSJ | Matched. Both Japanese revisions entered a file, passed the opening film and reached playable scene 101, with 48 health, 0 rupees and HUD 50. Pause changed from 0 to 6 and returned to 0. See below. |
 | 120–122 | CZLJ | Matched each full cartridge against its corresponding US revision except byte 62. Applied the matched revision separately and checked title, instrument and map data. All three PC runs entered a Japanese name, confirmed the file and reached the opening movie with mode 0, movie 65523 and actor 513. |
