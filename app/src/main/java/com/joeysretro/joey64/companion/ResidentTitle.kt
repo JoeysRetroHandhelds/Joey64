@@ -37,6 +37,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private fun tileUnit(i:Int)=when {
         scene=="solidFlight" && i>=11 -> 2
         scene=="parcelRoute" && i>0 -> 2
+        scene=="baselineScore" && i==0 -> 2
         else -> unit
     }
     private fun paletteCount(n:Int)=if (scene=="solidFlight") 11 else n
@@ -159,6 +160,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
             "scenarioPair" -> require(width == 512 && height == 216 && format == "CI8" && tiles.size == 2)
+            "baselineScore" -> require(width == 320 && height == 192 && format == "RGBA32" && tiles.size == 20)
             "spiritRound" -> require(width == 640 && height == 240 && format == "CI8" && tiles.size == 2)
             "partyStacks" -> require(width == 320 && height == 424 && format == "CI8" && tiles.size == 6)
             "scroll" -> require(unit == 2 && (
@@ -314,7 +316,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     }
                 }
                 result[pos] = when (scene) {
-                    "claySlate","boardGoods","eggTurn","stageMeter","solidFlight","spiritRound","scenarioPair" -> over(pixel,result[pos])
+                    "claySlate","boardGoods","eggTurn","stageMeter","solidFlight","spiritRound","scenarioPair","baselineScore" -> over(pixel,result[pos])
                     else -> pixel
                 }
                 pos++

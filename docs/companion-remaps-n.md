@@ -200,3 +200,9 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 NSSJ Super Robot Spirits (debug). Two resident title layers. 64 Mode opening R-1 vs Daitarn 3 only, gated on both name textures. Two opposing HUD clip edges followed damage, KO and round reset. Six PC runs, 130 title/menu, 52 live, 2 held on Start, 53 excluded. NSSJ-compare.jpg uses VIs 1341 and 4233. Repeated 64 Mode with twelve hillside tiles, the three frame strips and two timer texture addresses at 0x2609b4 and 0x260ad4. The 24 clock comparisons included 40 to 60 on round reset and a hold at 52. The revised run had five title, 24 active, two paused and five excluded samples. Only aligned addresses from the digit table pass.
 
 NS4J Super Robot Taisen 64 (debug). Resident logo and flame strip. Scenario selection and confirmation only. The scenario index and live portrait pointer select four verified hero/rival banks across two slots. Three PC runs with right and left wrap, confirm and back, 6 title, 23 live, 125 excluded including name entry. NS4J-compare.jpg uses VIs 930 and 4769.
+
+## Centre Court Tennis (NTSP)
+
+The title uses the stadium above the copyright line, with the ball and eighteen lettering tiles. The court shows points in white and completed games in yellow, in the same order as the pause scoreboard. Both counters use the live values. The pause board is drawn at two different offsets during play.
+
+Six PC runs yielded 11 matching titles, 156 active samples, six paused and 125 excluded, including the demo. The pause board showed 15 to 30 at zero games to one, then zero to 40 at zero games to two. Coverage is limited to that range of completed games and standard point values through 40. Compared VI 1148 and 6752.

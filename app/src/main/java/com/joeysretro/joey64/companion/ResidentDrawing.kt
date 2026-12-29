@@ -149,6 +149,7 @@ internal object ResidentDrawing {
             "capsuleBank" -> CapsuleBank.title(c,image)
             "spiritRound" -> SpiritRound.title(c,image)
             "scenarioPair" -> ScenarioPair.title(c,image)
+            "baselineScore" -> BaselineScore.title(c,image)
             "partyStacks" -> PartyStacks.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)
             "torqueClock" -> TorqueClock.title(c,image)
