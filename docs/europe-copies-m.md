@@ -26,3 +26,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 90 | NROP | Thrash 11/11 and all distinct ranks. Matched names and Player 1 against ROM, all road textures, letters, numbers and 40 title pieces. Big Game with 10 riders stays out. |
 | 94 | NSFP | Course zero, both grid constants and all eight car positions and ranks verified at +0xd0. Matched track pixels and palette in the 320145-byte European packet, other banks match in full. |
 | 93 | NR2P | Course 60456, map 5203, player zero and all eight distinct ranks during the race. Checked shifting positions, repacked fonts, dots, title and 22 routes. One European route starts 16 bytes earlier. |
+| 99 | NSVP | Smashing Start zone 1, state 3, active, score and cells zero. Matched the revised US addresses at +0xf0, all ten digits, the orb and both title banks. |
