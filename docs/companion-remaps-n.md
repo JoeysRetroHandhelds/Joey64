@@ -116,3 +116,9 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 - Five overlapping CI4 layers recreate the sun and logo. A palette check excludes fades. Gameplay shows both upcoming pairs for each side using all five original colours, the central sun, NEXT and the two score palettes.
 - The first match uses the shared sequence at 0x163720. The independent indices at 0x163a2a and 0x163e5a select the large pair at -3 and -4 and the small pair at -1 and -2. The reader requires both pointers, valid indices, stage word 356 and the exact art digest. It shows the queued pair during the short slide into position.
 - Five PC runs yielded 33 titles with matching digests, 78 match samples, 11 pauses and 131 excluded startup, menu, film and result samples. Checked scores at 0x1632cc and 0x1632d0 through the first match and a seven-digit width case. Comparison at VI 3334 and 2596.
+
+## Puyo Puyoon Party (NPTJ)
+
+- Five resident CI8 layers supply the title. The play page uses the first round's wells, upright borders, original score and clock glyphs, and the settled piles. It leaves out moving pairs and uses the single-piece art for connected cells.
+- The colour byte in each 16-bit tile starts at 0xeb265 and 0xebe4d on the bottom row with a stride of -32. Verified red, green, blue and grey nuisance cells. The glyphs follow the simulation count by two ticks, including 50.11 at VI 5736. Scores are the live counters and can lead a rolling digit.
+- Four PC runs include 16 title samples, 81 playing, 13 paused and 78 excluded outside the round. The long run passed 60 seconds before results. Comparison at VI 1208 and 5736, plus a width check with two seven-digit scores.

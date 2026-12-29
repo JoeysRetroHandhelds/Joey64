@@ -11,7 +11,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
-    private val separatePalettes = scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","sunPairs")
+    private val separatePalettes = scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","sunPairs","partyStacks")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -124,6 +124,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "cabDial" -> require(width == 640 && height == 296 && format == "CI8" && tiles.size == 1)
             "valleyTrail" -> require(width == 268 && height == 340 && format == "CI8" && tiles.size == 2)
             "sunPairs" -> require(width == 320 && height == 224 && format == "CI4" && tiles.size == 5)
+            "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
                 (width == 280 && height == 94 && flip && tiles.size == 13)
@@ -233,7 +234,7 @@ internal class ResidentTitle(layout: JSONObject) {
                         return@IntArray (byte(at+1) shl 24) or (byte(at)*0x010101)
                     }
                     val rawColor=rgba16(bytes-count*512+it*2)
-                    val rgb = if(scene=="pilotGauge" || scene=="valleyTrail") rawColor else rawColor or -0x1000000
+                    val rgb = if(scene=="pilotGauge" || scene=="valleyTrail" || scene=="partyStacks") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }

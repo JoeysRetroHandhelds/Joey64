@@ -134,6 +134,7 @@ internal object ResidentDrawing {
             "cabDial" -> CabDial.title(c,image)
             "valleyTrail" -> ValleyTrail.title(c,image)
             "sunPairs" -> SunPairs.title(c,image)
+            "partyStacks" -> PartyStacks.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)
             "torqueClock" -> TorqueClock.title(c,image)
             "dogTags" -> DogTags.title(c,emptyMap(),image)
