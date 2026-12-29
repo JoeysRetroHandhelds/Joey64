@@ -45,3 +45,9 @@ Compared the cockpit data and decoded both compressed title banks with the app d
 ## NPOE USA revision 2
 
 Verified the decoded font, both JPEG blocks and the 151-slot portrait series. Slot 124 is the revised Jynx artwork from this cartridge. Matched the battle tag 0x801234b0 in play, team data and the pause menu separately. PC replay from title through Battle Now selected Squirtle (124 HP), Pikachu (115) and Bulbasaur (125). The pre-battle team selector had a zero battle tag. The battle menu held ask 3 and menu 4 from VI 5599 through 7349, then both returned to 1.
+
+## NSMP and NWRP Europe
+
+Super Mario 64 stores the English names separately from the one-bit dialog atlas. Checked all 24 course labels and 90 star titles against the US labels and compared the castle and logo renders in the JVM. Both pixel arrays returned the same hashes as the US renders. PC replay from title and language settings through file selection reached the castle grounds with four lives and zero stars. The pause flag went from 0 to 2 and back twice. The page uses English text for this multilingual copy.
+
+Wave Race 64 retained the same rider labels, HUD images and title pixels. PC replay covered title, selection, warm-up, the first championship round at Sunny Beach and pause. All four riders had zero points. The active flag changed to 0 at pause and returned to 3 in play.

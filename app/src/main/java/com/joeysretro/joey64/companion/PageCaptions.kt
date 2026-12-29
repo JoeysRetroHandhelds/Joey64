@@ -19,7 +19,7 @@ internal object PageCaptions {
             if (index == 0 || index == 25) continue
             require(index in 1..24)
             val ptr = data.getInt(table+4*(index-1))
-            require(ptr ushr 24 == 2)
+            require(ptr ushr 24 == (if (layout.has("englishBank")) 25 else 2))
             var pos = (ptr and 0xffffff)+3
             val title = buildString {
                 while (true) {

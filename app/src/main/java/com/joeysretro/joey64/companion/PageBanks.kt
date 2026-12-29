@@ -1490,7 +1490,10 @@ internal object PageBanks {
             }
             // Without the scene the logo still stands on the page's background.
             if (bank.optBoolean("castle")) try {
-                result["castle"]=Bitmap.createBitmap(CastleView.render { mio(rom,it) },CastleView.W,CastleView.H,Bitmap.Config.ARGB_8888)
+                val sources = bank.optJSONArray("castleBanks")?.let { a ->
+                    IntArray(a.length()) { a.getString(it).toInt(16) }
+                }
+                result["castle"]=Bitmap.createBitmap(CastleView.render(sources) { mio(rom,it) },CastleView.W,CastleView.H,Bitmap.Config.ARGB_8888)
             } catch (_:Exception) { }
             bank.optJSONArray("emblem")?.let {
                 val image=TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4))
@@ -1691,19 +1694,17 @@ internal object PageBanks {
                 for (g in 0 until glyphs.length()) if (!glyphs.isNull(g))
                     result[glyphs.getString(g)]=tile(data,g*512,16,16,1024)
                 profile.optJSONObject("courseTable")?.let { layout ->
-                    profile.put("courseNames", PageCaptions.courses(rom, data, layout))
-                    if (layout.has("stars")) profile.put("starNames", CourseStars.prepare(rom, data, layout, result))
+                    val text = if (layout.has("englishBank")) mio(rom, layout.getString("englishBank").toInt(16)) else data
+                    profile.put("courseNames", PageCaptions.courses(rom, text, layout))
+                    if (layout.has("stars")) profile.put("starNames", CourseStars.prepare(rom, data, layout, result, text))
                     // Letters missing from the HUD alphabet use the cartridge's dialog atlas.
                     val table = layout.getInt("font")
                     for (code in listOf(19,26,31,33,35,111,159)) {
                         val key = when(code) { 111 -> ","; 159 -> "-"; else -> ('A'+(code-10)).toString() }
-                        val ptr = data.getInt(table+4*code)
-                        val start = ptr and 0xffffff
-                        require(ptr ushr 24 == 2 && start <= data.limit()-64)
+                        val glyph = CourseStars.alpha(data, table, code, layout.has("englishBank"))
                         val pixels = IntArray(256)
                         for (i in 0 until 128) {
-                            val byte = data.get(start+i/2).toInt()
-                            val value = (byte ushr (if (i%2==0) 4 else 0)) and 15
+                            val value = glyph[i]
                             val x = 7-i/16
                             val y = 15-i%16
                             for (dx in 0..1) pixels[y*16+2*x+dx] = Color.argb(value*17,255,244,97)
