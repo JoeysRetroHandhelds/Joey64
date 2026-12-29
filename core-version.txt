@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 99bc9d3482238c62c8f48385a43a5d2d6f06ce7b 2026-12-28 23:03:45 -0600 Recognize a detailed frozen scene when a few bright HUD samples disappear
+commit: 7783bcddcbfbbdecfad689555b39e6b3533232ed 2026-12-29 00:22:20 -0600 Use 60 Hz timing for the 525-line PAL60 Remix cartridge
 uncommitted: none
-built: 2026-12-28 23:05
-md5: e0deb2c82c17a7b2e7a5141337ca48e0
+built: 2026-12-29 00:23
+md5: 19d24921c3055806439d57ef682a3c0a
