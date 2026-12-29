@@ -155,3 +155,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - The three independent title palettes supply the main lettering, subtitle and numeral. The first forest HUD supplies the two dials, needle, star and crystal count. Follow the compass angle at 0x20db52 in degrees and the count at 0x20def8, observed from 000 through 003.
 - Four PC runs include 11 title, 77 active, 45 held for dialogue, camera sequences or pause and 85 excluded. The long run returned from two cutscenes and a pause after collecting three crystals. Comparison VI 884 and 9983. Checked a second bearing and 888 at full size.
+
+## Doraemon 3 (N3DJ)
+
+- Town and subtitle use CI8, with two CI4 pieces for the logo and numeral. In the opening street the portrait follows jump displacement at 0xfe878 from ground to 160 and back. The two halves of the HUD heart make a single background motif. This does not report HP.
+- Six PC sequences, 4 title, 37 live, 37 held during text, status or pause, 8 without the expected final heart texture and 146 excluded. Compared VI 821 and 8367 with a separate grounded render. Later characters and areas unverified.

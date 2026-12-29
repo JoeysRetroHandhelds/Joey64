@@ -11,7 +11,8 @@ internal class ResidentTitle(layout: JSONObject) {
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
-    private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass")
+    private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts")
+    private fun streetBackground(i:Int) = scene=="streetHearts" && i<2
     private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","partyStacks")
     private val unit = when (format) {
         "RGBA32" -> 4
@@ -71,6 +72,7 @@ internal class ResidentTitle(layout: JSONObject) {
             tiles.add(t)
             val length = when {
                 layers != null -> 2048
+                streetBackground(i) -> t.w*t.h
                 format == "CI4" -> {
                     require(t.w%8==0)
                     t.w*t.h/2
@@ -88,7 +90,7 @@ internal class ResidentTitle(layout: JSONObject) {
         } else if (separatePalettes) {
             val addresses=layout.getJSONArray("palettes")
             require(addresses.length()==parts.length())
-            for (i in tiles.indices) range(tiles.size+i,addresses.getInt(i),if (format=="CI4") 32 else 512)
+            for (i in tiles.indices) range(tiles.size+i,addresses.getInt(i),if (format=="CI4" && !streetBackground(i)) 32 else 512)
         } else if (format == "CI8") range(parts.length(),layout.getInt("palette"),512)
         when (scene) {
             "metalRally" -> require(width == 320 && height == 192 && format == "CI8" && tiles.size == 60)
@@ -131,6 +133,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "parcelRoute" -> require(width == 128 && height == 96 && format == "RGBA32" && tiles.size == 1)
             "bellPocket" -> require(width == 256 && height == 138 && format == "CI4" && tiles.size == 9)
             "crystalCompass" -> require(width == 344 && height == 118 && format == "CI4" && tiles.size == 3)
+            "streetHearts" -> require(width == 320 && height == 240 && format == "CI4" && tiles.size == 4)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
@@ -221,6 +224,16 @@ internal class ResidentTitle(layout: JSONObject) {
         if (format=="CI4") {
             val pixels=IntArray(width*height)
             for ((index,tile) in tiles.withIndex()) {
+                // The town and subtitle use CI8, followed by two CI4 logo pieces.
+                if (streetBackground(index)) {
+                    val bank=bytes-1088+512*index
+                    val colors=IntArray(256){rgba16(bank+2*it)}
+                    for (y in 0 until tile.h) for (x in 0 until tile.w) {
+                        val color=colors[byte(tile.start+y*tile.w+x)]
+                        if (index==0 || color<0) pixels[(tile.y+y)*width+tile.x+x]=color or -0x1000000
+                    }
+                    continue
+                }
                 val bank=bytes-32*(tiles.size-index)
                 val colors=IntArray(16){rgba16(bank+2*it)}
                 for (y in 0 until tile.h) for (x in 0 until tile.w) {
