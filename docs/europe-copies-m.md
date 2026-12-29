@@ -9,3 +9,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 72 | NQ8P | Denver and St Louis palette keys both resolved. The first quarter clock went from 5:00 to 4:35, first and ten to second and thirteen. Checked the two score pointers and paused at 0 to 0. |
 | 73 | N9HP | All 53 compressed banks matched. Washington versus Detroit, first period clock from 10:00 to 9:08 and pause, both club pointers and header checks unchanged. |
 | 75 | NH5P | Downhill, phase 6 and pause confirmed at +0x320. Both packed art groups match in full at +0x440. |
+| 74 | NH9P | Washington at Detroit, 0–0 in period 1, pause and resume, clock from 600 to 544. Score bytes moved +0x58 and other fields +0x40. Matched rink graphics and team banks. |
