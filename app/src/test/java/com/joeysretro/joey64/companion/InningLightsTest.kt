@@ -7,7 +7,11 @@ import org.junit.Test
 
 class InningLightsTest {
     @Test fun countAndBreakBetweenBatters() {
-        val base=JSONObject(File("src/debug/assets/companion/NJ5J.json").readText())
+        for (code in listOf("NJ5J","NP6J")) checkCount(code)
+    }
+
+    private fun checkCount(code:String) {
+        val base=JSONObject(File("src/debug/assets/companion/$code.json").readText())
         val sums=listOf(base.getString("sha256"))+base.getJSONObject("copies").keys().asSequence().toList()
         assertEquals(3,sums.size)
         for(sum in sums) {

@@ -8,11 +8,12 @@ internal object InningLights {
     fun pixels(raw:ByteArray, tiles:JSONArray, colors:IntArray):IntArray {
         val out=IntArray(320*264)
         fun byte(i:Int)=raw[i xor 3].toInt() and 255
+        val skyHeight=tiles.getJSONArray(0).getInt(2)
         for(y in 0 until 264) for(x in 0 until 320) {
-            val v=byte(y.coerceAtMost(255)*16+(x%32)/2)
+            val v=byte(y.coerceAtMost(skyHeight-1)*16+(x%32)/2)
             out[y*320+x]=colors[if(x%2==0) v ushr 4 else v and 15]
         }
-        var pos=4096
+        var pos=skyHeight*16
         for(i in 1 until tiles.length()) {
             val t=tiles.getJSONArray(i)
             val base=when(t.getInt(5)) {

@@ -110,7 +110,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "leagueClock" -> require(width == 384 && height == 200 && format == "I8" && tiles.size == 4)
             "strikeCount" -> require(width == 256 && height == 61 && format == "I8" && tiles.size == 1)
             "inningLights" -> require(width==320 && height==264 && format=="CI8" &&
-                tiles.size>=3 && tiles.first().w==16 && tiles.first().h==256)
+                tiles.size>=3 && tiles.first().w==16 && tiles.first().h in setOf(192,256))
             "sprint" -> {
                 require(width == 320 && format == "RGBA16" && tiles.size == 2)
                 require(height == 270 || height == 293 || (height == 334 && tiles[0].w == 320 && tiles[0].h == 240 &&
