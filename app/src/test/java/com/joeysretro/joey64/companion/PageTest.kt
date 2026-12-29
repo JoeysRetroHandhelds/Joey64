@@ -102,6 +102,24 @@ class PageTest {
         assertNull(requireNotNull(page(0x21a961ae,25180f,26201f,555f,5))["@terrain"])
     }
 
+    @Test fun hangarScoreRequiresTheSelectedSkaterAsOwner() {
+        val spec = JSONObject(File("src/main/assets/companion/NTQE.json").readText())
+        val fields = spec.getJSONObject("fields")
+        val keys = fields.keys().asSequence().toList()
+        val row = keys.associateWith { fields.getJSONArray(it).getLong(2).toInt() }.toMutableMap()
+        fun page() = PageRules.values(spec, keys, keys.map { row.getValue(it) }.toIntArray(), emptySet())
+        row["score"] = 500
+        for (player in listOf(2149351648, 2149332656, 2149332376)) {
+            row["player"] = player.toInt()
+            row["owner"] = player.toInt()
+            assertEquals(500, page()?.get("score"))
+            row["owner"] = player.toInt() + 8
+            assertNull(page())
+            row["player"] = player.toInt() + 8
+            assertNull(page())
+        }
+    }
+
     @Test fun adventureCountersRequireTheMatchingFirstRoomAndTarget() {
         val spec = JSONObject(File("src/main/assets/companion/NBME.json").readText())
         val fields = spec.getJSONObject("fields")
