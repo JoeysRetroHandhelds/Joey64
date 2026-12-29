@@ -5,6 +5,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PageRowsTest {
+    @Test fun onlyInvisibleChangesOnFixedPagesMaySkipDrawing() {
+        fun profile(code: String) = JSONObject(java.io.File("src/main/assets/companion/$code.json").readText())
+        val mission = profile("N32E")
+        val a = mapOf("active" to 5000, "status0" to 0, "first" to 123)
+        val b = a + ("active" to 5010)
+        assertTrue(PageRows.sameDisplay(mission,a,b))
+        assertFalse(PageRows.sameDisplay(mission,a,b + ("status0" to 1)))
+        assertFalse(PageRows.sameDisplay(mission,a,b + ("first" to 321)))
+        assertFalse(PageRows.sameDisplay(mission,a,null))
+        assertFalse(PageRows.sameDisplay(mission,null,b))
+        val fight = profile("NTJE")
+        fun clock(n: Float) = mapOf("clock" to n.toBits(), "left" to 0)
+        assertTrue(PageRows.sameDisplay(fight,clock(110.9f),clock(110f)))
+        assertFalse(PageRows.sameDisplay(fight,clock(110f),clock(109.99f)))
+        assertFalse(PageRows.sameDisplay(fight,clock(110.9f),clock(110f)+("left" to 1)))
+        assertFalse(PageRows.sameDisplay(mission,clock(110.9f),clock(110f)))
+        assertFalse(PageRows.sameDisplay(fight,a,b))
+        mission.getJSONArray("page").put(org.json.JSONArray("""["text",0,0,1,"{active}"]"""))
+        assertFalse(PageRows.sameDisplay(mission,a,b))
+    }
     @Test fun fullPalettePreservesAlphaAndUsesUnsignedIndices() {
         val data = java.nio.ByteBuffer.allocate(1026)
         data.putInt(0, 0x12345678).putInt(1020, 0x23456700)

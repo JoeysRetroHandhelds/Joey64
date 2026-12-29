@@ -9,6 +9,29 @@ internal object PageRows {
     const val PAUSED = "@paused"
     const val TITLE = "@title"
 
+    /** Compare complete, validated readings. Only a single fixed widget may
+     * ignore changes to fields it never displays, or the fraction of a second
+     * that its timer discards. Pause, title and artwork changes are separate. */
+    fun sameDisplay(spec: JSONObject, old: Map<String,Int>?, next: Map<String,Int>?): Boolean {
+        if (old == next) return true
+        if (old == null || next == null || old.size != next.size) return false
+        val page = spec.optJSONArray("page") ?: return false
+        if (page.length() != 1 || spec.has("variants") || spec.has("placeWhen")) return false
+        val widget = page.getJSONArray(0)
+        if (widget.length() != 4) return false
+        val skip = when (widget.getString(0)) {
+            "fieldOrders" -> "active"
+            "furry" -> {
+                val a = old["clock"] ?: return false
+                val b = next["clock"] ?: return false
+                if (Float.fromBits(a).toInt() != Float.fromBits(b).toInt()) return false
+                "clock"
+            }
+            else -> return false
+        }
+        return next.all { (key,value) -> key == skip || old[key] == value }
+    }
+
     fun paused(spec:JSONObject,values:Map<String,Int>) = matches(spec, values, "pauseWhen")
     fun held(spec:JSONObject,values:Map<String,Int>) = matches(spec, values, "holdWhen")
     fun title(spec:JSONObject,values:Map<String,Int>) = matches(spec, values, "titleWhen")

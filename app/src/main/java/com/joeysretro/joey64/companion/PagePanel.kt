@@ -299,7 +299,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             }
         }
         course=route
-        if (!changed && data == live && art === pictures) return
+        if (!changed && art === pictures && PageRows.sameDisplay(spec,data,live)) return
         data = live
         art = pictures
         invalidate()
