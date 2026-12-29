@@ -146,6 +146,7 @@ internal object ResidentDrawing {
             "solidFlight" -> SolidFlight.title(c,image)
             "pandaDay" -> PandaDay.title(c,image)
             "legionLock" -> LegionLock.title(c,image)
+            "capsuleBank" -> CapsuleBank.title(c,image)
             "partyStacks" -> PartyStacks.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)
             "torqueClock" -> TorqueClock.title(c,image)

@@ -190,3 +190,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - First story arena. Use the original paired gauge clip edges at 0x323ca8 and 0x3241f8 and the exact pointer for one of nine targeting frames. The top edge moved from 384 through 372 to 312. The enemy bar stayed full in this run.
 - Three runs, 6 title, 35 live, 2 paused and 60 excluded. Compared VI 829 and 9021. Also checked both gauges full.
+
+## PD Ultraman Battle Collection 64 (NUBJ)
+
+- The capsule shop displays six digits and the yellow U glyph. Follow the balance at 0xbab30 through three 500 U purchases from 002000 to 000500. The title and machine use 16-bit colour without the low alpha bit. The shop page uses the center three tiles from six rows.
+- Four PC runs, 16 title, 27 live and 333 excluded, including capsule openings and corridor visits. Compared VI 552 and 16251. Checked 888888 separately.

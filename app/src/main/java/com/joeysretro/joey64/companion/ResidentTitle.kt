@@ -140,6 +140,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "solidFlight" -> require(width == 240 && height == 76 && format == "CI8" && tiles.size == 11)
             "pandaDay" -> require(width == 280 && height == 136 && format == "CI8" && tiles.size == 1)
             "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
+            "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
@@ -285,7 +286,7 @@ internal class ResidentTitle(layout: JSONObject) {
             repeat(tile.w) {
                 val pixel = when (unit) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
-                    2 -> rgba16(offset) or (if (scene == "towerRace") -0x1000000 else 0)
+                    2 -> rgba16(offset) or (if (scene == "towerRace" || scene=="capsuleBank") -0x1000000 else 0)
                     else -> {
                         val index = if ((scene == "stoneGate" || scene=="solidFlight") && y%2==1) offset xor 4 else offset
                         palette!![base+byte(index)]

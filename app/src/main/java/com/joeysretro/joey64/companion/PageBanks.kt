@@ -270,6 +270,7 @@ internal object PageBanks {
                 }
                 -1024 -> rgba(src.getShort(start+2*(if ((n/w)%2==1) n xor 2 else n)).toInt())
                 1024 -> rgba(src.getShort(start+2*n).toInt())
+                -1025 -> rgba(src.getShort(start+2*n).toInt() or 1)
                 2048 -> Integer.rotateRight(src.getInt(start+4*n),8)
                 else -> error("unknown texture")
             }
@@ -1610,6 +1611,7 @@ internal object PageBanks {
                     val little=row.getString(4)=="ci4le" || row.getString(4)=="ci8le"
                     val fmt=when(row.getString(4)) {
                         "rgb555le" -> -555
+                        "rgb5551-opaque" -> -1025
                         "ci4le" -> 1
                         "ci8le" -> 4
                         "i8-swap4" -> -64
