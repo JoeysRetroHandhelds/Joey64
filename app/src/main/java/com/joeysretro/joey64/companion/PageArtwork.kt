@@ -18,11 +18,28 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             return PageArtwork(spec, PageBanks.decode(source, spec), spec.optJSONArray("lineMap")?.let { LineMap(source, it) })
         }
 
-        /** From [bytes] of the running game's memory, checked against the profile's sum, and [extra], a part of the cartridge. */
-        fun ofScene(profile: JSONObject, bytes: ByteArray, extra: ByteArray?): PageArtwork {
+        // A game can relocate the same HUD between rounds. Only accept a complete
+        // copy with the original checksum, never a mixture of two locations.
+        internal fun verifiedBank(spec: JSONObject, snapshot: ByteArray): ByteArray {
+            val count = spec.optInt("artCopies", 1)
+            require(count in 1..48 && snapshot.size % count == 0)
+            val length = snapshot.size / count
+            require(length > 0 && length % 4 == 0)
+            val expected = spec.getString("artSha256")
+            val digest = MessageDigest.getInstance("SHA-256")
+            repeat(count) { i ->
+                val start = i * length
+                digest.update(snapshot, start, length)
+                if (digest.digest().joinToString("") { "%02x".format(it) } == expected)
+                    return if (count == 1) snapshot else snapshot.copyOfRange(start, start + length)
+            }
+            error("unknown texture bank")
+        }
+
+        /** From the running game's [snapshot] and [extra], a part of the cartridge. */
+        fun ofScene(profile: JSONObject, snapshot: ByteArray, extra: ByteArray?): PageArtwork {
             val spec = JSONObject(profile.toString())
-            val sha=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            require(sha==spec.getString("artSha256")) { "unknown texture bank" }
+            val bytes = verifiedBank(spec, snapshot)
             for(i in bytes.indices step 4) {
                 val a=bytes[i]
                 val b=bytes[i+1]

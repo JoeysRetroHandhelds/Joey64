@@ -79,8 +79,8 @@ internal object IronGate {
             c.drawRect(125f,y-32f,125+w,y-19f,p)
             c.restore()
         }
-        blade(333,values.getValue("kaiBar"),false)
-        blade(747,values.getValue("scorpionBar"),true)
+        blade(333,values.getValue("leftBar"),false)
+        blade(747,values.getValue("rightBar"),true)
         slab(bounds.left,499,bounds.right-bounds.left,82,black)
         slab(bounds.left,512,bounds.right-bounds.left,56,steel)
         slab(bounds.left,519,bounds.right-bounds.left,7,edge)
