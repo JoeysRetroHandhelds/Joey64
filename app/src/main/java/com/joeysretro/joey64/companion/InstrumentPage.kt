@@ -63,13 +63,14 @@ internal object InstrumentPage {
         }
     }
 
-    fun prepare(rom:ByteBuffer,second:Boolean,unpack:(Int)->ByteBuffer):Map<String,Bitmap> {
-        val data=unpack(if(second) 0xa684d0 else 0xa62840)
-        val bank=unpack(if(second) 0x163ffc0 else 0x13344c0)
+    fun prepare(rom:ByteBuffer,second:Boolean,offsets:org.json.JSONObject?,unpack:(Int)->ByteBuffer):Map<String,Bitmap> {
+        fun offset(name:String):Int = requireNotNull(offsets).getString(name).toInt(16)
+        val data=unpack(if(second) 0xa684d0 else offset("data"))
+        val bank=unpack(if(second) 0x163ffc0 else offset("icons"))
         val base=if(second) 0x24a0 else 0x2940
         val keys=Array(5) { i -> image(bank,base+i*256,16,16,false,if(i==0) 0x5fa5ff else 0xffe232) }
         val result=mutableMapOf<String,Bitmap>()
-        val staff=if(second) 0x9f4b00 else 0x8c9920
+        val staff=if(second) 0x9f4b00 else offset("staff")
         val lines=IntArray(176*23) { i ->
             val x=i%176
             val col=40+minOf(x,175-x)
@@ -82,8 +83,8 @@ internal object InstrumentPage {
         val slots=if(second) town else forest
         slots.forEachIndexed { i,index ->
             result["@name/$i"]=if(second) label(unpack(townNames[i]),0)
-                else label(rom,0x863220+(213+i)*1024)
-            prompts(data,if(second) 0x132f88 else 0xf1e5c,index).forEachIndexed { j,id ->
+                else label(rom,offset("labels")+(213+i)*1024)
+            prompts(data,if(second) 0x132f88 else offset("buttons"),index).forEachIndexed { j,id ->
                 result["@key/$i/$j/$id"]=keys[id]
             }
         }

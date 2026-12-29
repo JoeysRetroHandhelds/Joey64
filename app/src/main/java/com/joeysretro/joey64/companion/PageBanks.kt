@@ -1142,7 +1142,8 @@ internal object PageBanks {
         if (profile.has("instrument")) {
             // Optional layer. Never discard the ordinary page for a bad prompt or missing label.
             try {
-                art.putAll(InstrumentPage.prepare(rom,profile.getString("instrument")=="town") { yaz(rom,it) })
+                art.putAll(InstrumentPage.prepare(rom,profile.getString("instrument")=="town",
+                    profile.optJSONObject("instrumentOffsets")) { yaz(rom,it) })
             } catch (_:Exception) { }
         }
         if (profile.has("podRace")) PodRace.decode(rom.duplicate(),profile,art)
