@@ -102,13 +102,22 @@ internal object PoleGrid {
         // same transform as the 96 by 56 texture, with the local car on top.
         val scale = 11.4f
         stamp("map",620f,557f,scale)
-        for (i in 21 downTo 0) {
+        val player = values.getValue("driver")
+        for (slot in 21 downTo 0) {
+            val i = carIndex(slot,player)
             val x = Float.fromBits(values.getValue("x"+i))
             val z = Float.fromBits(values.getValue("z"+i))
             val cx = 620f+(3f+x/73f)*scale
             val cy = 557f+(z/73f-1f)*scale
-            if (i == 0) stamp("player",cx,cy,14f)
+            if (i == player) stamp("player",cx,cy,14f)
             else stamp("rival",cx,cy,7f)
         }
+    }
+
+    // Swap the selected car with the final draw slot so its marker stays on top.
+    internal fun carIndex(slot:Int, player:Int):Int = when (slot) {
+        0 -> player
+        player -> 0
+        else -> slot
     }
 }
