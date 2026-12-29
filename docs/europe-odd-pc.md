@@ -97,3 +97,5 @@ The checks cover the states listed here. They do not establish later-level cover
 | NCDX | 3 | Race 1, 5000 credits. Clock 4953 to 3748 ticks at 50 Hz. Reverse at rest and gears 2 and 1 while moving. Verified first resident copy (24 blocks) and full title at VI 719. |
 | NFWP | 7 | Driver 4 moved from rank 11 to 22 with all 22 IDs and ranks valid. One paused sample held the page. All names and all seven used font rows matched. |
 | NHGP | 7 | Melbourne World Grand Prix, driver 0, 22 cars and 10 laps. Four resident blocks matched on all seven draws and both title banks matched. A separate start stayed inactive with active=0, so that run remains excluded. |
+| NFDP | 3 | Clock 47, 40 and 33. Matched all four resident blocks including both fighter names. Another matchup failed the name check as expected. All six cartridge title blocks moved 48 bytes. |
+| NGAP | 2 | Round 1 with 26 and 17 seconds left, first health 580 and 204. Verified 1500 ticks per 30 seconds, resident digits and the full PAL title at VI 4079 in two buffers. |
