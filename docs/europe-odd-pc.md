@@ -115,3 +115,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NISX | 4 | France against Italy. Shared tricolor texture, distinct blue and green palettes, and shirt numbers 9/11, 10/11, 9/19 and 9/5. PAL title matched at VI 719, 1079 and 1439. |
 | NRVP Re-Volt | 7 | All five title strips matched. Player 1, Dr. Grudge, Dust Mite and Phat Slug rendered with the period from the second font sheet. First and second place changed twice. |
 | NTIP WWF Attitude | 15 | Title and palette matched. The match clock fell from 9:50 to 8:12 with all four graphic checks stable through the fight. |
+| NWUP Worms Armageddon | 11 | English quick game on the lava map. All eight worms at 100, both teams at 400. Verified Player One and CPU against the cartridge, including the T in Tarmac from the game font. Other rosters and languages remain outside the exact match. |
