@@ -1994,7 +1994,7 @@
     <string name="hotkeys_action_upscale_up">Resolution up</string>
     <string name="hotkeys_action_upscale_down">Resolution down</string>
     <string name="hotkeys_action_next_shader">Next shader</string>
-    <string name="hotkeys_action_hdr_toggle">HDR on/off</string>
+    <string name="hotkeys_action_hdr_toggle">HDR toggle</string>
     <string name="hotkeys_action_shader_toggle">Shader on/off</string>
     <string name="hotkeys_action_texpack_toggle">Texture pack on/off</string>
     <string name="hotkeys_action_pause_menu">Pause menu</string>
@@ -3565,6 +3565,7 @@
     <string name="ingame_shader_label">Shader</string>
     <string name="ingame_shader_next">Next shader</string>
     <string name="ingame_shader_n_of">%1$d of %2$d · for this play</string>
+    <string name="ingame_hdr_toggle">HDR on/off</string>
     <string name="ingame_hdr_on">HDR on</string>
     <string name="ingame_hdr_off">HDR off</string>
     <string name="ingame_hdr_unavailable">HDR isn\'t available on this screen</string>

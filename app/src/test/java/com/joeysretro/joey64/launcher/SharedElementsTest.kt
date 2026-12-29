@@ -40,6 +40,7 @@ class SharedElementsTest {
      * outside launcher/ that draws with Paint, its own sp sizes or plain white has to be added here, deliberately.
      */
     private val overlaysOutside = mapOf(
+        "TvTyping.kt" to "the visible native IME editor in its own focusable TV window over the game",
         "StatsOverlay.kt" to "the stats overlay",
         "states/GameStates.kt" to "black bars around wide save previews, independent of the launcher theme",
         "netplay/NetChip.kt" to "the netplay players chip",

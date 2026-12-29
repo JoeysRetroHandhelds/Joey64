@@ -1620,6 +1620,7 @@
     <string name="hotkeys_action_upscale_up">提高解析度</string>
     <string name="hotkeys_action_upscale_down">降低解析度</string>
     <string name="hotkeys_action_next_shader">下一個著色器</string>
+    <string name="hotkeys_action_hdr_toggle">切換 HDR 開關</string>
     <string name="hotkeys_action_shader_toggle">切換著色器開關</string>
     <string name="hotkeys_action_texpack_toggle">切換材質包開關</string>
     <string name="hotkeys_action_pause_menu">暫停選單</string>
@@ -1990,6 +1991,7 @@
     <string name="hotkeys_desc_turbo">切換本次遊玩的連發。可在「控制 › 玩家 1 › 連發」選擇按鍵。</string>
     <string name="hotkeys_desc_d_pad_swap">方向鍵控制搖桿時，可在本次遊玩中臨時改為控制 N64 方向鍵，再按一次切回。「控制 › 玩家 1 › 搖桿」中的設定不變。</string>
     <string name="hotkeys_desc_next_shader">在著色器與預設集間切換，僅在本次遊玩中生效。</string>
+    <string name="hotkeys_desc_hdr_toggle">使用 parallel-RDP 時，可在 HDR10 螢幕上切換 HDR，僅在本次遊玩中生效。校準螢幕前使用初始值。</string>
     <string name="hotkeys_desc_shader_toggle">開啟或關閉著色器，僅在本次遊玩中生效。</string>
     <string name="hotkeys_desc_texpack_toggle">使用遊戲的原版材質，再按一次恢復。僅本次遊玩有效。</string>
     <string name="hotkeys_line_save">儲存到目前欄位。</string>
@@ -2014,6 +2016,7 @@
     <string name="hotkeys_line_turbo">切換本次遊玩的連發。</string>
     <string name="hotkeys_line_d_pad_swap">在 N64 方向鍵與搖桿間切換，僅在本次遊玩中生效。</string>
     <string name="hotkeys_line_next_shader">切換到下一個著色器，僅在本次遊玩中生效。</string>
+    <string name="hotkeys_line_hdr_toggle">開啟或關閉 HDR，僅在本次遊玩中生效。</string>
     <string name="hotkeys_line_shader_toggle">切換著色器開關，僅在本次遊玩中生效。</string>
     <string name="paks_title">手把配件</string>
     <string name="paks_sub">設定本遊戲的手把配件。帶圓點的項目為本遊戲單獨設定，其餘沿用全域設定。震動與強度請在控制設定中調整。</string>
@@ -2895,6 +2898,10 @@
     <string name="ingame_shader_label">著色器</string>
     <string name="ingame_shader_next">下一個著色器</string>
     <string name="ingame_shader_n_of">第 %1$d 項，共 %2$d 項 · 僅本次遊玩</string>
+    <string name="ingame_hdr_toggle">HDR 開關</string>
+    <string name="ingame_hdr_on">HDR 已開啟</string>
+    <string name="ingame_hdr_off">HDR 已關閉</string>
+    <string name="ingame_hdr_unavailable">此螢幕無法使用 HDR</string>
     <string name="ingame_shader_toggle">切換著色器開關</string>
     <string name="ingame_shader_off">著色器已關閉</string>
     <string name="ingame_shader_this_play">僅在本次遊玩中生效</string>
@@ -4005,6 +4012,7 @@
     <string name="hdr_step1_goes_on">按 A 將使用螢幕回報的數值繼續：%1$d 尼特。</string>
     <string name="hdr_reported">螢幕回報的數值</string>
     <string name="hdr_reported_short">依回報值</string>
+    <string name="hdr_no_room">一般白色已達峰值亮度。按左鍵為高光留出空間。</string>
     <string name="hdr_step2_help">按左鍵或右鍵，直到畫面達到你喜歡的亮度。</string>
     <string name="hdr_step2_of">第 2 步，共 2 步 · 一般白色。按 X 可顯示沒有 HDR 的畫面作比較。</string>
     <string name="hdr_normal_picture">一般畫面</string>

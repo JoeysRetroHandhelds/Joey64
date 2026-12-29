@@ -2603,11 +2603,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyHdr()
         if (hotkeyPaused) NativeBridge.showAgain()
         showActionsOn()
-        pop("hdr", InGamePopup.Kind.Hdr, getString(R.string.hotkeys_action_hdr_toggle),
+        pop("hdr", InGamePopup.Kind.Hdr, getString(R.string.ingame_hdr_toggle),
             getString(if (hdrEnabled) R.string.ingame_hdr_on else R.string.ingame_hdr_off), getString(R.string.ingame_shader_this_play))
     }
 
-    private fun hdrUnavailable() = pop("hdr", InGamePopup.Kind.Hdr, getString(R.string.hotkeys_action_hdr_toggle),
+    private fun hdrUnavailable() = pop("hdr", InGamePopup.Kind.Hdr, getString(R.string.ingame_hdr_toggle),
         getString(R.string.ingame_hdr_unavailable), "", answer = true)
 
     private fun cancelHdrLight() {
