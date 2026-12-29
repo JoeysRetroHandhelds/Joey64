@@ -1,0 +1,1096 @@
+{
+  "sha256": "48e6cbb83735ec4e4662866fa99cd6895da97a3b90814f5078bfabd132cbfb9a",
+  "fields": {
+    "scene": [
+      "fd1e4",
+      4,
+      0,
+      255
+    ],
+    "turn": [
+      "f9db1",
+      1,
+      0,
+      255
+    ],
+    "total": [
+      "f9daf",
+      1,
+      0,
+      255
+    ],
+    "face0": [
+      "ffaa4",
+      1,
+      0,
+      5
+    ],
+    "stars0": [
+      "ffaac",
+      2,
+      0,
+      99
+    ],
+    "coins0": [
+      "ffaa8",
+      2,
+      0,
+      999
+    ],
+    "face1": [
+      "ffad4",
+      1,
+      0,
+      5
+    ],
+    "stars1": [
+      "ffadc",
+      2,
+      0,
+      99
+    ],
+    "coins1": [
+      "ffad8",
+      2,
+      0,
+      999
+    ],
+    "face2": [
+      "ffb04",
+      1,
+      0,
+      5
+    ],
+    "stars2": [
+      "ffb0c",
+      2,
+      0,
+      99
+    ],
+    "coins2": [
+      "ffb08",
+      2,
+      0,
+      999
+    ],
+    "face3": [
+      "ffb34",
+      1,
+      0,
+      5
+    ],
+    "stars3": [
+      "ffb3c",
+      2,
+      0,
+      99
+    ],
+    "coins3": [
+      "ffb38",
+      2,
+      0,
+      999
+    ],
+    "board": [
+      "f9daa",
+      2,
+      0,
+      65535
+    ],
+    "boardPause": [
+      "fab09",
+      1,
+      0,
+      255
+    ],
+    "pauseMenu": [
+      "f95db",
+      1,
+      0,
+      255
+    ]
+  },
+  "banks": [
+    {
+      "codec": "ring-lz",
+      "offset": "8a2b42",
+      "length": 4686,
+      "size": 8899,
+      "tagged": true,
+      "images": [
+        [
+          "coin",
+          "c5",
+          32,
+          32,
+          4,
+          "20c5"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "8a3d90",
+      "length": 4720,
+      "size": 16581,
+      "tagged": true,
+      "images": [
+        [
+          "star",
+          "c5",
+          32,
+          32,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "a74c06",
+      "length": 2496,
+      "size": 3639,
+      "tagged": true,
+      "images": [
+        [
+          "face0",
+          "6b",
+          32,
+          32,
+          4,
+          "c6b"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "a755c6",
+      "length": 2296,
+      "size": 3633,
+      "tagged": true,
+      "images": [
+        [
+          "face1",
+          "6b",
+          32,
+          32,
+          4,
+          "c6b"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "a75ebe",
+      "length": 2704,
+      "size": 3629,
+      "tagged": true,
+      "images": [
+        [
+          "face2",
+          "6b",
+          32,
+          32,
+          4,
+          "c6b"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "a7694e",
+      "length": 2328,
+      "size": 3617,
+      "tagged": true,
+      "images": [
+        [
+          "face3",
+          "6b",
+          32,
+          32,
+          4,
+          "c6b"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "a77266",
+      "length": 3116,
+      "size": 3645,
+      "tagged": true,
+      "images": [
+        [
+          "face4",
+          "6b",
+          32,
+          32,
+          4,
+          "c6b"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "a77e92",
+      "length": 2810,
+      "size": 3585,
+      "tagged": true,
+      "images": [
+        [
+          "face5",
+          "6b",
+          32,
+          32,
+          4,
+          "c6b"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "8b1e6a",
+      "length": 1476,
+      "size": 2307,
+      "tagged": true,
+      "images": [
+        [
+          "blue",
+          "2c",
+          45,
+          45,
+          4,
+          "815"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "8b242e",
+      "length": 1506,
+      "size": 2337,
+      "tagged": true,
+      "images": [
+        [
+          "red",
+          "2c",
+          45,
+          45,
+          4,
+          "815"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "8b31c0",
+      "length": 1728,
+      "size": 2381,
+      "tagged": true,
+      "images": [
+        [
+          "chance",
+          "2c",
+          45,
+          45,
+          4,
+          "815"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "8b3880",
+      "length": 1802,
+      "size": 2477,
+      "tagged": true,
+      "images": [
+        [
+          "event",
+          "2c",
+          45,
+          45,
+          4,
+          "815"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "8b3f8a",
+      "length": 1300,
+      "size": 2291,
+      "tagged": true,
+      "images": [
+        [
+          "bonus",
+          "2c",
+          45,
+          45,
+          4,
+          "815"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "a48baa",
+      "length": 132294,
+      "size": 153644,
+      "tagged": true,
+      "images": [
+        [
+          "jungle",
+          "2c",
+          320,
+          240,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "95c6f0",
+      "length": 18140,
+      "size": 32844,
+      "tagged": true,
+      "images": [
+        [
+          "boardName",
+          "2c",
+          200,
+          82,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "389c02",
+      "length": 5846,
+      "size": 15934,
+      "tagged": true,
+      "images": [
+        [
+          "T",
+          "2d6a",
+          24,
+          24,
+          4,
+          "3d2a"
+        ],
+        [
+          "U",
+          "2faa",
+          24,
+          24,
+          4,
+          "3d2a"
+        ],
+        [
+          "R",
+          "28ea",
+          24,
+          24,
+          4,
+          "3d2a"
+        ],
+        [
+          "N",
+          "1fea",
+          24,
+          24,
+          4,
+          "3d2a"
+        ],
+        [
+          "O",
+          "222a",
+          24,
+          24,
+          4,
+          "3d2a"
+        ],
+        [
+          "F",
+          "dea",
+          24,
+          24,
+          4,
+          "3d2a"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "38b2d8",
+      "length": 2296,
+      "size": 6306,
+      "tagged": true,
+      "images": [
+        [
+          "0",
+          "11a",
+          24,
+          24,
+          4,
+          "179a"
+        ],
+        [
+          "1",
+          "35a",
+          24,
+          24,
+          4,
+          "179a"
+        ],
+        [
+          "2",
+          "59a",
+          24,
+          24,
+          4,
+          "179a"
+        ],
+        [
+          "3",
+          "7da",
+          24,
+          24,
+          4,
+          "179a"
+        ],
+        [
+          "4",
+          "a1a",
+          24,
+          24,
+          4,
+          "179a"
+        ],
+        [
+          "5",
+          "c5a",
+          24,
+          24,
+          4,
+          "179a"
+        ],
+        [
+          "6",
+          "e9a",
+          24,
+          24,
+          4,
+          "179a"
+        ],
+        [
+          "7",
+          "10da",
+          24,
+          24,
+          4,
+          "179a"
+        ],
+        [
+          "8",
+          "131a",
+          24,
+          24,
+          4,
+          "179a"
+        ],
+        [
+          "9",
+          "155a",
+          24,
+          24,
+          4,
+          "179a"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "a09b6e",
+      "length": 87722,
+      "size": 153644,
+      "tagged": true,
+      "images": [
+        [
+          "land1",
+          "2c",
+          320,
+          240,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "960dcc",
+      "length": 15320,
+      "size": 35244,
+      "tagged": true,
+      "images": [
+        [
+          "name1",
+          "2c",
+          200,
+          88,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "a1f218",
+      "length": 71068,
+      "size": 153644,
+      "tagged": true,
+      "images": [
+        [
+          "land2",
+          "2c",
+          320,
+          240,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9649a4",
+      "length": 13212,
+      "size": 18154,
+      "tagged": true,
+      "images": [
+        [
+          "name2",
+          "2c",
+          200,
+          88,
+          4,
+          "44ec"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "a307b4",
+      "length": 99318,
+      "size": 153644,
+      "tagged": true,
+      "images": [
+        [
+          "land3",
+          "2c",
+          320,
+          240,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "967d40",
+      "length": 10000,
+      "size": 16152,
+      "tagged": true,
+      "images": [
+        [
+          "name3",
+          "2c",
+          200,
+          78,
+          4,
+          "3d1c"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9f291e",
+      "length": 94800,
+      "size": 153644,
+      "tagged": true,
+      "images": [
+        [
+          "land4",
+          "2c",
+          320,
+          240,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "96a450",
+      "length": 24180,
+      "size": 34444,
+      "tagged": true,
+      "images": [
+        [
+          "name4",
+          "2c",
+          200,
+          86,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9e46c8",
+      "length": 57942,
+      "size": 153644,
+      "tagged": true,
+      "images": [
+        [
+          "land5",
+          "2c",
+          320,
+          240,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9702c4",
+      "length": 8504,
+      "size": 14530,
+      "tagged": true,
+      "images": [
+        [
+          "name5",
+          "2c",
+          200,
+          70,
+          4,
+          "36dc"
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9723fc",
+      "length": 15034,
+      "size": 32044,
+      "tagged": true,
+      "images": [
+        [
+          "name6",
+          "2c",
+          200,
+          80,
+          1024
+        ]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "975eb6",
+      "length": 8510,
+      "size": 17754,
+      "tagged": true,
+      "images": [
+        [
+          "name7",
+          "2c",
+          200,
+          86,
+          4,
+          "435c"
+        ]
+      ]
+    }
+  ],
+  "blur": 0,
+  "wash": [
+    "#18264b",
+    1.0
+  ],
+  "page": [
+    [
+      "partyTable",
+      0,
+      0,
+      1
+    ]
+  ],
+  "logo": {
+    "scene": "partyTable",
+    "width": 800,
+    "y": 169,
+    "banks": [
+      {
+        "codec": "ring-lz",
+        "offset": "a69070",
+        "length": 48022,
+        "size": 153644,
+        "tagged": true,
+        "images": [
+          [
+            "group",
+            "2c",
+            320,
+            240,
+            1024
+          ]
+        ]
+      },
+      {
+        "codec": "ring-lz",
+        "offset": "882e28",
+        "length": 23896,
+        "size": 55692,
+        "tagged": true,
+        "images": [
+          [
+            "logo",
+            "2c",
+            188,
+            74,
+            2048
+          ]
+        ]
+      },
+      {
+        "codec": "ring-lz",
+        "offset": "888b80",
+        "length": 1202,
+        "size": 13956,
+        "tagged": true,
+        "images": [
+          [
+            "mask",
+            "2c",
+            188,
+            74,
+            4,
+            null
+          ]
+        ]
+      }
+    ]
+  },
+  "titleWhen": [
+    [
+      "scene",
+      129
+    ]
+  ],
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "scene",
+          54
+        ],
+        [
+          "board",
+          0
+        ],
+        [
+          "boardPause",
+          1
+        ],
+        [
+          "pauseMenu",
+          1
+        ]
+      ]
+    },
+    {
+      "all": [
+        [
+          "scene",
+          55
+        ],
+        [
+          "board",
+          1
+        ],
+        [
+          "boardPause",
+          1
+        ],
+        [
+          "pauseMenu",
+          1
+        ]
+      ]
+    },
+    {
+      "all": [
+        [
+          "scene",
+          56
+        ],
+        [
+          "board",
+          2
+        ],
+        [
+          "boardPause",
+          1
+        ],
+        [
+          "pauseMenu",
+          1
+        ]
+      ]
+    },
+    {
+      "all": [
+        [
+          "scene",
+          57
+        ],
+        [
+          "board",
+          3
+        ],
+        [
+          "boardPause",
+          1
+        ],
+        [
+          "pauseMenu",
+          1
+        ]
+      ]
+    },
+    {
+      "all": [
+        [
+          "scene",
+          58
+        ],
+        [
+          "board",
+          4
+        ],
+        [
+          "boardPause",
+          1
+        ],
+        [
+          "pauseMenu",
+          1
+        ]
+      ]
+    },
+    {
+      "all": [
+        [
+          "scene",
+          59
+        ],
+        [
+          "board",
+          5
+        ],
+        [
+          "boardPause",
+          1
+        ],
+        [
+          "pauseMenu",
+          1
+        ]
+      ]
+    },
+    {
+      "all": [
+        [
+          "scene",
+          60
+        ],
+        [
+          "board",
+          6
+        ],
+        [
+          "boardPause",
+          1
+        ],
+        [
+          "pauseMenu",
+          1
+        ]
+      ]
+    },
+    {
+      "all": [
+        [
+          "scene",
+          61
+        ],
+        [
+          "board",
+          7
+        ],
+        [
+          "boardPause",
+          1
+        ],
+        [
+          "pauseMenu",
+          1
+        ]
+      ]
+    }
+  ],
+  "ranges": [
+    [
+      "scene",
+      54,
+      61
+    ],
+    [
+      "board",
+      0,
+      7
+    ],
+    [
+      "boardPause",
+      0,
+      0
+    ],
+    [
+      "pauseMenu",
+      0,
+      0
+    ],
+    [
+      "turn",
+      1,
+      20,
+      {
+        "when": "total",
+        "in": [
+          20
+        ]
+      }
+    ],
+    [
+      "turn",
+      1,
+      35,
+      {
+        "when": "total",
+        "in": [
+          35
+        ]
+      }
+    ],
+    [
+      "turn",
+      1,
+      50,
+      {
+        "when": "total",
+        "in": [
+          50
+        ]
+      }
+    ],
+    [
+      "scene",
+      54,
+      54,
+      {
+        "when": "board",
+        "in": [
+          0
+        ]
+      }
+    ],
+    [
+      "scene",
+      55,
+      55,
+      {
+        "when": "board",
+        "in": [
+          1
+        ]
+      }
+    ],
+    [
+      "scene",
+      56,
+      56,
+      {
+        "when": "board",
+        "in": [
+          2
+        ]
+      }
+    ],
+    [
+      "scene",
+      57,
+      57,
+      {
+        "when": "board",
+        "in": [
+          3
+        ]
+      }
+    ],
+    [
+      "scene",
+      58,
+      58,
+      {
+        "when": "board",
+        "in": [
+          4
+        ]
+      }
+    ],
+    [
+      "scene",
+      59,
+      59,
+      {
+        "when": "board",
+        "in": [
+          5
+        ]
+      }
+    ],
+    [
+      "scene",
+      60,
+      60,
+      {
+        "when": "board",
+        "in": [
+          6
+        ]
+      }
+    ],
+    [
+      "scene",
+      61,
+      61,
+      {
+        "when": "board",
+        "in": [
+          7
+        ]
+      }
+    ]
+  ],
+  "allowed": {
+    "total": [
+      20,
+      35,
+      50
+    ]
+  }
+}

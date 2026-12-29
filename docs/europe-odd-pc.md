@@ -60,3 +60,11 @@ The checks cover the states listed here. They do not establish later-level cover
 | NEGP | 27 | Eighth place, three nitros, shield fell from 28 to 2. Pause set to 1. Compared all three decoded banks. |
 | NGXP | 9 | The first occupied controller had 500 health. Turbo rose from 57 to 100. All six compressed banks matched. |
 | NDOP | 0 | The inventory fallback drew 17 times in the treehouse, with four health and one melon. Pause and resume checked. All 221 map-to-level entries and all level captions matched. No level-specific panel was reached in play. |
+| NMTP | 9 | Endless mode with changing board cells and next pieces. The end flag excluded the game-over sequence. |
+| NV3P | 8 | Three laps and five checked driver names. The car order was 4, 1, 2, 3, 0. All raw images and palettes matched. |
+| NMQP | 22 | Peach’s Castle, location 25, area 4, map 0. Health was 10 of 10 and FP was 5 of 5. All 137 caption entries and 408 image records matched. |
+| NKKP | 1 | Quick Start, round 1 at 2:47. All three fight markers matched. The introduction and round stats failed the clock check. |
+| NRIP | 6 | The active piece changed from 2 to 1 and the queue head from 1 to 2. Visibility fell to zero on pause and returned to 255. |
+| NEPP | 10 | Course 74, position 12 after the start. Timer advanced from 1 to 69 seconds with a pause in between. All 91 course records matched. |
+| NMVP | 34 | Chilly Waters, turn 1 of 20. Player IDs 0, 7, 1 and 2 had 8, 8, 5 and 10 coins. Empty item slots read as signed −1. |
+| NLBP | 25 | DK’s Jungle Adventure, turn 1 of 20. Both pause flags rose together for four samples and cleared on resume. Board 8 (tutorial) stayed excluded. |
