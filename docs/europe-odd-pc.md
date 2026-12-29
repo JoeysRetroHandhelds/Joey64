@@ -101,3 +101,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NGAP | 2 | Round 1 with 26 and 17 seconds left, first health 580 and 204. Verified 1500 ticks per 30 seconds, resident digits and the full PAL title at VI 4079 in two buffers. |
 | NJPP | 1 | Germany 0-0 England at kickoff plus one pause. Verified all 22 players, ball, nine resident blocks and compressed title. Flipped only the stored German flag vertically. Other pairings excluded. |
 | NT9P | 2 | Trail 16, three tries and no pots, all 32 resident blocks matched at VI 2399 and 2879. Verified the English title and palette after PAL language selection at VI 1079. |
+| NX3X | 24 | French Mission Possible, scene 23 with zero remotes, paws and coins. Matched 24 icon and palette blocks plus the PAL resident font and French name, verified compressed title. German selection untested. |
