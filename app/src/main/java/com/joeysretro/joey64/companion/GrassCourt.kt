@@ -36,12 +36,21 @@ internal object GrassCourt {
         c.drawBitmap(image,null,RectF(65f,318f,1175f,762f),p)
     }
 
+    // The singles selection stores one ID per halfword. Each player occupies
+    // both bytes of the corresponding slot once the match has loaded.
+    internal fun matches(values: Map<String,Int>): Boolean {
+        val pair = values.getValue("tennisPair")
+        return values["singlesSlots"] == pair * 257
+    }
+
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>)=with(Court(c)) {
         grass()
         // The game indexes these packed decimal bytes by player, even on a change of ends.
         fun player(key:String,x:Int) {
             frame(x-239,157,x+239,923)
-            c.drawBitmap(art.getValue("@padded/"+key),null,
+            val pair = values.getValue("tennisPair")
+            val id = if (key == "first") pair ushr 16 else pair and 65535
+            c.drawBitmap(art.getValue("@padded/player$id"),null,
                 RectF(x-220f,177f,x+220f,617f),p)
             box(x-213,633,x+213,638,0xcddf50)
             val digits=values.getValue(key).toString(16)
