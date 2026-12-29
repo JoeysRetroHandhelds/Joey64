@@ -147,3 +147,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NNLP NBA Live 2000 | 3 | Three-minute quarters. Clock 10800 to 10155 ticks, unchanged when paused, resumed at 9698. Decoded title, stands and font from moved banks. |
 | NNBP Kobe Bryant in NBA Courtside | 4 | Lakers in Seattle. Shot clock 22, 16, 24, pause code 67 excluded and 20 after resume. Both digit resources matched, decoded the regional title. |
 | NMWP Mario Party 2 | 2 | Pirate Land turns 1 and 2 of 20, coins 10 to 13 then 23 after the minigame. Title tiles and all 17 banks matched. Pause and return checked. |
+| NHCP Hercules | 2 | Farm, profile menu and return, moved along path. Both live scene tags matched the European cartridge string. Matched all seven compressed graphics banks. |
