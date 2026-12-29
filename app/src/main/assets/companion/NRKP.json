@@ -1,0 +1,1361 @@
+{
+  "sha256": "b7858f9af16060440f2dd8377d9f2601c2d46a27f05bc849e5c7bc7d7145e0ca",
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section0_0",
+        3888760
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "28c41c",
+      "length": 12978,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section0_0",
+      "images": [
+        [
+          "section0_0",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            8,
+            160,
+            128
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section0_1",
+        3888248
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "289864",
+      "length": 11189,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section0_1",
+      "images": [
+        [
+          "section0_1",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            8,
+            160,
+            128
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section0_2",
+        3887736
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "286a70",
+      "length": 11761,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section0_2",
+      "images": [
+        [
+          "section0_2",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            0,
+            160,
+            120
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section0_3",
+        3887224
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "283028",
+      "length": 14920,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section0_3",
+      "images": [
+        [
+          "section0_3",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            0,
+            160,
+            120
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section1_0",
+        3871068
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "26dd1c",
+      "length": 12561,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section1_0",
+      "images": [
+        [
+          "section1_0",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            8,
+            160,
+            128
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section1_1",
+        3870556
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "26c384",
+      "length": 6552,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section1_1",
+      "images": [
+        [
+          "section1_1",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            8,
+            160,
+            128
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section1_2",
+        3870044
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "26987c",
+      "length": 11014,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section1_2",
+      "images": [
+        [
+          "section1_2",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            0,
+            160,
+            120
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section1_3",
+        3869532
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "266240",
+      "length": 13883,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section1_3",
+      "images": [
+        [
+          "section1_3",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            0,
+            160,
+            120
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section2_0",
+        3856888
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "25713c",
+      "length": 12388,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section2_0",
+      "images": [
+        [
+          "section2_0",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            8,
+            160,
+            128
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section2_1",
+        3856376
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "2540f8",
+      "length": 12356,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section2_1",
+      "images": [
+        [
+          "section2_1",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            8,
+            160,
+            128
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section2_2",
+        3855864
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "2510fc",
+      "length": 12281,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section2_2",
+      "images": [
+        [
+          "section2_2",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            0,
+            160,
+            120
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section2_3",
+        3855352
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "24f288",
+      "length": 7793,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section2_3",
+      "images": [
+        [
+          "section2_3",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            0,
+            160,
+            120
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section3_0",
+        3835352
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "21fff8",
+      "length": 8630,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section3_0",
+      "images": [
+        [
+          "section3_0",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            8,
+            160,
+            128
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section3_1",
+        3834840
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "21d9d0",
+      "length": 9765,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section3_1",
+      "images": [
+        [
+          "section3_1",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            8,
+            160,
+            128
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section3_2",
+        3834328
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "21a560",
+      "length": 13423,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section3_2",
+      "images": [
+        [
+          "section3_2",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            0,
+            160,
+            120
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section3_3",
+        3833816
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "218028",
+      "length": 9528,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section3_3",
+      "images": [
+        [
+          "section3_3",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            0,
+            160,
+            120
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section4_0",
+        3825076
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "207f78",
+      "length": 15052,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section4_0",
+      "images": [
+        [
+          "section4_0",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            8,
+            160,
+            128
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section4_1",
+        3824564
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "204934",
+      "length": 13889,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section4_1",
+      "images": [
+        [
+          "section4_1",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            8,
+            160,
+            128
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section4_2",
+        3824052
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "2019e8",
+      "length": 12107,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section4_2",
+      "images": [
+        [
+          "section4_2",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            0,
+            160,
+            120
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "section4_3",
+        3823540
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "1fdc2c",
+      "length": 15803,
+      "size": 20480,
+      "wideRing": true,
+      "appendPalette": "section4_3",
+      "images": [
+        [
+          "section4_3",
+          "0",
+          160,
+          128,
+          4,
+          "5000",
+          null,
+          [
+            0,
+            0,
+            160,
+            120
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [],
+      "savePalette": [
+        "digits",
+        4011844
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "wideRing": true,
+      "offset": "345438",
+      "size": 68,
+      "length": 37,
+      "appendPalette": "digits",
+      "images": [
+        [
+          "yellow1",
+          "0",
+          8,
+          17,
+          1,
+          "44",
+          [
+            192,
+            224,
+            32
+          ]
+        ],
+        [
+          "red1",
+          "0",
+          8,
+          17,
+          1,
+          "44",
+          [
+            255,
+            160,
+            160
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "ring-lz",
+      "wideRing": true,
+      "offset": "345460",
+      "size": 102,
+      "length": 101,
+      "appendPalette": "digits",
+      "images": [
+        [
+          "yellow2",
+          "0",
+          12,
+          17,
+          1,
+          "66",
+          [
+            192,
+            224,
+            32
+          ]
+        ],
+        [
+          "red2",
+          "0",
+          12,
+          17,
+          1,
+          "66",
+          [
+            255,
+            160,
+            160
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "ring-lz",
+      "wideRing": true,
+      "offset": "3454c8",
+      "size": 126,
+      "length": 120,
+      "appendPalette": "digits",
+      "images": [
+        [
+          "yellow3",
+          "0",
+          14,
+          18,
+          1,
+          "7e",
+          [
+            192,
+            224,
+            32
+          ]
+        ],
+        [
+          "red3",
+          "0",
+          14,
+          18,
+          1,
+          "7e",
+          [
+            255,
+            160,
+            160
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "ring-lz",
+      "wideRing": true,
+      "offset": "345540",
+      "size": 136,
+      "length": 101,
+      "appendPalette": "digits",
+      "images": [
+        [
+          "yellow4",
+          "0",
+          16,
+          17,
+          1,
+          "88",
+          [
+            192,
+            224,
+            32
+          ]
+        ],
+        [
+          "red4",
+          "0",
+          16,
+          17,
+          1,
+          "88",
+          [
+            255,
+            160,
+            160
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "ring-lz",
+      "wideRing": true,
+      "offset": "3455a8",
+      "size": 119,
+      "length": 98,
+      "appendPalette": "digits",
+      "images": [
+        [
+          "yellow5",
+          "0",
+          14,
+          17,
+          1,
+          "77",
+          [
+            192,
+            224,
+            32
+          ]
+        ],
+        [
+          "red5",
+          "0",
+          14,
+          17,
+          1,
+          "77",
+          [
+            255,
+            160,
+            160
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "ring-lz",
+      "wideRing": true,
+      "offset": "34560c",
+      "size": 119,
+      "length": 114,
+      "appendPalette": "digits",
+      "images": [
+        [
+          "yellow6",
+          "0",
+          14,
+          17,
+          1,
+          "77",
+          [
+            192,
+            224,
+            32
+          ]
+        ],
+        [
+          "red6",
+          "0",
+          14,
+          17,
+          1,
+          "77",
+          [
+            255,
+            160,
+            160
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "ring-lz",
+      "wideRing": true,
+      "offset": "345680",
+      "size": 144,
+      "length": 98,
+      "appendPalette": "digits",
+      "images": [
+        [
+          "yellow7",
+          "0",
+          16,
+          18,
+          1,
+          "90",
+          [
+            192,
+            224,
+            32
+          ]
+        ],
+        [
+          "red7",
+          "0",
+          16,
+          18,
+          1,
+          "90",
+          [
+            255,
+            160,
+            160
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "ring-lz",
+      "wideRing": true,
+      "offset": "3456e4",
+      "size": 119,
+      "length": 114,
+      "appendPalette": "digits",
+      "images": [
+        [
+          "yellow8",
+          "0",
+          14,
+          17,
+          1,
+          "77",
+          [
+            192,
+            224,
+            32
+          ]
+        ],
+        [
+          "red8",
+          "0",
+          14,
+          17,
+          1,
+          "77",
+          [
+            255,
+            160,
+            160
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "ring-lz",
+      "wideRing": true,
+      "offset": "345758",
+      "size": 119,
+      "length": 112,
+      "appendPalette": "digits",
+      "images": [
+        [
+          "yellow9",
+          "0",
+          14,
+          17,
+          1,
+          "77",
+          [
+            192,
+            224,
+            32
+          ]
+        ],
+        [
+          "red9",
+          "0",
+          14,
+          17,
+          1,
+          "77",
+          [
+            255,
+            160,
+            160
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "ring-lz",
+      "wideRing": true,
+      "offset": "3457c8",
+      "size": 136,
+      "length": 108,
+      "appendPalette": "digits",
+      "images": [
+        [
+          "yellow0",
+          "0",
+          16,
+          17,
+          1,
+          "88",
+          [
+            192,
+            224,
+            32
+          ]
+        ],
+        [
+          "red0",
+          "0",
+          16,
+          17,
+          1,
+          "88",
+          [
+            255,
+            160,
+            160
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    }
+  ],
+  "combine": {
+    "park0": [
+      [
+        "section0_0",
+        0,
+        0
+      ],
+      [
+        "section0_1",
+        160,
+        0
+      ],
+      [
+        "section0_2",
+        0,
+        120
+      ],
+      [
+        "section0_3",
+        160,
+        120
+      ]
+    ],
+    "park1": [
+      [
+        "section1_0",
+        0,
+        0
+      ],
+      [
+        "section1_1",
+        160,
+        0
+      ],
+      [
+        "section1_2",
+        0,
+        120
+      ],
+      [
+        "section1_3",
+        160,
+        120
+      ]
+    ],
+    "park2": [
+      [
+        "section2_0",
+        0,
+        0
+      ],
+      [
+        "section2_1",
+        160,
+        0
+      ],
+      [
+        "section2_2",
+        0,
+        120
+      ],
+      [
+        "section2_3",
+        160,
+        120
+      ]
+    ],
+    "park3": [
+      [
+        "section3_0",
+        0,
+        0
+      ],
+      [
+        "section3_1",
+        160,
+        0
+      ],
+      [
+        "section3_2",
+        0,
+        120
+      ],
+      [
+        "section3_3",
+        160,
+        120
+      ]
+    ],
+    "park4": [
+      [
+        "section4_0",
+        0,
+        0
+      ],
+      [
+        "section4_1",
+        160,
+        0
+      ],
+      [
+        "section4_2",
+        0,
+        120
+      ],
+      [
+        "section4_3",
+        160,
+        120
+      ]
+    ]
+  },
+  "fields": {
+    "hub": [
+      "11fa09",
+      1,
+      0,
+      255
+    ],
+    "red": [
+      "11f8c6",
+      2,
+      0,
+      999
+    ],
+    "yellow": [
+      "11f8c8",
+      2,
+      0,
+      65535
+    ],
+    "mode": [
+      "11f8c4",
+      2,
+      0,
+      65535
+    ],
+    "tile": [
+      "87e7c",
+      4,
+      0,
+      4294967295
+    ],
+    "left": [
+      "894ec",
+      4,
+      0,
+      4294967295
+    ],
+    "ink": [
+      "87644",
+      4,
+      0,
+      4294967295
+    ],
+    "pause": [
+      "877c4",
+      4,
+      0,
+      4294967295
+    ]
+  },
+  "allowed": {
+    "hub": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "mode": [
+      0
+    ],
+    "ink": [
+      255
+    ]
+  },
+  "page": [
+    [
+      "parkGuide",
+      0,
+      0,
+      1
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#0e2027",
+    1.0
+  ],
+  "pauseWhen": [
+    [
+      "pause",
+      117965312
+    ]
+  ],
+  "titleWhen": [
+    {
+      "all": [
+        [
+          "tile",
+          1714880
+        ],
+        [
+          "left",
+          1653208
+        ]
+      ]
+    }
+  ],
+  "logo": {
+    "scene": "parkGuide",
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "0",
+        "images": [],
+        "savePalette": [
+          "part0",
+          4029232
+        ]
+      },
+      {
+        "codec": "ring-lz",
+        "offset": "37bbe0",
+        "length": 40934,
+        "size": 61504,
+        "wideRing": true,
+        "appendPalette": "part0",
+        "images": [
+          [
+            "part0",
+            "0",
+            248,
+            248,
+            4,
+            "f040",
+            null,
+            [
+              0,
+              8,
+              248,
+              248
+            ]
+          ]
+        ]
+      },
+      {
+        "codec": "raw",
+        "offset": "0",
+        "images": [],
+        "savePalette": [
+          "part1",
+          4029232
+        ]
+      },
+      {
+        "codec": "ring-lz",
+        "offset": "3795a8",
+        "length": 9781,
+        "size": 17856,
+        "wideRing": true,
+        "appendPalette": "part1",
+        "images": [
+          [
+            "part1",
+            "0",
+            72,
+            248,
+            4,
+            "45c0",
+            null,
+            [
+              0,
+              8,
+              72,
+              248
+            ]
+          ]
+        ]
+      }
+    ],
+    "combine": {
+      "logo": [
+        [
+          "part0",
+          0,
+          0
+        ],
+        [
+          "part1",
+          248,
+          0
+        ]
+      ]
+    }
+  }
+}
