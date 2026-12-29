@@ -18,7 +18,7 @@ internal class ResidentTitle(layout: JSONObject) {
         "RGBA32" -> 4
         "RGBA16" -> 2
         "CI8", "I8" -> 1
-        "CI4" -> { require(layers != null || scene == "ninjaTiles"); 1 }
+        "CI4" -> { require(layers != null || scene == "riverVillage" || scene == "ninjaTiles"); 1 }
         else -> error("title format")
     }
     private val digest = layout.getString("artSha256")
@@ -48,7 +48,7 @@ internal class ResidentTitle(layout: JSONObject) {
         require(indicator[0] != indicator[6])
         val parts = layout.getJSONArray("tiles")
         val count = parts.length() + when {
-            scene == "ninjaTiles" -> parts.length()
+            scene == "ninjaTiles" || scene == "riverVillage" -> parts.length()
             layers != null -> 6
             separatePalettes -> parts.length()
             format == "CI8" -> 1
@@ -72,14 +72,19 @@ internal class ResidentTitle(layout: JSONObject) {
             else require(t.w in 1..width && t.h in 1..height && t.x in 0..width-t.w && t.y in 0..height-t.h)
             tiles.add(t)
             val length = when {
-                scene == "ninjaTiles" -> t.w*t.h/2
+                scene == "ninjaTiles" || scene == "riverVillage" -> t.w*t.h/2
                 layers != null -> 2048
                 scene == "ringGold" -> (t.h-1)*1408+t.w
                 else -> t.w*t.h*unit
             }
             range(i,row.getInt(0),length)
         }
-        if (scene == "ninjaTiles") {
+        if (scene == "riverVillage") {
+            require(format == "CI4" && width == 320 && height == 256)
+            require(tiles.map { it.w*it.h } == listOf(16384,16384,65536,36864))
+            val palettes = layout.getJSONArray("palettes")
+            for (i in tiles.indices) range(tiles.size+i,palettes.getInt(i),32)
+        } else if (scene == "ninjaTiles") {
             require(format == "CI4" && width == 640 && height == 480 && tiles.size == 8)
             val palettes = layout.getJSONArray("palettes")
             for (i in tiles.indices) range(tiles.size+i,palettes.getInt(i),if (i == 0) 416 else 32)
@@ -93,6 +98,7 @@ internal class ResidentTitle(layout: JSONObject) {
             for (i in tiles.indices) range(tiles.size+i,addresses.getInt(i),512)
         } else if (format == "CI8") range(parts.length(),layout.getInt("palette"),512)
         when (scene) {
+            "riverVillage" -> Unit
             "ninjaTiles" -> require(tiles.first().w == 512 && tiles.first().h == 448)
             "metalRally" -> require(width == 320 && height == 192 && format == "CI8" && tiles.size == 60)
             "duelStone" -> require(width == 320 && height == 150 && format == "RGBA16" && tiles.size == 1)
@@ -216,6 +222,7 @@ internal class ResidentTitle(layout: JSONObject) {
             }
             return (if (v and 1 == 1) -0x1000000 else 0) or (channel(11) shl 16) or (channel(6) shl 8) or channel(1)
         }
+        if (scene == "riverVillage") return RiverVillage.meadow(raw,IntArray(64) { rgba16(bytes-128+it*2) })
         if (scene == "stadiumFight") return StadiumMark.pixels(raw,IntArray(0x300){rgba16(it*2)})
         if (scene == "ninjaTiles") {
             val colors = IntArray(320) { rgba16(bytes-640+it*2) }

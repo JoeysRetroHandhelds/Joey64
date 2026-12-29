@@ -901,6 +901,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "ironClock" -> IronClock.draw(c,art,values)
                 "duelSteel" -> DuelSteel.draw(c,art,values)
                 "towerRace" -> TowerRace.draw(c,art,values)
+                "riverVillage" -> RiverVillage.draw(c,art,values)
                 "puzzlePair" -> PuzzlePair.draw(c,art,values)
                 "wireRun" -> WireRun.draw(c,art,values)
                 "shogiDesk" -> ShogiDesk.draw(c,art,values)
