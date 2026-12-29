@@ -112,6 +112,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "quizStage" -> require(width == 416 && height == 204 && format == "CI4" && tiles.size == 59)
             "orbitScore" -> require(width == 640 && height == 384 && format == "CI8" && tiles.size == 8)
             "pilotGauge" -> require(width == 512 && height == 340 && format == "CI8" && tiles.size == 2)
+            "piecePreview" -> require(width == 320 && height == 192 && format == "RGBA16" && tiles.size == 1)
             "scroll" -> require(width == 218 && height == 160 && unit == 2)
             "sky" -> require(width == 320 && height == 512 && unit == 4)
             "jungle" -> require(width == 384 && height == 256 && format == "CI8")

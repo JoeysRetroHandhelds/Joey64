@@ -1,6 +1,6 @@
 # Second-screen remaps on PC
 
-These profiles stay in debug pending review. The local sheets pair each game frame with a 1240 by 1080 PC rendering of the companion drawing code. Captures and game data stay out of Git.
+The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ and NEVJ pages are enabled. New layouts remain in debug until they are finished. The local sheets pair each game frame with a 1240 by 1080 PC rendering of the companion drawing code. Captures and game data stay out of Git.
 
 ## Virtual Pro Wrestling 64 (NVPJ)
 
@@ -80,3 +80,21 @@ These profiles stay in debug pending review. The local sheets pair each game fra
 - The star field and logo each use their own CI8 palette. The stage page uses the two pilot portraits, sky, life gauge, charge bar and both sets of digits from the game. Damage changes the gauge palette in place. The ten original segment colors come from the separate copy at 0x1ed194 so damage does not invalidate the artwork.
 - Ten PC runs of the opening stage gave 246 live samples, 69 held at the quit prompt, 11 title samples and 85 rejected during startup, menus and dialogue. Both pilots, damage from ten to eight, charge changes and resuming were observed. The runs ended in play or at the prompt. Quitting to the menu and subsequent stages remain unverified.
 - Comparison at VI 463 and 3330. The latter had eight segments, 1850 points, 264 seconds and 239 charge. The separate width check used the other pilot and full bars.
+
+## Neon Genesis Evangelion (NEVJ)
+
+- The player and opponent waveforms follow the floating-point gauge widths at 0x1f0f14 and 0x1f2454. The two original name tags and the power panel tag must match. The external supply switches to the internal clock when 0x1fa168 becomes one. Each of five digits reads the seven alpha flags in its own palette, four bytes apart. The cartridge supplies the two sizes of segment artwork, three title words and both power labels.
+- Five PC runs on mission one. The reader admitted 47 samples, held both pause frames, found three title frames and rejected 63 other samples including all seven at Continue. The long run covered the second health recovery and the end of the fight. Other missions have not been validated.
+- Comparison at VI 5233 and 9605. At the latter capture the clock palette read 4:48:07 while the presented frame showed 4:48:04. The page uses the live palette with no timing correction. The other checks show external power and all segments lit.
+
+## Tetris 64 (NT6J)
+
+- The next piece and its color are separate halfwords at 0x2f28da and 0x2f28dc. Only the seven observed combinations pass. The page uses the darker preview tiles, original alphabet and cyan digits. Sampling four pixels out of every eight fits the game photograph and tiles in 94,976 bytes. Only the two verified opening photographs for A and B play are admitted.
+- Seven PC runs on levels 0, 3 and 5 include a line clear. At VI 1905 the total had reached 40 but the displayed score was 38. The page follows the latter at 0x2f2844. By VI 1942 both read 40, with one line. Start paused and resumed play. The active flag cleared before Continue.
+- 112 live samples, nine held at pause or startup, 16 title samples, 173 rejected including menu, Ready and end states. The comparison uses VI 431 and 2164. The width check uses the straight piece and eight score digits.
+
+## SimCity 2000 (NS2J)
+
+- The cartridge table at 0xe20d0 references 300 CI8 tiles, including repeated sky tiles. The title leaves out the separately drawn prompt. The terrain and compass use the original palette, tree icon and compass. North is fixed at the top.
+- The map samples the central 120 by 120 plots. Water and slopes use every second plot from 0x1211b0 and 0x11d1b0. Tree cover uses every fourth plot from 0x1191b0. The 305 fields fit the current reader. This is a terrain overview. It omits building detail, individual street tiles and the outer four plots on each edge.
+- Five PC runs include four different generated sites, confirmation, both name entries and the first city tools. The reader admitted 70 map samples, held 49 dialogue or naming samples, detected eight title samples and rejected 32 startup and film samples. Comparison at VI 455 and 2193. A second generated site was checked at VI 4015.
