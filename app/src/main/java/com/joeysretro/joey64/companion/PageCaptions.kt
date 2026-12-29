@@ -8,6 +8,35 @@ import org.json.JSONObject
  * Some titles unpack strings into live mission records. Those use the same snapshot as the score.
  */
 internal object PageCaptions {
+    // EUC-JP subset used by the cartridge fonts. Some names mix in ASCII digits.
+    private fun eucKana(data: ByteBuffer, start: Int, length: Int): String {
+        require(length in 1..64 && start in 0..data.limit()-length)
+        return buildString {
+            var pos = start
+            while (pos < start+length) {
+                val first = data.get(pos).toInt() and 255
+                if (first in 48..57) {
+                    append(first.toChar())
+                    pos++
+                    continue
+                }
+                require(pos+1 < start+length)
+                val code = data.getShort(pos).toInt() and 65535
+                pos += 2
+                append(when (code) {
+                    in 0xa3b0..0xa3b9 -> '0' + (code-0xa3b0)
+                    in 0xa4a1..0xa4f3 -> 'ぁ' + (code-0xa4a1)
+                    in 0xa5a1..0xa5f3 -> 'ァ' + (code-0xa5a1)
+                    0xa1bc -> 'ー'
+                    0xa1dd -> '−'
+                    0xa1e9 -> '♂'
+                    0xa1ea -> '♀'
+                    else -> error("Unknown EUC-JP glyph")
+                })
+            }
+        }
+    }
+
     /** Segmented offsets point at three prefix bytes and a terminated course title. */
     fun courses(rom: ByteBuffer, data: ByteBuffer, layout: JSONObject): JSONObject {
         val table = layout.getInt("table")
@@ -145,6 +174,10 @@ internal object PageCaptions {
                 val slice = entries.getJSONArray(id)
                 val start = slice.getInt(0)
                 val length = slice.getInt(1)
+                if (table.optString("encoding") == "eucKana") {
+                    decoded.put(id, eucKana(data, start, length))
+                    continue
+                }
                 if (table.optString("encoding") == "storyKana") {
                     decoded.put(id, storyGlyphs(data, start, length))
                     continue

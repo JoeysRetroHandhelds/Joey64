@@ -8,6 +8,33 @@ import org.junit.Test
 class JapanCopiesMTest {
     private fun profile(code: String) = JSONObject(File("src/main/assets/companion/$code.json").readText())
 
+    @Test fun snapUsesCartridgeKanaAndTheJapaneseCameraCallback() {
+        val d = profile("NPFJ")
+        val names = PagePlan.of(d).names
+        fun sample(paused: Int, level: Int): Int? {
+            val fields = mapOf("callback" to 0x802af3ec.toInt(), "introDone" to 1,
+                "level" to level, "photos" to 13, "rail" to 0x800f4990.toInt(),
+                "moveTime" to 0x3eff1473, "paused" to paused)
+            return PageRules.values(d, names, names.map { fields[it] ?: 0 }.toIntArray(), emptySet())?.get("film")
+        }
+        assertEquals(47, sample(0, 0))
+        assertNull(sample(1, 0))
+        assertNull(sample(0, 1))
+        val report = mapOf("callback" to 0xbe3f3a25.toInt(), "overlay" to 0x27bdfff8,
+            "phase" to 2, "count" to 1, "kinds" to 1, "subject0" to 16, "score0" to 2920,
+            "report" to 2920, "frame0" to 1, "pose0" to 800, "bonus0" to 240, "photos" to 60)
+        fun score(row: Map<String, Int>) =
+            PageRules.values(d, names, names.map { row[it] ?: 0 }.toIntArray(), emptySet())
+        assertEquals(540, score(report)?.get("doubled0"))
+        assertNull(score(report + ("phase" to 1)))
+        assertNull(score(report + ("overlay" to 0)))
+        val spec = JSONObject("""{"captions":[{"field":"id","encoding":"eucKana","entries":{"1":[0,12]}}]}""")
+        val data = java.nio.ByteBuffer.allocate(12)
+        for (code in listOf(0xa4a1, 0xa5f3, 0xa1bc, 0xa1dd, 0xa1e9, 0xa1ea)) data.putShort(code.toShort())
+        PageCaptions.prepare(data, spec)
+        assertEquals("ぁンー−♂♀", spec.getJSONArray("captions").getJSONObject(0).getJSONObject("decoded").getString("1"))
+    }
+
     @Test fun rockmanKeepsTheApprovedIntroBehindTheJapaneseLogo() {
         val d = profile("NRHJ")
         assertNull(PageCopies.select(d, profile("NM6E").getString("sha256")))
