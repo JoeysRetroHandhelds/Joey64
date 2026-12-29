@@ -1435,7 +1435,8 @@ internal object PageBanks {
             if (bank.has("smashStage")) result[bank.getString("smashStage")]=SmashStage.stage(decodedBank.duplicate())
             if (bank.has("crateModel")) result[bank.getString("crateModel")]=CrateArt.model(decodedBank)
             if (bank.optBoolean("lair")) result["lair"]=LairView.render(decodedBank.duplicate())
-            if (bank.optBoolean("spiralModel")) result["mountain"]=SpiralMountain.render(decodedBank.duplicate(),rom.duplicate())
+            if (bank.optBoolean("spiralModel")) result["mountain"]=SpiralMountain.render(
+                decodedBank.duplicate(),rom.duplicate(),bank.getString("spiralOverlay").toInt(16))
             if (bank.optBoolean("flightModel")) result["ship"]=FlightModel.render(decodedBank.duplicate())
             // Some CI8 tiles carry indices only. Their 256 colours live in another bank.
             bank.optJSONArray("savePalette")?.let { spec ->
