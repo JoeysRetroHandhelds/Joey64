@@ -8,6 +8,41 @@ import org.junit.Test
 class JapanCopiesMTest {
     private fun profile(code: String) = JSONObject(File("src/main/assets/companion/$code.json").readText())
 
+    @Test fun rebelBriefingNeedsTheLiveJapaneseMissionTable() {
+        val spec = profile("NRSJ")
+        val names = PagePlan.of(spec).names
+        val row = mutableMapOf("table" to 0x8022d910.toInt(), "lives" to 4, "ammo" to 6,
+            "capacity" to 6, "flags" to 1, "goals" to 4, "hidden" to 12)
+        fun page() = PageRules.values(spec, names, names.map { row[it] ?: 0 }.toIntArray(), emptySet())
+        assertEquals(4, page()?.get("lives"))
+        row["table"] = 0x801891f0.toInt()
+        assertNull(page())
+    }
+
+    @Test fun starTwinsSkipsTheIntroUntilTheActiveRoomMatches() {
+        val spec = profile("NJFJ")
+        val names = PagePlan.of(spec).names
+        val row = mutableMapOf("save" to 0x801e3580.toInt(), "actor" to 1, "players" to 1,
+            "room" to 92, "location1" to 2944, "savedRoom" to 92, "ammo1" to 89, "max1" to 100)
+        fun page() = PageRules.values(spec, names, names.map { row[it] ?: 0 }.toIntArray(), emptySet())
+        assertEquals(89, page()?.get("ammo1"))
+        row["room"] = 93
+        assertNull(page())
+    }
+
+    @Test fun fruitBookReturnsAfterSelectingAnotherColour() {
+        val spec = profile("NYSJ")
+        val names = PagePlan.of(spec).names
+        val row = mutableMapOf("anchor" to 0xcb1c, "table" to 29, "course" to 2, "fruit" to 8,
+            "enemies" to 1, "eaten" to 1)
+        fun page() = PageRules.values(spec, names, names.map { row[it] ?: 0 }.toIntArray(), emptySet())
+        assertEquals(8, page()?.get("fruit"))
+        row["course"] = 0
+        assertNull(page())
+        row["table"] = 1
+        assertEquals(1, page()?.get(PageRows.TITLE))
+    }
+
     @Test fun tennisTitleNeedsTheDrawEvenWhenTheMenuRetainsThePicture() {
         val spec = profile("NM8J")
         val names = PagePlan.of(spec).names

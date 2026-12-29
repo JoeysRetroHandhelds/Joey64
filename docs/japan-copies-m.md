@@ -26,7 +26,7 @@ Each row below was checked against the full local image and replayed on the PC. 
 | Rank | Code | What remains |
 | --- | --- | --- |
 | 69 | NM8J | Verified all 16 portraits, board, point labels and digit crops against decoded banks. The Japanese title uses the same 304 by 200 crop. Its pointer survives into the menu, so require the actual title draw too. Checked singles, pause, replay and both scores through 30-15 and 15-30. |
-| 70 | NMLJ | No match for the required map pointer. 38 of 58 compressed banks differ, including title fragments. |
+| 70 | NMLJ | Matched the Japanese title fragments to the title screen. Drove Indianapolis and checked six moving coordinates and rank permutations, sixth on screen, plus all three map samples. Map and place banks moved by different amounts. The board still requires Indianapolis. |
 | 73 | NALJ | Verified the Japanese title sprite positions and angled label against the display list, plus the portraits, fire textures and stage banks. The PC check returned eight title samples, 118 in play and 42 paused across solo, versus, targets, platforms and training. The practice scenes use 52 and training uses 53. Verified the fighter's model link and owner in play. The later race course was not reached. |
 | 74 | NOBJ | The stage and camera references moved by −0xfe0. The campaign and practice map require separate checks of the four live chunks and six strongholds. |
 | 77 | NPGJ | Both garden references move by 0x6da80, but the device, letters and numerals differ. The helper read 0xa4b3a4a8 instead of the reference word. Mode 19 appeared, play mode 6 did not. |
@@ -52,9 +52,9 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 89 | NDKJ | Held. The replay reached character selection. The fighter health relocation does not establish the timer or the cartridge offsets in the rift reader. |
 | 90 | NFXJ | Matched. Corneria showed shield 235, two lives and three bombs at +0xf930. Checked the ship and 19 HUD tiles. The title display list in the PC replay identified the kana, red 64, TM and seven RGBA16 star tiles in the 0xa35410 bank. Compared the assembled logo with the title and checked the three pilot names from that same bank, stopping before the surname separator. |
 | 91 | NS6J | Checked title, ship pictures and digits. The pause flag at 0xabd8c switched twice. First pause held score 239256. |
-| 92 | NJFJ | Held. The replay stayed in name entry. Seventeen compressed banks need independent matches. |
-| 93 | NRSJ | Held. The longer run reached four lives but the 2716-byte live chunk did not match. |
-| 94 | NSWJ | Held. Found the 4096-byte display bank at +0x8e8 and nine code references. The Japanese compressed candidate at 0x697014 did not yield the US title tiles. |
+| 92 | NJFJ | Assembled 18 Japanese title strips at their header positions. Room 349 at title. Passed name entry and the opening sequence. Actor 1 reached room 92 with matching saved room and location. Firing changed ammunition from 100 to 93 and then 89. Pause set the flag. |
+| 93 | NRSJ | PC mission 0 at 0x22d910 after the crawl. Verified the live table pointer, four lives, six shots, pause and the first two disclosed objectives. The caption bank is 2580 bytes with 68 labels. Matched 815 glyphs to the Japanese cartridge atlas, including the last goal in the last record. Other missions were not played. |
+| 94 | NSWJ | Verified both title atlases in the 0x6a9234 bank, the cockpit block and 4096 live bytes. PC check decoded 52 pictures. First stage showed four lives and paused at seven seconds (7.349 in RAM). The HUD byte precedes the relocated display list. Checked the second stage health word against the decompressed stage record, not in play. |
 | 95 | NEPJ | All five image groups checked with three different offsets. Matched the complete 91-entry path archive at 0x12cb180 and scene signature at 0xa59f0. Read route 74, twelfth place and pause at 39.84 seconds, then resume. |
 | 96 | NBWJ | Matched lane and marker by content. Decoded both sides of the Japanese title from 0x2a975c. The deck and pins moved by -0x140. Checked the menu, all ten heads at 30.25 with the four expected depth rows, pause and return. |
 | 97–98 | NSMJ | Enabled both after the follow-up below. |
@@ -77,7 +77,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 112 | NWTJ | Held. Found all six title meshes at -0x3aa40. No full match for the game glyphs and player checks. |
 | 113 | NWCJ | Held. Tank 1440000 and fuel 99 to 98 after weapon selection. The complete 31-chunk map and its positions remain unverified. |
 | 114–115 | NWDJ | Both Japanese title screens decoded with the full mark above the crop. All four icon and palette regions matched. Read 8 of 8 rounds and HP 100 during play, with the active byte at 0x10de0c and 0x10de1c respectively. |
-| 116 | NYSJ | Held. The replay reached the first course but did not pass the fruit table and mode checks. |
+| 116 | NYSJ | Checked the Japanese book cover and font, including different I, O and S crops. The table read advanced from 15 to 29 on a retry. Require the course flag at 0xe2148, which cleared on losing a life and returned on the retry. Verified 14 on a separate route, a coin in play and one apple worth eight with one enemy on the retry. |
 | 117 | NTMJ | Held. Stage 257, HP 1000 and red gems 30. The title and the play and scene checks need separate remaps. |
 | 118–119 | NZSJ | Matched. Both Japanese revisions entered a file, passed the opening film and reached playable scene 101, with 48 health, 0 rupees and HUD 50. Pause changed from 0 to 6 and returned to 0. See below. |
 | 120–122 | CZLJ | Matched each full cartridge against its corresponding US revision except byte 62. Applied the matched revision separately and checked title, instrument and map data. All three PC runs entered a Japanese name, confirmed the file and reached the opening movie with mode 0, movie 65523 and actor 513. |

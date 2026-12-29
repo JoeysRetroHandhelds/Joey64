@@ -1,0 +1,358 @@
+{
+  "sha256": "7c62e7fe10747fa038b6854a7db8412d9152c33d75a0ba90b8a208f0ca5c1e07",
+  "fields": {
+    "save": ["fd6e4", 4, 2149463424, 2149463424],
+    "actor": ["a3100", 2, 0, 3],
+    "players": ["a4ee0", 1, 1, 1],
+    "pause": ["a0564", 1, 0, 1],
+    "dialogue": ["a3180", 2, 0, 65535],
+    "ammo0": ["1e36f0", 2, 0, 999],
+    "max0": ["1e3710", 2, 0, 999],
+    "ammo1": ["1e3766", 2, 0, 999],
+    "max1": ["1e3786", 2, 0, 999],
+    "ammo2": ["1e37dc", 2, 0, 999],
+    "max2": ["1e37fc", 2, 0, 999],
+    "ammo3": ["1e3852", 2, 0, 999],
+    "max3": ["1e3872", 2, 0, 999],
+    "room": ["a30fc", 2, 0, 2047],
+    "location0": ["1e36e0", 2, 0, 65535],
+    "location1": ["1e3756", 2, 0, 65535],
+    "location2": ["1e37cc", 2, 0, 65535],
+    "location3": ["1e3842", 2, 0, 65535],
+    "savedRoom": ["1e3581", 1, 0, 255]
+  },
+  "allowed": {"pause": [0], "dialogue": [0]},
+  "pauseWhen": [["pause", 1]],
+  "banks": [
+    {
+      "codec": "deflate",
+      "offset": "751265",
+      "size": 4128,
+      "length": 1826,
+      "swizzle": [[32, 128, 32, 4]],
+      "images": [["vent", "20", 64, 32, 1024]]
+    },
+    {
+      "codec": "deflate",
+      "offset": "7519b5",
+      "size": 4128,
+      "length": 2484,
+      "swizzle": [[32, 128, 32, 4]],
+      "images": [["light", "20", 64, 32, 1024]]
+    },
+    {
+      "codec": "deflate",
+      "offset": "752395",
+      "size": 4128,
+      "length": 1799,
+      "swizzle": [[32, 128, 32, 4]],
+      "images": [["door", "20", 64, 32, 1024]]
+    },
+    {
+      "codec": "deflate",
+      "offset": "752ac5",
+      "size": 4128,
+      "length": 2113,
+      "swizzle": [[32, 128, 32, 4]],
+      "images": [["rib", "20", 64, 32, 1024]]
+    },
+    {
+      "codec": "deflate",
+      "offset": "b8b045",
+      "size": 1440,
+      "length": 720,
+      "swizzle": [[32, 64, 22, 4]],
+      "images": [["pistol", "20", 32, 22, 1024]],
+      "padGlyphs": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "893705",
+      "size": 2080,
+      "length": 1058,
+      "swizzle": [[32, 64, 32, 4]],
+      "images": [["plate", "20", 32, 32, 1024]]
+    },
+    {
+      "codec": "deflate",
+      "offset": "894685",
+      "size": 1056,
+      "length": 604,
+      "swizzle": [[32, 32, 32, 4]],
+      "images": [["tube", "20", 16, 32, 1024]]
+    },
+    {
+      "codec": "deflate",
+      "offset": "b8ad75",
+      "size": 1328,
+      "length": 680,
+      "swizzle": [[32, 48, 27, 4]],
+      "images": [["cell", "20", 24, 27, 1024]],
+      "padGlyphs": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "b8fb25",
+      "size": 1264,
+      "length": 364,
+      "swizzle": [[32, 112, 11, 4]],
+      "images": [
+        ["1", "20", 112, 11, "ia8", null, [255, 224, 32], [0, 0, 11, 11]],
+        ["2", "20", 112, 11, "ia8", null, [255, 224, 32], [11, 0, 22, 11]],
+        ["3", "20", 112, 11, "ia8", null, [255, 224, 32], [22, 0, 33, 11]],
+        ["4", "20", 112, 11, "ia8", null, [255, 224, 32], [33, 0, 44, 11]],
+        ["5", "20", 112, 11, "ia8", null, [255, 224, 32], [44, 0, 55, 11]],
+        ["6", "20", 112, 11, "ia8", null, [255, 224, 32], [55, 0, 66, 11]],
+        ["7", "20", 112, 11, "ia8", null, [255, 224, 32], [66, 0, 77, 11]],
+        ["8", "20", 112, 11, "ia8", null, [255, 224, 32], [77, 0, 88, 11]],
+        ["9", "20", 112, 11, "ia8", null, [255, 224, 32], [88, 0, 99, 11]],
+        ["0", "20", 112, 11, "ia8", null, [255, 224, 32], [99, 0, 110, 11]]
+      ],
+      "flipY": true,
+      "padGlyphs": true
+    }
+  ],
+  "page": [["geminiChamber", 0, 0, 1]],
+  "wash": ["#01031c", 1],
+  "blur": 0,
+  "logo": {
+    "scene": "geminiChamber",
+    "banks": [
+      {
+        "codec": "deflate",
+        "offset": "751265",
+        "size": 4128,
+        "length": 1826,
+        "swizzle": [[32, 128, 32, 4]],
+        "images": [["vent", "20", 64, 32, 1024]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "7519b5",
+        "size": 4128,
+        "length": 2484,
+        "swizzle": [[32, 128, 32, 4]],
+        "images": [["light", "20", 64, 32, 1024]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "752395",
+        "size": 4128,
+        "length": 1799,
+        "swizzle": [[32, 128, 32, 4]],
+        "images": [["door", "20", 64, 32, 1024]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "752ac5",
+        "size": 4128,
+        "length": 2113,
+        "swizzle": [[32, 128, 32, 4]],
+        "images": [["rib", "20", 64, 32, 1024]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c2ec15",
+        "size": 704,
+        "length": 394,
+        "swizzle": [[32, 112, 6, 8]],
+        "images": [["strip0", "20", 28, 6, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c2edc5",
+        "size": 3776,
+        "length": 838,
+        "swizzle": [[32, 624, 6, 8]],
+        "images": [["strip1", "20", 156, 6, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c2f135",
+        "size": 3872,
+        "length": 1916,
+        "swizzle": [[32, 640, 6, 8]],
+        "images": [["strip2", "20", 160, 6, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c2f8e5",
+        "size": 3968,
+        "length": 2762,
+        "swizzle": [[32, 656, 6, 8]],
+        "images": [["strip3", "20", 164, 6, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c303d5",
+        "size": 4064,
+        "length": 2723,
+        "swizzle": [[32, 672, 6, 8]],
+        "images": [["strip4", "20", 168, 6, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c30ea5",
+        "size": 3472,
+        "length": 2326,
+        "swizzle": [[32, 688, 5, 8]],
+        "images": [["strip5", "20", 172, 5, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c317e5",
+        "size": 3872,
+        "length": 1631,
+        "swizzle": [[32, 768, 5, 8]],
+        "images": [["strip6", "20", 192, 5, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c31e75",
+        "size": 3952,
+        "length": 2220,
+        "swizzle": [[32, 784, 5, 8]],
+        "images": [["strip7", "20", 196, 5, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c32755",
+        "size": 3792,
+        "length": 1798,
+        "swizzle": [[32, 752, 5, 8]],
+        "images": [["strip8", "20", 188, 5, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c32e85",
+        "size": 3872,
+        "length": 1959,
+        "swizzle": [[32, 768, 5, 8]],
+        "images": [["strip9", "20", 192, 5, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c33655",
+        "size": 3872,
+        "length": 2234,
+        "swizzle": [[32, 768, 5, 8]],
+        "images": [["strip10", "20", 192, 5, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c33f35",
+        "size": 4112,
+        "length": 1833,
+        "swizzle": [[32, 816, 5, 8]],
+        "images": [["strip11", "20", 204, 5, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c34685",
+        "size": 3360,
+        "length": 2022,
+        "swizzle": [[32, 832, 4, 8]],
+        "images": [["strip12", "20", 208, 4, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c34e95",
+        "size": 3424,
+        "length": 1595,
+        "swizzle": [[32, 848, 4, 8]],
+        "images": [["strip13", "20", 212, 4, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c354f5",
+        "size": 3424,
+        "length": 1197,
+        "swizzle": [[32, 848, 4, 8]],
+        "images": [["strip14", "20", 212, 4, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c359d5",
+        "size": 3488,
+        "length": 1287,
+        "swizzle": [[32, 864, 4, 8]],
+        "images": [["strip15", "20", 216, 4, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c35f05",
+        "size": 3552,
+        "length": 1898,
+        "swizzle": [[32, 880, 4, 8]],
+        "images": [["strip16", "20", 220, 4, 2048]]
+      },
+      {
+        "codec": "deflate",
+        "offset": "c36695",
+        "size": 2672,
+        "length": 1106,
+        "swizzle": [[32, 880, 3, 8]],
+        "images": [["strip17", "20", 220, 3, 2048]]
+      }
+    ],
+    "combine": {
+      "logo": [
+        ["strip0", 180, 3],
+        ["strip1", 50, 8],
+        ["strip2", 47, 13],
+        ["strip3", 45, 18],
+        ["strip4", 42, 23],
+        ["strip5", 40, 28],
+        ["strip6", 39, 32],
+        ["strip7", 37, 36],
+        ["strip8", 35, 40],
+        ["strip9", 33, 44],
+        ["strip10", 32, 48],
+        ["strip11", 25, 52],
+        ["strip12", 24, 56],
+        ["strip13", 22, 59],
+        ["strip14", 21, 62],
+        ["strip15", 19, 65],
+        ["strip16", 17, 68],
+        ["strip17", 17, 71]
+      ]
+    },
+    "width": 1130,
+    "x": 620,
+    "y": 825,
+    "padLogo": true
+  },
+  "compute": {
+    "area0": ["bits", "location0", 5, 2047],
+    "delta0": ["subtract", "area0", "room"],
+    "used0": ["subtract", "max0", "ammo0"],
+    "area1": ["bits", "location1", 5, 2047],
+    "delta1": ["subtract", "area1", "room"],
+    "used1": ["subtract", "max1", "ammo1"],
+    "area2": ["bits", "location2", 5, 2047],
+    "delta2": ["subtract", "area2", "room"],
+    "used2": ["subtract", "max2", "ammo2"],
+    "area3": ["bits", "location3", 5, 2047],
+    "delta3": ["subtract", "area3", "room"],
+    "used3": ["subtract", "max3", "ammo3"],
+    "roomByte": ["bits", "room", 0, 255],
+    "roomDiff": ["subtract", "roomByte", "savedRoom"]
+  },
+  "ranges": [
+    ["room", 1, 2047],
+    ["delta0", 0, 0, {"when": "actor", "in": [0]}],
+    ["max0", 1, 999, {"when": "actor", "in": [0]}],
+    ["used0", 0, 999, {"when": "actor", "in": [0]}],
+    ["delta1", 0, 0, {"when": "actor", "in": [1]}],
+    ["max1", 1, 999, {"when": "actor", "in": [1]}],
+    ["used1", 0, 999, {"when": "actor", "in": [1]}],
+    ["delta2", 0, 0, {"when": "actor", "in": [2]}],
+    ["max2", 1, 999, {"when": "actor", "in": [2]}],
+    ["used2", 0, 999, {"when": "actor", "in": [2]}],
+    ["delta3", 0, 0, {"when": "actor", "in": [3]}],
+    ["max3", 1, 999, {"when": "actor", "in": [3]}],
+    ["used3", 0, 999, {"when": "actor", "in": [3]}],
+    ["roomDiff", 0, 0]
+  ],
+  "titleWhen": [["room", 349]]
+}

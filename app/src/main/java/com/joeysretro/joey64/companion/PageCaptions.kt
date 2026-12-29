@@ -210,6 +210,19 @@ internal object PageCaptions {
                 val slice = entries.getJSONArray(id)
                 val start = slice.getInt(0)
                 val length = slice.getInt(1)
+                if (table.optString("encoding") == "rebelJ") {
+                    // FF introduces odd two-byte indices into the cartridge's 16px font.
+                    require(length in 3..63 && length % 2 == 1 && start in 0..data.limit()-length)
+                    require(data.get(start).toInt() == -1)
+                    decoded.put(id, buildString {
+                        for (pos in start+1 until start+length step 2) {
+                            val code = data.getShort(pos).toInt() and 65535
+                            require(code in 0x8001..0x870f && code % 2 == 1)
+                            append((0xe000 + (code-0x8001)/2).toChar())
+                        }
+                    })
+                    continue
+                }
                 if (table.optString("encoding") == "eucKana") {
                     decoded.put(id, eucKana(data, start, length))
                     continue
