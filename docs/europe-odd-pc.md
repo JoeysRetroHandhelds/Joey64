@@ -153,3 +153,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NWBP | 2 | Easy Street. First all four racers on lap one, then three on lap two. PAL lap words 16614 and 16646, portrait bank bound to copy zero. Title matches at VI 1319. |
 | N3HP | 2 | European Summer Games title composed from the cartridge I4 lettering over the original stadium. Verified the rendered title and the 100 m race at 3.47 and 7.27 seconds. Race art matches the existing digest. |
 | NWSP | 3 | Germany against England only, with verified palettes and shirts 10/4, 7/4 and 9/1. Paused match excluded. PAL title inspected. PC reached play after declining Controller Pak note creation. Earlier replay stalled on the matchup. |
+| NJFP | 2 | Juno in room 92. Pistol ammunition 92/100 then 86/100. Both cinematic samples and paused inventory excluded. All title and gameplay banks matched byte for byte. |
