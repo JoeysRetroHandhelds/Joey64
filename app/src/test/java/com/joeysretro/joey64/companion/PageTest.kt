@@ -64,6 +64,36 @@ class PageTest {
         assertNull(requireNotNull(page(0x21a961ae,25180f,26201f,555f,5))["@terrain"])
     }
 
+    @Test fun adventureCountersRequireTheMatchingFirstRoomAndTarget() {
+        val spec = JSONObject(File("src/main/assets/companion/NBME.json").readText())
+        val fields = spec.getJSONObject("fields")
+        val keys = fields.keys().asSequence().toList()
+        val row = keys.associateWith { 0 }.toMutableMap()
+        fun page() = PageRules.values(spec, keys, keys.map { row.getValue(it) }.toIntArray(), setOf("room"))
+        row["play"] = 1
+        row["timer"] = 538
+        row["lives"] = 2
+        for (world in 0..3) {
+            row["world"] = world
+            val size = (if (world < 2) 6 else 5) shl 24
+            row["mapSize"] = size
+            for (target in 12000..15000 step 1000) {
+                row["target"] = target
+                if (target == 12000 + world * 1000) assertEquals(538, page()?.get("timer"))
+                else assertNull(page())
+            }
+            row["target"] = 12000 + world * 1000
+            row["pause"] = 1
+            assertEquals(PageRules.HELD, page())
+            row["pause"] = 0
+            row["roomId"] = 1
+            assertNull(page())
+            row["roomId"] = 0
+            row["mapSize"] = size xor (3 shl 24)
+            assertNull(page())
+        }
+    }
+
     @Test fun fieldRequiresAnActiveMemberAndOnlyChecksTheSelectedTeam() {
         val profile=JSONObject(File("src/main/assets/companion/NP3E.json").readText())
         val fields=profile.getJSONObject("fields")
