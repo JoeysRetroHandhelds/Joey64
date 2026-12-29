@@ -81,3 +81,10 @@ The checks cover the states listed here. They do not establish later-level cover
 | NDTP | 4 | Title state 20, play state 10, three lives and health 100. Both pause flags changed together twice. All nine shifted font glyphs matched. |
 | NB2P | 5 | Home 3 and away 26 with all ten player slots. Score changed from 0–2 to 2–2, clock from 2854 to 2481 ticks, then pause. |
 | NPFP | 55 | Beach, pause with 56 photos left, then exhausted the roll. Three review draws included Pidgey (16), 3300 points with a 240 bonus. Checked all seven course captions and 151 species entries in the European cartridge. |
+| NHLP | 38 | Philadelphia at Colorado (4 and 21), period 1. Two pauses and the clock fell from 600 to 553 seconds. European ice and matchup textures and both palettes matched the reference. |
+| NQ9P | 15 | Both team palette headers were 1984. First quarter, first and ten, 300 to 290 seconds, with two pauses and a resume. Verified the European tunnel image and palette in the RNC bank. |
+| NQBP | 12 | Atlanta at Denver, first quarter, 300 to 292 seconds and pause. Both teams, points pointers and clock moved 192 bytes. The pause byte moved 864. Verified all 23 type tiles and title logo after unpacking both RNC81 banks. |
+| NHOP | 20 | Washington at Detroit, 6000 to 5462 tenths. Three pauses and two resumes. Require the stopped byte as well as the sticky pause word so the clock can advance again. Checked NHL Pro 99 title, rink and 28 badge tiles. |
+| NW8P | 71 | Teams 20 and 5, 80.2 to 47.5 seconds in the first replay. Longer replay reached all three periods with the rink label moving in 32-byte steps. Matched all 26 badges, green and edge tiles and palettes. |
+| NWDP | 37 | Outer Ground map into play, 100 health, loaded rounds 8 to 9. Verified the player and clip pointers, all four HUD textures and palettes, and the European Operation WinBack title. |
+| NVLP | 12 | Intro, unattended demo, arcade menu and a race from 56 to 0. PAL, SAM, JYV and PLA in order with 0, 30, 97 and 300 ticks matching gaps of 0, 1.20, 3.88 and 12.00 seconds at 25 Hz. Two pauses, resume and timeout. |
