@@ -133,3 +133,9 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - The Japanese opening adds a twelfth tile for the subtitle. The verified matchup is 2 / 5, with a separate name and portrait bank. Life is at 0xac338 and 0xac428. The pause byte is at 0x18521b.
 - Three PC runs include 5 matching opening samples, 45 active and 3 paused. The other 88 include the knockouts, name entry and return to the opening. Comparison VI 798 and 6409, plus a full and near-empty life check.
+
+## Mario no Photopie (NMPJ)
+
+- The top 300 rows of the 684-pixel-wide title contain the lettering. Show the first 640 pixels of each row. The room uses the seven activity signs, door textures including CLOSED, wallpaper and rug from the cartridge.
+- The centre door follows the selection at 0x12eb68. Skip window slot 2 while turning. Only the observed room without writable SmartMedia is supported. The page does not infer edits, storage or availability beyond the textures and stops when leaving the room.
+- Four PC runs saw 33 title and 168 room samples including all seven doors in both directions. Six window samples and 22 entering or inside options were excluded. Comparison VI 599 and 1747, with the options door also rendered at full size.

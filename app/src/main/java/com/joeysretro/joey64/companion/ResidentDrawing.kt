@@ -135,6 +135,7 @@ internal object ResidentDrawing {
             "valleyTrail" -> ValleyTrail.title(c,image)
             "sunPairs" -> SunPairs.title(c,image)
             "crayonDuel" -> CrayonDuel.title(c,image)
+            "photoRoom" -> PhotoRoom.title(c,image)
             "partyStacks" -> PartyStacks.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)
             "torqueClock" -> TorqueClock.title(c,image)

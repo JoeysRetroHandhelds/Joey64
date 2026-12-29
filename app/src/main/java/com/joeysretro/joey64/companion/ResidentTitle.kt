@@ -16,7 +16,7 @@ internal class ResidentTitle(layout: JSONObject) {
         "RGBA32" -> 4
         "RGBA16" -> 2
         "CI8", "I8" -> 1
-            "CI4" -> { require(layers != null || scene=="sunPairs" || scene=="crayonDuel"); 1 }
+        "CI4" -> { require(layers != null || scene=="sunPairs" || scene=="crayonDuel"); 1 }
         else -> error("title format")
     }
     private val digest = layout.getString("artSha256")
@@ -75,6 +75,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     t.w*t.h/2
                 }
                 scene == "ringGold" -> (t.h-1)*1408+t.w
+                scene == "photoRoom" -> (t.h-1)*1368+t.w*2
                 else -> t.w*t.h*unit
             }
             range(i,row.getInt(0),length)
@@ -125,6 +126,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "valleyTrail" -> require(width == 268 && height == 340 && format == "CI8" && tiles.size == 2)
             "sunPairs" -> require(width == 320 && height == 224 && format == "CI4" && tiles.size == 5)
             "crayonDuel" -> require(width == 464 && height == 124 && format == "CI4" && tiles.size in 11..12)
+            "photoRoom" -> require(width == 640 && height == 300 && format == "RGBA16" && tiles.size == 1)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
@@ -247,7 +249,11 @@ internal class ResidentTitle(layout: JSONObject) {
         for ((index,tile) in tiles.withIndex()) for (y in 0 until tile.h) {
             val base=if (separatePalettes) index*256 else 0
             // The ring menu samples every second scanline of a 704-byte atlas.
-            val stride = if (scene == "ringGold") 1408 else tile.w*unit
+            val stride = when (scene) {
+                "ringGold" -> 1408
+                "photoRoom" -> 684*2
+                else -> tile.w*unit
+            }
             var offset = tile.start + (if (flip) tile.h-1-y else y)*stride
             var pos = (y+tile.y)*width+tile.x
             repeat(tile.w) {
