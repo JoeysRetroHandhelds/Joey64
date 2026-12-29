@@ -123,6 +123,7 @@ internal object PageCaptions {
                 val value = buildString {
                     for (j in start until start+length step (if (wide) 2 else 1)) {
                         val n = if (wide) data.getShort(j).toInt() and 65535 else data.get(j).toInt() and 255
+                        if (n == 0 && table.optBoolean("terminated")) break
                         val code = when (table.optString("encoding")) {
                             "wide32" -> if (n == 0xb700) 32 else n + 32
                             "shift32" -> if (n == 247) 32 else n + 32
