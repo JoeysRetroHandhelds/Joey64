@@ -1791,6 +1791,7 @@ internal object PageBanks {
                 result[it.getString(0)]=PageMesh.draw(data,it,mio(rom,bank.getString("materials").toInt(16)),bank.optJSONArray("parts"))
             }
         }
+        result["smashSeal"]?.let { result["smashSeal"]=SmashStage.titleSeal(it) }
         profile.optJSONObject("combine")?.let { groups ->
             for (key in groups.keys()) {
                 val parts=groups.getJSONArray(key)

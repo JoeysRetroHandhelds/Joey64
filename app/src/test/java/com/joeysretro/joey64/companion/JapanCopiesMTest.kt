@@ -8,6 +8,25 @@ import org.junit.Test
 class JapanCopiesMTest {
     private fun profile(code: String) = JSONObject(File("src/main/assets/companion/$code.json").readText())
 
+    @Test fun smashKeepsTheJapanesePracticeAndTrainingScenesSeparate() {
+        val spec = profile("NALJ")
+        val names = PagePlan.of(spec).names
+        val row = mutableMapOf("sceneJ" to 52, "battle" to 2, "rule" to 5, "stage" to 23,
+            "type0" to 0, "id0" to 6, "humans" to 1, "minutes" to 100, "ticks" to 360000,
+            "phase" to 1, "targetCount" to 10, "targetTicks" to 439, "matchPtr" to 0x800a2ad8.toInt())
+        for (i in 1..3) {
+            row["type$i"] = 2
+            row["id$i"] = 28
+        }
+        fun page() = PageRules.values(spec, names, names.map { row[it] ?: 0 }.toIntArray(), emptySet())
+        assertEquals(53, page()?.get("scene"))
+        row["stage"] = 35
+        row["platformCount"] = 10
+        assertEquals(10, page()?.get("platformCount"))
+        row["sceneJ"] = 53
+        assertNull(page())
+    }
+
     @Test fun puzzleBoardRequiresSinglePlayerAndHoldsOnPause() {
         val d = profile("NPBJ")
         val names = PagePlan.of(d).names
