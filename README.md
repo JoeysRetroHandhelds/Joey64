@@ -154,13 +154,14 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
   background) and matches it to its game, including packs made with GLideN64's strong checksum and packs dumped with Rice Video. They work on GPUs
   without 8-bit storage too (Adreno 650, Adreno 613).
 - Picture shape: Auto, 4:3, 16:9, stretch, integer scaling (Fit, Fill or Smart).
-- Automatic widescreen (experimental, off by default) in more than 240 games: shows more at the sides instead of stretching the picture.
+- Automatic widescreen (experimental, off by default) in more than 240 games, and in 15 Smash Remix builds: shows more at the sides instead of stretching the picture.
   The HUD (lives, timers, maps) stays centered for now, where it sits in 4:3. Moving it out to the edges of the screen is a goal for a later version.
   Games with their own 16:9 mode get the 16:9 picture for it. Widescreen codes for other games are in Cheats.
 - Frame interpolation (experimental, off by default): extra pictures between the game's own for smoother motion at 60 or 120, with Joey64's own or Lossless Scaling and your own Lossless.dll.
 - HDR (experimental, off by default) on screens that support it, with a short calibration.
-- Companion screen (experimental, off by default): on a handheld with two screens, the second screen shows a page for the game you're playing, such as a map, your lives or the score. Almost every USA game has a title page, and most show a live page while you play. Other regions come later. If something on a page is wrong, please tell me on Discord or in a GitHub issue.
-- Companion screen in portrait (experimental, off by default): hold your phone or tablet upright and play with a controller, and the page sits below the game. Touch the screen to bring back the buttons.
+- Game stats show active HDR, frame interpolation at 60 or 120 and black frame insertion when enabled.
+- Companion screen (experimental, off by default): on a handheld with two screens, the second screen shows a page for the game you're playing, such as a map, your lives or the score. It covers 318 games, including European and Japanese versions, and a few have pages for multiplayer. If something on a page is wrong, please tell me on Discord or in a GitHub issue.
+- Companion screen in portrait (experimental, off by default): hold your phone or tablet upright, and the page sits below the game. The touch buttons appear on top of it, and you don't need a controller.
 - TV output: the game fills the TV, with the library and pause menu on it too, or the TV mirrors the device. Swap screens puts the game on the other screen of a handheld with two screens.
 - 60 fps: switch it on and each game that has a code for it gets one, or pick a game's version yourself.
 - Crop, or zoom the whole picture bigger or smaller, and trim the game's own black border (one border for the whole play, for the games we have measured).
@@ -197,7 +198,7 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
   and macro buttons). They hide when a controller is used and come back on a touch.
 - Hotkeys (a hotkey button plus another button, or any button on its own): save and load state, change slot,
   fast-forward, rewind, slow motion, screenshot, volume, mute, resolution, pause, frame advance, reset, turbo on or
-  off, next shader, performance overlay, the GameShark button, undo load or save state, quit.
+  off, HDR for the current session, next shader, performance overlay, the GameShark button, undo load or save state, quit.
 - A controller that disconnects pauses the game until it comes back (or another player takes over).
 
 ### Playing
