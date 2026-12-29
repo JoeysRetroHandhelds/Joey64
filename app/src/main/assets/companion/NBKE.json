@@ -260,9 +260,6 @@
       0,
       0
     ],
-    "bearX": ["37c020", 4, 0, 4294967295],
-    "bearY": ["37c024", 4, 0, 4294967295],
-    "bearZ": ["37c028", 4, 0, 4294967295],
     "actor": [
       "37d164",
       4,
@@ -1840,9 +1837,6 @@
       ["fields/score12/0", "385ffd", "38521d"],
       ["fields/transition/0", "382438", "381638"],
       ["fields/pending/0", "37e8f4", "37daf4"],
-      ["fields/bearX/0", "37c020", "37b220"],
-      ["fields/bearY/0", "37c024", "37b224"],
-      ["fields/bearZ/0", "37c028", "37b228"],
       ["fields/actor/0", "37d164", "37c364"],
       ["fields/dialog/0", "382f50", "382150"],
       ["banks/0/material", "14f3", "d50"],
