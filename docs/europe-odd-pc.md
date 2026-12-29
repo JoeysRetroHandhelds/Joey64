@@ -130,3 +130,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NKIP Killer Instinct Gold | 3 | Europe even row 50. Fighters 1 and 8, clock 96 to 82, second health bar and knockout. Matched all eleven labels, all digit images and decoded the regional title emblem. |
 | NKEP Knife Edge | 3 | Amethyst Ravine. Shield 91 to 63, pause excluded, resumed at 63. Matched all 21 live chunks and checked the regional title tiles and three indicators. |
 | NZSP Majora's Mask | 3 | Original European release, fresh file, woods scene 101, three hearts, movement, pause state 6 and resume. Matched all bank images and both caption strings from the cartridge. |
+| NZSP Majora's Mask rev 1 | 3 | Independent forest run with three hearts. Pause state 6, resume and movement. Verified both SHA selections with the relocated banks, reads and two caption strings. |
