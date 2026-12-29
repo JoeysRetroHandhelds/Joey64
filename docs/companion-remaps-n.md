@@ -1,6 +1,6 @@
 # Second-screen remaps on PC
 
-These profiles stay in debug pending review. The local sheets pair each game frame with a 1240 by 1080 PC rendering of the companion drawing code. Captures and game data stay out of Git.
+The ten remapped copies and the CPSJ, NCZJ, NDCJ and NAFJ pages are enabled. New layouts remain in debug until they are finished. The local sheets pair each game frame with a 1240 by 1080 PC rendering of the companion drawing code. Captures and game data stay out of Git.
 
 ## Virtual Pro Wrestling 64 (NVPJ)
 
