@@ -1,5 +1,5 @@
 rank	code	revision	source	sha256	decision	PC evidence
-1	NARD	0	NARE	aebd316ab12bae8bf84f2cab21023a3cb08ae1bec04f6bc574cad415dfb3c090	held	Gameplay reached with ammo 20. First HUD chunk moved to 0x2f2160. The other six chunks and three caption selectors did not match.
+1	NARD	0	NARE	aebd316ab12bae8bf84f2cab21023a3cb08ae1bec04f6bc574cad415dfb3c090	enabled	Checked six matching play samples. Sibirien 1, both objectives and Munition 20 from German game. Verified three level selectors.
 2	NB7U	0	NB7E	017495239c491c5f3575de171527732a80b597cbb6331bfa984efc677801df43	enabled	Australian digit bank at 0xbb3a4e and place names at 0xbf38de. At 62000 VIs five Spiral Mountain samples passed, health 5/5 and four zero counters. Opening maps excluded.
 3	NBYF	0	NBYE	ca95b985145db27f39d08166829df792a08fb83192368aa4acf9174efa53b12d	enabled	Verified resident title and three live samples in the first regular level. Five lives, five hits. Training excluded.
 4	NBYD	0	NBYE	296969309890de4f1b0b62ca6f8b0ad29742a26817794e33d6ee4846676b137b	enabled	Verified resident title and three live samples in the first regular level. Five lives, five hits. Training excluded.
@@ -60,8 +60,8 @@ rank	code	revision	source	sha256	decision	PC evidence
 59	NTAF	0	NTAE	4dba12006cfbb965de11f95cde4042afde4fb53a5c8dfed0393dfadc87e7394f	enabled	Title and palette +33592, indicators +3392. Eight live matches. Only transparent token color 0 differs from source.
 60	NTAD	0	NTAE	e830ed7b598776dd2c26be160f0fe8d647bf30c56401b7598adfe457a9a9947c	enabled	Title and palette +36728, indicators -320. Eight live matches at HUD shifts +24 and +64. Only transparent token color 0 differs.
 61	NWKF	0	NHME	c2abd9801d992e9470d3a312d9bc9845d18e2e270826bb95c120371632297e1c	held	x9 failed across five late samples. No verified player coordinate array for this version.
-62	NR6F	0	NR6E	13783f667340351ddd75e08786191f42849601b4370b721d1f1c0cc84d0f3912	held	Weapon pixels found in RNC1 at 0xdebf10, but the campaign retry screen never produced a valid operator or gun.
-63	NR6D	0	NR6E	23dcc7183e762d7d80052b189279f1cbd153bb47db2751f21e02f070fb61bc86	held	Weapon pixels found in RNC1 at 0xdec560. Operator and gun still unresolved after the longer replay.
+62	NR6F	0	NR6E	13783f667340351ddd75e08786191f42849601b4370b721d1f1c0cc84d0f3912	enabled	Verified operator, MP5SD5 and 4 magazines in seven play samples. First magazine 30 to 22 to 6. Checked four pause samples.
+63	NR6D	0	NR6E	23dcc7183e762d7d80052b189279f1cbd153bb47db2751f21e02f070fb61bc86	enabled	Verified operator, MP5SD5 and 4 magazines in seven play samples. First magazine 30 to 22 to 6. Checked four pause samples.
 64	NGRX	0	NGRE	159b558f1f6810fbf2b9081fe7f1d100af5765b61bef2fc223c8d8cfc4506f43	enabled	Asian title address 0xa8250, identical rendered pixels to reference. All 27 route ranges matched, 20 vehicles, six accepted race samples.
 65	NTHF	0	NTHE	5ff7efb853a66959e1a8a96d94942d96ea97d5409769edcb4952db41b0c82a04	enabled	Raw HUD at 0x232438. Two title samples and four live bedroom samples with 5 lives, 0 coins and 14 power. Checked battery and local number art.
 66	NTHD	0	NTHE	04392e31d7be9b6b138e3030a08d256326071a0dbe16398d2ea7b1836427249b	enabled	Raw HUD at 0x231c98. Two title samples and four live bedroom samples with 5 lives, 0 coins and 14 power. Checked battery and local number art.
@@ -69,7 +69,7 @@ rank	code	revision	source	sha256	decision	PC evidence
 68	NTUD	0	NTUE	5bf631a7a35a44ce8f5f29e30c6882bb533a7ec09074549e21d32f8163d1ecf0	enabled	Five live HUD matches. All five title glyphs at -432 in RNC1 0x75fd80. Combined selector reproduced all ten readings.
 69	NTUD	1	NTUE	516cd32e66166cce82e49c4b6bb8054a677fb482141282b1cc682bff6dce1371	enabled	Five live HUD matches. Title glyphs at -272 in RNC1 0x75fd80. Combined selector reproduced all ten readings.
 70	NTUD	2	NTUE	f608a67ab6c3262683da4d207c029ff8d2a08e5aa6375e583935c094503b10b7	enabled	Five live HUD matches. Title glyphs at -272 in RNC1 0x75fd80. Combined selector reproduced all ten readings.
-71	NRWD	0	NRWE	9dc401252bacb2ad7412ef003f97f28cb225d76b3cc76f430fbc27fa05067ca8	held	Title pixels differ despite palette match at +100. Trial value 3010 and player record unconfirmed.
+71	NRWD	0	NRWE	9dc401252bacb2ad7412ef003f97f28cb225d76b3cc76f430fbc27fa05067ca8	enabled	Verified German title and four trial 3010 samples including 23 HP and 50 blue ammo.
 72	NT2D	0	NT2E	7545e13528bad67c540668777322ed82e69d7d76efdcd46e6bf46a48a1289f5d	enabled	Two gameplay samples with all 24 HUD chunks at -19968, 100 HP and three lives. Earlier loading copy at -534560 excluded.
 73	NV8F	0	NV8E	20c61c00a592b2084803fa1490af32b75bc225dd1bde3832dd2341116cf0b13e	enabled	JPEG title at 0x6b785c and two exact HUD banks. Player and rack -1376. Seven live matches with rack 0x802d36b8.
 74	NV8D	0	NV8E	33067628015f159e1a35387f0be04430e1bb52f5b3bd730117c1b397c1a4b918	enabled	JPEG title at 0x6b3e2c and two exact HUD banks. Player and rack +560. Seven live matches with rack 0x802d3e48.
