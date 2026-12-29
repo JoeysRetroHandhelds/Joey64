@@ -7,11 +7,12 @@ internal object RingGold {
     // Inclusive left and exclusive right ink bounds of the HUD's uppercase row.
     private val edges=intArrayOf(1,13,14,23,24,34,35,46,47,55,56,64,65,76,77,88,89,94,
         95,103,104,115,116,125,126,139,140,151,152,164,165,174,175,186,187,198,199,208,
-        209,219,220,230,231,241)
+        209,219,220,230,231,241,
+        1,16,17,28,29,40,41,51)
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>,spec:JSONObject) {
         val name=PageCaptions.value(spec,0,values) ?: return
-        if (name.any { it !in 'A'..'V' }) return
+        if (name.any { it != ' ' && it !in 'A'..'Z' }) return
         val ink=Paint(Paint.FILTER_BITMAP_FLAG)
         c.drawColor(0xff171722.toInt())
         for (i in -3..2) {
@@ -27,13 +28,22 @@ internal object RingGold {
             c.restore()
         }
         ink.alpha=255
-        val units=name.sumOf { val j=(it-'A')*2; edges[j+1]-edges[j]+2 }-2
+        val units=name.sumOf {
+            if (it == ' ') 8 else {
+                val j=(it-'A')*2
+                edges[j+1]-edges[j]+2
+            }
+        }-2
         val scale=900f/units
         var x=170f
         for (ch in name) {
+            if (ch == ' ') {
+                x+=8*scale
+                continue
+            }
             val j=(ch-'A')*2
             val w=edges[j+1]-edges[j]
-            c.drawBitmap(art.getValue("type"),Rect(edges[j]-1,0,edges[j+1]+1,14),
+            c.drawBitmap(art.getValue(if (ch < 'W') "type" else "tail"),Rect(edges[j]-1,0,edges[j+1]+1,14),
                 RectF(x-scale,390-7*scale,x+(w+1)*scale,390+7*scale),ink)
             x+=(w+2)*scale
         }
