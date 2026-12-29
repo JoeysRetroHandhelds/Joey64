@@ -34,7 +34,11 @@ internal class ResidentTitle(layout: JSONObject) {
     val requests: IntArray
 
     // Dezaemon stores the reflection and cube faces in direct colour after the indexed logo.
-    private fun tileUnit(i:Int)=if (scene=="solidFlight" && i>=11) 2 else unit
+    private fun tileUnit(i:Int)=when {
+        scene=="solidFlight" && i>=11 -> 2
+        scene=="parcelRoute" && i>0 -> 2
+        else -> unit
+    }
     private fun paletteCount(n:Int)=if (scene=="solidFlight") 11 else n
 
     init {
@@ -143,7 +147,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "sunPairs" -> require(width == 320 && height == 232 && format == "CI4" && tiles.size == 9)
             "crayonDuel" -> require(width == 464 && height == 124 && format == "CI4" && tiles.size in 11..12)
             "photoRoom" -> require(width == 560 && height == 358 && format == "RGBA16" && tiles.size == 1)
-            "parcelRoute" -> require(width == 128 && height == 96 && format == "RGBA32" && tiles.size == 1)
+            "parcelRoute" -> require(width == 128 && height == 192 && format == "RGBA32" && tiles.size == 9)
             "bellPocket" -> require(width == 256 && height == 232 && format == "CI4" && tiles.size == 12)
             "crystalCompass" -> require(width == 480 && height == 342 && format == "CI4" && tiles.size == 7)
             "streetHearts" -> require(width == 320 && height == 240 && format == "CI4" && tiles.size == 4)

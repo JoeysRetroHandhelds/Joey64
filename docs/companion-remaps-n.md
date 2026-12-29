@@ -145,6 +145,7 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - Use the 128 by 96 RGBA32 mark only in the opening scene. The first beach supplies the water, parcel and red chevron. The pointer follows the HUD bearing from 0x142898 and 0x14289c with the vertical axis reversed. It indicates the same direction as the game, without estimating distance or deliveries.
 - Scene 52 and the checked textures limit coverage. The matrix flag at 0x1428a4 drops to zero on pause. Four PC runs include 16 verified title samples, 71 active, 8 paused and 77 excluded. Checked both sides of the crate, the camera turning and returning after falling into water. Comparison VI 1394 and 6408, opposite bearing at 7314.
+- Repeated all four runs with beach art behind both pages. Follow the active task at 0x13fe00 to the display list address and size. The three parcel sprites matched the rendered texture in all 71 active samples, including two with an extra message after them. Do not infer a count when the draws disagree.
 
 ## Doraemon (NDRJ)
 
