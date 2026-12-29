@@ -63,3 +63,8 @@ These profiles stay in debug pending review. The local sheets pair each game fra
 - The two directories give matching 368 by 272 and 336 by 72 MBM layers with separate 512-byte palettes. Their dimensions are checked individually, including the two original Monaco layers. The HUD reads five 64 by 64 font sheets and the selected palette from memory. Both editions produced the same artwork digest.
 - The paired frames show Brazil at 22nd in second gear and Europe at 21st in second gear. Gear fell to first in both. The width check uses 22 and 6. The European game frame retains the PC capture's interlacing.
 - The gear changed even during Game Over. I guarded both the active race and the abandon transition. The Brazil reader admitted 12 samples, held 23 and rejected 17 after abandoning. Europe admitted 16, held 23 and rejected 17 after abandoning. Those totals include the quit prompt and a separate run through Game Over on the opening Malaysia race. Neither reader admitted the title, car selection or introductory camera.
+
+## Masters '98 (NM9J)
+
+- The 13-section terrain has a different origin from the 14-section Waialae version. Both tree and target pointers must identify a decoded hole. All 18 course and green pairs were rendered from the cartridge on PC. Only the first hole was reached in live play.
+- Seven PC runs admitted 142 samples on that hole. Eight ordinary pause frames, five scorecard or ranking frames and two quit prompts held the map. Play returned after the cards. Confirming quit invalidated the target pointer on all 11 remaining frames, including the menu and match setup. The comparison uses VI 1533 and VI 4395.

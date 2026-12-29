@@ -1283,7 +1283,8 @@ internal object PageBanks {
                     require(info.outMimeType=="image/jpeg" && info.outWidth in 1..2048 && info.outHeight in 1..2048)
                     require(info.outWidth==bank.getInt("width") && info.outHeight==bank.getInt("height"))
                     val frame=requireNotNull(android.graphics.BitmapFactory.decodeByteArray(bytes,0,n))
-                    result[bank.getString("key")]=bank.optJSONArray("crop")?.let {
+                    result[bank.getString("key")]=if(bank.optBoolean("mastersMark")) WaialaeBoard.mastersMark(frame)
+                    else bank.optJSONArray("crop")?.let {
                         val x=it.getInt(0)
                         val y=it.getInt(1)
                         Bitmap.createBitmap(frame,x,y,it.getInt(2)-x,it.getInt(3)-y)
