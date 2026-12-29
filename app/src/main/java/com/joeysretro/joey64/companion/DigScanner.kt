@@ -7,10 +7,40 @@ import android.graphics.Rect
 import android.graphics.RectF
 
 internal object DigScanner {
+    // Cloud strips 1–7 and 9–15 share an edge. The smaller clouds use
+    // separate tiles, as in the scrolling layer over the sea.
+    private val clouds = intArrayOf(
+        24, 1, 2, 3, 4, 5, 6, 7,
+        -1, 9, 10, 11, 12, 13, 14, 15,
+        -1, -1, -1, -1, -1, 21, 22, 23
+    )
+
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
         val ink = Paint(Paint.FILTER_BITMAP_FLAG)
         val edge = c.clipBounds
         val span = maxOf(960f, (edge.right-edge.left)*.5f)
+        if ("ocean" in art) {
+            // Japanese intro strips are stored as rows of eight 32-pixel tiles.
+            val left = 620f-span
+            val right = 620f+span
+            c.drawBitmap(art.getValue("sky"),null,RectF(left,0f,right,762f),ink)
+            fun strip(key: String, top: Float, bottom: Float, order: IntArray? = null) {
+                val sheet = art.getValue(key)
+                val w = span/4
+                val h = (bottom-top)/3
+                for (i in 0 until 24) {
+                    val tile = order?.get(i) ?: i
+                    if (tile < 0) continue
+                    val x = left+i%8*w
+                    val y = top+i/8*h
+                    c.drawBitmap(sheet,Rect(0,tile*32,32,tile*32+32),RectF(x,y,x+w,y+h),ink)
+                }
+            }
+            strip("clouds",0f,645f,clouds)
+            strip("ocean",762f,1080f)
+            c.drawBitmap(mark,null,RectF(66f,140f,1174f,832.5f),ink)
+            return
+        }
         ink.color = 0xff000000.toInt()
         c.drawRect(620-span,0f,620+span,1080f,ink)
         c.drawBitmap(art.getValue("west"),Rect(0,0,160,160),RectF(620-span,0f,621f,span),ink)

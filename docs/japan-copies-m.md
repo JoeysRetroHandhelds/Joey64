@@ -44,7 +44,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | Rank | Code | Checks |
 | --- | --- | --- |
 | 83 | NRAJ | Held. The first replay reached the menu and demo without a verified set of the 29 timing graphics. |
-| 84 | NRHJ | Held for a title sheet. All eight gameplay chunks matched at +0x80d0, with separate flag, mask and cell shifts. Read 80 HP. Found the full Japanese logo but the two US background pictures do not carry over. |
+| 84 | NRHJ | Awaiting title review. The profile stays in test resources only. The PC replay at step 4899 passed the digest for all eight chunks at +0x80d0. Separate flag, mask and cell shifts yielded 80 HP, zero cash and the visible nine cells around the player. |
 | 85 | NSGJ | Relocated the scene and slots by +0x490. Checked the directory at 0x136000 against cartridge offset 0x24f912. Three matching live chunks, title decode, empty inventory and pickup of item 43 in slot one. |
 | 86 | NSKJ | Held. Both gameplay sheets expanded at 0x245850 and 0x1e6800 with changed pixels. No equivalent 24340-byte title sheet. |
 | 87 | NSNJ | Verified the whole Japanese mark inside the central 8 by 6 tiles and its palette across six samples. Compared all 25 race images and each palette entry used by their pixels. Address words after the colors account for changed bytes. Saw fourth place, ten seconds left, then pause at elapsed 55968 and resume. |
@@ -93,6 +93,10 @@ The original and Shindou ROMs use different course tables (0xe454 and 0xe45c) an
 The two 22,300-step PC replays used separate scene pointers (0x1eda10 and 0x1edcc0). In the Japanese code the pause, transition and fade offsets are 32 bytes earlier, while the instrument mode and room offsets stay put. The file signature comes from a cartridge string because the Japanese ROM header begins differently.
 
 The complete item sheet is in file 8. It includes all 102 entries in inventory order. The 24 mask IDs in both code tables are 28 higher than in the US release. Compared title composites pixel for pixel across revisions, checked the four Japanese location glyphs and the ten instrument labels, and verified all 248 decoded image keys by count with explicit checks for the items, location plates, staff, clef and labels. The later tower scene, collecting masks and playing the instrument were checked through cartridge data and code, outside the live opening replays.
+
+## Title review for rank 84
+
+The Japanese title uses moving models behind its logo. There is no matching pair of still background pictures. The review uses the complete Japanese logo at 0x1adf8d4 and the opening sequence's sky, cloud and ocean layers at 0x1b11cd4. Compared the tile order with the PC intro display list. The private review sheet is build/NRHJ-review.png in this worktree. No screenshots or cartridge graphics ship with the profile.
 
 ## Follow-up for rank 68
 
