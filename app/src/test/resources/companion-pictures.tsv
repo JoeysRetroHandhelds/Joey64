@@ -161,6 +161,8 @@ NK2E	["0","1","2","3","cash","lap","logo","rank3","slash","slot0","slot1","slot1
 NK2P	["0","1","2","3","cash","lap","logo","rank3","slash","slot0","slot1","slot12","slot7","snow"]
 NK4E	["0","2","3","cloudStar","diamond","face","hp","logo","model","rainbow","sky"]
 NKAE	["0","1","3","@padded/0","@padded/1","@padded/3","@padded/E","@padded/I","@padded/J","@padded/L","@padded/N","@padded/O","@padded/R","@padded/U","@padded/Y","@padded/star","E","I","J","L","N","O","R","U","Y","star"]
+NKAD	["0","1","3","@padded/0","@padded/1","@padded/3","@padded/E","@padded/I","@padded/J","@padded/L","@padded/N","@padded/O","@padded/R","@padded/U","@padded/Y","@padded/star","E","I","J","L","N","O","R","U","Y","star"]
+NKAF	["0","1","3","@padded/0","@padded/1","@padded/3","@padded/E","@padded/I","@padded/J","@padded/L","@padded/N","@padded/O","@padded/R","@padded/U","@padded/Y","@padded/star","E","I","J","L","N","O","R","U","Y","star"]
 NKEE	["arc","case","craft","face0","face1","face2","face3","numbers","pct","wall0","wall3","wall6"]
 NKGE	["0","1","5","8","@padded/0","@padded/1","@padded/5","@padded/8","@padded/A","@padded/C","@padded/H","@padded/I","@padded/L","@padded/M","@padded/P","@padded/S","@padded/T","A","C","H","I","L","M","P","S","T"]
 NKGP	["0","1","5","8","@padded/0","@padded/1","@padded/5","@padded/8","@padded/A","@padded/C","@padded/H","@padded/I","@padded/L","@padded/M","@padded/P","@padded/S","@padded/T","A","C","H","I","L","M","P","S","T"]

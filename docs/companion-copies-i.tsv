@@ -11,8 +11,8 @@ rank	code	revision	source	sha256	decision	PC evidence
 10	NWID	0	NWIE	7da42aca9cd1daa7310aab8221085de14779d6d38fefe3dd2b0e09e2f37bb852	enabled	Title checksum and both live chunks matched. Timer 600 on entry, 598 paused and 596 resumed. Three markers moved by -0x500.
 11	NFWF	0	NFWE	673a8da8fc0dadf665d54f2cfcf319f8f876941dc0f691d956c6e7afebb4e346	enabled	Checked regional 328-wide font, all 22 names and live race order. Driver 4 ranked 21 with P. WILLIAMS in 22.
 12	NFWD	0	NFWE	b64f5b9a3c4afc1907aa71f81edd7df91222a961bd346e0ef57bba6d25900fb4	enabled	Checked regional 328-wide font, all 22 names and live race order. Driver 4 ranked 22 with F. WILLIAMS in 21.
-13	NKAF	0	NKAE	2e2bb4113ad0f987fb51b13250c015eec6fe8def0244d98be33b8675c82b0649	held	Scene art matched on first replay. Demo opponent 0x101 instead of 0x104. Retry could not validate that pairing with art.
-14	NKAD	0	NKAE	604cf4dc2f8bbf24091e1a3a9ae431d7a98ed10735de7e2f999fb68ce99a088f	held	Scene art matched on first replay. Demo opponent 0x101 instead of 0x104. Retry could not validate that pairing with art.
+13	NKAF	0	NKAE	2e2bb4113ad0f987fb51b13250c015eec6fe8def0244d98be33b8675c82b0649	enabled	Seven matching fight samples after the title demo. Checked live Ryuji and Leon names and score from 0-0 to 0-2, including two awarded stars.
+14	NKAD	0	NKAE	604cf4dc2f8bbf24091e1a3a9ae431d7a98ed10735de7e2f999fb68ce99a088f	enabled	Seven matching fight samples after the title demo. Checked live Ryuji and Leon names and score from 0-0 to 0-2, including two awarded stars.
 15	NFOD	0	NFOE	bbe52d306ec9382629e3cc8c6cc14dcf7c9052c89ce3c0ad6172c8975d77795f	held	Title stream relocated by -488. Main RNX1 stream did not match and fullHu pointer failed before the menu.
 16	NNSX	0	NNSE	c1ab44c36d2442d8f3e2123bd976a2c2768a0940ebe4ac14408db924241e5a6d	held	Race and timer verified, six accepted samples. The HSV badge replaces the round VW mark and the fixed circular crop would clip its sides. Needs a separate fit.
 17	NHXF	0	NHXE	d2dd8eacd6697d0ae9a5bea2d45ed6182eedc3bb7e4f71a9b8330d4fdd9304f7	held	Live map has 1589 vertices instead of 1666. Lines 1772, vertex address 0x3029c8. Needs a different map and mask.
