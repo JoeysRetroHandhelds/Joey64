@@ -7,3 +7,9 @@ For a second digest with the same code, put the lowercase digest in the optional
 ## NDYE USA revision 1
 
 Matched the 48 play and 11 title art blocks by content and the relocated reads by code. Verified the title and menu transition, race and hub with the PC core. At VI 5720 the paused race held 1605 ticks (26.75 s), eighth of eight, lap one of three, two bananas. It resumed at 5885. The hub at VI 7412 had one racer and zero balloons. The intervening movie was excluded. The RP5 showed the title page on portrait startup and restored it after touch controls.
+
+## CZLE USA revisions 1 and 2
+
+All 70 banks including the title matched the original data. The font moved to another archive entry in revision 2. Offsets used by the optional instrument layer are also selected per copy. Compared the save reads in decompressed code and located the player record in play. The shift for the save is 0x1c0 and 0x6b0 respectively. The running scene shifts by 0x1c0 and 0x8c0.
+
+PC verification covered title, file list, file confirmation, normal movement, pause map and resume in scene 52. The temporary lab save used the same character with the intro cleared and a distinctive 17 rupees. Both HUDs and the page read 17 and three full hearts. A separate intro check held the page during the movie. No saves or diagnostic hooks ship.

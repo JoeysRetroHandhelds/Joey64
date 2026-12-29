@@ -12,6 +12,30 @@ import java.io.File
 import java.security.MessageDigest
 
 class PageTest {
+    @Test fun ocarinaRevisionsMoveTheSaveAndTheCurrentSceneIndependently() {
+        val catalog = JSONObject(File("src/main/assets/companion/CZLE.json").readText())
+        for ((digest, hp, actor) in listOf(
+            Triple("fb87a0dac188f9292c679da7ac6f772acebe6f68e27293cfc281fc8636008db0", "11a7c0", "1dabf0"),
+            Triple("49acd3885f13b0730119b78fb970911cc8aba614fe383368015c21565983368d", "11acb0", "1db2f0")
+        )) {
+            val profile = requireNotNull(PageCopies.select(catalog, digest))
+            val fields = profile.getJSONObject("fields")
+            assertEquals(hp, fields.getJSONArray("hp").getString(0))
+            assertEquals(actor, fields.getJSONArray("actor").getString(0))
+            assertEquals(profile.getJSONArray("banks").getJSONObject(3).getString("offset"),
+                profile.getJSONObject("instrumentOffsets").getString("icons"))
+            val keys = PagePlan.of(profile).names
+            val values = keys.associateWith { if (it.startsWith("slot")) 255 else 0 }.toMutableMap()
+            values.putAll(mapOf("actor" to 767, "scene" to 52, "hp" to 48, "max" to 48, "rupees" to 17))
+            fun page() = PageRules.values(profile, keys, keys.map { values.getValue(it) }.toIntArray(), emptySet())
+            assertEquals(17, page()?.get("rupees"))
+            values["paused"] = 6
+            assertEquals(PageRules.HELD, page())
+            values["paused"] = 0
+            assertEquals(48, page()?.get("hp"))
+        }
+    }
+
     @Test fun dungeonUsesTheFirstOccupiedSlotEvenWithNoLootOrExperience() {
         val spec = JSONObject(File("src/main/assets/companion/NGXE.json").readText())
         val names = PagePlan.of(spec).names
