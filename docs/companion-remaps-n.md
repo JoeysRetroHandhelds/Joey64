@@ -80,3 +80,9 @@ These profiles stay in debug pending review. The local sheets pair each game fra
 - The star field and logo each use their own CI8 palette. The stage page uses the two pilot portraits, sky, life gauge, charge bar and both sets of digits from the game. Damage changes the gauge palette in place. The ten original segment colors come from the separate copy at 0x1ed194 so damage does not invalidate the artwork.
 - Ten PC runs of the opening stage gave 246 live samples, 69 held at the quit prompt, 11 title samples and 85 rejected during startup, menus and dialogue. Both pilots, damage from ten to eight, charge changes and resuming were observed. The runs ended in play or at the prompt. Quitting to the menu and subsequent stages remain unverified.
 - Comparison at VI 463 and 3330. The latter had eight segments, 1850 points, 264 seconds and 239 charge. The separate width check used the other pilot and full bars.
+
+## Neon Genesis Evangelion (NEVJ)
+
+- The player and opponent waveforms follow the floating-point gauge widths at 0x1f0f14 and 0x1f2454. The two original name tags and the power panel tag must match. The external supply switches to the internal clock when 0x1fa168 becomes one. Each of five digits reads the seven alpha flags in its own palette, four bytes apart. The cartridge supplies the two sizes of segment artwork, three title words and both power labels.
+- Five PC runs on mission one. The reader admitted 47 samples, held both pause frames, found three title frames and rejected 63 other samples including all seven at Continue. The long run covered the second health recovery and the end of the fight. Other missions have not been validated.
+- Comparison at VI 5233 and 9605. At the latter capture the clock palette read 4:48:07 while the presented frame showed 4:48:04. The page uses the live palette with no timing correction. The other checks show external power and all segments lit.

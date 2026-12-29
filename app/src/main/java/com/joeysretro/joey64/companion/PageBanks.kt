@@ -902,6 +902,7 @@ internal object PageBanks {
 
     /** The background may bleed past the center. Keep the entire mark in the safe area. */
     fun drawTitle(c:Canvas,layout:JSONObject,art:Map<String,Bitmap>,mark:Bitmap) {
+        if (layout.optString("scene")=="powerMonitor") return PowerMonitor.title(c,art,mark)
         if (layout.optString("scene")=="ninth") return Ninth.title(c,mark)
         if (layout.optString("scene")=="templeFight") return TempleFight.title(c,art,mark)
         if (layout.optJSONObject("resident")?.optString("layout")=="commandPost") return CommandPost.title(c,art,mark)
@@ -1479,6 +1480,9 @@ internal object PageBanks {
                 palettes.getValue(bank.getString("appendPalette")).copyInto(bytes,n)
                 ByteBuffer.wrap(bytes)
             } else decodedBank
+            if (bank.has("powerDigit")) PowerMonitor.digits(data,bank.getInt("powerDigit"),result) { h,p ->
+                tile(data,16,16,h,1,p)
+            }
             bank.optJSONArray("bubbleTiles")?.let { BubblePress.pictures(data,it,result) }
             if (bank.optBoolean("visorLogo")) result["logo"]=RacingVisor.logo(data)
             if (bank.optBoolean("nightLogo")) result["logo"]=NightWatch.logo(rom.duplicate())
