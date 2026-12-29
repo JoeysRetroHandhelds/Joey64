@@ -52,7 +52,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 89 | NDKJ | Held. The replay reached character selection. The fighter health relocation does not establish the timer or the cartridge offsets in the rift reader. |
 | 90 | NFXJ | Matched. Corneria showed shield 235, two lives and three bombs at +0xf930. Checked the ship and 19 HUD tiles. The title display list in the PC replay identified the kana, red 64, TM and seven RGBA16 star tiles in the 0xa35410 bank. Compared the assembled logo with the title and checked the three pilot names from that same bank, stopping before the surname separator. |
 | 91 | NS6J | Checked title, ship pictures and digits. The pause flag at 0xabd8c switched twice. First pause held score 239256. |
-| 92 | NJFJ | Held. The replay stayed in name entry. Seventeen compressed banks need independent matches. |
+| 92 | NJFJ | Assembled 18 Japanese title strips at their header positions. Room 349 at title. Passed name entry and the opening sequence. Actor 1 reached room 92 with matching saved room and location. Firing changed ammunition from 100 to 93 and then 89. Pause set the flag. |
 | 93 | NRSJ | Held. The longer run reached four lives but the 2716-byte live chunk did not match. |
 | 94 | NSWJ | Held. Found the 4096-byte display bank at +0x8e8 and nine code references. The Japanese compressed candidate at 0x697014 did not yield the US title tiles. |
 | 95 | NEPJ | All five image groups checked with three different offsets. Matched the complete 91-entry path archive at 0x12cb180 and scene signature at 0xa59f0. Read route 74, twelfth place and pause at 39.84 seconds, then resume. |
