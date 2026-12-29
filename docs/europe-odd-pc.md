@@ -120,3 +120,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | N9BP NBA Live 99 | 8 | Title and all thirteen artwork pieces matched. Utah and Chicago started at 0-0, the away score reached 2 and the first quarter clock fell from 3:00 to 2:13. |
 | NTAP Tarzan | 8 | All 48 title tiles and the palette matched. Level one showed three lives and full health as the token count rose from zero to four. |
 | NTKP Turok 3 | 6 | Resumed in the first room after the cinematic and pause. Checked the digit pointer, 100 health, 20 arrows, zero tokens, all 23 live pieces and the cartridge title. |
+| NG5P Mystical Ninja Starring Goemon | 9 | Reassembled the 13 flipped European title tiles at 280 by 94. All ten map and font pieces matched. Checked movement through town and excluded two paused samples. |

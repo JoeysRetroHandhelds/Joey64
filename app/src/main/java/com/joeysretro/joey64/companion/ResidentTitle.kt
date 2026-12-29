@@ -110,7 +110,10 @@ internal class ResidentTitle(layout: JSONObject) {
             "hardwood99" -> require(width == 512 && height == 440 && format == "CI8" && tiles.size == 1)
             "quizStage" -> require(width == 416 && height == 204 && format == "CI4" && tiles.size == 59)
             "orbitScore" -> require(width == 640 && height == 384 && format == "CI8" && tiles.size == 8)
-            "scroll" -> require(width == 218 && height == 160 && unit == 2)
+            "scroll" -> require(unit == 2 && (
+                (width == 218 && height == 160) ||
+                (width == 280 && height == 94 && flip && tiles.size == 13)
+            ))
             "sky" -> require(width == 320 && height == 512 && unit == 4)
             "jungle" -> require(width == 384 && height == 256 && format == "CI8")
             "gate" -> require(width == 416 && height == 260 && format == "CI8")
