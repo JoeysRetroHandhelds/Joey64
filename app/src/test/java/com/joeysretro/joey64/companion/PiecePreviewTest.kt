@@ -7,7 +7,7 @@ import java.io.File
 
 class PiecePreviewTest {
     @Test fun onlyTheSevenObservedShapeAndTilePairsPass() {
-        val spec=JSONObject(File("src/debug/assets/companion/NT6J.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NT6J.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("piecePreview",plan.title?.scene)
         val row=mutableMapOf("active" to 1,"kind" to 1,"score" to 40,"lines" to 1)

@@ -7,7 +7,7 @@ import java.io.File
 
 class CityTerrainTest {
     @Test fun mapPlanesFitTheReaderAndRequireTheCompass() {
-        val spec=JSONObject(File("src/debug/assets/companion/NS2J.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NS2J.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals(305,plan.names.size)
         assertEquals(300,plan.rows.indices.step(PagePlan.STRIDE).count { plan.rows[it+4]==3 })
