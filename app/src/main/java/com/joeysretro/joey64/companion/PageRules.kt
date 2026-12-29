@@ -187,6 +187,7 @@ internal object PageRules {
                     if (name.any { it != ' ' && it.toString() !in pictures }) return false
                 }
                 "clubBadge" -> if ("badge" + row.getValue(w.getString(4)) !in pictures) return false
+                "boutClock" -> if (!BoutClock.active(row)) return false
                 "cupBoard" -> if (!CupBoard.matches(row, pictures)) return false
                 "hardwood" -> if (!Hardwood.active(row)) return false
                 "arena", "teamSheet" -> {

@@ -6,6 +6,14 @@ import android.graphics.Paint
 import android.graphics.RectF
 
 internal object BoutClock {
+    // Each arena loads the clock template, round label and SHPN panel together.
+    // The timer digits by themselves survive into the count and round summary.
+    fun active(row: Map<String, Int>): Boolean {
+        fun loaded(suffix: String) = row["clock$suffix"] == 0x30303a30 &&
+            row["roundText$suffix"] == 0x5f524f55 && row["panel$suffix"] == 0x5348504e
+        return loaded("") || loaded("2")
+    }
+
     private fun ropes(c: Canvas, p: Paint) {
         val l = c.clipBounds.left.toFloat()
         val r = c.clipBounds.right.toFloat()
