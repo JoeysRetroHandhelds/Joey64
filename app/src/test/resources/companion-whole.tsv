@@ -158,6 +158,7 @@ NCWE	5320594232f0c492a672464832425351bd06497c95fb243745e2493bc5df9c2c	Cruis'n Wo
 NCWP	775d164c1e2448dc71b50061ece0fb00aae17f357db97604b47af8f126addb9e	Cruis'n World (Europe)
 NCXJ	9b66c00a983ceccccf17727731173d7c7eeef9f7c13faf44ae89e5d2b9f656c1	Custom Robo
 NCYE	71219cf4aaab9884b7d026d1676bfbc00eaae2f0e05d1c0a09836b42473ea575	South Park - Chef's Luv Shack
+NCYP	808c16c10a8c60998b743f7ed96ec82363172dfeccc1035d2cbd527bdc9df6d0	South Park - Chef's Luv Shack (Europe)
 NCZJ	60acf8dc7361f155ec8c987f75c6988ca1b0ccd36baefaffd67c24af6d21ace1	Custom Robo V2
 ND3E	0237b439a3adcc2e6c1b24b4ff1b24d2f0d8f04a2d0cc29b8b67cb075f1903c5	Castlevania
 ND3J	f5b8a1bd8dd4d03b5fe291428b284ca30d9afd300fe25f60317aa1e4590db638	Akumajou Dracula Mokushiroku - Real Action Adventure
@@ -489,6 +490,7 @@ NQCE	39f24f4fafbf486684bfd9e79ebab44069cf94dcc51391a3886e5da502c27356	NFL QB Clu
 NQKE	ce43bcb4c11975f0e1720d7617c05bf23f420b1f76ab115ff52ba7344594a4bc	Quake
 NQKP	b6f02382d292f06f3730b8bbe6d308bf9423780e9369a65b4df3cd0a46680f7b	Quake (Europe)
 NR2E	a59e65822d46775ca91d98b1220bcdea9acb54e48e56a7b5c026a3a877c08eb5	Rush 2 - Extreme Racing USA
+NR2P	fbc02c5a58f42f88de3ae595ddce3ebbfd6d866f1c39ea346addcedca997cd2a	Rush 2 - Extreme Racing USA (Europe) (En,Fr,De,Es,It,Nl)
 NR3E	d3b01e935aec87819bb053d2881ec59e7c4c66ed2843df144dab618e2bc3fd8c	Stunt Racer 64
 NR6D	23dcc7183e762d7d80052b189279f1cbd153bb47db2751f21e02f070fb61bc86	Tom Clancy's Rainbow Six (Germany)
 NR6E	23a774fc0f83c4a134e23b33c450b600aee2e3b57e13cccd361103ef885bf916	Tom Clancy's Rainbow Six
@@ -510,6 +512,7 @@ NRIP	1e83aaef23061c68023e3fa3d25ff8b554590fba56c25099079f7d6c55aff7bd	The New Te
 NRKE	0003695c730c286051e0746f7936221f097b9987e965c7cd9219c7098ec93c5d	Rugrats in Paris - The Movie
 NRKP	b7858f9af16060440f2dd8377d9f2601c2d46a27f05bc849e5c7bc7d7145e0ca	Rugrats in Paris - The Movie (Europe)
 NROE	74e49e863484b5d17dcbe3891b99f2cafe3cf7511aa1dc5427022f699301db73	Road Rash 64
+NROP	bfc3324c7689d6b76fbda6e4a431ae5eeb017da9707240d1d21109fda3a1e610	Road Rash 64 (Europe)
 NRPE	a06da4bf6342670df551738c07ed2d1c91ee12c29df73c0c3f8eeae2ea1016ea	Rampage - World Tour
 NRPP	3667dd20e8ef97659e5d09d718bbd5efe2f517d8afcab7be76688abb11e64008	Rampage - World Tour (Europe)
 NRRE	49c4494ce6acca523c7066b0bdf598ff466a9b5a91cb2ff85730a7079c1911fd	Roadsters
@@ -545,8 +548,11 @@ NSDE	da1a8af84f16ff385271704ca31673b0aa2343f40bc9cd95eac0bdf20676ca27	Shadow Man
 NSDF	4b38312c467b825ee0472746fe572a13d5520e8db3638299ae33c98110bc72e0	Shadow Man (France)
 NSDP	322603e871ebf8556c565f291bb3642d42fbd27bcda03e7c0ecf4d2aec86a5a7	Shadow Man (Europe)
 NSFE	493960054c6749048d9a1f9f01df5f99a8a5983f19e033606ae4b85beffb3841	San Francisco Rush - Extreme Racing
+NSFP	344a58277fd5f833b7c5dbae8c6f947fba391c2fd74e56c9604640fd68dc553b	San Francisco Rush - Extreme Racing (Europe) (En,Fr,De)
 NSGE	bddefa567e6cae05126d9c29053eaeec3e78e088e4ea1cfd50ca3223a85f0871	Shadowgate 64 - Trials of the Four Towers
 NSGJ	cb5a41d98f5c0bb85fe1e99d396c2d56b36751d346258d06aae6f4b81871c7d4	Shadowgate 64 - Trials of the Four Towers (Japan)
+NSGP	8566804b094a0d79177722c67201ab76dbae4cb3eb89a34b5995ee0522899db5	Shadowgate 64 - Trials of the Four Towers (Europe)
+NSGX	d62ae6df6ef2d5d8bc91a5ab3e229bbfb7ef297c6b9364a736c0d60bafa4a675	Shadowgate 64 - Trials of the Four Towers (Europe) (Fr,De,Nl)
 NSGY	f555df60f67cc6aad5b06fcaa93a09a3ae3d79fcdd6084eccb187ed062589461	Shadowgate 64 - Trials of the Four Towers (Europe)
 NSKE	58870ea67d49f778e7a7607eb270ad1d3a081a4733b337b2d607de2606dcfb3c	Snowboard Kids
 NSKJ	3e732db0c4034407dd8788ded92c224cde3e5480c3d83ca1dcc93e6e950779f1	Snobo Kids (Japan)
@@ -564,6 +570,7 @@ NSQP	f2267c9325d608f283830a7d568dcd9a2fc126f93b1c7d3ea23a34082031c19a	StarCraft 
 NSUE	50e9a1eb850b766c33626a1a93073492117802955e725d240724716a9213c5d9	Rocket - Robot on Wheels
 NSUP	1ecb0f1620413c8b219856f78255a18f53b03efd25cb065fa1c7e172aa099d4f	Rocket - Robot on Wheels (Europe)
 NSVE	b125bf0d761547ba878e44ef83f9e1ec3f400da7c46cf9a404b6caee6f9ba473	SpaceStation Silicon Valley
+NSVP	0b13e3a0d4c7eaeda6556fdcad9bf0e6aefad2696c827a820786bb123e9387b0	SpaceStation Silicon Valley (Europe) (En,Fr,De,Es,It,Nl,Pt)
 NSWE	f916ff87a7ad3217ca26697607dc48d30f187edb797dc1535e1095edffdb0ff6	Star Wars - Shadows of the Empire
 NSWJ	ed01f66646360a645f8c283d9d887504f662dc741758cbe3a865c8dc85c8d52f	Star Wars - Teikoku no Kage (Japan)
 NSWP	e9a7566a699e2c885d3cf86eb366f9fcd36e06a68f1ca0419700bbec44e3eacb	Star Wars - Shadows of the Empire (Europe)

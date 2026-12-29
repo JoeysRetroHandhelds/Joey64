@@ -23,3 +23,10 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 87 | N2PP | Matched 49 banks including shared palettes at +0x1b0. Hero 1, health 68 to 47, lives 4 to 3. Pause marker 42880 during the menu and zero after resuming. |
 | 88 | NY2P | Escaped the jail and saw learn_10 activate after the cutscene, area 5, HP 100, 0 of 2 cages and 0 of 5 Lums. Checked both masks, sprites, title pieces, lettering and ROM text at +0x222. |
 | 89 | NRDP | Knokimov versus Rivera only. Verified portraits, names and shared lettering against four snapshots. Checked health, round 1 and PAL timer at 50 ticks per second. Four resident title tiles and three indicators matched. |
+| 90 | NROP | Thrash 11/11 and all distinct ranks. Matched names and Player 1 against ROM, all road textures, letters, numbers and 40 title pieces. Big Game with 10 riders stays out. |
+| 94 | NSFP | Course zero, both grid constants and all eight car positions and ranks verified at +0xd0. Matched track pixels and palette in the 320145-byte European packet, other banks match in full. |
+| 93 | NR2P | Course 60456, map 5203, player zero and all eight distinct ranks during the race. Checked shifting positions, repacked fonts, dots, title and 22 routes. One European route starts 16 bytes earlier. |
+| 99 | NSVP | Smashing Start zone 1, state 3, active, score and cells zero. Matched the revised US addresses at +0xf0, all ten digits, the orb and both title banks. |
+| 96 | NSGP | Empty inventory then item 43 in slot one. Scene and inventory fields +0xde0, directory matched cartridge at 0x21e120. Three live chunks, 71 pictures and all four title pieces matched. |
+| 97 | NSGX | French replay of the multilingual cartridge. Checked empty inventory, item 43 in the first slot, directory at 0x2663c8, all 71 pictures, and title pieces and palettes in the 0x13786c bank. |
+| 98 | NCYP | Solo Eric. Matched 59 title tiles, six palettes and both indicators. All 22 live chunks and 42 decoded pictures checked during the quiz. Signed score fell to -500, pause flag 1 then 0 at question two. |
