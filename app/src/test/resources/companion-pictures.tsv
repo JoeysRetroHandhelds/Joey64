@@ -255,6 +255,7 @@ NQCE	["club23","club25","club29","dot","field0","field1","field2","field3","logo
 NQKE	["/","0","1","2","3","4","5","6","7","8","9","@padded//","@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/6","@padded/7","@padded/8","@padded/9","cells","face1","face3","face4","killMark","logo","mail1","nails","rock","rockets","rune","secretMark","shells"]
 NQKP	["/","0","1","2","3","4","5","6","7","8","9","@padded//","@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/6","@padded/7","@padded/8","@padded/9","cells","face1","face3","face4","killMark","logo","mail1","nails","rock","rockets","rune","secretMark","shells"]
 NR2E	["@padded/dot0","@padded/dot1","@padded/dot2","@padded/dot3","@padded/dot4","@padded/dot5","@padded/dot6","@padded/dot7","@padded/place7","@padded/slash","@padded/total","dot0","dot1","dot2","dot3","dot4","dot5","dot6","dot7","logo","place7","slash","tile","total"]
+NR2P	["@padded/dot0","@padded/dot1","@padded/dot2","@padded/dot3","@padded/dot4","@padded/dot5","@padded/dot6","@padded/dot7","@padded/place7","@padded/slash","@padded/total","dot0","dot1","dot2","dot3","dot4","dot5","dot6","dot7","logo","place7","slash","tile","total"]
 NR3E	["$","0","1","5","track"]
 NR6E	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/6","@padded/weapon","logo","panel"]
 NRCE	["/","0","1","2","3","rival","route"]
