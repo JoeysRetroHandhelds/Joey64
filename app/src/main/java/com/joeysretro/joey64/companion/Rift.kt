@@ -5,13 +5,15 @@ import java.nio.ByteBuffer
 
 internal object Rift {
     // DR_TITLE.TEX uses LZHUF. Its adaptive tree never reaches the rescale threshold.
-    private fun titleData(rom:ByteBuffer):ByteBuffer {
+    private fun titleData(rom:ByteBuffer,japanese:Boolean):ByteBuffer {
+        val start=if(japanese) 0x5aca4 else 0x58938
+        val length=if(japanese) 0x9bb8 else 0x9834
         var bit=0
         fun bits(count:Int):Int {
             var v=0
             repeat(count) {
-                require(bit<0x9834*8)
-                val b=rom.get(0x58938+bit/8).toInt()
+                require(bit<length*8)
+                val b=rom.get(start+bit/8).toInt()
                 v=v*2+(b shr (7-bit%8) and 1)
                 bit++
             }
@@ -81,7 +83,7 @@ internal object Rift {
         return ByteBuffer.wrap(out)
     }
 
-    fun art(rom:ByteBuffer,title:Boolean):Map<String,Bitmap> {
+    fun art(rom:ByteBuffer,title:Boolean,japanese:Boolean=false):Map<String,Bitmap> {
         fun tile(b:ByteBuffer,start:Int,stride:Int,pal:Int,x:Int,y:Int,w:Int,h:Int):Bitmap {
             val colors=IntArray(w*h) { i ->
                 val idx=b.get(start+(y+i/w)*stride+x+i%w).toInt() and 255
@@ -97,12 +99,14 @@ internal object Rift {
             }
             return Bitmap.createBitmap(colors,w,h,Bitmap.Config.ARGB_8888)
         }
-        val d=titleData(rom)
+        val d=titleData(rom,japanese)
         require(d.getInt(0)==320 && d.getInt(4)==240)
         val result=mutableMapOf("logo" to tile(d,16,320,76816,0,0,320,189),
             "rays" to tile(d,16,320,76816,0,110,113,78))
         if(title) return result
-        fun hud(x:Int,y:Int,w:Int,h:Int)=tile(rom,0x1b2a10,128,0x1baa10,x,y,w,h)
+        val sheet=if(japanese) 0x1a9c80 else 0x1b2a10
+        val palette=sheet+0x8000
+        fun hud(x:Int,y:Int,w:Int,h:Int)=tile(rom,sheet,128,palette,x,y,w,h)
         result["frame"]=hud(0,64,86,15)
         result["left"]=hud(0,121,80,9)
         result["right"]=hud(0,105,80,9)
@@ -112,9 +116,9 @@ internal object Rift {
             val y=if(i<=6) 32 else 0
             val pixels=IntArray(16*32)
             for(row in 0 until 32) for(x in 0 until w) {
-                val idx=rom.get(0x1b2a10+(y+row)*128+columns[i]+x).toInt() and 255
+                val idx=rom.get(sheet+(y+row)*128+columns[i]+x).toInt() and 255
                 if(idx==0) continue
-                val v=rom.getShort(0x1baa10+2*idx).toInt()
+                val v=rom.getShort(palette+2*idx).toInt()
                 fun ch(s:Int)=(v shr s and 31)*255/31
                 pixels[row*16+(16-w)/2+x]=-0x1000000 or (ch(11) shl 16) or (ch(6) shl 8) or ch(1)
             }

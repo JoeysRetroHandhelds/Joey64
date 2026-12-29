@@ -86,6 +86,7 @@ ND4E	["0","1","2","3","5","6","7","8",":","C","F","J","L","W","a","e","f","g","k
 NDEE	["player","rival","track"]
 NDHE	["@padded/0","@padded/1","@padded/left","@padded/right","bar"]
 NDKE	["@decoder/riftArt","logo"]
+NDKJ	["@decoder/riftArt","logo"]
 NDME	["0","1","4","5","6","7","8","9","bullets","cells","logo","marine","rail","ridge","rockets","shells","shield","sky","vital"]
 NDNE	["0","1","2","3","4","6","7","8","9","A","C","D","E","F","H","I","K","L","O","P","R","S","T","U","logo"]
 NDOE	["0","1","2","3","4","5","6","7","8","9","A","C","D","E","F","H","I","K","L","M","N","O","P","R","S","T","Y","banana0","banana1","banana2","banana3","banana4","bark","bg","canopy","coin0","coin1","coin2","coin3","coin4","face0","face1","face2","face3","face4","film","fronds","gold","logo","orange","timber","vine"]

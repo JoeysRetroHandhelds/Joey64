@@ -1178,7 +1178,7 @@ internal object PageBanks {
         for (i in 0 until banks.length()) {
             val bank=banks.getJSONObject(i)
             if (bank.optBoolean("riftArt")) {
-                result.putAll(Rift.art(rom,bank.optBoolean("riftTitle")))
+                result.putAll(Rift.art(rom,bank.optBoolean("riftTitle"),bank.optBoolean("spaceDynamites")))
                 continue
             }
             if (bank.optBoolean("offRoadArt")) {
