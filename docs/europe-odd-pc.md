@@ -124,3 +124,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NTMP Mischief Makers | 15 | Stage 1-1 after the spaceship and map. The game pause screen agreed at 4:05 with 30 red gems and no gold gem. Verified all compressed art and both palettes. |
 | NGBP Top Gear Hyper-Bike | 10 | All five title pieces and four race textures matched. Followed the player and eleven opponents around the first dirt course with all twelve bike checks in place. |
 | NHWP Hot Wheels Turbo Racing | 17 | Located the European compressed title and 21-pixel cartridge font. All six positions and car names rendered in the canyon race with the complete model table checked. |
+| NSGY Shadowgate 64 | 5 | Played the Italian opening cell, spoke to the prisoner, ate and collected the bone. The inventory changed from empty to item 43. Its frame, icons and all four title layers matched. |
