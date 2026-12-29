@@ -132,3 +132,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NZSP Majora's Mask | 3 | Original European release, fresh file, woods scene 101, three hearts, movement, pause state 6 and resume. Matched all bank images and both caption strings from the cartridge. |
 | NZSP Majora's Mask rev 1 | 3 | Independent forest run with three hearts. Pause state 6, resume and movement. Verified both SHA selections with the relocated banks, reads and two caption strings. |
 | NMFP Mario Golf | 21 | Opening par four, one player, phases 2 and 4 in the first event. Verified the full palette range and all four compressed gameplay and title banks. |
+| NMYP Mortal Kombat Mythologies Sub-Zero | 7 | Title tiles and palette matched, as did three live graphics blocks. Opening stage slot 1, health and mirror 200, counter 325. |
