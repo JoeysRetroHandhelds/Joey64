@@ -27,6 +27,7 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             require(length > 0 && length % 4 == 0)
             val expected = spec.getString("artSha256")
             val courses = spec.optJSONObject("courseArt")
+            val matches = spec.optJSONObject("matchArt")
             val digest = MessageDigest.getInstance("SHA-256")
             repeat(count) { i ->
                 val start = i * length
@@ -37,6 +38,10 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                     // map to that ID even if gameplay advances during decoding.
                     if (!courses.has(hash)) return@repeat
                     spec.put("decodedCourse", courses.getInt(hash))
+                } else if (matches != null) {
+                    val teams = matches.optJSONArray(hash) ?: return@repeat
+                    require(teams.length() == 2)
+                    spec.put("decodedTeams", teams)
                 } else if (hash != expected) return@repeat
                 return if (count == 1) snapshot else snapshot.copyOfRange(start, start + length)
             }
