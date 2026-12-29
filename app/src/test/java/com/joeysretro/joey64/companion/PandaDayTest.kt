@@ -10,6 +10,8 @@ class PandaDayTest {
         val spec=JSONObject(File("src/debug/assets/companion/NGLJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("pandaDay",plan.title?.scene)
+        assertEquals(376,plan.title?.height)
+        assertEquals(0x2d3dc0,spec.getJSONObject("logo").getJSONObject("resident").getJSONArray("tiles").getJSONArray(1).getInt(0))
         val row=mutableMapOf("mode" to 27,"ready" to 1,"@resident" to 0)
         for (i in 0..3) {
             row["looks$i"]=listOf(220,140,170,100)[i]

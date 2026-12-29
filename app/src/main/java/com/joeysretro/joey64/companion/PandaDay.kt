@@ -4,8 +4,9 @@ import android.graphics.*
 
 internal object PandaDay {
     fun title(c:Canvas,image:Bitmap) {
-        c.drawColor(0xff921842.toInt())
-        c.drawBitmap(image,null,RectF(25f,251f,1215f,829f),Paint(Paint.FILTER_BITMAP_FLAG))
+        val p=Paint(Paint.FILTER_BITMAP_FLAG)
+        c.drawBitmap(image,Rect(0,136,320,376),RectF(0f,0f,1240f,1080f),p)
+        c.drawBitmap(image,Rect(0,0,280,136),RectF(25f,251f,1215f,829f),p)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {

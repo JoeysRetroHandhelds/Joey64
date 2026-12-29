@@ -184,7 +184,7 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 ## Getter Love!! (NGLJ)
 
 - Normal mode. Use the original numbered markers and the two labels from the status screen. Appearance starts at 0x120844 and stamina at 0x120848, one byte per player. All start at 120. The first player reached 220 appearance and the fourth fell to 100 appearance and 115 stamina.
-- Four runs, 5 title, 153 live and 282 excluded. Compared VI 1796 and 13947 on the status screen. Checked the bars at 255. The game also shows the same stats on a later visit to this screen.
+- Four runs, 5 title, 153 live and 282 excluded. Compared VI 1796 and 13947 on the status screen. Checked the bars at 255. The game also shows the same stats on a later visit to this screen. Repeated the opening with its original CI4 static at 0x2d3dc0 under the CI8 logo. Both VI 1732 and 1796 match the combined digest. The other 73 opening-run samples stayed off.
 
 ## Last Legion UX (NLLJ)
 
