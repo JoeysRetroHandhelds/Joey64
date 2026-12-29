@@ -327,11 +327,12 @@
   ],
   "fields": {
     "scene": [
-      "51488",
-      4,
+      "75acb",
       1,
+      0,
       1
     ],
+    "paused": ["53952", 1, 0, 1],
     "region": [
       "74c39",
       1,
@@ -406,6 +407,12 @@
       "bayou"
     ]
   },
+  "allowed": {
+    "scene": [0],
+    "char60b05c": [1113684335],
+    "char60b060": [1965052001]
+  },
+  "pauseWhen": [["paused", 1]],
   "page": [
     [
       "marshAltar",
@@ -534,7 +541,7 @@
     {
       "field": "scene",
       "entries": {
-        "1": []
+        "0": []
       },
       "live": [
         "char60b05c",
