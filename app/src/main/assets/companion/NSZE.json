@@ -477,13 +477,13 @@
       "ebed4",
       4,
       0,
-      0
+      30
     ],
     "away": [
       "ebed8",
       4,
-      17,
-      17
+      0,
+      30
     ],
     "minutes": [
       "ebec9",
@@ -599,13 +599,506 @@
     },
     {
       "codec": "lzo",
+      "offset": "67c158",
+      "length": 6933,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge1",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "698ba8",
+      "length": 7853,
+      "size": 16832,
+      "alpha": 13472,
+      "images": [
+        [
+          "badge2",
+          "20",
+          140,
+          48,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "6614b0",
+      "length": 7409,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge3",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "68f980",
+      "length": 5983,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge4",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "65e590",
+      "length": 6207,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge5",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "65fdd0",
+      "length": 5849,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge6",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "66f0d8",
+      "length": 9216,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge7",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "673df0",
+      "length": 6128,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge8",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "6631a8",
+      "length": 5953,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge9",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "686cf0",
+      "length": 6002,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge10",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "68db08",
+      "length": 7794,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge11",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "6721c8",
+      "length": 7207,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge12",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "682c60",
+      "length": 9324,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge13",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "66caf8",
+      "length": 7098,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge14",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "677778",
+      "length": 10524,
+      "size": 23432,
+      "alpha": 18752,
+      "images": [
+        [
+          "badge15",
+          "20",
+          120,
+          78,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "6a9780",
+      "length": 8958,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge16",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
       "offset": "6910e0",
       "length": 4964,
       "size": 27232,
       "alpha": 21792,
       "images": [
         [
-          "badge1",
+          "badge17",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "69d410",
+      "length": 6959,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge18",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "67de20",
+      "length": 9680,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge19",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "6850d0",
+      "length": 3717,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge20",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "6941a8",
+      "length": 8665,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge21",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "67a318",
+      "length": 6586,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge22",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "6a2cc8",
+      "length": 8118,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge23",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "69aa58",
+      "length": 10268,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge24",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "659c48",
+      "length": 7346,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge25",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "6a0880",
+      "length": 6137,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge26",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "696388",
+      "length": 10272,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge27",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "6648f0",
+      "length": 8845,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge28",
+          "20",
+          128,
+          85,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "6a77d0",
+      "length": 7329,
+      "size": 17732,
+      "alpha": 14192,
+      "images": [
+        [
+          "badge29",
+          "20",
+          120,
+          59,
+          1024,
+          null
+        ]
+      ]
+    },
+    {
+      "codec": "lzo",
+      "offset": "669bf0",
+      "length": 9429,
+      "size": 27232,
+      "alpha": 21792,
+      "images": [
+        [
+          "badge30",
           "20",
           128,
           85,
@@ -623,18 +1116,18 @@
       1
     ],
     [
-      "icon",
+      "clubBadge",
       153,
       147,
       147,
-      "badge0"
+      "home"
     ],
     [
-      "icon",
+      "clubBadge",
       1087,
       147,
       147,
-      "badge1"
+      "away"
     ],
     [
       "text",
@@ -937,7 +1430,40 @@
     ]
   ],
   "words": {
-    "leftClub": "119750",
-    "rightClub": "119df4"
-  }
+    "leftClub": "home",
+    "rightClub": "away"
+  },
+  "clubOffsets": [
+    1152848,
+    1152948,
+    1153048,
+    1153148,
+    1153248,
+    1153348,
+    1153448,
+    1153548,
+    1153648,
+    1153748,
+    1153848,
+    1153948,
+    1154048,
+    1154148,
+    1154248,
+    1154348,
+    1154448,
+    1154548,
+    1154648,
+    1154748,
+    1154848,
+    1154948,
+    1155048,
+    1155148,
+    1155248,
+    1155348,
+    1155448,
+    1155548,
+    1155648,
+    1155748,
+    1155848
+  ]
 }

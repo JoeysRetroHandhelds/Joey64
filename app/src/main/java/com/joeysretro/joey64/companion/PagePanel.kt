@@ -945,6 +945,11 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "templeFight" -> TempleFight.draw(c,art,values)
                 "steelArena" -> SteelArena.draw(c,art,values)
                 "iceCup" -> IceCup.draw(c,art,values)
+                "clubBadge" -> {
+                    val key = "badge" + values.getValue(row.getString(4))
+                    val badge = art.getValue(key)
+                    draw(key, x, y, minOf(h, 222f * badge.height / badge.width))
+                }
                 "icon" -> draw(row.getString(4),x,y,h)
                 "fill" -> {
                     val n=row.optInt(6,-1).takeIf { it>=0 } ?: values.getValue(row.getString(6))

@@ -128,9 +128,10 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             spec.optJSONObject(key)?.let { words ->
                 // Build this table once, after checking the whole resident bank. PagePanel
                 // resolves each label from the same snapshot as its rank, even on rewind.
-                val offsets = if (key=="residentWords") spec.optJSONArray("rosterOffsets") else null
+                val resident = key == "residentWords"
+                val offsets = spec.optJSONArray(if (resident) "rosterOffsets" else "clubOffsets")
                 val labels = offsets?.let {
-                    require(spec.getBoolean("fixedRosterArt") && it.length() in 1..256)
+                    require((!resident || spec.getBoolean("fixedRosterArt")) && it.length() in 1..256)
                     val table = JSONObject()
                     for (i in 0 until it.length()) {
                         val start = it.getInt(i)
@@ -139,7 +140,7 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                         val end = (start until limit).first { j -> archive[j].toInt()==0 }
                         val name = String(archive,start,end-start,Charsets.US_ASCII).trimEnd().uppercase(java.util.Locale.ROOT)
                         require(name.isNotBlank() && name.all { c ->
-                            c in 'A'..'Z' || c in '0'..'9' || c==' ' || c=='-' || c.code==39
+                            c in 'A'..'Z' || c in '0'..'9' || c==' ' || c=='-' || c.code==39 || (!resident && c=='.')
                         })
                         table.put(i.toString(),name)
                     }

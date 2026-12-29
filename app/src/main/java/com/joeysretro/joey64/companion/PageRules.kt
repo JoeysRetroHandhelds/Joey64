@@ -186,6 +186,7 @@ internal object PageRules {
                     val name = PageRows.liveWord(row, w.getString(4)) ?: return false
                     if (name.any { it != ' ' && it.toString() !in pictures }) return false
                 }
+                "clubBadge" -> if ("badge" + row.getValue(w.getString(4)) !in pictures) return false
                 "cupBoard" -> if (!CupBoard.matches(row, pictures)) return false
                 "hardwood" -> if (!Hardwood.active(row)) return false
                 "arena", "teamSheet" -> {
