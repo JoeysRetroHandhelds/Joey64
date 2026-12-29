@@ -70,13 +70,22 @@ object ReportPrefs {
     fun asked(ctx: Context) = p(ctx).getBoolean("asked", testing)
     fun setAsked(ctx: Context) = p(ctx).edit().putBoolean("asked", true).apply()
 
-    /**
-     * On: a report ID is made if there's none, and crashes from before are left out (only what happens
-     * from now on is sent). Off: everything not sent yet is deleted.
-     */
+    private const val FIRST_LAUNCH = "first_unanswered_launch"
+
+    // Begin at this version's first launch, never install time on an upgrade from an older public build.
+    fun firstLaunch(ctx: Context) {
+        if (!asked(ctx) && !p(ctx).contains(FIRST_LAUNCH))
+            p(ctx).edit().putLong(FIRST_LAUNCH, System.currentTimeMillis()).commit()
+    }
+
+    internal fun consentFloor(answered: Boolean, first: Long, now: Long) =
+        if (!answered && first in 1..now) first else now
+
+    /** A first Yes includes startup crashes. Re-enabling after Off always starts a new window. */
     fun setOn(ctx: Context, on: Boolean) {
-        val e = p(ctx).edit().putBoolean("on", on).putBoolean("asked", true)
-        if (on && !ReportPrefs.on(ctx)) e.remove("once_token").remove("once").putLong("exits_after", System.currentTimeMillis())
+        val e = p(ctx).edit().putBoolean("on", on).putBoolean("asked", true).remove(FIRST_LAUNCH)
+        if (on && !ReportPrefs.on(ctx)) e.remove("once_token").remove("once").putLong("exits_after",
+            consentFloor(asked(ctx), p(ctx).getLong(FIRST_LAUNCH, 0), System.currentTimeMillis()))
         e.apply()
         if (on) install(ctx) else { setOnce(ctx, false); ReportFiles.clear(ctx) }
     }

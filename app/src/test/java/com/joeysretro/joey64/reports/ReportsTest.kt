@@ -12,6 +12,13 @@ import java.io.File
 
 /** The report as server/reports/src/validate.js takes it, and the play session it's made from. */
 class ReportsTest {
+    @Test fun onlyFirstConsentIncludesThisVersionsUnansweredLaunches() {
+        assertEquals(100L, ReportPrefs.consentFloor(false, 100L, 500L))
+        assertEquals(500L, ReportPrefs.consentFloor(true, 100L, 500L))
+        assertEquals(500L, ReportPrefs.consentFloor(false, 0L, 500L))
+        assertEquals(500L, ReportPrefs.consentFloor(false, 700L, 500L))
+    }
+
     @Test fun sentDayLabelWhenOnlyTheDayIsKnown() {
         val today = java.time.LocalDate.of(2026, 11, 12)
         assertEquals("today", ReportPrefs.sentDayLabel("2026-11-12", today))

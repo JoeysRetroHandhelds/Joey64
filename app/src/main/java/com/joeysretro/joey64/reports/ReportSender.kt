@@ -658,10 +658,10 @@ object ReportSender {
         }
     }
 
-    /** LogFiles' uncaught-exception handler: the stack, kept for the next report when Send reports is on. */
+    /** Before the first answer only a sanitized stack is kept locally. No report ID or upload until Yes. */
     fun keepJavaCrash(ctx: Context, stack: String) {
-        if (!ReportPrefs.on(ctx)) return
         try {
+            if (!ReportPrefs.on(ctx) && ReportPrefs.asked(ctx)) return
             val log = com.joeysretro.joey64.LogFiles.session
             val record = JSONObject().put("at", System.currentTimeMillis()).put("pid", android.os.Process.myPid())
                 .put("process", ctx.packageName).put("logName", log)

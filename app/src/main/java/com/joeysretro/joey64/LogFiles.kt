@@ -85,6 +85,7 @@ object LogFiles {
     fun start(ctx: Context, intent: Intent?) {
         if (started) { play = playFrom(ctx); logIntent(intent); return }
         started = true
+        ReportPrefs.firstLaunch(ctx)
         val dir = dir(ctx)
         session = "${stamp.format(Date())}-${Process.myPid()}"
         prune(dir) {
