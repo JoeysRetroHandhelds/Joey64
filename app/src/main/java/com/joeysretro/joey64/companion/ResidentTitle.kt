@@ -172,6 +172,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "attitudeClock" -> require(width == 280 && height == 196 && format == "CI8")
             "driveTime" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 1)
             "lessonBoard" -> require(width == 640 && height == 480 && format == "CI8" && tiles.size == 4)
+            "wireRun" -> require(width == 296 && height == 224 && format == "CI8" && tiles.size == 1)
             "shogiDesk" -> require(width == 640 && height == 352 && format == "CI8" && tiles.all { it.w%8 == 0 })
             "stoneGate" -> require(width == 320 && height == 240 && format == "CI8" && tiles.single().w == 320)
             "rallyGarage" -> require(width == 336 && height == 325 && format == "I8")

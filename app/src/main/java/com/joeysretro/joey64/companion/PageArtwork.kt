@@ -125,6 +125,8 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                 else -> PageBanks.decode(source,spec) + PageBanks.decode(
                     ByteBuffer.wrap(extra),spec.getJSONObject("cartridge"))
             }
+            if (spec.optBoolean("wireRun"))
+                return PageArtwork(spec, WireRun.prepare(source,decoded), decodedRoute)
             return PageArtwork(spec, decoded, decodedRoute)
         }
 
