@@ -354,6 +354,7 @@ class SharedElementsTest {
         "companion/CityTerrain.kt" to "a page from the game, drawn with its own pictures",
         "companion/PiecePreview.kt" to "a page from the game, drawn with its own pictures",
         "companion/PowerMonitor.kt" to "a page from the game, drawn with its own pictures",
+        "companion/ValleyTrail.kt" to "a page from the game, drawn with its own pictures",
         "HeldPicture.kt" to "the game's own picture held over a start from a state, not UI (its onDraw is a draw listener)",
     )
 
