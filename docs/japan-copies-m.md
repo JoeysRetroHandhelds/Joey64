@@ -70,7 +70,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 103 | NL2J | Held. Race damage updated at +0x10e0. The resident lettering and title hashes remain unverified. |
 | 104 | NTBJ | Held. The replay reached character menus. Several face groups moved separately and the title graphics changed. |
 | 105 | NVYJ | Held. Both compressed banks moved by +0xf0. The four live car records were not verified in the menu replay. |
-| 106 | NT2J | Held. All 24 chunks matched at -0x24050 during the 50-round scene with 100 health and three lives. Missing the separate compressed letter bank. |
+| 106 | NT2J | Used the second title bank, matching the Japanese mark, and verified all nine letters in the larger font. After the intro the 24 live layout blocks matched at -0x7e0, distinct from the cutscene shift. Checked the active dock at 100 health, three lives and zero bullets. |
 | 107 | NWXJ | All 17 banks matched, with the clock palette and digits at -0x84fc and title at -0x18710. The title signature appeared at 0x1cc120. Saw the clock at 1:24, both bars at 6 and 72, and pause and return. |
 | 108–110 | NWRJ | All three sets of four rider names came from the cartridges. Matched water, title pixels, helmets and glyphs separately. Each replay gave IDs 0, 2, 3, 1 throughout phase 31, with active 1, 3 and 0. Rev 2 changes the gap between riders to 0x16fc. |
 | 111 | NWGJ | First period in play, pause text at 0xc7800 and return to play. Checked the title, all three strips of crowd, palette, period labels, digits and panel. The Japanese compressed HUD uses 0x245d9 bytes. Its crowd and lettering moved by 0x70 and its panel by 0x4e0. The US decoder defaults are unchanged. |
