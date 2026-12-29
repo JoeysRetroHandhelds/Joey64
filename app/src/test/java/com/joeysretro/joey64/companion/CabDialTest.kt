@@ -17,11 +17,13 @@ class CabDialTest {
         row["paused"]=1
         assertEquals(PageRules.HELD,read())
         row["paused"]=0
-        for (key in listOf("gauge","due","ended","speed","meters")) {
-            val saved=row[key] ?: 0
-            row[key]=if (key=="ended") 1 else Int.MAX_VALUE
-            assertNull(read())
-            row[key]=saved
+        row["gauge"]=Int.MAX_VALUE
+        assertNull(read())
+        // These checks happen in the native read, before PageRules.values.
+        for ((key,limit) in mapOf("due" to 429200,"ended" to 0,"speed" to 1107645781,"meters" to 1639)) {
+            val offset=plan.names.indexOf(key)*PagePlan.STRIDE
+            assertEquals(if (key=="due") limit else 0,plan.rows[offset+2])
+            assertEquals(limit,plan.rows[offset+3])
         }
     }
 }

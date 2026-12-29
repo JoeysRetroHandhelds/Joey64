@@ -19,10 +19,12 @@ class ValleyTrailTest {
         assertNotNull(read())
         data["floor"]=2
         assertNotNull(read())
-        data["floor"]=3
-        assertNull(read())
-        data["floor"]=1
-        data["last"]=0
-        assertNull(read())
+        // Bounds are applied by the native reader before PageRules sees the row.
+        val floor=plan.names.indexOf("floor")*PagePlan.STRIDE
+        assertEquals(1,plan.rows[floor+2])
+        assertEquals(2,plan.rows[floor+3])
+        val last=plan.names.indexOf("last")*PagePlan.STRIDE
+        assertEquals(0x11000000,plan.rows[last+2])
+        assertEquals(0x11000000,plan.rows[last+3])
     }
 }
