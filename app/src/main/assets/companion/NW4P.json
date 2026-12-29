@@ -1,0 +1,867 @@
+{
+  "sha256": "9fb50974a14e834ba540df59891d359d2c9b846359bb26d58db71fb8e28ff289",
+  "blur": 0,
+  "wash": ["#000000", 1.0],
+  "fields": {
+    "count": ["1533f6", 2, 0, 65535],
+    "live": ["1533fa", 2, 0, 65535],
+    "hold": ["72230", 2, 0, 65535],
+    "home": ["99622", 1, 0, 255],
+    "away": ["99736", 1, 0, 255],
+    "left": ["155b5c", 2, 0, 65535],
+    "right": ["155b68", 2, 0, 65535],
+    "x1": ["155b60", 2, 0, 65535],
+    "x2": ["155b6c", 2, 0, 65535],
+    "y1": ["155b62", 2, 0, 65535],
+    "y2": ["155b6e", 2, 0, 65535],
+    "frames": ["1547e4", 4, 0, 4294967295],
+    "stamp": ["1b21b0", 4, 0, 4294967295],
+    "sizeTag": ["1b21b4", 4, 0, 4294967295]
+  },
+  "ranges": [
+    ["count", 2, 2],
+    ["hold", 0, 1],
+    ["left", 0, 100],
+    ["right", 0, 100],
+    ["x1", 48, 48],
+    ["x2", 335, 335],
+    ["y1", 203, 203],
+    ["y2", 203, 203],
+    ["frames", 1, 179999]
+  ],
+  "page": [["ringLights", 0, 0, 1]],
+  "banks": [
+    {"codec": "raw", "offset": "2c35fe", "savePalette": ["clock", 0], "images": []},
+    {
+      "codec": "ringTextures",
+      "offset": "2c361e",
+      "length": 135,
+      "size": 136,
+      "images": [["0", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "2c36a6",
+      "length": 106,
+      "size": 136,
+      "images": [["1", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "2c3710",
+      "length": 121,
+      "size": 136,
+      "images": [["2", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "2c378a",
+      "length": 128,
+      "size": 136,
+      "images": [["3", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "2c380a",
+      "length": 115,
+      "size": 136,
+      "images": [["4", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "2c387e",
+      "length": 135,
+      "size": 136,
+      "images": [["5", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "2c3906",
+      "length": 132,
+      "size": 136,
+      "images": [["6", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "2c398a",
+      "length": 110,
+      "size": 136,
+      "images": [["7", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "2c39f8",
+      "length": 130,
+      "size": 136,
+      "images": [["8", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "2c3a7a",
+      "length": 130,
+      "size": 136,
+      "images": [["9", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "2c3afc",
+      "length": 94,
+      "size": 136,
+      "images": [[":", "8", 16, 16, 32, "88"]],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {"codec": "ringTextures", "offset": "14f858a", "length": 1394, "size": 2096, "images": [["face0", "30", 64, 64, 32, "10"]]},
+    {"codec": "ringTextures", "offset": "14f8afc", "length": 1363, "size": 2096, "images": [["face1", "30", 64, 64, 32, "10"]]},
+    {"codec": "ringTextures", "offset": "14f9050", "length": 1202, "size": 2096, "images": [["face2", "30", 64, 64, 32, "10"]]},
+    {"codec": "ringTextures", "offset": "14f9502", "length": 1633, "size": 2096, "images": [["face3", "30", 64, 64, 32, "10"]]},
+    {"codec": "ringTextures", "offset": "14f9b64", "length": 1640, "size": 2096, "images": [["face4", "30", 64, 64, 32, "10"]]},
+    {"codec": "ringTextures", "offset": "14fa1cc", "length": 1693, "size": 2096, "images": [["face5", "30", 64, 64, 32, "10"]]},
+    {"codec": "ringTextures", "offset": "14fa86a", "length": 1577, "size": 2096, "images": [["face6", "30", 64, 64, 32, "10"]]},
+    {"codec": "ringTextures", "offset": "14fae94", "length": 1459, "size": 2096, "images": [["face7", "30", 64, 64, 32, "10"]]},
+    {"codec": "ringTextures", "offset": "14fb448", "length": 1243, "size": 2096, "images": [["face8", "30", 64, 64, 32, "10"]]},
+    {"codec": "ringTextures", "offset": "14fb924", "length": 1362, "size": 2096, "images": [["face9", "30", 64, 64, 32, "10"]]},
+    {
+      "codec": "ringTextures",
+      "offset": "14fbe76",
+      "length": 1303,
+      "size": 2096,
+      "images": [["face10", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14fc38e",
+      "length": 1210,
+      "size": 2096,
+      "images": [["face11", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14fc848",
+      "length": 1257,
+      "size": 2096,
+      "images": [["face12", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14fcd32",
+      "length": 1277,
+      "size": 2096,
+      "images": [["face13", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14fd230",
+      "length": 1303,
+      "size": 2096,
+      "images": [["face14", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14fd748",
+      "length": 1321,
+      "size": 2096,
+      "images": [["face15", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14fdc72",
+      "length": 1148,
+      "size": 2096,
+      "images": [["face16", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14fe0ee",
+      "length": 1488,
+      "size": 2096,
+      "images": [["face17", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14fe6be",
+      "length": 1622,
+      "size": 2096,
+      "images": [["face18", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14fed14",
+      "length": 1392,
+      "size": 2096,
+      "images": [["face19", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14ff284",
+      "length": 1318,
+      "size": 2096,
+      "images": [["face20", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14ff7aa",
+      "length": 1597,
+      "size": 2096,
+      "images": [["face21", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "14ffde8",
+      "length": 1295,
+      "size": 2096,
+      "images": [["face22", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "15002f8",
+      "length": 1403,
+      "size": 2096,
+      "images": [["face23", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1500874",
+      "length": 1366,
+      "size": 2096,
+      "images": [["face24", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1500dca",
+      "length": 1372,
+      "size": 2096,
+      "images": [["face25", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1501326",
+      "length": 1786,
+      "size": 2096,
+      "images": [["face26", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1501a20",
+      "length": 1381,
+      "size": 2096,
+      "images": [["face27", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1501f86",
+      "length": 1326,
+      "size": 2096,
+      "images": [["face28", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "15024b4",
+      "length": 1395,
+      "size": 2096,
+      "images": [["face29", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1502a28",
+      "length": 1338,
+      "size": 2096,
+      "images": [["face30", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1502f62",
+      "length": 1316,
+      "size": 2096,
+      "images": [["face31", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1503486",
+      "length": 1243,
+      "size": 2096,
+      "images": [["face32", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1503962",
+      "length": 1413,
+      "size": 2096,
+      "images": [["face33", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1503ee8",
+      "length": 1370,
+      "size": 2096,
+      "images": [["face34", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1504442",
+      "length": 1420,
+      "size": 2096,
+      "images": [["face35", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "15049ce",
+      "length": 1273,
+      "size": 2096,
+      "images": [["face36", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1504ec8",
+      "length": 1268,
+      "size": 2096,
+      "images": [["face37", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "15053bc",
+      "length": 1369,
+      "size": 2096,
+      "images": [["face38", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1505916",
+      "length": 1345,
+      "size": 2096,
+      "images": [["face39", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1505e58",
+      "length": 1350,
+      "size": 2096,
+      "images": [["face40", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150639e",
+      "length": 1323,
+      "size": 2096,
+      "images": [["face41", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "15068ca",
+      "length": 1470,
+      "size": 2096,
+      "images": [["face42", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150743e",
+      "length": 1285,
+      "size": 2096,
+      "images": [["face44", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1507944",
+      "length": 1493,
+      "size": 2096,
+      "images": [["face45", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1507f1a",
+      "length": 1318,
+      "size": 2096,
+      "images": [["face46", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1508440",
+      "length": 1492,
+      "size": 2096,
+      "images": [["face47", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1508a14",
+      "length": 1357,
+      "size": 2096,
+      "images": [["face48", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1508f62",
+      "length": 1177,
+      "size": 2096,
+      "images": [["face49", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "15093fc",
+      "length": 1302,
+      "size": 2096,
+      "images": [["face50", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1509912",
+      "length": 1231,
+      "size": 2096,
+      "images": [["face51", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1509de2",
+      "length": 1338,
+      "size": 2096,
+      "images": [["face52", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150a31c",
+      "length": 1297,
+      "size": 2096,
+      "images": [["face53", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150a82e",
+      "length": 1368,
+      "size": 2096,
+      "images": [["face54", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150ad86",
+      "length": 1267,
+      "size": 2096,
+      "images": [["face55", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150b27a",
+      "length": 1586,
+      "size": 2096,
+      "images": [["face56", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150b8ac",
+      "length": 1789,
+      "size": 2096,
+      "images": [["face57", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150bfaa",
+      "length": 1715,
+      "size": 2096,
+      "images": [["face58", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150c65e",
+      "length": 1581,
+      "size": 2096,
+      "images": [["face59", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150cc8c",
+      "length": 1516,
+      "size": 2096,
+      "images": [["face60", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150d278",
+      "length": 1523,
+      "size": 2096,
+      "images": [["face61", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150d86c",
+      "length": 1550,
+      "size": 2096,
+      "images": [["face62", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150de7a",
+      "length": 1349,
+      "size": 2096,
+      "images": [["face63", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150e3c0",
+      "length": 1490,
+      "size": 2096,
+      "images": [["face64", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150e992",
+      "length": 1561,
+      "size": 2096,
+      "images": [["face65", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150efac",
+      "length": 1516,
+      "size": 2096,
+      "images": [["face66", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "150f598",
+      "length": 1779,
+      "size": 2096,
+      "images": [["face67", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1510c78",
+      "length": 1220,
+      "size": 2096,
+      "images": [["face71", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1512262",
+      "length": 1550,
+      "size": 2096,
+      "images": [["face75", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1512870",
+      "length": 1333,
+      "size": 2096,
+      "images": [["face76", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "1512da6",
+      "length": 1351,
+      "size": 2096,
+      "images": [["face77", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "15132ee",
+      "length": 1231,
+      "size": 2096,
+      "images": [["face78", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "15137be",
+      "length": 1734,
+      "size": 2096,
+      "images": [["face79", "30", 64, 64, 32, "10"]]
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "151447c",
+      "length": 1313,
+      "size": 2096,
+      "images": [["face81", "30", 64, 64, 32, "10"]]
+    }
+  ],
+  "logo": {
+    "scene": "ringLights",
+    "dim": 1,
+    "width": 1120,
+    "banks": [
+      {
+        "codec": "ringTextures",
+        "offset": "14ef2e0",
+        "length": 13864,
+        "size": 77328,
+        "images": [["logo", "210", 320, 240, 64, "10", null, [31, 58, 288, 160]]]
+      }
+    ]
+  },
+  "titleWhen": [{"all": [["stamp", 1413830656], ["sizeTag", 20971760]]}],
+  "pauseWhen": [{"all": [["hold", 1], ["count", 2], ["x1", 48], ["x2", 335]]}],
+  "allowed": {
+    "live": [1, 2, 3, 5],
+    "home": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      71,
+      75,
+      76,
+      77,
+      78,
+      79,
+      81
+    ],
+    "away": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      71,
+      75,
+      76,
+      77,
+      78,
+      79,
+      81
+    ]
+  },
+  "copies": {
+    "381d46cfdf108122d8e41a3e0a45b2c8fb9d0429f130dde5d6d58e6d81da07c0": [
+      ["fields/count/0", "1533f6", "151dd6"],
+      ["fields/live/0", "1533fa", "151dda"],
+      ["fields/hold/0", "72230", "70c00"],
+      ["fields/home/0", "99622", "97ff2"],
+      ["fields/away/0", "99736", "98106"],
+      ["fields/left/0", "155b5c", "15453c"],
+      ["fields/right/0", "155b68", "154548"],
+      ["fields/x1/0", "155b60", "154540"],
+      ["fields/x2/0", "155b6c", "15454c"],
+      ["fields/y1/0", "155b62", "154542"],
+      ["fields/y2/0", "155b6e", "15454e"],
+      ["fields/frames/0", "1547e4", "1531c4"],
+      ["banks/0/offset", "2c35fe", "2c349e"],
+      ["banks/1/offset", "2c361e", "2c34be"],
+      ["banks/2/offset", "2c36a6", "2c3546"],
+      ["banks/3/offset", "2c3710", "2c35b0"],
+      ["banks/4/offset", "2c378a", "2c362a"],
+      ["banks/5/offset", "2c380a", "2c36aa"],
+      ["banks/6/offset", "2c387e", "2c371e"],
+      ["banks/7/offset", "2c3906", "2c37a6"],
+      ["banks/8/offset", "2c398a", "2c382a"],
+      ["banks/9/offset", "2c39f8", "2c3898"],
+      ["banks/10/offset", "2c3a7a", "2c391a"],
+      ["banks/11/offset", "2c3afc", "2c399c"],
+      ["banks/12/offset", "14f858a", "14f842a"],
+      ["banks/13/offset", "14f8afc", "14f899c"],
+      ["banks/14/offset", "14f9050", "14f8ef0"],
+      ["banks/15/offset", "14f9502", "14f93a2"],
+      ["banks/16/offset", "14f9b64", "14f9a04"],
+      ["banks/17/offset", "14fa1cc", "14fa06c"],
+      ["banks/18/offset", "14fa86a", "14fa70a"],
+      ["banks/19/offset", "14fae94", "14fad34"],
+      ["banks/20/offset", "14fb448", "14fb2e8"],
+      ["banks/21/offset", "14fb924", "14fb7c4"],
+      ["banks/22/offset", "14fbe76", "14fbd16"],
+      ["banks/23/offset", "14fc38e", "14fc22e"],
+      ["banks/24/offset", "14fc848", "14fc6e8"],
+      ["banks/25/offset", "14fcd32", "14fcbd2"],
+      ["banks/26/offset", "14fd230", "14fd0d0"],
+      ["banks/27/offset", "14fd748", "14fd5e8"],
+      ["banks/28/offset", "14fdc72", "14fdb12"],
+      ["banks/29/offset", "14fe0ee", "14fdf8e"],
+      ["banks/30/offset", "14fe6be", "14fe55e"],
+      ["banks/31/offset", "14fed14", "14febb4"],
+      ["banks/32/offset", "14ff284", "14ff124"],
+      ["banks/33/offset", "14ff7aa", "14ff64a"],
+      ["banks/34/offset", "14ffde8", "14ffc88"],
+      ["banks/35/offset", "15002f8", "1500198"],
+      ["banks/36/offset", "1500874", "1500714"],
+      ["banks/37/offset", "1500dca", "1500c6a"],
+      ["banks/38/offset", "1501326", "15011c6"],
+      ["banks/39/offset", "1501a20", "15018c0"],
+      ["banks/40/offset", "1501f86", "1501e26"],
+      ["banks/41/offset", "15024b4", "1502354"],
+      ["banks/42/offset", "1502a28", "15028c8"],
+      ["banks/43/offset", "1502f62", "1502e02"],
+      ["banks/44/offset", "1503486", "1503326"],
+      ["banks/45/offset", "1503962", "1503802"],
+      ["banks/46/offset", "1503ee8", "1503d88"],
+      ["banks/47/offset", "1504442", "15042e2"],
+      ["banks/48/offset", "15049ce", "150486e"],
+      ["banks/49/offset", "1504ec8", "1504d68"],
+      ["banks/50/offset", "15053bc", "150525c"],
+      ["banks/51/offset", "1505916", "15057b6"],
+      ["banks/52/offset", "1505e58", "1505cf8"],
+      ["banks/53/offset", "150639e", "150623e"],
+      ["banks/54/offset", "15068ca", "150676a"],
+      ["banks/55/offset", "150743e", "15072de"],
+      ["banks/56/offset", "1507944", "15077e4"],
+      ["banks/57/offset", "1507f1a", "1507dba"],
+      ["banks/58/offset", "1508440", "15082e0"],
+      ["banks/59/offset", "1508a14", "15088b4"],
+      ["banks/60/offset", "1508f62", "1508e02"],
+      ["banks/61/offset", "15093fc", "150929c"],
+      ["banks/62/offset", "1509912", "15097b2"],
+      ["banks/63/offset", "1509de2", "1509c82"],
+      ["banks/64/offset", "150a31c", "150a1bc"],
+      ["banks/65/offset", "150a82e", "150a6ce"],
+      ["banks/66/offset", "150ad86", "150ac26"],
+      ["banks/67/offset", "150b27a", "150b11a"],
+      ["banks/68/offset", "150b8ac", "150b74c"],
+      ["banks/69/offset", "150bfaa", "150be4a"],
+      ["banks/70/offset", "150c65e", "150c4fe"],
+      ["banks/71/offset", "150cc8c", "150cb2c"],
+      ["banks/72/offset", "150d278", "150d118"],
+      ["banks/73/offset", "150d86c", "150d70c"],
+      ["banks/74/offset", "150de7a", "150dd1a"],
+      ["banks/75/offset", "150e3c0", "150e260"],
+      ["banks/76/offset", "150e992", "150e832"],
+      ["banks/77/offset", "150efac", "150ee4c"],
+      ["banks/78/offset", "150f598", "150f438"],
+      ["banks/79/offset", "1510c78", "1510b18"],
+      ["banks/80/offset", "1512262", "1512102"],
+      ["banks/81/offset", "1512870", "1512710"],
+      ["banks/82/offset", "1512da6", "1512c46"],
+      ["banks/83/offset", "15132ee", "151318e"],
+      ["banks/84/offset", "15137be", "151365e"],
+      ["banks/85/offset", "151447c", "151431c"],
+      ["logo/banks/0/offset", "14ef2e0", "14ef180"]
+    ]
+  }
+}

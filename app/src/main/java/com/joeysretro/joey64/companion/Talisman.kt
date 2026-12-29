@@ -85,6 +85,7 @@ internal object Talisman {
 
     fun art(source:ByteBuffer,title:Boolean):Map<String,Bitmap> {
         val rom=source.duplicate().order(ByteOrder.BIG_ENDIAN)
+        val pal=rom.get(0x3e).toInt()=='P'.code
         fun block(start:Int,n:Int)=rnc1(rom,start,18+rom.getInt(start+8),n)
         fun image(data:ByteBuffer,start:Int,w:Int,h:Int,palette:Int,ci8:Boolean=false,pad:Int=0):Bitmap {
             val stride=w+2*pad
@@ -98,19 +99,19 @@ internal object Talisman {
             }
             return Bitmap.createBitmap(pixels,stride,h+2*pad,Bitmap.Config.ARGB_8888)
         }
-        val mark=image(block(0xb032f6,21816),24,304,70,24+304*70,true,1)
-        val result=mutableMapOf("stone" to image(block(0xaef376,154136),24,640,240,0x25818,true),"mark" to mark)
+        val mark=image(block(if (pal) 0xaf089a else 0xb032f6,21816),24,304,70,24+304*70,true,1)
+        val result=mutableMapOf("stone" to image(block(if (pal) 0xa9a950 else 0xaef376,154136),24,640,240,0x25818,true),"mark" to mark)
         if(title) {
             result["logo"]=mark
             return result
         }
-        val font=block(0xb36ad0,3048)
+        val font=block(if (pal) 0xb39716 else 0xb36ad0,3048)
         for(i in 0..9) {
             val meta=8+i*7
             val start=if(i==0)120 else font.getInt(meta-4) and 0xffffff
             result[i.toString()]=image(font,start,font.get(meta+1).toInt(),font.get(meta+2).toInt(),88,pad=1)
         }
-        val hud=block(0xb03010,4280)
+        val hud=block(if (pal) 0xad29d8 else 0xb03010,4280)
         result["left"]=image(hud,24,160,20,0x658)
         result["right"]=image(hud,0x688,160,20,0xcc8)
         result["blue"]=image(hud,0xcf8,16,5,0xf30)

@@ -60,17 +60,20 @@ internal object Wrestle {
             fun ch(s:Int)=(v shr s and 31)*255/31
             if(v and 1==0) 0 else -0x1000000 or (ch(11) shl 16) or (ch(6) shl 8) or ch(1)
         }
+        val europeanMayhem=rom.get(0x3d).toInt()=='M'.code && rom.get(0x3e).toInt()=='P'.code
+        val titleDelta=if (europeanMayhem) -0xfb0 else 0
+        val hudDelta=if (europeanMayhem) -0xfa8 else 0
         val result=if(backstage) {
             val d=unpack(rom,0x42f214)
             mutableMapOf("logo" to indexed(d,142,512,338,180,0x442f54),
                 "blue" to indexed(d,0,512,105,180,0x442f54))
-        } else mutableMapOf("logo" to panel(0x544ba0,512,512,155),
-            "blue" to panel(0x535b80,372,90,115))
+        } else mutableMapOf("logo" to panel(0x544ba0 + titleDelta,512,512,155),
+            "blue" to panel(0x535b80 + titleDelta,372,90,115))
         if(title) return result
         result["frame"]=if(backstage) indexed(rom,0x1d4d74,137,137,22,0x1d5954)
-            else panel(0x378ab0,80,80,16)
+            else panel(0x378ab0 + hudDelta,80,80,16)
         val font=if(backstage) rom.duplicate().apply { position(0x1dd664) }.slice()
-            else unpack(rom,0x36d7f0)
+            else unpack(rom,0x36d7f0 + hudDelta)
         val base=font.getInt(28)+16
         val stride=font.getShort(base-12).toInt()/2
         for(i in 0 until font.getShort(10).toInt()) {

@@ -1,0 +1,175 @@
+{
+  "sha256": "054aa1854980abaf7bbc4f7d5dba719ad60dac36ae0da75de0129c9c81b52b35",
+  "fields": {
+    "targets": ["24b018", 4, 2149953552, 2150150160],
+    "trees": ["24b014", 4, 2149953552, 2150150160],
+    "sections": ["24b02c", 4, 14, 14]
+  },
+  "banks": [
+    {"codec": "jpeg", "offset": "ee5a50", "length": 37776, "width": 320, "height": 224, "key": "palms"},
+    {"codec": "fairway", "offset": "f703d0", "length": 14620, "size": 61464, "images": [["club", "18", 240, 128, 1024]]},
+    {
+      "codec": "fairway",
+      "offset": "837b30",
+      "length": 97987,
+      "size": 205584,
+      "images": [["hole204800_201352", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "84fa00",
+      "length": 87902,
+      "size": 185456,
+      "images": [["hole184768_181728", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "865160",
+      "length": 110254,
+      "size": 230080,
+      "images": [["hole229336_226192", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "880010",
+      "length": 79075,
+      "size": 159552,
+      "images": [["hole158848_156048", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "893500",
+      "length": 108441,
+      "size": 229776,
+      "images": [["hole228896_225856", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "8adca0",
+      "length": 102112,
+      "size": 213808,
+      "images": [["hole212720_209720", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "8c6b80",
+      "length": 76950,
+      "size": 160512,
+      "images": [["hole159888_156768", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "8d9820",
+      "length": 117565,
+      "size": 236336,
+      "images": [["hole235472_232088", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "8f6360",
+      "length": 96925,
+      "size": 204256,
+      "images": [["hole203440_200280", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "90de00",
+      "length": 100488,
+      "size": 210608,
+      "images": [["hole209776_206168", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "926690",
+      "length": 58074,
+      "size": 120192,
+      "images": [["hole119552_116456", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "934970",
+      "length": 105163,
+      "size": 217008,
+      "images": [["hole216208_212720", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "94e440",
+      "length": 113256,
+      "size": 234928,
+      "images": [["hole234144_230896", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "969eb0",
+      "length": 111197,
+      "size": 223200,
+      "images": [["hole222336_218856", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "985110",
+      "length": 84591,
+      "size": 182416,
+      "images": [["hole181672_178456", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "999b80",
+      "length": 106052,
+      "size": 222992,
+      "images": [["hole222160_218640", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "9b39d0",
+      "length": 86605,
+      "size": 178992,
+      "images": [["hole178480_174968", "0", 192, 576, 1024]]
+    },
+    {
+      "codec": "fairway",
+      "offset": "9c8c20",
+      "length": 111109,
+      "size": 229760,
+      "images": [["hole228824_224928", "0", 192, 576, 1024]]
+    }
+  ],
+  "page": [["fairway", 0, 0, 1]],
+  "blur": 0,
+  "wash": ["#023322", 1.0],
+  "logo": {
+    "scene": "fairway",
+    "padLogo": true,
+    "banks": [
+      {"codec": "jpeg", "offset": "ed3860", "length": 23532, "width": 320, "height": 240, "key": "sky", "crop": [0, 0, 320, 145]},
+      {"codec": "fairway", "offset": "f703d0", "length": 14620, "size": 61464, "images": [["logo", "18", 240, 128, 1024]]}
+    ]
+  },
+  "copies": {
+    "721a315a19da27bda3ab701e184f8b2a6e8c7396ad331ebc3ae9756d471d6cfc": [
+      ["banks/0/offset", "ee5a50", "ee5b20"],
+      ["banks/1/offset", "f703d0", "f704a0"],
+      ["banks/2/offset", "837b30", "837c00"],
+      ["banks/3/offset", "84fa00", "84fad0"],
+      ["banks/4/offset", "865160", "865230"],
+      ["banks/5/offset", "880010", "8800e0"],
+      ["banks/6/offset", "893500", "8935d0"],
+      ["banks/7/offset", "8adca0", "8add70"],
+      ["banks/8/offset", "8c6b80", "8c6c50"],
+      ["banks/9/offset", "8d9820", "8d98f0"],
+      ["banks/10/offset", "8f6360", "8f6430"],
+      ["banks/11/offset", "90de00", "90ded0"],
+      ["banks/12/offset", "926690", "926760"],
+      ["banks/13/offset", "934970", "934a40"],
+      ["banks/14/offset", "94e440", "94e510"],
+      ["banks/15/offset", "969eb0", "969f80"],
+      ["banks/16/offset", "985110", "9851e0"],
+      ["banks/17/offset", "999b80", "999c50"],
+      ["banks/18/offset", "9b39d0", "9b3aa0"],
+      ["banks/19/offset", "9c8c20", "9c8cf0"],
+      ["logo/banks/0/offset", "ed3860", "ed3930"],
+      ["logo/banks/1/offset", "f703d0", "f704a0"]
+    ]
+  }
+}
