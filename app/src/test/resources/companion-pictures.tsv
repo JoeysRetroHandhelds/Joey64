@@ -236,6 +236,7 @@ NPGJ	["0","2","3","4","5","A","C","D","E","H","I","K","O","P","S","T","U","V","W
 NPNE	["0","logo","tile1","tile2","tile3","tile4","tile5","tile6"]
 NPNP	["0","logo","tile1","tile2","tile3","tile4","tile5","tile6"]
 NPOE	["ball","logo"]
+NPOP	["ball","logo"]
 CP2J	["ball","logo"]
 NPQE	["brand","city","face1","face2","face4","face9","logo","vs"]
 NPRE	["1","2","3","4","@padded/1","@padded/2","@padded/3","@padded/4","@padded/A","@padded/B","@padded/C","@padded/D","@padded/E","@padded/F","A","B","C","D","E","F","sign","sky","summit","track"]
