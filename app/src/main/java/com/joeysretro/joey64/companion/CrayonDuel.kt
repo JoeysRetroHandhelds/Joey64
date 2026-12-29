@@ -24,7 +24,14 @@ internal object CrayonDuel {
             piece("stars",460,961,320,106)
             piece("plant",0,718,168,168)
             piece("comet",1050,155,190,143)
-        } else c.drawColor(0xff201e2a.toInt())
+        } else {
+            for (i in 0..4) {
+                piece("wall",248*i,0,249,946)
+                piece("grass",248*i,945,249,248)
+            }
+            for (j in 0..3) piece("crate",0,j*237,237,238)
+            for (j in 0..1) piece("post",219,j*473,118,474)
+        }
         c.drawColor(0x660e091d)
         for (side in 0..1) {
             val center=330f+580*side

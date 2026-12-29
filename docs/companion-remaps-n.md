@@ -132,7 +132,7 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 ## Rakugakids (NKRJ)
 
 - The Japanese opening adds a twelfth tile for the subtitle. The verified matchup is 2 / 5, with a separate name and portrait bank. Life is at 0xac338 and 0xac428. The pause byte is at 0x18521b.
-- Three PC runs include 5 matching opening samples, 45 active and 3 paused. The other 88 include the knockouts, name entry and return to the opening. Comparison VI 798 and 6409, plus a full and near-empty life check.
+- Three PC runs include 5 matching opening samples, 45 active and 3 paused. The other 88 include the knockouts, name entry and return to the opening. Comparison VI 798 and 6409, plus a full and near-empty life check. Repeated all three runs with the Japanese stage wall, crate, post and grass in the checked bank. Counts unchanged.
 
 ## Mario no Photopie (NMPJ)
 
