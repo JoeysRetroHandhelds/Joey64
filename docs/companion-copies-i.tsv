@@ -29,8 +29,8 @@ rank	code	revision	source	sha256	decision	PC evidence
 28	NMIS	0	NMIE	b12cb258396a66a5881a364ba460e508573655f98490304f5b8a223c26943f60	held	Sprite at 0x301898, owner 0x80254288, ammo 20. Candidate digits failed the live digest. No title match.
 29	NMIS	1	NMIE	6c38d2f534c16c14ed547030bdf302a907d46e327deb90d8c24a044cdca5712a	held	Same sampled sprite and owner positions as Spanish revision 0. Candidate digits failed the live digest. No title match.
 30	NCED	0	NCEE	66705531964873b3c260a051cb174d40ed64dfd714347d520ac4ee3d4465bf86	enabled	German title and two art chunks matched. Verified mission pointer 0x80174350, guns 1178 and rockets 38. Map and briefing held, flight resumed. Restricted localized table marker to 0x3010e.
-31	NPNF	0	NPNE	82a63e75c3cc76eb59c7dcbbca2229128cf4a8ece143551e90bbfc4ad65341c2	held	French play bank at -486528 and raw bank prefix at -170566. Title stream differed. Mode did not pass.
-32	NPND	0	NPNE	2a1d8458a3dd5b57df2fcc90fa54b728dbf818239c414f0e795487a9be5e2bc2	held	German raw and packed data did not both match. Mode did not pass.
+31	NPNF	0	NPNE	82a63e75c3cc76eb59c7dcbbca2229128cf4a8ece143551e90bbfc4ad65341c2	enabled	Time Zone 2D replay, mode 96, scene 26. Four grids accepted with 30, 36, 36 and 42 occupied cells. Local title BFF at 0x15b13b2 and number font at 0xd6ccfe.
+32	NPND	0	NPNE	2a1d8458a3dd5b57df2fcc90fa54b728dbf818239c414f0e795487a9be5e2bc2	enabled	Time Zone 2D replay, mode 96, scene 26. Four grids accepted with 30, 36, 36 and 42 occupied cells. Local title BFF at 0x15dc72e and number font at 0xd78878.
 33	NPFU	0	NPFE	9e0974fc8a43b93493f057e0c62bfd955ec2e70f65d578a89c5eae6cf7742b4a	held	63 glyphs moved by -320. Title VPK0 header at 0xa0f730 but stream differs. Subject and live gates need a remap.
 34	NPFF	0	NPFE	ddafdca5aeaef7f00aa3a844baf4e950d212c0ccb213664c8ae1a2266b3612ae	held	63 glyph matches split between -2608 and -26448. No full VPK0 title match and menu check failed.
 35	NPFD	0	NPFE	f4866ef4187c2357cc921624e8f8d35ad5a2832281dfe91a70ec04628d47ef5a	held	63 glyph matches split between -2704 and -25904. No full VPK0 title match and menu check failed.
