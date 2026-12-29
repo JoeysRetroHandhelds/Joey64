@@ -57,3 +57,9 @@ These profiles stay in debug pending review. The local sheets pair each game fra
 - Six sets of wheel coordinates start at 0x1f9390 with a stride of 0x3e4. I compared them with the six texture rectangles drawn after the map at 0x23a140. X increases to the right here. The sheet shows the five rivals rounding the far end while the player drives into the barrier. The second check uses the spread across the course at VI 11568.
 - Across three runs the PC reader admitted 51 live samples and held five pauses. Both the map and the wheel positions remained loaded on the main menu. The exit flag at 0x14f89f rejected the fade and the roster pointer at 0x147708 cleared for all nine menu samples. Only the first circuit with this map and six cars is covered.
 - Leaving the title idle launched a demonstration on the same circuit with the same roster. Checking 0x14fed4 excluded all six demonstration samples without losing a live sample.
+
+## F1 Racing Championship (NFRE, NFRP)
+
+- The two directories give matching 368 by 272 and 336 by 72 MBM layers with separate 512-byte palettes. Their dimensions are checked individually, including the two original Monaco layers. The HUD reads five 64 by 64 font sheets and the selected palette from memory. Both editions produced the same artwork digest.
+- The paired frames show Brazil at 22nd in second gear and Europe at 21st in second gear. Gear fell to first in both. The width check uses 22 and 6. The European game frame retains the PC capture's interlacing.
+- The gear changed even during Game Over. I guarded both the active race and the abandon transition. The Brazil reader admitted 12 samples, held 23 and rejected 17 after abandoning. Europe admitted 16, held 23 and rejected 17 after abandoning. Those totals include the quit prompt and a separate run through Game Over on the opening Malaysia race. Neither reader admitted the title, car selection or introductory camera.
