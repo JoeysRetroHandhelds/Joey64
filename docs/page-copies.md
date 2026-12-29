@@ -13,3 +13,11 @@ Matched the 48 play and 11 title art blocks by content and the relocated reads b
 All 70 banks including the title matched the original data. The font moved to another archive entry in revision 2. Offsets used by the optional instrument layer are also selected per copy. Compared the save reads in decompressed code and located the player record in play. The shift for the save is 0x1c0 and 0x6b0 respectively. The running scene shifts by 0x1c0 and 0x8c0.
 
 PC verification covered title, file list, file confirmation, normal movement, pause map and resume in scene 52. The temporary lab save used the same character with the intro cleared and a distinctive 17 rupees. Both HUDs and the page read 17 and three full hearts. A separate intro check held the page during the movie. No saves or diagnostic hooks ship.
+
+## NBKE USA revision 1
+
+Compared archive images and materials, both model blocks and title data by content. Checked relocated game reads in code. PC replay covered title, file select, movie, Spiral Mountain play, pause and resume. Map 1 showed three lives, five full honeycombs and zero notes. Mode changed from 3 to 4 during pause and returned to 3.
+
+## NFXE USA revision 1
+
+All four MIO0 banks matched after decoding. Game reads moved by 0xa190, including the player pointer, with unchanged member offsets. PC replay covered title, menu, mission intro, flight and two pause and resume cycles. In Corneria the shield fell from 255 through 235 to 215 and held there on pause. The HUD showed two lives, three bombs and zero hits.

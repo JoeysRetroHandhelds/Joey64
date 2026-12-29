@@ -18,9 +18,9 @@ internal object SpiralMountain {
     private val trails = WeakHashMap<Bitmap, List<Pair<Float, Float>>>()
 
     // Build once on the artwork worker. No triangle processing during frame updates.
-    fun render(decodedBank: ByteBuffer, rom: ByteBuffer): Bitmap {
+    fun render(decodedBank: ByteBuffer, rom: ByteBuffer, overlayOffset: Int): Bitmap {
         val packed = ByteArray(28146)
-        rom.duplicate().apply { position(0x8ea056); get(packed) }
+        rom.duplicate().apply { position(overlayOffset); get(packed) }
         val overlay = ByteArray(54804)
         val inflater = Inflater(true)
         try {
