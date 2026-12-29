@@ -1800,6 +1800,13 @@
       ["captions/0/stringList/0", 7951120, 7956048],
       ["captions/1/stringList/0", 7953048, 7957976],
       ["logo/banks/0/offset", "3cb2a0", "3cb840"]
+    ],
+    "290ccf333af450af59487563c1050c831cc9316975d5e0c7bac2e56a74732c53": [
+      ["banks/0/offset", "3c4eb8", "3c4f58"],
+      ["banks/2/offset", "3f63e0", "3f8950"],
+      ["captions/0/stringList/0", 7951120, 7954720],
+      ["captions/1/stringList/0", 7953048, 7956648],
+      ["logo/banks/0/offset", "3cb2a0", "3cb340"]
     ]
   }
 }
