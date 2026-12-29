@@ -4,6 +4,21 @@ After a complete reading, keep the scene at full brightness through missing read
 
 A state request or timeline jump discards the previous scene and blanks the view. Wait up to three seconds for the new scene and its location. A known title can appear directly. At timeout a valid fallback can appear, or the title if there is no reading. The interval starts on the panel, so initial artwork preparation can take longer. A fresh start begins with the title.
 
+## Portrait startup
+
+Player one's built-in controls, saved controller or unassigned controller taking the phone's built-in slot can start the page without pressing a button. A touch keeps it closed through rotation and controller changes until player one presses again. A controller joining while the touch buttons are up must first hide them with input. The control lookup never claims a player or dismisses a controller card.
+
+For a single upright window with the setting on and a pad present, game preparation checks the normalized cartridge SHA-256 on the file worker before reserving the top edge. This adds a streaming read for candidate games. The page still checks the bytes it actually uses. The rendered picture starts at the reserved edge while artwork loads. Off, no controller, a second display, a room or an unsupported copy leaves the picture where it was. Held save previews never publish a game edge. A timeline change keeps the panel black until the new scene can be read, with the existing bounded timeout.
+
+The 0.3.0 portrait gate required gameplay input even on a supported cartridge. The US NDYE revision 0 matches the released profile. Its title has no live row, the hub is kind 5 (PC island r01421), and a race uses kind 0 (PC lake r01343). The ROM and geometry checks are independent. PC tests used the release display math and Kotlin rules, without Android window or controller hardware.
+
+| Upright window | 4:3 or flat title | 16:9 game |
+|---|---:|---:|
+| 1080 x 2400 | 1080 x 1590 | 1080 x 1792 |
+| 1440 x 1560 | 1440 x 480 | 1440 x 750 |
+
+The table gives page space before navigation and camera insets. A wide game can still send a flat menu. A square or landscape window, Stretch, visible touch controls or another display prevents this layout.
+
 ## Local checks
 
 * Harvest Moon 64 US, PC. Both shoulders rotate the view in scene 8 for 90 VI. Quick successive presses also kept the same file. The farmhouse TV showed the forecast in scene 18 from VI 887 through 1766. Closing it returned to scene 1 with file 161, 09:07, 100 stamina and 300 gold unchanged. The old three second timeout expired because only scene 1 passed the play range. Start reached scene 35 via 7 and 20.

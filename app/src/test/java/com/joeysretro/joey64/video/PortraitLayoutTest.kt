@@ -5,6 +5,43 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PortraitLayoutTest {
+    @Test fun playerOneAtStartAndChangesWhileRunning() {
+        val controls = PortraitLayout.Input()
+        assertNull(controls.pad)
+        val phone = mapOf(20 to 1, 11 to PortraitLayout.UNASSIGNED)
+        assertNull(PortraitLayout.firstPad(phone, false))
+        assertEquals(11, PortraitLayout.firstPad(phone, true))
+        assertEquals(3, PortraitLayout.firstPad(phone + (3 to 0), true))
+        assertNull(PortraitLayout.firstPad(mapOf(31 to -1), true))
+        controls.connected(PortraitLayout.firstPad(mapOf(3 to 0), false))
+        assertTrue(show(pad = controls.pad != null))
+        assertFalse(show(pad = controls.pad != null, touch = true))
+        controls.connected(null)
+        assertFalse(show(pad = controls.pad != null))
+        controls.connected(11)
+        assertFalse(show(pad = controls.pad != null, width = 2400, height = 1080))
+        assertTrue(show(pad = controls.pad != null))
+        controls.touch()
+        controls.connected(11)
+        assertNull(controls.pad)
+        controls.press(11)
+        assertTrue(show(pad = controls.pad != null))
+        controls.clear()
+        assertNull(controls.pad)
+    }
+
+    @Test fun uprightPhoneAndNearSquareUseTheRenderedEdge() {
+        // Display::fit with 4:3 or a flat title, then automatic widescreen.
+        for ((w,h,edge,top) in listOf(
+            listOf(1080,2400,337500,810), listOf(1080,2400,253334,608),
+            listOf(1440,1560,692308,1080), listOf(1440,1560,519231,810)
+        )) {
+            assertTrue(show(width = w, height = h))
+            assertEquals(PortraitLayout.Box(0, top, w, h - top),
+                PortraitLayout.below(w, h, edge, 0, 0, 0))
+        }
+    }
+
     private fun show(on: Boolean = true, pad: Boolean = true, touch: Boolean = false,
                      single: Boolean = true, front: Boolean = true, started: Boolean = true,
                      leaving: Boolean = false, width: Int = 1080, height: Int = 2400) =

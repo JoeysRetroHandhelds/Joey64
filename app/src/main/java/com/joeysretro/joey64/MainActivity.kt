@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.catch
 import com.joeysretro.joey64.video.FrameGeneration
 import com.joeysretro.joey64.video.Interpolation
 import com.joeysretro.joey64.video.PlayerFile
+import com.joeysretro.joey64.video.PortraitLayout
 
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -2035,7 +2036,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * On, or no cutout: zeros.
      */
     private fun updateSafeArea(cutout: android.view.DisplayCutout? = window.decorView.rootWindowInsets?.displayCutout) {
-        val c = if ((portraitPage?.placed != true && video.on(com.joeysretro.joey64.video.VideoKey.Cutout)) || gameDisplay?.on != null) null else cutout
+        val c = if ((!portraitAtTop && video.on(com.joeysretro.joey64.video.VideoKey.Cutout)) || gameDisplay?.on != null) null else cutout
         val w = if (surfaceW > 0) surfaceW else window.decorView.width
         val h = if (surfaceH > 0) surfaceH else window.decorView.height
         val ins = if (c == null || w <= 0 || h <= 0) intArrayOf(0, 0, 0, 0)
@@ -2085,7 +2086,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         livePack?.settingChanged()
         val before = video
         video = next
-        if (!portraitEnabled) portraitPad = null
+        if (!portraitEnabled) portraitControl.clear() else if (gameLoaded) portraitControl.connected(portraitController())
         if (portraitPage != null || portraitPad != null) syncPortrait()
         if (devString("screen") == null) gameDisplay?.want = com.joeysretro.joey64.video.ScreenWants.of(next)
         applyVideoDisplay()
@@ -2908,7 +2909,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** What [prepareGame] got ready off the main thread: the ROM, its save name, a 64DD disk's cartridge, Settings › Saves. */
     private class Prepared(val rom: String, val saveName: String, val ddCart: String?, val savesOpts: com.joeysretro.joey64.saves.SavesOptions,
                            val extras: com.joeysretro.joey64.video.ExtrasOn, val tpak: List<Pair<String, String>>? = null, val md5: String? = null,
-                           val cheats: List<String> = emptyList())
+                           val cheats: List<String> = emptyList(), val portraitCopy: Boolean = false)
     /** [prepareGame] stopped because a 64DD disk's cartridge didn't unpack. */
     @Volatile private var cartFailed = false
     /** [prepareGame] is running on [gameIo]. */
@@ -2958,8 +2959,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         preparing = true
         fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
         reportGameState(loading = true)
+        val checkPortrait = portraitEnabled && window.decorView.height > window.decorView.width &&
+            gameDisplay?.hasOtherScreen == false && !roomPlay && PadDevices.pads().isNotEmpty()
         gameIo.execute {
-            val p = try { prepareGame() } catch (e: Exception) { JLog.e(TAG, "can't get the game ready: $e"); null }
+            val p = try { prepareGame(checkPortrait) } catch (e: Exception) { JLog.e(TAG, "can't get the game ready: $e"); null }
             runOnUiThread {
                 preparing = false
                 if (destroyed || startRead.cancelled) return@runOnUiThread
@@ -3262,7 +3265,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         getString(R.string.ingame_hardcore_off_restart))
 
     /** On [gameIo]: everything before loadGame that reads or writes files. Null: no ROM. */
-    private fun prepareGame(): Prepared? {
+    private fun prepareGame(checkPortrait: Boolean): Prepared? {
         // RetroAchievements Hardcore for this play, before the widescreen / 60 fps codes and cheats are picked: a start
         // from a state (Continue, a slot, carrying on after a crash) or in a netplay room plays in Casual.
         // Continue and carrying on after a crash start fresh in Hardcore instead (2026-11-04 and part B screen 5).
@@ -3337,7 +3340,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         try { keepHeldGame(saveName, md5, if (disk) ddCart ?: "" else rom) } catch (e: Exception) { JLog.w(TAG, "held picture: can't keep the game's keys: $e") }
         lsLoaded = !devInterp && parallel && !roomPlay && lsRunsHere && videoAtStart[com.joeysretro.joey64.video.VideoKey.Interp] == Interpolation.LS &&
             com.joeysretro.joey64.video.LosslessFile(this).load()
-        return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, cheats)
+        return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, cheats,
+            checkPortrait && !disk && com.joeysretro.joey64.companion.GamePage.supports(this, File(rom)) { startRead.cancelled })
     }
 
     /**
@@ -4052,6 +4056,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (NativeBridge.loadGame(rom, saveName, rg353pEligible.getAndSet(false) && playUpscale == "1x")) {
             pageLoadingState = fromState && saveName.isNotEmpty()
             drawnAtStart = NativeBridge.framesDrawn()
+            if (portraitEnabled) {
+                portraitControl.connected(portraitController())
+                if (p.portraitCopy && portraitPad != null && canUsePortrait(starting = true)) {
+                    val buttons = com.joeysretro.joey64.touch.TouchStore(this).forGame(saveName.ifEmpty { null })
+                    if (!com.joeysretro.joey64.launcher.layout.Tv.hasTouch(this) ||
+                        buttons.show != com.joeysretro.joey64.touch.TouchShow.Always) {
+                        portraitReserved = true
+                        NativeBridge.setPortraitTop(0)
+                        updateSafeArea()
+                    }
+                }
+            }
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             fpsHandler.post(pictureWatch)
             RestartActivity.gameStarted(this)
@@ -4075,6 +4091,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             } else { if (speedTry != null) speed?.cancel(); speed = null } // netplay: not measured, and the try's start doesn't count
             startLivePack(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom, saveName)
             startStates(saveName)
+            if (portraitPad != null) syncPortrait()
             startSession(rom, saveName)
             // Android's compositor deadline: logged every game, used by the dev switch N64_PACE_DEADLINE=1 (video/PaceDeadline).
             paceDeadline.start()
@@ -4732,7 +4749,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val lidTouch = com.joeysretro.joey64.controls.LidTouch()
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-            portraitPad = null
+            portraitControl.touch()
             stopPortrait()
             lastPress = Press.Touch; playedBy(com.joeysretro.joey64.video.OtherScreen.OWN)
             // The menu is on a TV, which can't be touched: a finger here asks for it here (the controller may be gone).
@@ -5911,10 +5928,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
         if (!mine) return
         ownW = w; ownH = h
-        if (portraitPad != null) {
-            stopPortrait()
-            window.decorView.post { syncPortrait() }
-        }
+        // The panel follows the native edge. Repeated size events must not restart its artwork.
+        if (portraitPad != null) window.decorView.post { syncPortrait() }
         if (gameDisplay?.on == null) surfaceSize(holder, w, h)
     }
 
@@ -6027,45 +6042,74 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** What played the game itself last, not its menus. */
     private var gameBy = com.joeysretro.joey64.video.OtherScreen.NOBODY
 
-    // Only deliberate game input opts a player into the lower panel. Remember the actual
-    // input device (including built-in controls) so its removal cancels a pending open.
-    private var portraitPad: Int? = null
+    private val portraitControl = PortraitLayout.Input()
+    private val portraitPad get() = portraitControl.pad
+    private var portraitReserved = false
+    private val portraitAtTop get() = portraitReserved || portraitPage?.placed == true
+
+    /** Mirror playerFor without claiming a free player, saving a pad or opening a controller card. */
+    private fun portraitController(exclude: Int? = null): Int? {
+        val pads = PadDevices.pads().filter { it.id != exclude }
+        val players = pads.associate { dev ->
+            val chosen = controls.players.indexOfFirst { PadDevices.matches(it.device, dev) }
+            val player = playerOfDevice[dev.id] ?: when {
+                chosen >= 0 -> chosen
+                PadDevices.isBuiltIn(dev) || PadIds.of(dev) in notNowThisPlay -> -1
+                else -> PortraitLayout.UNASSIGNED
+            }
+            dev.id to player
+        }
+        return PortraitLayout.firstPad(players, controls.players[0].device == DeviceChoice.BuiltIn &&
+            pads.none { PadDevices.isBuiltIn(it) })
+    }
+
+    private fun portraitControllersChanged(exclude: Int? = null) {
+        if (!portraitEnabled || !gameLoaded || destroyed || quitting) return
+        portraitControl.connected(portraitController(exclude))
+        syncPortrait()
+    }
     private var portraitPage: com.joeysretro.joey64.video.PortraitPage? = null
     private val portraitEnabled get() = com.joeysretro.joey64.video.OtherScreen.PAGES &&
         video.on(com.joeysretro.joey64.video.VideoKey.PortraitPage)
 
-    private fun canUsePortrait(): Boolean {
+    private fun canUsePortrait(starting: Boolean = false): Boolean {
         val display = gameDisplay ?: return false
         val decor = window.decorView
         return com.joeysretro.joey64.video.PortraitLayout.wanted(
             portraitEnabled, portraitPad != null, touch?.inUse == true,
             !display.hasOtherScreen && !display.pageWanted && display.on == null && gamePage == null,
-            resumed, started && ownHolder != null && decor.isAttachedToWindow,
+            resumed, (started || starting) && ownHolder != null && decor.isAttachedToWindow,
             quitting || destroyed, decor.width, decor.height
         ) && video[com.joeysretro.joey64.video.VideoKey.Aspect] != "stretch" &&
-            com.joeysretro.joey64.companion.GamePage.may(true, gameLoaded, roomPlay,
+            com.joeysretro.joey64.companion.GamePage.may(true, gameLoaded || starting, roomPlay,
                 com.joeysretro.joey64.achievements.RaHardcore.on(), RomFiles.isDiskName(startRom ?: return false))
     }
 
     private fun stopPortrait() {
         portraitPage?.close()
         portraitPage = null
+        if (portraitReserved) placePortrait(false)
     }
 
     private fun syncPortrait() {
         if (!canUsePortrait()) { stopPortrait(); return }
         if (portraitPage != null) return
-        portraitPage = com.joeysretro.joey64.video.PortraitPage(this, File(startRom ?: return), ::canUsePortrait, { pageLoadingState }) { on ->
-            NativeBridge.setPortraitTop(if (on) 0 else if (touch == null) -1 else portraitTopFor(touchSettings))
-            updateSafeArea()
-            if (started && !destroyed && !quitting) NativeBridge.showAgain()
-        }
+        portraitPage = com.joeysretro.joey64.video.PortraitPage(this, File(startRom ?: return),
+            { canUsePortrait() }, { pageLoadingState }, portraitReserved, ::placePortrait)
+    }
+
+    private fun placePortrait(on: Boolean) {
+        portraitReserved = false
+        if (!on) portraitPage = null
+        NativeBridge.setPortraitTop(if (on) 0 else if (touch == null) -1 else portraitTopFor(touchSettings))
+        updateSafeArea()
+        if (started && !destroyed && !quitting) NativeBridge.showAgain()
     }
 
     private fun portraitInput(device: InputDevice?) {
         if (!portraitEnabled || device == null || !PadDevices.isPad(device) || menuOpen) return
         if (portraitPad == device.id && portraitPage != null) return
-        portraitPad = device.id
+        portraitControl.press(device.id)
         syncPortrait()
     }
 
@@ -6618,7 +6662,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Where a portrait picture sits: near the top, room for the touch controls under it, unless they're never shown. */
     private fun portraitTopFor(s: com.joeysretro.joey64.touch.TouchSettings) =
-        if (portraitPage?.placed == true) 0
+        if (portraitAtTop) 0
         else if (s.show == com.joeysretro.joey64.touch.TouchShow.Never || gameDisplay?.on != null) -1 else PORTRAIT_TOP_PER_MILLE
 
     /** The touch controls take no room from the picture while it is on another screen. */
@@ -6883,6 +6927,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (pak != paks[i]) { paks[i] = pak; NativeBridge.setOptionsLive(arrayOf("mupen64plus-pak${i + 1}"), arrayOf(pak.core!!)) }
         }
         applyTouch(fresh = false)
+        portraitControllersChanged()
         JLog.i(TAG, "controls: changed in game, " + controls.players.mapIndexed { i, p -> "P${i + 1} ${deviceLabel(p.device)} (${paks[i].name})" }.joinToString(", "))
     }
     /** Player [p]'s setup while they play on the built-in controls for now: those controls' own buttons. */
@@ -6930,7 +6975,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val padListener = object : android.hardware.input.InputManager.InputDeviceListener {
         // Settled first, as on the launcher: AYN's short-lived copy of a pad is gone before this runs (2026-11-26).
         override fun onInputDeviceAdded(id: Int) {
-            fpsHandler.postDelayed({ if (InputDevice.getDevice(id) != null && !destroyed) padConnected(id) },
+            fpsHandler.postDelayed({ if (InputDevice.getDevice(id) != null && !destroyed) {
+                padConnected(id)
+                portraitControllersChanged()
+            } },
                 com.joeysretro.joey64.controls.NewPads.SETTLE_MS)
         }
         override fun onInputDeviceRemoved(id: Int) { PadIds.gone(id); padGone(id) }
@@ -6938,9 +6986,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun padGone(id: Int) {
-        if (id == portraitPad) { portraitPad = null; stopPortrait() }
+        if (id == portraitPad) { portraitControl.clear(); stopPortrait() }
         goingPad = id
         try { padWent(id) } finally { goingPad = null }
+        portraitControllersChanged(exclude = id)
         // After its card, which is where its player looks: from now on it isn't what was pressed last.
         if (lastPad == id) { lastPad = com.joeysretro.joey64.video.OtherScreen.NOBODY; lastPress = Press.Own }
         if (gameBy == id) gameBy = com.joeysretro.joey64.video.OtherScreen.NOBODY
@@ -7423,7 +7472,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (down && p >= 0) playedBy(pressedOn(event.device))
         if (event.action == KeyEvent.ACTION_DOWN && (KeyEvent.isGamepadButton(event.keyCode) ||
                 event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD)) { rumbleFollows(p, event.deviceId); if (p == 0) touch?.controllerUsed() }
-        if (down && p >= 0 && inGame) portraitInput(event.device)
+        if (down && p == 0 && inGame) portraitInput(event.device)
         if (KeyEvent.isGamepadButton(code) || p >= 0) usePad(event.device, event.deviceId)
         // A hotkey on its own wins over the game's use of the button (the Hotkeys popup says so).
         if (inGame) hotkeys.actionFor(code, alone = true)?.let { action -> if (down) hotkeyDown(code, action, withButton = false); return true }
@@ -7475,7 +7524,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A stick pushed on purpose (not a resting stick's jitter) hides When no controller's touch controls.
         val pushed = p >= 0 && PUSHED_AXES.any { kotlin.math.abs(event.getAxisValue(it)) > 0.5f }
         if (pushed && p == 0) touch?.controllerUsed()
-        if (pushed) portraitInput(event.device)
+        if (pushed && p == 0) portraitInput(event.device)
         // Pads whose triggers come only as BRAKE and GAS too.
         if (pushed || p >= 0 && (event.getAxisValue(MotionEvent.AXIS_BRAKE) > 0.5f || event.getAxisValue(MotionEvent.AXIS_GAS) > 0.5f)) { rumbleFollows(p, event.deviceId); playedBy(pressedOn(event.device)) }
         if (p < 0) return super.dispatchGenericMotionEvent(event)
@@ -7810,7 +7859,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
-        portraitPad = null
+        portraitControl.clear()
         stopPortrait()
         endPage()
         gameAway(false)

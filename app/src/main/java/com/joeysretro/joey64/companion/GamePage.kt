@@ -102,7 +102,11 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 changed()
             }
         } catch (e: Exception) { JLog.e(TAG, "no page: $e")
-        } catch (e: OutOfMemoryError) { JLog.e(TAG, "no page: no memory for the cartridge") }
+        } catch (e: OutOfMemoryError) { JLog.e(TAG, "no page: no memory for the cartridge")
+        } finally {
+            // Ordered after the plan on the UI queue. Release any first-frame reservation on failure.
+            ui.post { if (!closed && !ready) changed() }
+        }
     }
 
     /** The page as a view for one window; the one before it is no longer drawn. Null when there is none. */
@@ -244,6 +248,16 @@ internal class GamePage(context: Context, private val rom: File, private val hos
     }
 
     companion object {
+        /** Check the exact copy off the UI thread before reserving space for the first frame.
+         * No artwork or cartridge is retained. The page worker still verifies the bytes it draws. */
+        fun supports(context: Context, rom: File, stop: () -> Boolean): Boolean {
+            return try {
+                val code = RomImage.code(rom) ?: return false
+                val spec = context.assets.open("companion/$code.json").bufferedReader().use { JSONObject(it.readText()) }
+                RomImage.read(rom, 0, 0, stop)?.first == spec.getString("sha256")
+            } catch (_: Exception) { false }
+        }
+
         /** Whether a play may have a page: a cartridge played alone, not in Hardcore, with a screen that has a use for it. */
         fun may(wanted: Boolean, playing: Boolean, room: Boolean, hardcore: Boolean, disk: Boolean) = wanted && playing && !room && !hardcore && !disk
 
