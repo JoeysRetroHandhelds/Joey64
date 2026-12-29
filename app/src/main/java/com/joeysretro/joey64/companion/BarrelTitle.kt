@@ -9,12 +9,24 @@ internal object BarrelTitle {
     const val WIDTH = 1152
     const val HEIGHT = 304
 
-    // The two whole-cartridge profiles share the opening, with different bank locations.
-    private fun european(rom: ByteBuffer) = rom.get(0x3e).toInt() == 'P'.code
+    private enum class Banks(
+        val backdrop: Int, val modelDelta: Int, val textureDelta: Int,
+        val lights: Int, val length: Int, val size: Int, val lightBase: Int
+    ) {
+        US(0x2a4d50, 0, 0, 0x21990, 71760, 247120, 0x9be0),
+        EUROPE(0x291cc0, -0x9c20, -0x5b0, 0x1f850, 67679, 207440, 0x7270),
+        JAPAN(0x2a5a70, 0xd20, 0x1260, 0x219d0, 71752, 247120, 0x9be0)
+    }
+
+    private fun banks(rom: ByteBuffer) = when (rom.get(0x3e).toInt()) {
+        'P'.code -> Banks.EUROPE
+        'J'.code -> Banks.JAPAN
+        else -> Banks.US
+    }
 
     fun backdrop(rom:ByteBuffer):IntArray {
         val source = rom.duplicate()
-        val start = if (european(rom)) 0x291cc0 else 0x2a4d50
+        val start = banks(rom).backdrop
         source.position(start)
         source.limit(start + 0x1a580)
         require(source.short.toInt() == 440 && source.short.toInt() == 299)
@@ -65,10 +77,10 @@ internal object BarrelTitle {
 
     /** Front view, with the model's normal-generated coordinates and the opening scene's directional light. */
     fun emblem(rom:ByteBuffer):IntArray {
-        val pal = european(rom)
-        val model = bank(rom,if (pal) 0x7d7610 else 0x7e1230,3753,11248)
-        val lights = if (pal) bank(rom,0x1f850,67679,207440) else bank(rom,0x21990,71760,247120)
-        val base = if (pal) 0x7270 else 0x9be0
+        val layout = banks(rom)
+        val model = bank(rom,0x7e1230+layout.modelDelta,3753,11248)
+        val lights = bank(rom,layout.lights,layout.length,layout.size)
+        val base = layout.lightBase
         val ambient = lights.get(base).toInt() and 255
         val power = lights.get(base+8).toInt() and 255
         val reflection = IntArray(1024) { model.getShort(0x68+2*it).toInt() and 65535 }
@@ -232,9 +244,7 @@ internal object BarrelTitle {
     }
 
     fun figure(rom:ByteBuffer):IntArray {
-        val pal = european(rom)
-        val modelShift = if (pal) 0x9c20 else 0
-        val textureShift = if (pal) 0x5b0 else 0
+        val layout = banks(rom)
         val textures = mapOf(
             0x64d to 0xa98a32, 0x650 to 0xa994b8, 0x653 to 0xa99eb0, 0x656 to 0xa9a87f,
             0x649 to 0xa97d5e, 0x63b to 0xa95d36, 0x65f to 0xa9cf6a, 0x65c to 0xa9c83d,
@@ -242,7 +252,7 @@ internal object BarrelTitle {
             0x65a to 0xa9bff2, 0x810 to 0xb2799d, 0x65b to 0xa9c6ee,
             0x648 to 0xa97d52, 0x644 to 0xa97198, 0x36e to 0x9d8444, 0x369 to 0x9d7fce
         ).mapValues { (_,address) ->
-            val at = address - textureShift
+            val at = address + layout.textureDelta
             fun byte(i:Int) = rom.get(i).toInt() and 255
             val type = byte(at-2)
             val palette = IntArray(byte(at-1)+1) { i ->
@@ -307,15 +317,15 @@ internal object BarrelTitle {
             }
             error("Missing model end")
         }
-        val suit = bank(rom,0x70a7d0-modelShift,11914,28704)
+        val suit = bank(rom,0x70a7d0+layout.modelDelta,11914,28704)
         for ((base,start) in listOf(
             0x2ea0 to 0x6650, 0x3140 to 0x66f8, 0x8c0 to 0x5ed8, 0x3700 to 0x6850,
             0xaa8 to 0x5f48, 0x2b60 to 0x65a0, 0x1138 to 0x6098, 0x4a78 to 0x6cc0,
             0x5708 to 0x6ea0, 0x19d8 to 0x6240, 0x2270 to 0x6400, 0x1bc0 to 0x62b0,
             0x4510 to 0x6b88, 0x3f50 to 0x6a30, 0x3cb0 to 0x6988,
         )) draw(suit,base,start)
-        draw(bank(rom,0x719d60-modelShift,3405,9024),0x60,0x1d50)
-        draw(bank(rom,0x7cf710-modelShift,576,1360),0,0x438,true)
+        draw(bank(rom,0x719d60+layout.modelDelta,3405,9024),0x60,0x1d50)
+        draw(bank(rom,0x7cf710+layout.modelDelta,576,1360),0,0x438,true)
         return pixels
     }
 }
