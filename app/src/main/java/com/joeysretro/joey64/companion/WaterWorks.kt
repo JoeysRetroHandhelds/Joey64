@@ -9,13 +9,14 @@ internal object WaterWorks {
     private class Point(val x:Int,val y:Int,val z:Int,val light:Int)
 
     // Six indexed meshes used by the rotating title. Positions and normals come from the cartridge.
-    fun logo(data:ByteBuffer):Bitmap {
+    fun logo(data:ByteBuffer,meshStart:Int=0xf81b8):Bitmap {
         val w=1600
         val h=510
         val pixels=IntArray(w*h)
         val depths=IntArray(w*h) { -1000 }
         var left=12
-        fun letter(start:Int,count:Int,faces:Int) {
+        fun letter(address:Int,count:Int,faces:Int) {
+            val start=meshStart+(address-0xf81b8)
             val wide=(0 until count).maxOf { data.getShort(start+16*it).toInt() }
             val pts=Array(count) {
                 val a=start+16*it

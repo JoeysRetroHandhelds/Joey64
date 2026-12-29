@@ -1492,7 +1492,9 @@ internal object PageBanks {
             bank.optJSONArray("bubbleTiles")?.let { BubblePress.pictures(data,it,result) }
             if (bank.optBoolean("visorLogo")) result["logo"]=RacingVisor.logo(data)
             if (bank.optBoolean("nightLogo")) result["logo"]=NightWatch.logo(rom.duplicate())
-            if (bank.optBoolean("poolLogo")) result["logo"]=WaterWorks.logo(data)
+            if (bank.optBoolean("poolLogo")) {
+                result["logo"]=WaterWorks.logo(data,bank.optString("meshStart","f81b8").toInt(16))
+            }
             if (bank.optBoolean("skyLogo")) {
                 val length=bank.getInt("length")
                 require(length in 21..data.limit())
