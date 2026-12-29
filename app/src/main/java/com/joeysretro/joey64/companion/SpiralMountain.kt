@@ -15,7 +15,31 @@ internal object SpiralMountain {
     private class Vertex(val x: Float, val y: Float, val q: Float,
                          val u: Float, val v: Float, val r: Float, val g: Float, val b: Float)
     private class Texture(val width: Int, val height: Int, val pixels: IntArray)
-    private val trails = WeakHashMap<Bitmap, List<Pair<Float, Float>>>()
+    private val summit = Camera(.79f,.62f,0f,910f,0f,5000f,1450f,435f,1200f)
+    private const val STEP = 4
+    private class Trail(val path: List<Pair<Float, Float>>, val distances: ShortArray)
+    private val trails = WeakHashMap<Bitmap, Trail>()
+
+    internal data class Pin(val x: Float, val y: Float, val hidden: Boolean)
+
+    // The gold trail measures completion. Only the separate pin follows the player.
+    internal fun locate(values: Map<String, Int>, distances: ShortArray): Pin? {
+        if (values["map"] != 1) return null
+        val x = Float.fromBits(values["bearX"] ?: return null) - summit.x
+        val y = Float.fromBits(values["bearY"] ?: return null) - summit.y
+        val z = Float.fromBits(values["bearZ"] ?: return null) - summit.z
+        val toward = sin(summit.yaw)*x + cos(summit.yaw)*z
+        val distance = summit.distance - toward*cos(summit.pitch) - y*sin(summit.pitch)
+        if (distance !in summit.near..16000f) return null
+        val scale = summit.lens / distance
+        val u = 620f + scale*(cos(summit.yaw)*x - sin(summit.yaw)*z)
+        val v = summit.horizon + scale*(toward*sin(summit.pitch) - y*cos(summit.pitch))
+        // No clamping onto a different place or into the counters outside the view.
+        if (u !in 60f..1180f || v !in 158f..806f || (u < 380 && v < 370)) return null
+        val at = v.toInt()/STEP * (W/STEP) + (u + SIDE).toInt()/STEP
+        val surface = distances[at].toInt()
+        return Pin(u, v, surface > 0 && surface + 100 < distance)
+    }
 
     // Build once on the artwork worker. No triangle processing during frame updates.
     fun render(decodedBank: ByteBuffer, rom: ByteBuffer, overlayOffset: Int): Bitmap {
@@ -41,7 +65,7 @@ internal object SpiralMountain {
             (a.x + b.x) / 2 - SIDE to (a.y + b.y) / 2
         }
         val bitmap = Bitmap.createBitmap(view.pixels, W, H, Bitmap.Config.ARGB_8888)
-        synchronized(trails) { trails[bitmap] = path }
+        synchronized(trails) { trails[bitmap] = Trail(path, view.distances()) }
         return bitmap
     }
 
@@ -56,9 +80,15 @@ internal object SpiralMountain {
         return Bitmap.createBitmap(view.pixels, W, H, Bitmap.Config.ARGB_8888)
     }
 
-    private class View(private val camera: Camera = Camera(.79f,.62f,0f,910f,0f,5000f,1450f,435f,1200f)) {
+    private class View(private val camera: Camera = summit) {
         val pixels = IntArray(W * H) { camera.sky or (255 shl 24) }
         private val depth = FloatArray(W * H)
+        // Keep only one depth per 4x4 tile from the existing rasterizer.
+        fun distances() = ShortArray((W/STEP)*(H/STEP)) { i ->
+            val q = depth[(i/(W/STEP)*STEP + STEP/2)*W + (i%(W/STEP))*STEP + STEP/2]
+            if (q == 0f) 0 else (1f/q).roundToInt().coerceIn(1,32767).toShort()
+        }
+
         private val yaw = camera.yaw
         private val pitch = camera.pitch
         private fun ByteBuffer.byte(p: Int) = get(p).toInt() and 255
@@ -193,7 +223,8 @@ internal object SpiralMountain {
         if (spiral && "@level" !in art) background(c, art)
         LevelPictures.shade(c, course = false)
         if (spiral) {
-            val trail = synchronized(trails) { trails.getValue(art.getValue("mountain")) }
+            val terrain = synchronized(trails) { trails.getValue(art.getValue("mountain")) }
+            val trail = terrain.path
             val step = progress * trail.lastIndex / 100f
             val i = min(step.toInt(), trail.lastIndex-1)
             val (x, y) = trail[i]
@@ -226,7 +257,20 @@ internal object SpiralMountain {
             c.drawPath(path, ink)
             ink.style = Paint.Style.FILL
             oval(markerX, markerY, 20f, 12f, 0xffffcf28)
-            picture("face", markerX, markerY-58f, 119f)
+            locate(values, terrain.distances)?.let { pin ->
+                val cy = pin.y - 41f
+                if (pin.hidden) {
+                    // The face can be seen through the column only as a faint dotted outline.
+                    for (n in 0 until 16) {
+                        val angle = n * (PI.toFloat()/8)
+                        oval(pin.x + cos(angle)*40f, cy + sin(angle)*40f, 3f, 3f, 0xcaffffff)
+                    }
+                    picture("face", pin.x, cy, 72f, 112)
+                } else {
+                    oval(pin.x, pin.y, 14f, 6f, 0xcc241302)
+                    picture("face", pin.x, cy, 86f)
+                }
+            }
 
         }
 
