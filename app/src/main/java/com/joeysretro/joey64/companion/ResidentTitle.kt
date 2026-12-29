@@ -121,7 +121,8 @@ internal class ResidentTitle(layout: JSONObject) {
             "templeFight" -> require(width == 512 && height == 152 && format == "I8")
             "extremeClock" -> require(width == 512 && height == 188 && format == "RGBA16" && tiles.size == 10)
             "torqueClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 40)
-            "dogTags" -> require(width == 336 && height == 151 && format == "I8")
+            "dogTags" -> require(format == "I8" && ((width == 336 && height == 151) ||
+                (width == 256 && height == 174)))
             "museumCabinet" -> require(width == 320 && height == 206 && format == "RGBA16" && tiles.size == 1)
             "ringGold" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 1 && tiles.single().w == width && tiles.single().h == height)
             "honeyBook" -> require(width == 512 && height == 256 && format == "CI8" && tiles.size == 1)

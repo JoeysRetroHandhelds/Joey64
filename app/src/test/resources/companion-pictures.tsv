@@ -70,6 +70,7 @@ NCDE	["0","1","2","3","4","5","6","7","8",":","@padded/:","@padded/A","@padded/B
 NCEE	["0","1","2","3","6","7","8","guns","rockets"]
 NCFE	["sideA","sideB"]
 NCHE	["gauge","ground","terrain"]
+NWCJ	["gauge","ground","terrain"]
 NCKE	["@decoder/courtArt","logo"]
 NCLE	["0","1","2","3","4","5","6","7","8","9","mph","time","total"]
 NCOE	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/6","@padded/7","@padded/t","@title/track","logo"]
