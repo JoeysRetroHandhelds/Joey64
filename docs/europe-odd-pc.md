@@ -104,3 +104,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NX3X | 24 | French Mission Possible, scene 23 with zero remotes, paws and coins. Matched 24 icon and palette blocks plus the PAL resident font and French name, verified compressed title. German selection untested. |
 | NVRP | 24 | Matched both allowed table scenes, cue and eight-ball checks. Verified all 15 number textures, both used palette entries, rail and entire title at VI 479. |
 | NHXP | 2 | Two play routes at VI 2879, 236 and 207 seen lines. Verified both endpoints for all 1772 lines against 1589 PAL vertices, two textures, palette and the full title at VI 719. |
+| NTQP | 23 | Hangar career, owner pointer and four resident blocks matched. PAL clock calibrated to 25 ticks per second with 2989 effective ticks, matched every sampled HUD value from 1:59 to 1:08. Four compressed title banks matched. |
