@@ -58,7 +58,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 95 | NEPJ | All five image groups checked with three different offsets. Matched the complete 91-entry path archive at 0x12cb180 and scene signature at 0xa59f0. Read route 74, twelfth place and pause at 39.84 seconds, then resume. |
 | 96 | NBWJ | Matched lane and marker by content. Decoded both sides of the Japanese title from 0x2a975c. The deck and pins moved by -0x140. Checked the menu, all ten heads at 30.25 with the four expected depth rows, pause and return. |
 | 97–98 | NSMJ | Enabled both after the follow-up below. |
-| 99 | NLCJ | Held. Identical track, flag and glyph banks. The Japanese mark extends above the 48-row US rectangle. The default replay reached lap one, sixth of six, but the scene check and countdown need remapping. |
+| 99 | NLCJ | Matched on follow-up. Checked three identical banks and the Japanese 256 by 96 mark. Compared the scene chain at 0x8a31c with the US chain. A race gave 0x80101738 through pause, distinct from all three menu samples. Course 3 showed lap 0 to 1 of 6, sixth of six, six moving coordinates, no arcade countdown. Restricted to this verified scene word. |
 | 100 | NGBJ | Held. The longer run matched the four course chunks at +0xb88 and +0xb78 and the rider table pointer at 0x95604. The title digest and racing flag remain unverified. |
 | 101 | NRCJ | Matched all 19 live chunks, both map constants, all 16 decompressed title tiles at +56 and the car records at +0xc0. All twelve ranks formed a permutation. Saw the start, lap one, pause and resume. |
 | 102 | NTRJ | Held. Verified all 27 strided route chunks. The Japanese title does not supply the geometry used by the fixed US display lists. |

@@ -57,7 +57,8 @@ internal object BullCircuit {
         c.drawRect(-500f,0f,1740f,247f,p)
         p.color = 0xffedac24.toInt()
         c.drawRect(-500f,247f,1740f,255f,p)
-        stamp(c,p,mark,620f,124f,4.92f)
+        // Super Speed Race 64 has a second line of lettering in its 96-row mark.
+        stamp(c,p,mark,620f,124f,4.92f * 48f / mark.height)
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
