@@ -139,3 +139,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 - The top 300 rows of the 684-pixel-wide title contain the lettering. Show the first 640 pixels of each row. The room uses the seven activity signs, door textures including CLOSED, wallpaper and rug from the cartridge.
 - The centre door follows the selection at 0x12eb68. Skip window slot 2 while turning. Only the observed room without writable SmartMedia is supported. The page does not infer edits, storage or availability beyond the textures and stops when leaving the room.
 - Four PC runs saw 33 title and 168 room samples including all seven doors in both directions. Six window samples and 22 entering or inside options were excluded. Comparison VI 599 and 1747, with the options door also rendered at full size.
+
+## Taz Express (NTXP)
+
+- Use the 128 by 96 RGBA32 mark only in the opening scene. The first beach supplies the water, parcel and red chevron. The pointer follows the HUD bearing from 0x142898 and 0x14289c with the vertical axis reversed. It indicates the same direction as the game, without estimating distance or deliveries.
+- Scene 52 and the checked textures limit coverage. The matrix flag at 0x1428a4 drops to zero on pause. Four PC runs include 16 verified title samples, 71 active, 8 paused and 77 excluded. Checked both sides of the crate, the camera turning and returning after falling into water. Comparison VI 1394 and 6408, opposite bearing at 7314.

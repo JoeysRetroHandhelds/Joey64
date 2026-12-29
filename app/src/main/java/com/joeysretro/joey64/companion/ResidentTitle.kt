@@ -127,6 +127,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "sunPairs" -> require(width == 320 && height == 224 && format == "CI4" && tiles.size == 5)
             "crayonDuel" -> require(width == 464 && height == 124 && format == "CI4" && tiles.size in 11..12)
             "photoRoom" -> require(width == 640 && height == 300 && format == "RGBA16" && tiles.size == 1)
+            "parcelRoute" -> require(width == 128 && height == 96 && format == "RGBA32" && tiles.size == 1)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
