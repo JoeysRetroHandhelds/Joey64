@@ -31,7 +31,8 @@ internal object FestivalStall {
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         cover(c,p,art.getValue("cast"))
-        stamp(c,p,mark,620f,515f,minOf(c.clipBounds.width()*.89f,1550f)/mark.width)
+        val scale = minOf(c.clipBounds.width()*.89f,1550f)/mark.width
+        stamp(c,p,mark,620f,515f,minOf(scale, 960f/mark.height))
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
