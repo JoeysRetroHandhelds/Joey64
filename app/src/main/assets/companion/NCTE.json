@@ -437,5 +437,27 @@
         ]
       }
     ]
+  },
+  "copies": {
+    "8ca37d6dc7f3fbd78211d4ed2274cf9c8ac315f81dafa4e2d636e771fdff36c5": [
+      ["banks/0/offset", "fa950", "ff108"],
+      ["banks/1/offset", "fa2b0", "fea68"],
+      ["banks/2/offset", "a76258", "99d9a0"],
+      ["fields/ticks/0", "208578", "1fb338"],
+      ["fields/hp/0", "174cf0", "164920"],
+      ["fields/crowns/0", "251764", "243378"],
+      ["fields/total/0", "251760", "243374"],
+      ["fields/pointer/0", "20b618", "1fd390"],
+      ["fields/pointer/2", 2150266376, 2150366392],
+      ["fields/pointer/3", 2150266376, 2150366392],
+      ["fields/nextPointer/0", "20b62c", "1fd3a4"],
+      ["fields/nextPointer/2", 2150266396, 2150366424],
+      ["fields/nextPointer/3", 2150266396, 2150366424],
+      ["fields/second/0", "20b638", "1fd3b0"],
+      ["fields/first/0", "20b624", "1fd39c"],
+      ["fields/active/0", "180784", "1703ac"],
+      ["fields/roomData/0", "259860", "260a60"],
+      ["logo/banks/0/offset", "aa2b28", "9d2350"]
+    ]
   }
 }
