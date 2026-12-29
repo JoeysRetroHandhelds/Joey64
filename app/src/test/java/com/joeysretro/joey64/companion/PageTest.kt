@@ -7,11 +7,32 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.File
 import java.security.MessageDigest
 
 class PageTest {
+    @Test fun opponentLabelsRequireKnownArtworkAtTheSameAddress() {
+        for (code in listOf("NA2J", "NF9E")) {
+            val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
+            val original = ByteArray(16)
+            val alternate = original.copyOf().also { it[12] = 2 }
+            fun hash(bank: ByteArray) = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(bank).joinToString("") { "%02x".format(it) }
+            val variants = spec.getJSONObject("artVariants")
+            assertEquals(1, variants.length())
+            assertTrue(variants.keys().next() != spec.getString("artSha256"))
+            assertEquals(0, variants.getInt(variants.keys().next()))
+            spec.put("artSha256", hash(original))
+            spec.put("artVariants", JSONObject().put(hash(alternate), 0))
+            assertSame(original, PageArtwork.verifiedBank(spec, original))
+            assertSame(alternate, PageArtwork.verifiedBank(spec, alternate))
+            alternate[0] = 1
+            assertThrows(IllegalStateException::class.java) { PageArtwork.verifiedBank(spec, alternate) }
+        }
+    }
+
     @Test fun airportTankFollowsTheActivePlayerInsteadOfAnEnemyInThePreviousSlot() {
         val spec = JSONObject(File("src/main/assets/companion/NBQE.json").readText())
         val plan = PagePlan.of(spec)

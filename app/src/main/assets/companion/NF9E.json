@@ -2,6 +2,7 @@
   "sha256": "f024208dae4c096c3472d880e18e994060c9d7b11140f2fdc7418e68e8aaa8db",
   "logo": {"resident": {"layout": "collegeCourt", "format": "CI8", "size": [320, 220], "tiles": [[1540216, 320, 220, 0, 0]], "palette": 1615800, "indicators": [[879016, 4249354559], [879020, 2149021624], [878956, 1615800]], "artSha256": "dc400d6c0b5dccc3dedf7dc080875fdec41138fa2af7ea07178e88833c791b75"}},
   "chunks": [[1425008, 15456], [1441680, 384], [591400, 512], [590024, 144], [2535968, 32], [2537024, 32], [2538080, 32]],
+  "artVariants": {"12350748dab5e707f320babca939a5b3828cae64bba2f33786668782577ce7d4": 0},
   "artSha256": "b44a3e181698a5a1e89518a737ecbf4806b02adadf49ce4ea457473b6966296e",
   "banks": [{"codec": "raw", "offset": "0", "images": [["board", "800", 160, 38, 4, "3de0", null], ["names", "2bc0", 224, 38, 32, null, null], ["ncaa", "2800", 192, 10, 32, null, null], ["half", "3c60", 96, 8, 32, null, null], ["fox", "3fe0", 24, 6, 4, "3de0", null], ["fans0", "40d0", 64, 32, 1, "4070", null], ["fans1", "5534", 64, 32, 1, "4090", null], ["fans2", "8624", 64, 32, 1, "40b0", null]]}],
   "fields": {
