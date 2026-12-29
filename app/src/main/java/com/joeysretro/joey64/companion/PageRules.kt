@@ -52,6 +52,7 @@ internal object PageRules {
         if (PageRows.title(spec,raw)) mapOf(PageRows.TITLE to 1) else if (PageRows.paused(spec,raw)) HELD else null
 
     private fun computed(spec: JSONObject, read: Map<String, Int>): Map<String, Int> = read.toMutableMap().apply {
+        spec.optJSONObject("duelSlots")?.let { StoneGate.health(it, this) }
         // Solo and multiplayer share the same fixed slots. Only occupied slots have ranks.
         spec.optJSONObject("raceOrder")?.let { order ->
             val count=read.getValue(order.getString("count"))
