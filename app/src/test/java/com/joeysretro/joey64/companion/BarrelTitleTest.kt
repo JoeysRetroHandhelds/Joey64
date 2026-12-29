@@ -6,8 +6,14 @@ import org.junit.Test
 
 class BarrelTitleTest {
     @Test fun backdropRequiresCompleteBoundedRuns() {
+        checkBackdrop('E', 0x2a4d50)
+        checkBackdrop('P', 0x291cc0)
+    }
+
+    private fun checkBackdrop(region: Char, offset: Int) {
         val rom = ByteBuffer.allocate(0x2bf2d0)
-        rom.position(0x2a4d50)
+        rom.put(0x3e, region.code.toByte())
+        rom.position(offset)
         rom.putShort(440).putShort(299).putInt(0)
         assertTrue(runCatching { BarrelTitle.backdrop(rom) }.isFailure)
         var left = 440*299
