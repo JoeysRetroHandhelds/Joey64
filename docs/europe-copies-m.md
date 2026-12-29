@@ -10,3 +10,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 73 | N9HP | All 53 compressed banks matched. Washington versus Detroit, first period clock from 10:00 to 9:08 and pause, both club pointers and header checks unchanged. |
 | 75 | NH5P | Downhill, phase 6 and pause confirmed at +0x320. Both packed art groups match in full at +0x440. |
 | 74 | NH9P | Washington at Detroit, 0–0 in period 1, pause and resume, clock from 600 to 544. Score bytes moved +0x58 and other fields +0x40. Matched rink graphics and team banks. |
+| 77 | NHNP | Matched rink, flags and both title panels. Teams 4 and 9, roster pointers +0x7a00, period and digits +0x6c30. Timer matched floating-point seconds from 9:56 to 9:30. |
