@@ -60,6 +60,33 @@ internal object PageCaptions {
         return ByteBuffer.wrap(output)
     }
 
+    // Japanese storybook labels switch between kana, Latin and kanji in the
+    // same line. Private-use keys identify the cartridge's own 16 × 14 tiles.
+    internal fun storyGlyphs(data: ByteBuffer, start: Int, length: Int): String {
+        require(length in 1..64 && start in 0..data.limit()-length)
+        var bank = 0
+        var pending = false
+        return buildString {
+            for (i in start until start+length) {
+                val code = data.get(i).toInt() and 255
+                when (code) {
+                    in 0xf3..0xf5 -> {
+                        require(!pending)
+                        bank = when (code) { 0xf3 -> 0; 0xf4 -> 0xc7; else -> 0xe2 }
+                        pending = true
+                    }
+                    0xf7 -> append(' ')
+                    else -> {
+                        require(code < when (bank) { 0 -> 0xc7; 0xc7 -> 26; else -> 96 })
+                        append((0xe000+bank+code).toChar())
+                        pending = false
+                    }
+                }
+            }
+            require(!pending && isNotBlank())
+        }
+    }
+
     fun prepare(source: ByteBuffer, spec: JSONObject) {
         val tables = spec.optJSONArray("captions") ?: return
         require(tables.length() in 1..16)
@@ -118,6 +145,10 @@ internal object PageCaptions {
                 val slice = entries.getJSONArray(id)
                 val start = slice.getInt(0)
                 val length = slice.getInt(1)
+                if (table.optString("encoding") == "storyKana") {
+                    decoded.put(id, storyGlyphs(data, start, length))
+                    continue
+                }
                 val wide = table.optString("encoding") == "wide32"
                 require(length in 1..64 && start in 0..data.limit()-length && (!wide || length%2 == 0))
                 val value = buildString {

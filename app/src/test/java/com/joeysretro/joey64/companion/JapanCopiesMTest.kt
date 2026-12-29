@@ -157,6 +157,19 @@ class JapanCopiesMTest {
         }
     }
 
+    @Test fun storyLabelsRespectBankSwitchesAndSliceBoundaries() {
+        fun decode(vararg codes: Int): String {
+            val data = java.nio.ByteBuffer.wrap(ByteArray(codes.size) { codes[it].toByte() })
+            return PageCaptions.storyGlyphs(data, 0, codes.size)
+        }
+        assertEquals("\ue001\ue0f0\ue002", decode(1, 0xf5, 14, 0xf3, 2))
+        assertEquals("\ue0d6\ue0d5\ue0dd", decode(0xf4, 15, 14, 22))
+        assertThrows(IllegalArgumentException::class.java) { decode(1, 0xf5) }
+        assertThrows(IllegalArgumentException::class.java) { decode(0xf4, 26) }
+        assertThrows(IllegalArgumentException::class.java) { decode(0xf5, 96) }
+        assertThrows(IllegalArgumentException::class.java) { decode(0xfd) }
+    }
+
     @Test fun boardSceneTablesRequireMatchingBoardNumbers() {
         val tables = mapOf(
             "CLBJ" to (54..61).toList(),

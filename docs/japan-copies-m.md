@@ -15,6 +15,7 @@ The PC checks use the local big-endian collection. Match the header and the SHA-
 | 65 | CLBJ | Matched the board scene table at 0xc5a20 and the player, board and pause references separately. Decoded all eight Japanese nameplates at 200×50, checked their order and verified the digit and lettering banks. Scene 129 showed the title. The tutorial used board 8 and scene 62, outside the page. The first regular board used scene 54 and board 0 with ten coins each on turn one of twenty. The next turn reached scene 17 outside the board. |
 | 66 | NMWJ | Matched the board sequence 62, 65, 67, 69, 71, 73. The Japanese title is scene 97. Verified the three indicators and the digest of all 20 tiles at VI 1749, 2099 and 2449. The title includes Japanese writing. The last island uses a different compressed image. The tutorial in scene 76 was excluded. |
 | 67 | NMVJ | Confirmed the board sequence at 0x9e200, player stride and separate turn address shift. Decoded the two title images and inspected the Japanese copy’s digits and Latin letters. The title, file creation and hub never admitted a board. |
+| 68 | NMQJ | Matched on follow-up. The pure interpreter showed the house, town and castle (locations 44, 1 and 25). Playable area 4, map 0 showed HP 10/10, FP 5/5 and zero coins. Verified all 143 caption entries and the Japanese title with its matching backdrop. |
 | 78 | NPWJ | Matched the decoded sky, number bank and logo. Inspected all three aircraft and the alphabet, which differs at one pixel in the letter strip. The glider reached speed 58 and altitude 45.1. Flight mode 131072 and active 1 cleared to zero at the results and replay screens. |
 
 ### Copies still under investigation
@@ -23,7 +24,6 @@ Each row below was checked against the full local image and replayed on the PC. 
 
 | Rank | Code | What remains |
 | --- | --- | --- |
-| 68 | NMQJ | The HP and FP fields moved by 0x1c0 and read 10 and 5. The location index stayed zero and the lock read 8193. The western caption offsets and the compressed title cannot be reused. |
 | 69 | NM8J | The player pictures moved by 0x55d0. The numeral atlas and title did not match, and the original scene, menu and score reads stayed zero. |
 | 70 | NMLJ | No match for the required map pointer. 38 of 58 compressed banks differ, including title fragments. |
 | 73 | NALJ | The player pointer moved by −0x2040, two other fields by −0x2470. The initial input path produced invalid player reads. Five VPK banks including title art require a separate check. |
@@ -93,3 +93,7 @@ The original and Shindou ROMs use different course tables (0xe454 and 0xe45c) an
 The two 22,300-step PC replays used separate scene pointers (0x1eda10 and 0x1edcc0). In the Japanese code the pause, transition and fade offsets are 32 bytes earlier, while the instrument mode and room offsets stay put. The file signature comes from a cartridge string because the Japanese ROM header begins differently.
 
 The complete item sheet is in file 8. It includes all 102 entries in inventory order. The 24 mask IDs in both code tables are 28 higher than in the US release. Compared title composites pixel for pixel across revisions, checked the four Japanese location glyphs and the ten instrument labels, and verified all 248 decoded image keys by count with explicit checks for the items, location plates, staff, clef and labels. The later tower scene, collecting masks and playing the instrument were checked through cartridge data and code, outside the live opening replays.
+
+## Follow-up for rank 68
+
+The Japanese game moves area, map and location by -0x20, mode by -0x21f0 and the inventory by +0x1c0. The item names follow the Japanese item records at 0x63cb0. The app decoded the names, headings and locations using the three font banks. Checked the complete proof sheet, including mixed kana and kanji and the Latin abbreviations. The PC cached interpreter repeated the last picture during the letter transition. A private pure interpreter build reached play on the stairs. No device result or live battle check is implied.
