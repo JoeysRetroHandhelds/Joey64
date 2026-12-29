@@ -13,3 +13,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 77 | NHNP | Matched rink, flags and both title panels. Teams 4 and 9, roster pointers +0x7a00, period and digits +0x6c30. Timer matched floating-point seconds from 9:56 to 9:30. |
 | 76 | NCEP | Flight HUD matched 1178 guns and 38 rockets, mission map on and off. Both live art blocks match at +0x3c00. All 40 title tiles, palette and three indicators matched, with palette at 0x3d8040. |
 | 78 | NEAP | Quick Game, first hole, both map planes match the 41 by 145 green and mask. Verified all 72 packed hole maps, new European logo, grass, clouds, trees and digits. |
+| 79 | NYPP | Alphaville opening route only. Verified all 20 title tiles and 48 live chunks. Six stops, 84 to 9 seconds, 0 to 400 points, papers 12 to 8 to 18. Five distinct bike positions landed on the road after rotating its tile and mapping ten units per texel. Same layout and wording. |
