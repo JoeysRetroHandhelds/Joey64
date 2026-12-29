@@ -39,4 +39,24 @@ class MaddenDriveTest {
                 assertEquals(home==pair.getInt(0) && away==pair.getInt(1),drive(home,away)!=null)
         }
     }
+
+    @Test fun scoreboardLogosFollowTheThreeVerifiedVisitors() {
+        val spec = JSONObject(File("src/main/assets/companion/NFLE.json").readText())
+        val matches = spec.getJSONObject("matchArt")
+        val names = listOf("teamA","teamB","quarter","seconds","down","yards","paused")
+        assertEquals(3,matches.length())
+        assertEquals("[23,29]",matches.getJSONArray(spec.getString("artSha256")).toString())
+        val seen = mutableSetOf<Int>()
+        for (hash in matches.keys()) {
+            val teams = matches.getJSONArray(hash)
+            spec.put("decodedTeams",teams)
+            seen.add(teams.getInt(1))
+            for (visitor in 28..30) {
+                val snapshot = intArrayOf(23,visitor,1,295,1,10,0)
+                val live = PageRules.values(spec,names,snapshot,emptySet())
+                assertEquals(visitor==teams.getInt(1),live!=null)
+            }
+        }
+        assertEquals(setOf(28,29,30),seen)
+    }
 }

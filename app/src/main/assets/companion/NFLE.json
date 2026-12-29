@@ -24,17 +24,17 @@
   ],
   "artSha256": "fdd516c05036ec0fcc9003f03336b47b746cf7b2fdebd04cce129eabe1007a10",
   "fields": {
-    "ramsId": [
+    "teamA": [
       "6f428",
       1,
       23,
       23
     ],
-    "titansId": [
+    "teamB": [
       "716f8",
       1,
-      29,
-      29
+      28,
+      30
     ],
     "quarter": [
       "69b88",
@@ -438,5 +438,19 @@
   "wash": [
     "#10192b",
     1.0
-  ]
+  ],
+  "matchArt": {
+    "fdd516c05036ec0fcc9003f03336b47b746cf7b2fdebd04cce129eabe1007a10": [
+      23,
+      29
+    ],
+    "635084b8ce2ab36dd6460150ad9bec43a5fc7cf64411e764aad16f70dc569489": [
+      23,
+      28
+    ],
+    "dd2ce5d39615e909360e7e9a125eb7012998562ee11c91c8cfb4c01087f5a927": [
+      23,
+      30
+    ]
+  }
 }
