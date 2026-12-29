@@ -100,3 +100,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NFDP | 3 | Clock 47, 40 and 33. Matched all four resident blocks including both fighter names. Another matchup failed the name check as expected. All six cartridge title blocks moved 48 bytes. |
 | NGAP | 2 | Round 1 with 26 and 17 seconds left, first health 580 and 204. Verified 1500 ticks per 30 seconds, resident digits and the full PAL title at VI 4079 in two buffers. |
 | NJPP | 1 | Germany 0-0 England at kickoff plus one pause. Verified all 22 players, ball, nine resident blocks and compressed title. Flipped only the stored German flag vertically. Other pairings excluded. |
+| NT9P | 2 | Trail 16, three tries and no pots, all 32 resident blocks matched at VI 2399 and 2879. Verified the English title and palette after PAL language selection at VI 1079. |
