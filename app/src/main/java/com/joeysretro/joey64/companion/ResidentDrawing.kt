@@ -182,6 +182,7 @@ internal object ResidentDrawing {
             "poolRoom" -> PoolRoom.title(c,emptyMap(),image)
             "raceGrid" -> RaceGrid.title(c,emptyMap(),image)
             "orbitScore" -> OrbitScore.title(c,image)
+            "shogiDesk" -> ShogiDesk.title(c,image)
             "ninjaTiles" -> NinjaTiles.title(c,image)
             "wormCrates" -> WormCrates.title(c,emptyMap(),image)
             "dossier" -> Dossier.title(c,image)

@@ -170,6 +170,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "commandPost" -> require(width == 320 && height == 94 && format == "CI8")
             "attitudeClock" -> require(width == 280 && height == 196 && format == "CI8")
             "driveTime" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 1)
+            "shogiDesk" -> require(width == 640 && height == 352 && format == "CI8" && tiles.all { it.w%8 == 0 })
             "stoneGate" -> require(width == 320 && height == 240 && format == "CI8" && tiles.single().w == 320)
             "rallyGarage" -> require(width == 336 && height == 325 && format == "I8")
             "frostBar" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 6)
@@ -257,7 +258,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
                     2 -> rgba16(offset) or (if (scene == "towerRace") -0x1000000 else 0)
                     else -> {
-                        val index = if (scene == "stoneGate" && y%2==1) offset xor 4 else offset
+                        val index = if ((scene == "stoneGate" || scene == "shogiDesk") && y%2==1) offset xor 4 else offset
                         palette!![base+byte(index)]
                     }
                 }
