@@ -902,6 +902,7 @@ internal object PageBanks {
 
     /** The background may bleed past the center. Keep the entire mark in the safe area. */
     fun drawTitle(c:Canvas,layout:JSONObject,art:Map<String,Bitmap>,mark:Bitmap) {
+        if (layout.optString("scene")=="cityTerrain") return CityTerrain.title(c,mark)
         if (layout.optString("scene")=="powerMonitor") return PowerMonitor.title(c,art,mark)
         if (layout.optString("scene")=="ninth") return Ninth.title(c,mark)
         if (layout.optString("scene")=="templeFight") return TempleFight.title(c,art,mark)
@@ -1480,6 +1481,7 @@ internal object PageBanks {
                 palettes.getValue(bank.getString("appendPalette")).copyInto(bytes,n)
                 ByteBuffer.wrap(bytes)
             } else decodedBank
+            if (bank.optBoolean("cityTitle")) result["logo"]=CityTerrain.logo(data)
             if (bank.has("powerDigit")) PowerMonitor.digits(data,bank.getInt("powerDigit"),result) { h,p ->
                 tile(data,16,16,h,1,p)
             }
@@ -1805,6 +1807,8 @@ internal object PageBanks {
             }
         }
         if (profile.optJSONObject("logo")?.optString("scene")=="villageTalk") VillageTalk.prepare(result)
+        if (profile.optJSONObject("logo")?.optString("scene")=="cityTerrain")
+            result["tree"]=CityTerrain.tree(result.getValue("tree"))
         if (profile.has("trainingWalls")) {
             result["floor"]=CubeDuel.floor(rom,profile.getInt("trainingWalls"),result.getValue("tile"))
         }

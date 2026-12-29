@@ -92,3 +92,9 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ and NEVJ pages are 
 - The next piece and its color are separate halfwords at 0x2f28da and 0x2f28dc. Only the seven observed combinations pass. The page uses the darker preview tiles, original alphabet and cyan digits. Sampling four pixels out of every eight fits the game photograph and tiles in 94,976 bytes. Only the two verified opening photographs for A and B play are admitted.
 - Seven PC runs on levels 0, 3 and 5 include a line clear. At VI 1905 the total had reached 40 but the displayed score was 38. The page follows the latter at 0x2f2844. By VI 1942 both read 40, with one line. Start paused and resumed play. The active flag cleared before Continue.
 - 112 live samples, nine held at pause or startup, 16 title samples, 173 rejected including menu, Ready and end states. The comparison uses VI 431 and 2164. The width check uses the straight piece and eight score digits.
+
+## SimCity 2000 (NS2J)
+
+- The cartridge table at 0xe20d0 references 300 CI8 tiles, including repeated sky tiles. The title leaves out the separately drawn prompt. The terrain and compass use the original palette, tree icon and compass. North is fixed at the top.
+- The map samples the central 120 by 120 plots. Water and slopes use every second plot from 0x1211b0 and 0x11d1b0. Tree cover uses every fourth plot from 0x1191b0. The 305 fields fit the current reader. This is a terrain overview. It omits building detail, individual street tiles and the outer four plots on each edge.
+- Five PC runs include four different generated sites, confirmation, both name entries and the first city tools. The reader admitted 70 map samples, held 49 dialogue or naming samples, detected eight title samples and rejected 32 startup and film samples. Comparison at VI 455 and 2193. A second generated site was checked at VI 4015.
