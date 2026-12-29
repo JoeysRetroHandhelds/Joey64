@@ -1275,6 +1275,35 @@
       ["logo/banks/0/length", 36610, 36617],
       ["logo/banks/0/size", 70729, 70732],
       ["logo/banks/1/offset", "a73982", "a73972"]
+    ],
+    "6cb27a5e1be6e65a8959a1b35dcd92f6203b45a1aaf5bcf573452d027943266c": [
+      ["banks/0/images/0/1", "36818", "36878"],
+      ["banks/0/images/1/1", "369e8", "36a48"],
+      ["banks/0/images/2/1", "36b20", "36b80"],
+      ["banks/0/images/3/1", "36cf0", "36d50"],
+      ["banks/0/images/4/1", "36ec0", "36f20"],
+      ["banks/0/images/5/1", "37090", "370f0"],
+      ["banks/0/images/6/1", "37278", "372d8"],
+      ["banks/0/images/7/1", "373b0", "37410"],
+      ["banks/0/images/8/1", "37598", "375f8"],
+      ["banks/0/images/9/1", "37768", "377c8"],
+      ["banks/0/images/10/1", "36818", "36878"],
+      ["banks/0/swizzle/0/0", 223256, 223352],
+      ["banks/0/swizzle/1/0", 223720, 223816],
+      ["banks/0/swizzle/2/0", 224032, 224128],
+      ["banks/0/swizzle/3/0", 224496, 224592],
+      ["banks/0/swizzle/4/0", 224960, 225056],
+      ["banks/0/swizzle/5/0", 225424, 225520],
+      ["banks/0/swizzle/6/0", 225912, 226008],
+      ["banks/0/swizzle/7/0", 226224, 226320],
+      ["banks/0/swizzle/8/0", 226712, 226808],
+      ["banks/0/swizzle/9/0", 227176, 227272],
+      ["banks/0/size", 239824, 239920],
+      ["banks/0/length", 133753, 133810],
+      ["fields/leftWidth/0", "11e670", "11e6d0"],
+      ["fields/leftHeight/0", "11e674", "11e6d4"],
+      ["fields/rightWidth/0", "11e990", "11e9f0"],
+      ["fields/rightHeight/0", "11e994", "11e9f4"]
     ]
   }
 }
