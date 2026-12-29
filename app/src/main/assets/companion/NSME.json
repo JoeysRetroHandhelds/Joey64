@@ -2241,7 +2241,9 @@
     [
       "paused",
       2
-    ],
+    ]
+  ],
+  "holdWhen": [
     [
       "action",
       {

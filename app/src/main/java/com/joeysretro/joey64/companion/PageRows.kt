@@ -10,6 +10,7 @@ internal object PageRows {
     const val TITLE = "@title"
 
     fun paused(spec:JSONObject,values:Map<String,Int>) = matches(spec, values, "pauseWhen")
+    fun held(spec:JSONObject,values:Map<String,Int>) = matches(spec, values, "holdWhen")
     fun title(spec:JSONObject,values:Map<String,Int>) = matches(spec, values, "titleWhen")
     private fun matches(spec:JSONObject,values:Map<String,Int>,key:String):Boolean {
         val tests=spec.optJSONArray(key) ?: return false
@@ -110,6 +111,7 @@ internal class PageHold {
     }
 
     companion object {
-        fun retain(values: Map<String, Int>?) = values == null || values[PageRows.PAUSED] == 1
+        fun dim(values: Map<String, Int>?) = values?.get(PageRows.PAUSED) == 1
+        fun retain(values: Map<String, Int>?) = values == null || dim(values)
     }
 }

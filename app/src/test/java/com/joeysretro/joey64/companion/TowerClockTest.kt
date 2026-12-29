@@ -20,7 +20,7 @@ class TowerClockTest {
         assertNull(play(-1))
         assertNull(play(4))
         assertEquals(1,play(0,"mode" to 1)?.get(PageRows.TITLE))
-        assertEquals(PageRules.HELD,play(0,"film" to 0xfffd))
+        assertNull(play(0,"film" to 0xfffd))
         assertEquals(PageRules.HELD,play(0,"paused" to 6))
     }
 

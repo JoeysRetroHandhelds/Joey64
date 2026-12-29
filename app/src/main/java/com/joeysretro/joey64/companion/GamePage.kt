@@ -117,7 +117,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         else if (scene != null) {
             v.bind(scene.spec)
             v.present(scene.row, scene.pictures, scene.route, scene.plane)
-            v.present(PageRules.HELD, still, null)
+            v.present(if (host.paused() || scene.dimmed) PageRules.HELD else null, still, null)
         }
         panel = v
         ui.removeCallbacks(tick)
@@ -196,7 +196,6 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         if (now != epoch) {
             epoch = now
             tries = 0
-            to.present(null, still, null)
             // A fixed roster's names and letters are the cartridge's for good, so they stay once they were right.
             if (perScene && !(spec.optBoolean("fixedRosterArt") && artwork != null && artwork?.map == null)) artwork = null
         }

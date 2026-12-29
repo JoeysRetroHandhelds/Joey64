@@ -1,10 +1,13 @@
 # Companion pages during loads
 
-After a complete reading, keep the dimmed scene through missing readings, pauses, and films. A new reading can replace it immediately. A positive title signal still selects the title. If the window changes, the replacement can reuse the last scene without keeping a reference to the previous window.
+After a complete reading, keep the scene at full brightness through missing readings. Only an explicit pause rule or the emulator's pause dims it. Separate known films, dialogue, replays and other interruptions into `holdWhen`. An explicit title takes priority, then pause, then a bright hold. Values can stay unchanged until the next complete reading. A new reading can replace it immediately. A positive title signal still selects the title. If the window changes, the replacement can reuse the last scene without keeping a reference to the previous window.
 
 A state request or timeline jump discards the previous scene and blanks the view. Wait up to three seconds for the new scene and its location. A known title can appear directly. At timeout a valid fallback can appear, or the title if there is no reading. The interval starts on the panel, so initial artwork preparation can take longer. A fresh start begins with the title.
 
 ## Local checks
+
+* Harvest Moon 64 US, PC. Both shoulders rotate the view in scene 8 for 90 VI. Quick successive presses also kept the same file. The farmhouse TV showed the forecast in scene 18 from VI 887 through 1766. Closing it returned to scene 1 with file 161, 09:07, 100 stamina and 300 gold unchanged. The old three second timeout expired because only scene 1 passed the play range. Start reached scene 35 via 7 and 20.
+* The interaction test uses the first twenty games in the December 27 moments review plus Earthworm Jim. It combines profile boundary checks with recorded PC readings. Examples include Kart battle2 r01320, GoldenEye geseq r01650 and gemturn r00837, DK dkmaps r02009, Diddy lake r01911, Tennis court r00480, Cruis'n cuplay r00510 and Racer podmenu r01083. Some checks use only the fields that select the rule. These are not twenty full playthroughs. Other games can still dim during a movie if it shares a pause signal.
 
 * The US Banjo-Kazooie PC replay started at the lair door. Map 105 was playable through VI 280. Transition and pending flags stopped valid readings for VI 281 through 607, about 5.45 seconds. Mode fell from 3 to 2 at 338, the map changed to 2 at 357 and mode returned to 3 at 429. No title signal occurred. The previous three-second expiry selected the title during this gap.
 * Separate pauses in maps 105 and 2 held mode 4 for 454 and 483 VI. Neither signalled title. The PC play did not reproduce a pause-only title. A window recreated during pause used to lose the scene.
@@ -14,7 +17,7 @@ A state request or timeline jump discards the previous scene and blanks the view
 
 ## Limits of title detection
 
-In this 301-profile checkout, 140 have a pause rule. The following 151 have neither an explicit title rule nor a resident title definition. A missing reading alone cannot distinguish a return to the title from a pause or loading screen. In these profiles a return without a signal can keep the dimmed page until a positive reading or reset. Initial boot still shows the title. This is a metadata audit, not a playthrough of every title.
+In this 301-profile checkout, 140 have a pause rule. The following 151 have neither an explicit title rule nor a resident title definition. A missing reading alone cannot distinguish a return to the title from a pause or loading screen. In these profiles a return without a signal can keep the last page until a positive reading or reset. Initial boot still shows the title. This is a metadata audit, not a playthrough of every title.
 
 N2PE N2VE N3PE N8IE N8WE N9FE N9HE NA2J NACE NAGE NAHE NAIE
 NAME NARE NASE NAYE NB2E NBAE NBEE NBHE NBIE NBPE NBWE NCBE

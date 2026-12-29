@@ -217,11 +217,13 @@
       19
     ]
   ],
-  "pauseWhen": [
+  "holdWhen": [
     [
       "overlay",
       2
-    ],
+    ]
+  ],
+  "pauseWhen": [
     [
       "pause",
       1

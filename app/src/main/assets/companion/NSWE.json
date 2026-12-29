@@ -830,7 +830,9 @@
     [
       "pause",
       1
-    ],
+    ]
+  ],
+  "holdWhen": [
     [
       "dialog",
       1,
