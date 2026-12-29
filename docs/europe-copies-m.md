@@ -17,3 +17,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 80 | NPDP | Matched all 120 mission labels, 40 font glyphs and title. Solo mission stage and selection 48, difficulty 0, live objective pointer, weapon 3 with 8 of 8 and 72 spare. |
 | 81 | NPNP | Time Zone 2D easy, mode 96, scene 26, checked grid and row 5 cursor moving left then swapping cyan and red. Matched tile and number banks, decoded PAL title from its own BFF2 packet. |
 | 82, 83 | NPOP | Both revisions, mode 32 Poké Cup. Verified 151 names and portraits including the changed Jynx image, 165 move labels, title, digits, and 126/126 Charmander in battle. Quit dialog 3 and 4 at 0x285188 and 0x285358 respectively. |
+| 84 | NP3P | Matched 251 portraits, names and moves, title and five Yay0 banks. Poké Cup active pointer 0x801453c8, Alakazam 136/136, first move PP 20 to 19. Quit prompt 4 and 8 cleared on return. |
