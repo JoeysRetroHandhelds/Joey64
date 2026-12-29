@@ -8,6 +8,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GoalNetTest {
+    @Test fun driveTimeRequiresTheVerifiedAwayAndHomeNamesInOrder() {
+        val spec = JSONObject(File("src/main/assets/companion/N8ME.json").readText())
+        val fields = spec.getJSONObject("fields")
+        val names = fields.keys().asSequence().toList()
+        val values = names.associateWith { fields.getJSONArray(it).getInt(2) }.toMutableMap()
+        fun visible() = PageRules.values(spec, names, names.map { values.getValue(it) }.toIntArray(), emptySet()) != null
+        val banks = spec.getJSONObject("matchArt")
+        assertEquals("[11,12]", banks.getJSONArray(spec.getString("artSha256")).toString())
+        assertEquals(7, banks.length())
+        values.putAll(mapOf("seconds" to 288, "down" to -1, "yards" to -958))
+        assertFalse(visible())
+        for (hash in banks.keys()) {
+            val pair = banks.getJSONArray(hash)
+            spec.put("decodedTeams", pair)
+            for (away in 9..13) for (home in 11..12) {
+                values["teamA"] = away
+                values["teamB"] = home
+                assertEquals(away == pair.getInt(0) && home == pair.getInt(1), visible())
+            }
+        }
+    }
+
     @Test fun flagsMustBelongToBothActiveTeams() {
         val spec = JSONObject(File("src/main/assets/companion/NWSE.json").readText())
         val names = spec.getJSONObject("fields").keys().asSequence().toList()
