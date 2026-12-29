@@ -6,8 +6,8 @@ import java.nio.ByteOrder
 /** Flying Dragon builds its title from separate model, ornament and portrait
  * banks. Skipping the intro can leave the portrait slot occupied by other art. */
 internal object TempleTitle {
-    fun unpack(rom: ByteBuffer, at: Int, length: Int, size: Int): ByteArray {
-        require(size in 1..65536 && length >= 5 && at in 0..rom.limit()-length)
+    fun unpack(rom: ByteBuffer, at: Int, length: Int, size: Int, stage:Boolean=false): ByteArray {
+        require(size in 1..78752 && length >= 5 && at in 0..rom.limit()-length)
         val src = rom.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         src.position(at)
         src.limit(at+length)
@@ -35,7 +35,8 @@ internal object TempleTitle {
                 }
             }
         }
-        require(!src.hasRemaining())
+        // The stage directory stores the next aligned bank address as its end.
+        require(!src.hasRemaining() || stage && src.remaining()<32)
         return out
     }
 

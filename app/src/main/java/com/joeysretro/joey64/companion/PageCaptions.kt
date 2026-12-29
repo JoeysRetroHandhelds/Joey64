@@ -123,6 +123,39 @@ internal object PageCaptions {
             val table = tables.getJSONObject(i)
             if (table.has("live")) continue
             val data = bank(source, table)
+            val party = table.optJSONArray("partyNames")
+            if (party != null) {
+                val glyphs = spec.getJSONObject("kana")
+                val start = party.getInt(0)
+                val stride = party.getInt(1)
+                val count = party.getInt(2)
+                require(count in 1..165 && stride in 4..32 && start in 4..data.limit()-count*stride)
+                val decoded = JSONObject()
+                for (id in 1..count) {
+                    val entry = start + (id-1)*stride
+                    require(data.get(entry-4).toInt() and 255 == id)
+                    val address = data.getInt(entry).toLong() and 0xffffffffL
+                    require(address in 0x80000000L..0x807fffffL)
+                    var pos = (address - 0x80000000L + 0xc00).toInt()
+                    // Each EUC-JP pair selects one tile in the game's own kana font.
+                    val tiles = buildString {
+                        while (true) {
+                            require(pos in 0 until data.limit())
+                            if (data.get(pos).toInt() == 0) break
+                            require(length < 7 && pos < data.limit()-1)
+                            val pair = data.getShort(pos).toInt() and 65535
+                            val tile = glyphs.getInt(pair.toString(16))
+                            require(tile in 1..255)
+                            append(tile.toChar())
+                            pos += 2
+                        }
+                    }
+                    require(tiles.isNotEmpty())
+                    decoded.put(id.toString(), tiles)
+                }
+                table.put("decoded", decoded)
+                continue
+            }
             val list=table.optJSONArray("stringList")
             if (list!=null) {
                 var pos=list.getInt(0)

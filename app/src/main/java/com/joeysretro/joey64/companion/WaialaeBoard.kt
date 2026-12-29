@@ -9,7 +9,7 @@ import java.nio.ByteBuffer
 import kotlin.math.ceil
 import kotlin.math.floor
 
-/** Waialae US revision 1. Hole layouts come from the course display lists. */
+/** Waialae and Masters '98. Hole layouts come from the course display lists. */
 internal object WaialaeBoard {
     private const val W = 192
 
@@ -54,7 +54,8 @@ internal object WaialaeBoard {
         fun x(i: Int) = data.getShort(i).toInt()
         fun z(i: Int) = data.getShort(i+4).toInt()
         val targets = ptr(8)
-        require(data.getInt(28)==14 && data.getShort(targets).toInt()==0)
+        val sections=data.getInt(28)
+        require(sections in 13..14 && data.getShort(targets).toInt()==0)
         var gx = 0
         var gz = 0
         for (i in 0..3) {
@@ -64,7 +65,7 @@ internal object WaialaeBoard {
         gx /= 4
         gz /= 4
         fun terrain(visit: (Int,Int,Int,Int) -> Unit) {
-            repeat(14) { section ->
+            repeat(sections) { section ->
                 val header = 32+section*28
                 val count = data.getInt(header)
                 val list = ptr(header+4)
@@ -175,7 +176,35 @@ internal object WaialaeBoard {
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         photo(c,art.getValue("sky"),p)
-        c.drawBitmap(mark,null,RectF(98f,207f,1142f,698f),p)
+        val box=if(mark.width>mark.height*3) RectF(98f,152f,1142f,454f) else RectF(98f,207f,1142f,698f)
+        c.drawBitmap(mark,null,box,p)
+    }
+
+    // The Masters JPEG uses a black surround. Keep the lettering inside the oval intact.
+    fun mastersMark(source:Bitmap):Bitmap {
+        val w=source.width
+        val h=source.height
+        require(w==224 && h==64)
+        val pixels=IntArray(w*h)
+        source.getPixels(pixels,0,w,0,0,w,h)
+        for(y in 0 until h) {
+            fun clearEdge(range:IntProgression) {
+                for(x in range) {
+                    val i=y*w+x
+                    val rgb=pixels[i]
+                    if((rgb ushr 16 and 255)+(rgb ushr 8 and 255)+(rgb and 255)>150) break
+                    pixels[i]=0
+                }
+            }
+            clearEdge(0 until w)
+            clearEdge(w-1 downTo 0)
+        }
+        return Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
+    }
+
+    fun hole(values:Map<String,Int>):String {
+        val base=if(values["sections"]==13) 0x802549b0.toInt() else 0x8024b010.toInt()
+        return "hole"+(values.getValue("targets")-base)+"_"+(values.getValue("trees")-base)
     }
 
     private val marks = java.util.WeakHashMap<Bitmap,Bitmap>()
@@ -183,10 +212,10 @@ internal object WaialaeBoard {
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         photo(c,art.getValue("palms"),p)
-        val base = 0x8024b010.toInt()
-        val key = "hole"+(values.getValue("targets")-base)+"_"+(values.getValue("trees")-base)
+        val key = hole(values)
         val source = art.getValue("club")
         val club = marks.getOrPut(source) {
+            if(values["sections"]==13) return@getOrPut source
             val pixels = IntArray(234*111)
             source.getPixels(pixels,235,234,0,0,232,109)
             Bitmap.createBitmap(pixels,234,111,Bitmap.Config.ARGB_8888)
@@ -203,6 +232,7 @@ internal object WaialaeBoard {
         }
         frame(Rect(0,0,W,2*W),RectF(696f,62f,1174f,1018f))
         frame(Rect(0,2*W,W,3*W),RectF(66f,436f,648f,1018f))
-        c.drawBitmap(club,null,RectF(66f,103f,648f,376f),p)
+        val box=if(values["sections"]==13) RectF(66f,156f,648f,322f) else RectF(66f,103f,648f,376f)
+        c.drawBitmap(club,null,box,p)
     }
 }

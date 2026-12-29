@@ -28,6 +28,30 @@ internal object StadiumClock {
     }
 
     private val cache=java.util.WeakHashMap<Bitmap,Mark>()
+    private val leagueCache=java.util.WeakHashMap<Bitmap,Array<Path>>()
+
+    // Four separate triangle lists. The number has its own local coordinates.
+    private fun leagueFaces(image:Bitmap):Array<Path> {
+        val pixels=IntArray(384*200)
+        image.getPixels(pixels,0,384,0,0,384,200)
+        fun face(y:Int,width:Int,count:Int,z:Int,dx:Float=0f,dy:Float=0f):Path {
+            fun coord(offset:Int):Int {
+                val i=(y+offset/width)*384+offset%width
+                return (((pixels[i] and 255) shl 8) or (pixels[i+1] and 255)).toShort().toInt()
+            }
+            val path=Path()
+            for (i in 0 until count*16 step 48) {
+                if (coord(i+4)!=z || coord(i+20)!=z || coord(i+36)!=z) continue
+                path.moveTo(dx+coord(i),dy-coord(i+2))
+                path.lineTo(dx+coord(i+16),dy-coord(i+18))
+                path.lineTo(dx+coord(i+32),dy-coord(i+34))
+                path.close()
+            }
+            return path
+        }
+        return arrayOf(face(0,384,2904,-367),face(121,336,357,-374),
+            face(138,304,684,-13,258f,133f),face(174,384,624,-377))
+    }
 
     private class Ground(val c:Canvas) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -76,6 +100,32 @@ internal object StadiumClock {
 
     fun title(c:Canvas,image:Bitmap)=with(Ground(c)) {
         scene()
+        if (image.width==384) {
+            board(48,136,1192,944)
+            val faces=synchronized(leagueCache){leagueCache.getOrPut(image){leagueFaces(image)}}
+            c.save()
+            c.translate(640f,651f)
+            c.scale(1.1f,1.1f)
+            for (offset in 18 downTo 0 step 3) {
+                c.save()
+                c.translate(0f,offset.toFloat())
+                for ((i,path) in faces.withIndex()) {
+                    p.color=Color.BLACK or if (offset>0) when(i) {
+                        1 -> 0x003d18
+                        2 -> 0x7b0926
+                        else -> 0x915416
+                    } else when(i) {
+                        1 -> 0x39c653
+                        2 -> 0xff315e
+                        else -> 0xffd158
+                    }
+                    c.drawPath(path,p)
+                }
+                c.restore()
+            }
+            c.restore()
+            return@with
+        }
         board(48,326,1192,754)
         val mark=synchronized(cache){cache.getOrPut(image){Mark(image)}}
         c.save()

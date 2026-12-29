@@ -4,17 +4,23 @@ import android.graphics.*
 import java.nio.ByteBuffer
 
 internal object MonacoPit {
-    // MBM layers are bottom-up. The German intro already contains its lettering.
+    // MBM layers are bottom-up. Their palettes are separate cartridge files.
     fun decode(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
-        val palette = when (start) {
-            0x8f6396 -> 0xba2e2a
-            0xb12116 -> 0xbc062a
-            0x905177 -> 0xba40ca
+        val (palette,width,height) = when (start) {
+            0x905177 -> Triple(0xba40ca,320,240)
+            0x8f6396 -> Triple(0xba2e2a,320,240)
+            0xb12116 -> Triple(0xbc062a,320,105)
+            // F1 Racing Championship stores the same two layers in different
+            // directories on the Brazilian and European cartridges.
+            0xbabce2 -> Triple(0xb07656,368,272)
+            0xd5abc6 -> Triple(0xb18856,336,72)
+            0xb6d4fa -> Triple(0xe86bb2,368,272)
+            0xd1c412 -> Triple(0xe97db2,336,72)
             else -> error("Unknown Monaco title layer")
         }
-        require(size == 76800 || size == 33600)
+        require(size == width*height)
         require(length > 4 && start <= rom.limit()-length && palette <= rom.limit()-512)
-        require(rom.getInt(start) == (320 shl 16) + size/320)
+        require(rom.getInt(start) == (width shl 16) + height)
         var bit = 32
         fun bits(n: Int): Int {
             require(bit+n <= length*8)
@@ -39,8 +45,8 @@ internal object MonacoPit {
             }
         }
         val image = ByteBuffer.allocate(2*size)
-        for (row in size-320 downTo 0 step 320) {
-            for (x in 0 until 320) {
+        for (row in size-width downTo 0 step width) {
+            for (x in 0 until width) {
                 val index = data[row+x].toInt() and 255
                 image.putShort(rom.getShort(palette+2*index))
             }
@@ -113,12 +119,13 @@ internal object MonacoPit {
     }
     fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
         val p = bodywork(c)
+        val pitch = if (art.getValue("@padded/0").width>11) 14f else 9f
         fun line(text: String, y: Float, scale: Float) {
             p.color = Color.WHITE
             val center = if (text == "1") 620f-scale else 620f
             for (i in text.indices) {
                 val im = art.getValue("@padded/"+text[i])
-                val x = center+(i-(text.length-1)/2f)*9f*scale
+                val x = center+(i-(text.length-1)/2f)*pitch*scale
                 val w = im.width*scale/2
                 val h = im.height*scale/2
                 c.drawBitmap(im,null,RectF(x-w,y-h,x+w,y+h),p)

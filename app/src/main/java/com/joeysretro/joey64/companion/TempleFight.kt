@@ -150,12 +150,22 @@ internal object TempleFight {
         return Bitmap.createBitmap(out,1720,if (main==null) 740 else 600,Bitmap.Config.ARGB_8888)
     }
 
-    fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
-        val p=Paint(3)
+    private fun backdrop(c:Canvas,p:Paint) {
         for(i in -5..19) for(j in 0..13) {
             p.color=(if((i+j) and 1==0) 0xff123775.toInt() else 0xff254e90.toInt()) - j*0x010305
             c.drawRect(20f+i*80,j*80f,100f+i*80,j*80f+80,p)
         }
+    }
+
+    fun stadiumTitle(c:Canvas,mark:Bitmap) {
+        val p=Paint(3)
+        backdrop(c,p)
+        c.drawBitmap(mark,null,RectF(32f,246f,1208f,834f),p)
+    }
+
+    fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
+        val p=Paint(3)
+        backdrop(c,p)
         c.drawBitmap(mark,Rect(500,400,628,528),RectF(421f,34f,833f,446f),p)
         c.drawBitmap(mark,Rect(300,400,428,528),RectF(90f,68f,392f,370f),p)
         if (mark.height==600) {
@@ -168,6 +178,7 @@ internal object TempleFight {
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
+        if ("lifeA" in values) return StadiumBout.draw(c,art,values)
         val p=Paint(1)
         for(i in -5..19) for(j in 0..13) {
             val light=if((i+j) and 1==0) 0 else 1
@@ -191,6 +202,7 @@ internal object TempleFight {
         }
         digit("tens",326f)
         digit("ones",620f)
+
         panel(36f,608f,570f,236f)
         panel(634f,608f,570f,236f)
         val names=art.getValue("names")

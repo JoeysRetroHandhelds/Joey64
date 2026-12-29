@@ -204,7 +204,18 @@ internal object PageRules {
                 "clubBadge" -> if ("badge" + row.getValue(w.getString(4)) !in pictures) return false
                 "boutClock" -> if (!BoutClock.active(row)) return false
                 "cupBoard" -> if (!CupBoard.matches(row, pictures)) return false
+                "fairway" -> if (row["sections"]==13 && WaialaeBoard.hole(row) !in pictures) return false
+                "villageTalk" -> if (VillageTalk.message(row)==null) return false
+                "templeFight" -> if ("lifeA" in row && !StadiumBout.matches(row,pictures)) return false
                 "hardwood" -> if (!Hardwood.active(row)) return false
+                // GP II updates the field before the position on the player's HUD.
+                "gridGantry" -> if ("hudRank" in row && row["hudRank"] != row["rank${row["driver"]}"]) return false
+                "stadiumParty" -> {
+                    val slot = StadiumParty.slot(spec,row)
+                    if (slot !in 0..5 || row["current"] != row["species$slot"]) return false
+                    if ("storm" !in pictures || (0..5).any { "font$it" !in pictures }) return false
+                    if ((0..5).any { row.getValue("hp$it") !in 0..row.getValue("cap$it") }) return false
+                }
                 "arena", "teamSheet" -> {
                     val arena=w.getString(0)=="arena"
                     val count=row.getValue(if (arena) "party" else "size")

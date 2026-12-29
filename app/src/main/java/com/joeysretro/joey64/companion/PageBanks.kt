@@ -855,6 +855,8 @@ internal object PageBanks {
             if(layout.optString("scene")=="fuseClock") return mapOf("logo" to FuseClock.pack(layers))
             if(layout.optString("scene")=="wreckTour") return mapOf("logo" to WreckTour.pack(layers))
             if(layout.optString("scene")=="harvestAtlas") return mapOf("logo" to HarvestAtlas.pack(layers))
+            if(layout.optString("scene")=="villageTalk")
+                return mapOf("logo" to VillageTalk.logo(layers),"@title/grass" to layers.getValue("grass"))
             val image=layers.getValue("logo")
             // A full-screen picture the scene masks by position: its clear edges stay.
             if(layout.optString("scene") in setOf("runeArch","zone2000")) return mapOf("logo" to image)
@@ -1024,6 +1026,7 @@ internal object PageBanks {
         if (layout.optString("scene")=="waterWorks") return WaterWorks.title(c,art,mark)
         if (layout.optString("scene")=="cityWreck") return CityWreck.title(c,art,mark)
         if (layout.optString("scene")=="cubeArena") return CubeArena.title(c,mark)
+        if (layout.optString("scene")=="villageTalk") return VillageTalk.title(c,art,mark)
         if (layout.optString("scene")=="castleVault") return CastleVault.title(c,mark)
         if (layout.optString("scene")=="championBelt") return ChampionBelt.title(c,mark)
         if (layout.optString("scene")=="marineBar") return MarineBar.title(c,art,mark)
@@ -1083,6 +1086,7 @@ internal object PageBanks {
         if (layout.optString("scene")=="talisman") return Talisman.title(c,art,mark)
         if (layout.optString("scene")=="rallyTime") return RallyTime.title(c,mark)
         if (layout.optString("scene")=="countryRun") return CountryRun.title(c,art,mark)
+        if (layout.optString("scene")=="stadiumParty") return StadiumParty.title(c,mark)
         if (layout.optString("scene")=="jetRace") return JetRace.title(c,art,mark)
         if (layout.optString("scene")=="summit") return Summit.title(c,art,mark)
         if (layout.optString("scene")=="mysteryVan") return MysteryVan.title(c,art,mark)
@@ -1268,6 +1272,10 @@ internal object PageBanks {
                 "blades" -> Blades.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "driveType" -> DriveTime.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "maddenType" -> MaddenDrive.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "stadiumBout" -> {
+                    StadiumArt.load(rom,result)
+                    continue
+                }
                 "snoTiles" -> SnoCircuit.unpack(lzo(rom,start,bank.getInt("length"),bank.getInt("size")),bank)
                 "puffRun" -> Townsville.unpack(rom,start,bank.getInt("width"),bank.getInt("height"),bank.optInt("mask"))
                 "razorPack" -> RazorClock.unpack(rom,start)
@@ -1299,7 +1307,8 @@ internal object PageBanks {
                     require(info.outMimeType=="image/jpeg" && info.outWidth in 1..2048 && info.outHeight in 1..2048)
                     require(info.outWidth==bank.getInt("width") && info.outHeight==bank.getInt("height"))
                     val frame=requireNotNull(android.graphics.BitmapFactory.decodeByteArray(bytes,0,n))
-                    result[bank.getString("key")]=bank.optJSONArray("crop")?.let {
+                    result[bank.getString("key")]=if(bank.optBoolean("mastersMark")) WaialaeBoard.mastersMark(frame)
+                    else bank.optJSONArray("crop")?.let {
                         val x=it.getInt(0)
                         val y=it.getInt(1)
                         Bitmap.createBitmap(frame,x,y,it.getInt(2)-x,it.getInt(3)-y)
@@ -1816,6 +1825,10 @@ internal object PageBanks {
                 for ((im,x,y) in layers) canvas.drawBitmap(im,x.toFloat(),y.toFloat(),null)
                 result[key]=target
             }
+        }
+        if (profile.optJSONObject("logo")?.optString("scene")=="villageTalk") VillageTalk.prepare(result)
+        if (profile.has("trainingWalls")) {
+            result["floor"]=CubeDuel.floor(rom,profile.getInt("trainingWalls"),result.getValue("tile"))
         }
         if (profile.has("routeName")) {
             CountryRun.prepare(rom,profile.getString("routeName").toInt(16),result)
