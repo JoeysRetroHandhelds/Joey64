@@ -207,3 +207,9 @@ NS4J Super Robot Taisen 64 (debug). The first bay movement view uses terrain fro
 The title uses the stadium above the copyright line, with the ball and eighteen lettering tiles. The court shows points in white and completed games in yellow, in the same order as the pause scoreboard. Both counters use the live values. The pause board is drawn at two different offsets during play.
 
 Six PC runs yielded 11 matching titles, 156 active samples, six paused and 125 excluded, including the demo. The pause board showed 15 to 30 at zero games to one, then zero to 40 at zero games to two. Coverage is limited to that range of completed games and standard point values through 40. Compared VI 1148 and 6752.
+
+## Wonder Project J2 (NJ2J)
+
+The opening mark combines eleven tiles on its original dark background. The cabin page enlarges the HP and MP sweeps beneath the porthole. The shapes stay fixed while the game cycles 31 colors per trace. Both palettes are read separately.
+
+Two PC runs showed five matching titles, 30 cabin samples with matching artwork and 19 distinct palette states, and 109 excluded samples. Compared VI 1021 and 17183. Coverage is limited to the opening cabin.
