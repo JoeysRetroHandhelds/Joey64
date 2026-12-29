@@ -53,6 +53,14 @@ internal object PageRules {
         if (PageRows.title(spec,raw)) mapOf(PageRows.TITLE to 1) else if (PageRows.paused(spec,raw)) HELD else null
 
     private fun computed(spec: JSONObject, read: Map<String, Int>): Map<String, Int> = read.toMutableMap().apply {
+        if (spec.optBoolean("dungeonPlayers")) DungeonPlayers.select(this)
+        if (spec.has("harvestTerrain")) {
+            val x = Float.fromBits(getValue("px"))
+            val z = Float.fromBits(getValue("pz"))
+            require(x != 0f || z != 0f || Float.fromBits(getValue("alt")) != 0f)
+            if (getValue("world") == 1 && getValue("level") == spec.getInt("harvestTerrain") &&
+                x in -22784f..6400f && z in -22784f..6400f) this["@terrain"] = 1
+        }
         if (spec.has("duelNames")) {
             // Mace can place both timer objects one slot later. The glyph pointer in
             // each object must identify exactly the digit that object claims to show.
