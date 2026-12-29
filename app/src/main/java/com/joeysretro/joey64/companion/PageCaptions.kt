@@ -71,6 +71,8 @@ internal object PageCaptions {
             if (list!=null) {
                 var pos=list.getInt(0)
                 val count=list.getInt(1)
+                // Regional move tables use Latin-1 capitals alongside the two species markers.
+                val latinUpper=table.optBoolean("latinUpper")
                 require(pos in 0 until data.limit() && count in 1..256)
                 val decoded=JSONObject()
                 for (id in 1..count) {
@@ -79,7 +81,8 @@ internal object PageCaptions {
                         require(pos<data.limit() && name.length<64)
                         val code=data.get(pos++).toInt() and 255
                         if (code==0) break
-                        require(code in 32..126 || code==169 || code==190)
+                        require(code in 32..126 || code==169 || code==190 ||
+                            (latinUpper && (code in 0xc0..0xd6 || code in 0xd8..0xde)))
                         name.append(code.toChar())
                     }
                     require(name.isNotEmpty())

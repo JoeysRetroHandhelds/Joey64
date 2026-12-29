@@ -36,10 +36,10 @@ rank	code	revision	source	sha256	decision	PC evidence
 35	NPFD	0	NPFE	f4866ef4187c2357cc921624e8f8d35ad5a2832281dfe91a70ec04628d47ef5a	held	63 glyph matches split between -2704 and -25904. No full VPK0 title match and menu check failed.
 36	NPFI	0	NPFE	bd666cc6bc6c75a8fadf563af8c046db6eaff5da2837192e74b7353e153084f7	held	63 glyph matches split between -2176 and -25344. No full VPK0 title match and menu check failed.
 37	NPFS	0	NPFE	3bf1549b5443cdb3e6e7c74617646f6ad881394b70df01e43cbe8025a10efd97	held	63 glyph matches split between -2176 and -26272. No full VPK0 title match and menu check failed.
-38	NPOF	0	NPOE	fdc743a54113b670b55ef84bda4eb8b25f5ef0de50ff1563f9a6de8a1f5fca08	held	French 151 species and 165 moves at 0x7725b0 and 0x772d98 decode. Two replays reached team selection but no confirmed live party.
-39	NPOD	0	NPOE	fd9a54dbcb80b85b0acf3e5c80f7c16631573f6e846d3ce74942a5954bafe438	held	151 species at 0x779b10. Move names at 0x77a238 include bytes C4 and DC unsupported by the caption reader.
-40	NPOI	0	NPOE	4cb1aab7c8fa510d3c85b86193077ce4fd32aa13cb62329e9c127c8f00623bcd	held	151 species at 0x772ab0. Move names at 0x773238 include C0 and C8 unsupported by the caption reader.
-41	NPOS	0	NPOE	cca3d1b2df433e96984dcce1469894e12b7ccd37033eb51807afc3895210e55f	held	Spanish moves at 0x776748 include C1 C9 CD D1 D3 DA DC. PageCaptions rejected the table.
+38	NPOF	0	NPOE	fdc743a54113b670b55ef84bda4eb8b25f5ef0de50ff1563f9a6de8a1f5fca08	enabled	Cup and Free Battle both live, 16 accepted samples and two titles. Checked three team members, HP and both ROM name tables at 0x7725b0, 0x772d98.
+39	NPOD	0	NPOE	fd9a54dbcb80b85b0acf3e5c80f7c16631573f6e846d3ce74942a5954bafe438	enabled	Cup and Free Battle both live, 16 accepted samples and two titles. Checked three team members, HP and both ROM name tables at 0x779b10, 0x77a238.
+40	NPOI	0	NPOE	4cb1aab7c8fa510d3c85b86193077ce4fd32aa13cb62329e9c127c8f00623bcd	enabled	Cup and Free Battle both live, 16 accepted samples and two titles. Checked three team members, HP and both ROM name tables at 0x772ab0, 0x773238.
+41	NPOS	0	NPOE	cca3d1b2df433e96984dcce1469894e12b7ccd37033eb51807afc3895210e55f	enabled	Cup and Free Battle both live, 16 accepted samples and two titles. Checked three team members, HP and both ROM name tables at 0x775fc0, 0x776748.
 42	NP3F	0	NP3E	b661d92a94eb3c7a00cd27acc1e93d1e52299bf85a76397ee38e998a84af68ea	held	French species table at 0x1d718b8. Active party check failed and the YAY bank at US 0x18d52a8 did not match.
 43	NP3D	0	NP3E	f13571ff5dff3abe42ef1d3c7d2350301ea54dd71ab3c4ff5bf761b0194d6bff	held	German species table at 0x1d718b8. Active party check failed and the US 0x18d52a8 YAY bank did not match.
 44	NP3I	0	NP3E	466697442f7fb401f04fc2f97dc71cd8c097e12190916fee69dd98aa78b45c44	held	Italian species table at 0x1d718b8. Active party check failed and the US 0x18d52a8 YAY bank did not match.

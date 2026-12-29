@@ -6,6 +6,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PageCaptionsTest {
+    @Test fun regionalMoveNamesKeepAccentsOnlyInMarkedTables() {
+        fun read(name: String, enabled: Boolean): String? {
+            val spec = JSONObject("""{"captions":[{"field":"id","stringList":[0,1]}]}""")
+            if (enabled) spec.getJSONArray("captions").getJSONObject(0).put("latinUpper", true)
+            PageCaptions.prepare(ByteBuffer.wrap(name.toByteArray(Charsets.ISO_8859_1) + 0.toByte()), spec)
+            return PageCaptions.value(spec, 0, mapOf("id" to 1))
+        }
+        val accents = "ÀÁÄÈÉÍÑÓÚÜ"
+        assertEquals(accents, read(accents, true))
+        assertTrue(runCatching { read(accents, false) }.isFailure)
+        for (bad in listOf("×", "ß", "\u0080", "\u001f")) {
+            assertTrue(runCatching { read(bad, true) }.isFailure)
+        }
+    }
+
     @Test fun oneBasedNamesRequireCompleteTerminatedEntries() {
         val spec = JSONObject("""{"captions":[{"field":"id","stringList":[1,2]}]}""")
         val bytes = byteArrayOf(0, 65, -87, 0, 66, -66, 0)
