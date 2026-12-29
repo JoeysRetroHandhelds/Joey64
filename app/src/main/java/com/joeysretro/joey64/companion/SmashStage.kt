@@ -35,6 +35,48 @@ internal object SmashStage {
         c.drawBitmap(art.getValue("cross"), null, RectF(764f, -80f, 1276f, 416f), pen)
     }
 
+    // Only the target practice courses use stage 17 + fighter slot. Other
+    // matches reuse the same RAM for unrelated data, so validate it here.
+    fun validTargets(v: Map<String,Int>): Boolean =
+        v["scene"] == 53 && v["battle"] == 2 && v["rule"] == 5 &&
+            v["stage"] in 17..28 && v["id0"] == v.getValue("stage")-17 &&
+            v["type0"] == 0 && v["cpus"] == 0 && v["targetCount"] in 0..10 &&
+            v["targetTicks"] in 0 until 360000
+
+    fun targetTime(ticks: Int): String {
+        fun pair(n: Int) = n.toString().padStart(2,'0')
+        return pair(ticks/3600)+":"+pair(ticks/60%60)+":"+pair(ticks%60*100/60)
+    }
+
+    fun targets(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val backdrop = art.getValue("targetsBackdrop")
+        val scale = maxOf(c.clipBounds.width().toFloat()/backdrop.width,1080f/backdrop.height)
+        val w = backdrop.width*scale/2
+        val h = backdrop.height*scale/2
+        c.drawBitmap(backdrop,null,RectF(620f-w,540f-h,620f+w,540f+h),pen)
+        val target = art.getValue("target")
+        repeat(values.getValue("targetCount")) { i ->
+            val x = 620f+(i%5-2)*222f
+            val y = 207f+i/5*237f
+            c.drawBitmap(target,null,RectF(x-93f,y-93f,x+93f,y+93f),pen)
+        }
+        var x = 108f
+        targetTime(values.getValue("targetTicks")).forEachIndexed { i, ch ->
+            val digit = art.getValue(ch.toString())
+            val width = when {
+                ch==':' -> 72f
+                i>5 -> 108f
+                else -> 145f
+            }
+            val unit = width / (if (ch==':') 6f else 12f)
+            val half = unit*digit.height/2
+            val inset = (width-unit*digit.width)/2
+            c.drawBitmap(digit,null,RectF(x+inset,803f-half,x+width-inset,803f+half),pen)
+            x += width+12f
+        }
+    }
+
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
         val pen = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val stage = art["arena"+values.getValue("stage")]

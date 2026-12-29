@@ -664,6 +664,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "waveRace" -> WaveRace.draw(c,art,values)
                 "rebelBriefing" -> RebelBriefing.draw(c,art,values,spec)
                 "smashStage" -> SmashStage.draw(c,art,values)
+                "smashTargets" -> SmashStage.targets(c,art,values)
                 "partyIslands" -> PartyIslands.draw(c,art,values)
                 "fruitBook" -> FruitBook.draw(c,art,values)
                 "beetleDash" -> BeetleDash.draw(c,art,values)
