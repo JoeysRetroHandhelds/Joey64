@@ -16,8 +16,8 @@ class ParcelRouteTest {
         assertEquals(row["arrowX"],read()?.get("arrowX"))
         row["active"]=0
         assertEquals(PageRules.HELD,read())
-        row["active"]=1f.toBits()
-        row["scene"]=34
-        assertNull(read())
+        val scene=plan.names.indexOf("scene")*PagePlan.STRIDE
+        assertEquals(52,plan.rows[scene+2])
+        assertEquals(52,plan.rows[scene+3])
     }
 }

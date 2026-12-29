@@ -19,7 +19,7 @@ class CrayonDuelTest {
         assertEquals(base,plan.rows[plan.names.indexOf("life0")*PagePlan.STRIDE])
         assertEquals(base+240,plan.rows[plan.names.indexOf("life1")*PagePlan.STRIDE])
         val pairs=spec.getJSONObject("matchArt")
-        val key=pairs.keySet().single { pairs.getJSONArray(it).getInt(0)==left }
+        val key=pairs.keys().asSequence().single { pairs.getJSONArray(it).getInt(0)==left }
         spec.put("decodedTeams",pairs.getJSONArray(key))
         val row=mutableMapOf("life0" to 1,"life1" to 320,"fighter0" to left,"fighter1" to right,"pause" to 1,"@resident" to 0)
         fun read()=PageRules.values(spec,plan.names,plan.names.map { row.getValue(it) }.toIntArray(),emptySet())

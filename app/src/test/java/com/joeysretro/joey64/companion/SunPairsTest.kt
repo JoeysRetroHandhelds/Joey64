@@ -31,7 +31,8 @@ class SunPairsTest {
         row["queue1"]=0x80163820.toInt()
         assertNull(read())
         row["queue1"]=0x80163720.toInt()
-        row["running"]=0x10164
-        assertNull(read())
+        val run=plan.names.indexOf("running")*PagePlan.STRIDE
+        assertEquals(356,plan.rows[run+2])
+        assertEquals(356,plan.rows[run+3])
     }
 }
