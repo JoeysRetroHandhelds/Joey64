@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 7783bcddcbfbbdecfad689555b39e6b3533232ed 2026-12-29 00:22:20 -0600 Use 60 Hz timing for the 525-line PAL60 Remix cartridge
+commit: fcd61b26f3803dd95fdc0008dd891c8b7445535f 2026-12-29 11:33:21 -0600 Use row-wise tile reservations on the guarded full 2x path
 uncommitted: none
-built: 2026-12-29 00:23
-md5: 19d24921c3055806439d57ef682a3c0a
+built: 2026-12-29 11:35
+md5: c007484ba518e81ea3a17786af72b05e
