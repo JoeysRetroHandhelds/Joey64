@@ -1,0 +1,126 @@
+{
+  "sha256": "ef0c7bfa39712b841cc0d5b87ab6f8faf15a6877e587168a48ddff0c9c3bef87",
+  "fields": {
+    "mode": [
+      "25d94",
+      4,
+      5,
+      5
+    ],
+    "players": [
+      "25d14",
+      4,
+      1,
+      1
+    ],
+    "pause": [
+      "25d76",
+      2,
+      0,
+      1
+    ],
+    "phase": [
+      "25d78",
+      4,
+      0,
+      0
+    ],
+    "active": [
+      "4d158",
+      1,
+      1,
+      1
+    ],
+    "mph": [
+      "25e69",
+      1,
+      0,
+      1
+    ],
+    "wheel": [
+      "1684f0",
+      4,
+      -6000,
+      6000,
+      [
+        "ptr",
+        1736
+      ],
+      "float"
+    ],
+    "timer": [
+      "25dd4",
+      4,
+      0,
+      5999,
+      "float"
+    ]
+  },
+  "compute": {
+    "elapsed": [
+      "whole",
+      "timer"
+    ]
+  },
+  "pauseWhen": [
+    [
+      "pause",
+      1
+    ]
+  ],
+  "banks": [
+    {
+      "codec": "mio0",
+      "offset": "894812",
+      "images": [
+        [
+          "badge",
+          "e",
+          320,
+          240,
+          1024,
+          null,
+          null,
+          [
+            80,
+            32,
+            240,
+            192
+          ]
+        ]
+      ]
+    }
+  ],
+  "wash": [
+    "#050a1d",
+    1.0
+  ],
+  "blur": 0,
+  "page": [
+    [
+      "beetleDash",
+      0,
+      0,
+      1
+    ]
+  ],
+  "logo": {
+    "scene": "beetleDash",
+    "width": 1240,
+    "banks": [
+      {
+        "codec": "mio0",
+        "offset": "87419a",
+        "images": [
+          [
+            "logo",
+            "e",
+            320,
+            240,
+            1024
+          ]
+        ]
+      }
+    ]
+  }
+}

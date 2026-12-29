@@ -12,15 +12,22 @@ internal object BaseArmory {
 
     // Read the two title display lists once. Keep projected faces as paths
     // so edges are rasterized at the display's resolution.
-    private fun mesh(data:IntArray, vertex:Int, base:Int, start:Int, end:Int,
+    private fun mesh(data:IntArray, vertex:Int, start:Int, end:Int,
                      scale:Float, cy:Float, front:Int):Array<Path> {
         fun byte(i:Int)=data[(204+i/192)*512+320+i%192] and 255
         fun short(i:Int)=(byte(i)*256+byte(i+1)).toShort().toInt()
         val paths=Array(3) { Path() }
+        // Both checked display lists begin at their first vertex. The
+        // European copy relocates the vertex buffers and the commands.
+        var base=-1
         var offset=0
         for(i in start until end step 8) {
             val op=byte(i)
-            if(op==1) offset=vertex+byte(i+5)*65536+byte(i+6)*256+byte(i+7)-base
+            if(op==1) {
+                val address=byte(i+5)*65536+byte(i+6)*256+byte(i+7)
+                if(base<0) base=address
+                offset=vertex+address-base
+            }
             if(op!=5 && op!=6) continue
             for(j in i until i+(if(op==6) 8 else 4) step 4) {
                 val a=offset+byte(j+1)*8
@@ -69,8 +76,8 @@ internal object BaseArmory {
         layer(320,0,120,96,196,27,240)
         layer(320,96,128,96,200,170,240)
         val bitmap=Bitmap.createBitmap(result,320,288,Bitmap.Config.ARGB_8888)
-        val wheel=mesh(data,0,0x39c4a0,95*192,95*192+0xb30,.85f,520f,-38)
-        val name=mesh(data,110*192,0x3b5c20,221*192,221*192+0x10c8,.295f,192f,-76)
+        val wheel=mesh(data,0,95*192,95*192+0xb30,.85f,520f,-38)
+        val name=mesh(data,110*192,221*192,221*192+0x10c8,.295f,192f,-76)
         synchronized(shapes) { shapes[bitmap]=wheel+name }
         return bitmap
     }

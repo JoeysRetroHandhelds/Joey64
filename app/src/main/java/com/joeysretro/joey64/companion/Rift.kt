@@ -5,13 +5,13 @@ import java.nio.ByteBuffer
 
 internal object Rift {
     // DR_TITLE.TEX uses LZHUF. Its adaptive tree never reaches the rescale threshold.
-    private fun titleData(rom:ByteBuffer):ByteBuffer {
+    private fun titleData(rom:ByteBuffer,start:Int,length:Int):ByteBuffer {
         var bit=0
         fun bits(count:Int):Int {
             var v=0
             repeat(count) {
-                require(bit<0x9834*8)
-                val b=rom.get(0x58938+bit/8).toInt()
+                require(bit<length*8)
+                val b=rom.get(start+bit/8).toInt()
                 v=v*2+(b shr (7-bit%8) and 1)
                 bit++
             }
@@ -97,12 +97,20 @@ internal object Rift {
             }
             return Bitmap.createBitmap(colors,w,h,Bitmap.Config.ARGB_8888)
         }
-        val d=titleData(rom)
+        // Page selection already checked the whole cartridge. The European
+        // DR_TITLE.TEX starts earlier and its shorter stream also moves the HUD.
+        val entry=if(rom.getInt(0x579e4)==0x44525f54) 0x579e4 else 0x57e64
+        require(rom.getInt(entry)==0x44525f54 && rom.getInt(entry+4)==0x49544c45)
+        val length=rom.getInt(entry+28)
+        require(length in 1..0x10000 && rom.getInt(entry+32)==0x12e10)
+        val start=entry+0xad4
+        val d=titleData(rom,start,length)
         require(d.getInt(0)==320 && d.getInt(4)==240)
         val result=mutableMapOf("logo" to tile(d,16,320,76816,0,0,320,189),
             "rays" to tile(d,16,320,76816,0,110,113,78))
         if(title) return result
-        fun hud(x:Int,y:Int,w:Int,h:Int)=tile(rom,0x1b2a10,128,0x1baa10,x,y,w,h)
+        val hudStart=start+length+(0x1b2a10-0x58938-0x9834)
+        fun hud(x:Int,y:Int,w:Int,h:Int)=tile(rom,hudStart,128,hudStart+0x8000,x,y,w,h)
         result["frame"]=hud(0,64,86,15)
         result["left"]=hud(0,121,80,9)
         result["right"]=hud(0,105,80,9)
@@ -112,9 +120,9 @@ internal object Rift {
             val y=if(i<=6) 32 else 0
             val pixels=IntArray(16*32)
             for(row in 0 until 32) for(x in 0 until w) {
-                val idx=rom.get(0x1b2a10+(y+row)*128+columns[i]+x).toInt() and 255
+                val idx=rom.get(hudStart+(y+row)*128+columns[i]+x).toInt() and 255
                 if(idx==0) continue
-                val v=rom.getShort(0x1baa10+2*idx).toInt()
+                val v=rom.getShort(hudStart+0x8000+2*idx).toInt()
                 fun ch(s:Int)=(v shr s and 31)*255/31
                 pixels[row*16+(16-w)/2+x]=-0x1000000 or (ch(11) shl 16) or (ch(6) shl 8) or ch(1)
             }

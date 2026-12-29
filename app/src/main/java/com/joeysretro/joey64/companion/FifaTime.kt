@@ -40,10 +40,13 @@ internal object FifaTime {
     }
 
     fun art(rom:ByteBuffer,title:Boolean):Map<String,Bitmap> {
+        val cup=rom.get(0x3c).toInt()==56
+        // The three RefPack streams move together in each checked European copy.
+        val shift=if(rom.get(0x3e).toInt()!=80) 0 else if(cup) -0x16138 else 0x5dc
         fun image(w:Int,h:Int,pixel:(Int)->Int)=Bitmap.createBitmap(
             IntArray(w*h,pixel),w,h,Bitmap.Config.ARGB_8888)
         fun indexed(start:Int,w:Int,h:Int,offset:Int,palette:Int):Bitmap {
-            val d=unpack(rom,start)
+            val d=unpack(rom,start+shift)
             return image(w,h) { i ->
                 val idx=d.get(offset+i).toInt() and 255
                 val v=d.getShort(palette+idx*2).toInt()
@@ -51,14 +54,13 @@ internal object FifaTime {
                 if(v and 1==0) 0 else -0x1000000 or (ch(11) shl 16) or (ch(6) shl 8) or ch(1)
             }
         }
-        val cup=rom.get(0x3c).toInt()==56
         val japan=cup && rom.get(0x3e).toInt()=='J'.code
         val result=if(cup) mutableMapOf("logo" to indexed(if(japan) 0xa20740 else 0x9f8704,306,74,0x1640,0x6ec8),
             "sky" to indexed(if(japan) 0x945450 else 0x91d468,256,78,0x68,0x4e78))
         else mutableMapOf("logo" to indexed(0xc637b8,310,185,48,0xe048),
             "sky" to indexed(0xb59958,256,192,40,0xc038))
         if(title) return result
-        val font=unpack(rom,if(japan) 0x910e48 else if(cup) 0x8f84fc else 0xaf226c)
+        val font=unpack(rom,(if(japan) 0x910e48 else if(cup) 0x8f84fc else 0xaf226c)+shift)
         val base=font.getInt(28)+16
         val stride=font.getShort(base-12).toInt()/2
         for(i in 0 until font.getShort(10).toInt()) {
