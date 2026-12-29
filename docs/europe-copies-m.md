@@ -20,3 +20,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 84 | NP3P | Matched 251 portraits, names and moves, title and five Yay0 banks. Poké Cup active pointer 0x801453c8, Alakazam 136/136, first move PP 20 to 19. Quit prompt 4 and 8 cleared on return. |
 | 85 | NQKP | Slipgate Complex. Health 100, shells 25 to 23 to 19 on firing, five secrets and 24 enemies. Player fields +0x840, level counters and all 24 banks +0x30. |
 | 86 | NRZP | Matched the full track in RAM, both marker sprites and all title banks. Map guard 0x27b418, all 12 distinct car IDs with positions in range. |
+| 87 | N2PP | Matched 49 banks including shared palettes at +0x1b0. Hero 1, health 68 to 47, lives 4 to 3. Pause marker 42880 during the menu and zero after resuming. |
