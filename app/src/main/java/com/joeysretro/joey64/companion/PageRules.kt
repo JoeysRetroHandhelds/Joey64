@@ -49,8 +49,15 @@ internal object PageRules {
         return read + (if (second) "hud" to 50 else "scripted" to 0) + ("@instrument" to 1)
     }
 
-    private fun signal(spec: JSONObject, raw: Map<String, Int>) =
-        if (PageRows.title(spec,raw)) mapOf(PageRows.TITLE to 1) else if (PageRows.paused(spec,raw)) HELD else null
+    private fun signal(spec: JSONObject, raw: Map<String, Int>): Map<String, Int>? {
+        // During a knockdown the old digits survive the bout clock. Null would
+        // retain them on the panel all the way through the round recap.
+        val clockGone = "roundText2" in raw &&
+            spec.optJSONArray("page")?.optJSONArray(0)?.optString(0) == "boutClock" &&
+            !BoutClock.active(raw)
+        return if (clockGone || PageRows.title(spec,raw)) mapOf(PageRows.TITLE to 1)
+            else if (PageRows.paused(spec,raw)) HELD else null
+    }
 
     private fun computed(spec: JSONObject, read: Map<String, Int>): Map<String, Int> = read.toMutableMap().apply {
         if (spec.optBoolean("dungeonPlayers")) DungeonPlayers.select(this)
@@ -186,6 +193,12 @@ internal object PageRules {
                 "smashRace" -> if (!SmashStage.validRace(row)) return false
                 "smashStage" -> if (row["scene"] == 53) return false
                 "smashTargets" -> if (!SmashStage.validTargets(row)) return false
+                "liveWord" -> {
+                    val name = PageRows.liveWord(row, w.getString(4)) ?: return false
+                    if (name.any { it != ' ' && it.toString() !in pictures }) return false
+                }
+                "clubBadge" -> if ("badge" + row.getValue(w.getString(4)) !in pictures) return false
+                "boutClock" -> if (!BoutClock.active(row)) return false
                 "cupBoard" -> if (!CupBoard.matches(row, pictures)) return false
                 "hardwood" -> if (!Hardwood.active(row)) return false
                 "arena", "teamSheet" -> {
