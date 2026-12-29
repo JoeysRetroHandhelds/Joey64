@@ -113,7 +113,28 @@ class PageRowsTest {
         val names = "racers driver highlight fruit lap limit active loading pause countdown world kind ticks0 ticks1 ticks2 balloons course".split(" ")
         val hub = intArrayOf(1,0,1,0,0,3,1,0,0,0,0,5,190,0,0,0,0)
         val race = intArrayOf(8,0,5,0,0,3,1,0,0,0,1,0,26,0,0,0,5)
-        for (raw in listOf(hub, race)) {
+        // The adventure hub retains an unrelated lap byte after racing.
+        val late = intArrayOf(1,0,1,0,15,3,1,0,0,0,0,5,1005,813,776,47,0)
+        val intro = intArrayOf(1,0,1,0,0,3,1,0,0,0,255,5,2695,0,0,0,37)
+        val sums = game.getJSONObject("copies").keys().asSequence().toList() + game.getString("sha256")
+        for (sum in sums) {
+            val copy = requireNotNull(PageCopies.select(game, sum))
+            val plan = PagePlan.of(copy)
+            fun read(raw: IntArray): Map<String, Int>? {
+                if (names.indices.any { i ->
+                    val k = plan.names.indexOf(names[i]) * PagePlan.STRIDE
+                    raw[i] !in plan.rows[k+2]..plan.rows[k+3]
+                }) return null
+                return PageRules.values(copy, names, raw, emptySet())
+            }
+            assertEquals(47, read(late)?.get("balloons"))
+            assertEquals(47, read(late.clone().apply { this[4] = 16 })?.get("balloons"))
+            assertNull(read(intro))
+            assertEquals(3, read(race.clone().apply { this[4] = 2 })?.get("current"))
+            assertNull(read(race.clone().apply { this[4] = 3 }))
+            assertNull(read(race.clone().apply { this[4] = 15 }))
+        }
+        for (raw in listOf(hub, late, race)) {
             val hold = PageHold()
             assertFalse(hold.jumped(0, false, 0))
             assertTrue(hold.jumped(0, true, 1))
