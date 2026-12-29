@@ -1,5 +1,6 @@
 {
   "sha256": "2cdcec8a9f0cb6e36337f3ee39d8ad105dc8afa6ba1c02d466e8f5b771f9a162",
+  "versus": "scores",
   "fields": {
     "stage": [
       "2a8f4",
@@ -1749,11 +1750,14 @@
     ]
   ],
   "stringBanks": [
+    ["8efa10", 416, 640, {"scores": 27, "player": 28}],
     [
       "8f5f20",
       2752,
       5024,
       {
+        "multiplayer": 30,
+        "time": 105,
         "title": 93,
         "rank0": 19,
         "rank1": 20,

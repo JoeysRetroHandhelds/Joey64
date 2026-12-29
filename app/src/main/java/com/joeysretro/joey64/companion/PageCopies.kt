@@ -15,6 +15,8 @@ internal object PageCopies {
         val changes = base.optJSONObject("copies")?.optJSONArray(sum) ?: return null
         val selected = JSONObject(base.toString())
         selected.remove("copies")
+        // Multiplayer locations have only been checked on the original cartridge.
+        selected.remove("versus")
         val seen = mutableSetOf<String>()
         for (i in 0 until changes.length()) {
             val change = changes.getJSONArray(i)

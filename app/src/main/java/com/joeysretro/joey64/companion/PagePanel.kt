@@ -237,6 +237,12 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         invalidate()
     }
     fun present(values: Map<String, Int>?, pictures: Map<String,Bitmap>, route: MapLayer?, plane:IntArray?=null) {
+        // A vanished match must not leave the previous roster on the menu.
+        // A real pause still holds the page with the normal dim overlay.
+        if (values == null && data?.get("@versus") == 1) {
+            present(mapOf(PageRows.TITLE to 1), pictures, route)
+            return
+        }
         val keep = PageHold.retain(values)
         val nextBackground = if (keep && data != null) background else pictures["bg"] ?: background
         val backgroundChanged=background !== nextBackground
@@ -416,6 +422,25 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             }
         }
         val expanded=if (regions!=null && region==null && PageRows.hasPlace(spec,values)) spec.getJSONObject("unmapped") else null
+        if (values["@versus"] == 1) {
+            when (spec.getString("versus")) {
+                "challenge" -> PerfectFile.draw(c, art, values, spec)
+                "scores" -> MatchScores.draw(c, art, values, requireNotNull(words))
+                "radar" -> VersusRadar.draw(c, art, values)
+                "race" -> {
+                    RoadDashboard.draw(c, art, values)
+                    val sign = spec.getJSONArray("page").getJSONArray(1 + values.getValue("course"))
+                    text(sign.getString(4), 620f, 146f, sign.getInt(3).toFloat(), 3)
+                    for (i in 0..1) {
+                        val x = 267f + i*706f
+                        text(values.getValue("place$i").toString(), x, 811f, 132f, 6)
+                        text("P" + (i+1), x, 994f, 65f, 4)
+                    }
+                }
+            }
+            c.restore()
+            return
+        }
         val widgets=PageRows.select(spec,values)
         for (i in 0 until widgets.length()) {
             val main = widgets.getJSONArray(i)

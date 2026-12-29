@@ -30,7 +30,9 @@ internal object PageRules {
      */
     fun values(spec: JSONObject, names: List<String>, snapshot: IntArray, pictures: Set<String>): Map<String, Int>? = try {
         val raw=reading(spec,names,snapshot)
-        signal(spec,raw) ?: if (PageRows.held(spec,raw)) null
+        val mode = spec.optString("versus")
+        signal(spec,raw) ?: if (Versus.active(mode, raw)) Versus.page(mode, raw)
+        else if (PageRows.held(spec,raw)) null
         else computed(spec,raw).takeIf { agrees(spec, it, pictures) }
     } catch (_: Exception) { null } // a value outside what the rules know, seen for a moment between two scenes
 

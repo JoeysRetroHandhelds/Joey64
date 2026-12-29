@@ -1,5 +1,6 @@
 {
   "sha256": "a8d31134f6d2658fb7bdce5e8f8e74ab70cfcbed73ada22d680225915cb0fe22",
+  "versus": "radar",
   "fields": {
     "mode": [
       "16d6a4",
@@ -26,7 +27,7 @@
     "shield0": [
       "16e0f0",
       4,
-      1,
+      0,
       383,
       [
         "ptr",
@@ -85,6 +86,7 @@
       77
     ]
   },
+  "ranges": [["shield0", 1, 383]],
   "allowed": {
     "play": [
       2,

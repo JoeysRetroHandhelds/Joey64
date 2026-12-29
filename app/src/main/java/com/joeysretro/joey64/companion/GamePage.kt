@@ -13,7 +13,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The page from the running game on another screen (Settings Ã¢â‚¬Âº Video Ã¢â‚¬Âº Screens): a map, items or goals, drawn with the
+ * The page from the running game on another screen (Settings ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Âº Video ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Âº Screens): a map, items or goals, drawn with the
  * pictures of the player's own cartridge from a few numbers the host reads between frames (companion.h). Made only when a
  * screen has a use for it. A game has one when its cartridge is exactly the one a profile in assets/companion was made for.
  * Main thread, but for reading the cartridge and its pictures.
@@ -54,6 +54,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
 
     private var names = emptyList<String>()
     private var profile: JSONObject? = null
+    private var scorePlans: ScorePlans? = null
     private var matchPlans: MatchPlans? = null
     /** Pictures that come with each scene, read from the game's memory; else all are from the cartridge. */
     private var perScene = false
@@ -102,7 +103,9 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 read.copyOfRange(start, start + length)
             } else read
             PageRules.cartridgeChecks(spec, bytes)
-            val plan = PagePlan.of(spec)
+            val soloPlan = PagePlan.of(spec)
+            val scores = if (spec.optString("versus") == "scores") ScorePlans(soloPlan) else null
+            val plan = scores?.scores ?: soloPlan
             val matches = if (spec.has("matchChunkOffsets")) MatchPlans(spec, plan) else null
             val art = if (scenes) null else PageArtwork.ofCartridge(spec, bytes)
             val levelArt = try {
@@ -116,6 +119,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 if (closed) return@post
                 levels = levelArt
                 resident = plan.title
+                scorePlans = scores
                 matchPlans = matches
                 names = plan.names; profile = art?.spec ?: spec; perScene = scenes; part = bytes.takeIf { scenes && it.isNotEmpty() }; artwork = art; still = first
                 if (!host.plan(token, plan.rows)) { JLog.e(TAG, "$code: the host didn't take it"); return@post }
@@ -171,6 +175,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         ui.removeCallbacksAndMessages(null)
         host.plan(token, null)
         artwork = null; still = emptyMap(); part = null; profile = null
+        scorePlans = null
         matchPlans = null
         background.reset()
         levels = null
@@ -218,6 +223,14 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             background.reset()
             to.forget(black = true)
             return
+        }
+        if (scorePlans != null && !loading && !host.paused()) {
+            scorePlans?.change(got, time)?.let { plan ->
+                check(host.plan(token, plan.rows))
+                names = plan.names
+                host.visible(token, true)
+                return
+            }
         }
         val map = spec.has("indexedMap")
         if (got == null || got.size != names.size + 2 + (if (map) MAP_WORDS else 0)) {

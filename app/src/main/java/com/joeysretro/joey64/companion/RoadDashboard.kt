@@ -11,14 +11,14 @@ import android.graphics.Shader
 /** Windshield and instrument cluster. The profile places the game's sign lettering and live digits. */
 internal object RoadDashboard {
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) =
-        scene(c, art, values.isNotEmpty())
+        scene(c, art, values.isNotEmpty(), values["@versus"] == 1)
 
     fun background(c: Canvas, art: Map<String, Bitmap>) {
         scene(c, art, false)
         c.drawColor(0x44000000)
     }
 
-    private fun scene(c: Canvas, art: Map<String, Bitmap>, racing: Boolean) {
+    private fun scene(c: Canvas, art: Map<String, Bitmap>, racing: Boolean, twoPlayers: Boolean = false) {
         val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         fun photo(key: String, x: Int, y: Int, w: Int, h: Int) {
             c.drawBitmap(art.getValue(key), null,
@@ -94,6 +94,6 @@ internal object RoadDashboard {
         band(615, 631, 0xff08080a.toInt(), 0xff929293.toInt())
         photo("gauge", 19, 677, 495, 277)
         photo("gauge", 725, 677, 495, 277)
-        if (racing) photo("gear", 550, 705, 140, 215)
+        if (racing && !twoPlayers) photo("gear", 550, 705, 140, 215)
     }
 }

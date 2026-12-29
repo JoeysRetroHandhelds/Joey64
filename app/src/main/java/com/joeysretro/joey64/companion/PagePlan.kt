@@ -82,6 +82,11 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                 if (title != null && rows.size + tail.size + title.requests.size + STRIDE <= 320*STRIDE)
                     return PagePlan(names + "@resident", rows + title.indicator + tail + title.requests, title)
             }
+            if (spec.has("versus")) {
+                val extra = Versus.fields(spec)
+                require(extra.keys.none { it in names } && extra.values.all { it.size == STRIDE })
+                return PagePlan(names + extra.keys, rows + extra.values.flatten().toIntArray() + tail)
+            }
             return PagePlan(names, rows + tail)
         }
     }
