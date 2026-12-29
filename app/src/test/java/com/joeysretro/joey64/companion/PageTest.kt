@@ -12,6 +12,20 @@ import java.io.File
 import java.security.MessageDigest
 
 class PageTest {
+    @Test fun alternateCopiesSelectTheirSeparateCaptionBanks() {
+        fun captions(code: String, sum: String) = requireNotNull(PageCopies.select(
+            JSONObject(File("src/main/assets/companion/$code.json").readText()), sum
+        )).getJSONArray("captions")
+
+        val worlds = captions("NBKE", "f9ad43f64c3a38b0ca4067e24f570dcb8f3f8fec077c5c342484bcbec7ff6d22")
+            .getJSONObject(0).getJSONArray("deflate")
+        assertEquals(0xf9faa4, worlds.getInt(0))
+        assertEquals(29901, worlds.getInt(1))
+        val stadium = captions("NPOE", "a2dc9d14bae5035bda8a7ca05b9c16e61bb5a19be5e707dd6f6e1fe98ceba4ea")
+        assertEquals(0x796650, stadium.getJSONObject(0).getJSONArray("stringList").getInt(0))
+        assertEquals(0x796dd8, stadium.getJSONObject(1).getJSONArray("stringList").getInt(0))
+    }
+
     @Test fun ocarinaRevisionsMoveTheSaveAndTheCurrentSceneIndependently() {
         val catalog = JSONObject(File("src/main/assets/companion/CZLE.json").readText())
         for ((digest, hp, actor) in listOf(
