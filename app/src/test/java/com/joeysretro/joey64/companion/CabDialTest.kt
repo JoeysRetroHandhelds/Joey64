@@ -7,7 +7,7 @@ import java.io.File
 
 class CabDialTest {
     @Test fun runThroughFirstPassageOnly() {
-        val spec=JSONObject(File("src/debug/assets/companion/ND6J.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/ND6J.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("cabDial",plan.title?.scene)
         val row=mutableMapOf("gauge" to 0x8029a630.toInt(),"clock" to 427891,
