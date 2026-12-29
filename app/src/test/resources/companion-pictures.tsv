@@ -70,6 +70,7 @@ NCBE	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/8","@
 NCCE	["$","0","1","2","6","7","8","@padded/$","@padded/0","@padded/1","@padded/2","@padded/6","@padded/7","@padded/8","barracks1","build252","gdi","plant1"]
 NCDE	["0","1","2","3","4","5","6","7","8",":","@padded/:","@padded/A","@padded/B","@padded/C","@padded/E","@padded/F","@padded/H","A","B","C","E","F","H","R","S","a","c","d","e","g","i","p","r","s","t"]
 NCEE	["0","1","2","3","6","7","8","guns","rockets"]
+NCEP	["0","1","2","3","6","7","8","guns","rockets"]
 NCFE	["sideA","sideB"]
 NCHE	["gauge","ground","terrain"]
 NWCJ	["gauge","ground","terrain"]
