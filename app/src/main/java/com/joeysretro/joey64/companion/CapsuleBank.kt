@@ -4,8 +4,8 @@ import android.graphics.*
 
 internal object CapsuleBank {
     fun title(c:Canvas,image:Bitmap) {
-        c.drawColor(Color.BLACK)
-        c.drawBitmap(image,null,RectF(0f,72f,1240f,1008f),Paint(Paint.FILTER_BITMAP_FLAG))
+        // The copyright block begins below the figures on the original screen.
+        c.drawBitmap(image,Rect(20,0,300,182),RectF(0f,0f,1240f,1080f),Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
