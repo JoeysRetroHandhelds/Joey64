@@ -26,7 +26,7 @@ Each row below was checked against the full local image and replayed on the PC. 
 | Rank | Code | What remains |
 | --- | --- | --- |
 | 69 | NM8J | Verified all 16 portraits, board, point labels and digit crops against decoded banks. The Japanese title uses the same 304 by 200 crop. Its pointer survives into the menu, so require the actual title draw too. Checked singles, pause, replay and both scores through 30-15 and 15-30. |
-| 70 | NMLJ | No match for the required map pointer. 38 of 58 compressed banks differ, including title fragments. |
+| 70 | NMLJ | Matched the Japanese title fragments to the title screen. Drove Indianapolis and checked six moving coordinates and rank permutations, sixth on screen, plus all three map samples. Map and place banks moved by different amounts. The board still requires Indianapolis. |
 | 73 | NALJ | Verified the Japanese title sprite positions and angled label against the display list, plus the portraits, fire textures and stage banks. The PC check returned eight title samples, 118 in play and 42 paused across solo, versus, targets, platforms and training. The practice scenes use 52 and training uses 53. Verified the fighter's model link and owner in play. The later race course was not reached. |
 | 74 | NOBJ | The stage and camera references moved by −0xfe0. The campaign and practice map require separate checks of the four live chunks and six strongholds. |
 | 77 | NPGJ | Both garden references move by 0x6da80, but the device, letters and numerals differ. The helper read 0xa4b3a4a8 instead of the reference word. Mode 19 appeared, play mode 6 did not. |
