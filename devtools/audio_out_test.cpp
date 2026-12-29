@@ -143,6 +143,18 @@ static void loadDrain() {
 
 static void recovery() {
     const char* name = "output recovery";
+    {
+        AudioOut routes;
+        routes.open(kRate);
+        routes.setPaused(true);
+        for (int i = 0; i < 4; ++i) {
+            routes.devicesChanged();
+            routes.whilePaused();
+        }
+        routes.setPaused(false);
+        check(g_run && routes.opens_ == 5 && !routes.retryNs_, name, "routine route changes do not throttle resume");
+        routes.close();
+    }
     AudioOut a;
     a.setFrameRate(60);
     a.open(kRate);

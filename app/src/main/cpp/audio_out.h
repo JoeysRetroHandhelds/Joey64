@@ -115,7 +115,7 @@ private:
     static void onError(AAudioStream*, void* user, aaudio_result_t error);
     bool openStream(bool again = false);   // again: a reopen during the play
     void watchStream();                    // keepAlive's own part
-    void reopenIfLost();
+    void reopenIfLost(bool routeRefresh = false);
     void endStream(bool broken = false);   // stops and closes stream_ (streamMutex_ held), see audio_out.cpp
     std::mutex streamMutex_;  // stream_ lifetime vs setPaused (UI thread)
     std::atomic<bool> lost_{false};

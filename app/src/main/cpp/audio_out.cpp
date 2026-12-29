@@ -98,7 +98,7 @@ void AudioOut::scheduleRetry(int64_t now, bool failedOpen) {
     }
 }
 
-void AudioOut::reopenIfLost() {
+void AudioOut::reopenIfLost(bool routeRefresh) {
     if (!lost_ && !retryNs_) return;
     if (retryNs_ && nowNs() < retryNs_) return;
     std::lock_guard<std::mutex> lk(streamMutex_);
@@ -119,7 +119,7 @@ void AudioOut::reopenIfLost() {
         endStream(true);
         // What the stats windows saw so far was the lost stream's.
         slowBuf_.lost(); slowRoom_ = {}; slowLeft_ = INT_MAX; quietWindows_ = 0;
-        scheduleRetry(nowNs(), false);
+        if (!routeRefresh) scheduleRetry(nowNs(), false);
     }
     lost_ = false;
     if (retryNs_ > t0) return; // no stream during backoff, so neither producer waits
@@ -139,8 +139,10 @@ void AudioOut::whilePaused() {
     const bool changed = devicesChanged_.exchange(false, std::memory_order_acq_rel);
     if (!audioroute::reopenWhilePaused(paused_, true, lost_, changed, (int)st, retryNs_)) return;
     LOGI("audio: the output changed while paused (stream state %d%s), reopening it", (int)st, changed ? ", a sound device came or went" : "");
+    // Refreshing an otherwise healthy output is not evidence of a broken mixer.
+    const bool routeRefresh = changed && !lost_ && st != AAUDIO_STREAM_STATE_DISCONNECTED;
     lost_ = true;
-    reopenIfLost();
+    reopenIfLost(routeRefresh);
 }
 
 bool AudioOut::openStream(bool again) {
