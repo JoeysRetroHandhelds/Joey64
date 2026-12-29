@@ -1794,6 +1794,7 @@ internal object PageBanks {
                 Canvas(it).drawBitmap(strip,0f,1f,null)
             }
         }
+        if (profile.optBoolean("battleBook")) BattleBook.prepare(result)
         return result
     }
 }
