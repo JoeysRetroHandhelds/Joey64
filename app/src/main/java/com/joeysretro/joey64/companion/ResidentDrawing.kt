@@ -129,6 +129,7 @@ internal object ResidentDrawing {
             "steelArena" -> SteelArena.title(c,image)
             "templeFight" -> TempleFight.title(c,emptyMap(),image)
             "stadiumFight" -> TempleFight.stadiumTitle(c,image)
+            "pilotGauge" -> PilotGauge.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)
             "torqueClock" -> TorqueClock.title(c,image)
             "dogTags" -> DogTags.title(c,emptyMap(),image)

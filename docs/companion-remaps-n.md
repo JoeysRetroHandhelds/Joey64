@@ -74,3 +74,9 @@ These profiles stay in debug pending review. The local sheets pair each game fra
 - The title uses six letter tiles from the Yaz0 bank at 0xcb0100 over the game's grass pattern. The dialogue window and name tab come from 0x675720. The 12 by 16 kana sheet starts at 0x9bb008.
 - The message window follows the start and end offsets at 0x1426ac and 0x1426b0. The speaker field contains six cells. Branch targets are skipped, and the separate reply buffer at 0x142700 is used only while the menu is fully open. Unknown controls and incomplete messages are held out.
 - Seven PC runs, 388 samples. The reader admitted 141 messages including 19 reply menus. The two-reply cursor moved down and back up. A three-reply menu was checked after entering a name. The final route reached the snowy station. The active flag cleared during both name-entry screens and after the last station message. The comparison shows VI 456 and VI 2888. The extra checks show a four-line date and the three-reply menu.
+
+## Bakuretsu Muteki Bangaioh (NBNJ)
+
+- The star field and logo each use their own CI8 palette. The stage page uses the two pilot portraits, sky, life gauge, charge bar and both sets of digits from the game. Damage changes the gauge palette in place. The ten original segment colors come from the separate copy at 0x1ed194 so damage does not invalidate the artwork.
+- Ten PC runs of the opening stage gave 246 live samples, 69 held at the quit prompt, 11 title samples and 85 rejected during startup, menus and dialogue. Both pilots, damage from ten to eight, charge changes and resuming were observed. The runs ended in play or at the prompt. Quitting to the menu and subsequent stages remain unverified.
+- Comparison at VI 463 and 3330. The latter had eight segments, 1850 points, 264 seconds and 239 charge. The separate width check used the other pilot and full bars.
