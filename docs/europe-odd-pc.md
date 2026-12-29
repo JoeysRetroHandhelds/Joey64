@@ -94,3 +94,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NBQP | 5 | Airport campaign. Score 175 to 675, defeated 3 to 10 and gun 381. The 320 × 240 title hash matched at VI 719. Checked the European 140-wide glyph atlas and Airport text in the same five resident snapshots. |
 | NDWP | 5 | Daikatana title hash matched at VI 479. First room at 100 health, with the entire 14336-byte resident bank present from VI 1919 through 3839. Eight code references agreed on the health offset. |
 | NRTP | 4 | Cat at (51,717), rat from (102,617) through (327,425) to (-926,-338). The same title vertices moved 1824 bytes. Read their base from the first display list command. |
+| NCDX | 3 | Race 1, 5000 credits. Clock 4953 to 3748 ticks at 50 Hz. Reverse at rest and gears 2 and 1 while moving. Verified first resident copy (24 blocks) and full title at VI 719. |
