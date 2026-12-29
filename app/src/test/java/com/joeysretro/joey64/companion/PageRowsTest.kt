@@ -88,6 +88,40 @@ class PageRowsTest {
         assertFalse(PageHold.retain(reading(18, 0)))
     }
 
+    @Test fun ringFollowsBothPortraitSelectorsOnEachRevision() {
+        val base = profile("NW4E")
+        val sums = base.getJSONObject("copies").keys().asSequence().toList() + base.getString("sha256")
+        for (sum in sums) {
+            val spec = requireNotNull(PageCopies.select(base, sum))
+            val fields = spec.getJSONObject("fields")
+            val offset = if (sum == base.getString("sha256")) 0 else 0x1530
+            assertEquals(0x99622 - offset, fields.getJSONArray("home").getString(0).toInt(16))
+            assertEquals(0x99736 - offset, fields.getJSONArray("away").getString(0).toInt(16))
+            val banks = spec.getJSONArray("banks")
+            val art = (0 until banks.length()).mapNotNull {
+                banks.getJSONObject(it).getJSONArray("images").optJSONArray(0)?.getString(0)
+            }.toSet()
+            val names = "count live hold home away left right x1 x2 y1 y2 frames stamp sizeTag".split(" ")
+            fun read(home: Int, away: Int, live: Int = 2, hold: Int = 0) = PageRules.values(spec, names,
+                intArrayOf(2,live,hold,home,away,42,43,48,335,203,203,9828,0,0), art)
+            // Austin/Kane, Kane/Mankind and the two Trish costumes.
+            assertEquals(3, read(1,3)?.get("away"))
+            assertEquals(4, read(3,4,5)?.get("away"))
+            assertEquals(65, read(65,65,3)?.get("home"))
+            assertEquals(PageRules.HELD, read(3,4,5,1))
+            assertNull(read(1,84))
+            assertNull(read(84,1))
+            assertNull(read(0,0,0))
+            val faces = spec.getJSONObject("allowed").getJSONArray("home")
+            assertEquals(74, faces.length())
+            for (i in 0 until faces.length()) {
+                val index = faces.getInt(i)
+                assertTrue("face$index" in art)
+                assertNotNull(read(index,index))
+            }
+        }
+    }
+
     @Test fun diddyHubAndRaceAfterBootOrAStateLoad() {
         val game = profile("NDYE")
         val names = "racers driver highlight fruit lap limit active loading pause countdown world kind ticks0 ticks1 ticks2 balloons course".split(" ")
