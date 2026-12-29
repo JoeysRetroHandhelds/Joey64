@@ -1232,7 +1232,8 @@ internal object PageBanks {
                 continue
             }
             if (bank.optBoolean("snowGamesArt")) {
-                result.putAll(SnowGames.art(rom,bank.optBoolean("snowGamesTitle")))
+                val group=rom.duplicate().apply { position(bank.getString("offset").toInt(16)) }.slice()
+                result.putAll(SnowGames.art(group,bank.optBoolean("snowGamesTitle")))
                 continue
             }
             if (bank.optBoolean("fifaTimeArt")) {

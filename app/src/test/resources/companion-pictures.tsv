@@ -135,6 +135,7 @@ NGUJ	["clock0","clock1","clock2","clock3","clock5","clock6","clock7","clock8","c
 NGVE	["0","5","C","E","O","R","S","ball","hand","heart","logo","x"]
 NGXE	["0","1","2","3","4","5","6","7","8","9","@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/6","@padded/7","@padded/8","@padded/9","@padded/A","@padded/B","@padded/C","@padded/D","@padded/E","@padded/G","@padded/H","@padded/I","@padded/M","@padded/N","@padded/O","@padded/P","@padded/R","@padded/S","@padded/T","@padded/U","@padded/X","A","B","C","D","E","G","H","I","M","N","O","P","R","S","T","U","X","flask132","flask148","heart","key","logo","stone"]
 NH5E	["@decoder/snowGamesArt","logo"]
+NH5P	["@decoder/snowGamesArt","logo"]
 NH9E	["at","ice","logo","numbers","team15","team6","type"]
 NHAJ	["@padded/blast","@padded/bomb","@padded/by","@padded/d0","@padded/d1","@padded/d2","@padded/heart","@padded/life","@padded/sep","@padded/t0","@padded/t1","@padded/t2","@padded/t3","@padded/t4","@padded/t5","@padded/t6","@padded/t7","@padded/t8","@padded/t9","logo"]
 NHCE	["logo","portrait","world"]

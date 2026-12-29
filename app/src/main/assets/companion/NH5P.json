@@ -1,0 +1,14 @@
+{
+  "sha256": "a84cc56686cce0a09f7c1a3a35db71a9015521d628e079099e8721669bebb324",
+  "fields": {"event": ["126efc", 1, 0, 11], "phase": ["137a23", 1, 0, 255], "pause": ["137bc9", 1, 0, 1]},
+  "allowed": {"event": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], "phase": [6], "pause": [0]},
+  "pauseWhen": [{"all": [["pause", 1], ["phase", 6]]}],
+  "page": [["snowGames", 0, 0, 1]],
+  "banks": [{"codec": "raw", "offset": "440", "length": 16, "images": [], "snowGamesArt": true}],
+  "wash": ["#000000", 1.0],
+  "blur": 0,
+  "logo": {
+    "scene": "snowGames",
+    "banks": [{"codec": "raw", "offset": "440", "length": 16, "images": [], "snowGamesArt": true, "snowGamesTitle": true}]
+  }
+}

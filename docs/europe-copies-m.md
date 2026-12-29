@@ -8,3 +8,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 71 | NWZP | All 36 banks matched. Checked ten player records and both pointers in San Antonio versus New York. The quarter began at 3000 PAL ticks. At 2853 the display read 2:51, so convert by 12/10 before the existing 20-tick clock. San Antonio scored two. |
 | 72 | NQ8P | Denver and St Louis palette keys both resolved. The first quarter clock went from 5:00 to 4:35, first and ten to second and thirteen. Checked the two score pointers and paused at 0 to 0. |
 | 73 | N9HP | All 53 compressed banks matched. Washington versus Detroit, first period clock from 10:00 to 9:08 and pause, both club pointers and header checks unchanged. |
+| 75 | NH5P | Downhill, phase 6 and pause confirmed at +0x320. Both packed art groups match in full at +0x440. |
