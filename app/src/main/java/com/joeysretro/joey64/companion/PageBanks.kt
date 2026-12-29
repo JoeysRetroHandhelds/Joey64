@@ -1248,7 +1248,10 @@ internal object PageBanks {
                 "blades" -> Blades.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "driveType" -> DriveTime.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "maddenType" -> MaddenDrive.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
-                "templeBank" -> ByteBuffer.wrap(TempleTitle.unpack(rom,start,bank.getInt("length"),bank.getInt("size")))
+                "stadiumBout" -> {
+                    StadiumArt.load(rom,result)
+                    continue
+                }
                 "snoTiles" -> SnoCircuit.unpack(lzo(rom,start,bank.getInt("length"),bank.getInt("size")),bank)
                 "puffRun" -> Townsville.unpack(rom,start,bank.getInt("width"),bank.getInt("height"),bank.optInt("mask"))
                 "razorPack" -> RazorClock.unpack(rom,start)

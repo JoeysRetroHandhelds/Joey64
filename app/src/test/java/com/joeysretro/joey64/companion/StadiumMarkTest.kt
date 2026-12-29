@@ -25,19 +25,28 @@ class StadiumMarkTest {
         val plan=PagePlan.of(spec)
         assertEquals(448,plan.title?.width)
         val row=mutableMapOf("tens" to 54,"ones" to 52,"lifeA" to 67,"lifeB" to 110,"hud" to 204,"freeze" to 0,
-            "nameA" to 179,"nameB" to 433,"sky" to 0xd98d,
+            "fighterA" to 0,"fighterB" to 14,"nameA" to 179,"nameB" to 433,
+            "sky" to 0x604b80,"light" to 0xfaaa6e00.toInt(),
             "win0" to 145,"win1" to 145,"win2" to 491,"win3" to 145)
-        fun read()=PageRules.values(spec,plan.names,plan.names.map { row[it] ?: 0 }.toIntArray(),emptySet())
+        val art=setOf("name0/179","name14/433","stage6310784/${0xfaaa6e00.toInt()}",
+            "name15/444","name10/196","stage6460864/${0x8c969600.toInt()}")
+        fun read()=PageRules.values(spec,plan.names,plan.names.map { row[it] ?: 0 }.toIntArray(),art)
         assertNotNull(read())
         row["win2"]=146
         assertNull(read())
         row["win2"]=145
         assertNotNull(read())
-        for(key in listOf("sky","nameA","nameB")) {
+        for(key in listOf("hud","nameA","nameB","win3","ones")) {
             val at=plan.names.indexOf(key)*PagePlan.STRIDE
-            assertEquals(row.getValue(key),plan.rows[at+2])
-            assertEquals(row.getValue(key),plan.rows[at+3])
+            assertEquals(0x20fcd0,plan.rows[at])
+            assertEquals(1,plan.rows[at+8])
         }
+        row["fighterA"]=15
+        assertNull(read())
+        row.putAll(mapOf("nameA" to 444,"fighterB" to 10,"nameB" to 196,"sky" to 0x6295c0))
+        assertNull(read())
+        row["light"]=0x8c969600.toInt()
+        assertNotNull(read())
         row["freeze"]=8
         assertEquals(PageRules.HELD,read())
         // The native plan filters the menu sentinel before PageRules is called.

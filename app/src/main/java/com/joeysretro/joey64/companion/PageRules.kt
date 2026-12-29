@@ -187,6 +187,7 @@ internal object PageRules {
                 "smashStage" -> if (row["scene"] == 53) return false
                 "smashTargets" -> if (!SmashStage.validTargets(row)) return false
                 "cupBoard" -> if (!CupBoard.matches(row, pictures)) return false
+                "templeFight" -> if ("lifeA" in row && !StadiumBout.matches(row,pictures)) return false
                 "hardwood" -> if (!Hardwood.active(row)) return false
                 // GP II updates the field before the position on the player's HUD.
                 "gridGantry" -> if ("hudRank" in row && row["hudRank"] != row["rank${row["driver"]}"]) return false

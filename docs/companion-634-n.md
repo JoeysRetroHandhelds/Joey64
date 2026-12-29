@@ -15,3 +15,11 @@ At VI 9501 the two life widths were 67 and 110 of 110, with 31 on the clock. The
 ## NCZJ
 
 The training floor repeats the 64-pixel tile at 0x176738 every 100 world units. Five matrices and their vertex lists give the two corner walls and three straight walls. Only their top faces are projected. The verified snapshot includes the floor, walls and crate texture, and matched all 32 active samples. The two destructible crates use live model submissions and translations. Both models appeared from VI 22194 through 22968 and were absent by VI 23226. The paired picture is VI 28644. The full-health check at VI 22194 also shows both crates.
+
+## Third review of NDCJ
+
+The comparison at `build/N645-review.jpg` supersedes the NDCJ row above. The game moves the clock, names and round marks together through the pointer at 0x20fcd0. The name table at ROM 0x91b2c and selection coordinates at 0xe0ccc supply 20 named fighter slots. The 15 available fighters and random slot were visited on the menu. Other slots use their cartridge coordinates, including shared positions, and were not verified in live fights. Both first-sheet portraits were corrected against the actual selection cursor.
+
+The 36 stage records start at 0x108d94. The 15 distinct nonzero background addresses use tiled images. Each cell has its own palette offset. One blank bank and records with no painted horizon use the record's lighting colours. These are not full 3D stage projections.
+
+The PC reader matched the decoded picture keys on 33 samples from three matchups across the bridge and stadium. Both pauses held, both resume samples returned, and all 16 menu selections were rejected. The new sheet uses VI 6295, 4893 and 7155.
