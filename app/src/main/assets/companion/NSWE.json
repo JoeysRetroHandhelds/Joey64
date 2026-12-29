@@ -1866,6 +1866,10 @@
       ["chunks/0/0", 895424, 897696],
       ["cartridge/base", 6397256, 6398072],
       ["logo/banks/0/offset", "6a1214", "6a1544"]
+    ],
+    "895d3dbbdc4945b690ef80f6dff8e5c95b5e3ab9fb3d9b62b5a8e9c61110a0e9": [
+      ["cartridge/base", 6397256, 6396888],
+      ["logo/banks/0/offset", "6a1214", "6a10a4"]
     ]
   }
 }

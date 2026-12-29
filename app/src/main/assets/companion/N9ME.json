@@ -470,5 +470,16 @@
   "wash": [
     "#10192b",
     1.0
-  ]
+  ],
+  "copies": {
+    "1a886962d6e9b45c6e0e5b7320aff3bda4402fd8fe1e7792cfa0b5da9abb186e": [
+      ["fields/broncosId/0", "5a560", "5a578"],
+      ["fields/packersId/0", "5d020", "5d038"],
+      ["fields/quarter/0", "61490", "614a8"],
+      ["fields/seconds/0", "61494", "614ac"],
+      ["fields/down/0", "6149c", "614b4"],
+      ["fields/yards/0", "614a0", "614b8"],
+      ["fields/paused/0", "4ee5c", "4ee74"]
+    ]
+  }
 }
