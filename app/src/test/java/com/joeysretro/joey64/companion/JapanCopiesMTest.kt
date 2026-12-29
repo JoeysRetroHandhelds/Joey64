@@ -8,6 +8,22 @@ import org.junit.Test
 class JapanCopiesMTest {
     private fun profile(code: String) = JSONObject(File("src/main/assets/companion/$code.json").readText())
 
+    @Test fun rockmanKeepsTheApprovedIntroBehindTheJapaneseLogo() {
+        val d = profile("NRHJ")
+        assertNull(PageCopies.select(d, profile("NM6E").getString("sha256")))
+        val logo = d.getJSONObject("logo")
+        assertEquals("digScanner", logo.getString("scene"))
+        val banks = logo.getJSONArray("banks")
+        assertEquals("1adf8d4", banks.getJSONObject(0).getString("offset"))
+        assertEquals("1b11cd4", banks.getJSONObject(1).getString("offset"))
+        val layers = banks.getJSONObject(1).getJSONArray("images")
+        assertEquals(listOf("sky", "ocean", "clouds"), (0 until layers.length()).map {
+            layers.getJSONArray(it).getString(0)
+        })
+        assertEquals(8, d.getJSONArray("chunks").length())
+        assertEquals("20cb32", d.getJSONObject("fields").getJSONArray("hp").getString(0))
+    }
+
     @Test fun kartRevisionsMoveTheTimerAndGlyphsIndependently() {
         val catalog = profile("NKTJ")
         val first = requireNotNull(PageCopies.select(catalog,

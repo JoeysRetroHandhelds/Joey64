@@ -44,7 +44,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | Rank | Code | Checks |
 | --- | --- | --- |
 | 83 | NRAJ | Held. The first replay reached the menu and demo without a verified set of the 29 timing graphics. |
-| 84 | NRHJ | Awaiting title review. The profile stays in test resources only. The PC replay at step 4899 passed the digest for all eight chunks at +0x80d0. Separate flag, mask and cell shifts yielded 80 HP, zero cash and the visible nine cells around the player. |
+| 84 | NRHJ | Enabled. The PC replay at step 4899 passed the digest for all eight chunks at +0x80d0. Separate flag, mask and cell shifts yielded 80 HP, zero cash and the visible nine cells around the player. |
 | 85 | NSGJ | Relocated the scene and slots by +0x490. Checked the directory at 0x136000 against cartridge offset 0x24f912. Three matching live chunks, title decode, empty inventory and pickup of item 43 in slot one. |
 | 86 | NSKJ | Held. Both gameplay sheets expanded at 0x245850 and 0x1e6800 with changed pixels. No equivalent 24340-byte title sheet. |
 | 87 | NSNJ | Verified the whole Japanese mark inside the central 8 by 6 tiles and its palette across six samples. Compared all 25 race images and each palette entry used by their pixels. Address words after the colors account for changed bytes. Saw fourth place, ten seconds left, then pause at elapsed 55968 and resume. |
