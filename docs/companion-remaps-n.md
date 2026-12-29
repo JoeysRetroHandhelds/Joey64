@@ -174,7 +174,7 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 ## Dance Dance Revolution (NDFJ)
 
 - First stage life meter at 0x34ac78, 13 at entry, falling to 1 before failure and increasing from 11 to 12 in the play run. The four stationary arrow textures use the adjacent inverse palette. Light the held pad directions from 0xd0114, including combinations.
-- Four PC sequences, 25 title frames including a return after failure, 81 stage frames and 109 excluded. Compared VI 1335 and 3737 with Up held. Checked 26 segments and four arrows lit at once.
+- Four PC sequences, 25 title frames including a return after failure, 81 stage frames and 109 excluded. Two repeat runs after adding the first stage backdrop and step ratings gave 64 live, 59 excluded and eight title samples. Compared VI 1335 and 3745. The HUD shows judgements in place of a numeric score. Only draw PERFECT, GREAT, GOOD or MISS when the command points into the matching message bank. Checked 26 segments and four arrows lit at once.
 
 ## Dezaemon 3D (CDZJ)
 
