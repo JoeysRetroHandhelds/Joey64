@@ -100,7 +100,7 @@ internal object TourRing {
         for ((i,key) in digits.withIndex()) {
             // The CI4 records run backwards, 0xa0 bytes per entry. The profile
             // checks each pointer and the colon separately before dispatch.
-            val digit = (0x6fe8-values.getValue(key))/0xa0
+            val digit = 10 + (values.getValue("colon") - values.getValue(key)) / 0xa0
             val image = art.getValue(digit.toString())
             val x = 620f + (i-2)*205f
             val w = 7f*image.width
