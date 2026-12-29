@@ -79,8 +79,7 @@ internal object PocketBoard {
         }
         val away = crest("away") ?: return
         val home = crest("home") ?: return
-        stamp(c,away,390f,minOf(3.35f,510f/away.width),paint)
-        stamp(c,home,752f,minOf(3.35f,510f/home.width),paint)
+        score(c,art,values,paint,away,home,false)
     }
 
     // QBC 2000 uses roster IDs instead of two fixed palette slots.
@@ -120,8 +119,86 @@ internal object PocketBoard {
             Bitmap.createBitmap(turf,width,height,Bitmap.Config.ARGB_8888)
         }
         backdrop(c,field,1080f/field.height,paint)
-        val scale = if (modern) 3.1f else 5.8f
-        stamp(c,away,305f,scale,paint)
-        stamp(c,home,775f,scale,paint)
+        score(c,art,values,paint,away,home,true)
+    }
+
+    // The early HUD uses a light-to-dark palette. Later games use coverage masks.
+    // The sixteen-pixel stride includes transparent padding to the right of each letter.
+    private val lettering = java.util.WeakHashMap<Bitmap,Bitmap>()
+    private fun letter(src: Bitmap, early: Boolean): Bitmap = lettering.getOrPut(src) {
+        val pixels = IntArray(src.width*src.height)
+        src.getPixels(pixels,0,src.width,0,0,src.width,src.height)
+        var left = src.width-1
+        var right = 0
+        for (i in pixels.indices) {
+            val alpha = pixels[i] ushr 24
+            if (alpha==0) continue
+            left = minOf(left,i%src.width)
+            right = maxOf(right,i%src.width)
+            val light = if (early) 255-alpha*3/4 else 255
+            val opacity = if (early) 255 else alpha
+            pixels[i] = (opacity shl 24) or (light*0x010101)
+        }
+        val width = maxOf(1,right-left+1)
+        val cropped = IntArray(width*src.height) { pixels[it/width*src.width+left+it%width] }
+        Bitmap.createBitmap(cropped,width,src.height,Bitmap.Config.ARGB_8888)
+    }
+
+    private fun score(
+        c: Canvas, art: Map<String,Bitmap>, v: Map<String,Int>, paint: Paint,
+        away: Bitmap, home: Bitmap, field: Boolean
+    ) {
+        fun label(text: String, center: Float, y: Float, size: Float, limit: Float) {
+            val tiles = text.map { ch ->
+                if (ch==' ') null else letter(art.getValue(if (ch==':') "dot" else "type$ch"),!field)
+            }
+            val width = tiles.sumOf { (it?.width ?: 4)+1 }-1
+            val scale = minOf(size,limit/width)
+            var x = center-width*scale/2
+            tiles.forEachIndexed { i, tile ->
+                if (tile!=null) {
+                    val cx = x+tile.width*scale/2
+                    val dy = if (!field && text[i]==':') 2.3f*scale else 0f
+                    fun draw(cy: Float) {
+                        val w = tile.width*scale/2
+                        val h = tile.height*scale/2
+                        c.drawBitmap(tile,null,RectF(cx-w,cy-h,cx+w,cy+h),paint)
+                    }
+                    draw(y-dy)
+                    if (dy>0) draw(y+dy)
+                }
+                x += ((tile?.width ?: 4)+1)*scale
+            }
+        }
+        fun club(image: Bitmap, x: Float, y: Float, maxW: Float, maxH: Float) {
+            val scale = minOf(maxW/image.width,maxH/image.height)
+            val w = scale*image.width/2
+            val h = scale*image.height/2
+            c.drawBitmap(image,null,RectF(x-w,y-h,x+w,y+h),paint)
+        }
+        val quarter = v.getValue("quarter")
+        val seconds = v.getValue("seconds")
+        val time = "${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"
+        label(if (quarter==5) "OT" else "Q$quarter",331f,126f,10f,280f)
+        label(time,827f,126f,10f,500f)
+        fun team(tile: Bitmap, side: String, x: Float, y: Float) {
+            if (field) club(tile,x,442f,518f,380f) else club(tile,422f,y,575f,318f)
+            label(v.getValue(side+"Score").toString(),x,y,15f,395f)
+        }
+        if (field) {
+            team(away,"away",308f,745f)
+            team(home,"home",932f,745f)
+        } else {
+            team(away,"away",925f,378f)
+            team(home,"home",925f,702f)
+        }
+        val down = listOf("1ST","2ND","3RD","4TH")[v.getValue("down")-1]
+        val target = v.getValue("target").toShort().toInt()
+        val distance = when {
+            target !in -399..399 -> "GL"
+            v.getValue("yards")==0 -> "IN"
+            else -> v.getValue("yards").toString()
+        }
+        label("$down AND $distance",620f,955f,8f,1060f)
     }
 }

@@ -77,4 +77,42 @@ class SportsPageTest {
             assertEquals(PageRules.HELD,read(spec,"paused" to 1))
         }
     }
+
+    @Test fun footballIncludesPreviousQuartersAndOvertime() {
+        for (code in listOf("NQ8E","NQ9E","NQBE","NQCE")) {
+            val spec = profile(code)
+            val live = read(spec,"quarter" to 5,"awayPoints0" to 7,"homePoints1" to 3,
+                "homePoints2" to 4,"homePoints4" to 3,"seconds" to 0,"down" to 4,"yards" to 0)!!
+            assertEquals(7,live["awayScore"])
+            assertEquals(10,live["homeScore"])
+            assertEquals(PageRules.HELD,read(spec,"paused" to 1))
+            assertNull(read(spec,"homePoints0" to 99,"homePoints1" to 99,"homePoints2" to 99))
+            for (side in listOf("home","away")) {
+                val fields = spec.getJSONObject("fields")
+                val base = fields.getJSONArray(side+"Points0").getString(0)
+                for (i in 0..4) {
+                    val part = fields.getJSONArray(side+"Points"+i)
+                    assertEquals(base,part.getString(0))
+                    assertEquals("ptr",part.getJSONArray(4).getString(0))
+                    assertEquals(i*2,part.getJSONArray(4).getInt(1))
+                }
+            }
+        }
+    }
+
+    @Test fun footballFieldVariantsRequireAnObservedSignature() {
+        val spec = profile("NQCE")
+        assertNotNull(read(spec,"ground" to 0x0400ffff))
+        assertNull(read(spec,"ground" to 0x0310ffff))
+    }
+
+    @Test fun hockeyPauseUsesItsOwnMatchSignal() {
+        for (code in listOf("NHOE","N9HE")) {
+            val spec = profile(code)
+            assertEquals(PageRules.HELD,read(spec,"paused" to 1))
+            val row = read(spec,"homeScore" to 3,"awayScore" to 6,"period" to 1)!!
+            assertEquals(6,row["awayScore"])
+            assertEquals(3,row["homeScore"])
+        }
+    }
 }
