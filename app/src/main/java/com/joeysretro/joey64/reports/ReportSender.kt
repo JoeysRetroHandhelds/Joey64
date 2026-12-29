@@ -79,7 +79,7 @@ object ReportSender {
     /** A 429 for posting too often from one address: it passes within a minute. */
     internal fun isSlowDown(code: Int, body: String?): Boolean = code == 429 && body?.trim() == "slow down"
 
-    /** [force]: send now even if a report went today (Send reports â€º Send now, and debug builds). */
+    /** [force]: send now even if a report went today (Send reports › Send now, and debug builds). */
     suspend fun maybeSend(ctx: Context, force: Boolean = false): Outcome? = withContext(Dispatchers.IO) {
         // Send reports off with a one-off asked for (ReportPrefs.once): that play's sessions go at once, nothing else,
         // and what's kept is cleared after, as Off does.
@@ -296,6 +296,7 @@ object ReportSender {
                     val refused = File(root, "refused")
                     refused.mkdirs()
                     if (!file.renameTo(File(refused, file.name))) return Outcome.Failed
+                    CrashPosts.trim(refused)
                     crashes = crashes.drop(1)
                     log("reports: set aside one refused crash")
                     if (crashes.isEmpty()) split.delete()
@@ -729,6 +730,7 @@ object ReportSender {
                 .put("process", ctx.packageName).put("logName", log)
                 .put("stack", cleanText(CrashEvidence.javaStack(stack.take(16384)), ReportPrefs.maskNames(ctx)))
             ReportFiles.write(File(ReportFiles.dir(ctx), "java/$log.json"), record.toString())
+            if (!ReportPrefs.asked(ctx)) CrashPosts.trim(File(ReportFiles.dir(ctx), "java"))
         } catch (_: Exception) { }
     }
 

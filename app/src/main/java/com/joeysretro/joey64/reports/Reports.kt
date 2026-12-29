@@ -74,6 +74,9 @@ object ReportPrefs {
 
     // Begin at this version's first launch, never install time on an upgrade from an older public build.
     fun firstLaunch(ctx: Context) {
+        val root = ReportFiles.dir(ctx)
+        CrashPosts.trim(File(root, "refused"))
+        if (!asked(ctx)) CrashPosts.trim(File(root, "java"))
         if (!asked(ctx) && !p(ctx).contains(FIRST_LAUNCH))
             p(ctx).edit().putLong(FIRST_LAUNCH, System.currentTimeMillis()).commit()
     }

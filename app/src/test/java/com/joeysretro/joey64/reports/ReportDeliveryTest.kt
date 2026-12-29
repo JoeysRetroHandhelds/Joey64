@@ -80,6 +80,25 @@ class ReportDeliveryTest {
         assertFalse(CrashPosts.reserve("today", null, 0) { _, _ -> false })
     }
 
+    @Test fun unansweredAndRefusedQueuesHaveIndependentAgeAndCountLimits() {
+        val now = 1_800_000_000_000L
+        for (name in listOf("java", "refused")) {
+            val dir = tmp.newFolder(name)
+            fun add(i: Int, age: Long) = File(dir, "$i.json").apply {
+                writeText("{}")
+                assertTrue(setLastModified(now - age))
+            }
+            val expired = add(30, TimeUnit.DAYS.toMillis(30) + 1000)
+            val boundary = add(31, TimeUnit.DAYS.toMillis(30))
+            CrashPosts.trim(dir, now)
+            assertFalse(expired.exists())
+            assertTrue(boundary.exists())
+            val newest = List(22) { add(it, it * 1000L) }
+            CrashPosts.trim(dir, now)
+            assertEquals(newest.take(20).toSet(), dir.listFiles()!!.toSet())
+        }
+    }
+
     @Test(timeout = 2000) fun handlerWaitsOnlyForAnotherThreadsActivePost() {
         CrashPosts.awaitExisting()
         val entered = CountDownLatch(1)

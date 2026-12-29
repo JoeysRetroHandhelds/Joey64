@@ -6401,7 +6401,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return true
     }
     private val pictureWatch = object : Runnable {
-        override fun run() { if (!destroyed && !endClosedOnes()) fpsHandler.postDelayed(this, PICTURE_POLL_MS) }
+        override fun run() {
+            if (destroyed || quitting) return
+            // Frontends may never visit the library. Leave its own launches, rooms, and
+            // dev measurements alone, and wait until this game has presented a frame.
+            val frontend = !roomPlay && intent?.run {
+                component?.className != GAME_START && !hasExtra("env") && !hasExtra("opts") &&
+                    !hasExtra("driver") && !hasExtra("renderer") && !hasExtra("nocap")
+            } == true && com.joeysretro.joey64.reports.ReportPrefs.on(applicationContext)
+            if (!endClosedOnes() || (frontend && !pictureShown())) {
+                fpsHandler.postDelayed(this, PICTURE_POLL_MS)
+                return
+            }
+            if (frontend && android.system.Os.getenv("N64_BENCH") == null)
+                com.joeysretro.joey64.reports.ReportSender.startCrashDelivery(applicationContext)
+        }
     }
     override fun surfaceRedrawNeeded(holder: SurfaceHolder) {}
 
