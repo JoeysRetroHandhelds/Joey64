@@ -14,7 +14,7 @@ class VillageTalkTest {
     }
 
     @Test fun windowFollowsStartAndStopsBeforeUnrevealedText() {
-        val file=listOf("debug","main").map { File("src/$it/assets/companion/NAFJ.json") }.single { it.exists() }
+        val file=File("src/main/assets/companion/NAFJ.json")
         val plan=PagePlan.of(JSONObject(file.readText()))
         val row=plan.names.indexOf("byte95")*PagePlan.STRIDE
         assertEquals(0x14205f,plan.rows[row])
