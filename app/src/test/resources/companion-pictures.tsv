@@ -360,6 +360,7 @@ NWIE	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@
 NWID	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/6","@padded/8","@padded/9","@padded/colon","@padded/stamp"]
 NWLE	["club","hole228824_224928","logo","palms"]
 NWME	["@decoder/wrestleArt","logo"]
+NWMP	["@decoder/wrestleArt","logo"]
 NWNE	["10","5","9","fans0","fans1","fans2"]
 NWOE	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/6","@padded/7","@padded/8","@padded/A","@padded/C","@padded/D","@padded/E","@padded/I","@padded/L","@padded/M","@padded/O","@padded/P","@padded/R","@padded/S","@padded/T","logo"]
 NWPE	["0","1","2","3","4","5","6","7","9",":","check","item1","item7","lap","point","record"]

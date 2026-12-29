@@ -1,0 +1,15 @@
+{
+  "sha256": "d8c97d05f5050636a5756ddac73d1983ab636544f996a6a5d3dd5d15a14339b2",
+  "fields": {"ticks": ["b7e00", 4, 0, 179999], "match": ["e6778", 4, 0, 1], "pause": ["b7a80", 1, 0, 1]},
+  "allowed": {"match": [1], "pause": [0]},
+  "ranges": [["ticks", 0, 179999]],
+  "pauseWhen": [{"all": [["pause", 1], ["match", 1]]}],
+  "page": [["wrestle", 0, 0, 1]],
+  "banks": [{"codec": "raw", "offset": "0", "length": 16, "images": [], "wrestleArt": true}],
+  "wash": ["#000000", 1.0],
+  "blur": 0,
+  "logo": {
+    "scene": "wrestle",
+    "banks": [{"codec": "raw", "offset": "0", "length": 16, "images": [], "wrestleArt": true, "wrestleTitle": true}]
+  }
+}
