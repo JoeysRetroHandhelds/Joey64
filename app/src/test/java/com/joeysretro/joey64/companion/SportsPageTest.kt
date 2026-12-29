@@ -115,4 +115,23 @@ class SportsPageTest {
             assertEquals(3,row["homeScore"])
         }
     }
+
+    @Test fun classicCourtKeepsTheTeamsAndUsesTheDisplayedClock() {
+        val spec = profile("NBAE")
+        val pair = 16*256+17
+        val row = read(spec,"home" to 16,"away" to 17,"pair" to pair,"copy1" to pair,
+            "copy2" to pair,"minutes" to 2,"seconds" to 30,"homeScore" to 3,"awayScore" to 0)!!
+        assertEquals(listOf(3,0,2,30),listOf("homeScore","awayScore","minutes","seconds").map { row[it] })
+        assertEquals(0,read(spec,"minutes" to 0,"seconds" to 0)?.get("seconds"))
+        assertEquals(PageRules.HELD,read(spec,"paused" to 1))
+    }
+
+    @Test fun sportsPlansIncludeEveryLiveField() {
+        val games = "N3PE N8WE NBAE NB2E NSOE NHLE NH9E N9HE NHOE NQ8E NQ9E NQBE NQCE"
+        for (code in games.split(' ')) {
+            val spec = profile(code)
+            val plan = PagePlan.of(spec)
+            assertEquals(code,spec.getJSONObject("fields").length(),plan.names.size)
+        }
+    }
 }
