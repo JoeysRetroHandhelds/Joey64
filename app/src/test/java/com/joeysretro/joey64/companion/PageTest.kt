@@ -13,6 +13,23 @@ import java.io.File
 import java.security.MessageDigest
 
 class PageTest {
+    @Test fun offRoadCountdownNeedsRacePlayEvenWhenOtherScreensCountDown() {
+        val spec = JSONObject(File("src/main/assets/companion/NOFE.json").readText())
+        val names = PagePlan.of(spec).names
+        fun page(time: Int, race: Int, phase: Int, pause: Int = 0, match: Int = 0): Map<String, Int>? {
+            val row = mapOf("time" to time, "race" to race, "phase" to phase, "pause" to pause, "match" to match)
+            return PageRules.values(spec, names, names.map { row.getValue(it) }.toIntArray(), emptySet())
+        }
+        assertEquals(42, page(42, 1, 2)?.get("time"))
+        assertEquals(19, page(19, 1, 2)?.get("time"))
+        assertEquals(1, page(20, 1, 2, pause = 1)?.get("@paused"))
+        assertNull(page(15, 0, 1)) // course selection
+        assertNull(page(20, 0, 1)) // continue timer
+        assertNull(page(0, 0, 2)) // finish
+        assertNull(page(30, 1, 1))
+        assertEquals(35, page(35, 0, 0, match = 1)?.get("time"))
+    }
+
     @Test fun opponentLabelsRequireKnownArtworkAtTheSameAddress() {
         for (code in listOf("NA2J", "NF9E")) {
             val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
