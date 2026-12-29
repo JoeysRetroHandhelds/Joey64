@@ -4,29 +4,33 @@ import android.graphics.*
 import org.json.JSONArray
 
 internal object InningLights {
-    // One repeated CI4 sky strip, then the batter and the wordmark in two CI8 palettes.
-    fun pixels(raw:ByteArray, tiles:JSONArray, colors:IntArray):IntArray {
+    // Some editions repeat a CI4 gradient behind the CI8 title layers.
+    fun pixels(raw:ByteArray, tiles:JSONArray, colors:IntArray, gradient:Boolean):IntArray {
         val out=IntArray(320*264)
         fun byte(i:Int)=raw[i xor 3].toInt() and 255
-        val skyHeight=tiles.getJSONArray(0).getInt(2)
-        for(y in 0 until 264) for(x in 0 until 320) {
+        val skyHeight=if (gradient) tiles.getJSONArray(0).getInt(2) else 0
+        if (gradient) for(y in 0 until 264) for(x in 0 until 320) {
             val v=byte(y.coerceAtMost(skyHeight-1)*16+(x%32)/2)
             out[y*320+x]=colors[if(x%2==0) v ushr 4 else v and 15]
         }
         var pos=skyHeight*16
-        for(i in 1 until tiles.length()) {
+        for(i in (if (gradient) 1 else 0) until tiles.length()) {
             val t=tiles.getJSONArray(i)
-            val base=when(t.getInt(5)) {
-                1 -> 16
-                2 -> 272
-                else -> error("Unknown baseball palette")
-            }
+            val base=t.getInt(5)*256 - if (gradient) 240 else 0
+            require(base in 0..colors.size-256)
             for(y in 0 until t.getInt(2)) for(x in 0 until t.getInt(1)) {
                 val pixel=colors[base+byte(pos++)]
                 if(pixel ushr 24 != 0) out[(t.getInt(4)+y)*320+t.getInt(3)+x]=pixel
             }
         }
         return out
+    }
+
+    fun sky(c:Canvas, image:Bitmap) {
+        val p=Paint(Paint.FILTER_BITMAP_FLAG)
+        c.drawBitmap(image,Rect(16,8,29,232),RectF(-720f,0f,0f,1080f),p)
+        c.drawBitmap(image,Rect(300,8,304,232),RectF(1240f,0f,1960f,1080f),p)
+        c.drawBitmap(image,Rect(16,8,304,232),RectF(0f,0f,1240f,1080f),p)
     }
 
     fun title(c:Canvas, image:Bitmap) {
