@@ -141,3 +141,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NM3P Monster Truck Madness 64 | 5 | Four trucks, track and race positions. Matched 13 padded font rows, live map and icons, and all eight decompressed title strips at +200. |
 | N9CP NASCAR 99 | 2 | Nine-lap race, first lap counter advance, clock ticks 435 to 652. Pause excluded and resume live. Matched both play chunks and checked the regional title bitmap. |
 | NJAP NBA Jam 2000 | 3 | Knicks and Spurs. First-quarter clock 4:31 to 4:11 and home score 4 to 6. Exact seven blocks after tipoff, title bitmap and palette matched. This checks the opening matchup only. |
+| NGMP Mystical Ninja 2 | 6 | Edo, inside two rooms. Three lives, strength three and wallet 100. World map excluded. Checked the European 270 by 98 title and gameplay pictures. Second stage bank not reached. |
