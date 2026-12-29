@@ -122,3 +122,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NTKP Turok 3 | 6 | Resumed in the first room after the cinematic and pause. Checked the digit pointer, 100 health, 20 arrows, zero tokens, all 23 live pieces and the cartridge title. |
 | NG5P Mystical Ninja Starring Goemon | 9 | Reassembled the 13 flipped European title tiles at 280 by 94. All ten map and font pieces matched. Checked movement through town and excluded two paused samples. |
 | NTMP Mischief Makers | 15 | Stage 1-1 after the spaceship and map. The game pause screen agreed at 4:05 with 30 red gems and no gold gem. Verified all compressed art and both palettes. |
+| NGBP Top Gear Hyper-Bike | 10 | All five title pieces and four race textures matched. Followed the player and eleven opponents around the first dirt course with all twelve bike checks in place. |
