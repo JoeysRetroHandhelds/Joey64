@@ -84,12 +84,53 @@ internal object Showtime {
                 val ci = IntArray(w*h) { i -> pixels[if (i/w%2==0) i else i xor 4] }
                 Bitmap.createBitmap(ci,w,h,Bitmap.Config.ARGB_8888)
             }
-            val scale = minOf(420f/logo.height,1020f/(logo.width*5/6))
+            val scale = minOf(315f/logo.height,680f/(logo.width*5/6))
             val w = logo.width*scale*5/12
             val h = logo.height*scale/2
-            c.drawBitmap(logo,null,RectF(620f-w,center-h,620f+w,center+h),paint)
+            c.drawBitmap(logo,null,RectF(405f-w,center-h,405f+w,center+h),paint)
         }
-        badge(left,288f)
-        badge(right,792f)
+        // The same odd-row word swap applies to the broadcast font as to the logos.
+        fun text(value: String, x: Float, y: Float, size: Float) {
+            var cursor = x-value.sumOf { if (it==':') 4 else 9 }*size/2
+            for (ch in value) {
+                if (ch==':') {
+                    paint.color = 0xffffffff.toInt()
+                    for (dy in listOf(-1.5f,1.5f)) {
+                        c.drawCircle(cursor+2*size,y+dy*size,.7f*size,paint)
+                    }
+                    cursor += 4*size
+                    continue
+                }
+                val source = art.getValue("broadcast$ch")
+                val letter = cache.getOrPut(source) {
+                    val src = IntArray(64)
+                    source.getPixels(src,0,8,0,0,8,8)
+                    val pixels = IntArray(64) { i -> src[if (i/8%2==0) i else i xor 4] }
+                    Bitmap.createBitmap(pixels,8,8,Bitmap.Config.ARGB_8888)
+                }
+                c.drawBitmap(letter,null,RectF(cursor+.5f*size,y-4*size,cursor+8.5f*size,y+4*size),paint)
+                cursor += 9*size
+            }
+        }
+        fun score(side: String, y: Float) {
+            val total = values.getValue(side+"Score").toString()
+            paint.color = 0xffdca536.toInt()
+            c.drawCircle(969f,y,182f,paint)
+            paint.color = 0xff063e8b.toInt()
+            c.drawCircle(969f,y,175f,paint)
+            text(total,969f,y,minOf(16f,32f/total.length))
+        }
+        badge(left,247f)
+        badge(right,833f)
+        score("left",247f)
+        score("right",833f)
+        val quarter = values.getValue("period")
+        val clock = "${values.getValue("minutes")}:${values.getValue("seconds").toString().padStart(2,'0')}"
+        paint.color = 0xffe3b753.toInt()
+        c.drawRect(162f,446f,1078f,634f,paint)
+        paint.color = 0xff060b17.toInt()
+        c.drawRect(169f,453f,1071f,627f,paint)
+        text(if (quarter<4) "Q${quarter+1}" else "OT${quarter-3}",359f,540f,11f)
+        text(clock,786f,540f,12f)
     }
 }

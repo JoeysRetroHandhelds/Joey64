@@ -48,4 +48,21 @@ class SportsPageTest {
             }
         }
     }
+
+    @Test fun courtPauseNeedsAnInitializedClock() {
+        val spec = profile("NB2E")
+        assertEquals(PageRules.HELD,read(spec,"paused" to 1,"gameLength" to 3600))
+        assertEquals(0,read(spec,"paused" to 1,"gameLength" to 0)?.get("gameLength"))
+    }
+
+    @Test fun broadcastCarriesBothScoresAcrossTheQuarterBreak() {
+        val spec = profile("NSOE")
+        val ended = read(spec,"running" to 2,"phase" to 3,"rightPoints0" to 14)
+        assertEquals(14,ended?.get("rightScore"))
+        val live = read(spec,"running" to 2,"period" to 1,"rightPoints0" to 14,
+            "rightPoints1" to 2,"leftPoints1" to 3)
+        assertEquals(16,live?.get("rightScore"))
+        assertEquals(3,live?.get("leftScore"))
+        assertEquals(PageRules.HELD,read(spec,"running" to 0))
+    }
 }

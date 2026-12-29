@@ -5,7 +5,7 @@
       "1a1e68",
       4,
       2,
-      2
+      3
     ],
     "left": [
       "1a1e7c",
@@ -42,6 +42,114 @@
       4,
       0,
       28
+    ],
+    "period": [
+      "1a1e70",
+      4,
+      0,
+      6
+    ],
+    "minutes": [
+      "1a1e75",
+      1,
+      0,
+      12
+    ],
+    "seconds": [
+      "1a1e76",
+      1,
+      0,
+      59
+    ],
+    "running": [
+      "19fa20",
+      4,
+      0,
+      255
+    ],
+    "leftPoints0": [
+      "1a1e84",
+      4,
+      0,
+      999
+    ],
+    "leftPoints1": [
+      "1a1e88",
+      4,
+      0,
+      999
+    ],
+    "leftPoints2": [
+      "1a1e8c",
+      4,
+      0,
+      999
+    ],
+    "leftPoints3": [
+      "1a1e90",
+      4,
+      0,
+      999
+    ],
+    "leftPoints4": [
+      "1a1e94",
+      4,
+      0,
+      999
+    ],
+    "leftPoints5": [
+      "1a1e98",
+      4,
+      0,
+      999
+    ],
+    "leftPoints6": [
+      "1a1e9c",
+      4,
+      0,
+      999
+    ],
+    "rightPoints0": [
+      "1a1ea0",
+      4,
+      0,
+      999
+    ],
+    "rightPoints1": [
+      "1a1ea4",
+      4,
+      0,
+      999
+    ],
+    "rightPoints2": [
+      "1a1ea8",
+      4,
+      0,
+      999
+    ],
+    "rightPoints3": [
+      "1a1eac",
+      4,
+      0,
+      999
+    ],
+    "rightPoints4": [
+      "1a1eb0",
+      4,
+      0,
+      999
+    ],
+    "rightPoints5": [
+      "1a1eb4",
+      4,
+      0,
+      999
+    ],
+    "rightPoints6": [
+      "1a1eb8",
+      4,
+      0,
+      999
     ]
   },
   "banks": [
@@ -548,6 +656,118 @@
           "0"
         ]
       ]
+    },
+    {
+      "codec": "edl",
+      "offset": "d7e5e0",
+      "length": 9656,
+      "size": 220424,
+      "images": [
+        [
+          "broadcast0",
+          "272c8",
+          8,
+          8,
+          4,
+          "270c8"
+        ],
+        [
+          "broadcast1",
+          "27508",
+          8,
+          8,
+          4,
+          "27308"
+        ],
+        [
+          "broadcast2",
+          "27748",
+          8,
+          8,
+          4,
+          "27548"
+        ],
+        [
+          "broadcast3",
+          "27988",
+          8,
+          8,
+          4,
+          "27788"
+        ],
+        [
+          "broadcast4",
+          "27bc8",
+          8,
+          8,
+          4,
+          "279c8"
+        ],
+        [
+          "broadcast5",
+          "27e08",
+          8,
+          8,
+          4,
+          "27c08"
+        ],
+        [
+          "broadcast6",
+          "28048",
+          8,
+          8,
+          4,
+          "27e48"
+        ],
+        [
+          "broadcast7",
+          "28288",
+          8,
+          8,
+          4,
+          "28088"
+        ],
+        [
+          "broadcast8",
+          "284c8",
+          8,
+          8,
+          4,
+          "282c8"
+        ],
+        [
+          "broadcast9",
+          "28708",
+          8,
+          8,
+          4,
+          "28508"
+        ],
+        [
+          "broadcastQ",
+          "25c48",
+          8,
+          8,
+          4,
+          "25a48"
+        ],
+        [
+          "broadcastO",
+          "257c8",
+          8,
+          8,
+          4,
+          "255c8"
+        ],
+        [
+          "broadcastT",
+          "26308",
+          8,
+          8,
+          4,
+          "26108"
+        ]
+      ]
     }
   ],
   "page": [
@@ -606,6 +826,42 @@
           ]
         ]
       }
+    ]
+  },
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "phase",
+          2
+        ],
+        [
+          "running",
+          0
+        ]
+      ]
+    }
+  ],
+  "compute": {
+    "leftScore": [
+      "add",
+      "leftPoints0",
+      "leftPoints1",
+      "leftPoints2",
+      "leftPoints3",
+      "leftPoints4",
+      "leftPoints5",
+      "leftPoints6"
+    ],
+    "rightScore": [
+      "add",
+      "rightPoints0",
+      "rightPoints1",
+      "rightPoints2",
+      "rightPoints3",
+      "rightPoints4",
+      "rightPoints5",
+      "rightPoints6"
     ]
   }
 }

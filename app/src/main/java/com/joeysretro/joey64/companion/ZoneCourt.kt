@@ -105,8 +105,11 @@ internal object ZoneCourt {
                     }
                     Bitmap.createBitmap(glyphs,162,56,Bitmap.Config.ARGB_8888)
                 }
-                caption(c,font,home,295f,paint)
-                caption(c,font,away,785f,paint)
+                classicScore(c,font,values,home,away,paint)
+                return
+            }
+            if (ready(values,home,away)) {
+                courtScore(c,art,values,home,away)
                 return
             }
             val first = art.getValue("club$away")
@@ -135,9 +138,7 @@ internal object ZoneCourt {
         val zoom = maxOf(5f,c.clipBounds.width()/256f)
         stamp(c,lights,620f,540f+maxOf(18f*zoom,99f*zoom-540f),zoom,paint)
         // The lineup can be available before the game clock and both score slots.
-        if ("hud" in art && values.getValue("gameLength")>0 &&
-            values["hudHome"]==home && values["hudAway"]==away &&
-            values.getValue("gameTicks")<=values.getValue("gameLength")) {
+        if ("hud" in art && ready(values,home,away)) {
             scoreboard(c,art,values,home,away)
             return
         }
@@ -157,21 +158,36 @@ internal object ZoneCourt {
         "PHILADELPHIA|76ERS", "WASHINGTON|WIZARDS"
     )
 
-    private fun caption(c: Canvas, font: Bitmap, id: Int, y: Float, paint: Paint) {
-        val team = clubs[id]
-        fun line(text: String, center: Float, scale: Float) {
-            val left = 620f-(text.length*8-1)*scale/2
+    private fun classicScore(c: Canvas, font: Bitmap, values: Map<String,Int>, home: Int, away: Int, paint: Paint) {
+        fun line(text: String, x: Float, y: Float, scale: Float) {
+            val left = x-(text.length*8-1)*scale/2
             text.forEachIndexed { index, ch ->
                 if (ch==' ') return@forEachIndexed
-                val slot = if (ch.isDigit()) 54+(ch-'3') else ch-'A'
+                val slot = when (ch) {
+                    '0' -> 61
+                    ':' -> 62
+                    in '1'..'9' -> 52+(ch-'1')
+                    else -> ch-'A'
+                }
                 val u = slot%18*9
                 val v = slot/18*14
-                val x = left+index*8*scale
-                c.drawBitmap(font,Rect(u,v,u+9,v+14),RectF(x-scale,center-7*scale,x+8*scale,center+7*scale),paint)
+                val px = left+index*8*scale
+                c.drawBitmap(font,Rect(u,v,u+9,v+14),RectF(px-scale,y-7*scale,px+8*scale,y+7*scale),paint)
             }
         }
-        line(team.substringBefore('|'),y-101f,9f)
-        line(team.substringAfter('|'),y+68f,11f)
+        fun team(id: Int, points: Int, y: Float) {
+            val club = clubs[id]
+            val name = club.substringAfter('|')
+            line(club.substringBefore('|'),407f,y-72f,6.6f)
+            line(name,407f,y+52f,minOf(8.5f,695f/(name.length*8)))
+            line(points.toString(),972f,y,if (points<100) 19f else 15f)
+        }
+        team(home,values.getValue("homeScore"),252f)
+        team(away,values.getValue("awayScore"),828f)
+        val period = values.getValue("period")
+        line(if (period<4) "Q${period+1}" else "OT${period-3}",353f,540f,10f)
+        val time = "${values.getValue("minutes")}:${values.getValue("seconds").toString().padStart(2,'0')}"
+        line(time,786f,540f,11f)
     }
 
     // The player's shorts behind the credit lines: a clean row, and the cloth's left and right edge there.
@@ -244,33 +260,71 @@ internal object ZoneCourt {
         c.drawBitmap(picture,null,RectF(620f-half,540f-half*.75f,620f+half,540f+half*.75f),Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
-    private fun scoreboard(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>, home:Int, away:Int) {
+    private fun ready(values: Map<String,Int>, home: Int, away: Int): Boolean {
+        val length = values["gameLength"] ?: return false
+        return length>0 && values["hudHome"]==home && values["hudAway"]==away &&
+            values.getValue("gameTicks") in 0..length
+    }
+
+    private fun label(c: Canvas, font: Bitmap, text:String, center:Float, y:Float, size:Float) {
         // The game builds the HUD lettering from a 16-column sheet of eight-pixel cells.
-        val font = art.getValue("hud")
         val ink = Paint()
-        fun label(text:String, center:Float, y:Float, size:Float) {
-            var x = center - text.sumOf { if (it==':') 4 else 7 }*size/2
-            for (ch in text) {
-                val dot = ch==':'
-                val slot = when (ch) {
-                    '0' -> 35
-                    in '1'..'9' -> 26+(ch-'1')
-                    ':' -> 39
-                    else -> ch-'A'
-                }
-                val u = (slot%16)*8
-                val v = (slot/16)*8
-                val rect = Rect(u,v,u+7,v+8)
-                fun cell(left:Float,top:Float) {
-                    c.drawBitmap(font,rect,RectF(left,top,left+7*size,top+8*size),ink)
-                }
-                if (dot) {
-                    cell(x-1.5f*size,y-7*size)
-                    cell(x-1.5f*size,y-4*size)
-                } else cell(x,y-4*size)
-                x += (if (dot) 4 else 7)*size
+        var x = center - text.sumOf { if (it==':') 4 else 7 }*size/2
+        for (ch in text) {
+            val dot = ch==':'
+            val slot = when (ch) {
+                '0' -> 35
+                in '1'..'9' -> 26+(ch-'1')
+                ':' -> 39
+                else -> ch-'A'
             }
+            val u = (slot%16)*8
+            val v = (slot/16)*8
+            val rect = Rect(u,v,u+7,v+8)
+            fun cell(left:Float,top:Float) {
+                c.drawBitmap(font,rect,RectF(left,top,left+7*size,top+8*size),ink)
+            }
+            if (dot) {
+                cell(x-1.5f*size,y-7*size)
+                cell(x-1.5f*size,y-4*size)
+            } else cell(x,y-4*size)
+            x += (if (dot) 4 else 7)*size
         }
+    }
+
+    // In the Zone '99 keeps the two club marks stacked on the blue court.
+    private fun courtScore(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>, home:Int, away:Int) {
+        val filter = Paint(Paint.FILTER_BITMAP_FLAG)
+        val sheet = art.getValue("hud")
+        val font = cache.getOrPut(sheet) {
+            // The menu palette has an opaque black surround. Keep the white strokes.
+            val pixels = IntArray(sheet.width*sheet.height)
+            sheet.getPixels(pixels,0,sheet.width,0,0,sheet.width,sheet.height)
+            for (i in pixels.indices) {
+                val alpha = minOf(pixels[i] ushr 24,pixels[i] and 255)
+                pixels[i] = (alpha shl 24) or 0xffffff
+            }
+            Bitmap.createBitmap(pixels,sheet.width,sheet.height,Bitmap.Config.ARGB_8888)
+        }
+        fun team(id: Int, score: Int, y: Float) {
+            stamp(c,art.getValue("club$id"),370f,y,2.72f,filter)
+            label(c,font,score.toString(),873f,y,22f)
+        }
+        team(away,values.getValue("awayScore"),254f)
+        team(home,values.getValue("homeScore"),826f)
+        val period = values.getValue("period")
+        val seconds = values.getValue("gameTicks")/20
+        val time = "${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"
+        filter.color = 0xda050d1b.toInt()
+        c.drawRect(122f,465f,1118f,615f,filter)
+        label(c,font,if (period<4) "Q${period+1}" else "OT${period-3}",357f,540f,13f)
+        label(c,font,time,792f,540f,14f)
+    }
+
+    private fun scoreboard(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>, home:Int, away:Int) {
+        val ink = Paint()
+        fun label(text:String, center:Float, y:Float, size:Float) =
+            label(c,art.getValue("hud"),text,center,y,size)
         val quarter = values.getValue("period")
         val seconds = values.getValue("gameTicks")/20
         val time = "${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"
