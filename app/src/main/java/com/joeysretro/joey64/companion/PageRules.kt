@@ -49,8 +49,15 @@ internal object PageRules {
         return read + (if (second) "hud" to 50 else "scripted" to 0) + ("@instrument" to 1)
     }
 
-    private fun signal(spec: JSONObject, raw: Map<String, Int>) =
-        if (PageRows.title(spec,raw)) mapOf(PageRows.TITLE to 1) else if (PageRows.paused(spec,raw)) HELD else null
+    private fun signal(spec: JSONObject, raw: Map<String, Int>): Map<String, Int>? {
+        // During a knockdown the old digits survive the bout clock. Null would
+        // retain them on the panel all the way through the round recap.
+        val clockGone = "roundText2" in raw &&
+            spec.optJSONArray("page")?.optJSONArray(0)?.optString(0) == "boutClock" &&
+            !BoutClock.active(raw)
+        return if (clockGone || PageRows.title(spec,raw)) mapOf(PageRows.TITLE to 1)
+            else if (PageRows.paused(spec,raw)) HELD else null
+    }
 
     private fun computed(spec: JSONObject, read: Map<String, Int>): Map<String, Int> = read.toMutableMap().apply {
         if (spec.optBoolean("dungeonPlayers")) DungeonPlayers.select(this)
