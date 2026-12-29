@@ -1,0 +1,1226 @@
+{
+  "sha256": "1d9add31b3cf320657ada5295954de12061070cede84dfa6dd1245e9c6548838",
+  "fields": {
+    "scene": [
+      "13fb50",
+      4,
+      0,
+      4294967295
+    ],
+    "palette": [
+      "157174",
+      4,
+      0,
+      4294967295
+    ],
+    "scoreA": [
+      "13fbc0",
+      4,
+      0,
+      99
+    ],
+    "scoreB": [
+      "13fbc4",
+      4,
+      0,
+      99
+    ],
+    "gamesA": [
+      "13fbc8",
+      4,
+      0,
+      6
+    ],
+    "gamesB": [
+      "13fbcc",
+      4,
+      0,
+      6
+    ],
+    "pause": [
+      "15cc50",
+      4,
+      0,
+      2
+    ],
+    "menu": [
+      "138048",
+      4,
+      0,
+      4294967295
+    ],
+    "replay": [
+      "152dec",
+      4,
+      0,
+      1
+    ],
+    "intro": [
+      "13fa94",
+      4,
+      0,
+      4294967295
+    ],
+    "versus": [
+      "13fa98",
+      4,
+      0,
+      4294967295
+    ],
+    "digits": [
+      "281930",
+      4,
+      0,
+      4294967295
+    ],
+    "tile": [
+      "178eb0",
+      4,
+      0,
+      4294967295
+    ],
+    "breaker": [
+      "152e1c",
+      4,
+      0,
+      1
+    ],
+    "players": [
+      "152de8",
+      4,
+      0,
+      4294967295
+    ],
+    "titleImage": [
+      "12a0d4",
+      4,
+      0,
+      4294967295
+    ],
+    "titleDraw": [
+      "2f94b4",
+      4,
+      0,
+      4294967295
+    ],
+    "player0_0": [
+      "2b2a1c",
+      2,
+      0,
+      65535
+    ],
+    "player0_1": [
+      "2b2b04",
+      2,
+      0,
+      65535
+    ],
+    "player0_2": [
+      "2b2c04",
+      2,
+      0,
+      65535
+    ],
+    "player1_0": [
+      "2b313c",
+      2,
+      0,
+      65535
+    ],
+    "player1_1": [
+      "2b3224",
+      2,
+      0,
+      65535
+    ],
+    "player1_2": [
+      "2b3324",
+      2,
+      0,
+      65535
+    ],
+    "player2_0": [
+      "2b385c",
+      2,
+      0,
+      65535
+    ],
+    "player2_1": [
+      "2b3944",
+      2,
+      0,
+      65535
+    ],
+    "player2_2": [
+      "2b3a44",
+      2,
+      0,
+      65535
+    ],
+    "player3_0": [
+      "2b3f7c",
+      2,
+      0,
+      65535
+    ],
+    "player3_1": [
+      "2b4064",
+      2,
+      0,
+      65535
+    ],
+    "player3_2": [
+      "2b4164",
+      2,
+      0,
+      65535
+    ]
+  },
+  "banks": [
+    {
+      "codec": "nibble-lz",
+      "offset": "b39d30",
+      "length": 1522,
+      "size": 6368,
+      "images": [
+        [
+          "points0",
+          "20",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            16,
+            0,
+            34,
+            24
+          ]
+        ],
+        [
+          "points1",
+          "260",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            8,
+            0,
+            32,
+            24
+          ]
+        ],
+        [
+          "points2",
+          "4a0",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            6,
+            0,
+            35,
+            24
+          ]
+        ],
+        [
+          "points3",
+          "6e0",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            5,
+            0,
+            35,
+            24
+          ]
+        ],
+        [
+          "points4",
+          "920",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            2,
+            0,
+            45,
+            24
+          ]
+        ],
+        [
+          "games0",
+          "20",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            16,
+            0,
+            34,
+            24
+          ]
+        ],
+        [
+          "games1",
+          "b60",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            17,
+            0,
+            27,
+            24
+          ]
+        ],
+        [
+          "games2",
+          "da0",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            15,
+            0,
+            30,
+            24
+          ]
+        ],
+        [
+          "games3",
+          "fe0",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            15,
+            0,
+            31,
+            24
+          ]
+        ],
+        [
+          "games4",
+          "1220",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            13,
+            0,
+            30,
+            24
+          ]
+        ],
+        [
+          "games5",
+          "1460",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            16,
+            0,
+            31,
+            24
+          ]
+        ],
+        [
+          "games6",
+          "16a0",
+          48,
+          24,
+          1,
+          "0",
+          null,
+          [
+            13,
+            0,
+            32,
+            24
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "b311a0",
+      "length": 8499,
+      "size": 18432,
+      "images": [
+        [
+          "0",
+          "d80",
+          192,
+          12,
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            8,
+            12
+          ]
+        ],
+        [
+          "1",
+          "d80",
+          192,
+          12,
+          32,
+          null,
+          null,
+          [
+            13,
+            0,
+            17,
+            12
+          ]
+        ],
+        [
+          "2",
+          "d80",
+          192,
+          12,
+          32,
+          null,
+          null,
+          [
+            24,
+            0,
+            31,
+            12
+          ]
+        ],
+        [
+          "3",
+          "d80",
+          192,
+          12,
+          32,
+          null,
+          null,
+          [
+            36,
+            0,
+            42,
+            12
+          ]
+        ],
+        [
+          "4",
+          "d80",
+          192,
+          12,
+          32,
+          null,
+          null,
+          [
+            49,
+            0,
+            58,
+            12
+          ]
+        ],
+        [
+          "5",
+          "d80",
+          192,
+          12,
+          32,
+          null,
+          null,
+          [
+            61,
+            0,
+            68,
+            12
+          ]
+        ],
+        [
+          "6",
+          "d80",
+          192,
+          12,
+          32,
+          null,
+          null,
+          [
+            73,
+            0,
+            80,
+            12
+          ]
+        ],
+        [
+          "7",
+          "d80",
+          192,
+          12,
+          32,
+          null,
+          null,
+          [
+            85,
+            0,
+            94,
+            12
+          ]
+        ],
+        [
+          "8",
+          "d80",
+          192,
+          12,
+          32,
+          null,
+          null,
+          [
+            97,
+            0,
+            105,
+            12
+          ]
+        ],
+        [
+          "9",
+          "d80",
+          192,
+          12,
+          32,
+          null,
+          null,
+          [
+            109,
+            0,
+            115,
+            12
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "d661a0",
+      "length": 10976,
+      "size": 32184,
+      "images": [
+        [
+          "board",
+          "200",
+          296,
+          107,
+          4,
+          "0"
+        ],
+        [
+          "bg",
+          "200",
+          296,
+          107,
+          4,
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c17050",
+      "length": 580,
+      "size": 512,
+      "images": [],
+      "savePalette": [
+        "players",
+        0
+      ]
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c172a0",
+      "length": 526,
+      "size": 768,
+      "images": [
+        [
+          "portrait0",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices0",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c174b0",
+      "length": 539,
+      "size": 768,
+      "images": [
+        [
+          "portrait1",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices1",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c176d0",
+      "length": 522,
+      "size": 768,
+      "images": [
+        [
+          "portrait2",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices2",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c178e0",
+      "length": 421,
+      "size": 768,
+      "images": [
+        [
+          "portrait3",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices3",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c17a90",
+      "length": 523,
+      "size": 768,
+      "images": [
+        [
+          "portrait4",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices4",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c17ca0",
+      "length": 565,
+      "size": 768,
+      "images": [
+        [
+          "portrait5",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices5",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c17ee0",
+      "length": 543,
+      "size": 768,
+      "images": [
+        [
+          "portrait6",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices6",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c18110",
+      "length": 495,
+      "size": 768,
+      "images": [
+        [
+          "portrait7",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices7",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c18310",
+      "length": 487,
+      "size": 768,
+      "images": [
+        [
+          "portrait8",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices8",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c18500",
+      "length": 363,
+      "size": 768,
+      "images": [
+        [
+          "portrait9",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices9",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c18670",
+      "length": 406,
+      "size": 768,
+      "images": [
+        [
+          "portrait10",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices10",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c18810",
+      "length": 475,
+      "size": 768,
+      "images": [
+        [
+          "portrait11",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices11",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c189f0",
+      "length": 386,
+      "size": 768,
+      "images": [
+        [
+          "portrait12",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices12",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c18b80",
+      "length": 427,
+      "size": 768,
+      "images": [
+        [
+          "portrait13",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices13",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c18d30",
+      "length": 490,
+      "size": 768,
+      "images": [
+        [
+          "portrait14",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices14",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    },
+    {
+      "codec": "nibble-lz",
+      "offset": "c28720",
+      "length": 487,
+      "size": 768,
+      "images": [
+        [
+          "portrait15",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ],
+        [
+          "indices15",
+          "0",
+          32,
+          24,
+          4,
+          null
+        ]
+      ],
+      "appendPalette": "players"
+    }
+  ],
+  "blur": 15,
+  "wash": [
+    "#01275c",
+    0.72
+  ],
+  "page": [
+    [
+      "tennisBoard",
+      0,
+      0,
+      1
+    ],
+    [
+      "choice",
+      629,
+      402,
+      139,
+      "games",
+      "gamesA"
+    ],
+    [
+      "choice",
+      950,
+      402,
+      139,
+      "points",
+      "scoreA",
+      {
+        "when": "breaker",
+        "in": [
+          0
+        ]
+      }
+    ],
+    [
+      "text",
+      950,
+      402,
+      117,
+      "{scoreA}",
+      6,
+      {
+        "when": "breaker",
+        "in": [
+          1
+        ]
+      }
+    ],
+    [
+      "choice",
+      629,
+      714,
+      139,
+      "games",
+      "gamesB"
+    ],
+    [
+      "choice",
+      950,
+      714,
+      139,
+      "points",
+      "scoreB",
+      {
+        "when": "breaker",
+        "in": [
+          0
+        ]
+      }
+    ],
+    [
+      "text",
+      950,
+      714,
+      117,
+      "{scoreB}",
+      6,
+      {
+        "when": "breaker",
+        "in": [
+          1
+        ]
+      }
+    ]
+  ],
+  "ranges": [
+    [
+      "scoreA",
+      0,
+      4,
+      {
+        "when": "breaker",
+        "in": [
+          0
+        ]
+      }
+    ],
+    [
+      "scoreB",
+      0,
+      4,
+      {
+        "when": "breaker",
+        "in": [
+          0
+        ]
+      }
+    ],
+    [
+      "scene",
+      2,
+      7
+    ],
+    [
+      "palette",
+      2150111536,
+      2150111536
+    ],
+    [
+      "menu",
+      0,
+      1
+    ],
+    [
+      "intro",
+      0,
+      0
+    ],
+    [
+      "versus",
+      0,
+      0
+    ],
+    [
+      "digits",
+      81657857,
+      81657857
+    ],
+    [
+      "tile",
+      303174162,
+      303174162
+    ],
+    [
+      "players",
+      2,
+      4
+    ]
+  ],
+  "allowed": {
+    "menu": [
+      0
+    ],
+    "players": [
+      2,
+      4
+    ]
+  },
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "pause",
+          1,
+          2
+        ],
+        [
+          "scene",
+          {
+            "min": 2,
+            "max": 7
+          }
+        ],
+        [
+          "digits",
+          81657857
+        ],
+        [
+          "tile",
+          303174162
+        ]
+      ]
+    }
+  ],
+  "holdWhen": [
+    {
+      "all": [
+        [
+          "replay",
+          1
+        ],
+        [
+          "scene",
+          {
+            "min": 2,
+            "max": 7
+          }
+        ],
+        [
+          "digits",
+          81657857
+        ],
+        [
+          "tile",
+          303174162
+        ]
+      ]
+    }
+  ],
+  "titleWhen": [
+    {
+      "all": [
+        [
+          "scene",
+          0
+        ],
+        [
+          "menu",
+          3160177904
+        ],
+        [
+          "players",
+          0
+        ],
+        [
+          "titleImage",
+          2150124320
+        ],
+        [
+          "titleDraw",
+          2640672
+        ]
+      ]
+    }
+  ],
+  "logo": {
+    "width": 1190,
+    "banks": [
+      {
+        "codec": "nibble-lz",
+        "offset": "e214b0",
+        "length": 88268,
+        "size": 136192,
+        "images": [
+          [
+            "logo",
+            "0",
+            304,
+            224,
+            1024,
+            null,
+            null,
+            [
+              0,
+              0,
+              304,
+              200
+            ]
+          ]
+        ]
+      }
+    ],
+    "scene": "tennisBoard"
+  }
+}
