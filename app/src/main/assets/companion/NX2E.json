@@ -231,9 +231,11 @@
     "scene": [
       "c5760",
       2,
-      25,
+      1,
       25
     ],
+    "transition": ["c56c8", 4, 0, 4294967295],
+    "levelReady": ["c570c", 4, 0, 4294967295],
     "lives": [
       "c56b4",
       4,
@@ -377,11 +379,16 @@
     ]
   ],
   "allowed": {
+    "scene": [1, 25],
     "view": [
       1130102784,
       1137180672
     ]
   },
+  "ranges": [
+    ["transition", 0, 0, {"when": "scene", "in": [1]}],
+    ["levelReady", 100, 100, {"when": "scene", "in": [1]}]
+  ],
   "pauseWhen": [
     [
       "view",
