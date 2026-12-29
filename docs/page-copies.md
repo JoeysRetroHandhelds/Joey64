@@ -67,3 +67,19 @@ The 16 reported cartridge MD5s each resolve to a page via their exact whole-cart
 ## Separate caption banks
 
 Banjo's compressed world names and Stadium's two name lists move separately from their graphics. Ran the app's PageCopies.select and PageCaptions.prepare on each original and revision in the PC JVM. All 103 map labels, 151 species names and 165 move names decoded identically. The test suite also checks selection of their new offsets.
+
+## Remaining US retail revisions
+
+The local cartridge catalog yielded another 33 US releases in 30 existing page files. All 33 resolve by full ROM digest. Rechecking that catalog against the page files found no remaining unmatched retail revisions. This excludes previews, prototypes and rereleases for other consoles.
+
+| US release | Cartridge codes |
+| --- | --- |
+| Original | NWRE NPDE NBCE NBIE NRWE NSYE NT2E NTFE NWLE |
+| Revision 1 | NCUE NKIE NPOE NSWE N9ME NAYE NCTE ND3E NDME NISE NMKE NMXE NOBE NREE NSFE NSVE NTHE NTME NTUE NWGE NWNE |
+| Revision 2 | ND3E NMKE NTUE |
+
+Replayed each release from power-on on PC. The sheet pairs game screens with live field readings. Coverage follows the existing drawings and mode checks. Examples include the default Alaron in Aidyn, Simian Acres in Blast Corps, and the first trial in Rage Wars. Rage Wars uses the original field addresses and image bytes, so its alternate digest has an empty change list.
+
+All 27 Excitebike routes matched after decoding. Four need an additional archive block. Wayne Gretzky reads its menu and rink positions from the selected bank. World Tour reads five HUD commands and uses the colon as the anchor for the reverse digit sequence. Its Exhibition clock stayed at 0:23 during pause.
+
+Ogre Battle moved the practice map, its six strongholds and the title graphics by 32 bytes. All four practice artwork ranges matched. The first campaign battle has eight strongholds with different coordinates, so the practice map remains hidden there. Mischief Makers reached stage 1-1 with 30 red gems.
