@@ -33,6 +33,15 @@ class FramePictureTrimTest {
         assertNull(FramePicture.trimOf(ByteArray(4)))
     }
 
+    @Test fun widePreviewKeepsTheWholeSceneAtFullAndSampledWidths() {
+        val wide = FramePicture.withShape(png, byteArrayOf(2))
+        assertEquals(480 to 60, FramePicture.previewBox(wide, 640))
+        assertEquals(240 to 30, FramePicture.previewBox(wide, 320))
+        assertEquals(39 to 5, FramePicture.previewBox(wide, 52))
+        assertNull(FramePicture.previewBox(FramePicture.withShape(png, byteArrayOf(1)), 640))
+        assertNull(FramePicture.previewBox(png, 640))
+    }
+
     @Test fun theShapeGoesWithTheBorder() {
         val both = FramePicture.withShape(FramePicture.withTrim(png, intArrayOf(125, 41, 109, 83)), byteArrayOf(1))
         assertEquals(1, FramePicture.shapeOf(both))

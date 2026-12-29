@@ -4865,7 +4865,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 all.filter { it.slot != StateSlots.AUTO && StateSlots.isAuto(it.slot) }
         }.map { f ->
             val bmp = f.picture?.let {
-                com.joeysretro.joey64.states.GameStates.decodePicture(it, 2)
+                com.joeysretro.joey64.states.GameStates.decodePreview(it, 2)
             }
             com.joeysretro.joey64.launcher.ingame.SlotView(f.slot, slotName(f.slot), f.savedAt,
                 bmp?.asImageBitmap(), f.label ?: com.joeysretro.joey64.states.StateLabels.Label(""))

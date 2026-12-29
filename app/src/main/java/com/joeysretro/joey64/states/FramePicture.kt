@@ -69,6 +69,13 @@ object FramePicture {
     /** The shape saved in [png] by [withShape]: 1 a 4:3 picture, 2 a wide one; null when automatic widescreen was off. */
     fun shapeOf(png: ByteArray): Int? = textOf(png, SHAPE_KEY)?.toIntOrNull()?.takeIf { it in 1..2 }
 
+    /** Height of a 4:3 preview and the equal bars above and below its 16:9 scene. Null keeps the bitmap as-is. */
+    internal fun previewBox(png: ByteArray, width: Int): Pair<Int, Int>? {
+        if (shapeOf(png) != 2) return null
+        val height = ((width * 3 + 2) / 4).coerceAtLeast(1)
+        return height to (height + 4) / 8
+    }
+
     private fun withText(png: ByteArray, key: String, value: String): ByteArray {
         if (png.size < 33) return png
         val data = (key + "\u0000" + value).toByteArray(Charsets.ISO_8859_1)

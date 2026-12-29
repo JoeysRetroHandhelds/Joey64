@@ -999,6 +999,21 @@ class GameStates(
     companion object {
         private const val TAG = "Joey64States"
 
+        /** State menus have 4:3 cells. Leave the original pixels for HeldPicture, which places them itself. */
+        fun decodePreview(bytes: ByteArray, sample: Int = 1): android.graphics.Bitmap? {
+            val picture = decodePicture(bytes, sample) ?: return null
+            return try {
+                val width = picture.width
+                val (height, top) = FramePicture.previewBox(bytes, width) ?: return picture
+                android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888).also {
+                    val canvas = android.graphics.Canvas(it)
+                    canvas.drawColor(android.graphics.Color.BLACK)
+                    canvas.drawBitmap(picture, null, android.graphics.Rect(0, top, width, height - top),
+                        android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                }
+            } catch (e: OutOfMemoryError) { JLog.w(TAG, "slot picture: no memory for wide preview"); null }
+        }
+
         /** A slot picture as a Bitmap, or null when it can't be read or doesn't fit in memory (report 1385). */
         fun decodePicture(bytes: ByteArray, sample: Int = 1): android.graphics.Bitmap? = try {
             android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size,

@@ -163,7 +163,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         value = withContext(Dispatchers.IO) {
             val states = manager.states()
             SavesData(manager.gameSaves(), states,
-                states.mapNotNull { st -> st.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePicture(p)?.asImageBitmap()?.let { st.slot to it } } }.toMap(),
+                states.mapNotNull { st -> st.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePreview(p)?.asImageBitmap()?.let { st.slot to it } } }.toMap(),
                 manager.backups(), manager.keptCopies(), manager.replaced())
         }
     }
@@ -282,7 +282,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             // Read when focused: there can be many of them.
             val oldPicture by produceState<Pair<String, ImageBitmap?>?>(null, old) {
                 if (old != null) value = old.file to withContext(Dispatchers.IO) {
-                    try { manager.replacedPicture(old)?.let { com.joeysretro.joey64.states.GameStates.decodePicture(it)?.asImageBitmap() } }
+                    try { manager.replacedPicture(old)?.let { com.joeysretro.joey64.states.GameStates.decodePreview(it)?.asImageBitmap() } }
                     catch (e: Exception) { null } catch (e: OutOfMemoryError) { null }
                 }
             }
