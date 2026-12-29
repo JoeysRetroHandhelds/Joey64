@@ -68,3 +68,16 @@ The checks cover the states listed here. They do not establish later-level cover
 | NEPP | 10 | Course 74, position 12 after the start. Timer advanced from 1 to 69 seconds with a pause in between. All 91 course records matched. |
 | NMVP | 34 | Chilly Waters, turn 1 of 20. Player IDs 0, 7, 1 and 2 had 8, 8, 5 and 10 coins. Empty item slots read as signed −1. |
 | NLBP | 25 | DK’s Jungle Adventure, turn 1 of 20. Both pause flags rose together for four samples and cleared on resume. Board 8 (tutorial) stayed excluded. |
+| NTJP | 7 | Tom and Jerry, fighters 0 and 1. The timer counted down from 120. Checked the intro and pause exclusions and both masks, digits and logo. |
+| NPUP | 4 | Live 64 × 59 map with the plane, palette and marker checked. Pause flag reached 1. |
+| NVGP | 15 | Layouts 80 and 16. Damage offsets 0, 64 and 96 matched the shifted edge. A stale bar pointer failed the 432-byte distance check. |
+| NCRP | 10 | Country course, six cars moving with the grid flag set to 1. The verified single-player race marker was 0x1163f00. The pause flag rose to 1. |
+| NRRP | 6 | Quick race through fifth gear at 202. Two pauses at speeds 196 and 153, two resumes. Four title samples matched. |
+| NRWP | 26 | Proving Grounds, trial 3010. Health started at 100. Blue ammunition fell from 50 to 26 to 2 while firing. |
+| N8WP | 24 | Both badge pointers shifted by 408 bytes with matching flag signatures. First half, score 0–0, paused at 357 seconds. |
+| NFHP | 1 | Lake information, indexed map at 0x162530 and matching display command at 0x3b08f0. The fishing and pause screens had no match. |
+| NALP | 16 | Break the Targets with fighter 6 on stage 23. The count fell from 10 to 9. The timer held at 1549 ticks during pause and advanced again on resume. |
+| NREP | 2 | Leon on the opening street. Health fell from 110 to 20. The handgun had 18 rounds and the knife remained in slot 1. Checked the European title strips and eye JPEG. |
+| NDTP | 4 | Title state 20, play state 10, three lives and health 100. Both pause flags changed together twice. All nine shifted font glyphs matched. |
+| NB2P | 5 | Home 3 and away 26 with all ten player slots. Score changed from 0–2 to 2–2, clock from 2854 to 2481 ticks, then pause. |
+| NPFP | 55 | Beach, pause with 56 photos left, then exhausted the roll. Three review draws included Pidgey (16), 3300 points with a 240 bonus. Checked all seven course captions and 151 species entries in the European cartridge. |

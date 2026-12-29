@@ -1,0 +1,707 @@
+{
+  "sha256": "765bb9b7b8f7a5660ac27459b92ef111e58ff710a88ff70599622492f0b2b96e",
+  "fields": {
+    "pair": [
+      "296868",
+      2,
+      0,
+      7196
+    ],
+    "home": [
+      "293134",
+      1,
+      0,
+      28
+    ],
+    "away": [
+      "294688",
+      1,
+      0,
+      28
+    ],
+    "home1": [
+      "293578",
+      1,
+      0,
+      28
+    ],
+    "home2": [
+      "2939bc",
+      1,
+      0,
+      28
+    ],
+    "home3": [
+      "293e00",
+      1,
+      0,
+      28
+    ],
+    "home4": [
+      "294244",
+      1,
+      0,
+      28
+    ],
+    "homePtr": [
+      "293130",
+      4,
+      2149868400,
+      2149868400
+    ],
+    "away1": [
+      "294acc",
+      1,
+      0,
+      28
+    ],
+    "away2": [
+      "294f10",
+      1,
+      0,
+      28
+    ],
+    "away3": [
+      "295354",
+      1,
+      0,
+      28
+    ],
+    "away4": [
+      "295798",
+      1,
+      0,
+      28
+    ],
+    "awayPtr": [
+      "294684",
+      4,
+      2149868000,
+      2149868000
+    ],
+    "gameLength": [
+      "cec10",
+      4,
+      0,
+      14400
+    ],
+    "gameTicks": [
+      "cec14",
+      4,
+      0,
+      14400
+    ],
+    "period": [
+      "cec18",
+      4,
+      0,
+      12
+    ],
+    "homeScore": [
+      "cec2c",
+      4,
+      0,
+      999
+    ],
+    "awayScore": [
+      "cec30",
+      4,
+      0,
+      999
+    ],
+    "hudHome": [
+      "cec3c",
+      4,
+      0,
+      28
+    ],
+    "hudAway": [
+      "cec40",
+      4,
+      0,
+      28
+    ],
+    "paused": [
+      "290438",
+      1,
+      0,
+      1
+    ]
+  },
+  "banks": [
+    {
+      "codec": "blades",
+      "offset": "a64cda",
+      "length": 1465,
+      "size": 1568,
+      "images": [],
+      "savePalette": [
+        "blue",
+        8
+      ]
+    },
+    {
+      "codec": "blades",
+      "offset": "9a2cfc",
+      "length": 36638,
+      "size": 65536,
+      "images": [
+        [
+          "map",
+          "0",
+          256,
+          256,
+          4,
+          "10000"
+        ]
+      ],
+      "appendPalette": "blue"
+    },
+    {
+      "codec": "blades",
+      "offset": "9f3a84",
+      "length": 5799,
+      "size": 33792,
+      "images": [
+        [
+          "hud",
+          "200",
+          128,
+          32,
+          1,
+          "100"
+        ]
+      ],
+      "savePalette": [
+        "silver",
+        480
+      ]
+    },
+    {
+      "codec": "blades",
+      "offset": "a4b6ac",
+      "length": 3109,
+      "size": 8192,
+      "images": [
+        [
+          "club19",
+          "0",
+          128,
+          81,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4c2d6",
+      "length": 2878,
+      "size": 8192,
+      "images": [
+        [
+          "club14",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4ce18",
+      "length": 3976,
+      "size": 8192,
+      "images": [
+        [
+          "club3",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4dda4",
+      "length": 3286,
+      "size": 8192,
+      "images": [
+        [
+          "club4",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4ea7e",
+      "length": 4975,
+      "size": 8192,
+      "images": [
+        [
+          "club1",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a4fdf2",
+      "length": 2959,
+      "size": 8192,
+      "images": [
+        [
+          "club11",
+          "0",
+          128,
+          89,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a50986",
+      "length": 3898,
+      "size": 8192,
+      "images": [
+        [
+          "club27",
+          "0",
+          128,
+          100,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a518c4",
+      "length": 2401,
+      "size": 8192,
+      "images": [
+        [
+          "club0",
+          "0",
+          128,
+          71,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a5222a",
+      "length": 3161,
+      "size": 8192,
+      "images": [
+        [
+          "club13",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a52e88",
+      "length": 4371,
+      "size": 8192,
+      "images": [
+        [
+          "club2",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a53fa0",
+      "length": 3346,
+      "size": 8192,
+      "images": [
+        [
+          "club26",
+          "0",
+          128,
+          88,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a54cb6",
+      "length": 4192,
+      "size": 8192,
+      "images": [
+        [
+          "club22",
+          "0",
+          128,
+          127,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a55d1a",
+      "length": 2997,
+      "size": 8192,
+      "images": [
+        [
+          "club17",
+          "0",
+          128,
+          106,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a568d4",
+      "length": 4249,
+      "size": 8192,
+      "images": [
+        [
+          "club18",
+          "1000",
+          128,
+          51,
+          1,
+          "2000"
+        ],
+        [
+          "club5",
+          "0",
+          128,
+          58,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a57972",
+      "length": 3945,
+      "size": 8192,
+      "images": [
+        [
+          "club16",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a588e0",
+      "length": 2688,
+      "size": 8192,
+      "images": [
+        [
+          "club6",
+          "0",
+          128,
+          88,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a59364",
+      "length": 2188,
+      "size": 8192,
+      "images": [
+        [
+          "club10",
+          "0",
+          128,
+          98,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a59bf4",
+      "length": 4037,
+      "size": 8192,
+      "images": [
+        [
+          "club7",
+          "0",
+          128,
+          101,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a5abbe",
+      "length": 4234,
+      "size": 8192,
+      "images": [
+        [
+          "club25",
+          "0",
+          128,
+          112,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a5bc4c",
+      "length": 3254,
+      "size": 8192,
+      "images": [
+        [
+          "club9",
+          "0",
+          128,
+          95,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a5c906",
+      "length": 3992,
+      "size": 8192,
+      "images": [
+        [
+          "club24",
+          "0",
+          128,
+          116,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a5d8a2",
+      "length": 3746,
+      "size": 8192,
+      "images": [
+        [
+          "club23",
+          "0",
+          128,
+          64,
+          1,
+          "2000"
+        ],
+        [
+          "club21",
+          "1000",
+          128,
+          48,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a5e748",
+      "length": 3930,
+      "size": 8192,
+      "images": [
+        [
+          "club20",
+          "0",
+          128,
+          128,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a5f6a6",
+      "length": 3872,
+      "size": 8192,
+      "images": [
+        [
+          "club15",
+          "0",
+          128,
+          100,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a605ca",
+      "length": 4146,
+      "size": 8192,
+      "images": [
+        [
+          "club8",
+          "0",
+          128,
+          126,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a61600",
+      "length": 2737,
+      "size": 8192,
+      "images": [
+        [
+          "club28",
+          "0",
+          128,
+          91,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    },
+    {
+      "codec": "blades",
+      "offset": "a620b6",
+      "length": 2693,
+      "size": 8192,
+      "images": [
+        [
+          "club12",
+          "0",
+          128,
+          81,
+          1,
+          "2000"
+        ]
+      ],
+      "appendPalette": "silver"
+    }
+  ],
+  "page": [
+    [
+      "zoneCourt",
+      0,
+      0,
+      1
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#050d1b",
+    1.0
+  ],
+  "logo": {
+    "scene": "zoneCourt",
+    "banks": [
+      {
+        "codec": "blades",
+        "offset": "bb52de",
+        "length": 18890,
+        "size": 63888,
+        "images": [
+          [
+            "logo",
+            "8",
+            288,
+            170,
+            4,
+            "f790"
+          ]
+        ]
+      }
+    ]
+  },
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "paused",
+          1
+        ],
+        [
+          "gameLength",
+          {
+            "min": 1,
+            "max": 14400
+          }
+        ]
+      ]
+    }
+  ]
+}

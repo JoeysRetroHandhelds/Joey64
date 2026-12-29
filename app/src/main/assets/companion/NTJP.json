@@ -1,0 +1,131 @@
+{
+  "sha256": "389bc437af911d02f02dbf1f5996d34b895ff1d61335ea9b8fbbfd8f1e5f2fa9",
+  "fields": {
+    "mode": [
+      "f4a78",
+      1,
+      0,
+      255
+    ],
+    "intro": [
+      "ea9a4",
+      1,
+      0,
+      255
+    ],
+    "pause": [
+      "ea8fc",
+      1,
+      0,
+      255
+    ],
+    "limit": [
+      "f4a83",
+      1,
+      0,
+      255
+    ],
+    "left": [
+      "e2e20",
+      2,
+      0,
+      65535
+    ],
+    "right": [
+      "e30f8",
+      2,
+      0,
+      65535
+    ],
+    "clock": [
+      "ff18c",
+      4,
+      0,
+      2147483647
+    ]
+  },
+  "ranges": [
+    [
+      "clock",
+      0,
+      1123142861
+    ]
+  ],
+  "allowed": {
+    "mode": [
+      0
+    ],
+    "intro": [
+      0
+    ],
+    "pause": [
+      0
+    ],
+    "limit": [
+      120
+    ],
+    "left": [
+      0
+    ],
+    "right": [
+      1
+    ]
+  },
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "intro",
+          0
+        ],
+        [
+          "limit",
+          120
+        ],
+        [
+          "mode",
+          0
+        ],
+        [
+          "pause",
+          1
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "furry",
+      0,
+      0,
+      1
+    ]
+  ],
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "440",
+      "length": 16,
+      "images": [],
+      "furryArt": true
+    }
+  ],
+  "wash": [
+    "#4b1008",
+    1.0
+  ],
+  "blur": 0,
+  "logo": {
+    "scene": "furry",
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "440",
+        "length": 16,
+        "images": [],
+        "furryArt": true,
+        "furryTitle": true
+      }
+    ]
+  }
+}

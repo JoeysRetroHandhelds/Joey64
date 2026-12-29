@@ -1225,7 +1225,9 @@ internal object PageBanks {
                 continue
             }
             if (bank.optBoolean("furryArt")) {
-                result.putAll(Furry.art(rom,bank.optBoolean("furryTitle")))
+                val source = rom.duplicate()
+                source.position(bank.getString("offset").toInt(16))
+                result.putAll(Furry.art(source.slice(),bank.optBoolean("furryTitle")))
                 continue
             }
             val start=bank.getString("offset").toInt(16)
