@@ -55,6 +55,79 @@ internal object CourseStars {
         return result.put("longest", longest.toDouble())
     }
 
+    // Japanese courses and missions share an upright one-bit dialog atlas.
+    // Prefix marks belong to the following kana and never advance on their own.
+    internal fun kanaLine(data: ByteBuffer, start: Int): List<Int> {
+        var at = start
+        val codes = mutableListOf<Int>()
+        while (true) {
+            val code = data.get(at++).toInt() and 255
+            if (code == END) return codes
+            require(codes.size < 64)
+            if (code == 240 || code == 241) {
+                val base = data.get(at++).toInt() and 255
+                require(base != SPACE && base < 240)
+                codes.add(base + (code - 239) * 256)
+            } else codes.add(code)
+        }
+    }
+
+    fun prepareKana(rom: ByteBuffer, data: ByteBuffer, layout: JSONObject,
+                    art: MutableMap<String, Bitmap>, profile: JSONObject) {
+        val font = layout.getInt("font")
+        val levels = layout.getInt("levelIndex")
+        val courses = layout.getInt("table")
+        val stars = layout.getInt("stars")
+        val titles = JSONObject()
+        val missions = JSONObject()
+        var longest = 0f
+        fun letter(code: Int, title: Boolean): String {
+            if (code == SPACE) return " "
+            // Private-use keys select a cartridge tile, never a system font.
+            val id = if (title) (0xe000 + code).toChar().toString() else key(code)
+            if (id in art) return id
+            val base = target(data, font + 4 * (code and 255))
+            val mark = if (code < 256) null else target(data, font + 4 * (239 + code / 256))
+            val pixels = IntArray(14 * CELL)
+            val ink = if (title) 0xfffff461.toInt() else -1
+            for (y in 0 until CELL) for (x in 0..11) {
+                val column = x * 8 / 12
+                val row = if (y == 0) 0 else data.get(base + y - 1).toInt()
+                val accent = if (mark != null && y < 3) data.get(mark + 6 + y).toInt() ushr 2 else 0
+                if ((row or accent) and (128 ushr column) != 0) pixels[y * 14 + x + 1] = ink
+            }
+            require(pixels.any { it != 0 })
+            art[id] = Bitmap.createBitmap(pixels, 14, CELL, Bitmap.Config.ARGB_8888)
+            return id
+        }
+        letter(COLLECTED, false)
+        letter(MISSING, false)
+        for (level in 4..36) {
+            val course = rom.get(levels + level).toInt() and 255
+            if (course == 0 || course == 25) continue
+            require(course in 1..24)
+            val start = target(data, courses + 4 * (course - 1)) + 3
+            val title = kanaLine(data, start).joinToString("") { letter(it, true) }
+            require(title.isNotBlank())
+            titles.put(level.toString(), title)
+            if (course > 15) continue
+            val names = JSONArray()
+            repeat(STARS) { star ->
+                val name = JSONArray()
+                val pointer = stars + 4 * ((course - 1) * STARS + star)
+                for (code in kanaLine(data, target(data, pointer))) {
+                    letter(code, false)
+                    name.put(code)
+                }
+                longest = maxOf(longest, width(name, art))
+                names.put(name)
+            }
+            missions.put(level.toString(), JSONObject().put("course", course).put("names", names))
+        }
+        profile.put("courseNames", titles)
+        profile.put("starNames", missions.put("longest", longest.toDouble()))
+    }
+
     private fun target(data: ByteBuffer, at: Int, segment: Int = 2): Int {
         val pointer = data.getInt(at)
         require(pointer ushr 24 == segment && pointer and 0xffffff < data.limit())

@@ -1,0 +1,42 @@
+{
+  "sha256": "006b8b00d8a1bd683f4379a7331f35520680a9f4e883e30a21c8c349177a02b8",
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "8ac550",
+      "size": 2304,
+      "images": [
+        ["round", "0", 18, 8, 1, "38", null, [0, 0, 18, 6]],
+        ["pistol", "4c8", 26, 20, 1, "5b8", null, [0, 0, 26, 18]],
+        ["life", "5d8", 18, 8, 1, "618", null, [0, 0, 18, 7]],
+        ["reserve", "638", 10, 8, 1, "658", null, [0, 0, 10, 5]]
+      ]
+    }
+  ],
+  "fields": {
+    "playerHi": ["138dc0", 2, 32791, 32791],
+    "playerLo": ["138dc2", 2, 36944, 36944],
+    "clipHi": ["11f898", 2, 32791, 32791],
+    "clipLo": ["11f89a", 2, 42935, 42935],
+    "active": ["10de0c", 1, 1, 1],
+    "weapon": ["11f8a0", 1, 1, 1],
+    "capacity": ["17a7b0", 4, 8, 8],
+    "ammo": ["17a7b4", 4, 0, 9],
+    "hp": ["17a7bb", 1, 0, 100]
+  },
+  "page": [["sidearm", 0, 0, 1]],
+  "blur": 0,
+  "wash": ["#354052", 1.0],
+  "logo": {
+    "scene": "sidearm",
+    "banks": [{"codec": "raw", "offset": "0", "images": [["logo", "8b00a0", 320, 240, 4, "8c2ca0", null, [0, 0, 320, 199]]]}]
+  },
+  "copies": {
+    "d29382c9d11959f77f2af388ce442a9ca1927ab71b98b9f43af61f14b66eccfc": [
+      ["banks/0/offset", "8ac550", "8ac560"],
+      ["fields/active/0", "10de0c", "10de1c"],
+      ["logo/banks/0/images/0/1", "8b00a0", "8b00b0"],
+      ["logo/banks/0/images/0/5", "8c2ca0", "8c2cb0"]
+    ]
+  }
+}

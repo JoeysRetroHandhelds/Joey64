@@ -65,12 +65,18 @@ internal object InstrumentPage {
 
     fun prepare(rom:ByteBuffer,second:Boolean,offsets:org.json.JSONObject?,unpack:(Int)->ByteBuffer):Map<String,Bitmap> {
         fun offset(name:String):Int = requireNotNull(offsets).getString(name).toInt(16)
-        val data=unpack(if(second) 0xa684d0 else offset("data"))
-        val bank=unpack(if(second) 0x163ffc0 else offset("icons"))
+        val originalTown=second && offsets==null
+        val data=unpack(if(originalTown) 0xa684d0 else offset("data"))
+        // The Japanese town cartridges store the interface bank uncompressed.
+        val bank=when {
+            originalTown -> unpack(0x163ffc0)
+            second -> rom.duplicate().apply { position(offset("icons")) }.slice()
+            else -> unpack(offset("icons"))
+        }
         val base=if(second) 0x24a0 else 0x2940
         val keys=Array(5) { i -> image(bank,base+i*256,16,16,false,if(i==0) 0x5fa5ff else 0xffe232) }
         val result=mutableMapOf<String,Bitmap>()
-        val staff=if(second) 0x9f4b00 else offset("staff")
+        val staff=if(originalTown) 0x9f4b00 else offset("staff")
         val lines=IntArray(176*23) { i ->
             val x=i%176
             val col=40+minOf(x,175-x)
@@ -82,9 +88,12 @@ internal object InstrumentPage {
         result["@clef"]=image(bank,base+5*256,16,32,true,0xff6400)
         val slots=if(second) town else forest
         slots.forEachIndexed { i,index ->
-            result["@name/$i"]=if(second) label(unpack(townNames[i]),0)
-                else label(rom,offset("labels")+(213+i)*1024)
-            prompts(data,if(second) 0x132f88 else offset("buttons"),index).forEachIndexed { j,id ->
+            result["@name/$i"]=when {
+                originalTown -> label(unpack(townNames[i]),0)
+                second -> label(unpack(offset("label$i")),0)
+                else -> label(rom,offset("labels")+(213+i)*1024)
+            }
+            prompts(data,if(originalTown) 0x132f88 else offset("buttons"),index).forEachIndexed { j,id ->
                 result["@key/$i/$j/$id"]=keys[id]
             }
         }

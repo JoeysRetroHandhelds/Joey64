@@ -38,7 +38,12 @@ internal object TowerClock {
             fun tile(key:String,x:Float,y:Float,w:Float,h:Float) {
                 c.drawBitmap(art.getValue(key),null,RectF(x-w/2,y-h/2,x+w/2,y+h/2),pen)
             }
-            if (place!=null) text(place,628f,297f,if (place.length>6) 36f else 62f,-5)
+            val name="place"+values["scene"]
+            val plate=art[name]
+            if (plate!=null) {
+                val width=plate.width*64f/plate.height
+                tile(name,620f-width/2,265f,width,64f)
+            } else if (place!=null) text(place,628f,297f,if (place.length>6) 36f else 62f,-5)
             val count=values.getValue("capacity")/16
             val size=minOf(88f,380f/minOf(10,count))
             repeat(count) { i ->

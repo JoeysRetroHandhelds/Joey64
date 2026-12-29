@@ -920,6 +920,24 @@ internal object PageBanks {
         fun cover(bg:Bitmap) {
             val edges=c.clipBounds
             val scale=maxOf(edges.width().toFloat()/bg.width,1080f/bg.height)
+            // Some JPEGs include both the lettering and the crowd. On narrow
+            // screens fit the lettering intact and extend only the crowd below.
+            layout.optJSONArray("headline")?.let { area ->
+                val width=area.getInt(0).also { require(it in 1..bg.width) }
+                val bottom=area.getInt(1).also { require(it in 1 until bg.height) }
+                val fit=edges.width().toFloat()/width
+                if (fit < scale) {
+                    val x=edges.left+(edges.width()-bg.width*fit)/2
+                    val seam=bottom*fit
+                    val fill=(1080f-seam)/(bg.height-bottom)
+                    c.drawBitmap(bg,null,RectF(x,0f,x+bg.width*fit,bg.height*fit),brush)
+                    c.save()
+                    c.clipRect(x,seam,x+bg.width*fit,1080f)
+                    c.drawBitmap(bg,null,RectF(x,seam-bottom*fill,x+bg.width*fit,1080f),brush)
+                    c.restore()
+                    return
+                }
+            }
             val left=edges.left+(edges.width()-bg.width*scale)*layout.optDouble("anchorX",.5).coerceIn(0.0,1.0).toFloat()
             val top=(1080f-bg.height*scale)*layout.optDouble("anchorY",.5).coerceIn(0.0,1.0).toFloat()
             c.drawBitmap(bg,null,RectF(left,top,left+bg.width*scale,top+bg.height*scale),brush)
@@ -1201,7 +1219,8 @@ internal object PageBanks {
             }
             if (bank.optBoolean("iceArt")) {
                 result.putAll(IceTime.art(rom,bank.optBoolean("iceTitle"),
-                    bank.getInt("menuStart"),bank.getInt("hudStart"),bank.optInt("hudLength",0x23f6b)))
+                    bank.getInt("menuStart"),bank.getInt("hudStart"),
+                    bank.optInt("hudLength",0x23f6b),bank.optInt("hudShift",0),bank.optInt("panelShift",0)))
                 continue
             }
             if (bank.optBoolean("courtArt")) {
@@ -1696,7 +1715,11 @@ internal object PageBanks {
             bank.optJSONArray("glyphs")?.let { glyphs ->
                 for (g in 0 until glyphs.length()) if (!glyphs.isNull(g))
                     result[glyphs.getString(g)]=tile(data,g*512,16,16,1024)
-                profile.optJSONObject("courseTable")?.let { layout ->
+                profile.optJSONObject("courseTable")?.let courses@{ layout ->
+                    if (layout.optBoolean("kana")) {
+                        CourseStars.prepareKana(rom, data, layout, result, profile)
+                        return@courses
+                    }
                     val text = if (layout.has("englishBank")) mio(rom, layout.getString("englishBank").toInt(16)) else data
                     profile.put("courseNames", PageCaptions.courses(rom, text, layout))
                     if (layout.has("stars")) profile.put("starNames", CourseStars.prepare(rom, data, layout, result, text))
@@ -1770,6 +1793,7 @@ internal object PageBanks {
                 result[it.getString(0)]=PageMesh.draw(data,it,mio(rom,bank.getString("materials").toInt(16)),bank.optJSONArray("parts"))
             }
         }
+        result["smashSeal"]?.let { result["smashSeal"]=SmashStage.titleSeal(it) }
         profile.optJSONObject("combine")?.let { groups ->
             for (key in groups.keys()) {
                 val parts=groups.getJSONArray(key)

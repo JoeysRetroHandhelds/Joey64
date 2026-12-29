@@ -5,6 +5,19 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 internal object SmashStage {
+    // The Japanese title projects a bottom-up I4 texture on a tilted quad.
+    // Keep it in the same coordinate system as the other title sprites.
+    fun titleSeal(source: Bitmap): Bitmap {
+        require(source.width == 80 && source.height == 37)
+        val output = Bitmap.createBitmap(86, 54, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        canvas.translate(43f, 27f)
+        canvas.rotate(-16f)
+        canvas.scale(1f, -1f)
+        canvas.drawBitmap(source, null, RectF(-39f,-15f,39f,15f), Paint(Paint.FILTER_BITMAP_FLAG))
+        return output
+    }
+
     /** 44 RGBA16 strips. The extra scanline in each full strip overlaps the next strip. */
     fun stage(decodedBank: ByteBuffer): Bitmap {
         val bank = decodedBank.duplicate().order(ByteOrder.BIG_ENDIAN)
