@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1090" width="1500" height="1090" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1550" width="1500" height="1550" role="img" aria-labelledby="title desc">
 <title id="title">TV output with an external controller</title>
 <desc id="desc">Two proposed TV layouts for HDR and text entry. The handheld keeps its current page. Android selects the keyboard display.</desc>
 <style>text {white-space:pre;font-family: Segoe UI, Arial, sans-serif}</style>
-<rect x="0" y="0" width="1500" height="1090" rx="0" fill="#101820"/>
+<rect x="0" y="0" width="1500" height="1550" rx="0" fill="#101820"/>
 <text x="59" y="49" font-size="17" font-weight="700" fill="#82dfd0" text-anchor="start">JOEY64     /     TV OUTPUT        DESIGN REVIEW     •     K11</text>
 <text x="58" y="110" font-size="43" font-weight="700" fill="#f8fafc" text-anchor="start">Keep the controls on the TV</text>
 <text x="813" y="105" font-size="23" font-weight="400" fill="#acbdd0" text-anchor="start">TV only or TV + Game info   ·   External controller</text>
@@ -27,15 +27,163 @@
 <text x="409" y="491" font-size="26" font-weight="700" fill="#ffcf68" text-anchor="middle">‹     800 nits     ›</text>
 <text x="409" y="531" font-size="17" font-weight="600" fill="#f8fafc" text-anchor="middle">◀ ▶  Change       A  Next       X  What the screen reports       B  Back</text>
 <rect x="58" y="607" width="702" height="402" rx="15" fill="#485362"/>
-<rect x="65" y="614" width="688" height="388" rx="9" fill="#121324"/>
+<rect x="65" y="614" width="688" height="388" rx="9" fill="#101834"/>
 <rect x="356" y="1009" width="106" height="10" rx="3" fill="#485362"/>
 <rect x="310" y="1018" width="198" height="5" rx="2" fill="#677487"/>
-<text x="103" y="657" font-size="28" font-weight="700" fill="#f8fafc" text-anchor="start">Save Player 1 as a profile</text>
-<text x="103" y="682" font-size="17" font-weight="400" fill="#acbdd0" text-anchor="start">Buttons, stick, Stick feel, tap to hold and macros.</text>
-<rect x="103" y="694" width="606" height="64" rx="9" fill="#ffcf68"/>
-<rect x="105" y="696" width="602" height="60" rx="7" fill="#252842"/>
-<text x="124" y="737" font-size="25" font-weight="400" fill="#f8fafc" text-anchor="start">Night race</text>
-<rect x="242" y="711" width="2" height="33" rx="0" fill="#ffcf68"/>
+<rect x="216" y="629" width="386" height="135" rx="10" fill="#0b1128"/>
+<text x="238" y="655" font-size="18" font-weight="700" fill="#f8fafc" text-anchor="start">Save Player 1 as a profile</text>
+<text x="238" y="674" font-size="13" font-weight="400" fill="#c9cfe4" text-anchor="start">Buttons, stick, Stick feel, tap to hold and macros.</text>
+<rect x="238" y="684" width="342" height="35" rx="5" fill="#f9d036"/>
+<rect x="240" y="686" width="338" height="31" rx="4" fill="#1a2448"/>
+<text x="250" y="707" font-size="15" font-weight="400" fill="#f8fafc" text-anchor="start">Night race</text>
+<rect x="320" y="692" width="1" height="20" rx="0" fill="#f8fafc"/>
+<text x="467" y="746" font-size="14" font-weight="600" fill="#f8fafc" text-anchor="middle">Cancel</text>
+<rect x="511" y="725" width="69" height="29" rx="6" fill="#f9d036"/>
+<text x="546" y="745" font-size="14" font-weight="700" fill="#14204a" text-anchor="middle">Save</text>
+<rect x="65" y="776" width="688" height="222" rx="0" fill="#0b1128"/>
+<rect x="76" y="783" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="101.5" y="804" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">1</text>
+<rect x="132" y="783" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="157.5" y="804" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">2</text>
+<rect x="188" y="783" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="213.5" y="804" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">3</text>
+<rect x="244" y="783" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="269.5" y="804" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">4</text>
+<rect x="300" y="783" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="325.5" y="804" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">5</text>
+<rect x="356" y="783" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="381.5" y="804" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">6</text>
+<rect x="412" y="783" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="437.5" y="804" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">7</text>
+<rect x="468" y="783" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="493.5" y="804" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">8</text>
+<rect x="524" y="783" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="549.5" y="804" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">9</text>
+<rect x="580" y="783" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="605.5" y="804" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">0</text>
+<rect x="76" y="820" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="101.5" y="841" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">q</text>
+<rect x="132" y="820" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="157.5" y="841" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">w</text>
+<rect x="188" y="820" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="213.5" y="841" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">e</text>
+<rect x="244" y="820" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="269.5" y="841" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">r</text>
+<rect x="300" y="820" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="325.5" y="841" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">t</text>
+<rect x="356" y="820" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="381.5" y="841" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">y</text>
+<rect x="412" y="820" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="437.5" y="841" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">u</text>
+<rect x="468" y="820" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="493.5" y="841" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">i</text>
+<rect x="524" y="820" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="549.5" y="841" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">o</text>
+<rect x="580" y="820" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="605.5" y="841" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">p</text>
+<rect x="76" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="101.5" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">a</text>
+<rect x="132" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="157.5" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">s</text>
+<rect x="188" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="213.5" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">d</text>
+<rect x="244" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="269.5" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">f</text>
+<rect x="300" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="325.5" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">g</text>
+<rect x="356" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="381.5" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">h</text>
+<rect x="412" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="437.5" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">j</text>
+<rect x="468" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="493.5" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">k</text>
+<rect x="524" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="549.5" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">l</text>
+<rect x="580" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="605.5" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">'</text>
+<rect x="76" y="894" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="101.5" y="915" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">z</text>
+<rect x="132" y="894" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="157.5" y="915" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">x</text>
+<rect x="188" y="894" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="213.5" y="915" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">c</text>
+<rect x="244" y="894" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="269.5" y="915" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">v</text>
+<rect x="300" y="894" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="325.5" y="915" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">b</text>
+<rect x="356" y="894" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="381.5" y="915" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">n</text>
+<rect x="412" y="894" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="437.5" y="915" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">m</text>
+<rect x="468" y="894" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="493.5" y="915" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">,</text>
+<rect x="524" y="894" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="549.5" y="915" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">.</text>
+<rect x="580" y="894" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="605.5" y="915" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">-</text>
+<rect x="636" y="783" width="107" height="32" rx="6" fill="#1a2448"/>
+<text x="680" y="804" font-size="13" font-weight="600" fill="#e6e9f4" text-anchor="middle">Delete</text>
+<rect x="717" y="790" width="19" height="18" rx="7" fill="#e6e9f4"/>
+<text x="726.5" y="803" font-size="11" font-weight="700" fill="#14204a" text-anchor="middle">X</text>
+<rect x="636" y="820" width="107" height="32" rx="6" fill="#1a2448"/>
+<text x="673" y="841" font-size="13" font-weight="600" fill="#e6e9f4" text-anchor="middle">Save</text>
+<rect x="703" y="827" width="33" height="18" rx="7" fill="#e6e9f4"/>
+<text x="719.5" y="840" font-size="11" font-weight="700" fill="#14204a" text-anchor="middle">Start</text>
+<rect x="636" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="652" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">◀</text>
+<rect x="661" y="864" width="19" height="18" rx="7" fill="#e6e9f4"/>
+<text x="670.5" y="877" font-size="11" font-weight="700" fill="#14204a" text-anchor="middle">L1</text>
+<rect x="692" y="857" width="51" height="32" rx="6" fill="#1a2448"/>
+<text x="708" y="878" font-size="16" font-weight="600" fill="#e6e9f4" text-anchor="middle">▶</text>
+<rect x="717" y="864" width="19" height="18" rx="7" fill="#e6e9f4"/>
+<text x="726.5" y="877" font-size="11" font-weight="700" fill="#14204a" text-anchor="middle">R1</text>
+<rect x="636" y="894" width="107" height="32" rx="6" fill="#f9d036"/>
+<rect x="639" y="897" width="101" height="26" rx="4" fill="#1a2448"/>
+<text x="689.5" y="915" font-size="13" font-weight="600" fill="#f9d036" text-anchor="middle">Android's</text>
+<rect x="76" y="931" width="107" height="32" rx="6" fill="#1a2448"/>
+<text x="120" y="952" font-size="13" font-weight="600" fill="#e6e9f4" text-anchor="middle">Shift</text>
+<rect x="157" y="938" width="19" height="18" rx="7" fill="#e6e9f4"/>
+<text x="166.5" y="951" font-size="11" font-weight="700" fill="#14204a" text-anchor="middle">L3</text>
+<rect x="188" y="931" width="107" height="32" rx="6" fill="#1a2448"/>
+<text x="232" y="952" font-size="13" font-weight="600" fill="#e6e9f4" text-anchor="middle">Symbols</text>
+<rect x="269" y="938" width="19" height="18" rx="7" fill="#e6e9f4"/>
+<text x="278.5" y="951" font-size="11" font-weight="700" fill="#14204a" text-anchor="middle">L2</text>
+<rect x="300" y="931" width="331" height="32" rx="6" fill="#1a2448"/>
+<text x="456" y="952" font-size="13" font-weight="600" fill="#e6e9f4" text-anchor="middle">Space</text>
+<rect x="605" y="938" width="19" height="18" rx="7" fill="#e6e9f4"/>
+<text x="614.5" y="951" font-size="11" font-weight="700" fill="#14204a" text-anchor="middle">Y</text>
+<rect x="636" y="931" width="107" height="32" rx="6" fill="#1a2448"/>
+<text x="689.5" y="952" font-size="13" font-weight="600" fill="#e6e9f4" text-anchor="middle">Clear</text>
+<rect x="202" y="971" width="19" height="19" rx="8" fill="#e6e9f4"/>
+<text x="211.5" y="985" font-size="12" font-weight="700" fill="#14204a" text-anchor="middle">A</text>
+<text x="227" y="985" font-size="14" font-weight="600" fill="#f8fafc" text-anchor="start">Type</text>
+<rect x="281" y="971" width="19" height="19" rx="8" fill="#e6e9f4"/>
+<text x="290.5" y="985" font-size="12" font-weight="700" fill="#14204a" text-anchor="middle">X</text>
+<text x="306" y="985" font-size="14" font-weight="600" fill="#f8fafc" text-anchor="start">Delete</text>
+<rect x="376" y="971" width="19" height="19" rx="8" fill="#e6e9f4"/>
+<text x="385.5" y="985" font-size="12" font-weight="700" fill="#14204a" text-anchor="middle">Y</text>
+<text x="401" y="985" font-size="14" font-weight="600" fill="#f8fafc" text-anchor="start">Space</text>
+<rect x="467" y="971" width="37" height="19" rx="8" fill="#e6e9f4"/>
+<text x="485.5" y="985" font-size="12" font-weight="700" fill="#14204a" text-anchor="middle">Start</text>
+<text x="510" y="985" font-size="14" font-weight="600" fill="#f8fafc" text-anchor="start">Save</text>
+<rect x="563" y="971" width="19" height="19" rx="8" fill="#e6e9f4"/>
+<text x="572.5" y="985" font-size="12" font-weight="700" fill="#14204a" text-anchor="middle">B</text>
+<text x="588" y="985" font-size="14" font-weight="600" fill="#f8fafc" text-anchor="start">Close</text>
+<g transform="translate(0,460)">
+<rect x="58" y="607" width="702" height="402" rx="15" fill="#485362"/>
+<rect x="65" y="614" width="688" height="388" rx="9" fill="#101834"/>
+<rect x="356" y="1009" width="106" height="10" rx="3" fill="#485362"/>
+<rect x="310" y="1018" width="198" height="5" rx="2" fill="#677487"/>
+<rect x="216" y="629" width="386" height="135" rx="10" fill="#0b1128"/>
+<text x="238" y="655" font-size="18" font-weight="700" fill="#f8fafc" text-anchor="start">Save Player 1 as a profile</text>
+<text x="238" y="674" font-size="13" font-weight="400" fill="#c9cfe4" text-anchor="start">Buttons, stick, Stick feel, tap to hold and macros.</text>
+<rect x="238" y="684" width="342" height="35" rx="5" fill="#f9d036"/>
+<rect x="240" y="686" width="338" height="31" rx="4" fill="#1a2448"/>
+<text x="250" y="707" font-size="15" font-weight="400" fill="#f8fafc" text-anchor="start">Night race</text>
+<rect x="320" y="692" width="1" height="20" rx="0" fill="#f8fafc"/>
+<text x="467" y="746" font-size="14" font-weight="600" fill="#f8fafc" text-anchor="middle">Cancel</text>
+<rect x="511" y="725" width="69" height="29" rx="6" fill="#f9d036"/>
+<text x="546" y="745" font-size="14" font-weight="700" fill="#14204a" text-anchor="middle">Save</text>
 <rect x="65" y="790" width="688" height="212" rx="6" fill="#23262d"/>
 <rect x="99" y="803" width="56" height="40" rx="7" fill="#414753"/>
 <text x="127" y="830" font-size="19" font-weight="500" fill="#f8fafc" text-anchor="middle">Q</text>
@@ -97,6 +245,7 @@
 <text x="581.5" y="972" font-size="18" font-weight="600" fill="#f8fafc" text-anchor="middle">⌫</text>
 <rect x="628" y="944" width="85" height="42" rx="8" fill="#94cdf5"/>
 <text x="670.5" y="972" font-size="18" font-weight="600" fill="#0a2133" text-anchor="middle">Done</text>
+</g>
 <text x="813" y="199" font-size="18" font-weight="700" fill="#82dfd0" text-anchor="start">01     /     HDR10</text>
 <text x="813" y="249" font-size="32" font-weight="700" fill="#f8fafc" text-anchor="start">Calibrate the connected TV</text>
 <text x="813" y="299" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">Use the TV’s test picture and brightness values.</text>
@@ -107,15 +256,25 @@
 <text x="813" y="459" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start"></text>
 <text x="813" y="491" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">If the TV cannot show HDR10, stay in Video.</text>
 <text x="813" y="523" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">Never run the test on the handheld instead.</text>
-<text x="813" y="645" font-size="18" font-weight="700" fill="#82dfd0" text-anchor="start">02     /     ANDROID KEYBOARD</text>
-<text x="813" y="695" font-size="32" font-weight="700" fill="#f8fafc" text-anchor="start">Type above the keyboard</text>
-<text x="813" y="745" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">Keep the field and cursor visible on the TV.</text>
-<text x="813" y="777" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">Done returns focus to the open menu.</text>
+<text x="813" y="645" font-size="18" font-weight="700" fill="#82dfd0" text-anchor="start">02A     /     JOEY64 KEYBOARD</text>
+<text x="813" y="695" font-size="32" font-weight="700" fill="#f8fafc" text-anchor="start">Start with the controller</text>
+<text x="813" y="745" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">Use the D-pad to highlight a key. Press A to type.</text>
+<text x="813" y="777" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">The bottom row shows the controller shortcuts.</text>
 <text x="813" y="809" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start"></text>
-<text x="813" y="841" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">Android decides where its keyboard can open.</text>
-<text x="813" y="873" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">If the TV cannot host it, keep Joey64’s keyboard</text>
-<text x="813" y="905" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">on the TV and preserve the draft.</text>
-<text x="813" y="937" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start"></text>
-<text x="813" y="969" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">The handheld keeps its page or stays dark.</text>
-<text x="58" y="1061" font-size="18" font-weight="400" fill="#acbdd0" text-anchor="start">Layout study only   /   The white patch is illustrative. Android supplies the keyboard layout.</text>
+<text x="813" y="841" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">Choose Android’s at the right of the fourth row</text>
+<text x="813" y="873" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">to request the system keyboard.</text>
+<text x="813" y="905" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start"></text>
+<text x="813" y="937" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">This example uses a controller with L3 and a</text>
+<text x="813" y="969" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">profile name, so Start means Save.</text>
+<text x="813" y="1105" font-size="18" font-weight="700" fill="#82dfd0" text-anchor="start">02B     /     ANDROID KEYBOARD</text>
+<text x="813" y="1155" font-size="32" font-weight="700" fill="#f8fafc" text-anchor="start">Android takes over typing</text>
+<text x="813" y="1205" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">The installed keyboard decides whether a</text>
+<text x="813" y="1237" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">controller can select letters. Some require touch.</text>
+<text x="813" y="1269" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">Joey64’s button shortcuts do not apply here.</text>
+<text x="813" y="1301" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start"></text>
+<text x="813" y="1333" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">If Android cannot show its keyboard on the TV,</text>
+<text x="813" y="1365" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">return to Joey64’s layout with the draft intact.</text>
+<text x="813" y="1397" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start"></text>
+<text x="813" y="1429" font-size="21" font-weight="400" fill="#acbdd0" text-anchor="start">The handheld keeps its page or stays dark.</text>
+<text x="58" y="1521" font-size="18" font-weight="400" fill="#acbdd0" text-anchor="start">Layout study only   /   The white patch is illustrative. Android supplies the keyboard layout.</text>
 </svg>
