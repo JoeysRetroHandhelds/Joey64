@@ -88,6 +88,35 @@ class PageRowsTest {
         assertFalse(PageHold.retain(reading(18, 0)))
     }
 
+    @Test fun tournamentSwingsKeepTheScorecardBright() {
+        // Toad Highlands, two PC shots. Hits increment on power selection.
+        val game = profile("NMFE")
+        val row = mutableMapOf("mode" to 6, "event" to 5, "players" to 1, "course" to 0,
+            "hole" to 0, "par" to 4, "golfer" to 1357706733, "activeCourse" to 0,
+            "roundEvent" to 5, "shortCourse" to 0)
+        listOf(4,3,4,5,4,3,4,5,4,4,4,5,3,4,4,5,3,4).forEachIndexed { i, par ->
+            row["par$i"] = par
+            row["score$i"] = 0
+        }
+        var hits = 0
+        repeat(2) {
+            for (phase in listOf(2,4,5,6,8,9,10,16,17,0,21,2)) {
+                if (phase == 5) hits++
+                row["phase"] = phase
+                row["strokes"] = hits
+                val reading = PageRules.values(game, row.keys.toList(), row.values.toIntArray(), emptySet())
+                assertFalse(PageHold.dim(reading))
+                // Phase 17 can also pair the completed hole with the next hole's par.
+                if (phase == 17 || phase == 0) assertNull(reading)
+                else {
+                    assertEquals(hits, reading?.get("strokes"))
+                    assertEquals(4, reading?.get("par"))
+                    assertEquals(0, reading?.get("hole"))
+                }
+            }
+        }
+    }
+
     @Test fun interactionsKeepTheirBrightnessUnlessPaused() {
         fun check(code: String, paused: Boolean, vararg fields: Pair<String, Int>) {
             val game = profile(code)
