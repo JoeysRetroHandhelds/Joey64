@@ -142,6 +142,7 @@ internal object ResidentDrawing {
             "streetHearts" -> StreetHearts.title(c,image)
             "boardGoods" -> BoardGoods.title(c,image)
             "eggTurn" -> EggTurn.title(c,image)
+            "stageMeter" -> StageMeter.title(c,image)
             "partyStacks" -> PartyStacks.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)
             "torqueClock" -> TorqueClock.title(c,image)

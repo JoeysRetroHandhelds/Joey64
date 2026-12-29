@@ -136,6 +136,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "streetHearts" -> require(width == 320 && height == 240 && format == "CI4" && tiles.size == 4)
             "boardGoods" -> require(width == 288 && height == 208 && format == "CI8" && tiles.size == 19)
             "eggTurn" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 3)
+            "stageMeter" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 2)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
@@ -274,7 +275,8 @@ internal class ResidentTitle(layout: JSONObject) {
                 "photoRoom" -> 684*2
                 else -> tile.w*unit
             }
-            var offset = tile.start + (if (flip) tile.h-1-y else y)*stride
+            val reverse=flip || (scene=="stageMeter" && index==1)
+            var offset = tile.start + (if (reverse) tile.h-1-y else y)*stride
             var pos = (y+tile.y)*width+tile.x
             repeat(tile.w) {
                 val pixel = when (unit) {
@@ -285,7 +287,10 @@ internal class ResidentTitle(layout: JSONObject) {
                         palette!![base+byte(index)]
                     }
                 }
-                result[pos] = if (scene == "claySlate" || scene == "boardGoods" || scene == "eggTurn") over(pixel,result[pos]) else pixel
+                result[pos] = when (scene) {
+                    "claySlate","boardGoods","eggTurn","stageMeter" -> over(pixel,result[pos])
+                    else -> pixel
+                }
                 pos++
                 offset += unit
             }

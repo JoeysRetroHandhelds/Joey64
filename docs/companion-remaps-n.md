@@ -170,3 +170,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - Opening board only. The game draws the same case with four palettes. Read all four board counts at 0xb56d6, stride 968, and enlarge the case indexed by 0x108a14. The first circuit moved from 64 each to 61, 62, 64, 61 in the comparison. The first minigame changes the texture bank and the later board is outside this profile.
 - Four PC sequences, 19 titles, 83 live, 3 held for instructions and 186 excluded. Compared VI 803 and 10434. Checked 0, 99, 88 and 11 separately.
+
+## Dance Dance Revolution (NDFJ)
+
+- First stage life meter at 0x34ac78, 13 at entry, falling to 1 before failure and increasing from 11 to 12 in the play run. The four stationary arrow textures use the adjacent inverse palette. Light the held pad directions from 0xd0114, including combinations.
+- Four PC sequences, 25 title frames including a return after failure, 81 stage frames and 109 excluded. Compared VI 1335 and 3737 with Up held. Checked 26 segments and four arrows lit at once.
