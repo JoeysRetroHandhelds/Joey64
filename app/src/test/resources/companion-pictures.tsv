@@ -111,6 +111,7 @@ NETF	["/","0","1","2","3","4","5","7","HP","MP","blue","dial","earth","fire","lo
 NF9E	["board","fans0","fans1","fans2","fox","half","names","ncaa"]
 NFBE	["0","1","2","3","5","7","8","9","A","C","H","I","Q","R","T","Z","badge0","badge1","bg","logo"]
 NFDE	["clock","names"]
+NHKJ	["clock","names"]
 NFFE	["0","1","2","5","C","E","O","R","S","fighter0"]
 NFGE	["0","1","3","A","E","I","K","P","R","S","star"]
 NFHE	["bait","bass","bottom","grass","lake","left","logo","right","top","weed"]

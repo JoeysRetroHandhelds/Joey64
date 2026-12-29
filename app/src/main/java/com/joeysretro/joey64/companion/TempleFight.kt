@@ -8,9 +8,19 @@ import android.graphics.Rect
 
 @Suppress("UNUSED_PARAMETER")
 internal object TempleFight {
-    private data class Point(val x:Float,val y:Float,val glow:Float)
+    private data class Point(val x:Float,val y:Float,val glow:Float,val z:Float=0f)
 
     fun fromCartridge(rom: java.nio.ByteBuffer): Bitmap {
+        if (rom.get(0x3e).toInt() == 'J'.code) {
+            // Both wordmarks are models. The crest and portrait still use the tiled banks.
+            val main = TempleTitle.unpack(rom,0x78b720,30572,65072)
+            val sub = TempleTitle.unpack(rom,0x792e90,7439,13104)
+            val tiles = ByteArray(512*152)
+            TempleTitle.unpack(rom,0x794ba0,4389,10480).copyInto(tiles,97*512,56,56+19*512)
+            TempleTitle.unpack(rom,0x796260,302,896).copyInto(tiles,117*512,32,64)
+            TempleTitle.unpack(rom,0x877ea0,9068,16920).copyInto(tiles,118*512,24)
+            return compose(main,sub) { tiles[it].toInt() and 255 }
+        }
         val plane = TempleTitle.plane(rom)
         return compose { plane[it].toInt() and 255 }
     }
@@ -23,14 +33,15 @@ internal object TempleFight {
         return compose { raw[it] and 255 }
     }
 
-    private fun compose(byte:(Int)->Int):Bitmap {
+    private fun compose(main:ByteArray?=null, sub:ByteArray?=null, byte:(Int)->Int):Bitmap {
         fun word(i:Int)=byte(i)*256+byte(i+1)
         val out=IntArray(1720*740)
         val v=arrayOfNulls<Point>(128)
-        fun face(i:Int) {
-            val a=v[byte(i)]!!
-            val b=v[byte(i+1)]!!
-            val c=v[byte(i+2)]!!
+        val depths=if(main!=null) FloatArray(out.size){Float.POSITIVE_INFINITY} else null
+        fun face(ai:Int,bi:Int,ci:Int) {
+            val a=v[ai]!!
+            val b=v[bi]!!
+            val c=v[ci]!!
             val dx=b.x-a.x
             val dy=b.y-a.y
             val ex=c.x-a.x
@@ -42,12 +53,55 @@ internal object TempleFight {
                     val u=((x-a.x)*ey-(y-a.y)*ex)/det
                     val w=((y-a.y)*dx-(x-a.x)*dy)/det
                     if(u<-.001f || w<-.001f || u+w>1.001f) continue
+                    val z=a.z+u*(b.z-a.z)+w*(c.z-a.z)
+                    if (depths!=null) {
+                        val pos=y*1720+x
+                        if (z>=depths[pos]) continue
+                        depths[pos]=z
+                    }
                     val g=(a.glow+u*(b.glow-a.glow)+w*(c.glow-a.glow)).coerceIn(0f,1f)
+                    if(main!=null && y<400 && z>0f) {
+                        out[y*1720+x]=-0x1000000 or ((95+g*110).toInt() shl 16) or 0x1018
+                        continue
+                    }
                     out[y*1720+x]=-0x1000000 or ((121+g*235).toInt().coerceAtMost(255) shl 16) or
                         ((52+g*212).toInt().coerceAtMost(255) shl 8) or (12+235*g*g*g).toInt()
                 }
         }
-        for(i in 0x25d0 until 0x51a8 step 8) {
+        fun project(model:ByteArray,x:Float,y:Float,sx:Float,sy:Float) {
+            val src=java.nio.ByteBuffer.wrap(model)
+            val count=src.getInt(32)
+            val end=40+count*16
+            require(count in 1..4096 && end+16<=model.size)
+            v.fill(null)
+            for(i in end+16 until model.size-8 step 8) {
+                val command=src.getLong(i)
+                fun index(shift:Int)=(command ushr shift and 127).toInt()
+                when (model[i+1].toInt()) {
+                    8 -> {
+                        val n=index(39)
+                        val slot=index(32)
+                        val first=command.toInt() and 65535
+                        require(first+n<=count && slot+n<=64)
+                        for(j in 0 until n) {
+                            val k=40+(first+j)*16
+                            v[slot+j]=Point(x-sx*src.getShort(k),y-sy*src.getShort(k+2),
+                                .52f+.004f*model[k+12]+.003f*model[k+13],src.getShort(k+4).toFloat())
+                        }
+                    }
+                    9 -> face(index(14),index(7),index(0))
+                    10 -> {
+                        face(index(35),index(28),index(21))
+                        face(index(14),index(7),index(0))
+                    }
+                    else -> error("Unknown title command")
+                }
+            }
+        }
+        if (main!=null && sub!=null) {
+            project(main,860f,198f,2.08f,.97f)
+            project(sub,130f,480f,.35f,.81f)
+        } else for(i in 0x25d0 until 0x51a8 step 8) {
             if(byte(i)==4) {
                 val start=word(i+6)-0xc670
                 for(j in 0 until ((word(i+2) and 1023)+1)/16) {
@@ -56,8 +110,8 @@ internal object TempleFight {
                         .52f+.004f*byte(k+12).toByte()+.003f*byte(k+13).toByte())
                 }
             } else {
-                face(i+1)
-                face(i+5)
+                face(byte(i+1),byte(i+2),byte(i+3))
+                face(byte(i+5),byte(i+6),byte(i+7))
             }
         }
         fun tile(start:Int,pal:Int,stride:Int,x:Int,y:Int,w:Int,h:Int) {
@@ -71,7 +125,7 @@ internal object TempleFight {
             }
         }
         var pos=41*512
-        for(row in 0..4) for(col in 0..4) {
+        if (main==null) for(row in 0..4) for(col in 0..4) {
             if(col==0 && (row==1 || row==3)) continue
             val stride=if(col==0) 48 else 64
             val h=listOf(36,36,38,36,37)[row]
@@ -93,7 +147,7 @@ internal object TempleFight {
             fun ch(n:Int)=((rgb shr n) and 31)*255/31
             out[(400+j)*1720+627-i]=-0x1000000 or (ch(11) shl 16) or (ch(6) shl 8) or ch(1)
         }
-        return Bitmap.createBitmap(out,1720,740,Bitmap.Config.ARGB_8888)
+        return Bitmap.createBitmap(out,1720,if (main==null) 740 else 600,Bitmap.Config.ARGB_8888)
     }
 
     fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
@@ -104,6 +158,11 @@ internal object TempleFight {
         }
         c.drawBitmap(mark,Rect(500,400,628,528),RectF(421f,34f,833f,446f),p)
         c.drawBitmap(mark,Rect(300,400,428,528),RectF(90f,68f,392f,370f),p)
+        if (mark.height==600) {
+            c.drawBitmap(mark,Rect(0,0,1720,400),RectF(102f,462f,1138f,1000f),p)
+            c.drawBitmap(mark,Rect(0,400,255,583),RectF(126f,601f,1114f,939f),p)
+            return
+        }
         c.drawBitmap(mark,Rect(0,400,255,583),RectF(243f,422f,997f,1020f),p)
         c.drawBitmap(mark,Rect(0,0,1720,400),RectF(46f,538f,1194f,875f),p)
     }
@@ -134,7 +193,13 @@ internal object TempleFight {
         digit("ones",620f)
         panel(36f,608f,570f,236f)
         panel(634f,608f,570f,236f)
-        c.drawBitmap(art.getValue("names"),Rect(184,128,232,144),RectF(76f,644f,566f,808f),p)
-        c.drawBitmap(art.getValue("names"),Rect(179,160,227,176),RectF(674f,644f,1164f,808f),p)
+        val names=art.getValue("names")
+        if (names.height==160) {
+            c.drawBitmap(names,Rect(176,128,240,144),RectF(76f,662f,566f,790f),p)
+            c.drawBitmap(names,Rect(176,144,240,160),RectF(674f,662f,1164f,790f),p)
+            return
+        }
+        c.drawBitmap(names,Rect(184,128,232,144),RectF(76f,644f,566f,808f),p)
+        c.drawBitmap(names,Rect(179,160,227,176),RectF(674f,644f,1164f,808f),p)
     }
 }

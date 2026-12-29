@@ -1,0 +1,11 @@
+{
+  "sha256": "26245230ce49d044cef1bb77f63ceb4724d87b3c9bf4b43cf4ad79165e4ecca7",
+  "banks": [{"codec": "raw", "offset": "0", "images": [["clock", "200", 256, 32, 1, "20"], ["names", "200", 256, 160, 1, "120"]]}],
+  "fields": {"tens": ["1f04c2", 2, 52, 61], "ones": ["1f04c4", 2, 52, 61]},
+  "page": [["templeFight", 0, 0, 1]],
+  "blur": 0,
+  "wash": ["#091337", 1.0],
+  "chunks": [[2037472, 20992], [2032856, 24], [2032884, 12], [2033312, 8]],
+  "artSha256": "e0f4e00c529450ca221cda9eb2221ad021f27f4ede1341dcea0eb87fe069c80d",
+  "logo": {"scene": "templeFight"}
+}
