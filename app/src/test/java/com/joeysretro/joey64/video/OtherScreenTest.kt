@@ -231,4 +231,19 @@ class OtherScreenTest {
         p.closed(seen = true)
         assertFalse(p.owed)
     }
+
+    @Test fun menusOnATvAreTheLibrarysSize() {
+        fun at(w: Int, h: Int, dpi: Int, own: Int) = tvDensity(w, h, dpi, own)
+        // Android's own values stay, and so does a TV that draws larger.
+        org.junit.Assert.assertEquals(320, at(1920, 1080, 320, 468))
+        org.junit.Assert.assertEquals(640, at(3840, 2160, 640, 468))
+        org.junit.Assert.assertEquals(213, at(1280, 720, 213, 468))
+        org.junit.Assert.assertEquals(480, at(1920, 1080, 480, 468))
+        // 213 dpi at 1080p beside a 1080p screen at 369 dpi: the mirrored library's size.
+        org.junit.Assert.assertEquals(369, at(1920, 1080, 213, 468))
+        org.junit.Assert.assertEquals(738, at(3840, 2160, 213, 468))
+        // A tablet's or unfolded screen, or one that says nothing: a usual TV's size.
+        org.junit.Assert.assertEquals(320, at(1920, 1080, 213, 800))
+        org.junit.Assert.assertEquals(320, at(1920, 1080, 213, 0))
+    }
 }

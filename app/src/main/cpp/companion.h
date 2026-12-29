@@ -9,6 +9,7 @@
 #include <new>
 #ifdef __linux__
 #include <fcntl.h>
+#include <sys/prctl.h>
 #include <sys/uio.h>
 #include <unistd.h>
 #endif
@@ -245,9 +246,23 @@ static jintArray copy(JNIEnv* env, jint owner) {
 // process's memory file reads a closed block without waiting: the GPU never writes the game's own numbers, and a value out of
 // its range is refused as ever. Where that file can't be had the kernel refuses such a block instead. One to two microseconds
 // more a value, so only for a page that has met such memory.
+#ifdef __linux__
+// Android starts an app that can't be debugged (every release build) as not dumpable, and the file then belongs to root. The
+// process may be dumpable just while it opens the file: what is open stays open.
+static int openSelf() {
+    const char* const path = "/proc/self/mem";
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0 && prctl(PR_GET_DUMPABLE) != 1 && prctl(PR_SET_DUMPABLE, 1) == 0) {
+        fd = open(path, O_RDONLY | O_CLOEXEC);
+        prctl(PR_SET_DUMPABLE, 0);
+    }
+    LOGI("game page: the process's memory file %s", fd >= 0 ? "is open" : "can't be opened, so memory the GPU uses can't be read");
+    return fd;
+}
+#endif
 static bool guardedCopy(void* out, const void* from, size_t n) {
 #ifdef __linux__
-    static const int self = open("/proc/self/mem", O_RDONLY | O_CLOEXEC);
+    static const int self = openSelf();
     // Without the tag Android keeps in a pointer's top byte.
     const auto at64 = off64_t(uint64_t(reinterpret_cast<uintptr_t>(from)) & 0x00ffffffffffffffull);
     if (self >= 0 && pread64(self, out, n, at64) == ssize_t(n)) return true;

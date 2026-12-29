@@ -17,6 +17,35 @@ import com.joeysretro.joey64.JLog
 class OtherWindow(val display: Display, val context: Context, val windows: WindowManager, val token: android.os.IBinder?, val builtIn: Boolean)
 
 /**
+ * The density for what is drawn over a game on a TV of [widthPx] x [heightPx] that says [dpi]. Android gives a TV a short side
+ * of 540 dp (320 dpi at 1080p, 640 at 4K), which the TV layouts are made for: that stays. Some devices say less (213 dpi at
+ * 1080p) and everything there came out small beside the library, which the TV mirrors from the device: then the menus get
+ * the library's size, the short side of the device's own screen in dp ([ownDp]), never smaller than on a usual TV.
+ */
+internal fun tvDensity(widthPx: Int, heightPx: Int, dpi: Int, ownDp: Int): Int {
+    val short = minOf(widthPx, heightPx)
+    if (short <= 0 || dpi <= 0 || short * 160 / dpi <= TV_SHORT_DP) return dpi
+    return short * 160 / (if (ownDp in 1..TV_SHORT_DP) ownDp else TV_SHORT_DP)
+}
+private const val TV_SHORT_DP = 540
+
+/** [context] of a window on a TV at [tvDensity]. */
+private fun atTvSize(context: Context, activity: Activity): Context {
+    val m = context.resources.displayMetrics
+    @Suppress("DEPRECATION") val own = android.util.DisplayMetrics().also { activity.windowManager.defaultDisplay.getRealMetrics(it) }
+    val ownDp = if (own.densityDpi > 0) minOf(own.widthPixels, own.heightPixels) * 160 / own.densityDpi else 0
+    val dpi = tvDensity(m.widthPixels, m.heightPixels, m.densityDpi, ownDp)
+    JLog.i("Joey64Display", "the TV: ${m.widthPixels}x${m.heightPixels} at ${m.densityDpi} dpi, menus there at $dpi (the device: ${own.widthPixels}x${own.heightPixels} at ${own.densityDpi})")
+    if (dpi == m.densityDpi) return context
+    return context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply {
+        densityDpi = dpi
+        screenWidthDp = m.widthPixels * 160 / dpi
+        screenHeightDp = m.heightPixels * 160 / dpi
+        smallestScreenWidthDp = minOf(screenWidthDp, screenHeightDp)
+    })
+}
+
+/**
  * The other screens while a game plays: a TV on HDMI or USB-C and the second screen of a handheld with two, each with a
  * window of its own where [OtherScreen.plan] has a use for it. For the game a [Presentation] gives its window's surface to
  * the host, as the game screen gives its own; one for a page has the page's view, black where it has nothing to show. It takes
@@ -241,7 +270,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             val w = window ?: return
             if (!game) { wasUp = true; return }
             windowsUp = true
-            host.windowsOn(OtherWindow(display, context, w.windowManager, w.decorView.windowToken, builtIn))
+            host.windowsOn(OtherWindow(display, if (builtIn) context else atTvSize(context, activity), w.windowManager, w.decorView.windowToken, builtIn))
         }
 
         /** The surface while there is one, and its size. */
