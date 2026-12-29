@@ -102,6 +102,28 @@ class PageTest {
         assertNull(requireNotNull(page(0x21a961ae,25180f,26201f,555f,5))["@terrain"])
     }
 
+    @Test fun foundryScoreAndBestBelongToTheActiveSkater() {
+        val spec = JSONObject(File("src/main/assets/companion/N3TE.json").readText())
+        val fields = spec.getJSONObject("fields")
+        val keys = fields.keys().asSequence().toList()
+        val row = keys.associateWith { fields.getJSONArray(it).getLong(2).toInt() }.toMutableMap()
+        fun page() = PageRules.values(spec, keys, keys.map { row.getValue(it) }.toIntArray(), emptySet())
+        row["ticks"] = 976
+        row["score"] = 210
+        row["best"] = 120
+        for (base in listOf(2149398776, 2149393536, 2149392648)) {
+            row["player"] = base.toInt()
+            row["owner"] = base.toInt()
+            assertEquals(120, page()?.get("best"))
+            row["hold"] = 1
+            assertEquals(PageRules.HELD, page())
+            row["hold"] = 0
+            assertEquals(2611, page()?.get("remaining"))
+            row["owner"] = base.toInt() + 8
+            assertNull(page())
+        }
+    }
+
     @Test fun strikeAmmoReturnsWhenTheMapClosesWithTheNewFlightStatus() {
         val spec = JSONObject(File("src/main/assets/companion/NCEE.json").readText())
         val fields = spec.getJSONObject("fields")
@@ -139,6 +161,11 @@ class PageTest {
             row["player"] = player.toInt()
             row["owner"] = player.toInt()
             assertEquals(500, page()?.get("score"))
+            row["ticks"] = 393
+            row["hold"] = 1
+            assertEquals(PageRules.HELD, page())
+            row["hold"] = 0
+            assertEquals(3194, page()?.get("remaining"))
             row["owner"] = player.toInt() + 8
             assertNull(page())
             row["player"] = player.toInt() + 8
