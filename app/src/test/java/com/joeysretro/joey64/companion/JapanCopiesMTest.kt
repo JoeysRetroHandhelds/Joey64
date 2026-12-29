@@ -106,6 +106,23 @@ class JapanCopiesMTest {
         assertThrows(IllegalArgumentException::class.java) { line(240, 241, 85, 255) }
     }
 
+    @Test fun formationOpensInCorneriaAndClosesAtTheTitle() {
+        val d = profile("NFXJ")
+        val names = PagePlan.of(d).names
+        val row = mapOf("mode" to 7, "play" to 2, "state" to 3, "shield0" to 235,
+            "hits" to 0, "lives" to 2, "bombs" to 3, "rings" to 0, "mission" to 0,
+            "wing1Raw" to 255, "wing2Raw" to 255, "wing3Raw" to 255)
+        val values = names.map(row::getValue).toIntArray()
+        val active = requireNotNull(PageRules.values(d, names, values, emptySet()))
+        assertEquals(235, active["shield0"])
+        assertEquals(3, active["bombs"])
+        values[names.indexOf("mode")] = 2
+        values[names.indexOf("play")] = 0
+        values[names.indexOf("state")] = -1
+        values[names.indexOf("shield0")] = -1
+        assertNull(PageRules.values(d, names, values, emptySet()))
+    }
+
     @Test fun boardSceneTablesRequireMatchingBoardNumbers() {
         val tables = mapOf(
             "CLBJ" to (54..61).toList(),

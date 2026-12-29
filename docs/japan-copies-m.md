@@ -50,7 +50,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 87 | NSNJ | Verified the whole Japanese mark inside the central 8 by 6 tiles and its palette across six samples. Compared all 25 race images and each palette entry used by their pixels. Address words after the colors account for changed bytes. Saw fourth place, ten seconds left, then pause at elapsed 55968 and resume. |
 | 88 | NSAJ | Held. The model and two picture banks need separate matches. The replay stayed in the pilot menus. |
 | 89 | NDKJ | Held. The replay reached character selection. The fighter health relocation does not establish the timer or the cartridge offsets in the rift reader. |
-| 90 | NFXJ | Held. Corneria showed shield 235, two lives and three bombs at +0xf930. Found the model and all 19 HUD image samples, but could not verify the Japanese name and title banks. |
+| 90 | NFXJ | Matched. Corneria showed shield 235, two lives and three bombs at +0xf930. Checked the ship and 19 HUD tiles. The title display list in the PC replay identified the kana, red 64, TM and seven RGBA16 star tiles in the 0xa35410 bank. Compared the assembled logo with the title and checked the three pilot names from that same bank, stopping before the surname separator. |
 | 91 | NS6J | Checked title, ship pictures and digits. The pause flag at 0xabd8c switched twice. First pause held score 239256. |
 | 92 | NJFJ | Held. The replay stayed in name entry. Seventeen compressed banks need independent matches. |
 | 93 | NRSJ | Held. The longer run reached four lives but the 2716-byte live chunk did not match. |

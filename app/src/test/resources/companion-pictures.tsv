@@ -113,6 +113,7 @@ NFUE	["$","0","2","3","bg","corner","logo","noteL","noteR","oak","tail","titleL"
 NFUP	["$","0","2","3","bg","corner","logo","noteL","noteR","oak","tail","titleL","titleR","trim"]
 NFWE	[".","0","1","2","3","4","5","6","7","8","9","@padded/.","@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/6","@padded/7","@padded/8","@padded/9","@padded/A","@padded/B","@padded/C","@padded/D","@padded/E","@padded/F","@padded/G","@padded/H","@padded/I","@padded/J","@padded/K","@padded/L","@padded/M","@padded/N","@padded/O","@padded/P","@padded/R","@padded/S","@padded/T","@padded/U","@padded/V","@padded/W","@padded/Y","@padded/Z","A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","R","S","T","U","V","W","Y","Z"]
 NFXE	["0","1","2","3","4","6","9","bg","bomb","hit","life","logo","pilot","slot","wing1","wing1Name","wing2","wing2Name","wing3","wing3Name"]
+NFXJ	["0","1","2","3","4","6","9","bg","bomb","hit","life","logo","pilot","slot","wing1","wing1Name","wing2","wing2Name","wing3","wing3Name"]
 NG2E	["@padded/1","@padded/8","@padded/place","flare"]
 NG5E	["0","1","8","9","map","north","ryo","slot","weapon1","weapon3"]
 NGAE	["@padded/0","@padded/bezel"]
