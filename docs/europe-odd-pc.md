@@ -91,3 +91,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NLRP | 49 | Stage select hub through elevator and transfer into Calm Before the Storm. Stage 1, three pauses and resumes, gold 0 to 3. All compressed art blocks matched. |
 | NMKP | 3 | Johnny Cage against Jade. Clock 97 through pause then 85 and 67 after resume. Life 146 and 166 down to 58 and 158. All 14 resident blocks matched on four captures including pause. |
 | NSWP | 1 | Hoth flight (scene 3), three lives, zero of three challenge points. Two pause samples switched the HUD byte from 128 to 255 and suppressed play. Matched cockpit and digits. Scene 4 health guard follows the 0x2080 relocation of the object area, not reached in this run. |
+| NBQP | 5 | Airport campaign. Score 175 to 675, defeated 3 to 10 and gun 381. The 320 × 240 title hash matched at VI 719. Checked the European 140-wide glyph atlas and Airport text in the same five resident snapshots. |
