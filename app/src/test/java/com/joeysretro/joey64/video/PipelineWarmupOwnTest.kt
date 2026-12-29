@@ -12,6 +12,13 @@ class PipelineWarmupOwnTest {
     private val pack = Own("auto", "auto", "2", true)
     private val plain = Own("parallel", "malisx2", "1.5", false)
 
+    @Test fun addPackRasterizersOnlyToGlobalWithPacks() {
+        assertNull(PipelineWarmup.packMode(null) { false })
+        assertEquals("2", PipelineWarmup.packMode(null) { true })
+        assertEquals("1", PipelineWarmup.packMode(pack) { error("already known") })
+        assertNull(PipelineWarmup.packMode(plain) { error("already known") })
+    }
+
     @Test fun lineAndBack() {
         for (o in listOf(pack, plain)) assertEquals(o, Own.of(o.toString()))
         assertEquals("auto|auto|2|pack", pack.toString())

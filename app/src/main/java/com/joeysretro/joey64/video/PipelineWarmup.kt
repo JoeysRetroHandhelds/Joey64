@@ -126,6 +126,13 @@ object PipelineWarmup {
         return Own(renderer, if (renderer == "auto" && driver == "auto" && ruleDriver != null) ruleDriver else driver, step.value, pack)
     }
 
+    /** 1 builds a pack setup. 2 adds the pack rasterizers to the ordinary list. */
+    internal fun packMode(own: Own?, installed: () -> Boolean): String? = when {
+        own?.pack == true -> "1"
+        own == null && installed() -> "2"
+        else -> null
+    }
+
     /** The setups besides Global's ([global]) the settings hold: Global's with a pack when packs are added, then the [games]' own. */
     fun savedOwn(global: VideoSettings, games: List<VideoSettings>, packs: Boolean): List<Own> {
         val main = ownOf(global, global.step, false)
@@ -1103,8 +1110,11 @@ open class PipelineWarmupService : Service() {
         val settings = GpuSwitches.apply(GpuRules.settings(family, GpuRules.littleCoresOnly(cpuinfo), GammaOsNano.prop("ro.board.platform"),
             VideoKey.refreshRate, upscale, GpuRules.equalCores(cpuinfo), custom != null && driver == GpuRules.Driver.MALISX2), GpuSwitches.cached(ctx), family)
         for (st in settings) if (!st.coreOption) android.system.Os.setenv(st.key, st.value, true)
-        // With a texture pack every draw goes through the pack's own rasterizers: the core builds those instead.
-        if (own?.pack == true) android.system.Os.setenv("N64_WARM_TEXPACK", "1", true)
+        // A pack draws with both ordinary and replacement shaders. Start the two
+        // general replacement builds alongside Global's, before a launch can
+        // interrupt the library's queue of individual setups.
+        PipelineWarmup.packMode(own) { runCatching { !TexPackStore(ctx).index().isNullOrEmpty() }.getOrDefault(false) }
+            ?.let { android.system.Os.setenv("N64_WARM_TEXPACK", it, true) }
         // Debug: files/dev_warm_env (KEY=VALUE lines) for the warm-up's core, e.g. N64_RDP_COMPILE_LOG=1 to log each build
         // with its thread (scaling 04, 08, 11: duplicate builds, the depth record on Mali, when the helpers start).
         if (com.joeysretro.joey64.BuildConfig.DEBUG) try {
