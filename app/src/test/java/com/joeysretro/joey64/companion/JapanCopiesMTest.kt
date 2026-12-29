@@ -70,6 +70,33 @@ class JapanCopiesMTest {
         }
     }
 
+    @Test fun waveRaceShindouUsesTheFourthRiderAndItsOwnNames() {
+        val catalog = profile("NWRJ")
+        val d = requireNotNull(PageCopies.select(catalog,
+            "c53b79a5e6014b5e03b016fadbd5c493270162c17c9624530fc726ea5e3f7b81"))
+        val fields = d.getJSONObject("fields")
+        for (i in 0..3) {
+            assertEquals(0x194148 + i * 0x16fc, fields.getJSONArray("id$i").getString(0).toInt(16))
+            assertEquals(0x9bc02 + i * 14, d.getJSONObject("words").getString("rider$i").toInt(16))
+        }
+        assertEquals("4ac0", catalog.getJSONObject("logo").getJSONArray("banks").getJSONObject(0)
+            .getJSONArray("images").getJSONArray(0).getString(1))
+    }
+
+    @Test fun ocarinaRevisionsKeepTheInstrumentAndTitleTogether() {
+        val catalog = profile("CZLJ")
+        fun check(sha: String, mode: String, data: String, title: String) {
+            val d = requireNotNull(PageCopies.select(catalog, sha))
+            assertEquals(mode, d.getJSONObject("fields").getJSONArray("mode").getString(0))
+            assertEquals(data, d.getJSONObject("instrumentOffsets").getString("data"))
+            assertEquals(title, d.getJSONObject("logo").getJSONArray("banks").getJSONObject(0).getString("offset"))
+        }
+        check("10833ee97cdfa1bb9b248839946992b86ec60342846682aeca06049adb5365e5", "11bfdc", "a62d40", "11cdb30")
+        check("ade86e53ad21cd69d751e019547ddbf413cb78dbd34f07ade5f1dfbbd8904b5c", "11baec", "a62810", "11cd540")
+        check("d38fd6ff19daf05320b3c23f9adc119b017408686e12aaf32f313a7582b020af", "11b92c", "a62840", "11cd140")
+        assertNull(PageCopies.select(catalog, profile("CZLE").getString("sha256")))
+    }
+
     @Test fun boardSceneTablesRequireMatchingBoardNumbers() {
         val tables = mapOf(
             "CLBJ" to (54..61).toList(),

@@ -4,7 +4,12 @@ import android.graphics.*
 import java.nio.ByteBuffer
 
 internal object IceTime {
-    fun art(rom:ByteBuffer,title:Boolean,menuStart:Int,hudStart:Int):Map<String,Bitmap> {
+    fun art(
+        rom:ByteBuffer, title:Boolean, menuStart:Int, hudStart:Int,
+        hudLength:Int, hudShift:Int, panelShift:Int
+    ):Map<String,Bitmap> {
+        require(hudStart >= 0 && hudLength in 1..(rom.limit()-hudStart))
+        require(hudShift in 0..0x10000 && panelShift in 0..0x10000)
         // LSB-first LZSS, absolute 12-bit ring index with origin 1.
         fun decode(start:Int,end:Int,size:Int):ByteBuffer {
             val data=ByteArray(size)
@@ -52,31 +57,31 @@ internal object IceTime {
             pixels[i]=(color and 0xffffff) or (alpha shl 24)
         }
         art["logo"]=Bitmap.createBitmap(pixels,320,240,Bitmap.Config.ARGB_8888)
-        val hud=decode(hudStart,hudStart+0x23f6b,0x4c5b0)
+        val hud=decode(hudStart,hudStart+hudLength,0x4c5b0+panelShift)
         val crowd=IntArray(384*76)
         for(i in crowd.indices) {
             val x=i%384
-            val base=0x151d0+x/128*0x39c0
+            val base=hudShift+0x151d0+x/128*0x39c0
             val idx=hud.get(base+(75-i/384)*128+x%128).toInt() and 255
-            val v=hud.getShort(0x17cd0+2*idx).toInt()
+            val v=hud.getShort(hudShift+0x17cd0+2*idx).toInt()
             fun shade(s:Int)=(v shr s and 31)*4
             crowd[i]=-0x1000000 or (shade(11) shl 16) or (shade(6) shl 8) or shade(1)
         }
         art["stands"]=Bitmap.createBitmap(crowd,384,76,Bitmap.Config.ARGB_8888)
         if(title) return art
         for(i in 0..10) art[i.toString()]=bitmap(8,10) { x,y ->
-            val pixel=if(y in 1..8) hud.getShort(0xeb30+128*i+16*(y-1)+2*x).toInt() else 0
+            val pixel=if(y in 1..8) hud.getShort(hudShift+0xeb30+128*i+16*(y-1)+2*x).toInt() else 0
             // Replace dim segments with the clock tile's opaque black.
             if(pixel==0x2941) 1 else pixel
         }
         for(i in 1..3) art["period$i"]=bitmap(22,12) { x,y ->
-            if(x in 1..20 && y in 1..10) hud.getShort(0x6680+400*(i-1)+40*(y-1)+2*(x-1)).toInt()
+            if(x in 1..20 && y in 1..10) hud.getShort(hudShift+0x6680+400*(i-1)+40*(y-1)+2*(x-1)).toInt()
             else 0
         }
         art["panel"]=bitmap(64,26) { x,y ->
-            val packed=hud.get(0x4c190+32*y+x/2).toInt()
+            val packed=hud.get(panelShift+0x4c190+32*y+x/2).toInt()
             val idx=(packed shr (4-4*(x%2))) and 15
-            hud.getShort(0x4c590+idx*2).toInt()
+            hud.getShort(panelShift+0x4c590+idx*2).toInt()
         }
         return art
     }

@@ -62,3 +62,22 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 100 | NGBJ | Held. The longer run matched the four course chunks at +0xb88 and +0xb78 and the rider table pointer at 0x95604. The title digest and racing flag remain unverified. |
 | 101 | NRCJ | Matched all 19 live chunks, both map constants, all 16 decompressed title tiles at +56 and the car records at +0xc0. All twelve ranks formed a permutation. Saw the start, lap one, pause and resume. |
 | 102 | NTRJ | Held. Verified all 27 strided route chunks. The Japanese title does not supply the geometry used by the fixed US display lists. |
+
+## Ranks 103–122
+
+| Rank | Code | Checks |
+| --- | --- | --- |
+| 103 | NL2J | Held. Race damage updated at +0x10e0. The resident lettering and title hashes remain unverified. |
+| 104 | NTBJ | Held. The replay reached character menus. Several face groups moved separately and the title graphics changed. |
+| 105 | NVYJ | Held. Both compressed banks moved by +0xf0. The four live car records were not verified in the menu replay. |
+| 106 | NT2J | Held. All 24 chunks matched at -0x24050 during the 50-round scene with 100 health and three lives. Missing the separate compressed letter bank. |
+| 107 | NWXJ | All 17 banks matched, with the clock palette and digits at -0x84fc and title at -0x18710. The title signature appeared at 0x1cc120. Saw the clock at 1:24, both bars at 6 and 72, and pause and return. |
+| 108–110 | NWRJ | All three sets of four rider names came from the cartridges. Matched water, title pixels, helmets and glyphs separately. Each replay gave IDs 0, 2, 3, 1 throughout phase 31, with active 1, 3 and 0. Rev 2 changes the gap between riders to 0x16fc. |
+| 111 | NWGJ | First period in play, pause text at 0xc7800 and return to play. Checked the title, all three strips of crowd, palette, period labels, digits and panel. The Japanese compressed HUD uses 0x245d9 bytes. Its crowd and lettering moved by 0x70 and its panel by 0x4e0. The US decoder defaults are unchanged. |
+| 112 | NWTJ | Held. Found all six title meshes at -0x3aa40. No full match for the game glyphs and player checks. |
+| 113 | NWCJ | Held. Tank 1440000 and fuel 99 to 98 after weapon selection. The complete 31-chunk map and its positions remain unverified. |
+| 114–115 | NWDJ | Both Japanese title screens decoded with the full mark above the crop. All four icon and palette regions matched. Read 8 of 8 rounds and HP 100 during play, with the active byte at 0x10de0c and 0x10de1c respectively. |
+| 116 | NYSJ | Held. The replay reached the first course but did not pass the fruit table and mode checks. |
+| 117 | NTMJ | Held. Stage 257, HP 1000 and red gems 30. The title and the play and scene checks need separate remaps. |
+| 118–119 | NZSJ | Held. Both replays reached Japanese file entry. Five unmatched banks and no verified instrument or room addresses. |
+| 120–122 | CZLJ | Matched each full cartridge against its corresponding US revision except byte 62. Applied the matched revision separately and checked title, instrument and map data. All three PC runs entered a Japanese name, confirmed the file and reached the opening movie with mode 0, movie 65523 and actor 513. |
