@@ -35,6 +35,7 @@ internal class ResidentTitle(layout: JSONObject) {
 
     // Dezaemon stores the reflection and cube faces in direct colour after the indexed logo.
     private fun tileUnit(i:Int)=when {
+        scene=="robotLab" && i>0 -> 2
         scene=="solidFlight" && i>=11 -> 2
         scene=="parcelRoute" && i>0 -> 2
         scene=="baselineScore" && i==0 -> 2
@@ -159,6 +160,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "pandaDay" -> require(width == 320 && height == 376 && format == "CI4" && tiles.size == 2)
             "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
+            "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
             "cabinPulse" -> require(width == 192 && height == 112 && format == "CI8" && tiles.size == 11)
             "scenarioPair" -> require(width == 512 && height == 216 && format == "CI8" && tiles.size == 2)
@@ -311,14 +313,14 @@ internal class ResidentTitle(layout: JSONObject) {
             repeat(tile.w) {
                 val pixel = when (pixelBytes) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
-                    2 -> rgba16(offset) or (if (scene == "towerRace" || scene=="capsuleBank") -0x1000000 else 0)
+                    2 -> rgba16(offset) or (if (scene == "towerRace" || scene=="capsuleBank" || (scene=="robotLab" && index in 1..30)) -0x1000000 else 0)
                     else -> {
                         val index = if ((scene == "stoneGate" || scene=="solidFlight") && y%2==1) offset xor 4 else offset
                         palette!![base+byte(index)]
                     }
                 }
                 result[pos] = when (scene) {
-                    "claySlate","boardGoods","eggTurn","stageMeter","solidFlight","spiritRound","scenarioPair","baselineScore","cabinPulse" -> over(pixel,result[pos])
+                    "claySlate","boardGoods","eggTurn","stageMeter","solidFlight","spiritRound","scenarioPair","baselineScore","cabinPulse","robotLab" -> over(pixel,result[pos])
                     else -> pixel
                 }
                 pos++

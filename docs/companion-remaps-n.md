@@ -219,3 +219,9 @@ Two PC runs showed five matching titles, 30 cabin samples with matching artwork 
 The opening logo sits above the stands and mound. The game page enlarges the two team marks and runs around the strike, ball and out lamps. Four PC runs yielded nine matching titles, 53 matching batting views and 204 excluded samples including the demo and fielding views. Compared VI 1593 and 8046.
 
 The first inning check covers both sides of the opening matchup. The visitors stayed at zero, the home side scored from zero to four, and strikes, balls and outs each reached two. Higher counts are excluded.
+
+## Robot Poncots 64 (NR7J)
+
+The title uses the opening cloud tiles, sea texture and three layers of lettering. The lab shows the active partner strip and gauge above the consoles. The player follows the selected walking texture and the horizontal texture coordinate of its first vertex. Both power readings stayed at 999, so the profile admits only that value and the observed partner strip.
+
+Four PC runs gave 26 matching titles and 25 lab samples across four player textures. The other 400 samples included the menu and story scenes. Compared VI 3109 and 21904, including the second frame of the left walk.
