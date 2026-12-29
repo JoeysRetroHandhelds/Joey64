@@ -21,3 +21,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 85 | NQKP | Slipgate Complex. Health 100, shells 25 to 23 to 19 on firing, five secrets and 24 enemies. Player fields +0x840, level counters and all 24 banks +0x30. |
 | 86 | NRZP | Matched the full track in RAM, both marker sprites and all title banks. Map guard 0x27b418, all 12 distinct car IDs with positions in range. |
 | 87 | N2PP | Matched 49 banks including shared palettes at +0x1b0. Hero 1, health 68 to 47, lives 4 to 3. Pause marker 42880 during the menu and zero after resuming. |
+| 88 | NY2P | Escaped the jail and saw learn_10 activate after the cutscene, area 5, HP 100, 0 of 2 cages and 0 of 5 Lums. Checked both masks, sprites, title pieces, lettering and ROM text at +0x222. |
