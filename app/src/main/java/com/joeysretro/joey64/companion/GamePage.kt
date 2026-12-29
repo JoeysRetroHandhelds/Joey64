@@ -13,7 +13,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The page from the running game on another screen (Settings › Video › Screens): a map, items or goals, drawn with the
+ * The page from the running game on another screen (Settings Ã¢â‚¬Âº Video Ã¢â‚¬Âº Screens): a map, items or goals, drawn with the
  * pictures of the player's own cartridge from a few numbers the host reads between frames (companion.h). Made only when a
  * screen has a use for it. A game has one when its cartridge is exactly the one a profile in assets/companion was made for.
  * Main thread, but for reading the cartridge and its pictures.
@@ -65,6 +65,8 @@ internal class GamePage(context: Context, private val rom: File, private val hos
     private var epoch: Int? = null
     private var tries = 0
     private val hold = PageHold()
+    private var levels: LevelPictures? = null
+    private val background = LevelSwitch<Map<String, Bitmap>>()
     private var detached: PagePanel.Scene? = null
     private var decoding = false
     private var panel: PagePanel? = null
@@ -103,9 +105,16 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             val plan = PagePlan.of(spec)
             val matches = if (spec.has("matchChunkOffsets")) MatchPlans(spec, plan) else null
             val art = if (scenes) null else PageArtwork.ofCartridge(spec, bytes)
+            val levelArt = try {
+                art?.let { LevelPictures.prepare(it.spec, bytes) }
+            } catch (e: Exception) {
+                JLog.w(TAG, "level pictures unavailable: $e")
+                null
+            } catch (_: OutOfMemoryError) { null }
             val first = art?.pictures ?: if (whole) PageBanks.titlePictures(ByteBuffer.wrap(read), spec) else emptyMap()
             ui.post {
                 if (closed) return@post
+                levels = levelArt
                 resident = plan.title
                 matchPlans = matches
                 names = plan.names; profile = art?.spec ?: spec; perScene = scenes; part = bytes.takeIf { scenes && it.isNotEmpty() }; artwork = art; still = first
@@ -129,7 +138,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         } catch (e: OutOfMemoryError) { fail("$e"); return null }
         val scene = panel?.scene() ?: detached
         detached = null
-        hold.jumped(host.jumps(), loadingState(), android.os.SystemClock.uptimeMillis())
+        if (hold.jumped(host.jumps(), loadingState(), android.os.SystemClock.uptimeMillis())) background.reset()
         if (hold.dark) v.forget(black = true)
         else if (scene != null) {
             v.bind(scene.spec)
@@ -163,6 +172,8 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         host.plan(token, null)
         artwork = null; still = emptyMap(); part = null; profile = null
         matchPlans = null
+        background.reset()
+        levels = null
     }
 
     private fun fail(why: String) {
@@ -186,7 +197,10 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         val spec = profile ?: return
         val time = android.os.SystemClock.uptimeMillis()
         val loading = loadingState()
-        if (hold.jumped(host.jumps(), loading, time)) to.forget(black = true)
+        if (hold.jumped(host.jumps(), loading, time)) {
+            background.reset()
+            to.forget(black = true)
+        }
 
         fun show(row: Map<String, Int>?, pictures: Map<String, Bitmap>, route: MapLayer?, plane: IntArray? = null) {
             if (hold.dark) {
@@ -201,6 +215,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         val got = if (loading) null else host.values(token)
         // A state may have replaced the game on its thread during the snapshot.
         if (got != null && hold.jumped(host.jumps(), loadingState(), time)) {
+            background.reset()
             to.forget(black = true)
             return
         }
@@ -240,7 +255,39 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         }
         val art = artwork ?: return
         val row = PageRules.values(spec, names, got, art.pictures.keys)
+        val source = levels
+        if (source != null && row != null && !PageHold.retain(row)) {
+            val title = row[PageRows.TITLE] == 1
+            val allowed = background.allowTitle(title, time)
+            if (title && !allowed) return
+            if (!title) {
+                val key = source.key(row)
+                val pictures = background.select(key) { loadLevel(source, it, art.pictures) }
+                // Draw the live counters and map on a neutral field during a change.
+                show(row, pictures ?: art.pictures, art.map)
+                return
+            }
+        }
         show(row, art.pictures, art.map, got.takeIf { map && row != null })
+    }
+
+    private fun loadLevel(source: LevelPictures, key: Int, base: Map<String, Bitmap>) {
+        fun withPicture(image: Bitmap?) = if (image == null) base else base + ("@level" to image)
+        if (!source.needsWorker(key)) {
+            background.complete(key, withPicture(source.existing(key, base)))
+            return
+        }
+        Thread({
+            val image = try {
+                source.render(key)
+            } catch (e: Exception) {
+                JLog.w(TAG, "level $key unavailable: $e")
+                null
+            } catch (_: OutOfMemoryError) { null }
+            if (!closed) ui.post {
+                if (!closed) background.complete(key, withPicture(image))
+            }
+        }, "joey64-level").start()
     }
 
     private fun installMatch(matches: MatchPlans, rows: IntArray): Boolean {

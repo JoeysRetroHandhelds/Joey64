@@ -351,6 +351,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         c.save()
         c.translate((width-1240*s)/2,(height-1080*s)/2)
         c.scale(s,s)
+        art["@level"]?.let { LevelPictures.draw(c, it, spec.has("courseTable"), ink) }
         if (BattleBook.active(spec, values)) {
             BattleBook.draw(c, art, spec, values)
             c.restore()
@@ -965,8 +966,16 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "caption" -> {
                     val name = PageCaptions.value(spec, row.getInt(4), values) ?: continue
                     val content = if (row.length() > 6) row.getInt(6).toString() + " " + name else name
-                    if (content.isNotBlank() && content.all { it == ' ' || art.containsKey(it.toString()) })
-                        text(content, x, y, h, row.getInt(5))
+                    if (content.isBlank() || content.any { it != ' ' && !art.containsKey(it.toString()) }) continue
+                    val gap = row.getInt(5)
+                    val size = if (spec.optString("levelBackdrop") == "world") {
+                        // The rightmost honeycomb ends at x=329. Leave 20 units clear on each side.
+                        val span = content.sumOf { ch ->
+                            if (ch == ' ') .55 else art.getValue(ch.toString()).run { width.toDouble()/height }
+                        }
+                        minOf(h, ((542 - gap*(content.length-1))/span).toFloat())
+                    } else h
+                    text(content, x, y, size, gap)
                 }
                 "listName" -> {
                     val table=spec.getJSONArray("captions").getJSONObject(row.getInt(4))
