@@ -3069,9 +3069,12 @@ void runLoop() {
     const int runAheadAsked = getenv("N64_RUNAHEAD") ? std::clamp(atoi(getenv("N64_RUNAHEAD")), 0, 4) : 0;
     const int runAhead = netplay ? 0 : runAheadAsked;
     // N64_PRESENT_LATER: pictures presented by a thread of their own once drawn (VkContext::laterLoop). 2 while the game runs
-    // behind (present_later_rule.h; GpuRules has the GPUs), 3 the same and from a load on, 1 always (dev). Not while pictures are drawn in between: two can go
+    // behind (present_later_rule.h; GpuRules has the GPUs), 3 the same and from a load on, 1 always (dev). This mode stays off while pictures are drawn in between: two can go
     // out in one frame then, each with its own time. Interpolation turns itself off and on again in a play, so 2 asks each frame.
     const auto envOne = [](const char* key) { const char* v = getenv(key); return v && !strcmp(v, "1"); };
+    // The second P2 picture can use the same thread with its own timestamp.
+    // Only for a 60 fps code targeting 120, on a driver measured to block in present.
+    const bool pairThread = envOne("N64_P2_THREAD") && envOne("N64_INTERP") && envOne("N64_INTERP_ONLY120");
     const bool laterPairs = envOne("N64_INTERP") || envOne("N64_LS_ACTIVE");
     const int laterAsked = g_vulkan && getenv("N64_PRESENT_LATER") ? atoi(getenv("N64_PRESENT_LATER")) : 0;
     const int laterMode = laterPairs && laterAsked == 1 ? 0 : laterAsked == 3 ? 2 : laterAsked;
@@ -3434,8 +3437,10 @@ void runLoop() {
         const bool speedSample = speedHoldOn && !pinOn && !pinTesting && !fgClock.held && Thermal::status() < 2 && g_rdpWaits && !ff && !g_bench && !slow && !devSlow &&
                                  !rewinding && !stepped && !catchUp && stateWait <= 0 && !g_paused && !g_netplay;
         if (!speedSample) speedDrop("fast-forward, another speed, a room, heat, or the clock is held for something else");
-        const bool laterPlay = laterMode == 2 && !laterNever && !g_netplay && !ff && !g_bench && !slow && !devSlow && !rewinding && !stepped &&
-                               !catchUp && stateWait <= 0 && !Display::opts().bfi;
+        const bool normalPresent = !laterNever && !g_netplay && !ff && !g_bench && !slow && !devSlow && !rewinding && !stepped &&
+                                   !catchUp && stateWait <= 0 && !Display::opts().bfi;
+        g_vk.setPairLater(pairThread && normalPresent);
+        const bool laterPlay = laterMode == 2 && normalPresent;
         if (!laterPlay) laterStop("not normal play");
         g_catchUpNow = catchUp ? kCatchUpSpeed : 0.0;
         static const int catchUpKeep = getenv("N64_CATCHUP_KEEPSWAP") ? atoi(getenv("N64_CATCHUP_KEEPSWAP")) : 1;

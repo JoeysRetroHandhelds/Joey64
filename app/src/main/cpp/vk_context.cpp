@@ -921,7 +921,7 @@ bool VkContext::beginFrame(bool show) {
     if (laterOn_) laterWaitAhead();
     if (pacedAhead_) pacedAhead_ = false; // run-ahead paced before its real frame (paceAhead)
     else paceFrame();
-    if (skipDupes_ && earlyAcquire_ > 0 && newStreak_ >= earlyAcquire_ && !laterOn_) { // that would wait for the last picture
+    if (skipDupes_ && earlyAcquire_ > 0 && newStreak_ >= earlyAcquire_ && !laterOn_ && !(pairLater_ && framegenOn())) { // that would wait for the last picture
         // every-frame stretch: acquire before the run, so a full swapchain is waited on before the input poll
         if (!acquireImage()) return false;
         sync_ = (sync_ + 1) % kSyncFrames;
@@ -1605,7 +1605,12 @@ void VkContext::endFrame() {
         interpSecond_ = true;
         if (interpEnabled_ && interpPair_ && !bfi && k == 1 && !pausedShow_) {
             image_ = interpExtra_;
+            // Only the last present may overlap the next run. The first must go
+            // out before we acquire this image. acquireImage waits before reuse.
+            const bool before = laterOn_;
+            if (pairLater_ && swapInterval_ == 2) laterOn_ = true;
             present(true);
+            laterOn_ = before;
         } else
 #endif
         present(false);

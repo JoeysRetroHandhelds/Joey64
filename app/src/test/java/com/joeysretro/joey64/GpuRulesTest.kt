@@ -1121,6 +1121,15 @@ class GpuRulesTest {
         assertEquals(null, lead(mali, "rk356x", 90f))
         assertEquals(null, lead(mali, "rk356x", 120f))
     }
+    @Test fun secondPresentOnMeasuredScreen() {
+        fun thread(gpu: String, chip: String?, hz: Float) =
+            GpuRules.settings(GpuRules.family(arm, gpu, null), platform = chip, refreshHz = hz)
+                .associate { it.key to it.value }["N64_P2_THREAD"]
+        assertEquals("1", thread("Mali-G615 MC6", "MT6897", 120.5f))
+        assertNull(thread("Mali-G615 MC6", "mt6897", 60f))
+        assertNull(thread("Mali-G615 MC6", null, 120f))
+        assertNull(thread("Mali-G57", "mt6897", 120f))
+    }
     // Fast pacing off by chip on a 100 Hz+ screen (mt6897, RG477M, 2026-12-14)
     @Test fun fastPaceOffByChip() {
         val g615 = GpuRules.family(arm, "Mali-G615 MC6", null)

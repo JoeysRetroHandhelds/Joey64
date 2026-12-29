@@ -189,6 +189,7 @@ public:
     uint64_t presentNs() const { return presentNs_.load(std::memory_order_relaxed); }
     // Emulation thread, before a frame's present: pictures go to the present thread from the next one on, or no longer (what is
     // still there is waited for at the next acquire).
+    void setPairLater(bool on) { pairLater_ = on; }
     void setPresentLater(bool on) { laterOn_ = on; laterAhead_.reset(); }
     uint64_t laterWorkNs() const { return laterWorkNs_.load(std::memory_order_relaxed); } // the thread's waits for the GPU and its calls
     // At most this many frames in flight in this game (0 = no cap) where N64_FRAMES_IN_FLIGHT is unset. Set before the
@@ -260,6 +261,7 @@ private:
     bool laterLost();       // the GPU is lost, as far as is known without waiting
     static presentlater::Result laterResult(VkResult r);
     void laterStop();
+    bool pairLater_ = false; // only the second picture of a 120 Hz pair
     bool laterOn_ = false; // emulation thread, like the next two
     presentlater::Ahead laterAhead_;
     int64_t laterWaited_ = 0; // before a frame, for the picture handed over last

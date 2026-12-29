@@ -615,6 +615,9 @@ object GpuRules {
         if (lead != null) add(Setting("N64_PACE_BASE_US", lead.toString(), false, "$platform: ${lead / 1000} ms present lead"))
         if (platform != null && refreshHz >= PACE_LEAD_MAX_HZ && platform.lowercase() in FAST_PACE_OFF)
             add(Setting("N64_PACE_FAST", "0", false, "$platform: fast pacing off on this screen"))
+        // RG477M with a 60 fps code at 120 Hz. The second present alone held the game thread for most of 9 ms.
+        if (mali && f.model == 615 && platform?.lowercase() == "mt6897" && refreshHz >= 115)
+            add(Setting("N64_P2_THREAD", "1", false, "Mali-G615: present the second interpolated picture on the present thread"))
         // GPU spin 60 on the MediaTek MT6768 (KONKR Pocket Block, Mali-G52 MC2), 2026-12-10: a small compute dispatch after
         // each scanout keeps the GPU's governor from dropping the clock between frames (Snap ~512 -> 662 MHz). Capped 1x,
         // unplugged, brightness 1, 3 rotated rounds: Snap 52.4 -> 58.9 fps, frames over 33 ms 695 -> 92, 1.77 -> 1.92 W
