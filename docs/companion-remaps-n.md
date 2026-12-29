@@ -113,7 +113,7 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 ## Puyo Puyo Sun 64 (NPYJ)
 
-- Five overlapping CI4 layers recreate the sun and logo. A palette check excludes fades. Gameplay shows both upcoming pairs for each side using all five original colours, the central sun, NEXT and the two score palettes.
+- The CI8 source panorama at 0x3a8a00, its sky colour and three CI4 clouds sit behind five overlapping sun and logo layers. All 14 title samples in the repeat run matched the full digest. The scrolling copies of the landscape vary each frame and are excluded. A palette check excludes fades. Gameplay shows both upcoming pairs for each side using all five original colours, the central sun, NEXT and the two score palettes.
 - The first match uses the shared sequence at 0x163720. The independent indices at 0x163a2a and 0x163e5a select the large pair at -3 and -4 and the small pair at -1 and -2. The reader requires both pointers, valid indices, stage word 356 and the exact art digest. It shows the queued pair during the short slide into position.
 - Five PC runs yielded 33 titles with matching digests, 78 match samples, 11 pauses and 131 excluded startup, menu, film and result samples. Checked scores at 0x1632cc and 0x1632d0 through the first match and a seven-digit width case. Comparison at VI 3334 and 2596.
 

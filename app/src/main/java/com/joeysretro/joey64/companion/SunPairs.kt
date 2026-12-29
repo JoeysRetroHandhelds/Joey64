@@ -4,8 +4,7 @@ import android.graphics.*
 
 internal object SunPairs {
     fun title(c:Canvas,image:Bitmap) {
-        c.drawColor(0xff091c80.toInt())
-        c.drawBitmap(image,null,RectF(-76f,36f,1316f,1044f),Paint(Paint.FILTER_BITMAP_FLAG))
+        c.drawBitmap(image,null,RectF(-32f,0f,1272f,1080f),Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {

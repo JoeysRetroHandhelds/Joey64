@@ -10,6 +10,8 @@ class SunPairsTest {
         val spec=JSONObject(File("src/debug/assets/companion/NPYJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("sunPairs",plan.title?.scene)
+        assertEquals(232,plan.title?.height)
+        assertEquals(18*PagePlan.STRIDE,plan.title?.requests?.size)
         val row=mutableMapOf("running" to 356,"pos0" to 8,"pos1" to 12,"score0" to 13,"score1" to 29)
         for (side in 0..1) {
             row["queue$side"]=0x80163720.toInt()
