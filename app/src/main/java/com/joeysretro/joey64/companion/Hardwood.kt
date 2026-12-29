@@ -9,6 +9,12 @@ import android.graphics.Shader
 
 /** Follow the left and right HUD totals, including when the player joins the right team. */
 internal object Hardwood {
+    // The score tiles and ball move by different amounts. All four HUD
+    // markers must belong to one observed allocation.
+    fun active(row: Map<String, Int>): Boolean =
+        (row["scores"] == 4353 && row["panel"] == 3584 && row["ball"] == 14112 && row["quarter"] == 12593) ||
+        (row["scores2"] == 4353 && row["panel2"] == 3584 && row["ball2"] == 14112 && row["quarter2"] == 12593)
+
     private fun backdrop(c:Canvas) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         fun plank(x:Int,y:Int,w:Int,a:Long,z:Long=a) {
