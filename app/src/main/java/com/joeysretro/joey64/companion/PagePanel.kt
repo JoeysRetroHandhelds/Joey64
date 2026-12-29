@@ -366,9 +366,9 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             box.offset(-2f,-5f)
             c.drawBitmap(padded ?: im,null,box,ink)
         }
-        fun text(content:String,x:Float,y:Float,h:Float,gap:Int) {
+        fun drawText(content:String,x:Float,y:Float,h:Float,gap:Int,leftAligned:Boolean) {
             val widths=content.map { ch -> if(ch==' ') h*.55f else if(ch=='.' && art.getValue(".").height<(art["0"]?.height ?: 0)/2) h*.31f else art.getValue(ch.toString()).let { h*it.width/it.height } }
-            var left=x-(widths.sum()+gap*(content.length-1))/2
+            var left=if (leftAligned) x else x-(widths.sum()+gap*(content.length-1))/2
             content.forEachIndexed { j,ch ->
                 val xx=left+widths[j]/2
                 if (ch.code==39 && art["@raisedApostrophe"]!==art["'"] &&
@@ -378,6 +378,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 left+=widths[j]+gap
             }
         }
+        fun text(content:String,x:Float,y:Float,h:Float,gap:Int) = drawText(content,x,y,h,gap,false)
         val words=spec.optJSONObject("strings")
         fun line(value:String,left:Float,y:Float,size:Float,limit:Float,color:Int=0xff221d17.toInt()) {
             val widths=value.map { ch ->
@@ -1001,7 +1002,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                         c.drawRoundRect(x-478f,cy-h*.74f,x+478f,cy+h*.74f,16f,16f,ink)
                         ink.color=Color.WHITE
                     }
-                    text(content,x,cy,h,row.getInt(5))
+                    drawText(content,x,cy,h,row.getInt(5),row.optString(6)=="left")
                 }
                 "counter" -> {
                     val num=values.getValue(row.getString(5)).toString()
