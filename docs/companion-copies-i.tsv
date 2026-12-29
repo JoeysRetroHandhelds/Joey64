@@ -53,8 +53,8 @@ rank	code	revision	source	sha256	decision	PC evidence
 52	NSDD	0	NSDE	6efd99af685a32105ddbc0b0193af38a0ce8d262c4921e0ddeec68e49b6921ce	held	Icon and pause checks failed. No verified resident icon mapping.
 53	NSKP	0	NSKE	9034eb5f375ccd8fa101e3638ddde8c1110437581db111a81c9c586fee11ebcf	held	All three banks matched. Title recognized. Still in setup with demo=1 and HUD=3 after 14500 VIs, no confirmed race.
 54	NK2P	0	NK2E	ba930f182f2d1ae73fa340a5eec4d1a1ef77b75c3498ba2867d98caef09e5fa7	held	Three of eight packed banks unmatched. Mode check failed across five late captures.
-55	NDTB	0	NDTE	afb86754f19cce5b563896d99343c234e96e1d48116ac2a9bdb366e6e1f5f484	held	Nine required label glyphs absent from both nearby regional RNC2 banks. No live admission.
-56	NDTD	0	NDTE	346ddcf6d1259bd31389267009d2caac74ddf79f608dfd826705e7c9fbfdad9e	held	Gameplay admitted once but nine required label glyphs unmatched in the nearby RNC2 banks.
+55	NDTB	0	NDTE	afb86754f19cce5b563896d99343c234e96e1d48116ac2a9bdb366e6e1f5f484	enabled	Checked title, pause and 4 play samples. Health 100, score 0. Extra check at 0xc6204 excludes intro. Labels use the regional alphabet.
+56	NDTD	0	NDTE	346ddcf6d1259bd31389267009d2caac74ddf79f608dfd826705e7c9fbfdad9e	enabled	Checked title, pause and 6 play samples. Health 100, score 0. Extra check at 0xc6204 excludes intro. Labels use the regional alphabet.
 57	NSQP	0	NSQE	f2267c9325d608f283830a7d568dcd9a2fc126f93b1c7d3ea23a34082031c19a	enabled	Four BOLT banks, images, palettes and unit records match at -128. Map plane -96, reference palette +80. Eight live and five pause captures. No unit selected in replay.
 58	NALU	0	NALE	ae6bc07dec084e10bf8ed6364964425d29cd2dacf427c9f06e35fb33290f78bf	enabled	Scene offset +1. Verified one-player scoreboard, two-controller versus, training, targets and platforms at three points each, plus pause and menu guards. Race not reached.
 59	NTAF	0	NTAE	4dba12006cfbb965de11f95cde4042afde4fb53a5c8dfed0393dfadc87e7394f	enabled	Title and palette +33592, indicators +3392. Eight live matches. Only transparent token color 0 differs from source.
