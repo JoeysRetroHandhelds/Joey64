@@ -484,7 +484,8 @@ private fun ActionButtonPopup(onDismiss: () -> Unit, onPick: (HotkeyAction) -> U
             PopupTitle(stringResource(R.string.touch_kind_action), stringResource(R.string.touch_action_subtitle))
             TouchActions.groups.forEachIndexed { g, (label, actions) ->
                 com.joeysretro.joey64.launcher.components.SectionLabel(stringResource(label))
-                actions.chunked(across).forEachIndexed { r, row ->
+                val visible = if (com.joeysretro.joey64.video.Hdr.active == null) actions - HotkeyAction.HdrToggle else actions
+                visible.chunked(across).forEachIndexed { r, row ->
                     Row(Modifier.fillMaxWidth()) {
                         row.forEachIndexed { i, a ->
                             Box(Modifier.weight(1f)) {
