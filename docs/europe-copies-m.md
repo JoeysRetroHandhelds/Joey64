@@ -24,3 +24,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 88 | NY2P | Escaped the jail and saw learn_10 activate after the cutscene, area 5, HP 100, 0 of 2 cages and 0 of 5 Lums. Checked both masks, sprites, title pieces, lettering and ROM text at +0x222. |
 | 89 | NRDP | Knokimov versus Rivera only. Verified portraits, names and shared lettering against four snapshots. Checked health, round 1 and PAL timer at 50 ticks per second. Four resident title tiles and three indicators matched. |
 | 90 | NROP | Thrash 11/11 and all distinct ranks. Matched names and Player 1 against ROM, all road textures, letters, numbers and 40 title pieces. Big Game with 10 riders stays out. |
+| 94 | NSFP | Course zero, both grid constants and all eight car positions and ranks verified at +0xd0. Matched track pixels and palette in the 320145-byte European packet, other banks match in full. |
