@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: 0e3c6451395863278377b15b131b40f6da059e2a 2026-12-27 15:47:25 -0600 parallel-RDP: the 64-bit TMEM copy runs from the first load of a pass on, not from the eighth
+commit: b5258e9cad9ddcec18760c9532e472124ad2b588 2026-12-28 22:58:05 -0600 Preserve short label widths and spaces in padded text at native widescreen
 uncommitted: none
-built: 2026-12-27 15:49
-md5: 8b99d85fd0f2a6206f42b63d3b58cbba
+built: 2026-12-28 22:59
+md5: b78f48a4cce9eaf30974a9ef9b2808c1
