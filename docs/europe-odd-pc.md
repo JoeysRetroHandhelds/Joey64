@@ -112,3 +112,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NM4P | 5 | Fighters 11 and 0, clock 96 to 60. One verified bank only. Checked the 768 header, both graphics blocks, active sprite and live digit pointer against clock units. Full title at VI 1199, 1439 and 1679. |
 | NXGP | 12 | Full title at VI 719 and 959. Four HUD markers and one bank verified. Away score 0, 2, 5, 7 and 10. Used the PAL hash for a two-byte difference at the end of the ball block. |
 | N8MP | 15 | Teams 11 and 12 only. Quarter 1 dropped from 291 to 250 seconds with downs 1, 2 and 3. Matched all eight resident blocks and the title at VI 719 and 959. |
+| NISX | 4 | France against Italy. Shared tricolor texture, distinct blue and green palettes, and shirt numbers 9/11, 10/11, 9/19 and 9/5. PAL title matched at VI 719, 1079 and 1439. |
