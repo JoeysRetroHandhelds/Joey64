@@ -21,7 +21,7 @@ class StadiumPartyTest {
     }
 
     @Test fun followsTheActiveMemberAndChecksTheBench() {
-        val file = listOf("debug","main").map { File("src/$it/assets/companion/CPSJ.json") }.single { it.exists() }
+        val file = File("src/main/assets/companion/CPSJ.json")
         val spec = JSONObject(file.readText())
         val plan = PagePlan.of(spec)
         val fields = spec.getJSONObject("fields")
