@@ -11,11 +11,11 @@ class SportsPageTest {
     private fun profile(code: String) =
         JSONObject(File("src/main/assets/companion/$code.json").readText())
 
-    private fun read(spec: JSONObject, vararg changes: Pair<String,Int>): Map<String,Int>? {
+    private fun read(spec: JSONObject, vararg changes: Pair<String,Int>, pictures: Set<String> = emptySet()): Map<String,Int>? {
         val fields = spec.getJSONObject("fields")
         val keys = fields.keys().asSequence().toList()
         val values = keys.associateWith { fields.getJSONArray(it).getInt(2) } + changes
-        return PageRules.values(spec,keys,keys.map { values.getValue(it) }.toIntArray(),emptySet())
+        return PageRules.values(spec,keys,keys.map { values.getValue(it) }.toIntArray(),pictures)
     }
 
     @Test fun baseballKeepsTheLastLineScoreDuringPause() {
@@ -27,14 +27,19 @@ class SportsPageTest {
 
     @Test fun soccerAcceptsOnlyDigitsOrTheTerminatorInTheSecondPosition() {
         val spec = profile("N8WE")
+        assertNull(read(spec,"homeFirst" to 49,"homeNext" to 0))
+        fun soccer(vararg changes: Pair<String,Int>) = read(spec,
+            "homeA" to 36403, "homeB" to 34952, "homeC" to 31675,
+            "awayA" to 35140, "awayB" to 17476, "awayC" to 17476,
+            *changes, pictures = setOf("flag36098470", "flag34328772"))
         for (side in listOf("home","away")) {
             for (byte in 0..57) {
-                val row = read(spec,side+"First" to 49,side+"Next" to byte)
+                val row = soccer(side+"First" to 49,side+"Next" to byte)
                 if (byte==0 || byte in 48..57) assertNotNull(row) else assertNull(row)
             }
         }
-        assertEquals(PageRules.HELD,read(spec,"paused" to 1))
-        assertEquals(2,read(spec,"half" to 2,"seconds" to 2707)?.get("half"))
+        assertEquals(PageRules.HELD,soccer("paused" to 1))
+        assertEquals(2,soccer("half" to 2,"seconds" to 2707)?.get("half"))
     }
 
     @Test fun bothShieldsCheckTheirOwnHeaderAndPixelsRelativeToTheLoadedAddress() {
