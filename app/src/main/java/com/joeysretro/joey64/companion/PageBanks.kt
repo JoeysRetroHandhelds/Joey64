@@ -841,7 +841,9 @@ internal object PageBanks {
             if (layout.optString("scene")=="ninth")
                 return mapOf("logo" to Ninth.compose(NinthTitle.pixels(rom)))
             if (layout.optString("scene")=="templeFight")
-                return mapOf("logo" to TempleFight.fromCartridge(rom))
+                return mapOf("logo" to TempleFight.fromCartridge(
+                    rom.duplicate().apply { position(layout.optInt("romOffset", 0)) }.slice()
+                ))
             if (layout.optString("scene")=="barrelTitle") {
                 val bg=Bitmap.createBitmap(BarrelTitle.backdrop(rom),440,299,Bitmap.Config.ARGB_8888)
                 val mark=Bitmap.createBitmap(BarrelTitle.emblem(rom),BarrelTitle.WIDTH,BarrelTitle.HEIGHT,Bitmap.Config.ARGB_8888)

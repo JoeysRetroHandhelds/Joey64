@@ -96,3 +96,15 @@ The checks cover the states listed here. They do not establish later-level cover
 | NRTP | 4 | Cat at (51,717), rat from (102,617) through (327,425) to (-926,-338). The same title vertices moved 1824 bytes. Read their base from the first display list command. |
 | NCDX | 3 | Race 1, 5000 credits. Clock 4953 to 3748 ticks at 50 Hz. Reverse at rest and gears 2 and 1 while moving. Verified first resident copy (24 blocks) and full title at VI 719. |
 | NFWP | 7 | Driver 4 moved from rank 11 to 22 with all 22 IDs and ranks valid. One paused sample held the page. All names and all seven used font rows matched. |
+| NHGP | 7 | Melbourne World Grand Prix, driver 0, 22 cars and 10 laps. Four resident blocks matched on all seven draws and both title banks matched. A separate start stayed inactive with active=0, so that run remains excluded. |
+| NFDP | 3 | Clock 47, 40 and 33. Matched all four resident blocks including both fighter names. Another matchup failed the name check as expected. All six cartridge title blocks moved 48 bytes. |
+| NGAP | 2 | Round 1 with 26 and 17 seconds left, first health 580 and 204. Verified 1500 ticks per 30 seconds, resident digits and the full PAL title at VI 4079 in two buffers. |
+| NJPP | 1 | Germany 0-0 England at kickoff plus one pause. Verified all 22 players, ball, nine resident blocks and compressed title. Flipped only the stored German flag vertically. Other pairings excluded. |
+| NT9P | 2 | Trail 16, three tries and no pots, all 32 resident blocks matched at VI 2399 and 2879. Verified the English title and palette after PAL language selection at VI 1079. |
+| NX3X | 24 | French Mission Possible, scene 23 with zero remotes, paws and coins. Matched 24 icon and palette blocks plus the PAL resident font and French name, verified compressed title. German selection untested. |
+| NVRP | 24 | Matched both allowed table scenes, cue and eight-ball checks. Verified all 15 number textures, both used palette entries, rail and entire title at VI 479. |
+| NHXP | 2 | Two play routes at VI 2879, 236 and 207 seen lines. Verified both endpoints for all 1772 lines against 1589 PAL vertices, two textures, palette and the full title at VI 719. |
+| NTQP | 23 | Hangar career, owner pointer and four resident blocks matched. PAL clock calibrated to 25 ticks per second with 2989 effective ticks, matched every sampled HUD value from 1:59 to 1:08. Four compressed title banks matched. |
+| NMRP | 10 | Verified both race timers and the countdown from 56 to 5. Both resident blocks matched, as did the full PAL title and palette at VI 1079 and 1439. |
+| NMGP | 1 | Rank 22 and gear six with all three resident blocks. Two MBM title layers and both separate 512-byte palette files matched. Neutral and uninitialized ranks stayed out. |
+| NRKP | 15 | Default character in hub 0, PAL mode 0. Red tickets rose from 0 to 1 and stayed at 1 through pause and resume. Eight title samples, one pause, all image banks and 23 palettes checked. |

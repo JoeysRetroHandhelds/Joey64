@@ -7,6 +7,8 @@ internal object MonacoPit {
     // MBM layers are bottom-up. Their palettes are separate cartridge files.
     fun decode(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
         val (palette,width,height) = when (start) {
+            0x8f8e25 -> Triple(0xba6168,320,240)
+            0xb14ba5 -> Triple(0xbc3968,320,105)
             0x905177 -> Triple(0xba40ca,320,240)
             0x8f6396 -> Triple(0xba2e2a,320,240)
             0xb12116 -> Triple(0xbc062a,320,105)
