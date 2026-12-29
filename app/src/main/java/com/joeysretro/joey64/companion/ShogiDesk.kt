@@ -28,12 +28,20 @@ internal object ShogiDesk {
         fun strip(key:String, n:Int, w:Int, h:Int, x:Float, y:Float, width:Float, height:Float) {
             c.drawBitmap(art.getValue(key),Rect(0,n*h,w,(n+1)*h),RectF(x,y,x+width,y+height),p)
         }
-        for (i in -12..24) for (j in 0..10)
+        val lesson = "stone0" in art
+        val shape = if (lesson) LessonBoard.pieceShape() else null
+        if (lesson) {
+            for (i in -12..24) for (j in 0..8)
+                strip("side",0,32,32,i*128f,j*128f,129f,129f)
+        } else for (i in -12..24) for (j in 0..10)
             strip("side",1+j%4,64,16,i*128f,j*108f,129f,109f)
         val left = 116f
         val top = 36f
         val step = 112f
-        for (j in 0..5) for (i in 0..3)
+        if (lesson) {
+            for (j in 0..5) for (i in 0..2)
+                strip("wood",j*6+i,32,16,left-26+i*354,6f+j*178,355f,179f)
+        } else for (j in 0..5) for (i in 0..3)
             strip("wood",j*3+i%2,64,32,left-26+i*265,6f+j*178,266f,179f)
         p.color = 0xff251708.toInt()
         for (i in 0..9) {
@@ -46,6 +54,10 @@ internal object ShogiDesk {
             if (at !in 0..80) return
             val x = left+step*(at%9)
             val y = top+step*(at/9)
+            if (lesson) {
+                LessonBoard.mark(c,p,x,y)
+                return
+            }
             for (i in 0..8) if (i != 4)
                 strip("cursor",if (i<4) i else i-1,16,16,x+i%3*37,y+i/3*37,38f,38f)
         }
@@ -56,7 +68,10 @@ internal object ShogiDesk {
             c.save()
             c.translate(left+step*(sq%9)+56,top+step*(sq/9)+56)
             if (code >= 128) c.rotate(180f)
-            for (i in 0..8) strip(if (id<7) "pieces" else "upper",id%7*9+i,16,16,
+            if (shape != null) {
+                c.clipPath(shape)
+                strip("stone$id",0,32,32,-57f,-50f,114f,100f)
+            } else for (i in 0..8) strip(if (id<7) "pieces" else "upper",id%7*9+i,16,16,
                 -75f+(i%3)*50,-75f+(i/3)*50,50f,50f)
             c.restore()
         }
