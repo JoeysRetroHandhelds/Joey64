@@ -149,3 +149,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NMWP Mario Party 2 | 2 | Pirate Land turns 1 and 2 of 20, coins 10 to 13 then 23 after the minigame. Title tiles and all 17 banks matched. Pause and return checked. |
 | NHCP Hercules | 2 | Farm, profile menu and return, moved along path. Both live scene tags matched the European cartridge string. Matched all seven compressed graphics banks. |
 | NISY | 4 | France against Italy, shirts 4/11 then 2/21 after resuming. Pause excluded. Title tiles match NISX at VI 839 and match art stayed identical throughout play. |
+| NETP | 1 | Holy Magic Century. PAL logo and Holy Plain map inspected. VI 3719 showed 50/50 HP, 15/15 MP and all four elements at 1. |
