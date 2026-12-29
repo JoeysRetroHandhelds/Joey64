@@ -42,7 +42,10 @@ internal object Hoops {
     fun art(rom:ByteBuffer,title:Boolean):Map<String,Bitmap> {
         fun image(w:Int,h:Int,pixel:(Int)->Int)=Bitmap.createBitmap(
             IntArray(w*h,pixel),w,h,Bitmap.Config.ARGB_8888)
-        val d=unpack(rom,0xb21068)
+        val europe=rom.get(0x3e).toInt()=='P'.code
+        val shift=if(europe) 0xe4 else 0
+        val palette=if(europe) 0xd15e0 else 0xd15c0
+        val d=unpack(rom,0xb21068+shift)
         fun indexed(w:Int,h:Int,offset:Int,palette:Int):Bitmap {
             return image(w,h) { i ->
                 val idx=d.get(offset+i).toInt() and 255
@@ -54,13 +57,13 @@ internal object Hoops {
         val result=mutableMapOf("logo" to indexed(348,275,156016,0x3d758),
             "sky" to indexed(362,312,2616,0x1c378))
         val sections=intArrayOf(0xe114ec,0xe12fa0,0xe14b48,0xe16388,
-            0xe17dd8,0xe198b4,0xe1b094,0xe1cb24).map { unpack(rom,it) }
+            0xe17dd8,0xe198b4,0xe1b094,0xe1cb24).map { unpack(rom,it+shift) }
         // The stands are separate 64x32 sections. Feather the shared edges.
         fun seat(cx:Int,cy:Int,u:Int,v:Int):Int {
             val block=(cy*3+cx)%8
             val pos=if(block==5 || block==6) 8192 else 6144
             val idx=sections[block].get(pos+v*64+u).toInt() and 255
-            val rgb=rom.getShort(0xd15c0+idx*2).toInt()
+            val rgb=rom.getShort(palette+idx*2).toInt()
             fun level(s:Int)=(rgb shr s and 31)*255/31
             return -0x1000000 or (level(11) shl 16) or (level(6) shl 8) or level(1)
         }
@@ -83,7 +86,7 @@ internal object Hoops {
             if(row==0 || v>=8) bottom else mix(strip(row-1,v+24),bottom,v+1)
         }
         if(title) return result
-        val font=unpack(rom,0xb0a474)
+        val font=unpack(rom,0xb0a474+shift)
         val base=font.getInt(28)+16
         for(i in 0 until font.getShort(10).toInt()) {
             val a=32+i*11
