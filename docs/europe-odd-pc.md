@@ -118,3 +118,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NWUP Worms Armageddon | 11 | English quick game on the lava map. All eight worms at 100, both teams at 400. Verified Player One and CPU against the cartridge, including the T in Tarmac from the game font. Other rosters and languages remain outside the exact match. |
 | NWNP WCW vs. nWo World Tour | 7 | Verified all three title pieces and their palettes. Lex Luger singles exhibition timer advanced from 00:06 to 00:42 with all five display commands and the crowd tiles checked. |
 | N9BP NBA Live 99 | 8 | Title and all thirteen artwork pieces matched. Utah and Chicago started at 0-0, the away score reached 2 and the first quarter clock fell from 3:00 to 2:13. |
+| NTAP Tarzan | 8 | All 48 title tiles and the palette matched. Level one showed three lives and full health as the token count rose from zero to four. |
