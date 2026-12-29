@@ -36,4 +36,28 @@ class GoalNetTest {
         assertArrayEquals(data, PageArtwork.verifiedBank(spec, ByteArray(20) + data))
         assertEquals("[2,40]", spec.getJSONArray("decodedTeams").toString())
     }
+
+    @Test fun preseasonUsesTheSameKitAndFreezesAtPause() {
+        val spec = JSONObject(File("src/main/assets/companion/NISE.json").readText())
+        val fields = spec.getJSONObject("fields")
+        val names = fields.keys().asSequence().toList()
+        val values = names.associateWith { fields.getJSONArray(it).getLong(2).toInt() }.toMutableMap()
+        fun page() = PageRules.values(spec, names, names.map { values.getValue(it) }.toIntArray(), emptySet())
+        for ((blue, red) in listOf(20 to 10, 3 to 11, 5 to 11, 9 to 12)) {
+            values["blue"] = blue
+            values["red"] = red
+            assertEquals(blue, page()?.get("blue"))
+            assertEquals(red, page()?.get("red"))
+        }
+        values["paused"] = 1
+        assertEquals(PageRules.HELD, page())
+        values["paused"] = 0
+        values["format"] = 135
+        assertNotNull(page())
+        values["format"] = 1
+        assertNull(page())
+        values["format"] = 0
+        values["kit"] = 0
+        assertNull(page())
+    }
 }
