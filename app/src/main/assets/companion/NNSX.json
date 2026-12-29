@@ -1,0 +1,24 @@
+{
+  "sha256": "c1ab44c36d2442d8f3e2123bd976a2c2768a0940ebe4ac14408db924241e5a6d",
+  "fields": {
+    "mode": ["259a4", 4, 5, 5],
+    "players": ["25924", 4, 1, 1],
+    "pause": ["25986", 2, 0, 1],
+    "phase": ["25988", 4, 0, 0],
+    "active": ["4c308", 1, 1, 1],
+    "mph": ["25a79", 1, 0, 1],
+    "wheel": ["1672f0", 4, -6000, 6000, ["ptr", 1736], "float"],
+    "timer": ["259e4", 4, 0, 5999, "float"]
+  },
+  "compute": {"elapsed": ["whole", "timer"]},
+  "pauseWhen": [["pause", 1]],
+  "banks": [{"codec": "mio0", "offset": "8aa34e", "images": [["badge", "e", 320, 240, 1024, null, null, [88, 56, 172, 140]]]}],
+  "wash": ["#050a1d", 1.0],
+  "blur": 0,
+  "page": [["beetleDash", 0, 0, 1]],
+  "logo": {
+    "scene": "beetleDash",
+    "width": 1240,
+    "banks": [{"codec": "mio0", "offset": "87749a", "images": [["logo", "e", 320, 240, 1024]]}]
+  }
+}
