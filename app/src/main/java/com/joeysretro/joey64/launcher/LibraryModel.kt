@@ -798,6 +798,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             val app = getApplication<Application>()
             // The library is in front before the game has finished closing.
             if (afterGame) for (i in 0 until 60) { if (!com.joeysretro.joey64.MainActivity.gameRunning) break; kotlinx.coroutines.delay(250) }
+            // A clean quit's recovery state goes as the game screen closes or, with a quit save, once that is in: looked for sooner, it read as a crash.
+            if (afterGame) withContext(Dispatchers.Main) { }
+            GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             if (com.joeysretro.joey64.MainActivity.gameRunning) return@launch
             var waits = false
             // A crash can flush SRAM even with recovery states disabled. Check working copies on IO
