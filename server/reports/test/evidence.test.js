@@ -29,6 +29,26 @@ test("SQLite receives matching sessions and crashes once across retries, preserv
   sql.close();
 });
 
+test("0.3.0 crash-only delivery accepts full diagnostics before the session arrives", async () => {
+  const { sql, db } = database();
+  const [session, crash] = sample().events;
+  const history = Array.from({ length: 6 }, (_, i) => ({
+    seconds: i + 1, frameMs: 16.7, gpuMs: 7.5, rssMb: 194, trim: 0, underruns: 0, p95Ms: 17, frames: 60
+  }));
+  Object.assign(crash.diagnostics, {
+    appVersion: "0.3.0", appBuild: "92d78d249c", core: "0e3c6451".repeat(5),
+    lifecycle: "foreground", driverId: "system", driverHash: "dc".repeat(16),
+    exitMatched: true, status: 11, history
+  });
+  for (const event of [crash, crash, session]) {
+    await store(db, validate({ ...good([event]), app: "0.3.0" }), "2026-12-28");
+  }
+  const rows = sql.prepare("SELECT c.diagnostics FROM crashes c JOIN sessions s ON c.session_id=s.event_id").all();
+  assert.equal(rows.length, 1);
+  assert.deepEqual(JSON.parse(rows[0].diagnostics), crash.diagnostics);
+  sql.close();
+});
+
 test("0017 migrates populated tables", () => {
   const db = new DatabaseSync(":memory:");
   for (const table of ["sessions", "crashes"]) db.exec("CREATE TABLE "+table+" (report INTEGER); INSERT INTO "+table+" VALUES (1),(1);");
