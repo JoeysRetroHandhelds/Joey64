@@ -37,16 +37,17 @@ internal object SnowGames {
         fun ch(s:Int)=(n shr s and 31)*255/31
         return if(n and 1==0) 0 else -0x1000000 or (ch(11) shl 16) or (ch(6) shl 8) or ch(1)
     }
-    fun art(rom:ByteBuffer,title:Boolean):Map<String,Bitmap> {
-        val scene=unpack(rom,0x43bfd6,0x2ca20)
+    fun art(rom:ByteBuffer,title:Boolean,japan:Boolean=false):Map<String,Bitmap> {
+        val scene=unpack(rom,if(japan) 0x43bd9a else 0x43bfd6,0x2ca20)
         fun image(w:Int,h:Int,f:(Int,Int)->Int)=Bitmap.createBitmap(
             IntArray(w*h) { f(it%w,it/w) },w,h,Bitmap.Config.ARGB_8888)
         fun snow(x:Int,y:Int)=pixel(scene,8+640*(239-y)+2*x)
         val mark=image(320,216) { x,y ->
             // Continue the snow below the title, blending back into the original rows.
             val source=when {
-                x in 91..183 && y in 143..172 -> 156+(y-143)*17/30
-                x in 114..208 && y>=198 -> 197
+                japan && x in 91..183 && y in 150..179 -> 163+(y-150)*17/30
+                !japan && x in 91..183 && y in 143..172 -> 156+(y-143)*17/30
+                !japan && x in 114..208 && y>=198 -> 197
                 else -> y
             }
             val color=snow(x,source)
@@ -60,7 +61,7 @@ internal object SnowGames {
         }
         val result=mutableMapOf("logo" to mark,"ice" to image(66,79){ x,y -> snow(254+x,y) })
         if(title) return result
-        val d=unpack(rom,0x480564,0x87ff0)
+        val d=if(japan) unpack(rom,0x480b4c,0x8b340) else unpack(rom,0x480564,0x87ff0)
         // Event cards use two independently paletted halves. Some are direct color.
         val cards=arrayOf(
             intArrayOf(0x25fd0,0x25dd0,0x267d0,0x25dd0),
@@ -89,7 +90,10 @@ internal object SnowGames {
                 val p=card[k+1]
                 pixel(d,card[k]+((31-y%32)*64+x)*(if(p==0) 2 else 1),p)
             }
-            val (a,w,b,h,p)=names[i]
+            // The Japanese bank keeps the cards in place but moves the entire label block.
+            val label=names[i]
+            if(japan) for(k in 0..4 step 2) if(label[k]!=0) label[k]+=0x3350
+            val (a,w,b,h,p)=label
             fun text(x:Int,y:Int)=if(x<w) pixel(d,a+2*((14-y)*w+x))
                 else pixel(d,b+((14-y)*h+x-w)*(if(p==0) 2 else 1),p)
             // Two speed skating cards share the discipline. The unused distance
