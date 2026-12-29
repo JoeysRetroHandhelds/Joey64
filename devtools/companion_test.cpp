@@ -199,7 +199,8 @@ int main() {
     check(!offer(11, row({0x100, 3, 0, 1, 0, -1})), "a width of 3");
     check(!offer(11, row({0x100, 4, 0, 1, 0, 0, 0, 4})), "a row that depends on itself");
     check(!offer(11, plan({value(0x100), row({companion::memory - 4, 0, 8})})), "pictures past the end");
-    check(!offer(11, plan({value(0x100), row({0, 0, 65536}), row({0, 0, 4})})), "too many pictures");
+    check(offer(11, plan({value(0x100), row({0, 0, 96 * 1024})})), "picture bytes at the limit");
+    check(!offer(11, plan({value(0x100), row({0, 0, 96 * 1024}), row({0, 0, 4})})), "too many pictures");
     check(!offer(11, plan({row({0, 0, 64})})), "pictures without a value");
     check(!offer(11, std::vector<jint>(companion::stride - 1)), "half a row");
     check(!offer(0, value(0x100)), "no number");
