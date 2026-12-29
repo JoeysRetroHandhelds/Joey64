@@ -122,3 +122,9 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 - Five resident CI8 layers supply the title. The play page uses the first round's wells, upright borders, original score and clock glyphs, and the settled piles. It leaves out moving pairs and uses the single-piece art for connected cells.
 - The colour byte in each 16-bit tile starts at 0xeb265 and 0xebe4d on the bottom row with a stride of -32. Verified red, green, blue and grey nuisance cells. The glyphs follow the simulation count by two ticks, including 50.11 at VI 5736. Scores are the live counters and can lead a rolling digit.
 - Four PC runs include 16 title samples, 81 playing, 13 paused and 78 excluded outside the round. The long run passed 60 seconds before results. Comparison at VI 1208 and 5736, plus a width check with two seven-digit scores.
+
+## Rakugakids (NKRP)
+
+- Reassemble the eleven opening tiles on black. Only the matching animation frames pass the title digest. Play pairs each player tag and fighter name with the upright portrait and life meter. Green covers the second 160 units and yellow the first. Red shows lost life rather than interpolating the damage animation.
+- The European reader checks complete banks and fighter IDs for Clione / Andy and George / Andy. Other pairs stay off. The two counters are at 0xacb88 and 0xacc78. A zero ends the display. At 0x19f29b the active value is 1 and pause is 5.
+- Four PC runs include 4 matching opening samples, 102 active, 2 paused and 102 excluded. Checked both rounds, knockouts, the two different name widths and life from 1 to 320. Comparison VI 790 and 5986, additional matchup at 9599.

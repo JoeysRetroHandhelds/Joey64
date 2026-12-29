@@ -825,6 +825,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "cabDial" -> CabDial.draw(c,art,values)
                 "valleyTrail" -> ValleyTrail.draw(c,art,values)
                 "sunPairs" -> SunPairs.draw(c,art,values)
+            "crayonDuel" -> CrayonDuel.draw(c,art,values)
                 "partyStacks" -> PartyStacks.draw(c,art,values)
                 "cityTerrain" -> CityTerrain.draw(c,art,values)
                 "powerMonitor" -> PowerMonitor.draw(c,art,values)
