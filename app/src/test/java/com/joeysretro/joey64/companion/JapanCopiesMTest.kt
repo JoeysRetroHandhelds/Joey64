@@ -97,6 +97,15 @@ class JapanCopiesMTest {
         assertNull(PageCopies.select(catalog, profile("CZLE").getString("sha256")))
     }
 
+    @Test fun kanaPrefixesShareTheNextGlyphAndCannotConsumeTheTerminator() {
+        fun line(vararg codes: Int) = CourseStars.kanaLine(
+            java.nio.ByteBuffer.wrap(ByteArray(codes.size) { codes[it].toByte() }), 0)
+        assertEquals(listOf(64, 256 + 89, 158, 512 + 85), line(64, 240, 89, 158, 241, 85, 255))
+        assertThrows(IllegalArgumentException::class.java) { line(241, 255) }
+        assertThrows(IllegalArgumentException::class.java) { line(240, 158, 255) }
+        assertThrows(IllegalArgumentException::class.java) { line(240, 241, 85, 255) }
+    }
+
     @Test fun boardSceneTablesRequireMatchingBoardNumbers() {
         val tables = mapOf(
             "CLBJ" to (54..61).toList(),

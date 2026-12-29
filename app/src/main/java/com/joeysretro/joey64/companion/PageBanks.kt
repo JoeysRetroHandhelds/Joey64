@@ -1695,7 +1695,11 @@ internal object PageBanks {
             bank.optJSONArray("glyphs")?.let { glyphs ->
                 for (g in 0 until glyphs.length()) if (!glyphs.isNull(g))
                     result[glyphs.getString(g)]=tile(data,g*512,16,16,1024)
-                profile.optJSONObject("courseTable")?.let { layout ->
+                profile.optJSONObject("courseTable")?.let courses@{ layout ->
+                    if (layout.optBoolean("kana")) {
+                        CourseStars.prepareKana(rom, data, layout, result, profile)
+                        return@courses
+                    }
                     val text = if (layout.has("englishBank")) mio(rom, layout.getString("englishBank").toInt(16)) else data
                     profile.put("courseNames", PageCaptions.courses(rom, text, layout))
                     if (layout.has("stars")) profile.put("starNames", CourseStars.prepare(rom, data, layout, result, text))

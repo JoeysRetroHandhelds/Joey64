@@ -57,7 +57,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 94 | NSWJ | Held. Found the 4096-byte display bank at +0x8e8 and nine code references. The Japanese compressed candidate at 0x697014 did not yield the US title tiles. |
 | 95 | NEPJ | All five image groups checked with three different offsets. Matched the complete 91-entry path archive at 0x12cb180 and scene signature at 0xa59f0. Read route 74, twelfth place and pause at 39.84 seconds, then resume. |
 | 96 | NBWJ | Matched lane and marker by content. Decoded both sides of the Japanese title from 0x2a975c. The deck and pins moved by -0x140. Checked the menu, all ten heads at 30.25 with the four expected depth rows, pause and return. |
-| 97–98 | NSMJ | Held both revisions. The existing caption reader assumes the US letter table. Japanese mission and course text needs its own checks. |
+| 97–98 | NSMJ | Enabled both after the follow-up below. |
 | 99 | NLCJ | Held. Identical track, flag and glyph banks. The Japanese mark extends above the 48-row US rectangle. The default replay reached lap one, sixth of six, but the scene check and countdown need remapping. |
 | 100 | NGBJ | Held. The longer run matched the four course chunks at +0xb88 and +0xb78 and the rider table pointer at 0x95604. The title digest and racing flag remain unverified. |
 | 101 | NRCJ | Matched all 19 live chunks, both map constants, all 16 decompressed title tiles at +56 and the car records at +0xc0. All twelve ranks formed a permutation. Saw the start, lap one, pause and resume. |
@@ -81,3 +81,9 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 117 | NTMJ | Held. Stage 257, HP 1000 and red gems 30. The title and the play and scene checks need separate remaps. |
 | 118–119 | NZSJ | Held. Both replays reached Japanese file entry. Five unmatched banks and no verified instrument or room addresses. |
 | 120–122 | CZLJ | Matched each full cartridge against its corresponding US revision except byte 62. Applied the matched revision separately and checked title, instrument and map data. All three PC runs entered a Japanese name, confirmed the file and reached the opening movie with mode 0, movie 65523 and actor 513. |
+
+## Follow-up for ranks 97 and 98
+
+The Japanese releases store course and mission names in the same bank as their one-bit font. Read the indexed lines and compose voicing marks with the following glyph. The two independent caption sheets matched pixel for pixel. Checked all 90 mission records and the level index while decoding. No names or letter bitmaps are bundled.
+
+The original and Shindou ROMs use different course tables (0xe454 and 0xe45c) and mission tables (0xead0 and 0xead8). The original also moves two course display lists to 0x14508 and 0x14f30. Checked the level, HUD, save slots, mission number and pause reads on both. From the title and file screens each run entered level 16 with four lives, mission 1, zero stars and zero red coins. The pause value switched to 2 and back twice during movement on the grounds. The Shindou red coin byte is at 0x343c3e, confirmed against the reset and two update instructions. A live pickup in a mission was not part of these replays.
