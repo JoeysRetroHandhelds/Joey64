@@ -12,7 +12,8 @@ internal class ResidentTitle(layout: JSONObject) {
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
     private val placement = if (scene == "lessonBoard") layout.getJSONArray("placement") else null
-    private val separatePalettes = placement != null || scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail")
+    private val blits = if (scene == "puzzlePair") layout.getJSONArray("blits") else null
+    private val separatePalettes = blits != null || placement != null || scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -172,6 +173,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "attitudeClock" -> require(width == 280 && height == 196 && format == "CI8")
             "driveTime" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 1)
             "lessonBoard" -> require(width == 640 && height == 480 && format == "CI8" && tiles.size == 4)
+            "puzzlePair" -> require(width == 320 && height == 240 && format == "CI8" && tiles.all { it.w == 128 && it.h == 128 })
             "wireRun" -> require(width == 296 && height == 224 && format == "CI8" && tiles.size == 1)
             "shogiDesk" -> require(width == 640 && height == 352 && format == "CI8" && tiles.all { it.w%8 == 0 })
             "stoneGate" -> require(width == 320 && height == 240 && format == "CI8" && tiles.single().w == 320)
@@ -249,6 +251,8 @@ internal class ResidentTitle(layout: JSONObject) {
             "I8" -> IntArray(256) { -0x1000000 or (it*0x10101) }
             else -> null
         }
+        if (blits != null) return PuzzlePair.compose(raw,blits,
+            IntArray(tiles.size*256) { rgba16(bytes-tiles.size*512+it*2) })
         if (placement != null) return LessonBoard.compose(raw,placement,tiles.map { it.w*it.h },
             IntArray(1024) { rgba16(bytes-2048+it*2) })
         val result = IntArray(width*height)
