@@ -54,6 +54,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
 
     private var names = emptyList<String>()
     private var profile: JSONObject? = null
+    private var matchPlans: MatchPlans? = null
     /** Pictures that come with each scene, read from the game's memory; else all are from the cartridge. */
     private var perScene = false
     private var resident: ResidentTitle? = null
@@ -100,11 +101,13 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             } else read
             PageRules.cartridgeChecks(spec, bytes)
             val plan = PagePlan.of(spec)
+            val matches = if (spec.has("matchChunkOffsets")) MatchPlans(spec, plan) else null
             val art = if (scenes) null else PageArtwork.ofCartridge(spec, bytes)
             val first = art?.pictures ?: if (whole) PageBanks.titlePictures(ByteBuffer.wrap(read), spec) else emptyMap()
             ui.post {
                 if (closed) return@post
                 resident = plan.title
+                matchPlans = matches
                 names = plan.names; profile = art?.spec ?: spec; perScene = scenes; part = bytes.takeIf { scenes && it.isNotEmpty() }; artwork = art; still = first
                 if (!host.plan(token, plan.rows)) { JLog.e(TAG, "$code: the host didn't take it"); return@post }
                 JLog.i(TAG, "$code: ${names.size} values")
@@ -159,6 +162,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         ui.removeCallbacksAndMessages(null)
         host.plan(token, null)
         artwork = null; still = emptyMap(); part = null; profile = null
+        matchPlans = null
     }
 
     private fun fail(why: String) {
@@ -220,6 +224,11 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 host.textures(token, now)?.let { decode(it, now, resident) }
             return
         }
+        val matches = matchPlans
+        if (matches != null && !matches.ready(got) { installMatch(matches, it) }) {
+            show(mapOf(PageRows.TITLE to 1), still, null)
+            return
+        }
         if (artwork == null) {
             // The title, a film and the game's pause need no pictures of the scene.
             // The survey grid tracks position even where we have no verified terrain.
@@ -232,6 +241,16 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         val art = artwork ?: return
         val row = PageRules.values(spec, names, got, art.pictures.keys)
         show(row, art.pictures, art.map, got.takeIf { map && row != null })
+    }
+
+    private fun installMatch(matches: MatchPlans, rows: IntArray): Boolean {
+        if (!host.plan(token, rows)) return false
+        // Reject any pending decode and start with unresolved captions.
+        epoch = null
+        artwork = null
+        profile = matches.source
+        host.visible(token, true) // A new plan starts hidden.
+        return true
     }
 
     private fun decode(bytes: ByteArray, at: Int, title: ResidentTitle? = null) {
