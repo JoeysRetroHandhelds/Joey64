@@ -3,9 +3,20 @@ package com.joeysretro.joey64.companion
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 
 internal object NeonRoute {
+    // Offsets in the game's 64-pixel map, measured against the HUD car centres.
+    private class Track(val units: Float, val x: Float, val z: Float, val crop: Rect) {
+        val scale = 633.6f / (crop.bottom-crop.top)
+    }
+    private val tracks = mapOf(
+        1179172046 to Track(80f,532f/15,-66f/15,Rect(0,6,64,54)),
+        1183728011 to Track(109.25f,9.55f,40.94f,Rect(0,4,64,60)),
+        1183529962 to Track(97.9f,18.3f,1.35f,Rect(0,0,64,64))
+    )
+
     fun title(c: Canvas, mark: Bitmap) {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         val edge = c.clipBounds
@@ -46,11 +57,11 @@ internal object NeonRoute {
         box(49f,41f,1142f,998f,navy)
         for (i in 1..15) box(50+i*71f,42f,2f,737f,0xff122047.toInt())
         for (i in 1..10) box(50f,42+i*70f,1140f,2f,0xff122047.toInt())
-        // Same projection as the HUD, shrunk about the map centre to clear the frame.
-        val scale = .88f
-        c.drawBitmap(art.getValue("course"),null,RectF(620-480*scale,400-360*scale,620+480*scale,400+360*scale),p)
-        val ax = FloatArray(6) { 620+(532-Float.fromBits(values.getValue("x$it"))*.1875f)*scale }
-        val ay = FloatArray(6) { 400+(-66+Float.fromBits(values.getValue("z$it"))*.1875f)*scale }
+        val track = tracks.getValue(values.getValue("courseID"))
+        val half = 32*track.scale
+        c.drawBitmap(art.getValue("course"),track.crop,RectF(620-half,83.2f,620+half,716.8f),p)
+        val ax = FloatArray(6) { 620+(track.x-Float.fromBits(values.getValue("x$it"))/track.units)*track.scale }
+        val ay = FloatArray(6) { 400+(track.z+Float.fromBits(values.getValue("z$it"))/track.units)*track.scale }
         val xs = ax.copyOf()
         val ys = ay.copyOf()
         // Keep the player fixed. Give clustered rivals short leaders to the exact locations.
