@@ -351,6 +351,11 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         c.save()
         c.translate((width-1240*s)/2,(height-1080*s)/2)
         c.scale(s,s)
+        if (BattleBook.active(spec, values)) {
+            BattleBook.draw(c, art, spec, values)
+            c.restore()
+            return
+        }
         if (values["@instrument"]==1 && InstrumentPage.draw(c,art,values,spec.optString("instrument")=="town")) {
             c.restore()
             return

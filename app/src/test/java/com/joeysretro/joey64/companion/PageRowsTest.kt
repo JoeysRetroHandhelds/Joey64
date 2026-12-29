@@ -233,6 +233,38 @@ class PageRowsTest {
         assertFalse(hold.waitForScene(mapOf("level" to 16), true, false, 3010))
     }
 
+    @Test fun paperMarioBattleReadsTheCurrentSnapshotEvenAfterLoading() {
+        val spec = profile("NMQE")
+        val fields = spec.getJSONObject("fields")
+        val names = fields.keys().asSequence().toList()
+        val icons = spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images")
+        val pictures = (0 until icons.length()).map { icons.getJSONArray(it).getString(0) }.toSet()
+        val row = mutableMapOf("location" to 12, "area" to 12, "map" to 6, "hp" to 20, "max" to 20,
+            "fp" to 20, "fmax" to 20, "coins" to 116, "points" to 43, "level" to 7, "partner" to 2,
+            "spirits" to 2, "power" to 320, "pack2" to 139, "pack3" to 129, "pack4" to 171,
+            "pack5" to 141, "pack6" to 164, "pack7" to 164, "pack8" to 143, "pack9" to 128)
+        fun read(mode: Int): Map<String, Int>? {
+            row["mode"] = mode
+            return PageRules.values(spec, names, IntArray(names.size) { row[names[it]] ?: 0 }, pictures)
+        }
+        val start = requireNotNull(read(8))
+        assertTrue(BattleBook.active(spec, start))
+        assertEquals(listOf(139,129,171,141,164,164,143,128), BattleBook.items(start))
+        assertEquals(listOf(1f,.25f), BattleBook.stars(2,320))
+        assertEquals(listOf(.25f,0f), BattleBook.stars(2,64))
+        assertTrue(BattleBook.stars(2,513).isEmpty())
+        assertTrue(BattleBook.stars(0,0).isEmpty())
+        row.putAll(mapOf("fp" to 18, "hp" to 14, "partner" to 3, "pack3" to 0))
+        val later = requireNotNull(read(8))
+        assertEquals(7, BattleBook.items(later).size)
+        assertEquals(3, later["partner"])
+        assertNull(read(9))
+        assertFalse(BattleBook.active(spec, requireNotNull(read(4))))
+        assertEquals(PageRules.HELD, read(10))
+        row.putAll(start)
+        assertEquals(start, read(8))
+    }
+
     @Test fun paperMarioBattleCanSupplyTheFirstNormalPage() {
         val spec = profile("NMQE")
         fun signal(mode: Int) = PageRules.signal(spec, listOf("mode", "locked"), intArrayOf(mode, 1))
