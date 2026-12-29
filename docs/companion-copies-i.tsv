@@ -44,7 +44,7 @@ rank	code	revision	source	sha256	decision	PC evidence
 43	NP3D	0	NP3E	f13571ff5dff3abe42ef1d3c7d2350301ea54dd71ab3c4ff5bf761b0194d6bff	enabled	Six Battle Now samples with three live members, lead 94/94, all four moves and PP. Both 251-name tables verified. Button stream at 0x18bc3a8.
 44	NP3I	0	NP3E	466697442f7fb401f04fc2f97dc71cd8c097e12190916fee69dd98aa78b45c44	enabled	Six Battle Now samples with three live members, lead 94/94, all four moves and PP. Both 251-name tables verified. Button stream at 0x18bbe98.
 45	NP3S	0	NP3E	d91b466bebcf7bac8fb9d31709ea7d8049e810533195f7c4b2c402897d47babf	enabled	Six Battle Now samples with three live members, lead 94/94, all four moves and PP. Both 251-name tables verified. Button stream at 0x18bc268.
-46	NWKD	0	NHME	caac491eab833b97a5d1432e2670847e69d484eb3708275a59982116494956d1	held	Player z10 failed across five late snapshots. The -40752 address shift covers no confirmed player array.
+46	NWKD	0	NHME	caac491eab833b97a5d1432e2670847e69d484eb3708275a59982116494956d1	enabled	RTL WLS 2000 wide mark, grass and line path from cartridge. 22 players plus ball near left goal during Marseille vs Rostock.
 47	NMGD	0	NMGE	d06dcf5924f201a645988d624b4bc7beddb60d35ddc78f6b9a6b7e11d9f905cd	enabled	German backintrg.mbm at 0x905177 with its palette at 0xba40ca. Four accepted race samples, position 22, gears 5 and 1. All HUD chunks matched.
 48	NRGF	0	NRGE	ec6d2cbe4db8c2a8dbc6d7f80e302f45e0752ec4a8745ebc6da8b8bf7609b12f	enabled	All 11 packed banks exact. Board, setup and game agree with one valid portrait in four captures.
 49	NRGD	0	NRGE	d05b146db52e386852df38acbe2ac27d3ef8de23dde64f5cbe9aede66be00215	enabled	Ten board banks exact. German title confirmed at 0x52b460 (77703 bytes). Four captures with matching board and one portrait.
@@ -59,7 +59,7 @@ rank	code	revision	source	sha256	decision	PC evidence
 58	NALU	0	NALE	ae6bc07dec084e10bf8ed6364964425d29cd2dacf427c9f06e35fb33290f78bf	enabled	Scene offset +1. Verified one-player scoreboard, two-controller versus, training, targets and platforms at three points each, plus pause and menu guards. Race not reached.
 59	NTAF	0	NTAE	4dba12006cfbb965de11f95cde4042afde4fb53a5c8dfed0393dfadc87e7394f	enabled	Title and palette +33592, indicators +3392. Eight live matches. Only transparent token color 0 differs from source.
 60	NTAD	0	NTAE	e830ed7b598776dd2c26be160f0fe8d647bf30c56401b7598adfe457a9a9947c	enabled	Title and palette +36728, indicators -320. Eight live matches at HUD shifts +24 and +64. Only transparent token color 0 differs.
-61	NWKF	0	NHME	c2abd9801d992e9470d3a312d9bc9845d18e2e270826bb95c120371632297e1c	held	x9 failed across five late samples. No verified player coordinate array for this version.
+61	NWKF	0	NHME	c2abd9801d992e9470d3a312d9bc9845d18e2e270826bb95c120371632297e1c	enabled	Telefoot Soccer 2000 wide mark, grass and line path from cartridge. 22 players in kickoff formation and ball at center.
 62	NR6F	0	NR6E	13783f667340351ddd75e08786191f42849601b4370b721d1f1c0cc84d0f3912	enabled	Verified operator, MP5SD5 and 4 magazines in seven play samples. First magazine 30 to 22 to 6. Checked four pause samples.
 63	NR6D	0	NR6E	23dcc7183e762d7d80052b189279f1cbd153bb47db2751f21e02f070fb61bc86	enabled	Verified operator, MP5SD5 and 4 magazines in seven play samples. First magazine 30 to 22 to 6. Checked four pause samples.
 64	NGRX	0	NGRE	159b558f1f6810fbf2b9081fe7f1d100af5765b61bef2fc223c8d8cfc4506f43	enabled	Asian title address 0xa8250, identical rendered pixels to reference. All 27 route ranges matched, 20 vehicles, six accepted race samples.
