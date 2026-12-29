@@ -95,9 +95,9 @@ object AppLanguage {
         return if (tag == "en" || tag in available()) Locale.forLanguageTag(tag) else null
     }
 
-    /** True when [res] (resolved for [conf]) has no translation for the language in use, which isn't English. */
+    /** Android needs a first locale to select plural rules, even when the text is already English. */
     fun needsEnglish(conf: Configuration, res: Resources): Boolean {
-        val loc = conf.locales.takeIf { !it.isEmpty }?.get(0) ?: return false
+        val loc = conf.locales.takeIf { !it.isEmpty }?.get(0) ?: return true
         if (loc.language == "en") return false
         if (loc.country == "XA" || loc.country == "XB") return false
         return !res.getBoolean(R.bool.lang_translated)
@@ -130,7 +130,8 @@ object AppLanguage {
         val picked = chosen(base).ifEmpty { "match system" }
         val sample = if (com.joeysretro.joey64.BuildConfig.DEBUG)
             ", sample \"" + activity.resources.getQuantityString(R.plurals.ra_pop_points, 21, 21) + "\"" +
-                (if (english) " (device rules: \"" + base.resources.getQuantityString(R.plurals.ra_pop_points, 21, 21) + "\")" else "")
+                (if (english && !base.resources.configuration.locales.isEmpty)
+                    " (device rules: \"" + base.resources.getQuantityString(R.plurals.ra_pop_points, 21, 21) + "\")" else "")
         else ""
         return "language: $device, setting $picked, text in $used" +
             (if (english) " (no translation: English plurals and digits)" else "") + sample
