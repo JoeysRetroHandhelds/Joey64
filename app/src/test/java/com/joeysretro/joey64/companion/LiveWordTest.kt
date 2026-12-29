@@ -6,6 +6,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LiveWordTest {
+    @Test fun wormsUsesBothFontLocationsWithTheSamePaletteAndLiveLabels() {
+        val spec = JSONObject(File("src/main/assets/companion/NADE.json").readText())
+        val chunks = spec.getJSONArray("chunks")
+        assertEquals(2, spec.getInt("artCopies"))
+        repeat(3) {
+            assertEquals(chunks.getJSONArray(it).getInt(0) - 64, chunks.getJSONArray(it + 3).getInt(0))
+        }
+        assertEquals(chunks.getJSONArray(6).getInt(1), spec.getInt("artSharedTail"))
+        val images = spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images")
+        val keys = (0 until images.length()).map { images.getJSONArray(it).getString(0) }
+        assertTrue("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.".all { it.toString() in keys })
+        val names = PagePlan.of(spec).names
+        for (side in 0..1) for (slot in 0..4) assertTrue("label$side${slot}_0" in names)
+        assertEquals("CPU", PageRows.liveWord(mapOf("label10_0" to 0x43505500), "label10"))
+    }
+
     @Test fun liveNamesMustBeTerminatedAndDrawableOnThisFrame() {
         val spec = JSONObject(File("src/main/assets/companion/NRVE.json").readText())
         val fields = spec.getJSONObject("fields")
