@@ -18,6 +18,31 @@ class RacePageTest {
         }
     }
 
+    @Test fun snowboardRaceProgressContinuesWhileMenuBitIsSet() = with(Race("NTEA")) {
+        // Both racers moved during this stretch immediately after resuming.
+        data.putAll(mapOf(
+            "racing" to 1, "active" to 1, "health" to 65, "menu" to 1,
+            "p1" to 0x806d7f68.toInt(), "p2" to 0x806ba158.toInt(),
+            "you" to 1090657477, "cpu" to 1097400627
+        ))
+        val resumed = requireNotNull(page())
+        assertTrue(resumed.getValue("second") > resumed.getValue("first"))
+        data["menu"] = 0
+        assertEquals(resumed["first"], page()?.get("first"))
+        data["menu"] = 1
+        data["pause"] = 1
+        assertEquals(PageRules.HELD, page())
+        data["pause"] = 0
+        data["active"] = 0
+        assertNull(page())
+        data["active"] = 1
+        data["menu"] = 2
+        assertNull(page())
+        data["menu"] = 1
+        data["p2"] = 0
+        assertNull(page())
+    }
+
     @Test fun kartMapsFollowCourseModeAndMirror() = with(Race("NKTE")) {
         data.putAll(mapOf("scene" to 4,"phase" to 3))
         repeat(8) { data["rank$it"]=7-it; data["id$it"]=it }
