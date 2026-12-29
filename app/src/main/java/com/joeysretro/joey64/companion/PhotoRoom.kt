@@ -20,17 +20,22 @@ internal object PhotoRoom {
             c.restore()
         }
         for (x in 0..7) for (y in 0..5) {
-            val top=32*((x+y)%8)
+            val top=32*((x+y)%2)
             hang("wall",80f+160*x,160f+160*y,160f,160f,Rect(0,top,32,top+32))
         }
-        for (x in 0..2) hang("floor",208f+416*x,1200f,416f,416f)
+        for (x in 0..2) for (y in 0..2) hang("floor",208f+416*x,888f+y*104f,416f,104f)
         // The window occupies slot 2. The selectable doors wrap on either side.
         val slot=v.getValue("door")
         val current=if (slot>2) slot-1 else slot
         fun door(index:Int,cx:Float,bottom:Float,width:Float) {
-            val height=width*1.32f
-            hang("sign$index",cx,bottom-height-16f,width,width)
-            hang("door$index",cx,bottom,width,height)
+            val height=width*1.72f
+            hang("sign$index",cx,bottom-height-32f,width*1.12f,width*1.12f*26/96)
+            // Open doors repeat the same two panels. Keep the complete CLOSED
+            // textures and reuse the bottom half for the other four doors.
+            if (art.getValue("door$index").height==32) {
+                hang("door$index",cx,bottom,width,height/2)
+                hang("door$index",cx,bottom-height/2,width,height/2)
+            } else hang("door$index",cx,bottom,width,height)
         }
         door((current+6)%7,158f,784f,270f)
         door((current+1)%7,1082f,784f,270f)

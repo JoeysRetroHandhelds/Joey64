@@ -16,6 +16,9 @@ class PhotoRoomTest {
         }
         for (i in listOf(0,1,3,4,5,6,7)) assertEquals(i,read(i)?.get("door"))
         assertNull(read(2,1))
-        assertNull(read(4,256,0))
+        val room=plan.names.indexOf("room")*PagePlan.STRIDE
+        assertEquals(0x40f,plan.rows[room+2])
+        assertEquals(0x40f,plan.rows[room+3])
+        assertEquals(1,plan.rows[plan.names.indexOf("moving")*PagePlan.STRIDE+3])
     }
 }

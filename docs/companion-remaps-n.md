@@ -139,6 +139,7 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 - The top 300 rows of the 684-pixel-wide title contain the lettering. Show the first 640 pixels of each row. The room uses the seven activity signs, door textures including CLOSED, wallpaper and rug from the cartridge.
 - The centre door follows the selection at 0x12eb68. Skip window slot 2 while turning. Only the observed room without writable SmartMedia is supported. The page does not infer edits, storage or availability beyond the textures and stops when leaving the room.
 - Four PC runs saw 33 title and 168 room samples including all seven doors in both directions. Six window samples and 22 entering or inside options were excluded. Comparison VI 599 and 1747, with the options door also rendered at full size.
+- The final 88,192-byte bank keeps the Japanese label strip of each sign and repeats the lower panels for open doors. Reran the complete rotation with this bank, verifying 12 title, 95 room and 3 window samples. The full companion suite passed with the 96 KiB limit unchanged.
 
 ## Taz Express (NTXP)
 
