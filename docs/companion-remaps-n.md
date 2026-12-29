@@ -107,7 +107,7 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 ## Fuurai no Shiren 2 (NSIJ)
 
-- The title pairs a CI8 mark and its IA16 halo. The play page uses the dungeon water and stone, the HUD font and the live yellow cursor position and direction. The HUD guard admits the observed single-digit floor, level and gold with two-digit current and maximum HP on the first two floors.
+- The CI8 mark and its IA16 halo sit over three cloud textures, the roof, and the two walking sprites. The sprite stamp at 0x331e9c selects a stable pose as the other frames relocate the clouds. Both matching snapshots in the first repeat and all 12 in a denser pass verified against the combined digest. The play page uses the dungeon water and stone, the HUD font and the live yellow cursor position and direction. The HUD guard admits the observed single-digit floor, level and gold with two-digit current and maximum HP on the first two floors.
 - At 0x143450 the 76-column terrain grid marks explored cells with 0x400 and impassable edges with 0x100. Rows 6 through 47 cover the observed route. Three masks per row per layer fit alongside the title in the 320-row plan. Unexplored rooms stay hidden.
 - Nine runs yielded five title samples and 169 gameplay samples. The room and corridor count went from 42 to 86 to 148 walkable cells, then reset to 43 on the next floor. The bridge prompt and transition lost the HUD guard. Comparison at VI 3597 and 8071, with the opening room checked at VI 5380.
 

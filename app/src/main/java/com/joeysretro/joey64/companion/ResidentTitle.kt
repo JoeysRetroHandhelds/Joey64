@@ -11,14 +11,14 @@ internal class ResidentTitle(layout: JSONObject) {
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
-    private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts")
+    private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts","valleyTrail")
     // Some CI4 logos sit over a sequence of CI8 scene tiles.
     private val indexedLayers = when (scene) {
-        "streetHearts" -> 2
+        "streetHearts","valleyTrail" -> 2
         "sunPairs" -> 1
         else -> 0
     }
-    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair")
+    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -78,6 +78,10 @@ internal class ResidentTitle(layout: JSONObject) {
             val length = when {
                 layers != null -> 2048
                 i < indexedLayers -> t.w*t.h
+                scene=="valleyTrail" -> {
+                    require(t.w%2==0)
+                    (t.w*t.h/2+3) and -4
+                }
                 format == "CI4" -> {
                     require(t.w%8==0)
                     t.w*t.h/2
@@ -131,7 +135,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "pilotGauge" -> require(width == 512 && height == 340 && format == "CI8" && tiles.size == 2)
             "piecePreview" -> require(width == 320 && height == 192 && format == "RGBA16" && tiles.size == 1)
             "cabDial" -> require(width == 640 && height == 296 && format == "CI8" && tiles.size == 1)
-            "valleyTrail" -> require(width == 268 && height == 340 && format == "CI8" && tiles.size == 2)
+            "valleyTrail" -> require(width == 448 && height == 340 && format == "CI4" && tiles.size == 8)
             "sunPairs" -> require(width == 320 && height == 232 && format == "CI4" && tiles.size == 9)
             "crayonDuel" -> require(width == 464 && height == 124 && format == "CI4" && tiles.size in 11..12)
             "photoRoom" -> require(width == 560 && height == 358 && format == "RGBA16" && tiles.size == 1)
@@ -237,23 +241,29 @@ internal class ResidentTitle(layout: JSONObject) {
         if (layers != null) return QuizStage.layers(raw,layers,IntArray(96){rgba16(bytes-192+it*2)})
         if (format=="CI4") {
             val pixels=IntArray(width*height)
+            fun colorAt(index:Int,at:Int):Int {
+                if (scene!="valleyTrail" || index !in 1..4) return rgba16(at)
+                // The title halo and drifting clouds have IA16 palettes.
+                return (byte(at+1) shl 24) or (byte(at)*0x010101)
+            }
             for ((index,tile) in tiles.withIndex()) {
                 if (index < indexedLayers) {
                     val bank=bytes-32*(tiles.size-indexedLayers)-512*(indexedLayers-index)
-                    val colors=IntArray(256){rgba16(bank+2*it)}
+                    val colors=IntArray(256){colorAt(index,bank+2*it)}
                     if (scene=="sunPairs" && index==0) pixels.fill(colors[0] or -0x1000000)
                     for (y in 0 until tile.h) for (x in 0 until tile.w) {
                         val color=colors[byte(tile.start+y*tile.w+x)]
-                        if (index==0 || color<0) pixels[(tile.y+y)*width+tile.x+x]=color or -0x1000000
+                        if (scene=="valleyTrail") pixels[(tile.y+y)*width+tile.x+x]=color
+                        else if (index==0 || color<0) pixels[(tile.y+y)*width+tile.x+x]=color or -0x1000000
                     }
                     continue
                 }
                 val bank=bytes-32*(tiles.size-index)
-                val colors=IntArray(16){rgba16(bank+2*it)}
+                val colors=IntArray(16){colorAt(index,bank+2*it)}
                 for (y in 0 until tile.h) for (x in 0 until tile.w) {
                     val pair=byte(tile.start+(y*tile.w+x)/2)
                     val color=colors[if (x%2==0) pair ushr 4 else pair and 15]
-                    if (color<0) pixels[(tile.y+y)*width+tile.x+x]=color
+                    if (color ushr 24 != 0) pixels[(tile.y+y)*width+tile.x+x]=color
                 }
             }
             return pixels
@@ -262,16 +272,11 @@ internal class ResidentTitle(layout: JSONObject) {
             "CI8" -> {
                 val count=if (separatePalettes) tiles.size else 1
                 IntArray(count*256) {
-                    if (scene=="valleyTrail" && it>=256) {
-                        // The halo has a separate IA16 table with a graded edge.
-                        val at=bytes-1024+2*it
-                        return@IntArray (byte(at+1) shl 24) or (byte(at)*0x010101)
-                    }
                     val rawColor=rgba16(bytes-count*512+it*2)
                     if (scene=="pandaDay") return@IntArray rawColor
                     if ((scene=="spiritRound" || scene=="scenarioPair") && it>=256) return@IntArray rawColor
                     if (scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
-                    val rgb = if(scene=="pilotGauge" || scene=="valleyTrail" || scene=="partyStacks") rawColor else rawColor or -0x1000000
+                    val rgb = if(scene=="pilotGauge" || scene=="partyStacks") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }

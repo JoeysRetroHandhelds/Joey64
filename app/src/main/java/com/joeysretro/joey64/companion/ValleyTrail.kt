@@ -5,8 +5,18 @@ import android.graphics.*
 internal object ValleyTrail {
     fun title(c:Canvas,image:Bitmap) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
-        c.drawColor(0xffa6bff7.toInt())
-        val area=RectF(-37f,106f,1277f,952f)
+        // Sky colour from the title quad, then its clouds and tiled roof.
+        c.drawColor(0xffa4bcf7.toInt())
+        fun part(x:Int,y:Int,w:Int,h:Int,l:Float,t:Float,k:Float) {
+            c.drawBitmap(image,Rect(x,y,x+w,y+h),RectF(l,t,l+w*k,t+h*k),p)
+        }
+        part(268,0,158,84,688f,-108f,4.8f)
+        part(268,84,122,72,-166f,166f,5f)
+        part(268,156,166,80,-70f,562f,3.6f)
+        for (i in 0..5) part(338,236,64,64,248f*i,923f,3.9f)
+        part(268,236,42,57,714f,661f,5f)
+        part(310,236,28,36,964f,765f,5f)
+        val area=RectF(-12f,0f,1252f,788f)
         // The game gives the white silhouette its own palette and texture.
         for (y in intArrayOf(170,0)) c.drawBitmap(image,Rect(0,y,268,y+170),area,p)
     }
