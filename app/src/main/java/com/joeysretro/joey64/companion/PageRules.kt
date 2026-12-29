@@ -186,6 +186,7 @@ internal object PageRules {
                 "smashRace" -> if (!SmashStage.validRace(row)) return false
                 "smashStage" -> if (row["scene"] == 53) return false
                 "smashTargets" -> if (!SmashStage.validTargets(row)) return false
+                "cupBoard" -> if (!CupBoard.matches(row, pictures)) return false
                 "arena", "teamSheet" -> {
                     val arena=w.getString(0)=="arena"
                     val count=row.getValue(if (arena) "party" else "size")

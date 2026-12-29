@@ -79,15 +79,24 @@ internal object CupBoard {
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) =
         scene(c,art,mark,"cup")
 
+    // Three CI4 samples distinguish every one of the 42 shield textures.
+    private fun flag(values: Map<String, Int>, side: String): String {
+        val key = (values.getValue(side+"A")*31+values.getValue(side+"B"))*31+values.getValue(side+"C")
+        return "flag$key"
+    }
+
+    fun matches(values: Map<String, Int>, pictures: Set<String>): Boolean {
+        // The two observed allocations move both shields by the same amount.
+        val shift = values.getValue("homePtr") - 0x80360cf0.toInt()
+        return (shift == 0 || shift == 0x290) &&
+            values.getValue("awayPtr") == 0x8034c2c8.toInt() + shift &&
+            flag(values, "home") in pictures && flag(values, "away") in pictures
+    }
+
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
-        // Three CI4 samples distinguish every one of the 42 shield textures.
-        fun flag(side: String): Bitmap? {
-            val key = (values.getValue(side+"A")*31+values.getValue(side+"B"))*31+values.getValue(side+"C")
-            return art["flag"+key]
-        }
+        val home = art[flag(values,"home")] ?: return
+        val away = art[flag(values,"away")] ?: return
         scene(c,art,art.getValue("pitch0"),"pitch")
-        val home = flag("home") ?: return
-        val away = flag("away") ?: return
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         fun badge(x: Float, image: Bitmap) {
             paint.color = 0xff392820.toInt()
