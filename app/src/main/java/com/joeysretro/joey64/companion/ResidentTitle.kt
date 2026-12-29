@@ -162,7 +162,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
-            "cabinPulse" -> require(width == 192 && height == 112 && format == "CI8" && tiles.size == 11)
+            "cabinPulse" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 47)
             "scenarioPair" -> require(width == 512 && height == 216 && format == "CI8" && tiles.size == 2)
             "baselineScore" -> require(width == 320 && height == 192 && format == "RGBA32" && tiles.size == 20)
             "spiritRound" -> require(width == 640 && height == 240 && format == "CI8" && tiles.size == 2)

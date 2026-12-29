@@ -4,8 +4,10 @@ import android.graphics.*
 
 internal object CabinPulse {
     fun title(c:Canvas,image:Bitmap) {
-        c.drawColor(Color.BLACK)
-        c.drawBitmap(image,null,RectF(20f,190f,1220f,890f),Paint(Paint.FILTER_BITMAP_FLAG))
+        val p=Paint(Paint.FILTER_BITMAP_FLAG)
+        c.drawBitmap(image,Rect(38,8,282,124),RectF(0f,0f,1240f,603f),p)
+        c.drawBitmap(image,Rect(38,124,282,158),RectF(0f,603f,1240f,1080f),p)
+        c.drawBitmap(image,Rect(0,160,192,224),RectF(32f,610f,1208f,1002f),p)
     }
 
     fun color(word:Int):Int {

@@ -210,9 +210,9 @@ Six PC runs yielded 11 matching titles, 156 active samples, six paused and 125 e
 
 ## Wonder Project J2 (NJ2J)
 
-The opening mark combines eleven tiles on its original dark background. The cabin page enlarges the HP and MP sweeps beneath the porthole. The shapes stay fixed while the game cycles 31 colors per trace. Both palettes are read separately.
+The opening island scene retains the Japanese title and J2 lettering in memory. The cabin page enlarges the HP and MP sweeps beneath the porthole. The shapes stay fixed while the game cycles 31 colors per trace. Both palettes are read separately.
 
-Two PC runs showed five matching titles, 30 cabin samples with matching artwork and 19 distinct palette states, and 109 excluded samples. Compared VI 1021 and 17183. Coverage is limited to the opening cabin.
+Two opening runs showed 20 matching title samples and 138 excluded samples. The cabin run showed 30 matching views with 19 distinct palette states. Compared VI 1398 and 17183. Coverage is limited to the opening cabin.
 
 ## Famista 64 (NFSJ)
 
