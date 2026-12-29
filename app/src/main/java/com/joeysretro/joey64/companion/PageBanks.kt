@@ -1190,7 +1190,7 @@ internal object PageBanks {
         for (i in 0 until banks.length()) {
             val bank=banks.getJSONObject(i)
             if (bank.optBoolean("riftArt")) {
-                result.putAll(Rift.art(rom,bank.optBoolean("riftTitle")))
+                result.putAll(Rift.art(rom,bank.optBoolean("riftTitle"),bank.optBoolean("spaceDynamites")))
                 continue
             }
             if (bank.optBoolean("offRoadArt")) {
@@ -1244,7 +1244,8 @@ internal object PageBanks {
                 continue
             }
             if (bank.optBoolean("snowGamesArt")) {
-                result.putAll(SnowGames.art(rom,bank.optBoolean("snowGamesTitle"),bank.optBoolean("snowGamesJapan")))
+                val group=rom.duplicate().apply { position(bank.getString("offset").toInt(16)) }.slice()
+                result.putAll(SnowGames.art(group,bank.optBoolean("snowGamesTitle"),bank.optBoolean("snowGamesJapan")))
                 continue
             }
             if (bank.optBoolean("fifaTimeArt")) {
@@ -1515,7 +1516,9 @@ internal object PageBanks {
             bank.optJSONArray("bubbleTiles")?.let { BubblePress.pictures(data,it,result) }
             if (bank.optBoolean("visorLogo")) result["logo"]=RacingVisor.logo(data)
             if (bank.optBoolean("nightLogo")) result["logo"]=NightWatch.logo(rom.duplicate())
-            if (bank.optBoolean("poolLogo")) result["logo"]=WaterWorks.logo(data)
+            if (bank.optBoolean("poolLogo")) {
+                result["logo"]=WaterWorks.logo(data,bank.optString("meshStart","f81b8").toInt(16))
+            }
             if (bank.optBoolean("skyLogo")) {
                 val length=bank.getInt("length")
                 require(length in 21..data.limit())

@@ -81,7 +81,7 @@ internal object Rift {
         return ByteBuffer.wrap(out)
     }
 
-    fun art(rom:ByteBuffer,title:Boolean):Map<String,Bitmap> {
+    fun art(rom:ByteBuffer,title:Boolean,japanese:Boolean=false):Map<String,Bitmap> {
         fun tile(b:ByteBuffer,start:Int,stride:Int,pal:Int,x:Int,y:Int,w:Int,h:Int):Bitmap {
             val colors=IntArray(w*h) { i ->
                 val idx=b.get(start+(y+i/w)*stride+x+i%w).toInt() and 255
@@ -97,19 +97,21 @@ internal object Rift {
             }
             return Bitmap.createBitmap(colors,w,h,Bitmap.Config.ARGB_8888)
         }
-        // Page selection already checked the whole cartridge. The European
-        // DR_TITLE.TEX starts earlier and its shorter stream also moves the HUD.
-        val entry=if(rom.getInt(0x579e4)==0x44525f54) 0x579e4 else 0x57e64
-        require(rom.getInt(entry)==0x44525f54 && rom.getInt(entry+4)==0x49544c45)
-        val length=rom.getInt(entry+28)
-        require(length in 1..0x10000 && rom.getInt(entry+32)==0x12e10)
-        val start=entry+0xad4
+        val (start,length)=if(japanese) 0x5aca4 to 0x9bb8 else {
+            // Page selection already checked the whole cartridge. The European
+            // DR_TITLE.TEX starts earlier and its shorter stream also moves the HUD.
+            val entry=if(rom.getInt(0x579e4)==0x44525f54) 0x579e4 else 0x57e64
+            require(rom.getInt(entry)==0x44525f54 && rom.getInt(entry+4)==0x49544c45)
+            val length=rom.getInt(entry+28)
+            require(length in 1..0x10000 && rom.getInt(entry+32)==0x12e10)
+            (entry+0xad4) to length
+        }
         val d=titleData(rom,start,length)
         require(d.getInt(0)==320 && d.getInt(4)==240)
         val result=mutableMapOf("logo" to tile(d,16,320,76816,0,0,320,189),
             "rays" to tile(d,16,320,76816,0,110,113,78))
         if(title) return result
-        val hudStart=start+length+(0x1b2a10-0x58938-0x9834)
+        val hudStart=if(japanese) 0x1a9c80 else start+length+(0x1b2a10-0x58938-0x9834)
         fun hud(x:Int,y:Int,w:Int,h:Int)=tile(rom,hudStart,128,hudStart+0x8000,x,y,w,h)
         result["frame"]=hud(0,64,86,15)
         result["left"]=hud(0,121,80,9)

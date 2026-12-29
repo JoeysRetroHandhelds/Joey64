@@ -15,14 +15,17 @@ internal object CarrierLaunch {
         fun u8()=src.get().toInt() and 255
         fun u16()=src.short.toInt() and 65535
         val count=u16()
-        require(count in 1..1024)
+        val sonicWings=count==1464 && data.limit()==27392
+        require(count in 1..1024 || sonicWings)
+        val scale=if(sonicWings) .185f else .5f
+        val center=if(sonicWings) 204f else 180f
         src.position(5)
         val vertices=Array(count) {
             val x=src.short.toInt()
             val depth=src.short.toInt()
             val y=src.short.toInt()
             src.position(src.position()+6)
-            Vertex(660+x*.5f,180-y*.5f,depth,src.int ushr 8)
+            Vertex(660+x*scale,center-y*scale,depth,src.int ushr 8)
         }
         val width=1320
         val height=608

@@ -8,7 +8,8 @@ internal object RallyTime {
     // The US title is one type-1 archive. A clear flag reads a length and
     // an absolute slot in a 4096-byte history, including overlapping copies.
     fun decode(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
-        require(size == 155904 && length == 0x9efc && start in 0..rom.limit()-length)
+        val indexed = size == 0x27250 && length == 0x16a88
+        require((indexed || size == 155904 && length == 0x9efc) && start in 0..rom.limit()-length)
         val src = rom.duplicate().apply { position(start); limit(start+length) }
         require(src.int == 0x01000000 + size)
         val bank = ByteArray(size)
@@ -31,6 +32,23 @@ internal object RallyTime {
         require(!src.hasRemaining())
         // Join at native resolution. Only the last ten tiles are half height.
         val picture = ByteBuffer.allocate(320*240*2)
+        if (indexed) {
+            // Rally '99 stores the right eight columns first, then the left two.
+            for (y in 0 until 240) for (x in 0 until 320) {
+                val left = x < 64
+                val columns = if (left) 2 else 8
+                val column = if (left) x/32 else x/32-2
+                val tile = if (y < 224) {
+                    (if (left) 0x23478 else 0x13d70) + (y/32*columns+column)*0x418
+                } else {
+                    (if (left) 0x26dc8 else 0x222b0) + column*0x218
+                }
+                val index = bank[tile + y%32*32 + x%32].toInt() and 255
+                picture.put(bank,0x13960+2*index,2)
+            }
+            picture.rewind()
+            return picture
+        }
         for (i in 0 until 80) {
             val offset = if (i < 70) 0x170+i*0x818 else 0x23800+(i-70)*0x418
             repeat(if (i < 70) 32 else 16) { row ->

@@ -1,0 +1,69 @@
+{
+  "sha256": "90ed10e89d507758551d40e549520228acba39eccd495a4c3088b0e73f6c63c9",
+  "fields": {
+    "home": ["1412e0", 1, 0, 28],
+    "away": ["1412e1", 1, 0, 28],
+    "ready": ["1455d4", 2, 1542, 1542],
+    "pair": ["1455d0", 2, 0, 7196],
+    "copy1": ["1455e2", 2, 0, 7196],
+    "copy2": ["1455ec", 2, 0, 7196],
+    "homeScore": ["141cd6", 2, 0, 999],
+    "awayScore": ["141cd8", 2, 0, 999],
+    "period": ["141cc4", 2, 0, 12],
+    "minutes": ["141830", 4, 0, 12],
+    "seconds": ["141834", 4, 0, 59],
+    "paused": ["144235", 1, 0, 1]
+  },
+  "banks": [
+    {"codec": "raw", "offset": "aae19c", "savePalette": ["blue", 0]},
+    {"codec": "raw", "offset": "8af360", "savePalette": ["white", 0]},
+    {
+      "codec": "blades",
+      "offset": "8b3ff4",
+      "length": 4056,
+      "size": 8192,
+      "images": [["type", "0", 128, 48, 1, "2000"]],
+      "appendPalette": "white"
+    },
+    {
+      "codec": "blades",
+      "offset": "a8a472",
+      "length": 9972,
+      "size": 16384,
+      "images": [["tile0", "0", 128, 128, 4, "4000"]],
+      "appendPalette": "blue"
+    },
+    {
+      "codec": "blades",
+      "offset": "a8cb6a",
+      "length": 9976,
+      "size": 16384,
+      "images": [["tile1", "0", 128, 128, 4, "4000"]],
+      "appendPalette": "blue"
+    },
+    {
+      "codec": "blades",
+      "offset": "a8f266",
+      "length": 12494,
+      "size": 16384,
+      "images": [["tile2", "0", 128, 128, 4, "4000"]],
+      "appendPalette": "blue"
+    },
+    {
+      "codec": "blades",
+      "offset": "a92338",
+      "length": 10875,
+      "size": 16384,
+      "images": [["tile3", "0", 128, 128, 4, "4000"]],
+      "appendPalette": "blue"
+    }
+  ],
+  "page": [["zoneCourt", 0, 0, 1]],
+  "blur": 0,
+  "wash": ["#050d1b", 1.0],
+  "logo": {
+    "scene": "zoneCourt",
+    "banks": [{"codec": "blades", "offset": "b8c820", "length": 67345, "size": 156432, "images": [["logo", "8", 320, 194, 1024]]}]
+  },
+  "pauseWhen": [{"all": [["ready", 1542], ["paused", 1]]}]
+}

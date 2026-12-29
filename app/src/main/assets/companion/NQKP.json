@@ -1,0 +1,247 @@
+{
+  "sha256": "b6f02382d292f06f3730b8bbe6d308bf9423780e9369a65b4df3cd0a46680f7b",
+  "banks": [
+    {"codec": "crateHuff", "offset": "967d6c", "length": 485, "size": 512, "images": [], "savePalette": ["p", 0]},
+    {
+      "codec": "crateHuff",
+      "offset": "967f54",
+      "length": 4993,
+      "size": 16392,
+      "images": [
+        ["/", "8", 128, 64, 4, "4008", null, [120, 16, 128, 24]],
+        ["0", "8", 128, 64, 4, "4008", null, [0, 24, 8, 32]],
+        ["1", "8", 128, 64, 4, "4008", null, [8, 24, 16, 32]],
+        ["2", "8", 128, 64, 4, "4008", null, [16, 24, 24, 32]],
+        ["3", "8", 128, 64, 4, "4008", null, [24, 24, 32, 32]],
+        ["4", "8", 128, 64, 4, "4008", null, [32, 24, 40, 32]],
+        ["5", "8", 128, 64, 4, "4008", null, [40, 24, 48, 32]],
+        ["6", "8", 128, 64, 4, "4008", null, [48, 24, 56, 32]],
+        ["7", "8", 128, 64, 4, "4008", null, [56, 24, 64, 32]],
+        ["8", "8", 128, 64, 4, "4008", null, [64, 24, 72, 32]],
+        ["9", "8", 128, 64, 4, "4008", null, [72, 24, 80, 32]]
+      ],
+      "appendPalette": "p",
+      "swizzle": [[8, 128, 128, 4]],
+      "padGlyphs": true
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "976180",
+      "length": 738,
+      "size": 2456,
+      "images": [["secretMark", "8", 136, 18, 4, "998", null, [0, 0, 130, 18]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 136, 18, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "976464",
+      "length": 471,
+      "size": 1592,
+      "images": [["killMark", "8", 88, 18, 4, "638", null, [0, 0, 86, 18]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 88, 18, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "9b0240",
+      "length": 569,
+      "size": 1032,
+      "images": [["rune", "8", 32, 32, 4, "408", null, [0, 0, 32, 32]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 32, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "9b5630",
+      "length": 583,
+      "size": 1032,
+      "images": [["rock", "8", 32, 32, 4, "408", null, [0, 0, 32, 32]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 32, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "977f84",
+      "length": 371,
+      "size": 776,
+      "images": [["mail1", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "9780f8",
+      "length": 374,
+      "size": 776,
+      "images": [["mail2", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "978270",
+      "length": 370,
+      "size": 776,
+      "images": [["mail3", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "9783e4",
+      "length": 354,
+      "size": 776,
+      "images": [["rockets", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "978548",
+      "length": 366,
+      "size": 776,
+      "images": [["shells", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "9786b8",
+      "length": 362,
+      "size": 776,
+      "images": [["nails", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "978824",
+      "length": 330,
+      "size": 776,
+      "images": [["cells", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "978970",
+      "length": 431,
+      "size": 776,
+      "images": [["face0", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "978b20",
+      "length": 457,
+      "size": 776,
+      "images": [["face1", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "978cec",
+      "length": 454,
+      "size": 776,
+      "images": [["face2", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "978eb4",
+      "length": 460,
+      "size": 776,
+      "images": [["face3", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "979080",
+      "length": 465,
+      "size": 776,
+      "images": [["face4", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "979254",
+      "length": 316,
+      "size": 776,
+      "images": [["face5", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "979390",
+      "length": 436,
+      "size": 776,
+      "images": [["face6", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "979544",
+      "length": 326,
+      "size": 776,
+      "images": [["face7", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    },
+    {
+      "codec": "crateHuff",
+      "offset": "97968c",
+      "length": 448,
+      "size": 776,
+      "images": [["face8", "8", 32, 24, 4, "308", null, [0, 0, 24, 24]]],
+      "appendPalette": "p",
+      "swizzle": [[8, 32, 24, 4]]
+    }
+  ],
+  "fields": {
+    "slot": ["164260", 2, 78, 78],
+    "alive": ["164262", 2, 0, 0],
+    "life": ["164170", 4, 1, 250, "float"],
+    "armorValue": ["164184", 4, 0, 200, "float"],
+    "shells": ["16426c", 2, 0, 100],
+    "nails": ["16426e", 2, 0, 200],
+    "rockets": ["164270", 2, 0, 100],
+    "cells": ["164272", 2, 0, 100],
+    "secrets": ["8d148", 4, 0, 99],
+    "hidden": ["8d140", 4, 0, 99],
+    "kills": ["8d14c", 4, 0, 999],
+    "enemies": ["8d144", 4, 1, 999],
+    "gear": ["164228", 4, 0, 4294967295]
+  },
+  "compute": {
+    "hp": ["whole", "life"],
+    "armor": ["whole", "armorValue"],
+    "left": ["subtract", "hidden", "secrets"],
+    "remaining": ["subtract", "enemies", "kills"]
+  },
+  "page": [["runeArch", 0, 0, 1]],
+  "blur": 0,
+  "wash": ["#201812", 1.0],
+  "logo": {
+    "scene": "runeArch",
+    "banks": [
+      {"codec": "crateHuff", "offset": "967d6c", "length": 485, "size": 512, "images": [], "savePalette": ["p", 0]},
+      {
+        "codec": "crateHuff",
+        "offset": "9692d8",
+        "length": 24265,
+        "size": 76808,
+        "images": [["logo", "8", 320, 240, 4, "12c08", null, [0, 0, 320, 240]]],
+        "appendPalette": "p",
+        "swizzle": [[8, 320, 240, 4]]
+      }
+    ]
+  }
+}

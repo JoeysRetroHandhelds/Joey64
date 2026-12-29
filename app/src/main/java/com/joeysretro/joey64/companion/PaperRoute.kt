@@ -71,10 +71,22 @@ internal object PaperRoute {
         p.color = 0xff2c6668.toInt()
         c.drawCircle(385f,530f,347f,p)
         // Keep the native radar's projection, scaling the art and positions together.
-        c.drawBitmap(art.getValue("radar"),null,RectF(181.57f,326.57f,588.43f,733.43f),p)
+        val street = art["alphaville"]
+        val radar = RectF(181.57f,326.57f,588.43f,733.43f)
+        val scale = if (street != null) {
+            // Alphaville stores the road sideways, with ten world units per texel.
+            c.save()
+            c.rotate(-90f,385f,530f)
+            c.drawBitmap(street,null,radar,p)
+            c.restore()
+            radar.width()/640f
+        } else {
+            c.drawBitmap(art.getValue("radar"),null,radar,p)
+            .89f
+        }
         fun marker(x:Int,y:Int,r:Float,color:Long) {
-            val u = 385f-x*.89f
-            val v = 530f-y*.89f
+            val u = 385f-x*scale
+            val v = 530f-y*scale
             p.color = 0xff051426.toInt()
             c.drawCircle(u,v,r+4,p)
             p.color = color.toInt()
