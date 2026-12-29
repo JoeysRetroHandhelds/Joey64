@@ -1,0 +1,97 @@
+{
+  "sha256": "f51460caf18b6457befb79a62e2930537dceaa409e1dc8a2407226af04671a92",
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [
+        ["0", "2d7728", 16, 7, "ci4le", "2d7708"],
+        ["1", "2d7788", 16, 7, "ci4le", "2d7768"],
+        ["2", "2d77e8", 16, 7, "ci4le", "2d77c8"],
+        ["3", "2d7848", 16, 7, "ci4le", "2d7828"],
+        ["4", "2d78a8", 16, 7, "ci4le", "2d7888"],
+        ["5", "2d7908", 16, 7, "ci4le", "2d78e8"],
+        ["6", "2d7968", 16, 7, "ci4le", "2d7948"],
+        ["7", "2d79c8", 16, 7, "ci4le", "2d79a8"],
+        ["8", "2d7a28", 16, 7, "ci4le", "2d7a08"],
+        ["9", "2d7a88", 16, 7, "ci4le", "2d7a68"],
+        ["A", "2d7d90", 16, 7, "ci4le", "2d7d70"],
+        ["C", "2d7e50", 16, 7, "ci4le", "2d7e30"],
+        ["D", "2d7eb0", 16, 7, "ci4le", "2d7e90"],
+        ["E", "2d7f10", 16, 7, "ci4le", "2d7ef0"],
+        ["F", "2d7f70", 16, 7, "ci4le", "2d7f50"],
+        ["H", "2d8030", 16, 7, "ci4le", "2d8010"],
+        ["I", "2d8090", 16, 7, "ci4le", "2d8070"],
+        ["K", "2d8150", 16, 7, "ci4le", "2d8130"],
+        ["L", "2d81b0", 16, 7, "ci4le", "2d8190"],
+        ["O", "2d82d0", 16, 7, "ci4le", "2d82b0"],
+        ["P", "2d8330", 16, 7, "ci4le", "2d8310"],
+        ["R", "2d83f8", 16, 7, "ci4le", "2d83d8"],
+        ["S", "2d8458", 16, 7, "ci4le", "2d8438"],
+        ["T", "2d84b8", 16, 7, "ci4le", "2d8498"],
+        ["U", "2d8518", 16, 7, "ci4le", "2d84f8"]
+      ],
+      "shelterInk": true,
+      "glyphWidth": 9
+    }
+  ],
+  "fields": {
+    "players": ["2ab174", 4, 1, 1],
+    "hp": ["2a5f7c", 2, 1, 200],
+    "pistol": ["2a5f80", 2, 0, 200],
+    "kills": ["2a605b", 1, 0, 255],
+    "secrets": ["2a6056", 1, 0, 99],
+    "hidden": ["2a6055", 1, 13, 13],
+    "saved": ["2a605e", 1, 0, 99],
+    "total": ["2a605d", 1, 1, 1]
+  },
+  "compute": {"left": ["subtract", "hidden", "secrets"], "remaining": ["subtract", "total", "saved"]},
+  "page": [
+    ["shelterDoor", 0, 0, 1],
+    ["text", 331, 210, 46, "HEALTH", 4],
+    ["text", 331, 340, 100, "{hp}", 3],
+    ["text", 909, 210, 46, "PISTOL", 4],
+    ["text", 909, 340, 100, "{pistol}", 3],
+    ["text", 354, 584, 46, "KILLS", 3],
+    ["text", 886, 584, 49, "{kills}", 2],
+    ["text", 354, 716, 46, "SECRETS", 3],
+    ["text", 886, 716, 49, "{secrets} OF {hidden}", 2],
+    ["text", 354, 848, 46, "RESCUED", 3],
+    ["text", 886, 848, 49, "{saved} OF {total}", 2]
+  ],
+  "blur": 0,
+  "wash": ["#10111b", 1.0],
+  "logo": {
+    "scene": "shelterDoor",
+    "banks": [
+      {"codec": "raw", "offset": "0", "images": [], "savePalette": ["bgPal", 790008]},
+      {"codec": "raw", "offset": "0", "images": [], "savePalette": ["titlePal", 795728]},
+      {
+        "codec": "rnc1",
+        "offset": "302098",
+        "length": 33047,
+        "size": 58240,
+        "appendPalette": "bgPal",
+        "images": [["wall", "0", 280, 208, 4, "e380"]]
+      },
+      {
+        "codec": "rnc1",
+        "offset": "30e4d0",
+        "length": 12248,
+        "size": 14688,
+        "appendPalette": "titlePal",
+        "images": [["name", "0", 216, 68, 4, "3960"]]
+      },
+      {
+        "codec": "rnc1",
+        "offset": "3114b0",
+        "length": 1554,
+        "size": 1872,
+        "appendPalette": "titlePal",
+        "images": [["edition", "0", 72, 26, 4, "750"]]
+      }
+    ],
+    "combine": {"logo": [["name", 0, 0], ["edition", 72, 69]]},
+    "padLogo": true
+  }
+}

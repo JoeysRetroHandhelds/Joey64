@@ -1,0 +1,49 @@
+{
+  "sha256": "8a4bda81962af21548c70f6c239290e03ed5fe7492ed6e1074ba002aa631dd89",
+  "fields": {
+    "clock": ["cd7ec", 4, 0, 2147483647],
+    "period": ["cd7e4", 2, 0, 2147483647],
+    "mode": ["cd7f4", 4, 0, 2147483647],
+    "demo": ["cd7f8", 4, 0, 2147483647],
+    "pauseA": ["be238", 4, 0, 2147483647],
+    "pauseB": ["be23c", 4, 0, 2147483647]
+  },
+  "ranges": [["clock", 0, 1123024896], ["period", 1, 3]],
+  "allowed": {"demo": [0], "mode": [1, 6]},
+  "pauseWhen": [
+    {
+      "all": [["pauseA", 1347174745], ["pauseB", {"min": 1163010097, "max": 1163010100}], ["demo", 0], ["period", {"min": 1, "max": 3}]]
+    }
+  ],
+  "page": [["iceTime", 0, 0, 1]],
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "0",
+      "length": 16,
+      "images": [],
+      "iceArt": true,
+      "menuStart": 5227840,
+      "hudStart": 2326464,
+      "hudLength": 147341
+    }
+  ],
+  "wash": ["#000000", 1.0],
+  "blur": 0,
+  "logo": {
+    "scene": "iceTime",
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "0",
+        "length": 16,
+        "images": [],
+        "iceArt": true,
+        "menuStart": 5227840,
+        "hudStart": 2326464,
+        "iceTitle": true,
+        "hudLength": 147341
+      }
+    ]
+  }
+}

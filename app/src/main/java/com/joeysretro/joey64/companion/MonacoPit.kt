@@ -4,11 +4,12 @@ import android.graphics.*
 import java.nio.ByteBuffer
 
 internal object MonacoPit {
-    // Both MBM layers are bottom-up. Their palettes are separate cartridge files.
+    // MBM layers are bottom-up. The German intro already contains its lettering.
     fun decode(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
         val palette = when (start) {
             0x8f6396 -> 0xba2e2a
             0xb12116 -> 0xbc062a
+            0x905177 -> 0xba40ca
             else -> error("Unknown Monaco title layer")
         }
         require(size == 76800 || size == 33600)

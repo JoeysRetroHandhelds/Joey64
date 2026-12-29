@@ -71,6 +71,8 @@ internal object PageCaptions {
             if (list!=null) {
                 var pos=list.getInt(0)
                 val count=list.getInt(1)
+                // Regional move tables use Latin-1 capitals alongside the two species markers.
+                val latinUpper=table.optBoolean("latinUpper")
                 require(pos in 0 until data.limit() && count in 1..256)
                 val decoded=JSONObject()
                 for (id in 1..count) {
@@ -79,7 +81,8 @@ internal object PageCaptions {
                         require(pos<data.limit() && name.length<64)
                         val code=data.get(pos++).toInt() and 255
                         if (code==0) break
-                        require(code in 32..126 || code==169 || code==190)
+                        require(code in 32..126 || code==169 || code==190 ||
+                            (latinUpper && (code in 0xc0..0xd6 || code in 0xd8..0xde)))
                         name.append(code.toChar())
                     }
                     require(name.isNotEmpty())
@@ -120,6 +123,7 @@ internal object PageCaptions {
                 val length = slice.getInt(1)
                 val wide = table.optString("encoding") == "wide32"
                 val glyphBytes = table.optString("encoding") == "glyphBytes"
+                val latin = table.optString("encoding") == "latin1"
                 require(length in 1..64 && start in 0..data.limit()-length && (!wide || length%2 == 0))
                 val value = buildString {
                     for (j in start until start+length step (if (wide) 2 else 1)) {
@@ -135,8 +139,12 @@ internal object PageCaptions {
                             "shift32" -> if (n == 247) 32 else n + 32
                             else -> n
                         }
-                        require(code in 32..126)
-                        append(if (wide) code.toChar() else code.toChar().uppercaseChar())
+                        require(code in 32..126 || (latin && code in 0xc0..0xff && code.toChar().isLetter()))
+                        when {
+                            wide -> append(code.toChar())
+                            latin && code == 0xdf -> append("SS")
+                            else -> append(code.toChar().uppercaseChar())
+                        }
                     }
                 }
                 decoded.put(id, value)

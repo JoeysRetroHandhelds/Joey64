@@ -12,7 +12,8 @@ internal object BeetleDash {
         decoded.getOrPut(source) {
             val w = source.width
             val h = source.height
-            require((w in listOf(296,320) && h == 240) || (w == 160 && h == 160))
+            // The Australian badge uses the round emblem inside the wider HSV wordmark.
+            require((w in listOf(296,320) && h == 240) || (w == h && (w == 160 || w == 84)))
             val px = IntArray(w*h)
             source.getPixels(px,0,w,0,0,w,h)
             for (y in 1 until h step 2) for (x in 0 until w step 4) for (i in 0..1) {

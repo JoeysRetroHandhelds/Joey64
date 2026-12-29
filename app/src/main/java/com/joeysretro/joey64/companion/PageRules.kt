@@ -125,6 +125,8 @@ internal object PageRules {
                 }
                 "floorAt" -> maxOf(number(op.getString(1)),op.getInt(2))
                 "threshold" -> if (number(op.getString(1)) >= op.getInt(2)) op.getInt(4) else op.getInt(3)
+                // Snap's report overlay reuses the camera callback word for image data.
+                "zeroWhen" -> if (number(op.getString(2)) == op.getInt(3)) 0 else number(op.getString(1))
                 "times" -> number(op.getString(1))*op.getInt(2)
                 "scale" -> kotlin.math.round(Float.fromBits(number(op.getString(1))).toDouble()*op.getDouble(2)).toInt()
                 "tickHundredths" -> {

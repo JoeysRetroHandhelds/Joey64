@@ -5,6 +5,14 @@ import android.graphics.*
 internal object Touchline {
     fun title(c: Canvas, mark: Bitmap) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
+        // The German and French cartridges supply wide wordmarks with transparent or white borders.
+        if (mark.width>2*mark.height) {
+            p.color=mark.getPixel(0,mark.height-1) or Color.BLACK
+            c.drawRect(-341f,0f,1581f,1080f,p)
+            val h=540f*mark.height/mark.width
+            c.drawBitmap(mark,null,RectF(80f,540f-h,1160f,540f+h),p)
+            return
+        }
         p.color=Color.BLACK
         c.drawRect(-341f,0f,1581f,1080f,p)
         val half=maxOf(684f,621f-c.clipBounds.left,c.clipBounds.right-619f)
