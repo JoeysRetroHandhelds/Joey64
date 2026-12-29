@@ -54,6 +54,7 @@ class SharedElementsTest {
         "companion/PageBanks.kt" to "the page from the game, drawn with its own pictures",
         "companion/PagePanel.kt" to "the page from the game, drawn with its own pictures",
         "companion/RaceRows.kt" to "the page from the game, drawn with its own pictures",
+        "companion/BattleBook.kt" to "the game's battle page, drawn with its own pictures and live party values",
         "companion/BattleField.kt" to "a page from the game, drawn with its own pictures",
         "companion/FlightFormation.kt" to "a page from the game, drawn with its own pictures",
         "companion/RoadDashboard.kt" to "a page from the game, drawn with its own pictures",
