@@ -88,6 +88,24 @@ class PageRowsTest {
         assertFalse(PageHold.retain(reading(18, 0)))
     }
 
+    @Test fun diddyHubAndRaceAfterBootOrAStateLoad() {
+        val game = profile("NDYE")
+        val names = "racers driver highlight fruit lap limit active loading pause countdown world kind ticks0 ticks1 ticks2 balloons course".split(" ")
+        val hub = intArrayOf(1,0,1,0,0,3,1,0,0,0,0,5,190,0,0,0,0)
+        val race = intArrayOf(8,0,5,0,0,3,1,0,0,0,1,0,26,0,0,0,5)
+        for (raw in listOf(hub, race)) {
+            val hold = PageHold()
+            assertFalse(hold.jumped(0, false, 0))
+            assertTrue(hold.jumped(0, true, 1))
+            assertTrue(hold.waitForScene(null, false, true, 2))
+            val row = PageRules.values(game, names, raw, emptySet())
+            assertEquals(raw[11], row?.get("kind"))
+            assertFalse(hold.waitForScene(row, PageRows.hasPlace(game, row!!), false, 3))
+            assertFalse(hold.dark)
+            assertEquals(PageRules.HELD, PageRules.signal(game, listOf("pause"), intArrayOf(1)))
+        }
+    }
+
     @Test fun tournamentSwingsKeepTheScorecardBright() {
         // Toad Highlands, two PC shots. Hits increment on power selection.
         val game = profile("NMFE")

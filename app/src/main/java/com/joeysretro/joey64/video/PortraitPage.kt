@@ -24,6 +24,7 @@ internal class PortraitPage(
     rom: File,
     private val canShow: () -> Boolean,
     loadingState: () -> Boolean,
+    private val reserved: Boolean,
     private val place: (Boolean) -> Unit
 ) {
     private val ui = Handler(Looper.getMainLooper())
@@ -105,7 +106,7 @@ internal class PortraitPage(
         }
         view = null
         page.close()
-        if (placed) {
+        if (placed || reserved) {
             placed = false
             place(false)
         }
