@@ -1,16 +1,16 @@
 rank	code	revision	source	sha256	decision	PC evidence
 1	NARD	0	NARE	aebd316ab12bae8bf84f2cab21023a3cb08ae1bec04f6bc574cad415dfb3c090	held	Gameplay reached with ammo 20. First HUD chunk moved to 0x2f2160. The other six chunks and three caption selectors did not match.
 2	NB7U	0	NB7E	017495239c491c5f3575de171527732a80b597cbb6331bfa984efc677801df43	enabled	Australian digit bank at 0xbb3a4e and place names at 0xbf38de. At 62000 VIs five Spiral Mountain samples passed, health 5/5 and four zero counters. Opening maps excluded.
-3	NBYF	0	NBYE	ca95b985145db27f39d08166829df792a08fb83192368aa4acf9174efa53b12d	held	Verified title and relocated HUD digest. Actor, lives and health moved by 0xd88. Training did not reproduce the play and level gates.
-4	NBYD	0	NBYE	296969309890de4f1b0b62ca6f8b0ad29742a26817794e33d6ee4846676b137b	held	Verified title and relocated HUD digest. Actor group moved by 0xd28. Training did not reproduce both play and level gates.
-5	NBYI	0	NBYE	9e1fe3d012dbe9814e4ef36dab7c18c1a84edf9bdfb7df4d04cea2134e5f3853	held	Verified title and relocated HUD digest. Same 0xd28 actor shift as Germany. Live level gate did not match.
+3	NBYF	0	NBYE	ca95b985145db27f39d08166829df792a08fb83192368aa4acf9174efa53b12d	enabled	Verified resident title and three live samples in the first regular level. Five lives, five hits. Training excluded.
+4	NBYD	0	NBYE	296969309890de4f1b0b62ca6f8b0ad29742a26817794e33d6ee4846676b137b	enabled	Verified resident title and three live samples in the first regular level. Five lives, five hits. Training excluded.
+5	NBYI	0	NBYE	9e1fe3d012dbe9814e4ef36dab7c18c1a84edf9bdfb7df4d04cea2134e5f3853	enabled	Verified resident title and three live samples in the first regular level. Five lives, five hits. Training excluded.
 6	NCCD	0	NCCE	2c43a3277d7b3664ec4aad9e3db65a65d82da229bbf6808802cdf9fe1a39ab72	enabled	Campaign reached the base. Panel and badge at 0x80312810 and 0x803128d0. Four accepted samples, budget 2000, spent 0. Matched all 16 image and palette ranges.
 7	NMTF	0	NMTE	7d58b339526d2068f3801c213bca2c1443cab3897d553f3f2595ce2f94b9c857	enabled	Checked title and six mode 2 gameplay samples through turn 2, with the next piece changing from 6 to 3 to 0. French title marker 0x03030600.
 8	NDZF	0	NDZE	7fbfe76673e54b681ddeefcfc2c59a4910459af335cc9de22a2335f46abf4972	enabled	Four resident titles at +0xc800. Same rendered pixels as the reference, including both relocated vertex lists. Five accepted gameplay frames, 14 loaded and 28 in reserve.
 9	NDNF	0	NDNE	f51460caf18b6457befb79a62e2930537dceaa409e1dc8a2407226af04671a92	enabled	Exact bank and palette matches at +0x570. Player group at +0x580. Longer replay entered the street, health 100, pistol 48, 13 secrets, 1 rescue.
 10	NWID	0	NWIE	7da42aca9cd1daa7310aab8221085de14779d6d38fefe3dd2b0e09e2f37bb852	enabled	Title checksum and both live chunks matched. Timer 600 on entry, 598 paused and 596 resumed. Three markers moved by -0x500.
-11	NFWF	0	NFWE	673a8da8fc0dadf665d54f2cfcf319f8f876941dc0f691d956c6e7afebb4e346	held	Race ranking array 0x1329a8. Driver 4 rank 21. Font and two name entries differ, including P. WILLIAMS.
-12	NFWD	0	NFWE	b64f5b9a3c4afc1907aa71f81edd7df91222a961bd346e0ef57bba6d25900fb4	held	Race ranking array 0x136fe8. Driver 4 rank 22. Font and two name entries differ, including F. WILLIAMS.
+11	NFWF	0	NFWE	673a8da8fc0dadf665d54f2cfcf319f8f876941dc0f691d956c6e7afebb4e346	enabled	Checked regional 328-wide font, all 22 names and live race order. Driver 4 ranked 21 with P. WILLIAMS in 22.
+12	NFWD	0	NFWE	b64f5b9a3c4afc1907aa71f81edd7df91222a961bd346e0ef57bba6d25900fb4	enabled	Checked regional 328-wide font, all 22 names and live race order. Driver 4 ranked 22 with F. WILLIAMS in 21.
 13	NKAF	0	NKAE	2e2bb4113ad0f987fb51b13250c015eec6fe8def0244d98be33b8675c82b0649	held	Scene art matched on first replay. Demo opponent 0x101 instead of 0x104. Retry could not validate that pairing with art.
 14	NKAD	0	NKAE	604cf4dc2f8bbf24091e1a3a9ae431d7a98ed10735de7e2f999fb68ce99a088f	held	Scene art matched on first replay. Demo opponent 0x101 instead of 0x104. Retry could not validate that pairing with art.
 15	NFOD	0	NFOE	bbe52d306ec9382629e3cc8c6cc14dcf7c9052c89ce3c0ad6172c8975d77795f	held	Title stream relocated by -488. Main RNX1 stream did not match and fullHu pointer failed before the menu.
