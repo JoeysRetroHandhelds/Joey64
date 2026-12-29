@@ -11,7 +11,9 @@ internal object Sprint {
 
     // The second resident chunk contains CI4 ribbons and stacked I4 lettering.
     fun compose(pixels:IntArray,raw:ByteArray):Bitmap {
-        fun byte(a:Int)=raw[(153600+a-0x436f20) xor 3].toInt() and 255
+        val japan = raw.size == 153600 + 0x5620
+        val start = if (japan) 0x436ee0 else 0x436f20
+        fun byte(a:Int)=raw[(153600+a-start) xor 3].toInt() and 255
         fun mix(x:Int,y:Int,ink:Int,v:Int) {
             if(v==0 || x>=320) return
             val old=pixels[y*320+x]
@@ -30,23 +32,34 @@ internal object Sprint {
                 } else mix(u,t,ink,v)
             }
         }
-        layer(0x436f20,16,49,176,16)
-        layer(0x4374c0,184,49,128,16)
-        layer(0x4378e0,16,86,128,16)
-        layer(0x437d00,184,86,128,16)
-        fun letters(a:Int,b:Int,d:Int,x:Int,y:Int,w:Int,h:Int) {
-            layer(a,x+1,y+1,w,h,0)
-            layer(a,x,y,w,h,0xffff00)
-            layer(b,x,y,w,h,0)
-            layer(d,x,y,w,h,0xffffff)
+        if (japan) {
+            // The Japanese mark uses two red and two black masks over the stadium.
+            layer(0x4376e0,24,61,64,32)
+            layer(0x436ee0,24,21,64,64,0xff0000)
+            layer(0x43bd00,238,105,64,64,0x008cbe)
+            layer(0x437d00,88,25,256,32,0xff0000)
+            layer(0x438d00,88,57,256,32,0xff0000)
+            layer(0x439d00,88,25,256,32,0)
+            layer(0x43ad00,88,57,256,32,0)
+        } else {
+            layer(0x436f20,16,49,176,16)
+            layer(0x4374c0,184,49,128,16)
+            layer(0x4378e0,16,86,128,16)
+            layer(0x437d00,184,86,128,16)
+            fun letters(a:Int,b:Int,d:Int,x:Int,y:Int,w:Int,h:Int) {
+                layer(a,x+1,y+1,w,h,0)
+                layer(a,x,y,w,h,0xffff00)
+                layer(b,x,y,w,h,0)
+                layer(d,x,y,w,h,0xffffff)
+            }
+            letters(0x438120,0x439da0,0x438f60,16,62,176,24)
+            letters(0x438960,0x43a5e0,0x4397a0,184,62,128,24)
+            letters(0x43b3e0,0x43b7e0,0x43b5e0,122,83,32,16)
+            for(x in intArrayOf(140,156,172))
+                letters(0x43b4e0,0x43b8e0,0x43b6e0,x,83,32,16)
+            layer(0x43abe0,33,49,256,8,0xffffff)
+            layer(0x43b9e0,295,77,16,8,0)
         }
-        letters(0x438120,0x439da0,0x438f60,16,62,176,24)
-        letters(0x438960,0x43a5e0,0x4397a0,184,62,128,24)
-        letters(0x43b3e0,0x43b7e0,0x43b5e0,122,83,32,16)
-        for(x in intArrayOf(140,156,172))
-            letters(0x43b4e0,0x43b8e0,0x43b6e0,x,83,32,16)
-        layer(0x43abe0,33,49,256,8,0xffffff)
-        layer(0x43b9e0,295,77,16,8,0)
         // Keep the full stadium and extend the sky and the dark field at the edges.
         val wide=IntArray(496*279) { i ->
             val x=i%496-88
