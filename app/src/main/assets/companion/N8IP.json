@@ -1,0 +1,120 @@
+{
+  "sha256": "baee4f4a6b528eab242f09885c518af282fb02175c622812ecb82d58c79d8849",
+  "fields": {
+    "total": [
+      "1b0254",
+      4,
+      0,
+      7500
+    ],
+    "elapsed": [
+      "1b0258",
+      4,
+      0,
+      3600
+    ],
+    "time": [
+      "1b9eec",
+      4,
+      0,
+      7200
+    ],
+    "match": [
+      "1ae9a0",
+      4,
+      0,
+      1
+    ],
+    "pause": [
+      "148280",
+      4,
+      0,
+      1
+    ],
+    "length": [
+      "1b9ee8",
+      4,
+      60,
+      2700
+    ]
+  },
+  "allowed": {
+    "match": [
+      1
+    ],
+    "pause": [
+      0
+    ]
+  },
+  "ranges": [
+    [
+      "total",
+      0,
+      7500
+    ],
+    [
+      "elapsed",
+      0,
+      3600
+    ],
+    [
+      "time",
+      0,
+      7200
+    ],
+    [
+      "length",
+      60,
+      2700
+    ]
+  ],
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "pause",
+          1
+        ],
+        [
+          "match",
+          1
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "fifaTime",
+      0,
+      0,
+      1
+    ]
+  ],
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "0",
+      "length": 16,
+      "images": [],
+      "fifaTimeArt": true
+    }
+  ],
+  "wash": [
+    "#000000",
+    1.0
+  ],
+  "blur": 0,
+  "logo": {
+    "scene": "fifaTime",
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "0",
+        "length": 16,
+        "images": [],
+        "fifaTimeArt": true,
+        "fifaTimeTitle": true
+      }
+    ]
+  }
+}

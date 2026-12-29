@@ -19,6 +19,9 @@ internal object JetRace {
         val c=Canvas(ring)
         val paint=Paint()
         val face=Path()
+        // The first vertex load points at the start of this checked bank.
+        require(data.getInt(0xe18) ushr 24 == 1)
+        val origin=data.getInt(0xe1c) and 0xffffff
         var base=-1
         var count=0
         var triangles=0
@@ -26,7 +29,7 @@ internal object JetRace {
             val op=data.getInt(i)
             when(op ushr 24) {
                 1 -> {
-                    base=(data.getInt(i+4) and 0xffffff)-0x1513e0
+                    base=(data.getInt(i+4) and 0xffffff)-origin
                     count=(op ushr 12) and 255
                     require(count in 1..32 && base>=0 && base+16*count<=0xbc0)
                     if(base==0x800) {
