@@ -46,7 +46,7 @@ class DuelAndLeagueTest {
     }
 
     @Test fun trainingPauseRequiresBothRobots() {
-        val spec=profile("NCZJ")
+        val spec=JSONObject(File("src/main/assets/companion/NCZJ.json").readText())
         val plan=PagePlan.of(spec)
         val row=mutableMapOf("pause" to 1,"panel" to 104,"robot0" to 0x8020231c.toInt(),"robot1" to 0x8023f5d4.toInt())
         fun signal()=PageRules.signal(spec,plan.names,plan.names.map { row[it] ?: 0 }.toIntArray())
