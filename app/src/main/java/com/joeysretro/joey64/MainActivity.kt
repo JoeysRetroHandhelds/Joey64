@@ -4050,6 +4050,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         NativeBridge.workTotals(workBase)
         session?.action("startup")
         if (NativeBridge.loadGame(rom, saveName, rg353pEligible.getAndSet(false) && playUpscale == "1x")) {
+            pageLoadingState = fromState && saveName.isNotEmpty()
             drawnAtStart = NativeBridge.framesDrawn()
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
             fpsHandler.post(pictureWatch)
@@ -4216,12 +4217,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var saveWaits: ((String, Int, Long) -> Unit)? = null
     private var saveMoved: ((String, Int) -> Unit)? = null
 
+    @Volatile private var pageLoadingState = false
+
     /** On [stateThread]: the state this start asks for, waited for as long as the first frame takes ([StartLoad]). */
     private fun loadAtStart(load: () -> Boolean): Boolean = com.joeysretro.joey64.states.StartLoad.run(
         ran = { NativeBridge.framesRun() > 0 },
         stop = { quitting || isFinishing || destroyed || menuOpen || hotkeyPaused || NativeBridge.coreShutDown() != 0 },
         away = { !resumed }, unseen = { states?.loadUnseen == true },
-        clock = android.os.SystemClock::elapsedRealtime, sleep = Thread::sleep) { stateAction("stateLoad", load) }.also { if (!it) states?.startLoadFailed() }
+        clock = android.os.SystemClock::elapsedRealtime, sleep = Thread::sleep) { stateAction("stateLoad", load) }.also { pageLoadingState = false; if (!it) states?.startLoadFailed() }
 
     /** The game is up: load the state the launcher asked for (Continue), and start the recovery state's timer. */
     private fun startStates(saveName: String) {
@@ -4294,7 +4297,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             // The Saves page's Play from here: "slot:<n>", StateSlots' number.
             else -> which.removePrefix(STATE_SLOT).toIntOrNull()?.takeIf { which.startsWith(STATE_SLOT) }
                 ?.let { n -> stateHandler.post { loadAtStart { st.load(n, atStart = true) } } }
-                ?: JLog.e(TAG, "states: unknown state to load: $which")
+                ?: run {
+                    pageLoadingState = false
+                    JLog.e(TAG, "states: unknown state to load: $which")
+                }
         }
         loadingDown(afterFrames = true)
         // The held picture goes once the loaded state's own frames are drawn (after the load on the same thread), or
@@ -4445,7 +4451,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private inline fun <T> stateAction(name: String, block: () -> T): T {
         val tracker = session
         tracker?.action(name)
-        val result = block()
+        val loading = name == "stateLoad"
+        if (loading) pageLoadingState = true
+        val result = try { block() } finally {
+            if (loading) pageLoadingState = false
+        }
         tracker?.action(if (resumed) "render" else "background")
         return result
     }
@@ -6045,7 +6055,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun syncPortrait() {
         if (!canUsePortrait()) { stopPortrait(); return }
         if (portraitPage != null) return
-        portraitPage = com.joeysretro.joey64.video.PortraitPage(this, File(startRom ?: return), ::canUsePortrait) { on ->
+        portraitPage = com.joeysretro.joey64.video.PortraitPage(this, File(startRom ?: return), ::canUsePortrait, { pageLoadingState }) { on ->
             NativeBridge.setPortraitTop(if (on) 0 else if (touch == null) -1 else portraitTopFor(touchSettings))
             updateSafeArea()
             if (started && !destroyed && !quitting) NativeBridge.showAgain()
@@ -6124,7 +6134,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (gameDisplay?.pageWanted != true || gamePage != null || quitting || destroyed || !com.joeysretro.joey64.companion.GamePage.may(wanted = true,
                 playing = gameLoaded, room = roomPlay, hardcore = com.joeysretro.joey64.achievements.RaHardcore.on(), disk = RomFiles.isDiskName(rom))) return
         stopPortrait()
-        gamePage = com.joeysretro.joey64.companion.GamePage(this, File(rom)) { gameDisplay?.page = gamePage?.ready == true }
+        gamePage = com.joeysretro.joey64.companion.GamePage(this, File(rom), loadingState = { pageLoadingState }) { gameDisplay?.page = gamePage?.ready == true }
     }
     private fun endPage() {
         ownPageWanted = false; placeOwnPage()
