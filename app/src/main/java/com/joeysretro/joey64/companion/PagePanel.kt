@@ -838,6 +838,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             "pandaDay" -> PandaDay.draw(c,art,values)
             "legionLock" -> LegionLock.draw(c,art,values)
             "capsuleBank" -> CapsuleBank.draw(c,art,values)
+            "spiritRound" -> SpiritRound.draw(c,art,values)
                 "partyStacks" -> PartyStacks.draw(c,art,values)
                 "cityTerrain" -> CityTerrain.draw(c,art,values)
                 "powerMonitor" -> PowerMonitor.draw(c,art,values)

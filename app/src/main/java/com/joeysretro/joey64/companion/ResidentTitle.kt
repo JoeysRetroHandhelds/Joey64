@@ -13,7 +13,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
     private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts")
     private fun streetBackground(i:Int) = scene=="streetHearts" && i<2
-    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","partyStacks","boardGoods","solidFlight")
+    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","partyStacks","boardGoods","solidFlight","spiritRound")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -141,6 +141,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "pandaDay" -> require(width == 280 && height == 136 && format == "CI8" && tiles.size == 1)
             "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
+            "spiritRound" -> require(width == 640 && height == 240 && format == "CI8" && tiles.size == 2)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
@@ -262,6 +263,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     }
                     val rawColor=rgba16(bytes-count*512+it*2)
                     if (scene=="pandaDay") return@IntArray rawColor
+                    if (scene=="spiritRound" && it>=256) return@IntArray rawColor
                     if (scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
                     val rgb = if(scene=="pilotGauge" || scene=="valleyTrail" || scene=="partyStacks") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
@@ -293,7 +295,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     }
                 }
                 result[pos] = when (scene) {
-                    "claySlate","boardGoods","eggTurn","stageMeter","solidFlight" -> over(pixel,result[pos])
+                    "claySlate","boardGoods","eggTurn","stageMeter","solidFlight","spiritRound" -> over(pixel,result[pos])
                     else -> pixel
                 }
                 pos++
