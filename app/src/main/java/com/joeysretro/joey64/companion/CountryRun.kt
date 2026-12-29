@@ -24,15 +24,19 @@ internal object CountryRun {
         val ink=Paint().apply {
             colorFilter=PorterDuffColorFilter(0xffffa000.toInt(),PorterDuff.Mode.MULTIPLY)
         }
-        for(i in 0..6) {
+        val cell=type.width/16
+        val count=if (cell==16) 9 else 7
+        val step=if (count==9) 16 else 15
+        val start=(out.width-(count-1)*step-cell)/2
+        for(i in 0 until count) {
             val slot=data.getShort(offset+i*2).toInt()
-            require(slot in 0..95)
-            val x=slot%16*14
+            require(slot in 0 until type.height/16*16)
+            val x=slot%16*cell
             val y=slot/16*16
-            val left=29+15*i
-            c.drawBitmap(type,Rect(x,y,x+14,y+16),Rect(left,10,left+14,26),ink)
+            val left=start+step*i
+            c.drawBitmap(type,Rect(x,y,x+cell,y+16),Rect(left,10,left+cell,26),ink)
         }
-        require(data.getShort(offset+14).toInt()==-1)
+        require(data.getShort(offset+2*count).toInt()==-1)
         art["sign"]=out
         for(key in listOf("player","rival")) {
             val dot=Bitmap.createBitmap(8,8,Bitmap.Config.ARGB_8888)

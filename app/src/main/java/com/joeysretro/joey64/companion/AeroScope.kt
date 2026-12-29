@@ -78,10 +78,11 @@ internal object AeroScope {
         stamp(c,p,art.getValue("label$course"),620f,100f,4.45f)
         // Centre the ink rather than the differently padded 80 by 102 textures.
         val (cx,cy,scale) = when(course) {
-            11320 -> Triple(42f,50f,12.5f)
-            11332 -> Triple(40.5f,53f,11.5f)
-            11344 -> Triple(42f,49f,11f)
-            11356 -> Triple(43f,51f,7.7f)
+            // The same four textures have different sprite offsets in Japan.
+            11320, 10212 -> Triple(42f,50f,12.5f)
+            11332, 10224 -> Triple(40.5f,53f,11.5f)
+            11344, 10236 -> Triple(42f,49f,11f)
+            11356, 10248 -> Triple(43f,51f,7.7f)
             else -> return
         }
         val left = 620-cx*scale
