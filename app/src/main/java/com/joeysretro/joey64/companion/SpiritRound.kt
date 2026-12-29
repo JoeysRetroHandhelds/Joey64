@@ -14,20 +14,45 @@ internal object SpiritRound {
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
-        c.drawColor(0xff060e24.toInt())
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
+        for (i in 0 until 12) {
+            val x=414f*(i/4)
+            val y=330f*(i%4)
+            val tile=art.getValue("land$i")
+            c.drawBitmap(tile,null,RectF(x,y,x+415f,y+if (i%4==3) 90f else 331f),p)
+        }
+        c.drawColor(0x44041237)
+        // Each of the three strips contains both fighter frames and the clock.
+        fun frame(start:Int,width:Int,x:Float,y:Float,scale:Float) {
+            for (i in 0..2) {
+                val top=y+i*10*scale
+                c.drawBitmap(art.getValue("rim$i"),Rect(start,0,start+width,10),
+                    RectF(x,top,x+width*scale,top+10*scale),p)
+            }
+        }
+        frame(124,32,460f,390f,10f)
+        for (i in 0..1) {
+            val ptr=v.getValue(if(i==0) "tens" else "ones")
+            val digit=(ptr-0x801e6220.toInt())/144
+            val x=502f+i*120f
+            c.drawBitmap(art.getValue("digit$digit"),Rect(0,0,10,12),RectF(x,479f,x+112f,611f),p)
+        }
         val src=Rect(0,0,101,8)
         fun bar(label:String,key:String,y:Float,first:Boolean) {
-            c.drawBitmap(art.getValue(label),null,RectF(140f,y,1100f,y+208f),p)
-            val dst=RectF(64f,y+246f,1175f,y+358f)
+            val x=62f
+            frame(if(first) 0 else 156,124,x,y,9f)
+            val name=if(first) 146f else 458f
+            c.drawBitmap(art.getValue(label),null,RectF(name,y+5f,name+576f,y+86f),p)
+            val left=if(first) 251f else 116f
+            val dst=RectF(left,y+99f,left+909f,y+171f)
             c.drawBitmap(art.getValue("red"),src,dst,p)
-            val w=1111f*fraction(v.getValue(key),first)
+            val w=909f*fraction(v.getValue(key),first)
             c.save()
-            c.clipRect(if(first) 1175f-w else 64f,dst.top,if(first) 1175f else 64f+w,dst.bottom)
+            c.clipRect(if(first) dst.right-w else left,dst.top,if(first) dst.right else left+w,dst.bottom)
             c.drawBitmap(art.getValue("green"),src,dst,p)
             c.restore()
         }
-        bar("one","left",91f,true)
-        bar("two","right",631f,false)
+        bar("one","left",70f,true)
+        bar("two","right",740f,false)
     }
 }
