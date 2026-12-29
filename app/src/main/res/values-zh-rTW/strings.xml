@@ -851,6 +851,7 @@
     <string name="video_help_filter_gd">N64 用於掩蓋色帶斷層的雜訊處理。</string>
     <string name="video_help_filter_di">設定每幀只繪製一半掃描線的遊戲顯示方式。</string>
     <string name="video_help_filter_ss">先以較高解析度渲染再縮小輸出，使邊緣更平滑。</string>
+    <string name="video_detail_lod_auto">在較高解析度下銳化紋理，盡量保留隨距離變化的效果。1 倍解析度下使用原始紋理細節。</string>
     <string name="video_help_filter_lod">依原生解析度選取紋理細節層級，以符合部分特效的預期。</string>
     <string name="video_help_filter_tr">依原生大小繪製 2D 元素，使其像在 N64 上一樣準確對齊。</string>
     <string name="video_filter_upscale_only">%1$s 僅在解析度為 2x 或更高時可用。</string>

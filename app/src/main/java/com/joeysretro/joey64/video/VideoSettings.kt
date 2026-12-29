@@ -87,7 +87,7 @@ enum class VideoKey(val key: String, private val base: String) {
     Supersample("supersample", "off"),
     // On since 2026-11-15: upscaled, Paper Mario's Shooting Star Summit stair tops
     // drew lavender (the LOD picked by the upscaled size). 82/82 on the Odin 3 4x, Duo 2x and RG477M 4x, same speed.
-    NativeTexLod("native_tex_lod", "on"),
+    NativeTexLod("native_tex_lod", "auto"),
     NativeTexRect("native_tex_rect", "on"),
     /** Widescreen code (version A, 2026-11-08): "off"; All games "auto" (When a game has one); a game a version's cheat name. */
     Widescreen("widescreen", "off"),
@@ -294,6 +294,7 @@ object VideoChoices {
     /** Crop edges › How. */
     val cropHow = listOf(VideoChoice("crop", R.string.crop_how_crop, R.string.crop_how_crop_detail),
         VideoChoice("zoom", R.string.crop_how_zoom, R.string.crop_how_zoom_detail))
+    val nativeTexLod = listOf(VideoChoice(VideoSettings.AUTO, R.string.video_choice_auto, R.string.video_detail_lod_auto)) + onOff
     val supersample = listOf(
         VideoChoice("off", R.string.common_off), VideoChoice("1/2", R.string.video_choice_2x), VideoChoice("1/4", R.string.video_choice_4x),
         VideoChoice("1/8", R.string.video_choice_8x))
@@ -312,6 +313,7 @@ object VideoChoices {
         VideoKey.Pacing -> pacing
         VideoKey.Deinterlace -> deinterlace
         VideoKey.Supersample -> supersample
+        VideoKey.NativeTexLod -> nativeTexLod
         VideoKey.Widescreen, VideoKey.Fps -> extrasAll
         VideoKey.Interp -> interp
         VideoKey.InterpTo -> interpTo
@@ -420,7 +422,11 @@ data class VideoApply(
                 opts["mupen64plus-parallel-rdp-gamma-dither"] = tf(VideoKey.GammaDither)
                 opts["mupen64plus-parallel-rdp-deinterlace-method"] = if (v[VideoKey.Deinterlace] == "weave") "Weave" else "Bob"
                 opts["mupen64plus-parallel-rdp-downscaling"] = v[VideoKey.Supersample].takeIf { it in setOf("1/2", "1/4", "1/8") } ?: "disable"
-                opts["mupen64plus-parallel-rdp-native-texture-lod"] = tf(VideoKey.NativeTexLod)
+                opts["mupen64plus-parallel-rdp-native-texture-lod"] = when (v[VideoKey.NativeTexLod]) {
+                    VideoSettings.AUTO -> "Auto"
+                    "off" -> "False"
+                    else -> "True"
+                }
                 opts["mupen64plus-parallel-rdp-native-tex-rect"] = tf(VideoKey.NativeTexRect)
                 // Upscaled, skip the extra 1x pass: game memory gets the upscaled picture averaged down
                 // (deep dive idea 1: +17-21% uncapped at 2x, +8.6% at 4x). No effect at 1x.

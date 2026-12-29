@@ -837,6 +837,11 @@ object GpuRules {
             add(Setting("N64_DRC_THREAD", "1", false, "Adreno 6xx-7xx: recompiler compile thread"))
             add(Setting("N64_DRC_SETTLE_MS", "500", false, "Adreno 6xx-7xx: blocks compiled at once after a state load"))
         }
+        // The 7xx compile thread helps in play, but interpreting boot blocks
+        // as it starts costs 10-17 ms on the 740. Compile those on the
+        // emulation thread until the first VI. State loads keep their own rule.
+        if (adreno && f.model in 700..799)
+            add(Setting("N64_DRC_BOOT_SYNC", "1", false, "Adreno 7xx: compile boot blocks before the first VI"))
         // The recompiler's jump cache (core, on unless 0; work order item 13) stays on for Adreno only: Duo +1.6%
         // uncapped, 82/82 (duo-jc1, duo-jc-compat); Odin 3 flat (odin3-jc). The Flip lost Conker -5.8% and GoldenEye
         // -9.6% (flip-jc), so not on Mali; other GPUs were not measured with it.

@@ -107,6 +107,12 @@ class SettingsSearchTest {
             SettingsPage.entries.filter { p -> rows.any { it.labelRes == p.label && it.tab == p.tab && it.perGame } })
     }
 
+    @Test fun nativeDetailChoicesFindFiltersEvenForOneGame() {
+        for (id in listOf(R.string.video_choice_auto, R.string.common_on, R.string.common_off)) {
+            assertTrue(name(id), SettingsSearch.search(w(id), rows, gameOnly = true).any { it.row.labelRes == R.string.video_row_filters })
+        }
+    }
+
     @Test fun everyFilterIsFound() {
         for (id in listOf(R.string.video_filter_aa, R.string.video_filter_bil, R.string.video_filter_dith, R.string.video_filter_div, R.string.video_filter_gd,
                 R.string.video_filter_di, R.string.video_filter_ss, R.string.video_filter_lod, R.string.video_filter_tr))

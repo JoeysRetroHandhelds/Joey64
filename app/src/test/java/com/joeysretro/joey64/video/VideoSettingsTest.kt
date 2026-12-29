@@ -9,6 +9,41 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class VideoSettingsTest {
+    @Test fun nativeTextureDetailUpgradesAndResetsWithoutRewritingSavedChoices() {
+        val key = VideoKey.NativeTexLod
+        val dir = tmp.newFolder()
+        val store = VideoStore(dir)
+        fun applied(): String? {
+            val settings = VideoSettings.resolve(store.all(), store.game("game"))
+            return VideoApply.of(settings, true).coreOptions["mupen64plus-parallel-rdp-native-texture-lod"]
+        }
+        assertEquals("Auto", applied())
+        val file = java.io.File(dir, "all.json")
+        file.writeText("""{"version":1,"native_tex_rect":"on"}""")
+        assertEquals("Auto", applied())
+        for ((saved, option) in mapOf("on" to "True", "off" to "False")) {
+            file.writeText("""{"version":1,"native_tex_lod":"$saved"}""")
+            assertEquals(option, applied())
+            store.saveGame("game", mapOf(key to if (saved == "off") "on" else "off"))
+            assertEquals(if (saved == "off") "True" else "False", applied())
+            store.saveGame("game", emptyMap())
+            assertEquals(option, applied())
+            store.saveAll(emptyMap())
+            assertEquals("Auto", applied())
+        }
+    }
+
+    @Test fun nativeTextureDetailKeepsExplicitOverrides() {
+        val key = VideoKey.NativeTexLod
+        val option = "mupen64plus-parallel-rdp-native-texture-lod"
+        assertEquals(listOf("auto", "off", "on"), VideoChoices.of(key).map { it.value })
+        for ((saved, expected) in mapOf("auto" to "Auto", "on" to "True", "off" to "False")) {
+            val v = VideoSettings.resolve(mapOf(key to "auto"), mapOf(key to saved))
+            assertEquals(expected, VideoApply.of(v, true).coreOptions[option])
+            assertNull(VideoApply.of(v, false).coreOptions[option])
+        }
+    }
+
     @get:Rule val tmp = TemporaryFolder()
 
     @Test fun pacingGoesByTheRateTheGameRunsAt() {

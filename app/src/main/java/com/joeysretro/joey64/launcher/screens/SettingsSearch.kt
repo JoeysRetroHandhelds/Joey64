@@ -132,7 +132,7 @@ object SettingsSearch {
             row(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_sharpening, vk(words, VideoKey.Sharpen), perGame = true, video = { VideoChoices.label(words, VideoKey.Sharpen, it[VideoKey.Sharpen]) }),
             row(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_filters, VideoChoices.look.map { it.label(words) } + listOf(t(R.string.settings_search_choice_deinterlace)) +
                     listOf(R.string.video_filter_aa_row, R.string.video_filter_bil_row, R.string.video_filter_dith, R.string.video_filter_div, R.string.video_filter_gd, R.string.video_filter_di,
-                        R.string.video_filter_ss, R.string.video_filter_lod, R.string.video_filter_tr_row).map { t(it) },
+                        R.string.video_filter_ss, R.string.video_filter_lod, R.string.video_filter_tr_row).map { t(it) } + vk(words, VideoKey.NativeTexLod),
                 perGame = true, video = { it.lookLabel(words) }),
             v(SettingsPage.Colour, R.string.video_row_hdr, VideoKey.Hdr),
             r(SettingsTab.Video, SettingsPage.Colour, R.string.video_row_hdr_calibrate),

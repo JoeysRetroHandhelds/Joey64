@@ -938,6 +938,7 @@ private fun title(words: Words, k: VideoKey) = when (k) {
     VideoKey.Driver -> words.get(R.string.video_row_driver)
     VideoKey.Pacing -> words.get(R.string.video_row_pacing)
     VideoKey.Supersample -> words.get(R.string.video_filter_ss)
+    VideoKey.NativeTexLod -> words.get(R.string.video_filter_lod)
     VideoKey.Widescreen -> words.get(R.string.video_row_widescreen)
     VideoKey.Fps -> words.get(R.string.video_row_60fps)
     else -> k.key
@@ -1242,8 +1243,8 @@ private fun FiltersPopup(v: VideoSettings, startRow: String, own: (VideoKey) -> 
     fun toggle(id: String, label: String, k: VideoKey) {
         val dim = native && k in VideoKey.UPSCALE_ONLY
         JoeyRow(label, Modifier.initialFocus(startRow == id),
-            value = if (v[k] == VideoSettings.AUTO) stringResource(if (v.filterOn(k)) R.string.common_on else R.string.common_off) else VideoChoices.label(words, k, v[k]), enabled = !dim, sideways = true, dot = own(k),
-            onFocused = { if (it) row = id }) { if (k == VideoKey.Supersample) onChoice(k, id) else onToggle(k) }
+            value = if (k in VideoKey.LOOK_KEYS && v[k] == VideoSettings.AUTO) stringResource(if (v.filterOn(k)) R.string.common_on else R.string.common_off) else VideoChoices.label(words, k, v[k]), enabled = !dim, sideways = true, dot = own(k),
+            onFocused = { if (it) row = id }) { if (k == VideoKey.Supersample || k == VideoKey.NativeTexLod) onChoice(k, id) else onToggle(k) }
     }
     JoeyDialog(onDismiss = onDismiss, width = 680.dp, hints = listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_back)))) {
         Column {
@@ -1273,7 +1274,7 @@ private fun FiltersPopup(v: VideoSettings, startRow: String, own: (VideoKey) -> 
                 "gd" -> DescriptionLine(stringResource(R.string.video_filter_gd), stringResource(R.string.video_help_filter_gd))
                 "di" -> DescriptionLine(stringResource(R.string.video_filter_di), stringResource(R.string.video_help_filter_di))
                 "ss" -> DescriptionLine(stringResource(R.string.video_filter_ss), upscale(R.string.video_help_filter_ss))
-                "lod" -> DescriptionLine(stringResource(R.string.video_filter_lod), upscale(R.string.video_help_filter_lod))
+                "lod" -> DescriptionLine(stringResource(R.string.video_filter_lod), stringResource(R.string.video_detail_lod_auto))
                 else -> DescriptionLine(stringResource(R.string.video_filter_tr), upscale(R.string.video_help_filter_tr))
             }
         }

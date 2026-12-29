@@ -1065,6 +1065,7 @@
     <string name="video_help_filter_gd">The N64\'s noise that hides colour banding.</string>
     <string name="video_help_filter_di">How games that draw half the lines each frame are shown.</string>
     <string name="video_help_filter_ss">Draws higher, then scales down: smoother edges.</string>
+    <string name="video_detail_lod_auto">At higher resolutions, sharpen textures and keep distance effects where possible. At 1x, use the original detail.</string>
     <string name="video_help_filter_lod">Picks texture detail as at native size, as some effects expect.</string>
     <string name="video_help_filter_tr">Draws 2D parts at native size, so they line up as on the N64.</string>
     <!-- At Native, after an upscale-only filter's line. -->

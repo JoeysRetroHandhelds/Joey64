@@ -102,7 +102,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
     val resPlays = remember(version, allGames) { row != "res" || !com.joeysretro.joey64.video.SlangStore(context).wantsNative(
         com.joeysretro.joey64.video.Slang.of(v[VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(context)::preset)) }
     val inner = sub
-    val listKey = LIVE_ROWS[row] ?: when (inner) { "di" -> VideoKey.Deinterlace; "ss" -> VideoKey.Supersample; else -> null }
+    val listKey = LIVE_ROWS[row] ?: when (inner) { "di" -> VideoKey.Deinterlace; "ss" -> VideoKey.Supersample; "lod" -> VideoKey.NativeTexLod; else -> null }
     val stepped = inner == null && (row == "col" && focused != "cb" || row == "shp" && focused == "strength")
     val f = focused
     // X puts the focused value back (Colour's four and the filters): this game's to Global's, Global's to the default.
@@ -131,6 +131,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
         inner == "cb" -> stringResource(R.string.video_colour_blind)
         inner == "di" -> stringResource(R.string.video_filter_di)
         inner == "ss" -> stringResource(R.string.video_filter_ss)
+        inner == "lod" -> stringResource(R.string.video_filter_lod)
         else -> stringResource(when (row) {
             "res" -> R.string.video_row_resolution; "asp" -> R.string.video_row_aspect; "int" -> R.string.video_row_integer; "cut" -> R.string.video_row_cutout
             "hdr" -> R.string.video_row_hdr; "col" -> R.string.video_row_colour; "shp" -> R.string.video_row_sharpening; else -> R.string.video_row_filters
@@ -155,7 +156,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
                     Spacer(Modifier.width(6.dp))
                     PageChip(stringResource(R.string.picture_global), on = allGames, onFocused = { if (it) focused = null }) { allGames = true }
                 }
-                if (cant && (row == "res" || inner == "ss" || row == "filt" && inner == null))
+                if (cant && (row == "res" || inner == "ss" || inner == "lod" || row == "filt" && inner == null))
                     Text(stringResource(R.string.video_panel_when_moves), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim,
                         modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = 6.dp))
                 com.joeysretro.joey64.video.ResTop.box(words, resTop, v[VideoKey.Resolution], resPlays, resSlow)?.let { com.joeysretro.joey64.launcher.components.DeviceNote(it) }
@@ -183,7 +184,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
                         JoeyRow(stringResource(R.string.video_look), Modifier.initialFocus(back == null || back == "look"), value = v.lookLabel(words) + "  ›", sideways = true,
                             onFocused = { if (it) focused = "look" }) { sub = "look" }
                         for (r in FILTER_ROWS) {
-                            val list = r.key == VideoKey.Deinterlace || r.key == VideoKey.Supersample
+                            val list = r.key == VideoKey.Deinterlace || r.key == VideoKey.Supersample || r.key == VideoKey.NativeTexLod
                             JoeyRow(stringResource(r.label), Modifier.initialFocus(back == r.id),
                                 value = if (list) VideoChoices.label(words, r.key, v[r.key]) + "  ›" else stringResource(if (v.filterOn(r.key)) R.string.common_on else R.string.common_off),
                                 enabled = !(v.step.native && r.key in VideoKey.UPSCALE_ONLY), sideways = true, onFocused = { if (it) focused = r.id }) {

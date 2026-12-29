@@ -851,6 +851,7 @@
     <string name="video_help_filter_gd">N64 用于掩盖色带断层的噪点处理。</string>
     <string name="video_help_filter_di">设置每帧只绘制一半扫描线的游戏的显示方式。</string>
     <string name="video_help_filter_ss">先以更高分辨率渲染再缩小输出，使边缘更平滑。</string>
+    <string name="video_detail_lod_auto">在较高分辨率下锐化纹理，尽量保留随距离变化的效果。1 倍分辨率下使用原始纹理细节。</string>
     <string name="video_help_filter_lod">按原生分辨率选取纹理细节层级，以符合部分特效的预期。</string>
     <string name="video_help_filter_tr">按原生大小绘制 2D 元素，使其像在 N64 上一样准确对齐。</string>
     <string name="video_filter_upscale_only">%1$s 仅在分辨率为 2x 或更高时可用。</string>
