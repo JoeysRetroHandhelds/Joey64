@@ -52,12 +52,13 @@ internal object FifaTime {
             }
         }
         val cup=rom.get(0x3c).toInt()==56
-        val result=if(cup) mutableMapOf("logo" to indexed(0x9f8704,306,74,0x1640,0x6ec8),
-            "sky" to indexed(0x91d468,256,78,0x68,0x4e78))
+        val japan=cup && rom.get(0x3e).toInt()=='J'.code
+        val result=if(cup) mutableMapOf("logo" to indexed(if(japan) 0xa20740 else 0x9f8704,306,74,0x1640,0x6ec8),
+            "sky" to indexed(if(japan) 0x945450 else 0x91d468,256,78,0x68,0x4e78))
         else mutableMapOf("logo" to indexed(0xc637b8,310,185,48,0xe048),
             "sky" to indexed(0xb59958,256,192,40,0xc038))
         if(title) return result
-        val font=unpack(rom,if(cup) 0x8f84fc else 0xaf226c)
+        val font=unpack(rom,if(japan) 0x910e48 else if(cup) 0x8f84fc else 0xaf226c)
         val base=font.getInt(28)+16
         val stride=font.getShort(base-12).toInt()/2
         for(i in 0 until font.getShort(10).toInt()) {
