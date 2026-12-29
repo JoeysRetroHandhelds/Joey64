@@ -63,3 +63,7 @@ Ocarina of Time revision 1 uses save fields 0x21c0 earlier and scene fields 0x1f
 ## Combined check
 
 The 16 reported cartridge MD5s each resolve to a page via their exact whole-cartridge SHA-256. This set represents 1,252 plays in the report. The PC sheet shows the game screens. The numbers beside them come from the live field reads. Hardware verification was limited to Diddy Kong Racing.
+
+## Separate caption banks
+
+Banjo's compressed world names and Stadium's two name lists move separately from their graphics. Ran the app's PageCopies.select and PageCaptions.prepare on each original and revision in the PC JVM. All 103 map labels, 151 species names and 165 move names decoded identically. The test suite also checks selection of their new offsets.

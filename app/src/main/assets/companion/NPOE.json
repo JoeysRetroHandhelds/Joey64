@@ -1797,6 +1797,8 @@
       ["banks/0/offset", "3c4eb8", "3c5458"],
       ["banks/1/offset", "820990", "81d990"],
       ["banks/2/offset", "3f63e0", "3f8e50"],
+      ["captions/0/stringList/0", 7951120, 7956048],
+      ["captions/1/stringList/0", 7953048, 7957976],
       ["logo/banks/0/offset", "3cb2a0", "3cb840"]
     ]
   }

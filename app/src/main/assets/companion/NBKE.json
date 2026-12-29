@@ -1841,6 +1841,8 @@
       ["banks/0/material", "14f3", "d50"],
       ["banks/1/offset", "8b8ab6", "8bcb5e"],
       ["banks/1/spiralOverlay", "8ea056", "8ee0fe"],
+      ["captions/0/deflate/0", 16370406, 16382628],
+      ["captions/0/deflate/1", 29920, 29901],
       ["logo/banks/0/offset", "405ab6", "4010fe"]
     ]
   }
