@@ -103,3 +103,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NT9P | 2 | Trail 16, three tries and no pots, all 32 resident blocks matched at VI 2399 and 2879. Verified the English title and palette after PAL language selection at VI 1079. |
 | NX3X | 24 | French Mission Possible, scene 23 with zero remotes, paws and coins. Matched 24 icon and palette blocks plus the PAL resident font and French name, verified compressed title. German selection untested. |
 | NVRP | 24 | Matched both allowed table scenes, cue and eight-ball checks. Verified all 15 number textures, both used palette entries, rail and entire title at VI 479. |
+| NHXP | 2 | Two play routes at VI 2879, 236 and 207 seen lines. Verified both endpoints for all 1772 lines against 1589 PAL vertices, two textures, palette and the full title at VI 719. |
