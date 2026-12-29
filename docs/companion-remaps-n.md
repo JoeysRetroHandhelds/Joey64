@@ -119,7 +119,7 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 ## Puyo Puyoon Party (NPTJ)
 
-- Five resident CI8 layers supply the title. The play page uses the first round's wells, upright borders, original score and clock glyphs, and the settled piles. It leaves out moving pairs and uses the single-piece art for connected cells.
+- The full 320 by 240 CI8 balloon field from 0x1c8b80 sits behind the five original logo layers. All 14 title samples in the repeat run matched the combined digest. The play page uses the first round's wells, upright borders, original score and clock glyphs, and the settled piles. It leaves out moving pairs and uses the single-piece art for connected cells.
 - The colour byte in each 16-bit tile starts at 0xeb265 and 0xebe4d on the bottom row with a stride of -32. Verified red, green, blue and grey nuisance cells. The glyphs follow the simulation count by two ticks, including 50.11 at VI 5736. Scores are the live counters and can lead a rolling digit.
 - Four PC runs include 16 title samples, 81 playing, 13 paused and 78 excluded outside the round. The long run passed 60 seconds before results. Comparison at VI 1208 and 5736, plus a width check with two seven-digit scores.
 

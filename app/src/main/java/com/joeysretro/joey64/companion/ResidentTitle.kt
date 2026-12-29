@@ -148,7 +148,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
             "scenarioPair" -> require(width == 512 && height == 216 && format == "CI8" && tiles.size == 2)
             "spiritRound" -> require(width == 640 && height == 240 && format == "CI8" && tiles.size == 2)
-            "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
+            "partyStacks" -> require(width == 320 && height == 424 && format == "CI8" && tiles.size == 6)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
                 (width == 280 && height == 94 && flip && tiles.size == 13)

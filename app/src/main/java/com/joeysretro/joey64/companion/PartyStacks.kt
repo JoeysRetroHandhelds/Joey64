@@ -5,15 +5,15 @@ import android.graphics.*
 internal object PartyStacks {
     fun title(c:Canvas,image:Bitmap) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
-        c.drawColor(0xff81b8f1.toInt())
-        fun layer(y:Int,w:Int,h:Int,x:Float,top:Float,scale:Float) {
-            c.drawBitmap(image,Rect(0,y,w,y+h),RectF(x,top,x+w*scale,top+h*scale),p)
+        c.drawBitmap(image,Rect(0,0,320,240),RectF(0f,0f,1240f,1080f),p)
+        fun layer(u:Int,y:Int,w:Int,h:Int,x:Float,top:Float,scale:Float) {
+            c.drawBitmap(image,Rect(u,y,u+w,y+h),RectF(x,top,x+w*scale,top+h*scale),p)
         }
-        layer(0,88,84,356f,134f,6f)
-        layer(84,104,100,308f,86f,6f)
-        layer(184,64,72,419f,166f,6f)
-        layer(256,256,40,48f,412f,4.75f)
-        layer(296,184,44,231f,681f,4.7f)
+        layer(0,240,88,84,356f,134f,6f)
+        layer(88,240,104,100,308f,86f,6f)
+        layer(192,240,64,72,419f,166f,6f)
+        layer(0,340,256,40,48f,412f,4.75f)
+        layer(0,380,184,44,231f,681f,4.7f)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
