@@ -43,6 +43,10 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                     // map to that ID even if gameplay advances during decoding.
                     if (!courses.has(hash)) return@repeat
                     spec.put("decodedCourse", courses.getInt(hash))
+                    // Equal-sized snapshots may contain different length closed loops.
+                    spec.optJSONObject("coursePoints")?.let { counts ->
+                        spec.getJSONArray("route").put(1, counts.getInt(hash))
+                    }
                 } else if (matches != null) {
                     val teams = matches.optJSONArray(hash) ?: return@repeat
                     require(teams.length() == 2)
