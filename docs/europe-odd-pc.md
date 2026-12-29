@@ -135,3 +135,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NMYP Mortal Kombat Mythologies Sub-Zero | 7 | Title tiles and palette matched, as did three live graphics blocks. Opening stage slot 1, health and mirror 200, counter 325. |
 | N9MP Madden NFL 99 | 3 | Packers and Broncos. First and ten at 4:55 to second and ten at 4:50. Pause excluded, resume checked. Nine live chunks and title matched. |
 | NM8P Mario Tennis | 4 | Two-player exhibition scenes 2 and 4, score digits and player tiles. Pause 1 excluded. All compressed images matched. Checked the five title values after returning from the menu. |
+| NBRP Milo's Astro Lanes | 2 | First lane and aim adjustment. Matched all 23 live blocks and 12 title tiles, three title indicators. Changed approach after the next button press excluded. |
