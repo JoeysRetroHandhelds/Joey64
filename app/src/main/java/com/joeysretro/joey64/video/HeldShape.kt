@@ -15,6 +15,8 @@ object HeldShape {
         fun or(kept: Game?): Game = if (kept == null || (md5 != null && kept.md5 != null && !md5.equals(kept.md5, true))) this
             else Game(md5 ?: kept.md5, gameCode ?: kept.gameCode, headerKey ?: kept.headerKey)
 
+        val cropKey: String? get() = GameCrop.keyOf(gameCode, md5)
+
         fun text(): String = listOf(md5, gameCode, headerKey).joinToString("|") { it.orEmpty() }
 
         companion object {

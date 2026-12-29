@@ -76,6 +76,17 @@ class HeldShapeTest {
         assertNull(early(null, null, mark = 2, parallel = false).shape)
         assertFalse(early(other, "NSME", mark = 2).autoWide) // another ROM is known: the game's own answer
     }
+    @Test fun firstPlacementUsesTheGameCropOnlyForTheMatchingSave() {
+        val kept = HeldShape.Game(listed, "NALE")
+        val crop = HeldShape.Game().or(kept).cropKey
+        assertEquals(4, GameCrop.lines(crop, VideoSettings.DEFAULTS))
+        assertNull(GameCrop.lines(crop, VideoSettings(mapOf(VideoKey.Crop to "0"))))
+        assertNull(HeldShape.Game(other).or(kept).cropKey)
+        assertEquals("CZLE", HeldShape.Game(gameCode = "CZLE").or(kept).cropKey)
+        val beta = HeldShape.Game("b6fd2a048d1f4f324cebc97ba09872bb")
+        assertEquals(8, GameCrop.lines(HeldShape.Game().or(beta).cropKey, VideoSettings.DEFAULTS))
+    }
+
     @Test fun whatIsKeptOfAGameFillsWhatTheStartDoesNotSay() {
         val kept = HeldShape.Game(listed, "NMQE", key)
         assertEquals(kept, HeldShape.Game.of(kept.text())); assertEquals(HeldShape.Game(listed), HeldShape.Game.of(HeldShape.Game(listed).text()))

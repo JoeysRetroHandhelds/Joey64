@@ -3033,19 +3033,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             } catch (e: Exception) { JLog.w(TAG, "held picture: can't read it: $e"); null }
             if (bmp == null) return@execute
             // The game's shape before the picture goes up: prepareGame's comes after it, and the picture stretched then.
-            val shape = try { heldExtras(name, mark) } catch (e: Exception) { JLog.w(TAG, "held picture: can't tell the game's shape: $e"); null }
+            // Outside starts may have no launcher header. Use the same remembered game for
+            // both the shape and the crop before the first placement, ahead of ROM preparation.
+            val start = com.joeysretro.joey64.video.HeldShape.Game(knownMd5(), launcherString(EXTRA_GAME_CODE)?.ifEmpty { null })
+            val game = try { start.or(com.joeysretro.joey64.video.HeldShape.Game.of(heldGames.getString(name, null))) }
+                catch (e: Exception) { JLog.w(TAG, "held picture: can't read the last game: $e"); start }
+            val shape = try { heldExtras(name, mark, game) } catch (e: Exception) { JLog.w(TAG, "held picture: can't tell the game's shape: $e"); null }
             runOnUiThread {
                 if (destroyed || started || held != null) return@runOnUiThread
-                if (shape != null) { extrasOn = shape; applyVideoDisplay() }
+                gameCode = game.cropKey
+                if (shape != null) extrasOn = shape
+                applyVideoDisplay()
                 held = HeldPicture(this, bmp, trim) { com.joeysretro.joey64.video.HeldShape.flat(extrasOn, mark) }.takeIf { it.show() }
             }
         }
     }
 
     /** On [gameIo], ahead of [prepareGame]: the shape it will decide for this start ([com.joeysretro.joey64.video.HeldShape]). */
-    private fun heldExtras(saveName: String, mark: Int?): com.joeysretro.joey64.video.ExtrasOn {
-        val game = com.joeysretro.joey64.video.HeldShape.Game(knownMd5(), launcherString(EXTRA_GAME_CODE)?.ifEmpty { null })
-            .or(com.joeysretro.joey64.video.HeldShape.Game.of(heldGames.getString(saveName, null)))
+    private fun heldExtras(saveName: String, mark: Int?, game: com.joeysretro.joey64.video.HeldShape.Game): com.joeysretro.joey64.video.ExtrasOn {
         val cheats = com.joeysretro.joey64.cheats.GameCheats(this, saveName).read().codeLines()
         // The lists are read only with a cheat on: it may be a widescreen code.
         val lists = if (cheats.isEmpty() || game.headerKey == null) null else kotlinx.coroutines.runBlocking {
