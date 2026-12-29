@@ -181,6 +181,7 @@ internal object PageRules {
                         if((strokes>0)!=(i<hole) || strokes>3*row.getValue("par$i")) return false
                     }
                 }
+                "towerClock" -> if (row["day"]==0 && !TowerClock.validOpening(row)) return false
                 "inventory" -> repeat(w.getInt(6)) { slot ->
                     val id=row.getValue(w.getString(4)+slot)
                     if (id!=w.getInt(10)) {

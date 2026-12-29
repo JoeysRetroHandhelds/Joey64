@@ -14,10 +14,69 @@ internal object TowerClock {
     // Twice the horizontal centre of visible ink in each 16-pixel cartridge glyph.
     private val centres=intArrayOf(10,6,9,10,10,10,9,9,9,9)
 
-    fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>,
+    // Before the first dawn, the save already contains time and magic even when neither is shown.
+    fun magicLimit(v:Map<String,Int>):Int = when (v.getValue("hasMagic")) {
+        0 -> 0
+        1 -> when (v.getValue("doubleMagic")) { 0 -> 48; 1 -> 96; else -> -1 }
+        else -> -1
+    }
+
+    fun validOpening(v:Map<String,Int>):Boolean {
+        val cap=v.getValue("capacity")
+        val limit=magicLimit(v)
+        return cap in 48..320 && cap%16==0 && v.getValue("health") in 0..cap &&
+            v.getValue("rupees") in 0..999 && (limit==0 || v.getValue("magic") in 0..limit)
+    }
+
+    fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>,place:String?,
              text:(String,Float,Float,Float,Int)->Unit) {
-        val time=values.getValue("time")
-        face(c,art,time,values.getValue("night")!=0,false)
+        val opening=values.getValue("day")==0
+        val time=if (opening) 0 else values.getValue("time")
+        face(c,art,time,!opening && values.getValue("night")!=0,false,opening)
+        val pen=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        if (opening) {
+            fun tile(key:String,x:Float,y:Float,w:Float,h:Float) {
+                c.drawBitmap(art.getValue(key),null,RectF(x-w/2,y-h/2,x+w/2,y+h/2),pen)
+            }
+            if (place!=null) text(place,628f,297f,if (place.length>6) 36f else 62f,-5)
+            val count=values.getValue("capacity")/16
+            val size=minOf(88f,380f/minOf(10,count))
+            repeat(count) { i ->
+                val units=(values.getValue("health")-16*i).coerceIn(0,16)
+                val cols=minOf(10,count-i/10*10)
+                val x=620f+(i%10-(cols-1)/2f)*size
+                val y=401f+(i/10-(count-1)/10/2f)*size
+                tile("heart"+((units+3)/4),x,y,size,size)
+            }
+            val limit=magicLimit(values)
+            if (limit>0) {
+                val width=limit*3f
+                tile("magicBody",620f,478f,width,40f)
+                repeat(2) {
+                    c.save()
+                    if (it==1) c.scale(-1f,1f,620f,478f)
+                    tile("magicEdge",610f-width/2,478f,20f,40f)
+                    c.restore()
+                }
+                val fill=values.getValue("magic")*3f
+                if (fill>0) tile("magicFill",620f+(fill-width)/2,478f,fill,20f)
+            }
+            val amount=values.getValue("rupees").toString().padStart(2,'0')
+            val left=620f-amount.length*26f
+            tile("rupee",left,550f,68f,68f)
+            amount.forEachIndexed { i,ch ->
+                text(ch.toString(),left+65f+i*52f+(16-centres[ch-'0'])*2.5f,550f,80f,0)
+            }
+        } else readings(c,values,time,text)
+        pen.color=0xaa0a050f.toInt()
+        val edges=c.clipBounds
+        c.drawRect(edges.left.toFloat(),863f,edges.right.toFloat(),1080f,pen)
+        for (x in Math.floorDiv(edges.left,78)*78 until edges.right step 78)
+            c.drawBitmap(art.getValue("ring1"),null,RectF(x.toFloat(),855f,x+78f,874f),pen)
+    }
+
+    private fun readings(c:Canvas,values:Map<String,Int>,time:Int,
+                         text:(String,Float,Float,Float,Int)->Unit) {
         val minutes=time*1440/65536
         // Centre both labels in the space outside the 80-wide masks.
         val side=(620f-377f-40f)/2
@@ -35,14 +94,9 @@ internal object TowerClock {
         pen.color=-1
         c.drawCircle(clock,415f,3.5f,pen)
         c.drawCircle(clock,431f,3.5f,pen)
-        pen.color=0xaa0a050f.toInt()
-        val edges=c.clipBounds
-        c.drawRect(edges.left.toFloat(),863f,edges.right.toFloat(),1080f,pen)
-        for (x in Math.floorDiv(edges.left,78)*78 until edges.right step 78)
-            c.drawBitmap(art.getValue("ring1"),null,RectF(x.toFloat(),855f,x+78f,874f),pen)
     }
 
-    fun face(c:Canvas,art:Map<String,Bitmap>,time:Int,night:Boolean,title:Boolean) {
+    fun face(c:Canvas,art:Map<String,Bitmap>,time:Int,night:Boolean,title:Boolean,opening:Boolean=false) {
         val pen=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         fun tile(key:String,left:Float,top:Float,right:Float,bottom:Float) {
             c.drawBitmap(art.getValue(key),null,RectF(left,top,right,bottom),pen)
@@ -77,6 +131,10 @@ internal object TowerClock {
             c.rotate(30f)
         }
         c.restore()
+        if (opening) {
+            c.restore()
+            return
+        }
         c.save()
         c.rotate((time*24/65536%12)*30f)
         c.clipPath(Path().apply { addCircle(0f,0f,1800f,Path.Direction.CW) })
