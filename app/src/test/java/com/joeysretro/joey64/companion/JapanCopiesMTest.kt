@@ -8,6 +8,17 @@ import org.junit.Test
 class JapanCopiesMTest {
     private fun profile(code: String) = JSONObject(File("src/main/assets/companion/$code.json").readText())
 
+    @Test fun rebelBriefingNeedsTheLiveJapaneseMissionTable() {
+        val spec = profile("NRSJ")
+        val names = PagePlan.of(spec).names
+        val row = mutableMapOf("table" to 0x8022d910.toInt(), "lives" to 4, "ammo" to 6,
+            "capacity" to 6, "flags" to 1, "goals" to 4, "hidden" to 12)
+        fun page() = PageRules.values(spec, names, names.map { row[it] ?: 0 }.toIntArray(), emptySet())
+        assertEquals(4, page()?.get("lives"))
+        row["table"] = 0x801891f0.toInt()
+        assertNull(page())
+    }
+
     @Test fun starTwinsSkipsTheIntroUntilTheActiveRoomMatches() {
         val spec = profile("NJFJ")
         val names = PagePlan.of(spec).names

@@ -33,6 +33,13 @@ internal object RebelBriefing {
         fun units(text: String) = text.sumOf { ink(it) } + (text.length-1)*1.7f
         fun label(text: String, x: Float, y: Float, maxHeight: Float, limit: Float) {
             if (text.isEmpty() || text.any { it != ' ' && it.toString() !in art }) return
+            if (text.first().code in 0xe000..0xe387) {
+                val side = minOf(maxHeight, limit/text.length)
+                text.forEachIndexed { i, glyph ->
+                    image(glyph.toString(), x + (i + .5f - text.length/2f)*side, y, side)
+                }
+                return
+            }
             val scale = minOf(limit/units(text), maxHeight/12)
             var left = x - units(text)*scale/2
             for (ch in text) {
