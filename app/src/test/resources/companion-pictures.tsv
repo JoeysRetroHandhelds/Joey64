@@ -274,6 +274,7 @@ NRVE	["1","2","3","4","@padded/1","@padded/2","@padded/3","@padded/4","@padded/A
 NRWE	["0","1","2","5","blue","frag","green","logo","red","rock"]
 NRXE	["0","1","2","8","A","C","E","I","L","O","R","S","V","W","life","logo"]
 NRZE	["logo","player","rival","track"]
+NRZP	["logo","player","rival","track"]
 NS6E	["0","1","2","3","5","7","C","S","jet0","logo","special"]
 NS6J	["0","1","2","3","5","7","C","S","jet0","logo","special"]
 NSBE	["@padded/2","@padded/3","@padded/h","@padded/m","@padded/p"]
