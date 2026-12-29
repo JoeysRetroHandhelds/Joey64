@@ -355,6 +355,7 @@ NWBE	["@padded/L","@padded/n16608","@padded/n16640","portrait0","portrait1","por
 NWDE	["life","logo","pistol","reserve","round"]
 NWFE	["@padded/0","@padded/1","@padded/10","@padded/11","@padded/12","@padded/13","@padded/14","@padded/15","@padded/16","@padded/17","@padded/18","@padded/19","@padded/2","@padded/20","@padded/21","@padded/22","@padded/23","@padded/24","@padded/25","@padded/27","@padded/3","@padded/30","@padded/32","@padded/4","@padded/45","@padded/5","@padded/6","@padded/7","@padded/8","@padded/9"]
 NWGE	["@decoder/iceArt","logo"]
+NWGP	["@decoder/iceArt","logo"]
 NWIE	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/6","@padded/8","@padded/9","@padded/colon","@padded/stamp"]
 NWID	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/6","@padded/8","@padded/9","@padded/colon","@padded/stamp"]
 NWLE	["club","hole228824_224928","logo","palms"]
