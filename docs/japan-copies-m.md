@@ -61,7 +61,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 | 99 | NLCJ | Matched on follow-up. Checked three identical banks and the Japanese 256 by 96 mark. Compared the scene chain at 0x8a31c with the US chain. A race gave 0x80101738 through pause, distinct from all three menu samples. Course 3 showed lap 0 to 1 of 6, sixth of six, six moving coordinates, no arcade countdown. Restricted to this verified scene word. |
 | 100 | NGBJ | Matched on follow-up. Four strips, panorama and display-list pair checked at the title. Confirmed the racing field at 0x8cde4 changed from 1 to 2 after countdown. Pointer 0x95604 gave 12 coordinate pairs and the player and eleven opponent callbacks. All four track chunks matched and the PC decoder produced five pictures. |
 | 101 | NRCJ | Matched all 19 live chunks, both map constants, all 16 decompressed title tiles at +56 and the car records at +0xc0. All twelve ranks formed a permutation. Saw the start, lap one, pause and resume. |
-| 102 | NTRJ | Held. Verified all 27 strided route chunks. The Japanese title does not supply the geometry used by the fixed US display lists. |
+| 102 | NTRJ | Matched on follow-up. The indexed 400 by 300 title and palette are resident during earlier publisher screens, so require both texture commands. Verified the full Japanese artwork on the existing checkered page in the PC renderer. Checked the 27 strided chunks, three course words, player 0x8031c890, all 20 positions and a lap-one race. |
 
 ## Ranks 103–122
 

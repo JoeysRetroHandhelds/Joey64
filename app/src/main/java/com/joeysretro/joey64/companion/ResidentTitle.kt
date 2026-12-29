@@ -153,7 +153,8 @@ internal class ResidentTitle(layout: JSONObject) {
             "stoneGate" -> require(width == 320 && height == 240 && format == "CI8" && tiles.single().w == 320)
             "rallyGarage" -> require(width == 336 && height == 325 && format == "I8")
             "frostBar" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 6)
-            "coastRally" -> require(width == 256 && height == 124 && format == "I8")
+            "coastRally" -> require((width == 256 && height == 124 && format == "I8") ||
+                (width == 400 && height == 300 && format == "CI8"))
             "duelSteel" -> require(width == 320 && height == 240 && format == "RGBA16" && flip && tiles.size == 2)
             "paperRoute" -> require(width == 320 && height == 65 && format == "I8")
             "goalNet" -> require(width == 320 && height == 240 && format == "RGBA16" && flip && tiles.size == 40)
@@ -193,7 +194,8 @@ internal class ResidentTitle(layout: JSONObject) {
                 val count=if (separatePalettes) tiles.size else 1
                 IntArray(count*256) {
                     val rgb = rgba16(bytes-count*512+it*2) or -0x1000000
-                    if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
+                    if (scene == "coastRally" && it == 255) 0
+                    else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }
             }
             "I8" -> IntArray(256) { -0x1000000 or (it*0x10101) }

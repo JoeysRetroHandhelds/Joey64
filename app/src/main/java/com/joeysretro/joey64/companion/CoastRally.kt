@@ -10,6 +10,8 @@ internal object CoastRally {
     // Orthographic front view of the verified resident title mesh. The lower
     // word is a stencil: its triangles describe the spaces between letters.
     fun compose(mark: Bitmap): Bitmap {
+        // The Japanese cartridge uses a single indexed picture instead of lists.
+        if (mark.width==400 && mark.height==300) return Bitmap.createBitmap(mark,48,30,304,240)
         require(mark.width==256 && mark.height==124)
         val src=IntArray(256*124)
         mark.getPixels(src,0,256,0,0,256,124)
@@ -85,8 +87,8 @@ internal object CoastRally {
         flags(c)
         val p=Paint(1)
         p.isFilterBitmap=true
-        val w=minOf(890f,(c.clipBounds.right-c.clipBounds.left-32)*.5f)
-        val h=w*220/900
+        val w=minOf(890f,(c.clipBounds.right-c.clipBounds.left-32)*.5f,500f*mark.width/mark.height)
+        val h=w*mark.height/mark.width
         c.drawBitmap(mark,null,RectF(620-w,540-h,620+w,540+h),p)
     }
 
