@@ -342,6 +342,14 @@ class SharedElementsTest {
         "companion/WonderWorks.kt" to "a page from the game, drawn with its own pictures",
         "companion/WreckTour.kt" to "a page from the game, drawn with its own pictures",
         "companion/WorldCard.kt" to "a page from the game, drawn with its own pictures",
+        "companion/CubeDuel.kt" to "a page from the game, drawn with its own pictures",
+        "companion/LevelPictures.kt" to "a page from the game, drawn with its own pictures",
+        "companion/MatchScores.kt" to "a page from the game, drawn with its own pictures",
+        "companion/PilotGauge.kt" to "a page from the game, drawn with its own pictures",
+        "companion/StadiumBout.kt" to "a page from the game, drawn with its own pictures",
+        "companion/StadiumParty.kt" to "a page from the game, drawn with its own pictures",
+        "companion/VersusRadar.kt" to "a page from the game, drawn with its own pictures",
+        "companion/VillageTalk.kt" to "a page from the game, drawn with its own pictures",
         "HeldPicture.kt" to "the game's own picture held over a start from a state, not UI (its onDraw is a draw listener)",
     )
 
