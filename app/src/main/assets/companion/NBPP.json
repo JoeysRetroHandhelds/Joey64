@@ -1,0 +1,87 @@
+{
+  "sha256": "2a7540a8cb2d0f2eec24bc99e8c9af505a17f32e3aa2e43394a4ac94867dc2c8",
+  "fields": {
+    "lives": [
+      "be290",
+      4,
+      0,
+      9
+    ],
+    "match": [
+      "dd884",
+      4,
+      0,
+      1
+    ],
+    "pause": [
+      "aca24",
+      4,
+      0,
+      1
+    ]
+  },
+  "allowed": {
+    "match": [
+      1
+    ],
+    "pause": [
+      0
+    ]
+  },
+  "ranges": [
+    [
+      "lives",
+      0,
+      9
+    ]
+  ],
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "pause",
+          1
+        ],
+        [
+          "match",
+          1
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "chicago",
+      0,
+      0,
+      1
+    ]
+  ],
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "0",
+      "length": 16,
+      "images": [],
+      "chicagoArt": true
+    }
+  ],
+  "wash": [
+    "#000000",
+    1.0
+  ],
+  "blur": 0,
+  "logo": {
+    "scene": "chicago",
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "0",
+        "length": 16,
+        "images": [],
+        "chicagoArt": true,
+        "chicagoTitle": true
+      }
+    ]
+  }
+}

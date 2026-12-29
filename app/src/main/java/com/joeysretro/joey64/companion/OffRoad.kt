@@ -5,8 +5,10 @@ import java.nio.ByteBuffer
 
 internal object OffRoad {
     fun art(rom:ByteBuffer,title:Boolean):Map<String,Bitmap> {
+        // After cartridge verification, NOFP uses the same artwork 128 bytes later.
+        val shift = if (rom.getInt(0x3b) == 0x4e4f4650) 0x80 else 0
         fun color(pal:Int,index:Int):Int {
-            val v=rom.getShort(pal+2*index).toInt()
+            val v=rom.getShort(shift+pal+2*index).toInt()
             fun ch(s:Int)=(v shr s and 31)*255/31
             return -0x1000000 or (ch(11) shl 16) or (ch(6) shl 8) or ch(1)
         }
@@ -16,7 +18,7 @@ internal object OffRoad {
             val u=i%(w+2*pad)-pad
             val v=i/(w+2*pad)-pad
             if(u !in 0 until w || v !in 0 until h) 0 else {
-                val b=rom.get(a+(y+v)*128+(x+u)/2).toInt()
+                val b=rom.get(shift+a+(y+v)*128+(x+u)/2).toInt()
                 val idx=(if((x+u)%2==0) b shr 4 else b) and 15
                 if(idx==0 && pad>0) 0 else color(p,idx)
             }
@@ -24,7 +26,7 @@ internal object OffRoad {
         // Two CI8 strips in right-to-left order. Keep the truck and lettering shadows inside the black matte.
         fun sample(x:Int,y:Int):Int {
             val offset=if(x<160) 0x2672f0 else 0x25f0f0
-            return rom.get(offset+y*256+x%160).toInt() and 255
+            return rom.get(shift+offset+y*256+x%160).toInt() and 255
         }
         val mark=image(266,116) { i ->
             val x=i%266+28
@@ -37,7 +39,7 @@ internal object OffRoad {
         val result=mutableMapOf("logo" to mark,
             // Mojave course card above its printed track name.
             "track" to image(150,100) { i ->
-                color(0x2d80e0,rom.get(0x31f3e0+(6+i/150)*256+11+i%150).toInt() and 255)
+                color(0x2d80e0,rom.get(shift+0x31f3e0+(6+i/150)*256+11+i%150).toInt() and 255)
             })
         if(title) return result
         result["label"]=tile(0x13c198,0x139278,199,0,48,18,1)

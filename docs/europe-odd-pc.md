@@ -1,0 +1,98 @@
+# European companion pages
+
+These PC checks used the retail cartridge hashes in the whole-page test index.
+Each row counts gameplay samples that passed the field limits and page rules,
+drew through the JVM panel with Android stubs and had a place on the page.
+For resident artwork, the emulator supplied the matching span contents by hash.
+The checks cover the states listed here. They do not establish later-level coverage.
+
+| Code | Live samples | PC observation |
+| --- | ---: | --- |
+| NTEP | 18 | Both riders. Health changed from 75 to 55. Paused and resumed. |
+| NAGP | 6 | Course pointer 17608 selected course data at 11320. Both coordinates changed. |
+| NLGP | 16 | Two courses, track masks 2 and 16. Checked the table entries against cartridge words. |
+| NBEP | 21 | Top of the first inning. Score and outs. Five identical compressed banks. |
+| NBLP | 20 | Mission one and pause. Objective pointed at 80250a30. Matched lettering and words. |
+| NLCP | 26 | Lap one, sixth place. All six cars had moving positions. |
+| NCTP | 33 | No Controller Pak. Ten health and 0 of 25 crowns. Matched 68 bytes around the room flag. |
+| NCBP | 8 | Siberia Mission 1, 20 rounds. Confirmed seven resident spans and the PAL space after the name. |
+| NARP | 1 | Three crates, 106 seconds and a pause. Matched both object types and the floor and edge. |
+| NCUP | 5 | One player and nine opponents. Seconds remaining fell from 73.8 to 41.8. Verified four resident spans. |
+| NDNP | 7 | 100 health, 48 pistol rounds and 13 secrets. Fields and graphics moved by 48 bytes. |
+| N7IP | 6 | A 240 second match. The clock reached 38 seconds and paused. The title tiles and play bank moved by 960 bytes. |
+| NKAP | 6 | Both fighter IDs and all 29 resident spans matched. The second fighter won twice. |
+| NBFP | 16 | Fighters 6 and 4. The timer fell to 21 and health changed. The title and matchup passed separate artwork hashes. |
+| NZLP revision 0 | 149 | Loaded a local test save in scene 52. Health was 48 of 48. Pause went from 0 to 6 and back to 0. Matched every archive bank to revision 1. |
+| NHTP | 16 | At rank 16 the 64 by 64 radar supplied the map and eight palette words. The game paused for two more samples. |
+| NKTP revision 0 | 16 | Course 8 with eight drivers. Time stopped at 3767 on pause. Scene reads moved by 144 bytes and vehicle reads by 320. |
+| NKTP revision 1 | 16 | Same course and eight drivers. Time stopped at 3763 on pause. Scene reads moved by 32 bytes and vehicle reads by 96. |
+| NPWP | 8 | Flying state 131072. Checked speed and altitude. Two changed bytes in the aircraft and alphabet sheets were outside the displayed crops. |
+| NSUP | 10 | Scene 26, area 0. Verified all 40 spans together in memory and matched the compressed title bank. |
+| NOFP | 18 | The countdown reached 8 on pause. The game-specific reader uses a 128-byte shift for ten matching image and palette spans. |
+| NPRP | 5 | Verified nine race spans, a separate title digest and racer positions. |
+| NABP | 20 | Board 10571 and pattern 10789895. Decoded both European LH5 blocks and compared the HUD glyphs, icons and deck banks. |
+| NRPP | 26 | Matched the new panel and tag addresses. Health fell from 39 to 20. The palettes moved 480 bytes and the packed pictures moved 576. |
+| NSPP | 13 | Timer reached 1 minute 2 seconds. Mode changed from 5 to 4 on pause. The title block matched byte for byte. |
+| NQ2P | 14 | 100 health, 4 secrets and 9 enemies. Inventory moved forward 2000 bytes and level counters moved back 48. |
+| NTRP | 22 | Player pointer moved 9472 bytes. Verified the 27 play spans and the separate title digest with three relocated pointers. |
+| NCSP | 17 | Race timer and pause. Verified three play spans. The PAL title digest repeated across three samples at the original addresses. |
+| NB9P | 5 | Utah and Chicago tied 2 to 2 at 4 minutes 9 seconds. Verified the full title and palette and the gameplay bank. |
+| NWTP | 24 | Score reached 69 in level 1. All used artwork matched, including the title lettering. |
+| NWXP | 12 | At 23 seconds the game paused with slots 1 and 3. The title and clock graphics moved 32 bytes. |
+| NTHP | 7 | Andy’s House with five lives, power 14 and zero coins. Pause checked. |
+| NK4P | 13 | Tutorial abilities changed with five health and three lives. Data moved 768 bytes and artwork moved 704. |
+| NBMP | 5 | First stage target 14400 and timer 3094. The four PAL targets in the cartridge table are 14400, 15600, 16800 and 18000. |
+| ND3P | 8 | First character at 100 HP. Timer advanced before three paused samples. |
+| NYSP | 14 | Fresh starts on both cartridges reached mode 3 and table 14. One fruit and one enemy registered. Menu and mode 1 excluded. Only table 14 checked in PAL play. |
+| NSDP | 8 | All 27 spans matched in play. Orange changed from 0 to 1. Both title blocks and the gameplay background moved 40440 bytes. |
+| NT2P | 5 | Port of Adia with 100 HP and three lives. All 24 spans matched. The game kept the same HUD data on pause. |
+| NRSP revision 0 | 5 | Mos Eisley flight with four goals, three lives and six shots. Pause and panel cleared together at VI 13319. The briefing moved back 64 bytes. |
+| NRSP revision 1 | 5 | Same flight and resume. The briefing moved back 27296 bytes. The four title banks and four mission banks moved back 127384 bytes. |
+| NBUP | 8 | Puzzle mode with score 30 then 60. The shot count fell from 7 to 1. Versus excluded. The puzzle pointer moved 32 bytes and all 48 art spans matched. |
+| NB7P | 12 | Spiral Mountain with five health. Phase 4 excluded on pause. Verified 38 European IA4 glyph bounds and all eleven English map names. |
+| NDUP | 16 | Area 68 with four health and five lives. Ten tiles form the European sign. Compared the gameplay pixels including transparent padding. |
+| NCFP | 19 | Portrait IDs 63487 and 63357 matched the same four spans while health fell from 170 to 20 on the left and 170 to 158 on the right. |
+| NDHP | 9 | Time fell from 60 to 50, left health to 215 and right health to 235. Checked the title indicators and all four live art spans. |
+| NDEP | 21 | Tracked all twelve map positions. The player record moved 47104 bytes and the other records moved 47936. The PAL cartridge stores the identical title in a compressed object. |
+| NBPP | 4 | Three lives in the prison after the dialogue. The play indicator excluded the menus and introduction. All 14 art blocks matched after decompression. |
+| NCOP | 3 | Timer held at 9.19 on pause and reached 12.12 after resuming. All three compressed banks matched. |
+| NGVP | 15 | Stage 0, five lives and three health. Verified the cloud pixels in the larger European block. |
+| NEGP | 27 | Eighth place, three nitros, shield fell from 28 to 2. Pause set to 1. Compared all three decoded banks. |
+| NGXP | 9 | The first occupied controller had 500 health. Turbo rose from 57 to 100. All six compressed banks matched. |
+| NDOP | 0 | The inventory fallback drew 17 times in the treehouse, with four health and one melon. Pause and resume checked. All 221 map-to-level entries and all level captions matched. No level-specific panel was reached in play. |
+| NMTP | 9 | Endless mode with changing board cells and next pieces. The end flag excluded the game-over sequence. |
+| NV3P | 8 | Three laps and five checked driver names. The car order was 4, 1, 2, 3, 0. All raw images and palettes matched. |
+| NMQP | 22 | Peach’s Castle, location 25, area 4, map 0. Health was 10 of 10 and FP was 5 of 5. All 137 caption entries and 408 image records matched. |
+| NKKP | 1 | Quick Start, round 1 at 2:47. All three fight markers matched. The introduction and round stats failed the clock check. |
+| NRIP | 6 | The active piece changed from 2 to 1 and the queue head from 1 to 2. Visibility fell to zero on pause and returned to 255. |
+| NEPP | 10 | Course 74, position 12 after the start. Timer advanced from 1 to 69 seconds with a pause in between. All 91 course records matched. |
+| NMVP | 34 | Chilly Waters, turn 1 of 20. Player IDs 0, 7, 1 and 2 had 8, 8, 5 and 10 coins. Empty item slots read as signed −1. |
+| NLBP | 25 | DK’s Jungle Adventure, turn 1 of 20. Both pause flags rose together for four samples and cleared on resume. Board 8 (tutorial) stayed excluded. |
+| NTJP | 7 | Tom and Jerry, fighters 0 and 1. The timer counted down from 120. Checked the intro and pause exclusions and both masks, digits and logo. |
+| NPUP | 4 | Live 64 × 59 map with the plane, palette and marker checked. Pause flag reached 1. |
+| NVGP | 15 | Layouts 80 and 16. Damage offsets 0, 64 and 96 matched the shifted edge. A stale bar pointer failed the 432-byte distance check. |
+| NCRP | 10 | Country course, six cars moving with the grid flag set to 1. The verified single-player race marker was 0x1163f00. The pause flag rose to 1. |
+| NRRP | 6 | Quick race through fifth gear at 202. Two pauses at speeds 196 and 153, two resumes. Four title samples matched. |
+| NRWP | 26 | Proving Grounds, trial 3010. Health started at 100. Blue ammunition fell from 50 to 26 to 2 while firing. |
+| N8WP | 24 | Both badge pointers shifted by 408 bytes with matching flag signatures. First half, score 0–0, paused at 357 seconds. |
+| NFHP | 1 | Lake information, indexed map at 0x162530 and matching display command at 0x3b08f0. The fishing and pause screens had no match. |
+| NALP | 16 | Break the Targets with fighter 6 on stage 23. The count fell from 10 to 9. The timer held at 1549 ticks during pause and advanced again on resume. |
+| NREP | 2 | Leon on the opening street. Health fell from 110 to 20. The handgun had 18 rounds and the knife remained in slot 1. Checked the European title strips and eye JPEG. |
+| NDTP | 4 | Title state 20, play state 10, three lives and health 100. Both pause flags changed together twice. All nine shifted font glyphs matched. |
+| NB2P | 5 | Home 3 and away 26 with all ten player slots. Score changed from 0–2 to 2–2, clock from 2854 to 2481 ticks, then pause. |
+| NPFP | 55 | Beach, pause with 56 photos left, then exhausted the roll. Three review draws included Pidgey (16), 3300 points with a 240 bonus. Checked all seven course captions and 151 species entries in the European cartridge. |
+| NHLP | 38 | Philadelphia at Colorado (4 and 21), period 1. Two pauses and the clock fell from 600 to 553 seconds. European ice and matchup textures and both palettes matched the reference. |
+| NQ9P | 15 | Both team palette headers were 1984. First quarter, first and ten, 300 to 290 seconds, with two pauses and a resume. Verified the European tunnel image and palette in the RNC bank. |
+| NQBP | 12 | Atlanta at Denver, first quarter, 300 to 292 seconds and pause. Both teams, points pointers and clock moved 192 bytes. The pause byte moved 864. Verified all 23 type tiles and title logo after unpacking both RNC81 banks. |
+| NHOP | 20 | Washington at Detroit, 6000 to 5462 tenths. Three pauses and two resumes. Require the stopped byte as well as the sticky pause word so the clock can advance again. Checked NHL Pro 99 title, rink and 28 badge tiles. |
+| NW8P | 71 | Teams 20 and 5, 80.2 to 47.5 seconds in the first replay. Longer replay reached all three periods with the rink label moving in 32-byte steps. Matched all 26 badges, green and edge tiles and palettes. |
+| NWDP | 37 | Outer Ground map into play, 100 health, loaded rounds 8 to 9. Verified the player and clip pointers, all four HUD textures and palettes, and the European Operation WinBack title. |
+| NVLP | 12 | Intro, unattended demo, arcade menu and a race from 56 to 0. PAL, SAM, JYV and PLA in order with 0, 30, 97 and 300 ticks matching gaps of 0, 1.20, 3.88 and 12.00 seconds at 25 Hz. Two pauses, resume and timeout. |
+| NLRP | 49 | Stage select hub through elevator and transfer into Calm Before the Storm. Stage 1, three pauses and resumes, gold 0 to 3. All compressed art blocks matched. |
+| NMKP | 3 | Johnny Cage against Jade. Clock 97 through pause then 85 and 67 after resume. Life 146 and 166 down to 58 and 158. All 14 resident blocks matched on four captures including pause. |
+| NSWP | 1 | Hoth flight (scene 3), three lives, zero of three challenge points. Two pause samples switched the HUD byte from 128 to 255 and suppressed play. Matched cockpit and digits. Scene 4 health guard follows the 0x2080 relocation of the object area, not reached in this run. |
+| NBQP | 5 | Airport campaign. Score 175 to 675, defeated 3 to 10 and gun 381. The 320 × 240 title hash matched at VI 719. Checked the European 140-wide glyph atlas and Airport text in the same five resident snapshots. |
+| NDWP | 5 | Daikatana title hash matched at VI 479. First room at 100 health, with the entire 14336-byte resident bank present from VI 1919 through 3839. Eight code references agreed on the health offset. |
+| NRTP | 4 | Cat at (51,717), rat from (102,617) through (327,425) to (-926,-338). The same title vertices moved 1824 bytes. Read their base from the first display list command. |
+| NCDX | 3 | Race 1, 5000 credits. Clock 4953 to 3748 ticks at 50 Hz. Reverse at rest and gears 2 and 1 while moving. Verified first resident copy (24 blocks) and full title at VI 719. |
+| NFWP | 7 | Driver 4 moved from rank 11 to 22 with all 22 IDs and ranks valid. One paused sample held the page. All names and all seven used font rows matched. |

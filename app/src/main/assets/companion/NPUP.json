@@ -1,0 +1,113 @@
+{
+  "sha256": "2749a21383fd2b981e068abddf9d83a372a9b8b31fc5249a85c58fc52ffff69d",
+  "banks": [
+    {
+      "codec": "rescueLz",
+      "offset": "6ba406",
+      "length": 160615,
+      "size": 307736,
+      "images": [
+        [
+          "space",
+          "218",
+          640,
+          480,
+          4,
+          "8"
+        ]
+      ]
+    }
+  ],
+  "fields": {
+    "map": [
+      "80a40",
+      4,
+      2148974048,
+      2148974048
+    ],
+    "planePtr": [
+      "16bdec",
+      4,
+      2148974080,
+      2148974080
+    ],
+    "dimensions": [
+      "16bde8",
+      4,
+      4194363,
+      4194363
+    ],
+    "marker": [
+      "16c55d",
+      1,
+      9,
+      9
+    ],
+    "yellow": [
+      "16ccea",
+      2,
+      65489,
+      65489
+    ],
+    "paused": [
+      "6d620",
+      4,
+      0,
+      1
+    ]
+  },
+  "indexedMap": [
+    "planePtr",
+    1490432,
+    1490432,
+    1494232
+  ],
+  "indexedRows16": 59,
+  "page": [
+    [
+      "rescueScope",
+      0,
+      0,
+      1
+    ],
+    [
+      "indexedMap",
+      662,
+      547,
+      826
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#111923",
+    1.0
+  ],
+  "pauseWhen": [
+    [
+      "paused",
+      1
+    ]
+  ],
+  "logo": {
+    "scene": "rescueScope",
+    "padLogo": true,
+    "banks": [
+      {
+        "codec": "rescueLz",
+        "offset": "712248",
+        "length": 62767,
+        "size": 307736,
+        "images": [
+          [
+            "logo",
+            "10",
+            640,
+            480,
+            4,
+            "4b018"
+          ]
+        ]
+      }
+    ]
+  }
+}

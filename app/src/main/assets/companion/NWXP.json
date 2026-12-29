@@ -1,0 +1,527 @@
+{
+  "sha256": "8f759c230e6c261eb77cff7906740173132c7051fcaed10dea71d78e375e45c7",
+  "blur": 0,
+  "wash": [
+    "#000000",
+    1.0
+  ],
+  "fields": {
+    "pause": [
+      "6e270",
+      2,
+      0,
+      65535
+    ],
+    "m10": [
+      "1552d4",
+      1,
+      0,
+      255
+    ],
+    "m1": [
+      "1552d5",
+      1,
+      0,
+      255
+    ],
+    "s10": [
+      "1552d7",
+      1,
+      0,
+      255
+    ],
+    "s1": [
+      "1552d8",
+      1,
+      0,
+      255
+    ],
+    "separator": [
+      "1552d6",
+      1,
+      0,
+      255
+    ],
+    "left": [
+      "156a64",
+      2,
+      0,
+      65535
+    ],
+    "right": [
+      "156a70",
+      2,
+      0,
+      65535
+    ],
+    "x1": [
+      "156a68",
+      2,
+      0,
+      65535
+    ],
+    "x2": [
+      "156a74",
+      2,
+      0,
+      65535
+    ],
+    "y1": [
+      "156a6a",
+      2,
+      0,
+      65535
+    ],
+    "y2": [
+      "156a76",
+      2,
+      0,
+      65535
+    ],
+    "slot1": [
+      "156a60",
+      1,
+      0,
+      255
+    ],
+    "slot2": [
+      "156a6c",
+      1,
+      0,
+      255
+    ],
+    "stamp": [
+      "1cc300",
+      4,
+      0,
+      4294967295
+    ],
+    "sizeTag": [
+      "1cc304",
+      4,
+      0,
+      4294967295
+    ]
+  },
+  "ranges": [
+    [
+      "pause",
+      0,
+      1
+    ],
+    [
+      "m10",
+      0,
+      9
+    ],
+    [
+      "m1",
+      0,
+      9
+    ],
+    [
+      "s10",
+      0,
+      5
+    ],
+    [
+      "s1",
+      0,
+      9
+    ],
+    [
+      "separator",
+      10,
+      10
+    ],
+    [
+      "left",
+      0,
+      100
+    ],
+    [
+      "right",
+      0,
+      100
+    ],
+    [
+      "x1",
+      48,
+      48
+    ],
+    [
+      "x2",
+      335,
+      335
+    ],
+    [
+      "y1",
+      203,
+      203
+    ],
+    [
+      "y2",
+      203,
+      203
+    ],
+    [
+      "slot1",
+      0,
+      255
+    ],
+    [
+      "slot2",
+      0,
+      255
+    ]
+  ],
+  "page": [
+    [
+      "championBelt",
+      0,
+      0,
+      1
+    ]
+  ],
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "49e22a",
+      "savePalette": [
+        "clock",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e24a",
+      "length": 135,
+      "size": 136,
+      "images": [
+        [
+          "0",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e2d2",
+      "length": 106,
+      "size": 136,
+      "images": [
+        [
+          "1",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e33c",
+      "length": 121,
+      "size": 136,
+      "images": [
+        [
+          "2",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e3b6",
+      "length": 128,
+      "size": 136,
+      "images": [
+        [
+          "3",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e436",
+      "length": 115,
+      "size": 136,
+      "images": [
+        [
+          "4",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e4aa",
+      "length": 135,
+      "size": 136,
+      "images": [
+        [
+          "5",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e532",
+      "length": 132,
+      "size": 136,
+      "images": [
+        [
+          "6",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e5b6",
+      "length": 110,
+      "size": 136,
+      "images": [
+        [
+          "7",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e624",
+      "length": 130,
+      "size": 136,
+      "images": [
+        [
+          "8",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e6a6",
+      "length": 130,
+      "size": 136,
+      "images": [
+        [
+          "9",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "49e728",
+      "length": 94,
+      "size": 136,
+      "images": [
+        [
+          ":",
+          "8",
+          16,
+          16,
+          32,
+          "88"
+        ]
+      ],
+      "appendPalette": "clock",
+      "padGlyphs": true
+    },
+    {
+      "codec": "raw",
+      "offset": "4a0ce6",
+      "savePalette": [
+        "blue",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "4a0f66",
+      "length": 525,
+      "size": 1032,
+      "images": [
+        [
+          "blue",
+          "8",
+          128,
+          16,
+          32,
+          "408"
+        ]
+      ],
+      "appendPalette": "blue"
+    },
+    {
+      "codec": "raw",
+      "offset": "4a0d66",
+      "savePalette": [
+        "red",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "ringTextures",
+      "offset": "4a1df4",
+      "length": 516,
+      "size": 1032,
+      "images": [
+        [
+          "red",
+          "8",
+          128,
+          16,
+          32,
+          "408"
+        ]
+      ],
+      "appendPalette": "red"
+    }
+  ],
+  "logo": {
+    "scene": "championBelt",
+    "dim": 1,
+    "width": 1120,
+    "banks": [
+      {
+        "codec": "ringTextures",
+        "offset": "152454",
+        "length": 19060,
+        "size": 77328,
+        "images": [
+          [
+            "logo",
+            "210",
+            320,
+            240,
+            64,
+            "10",
+            null,
+            [
+              16,
+              56,
+              301,
+              167
+            ]
+          ]
+        ]
+      }
+    ]
+  },
+  "allowed": {
+    "slot1": [
+      1,
+      65,
+      129,
+      193
+    ],
+    "slot2": [
+      3,
+      67,
+      131,
+      195
+    ]
+  },
+  "titleWhen": [
+    {
+      "all": [
+        [
+          "stamp",
+          1413830656
+        ],
+        [
+          "sizeTag",
+          20971760
+        ]
+      ]
+    }
+  ],
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "pause",
+          1
+        ],
+        [
+          "separator",
+          10
+        ],
+        [
+          "x1",
+          48
+        ],
+        [
+          "x2",
+          335
+        ]
+      ]
+    }
+  ]
+}

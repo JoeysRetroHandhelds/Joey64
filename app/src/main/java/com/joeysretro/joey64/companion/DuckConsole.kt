@@ -60,7 +60,10 @@ internal object DuckConsole {
         space(c,p,true)
         val banner = composites.getOrPut(mark) {
             val pixels = IntArray(256*96)
-            for (i in 0..10) {
+            // The European sign ends after two tiles on the second row.
+            val european = "tile10" !in art
+            val backdrop = if (european) 0x20295a else 0x31316a
+            for (i in 0..(if (european) 9 else 10)) {
                 val b = if (i==0) mark else art.getValue("tile$i")
                 b.getPixels(pixels,(i%8)*32+(i/8)*64*256,256,0,0,b.width,b.height)
             }
@@ -69,14 +72,15 @@ internal object DuckConsole {
                 val v = pixels[i] and 0xffffff
                 val x = i%256
                 val y = i/256
-                if (v==0 || v==0x31316a) pixels[i]=0
+                if (v==0 || v==backdrop) pixels[i]=0
                 // The model normally trims white texels outside the sign.
-                if (v==0xffffff && (y < 39 || (x<65 && y<52) || (x in 85..130 && y<43))) {
+                if (v==0xffffff && (european || y < 39 || (x<65 && y<52) || (x in 85..130 && y<43))) {
                     val inside = (-4..4).any { dy ->
                         (-4..4).any { dx ->
                             val rgb = pixels.getOrNull(i+dy*256+dx) ?: 0
                             x+dx in 0..255 && dx*dx+dy*dy<=12 &&
-                                (rgb ushr 16 and 255)>100 && (rgb ushr 8 and 255)<90
+                                (rgb ushr 16 and 255)>100 &&
+                                (if (european) (rgb and 255)<100 else (rgb ushr 8 and 255)<90)
                         }
                     }
                     if (!inside) pixels[i]=0
