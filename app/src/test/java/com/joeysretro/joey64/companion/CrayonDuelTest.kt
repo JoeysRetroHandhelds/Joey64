@@ -21,7 +21,7 @@ class CrayonDuelTest {
         val pairs=spec.getJSONObject("matchArt")
         val key=pairs.keySet().single { pairs.getJSONArray(it).getInt(0)==left }
         spec.put("decodedTeams",pairs.getJSONArray(key))
-        val row=mutableMapOf("life0" to 1,"life1" to 320,"fighter0" to left,"fighter1" to right,"pause" to 1)
+        val row=mutableMapOf("life0" to 1,"life1" to 320,"fighter0" to left,"fighter1" to right,"pause" to 1,"@resident" to 0)
         fun read()=PageRules.values(spec,plan.names,plan.names.map { row.getValue(it) }.toIntArray(),emptySet())
         assertNotNull(read())
         row["pause"]=5
