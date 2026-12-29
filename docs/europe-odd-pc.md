@@ -127,3 +127,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NSGY Shadowgate 64 | 5 | Played the Italian opening cell, spoke to the prisoner, ate and collected the bone. The inventory changed from empty to item 43. Its frame, icons and all four title layers matched. |
 | NWKX Michael Owen WLS 2000 | 8 | The signature and wordmark come from the European title and retain their proportions on the same pitch page. Checked the moving ball, 22 players and all 23 pitch vertices in Betis versus Lyon. |
 | NJMP Earthworm Jim 3D | 7 | The Brain hub, 100 health and three lives. Checked the regional head texture, shared actor, movement, pause and resume. All compressed pictures and their masks matched. |
+| NKIP Killer Instinct Gold | 3 | Europe even row 50. Fighters 1 and 8, clock 96 to 82, second health bar and knockout. Matched all eleven labels, all digit images and decoded the regional title emblem. |
