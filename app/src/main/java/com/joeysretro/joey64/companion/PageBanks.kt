@@ -1213,7 +1213,7 @@ internal object PageBanks {
                 continue
             }
             if (bank.optBoolean("snowGamesArt")) {
-                result.putAll(SnowGames.art(rom,bank.optBoolean("snowGamesTitle")))
+                result.putAll(SnowGames.art(rom,bank.optBoolean("snowGamesTitle"),bank.optBoolean("snowGamesJapan")))
                 continue
             }
             if (bank.optBoolean("fifaTimeArt")) {

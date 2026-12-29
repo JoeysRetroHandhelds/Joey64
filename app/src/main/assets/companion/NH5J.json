@@ -1,0 +1,96 @@
+{
+  "sha256": "7acb7105170afe4a25b3167d1ec1010ae4384dee63c75ea64d16156e8b5edf7d",
+  "fields": {
+    "event": [
+      "1267ac",
+      1,
+      0,
+      11
+    ],
+    "phase": [
+      "1372d3",
+      1,
+      0,
+      255
+    ],
+    "pause": [
+      "137479",
+      1,
+      0,
+      1
+    ]
+  },
+  "allowed": {
+    "event": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "phase": [
+      6
+    ],
+    "pause": [
+      0
+    ]
+  },
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "pause",
+          1
+        ],
+        [
+          "phase",
+          6
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "snowGames",
+      0,
+      0,
+      1
+    ]
+  ],
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "0",
+      "length": 16,
+      "images": [],
+      "snowGamesArt": true,
+      "snowGamesJapan": true
+    }
+  ],
+  "wash": [
+    "#000000",
+    1.0
+  ],
+  "blur": 0,
+  "logo": {
+    "scene": "snowGames",
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "0",
+        "length": 16,
+        "images": [],
+        "snowGamesArt": true,
+        "snowGamesTitle": true,
+        "snowGamesJapan": true
+      }
+    ]
+  }
+}
