@@ -25,7 +25,8 @@ internal class PortraitPage(
     private val canShow: () -> Boolean,
     loadingState: () -> Boolean,
     private val reserved: Boolean,
-    private val place: (Boolean) -> Unit
+    private val place: (Boolean) -> Unit,
+    private val onAttached: () -> Unit
 ) {
     private val ui = Handler(Looper.getMainLooper())
     private val decor get() = activity.window.decorView
@@ -85,6 +86,7 @@ internal class PortraitPage(
                 (panel as? PagePanel)?.belowGame = true
                 view = panel
                 activity.windowManager.addView(panel, lp)
+                onAttached()
             } else activity.windowManager.updateViewLayout(old, lp)
             bounds = box
         } catch (e: Exception) {

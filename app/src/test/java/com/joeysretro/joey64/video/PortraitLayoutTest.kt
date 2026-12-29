@@ -5,29 +5,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PortraitLayoutTest {
-    @Test fun playerOneAtStartAndChangesWhileRunning() {
-        val controls = PortraitLayout.Input()
-        assertNull(controls.pad)
-        val phone = mapOf(20 to 1, 11 to PortraitLayout.UNASSIGNED)
-        assertNull(PortraitLayout.firstPad(phone, false))
-        assertEquals(11, PortraitLayout.firstPad(phone, true))
-        assertEquals(3, PortraitLayout.firstPad(phone + (3 to 0), true))
-        assertNull(PortraitLayout.firstPad(mapOf(31 to -1), true))
-        controls.connected(PortraitLayout.firstPad(mapOf(3 to 0), false))
-        assertTrue(show(pad = controls.pad != null))
-        assertFalse(show(pad = controls.pad != null, touch = true))
-        controls.connected(null)
-        assertFalse(show(pad = controls.pad != null))
-        controls.connected(11)
-        assertFalse(show(pad = controls.pad != null, width = 2400, height = 1080))
-        assertTrue(show(pad = controls.pad != null))
-        controls.touch()
-        controls.connected(11)
-        assertNull(controls.pad)
-        controls.press(11)
-        assertTrue(show(pad = controls.pad != null))
-        controls.clear()
-        assertNull(controls.pad)
+    @Test fun uprightPlayNeedsOnlyThePageSettingAndAnEligibleGameWindow() {
+        // No device assignment or touch visibility is needed, including on the first frame.
+        assertTrue(PortraitLayout.wanted(enabled = true, single = true, resumed = true,
+            playing = true, leaving = false, w = 960, h = 1280))
+        assertEquals(PortraitLayout.Box(0, 720, 960, 560),
+            PortraitLayout.below(960, 1280, 562500, 0, 0, 0))
     }
 
     @Test fun uprightPhoneAndNearSquareUseTheRenderedEdge() {
@@ -42,17 +25,15 @@ class PortraitLayoutTest {
         }
     }
 
-    private fun show(on: Boolean = true, pad: Boolean = true, touch: Boolean = false,
+    private fun show(on: Boolean = true,
                      single: Boolean = true, front: Boolean = true, started: Boolean = true,
                      leaving: Boolean = false, width: Int = 1080, height: Int = 2400) =
-        PortraitLayout.wanted(on, pad, touch, single, front, started, leaving, width, height)
+        PortraitLayout.wanted(on, single, front, started, leaving, width, height)
 
     @Test fun offByDefaultAndGlobal() {
         assertEquals("off", VideoKey.PortraitPage.default)
         assertTrue(VideoKey.PortraitPage in VideoKey.ALL_GAMES)
         assertFalse(show(on = false))
-        assertFalse(show(pad = false))
-        assertFalse(show(touch = true))
         assertTrue(show())
     }
 
@@ -79,7 +60,6 @@ class PortraitLayoutTest {
         assertTrue(show())
         assertFalse(show(single = false))
         assertFalse(show(single = false, front = false))
-        assertFalse(show(single = true, pad = false))
         assertTrue(show(single = true))
     }
 
