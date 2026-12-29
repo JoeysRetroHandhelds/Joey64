@@ -41,7 +41,7 @@ internal object ResidentDrawing {
         if (title.scene == "hallMap") return HallMap.compose(Bitmap.createBitmap(pixels,w,h,config))
         if (title.scene == "attitudeClock") return AttitudeClock.compose(Bitmap.createBitmap(pixels,w,h,config))
         if (title.scene == "rallyGarage") return RallyGarage.compose(Bitmap.createBitmap(pixels,w,h,config))
-        if (title.scene == "coastRally") return CoastRally.compose(Bitmap.createBitmap(pixels,w,h,config))
+        if (title.scene == "coastRally") return CoastRally.compose(Bitmap.createBitmap(pixels,w,h,config), title.requests[0])
         if (title.scene == "paperRoute") return PaperRoute.compose(Bitmap.createBitmap(pixels,w,h,config))
         if (title.scene == "relicBook") return RelicBook.compose(Bitmap.createBitmap(pixels,w,h,config))
         if (title.scene == "baseArmory") return BaseArmory.compose(Bitmap.createBitmap(pixels,w,h,config))

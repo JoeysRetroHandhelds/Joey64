@@ -173,6 +173,7 @@ NMDE	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@
 NMEE	["@padded/0","@padded/2","@padded/4","@padded/5","@padded/6","@padded/7","@padded/M","@padded/N","@padded/blade","@padded/skull0","@padded/skull1"]
 NMFE	["0","1","2","3","4","5","6","7","8","9","A","E","H","I","L","O","P","R","S","T","logo","player","slate"]
 NMGE	["@padded/1","@padded/2","@padded/5","@padded/A","@padded/E","@padded/G","@padded/O","@padded/P","@padded/R","@padded/S"]
+NMGD	["@padded/1","@padded/2","@padded/5","@padded/A","@padded/E","@padded/G","@padded/O","@padded/P","@padded/R","@padded/S"]
 NMIE	["0","pistol"]
 NMIS	["0","pistol"]
 NMII	["0","pistol"]

@@ -9,7 +9,7 @@ import android.graphics.RectF
 internal object CoastRally {
     // Orthographic front view of the verified resident title mesh. The lower
     // word is a stencil: its triangles describe the spaces between letters.
-    fun compose(mark: Bitmap): Bitmap {
+    fun compose(mark: Bitmap, address: Int): Bitmap {
         require(mark.width==256 && mark.height==124)
         val src=IntArray(256*124)
         mark.getPixels(src,0,256,0,0,256,124)
@@ -54,7 +54,9 @@ internal object CoastRally {
                 when (byte(at)) {
                     0xb8 -> break
                     4 -> {
-                        val base=(byte(at+5) shl 16) or (short(at+6) and 65535)
+                        // List positions are relative to the same bank in both releases.
+                        val pointer=(byte(at+5) shl 16) or (short(at+6) and 65535)
+                        val base=pointer-address+0xb0900
                         for (i in 0 until (byte(at+2) shr 2)) {
                             val slot=byte(at+1)/2+i
                             px[slot]=900+short(base+16*i+2)
