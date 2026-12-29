@@ -23,26 +23,28 @@ internal object CourseStars {
     private fun key(code: Int) = "@star/$code"
 
     /** The star names of the main courses by level number, their pictures, and the width of the longest. */
-    fun prepare(rom: ByteBuffer, data: ByteBuffer, layout: JSONObject, art: MutableMap<String, Bitmap>): JSONObject {
+    fun prepare(rom: ByteBuffer, data: ByteBuffer, layout: JSONObject, art: MutableMap<String, Bitmap>,
+                text: ByteBuffer = data): JSONObject {
+        val pal = layout.has("englishBank")
         val table = layout.getInt("stars")
         val font = layout.getInt("font")
         val levels = layout.getInt("levelIndex")
-        require(table in 0..data.limit() - 4 * STARS * 15)
+        require(table in 0..text.limit() - 4 * STARS * 15)
         val result = JSONObject()
         var longest = 0f
-        for (code in listOf(COLLECTED, MISSING)) glyph(data, font, code, art)
+        for (code in listOf(COLLECTED, MISSING)) glyph(data, font, code, art, pal)
         for (level in 4..36) {
             val course = rom.get(levels + level).toInt() and 255
             if (course !in 1..15) continue
             val names = JSONArray()
             repeat(STARS) { star ->
                 val name = JSONArray()
-                var at = target(data, table + 4 * ((course - 1) * STARS + star))
+                var at = target(text, table + 4 * ((course - 1) * STARS + star), if (pal) 25 else 2)
                 while (true) {
-                    val code = data.get(at++).toInt() and 255
+                    val code = text.get(at++).toInt() and 255
                     if (code == END) break
                     require(name.length() < 64)
-                    if (code != SPACE) glyph(data, font, code, art)
+                    if (code != SPACE) glyph(data, font, code, art, pal)
                     name.put(code)
                 }
                 longest = maxOf(longest, width(name, art))
@@ -53,21 +55,32 @@ internal object CourseStars {
         return result.put("longest", longest.toDouble())
     }
 
-    private fun target(data: ByteBuffer, at: Int): Int {
+    private fun target(data: ByteBuffer, at: Int, segment: Int = 2): Int {
         val pointer = data.getInt(at)
-        require(pointer ushr 24 == 2 && pointer and 0xffffff < data.limit())
+        require(pointer ushr 24 == segment && pointer and 0xffffff < data.limit())
         return pointer and 0xffffff
     }
 
-    /** One letter without its empty columns. The atlas stores it turned a quarter. */
-    private fun glyph(data: ByteBuffer, font: Int, code: Int, art: MutableMap<String, Bitmap>) {
-        if (key(code) in art) return
+    // The European atlas stores one bit per pixel. Both atlases use the same orientation.
+    fun alpha(data: ByteBuffer, font: Int, code: Int, pal: Boolean): IntArray {
         val start = target(data, font + 4 * code)
-        require(start <= data.limit() - 64)
+        val bits = if (pal) 1 else 4
+        require(start <= data.limit() - 16 * bits)
+        return IntArray(128) { i ->
+            val offset = i * bits
+            val byte = data.get(start + offset / 8).toInt()
+            val value = byte ushr (8 - bits - offset % 8)
+            if (pal) (value and 1) * 15 else value and 15
+        }
+    }
+
+    /** One letter without its empty columns. The atlas stores it turned a quarter. */
+    private fun glyph(data: ByteBuffer, font: Int, code: Int, art: MutableMap<String, Bitmap>, pal: Boolean) {
+        if (key(code) in art) return
+        val samples = alpha(data, font, code, pal)
         val alpha = IntArray(8 * CELL)
         for (i in alpha.indices) {
-            val pair = data.get(start + i / 2).toInt()
-            alpha[(CELL - 1 - i % CELL) * 8 + 7 - i / CELL] = 17 * (pair ushr (if (i % 2 == 0) 4 else 0) and 15)
+            alpha[(CELL - 1 - i % CELL) * 8 + 7 - i / CELL] = 17 * samples[i]
         }
         val inked = (0 until 8).filter { x -> (0 until CELL).any { alpha[it * 8 + x] > 0 } }
         val left = inked.min()

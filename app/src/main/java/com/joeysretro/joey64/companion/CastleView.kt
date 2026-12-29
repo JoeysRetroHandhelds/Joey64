@@ -4,7 +4,7 @@ import java.nio.ByteBuffer
 import kotlin.math.*
 
 /**
- * The castle and its grounds from the front, behind the title of the verified NSME revision: the level's own draw lists,
+ * The castle and its grounds from the front, behind the title of the verified cartridge: the level's own draw lists,
  * textures, sky, water and trees. Drawn once on the cartridge worker.
  */
 internal object CastleView {
@@ -31,9 +31,14 @@ internal object CastleView {
     /** x to the right, y up, z away from the eye; texture place and light. */
     private class Vertex(val x: Float, val y: Float, val z: Float, val s: Float, val t: Float, val r: Float, val g: Float, val b: Float)
 
-    fun render(bank: (Int) -> ByteBuffer): IntArray = View(mapOf(7 to bank(LEVEL), 9 to bank(OUTSIDE), 2 to bank(COMMON), 3 to bank(ACTORS)), bank(SKY)).pixels
+    fun render(offsets: IntArray? = null, bank: (Int) -> ByteBuffer): IntArray {
+        val source = offsets ?: intArrayOf(LEVEL, OUTSIDE, COMMON, ACTORS, SKY, WATER)
+        require(source.size == 6)
+        return View(mapOf(7 to bank(source[0]), 9 to bank(source[1]), 2 to bank(source[2]),
+            3 to bank(source[3])), bank(source[4]), source[5]).pixels
+    }
 
-    private class View(private val banks: Map<Int, ByteBuffer>, sky: ByteBuffer) {
+    private class View(private val banks: Map<Int, ByteBuffer>, sky: ByteBuffer, private val waterOffset: Int) {
         val pixels = IntArray(W * H)
         private val depth = FloatArray(W * H)
         private val level = banks.getValue(7)
@@ -136,7 +141,7 @@ internal object CastleView {
         private fun sea() {
             cull = false
             blend = false
-            val t = texture(2, WATER, 0x10, 32, 32)
+            val t = texture(2, waterOffset, 0x10, 32, 32)
             fun corner(x: Float, z: Float) = flat(x, -81f, z, x / 24, z / 24)
             val a = corner(-9000f, -9000f)
             val c = corner(9000f, 9000f)
