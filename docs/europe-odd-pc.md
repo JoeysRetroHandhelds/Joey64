@@ -142,3 +142,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | N9CP NASCAR 99 | 2 | Nine-lap race, first lap counter advance, clock ticks 435 to 652. Pause excluded and resume live. Matched both play chunks and checked the regional title bitmap. |
 | NJAP NBA Jam 2000 | 3 | Knicks and Spurs. First-quarter clock 4:31 to 4:11 and home score 4 to 6. Exact seven blocks after tipoff, title bitmap and palette matched. This checks the opening matchup only. |
 | NGMP Mystical Ninja 2 | 6 | Edo, inside two rooms. Three lives, strength three and wallet 100. World map excluded. Checked the European 270 by 98 title and gameplay pictures. Second stage bank not reached. |
+| NMIP Mission Impossible | 12 | Snowy docks. Pistol selected, ammo 20 to 17 to 14. Matched icon and digits, title tiles and palette. Checked the European slot owner and item pointer. |
