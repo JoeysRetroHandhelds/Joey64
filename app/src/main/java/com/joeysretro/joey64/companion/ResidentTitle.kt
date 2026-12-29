@@ -13,7 +13,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
     private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts")
     private fun streetBackground(i:Int) = scene=="streetHearts" && i<2
-    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","partyStacks","boardGoods")
+    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","partyStacks","boardGoods","solidFlight")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -137,6 +137,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "boardGoods" -> require(width == 288 && height == 208 && format == "CI8" && tiles.size == 19)
             "eggTurn" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 3)
             "stageMeter" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 2)
+            "solidFlight" -> require(width == 240 && height == 76 && format == "CI8" && tiles.size == 11)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
@@ -257,7 +258,7 @@ internal class ResidentTitle(layout: JSONObject) {
                         return@IntArray (byte(at+1) shl 24) or (byte(at)*0x010101)
                     }
                     val rawColor=rgba16(bytes-count*512+it*2)
-                    if (scene=="boardGoods" && it>=256) return@IntArray rawColor
+                    if (scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
                     val rgb = if(scene=="pilotGauge" || scene=="valleyTrail" || scene=="partyStacks") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
@@ -283,12 +284,12 @@ internal class ResidentTitle(layout: JSONObject) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
                     2 -> rgba16(offset) or (if (scene == "towerRace") -0x1000000 else 0)
                     else -> {
-                        val index = if (scene == "stoneGate" && y%2==1) offset xor 4 else offset
+                        val index = if ((scene == "stoneGate" || scene=="solidFlight") && y%2==1) offset xor 4 else offset
                         palette!![base+byte(index)]
                     }
                 }
                 result[pos] = when (scene) {
-                    "claySlate","boardGoods","eggTurn","stageMeter" -> over(pixel,result[pos])
+                    "claySlate","boardGoods","eggTurn","stageMeter","solidFlight" -> over(pixel,result[pos])
                     else -> pixel
                 }
                 pos++

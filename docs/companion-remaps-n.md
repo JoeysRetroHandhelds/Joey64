@@ -175,3 +175,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - First stage life meter at 0x34ac78, 13 at entry, falling to 1 before failure and increasing from 11 to 12 in the play run. The four stationary arrow textures use the adjacent inverse palette. Light the held pad directions from 0xd0114, including combinations.
 - Four PC sequences, 25 title frames including a return after failure, 81 stage frames and 109 excluded. Compared VI 1335 and 3737 with Up held. Checked 26 segments and four arrows lit at once.
+
+## Dezaemon 3D (CDZJ)
+
+- Solid Gear only. Read spare ships at 0x23648d and score at 0x249f90. The count reaches zero before the score reaches 2400. Use the logo draw to distinguish the title from the editor and game picker which retain the same textures.
+- Nine PC runs, 13 title, 41 live, 2 held on Start and 302 excluded. Compared VI 1037 and 4771 and checked all eight digits with zero spare ships. The title shows the main wordmark and mode labels without the spinning cube.
