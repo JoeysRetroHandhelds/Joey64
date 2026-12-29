@@ -101,6 +101,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "ninth" -> require(width == 328 && height == 240 && format == "RGBA16" && tiles.size == 1)
             "velvetTable" -> require(width == 512 && height == 150 && format == "CI8" && tiles.size == 1)
             "stadiumClock" -> require(width == 288 && height == 150 && format == "I8" && tiles.size == 3)
+            "leagueClock" -> require(width == 384 && height == 200 && format == "I8" && tiles.size == 4)
             "strikeCount" -> require(width == 256 && height == 61 && format == "I8" && tiles.size == 1)
             "sprint" -> require(width == 320 && height == 270 && format == "RGBA16" && tiles.size == 2)
             "collegeCourt" -> require(width == 320 && height == 220 && format == "CI8" && tiles.size == 1)
@@ -119,6 +120,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "fieldOrders" -> require(width == 320 && height == 192 && format == "CI8")
             "steelArena" -> require(width == 320 && height == 416 && format == "RGBA16" && tiles.size == 60)
             "templeFight" -> require(width == 512 && height == 152 && format == "I8")
+            "stadiumFight" -> require(width == 448 && height == 224 && format == "I8" && bytes == 0x12600)
             "extremeClock" -> require(width == 512 && height == 188 && format == "RGBA16" && tiles.size == 10)
             "torqueClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 40)
             "dogTags" -> require(width == 336 && height == 151 && format == "I8")
@@ -164,7 +166,9 @@ internal class ResidentTitle(layout: JSONObject) {
             "baseArmory" -> require(width == 512 && height == 512 && format == "I8")
             "towerRace" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 1)
             "wreckDash" -> require(width == 320 && height == 240 && format == "RGBA16" && flip)
-            "tourRing" -> require(width == 320 && height == 144 && format == "CI8" && tiles.size == 3)
+            "tourRing" -> require(width == 320 && format == "CI8" &&
+                (height == 144 && tiles.size == 3 ||
+                    height == 240 && tiles.single().w == width && tiles.single().h == height))
             "poolRoom" -> require(width == 640 && height == 480 && format == "CI8" && tiles.size == 10)
             "raceGrid" -> require(width == 520 && height == 25 && format == "I8")
             "wormCrates" -> require(width == 320 && height == 240 && format == "CI8")
@@ -186,6 +190,7 @@ internal class ResidentTitle(layout: JSONObject) {
             }
             return (if (v and 1 == 1) -0x1000000 else 0) or (channel(11) shl 16) or (channel(6) shl 8) or channel(1)
         }
+        if (scene == "stadiumFight") return StadiumMark.pixels(raw,IntArray(0x300){rgba16(it*2)})
         if (layers != null) return QuizStage.layers(raw,layers,IntArray(96){rgba16(bytes-192+it*2)})
         val palette = when (format) {
             "CI8" -> {

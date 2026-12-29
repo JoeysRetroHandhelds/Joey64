@@ -1,0 +1,59 @@
+# Second-screen remaps on PC
+
+These profiles stay in debug pending review. The local sheets pair each game frame with a 1240 by 1080 PC rendering of the companion drawing code. Captures and game data stay out of Git.
+
+## Virtual Pro Wrestling 64 (NVPJ)
+
+- The title uses the single 320 by 240 indexed arena picture with both lines of lettering intact. The animated Start prompt is separate. Six title samples matched, and ten intro samples did not enable the clock.
+- The clock follows the five texture commands at 0x2a0170 and intervals of 0xa10. It validates the full pointers because the digit bank crosses 0x802a0000 and changes stride. The last two intervals are 0xa0 instead of 0xd0. The profile supplies all ten digits, the colon and three crowd textures. The US page and its revision retain their original ordered address lists.
+- The PC reader admitted 23 playing samples and held three paused samples in the long match. The clock advanced from 00:01 to 03:10. A separate replay paused at 00:52, ended the bout through the pause menu and returned to the tournament. Two bracket samples failed the artwork check. The next entrance had no active clock and the next bout read 00:06. This checks ending through the menu, not a pinfall.
+- The local comparison sheet uses the 01:23 game frame. The 98:58 width check is synthetic and uses only cartridge glyphs.
+
+## F-1 World Grand Prix II (NF2P)
+
+- The title uses 12 flipped 64 by 32 textures and two 128 by 12 strips from the intro, combined into the complete mark. The 320 by 90 guess from the comparison list was a cockpit texture. The HUD has its own 328 by 10 IA8 font. The profile checks the bank and all 22 names as a single digest.
+- The field at 0x120488 contains 22 pointers. Halfword 0 identifies each car, +400 tracks its place and +402 stayed at its starting position. The driver comes from the record at the player pointer. The profile requires a complete permutation and holds the previous table when the player's HUD at 0x15613c trails a change of place. The 1240 by 1080 preview uses the same VI 3434 as the game capture, with the driver in 12th place. Long names fit on both sides.
+- Live659 admitted 26 playing samples across five PC runs and held seven paused samples, including sound options. Two runs retired from the Australian exhibition, one under acceleration. The finish flag at 0x12070c rejected all eight results samples despite intact car pointers. The opening and demonstration produced no live table. The race tested the default driver from sixth to 22nd and retirement, without completing four laps.
+
+## Pocket Monsters Stadium (CPSJ)
+
+- The title is the cartridge JPEG at 0x2e2ba0. The match page uses the battle backdrop, the 24 by 20 font and the game's own name and move pointers. The decoder checked all 151 species and 165 moves. The central circle follows the active record. The other five party members stay in selection order. The page is limited to six-member parties. The names are species names, not trainer nicknames. The Japanese portrait bank was not verified, so this is a separate layout for review.
+- The six 80-byte records at 0xae910 change during the match. The selection screen's copies at 0x109b18 do not. The live pointer at 0xaf928 followed slots 0, 1 and 5. Player HP dropped from 69 to 43, 27, 17 and zero, then the next two members also fainted. A separate run surrendered through Start and returned to the match menu. Both the battle overlay and the font signature disappeared before the game cleared the old active pointer.
+- Live659 rejected 15 title and 14 selection samples, admitted 38 in the long battle, 10 in the surrender run and 22 in the paired capture. It rejected all 11 samples after surrender. The comparison uses VI 8914 with 17 of 69 HP. The width check uses five-character names, seven-character moves and three-digit values. No separate pause screen was reached. Start opened the surrender prompt.
+
+## Jikkyou J.League 1999 Perfect Striker 2 (NPSJ, original and Rev 1)
+
+- Both SHA-256 entries select the same layout and addresses. All 41 title samples matched the complete 320 by 240 bank at 0x33b700. Each strip is inverted vertically before assembly. The flags use independent palettes at 0x29c338 and 0x29c398. The original 112 by 8 digit strip is at 0x326580.
+- The paired samples show 3 and 9 on VI 10847 in the original, 21 and 13 on VI 10981 in Rev 1. The two bytes at 0x136570 follow changes of possession. The low halfword at 0x13655e stays 74 through a goal. The upper half changes, so matching the full word would incorrectly reject the next kickoff.
+- The reader admitted 35 match samples in four games, held 10 during pauses and goal sequences, and rejected all 16 rematch menu samples. Both copies exited through the pause menu. The attract match did not enable the page. Coverage is limited to the verified default preseason fixture. Other flags fail the complete artwork check.
+
+## Jikkyou World Soccer 3 (NJ3J)
+
+- The CupPitch page uses the title at 0x7ce3fa. The ball and all 22 players use the Japanese position table. The score and the two flags use separate offsets. Only the verified Japan and Korea exhibition match (18 and 19) passes the artwork check.
+- The reader rejected all 30 attract samples and all 10 after quitting. It admitted 41 live samples across three runs, including kickoff at VI 6414 and the 0 to 1 score at VI 12049. It held 10 during goals, replays and pauses. Replay at 0x104ac4 clears before the second kickoff. The exhibition check at 0x118f64 excludes the same teams in a demonstration.
+
+## SD Hiryuu no Ken Densetsu (NDCJ)
+
+- The resident title uses the cartridge's CI4 strips in the 0x232c10 bank. All 24 title indicators across four runs matched the full 75,264-byte digest. The first six tiles above the Japanese lettering share a strip with the subtitle. The 3D mesh in this cartridge belongs to the publisher intro.
+- The clock moved to 0x3aa02 and 0x3aa04. The values 52 through 61 stand for 1 through 9 and then 0. Both health bars use the actual HUD fill widths at 0x211600 and 0x211610, from 110 down to 0. The left bar emptied and refilled at the next round. The right bar fell from 110 to 94. The paired picture shows 31 seconds and widths 67 and 110 at VI 9501. The Japanese page uses both bars in place of the original's two fixed names.
+- The reader admitted 49 live snapshots, held 6 at the pause prompt and rejected all 8 after selecting quit. The freeze bit can persist on exit, so the pause rule also checks the clock surround. The demonstration never passed the clock check. The width check uses both bars full and two eights.
+
+## J.League Live 64 (NJLJ)
+
+- Four triangle lists in the loaded title supply the league lettering, Japanese text, LIVE and 64. Only the front faces are drawn. The paired view uses the whole logo at VI 1026. The artwork becomes available during the intro and disappears at the menu.
+- The two 51 by 34 crests at 0x355490 and 0x355d90 have separate palettes. The paired view at VI 4239 shows the same home and away crests and 00:20 in the game and the page. The clock at 0xf5534 stopped at 48 on pause and resumed from 41 and 54 in a separate test. The longest display check uses 03:58. Only the verified fixture and 240-second limit are admitted.
+
+- The timer and both crests survived returning to game selection. The match flag at 0xdc970 cleared. With that check the reader rejected all 11 post-exit samples, plus 13 in Formation. The final five runs gave 18 verified title samples, 93 live and 24 paused. The player exited using End and Yes.
+
+## Custom Robo V2 (NCZJ)
+
+- The title bank at 0x8f1568 expands from 23,623 to 77,312 bytes. The opening plaza is scripted. The separate play page follows the training duel once both robots load. Each tag and its 10 digits come from the HUD, with red and blue palettes decoded separately.
+- The pointers at 0x1fc000 and 0x1fc028 identify the two position records. Their X and Z coordinates drive the overhead markers in fixed world orientation as the game camera rotates. At VI 28644, the HUD showed 1000 and 243. The second bar dropped to 138, 72 and 6 before refilling. The separate direction run reached both edges of the arena. The width check shows 1000 on both sides.
+- The reader admitted 58 live samples and held 7 pauses. It rejected the opening movie despite the same two pointers, and rejected all 37 samples after leaving battle. The title and customization screens never enabled the combat page. This check covers the tutorial fight, including the second robot respawning and the transition to configuration.
+
+## Choro Q 64 2 (NCGJ)
+
+- The grandstand and title are separate CI8 images at 0x210138 and 0x2393f8. The first circuit uses the 64 by 64 map at 0x11c220 and the red and purple markers from 0x103d58. The original CountryRun course sign belongs to a different game and is omitted.
+- Six sets of wheel coordinates start at 0x1f9390 with a stride of 0x3e4. I compared them with the six texture rectangles drawn after the map at 0x23a140. X increases to the right here. The sheet shows the five rivals rounding the far end while the player drives into the barrier. The second check uses the spread across the course at VI 11568.
+- Across three runs the PC reader admitted 51 live samples and held five pauses. Both the map and the wheel positions remained loaded on the main menu. The exit flag at 0x14f89f rejected the fade and the roster pointer at 0x147708 cleared for all nine menu samples. Only the first circuit with this map and six cars is covered.
+- Leaving the title idle launched a demonstration on the same circuit with the same roster. Checking 0x14fed4 excluded all six demonstration samples without losing a live sample.

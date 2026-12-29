@@ -1,0 +1,40 @@
+package com.joeysretro.joey64.companion
+
+import java.io.File
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class StadiumMarkTest {
+    @Test fun stripsCrossBanksWithoutErasingTheSilverLayer() {
+        val raw=ByteArray(0x12600)
+        val colors=IntArray(768) { if (it%16==0) 0 else -0x1000000 or it }
+        raw[(0x600+16) xor 3]=0x12
+        raw[(0xa600+8192+8*16) xor 3]=0x34
+        raw[0x8600 xor 3]=0x56
+        val out=StadiumMark.pixels(raw,colors)
+        assertEquals(colors[1],out[64])
+        assertEquals(colors[2],out[65])
+        assertEquals(colors[22*16+3],out[128*448+32])
+        assertEquals(colors[14*16+6],out[192*448+65])
+    }
+
+    @Test fun freezeHoldsTheFightAndTheMenuInvalidatesTheClock() {
+        val file=listOf("debug","main").map { File("src/$it/assets/companion/NDCJ.json") }.single { it.exists() }
+        val spec=JSONObject(file.readText())
+        val plan=PagePlan.of(spec)
+        assertEquals(448,plan.title?.width)
+        val row=mutableMapOf("tens" to 54,"ones" to 52,"lifeA" to 67,"lifeB" to 110,"hud" to 204,"freeze" to 0)
+        fun read()=PageRules.values(spec,plan.names,plan.names.map { row[it] ?: 0 }.toIntArray(),emptySet())
+        assertNotNull(read())
+        row["freeze"]=8
+        assertEquals(PageRules.HELD,read())
+        // The native plan filters the menu sentinel before PageRules is called.
+        for (digit in listOf("tens","ones")) {
+            val offset=plan.names.indexOf(digit)*PagePlan.STRIDE
+            val range=plan.rows[offset+2]..plan.rows[offset+3]
+            assertEquals(52..61,range)
+            assertFalse(65535 in range)
+        }
+    }
+}

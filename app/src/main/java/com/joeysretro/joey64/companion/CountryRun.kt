@@ -8,6 +8,10 @@ internal object CountryRun {
     private const val scale=12.6f
     internal fun carX(bits:Int)=620+(1-Float.fromBits(bits)*.0115f)*scale
     internal fun carY(bits:Int)=635+(3+Float.fromBits(bits)*.0115f)*scale
+    // The sequel's map uses a different origin and the positive world X axis.
+    private const val circuitScale=15f
+    internal fun circuitX(bits:Int)=620+(18.5f+Float.fromBits(bits)*.0105f)*circuitScale
+    internal fun circuitY(bits:Int)=540+(-5.5f+Float.fromBits(bits)*.0105f)*circuitScale
     // Read the terminated course name from the menu table, in the menu's font.
     fun prepare(rom:ByteBuffer,offset:Int,art:MutableMap<String,Bitmap>) {
         val data=rom.duplicate().order(ByteOrder.BIG_ENDIAN)
@@ -58,13 +62,17 @@ internal object CountryRun {
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         val ink=backdrop(c,art.getValue("stands"),184)
-        c.drawBitmap(art.getValue("sign"),null,box(620f,120f,810f,180f),ink)
+        val circuit="roster" in values
+        if(!circuit) c.drawBitmap(art.getValue("sign"),null,box(620f,120f,810f,180f),ink)
         val track=art.getValue("country")
-        c.drawBitmap(track,null,box(620f,635f,64*scale,64*scale),ink)
+        val side=64*(if(circuit) circuitScale else scale)
+        c.drawBitmap(track,null,box(620f,if(circuit) 540f else 635f,side,side),ink)
         // Draw the player's marker last, including when cars share a map pixel.
         for(i in 5 downTo 0) {
-            val x=carX(values.getValue("x$i"))
-            val y=carY(values.getValue("z$i"))
+            val bx=values.getValue("x$i")
+            val bz=values.getValue("z$i")
+            val x=if(circuit) circuitX(bx) else carX(bx)
+            val y=if(circuit) circuitY(bz) else carY(bz)
             val dot=art.getValue(if(i==0) "player" else "rival")
             val size=if(i==0) 92f else 60f
             c.drawBitmap(dot,null,box(x,y,size,size),ink)

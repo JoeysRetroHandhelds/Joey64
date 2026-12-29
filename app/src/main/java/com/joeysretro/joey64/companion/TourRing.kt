@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import org.json.JSONObject
 
 /** Two corner pads and a ringside clock. All five glyphs follow the HUD texture commands. */
 internal object TourRing {
@@ -21,6 +22,16 @@ internal object TourRing {
         fun sign(y:Int) {
             band(32,y-14,1208,y+406,22,0xff96b8da,0xff263858)
             band(40,y-6,1200,y+398,16,0xff080808,0xff080808)
+        }
+        if (mark?.height == 240) {
+            // The Japanese cartridge supplies a single lit arena with both title lines.
+            band(-400,0,1640,1080,0,0xff100e0c,0xff49321b)
+            for (y in listOf(345,531,717)) {
+                band(-400,y,1640,y+20,0,0xffc4a577,0xff261a10)
+            }
+            band(42,104,1198,976,12,0xffecc58a,0xff735330)
+            c.drawBitmap(mark,null,RectF(52f,114f,1188f,966f),smooth)
+            return
         }
         if (mark!=null) {
             band(-400,0,1640,836,0,0xff324b77,0xff090b1f)
@@ -93,14 +104,20 @@ internal object TourRing {
         ring(c,null,mark)
     }
 
-    fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
+    // The list follows the digits from zero upwards. Some cartridges change
+    // stride halfway through the bank and cross a 64 KiB boundary.
+    fun digit(allowed:JSONObject,key:String,address:Int):Int {
+        if (key == "colon") return 10
+        val pointers = allowed.getJSONArray(key)
+        return (0 until pointers.length()).first { pointers.getInt(it) == address }
+    }
+
+    fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>,allowed:JSONObject) {
         ring(c,art,null)
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         val digits = listOf("tenMinutes","minute","colon","tenSeconds","second")
         for ((i,key) in digits.withIndex()) {
-            // The CI4 records run backwards, 0xa0 bytes per entry. The profile
-            // checks each pointer and the colon separately before dispatch.
-            val digit = 10 + (values.getValue("colon") - values.getValue(key)) / 0xa0
+            val digit = digit(allowed,key,values.getValue(key))
             val image = art.getValue(digit.toString())
             val x = 620f + (i-2)*205f
             val w = 7f*image.width
