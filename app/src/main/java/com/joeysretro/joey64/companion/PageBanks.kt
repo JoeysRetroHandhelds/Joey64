@@ -251,11 +251,15 @@ internal object PageBanks {
                     val alpha=if(packed) (index and 1)*255 else (index and 15)*17
                     Color.argb(alpha,lum,lum,lum)
                 }
-                1,4,32,64 -> {
-                    val packed=fmt==1 || fmt==32
+                1,4,32,64,-41 -> {
+                    val packed=fmt==1 || fmt==32 || fmt == -41
                     val byte=src.get(start+if(packed) n/2 else n).toInt() and 255
                     val index=if (!packed) byte else if (n%2==0) byte ushr 4 else byte and 15
-                    if (palette!=null) rgba(src.getShort(palette+2*index).toInt())
+                    if (fmt == -41) { // CI4 with an IA16 lookup table
+                        val entry=src.getShort(requireNotNull(palette)+2*index).toInt()
+                        val level=(entry ushr 8) and 255
+                        Color.argb(entry and 255,level,level,level)
+                    } else if (palette!=null) rgba(src.getShort(palette+2*index).toInt())
                     else (if(packed) index*17 else index)*0x01010101
                 }
                 // Odd scanlines have the two words of each 64-bit group exchanged.
