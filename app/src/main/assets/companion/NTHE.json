@@ -341,5 +341,17 @@
         ]
       ]
     }
-  ]
+  ],
+  "copies": {
+    "b2a75b38f148d12c29088885d755ae3e9e6320f14cc4c1881826c8fe3cf2bc51": [
+      ["fields/lives/0", "bb10a", "bb55a"],
+      ["fields/coins/0", "bb10e", "bb55e"],
+      ["fields/power/0", "bb106", "bb556"],
+      ["fields/pause/0", "aee60", "af1e0"],
+      ["fields/leaving/0", "1cf0b0", "1ce500"],
+      ["fields/active/0", "1c9380", "1c87d0"],
+      ["banks/0/offset", "29e6d8", "231470"],
+      ["logo/banks/0/offset", "7c4e80", "753e88"]
+    ]
+  }
 }

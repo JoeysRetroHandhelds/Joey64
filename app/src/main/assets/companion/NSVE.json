@@ -73,5 +73,28 @@
         ]
       }
     ]
+  },
+  "copies": {
+    "ea3ea86e4012e878151bfdaa519afe5eee6f9388ec1cc2ae26baf0048f0a9abc": [
+      ["banks/0/offset", "116bd0", "116bf0"],
+      ["banks/1/images/0/1", "33c50", "33c70"],
+      ["banks/1/images/1/1", "33e50", "33e70"],
+      ["banks/1/images/2/1", "34050", "34070"],
+      ["banks/1/images/3/1", "34250", "34270"],
+      ["banks/1/images/4/1", "34450", "34470"],
+      ["banks/1/images/5/1", "34650", "34670"],
+      ["banks/1/images/6/1", "34850", "34870"],
+      ["banks/1/images/7/1", "34a50", "34a70"],
+      ["banks/1/images/8/1", "34c50", "34c70"],
+      ["banks/1/images/9/1", "34e50", "34e70"],
+      ["fields/lastDigit/0", "3f2d45", "3f2e35"],
+      ["fields/zone/0", "3f2d38", "3f2e28"],
+      ["fields/active/0", "3f2d22", "3f2e12"],
+      ["fields/score/0", "3f2d30", "3f2e20"],
+      ["fields/cells/0", "3f2d3c", "3f2e2c"],
+      ["fields/state/0", "3f2d3a", "3f2e2a"],
+      ["logo/banks/0/offset", "64de50", "650be0"],
+      ["logo/banks/1/offset", "65fad0", "662860"]
+    ]
   }
 }

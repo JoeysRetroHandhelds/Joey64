@@ -1910,5 +1910,42 @@
         17
       ]
     ]
+  },
+  "copies": {
+    "f96e1688a360214844421a230a782a0c0215dddfab81f1bfedade0364648ee52": [
+      ["fields/level/0", "c0e20", "c0220"],
+      ["fields/player/0", "d61a8", "d54e8"],
+      ["fields/ticks/0", "d613c", "d547c"],
+      ["fields/high/0", "d5c60", "d4fa0"],
+      ["fields/pro/0", "d5c64", "d4fa4"],
+      ["fields/char1d418/0", "1d418", "1d248"],
+      ["fields/char1d41c/0", "1d41c", "1d24c"],
+      ["fields/char1d420/0", "1d420", "1d250"],
+      ["fields/paused/0", "de7e0", "ddb20"],
+      ["chunks/0/0", 1426320, 1414992],
+      ["chunks/1/0", 1489432, 1478104],
+      ["chunks/2/0", 1490808, 1479480],
+      ["chunks/3/0", 110180, 109716],
+      ["logo/banks/0/offset", "679b5e", "679338"],
+      ["logo/banks/0/length", 3886, 3950],
+      ["logo/banks/1/offset", "67aa8e", "67a2a8"],
+      ["logo/banks/1/length", 7918, 8885],
+      ["logo/banks/2/offset", "67c97e", "67c560"],
+      ["logo/banks/2/length", 10043, 11815],
+      ["logo/banks/3/offset", "67f0ba", "67f388"],
+      ["logo/banks/3/length", 11046, 12877],
+      ["logo/banks/4/offset", "681be2", "6825d8"],
+      ["logo/banks/4/length", 10604, 12029],
+      ["logo/banks/5/offset", "68454e", "6854d8"],
+      ["logo/banks/5/length", 10435, 11861],
+      ["logo/banks/6/offset", "686e12", "688330"],
+      ["logo/banks/6/length", 10453, 11349],
+      ["logo/banks/7/offset", "6896ea", "68af88"],
+      ["logo/banks/7/length", 9095, 10161],
+      ["logo/banks/8/offset", "68ba72", "68d73c"],
+      ["logo/banks/8/length", 8603, 10305],
+      ["logo/banks/9/offset", "68dc0e", "68ff80"],
+      ["logo/banks/9/length", 6017, 6022]
+    ]
   }
 }

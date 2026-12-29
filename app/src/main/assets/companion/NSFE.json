@@ -786,5 +786,42 @@
     "cover": true,
     "anchorX": 0.84,
     "anchorY": 0.19
+  },
+  "copies": {
+    "bd50055d25599567b08117a021b0db9c4e22d32b3d7164b13c7457ad1835fa29": [
+      ["banks/0/offset", "bbfd0", "bc050"],
+      ["banks/0/length", 320257, 320256],
+      ["banks/1/offset", "743d0", "74450"],
+      ["banks/1/length", 5288, 5283],
+      ["banks/2/offset", "633b0", "63430"],
+      ["fields/gridX/0", "101098", "129990"],
+      ["fields/gridZ/0", "1010a0", "129998"],
+      ["fields/rank0/0", "101339", "129dd1"],
+      ["fields/x0/0", "1011b0", "129c48"],
+      ["fields/z0/0", "1011b8", "129c50"],
+      ["fields/rank1/0", "1017e5", "12a27d"],
+      ["fields/x1/0", "10165c", "12a0f4"],
+      ["fields/z1/0", "101664", "12a0fc"],
+      ["fields/rank2/0", "101c91", "12a729"],
+      ["fields/x2/0", "101b08", "12a5a0"],
+      ["fields/z2/0", "101b10", "12a5a8"],
+      ["fields/rank3/0", "10213d", "12abd5"],
+      ["fields/x3/0", "101fb4", "12aa4c"],
+      ["fields/z3/0", "101fbc", "12aa54"],
+      ["fields/rank4/0", "1025e9", "12b081"],
+      ["fields/x4/0", "102460", "12aef8"],
+      ["fields/z4/0", "102468", "12af00"],
+      ["fields/rank5/0", "102a95", "12b52d"],
+      ["fields/x5/0", "10290c", "12b3a4"],
+      ["fields/z5/0", "102914", "12b3ac"],
+      ["fields/rank6/0", "102f41", "12b9d9"],
+      ["fields/x6/0", "102db8", "12b850"],
+      ["fields/z6/0", "102dc0", "12b858"],
+      ["fields/rank7/0", "1033ed", "12be85"],
+      ["fields/x7/0", "103264", "12bcfc"],
+      ["fields/z7/0", "10326c", "12bd04"],
+      ["fields/course/0", "100050", "128b5c"],
+      ["logo/banks/0/offset", "1eee0", "1ef60"]
+    ]
   }
 }

@@ -362,5 +362,31 @@
         ]
       }
     ]
+  },
+  "copies": {
+    "75532cf3a0931e848cfcf22677e2c4356fcd691d9ed5b2d0d0268777ee4aefb9": [
+      ["banks/0/offset", "ee5b90", "ee5600"],
+      ["banks/1/offset", "f70510", "f6ff80"],
+      ["banks/2/offset", "837c70", "8376e0"],
+      ["banks/3/offset", "84fb40", "84f5b0"],
+      ["banks/4/offset", "8652a0", "864d10"],
+      ["banks/5/offset", "880150", "87fbc0"],
+      ["banks/6/offset", "893640", "8930b0"],
+      ["banks/7/offset", "8adde0", "8ad850"],
+      ["banks/8/offset", "8c6cc0", "8c6730"],
+      ["banks/9/offset", "8d9960", "8d93d0"],
+      ["banks/10/offset", "8f64a0", "8f5f10"],
+      ["banks/11/offset", "90df40", "90d9b0"],
+      ["banks/12/offset", "9267d0", "926240"],
+      ["banks/13/offset", "934ab0", "934520"],
+      ["banks/14/offset", "94e580", "94dff0"],
+      ["banks/15/offset", "969ff0", "969a60"],
+      ["banks/16/offset", "985250", "984cc0"],
+      ["banks/17/offset", "999cc0", "999730"],
+      ["banks/18/offset", "9b3b10", "9b3580"],
+      ["banks/19/offset", "9c8d60", "9c87d0"],
+      ["logo/banks/0/offset", "ed39a0", "ed3410"],
+      ["logo/banks/1/offset", "f70510", "f6ff80"]
+    ]
   }
 }
