@@ -45,12 +45,14 @@ internal object CatClub {
                     }
                 }
         }
+        // The first vertex command points to the start of the captured vertices.
+        val vertexStart=word(76*512+6)
         fun glyph(list:Int,cx:Int,cy:Int) {
             var i=76*512+list-0x50c0
             while(byte(i)!=184) {
                 when(byte(i)) {
                     4 -> {
-                        val base=word(i+6)-0x6470
+                        val base=word(i+6)-vertexStart
                         for(j in 0 until minOf(32,(76*512-base)/16)) {
                             val k=base+j*16
                             val z=word(k+4).toShort().toInt()

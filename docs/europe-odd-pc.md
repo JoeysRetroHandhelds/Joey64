@@ -93,3 +93,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NSWP | 1 | Hoth flight (scene 3), three lives, zero of three challenge points. Two pause samples switched the HUD byte from 128 to 255 and suppressed play. Matched cockpit and digits. Scene 4 health guard follows the 0x2080 relocation of the object area, not reached in this run. |
 | NBQP | 5 | Airport campaign. Score 175 to 675, defeated 3 to 10 and gun 381. The 320 × 240 title hash matched at VI 719. Checked the European 140-wide glyph atlas and Airport text in the same five resident snapshots. |
 | NDWP | 5 | Daikatana title hash matched at VI 479. First room at 100 health, with the entire 14336-byte resident bank present from VI 1919 through 3839. Eight code references agreed on the health offset. |
+| NRTP | 4 | Cat at (51,717), rat from (102,617) through (327,425) to (-926,-338). The same title vertices moved 1824 bytes. Read their base from the first display list command. |
