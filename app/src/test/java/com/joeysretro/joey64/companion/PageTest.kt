@@ -12,6 +12,32 @@ import java.io.File
 import java.security.MessageDigest
 
 class PageTest {
+    @Test fun airportTankFollowsTheActivePlayerInsteadOfAnEnemyInThePreviousSlot() {
+        val spec = JSONObject(File("src/main/assets/companion/NBQE.json").readText())
+        val plan = PagePlan.of(spec)
+        val offsets = mapOf("x" to 8, "z" to 12, "tank" to 0x1d0, "gun" to 0x1f4, "ammo" to 0x1f8)
+        for ((field, offset) in offsets) {
+            val i = plan.names.indexOf(field) * PagePlan.STRIDE
+            assertEquals(0x2360b8, plan.rows[i])
+            assertEquals(1, plan.rows[i+8])
+            assertEquals(offset, plan.rows[i+9])
+        }
+        val owner = plan.names.indexOf("tank") * PagePlan.STRIDE
+        assertEquals(0x80235f00.toInt(), plan.rows[owner+2])
+        assertEquals(0x80235f00.toInt(), plan.rows[owner+3])
+        fun accepts(actor: Int, gun: Int): Boolean {
+            val row = mapOf("actor" to actor, "gun" to gun, "tank" to 0x80235f00.toInt(),
+                "ammo" to 100, "score" to 325, "defeated" to 5)
+            val data = plan.names.map { row[it] ?: 0 }.toIntArray()
+            return PageRules.values(spec, plan.names, data, emptySet()) != null
+        }
+        assertTrue(accepts(0x801ad128.toInt(), 352))
+        assertTrue(accepts(0x801b3118.toInt(), 379))
+        assertTrue(accepts(0x801b35e4.toInt(), 381))
+        assertTrue(!accepts(0x801b35e4.toInt(), 379))
+        assertTrue(!accepts(0x801b3118.toInt(), 380))
+    }
+
     @Test fun gretzky98AcceptsThreeSkaterRostersWithTheSameClubChecks() {
         val spec = JSONObject(File("src/main/assets/companion/NW8E.json").readText())
         val plan = PagePlan.of(spec)
