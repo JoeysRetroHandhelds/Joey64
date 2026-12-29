@@ -41,6 +41,23 @@ internal object Sprint {
             layer(0x438d00,88,57,256,32,0xff0000)
             layer(0x439d00,88,25,256,32,0)
             layer(0x43ad00,88,57,256,32,0)
+        } else if(raw.size == 153600 + 0xbc00) {
+            // The European title uses I4 masks over the same stadium.
+            layer(0x436f20,14,19,256,64,0xffffff)
+            layer(0x438f20,14,19,256,64,0x0087b9)
+            layer(0x43af20,14,19,256,64,0)
+            layer(0x43ff20,14,19,128,32,0xffffff)
+            layer(0x43f720,79,43,128,32,0xffffff)
+            for(row in 0 until 32) {
+                val ink=0xff0000 or (minOf(255,48+7*row) shl 8) or maxOf(0,24-row)
+                layer(0x441b20+64*row,14,24+row,128,1,ink)
+                layer(0x442320+64*row,79,48+row,128,1,ink)
+            }
+            layer(0x440720,23,43,64,16,0xff0000)
+            layer(0x440920,23,43,64,16,0xffffff)
+            layer(0x43cf20,47,67,256,48,0)
+            layer(0x43e720,47,68,256,32,0xffffff)
+            layer(0x440b20,47,68,256,32,0xff0000)
         } else {
             layer(0x436f20,16,49,176,16)
             layer(0x4374c0,184,49,128,16)

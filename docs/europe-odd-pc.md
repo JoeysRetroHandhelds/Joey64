@@ -147,3 +147,10 @@ The checks cover the states listed here. They do not establish later-level cover
 | NNLP NBA Live 2000 | 3 | Three-minute quarters. Clock 10800 to 10155 ticks, unchanged when paused, resumed at 9698. Decoded title, stands and font from moved banks. |
 | NNBP Kobe Bryant in NBA Courtside | 4 | Lakers in Seattle. Shot clock 22, 16, 24, pause code 67 excluded and 20 after resume. Both digit resources matched, decoded the regional title. |
 | NMWP Mario Party 2 | 2 | Pirate Land turns 1 and 2 of 20, coins 10 to 13 then 23 after the minigame. Title tiles and all 17 banks matched. Pause and return checked. |
+| NHCP Hercules | 2 | Farm, profile menu and return, moved along path. Both live scene tags matched the European cartridge string. Matched all seven compressed graphics banks. |
+| NISY | 4 | France against Italy, shirts 4/11 then 2/21 after resuming. Pause excluded. Title tiles match NISX at VI 839 and match art stayed identical throughout play. |
+| NETP | 1 | Holy Magic Century. PAL logo and Holy Plain map inspected. VI 3719 showed 50/50 HP, 15/15 MP and all four elements at 1. |
+| NWBP | 2 | Easy Street. First all four racers on lap one, then three on lap two. PAL lap words 16614 and 16646, portrait bank bound to copy zero. Title matches at VI 1319. |
+| N3HP | 2 | European Summer Games title composed from the cartridge I4 lettering over the original stadium. Verified the rendered title and the 100 m race at 3.47 and 7.27 seconds. Race art matches the existing digest. |
+| NWSP | 3 | Germany against England only, with verified palettes and shirts 10/4, 7/4 and 9/1. Paused match excluded. PAL title inspected. PC reached play after declining Controller Pak note creation. Earlier replay stalled on the matchup. |
+| NJFP | 2 | Juno in room 92. Pistol ammunition 92/100 then 86/100. Both cinematic samples and paused inventory excluded. All title and gameplay banks matched byte for byte. |
