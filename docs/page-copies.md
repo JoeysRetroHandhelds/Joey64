@@ -51,3 +51,15 @@ Verified the decoded font, both JPEG blocks and the 151-slot portrait series. Sl
 Super Mario 64 stores the English names separately from the one-bit dialog atlas. Checked all 24 course labels and 90 star titles against the US labels and compared the castle and logo renders in the JVM. Both pixel arrays returned the same hashes as the US renders. PC replay from title and language settings through file selection reached the castle grounds with four lives and zero stars. The pause flag went from 0 to 2 and back twice. The page uses English text for this multilingual copy.
 
 Wave Race 64 retained the same rider labels, HUD images and title pixels. PC replay covered title, selection, warm-up, the first championship round at Sunny Beach and pause. All four riders had zero points. The active flag changed to 0 at pause and returned to 3 in play.
+
+## NFUP, NGEP and NZLP Europe
+
+Conker's Bad Fur Day matched every source bank. Compared both address shifts against code. From power-on through new game, the intro had film 256. In play on level 41 the flag cleared with three lives, three health and no cash. Pause set the pause flag and resume cleared it.
+
+GoldenEye matched all referenced text, including three recompressed banks. The European clock counts 50 ticks per second. The player weapon, magazine and reserve fields move eight bytes within the structure. The Dam replay had 7 and 93 rounds. Opening the watch stopped the clock, closing it resumed it, then switching to unarmed returned the seven rounds to reserve. A second watch pause held at 2073 ticks.
+
+Ocarina of Time revision 1 uses save fields 0x21c0 earlier and scene fields 0x1f80 earlier. Verified the item series, the HUD, the English card in each three-language group, the title and instrument sources. The same temporary lab character reached scene 52 at 48/48 and 17 rupees. The pause map and return to play were repeated.
+
+## Combined check
+
+The 16 reported cartridge MD5s each resolve to a page via their exact whole-cartridge SHA-256. This set represents 1,252 plays in the report. The PC sheet shows the game screens. The numbers beside them come from the live field reads. Hardware verification was limited to Diddy Kong Racing.

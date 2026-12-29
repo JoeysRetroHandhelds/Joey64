@@ -607,7 +607,9 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     val key=row.getString(4)
                     val value=when {
                         key=="clock" -> {
-                            val sec=values.getValue(row.getString(6))/60
+                            val ticksPerSecond = row.optInt(7, 60)
+                            require(ticksPerSecond == 50 || ticksPerSecond == 60)
+                            val sec = values.getValue(row.getString(6)) / ticksPerSecond
                             (sec/60).toString().padStart(2,'0')+":"+(sec%60).toString().padStart(2,'0')
                         }
                         key.startsWith("{") -> values.getValue(key.drop(1).dropLast(1)).toString()
