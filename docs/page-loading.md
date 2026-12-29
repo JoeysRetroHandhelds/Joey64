@@ -1,0 +1,31 @@
+# Companion pages during loads
+
+After a complete reading, keep the dimmed scene through missing readings, pauses, and films. A new reading can replace it immediately. A positive title signal still selects the title. If the window changes, the replacement can reuse the last scene without keeping a reference to the previous window.
+
+A state request or timeline jump discards the previous scene and blanks the view. Wait up to three seconds for the new scene and its location. A known title can appear directly. At timeout a valid fallback can appear, or the title if there is no reading. The interval starts on the panel, so initial artwork preparation can take longer. A fresh start begins with the title.
+
+## Local checks
+
+* The US Banjo-Kazooie PC replay started at the lair door. Map 105 was playable through VI 280. Transition and pending flags stopped valid readings for VI 281 through 607, about 5.45 seconds. Mode fell from 3 to 2 at 338, the map changed to 2 at 357 and mode returned to 3 at 429. No title signal occurred. The previous three-second expiry selected the title during this gap.
+* Separate pauses in maps 105 and 2 held mode 4 for 454 and 483 VI. Neither signalled title. The PC play did not reproduce a pause-only title. A window recreated during pause used to lose the scene.
+* The PC runner checked fresh starts and loads at VI 30 and 250. Super Mario 64 started with level 1 and both loads restored level 16. Banjo-Kazooie started in the opening sequence and both loads restored map 105. Unit tests simulate an incomplete location before a valid one, a second load, a missing reading, a positive title, and ten-minute gaps for NBKE, NSME, NDOE, NFXE and NKIE.
+* The isolated dual-screen debug check used the dev state loader at VI 30. A temporary log recorded actual draws and the dev launch supplied the pending flag. Display 1 went from black to map 105 in 100 ms and from black to level 16 in 93 ms. Neither showed a title or fallback in between. Initial cartridge preparation took about 4.2 and 8.2 seconds respectively. These are panel timings on the lab device, not timings from tapping Continue.
+* All 30 US Paper Mario fight snapshots sampled in mode 8 had the lock bit set. The old pause rule won over the allowed battle mode. All fields passed their bounds, with location 12, HP 20/20, FP 20/20 and 116 coins. Only apply the overworld lock rule in mode 4 so a battle can supply a normal page even after a state jump. Keep the menu and pause rules.
+
+## Limits of title detection
+
+In this 301-profile checkout, 140 have a pause rule. The following 151 have neither an explicit title rule nor a resident title definition. A missing reading alone cannot distinguish a return to the title from a pause or loading screen. In these profiles a return without a signal can keep the dimmed page until a positive reading or reset. Initial boot still shows the title. This is a metadata audit, not a playthrough of every title.
+
+N2PE N2VE N3PE N8IE N8WE N9FE N9HE NA2J NACE NAGE NAHE NAIE
+NAME NARE NASE NAYE NB2E NBAE NBEE NBHE NBIE NBPE NBWE NCBE
+NCFE NCKE NCLE NCOE NCRE NCTE NCWE NCXJ ND4E NDKE NDME NDNE
+NDUE NDYE NEAE NELE NENE NETE NFBE NFFE NFGE NFHE NFOE NFWE
+NFXE NGCE NGEE NGME NGUJ NGVE NGXE NH5E NH9E NHAJ NHCE NHGE
+NHLE NHME NHNE NHOE NHTE NICE NJME NJOE NJPE NK2E NKAE NKIE
+NKKE NLCE NLGE NLRE NM3E NM6E NMGE NMKE NMLE NMOE NMVE NNAE
+NNBE NNCE NNLE NNSE NO7E NOFE NOHE NP3E NP9E NPNE NPQE NPUE
+NPWE NPXE NQ8E NQ9E NQBE NQCE NQKE NR3E NR6E NRCE NRGE NRIE
+NROE NRPE NRUE NRWE NRXE NSCE NSDE NSGE NSLE NSOE NSPE NSVE
+NSXE NSYE NSZE NT2E NTFE NTJE NTKE NTME NTQE NTTE NTUE NV8E
+NVGE NW2E NW8E NWDE NWGE NWLE NWME NWOE NWPE NWQE NWTE NWVE
+NWZE NX2E NX3E NXFE NXOE NY2E NZOE

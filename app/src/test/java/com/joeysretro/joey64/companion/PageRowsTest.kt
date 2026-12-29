@@ -39,64 +39,95 @@ class PageRowsTest {
         assertTrue(PageRows.paused(p, mapOf("pause" to 1)))
     }
 
-    @Test fun lostReadingsExpireOnceAndSceneSignalsCancelTheDeadline() {
+    private fun profile(code: String) =
+        JSONObject(java.io.File("src/main/assets/companion/$code.json").readText())
+
+    @Test fun longGapsNeverBecomeTitlesAndExplicitSignalsStillWin() {
+        for (code in listOf("NBKE", "NSME", "NDOE", "NFXE", "NKIE")) {
+            val game = profile(code)
+            assertFalse(PageHold.retain(mapOf("counter" to 8)))
+            repeat(4800) { // ten minutes at the real poll interval
+                assertTrue(PageHold.retain(null))
+                assertTrue(PageHold.retain(PageRules.HELD))
+            }
+            assertFalse(PageHold.retain(mapOf("counter" to 9)))
+            if (game.has("titleWhen")) {
+                val title = when (code) {
+                    "NBKE" -> PageRules.signal(game, listOf("map", "mode"), intArrayOf(2, 7))
+                    "NSME" -> PageRules.signal(game, listOf("level"), intArrayOf(1))
+                    else -> PageRules.signal(game, listOf("mode"), intArrayOf(3))
+                }
+                assertEquals(mapOf(PageRows.TITLE to 1), title)
+                assertFalse(PageHold.retain(title))
+            }
+        }
+    }
+
+    @Test fun lairDoorAndPauseDoNotSignalATitle() {
+        val game = profile("NBKE")
+        fun signal(mode: Int, map: Int) = PageRules.signal(game, listOf("mode", "map"), intArrayOf(mode, map))
+        // PC replay. Transition from 281 through 607 blocks play. No pause or title.
+        for (vi in 281..607) {
+            val mode = if (vi in 338..428) 2 else 3
+            assertNull(signal(mode, if (vi < 357) 105 else 2))
+        }
+        for (map in listOf(105, 2)) {
+            assertEquals(PageRules.HELD, signal(4, map))
+            assertNull(signal(3, map))
+        }
+        assertEquals(mapOf(PageRows.TITLE to 1), signal(3, 145))
+        assertEquals(PageRules.HELD, PageRules.signal(profile("NSME"), listOf("paused"), intArrayOf(2)))
+    }
+
+    @Test fun freshStartStateStartAndLaterJumps() {
+        val play = mapOf("lives" to 3)
+        val title = mapOf(PageRows.TITLE to 1)
+        for (code in listOf("NSME", "NBKE")) {
+            val spec = profile(code)
+            val hold = PageHold()
+            assertFalse(hold.jumped(0, false, 0))
+            assertFalse(hold.dark)
+            val start = PageHold()
+            assertTrue(start.jumped(0, true, 0))
+            assertTrue(start.waitForScene(title, false, true, 100))
+            assertTrue(start.jumped(1, false, 200))
+            assertTrue(start.waitForScene(null, false, false, 325))
+            assertFalse(PageRows.hasPlace(spec, play))
+            assertTrue(start.waitForScene(play, false, false, 450))
+            assertFalse(start.waitForScene(play, true, false, 575))
+            assertFalse(start.dark)
+            assertFalse(start.jumped(1, false, 700))
+            assertTrue(start.jumped(2, false, 800))
+            assertTrue(start.waitForScene(PageRules.HELD, false, false, 3799))
+            assertFalse(start.waitForScene(null, false, false, 3800))
+            assertFalse(start.dark)
+            assertTrue(start.jumped(3, false, 4000))
+            assertFalse(start.waitForScene(title, false, false, 4001))
+            assertTrue(start.jumped(4, false, 4500))
+            assertFalse(start.waitForScene(play, true, false, 4500))
+            assertTrue(PageHold().jumped(1, false, 200)) // first attach after load
+        }
+    }
+
+    @Test fun loadingFromTheMenuBlanksBeforeTheNativeJump() {
         val hold = PageHold()
-        val rules = JSONObject("""{"titleWhen":[["mode",0]],"pauseWhen":[["mode",0,2]]}""")
-        fun scene(mode: Int) = PageRules.values(rules, listOf("mode"), intArrayOf(mode), emptySet())
-        val live = mapOf("score" to 8)
-        assertFalse(hold.retain(live, 0))
-        assertTrue(hold.retain(null, 100))
-        assertTrue(hold.retain(null, 3099))
-        assertFalse(hold.retain(null, 3100))
-        assertFalse(hold.retain(null, 5000))
-        assertFalse(hold.retain(live, 5100))
-        assertTrue(hold.retain(null, 5200))
-        assertTrue(hold.retain(scene(2), 5300))
-        assertTrue(hold.retain(scene(2), 30000))
-        assertTrue(hold.retain(null, 30100))
-        assertEquals(mapOf(PageRows.TITLE to 1), scene(0))
-        assertFalse(hold.retain(scene(0), 30200))
-        assertFalse(hold.retain(live, 30300))
+        assertFalse(hold.jumped(0, false, 0))
+        assertTrue(hold.jumped(0, true, 20))
+        assertTrue(hold.waitForScene(mapOf("level" to 6), true, true, 30))
+        assertFalse(hold.jumped(0, true, 100))
+        assertTrue(hold.jumped(1, false, 110))
+        assertTrue(hold.waitForScene(null, false, false, 3000))
+        assertFalse(hold.waitForScene(mapOf("level" to 16), true, false, 3010))
     }
 
-    @Test fun aHeldGameKeepsItsPageAndPlayHasNoSignal() {
-        val hold = PageHold()
-        assertFalse(hold.retain(mapOf("score" to 8), 0))
-        assertTrue(hold.retain(PageRules.HELD, 100))
-        assertTrue(hold.retain(PageRules.HELD, 600_000))
-        assertTrue(hold.retain(null, 600_100)) // played on: the first readings are still to come
-        assertFalse(hold.retain(null, 603_100))
-        val rules = JSONObject("""{"titleWhen":[["mode",0]],"pauseWhen":[["mode",2]]}""")
-        fun signal(mode: Int) = PageRules.signal(rules, listOf("mode", "score"), intArrayOf(mode, 8, 5, 6))
-        assertEquals(mapOf(PageRows.TITLE to 1), signal(0))
-        assertEquals(PageRules.HELD, signal(2))
-        assertEquals(null, signal(1))
-    }
-
-    @Test fun aPageOfAnotherMomentIsNotKeptThroughAFilm() {
-        val past = PagePast()
-        past.at(4)
-        assertFalse(past.over(PageRules.HELD)) // a pause in the same moment
-        past.at(5)
-        assertFalse(past.over(null)) // nothing read yet
-        past.at(5)
-        assertTrue(past.over(PageRules.HELD))
-        assertFalse(past.over(PageRules.HELD))
-        past.at(6)
-        assertFalse(past.over(mapOf("score" to 8)))
-        assertFalse(past.over(PageRules.HELD)) // the new moment's own page
-    }
-
-    @Test fun aPageOfAnotherMomentIsNotKeptWhileTheGameStaysHeld() {
-        val past = PagePast()
-        past.at(4)
-        repeat(20) { assertFalse(past.unread(true)) } // held in the same moment
-        past.at(5)
-        repeat(7) { assertFalse(past.unread(true)) }
-        assertFalse(past.unread(false)) // the menu closed: the three seconds of a lost reading count
-        repeat(7) { assertFalse(past.unread(true)) }
-        assertTrue(past.unread(true))
-        assertFalse(past.unread(true))
+    @Test fun paperMarioBattleCanSupplyTheFirstNormalPage() {
+        val spec = profile("NMQE")
+        fun signal(mode: Int) = PageRules.signal(spec, listOf("mode", "locked"), intArrayOf(mode, 1))
+        assertEquals(PageRules.HELD, signal(4))
+        assertEquals(PageRules.HELD, signal(10))
+        assertEquals(PageRules.HELD, signal(5))
+        assertNull(signal(8))
+        assertEquals(mapOf(PageRows.TITLE to 1), signal(14))
     }
 
     @Test fun missingCourseKeepsOnlyLiveCountersAndPauseIgnoresChangingInputs() {

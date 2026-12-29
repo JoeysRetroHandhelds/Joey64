@@ -18,7 +18,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * screen has a use for it. A game has one when its cartridge is exactly the one a profile in assets/companion was made for.
  * Main thread, but for reading the cartridge and its pictures.
  */
-internal class GamePage(context: Context, private val rom: File, private val host: Host = Native, private val changed: () -> Unit) {
+internal class GamePage(context: Context, private val rom: File, private val host: Host = Native,
+                        private val loadingState: () -> Boolean = { false },
+                        private val changed: () -> Unit) {
     /** The host's side ([com.joeysretro.joey64.NativeBridge]). */
     interface Host {
         fun plan(token: Int, rows: IntArray?): Boolean
@@ -61,7 +63,8 @@ internal class GamePage(context: Context, private val rom: File, private val hos
     private var still = emptyMap<String, Bitmap>()
     private var epoch: Int? = null
     private var tries = 0
-    private val past = PagePast()
+    private val hold = PageHold()
+    private var detached: PagePanel.Scene? = null
     private var decoding = false
     private var panel: PagePanel? = null
 
@@ -107,6 +110,15 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         val spec = profile?.takeIf { ready && !closed } ?: return null
         val v = try { PagePanel(context, spec) { ui.post { fail("a picture is missing") } } } catch (e: Exception) { fail("$e"); return null
         } catch (e: OutOfMemoryError) { fail("$e"); return null }
+        val scene = panel?.scene() ?: detached
+        detached = null
+        hold.jumped(host.jumps(), loadingState(), android.os.SystemClock.uptimeMillis())
+        if (hold.dark) v.forget(black = true)
+        else if (scene != null) {
+            v.bind(scene.spec)
+            v.present(scene.row, scene.pictures, scene.route, scene.plane)
+            v.present(PageRules.HELD, still, null)
+        }
         panel = v
         ui.removeCallbacks(tick)
         host.visible(token, true)
@@ -117,6 +129,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
     /** The window [v] was on is gone. */
     fun detach(v: View) {
         if (v !== panel) return
+        detached = panel?.scene()
         panel = null
         ui.removeCallbacks(tick)
         host.visible(token, false)
@@ -127,7 +140,8 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         if (closed) return
         closed = true
         ready = false
-        panel?.let { it.present(null, emptyMap(), null); detach(it) }
+        panel?.let { it.forget(); detach(it) }
+        detached = null
         ui.removeCallbacksAndMessages(null)
         host.plan(token, null)
         artwork = null; still = emptyMap(); part = null; profile = null
@@ -152,13 +166,30 @@ internal class GamePage(context: Context, private val rom: File, private val hos
     private fun poll() {
         val to = panel ?: return
         val spec = profile ?: return
-        past.at(host.jumps())
-        val got = host.values(token)
+        val time = android.os.SystemClock.uptimeMillis()
+        val loading = loadingState()
+        if (hold.jumped(host.jumps(), loading, time)) to.forget(black = true)
+
+        fun show(row: Map<String, Int>?, pictures: Map<String, Bitmap>, route: MapLayer?, plane: IntArray? = null) {
+            if (hold.dark) {
+                val placed = row != null && !PageHold.retain(row) &&
+                    (row[PageRows.TITLE] == 1 || PageRows.hasPlace(spec, row))
+                if (hold.waitForScene(row, placed, loading, time)) return
+                to.forget()
+            }
+            if (!PageHold.retain(row)) to.bind(spec)
+            to.present(row, pictures, route, plane)
+        }
+        val got = if (loading) null else host.values(token)
+        // A state may have replaced the game on its thread during the snapshot.
+        if (got != null && hold.jumped(host.jumps(), loadingState(), time)) {
+            to.forget(black = true)
+            return
+        }
         val map = spec.has("indexedMap")
         if (got == null || got.size != names.size + 2 + (if (map) MAP_WORDS else 0)) {
             val held = host.paused()
-            if (past.unread(held)) to.forget()
-            to.present(if (held) PageRules.HELD else null, still, null)
+            show(if (held) PageRules.HELD else null, still, null)
             return
         }
         val now = got[names.size]
@@ -171,25 +202,21 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         }
         if (resident != null && got[names.lastIndex] == 1) {
             val title = mapOf(PageRows.TITLE to 1)
-            if (past.over(title)) to.forget()
-            to.present(title, still, null)
+            show(title, still, null)
             if ("logo" !in still && !decoding && tries < TITLE_TRIES)
                 host.textures(token, now)?.let { decode(it, now, resident) }
             return
         }
         if (artwork == null) {
             // The title, a film and the game's pause need no pictures of the scene.
-            // Without a sign of those the wait goes on, so a page kept from before still runs out after a pause.
             val signal = PageRules.signal(spec, names, got)
-            if (past.over(signal)) to.forget()
-            to.present(signal, still, null)
+            show(signal, still, null)
             if (!decoding && tries < TRIES) host.textures(token, now)?.let { decode(it, now) }
             return
         }
         val art = artwork ?: return
         val row = PageRules.values(spec, names, got, art.pictures.keys)
-        if (past.over(row)) to.forget()
-        to.present(row, art.pictures, art.map, got.takeIf { map && row != null })
+        show(row, art.pictures, art.map, got.takeIf { map && row != null })
     }
 
     private fun decode(bytes: ByteArray, at: Int, title: ResidentTitle? = null) {
@@ -211,7 +238,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 decoding = false
                 if (closed || epoch != at) return@postDelayed
                 if (mark != null) still = still + ("logo" to requireNotNull(mark))
-                else if (art != null) { profile = art.spec; artwork = art; panel?.bind(art.spec) }
+                else if (art != null) { profile = art.spec; artwork = art }
                 else if (tries < (if (title != null) TITLE_TRIES else TRIES)) host.retry(token, at)
             }, if (art != null || mark != null) 0L else if (title != null) TITLE_RETRY_MS else RETRY_MS)
         }, "joey64-page-art").start()

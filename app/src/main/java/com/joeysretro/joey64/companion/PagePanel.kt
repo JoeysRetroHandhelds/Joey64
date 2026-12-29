@@ -208,15 +208,10 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
     private var data: Map<String, Int>? = null
     internal var belowGame = false
     private var dimmed=false
-    private val hold = PageHold()
+    private var dark = false
     private var title = true
     private var logo: Bitmap? = null
     private var titleArt=emptyMap<String,Bitmap>()
-    private var expiryPending = false
-    private val expire = Runnable {
-        expiryPending = false
-        present(null, emptyMap(), null)
-    }
     private var background:Bitmap?=null
     private var art = emptyMap<String,Bitmap>()
     private var course: MapLayer? = null
@@ -224,14 +219,26 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
     private var lastPlane: IntArray? = null
     private val mapInk=Paint().apply { isFilterBitmap=false }
     private val viewport=Paint().apply { style=Paint.Style.STROKE; color=Color.WHITE }
-    /** The page on it is of another moment of the game: not kept through a film or a pause. */
-    fun forget() {
+    // A replacement window can open during a load. Carry only the scene, never the View or its Context.
+    class Scene(val spec: JSONObject, val row: Map<String,Int>, val pictures: Map<String,Bitmap>,
+                val route: MapLayer?, val plane: IntArray?)
+    fun scene() = data?.let { Scene(spec, it, art, course, lastPlane) }
+
+    fun forget(black: Boolean = false) {
+        dark = black
+        background = null
         data = null
+        course = null
+        minimap = null
+        lastPlane = null
+        art = emptyMap()
+        dimmed = false
         title = true
         invalidate()
     }
     fun present(values: Map<String, Int>?, pictures: Map<String,Bitmap>, route: MapLayer?, plane:IntArray?=null) {
-        val nextBackground=pictures["bg"] ?: background
+        val keep = PageHold.retain(values)
+        val nextBackground = if (keep && data != null) background else pictures["bg"] ?: background
         val backgroundChanged=background !== nextBackground
         background=nextBackground
         val nextLogo = pictures["logo"] ?: logo
@@ -239,24 +246,14 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         if (logoChanged) titleArt=pictures + pictures.filterKeys { it.startsWith("@title/") }
             .mapKeys { it.key.removePrefix("@title/") }
         logo = nextLogo
-        val retain = hold.retain(values, android.os.SystemClock.uptimeMillis())
-        // Decoding scene art can suspend polling. Expire even if there is no next poll.
-        if (expiryPending && (!retain || values != null)) {
-            removeCallbacks(expire)
-            expiryPending = false
-        }
-        if (retain) {
-            if (values == null && data != null && !expiryPending) {
-                expiryPending = postDelayed(expire, 3000L)
-            }
+        if (keep) {
             if (!dimmed || backgroundChanged || logoChanged) {
                 dimmed=true
                 invalidate()
             }
             return
         }
-        // Readings gone for good: a title, a menu or a film the profile has no sign of.
-        val nextTitle = values == null || values[PageRows.TITLE] == 1
+        val nextTitle = values?.get(PageRows.TITLE) == 1
         var changed=dimmed || backgroundChanged || logoChanged || title != nextTitle
         title = nextTitle
         dimmed=false
@@ -329,6 +326,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
     }
     private fun drawPage(c: Canvas) {
         c.drawColor(Color.BLACK)
+        if (dark) return
         val s=minOf(width/1240f,height/1080f)
         background?.let {
             val fill=maxOf(width.toFloat()/it.width,height.toFloat()/it.height)

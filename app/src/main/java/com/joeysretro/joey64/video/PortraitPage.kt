@@ -23,6 +23,7 @@ internal class PortraitPage(
     private val activity: Activity,
     rom: File,
     private val canShow: () -> Boolean,
+    loadingState: () -> Boolean,
     private val place: (Boolean) -> Unit
 ) {
     private val ui = Handler(Looper.getMainLooper())
@@ -32,7 +33,7 @@ internal class PortraitPage(
     private var closed = false
     var placed = false
         private set
-    private val page = GamePage(activity, rom) { changed() }
+    private val page = GamePage(activity, rom, loadingState = loadingState) { changed() }
 
     private fun changed() {
         if (closed) return

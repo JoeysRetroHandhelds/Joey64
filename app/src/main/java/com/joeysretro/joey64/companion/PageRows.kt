@@ -81,48 +81,35 @@ internal object PageRows {
     }
 }
 
-/** Whether the page last shown is of a moment the game has left (a state loaded, a reset). */
-internal class PagePast {
-    private var last: Int? = null
-    private var left = false
-    private var waited = 0
+/** A missing reading never evicts a scene. Only a change of timeline starts a
+ * bounded black interval, so the previous save cannot show through the new one. */
+internal class PageHold {
+    private var moment: Int? = null
+    private var until: Long? = null
+    private var waiting = false
+    val dark get() = until != null
 
-    fun at(jumps: Int) {
-        if (last != null && last != jumps) {
-            left = true
-            waited = 0
-        }
-        last = jumps
-    }
-
-    /** With a reading of the new moment: true, once, when that is a pause or a film, which would keep the old page. */
-    fun over(row: Map<String, Int>?): Boolean {
-        if (row == null || !left) return false
-        left = false
-        return row[PageRows.PAUSED] == 1
-    }
-
-    /** Nothing read of the new moment: true, once, when the game stays held for a second (a load closes the menu sooner). */
-    fun unread(held: Boolean): Boolean {
-        if (!left) return false
-        waited = if (held) waited + 1 else 0
-        if (waited < 8) return false
-        left = false
+    fun jumped(now: Int, loading: Boolean, time: Long): Boolean {
+        val old = moment
+        moment = now
+        val requested = loading && !waiting
+        waiting = loading
+        if (!requested && (old == now || (old == null && now == 0))) return false
+        until = time + 3000L
         return true
     }
-}
 
-/** One per panel. A missing sample starts a single grace period. Any
- * positive scene signal cancels it, even if that scene is a long film. */
-internal class PageHold {
-    private var lostAt: Long? = null
+    // A fallback has counters but no valid place yet. Give the map the same
+    // chance to arrive as the first reading, then allow a genuine fallback.
+    fun waitForScene(row: Map<String, Int>?, placed: Boolean, loading: Boolean, time: Long): Boolean {
+        val deadline = until ?: return false
+        val ready = !loading && (row?.get(PageRows.TITLE) == 1 || (!retain(row) && placed))
+        if (!ready && time < deadline) return true
+        until = null
+        return false
+    }
 
-    fun retain(values: Map<String, Int>?, now: Long): Boolean {
-        if (values != null) {
-            lostAt = null
-            return values[PageRows.PAUSED] == 1
-        }
-        val start = lostAt ?: now.also { lostAt = it }
-        return now - start < 3000L
+    companion object {
+        fun retain(values: Map<String, Int>?) = values == null || values[PageRows.PAUSED] == 1
     }
 }
