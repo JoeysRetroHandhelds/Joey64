@@ -14,3 +14,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 76 | NCEP | Flight HUD matched 1178 guns and 38 rockets, mission map on and off. Both live art blocks match at +0x3c00. All 40 title tiles, palette and three indicators matched, with palette at 0x3d8040. |
 | 78 | NEAP | Quick Game, first hole, both map planes match the 41 by 145 green and mask. Verified all 72 packed hole maps, new European logo, grass, clouds, trees and digits. |
 | 79 | NYPP | Alphaville opening route only. Verified all 20 title tiles and 48 live chunks. Six stops, 84 to 9 seconds, 0 to 400 points, papers 12 to 8 to 18. Five distinct bike positions landed on the road after rotating its tile and mapping ten units per texel. Same layout and wording. |
+| 80 | NPDP | Matched all 120 mission labels, 40 font glyphs and title. Solo mission stage and selection 48, difficulty 0, live objective pointer, weapon 3 with 8 of 8 and 72 spare. |
