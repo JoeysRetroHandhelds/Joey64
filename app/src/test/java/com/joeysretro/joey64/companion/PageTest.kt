@@ -102,6 +102,32 @@ class PageTest {
         assertNull(requireNotNull(page(0x21a961ae,25180f,26201f,555f,5))["@terrain"])
     }
 
+    @Test fun strikeAmmoReturnsWhenTheMapClosesWithTheNewFlightStatus() {
+        val spec = JSONObject(File("src/main/assets/companion/NCEE.json").readText())
+        val fields = spec.getJSONObject("fields")
+        val keys = fields.keys().asSequence().toList()
+        val row = keys.associateWith { fields.getJSONArray(it).getLong(2).toInt() }.toMutableMap()
+        fun page() = PageRules.values(spec, keys, keys.map { row.getValue(it) }.toIntArray(), emptySet())
+        row["guns"] = 1178
+        row["rockets"] = 38
+        row["briefing"] = 1
+        assertEquals(PageRules.HELD, page())
+        row["briefing"] = 0
+        assertEquals(1178, page()?.get("guns"))
+        row["flying"] = 327954
+        for (ammo in listOf(1121, 1091)) {
+            row["missionMap"] = 1
+            assertEquals(PageRules.HELD, page())
+            row["missionMap"] = 0
+            row["guns"] = ammo
+            row["rockets"] = 27
+            assertEquals(ammo, page()?.get("guns"))
+            assertEquals(27, page()?.get("rockets"))
+        }
+        row["flying"] = 262418
+        assertNull(page())
+    }
+
     @Test fun hangarScoreRequiresTheSelectedSkaterAsOwner() {
         val spec = JSONObject(File("src/main/assets/companion/NTQE.json").readText())
         val fields = spec.getJSONObject("fields")

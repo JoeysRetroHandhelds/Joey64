@@ -17,8 +17,10 @@
       "a8fc4",
       4,
       196882,
-      196882
+      327954
     ],
+    "missionMap": ["a8f4f", 1, 0, 1],
+    "briefing": ["a8f50", 1, 0, 1],
     "face": [
       "3e3950",
       4,
@@ -244,6 +246,10 @@
     ]
   ],
   "artSha256": "3713edf17ffbf04ae331410e4ec4166de78157b411ce4f324c0ea314e09ffaaf",
+  "allowed": {
+    "flying": [196882, 327954]
+  },
+  "pauseWhen": [["missionMap", 1], ["briefing", 1]],
   "ranges": [
     [
       "guns",
@@ -254,11 +260,6 @@
       "rockets",
       0,
       38
-    ],
-    [
-      "flying",
-      196882,
-      196882
     ],
     [
       "face",
