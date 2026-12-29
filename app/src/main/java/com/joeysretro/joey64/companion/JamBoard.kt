@@ -7,7 +7,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 
-/** The game's Chicago vs Utah overlay, in the same order as the on-court HUD. */
+/** The game's team abbreviations and scores, in the same order as the on-court HUD. */
 internal object JamBoard {
     // Each three-scanline transfer swaps the halves of 64-bit words on its middle line.
     fun compose(mark:Bitmap):Bitmap {
@@ -57,9 +57,9 @@ internal object JamBoard {
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         fun text(key:String,n:Int) = (0 until n).map { values.getValue(key+it).toChar() }.joinToString("")
-        val chi = text("chi",3).trimStart()
-        val uta = text("uta",3).trimStart()
-        if ((chi+uta).any { it !in '0'..'9' }) return
+        val away = text("away",3).trimStart()
+        val home = text("home",3).trimStart()
+        if ((away+home).any { it !in '0'..'9' }) return
         court(c)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val filter = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -67,9 +67,11 @@ internal object JamBoard {
             p.color = color.toInt()
             c.drawRoundRect(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat(),r.toFloat(),r.toFloat(),p)
         }
-        fun line(word:String,cx:Int,cy:Int,scale:Int) {
+        fun line(word:String,cx:Int,cy:Int,requested:Int) {
             val letters = word.map { art.getValue("@padded/"+if (it==':') "colon" else it.toString()) }
-            var x = cx - (letters.sumOf { it.width }-2)*scale/2f
+            val width = letters.sumOf { it.width }-2
+            val scale = minOf(requested, (if (cy == 284) 1060 else 482) / width)
+            var x = cx - width*scale/2f
             for (glyph in letters) {
                 val y = cy-glyph.height*scale/2f
                 c.drawBitmap(glyph,null,RectF(x-scale,y,x+(glyph.width-1)*scale,y+glyph.height*scale),filter)
@@ -85,8 +87,8 @@ internal object JamBoard {
         for (i in 0..1) {
             val x = 333+i*574
             panel(x-210,485,420,14,7,if (i==0) 0xffdf3043 else 0xff7758c8)
-            line(if (i==0) "CHI" else "UTA",x,595,14)
-            line(if (i==0) chi else uta,x,799,18)
+            line(text(if (i==0) "awayCode" else "homeCode",3),x,595,14)
+            line(if (i==0) away else home,x,799,18)
         }
     }
 }
