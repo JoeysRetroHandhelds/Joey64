@@ -838,6 +838,8 @@ internal object PageBanks {
         val layout=profile.optJSONObject("logo") ?: return emptyMap()
         if (layout.has("resident")) return emptyMap()
         return try {
+            if (layout.optString("scene")=="ninth")
+                return mapOf("logo" to Ninth.compose(NinthTitle.pixels(rom)))
             if (layout.optString("scene")=="templeFight")
                 return mapOf("logo" to TempleFight.fromCartridge(rom))
             if (layout.optString("scene")=="barrelTitle") {
@@ -898,6 +900,7 @@ internal object PageBanks {
 
     /** The background may bleed past the center. Keep the entire mark in the safe area. */
     fun drawTitle(c:Canvas,layout:JSONObject,art:Map<String,Bitmap>,mark:Bitmap) {
+        if (layout.optString("scene")=="ninth") return Ninth.title(c,mark)
         if (layout.optString("scene")=="templeFight") return TempleFight.title(c,art,mark)
         if (layout.optJSONObject("resident")?.optString("layout")=="commandPost") return CommandPost.title(c,art,mark)
         layout.optJSONObject("resident")?.let { return ResidentDrawing.draw(c,it.getString("layout"),mark) }
