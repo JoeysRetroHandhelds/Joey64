@@ -222,7 +222,9 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         }
         if (artwork == null) {
             // The title, a film and the game's pause need no pictures of the scene.
-            val signal = PageRules.signal(spec, names, got)
+            // The survey grid tracks position even where we have no verified terrain.
+            val signal = if (spec.has("harvestTerrain")) PageRules.values(spec, names, got, emptySet())
+                         else PageRules.signal(spec, names, got)
             show(signal, still, null)
             if (!decoding && tries < TRIES) host.textures(token, now)?.let { decode(it, now) }
             return

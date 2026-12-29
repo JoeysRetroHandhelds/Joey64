@@ -32,7 +32,7 @@ internal object HarvestAtlas {
 
     fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val terrain = art.getValue("land")
+        val terrain = art["land"]?.takeIf { values["@terrain"] == 1 }
         val w = c.clipBounds.width()/2f
         val black = 0xff080b1c.toInt()
         val lime = 0xff91ff5e.toInt()
@@ -45,7 +45,7 @@ internal object HarvestAtlas {
             c.drawCircle(x,y,radius,p)
         }
         // The starting region occupies columns 32..159 of the survey.
-        c.drawBitmap(terrain,Rect(32,0,160,128),RectF(-340f,-420f,1580f,1500f),p)
+        if (terrain != null) c.drawBitmap(terrain,Rect(32,0,160,128),RectF(-340f,-420f,1580f,1500f),p)
         c.drawColor(0xe10c0921.toInt())
         for (i in 0..53) rect(620-w,i*20f,620+w,i*20f+2,0x45080210)
         for (side in listOf(-1,1)) {
@@ -79,7 +79,16 @@ internal object HarvestAtlas {
         frame(17f,0xff0c4338.toInt())
         frame(12f,0xff7dbb99.toInt())
         frame(8f,black)
-        c.drawBitmap(terrain,Rect(32,0,160,128),RectF(140f,60f,1100f,1020f),p)
+        if (terrain != null) {
+            c.drawBitmap(terrain,Rect(32,0,160,128),RectF(140f,60f,1100f,1020f),p)
+        } else {
+            rect(140f,60f,1100f,1020f,0xff103331.toInt())
+            for (i in 1..31) {
+                val off = i*30f
+                rect(140+off,60f,141+off,1020f,0xff21514b.toInt())
+                rect(140f,60+off,1100f,61+off,0xff21514b.toInt())
+            }
+        }
         for (i in 1..7) {
             val x = 140f+i*120
             val y = 60f+i*120
@@ -91,7 +100,11 @@ internal object HarvestAtlas {
             }
         }
         // One height sample every 256 world units. The terrain origin is (128,96).
-        fun position(key: String) = 7.5f*(96+Float.fromBits(values.getValue(key))/256f)
+        fun position(key: String): Float {
+            val v = Float.fromBits(values.getValue(key))
+            // Outside the verified crop, keep the same axes with zero at the grid centre.
+            return if (terrain != null) 7.5f*(96+v/256f) else 480f+v*(432f/32768f)
+        }
         val x = 140+position("px")
         val y = 60+position("pz")
         disc(x,y,38f,black)

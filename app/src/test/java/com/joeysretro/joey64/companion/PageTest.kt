@@ -12,6 +12,58 @@ import java.io.File
 import java.security.MessageDigest
 
 class PageTest {
+    @Test fun dungeonUsesTheFirstOccupiedSlotEvenWithNoLootOrExperience() {
+        val spec = JSONObject(File("src/main/assets/companion/NGXE.json").readText())
+        val names = PagePlan.of(spec).names
+        val values = names.associateWith { if (it.startsWith("health_")) -1 else 0 }.toMutableMap()
+        fun page() = PageRules.values(spec, names, names.map { values.getValue(it) }.toIntArray(), emptySet())
+        assertNull(page())
+        val stats = listOf(listOf(80,120,160,90), listOf(130,130,100,130),
+            listOf(150,115,90,120), listOf(100,145,100,80))
+        for (slot in 3 downTo 0) {
+            values["health_$slot"] = 500
+            for ((j,key) in listOf("strength","speed","magic","armour").withIndex())
+                values["${key}_$slot"] = stats[slot][j]
+            val result = requireNotNull(page())
+            assertEquals(stats[slot][0], result["strength"])
+            assertEquals(500, result["health"])
+            assertEquals(0, result["keys"])
+            assertEquals(0, result["exp"])
+            assertNull(result["max"])
+        }
+        for ((i, pair) in listOf(13 to 680, 1 to 500, 9 to 0, 2 to 80, 3 to 120, 4 to 90, 5 to 160).withIndex()) {
+            values["tag$i"] = pair.first shl 16
+            values["value$i"] = pair.second
+        }
+        assertEquals(680, page()?.get("max"))
+        values["value1"] = 499
+        assertNull(page()?.get("max"))
+        values["turbo_0"] = 101
+        assertNull(page())
+    }
+
+    @Test fun harvestUsesTheGridWhenTerrainIsUnavailableOrOutOfBounds() {
+        val spec = JSONObject(File("src/main/assets/companion/NBHE.json").readText())
+        val names = PagePlan.of(spec).names
+        val plan = PagePlan.of(spec)
+        for ((axis, offset) in mapOf("px" to 76, "alt" to 80, "pz" to 84)) {
+            val i = plan.names.indexOf(axis) * PagePlan.STRIDE
+            assertEquals(0x52b20, plan.rows[i])
+            assertEquals(1, plan.rows[i+8])
+            assertEquals(offset, plan.rows[i+9])
+        }
+        fun page(level: Int, x: Float, z: Float, h: Float, world: Int = 1): Map<String, Int>? {
+            val row = mapOf("world" to world, "level" to level, "px" to x.toBits(), "pz" to z.toBits(), "alt" to h.toBits())
+            return PageRules.values(spec, names, names.map { row.getValue(it) }.toIntArray(), emptySet())
+        }
+        assertNull(page(0,0f,0f,0f))
+        assertEquals(1, page(12017719,-4913f,-10660f,422f)?.get("@terrain"))
+        assertNull(requireNotNull(page(12017719,8500f,0f,500f))["@terrain"])
+        assertNull(requireNotNull(page(42,400f,-900f,0f))["@terrain"])
+        assertNull(requireNotNull(page(12017719,400f,-900f,0f,2))["@terrain"])
+        assertNull(requireNotNull(page(0x21a961ae,25180f,26201f,555f,5))["@terrain"])
+    }
+
     @Test fun fieldRequiresAnActiveMemberAndOnlyChecksTheSelectedTeam() {
         val profile=JSONObject(File("src/main/assets/companion/NP3E.json").readText())
         val fields=profile.getJSONObject("fields")

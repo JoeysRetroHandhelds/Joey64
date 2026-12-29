@@ -56,7 +56,7 @@ internal object DungeonAltar {
         else text("POTIONS",1030f,152f,40f,4)
         for ((i,key) in listOf("keys","health","potions").withIndex())
             text(v.getValue(key).toString(),210f+410*i,312f,88f,9)
-        meter(620f,405f,440f,v.getValue("health"),v.getValue("max"),0xfffb4430.toInt())
+        v["max"]?.let { meter(620f,405f,440f,v.getValue("health"),it,0xfffb4430.toInt()) }
         text("TURBO",245f,501f,45f,4)
         meter(765f,501f,650f,v.getValue("turbo"),100,0xff90db3e.toInt())
         for ((i,key) in listOf("strength","speed","magic","armour").withIndex()) {
