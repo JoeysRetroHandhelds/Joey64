@@ -180,5 +180,31 @@
         ]
       ]
     }
+  },
+  "copies": {
+    "3bfbaf0af968795102f6d136713665e347c22723b4ca75bd5494fdc97df5919e": [
+      ["fields/stage/0", "1f0e18", "1f0e38"],
+      ["fields/camera/0", "220fe0", "221000"],
+      ["fields/camera/2", 2149715808, 2149715840],
+      ["fields/camera/3", 2149715808, 2149715840],
+      ["fields/mapEnd/0", "220ff0", "221010"],
+      ["fields/mapEnd/2", 2149811312, 2149811344],
+      ["fields/mapEnd/3", 2149811312, 2149811344],
+      ["fields/count/0", "2279e8", "227a08"],
+      ["fields/px/0", "220fa0", "220fc0"],
+      ["fields/pz/0", "220fa8", "220fc8"],
+      ["fields/base2/0", "2279fc", "227a1c"],
+      ["fields/base5/0", "227a14", "227a34"],
+      ["chunks/0/0", 2264176, 2264208],
+      ["chunks/1/0", 2003472, 2003504],
+      ["chunks/2/0", 2006096, 2006128],
+      ["chunks/3/0", 2003440, 2003472],
+      ["logo/resident/indicators/0/1", 2620280, 2620312],
+      ["logo/resident/indicators/1/1", 2150103920, 2150103952],
+      ["logo/resident/tiles/0/0", 1976568, 1976600],
+      ["logo/resident/tiles/1/0", 2192616, 2192648],
+      ["logo/resident/tiles/2/0", 2397464, 2397496],
+      ["logo/resident/tiles/3/0", 2620280, 2620312]
+    ]
   }
 }
