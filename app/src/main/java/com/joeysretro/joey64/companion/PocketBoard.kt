@@ -70,7 +70,7 @@ internal object PocketBoard {
             exhibition(c,art,values,paint)
             return
         }
-        backdrop(c,art.getValue("tunnel"),1080f/464f,paint)
+        backdrop(c,art["tunnel98"] ?: art.getValue("tunnel"),1080f/464f,paint)
         // Team palettes stay resident after the menu textures have been recycled.
         fun crest(side: String): Bitmap? {
             fun word(s: String) = values.getValue(side+s)
@@ -179,8 +179,10 @@ internal object PocketBoard {
         val quarter = v.getValue("quarter")
         val seconds = v.getValue("seconds")
         val time = "${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"
-        label(if (quarter==5) "OT" else "Q$quarter",331f,126f,10f,280f)
-        label(time,827f,126f,10f,500f)
+        // Keep the 1998 header to the right of the stadium monitor.
+        val inset = if ("tunnel98" in art) 112f else 0f
+        label(if (quarter==5) "OT" else "Q$quarter",331f+inset,126f,10f,280f)
+        label(time,827f+inset,126f,10f,500f)
         fun team(tile: Bitmap, side: String, x: Float, y: Float) {
             if (field) club(tile,x,442f,518f,380f) else club(tile,422f,y,575f,318f)
             label(v.getValue(side+"Score").toString(),x,y,15f,395f)
