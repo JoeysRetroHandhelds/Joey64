@@ -160,3 +160,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - Town and subtitle use CI8, with two CI4 pieces for the logo and numeral. In the opening street the portrait follows jump displacement at 0xfe878 from ground to 160 and back. The two halves of the HUD heart make a single background motif. This does not report HP.
 - Six PC sequences, 4 title, 37 live, 37 held during text, status or pause, 8 without the expected final heart texture and 146 excluded. Compared VI 821 and 8367 with a separate grounded render. Later characters and areas unverified.
+
+## Goemon Mononoke Sugoroku (NGPJ)
+
+- The first hand uses the last three card draws, with the front card at 0x97c34 and its frame or cross at 0x97ca4. The flanking cards follow draw order, which can differ from menu navigation order. Eight verified designs only. The board, die and later hands without these draws stay out.
+- Nine PC runs, 45 title frames, 74 hand frames and 631 excluded. Followed five successive selections and the reverse trip to the hammer. Compared VI 970 and 7048, then 7400 for the uncrossed frame. Logo overlays the patterned background in 18 pieces.
