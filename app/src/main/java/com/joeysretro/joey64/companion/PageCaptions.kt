@@ -122,6 +122,7 @@ internal object PageCaptions {
                 val start = slice.getInt(0)
                 val length = slice.getInt(1)
                 val wide = table.optString("encoding") == "wide32"
+                val latin = table.optString("encoding") == "latin1"
                 require(length in 1..64 && start in 0..data.limit()-length && (!wide || length%2 == 0))
                 val value = buildString {
                     for (j in start until start+length step (if (wide) 2 else 1)) {
@@ -132,8 +133,12 @@ internal object PageCaptions {
                             "shift32" -> if (n == 247) 32 else n + 32
                             else -> n
                         }
-                        require(code in 32..126)
-                        append(if (wide) code.toChar() else code.toChar().uppercaseChar())
+                        require(code in 32..126 || (latin && code in 0xc0..0xff && code.toChar().isLetter()))
+                        when {
+                            wide -> append(code.toChar())
+                            latin && code == 0xdf -> append("SS")
+                            else -> append(code.toChar().uppercaseChar())
+                        }
                     }
                 }
                 decoded.put(id, value)

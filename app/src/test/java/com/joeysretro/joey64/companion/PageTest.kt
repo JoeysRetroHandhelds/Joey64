@@ -329,6 +329,13 @@ class PageTest {
         }
     }
 
+    @Test fun onlyTheMatchingOverlayClearsAReusedWord() {
+        val rules = spec(""","compute":{"word":["zeroWhen","hp","cap",5]},"allowed":{"word":[0,2]}""")
+        assertEquals(0, values(rules, 3, 5)?.get("word"))
+        assertEquals(2, values(rules, 2, 6)?.get("word"))
+        assertNull(values(rules, 3, 6))
+    }
+
     @Test fun capacityChangesAtUpgradeThreshold() {
         val rules = spec(""","compute":{"maximum":["threshold","hp",3,255,383]}""")
         assertEquals(255, values(rules, 2, 5)?.get("maximum"))

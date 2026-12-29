@@ -6,6 +6,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PageCaptionsTest {
+    @Test fun courseSlicesAllowLatinLettersOnlyWhenMarked() {
+        fun read(name: String, encoding: String = "latin1"): String? {
+            val spec = JSONObject("""{"captions":[{"field":"id","encoding":"$encoding","entries":{"0":[1,${name.length}]}}]}""")
+            PageCaptions.prepare(ByteBuffer.wrap(("#" + name).toByteArray(Charsets.ISO_8859_1)), spec)
+            return PageCaptions.value(spec, 0, mapOf("id" to 0))
+        }
+        assertEquals("ÉÖSS-ÁÍÚ", read("éöß-áíú"))
+        assertTrue(runCatching { read("é", "") }.isFailure)
+        for (bad in listOf("×", "÷", "\u0081", "\u001f")) {
+            assertTrue(runCatching { read(bad) }.isFailure)
+        }
+    }
+
     @Test fun regionalMoveNamesKeepAccentsOnlyInMarkedTables() {
         fun read(name: String, enabled: Boolean): String? {
             val spec = JSONObject("""{"captions":[{"field":"id","stringList":[0,1]}]}""")
