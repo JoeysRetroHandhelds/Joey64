@@ -6,6 +6,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MatchPlansTest {
+    @Test fun eachVerifiedFighterNameCanBeDrawn() {
+        val spec = JSONObject(File("src/main/assets/companion/NBFE.json").readText())
+        val images = spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images")
+        val crops = (0 until images.length()).map { images.getJSONArray(it) }
+            .associate { it.getString(0) to it.getJSONArray(7) }
+        val names = mapOf(0 to "PSYCLOWN", 4 to "PURGE", 5 to "DELTA", 6 to "BULLZEYE", 7 to "SABOTAGE")
+        val art = spec.getJSONObject("matchArt")
+        for (hash in art.keys()) {
+            val pair = art.getJSONArray(hash)
+            for (side in 0..1) {
+                val name = names.getValue(pair.getInt(side))
+                for (letter in name) {
+                    val crop = crops.getValue(letter.toString())
+                    val start = (letter - 'A') * 12
+                    assertEquals(start, crop.getInt(0))
+                    assertTrue(crop.getInt(2) in (start + 1)..(start + 12))
+                }
+            }
+        }
+    }
+
     @Test fun eachFightNeedsItsOwnBankAndAFreshReading() {
         val spec = JSONObject(File("src/main/assets/companion/NBFE.json").readText())
         val first = PagePlan.of(spec)
