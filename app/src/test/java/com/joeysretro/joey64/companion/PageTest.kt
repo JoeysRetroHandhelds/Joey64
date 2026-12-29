@@ -12,6 +12,22 @@ import java.io.File
 import java.security.MessageDigest
 
 class PageTest {
+    @Test fun gretzky98AcceptsThreeSkaterRostersWithTheSameClubChecks() {
+        val spec = JSONObject(File("src/main/assets/companion/NW8E.json").readText())
+        val plan = PagePlan.of(spec)
+        fun range(key: String): IntRange {
+            val i = plan.names.indexOf(key) * PagePlan.STRIDE
+            return plan.rows[i+2]..plan.rows[i+3]
+        }
+        for (side in listOf("left", "right")) {
+            assertEquals(3..5, range(side + "Count"))
+            assertEquals(0..25, range(side))
+            assertEquals(0x80200008.toInt()..0x8020080a.toInt(), range(side + "Roster"))
+        }
+        assertEquals(30..30, range("teams"))
+        assertEquals(1..3, range("period"))
+    }
+
     @Test fun alternateCopiesSelectTheirSeparateCaptionBanks() {
         fun captions(code: String, sum: String) = requireNotNull(PageCopies.select(
             JSONObject(File("src/main/assets/companion/$code.json").readText()), sum
