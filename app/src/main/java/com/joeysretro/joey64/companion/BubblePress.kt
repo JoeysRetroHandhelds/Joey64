@@ -81,8 +81,10 @@ internal object BubblePress {
             val h=bubble.height*scale
             c.drawBitmap(bubble,null,RectF(x-w,y-h,x+w,y+h),ink)
         }
-        val half=562f*mark.height/mark.width
-        c.drawBitmap(mark,null,RectF(58f,540-half,1182f,540+half),Paint(Paint.FILTER_BITMAP_FLAG))
+        // Leave the two arcs clear of the taller Japanese lettering.
+        val radius=minOf(562f,330f*mark.width/mark.height)
+        val half=radius*mark.height/mark.width
+        c.drawBitmap(mark,null,RectF(620-radius,540-half,620+radius,540+half),Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {

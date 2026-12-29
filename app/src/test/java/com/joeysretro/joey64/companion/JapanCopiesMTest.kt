@@ -8,6 +8,20 @@ import org.junit.Test
 class JapanCopiesMTest {
     private fun profile(code: String) = JSONObject(File("src/main/assets/companion/$code.json").readText())
 
+    @Test fun puzzleBoardRequiresSinglePlayerAndHoldsOnPause() {
+        val d = profile("NPBJ")
+        val names = PagePlan.of(d).names
+        val row = mutableMapOf("mode" to 6, "scene" to 2, "active" to 136, "depth" to 14,
+            "sand" to 59725, "loaded" to 1, "reserve" to 4, "points3" to 0x15, "p0" to 255)
+        fun page() = PageRules.values(d, names, names.map { row[it] ?: 0 }.toIntArray(), emptySet())
+        assertEquals(0x15, page()?.get("points3"))
+        row["pause"] = 1
+        assertEquals(PageRules.HELD, page())
+        row["mode"] = 7
+        row["depth"] = 28
+        assertNull(page())
+    }
+
     @Test fun stadiumUsesEachCartsPartyStrideAndFont() {
         for ((code, stride) in mapOf("CP2J" to 80, "NP3J" to 84)) {
             val d = profile(code)
