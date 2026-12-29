@@ -9,6 +9,7 @@ class CrayonDuelTest {
     @Test fun portraitsStayWithTheirFighters() {
         checkPair("NKRP",0xacb88,6,0)
         checkPair("NKRP",0xacb88,9,0)
+        checkPair("NKRJ",0xac338,2,5)
     }
 
     private fun checkPair(code:String,base:Int,left:Int,right:Int) {
