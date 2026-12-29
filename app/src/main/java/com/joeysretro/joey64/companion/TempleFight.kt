@@ -119,6 +119,7 @@ internal object TempleFight {
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
+        if ("lifeA" in values) return StadiumBout.draw(c,art,values)
         val p=Paint(1)
         for(i in -5..19) for(j in 0..13) {
             val light=if((i+j) and 1==0) 0 else 1
@@ -133,19 +134,6 @@ internal object TempleFight {
                 c.drawRect(x+edge,y+edge,x+w-edge,y+h-edge,p)
             }
         }
-        if ("lifeA" in values) {
-            // The HUD stores the filled widths of both bars in 110-pixel units.
-            for (side in 0..1) {
-                val x=36f+598f*side
-                panel(x,608f,570f,236f)
-                val fill=values.getValue(if(side==0) "lifeA" else "lifeB")*4.4f
-                val start=if(side==0) x+527f-fill else x+43f
-                p.color=0xff082058.toInt()
-                c.drawRect(x+43f,651f,x+527f,801f,p)
-                p.color=0xff48e94d.toInt()
-                c.drawRect(start,651f,start+fill,801f,p)
-            }
-        }
         panel(280f,112f,680f,406f)
         fun digit(key:String,x:Float) {
             val n=values.getValue(key)-52
@@ -155,7 +143,7 @@ internal object TempleFight {
         }
         digit("tens",326f)
         digit("ones",620f)
-        if ("lifeA" in values) return
+
         panel(36f,608f,570f,236f)
         panel(634f,608f,570f,236f)
         c.drawBitmap(art.getValue("names"),Rect(184,128,232,144),RectF(76f,644f,566f,808f),p)

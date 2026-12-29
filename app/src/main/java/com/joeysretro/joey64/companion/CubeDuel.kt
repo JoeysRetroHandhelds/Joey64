@@ -1,11 +1,67 @@
 package com.joeysretro.joey64.companion
 
 import android.graphics.*
+import java.nio.ByteBuffer
 
 /** A fixed overhead view of the training floor, independent of the rotating camera. */
 internal object CubeDuel {
+    private const val side=1024
+    private data class Vertex(val x:Int,val y:Int,val rgb:Int)
+
+    // Training arena display lists load a 64-pixel repeat every 100 world units.
+    // The five permanent wall matrices follow the tile in the verified snapshot.
+    fun floor(data:ByteBuffer,offset:Int,tile:Bitmap):Bitmap {
+        val texture=IntArray(64*64)
+        tile.getPixels(texture,0,64,0,0,64,64)
+        val pixels=IntArray(side*side) { i -> texture[(i/side%64)*64+i%64] }
+        var at=offset
+        for(count in intArrayOf(32,20,20,20,32)) {
+            fun m(i:Int)=data.getShort(at+2*i).toInt()
+            fun top(i:Int):Vertex {
+                val pos=at+32+i*16
+                val x=data.getShort(pos).toInt()
+                val z=data.getShort(pos+4).toInt()
+                val worldX=m(12)+x*m(0)+z*m(8)
+                val worldZ=m(14)+x*m(2)+z*m(10)
+                require(worldX in -799..799 && worldZ in -799..799)
+                return Vertex((worldX+800)*side/1600,(worldZ+800)*side/1600,
+                    (data.getInt(pos+12) ushr 8) or Color.BLACK)
+            }
+            for(i in 0 until count step 4) {
+                if((i..i+3).any { data.getShort(at+34+it*16).toInt()!=120 }) continue
+                // Same two triangles as the model's top quad, in plan view.
+                val a=top(i)
+                val b=top(i+1)
+                val c=top(i+2)
+                val d=top(i+3)
+                if(count==32) {
+                    triangle(pixels,a,d,b)
+                    triangle(pixels,a,b,c)
+                } else {
+                    triangle(pixels,a,c,d)
+                    triangle(pixels,a,b,c)
+                }
+            }
+            at+=32+16*count
+        }
+        return Bitmap.createBitmap(pixels,side,side,Bitmap.Config.ARGB_8888)
+    }
+
+    private fun triangle(pixels:IntArray,a:Vertex,b:Vertex,c:Vertex) {
+        val color=a.rgb
+        fun edge(p:Vertex,q:Vertex,x:Int,y:Int)=(q.x-p.x)*(y-p.y)-(q.y-p.y)*(x-p.x)
+        val sign=edge(a,b,c.x,c.y).compareTo(0)
+        if(sign==0) return
+        for(y in minOf(a.y,b.y,c.y)..maxOf(a.y,b.y,c.y)) {
+            for(x in minOf(a.x,b.x,c.x)..maxOf(a.x,b.x,c.x)) {
+                if(sign*edge(a,b,x,y)>=0 && sign*edge(b,c,x,y)>=0 && sign*edge(c,a,x,y)>=0)
+                    pixels[y*side+x]=color
+            }
+        }
+    }
+
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
-        val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         fun box(l:Float,t:Float,r:Float,b:Float,color:Int) {
             p.color=color
             c.drawRect(l,t,r,b,p)
@@ -16,12 +72,14 @@ internal object CubeDuel {
         }
         val ink=0xff030610.toInt()
         box(-360f,0f,1600f,1080f,ink)
-        for (i in -8..8) {
-            val x=620f+52*i
-            val color=if (i==0) 0xff23d73e.toInt() else 0xff097b28.toInt()
-            box(x-1,210f,x+2,1042f,color)
-            val y=626f+52*i
-            box(204f,y-1,1036f,y+2,color)
+        image("floor",204f,210f,832f,832f)
+        // These two destructible crates are submitted ahead of the white walls.
+        for(i in 0..1) {
+            val model=if(i==0) 0x801744a8.toInt() else 0x80174b98.toInt()
+            if(values["object0"]!=model && values["object1"]!=model) continue
+            val left=620f+(values.getValue("crateX$i")-70)*.52f
+            val top=626f+(values.getValue("crateZ$i")-70)*.52f
+            image("crate",left,top,72.8f,72.8f)
         }
         fun position(key:String)=Float.fromBits(values.getValue(key))
         val x=List(2){620f+position("x$it")*.52f}

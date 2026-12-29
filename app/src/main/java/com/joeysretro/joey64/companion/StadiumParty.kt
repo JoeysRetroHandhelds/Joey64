@@ -5,6 +5,30 @@ import org.json.JSONObject
 
 /** The active battler on the central circle, with the remaining party along its near edge. */
 internal object StadiumParty {
+    fun title(c:Canvas,mark:Bitmap) {
+        val p=Paint(Paint.FILTER_BITMAP_FLAG)
+        // Preserve the whole title and its lightning above the lower lettering.
+        val half=760f
+        val top=1080f-mark.height*4.75f
+        val left=620f-half
+        val right=620f+half
+        fun panel() {
+            c.drawBitmap(mark,null,RectF(left,top,right,1080f),p)
+            c.save()
+            c.scale(1f,-1f)
+            c.drawBitmap(mark,Rect(0,0,mark.width,16),RectF(left,-top,right,0f),p)
+            c.restore()
+        }
+        panel()
+        for(edge in listOf(left,right)) {
+            c.save()
+            c.translate(2*edge,0f)
+            c.scale(-1f,1f)
+            panel()
+            c.restore()
+        }
+    }
+
     fun slot(spec: JSONObject, row: Map<String,Int>): Int {
         val addresses = spec.getJSONObject("allowed").getJSONArray("active")
         return (0 until addresses.length()).firstOrNull { addresses.getInt(it) == row["active"] } ?: -1

@@ -1065,6 +1065,7 @@ internal object PageBanks {
         if (layout.optString("scene")=="talisman") return Talisman.title(c,art,mark)
         if (layout.optString("scene")=="rallyTime") return RallyTime.title(c,mark)
         if (layout.optString("scene")=="countryRun") return CountryRun.title(c,art,mark)
+        if (layout.optString("scene")=="stadiumParty") return StadiumParty.title(c,mark)
         if (layout.optString("scene")=="jetRace") return JetRace.title(c,art,mark)
         if (layout.optString("scene")=="summit") return Summit.title(c,art,mark)
         if (layout.optString("scene")=="mysteryVan") return MysteryVan.title(c,art,mark)
@@ -1247,6 +1248,7 @@ internal object PageBanks {
                 "blades" -> Blades.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "driveType" -> DriveTime.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "maddenType" -> MaddenDrive.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "templeBank" -> ByteBuffer.wrap(TempleTitle.unpack(rom,start,bank.getInt("length"),bank.getInt("size")))
                 "snoTiles" -> SnoCircuit.unpack(lzo(rom,start,bank.getInt("length"),bank.getInt("size")),bank)
                 "puffRun" -> Townsville.unpack(rom,start,bank.getInt("width"),bank.getInt("height"),bank.optInt("mask"))
                 "razorPack" -> RazorClock.unpack(rom,start)
@@ -1790,6 +1792,9 @@ internal object PageBanks {
                 for ((im,x,y) in layers) canvas.drawBitmap(im,x.toFloat(),y.toFloat(),null)
                 result[key]=target
             }
+        }
+        if (profile.has("trainingWalls")) {
+            result["floor"]=CubeDuel.floor(rom,profile.getInt("trainingWalls"),result.getValue("tile"))
         }
         if (profile.has("routeName")) {
             CountryRun.prepare(rom,profile.getString("routeName").toInt(16),result)

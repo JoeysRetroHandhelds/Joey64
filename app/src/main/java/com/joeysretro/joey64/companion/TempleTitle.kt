@@ -7,7 +7,7 @@ import java.nio.ByteOrder
  * banks. Skipping the intro can leave the portrait slot occupied by other art. */
 internal object TempleTitle {
     fun unpack(rom: ByteBuffer, at: Int, length: Int, size: Int): ByteArray {
-        require(size in 1..65536 && length >= 5 && at in 0..rom.limit()-length)
+        require(size in 1..72304 && length >= 5 && at in 0..rom.limit()-length)
         val src = rom.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         src.position(at)
         src.limit(at+length)

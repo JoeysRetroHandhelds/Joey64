@@ -24,9 +24,20 @@ class StadiumMarkTest {
         val spec=JSONObject(file.readText())
         val plan=PagePlan.of(spec)
         assertEquals(448,plan.title?.width)
-        val row=mutableMapOf("tens" to 54,"ones" to 52,"lifeA" to 67,"lifeB" to 110,"hud" to 204,"freeze" to 0)
+        val row=mutableMapOf("tens" to 54,"ones" to 52,"lifeA" to 67,"lifeB" to 110,"hud" to 204,"freeze" to 0,
+            "nameA" to 179,"nameB" to 433,"sky" to 0xd98d,
+            "win0" to 145,"win1" to 145,"win2" to 491,"win3" to 145)
         fun read()=PageRules.values(spec,plan.names,plan.names.map { row[it] ?: 0 }.toIntArray(),emptySet())
         assertNotNull(read())
+        row["win2"]=146
+        assertNull(read())
+        row["win2"]=145
+        assertNotNull(read())
+        for(key in listOf("sky","nameA","nameB")) {
+            val at=plan.names.indexOf(key)*PagePlan.STRIDE
+            assertEquals(row.getValue(key),plan.rows[at+2])
+            assertEquals(row.getValue(key),plan.rows[at+3])
+        }
         row["freeze"]=8
         assertEquals(PageRules.HELD,read())
         // The native plan filters the menu sentinel before PageRules is called.
