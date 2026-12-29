@@ -21,3 +21,15 @@ Compared archive images and materials, both model blocks and title data by conte
 ## NFXE USA revision 1
 
 All four MIO0 banks matched after decoding. Game reads moved by 0xa190, including the player pointer, with unchanged member offsets. PC replay covered title, menu, mission intro, flight and two pause and resume cycles. In Corneria the shield fell from 255 through 235 to 215 and held there on pause. The HUD showed two lives, three bombs and zero hits.
+
+## NKIE USA revision 2
+
+Checked all eleven fighter labels and the logo, relocated timer image data and swizzle rows by 288 bytes, and verified the three display lists after a three-byte insertion. Compared code references and both HUD name widths. PC replay showed title, selection, Jago against Sabrewulf and pause at 83 seconds. The timer held at tick 10 and Jago at 86 on his second bar from VI 2555 through 2660. At VI 2730 the timer had resumed to 82 and Jago had 74.
+
+## NCUE USA revision 2
+
+Compared all title and dashboard textures and palettes, including the slope with its separate shift. The resident font stayed in place and the course names moved. The full resident art digest matched. PC replay from title through transmission selection showed tenth of ten. The race clock held at 26.73 seconds (27 displayed) from VI 7400 to 7600 in pause and fell to 24.23 by VI 7800.
+
+## NW4E USA revision 1
+
+Checked all title and match banks. The title texture signature stayed at 0x1b21b0, present at VI 699 through 2799 and gone at 3149. PC replay covered title, exhibition setup, fighter selection, match and two pauses. The first held 816 frames (0:27) and spirit 54 and 55, the second held 1400 frames (0:46) and 43 and 61. Match time advanced on each resume.

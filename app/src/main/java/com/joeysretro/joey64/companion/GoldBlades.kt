@@ -12,8 +12,15 @@ internal object GoldBlades {
     private class Vertex(val x: Float, val y: Float, val z: Int, val nx: Int, val ny: Int)
 
     // Decode the three packed display lists once, when the title art loads.
-    fun emblem(data: ByteBuffer): Bitmap {
-        require(data.limit()==70729)
+    fun emblem(bank: ByteBuffer): Bitmap {
+        // US revision 2 inserts three bytes before the same three display lists.
+        val start = when (bank.limit()) {
+            70729 -> 0
+            70732 -> 3
+            else -> error("Unexpected emblem bank length")
+        }
+        bank.position(start)
+        val data = bank.slice().order(bank.order())
         val width = 1280
         val height = 920
         val pixels = IntArray(width*height)
