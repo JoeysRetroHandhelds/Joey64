@@ -213,3 +213,9 @@ Six PC runs yielded 11 matching titles, 156 active samples, six paused and 125 e
 The opening mark combines eleven tiles on its original dark background. The cabin page enlarges the HP and MP sweeps beneath the porthole. The shapes stay fixed while the game cycles 31 colors per trace. Both palettes are read separately.
 
 Two PC runs showed five matching titles, 30 cabin samples with matching artwork and 19 distinct palette states, and 109 excluded samples. Compared VI 1021 and 17183. Coverage is limited to the opening cabin.
+
+## Famista 64 (NFSJ)
+
+The opening logo sits above the stands and mound. The game page enlarges the two team marks and runs around the strike, ball and out lamps. Four PC runs yielded nine matching titles, 53 matching batting views and 204 excluded samples including the demo and fielding views. Compared VI 1593 and 8046.
+
+The first inning check covers both sides of the opening matchup. The visitors stayed at zero, the home side scored from zero to four, and strikes, balls and outs each reached two. Higher counts are excluded.

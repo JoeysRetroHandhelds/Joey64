@@ -150,6 +150,7 @@ internal object ResidentDrawing {
             "spiritRound" -> SpiritRound.title(c,image)
             "scenarioPair" -> ScenarioPair.title(c,image)
             "cabinPulse" -> CabinPulse.title(c,image)
+            "famistaCount" -> FamistaCount.title(c,image)
             "baselineScore" -> BaselineScore.title(c,image)
             "partyStacks" -> PartyStacks.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)
