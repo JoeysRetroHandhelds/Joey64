@@ -12,7 +12,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
     private val separatePalettes = scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail")
-    private val diamond = if (scene == "inningLights" || scene == "inningSky") layout.getJSONArray("tiles") else null
+    private val diamond = if (scene in listOf("inningLights","inningSky","inningDome")) layout.getJSONArray("tiles") else null
     private val gradient = scene == "inningLights"
     private val paletteCount = if (diamond == null) 0 else layout.getJSONArray("palettes").length()
     private val unit = when (format) {
@@ -110,7 +110,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "stadiumClock" -> require(width == 288 && height == 150 && format == "I8" && tiles.size == 3)
             "leagueClock" -> require(width == 384 && height == 200 && format == "I8" && tiles.size == 4)
             "strikeCount" -> require(width == 256 && height == 61 && format == "I8" && tiles.size == 1)
-            "inningSky" -> require(width==320 && height==264 && format=="CI8" && tiles.size>=3)
+            "inningSky", "inningDome" -> require(width==320 && height==264 && format=="CI8" && tiles.size>=3)
             "inningLights" -> require(width==320 && height==264 && format=="CI8" &&
                 tiles.size>=3 && tiles.first().w==16 && tiles.first().h in setOf(192,256))
             "sprint" -> {
@@ -216,7 +216,7 @@ internal class ResidentTitle(layout: JSONObject) {
         if (scene == "stadiumFight") return StadiumMark.pixels(raw,IntArray(0x300){rgba16(it*2)})
         if (diamond != null) {
             val colors=paletteCount*256 - if (gradient) 240 else 0
-            return InningLights.pixels(raw,diamond,IntArray(colors){rgba16(bytes-2*colors+2*it)},gradient)
+            return InningLights.pixels(raw,diamond,IntArray(colors){rgba16(bytes-2*colors+2*it)},gradient,scene=="inningDome")
         }
         if (layers != null) return QuizStage.layers(raw,layers,IntArray(96){rgba16(bytes-192+it*2)})
         val palette = when (format) {

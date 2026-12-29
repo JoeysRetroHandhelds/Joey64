@@ -5,7 +5,7 @@ import org.json.JSONArray
 
 internal object InningLights {
     // Some editions repeat a CI4 gradient behind the CI8 title layers.
-    fun pixels(raw:ByteArray, tiles:JSONArray, colors:IntArray, gradient:Boolean):IntArray {
+    fun pixels(raw:ByteArray, tiles:JSONArray, colors:IntArray, gradient:Boolean, dome:Boolean):IntArray {
         val out=IntArray(320*264)
         fun byte(i:Int)=raw[i xor 3].toInt() and 255
         val skyHeight=if (gradient) tiles.getJSONArray(0).getInt(2) else 0
@@ -16,12 +16,20 @@ internal object InningLights {
         var pos=skyHeight*16
         for(i in (if (gradient) 1 else 0) until tiles.length()) {
             val t=tiles.getJSONArray(i)
+            val strip=dome && t.getInt(5)==0
             val base=t.getInt(5)*256 - if (gradient) 240 else 0
             require(base in 0..colors.size-256)
             for(y in 0 until t.getInt(2)) for(x in 0 until t.getInt(1)) {
                 val pixel=colors[base+byte(pos++)]
-                if(pixel ushr 24 != 0) out[(t.getInt(4)+y)*320+t.getInt(3)+x]=pixel
+                if(pixel ushr 24 == 0) continue
+                val line=(t.getInt(4)+y)*320
+                if (strip) {
+                    for (col in x until 320 step 32) out[line+col]=pixel
+                } else out[line+t.getInt(3)+x]=pixel
             }
+        }
+        if (dome) {
+            for (y in 256 until 264) out.copyInto(out,y*320,255*320,256*320)
         }
         return out
     }
@@ -48,7 +56,15 @@ internal object InningLights {
             p.color=color
             c.drawRoundRect(x,y,x+w,y+h,r,r,p)
         }
-        for(i in -4..12) {
+        val dome="roof" in art
+        if (dome) {
+            for (i in -4..10) {
+                val x=i*200f
+                tile("roof",x,0f,201f,357f)
+                tile(if (i%3==0) "light" else "deck",x,356f,201f,137f)
+                tile("wall",x,492f,201f,100f)
+            }
+        } else for(i in -4..12) {
             val k=(i+9)%9
             tile("sky$k",i*180f,0f,181f,331f)
             tile("low$k",i*180f,330f,181f,331f)
@@ -61,14 +77,27 @@ internal object InningLights {
         c.drawOval(-1060f,797f,2260f,1710f,p)
         box(-720f,1013f,2680f,9f,0f,0xffffedcf.toInt())
 
-        // Keep the relative positions and scale of the seven batting sprites.
-        tile("shadow",12f,886f,448f,112f)
-        tile("shoe",187f,781f,224f,112f)
-        tile("sole",138f,851f,224f,112f)
-        tile("body",110f,627f,350f,210f)
-        tile("cap",110f,137f,350f,140f)
-        tile("left",40f,277f,210f,350f)
-        tile("right",250f,277f,210f,350f)
+        if (dome) {
+            p.color=0x990e0713.toInt()
+            c.drawOval(16f,891f,462f,993f,p)
+            c.save()
+            c.scale(1f,-1f)
+            tile("shoe",176f,-899f,256f,128f)
+            tile("sole",71f,-950f,320f,128f)
+            tile("body",94f,-811f,320f,192f)
+            tile("helmet",41f,-619f,384f,320f)
+            tile("brim",169f,-299f,192f,64f)
+            tile("bat",288f,-299f,128f,128f)
+            c.restore()
+        } else {
+            tile("shadow",12f,886f,448f,112f)
+            tile("shoe",187f,781f,224f,112f)
+            tile("sole",138f,851f,224f,112f)
+            tile("body",110f,627f,350f,210f)
+            tile("cap",110f,137f,350f,140f)
+            tile("left",40f,277f,210f,350f)
+            tile("right",250f,277f,210f,350f)
+        }
 
         box(484f,107f,724f,846f,54f,0xff092551.toInt())
         box(495f,118f,702f,824f,46f,0xff378fea.toInt())
@@ -85,8 +114,9 @@ internal object InningLights {
             tile("labels",576f,y+19f,98f,126f,Rect(0,5+8*row,7,14+8*row))
             val lit=values.getValue(keys[row])
             for(i in 0 until (if(row==1) 3 else 2)) {
-                val key=if (i<lit) lamps[row] else "off"
-                tile(key,728f+i*139f,y+20f,124f,124f,Rect(0,0,7,7))
+                val key=if (i<lit) lamps[row] else if (dome) "labels" else "off"
+                val crop=if (key=="labels") Rect(8,6,15,13) else Rect(0,0,7,7)
+                tile(key,728f+i*139f,y+20f,124f,124f,crop)
             }
         }
     }
