@@ -150,3 +150,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - Nine CI4 strips supply the two lines of the title. The opening clearing uses the four face tiles, nose detail, bell and live heart digit. Restore the CI8 HUD's exchanged words on odd lines. Read the digit texture address from 0x1d2ed4, aligned to the ten tiles. The observed digit was 2. The portrait rises with world height at 0xfb834, including jumps and slopes.
 - Three PC runs include 31 verified title samples, 77 active, 43 held during pauses or dialogue and 89 excluded. Checks include repeated jumps, the fairy conversation and play after closing the menu. Comparison VI 1153 and 3331. Digit 8 was also rendered as a width check.
+
+## Doraemon 2 (ND2J)
+
+- The three independent title palettes supply the main lettering, subtitle and numeral. The first forest HUD supplies the two dials, needle, star and crystal count. Follow the compass angle at 0x20db52 in degrees and the count at 0x20def8, observed from 000 through 003.
+- Four PC runs include 11 title, 77 active, 45 held for dialogue, camera sequences or pause and 85 excluded. The long run returned from two cutscenes and a pause after collecting three crystals. Comparison VI 884 and 9983. Checked a second bearing and 888 at full size.
