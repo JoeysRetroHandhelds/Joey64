@@ -32,10 +32,10 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             val expected = spec.getString("artSha256")
             val courses = spec.optJSONObject("courseArt")
             val matches = spec.optJSONObject("matchArt")
-            // A relocated roster can have different racers at the same tile offsets.
-            // Each additional location must match its own entire bank.
-            val copies = spec.optJSONArray("artCopySha256")
-            if (copies != null) require(copies.length() == count - 1 && courses == null && matches == null)
+            // Different racers or a second human can change the tiles. Bind each
+            // complete alternate bank to the location where it was observed.
+            val variants = spec.optJSONObject("artVariants")
+            if (variants != null) require(courses == null && matches == null)
             val digest = MessageDigest.getInstance("SHA-256")
             repeat(count) { i ->
                 val start = i * length
@@ -58,8 +58,8 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                         left.getJSONArray(7).put(2, name.getInt(1))
                     }
                 } else {
-                    val wanted = if (i == 0 || copies == null) expected else copies.getString(i - 1)
-                    if (hash != wanted) return@repeat
+                    val original = hash == expected && (i == 0 || variants == null)
+                    if (!original && variants?.optInt(hash, -1) != i) return@repeat
                 }
                 if (count == 1) return snapshot
                 val bank = ByteArray(length + shared)

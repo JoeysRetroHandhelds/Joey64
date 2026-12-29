@@ -2,7 +2,6 @@ package com.joeysretro.joey64.companion
 
 import java.io.File
 import java.security.MessageDigest
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -13,7 +12,7 @@ class TowerRaceTest {
         val chunks = spec.getJSONArray("chunks")
         val half = chunks.length() / 2
         assertEquals(2, spec.getInt("artCopies"))
-        assertEquals(1, spec.getJSONArray("artCopySha256").length())
+        assertEquals(1, spec.getJSONObject("artVariants").length())
         var size = 0
         repeat(half) { i ->
             val first = chunks.getJSONArray(i)
@@ -28,7 +27,7 @@ class TowerRaceTest {
         val first = ByteArray(size) { 1 }
         val second = ByteArray(size) { 2 }
         spec.put("artSha256", digest(first))
-        spec.put("artCopySha256", JSONArray().put(digest(second)))
+        spec.put("artVariants", JSONObject().put(digest(second), 1))
         assertArrayEquals(first, PageArtwork.verifiedBank(spec, first + ByteArray(size)))
         assertArrayEquals(second, PageArtwork.verifiedBank(spec, ByteArray(size) + second))
         assertThrows(IllegalStateException::class.java) { PageArtwork.verifiedBank(spec, second + first) }

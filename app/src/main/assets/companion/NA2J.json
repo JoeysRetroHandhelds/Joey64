@@ -270,6 +270,9 @@
       1024
     ]
   ],
+  "artVariants": {
+    "20bea36eb7f91d3f1c53fb1a534037d24d9e732c42619a40d715c51c60349618": 0
+  },
   "artSha256": "f8a90c70d2f7e4a038a9f001f41f15de396e04cd4b954976b6e52d95c3a5b96d",
   "logo": {
     "scene": "cornerPad",
