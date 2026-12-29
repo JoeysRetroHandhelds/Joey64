@@ -1,6 +1,6 @@
 rank	code	revision	source	sha256	decision	PC evidence
 1	NARD	0	NARE	aebd316ab12bae8bf84f2cab21023a3cb08ae1bec04f6bc574cad415dfb3c090	held	Gameplay reached with ammo 20. First HUD chunk moved to 0x2f2160. The other six chunks and three caption selectors did not match.
-2	NB7U	0	NB7E	017495239c491c5f3575de171527732a80b597cbb6331bfa984efc677801df43	held	31 field references moved by 0x4d80. Health and transition moved separately. The digits stream at US 0xc21556 did not match.
+2	NB7U	0	NB7E	017495239c491c5f3575de171527732a80b597cbb6331bfa984efc677801df43	enabled	Australian digit bank at 0xbb3a4e and place names at 0xbf38de. At 62000 VIs five Spiral Mountain samples passed, health 5/5 and four zero counters. Opening maps excluded.
 3	NBYF	0	NBYE	ca95b985145db27f39d08166829df792a08fb83192368aa4acf9174efa53b12d	held	Verified title and relocated HUD digest. Actor, lives and health moved by 0xd88. Training did not reproduce the play and level gates.
 4	NBYD	0	NBYE	296969309890de4f1b0b62ca6f8b0ad29742a26817794e33d6ee4846676b137b	held	Verified title and relocated HUD digest. Actor group moved by 0xd28. Training did not reproduce both play and level gates.
 5	NBYI	0	NBYE	9e1fe3d012dbe9814e4ef36dab7c18c1a84edf9bdfb7df4d04cea2134e5f3853	held	Verified title and relocated HUD digest. Same 0xd28 actor shift as Germany. Live level gate did not match.
