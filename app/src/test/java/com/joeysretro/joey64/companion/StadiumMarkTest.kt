@@ -20,7 +20,7 @@ class StadiumMarkTest {
     }
 
     @Test fun freezeHoldsTheFightAndTheMenuInvalidatesTheClock() {
-        val file=listOf("debug","main").map { File("src/$it/assets/companion/NDCJ.json") }.single { it.exists() }
+        val file=File("src/main/assets/companion/NDCJ.json")
         val spec=JSONObject(file.readText())
         val plan=PagePlan.of(spec)
         assertEquals(448,plan.title?.width)
