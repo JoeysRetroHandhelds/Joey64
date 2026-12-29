@@ -30,23 +30,42 @@ internal object Sprint {
                 } else mix(u,t,ink,v)
             }
         }
-        layer(0x436f20,16,49,176,16)
-        layer(0x4374c0,184,49,128,16)
-        layer(0x4378e0,16,86,128,16)
-        layer(0x437d00,184,86,128,16)
-        fun letters(a:Int,b:Int,d:Int,x:Int,y:Int,w:Int,h:Int) {
-            layer(a,x+1,y+1,w,h,0)
-            layer(a,x,y,w,h,0xffff00)
-            layer(b,x,y,w,h,0)
-            layer(d,x,y,w,h,0xffffff)
+        if(raw.size == 153600 + 0xbc00) {
+            // The European title uses I4 masks over the same stadium.
+            layer(0x436f20,14,19,256,64,0xffffff)
+            layer(0x438f20,14,19,256,64,0x0087b9)
+            layer(0x43af20,14,19,256,64,0)
+            layer(0x43ff20,14,19,128,32,0xffffff)
+            layer(0x43f720,79,43,128,32,0xffffff)
+            for(row in 0 until 32) {
+                val ink=0xff0000 or (minOf(255,48+7*row) shl 8) or maxOf(0,24-row)
+                layer(0x441b20+64*row,14,24+row,128,1,ink)
+                layer(0x442320+64*row,79,48+row,128,1,ink)
+            }
+            layer(0x440720,23,43,64,16,0xff0000)
+            layer(0x440920,23,43,64,16,0xffffff)
+            layer(0x43cf20,47,67,256,48,0)
+            layer(0x43e720,47,68,256,32,0xffffff)
+            layer(0x440b20,47,68,256,32,0xff0000)
+        } else {
+            layer(0x436f20,16,49,176,16)
+            layer(0x4374c0,184,49,128,16)
+            layer(0x4378e0,16,86,128,16)
+            layer(0x437d00,184,86,128,16)
+            fun letters(a:Int,b:Int,d:Int,x:Int,y:Int,w:Int,h:Int) {
+                layer(a,x+1,y+1,w,h,0)
+                layer(a,x,y,w,h,0xffff00)
+                layer(b,x,y,w,h,0)
+                layer(d,x,y,w,h,0xffffff)
+            }
+            letters(0x438120,0x439da0,0x438f60,16,62,176,24)
+            letters(0x438960,0x43a5e0,0x4397a0,184,62,128,24)
+            letters(0x43b3e0,0x43b7e0,0x43b5e0,122,83,32,16)
+            for(x in intArrayOf(140,156,172))
+                letters(0x43b4e0,0x43b8e0,0x43b6e0,x,83,32,16)
+            layer(0x43abe0,33,49,256,8,0xffffff)
+            layer(0x43b9e0,295,77,16,8,0)
         }
-        letters(0x438120,0x439da0,0x438f60,16,62,176,24)
-        letters(0x438960,0x43a5e0,0x4397a0,184,62,128,24)
-        letters(0x43b3e0,0x43b7e0,0x43b5e0,122,83,32,16)
-        for(x in intArrayOf(140,156,172))
-            letters(0x43b4e0,0x43b8e0,0x43b6e0,x,83,32,16)
-        layer(0x43abe0,33,49,256,8,0xffffff)
-        layer(0x43b9e0,295,77,16,8,0)
         // Keep the full stadium and extend the sky and the dark field at the edges.
         val wide=IntArray(496*279) { i ->
             val x=i%496-88

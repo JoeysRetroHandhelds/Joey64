@@ -102,7 +102,11 @@ internal class ResidentTitle(layout: JSONObject) {
             "velvetTable" -> require(width == 512 && height == 150 && format == "CI8" && tiles.size == 1)
             "stadiumClock" -> require(width == 288 && height == 150 && format == "I8" && tiles.size == 3)
             "strikeCount" -> require(width == 256 && height == 61 && format == "I8" && tiles.size == 1)
-            "sprint" -> require(width == 320 && height == 270 && format == "RGBA16" && tiles.size == 2)
+            "sprint" -> {
+                require(width == 320 && format == "RGBA16" && tiles.size == 2)
+                require(height == 270 || (height == 334 && tiles[0].w == 320 && tiles[0].h == 240 &&
+                    tiles[1].w == 256 && tiles[1].h == 94 && tiles[1].y == 240))
+            }
             "collegeCourt" -> require(width == 320 && height == 220 && format == "CI8" && tiles.size == 1)
             "starBowl" -> require(width == 128 && height == 346 && format == "I8" && tiles.size == 12)
             "stockOval" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 1)
