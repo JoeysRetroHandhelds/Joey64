@@ -2373,6 +2373,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** This play's ROM MD5 (.z64 order), from [knownMd5] or hashed in [prepareGame] on [gameIo]; null when not known. */
     @Volatile private var gameMd5: String? = null
+    private var remixRumble = false
 
     /** The host's display state from [video]: shape, integer scaling, black frames, colour, sharpening. */
     // ---- Settings › Video's Picture rows (mockup 2026-11-08; video/Picture.kt) ----------------
@@ -3958,6 +3959,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // RetroAchievements hashes a 64DD disk as the whole file (rc_hash_n64): the dump's MD5, before any DiskFixes bytes.
         NativeBridge.setDiskHash(if (RomFiles.isDiskName(rom)) p.md5 ?: "" else "")
         NativeBridge.setTransferPak(Array(4) { p.tpak?.get(it)?.first ?: "" }, Array(4) { p.tpak?.get(it)?.second ?: "" })
+        val header = romHeader(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom, "emulation")
+        remixRumble = PakDb.unlistedRemix(this, p.md5, header?.gameCode, header?.packName)
         applyControls(rom, saveName)
         cheatsAtStart = p.cheats
         extrasOn = p.extras // before applyCheats, which hands the core their codes
@@ -3974,7 +3977,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyAudio(saveName)
         savesOpts = p.savesOpts
         // Settings › Emulation: Overclock, CPU core, Expansion Pak (never Off for a game that needs it). --es opts wins.
-        val header = romHeader(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom, "emulation")
         val code = header?.gameCode
         // A beta dumped with a blank header code gets its release's (RomCodes): the host writes it into the copy the core
         // is given, so the core and host treat it as that game (its VRU, save type, game-list entry, renderer and RSP
@@ -6831,7 +6833,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 NativeBridge.setOption("mupen64plus-pak${i + 1}", "bio")
                 continue
             }
-            val pak = if (i == 2 && train.active) Pak.None else PakDb.resolve(p.pak, rumbleGames, transferGames, cpOnlyGames, md5)
+            val pak = if (i == 2 && train.active) Pak.None else PakDb.resolve(p.pak, rumbleGames, transferGames, cpOnlyGames, md5, remixRumble)
             if (p.pak == Pak.Rumble && pak == Pak.Controller)
                 JLog.i(TAG, "P${i + 1}: Rumble Pak picked, this game knows only the Controller Pak: Controller Pak")
             paks[i] = pak
@@ -7011,7 +7013,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         for (i in 0..3) {
             val p = controls.players[i]
             if (PakDb.bioSensor(i, p.pak, md5)) continue // still the Bio Sensor, set at start
-            val pak = if (i == 2 && train.active) Pak.None else PakDb.resolve(p.pak, rumbleGames, transferGames, cpOnlyGames, md5)
+            val pak = if (i == 2 && train.active) Pak.None else PakDb.resolve(p.pak, rumbleGames, transferGames, cpOnlyGames, md5, remixRumble)
             // Live: the game is loaded, and setOption writes the option table the emulation thread reads unlocked.
             if (pak != paks[i]) { paks[i] = pak; NativeBridge.setOptionsLive(arrayOf("mupen64plus-pak${i + 1}"), arrayOf(pak.core!!)) }
         }

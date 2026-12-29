@@ -583,11 +583,20 @@ object PakDb {
         JLog.e("Joey64Controls", "can't read tpakauto.tsv: $e"); emptySet()
     }.also { transferAuto = it }
 
-    /** The pak Auto picks for the game with [md5] (null: unknown, the Controller Pak). */
-    fun auto(rumbleGames: Set<String>, transferGames: Set<String>, md5: String?): Pak = when {
+    // Hacks also use the retail ID. Match the cartridge name too and preserve every
+    // database entry, including games with no automatic accessory in pakdb.tsv.
+    internal fun remixHeader(id: String?, name: String?) =
+        (name == "SMASH REMIX" && (id == "NALE" || id == "NALP")) ||
+            (name == "REMIX EXTRA" && id == "NALE")
+
+    fun unlistedRemix(context: Context, md5: String?, id: String?, name: String?) =
+        remixHeader(id, name) && md5 != null &&
+            md5.lowercase() !in com.joeysretro.joey64.emulation.SaveTypes.load(context).md5
+
+    fun auto(rumbleGames: Set<String>, transferGames: Set<String>, md5: String?, remix: Boolean = false): Pak = when {
         md5 == null -> Pak.Controller
         md5.lowercase() in transferGames -> Pak.Transfer
-        md5.lowercase() in rumbleGames -> Pak.Rumble
+        md5.lowercase() in rumbleGames || remix -> Pak.Rumble
         else -> Pak.Controller
     }
 
@@ -609,8 +618,8 @@ object PakDb {
     fun controllerOnly(controllerOnlyGames: Set<String>, md5: String?) = md5 != null && md5.lowercase() in controllerOnlyGames
 
     /** The pak [picked] gives the game with [md5]: Auto's pick, and the Controller Pak where a Controller-Pak-only game has the Rumble Pak. */
-    fun resolve(picked: Pak, rumbleGames: Set<String>, transferGames: Set<String>, controllerOnlyGames: Set<String>, md5: String?): Pak = when {
-        picked == Pak.Auto -> auto(rumbleGames, transferGames, md5)
+    fun resolve(picked: Pak, rumbleGames: Set<String>, transferGames: Set<String>, controllerOnlyGames: Set<String>, md5: String?, remix: Boolean = false): Pak = when {
+        picked == Pak.Auto -> auto(rumbleGames, transferGames, md5, remix && !controllerOnly(controllerOnlyGames, md5))
         picked == Pak.Rumble && controllerOnly(controllerOnlyGames, md5) -> Pak.Controller
         else -> picked
     }

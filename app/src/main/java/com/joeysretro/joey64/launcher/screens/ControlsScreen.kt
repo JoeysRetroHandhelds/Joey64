@@ -446,7 +446,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 val md5 = game?.md5
                 secondTip = com.joeysretro.joey64.controls.SecondPadTip.of(game?.headerId)
                 trainGame = com.joeysretro.joey64.controls.TrainController.matches(md5)
-                autoPak = PakDb.auto(PakDb.load(context), PakDb.loadTransferAuto(context), md5)
+                autoPak = PakDb.auto(PakDb.load(context), PakDb.loadTransferAuto(context), md5,
+                    PakDb.unlistedRemix(context, md5, game?.headerId, game?.packName))
                 cpOnly = PakDb.controllerOnly(PakDb.loadControllerOnly(context), md5)
                 tpakGroup = com.joeysretro.joey64.controls.TransferPakDb.groupOf(com.joeysretro.joey64.controls.TransferPakDb.load(context), md5)
             } catch (e: Exception) { JLog.e(TAG, "Auto pak: can't look up $t: $e") }

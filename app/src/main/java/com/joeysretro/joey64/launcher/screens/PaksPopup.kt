@@ -38,20 +38,28 @@ import kotlinx.coroutines.withContext
 private const val TAG = "Joey64Paks"
 
 /** What the Paks card needs to know about a game: its Auto pak, whether it has no Rumble Pak support, its Transfer Pak games. */
-private data class PakFacts(val md5: String?, val auto: Pak?, val cpOnly: Boolean, val tpakGroup: String?)
+private data class PakFacts(val auto: Pak?, val cpOnly: Boolean, val tpakGroup: String?)
 
 private fun pakFacts(context: Context, saveName: String): PakFacts = try {
-    val md5 = LibraryDb.get(context).gameWithFile(saveName, GameStates::saveNameOf)?.md5
-    PakFacts(md5, PakDb.auto(PakDb.load(context), PakDb.loadTransferAuto(context), md5), PakDb.controllerOnly(PakDb.loadControllerOnly(context), md5),
+    val game = LibraryDb.get(context).gameWithFile(saveName, GameStates::saveNameOf)
+    val md5 = game?.md5
+    val remix = PakDb.unlistedRemix(context, md5, game?.headerId, game?.packName)
+    PakFacts(PakDb.auto(PakDb.load(context), PakDb.loadTransferAuto(context), md5, remix), PakDb.controllerOnly(PakDb.loadControllerOnly(context), md5),
         com.joeysretro.joey64.controls.TransferPakDb.groupOf(com.joeysretro.joey64.controls.TransferPakDb.load(context), md5))
-} catch (e: Exception) { JLog.e(TAG, "paks: can't look up $saveName: $e"); PakFacts(null, null, false, null) }
+} catch (e: Exception) { JLog.e(TAG, "paks: can't look up $saveName: $e"); PakFacts(null, false, null) }
 
 /** The Paks row's value for [saveName] (PakSummary.label), read off the main thread. */
 internal fun paksLabel(context: Context, saveName: String): String {
     val set = ControlsStore(context).forGame(saveName).let { it.listed(PadDevices.twoSticks(it.players[0].device)) }
-    val md5 = pakFacts(context, saveName).md5
-    val rumble = PakDb.load(context); val cpOnly = PakDb.loadControllerOnly(context); val transfer = PakDb.loadTransferAuto(context)
-    return PakSummary.label(ContextWords(context), set.players.map { p -> if (!p.plugged) null else PakDb.resolve(p.pak, rumble, transfer, cpOnly, md5) })
+    val facts = pakFacts(context, saveName)
+    return PakSummary.label(ContextWords(context), set.players.map { p ->
+        when {
+            !p.plugged -> null
+            p.pak == Pak.Auto -> facts.auto ?: Pak.Controller
+            p.pak == Pak.Rumble && facts.cpOnly -> Pak.Controller
+            else -> p.pak
+        }
+    })
 }
 
 private sealed interface PaksCard {

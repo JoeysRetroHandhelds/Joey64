@@ -431,6 +431,25 @@ class ControlsTest {
         assertEquals(-1f to 0f, p.stick())
     }
 
+    @Test fun remixNeedsBothHeaderFieldsAndRespectsManualPaks() {
+        assertTrue(PakDb.remixHeader("NALE", "SMASH REMIX"))
+        assertTrue(PakDb.remixHeader("NALP", "SMASH REMIX"))
+        assertTrue(PakDb.remixHeader("NALE", "REMIX EXTRA"))
+        assertFalse(PakDb.remixHeader("NALE", "SMASH BROTHERS"))
+        assertFalse(PakDb.remixHeader("NALE", "SMASH REMIX MOD"))
+        assertFalse(PakDb.remixHeader("NALP", "REMIX EXTRA"))
+        assertFalse(PakDb.remixHeader("NSME", "SMASH REMIX"))
+        assertFalse(PakDb.remixHeader(null, null))
+        val md5 = "1234567890abcdef1234567890abcdef"
+        fun pick(pak: Pak, transfer: Set<String> = emptySet(), controller: Set<String> = emptySet()) =
+            PakDb.resolve(pak, emptySet(), transfer, controller, md5, remix = true)
+        assertEquals(Pak.Rumble, pick(Pak.Auto))
+        assertEquals(Pak.Transfer, pick(Pak.Auto, transfer = setOf(md5)))
+        assertEquals(Pak.Controller, pick(Pak.Auto, controller = setOf(md5)))
+        assertEquals(Pak.Controller, pick(Pak.Controller))
+        assertEquals(Pak.None, pick(Pak.None))
+    }
+
     @Test fun autoPakIsRumbleForTheListedGames() {
         val rumble = setOf("5bd1fe107bf8106b2ab6650abecd54d6")
         assertEquals(Pak.Rumble, PakDb.auto(rumble, emptySet(), "5BD1FE107BF8106B2AB6650ABECD54D6"))
