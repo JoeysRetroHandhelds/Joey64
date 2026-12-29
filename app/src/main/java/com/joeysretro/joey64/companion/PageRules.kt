@@ -52,6 +52,19 @@ internal object PageRules {
         if (PageRows.title(spec,raw)) mapOf(PageRows.TITLE to 1) else if (PageRows.paused(spec,raw)) HELD else null
 
     private fun computed(spec: JSONObject, read: Map<String, Int>): Map<String, Int> = read.toMutableMap().apply {
+        if (spec.has("duelNames")) {
+            // Mace can place both timer objects one slot later. The glyph pointer in
+            // each object must identify exactly the digit that object claims to show.
+            val slot = listOf("", "Alt").single { suffix ->
+                fun digit(key: String, max: Int): Boolean {
+                    val n = read.getValue(key + suffix)
+                    return n in 0..max && read[key + suffix + "Tile"] == 0x80203c7c.toInt() + n * 32
+                }
+                digit("tens", 6) && digit("ones", 9)
+            }
+            this["tens"] = read.getValue("tens$slot")
+            this["ones"] = read.getValue("ones$slot")
+        }
         spec.optJSONObject("duelSlots")?.let { StoneGate.health(it, this) }
         // Solo and multiplayer share the same fixed slots. Only occupied slots have ranks.
         spec.optJSONObject("raceOrder")?.let { order ->

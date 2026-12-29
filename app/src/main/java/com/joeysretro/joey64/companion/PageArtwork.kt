@@ -47,6 +47,12 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                     val teams = matches.optJSONArray(hash) ?: return@repeat
                     require(teams.length() == 2)
                     spec.put("decodedTeams", teams)
+                    spec.optJSONObject("duelNames")?.let { names ->
+                        val name = names.getJSONArray(teams.getInt(0).toString())
+                        spec.put("matchFields", JSONArray().put(name.getString(0)).put("mordosTag"))
+                        val left = spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images").getJSONArray(0)
+                        left.getJSONArray(7).put(2, name.getInt(1))
+                    }
                 } else if (hash != expected) return@repeat
                 if (count == 1) return snapshot
                 val bank = ByteArray(length + shared)
