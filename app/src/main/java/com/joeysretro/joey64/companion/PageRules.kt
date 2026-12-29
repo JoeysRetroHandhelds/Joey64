@@ -125,6 +125,7 @@ internal object PageRules {
     }
 
     private fun agrees(spec: JSONObject, row: Map<String, Int>, pictures: Set<String>): Boolean {
+        if (spec.has("courseArt") && row["courseID"] != spec.getInt("decodedCourse")) return false
         val allowed=spec.optJSONObject("allowed")
         if (allowed!=null) for (key in allowed.keys()) {
             val list=allowed.getJSONArray(key)

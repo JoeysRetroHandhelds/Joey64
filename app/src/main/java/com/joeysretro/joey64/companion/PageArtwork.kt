@@ -26,12 +26,19 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             val length = snapshot.size / count
             require(length > 0 && length % 4 == 0)
             val expected = spec.getString("artSha256")
+            val courses = spec.optJSONObject("courseArt")
             val digest = MessageDigest.getInstance("SHA-256")
             repeat(count) { i ->
                 val start = i * length
                 digest.update(snapshot, start, length)
-                if (digest.digest().joinToString("") { "%02x".format(it) } == expected)
-                    return if (count == 1) snapshot else snapshot.copyOfRange(start, start + length)
+                val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                if (courses != null) {
+                    // Each candidate includes the live course ID. Bind the decoded
+                    // map to that ID even if gameplay advances during decoding.
+                    if (!courses.has(hash)) return@repeat
+                    spec.put("decodedCourse", courses.getInt(hash))
+                } else if (hash != expected) return@repeat
+                return if (count == 1) snapshot else snapshot.copyOfRange(start, start + length)
             }
             error("unknown texture bank")
         }
