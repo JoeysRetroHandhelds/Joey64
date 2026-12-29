@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: main
-commit: b5258e9cad9ddcec18760c9532e472124ad2b588 2026-12-28 22:58:05 -0600 Preserve short label widths and spaces in padded text at native widescreen
+commit: 99bc9d3482238c62c8f48385a43a5d2d6f06ce7b 2026-12-28 23:03:45 -0600 Recognize a detailed frozen scene when a few bright HUD samples disappear
 uncommitted: none
-built: 2026-12-28 22:59
-md5: b78f48a4cce9eaf30974a9ef9b2808c1
+built: 2026-12-28 23:05
+md5: e0deb2c82c17a7b2e7a5141337ca48e0
