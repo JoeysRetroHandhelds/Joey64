@@ -4,8 +4,7 @@ import android.graphics.*
 
 internal object PhotoRoom {
     fun title(c:Canvas,image:Bitmap) {
-        c.drawColor(0xff251006.toInt())
-        c.drawBitmap(image,null,RectF(0f,249f,1240f,831f),Paint(Paint.FILTER_BITMAP_FLAG))
+        c.drawBitmap(image,null,RectF(0f,0f,1240f,1080f),Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {

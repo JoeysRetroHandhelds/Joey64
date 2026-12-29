@@ -10,6 +10,8 @@ class PhotoRoomTest {
         val spec=JSONObject(File("src/debug/assets/companion/NMPJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("photoRoom",plan.title?.scene)
+        assertEquals(560,plan.title?.width)
+        assertEquals(358,plan.title?.height)
         fun read(door:Int,moving:Int=0,room:Int=0x40f):Map<String,Int>? {
             val row=mapOf("door" to door,"moving" to moving,"room" to room,"@resident" to 0)
             return PageRules.values(spec,plan.names,plan.names.map { row.getValue(it) }.toIntArray(),emptySet())
