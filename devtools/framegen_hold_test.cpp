@@ -24,6 +24,12 @@ int main() {
     auto play = [](FramegenFill& f, unsigned& r, unsigned& g, int pics, unsigned per, auto game) {
         for (int i = 0; i < pics; i++) { auto [up, gen] = game(i); for (unsigned k = 0; k + 1 < up; k++) f.refresh(per, r, g); r++; g += gen; f.refresh(per, r, g); } };
     struct Q { unsigned up, gen; };
+    { FramegenFill f; unsigned r = 0, g = 0;
+      play(f, r, g, 250, 1, [](int) { return Q{2, 0}; }); // still validating
+      play(f, r, g, 200, 1, [](int) { return Q{2, 1}; }); assert(!f.off && !f.bad && !f.tries); }
+    { FramegenFill f; unsigned r = 0, g = 0;
+      play(f, r, g, 250, 1, [](int) { return Q{2, 0}; });
+      play(f, r, g, 200, 1, [](int i) { return Q{2, unsigned(i % 30 == 0)}; }); assert(f.off); }
     { FramegenFill f; unsigned r = 0, g = 0; play(f, r, g, 3000, 1, [](int) { return Q{2, 1}; }); assert(!f.off && !f.tries); }                 // filled
     { FramegenFill f; unsigned r = 0, g = 0; play(f, r, g, 3000, 2, [](int) { return Q{3, 5}; }); assert(!f.off && !f.tries); }                 // 20 fps at 120
     { FramegenFill f; unsigned r = 0, g = 0; play(f, r, g, 6000, 1, [](int) { return Q{1, 0}; }); assert(!f.off && !f.tries); }                 // 60 fps: nothing to judge

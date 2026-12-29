@@ -116,6 +116,10 @@ struct FramegenFill {
         }
         if (u > 6) return false;                    // loading, or a still picture: nothing to judge
         const unsigned n = u * perRefresh;
+        // Native graphics validation can take the whole first window. If the first
+        // generated picture arrives in the second, judge one full window after it.
+        // No output at all still times out as before. Speed checks are independent.
+        if (gen && generated == gen && bad) bad = 0;
         slots += n;
         spare += n > pics ? n - pics : 0;
         made += gen;
