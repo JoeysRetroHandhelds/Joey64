@@ -51,8 +51,8 @@ rank	code	revision	source	sha256	decision	PC evidence
 50	NSDB	0	NSDE	ca4cb06734007fd9ae09653e73a6ff46c6e8c83878bc468f96d66d0dfd608d75	held	No valid available flag after mapping. No reference capture for matching the resident icons.
 51	NSDF	0	NSDE	4b38312c467b825ee0472746fe572a13d5520e8db3638299ae33c98110bc72e0	held	Live icon check failed in five late captures. No verified resident icon mapping.
 52	NSDD	0	NSDE	6efd99af685a32105ddbc0b0193af38a0ce8d262c4921e0ddeec68e49b6921ce	held	Icon and pause checks failed. No verified resident icon mapping.
-53	NSKP	0	NSKE	9034eb5f375ccd8fa101e3638ddde8c1110437581db111a81c9c586fee11ebcf	held	All three banks matched. Title recognized. Still in setup with demo=1 and HUD=3 after 14500 VIs, no confirmed race.
-54	NK2P	0	NK2E	ba930f182f2d1ae73fa340a5eec4d1a1ef77b75c3498ba2867d98caef09e5fa7	held	Three of eight packed banks unmatched. Mode check failed across five late captures.
+53	NSKP	0	NSKE	9034eb5f375ccd8fa101e3638ddde8c1110437581db111a81c9c586fee11ebcf	enabled	Verified title and four Battle Race samples. Course 9, player fourth on lap 1 of 5, gold 0. All three banks matched.
+54	NK2P	0	NK2E	ba930f182f2d1ae73fa340a5eec4d1a1ef77b75c3498ba2867d98caef09e5fa7	enabled	Rebuilt Australian tile offsets for both landscapes and title. Course 0, six live samples, fourth place, fan item, lap 1 of 3. Only first course tested.
 55	NDTB	0	NDTE	afb86754f19cce5b563896d99343c234e96e1d48116ac2a9bdb366e6e1f5f484	enabled	Checked title, pause and 4 play samples. Health 100, score 0. Extra check at 0xc6204 excludes intro. Labels use the regional alphabet.
 56	NDTD	0	NDTE	346ddcf6d1259bd31389267009d2caac74ddf79f608dfd826705e7c9fbfdad9e	enabled	Checked title, pause and 6 play samples. Health 100, score 0. Extra check at 0xc6204 excludes intro. Labels use the regional alphabet.
 57	NSQP	0	NSQE	f2267c9325d608f283830a7d568dcd9a2fc126f93b1c7d3ea23a34082031c19a	enabled	Four BOLT banks, images, palettes and unit records match at -128. Map plane -96, reference palette +80. Eight live and five pause captures. No unit selected in replay.
