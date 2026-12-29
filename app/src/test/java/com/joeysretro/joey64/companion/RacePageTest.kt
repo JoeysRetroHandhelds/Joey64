@@ -18,6 +18,29 @@ class RacePageTest {
         }
     }
 
+    @Test fun scarsClockRunsWithEitherObservedRaceFlag() = with(Race("NCSE")) {
+        data.putAll(mapOf(
+            "time" to 4324, "check0" to 1734829926,
+            "check1" to 367001599, "check2" to 1108431509
+        ))
+        for (flag in listOf(0, 128)) {
+            data["check3"] = flag
+            data["paused"] = 0
+            assertEquals(4324, page()?.get("time"))
+            data["paused"] = 1
+            assertEquals(PageRules.HELD, page())
+        }
+        data["paused"] = 0
+        data["check3"] = 1
+        assertNull(page())
+        data["check3"] = 0
+        data["time"] = 0
+        assertNull(page())
+        data["time"] = 4324
+        data["check2"] = 0
+        assertNull(page())
+    }
+
     @Test fun snowboardRaceProgressContinuesWhileMenuBitIsSet() = with(Race("NTEA")) {
         // Both racers moved during this stretch immediately after resuming.
         data.putAll(mapOf(
