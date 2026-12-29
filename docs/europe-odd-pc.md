@@ -150,3 +150,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NHCP Hercules | 2 | Farm, profile menu and return, moved along path. Both live scene tags matched the European cartridge string. Matched all seven compressed graphics banks. |
 | NISY | 4 | France against Italy, shirts 4/11 then 2/21 after resuming. Pause excluded. Title tiles match NISX at VI 839 and match art stayed identical throughout play. |
 | NETP | 1 | Holy Magic Century. PAL logo and Holy Plain map inspected. VI 3719 showed 50/50 HP, 15/15 MP and all four elements at 1. |
+| NWBP | 2 | Easy Street. First all four racers on lap one, then three on lap two. PAL lap words 16614 and 16646, portrait bank bound to copy zero. Title matches at VI 1319. |
