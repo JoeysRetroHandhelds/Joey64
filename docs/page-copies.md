@@ -33,3 +33,15 @@ Compared all title and dashboard textures and palettes, including the slope with
 ## NW4E USA revision 1
 
 Checked all title and match banks. The title texture signature stayed at 0x1b21b0, present at VI 699 through 2799 and gone at 3149. PC replay covered title, exhibition setup, fighter selection, match and two pauses. The first held 816 frames (0:27) and spirit 54 and 55, the second held 1400 frames (0:46) and 43 and 61. Match time advanced on each resume.
+
+## NRSE USA revision 1
+
+Matched the title and mission banks, the entire resident briefing and the overlay change from 2 to 1 and 0. PC replay covered game selection, name entry, mission selection and the Mos Eisley flight. The page read three lives and four goals. Pause and panel both changed to 1 at VI 18400 and returned to 0 by VI 19000. The resident digest matched throughout flight.
+
+## NSWE USA revision 2
+
+Compared the cockpit data and decoded both compressed title banks with the app decoder. The title palette and every stripe matched. The resident HUD digest matched at 0xdb2a0. PC replay covered title, name entry, Hoth and three pauses. Scene 3 showed three lives and three challenge points available. The HUD flag changed from 128 to 255 in pause and back to 128 on resume.
+
+## NPOE USA revision 2
+
+Verified the decoded font, both JPEG blocks and the 151-slot portrait series. Slot 124 is the revised Jynx artwork from this cartridge. Matched the battle tag 0x801234b0 in play, team data and the pause menu separately. PC replay from title through Battle Now selected Squirtle (124 HP), Pikachu (115) and Bulbasaur (125). The pre-battle team selector had a zero battle tag. The battle menu held ask 3 and menu 4 from VI 5599 through 7349, then both returned to 1.

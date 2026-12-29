@@ -1490,5 +1490,38 @@
         ]
       }
     ]
+  },
+  "copies": {
+    "4813551d01d3a3474df3a51f84c31059cd2a9d1eeae7885dda51a88ee6b9f88d": [
+      ["fields/overlay/0", "375b0", "2e520"],
+      ["fields/scene/0", "130b38", "121708"],
+      ["fields/mission/0", "130b70", "121740"],
+      ["fields/flags/0", "130b53", "121723"],
+      ["fields/lives/0", "130b10", "1216e0"],
+      ["fields/goals/0", "130b17", "1216e7"],
+      ["fields/pause/0", "10ca1e", "fe60e"],
+      ["fields/panel/0", "10ca1f", "fe60f"],
+      ["fields/ammo/0", "10ca32", "fe622"],
+      ["fields/capacity/0", "10ca33", "fe623"],
+      ["fields/hidden/0", "130b16", "1216e6"],
+      ["fields/lastGoal0/0", "238a20", "224bb0"],
+      ["fields/lastGoal1/0", "238a24", "224bb4"],
+      ["fields/lastGoal2/0", "238a28", "224bb8"],
+      ["fields/lastGoal3/0", "238a2c", "224bbc"],
+      ["fields/lastGoal4/0", "238a30", "224bc0"],
+      ["fields/lastGoal5/0", "238a34", "224bc4"],
+      ["fields/lastGoal6/0", "238a38", "224bc8"],
+      ["fields/lastGoal7/0", "238a3c", "224bcc"],
+      ["fields/lastGoal8/0", "238a40", "224bd0"],
+      ["fields/lastGoal9/0", "238a44", "224bd4"],
+      ["fields/lastGoal10/0", "238a48", "224bd8"],
+      ["fields/lastGoal11/0", "238a4c", "224bdc"],
+      ["logo/banks/0/offset", "f203c2", "efe962"],
+      ["logo/banks/1/offset", "ef7b92", "ed6132"],
+      ["logo/banks/2/offset", "ef7c6a", "ed620a"],
+      ["logo/banks/3/offset", "ef7d00", "ed62a0"],
+      ["chunks/0/0", 2326448, 2244928],
+      ["cartridge/base", 15666432, 15528608]
+    ]
   }
 }

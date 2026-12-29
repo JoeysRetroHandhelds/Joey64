@@ -1848,5 +1848,24 @@
     },
     "background": "sceneArt",
     "y": 454
+  },
+  "copies": {
+    "e7085e013123537f34e0edec8801318016da4dbac424172d6dc5f3b67d98642c": [
+      ["fields/life/0", "1a7244", "1a7c04"],
+      ["fields/points/0", "18d2e0", "18dca0"],
+      ["fields/pool/0", "18d2e2", "18dca2"],
+      ["fields/clockBits/0", "e04e8", "e0dd0"],
+      ["fields/mode/0", "dc9d0", "dd2b0"],
+      ["fields/pause/0", "dc9dc", "dd2bc"],
+      ["fields/menu/0", "dc9e0", "dd2c0"],
+      ["fields/pending/0", "d1c78", "d255c"],
+      ["fields/hud/0", "da9ab", "db28b"],
+      ["fields/scene/0", "13c44e", "13ce0e"],
+      ["fields/lives/0", "e05c8", "e0eb0"],
+      ["fields/dialog/0", "dc9f0", "dd2d0"],
+      ["chunks/0/0", 895424, 897696],
+      ["cartridge/base", 6397256, 6398072],
+      ["logo/banks/0/offset", "6a1214", "6a1544"]
+    ]
   }
 }
