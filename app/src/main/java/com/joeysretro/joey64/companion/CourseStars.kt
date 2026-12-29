@@ -74,6 +74,20 @@ internal object CourseStars {
         }
     }
 
+    /** Double the ink columns like the other title punctuation. Keep a pixel on
+     * before and two after for the title's negative tracking and all 16 rows for alignment. */
+    fun apostrophe(alpha: IntArray): IntArray {
+        val ink = alpha.indices.filter { alpha[it] != 0 }
+        val right = ink.min() / CELL
+        val left = ink.max() / CELL
+        val width = (left - right + 1) * 2 + 3
+        return IntArray(width * CELL) { i ->
+            val x = i % width
+            if (x == 0 || x >= width - 2) 0
+            else alpha[(left - (x - 1) / 2) * CELL + CELL - 1 - i / width]
+        }
+    }
+
     /** One letter without its empty columns. The atlas stores it turned a quarter. */
     private fun glyph(data: ByteBuffer, font: Int, code: Int, art: MutableMap<String, Bitmap>, pal: Boolean) {
         if (key(code) in art) return

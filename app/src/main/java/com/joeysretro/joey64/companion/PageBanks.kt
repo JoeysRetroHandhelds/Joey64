@@ -1699,6 +1699,11 @@ internal object PageBanks {
                     if (layout.has("stars")) profile.put("starNames", CourseStars.prepare(rom, data, layout, result, text))
                     // Letters missing from the HUD alphabet use the cartridge's dialog atlas.
                     val table = layout.getInt("font")
+                    // The HUD mark is vertically centred. Course names use
+                    // the dialog apostrophe, with its original top bearing and narrow advance.
+                    val quote = CourseStars.apostrophe(alpha = CourseStars.alpha(data, table, 62, layout.has("englishBank")))
+                    val gold = IntArray(quote.size) { Color.argb(quote[it] * 17, 255, 244, 97) }
+                    result["'"] = Bitmap.createBitmap(gold, gold.size / 16, 16, Bitmap.Config.ARGB_8888)
                     for (code in listOf(19,26,31,33,35,111,159)) {
                         val key = when(code) { 111 -> ","; 159 -> "-"; else -> ('A'+(code-10)).toString() }
                         val glyph = CourseStars.alpha(data, table, code, layout.has("englishBank"))
@@ -1717,6 +1722,9 @@ internal object PageBanks {
                             val left=columns.min()
                             val span=columns.max()-left
                             val stroke=result.getValue("T")
+                            // The J has no other HUD strokes. The right bevel alone
+                            // makes its entire stem and hook dark against a sky.
+                            val strokeX = if (code == 19) 6 else 8
                             for (y in 0..15) for (x in 0..15) {
                                 var alpha=0
                                 for (j in maxOf(2,y-1)..minOf(13,y+1)) for (i in maxOf(2,x-1)..minOf(13,x+1)) {
@@ -1724,7 +1732,7 @@ internal object PageBanks {
                                     val v=3+((j-2)*9+5)/11
                                     alpha=maxOf(alpha,Color.alpha(mask[v*16+u]))
                                 }
-                                pixels[y*16+x]=(stroke.getPixel(8,(y-1).coerceIn(0,13)) and 0xffffff) or (alpha shl 24)
+                                pixels[y*16+x]=(stroke.getPixel(strokeX,(y-1).coerceIn(0,13)) and 0xffffff) or (alpha shl 24)
                             }
                         }
                         result[key] = Bitmap.createBitmap(pixels,16,16,Bitmap.Config.ARGB_8888)
