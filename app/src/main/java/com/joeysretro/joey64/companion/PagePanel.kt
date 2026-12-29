@@ -793,6 +793,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "cityWreck" -> CityWreck.draw(c,art,values)
                 "cubeArena" -> CubeArena.draw(c,art,values)
                 "cubeDuel" -> CubeDuel.draw(c,art,values)
+                "villageTalk" -> VillageTalk.draw(c,art,values)
                 "deedLedger" -> DeedLedger.draw(c,art,values)
                 "barrelStack" -> BarrelStack.draw(c,art,values)
                 "fuseClock" -> FuseClock.draw(c,art,values)

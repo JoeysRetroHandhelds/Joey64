@@ -855,6 +855,8 @@ internal object PageBanks {
             if(layout.optString("scene")=="fuseClock") return mapOf("logo" to FuseClock.pack(layers))
             if(layout.optString("scene")=="wreckTour") return mapOf("logo" to WreckTour.pack(layers))
             if(layout.optString("scene")=="harvestAtlas") return mapOf("logo" to HarvestAtlas.pack(layers))
+            if(layout.optString("scene")=="villageTalk")
+                return mapOf("logo" to VillageTalk.logo(layers),"@title/grass" to layers.getValue("grass"))
             val image=layers.getValue("logo")
             // A full-screen picture the scene masks by position: its clear edges stay.
             if(layout.optString("scene") in setOf("runeArch","zone2000")) return mapOf("logo" to image)
@@ -1006,6 +1008,7 @@ internal object PageBanks {
         if (layout.optString("scene")=="waterWorks") return WaterWorks.title(c,art,mark)
         if (layout.optString("scene")=="cityWreck") return CityWreck.title(c,art,mark)
         if (layout.optString("scene")=="cubeArena") return CubeArena.title(c,mark)
+        if (layout.optString("scene")=="villageTalk") return VillageTalk.title(c,art,mark)
         if (layout.optString("scene")=="castleVault") return CastleVault.title(c,mark)
         if (layout.optString("scene")=="championBelt") return ChampionBelt.title(c,mark)
         if (layout.optString("scene")=="marineBar") return MarineBar.title(c,art,mark)
@@ -1797,6 +1800,7 @@ internal object PageBanks {
                 result[key]=target
             }
         }
+        if (profile.optJSONObject("logo")?.optString("scene")=="villageTalk") VillageTalk.prepare(result)
         if (profile.has("trainingWalls")) {
             result["floor"]=CubeDuel.floor(rom,profile.getInt("trainingWalls"),result.getValue("tile"))
         }

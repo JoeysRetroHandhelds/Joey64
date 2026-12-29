@@ -68,3 +68,9 @@ These profiles stay in debug pending review. The local sheets pair each game fra
 
 - The 13-section terrain has a different origin from the 14-section Waialae version. Both tree and target pointers must identify a decoded hole. All 18 course and green pairs were rendered from the cartridge on PC. Only the first hole was reached in live play.
 - Seven PC runs admitted 142 samples on that hole. Eight ordinary pause frames, five scorecard or ranking frames and two quit prompts held the map. Play returned after the cards. Confirming quit invalidated the target pointer on all 11 remaining frames, including the menu and match setup. The comparison uses VI 1533 and VI 4395.
+
+## Doubutsu no Mori (NAFJ)
+
+- The title uses six letter tiles from the Yaz0 bank at 0xcb0100 over the game's grass pattern. The dialogue window and name tab come from 0x675720. The 12 by 16 kana sheet starts at 0x9bb008.
+- The message window follows the start and end offsets at 0x1426ac and 0x1426b0. The speaker field contains six cells. Branch targets are skipped, and the separate reply buffer at 0x142700 is used only while the menu is fully open. Unknown controls and incomplete messages are held out.
+- Seven PC runs, 388 samples. The reader admitted 141 messages including 19 reply menus. The two-reply cursor moved down and back up. A three-reply menu was checked after entering a name. The final route reached the snowy station. The active flag cleared during both name-entry screens and after the last station message. The comparison shows VI 456 and VI 2888. The extra checks show a four-line date and the three-reply menu.
