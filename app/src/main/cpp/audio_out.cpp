@@ -206,6 +206,9 @@ bool AudioOut::openStream(bool again) {
                 slowpath::applies(!plain_, AAudioStream_getPerformanceMode(stream_), speaker, mode == 0, netplay, burstMs);
     loadFrames_ = 0;
     slowLongMs_ = autoStartB;
+    const char* room = getenv("N64_AUDIO_BURST_ROOM");
+    roomFrames_ = room && *room == '0' ? 0 : burstFrames;
+    burstLogged_ = false;
     const int startMs = mode == 1 ? lowMs : mode == 2 ? std::max(60, autoStartB) : autoStartB;
     grow_ = mode != 1;
     target_ = (size_t)dstRate * startMs / 1000 * 2;
@@ -308,6 +311,7 @@ void AudioOut::setPaused(bool p) {
 }
 
 void AudioOut::setPanelRefreshNs(uint64_t ns) {
+    panelRefreshNs_ = ns;
     if (smoothMode_ != -1) return;
     bool on = ns > 0 && ns < 15000000; // faster than ~66 Hz
     if (on == smooth_) return;
@@ -428,6 +432,17 @@ void AudioOut::waitForRoom() {
     // While the first sound waits for a full ring, the callback takes nothing below that: a wait down to less (after a lump,
     // smoothed) would last until it gives up.
     if (startFill_.waiting()) ceiling = std::max(ceiling, keep_.load(std::memory_order_relaxed));
+    // On a fast timed panel the next 20 ms callback can straddle an entire
+    // display frame. Allow one burst of phase error before sleeping. Keep
+    // rate control aimed at the original target and retain the hard wait.
+    if (slowpath::timedRoom(slowPath_, dstRate_, roomFrames_, panelRefreshNs_, displayPaces_) &&
+            smooth_ && !stActive_ && !keepDrain_ && !startFill_.waiting() && ceiling < cap_ / 2) {
+        ceiling += std::min(size_t(roomFrames_) * 2, cap_ / 2 - ceiling);
+        if (!burstLogged_) {
+            LOGI("audio: timed burst room %d frames", roomFrames_);
+            burstLogged_ = true;
+        }
+    }
     bool waited = false;
     // Sleep for as long as the excess takes to play, then check again (the callback drains in bursts):
     // a few wake-ups per frame. Polling every 250 us was ~47 per frame, ~3.5% of the Duo's CPU samples.

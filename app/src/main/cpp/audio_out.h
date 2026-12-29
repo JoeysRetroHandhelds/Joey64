@@ -216,6 +216,9 @@ private:
     bool smooth_ = false;
     int loadFrames_ = 0;
     bool displayPaces_ = false; // setDisplayPaces
+    int roomFrames_ = 0;
+    uint64_t panelRefreshNs_ = 0;
+    bool burstLogged_ = false;
     size_t lastW_ = 0;       // write index at the last waitForRoom
     double avgWrite_ = -1;   // running average of samples written per frame (-1 = none yet)
     double excess_ = 0;      // fading sum of (written - average), samples

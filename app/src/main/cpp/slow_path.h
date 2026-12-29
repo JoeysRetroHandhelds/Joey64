@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cstdint>
 
 // Android's ordinary mixer path, given to a low-latency stream when an effect sits on all sound (an equalizer app, a maker's
 // own sound settings) or when other programs hold every fast slot of the output: perf mode NONE, 20 ms bursts. Measured
@@ -12,6 +13,13 @@
 namespace slowpath {
 constexpr int kPerfNone = 10;     // AAUDIO_PERFORMANCE_MODE_NONE; audio_out.cpp checks it against the header
 constexpr int kShortMs = 40;
+
+// A 20 ms callback can hold a 60 fps game past the next timed slot.
+// Allow one callback of phase error on the measured 120 Hz mixer path.
+inline bool timedRoom(bool slow, int rate, int burstFrames, uint64_t refreshNs, bool timed) {
+    return slow && timed && rate == 48000 && burstFrames == 960 &&
+           refreshNs >= 1000000000ULL / 121 && refreshNs <= 1000000000ULL / 119;
+}
 
 // [asked]: the stream asked for low latency (not the plain stream after timeouts). [speaker]: it plays on the device's own speaker.
 inline bool applies(bool asked, int perfMode, bool speaker, bool autoLatency, bool netplay, int burstMs) {

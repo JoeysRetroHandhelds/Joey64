@@ -48,6 +48,16 @@ static Out play(bool steady, const Play& p) {
 }
 
 int main() {
+    using slowpath::timedRoom;
+    check(timedRoom(true, 48000, 960, 8333333, true), "120 Hz ordinary mixer");
+    check(timedRoom(true, 48000, 960, 8310000, true), "120.34 Hz ordinary mixer");
+    check(!timedRoom(false, 48000, 960, 8333333, true), "ineligible stream");
+    check(!timedRoom(true, 48000, 960, 8333333, false), "audio paces");
+    for (int burst : {0, 192, 256, 720, 1024, 1200})
+        check(!timedRoom(true, 48000, burst, 8333333, true), "untested callback or opt out");
+    for (int rate : {0, 6944444, 11111111, 16666667})
+        check(!timedRoom(true, 48000, 960, rate, true), "other display");
+    check(!timedRoom(true, 44100, 960, 8333333, true), "other sample rate");
     using namespace slowpath;
     // asked, perf mode, speaker, auto latency, netplay, burst ms
     check(applies(true, 10, true, true, false, 20), "the ordinary path on the speaker, 20 ms bursts");
