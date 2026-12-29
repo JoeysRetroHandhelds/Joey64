@@ -137,3 +137,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NM8P Mario Tennis | 4 | Two-player exhibition scenes 2 and 4, score digits and player tiles. Pause 1 excluded. All compressed images matched. Checked the five title values after returning from the menu. |
 | NBRP Milo's Astro Lanes | 2 | First lane and aim adjustment. Matched all 23 live blocks and 12 title tiles, three title indicators. Changed approach after the next button press excluded. |
 | NMLP Mickey's Speedway USA | 3 | Indianapolis. All six racers and the three map words matched. Ranks changed during acceleration, then tested Start. Five play banks and 43 title banks matched. |
+| NFXP Lylatwars | 11 | Corneria, shield 255 to 215, pause and resume. Matched the ship model and all gameplay images. Used the European lettering at 216 by 43, verified the seven numeral tiles and their used palette entries. |
