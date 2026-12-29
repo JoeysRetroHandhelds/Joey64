@@ -105,3 +105,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NVRP | 24 | Matched both allowed table scenes, cue and eight-ball checks. Verified all 15 number textures, both used palette entries, rail and entire title at VI 479. |
 | NHXP | 2 | Two play routes at VI 2879, 236 and 207 seen lines. Verified both endpoints for all 1772 lines against 1589 PAL vertices, two textures, palette and the full title at VI 719. |
 | NTQP | 23 | Hangar career, owner pointer and four resident blocks matched. PAL clock calibrated to 25 ticks per second with 2989 effective ticks, matched every sampled HUD value from 1:59 to 1:08. Four compressed title banks matched. |
+| NMRP | 10 | Verified both race timers and the countdown from 56 to 5. Both resident blocks matched, as did the full PAL title and palette at VI 1079 and 1439. |
