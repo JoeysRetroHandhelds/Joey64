@@ -39,3 +39,12 @@ The checks cover the states listed here. They do not establish later-level cover
 | NB9P | 5 | Utah and Chicago tied 2 to 2 at 4 minutes 9 seconds. Verified the full title and palette and the gameplay bank. |
 | NWTP | 24 | Score reached 69 in level 1. All used artwork matched, including the title lettering. |
 | NWXP | 12 | At 23 seconds the game paused with slots 1 and 3. The title and clock graphics moved 32 bytes. |
+| NTHP | 7 | Andy’s House with five lives, power 14 and zero coins. Pause checked. |
+| NK4P | 13 | Tutorial abilities changed with five health and three lives. Data moved 768 bytes and artwork moved 704. |
+| NBMP | 5 | First stage target 14400 and timer 3094. The four PAL targets in the cartridge table are 14400, 15600, 16800 and 18000. |
+| ND3P | 8 | First character at 100 HP. Timer advanced before three paused samples. |
+| NYSP | 14 | Fresh starts on both cartridges reached mode 3 and table 14. One fruit and one enemy registered. Menu and mode 1 excluded. Only table 14 checked in PAL play. |
+| NSDP | 8 | All 27 spans matched in play. Orange changed from 0 to 1. Both title blocks and the gameplay background moved 40440 bytes. |
+| NT2P | 5 | Port of Adia with 100 HP and three lives. All 24 spans matched. The game kept the same HUD data on pause. |
+| NRSP revision 0 | 5 | Mos Eisley flight with four goals, three lives and six shots. Pause and panel cleared together at VI 13319. The briefing moved back 64 bytes. |
+| NRSP revision 1 | 5 | Same flight and resume. The briefing moved back 27296 bytes. The four title banks and four mission banks moved back 127384 bytes. |
