@@ -10,6 +10,7 @@ class SolidFlightTest {
         val spec=JSONObject(File("src/debug/assets/companion/CDZJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("solidFlight",plan.title?.scene)
+        assertEquals(108,plan.title?.height)
         val row=mutableMapOf("active" to 1,"stop" to 0,"ships" to 0,"score" to 2400,"@resident" to 0)
         fun read()=PageRules.values(spec,plan.names,plan.names.map { row.getValue(it) }.toIntArray(),emptySet())
         assertEquals(row["score"],read()?.get("score"))

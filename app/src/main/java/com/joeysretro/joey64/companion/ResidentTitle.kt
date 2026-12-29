@@ -33,6 +33,10 @@ internal class ResidentTitle(layout: JSONObject) {
     val indicator = IntArray(PagePlan.STRIDE)
     val requests: IntArray
 
+    // Dezaemon stores the reflection and cube faces in direct colour after the indexed logo.
+    private fun tileUnit(i:Int)=if (scene=="solidFlight" && i>=11) 2 else unit
+    private fun paletteCount(n:Int)=if (scene=="solidFlight") 11 else n
+
     init {
         require(width in 1..640 && (height in 1..512 || scene == "relicBook" && height == 963))
         require(digest.matches(Regex("[a-f0-9]{64}")))
@@ -54,7 +58,7 @@ internal class ResidentTitle(layout: JSONObject) {
         val parts = layout.getJSONArray("tiles")
         val count = parts.length() + when {
             layers != null -> 6
-            separatePalettes -> parts.length()
+            separatePalettes -> paletteCount(parts.length())
             format == "CI8" -> 1
             else -> 0
         }
@@ -88,7 +92,7 @@ internal class ResidentTitle(layout: JSONObject) {
                 }
                 scene == "ringGold" -> (t.h-1)*1408+t.w
                 scene == "photoRoom" -> (t.h-1)*1368+t.w*2
-                else -> t.w*t.h*unit
+                else -> t.w*t.h*tileUnit(i)
             }
             range(i,row.getInt(0),length)
         }
@@ -98,8 +102,8 @@ internal class ResidentTitle(layout: JSONObject) {
             for (i in 0..5) range(tiles.size+i,addresses.getInt(i),32)
         } else if (separatePalettes) {
             val addresses=layout.getJSONArray("palettes")
-            require(addresses.length()==parts.length())
-            for (i in tiles.indices) range(tiles.size+i,addresses.getInt(i),if (format=="CI4" && i>=indexedLayers) 32 else 512)
+            require(addresses.length()==paletteCount(parts.length()))
+            for (i in 0 until addresses.length()) range(tiles.size+i,addresses.getInt(i),if (format=="CI4" && i>=indexedLayers) 32 else 512)
         } else if (format == "CI8") range(parts.length(),layout.getInt("palette"),512)
         when (scene) {
             "metalRally" -> require(width == 320 && height == 192 && format == "CI8" && tiles.size == 60)
@@ -146,7 +150,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "boardGoods" -> require(width == 288 && height == 208 && format == "CI8" && tiles.size == 19)
             "eggTurn" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 3)
             "stageMeter" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 2)
-            "solidFlight" -> require(width == 240 && height == 76 && format == "CI8" && tiles.size == 11)
+            "solidFlight" -> require(width == 240 && height == 108 && format == "CI8" && tiles.size == 15)
             "pandaDay" -> require(width == 320 && height == 376 && format == "CI4" && tiles.size == 2)
             "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
@@ -270,7 +274,7 @@ internal class ResidentTitle(layout: JSONObject) {
         }
         val palette = when (format) {
             "CI8" -> {
-                val count=if (separatePalettes) tiles.size else 1
+                val count=if (separatePalettes) paletteCount(tiles.size) else 1
                 IntArray(count*256) {
                     val rawColor=rgba16(bytes-count*512+it*2)
                     if ((scene=="spiritRound" || scene=="scenarioPair") && it>=256) return@IntArray rawColor
@@ -285,18 +289,19 @@ internal class ResidentTitle(layout: JSONObject) {
         }
         val result = IntArray(width*height)
         for ((index,tile) in tiles.withIndex()) for (y in 0 until tile.h) {
+            val pixelBytes=tileUnit(index)
             val base=if (separatePalettes) index*256 else 0
             // The ring menu samples every second scanline of a 704-byte atlas.
             val stride = when (scene) {
                 "ringGold" -> 1408
                 "photoRoom" -> 684*2
-                else -> tile.w*unit
+                else -> tile.w*pixelBytes
             }
             val reverse=flip || (scene=="stageMeter" && index==1)
             var offset = tile.start + (if (reverse) tile.h-1-y else y)*stride
             var pos = (y+tile.y)*width+tile.x
             repeat(tile.w) {
-                val pixel = when (unit) {
+                val pixel = when (pixelBytes) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
                     2 -> rgba16(offset) or (if (scene == "towerRace" || scene=="capsuleBank") -0x1000000 else 0)
                     else -> {
@@ -309,7 +314,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     else -> pixel
                 }
                 pos++
-                offset += unit
+                offset += pixelBytes
             }
         }
         return result

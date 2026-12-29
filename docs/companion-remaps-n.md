@@ -179,7 +179,7 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 ## Dezaemon 3D (CDZJ)
 
 - Solid Gear only. Read spare ships at 0x23648d and score at 0x249f90. The count reaches zero before the score reaches 2400. Use the logo draw to distinguish the title from the editor and game picker which retain the same textures.
-- Nine PC runs, 13 title, 41 live, 2 held on Start and 302 excluded. Compared VI 1037 and 4771 and checked all eight digits with zero spare ships. The title shows the main wordmark and mode labels without the spinning cube.
+- Nine PC runs, 13 title, 41 live, 2 held on Start and 302 excluded. Compared VI 1037 and 4771 and checked all eight digits with zero spare ships. The revised title uses the reflection source at 0x27f020 and all three visible cube faces. It holds the cube still. Three repeat runs with the Solid Gear lettering and tower textures gave five title, 41 live, two paused and 64 excluded samples.
 
 ## Getter Love!! (NGLJ)
 
