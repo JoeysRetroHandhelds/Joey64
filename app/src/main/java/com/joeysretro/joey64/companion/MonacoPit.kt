@@ -9,6 +9,8 @@ internal object MonacoPit {
         val palette = when (start) {
             0x8f6396 -> 0xba2e2a
             0xb12116 -> 0xbc062a
+            0x8f8e25 -> 0xba6168
+            0xb14ba5 -> 0xbc3968
             else -> error("Unknown Monaco title layer")
         }
         require(size == 76800 || size == 33600)
