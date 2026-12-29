@@ -119,3 +119,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NWNP WCW vs. nWo World Tour | 7 | Verified all three title pieces and their palettes. Lex Luger singles exhibition timer advanced from 00:06 to 00:42 with all five display commands and the crowd tiles checked. |
 | N9BP NBA Live 99 | 8 | Title and all thirteen artwork pieces matched. Utah and Chicago started at 0-0, the away score reached 2 and the first quarter clock fell from 3:00 to 2:13. |
 | NTAP Tarzan | 8 | All 48 title tiles and the palette matched. Level one showed three lives and full health as the token count rose from zero to four. |
+| NTKP Turok 3 | 6 | Resumed in the first room after the cinematic and pause. Checked the digit pointer, 100 health, 20 arrows, zero tokens, all 23 live pieces and the cartridge title. |
