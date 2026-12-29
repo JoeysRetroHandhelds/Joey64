@@ -55,7 +55,8 @@ private fun atTvSize(context: Context, activity: Activity): Context {
 class GameDisplay(private val activity: Activity, private val host: Host) {
     interface Host {
         /** The other screen's surface is there: the game draws to it from now on. */
-        fun gameMoved(holder: SurfaceHolder, display: Display)
+        fun gameMoved(holder: SurfaceHolder, display: Display, window: android.view.Window, builtIn: Boolean)
+        fun modeChanged(display: Display)
         fun gameMovedSize(holder: SurfaceHolder, w: Int, h: Int)
         /** The other screen's surface is going: nothing may draw to it once this returns. */
         fun gameCameBack()
@@ -143,7 +144,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             if (!looked(id)) JLog.i(TAG, "display $id left out: type ${OtherScreen.typeOf(d)}, flags ${d.flags}, state ${d.state}")
         }
         override fun onDisplayRemoved(id: Int) { refused.remove(id); there.remove(id); update() }
-        override fun onDisplayChanged(id: Int) { update(); looked(id) }
+        override fun onDisplayChanged(id: Int) { update(); looked(id); on?.takeIf { it.displayId == id }?.let(host::modeChanged) }
     }
 
     /** The other screens there are now: one that Android lists before the TV is on counts as connected once it is. */
@@ -282,7 +283,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         override fun surfaceCreated(holder: SurfaceHolder) { surface = holder; surfaceW = 0; if (!hidden) moved(holder) }
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) { surfaceW = w; surfaceH = h; if (!hidden) host.gameMovedSize(holder, w, h) }
         override fun surfaceDestroyed(holder: SurfaceHolder) { surface = null; letGo() }
-        private fun moved(holder: SurfaceHolder) { wasUp = true; on = display; gameOn = display.displayId; host.gameMoved(holder, display); pageHere() }
+        private fun moved(holder: SurfaceHolder) { wasUp = true; on = display; gameOn = display.displayId; host.gameMoved(holder, display, requireNotNull(window), builtIn); pageHere() }
 
         /** Hidden, the window loses its surface at Android's next look; back before that, it still has the old one. */
         fun veil(on: Boolean) {

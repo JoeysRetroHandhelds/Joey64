@@ -16,7 +16,16 @@ import kotlin.math.roundToInt
  * numbers of its own. [ratio]: Android itself keeps normal content where it was next to HDR (an HDR/SDR ratio, from
  * Android 14); without it the game window runs at full brightness and normal white is placed by its nits ([Hdr.raise]).
  */
-data class HdrScreen(val id: String, val peak: Float, val average: Float, val min: Float, val types: List<Int>, val ratio: Boolean)
+data class HdrScreen(val id: String, val peak: Float, val average: Float, val min: Float, val types: List<Int>, val ratio: Boolean,
+                     val temporary: SessionPick? = null)
+
+/** A generic HDMI display with no usable product identity keeps its numbers only for this connection. */
+class SessionPick { var value = HdrPick() }
+
+/** Null route means local. A TV route with a null screen is SDR and must hide the local calibration. */
+class TvHdr(val screen: HdrScreen?) {
+    fun accepts(current: TvHdr?) = current === this && screen != null
+}
 
 /**
  * What the player picked for one screen. [peak] 0: what the screen reports. [white]: normal white against what the
@@ -42,6 +51,23 @@ object Hdr {
     /** The screen Joey64 is on, null when it doesn't take HDR10 (the row isn't there); set by [update]. */
     @Volatile var screen: HdrScreen? = null
         private set
+
+    private val route = androidx.compose.runtime.mutableStateOf<TvHdr?>(null)
+    var tv: TvHdr?
+        get() = route.value
+        internal set(value) { route.value = value }
+    val active: HdrScreen? get() = target(screen, tv)
+    fun target(local: HdrScreen?, tv: TvHdr?) = if (tv == null) local else tv.screen
+
+    fun external(s: HdrScreen, name: String, product: String, session: SessionPick): HdrScreen {
+        val stable = product.isNotBlank() || name.isNotBlank() &&
+            !Regex("""(?i)(hdmi|external|display|tv|wired|monitor)([ _-]*(display|screen|tv|[0-9]+))*""").matches(name.trim())
+        return s.copy(id = "TV|" + s.id, temporary = if (stable) null else session)
+    }
+
+    fun readTv(d: Display, session: SessionPick): HdrScreen? = read(d)?.let {
+        external(it, d.name, it.id.substringAfterLast('|'), session)
+    }
 
     fun update(display: Display?): HdrScreen? = (display?.let { read(it) }).also { screen = it }
 
@@ -95,6 +121,8 @@ object Hdr {
      */
     fun menuDim(s: HdrScreen, white: Int): Float = if (!raise(s)) 1f else (white.toFloat() / reported(s)).coerceIn(0.0001f, 1f).pow(1 / 2.2f)
 
+    /** The handheld slider has no effect on the TV. */
+    fun gameSetting(ctx: Context): Float = if (tv != null) 1f else setting(ctx)
     fun setting(ctx: Context): Float = android.provider.Settings.System.getInt(ctx.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128)
         .coerceIn(1, 255) / 255f
 
@@ -119,9 +147,10 @@ object Hdr {
 class HdrStore(private val file: File) {
     constructor(context: Context) : this(File(File(context.filesDir, "video"), "hdr.json"))
 
-    fun of(s: HdrScreen): HdrPick = all().optJSONObject(s.id)?.let { fromJson(it) } ?: HdrPick()
+    fun of(s: HdrScreen): HdrPick = s.temporary?.value ?: all().optJSONObject(s.id)?.let { fromJson(it) } ?: HdrPick()
 
     fun save(s: HdrScreen, p: HdrPick) {
+        s.temporary?.let { it.value = p; return }
         try {
             val all = all().put(s.id, toJson(p))
             file.parentFile?.mkdirs()
@@ -178,6 +207,8 @@ object HdrDim {
 
 /** The running game's HDR picture, for the calibration over it (null while no game that can show HDR is up). */
 interface HdrGame {
+    /** Live TV calibration cannot finish before the driver has shown HDR10. */
+    val running: Boolean get() = true
     /** The paused picture with these numbers; [sun] above 0: the sun of that many nits instead. Main thread. */
     fun show(on: Boolean, white: Int, peak: Int, sun: Int)
     /** Back to what is saved. */

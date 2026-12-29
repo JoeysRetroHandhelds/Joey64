@@ -60,7 +60,7 @@ internal fun resetPopups(context: Context) {
 
 /** HDR's Peak and Normal white, which are kept with the screen in use and are the same for every game. */
 internal fun resetHdrNumbers(context: Context) {
-    Hdr.screen?.let { HdrStore(context).resetNumbers(it) }
+    Hdr.active?.let { HdrStore(context).resetNumbers(it) }
     HdrGame.now?.saved()
 }
 

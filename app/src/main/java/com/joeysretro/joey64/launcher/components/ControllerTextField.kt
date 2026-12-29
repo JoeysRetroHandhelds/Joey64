@@ -117,7 +117,7 @@ fun ControllerTextField(
     // Which keyboard this typing is on, settled when it starts. Android's key on ours changes it until typing stops.
     val view = androidx.compose.ui.platform.LocalView.current
     val chinese = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
-    // On a TV Joey64's own first: Android's is on the device's screen, which may be off.
+    // TV typing always starts with the controller keyboard. Android is an explicit request.
     val layers = LocalPopupLayers.current
     fun pick() = layers?.tv == true || (com.joeysretro.joey64.launcher.settings.lastSettings?.keyboard ?: KeyboardChoice.Auto).ours(PadKeyboard.tapped, chinese)
     var ours by remember { mutableStateOf(startTyping && pick()) }
@@ -125,10 +125,9 @@ fun ControllerTextField(
     // A B / Back press that stopped typing: its key-up is eaten as well.
     var eatBackUp by remember { mutableStateOf(false) }
 
-    // In a popup on another screen Android's keyboard opens on the device's own: what's typed there shows here.
+    // A TV editor may return to our keyboard without ending this edit.
     val far = layers?.typing
-    val changed by androidx.compose.runtime.rememberUpdatedState(onValueChange)
-    val submit by androidx.compose.runtime.rememberUpdatedState(onSubmit)
+    var switching by remember { mutableStateOf(false) }
     if (far != null) DisposableEffect(far) { onDispose { if (typing) far.close() } }
 
     fun stopTyping(moveOn: Boolean) {
@@ -155,7 +154,7 @@ fun ControllerTextField(
             override fun clear() = changed(TextFieldValue(""))
             override fun isEmpty() = field.text.isEmpty()
             override fun done() { latestSubmit?.invoke() ?: latestDone() }
-            override fun android() { PadKeyboard.close(session); session = null; ours = false }
+            override fun android() { PadKeyboard.close(session); session = null; switching = true; ours = false }
             override fun close() = latestStop()
             override fun retire() { PadKeyboard.close(session); session = null; far?.close(); typing = false }
         }
@@ -175,7 +174,8 @@ fun ControllerTextField(
     LaunchedEffect(typing, ours) {
         if (typing) {
             PadKeyboard.starts(keys)
-            if (session == null) field = field.copy(selection = TextRange(field.text.length))
+            if (session == null && !switching) field = field.copy(selection = TextRange(field.text.length))
+            switching = false
             // A popup that opens typing (New collection): Android ignores the keyboard until the
             // popup's window has focus (found on the Thor: the field had the cursor, no keyboard).
             androidx.compose.runtime.snapshotFlow { windowInfo.isWindowFocused }.first { it }
@@ -183,8 +183,9 @@ fun ControllerTextField(
             if (ours) session = PadKeyboard.Session(view, KeyboardModel(code, name, field.text.isEmpty()), keys, doneWord,
                 if (isPassword && onToggleShow != null) ({ latestShow?.invoke() }) else null).also(PadKeyboard::open)
             else if (far == null) keyboard?.show()
-            else far.open(field.text, isPassword, code, { if (it != field.text) { field = TextFieldValue(it, TextRange(it.length)); changed(it) } },
-                onDone = { submit?.invoke() ?: stopTyping(moveOn = true) }, onClosed = { if (typing) stopTyping(moveOn = false) })
+            else far.open(field, isPassword, code, { changed(it) },
+                onDone = { latestSubmit?.invoke() ?: latestDone() }, onClosed = { if (typing) latestStop() },
+                unavailable = { if (typing) { field = field.copy(composition = null); switching = true; ours = true } })
         }
     }
 

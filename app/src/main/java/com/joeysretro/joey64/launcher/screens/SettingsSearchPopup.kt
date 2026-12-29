@@ -59,7 +59,8 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
         Triple(video, emu, audio)
     }
     val words = rememberWords()
-    val rows = remember(words) { SettingsSearch.here(SettingsSearch.rows(words), com.joeysretro.joey64.video.Hdr.screen != null,
+    val hdr = com.joeysretro.joey64.video.Hdr.active != null
+    val rows = remember(words, hdr) { SettingsSearch.here(SettingsSearch.rows(words), hdr,
         values.first.on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.OtherScreen.tvRow(context),
         com.joeysretro.joey64.video.OtherScreen.second(context) != null, com.joeysretro.joey64.video.OtherScreen.PAGES,
         tv = com.joeysretro.joey64.launcher.layout.Tv.isTv(context), touch = com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context), play = com.joeysretro.joey64.BuildConfig.PLAY) }

@@ -13,6 +13,55 @@ import java.nio.file.Files
 class HdrTest {
     private fun screen(peak: Float = 425f, ratio: Boolean = false, id: String = "A|Built-in|") = HdrScreen(id, peak, 400f, 0.0005f, listOf(2, 3), ratio)
 
+    @Test fun tvRouteCannotBorrowTheHandheldOrAnOldConnection() {
+        val local = screen()
+        assertEquals(local, Hdr.target(local, null))
+        val sdr = TvHdr(null)
+        assertNull(Hdr.target(local, sdr))
+        assertFalse(sdr.accepts(sdr))
+        val tv = TvHdr(Hdr.external(local, "HDMI", "SNY 123", SessionPick()))
+        assertTrue(tv.accepts(tv))
+        assertFalse(tv.accepts(TvHdr(tv.screen)))
+        assertFalse(tv.accepts(null))
+        assertEquals(tv.screen, Hdr.target(null, tv))
+        assertEquals(tv.screen, Hdr.target(local, tv))
+    }
+
+    @Test fun tvNumbersAreSeparateAndUnknownDisplaysKeepThemOnlyWhileConnected() {
+        val dir = Files.createTempDirectory("hdr-tv").toFile()
+        try {
+            val file = File(dir, "hdr.json")
+            val store = HdrStore(file)
+            val local = screen()
+            val session = SessionPick()
+            fun tv() = Hdr.external(local, "HDMI", "SNY 123", SessionPick())
+            fun generic(key: SessionPick) = Hdr.external(local, "External display", "", key)
+            store.save(local, HdrPick(peak = 400))
+            store.save(tv(), HdrPick(peak = 800, white = 0.5f, done = true))
+            val bytes = file.readText()
+            store.save(generic(session), HdrPick(peak = 900))
+            assertEquals(bytes, file.readText())
+            assertEquals(900, store.of(generic(session)).peak)
+            assertEquals(0, store.of(generic(SessionPick())).peak)
+            assertEquals(800, HdrStore(file).of(tv()).peak)
+            store.resetNumbers(tv())
+            assertEquals(400, store.of(local).peak)
+            assertEquals(0, store.of(tv()).peak)
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun tvImeNeedsLocalProofOfPlacementAndReturnsOnlyOnFailure() {
+        val ime = com.joeysretro.joey64.TvIme()
+        val wait = com.joeysretro.joey64.TvIme.Action.Wait
+        val fallback = com.joeysretro.joey64.TvIme.Action.Return
+        assertEquals(wait, ime.check(false, false, false, false))
+        assertEquals(fallback, ime.check(false, true, false, false))
+        assertEquals(fallback, ime.check(false, false, true, false))
+        assertEquals(wait, ime.check(false, false, true, true))
+        assertEquals(wait, ime.check(true, false, true, false))
+        assertEquals(com.joeysretro.joey64.TvIme.Action.Close, ime.check(false, false, true, false))
+    }
+
     @Test fun offByDefault() {
         assertEquals("off", VideoKey.Hdr.default)
         assertFalse(VideoSettings.DEFAULTS.on(VideoKey.Hdr))

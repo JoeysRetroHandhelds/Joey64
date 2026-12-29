@@ -14,8 +14,10 @@ public:
     static constexpr uint32_t kFrames = 3; // VkContext's frames in flight
     // The screen takes HDR10 (Android says so), so the Vulkan extensions for it are asked for.
     static bool possible() { return Display::hdr().screen.load(std::memory_order_relaxed); }
+    // A rejected 10-bit format belongs to the old surface, not to a newly connected display.
+    void newSurface() { broken_ = false; Display::hdr().state.store(Display::Hdr::Off, std::memory_order_release); }
     // On or off since pick(): the swapchain has to be made again.
-    bool flipped() const { return device_ && (remake_ || asked() != on_); }
+    bool flipped() const { return device_ && (remake_ || (!broken_ && Display::hdr().on.load(std::memory_order_acquire)) != on_); }
     // The surface format to use, false when HDR isn't on (the swapchain stays as it is).
     bool pick(const std::vector<VkSurfaceFormatKHR>& formats, VkSurfaceFormatKHR& out);
     // HDR couldn't be started: the normal picture for this play, and Settings says so.

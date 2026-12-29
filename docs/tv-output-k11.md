@@ -1,6 +1,16 @@
 # TV output · HDR calibration and Android typing
 
-Design proposal for Joey64 0.3 (92d78d249). No app changes or hardware tests.
+Implemented on the 0.3.0 base (92d78d249), following the drawing.
+
+## Verification on 28 December 2026
+
+The Odin 3 Portal ran Ocarina of Time on a private 1920 × 1080 virtual display in a debug build. Android reported HDR10 on the handheld and SDR on that display. Colour and HDR omitted the calibration row. A controller opened the profile editor on the TV. When Android could not show its keyboard there, the controller keyboard returned twice, keeping the edited name and the cursor before the last digit. X removed the inserted character and Start saved the name. After touch moved the menu to the handheld, Android typing worked there. Save, load, disconnection while paused and quit passed. Local captures are in `build/proof/k11.png`.
+
+The test display helper is outside app sources. After the display check, guards were tightened for changes of display during manual adjustment, a disappearing presentation and missing Vulkan colour-space support. The debug build without the helper and 158 targeted unit tests passed. No new strings.
+
+Still to check on an HDR10 TV: actual switching, clipping of the sun, normal white, X comparison, cancellation, reconnect and the saved values on each screen. A TV that permits Android input is needed to check the installed keyboard there. Android may redirect it briefly. An unidentified generic display keeps calibration for the connection only. Two TVs reporting the same product and name cannot be distinguished. Fallback preserves edits within the open field. If the TV is unplugged, the existing pause menu can reopen its parent page and discard an unsubmitted nested dialog.
+
+## Design and original test plan
 
 ![Proposed TV calibration and text entry](tv-output-k11.svg)
 

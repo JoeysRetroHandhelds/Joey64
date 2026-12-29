@@ -145,6 +145,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
             val popupHost = remember { com.joeysretro.joey64.launcher.components.PopupHost() }
             if (s != null) JoeyTheme(settings?.theme ?: ThemeChoice.Dark) {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides resultsOwner,
+                    com.joeysretro.joey64.launcher.screens.LocalTvControls provides ::tvControls,
                     com.joeysretro.joey64.launcher.components.LocalPopupHost provides popupHost,
                     com.joeysretro.joey64.launcher.components.LocalTidyNames provides (settings?.tidyNames ?: true)) {
                     PausePopup(s, title, saveSlotName, System.currentTimeMillis(), actions)
@@ -158,7 +159,28 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
     private var farMenu: FarMenu? = null
     private var far by mutableStateOf(false)
     /** The menu that is up is on the other screen: the game screen hands it the controller. */
-    val farOpen: FarMenu? get() = if (far && shownScreen != null) farMenu else null
+    val farOpen: FarMenu? get() = if (shownScreen == null) null else if (far) farMenu else controls
+
+    // Leave a touch-opened settings page mounted locally. Only its HDR steps use the TV.
+    private var controls: FarMenu? = null
+    private fun tvControls(content: (@Composable () -> Unit)?): Boolean {
+        controls?.destroy()
+        controls = null
+        val w = farMenuOn ?: return false
+        if (content == null || w.builtIn || far) return false
+        val menu = FarMenu(activity, w, owner, { v ->
+            v.setViewTreeLifecycleOwner(owner)
+            v.setViewTreeSavedStateRegistryOwner(owner)
+            v.setViewTreeViewModelStoreOwner(owner)
+        }, bringHere = {}) {
+            val store = remember { SettingsStore(activity) }
+            val settings by store.settings.collectAsState(initial = null)
+            JoeyTheme(settings?.theme ?: ThemeChoice.Dark) { content() }
+        }
+        if (!menu.show(true)) { menu.destroy(); return false }
+        controls = menu
+        return true
+    }
 
     private fun moveMenu(on: Boolean) {
         val w = farMenuOn
@@ -183,6 +205,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
     /** The window of the screen the game went to is there ([w]) or going (null): the pop-ups go along. */
     fun otherScreen(w: com.joeysretro.joey64.video.OtherWindow?) {
         if (w !== farMenuOn) {
+            tvControls(null)
             moveMenu(false)
             farMenu?.destroy(); farMenu = null
             farMenuOn = w
@@ -196,6 +219,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
     private var veiled = false
     fun veil(on: Boolean) {
         veiled = on
+        controls?.veil(on)
         if (far) farMenu?.veil(on)
         popup = popupState
         showBadges()
@@ -484,6 +508,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
         popups.clear()
         popup = null
         noteAway(false)
+        tvControls(null)
         farMenu?.destroy(); farMenu = null
         farMenuOn = null
         removePopupWindows()

@@ -55,6 +55,8 @@ import com.joeysretro.joey64.video.HdrPreview
 import com.joeysretro.joey64.video.HdrStore
 import kotlinx.coroutines.delay
 
+internal val LocalTvControls = androidx.compose.runtime.staticCompositionLocalOf<(((@Composable () -> Unit)?) -> Boolean)?> { null }
+
 private enum class HdrStage { Sun, White, Ask, Ready }
 
 /**
@@ -66,10 +68,30 @@ private enum class HdrStage { Sun, White, Ask, Ready }
 @Composable
 internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
-    val screen = remember { Hdr.screen }
+    // Capture the connection, including an SDR refusal. Never restart a TV step on the handheld.
+    val route = remember { Hdr.tv }
+    val screen = remember { Hdr.active }
+    val elsewhere = com.joeysretro.joey64.launcher.components.LocalPopupLayers.current
+    if (route !== Hdr.tv || route != null && (!route.accepts(Hdr.tv) || HdrGame.now == null)) {
+        LaunchedEffect(Unit) { onDone() }
+        return
+    }
+    if (route != null && elsewhere?.tv != true) {
+        val host = LocalTvControls.current
+        val picked by rememberUpdatedState(onPicked)
+        val done by rememberUpdatedState(onDone)
+        DisposableEffect(route) {
+            val up = host?.invoke {
+                if (route.accepts(Hdr.tv)) HdrCalibration({ picked() }) { done() }
+            } == true
+            if (!up) done()
+            onDispose { if (up) host?.invoke(null) }
+        }
+        return
+    }
     if (screen == null) { LaunchedEffect(Unit) { onDone() }; return }
     val store = remember { HdrStore(context) }
-    var setting by remember { mutableFloatStateOf(Hdr.setting(context)) }
+    var setting by remember { mutableFloatStateOf(Hdr.gameSetting(context)) }
     var pick by remember { mutableStateOf(store.of(screen)) }
     var stage by remember { mutableStateOf(HdrStage.Sun) }
     var sun by remember { mutableIntStateOf(Hdr.peak(screen, pick)) }
@@ -77,10 +99,10 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     // [white] as a factor on the brightness setting, from its last step: a setting that moves meanwhile moves it along.
     var factor by remember { mutableStateOf(pick) }
     fun whiteTo(nits: Int) { white = nits; factor = Hdr.withWhite(screen, factor.copy(peak = Hdr.HIGH), setting, nits) }
-    DisposableEffect(Unit) {
+    if (route == null) DisposableEffect(Unit) {
         val watch = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                val now = Hdr.setting(context)
+                val now = Hdr.gameSetting(context)
                 if (now != setting) { setting = now; white = Hdr.follow(screen, factor, now) }
             }
         }
@@ -92,7 +114,6 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     var dir by remember { mutableIntStateOf(0) }
     val game = remember { HdrGame.now }
     // Its own test picture is a picture for the device's screen: with the menu on another one it can't be set there.
-    val elsewhere = com.joeysretro.joey64.launcher.components.LocalPopupLayers.current
     if (game == null && elsewhere != null) { LaunchedEffect(Unit) { elsewhere.bringHere() }; return }
     var preview by remember { mutableStateOf<HdrPreview?>(null) }
     val reported = Hdr.reported(screen)
@@ -103,9 +124,9 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
 
     val shown = game ?: preview
     LaunchedEffect(shown, stage, sun, whiteNow, peak, plain) {
-        shown?.show(!(plain && stage == HdrStage.White), whiteNow, peak, if (stage == HdrStage.Sun) sun else 0)
+        if (route === Hdr.tv) shown?.show(!(plain && stage == HdrStage.White), whiteNow, peak, if (stage == HdrStage.Sun) sun else 0)
     }
-    DisposableEffect(Unit) { onDispose { game?.saved(); preview?.close() } }
+    DisposableEffect(Unit) { onDispose { if (route === Hdr.tv) game?.saved(); preview?.close() } }
 
     fun failed() {
         store.save(screen, store.of(screen).copy(failed = true))
@@ -114,9 +135,11 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     // HDR10 that couldn't be started over the game: MainActivity noticed and saved it.
     if (game != null) LaunchedEffect(Unit) { while (true) { delay(500); if (game.failed) { onDone(); break } } }
 
-    fun save(p: com.joeysretro.joey64.video.HdrPick) { pick = p; store.save(screen, p) }
+    fun save(p: com.joeysretro.joey64.video.HdrPick) { if (route !== Hdr.tv) return; pick = p; store.save(screen, p) }
     fun answer(a: String) { save(pick.copy(answer = a, asked = true)); stage = HdrStage.Ready }
     fun next() {
+        if (route !== Hdr.tv) return
+        if (route != null && (plain || game?.running != true)) { plain = false; return }
         dir = 0
         when (stage) {
             HdrStage.Sun -> { if (white != whiteNow) whiteTo(whiteNow); plain = false; stage = HdrStage.White }

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64
 
+import androidx.compose.ui.text.input.TextFieldValue
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -38,7 +39,7 @@ import com.joeysretro.joey64.video.OtherWindow
  */
 class FarMenu(private val activity: Activity, private val w: OtherWindow, private val owner: LifecycleOwner,
               dress: (View) -> Unit, bringHere: () -> Unit, content: @Composable () -> Unit) {
-    val layers = PopupLayers(Typing(activity), tv = !w.builtIn, bringHere)
+    val layers = PopupLayers(if (w.builtIn) Typing(activity) else TvTyping(activity, w), tv = !w.builtIn, bringHere)
     private val back = OnBackPressedDispatcher {}
     private var backDown = false
     private var added = false
@@ -102,9 +103,13 @@ class FarMenu(private val activity: Activity, private val w: OtherWindow, privat
         if (on) layers.typing.close()
     }
 
-    fun key(event: KeyEvent): Boolean = layers.callback?.dispatchKeyEvent(event) ?: false
+    fun key(event: KeyEvent): Boolean {
+        val editor = layers.typing as? TvTyping
+        if (editor?.active == true) return editor.key(event)
+        return layers.callback?.dispatchKeyEvent(event) ?: false
+    }
     /** A stick or trigger; false leaves it to Android, which makes D-pad presses of it for the game screen. */
-    fun motion(event: MotionEvent): Boolean = layers.callback?.dispatchGenericMotionEvent(event) ?: false
+    fun motion(event: MotionEvent): Boolean = (layers.typing as? TvTyping)?.active == true || layers.callback?.dispatchGenericMotionEvent(event) == true
 
     private fun give(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
@@ -131,7 +136,8 @@ class FarMenu(private val activity: Activity, private val w: OtherWindow, privat
     private class Typing(private val activity: Activity) : FarTyping {
         private var field: Field? = null
 
-        override fun open(text: String, password: Boolean, lines: Boolean, onText: (String) -> Unit, onDone: () -> Unit, onClosed: () -> Unit) {
+        override fun open(value: TextFieldValue, password: Boolean, lines: Boolean, onText: (TextFieldValue) -> Unit,
+                      onDone: () -> Unit, onClosed: () -> Unit, unavailable: () -> Unit) {
             close()
             val f = Field(activity, onClosed)
             f.alpha = 0f
@@ -141,11 +147,11 @@ class FarMenu(private val activity: Activity, private val w: OtherWindow, privat
                 else -> 0
             }
             f.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN or if (lines) 0 else EditorInfo.IME_ACTION_DONE
-            f.setText(text); f.setSelection(f.text.length)
+            f.setText(value.text); f.setSelection(f.text.length)
             f.addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: Editable?) = onText(s?.toString().orEmpty())
+                override fun afterTextChanged(s: Editable?) = onText(TextFieldValue(s?.toString().orEmpty(), androidx.compose.ui.text.TextRange(s?.length ?: 0)))
             })
             f.setOnEditorActionListener { _, _, _ -> if (lines) false else { onDone(); true } }
             field = f

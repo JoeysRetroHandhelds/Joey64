@@ -303,9 +303,9 @@ bool VkContext::init(const retro_hw_render_context_negotiation_interface_vulkan*
     if (negotiation_ && negotiation_->get_application_info && negotiation_->get_application_info())
         app = negotiation_->get_application_info();
 
-    // Settings > Video > HDR: asked for only on a screen that takes HDR10, so it can be turned on mid-game.
+    // An HDR10 TV may connect after Vulkan starts on an SDR handheld. Only enable advertised extensions.
     bool hdrSpace = false;
-    if (VkHdr::possible()) {
+    {
         auto list = reinterpret_cast<PFN_vkEnumerateInstanceExtensionProperties>(gipa_(VK_NULL_HANDLE, "vkEnumerateInstanceExtensionProperties"));
         uint32_t n = 0;
         if (list && list(nullptr, &n, nullptr) == VK_SUCCESS) {
@@ -537,6 +537,7 @@ void VkContext::attachWindow(ANativeWindow* win) {
     surfaceLost_ = false; // the old one, whatever the present thread said about it
     window_ = win;
     if (!win) return;
+    hdr_.newSurface();
     VkAndroidSurfaceCreateInfoKHR sci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
     sci.window = win;
     if (vkCreateAndroidSurfaceKHR(instance_, &sci, nullptr, &surface_) != VK_SUCCESS) {

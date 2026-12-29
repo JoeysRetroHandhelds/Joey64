@@ -1,6 +1,9 @@
 package com.joeysretro.joey64
 
 import kotlinx.coroutines.flow.catch
+import com.joeysretro.joey64.video.Hdr
+import com.joeysretro.joey64.video.TvHdr
+import com.joeysretro.joey64.video.SessionPick
 import com.joeysretro.joey64.video.FrameGeneration
 import com.joeysretro.joey64.video.Interpolation
 import com.joeysretro.joey64.video.PlayerFile
@@ -324,7 +327,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The trial's driver can't work here: the game screen is starting again with the next one.
         if (trialRestarting) return
         parallel = renderer == "parallel"
-        applyHdr() // the drawing is parallel-RDP's only
+        val tvWindow = hdrTv
+        if (tvWindow != null) gameDisplay?.on?.let { moveHdr(true, tvWindow, it) }
+        else applyHdr() // the drawing is parallel-RDP's only
         NativeBridge.setRenderer(renderer == "parallel")
         onScreen = onScreenStore.read()
         overlay?.onScreen = onScreen
@@ -2578,6 +2583,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     // Settings › Video › HDR (video/Hdr.kt): this screen's numbers, the window's side and the host's.
     private var hdrScreen: com.joeysretro.joey64.video.HdrScreen? = null
+    private var hdrTv: android.view.Window? = null
+    private var hdrRoute: TvHdr? = null
+    private var tvPick = SessionPick()
     private var hdrWatch: android.database.ContentObserver? = null
     private var hdrFailed = false
     /** The calibration's numbers are up, not the saved ones. */
@@ -2590,7 +2598,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Normal white moves with the brightness setting; the window's own brightness hides the setting's effect.
         hdrWatch = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
             // The calibration's own picture follows the setting by itself: what is saved would replace the sun.
-            override fun onChange(selfChange: Boolean) { if (hdrShown) return; if (com.joeysretro.joey64.video.HdrDim.factor < 1f || NativeBridge.hdrState() == 1) applyHdr() }
+            override fun onChange(selfChange: Boolean) { if (hdrShown || hdrTv != null) return; if (com.joeysretro.joey64.video.HdrDim.factor < 1f || NativeBridge.hdrState() == 1) applyHdr() }
         }.also { contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.SCREEN_BRIGHTNESS), false, it) }
     }
 
@@ -2599,15 +2607,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         hdrWatch?.let { contentResolver.unregisterContentObserver(it) }
         hdrWatch = null
         if (com.joeysretro.joey64.video.HdrGame.now === hdrGame) com.joeysretro.joey64.video.HdrGame.now = null
+        if (Hdr.tv === hdrRoute) Hdr.tv = null
         if (hdrScreen != null) com.joeysretro.joey64.video.HdrDim.set(1f)
     }
 
     /** What is saved for this game and this screen. */
     private fun applyHdr() {
         val s = hdrScreen ?: return
-        if (gameDisplay?.on != null) return
+        if (gameDisplay?.on != null && hdrTv == null) return
         val p = com.joeysretro.joey64.video.HdrStore(this).of(s)
-        showHdr(parallel && com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName()).on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.setting(this)),
+        showHdr(parallel && com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName()).on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.gameSetting(this)),
             com.joeysretro.joey64.video.Hdr.peak(s, p), 0)
         com.joeysretro.joey64.video.HdrGame.now = if (parallel) hdrGame else null
     }
@@ -2616,8 +2625,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val s = hdrScreen ?: return
         val on = asked && !hdrFailed
         NativeBridge.setHdr(true, on, white, peak, sun)
-        com.joeysretro.joey64.video.Hdr.window(window, s, on, white, if (sun > 0) com.joeysretro.joey64.video.Hdr.TOP else peak)
-        com.joeysretro.joey64.video.HdrDim.set(if (on) com.joeysretro.joey64.video.Hdr.menuDim(s, white) else 1f)
+        Hdr.window(hdrTv ?: window, s, on, white, if (sun > 0) com.joeysretro.joey64.video.Hdr.TOP else peak)
+        com.joeysretro.joey64.video.HdrDim.set(if (on && hdrTv == null) com.joeysretro.joey64.video.Hdr.menuDim(s, white) else 1f)
         window.decorView.removeCallbacks(hdrLook)
         if (on) window.decorView.postDelayed(hdrLook, 1000)
     }
@@ -2625,7 +2634,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** HDR10 couldn't be started: the window goes back to normal too, and the row in Settings says so. */
     private fun hdrOutcome() {
         val s = hdrScreen ?: return
-        if (destroyed) return
+        if (destroyed || !mine || hdrRoute !== Hdr.tv || hdrTv != null && gameDisplay?.on?.isValid != true) return
         val state = NativeBridge.hdrState()
         if (state == 0) { window.decorView.postDelayed(hdrLook, 1000); return }
         val store = com.joeysretro.joey64.video.HdrStore(this)
@@ -2634,13 +2643,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (state != 2) return
         JLog.i(TAG, "HDR: didn't start on this screen, the normal picture")
         hdrFailed = true
-        showHdr(false, com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.setting(this)), com.joeysretro.joey64.video.Hdr.peak(s, p), 0)
+        showHdr(false, com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.gameSetting(this)), com.joeysretro.joey64.video.Hdr.peak(s, p), 0)
     }
 
     private val hdrGame = object : com.joeysretro.joey64.video.HdrGame {
         override fun show(on: Boolean, white: Int, peak: Int, sun: Int) { hdrShown = true; showHdr(on, white, peak, sun); NativeBridge.showAgain() }
         override fun saved() { hdrShown = false; applyHdr(); NativeBridge.showAgain() }
-        override val failed get() = hdrFailed
+        override val running get() = NativeBridge.hdrState() == 1
+        override val failed get() = hdrFailed || (hdrTv != null && NativeBridge.hdrState() == 2)
     }
 
     private fun applyVideoDisplay() {
@@ -6114,16 +6124,22 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private val gameDisplayHost = object : com.joeysretro.joey64.video.GameDisplay.Host {
-        override fun gameMoved(holder: SurfaceHolder, display: android.view.Display) {
+        override fun gameMoved(holder: SurfaceHolder, display: android.view.Display, window: android.view.Window, builtIn: Boolean) {
             if (!mine) return
             if (ownHolder != null) NativeBridge.surfaceBlack() // or the last picture stays up on the screen it leaves
-            moveHdr(away = true)
+            moveHdr(away = true, tv = window.takeUnless { builtIn }, display = display)
             placeForTouch()
             surfaceIs(holder)
             applyVideoDisplay() // no black frames there
             paceDeadline.other = display
             gameAway(true)
             overlay?.noteAway(touch?.inUse != true)
+        }
+        override fun modeChanged(display: android.view.Display) {
+            val tv = hdrTv ?: return
+            if (!mine || !parallel || !display.isValid || Hdr.readTv(display, tvPick) == hdrRoute?.screen) return
+            moveHdr(away = true, tv = tv, display = display)
+            NativeBridge.showAgain()
         }
         override fun gameMovedSize(holder: SurfaceHolder, w: Int, h: Int) { if (mine) surfaceSize(holder, w, h) }
         override fun windowsOn(w: com.joeysretro.joey64.video.OtherWindow?) {
@@ -6223,14 +6239,26 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return true
     }
 
-    /** HDR stays with the device's own screen: its numbers are that screen's. */
-    private fun moveHdr(away: Boolean) {
-        if (hdrScreen == null) return
-        if (!away) { applyHdr(); return }
+    /** Change calibration and output together. Built-in swaps retain the old SDR-only path. */
+    private fun moveHdr(away: Boolean, tv: android.view.Window? = null, display: android.view.Display? = null) {
         window.decorView.removeCallbacks(hdrLook)
-        NativeBridge.setHdr(true, false, 0, 0, 0)
-        com.joeysretro.joey64.video.HdrDim.set(1f)
+        hdrShown = false
+        hdrFailed = false
         com.joeysretro.joey64.video.HdrGame.now = null
+        com.joeysretro.joey64.video.HdrDim.set(1f)
+        if (hdrTv !== tv) {
+            // Do not change an outgoing presentation. A color mode change can recreate its surface.
+            if (tv != null && hdrTv == null && Hdr.screen != null) Hdr.window(window, null, false, 0, 0)
+            tvPick = SessionPick()
+        }
+        hdrTv = tv
+        hdrRoute = if (tv == null) null else TvHdr(if (parallel) Hdr.readTv(requireNotNull(display), tvPick) else null)
+        Hdr.tv = hdrRoute
+        hdrScreen = Hdr.active
+        if (hdrScreen == null || away && tv == null) {
+            if (tv != null) Hdr.window(tv, null, false, 0, 0)
+            NativeBridge.setHdr(hdrScreen != null, false, 0, 0, 0)
+        } else applyHdr()
     }
 
     /**

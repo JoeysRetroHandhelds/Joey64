@@ -59,6 +59,11 @@ private const val REDRAW_CANT = 3
  */
 @Composable
 internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) -> Unit, onCalibrate: (allGames: Boolean) -> Unit, start: String? = null, onDone: () -> Unit) {
+    val route = remember { com.joeysretro.joey64.video.Hdr.tv }
+    if (row == "hdr" && (route !== com.joeysretro.joey64.video.Hdr.tv || com.joeysretro.joey64.video.Hdr.active == null)) {
+        LaunchedEffect(Unit) { onDone() }
+        return
+    }
     val words = rememberWords()
     val context = LocalContext.current
     val store = remember { VideoStore(context) }
@@ -80,7 +85,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
         onChanged(playedPick(changes.keys.firstOrNull(), allGames, own))
     }
     fun pick(k: VideoKey, value: String) {
-        if (k == VideoKey.Hdr && value == "on" && !(com.joeysretro.joey64.video.Hdr.screen?.let { HdrStore(context).of(it) } ?: HdrPick()).done) onCalibrate(allGames)
+        if (k == VideoKey.Hdr && value == "on" && !(com.joeysretro.joey64.video.Hdr.active?.let { HdrStore(context).of(it) } ?: HdrPick()).done) onCalibrate(allGames)
         else set(mapOf(k to value))
     }
     LaunchedEffect(version) {

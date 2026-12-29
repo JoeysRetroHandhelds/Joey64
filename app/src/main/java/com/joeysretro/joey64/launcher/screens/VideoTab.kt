@@ -113,7 +113,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         start.startsWith(AT) -> start.removePrefix(AT)
         start.startsWith("adv:") || start.startsWith("filters:") -> "filt"
         // A game's own HDR on a screen that has no HDR row: the page's first row.
-        start == "hdr" && com.joeysretro.joey64.video.Hdr.screen == null -> "col"
+        start in listOf("hdr", "hdrcal", "hdrpeak", "hdrwhite") && com.joeysretro.joey64.video.Hdr.active == null -> "col"
         else -> start
     }
     // Where focus lands as the tab or a page opens: the row asked for on the page it opened at, else the first one or the page just left.
@@ -158,12 +158,19 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     }
     fun set(k: VideoKey, value: String) = set(mapOf(k to value))
     // HDR (hdr-calibrate mockup 2026-12-25): its rows are there only on a screen that takes HDR10; the numbers are the screen's.
-    val hdrScreen = com.joeysretro.joey64.video.Hdr.screen
+    val hdrScreen = com.joeysretro.joey64.video.Hdr.active
+    val route = com.joeysretro.joey64.video.Hdr.tv
+    val editingHdr = popup is VPopup.HdrNumber || (popup as? VPopup.Choice)?.key == VideoKey.Hdr
+    if (editingHdr) {
+        val openedOn = remember { route }
+        if (openedOn !== route || hdrScreen == null) LaunchedEffect(Unit) { popup = null }
+    }
     val hdrStore = remember { com.joeysretro.joey64.video.HdrStore(context) }
     val hdrPick = remember(version, hdrScreen) { hdrScreen?.let { hdrStore.of(it) } ?: com.joeysretro.joey64.video.HdrPick() }
     val hdrNote = when { !hdrPick.done -> words.get(R.string.video_hdr_first); hdrPick.failed && v.on(VideoKey.Hdr) -> words.get(R.string.video_hdr_failed); else -> null }
     fun setHdr(change: (com.joeysretro.joey64.video.HdrPick) -> com.joeysretro.joey64.video.HdrPick) {
         val s = hdrScreen ?: return
+        if (route !== com.joeysretro.joey64.video.Hdr.tv) return
         hdrStore.save(s, change(hdrStore.of(s)))
         version++
         com.joeysretro.joey64.video.HdrGame.now?.saved()
@@ -172,10 +179,10 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     fun hdrNumbers(peak: Boolean): Pair<List<Int>, Int> {
         val s = hdrScreen ?: return emptyList<Int>() to 0
         val top = com.joeysretro.joey64.video.Hdr.peak(s, hdrPick)
-        val cur = if (peak) top else com.joeysretro.joey64.video.Hdr.white(s, hdrPick, com.joeysretro.joey64.video.Hdr.setting(context))
+        val cur = if (peak) top else com.joeysretro.joey64.video.Hdr.white(s, hdrPick, com.joeysretro.joey64.video.Hdr.gameSetting(context))
         return ((if (peak) com.joeysretro.joey64.video.Hdr.PEAKS else com.joeysretro.joey64.video.Hdr.whites(top)) + cur).distinct().sorted() to cur
     }
-    fun setHdrNumber(peak: Boolean, n: Int) = setHdr { p -> if (peak) p.copy(peak = n) else com.joeysretro.joey64.video.Hdr.withWhite(hdrScreen!!, p, com.joeysretro.joey64.video.Hdr.setting(context), n) }
+    fun setHdrNumber(peak: Boolean, n: Int) = setHdr { p -> if (peak) p.copy(peak = n) else com.joeysretro.joey64.video.Hdr.withWhite(hdrScreen!!, p, com.joeysretro.joey64.video.Hdr.gameSetting(context), n) }
     fun calibrate(row: String) { if (onPicturePanel != null) onPicturePanel(row) else popup = VPopup.HdrSteps }
     /** Y: the focused row back to All games (a game) or to its default (All games). */
     fun reset(keys: Collection<VideoKey>) {

@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
+import androidx.compose.ui.text.input.TextFieldValue
 import android.view.Window
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,9 +27,10 @@ import androidx.compose.ui.window.DialogWindowProvider
 /** What a popup may take over of the window it is in: its keys and stick moves ([android.view.Window.getCallback]). */
 interface PopupKeys { var callback: Window.Callback? }
 
-/** Typing for a popup whose window can't open the keyboard: the keyboard opens on the device's own screen. */
+/** Typing for a popup whose window can't open the keyboard: a TV can refuse the request and return to the controller keyboard. */
 interface FarTyping {
-    fun open(text: String, password: Boolean, lines: Boolean, onText: (String) -> Unit, onDone: () -> Unit, onClosed: () -> Unit)
+    fun open(value: TextFieldValue, password: Boolean, lines: Boolean, onText: (TextFieldValue) -> Unit,
+                      onDone: () -> Unit, onClosed: () -> Unit, unavailable: () -> Unit)
     fun close()
 }
 
