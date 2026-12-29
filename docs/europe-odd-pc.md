@@ -95,3 +95,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NDWP | 5 | Daikatana title hash matched at VI 479. First room at 100 health, with the entire 14336-byte resident bank present from VI 1919 through 3839. Eight code references agreed on the health offset. |
 | NRTP | 4 | Cat at (51,717), rat from (102,617) through (327,425) to (-926,-338). The same title vertices moved 1824 bytes. Read their base from the first display list command. |
 | NCDX | 3 | Race 1, 5000 credits. Clock 4953 to 3748 ticks at 50 Hz. Reverse at rest and gears 2 and 1 while moving. Verified first resident copy (24 blocks) and full title at VI 719. |
+| NFWP | 7 | Driver 4 moved from rank 11 to 22 with all 22 IDs and ranks valid. One paused sample held the page. All names and all seven used font rows matched. |
