@@ -557,5 +557,33 @@
       "pause",
       1
     ]
-  ]
+  ],
+  "copies": {
+    "c28eaac9a8a8cc1d30c1b50fbb04622c2ddeb9b14ddcecc6edbaad4a6d067f3f": [
+      ["fields/level/0", "63238", "632e8"],
+      ["fields/demo/0", "633a8", "63458"],
+      ["fields/pause/0", "a6270", "a6330"],
+      ["fields/objects/0", "a627c", "a633c"],
+      ["fields/player/0", "63240", "632f0"],
+      ["fields/hp/0", "63268", "63318"],
+      ["fields/armor/0", "6326c", "6331c"],
+      ["fields/bullets/0", "632e0", "63390"],
+      ["fields/shells/0", "632e4", "63394"],
+      ["fields/cells/0", "632e8", "63398"],
+      ["fields/rockets/0", "632ec", "6339c"],
+      ["logo/banks/0/offset", "3d5c5c", "3d7474"],
+      ["logo/banks/1/offset", "3e6a8c", "3e8298"],
+      ["logo/banks/2/offset", "3f5b98", "3f73a4"],
+      ["banks/0/offset", "3e6a8c", "3e8298"],
+      ["banks/1/offset", "3f5b98", "3f73a4"],
+      ["banks/2/offset", "3d28bc", "3d296c"],
+      ["banks/3/offset", "3d45ac", "3d465c"],
+      ["banks/4/offset", "beba0", "bec50"],
+      ["banks/5/offset", "bf0c8", "bf178"],
+      ["banks/6/offset", "78708", "787b8"],
+      ["banks/7/offset", "7750c", "775bc"],
+      ["banks/8/offset", "792f0", "793a0"],
+      ["banks/9/offset", "77ca0", "77d50"]
+    ]
+  }
 }
