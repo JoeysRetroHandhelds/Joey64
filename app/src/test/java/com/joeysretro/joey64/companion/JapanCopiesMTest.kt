@@ -8,6 +8,17 @@ import org.junit.Test
 class JapanCopiesMTest {
     private fun profile(code: String) = JSONObject(File("src/main/assets/companion/$code.json").readText())
 
+    @Test fun tennisTitleNeedsTheDrawEvenWhenTheMenuRetainsThePicture() {
+        val spec = profile("NM8J")
+        val names = PagePlan.of(spec).names
+        val row = mutableMapOf("scene" to 0xffff0000.toInt(), "titleImage" to 0x802798f0.toInt(),
+            "titleDraw" to 0x2798f0)
+        fun page() = PageRules.values(spec, names, names.map { row[it] ?: 0 }.toIntArray(), emptySet())
+        assertEquals(1, page()?.get(PageRows.TITLE))
+        row["titleDraw"] = 0x07000000
+        assertNull(page())
+    }
+
     @Test fun smashKeepsTheJapanesePracticeAndTrainingScenesSeparate() {
         val spec = profile("NALJ")
         val names = PagePlan.of(spec).names
