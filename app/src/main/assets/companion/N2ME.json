@@ -1,17 +1,17 @@
 {
   "sha256": "1ffc43042b9d374ee121d5c784fb78f6fc2092c5d66344ed0c356b1e091a7b16",
   "fields": {
-    "baltimore": [
+    "teamA": [
       "70590",
       1,
       24,
       24
     ],
-    "newYork": [
+    "teamB": [
       "72860",
       1,
-      15,
-      15
+      14,
+      16
     ],
     "quarter": [
       "6d4e8",
@@ -394,14 +394,14 @@
   "artSha256": "7a65688cec01af0b105a3d1f8f5a1e2df90fbdc2b25cb8c49f4490dd4f8c741f",
   "ranges": [
     [
-      "baltimore",
+      "teamA",
       24,
       24
     ],
     [
-      "newYork",
-      15,
-      15
+      "teamB",
+      14,
+      16
     ],
     [
       "quarter",
@@ -481,5 +481,19 @@
       ],
       "artSha256": "ca7c996231f1ad5243343b77b54cb164b831090524251411be1f70e5d1b09659"
     }
+  },
+  "matchArt": {
+    "7a65688cec01af0b105a3d1f8f5a1e2df90fbdc2b25cb8c49f4490dd4f8c741f": [
+      24,
+      15
+    ],
+    "039c39ee61944e8b2294ef6b1ae5c979c17c284cf917112830843ba45897756a": [
+      24,
+      14
+    ],
+    "791dbdbf1bfd1bb35c27e39737cb31225844bf64c3139d314f47e64dca16ca55": [
+      24,
+      16
+    ]
   }
 }

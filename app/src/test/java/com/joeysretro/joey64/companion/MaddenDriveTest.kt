@@ -41,22 +41,28 @@ class MaddenDriveTest {
     }
 
     @Test fun scoreboardLogosFollowTheThreeVerifiedVisitors() {
-        val spec = JSONObject(File("src/main/assets/companion/NFLE.json").readText())
+        scoreboard("NFLE",23,29)
+        scoreboard("N2ME",24,15)
+    }
+
+    private fun scoreboard(code:String, home:Int, original:Int) {
+        val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
         val matches = spec.getJSONObject("matchArt")
-        val names = listOf("teamA","teamB","quarter","seconds","down","yards","paused")
+        val names = listOf("teamA","teamB","quarter","seconds","down","yards","paused") +
+            if (code=="N2ME") listOf("font") else emptyList()
         assertEquals(3,matches.length())
-        assertEquals("[23,29]",matches.getJSONArray(spec.getString("artSha256")).toString())
+        assertEquals("[$home,$original]",matches.getJSONArray(spec.getString("artSha256")).toString())
         val seen = mutableSetOf<Int>()
         for (hash in matches.keys()) {
             val teams = matches.getJSONArray(hash)
             spec.put("decodedTeams",teams)
             seen.add(teams.getInt(1))
-            for (visitor in 28..30) {
-                val snapshot = intArrayOf(23,visitor,1,295,1,10,0)
+            for (visitor in original-1..original+1) {
+                val snapshot = intArrayOf(home,visitor,1,291,1,10,0,55807).copyOf(names.size)
                 val live = PageRules.values(spec,names,snapshot,emptySet())
                 assertEquals(visitor==teams.getInt(1),live!=null)
             }
         }
-        assertEquals(setOf(28,29,30),seen)
+        assertEquals(setOf(original-1,original,original+1),seen)
     }
 }
