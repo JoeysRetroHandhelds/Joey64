@@ -123,6 +123,40 @@ class JapanCopiesMTest {
         assertNull(PageRules.values(d, names, values, emptySet()))
     }
 
+    @Test fun japaneseClockUsesLocalMaskSlotsAndPauseOffsets() {
+        val catalog = profile("NZSJ")
+        val second = "7f81367323b3face9dff8961abe1937df9f87a13c558ec038838c25490029bf3"
+        val pictures = (0..101).map { "item$it" }.toSet()
+        for ((digest, pointer) in listOf(catalog.getString("sha256") to "1eda10", second to "1edcc0")) {
+            val d = requireNotNull(PageCopies.select(catalog, digest))
+            val pause = d.getJSONObject("fields").getJSONArray("paused")
+            assertEquals(pointer, pause.getString(0))
+            assertEquals(0x16efc, pause.getJSONArray(4).getInt(1))
+            val names = PagePlan.of(d).names
+            val row = names.map {
+                when (it) {
+                    "scene" -> 101
+                    "capacity", "health", "magic" -> 48
+                    "form" -> 4
+                    "hud" -> 50
+                    "night" -> 1
+                    "signature" -> 0x5a454c44
+                    "time" -> 16338
+                    else -> if (it.startsWith("slot") || it.startsWith("mask")) 255 else 0
+                }
+            }.toIntArray()
+            fun read() = PageRules.values(d, names, row, pictures)
+            assertEquals(48, read()?.get("health"))
+            row[names.indexOf("paused")] = 6
+            assertEquals(PageRules.HELD, read())
+            row[names.indexOf("paused")] = 0
+            row[names.indexOf("mask0")] = 90
+            assertEquals(90, read()?.get("mask0"))
+            row[names.indexOf("mask0")] = 62
+            assertNull(read())
+        }
+    }
+
     @Test fun boardSceneTablesRequireMatchingBoardNumbers() {
         val tables = mapOf(
             "CLBJ" to (54..61).toList(),
