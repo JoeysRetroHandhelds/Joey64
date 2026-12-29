@@ -113,3 +113,5 @@ The checks cover the states listed here. They do not establish later-level cover
 | NXGP | 12 | Full title at VI 719 and 959. Four HUD markers and one bank verified. Away score 0, 2, 5, 7 and 10. Used the PAL hash for a two-byte difference at the end of the ball block. |
 | N8MP | 15 | Teams 11 and 12 only. Quarter 1 dropped from 291 to 250 seconds with downs 1, 2 and 3. Matched all eight resident blocks and the title at VI 719 and 959. |
 | NISX | 4 | France against Italy. Shared tricolor texture, distinct blue and green palettes, and shirt numbers 9/11, 10/11, 9/19 and 9/5. PAL title matched at VI 719, 1079 and 1439. |
+| NRVP Re-Volt | 7 | All five title strips matched. Player 1, Dr. Grudge, Dust Mite and Phat Slug rendered with the period from the second font sheet. First and second place changed twice. |
+| NTIP WWF Attitude | 15 | Title and palette matched. The match clock fell from 9:50 to 8:12 with all four graphic checks stable through the fight. |
