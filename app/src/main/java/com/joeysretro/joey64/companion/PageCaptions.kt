@@ -119,11 +119,17 @@ internal object PageCaptions {
                 val start = slice.getInt(0)
                 val length = slice.getInt(1)
                 val wide = table.optString("encoding") == "wide32"
+                val glyphBytes = table.optString("encoding") == "glyphBytes"
                 require(length in 1..64 && start in 0..data.limit()-length && (!wide || length%2 == 0))
                 val value = buildString {
                     for (j in start until start+length step (if (wide) 2 else 1)) {
                         val n = if (wide) data.getShort(j).toInt() and 65535 else data.get(j).toInt() and 255
                         if (n == 0 && table.optBoolean("terminated")) break
+                        // The cartridge font assigns its own tile to each byte.
+                        if (glyphBytes) {
+                            append((0xe000 + n).toChar())
+                            continue
+                        }
                         val code = when (table.optString("encoding")) {
                             "wide32" -> if (n == 0xb700) 32 else n + 32
                             "shift32" -> if (n == 247) 32 else n + 32

@@ -4,6 +4,8 @@ import android.graphics.*
 
 internal object GrandTour {
     private val tiles=intArrayOf(0x3d00,0x4100,0x4500,0x4700,0x4b00,0x4f00,0x5100,0x5480,0x5800)
+    private val kyotoTiles=intArrayOf(0x9490,0x9890,0x9c90,0x9f90,0xa390,0xa790,
+        0xaa90,0xae90,0xb290,0xb590,0xb690,0xb790)
 
     private fun mosaic(parts:Map<String,Bitmap>,prefix:String,start:Int,count:Int,columns:Int,w:Int,h:Int):Bitmap {
         val pixels=IntArray(w*h)
@@ -15,11 +17,13 @@ internal object GrandTour {
         return Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
     }
 
-    fun track(art:Map<String,Bitmap>)=mosaic(art,"road",0,9,3,160,92)
+    fun track(art:Map<String,Bitmap>)=if ("road11" in art)
+        mosaic(art,"road",0,12,3,176,104) else mosaic(art,"road",0,9,3,160,92)
 
     fun pack(parts:Map<String,Bitmap>):Map<String,Bitmap> {
         val grid=mosaic(parts,"plate",0,35,5,288,208)
-        val sign=mosaic(parts,"plate",35,12,4,232,92)
+        val sign=if ("plate52" in parts) mosaic(parts,"plate",35,18,3,168,168)
+            else mosaic(parts,"plate",35,12,4,232,92)
         // Fade the edge of the grid into a wider matte, leaving the sign untouched.
         val pixels=IntArray(288*208)
         grid.getPixels(pixels,0,288,0,0,288,208)
@@ -41,25 +45,28 @@ internal object GrandTour {
         val gridScale=maxOf(6f,c.clipBounds.width()/256f)
         c.drawBitmap(art.getValue("@title/grid"),null,
             RectF(620-144*gridScale,540-104*gridScale,620+144*gridScale,540+104*gridScale),ink)
-        c.drawBitmap(mark,null,box(-116f,-86f,232f,92f),ink)
+        c.drawBitmap(mark,null,box(-mark.width*.5f,-86f,mark.width.toFloat(),mark.height.toFloat()),ink)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
-        val index=tiles.indexOf(values.getValue("tile"))
+        val course=art.getValue("course")
+        val kyoto=course.width==176
+        val index=(if (kyoto) kyotoTiles else tiles).indexOf(values.getValue("tile"))
         if (index<0) return
         // The game translates the course under a fixed red dot, then rotates it.
         // Reverse the translation in quarter pixels on the unrotated full course.
         val u=64*(index%3)-values.getValue("left")*.25f
         val v=32*(index/3)-values.getValue("top")*.25f
-        if (u !in 0f..144f || v !in 0f..92f) return
+        if (u !in 0f..(if (kyoto) 164f else 144f) || v !in 0f..course.height.toFloat()) return
         c.drawColor(0xff110b19.toInt())
         val ink=Paint(Paint.FILTER_BITMAP_FLAG)
         ink.alpha=60
         c.drawBitmap(art.getValue("@title/grid"),null,RectF(-388f,-188f,1628f,1268f),ink)
         ink.alpha=255
-        c.drawBitmap(art.getValue("logo"),null,RectF(330f,36f,910f,266f),ink)
-        val course=art.getValue("course")
-        val box=RectF(80f,310f,1280f,1000f)
+        val mark=art.getValue("logo")
+        val half=115f*mark.width/mark.height
+        c.drawBitmap(mark,null,RectF(620f-half,36f,620f+half,266f),ink)
+        val box=if (kyoto) RectF(87f,317f,1231f,993f) else RectF(80f,310f,1280f,1000f)
         ink.colorFilter=PorterDuffColorFilter(0xffaaaac6.toInt(),PorterDuff.Mode.SRC_IN)
         for (dx in -1..1) for (dy in -1..1) {
             if (dx==0 && dy==0) continue
@@ -69,8 +76,8 @@ internal object GrandTour {
         }
         ink.colorFilter=null
         c.drawBitmap(course,null,box,ink)
-        val x=box.left+u*7.5f
-        val y=box.top+v*7.5f
+        val x=box.left+u*box.width()/course.width
+        val y=box.top+v*box.height()/course.height
         c.drawBitmap(art.getValue("marker"),Rect(0,0,6,6),RectF(x-32,y-32,x+32,y+32),ink)
     }
 }

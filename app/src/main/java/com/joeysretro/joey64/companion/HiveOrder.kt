@@ -108,7 +108,9 @@ internal object HiveOrder {
         val rows=requireNotNull(widgets)
         panel(251,608,205,107)
         val mission = values.getValue("mission")
-        val first = mission == 1 && values["objective"] == 0x8024cc40.toInt()
+        // The first objective belongs to the active cartridge's language table.
+        val firstAddress = rows.getJSONArray(0).optLong(4, 0x8024cc40L).toInt()
+        val first = mission == 1 && values["objective"] == firstAddress
         line(rows.getJSONArray(if (first) 1 else 4).getString(4),177,5)
         box(203,258,834,4,2,0xff694f38)
         // Slot 16 is a special stage between the entries numbered 15 and 16.

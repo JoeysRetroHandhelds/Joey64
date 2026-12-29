@@ -19,6 +19,10 @@ internal object JetRace {
         val c=Canvas(ring)
         val paint=Paint()
         val face=Path()
+        // The first vertex load points to the start of the checked model.
+        // Regional releases load the same vertices at different addresses.
+        val origin=data.getInt(0xe1c)
+        require(data.getInt(0xe18) ushr 24==1 && origin ushr 23==0x100 && origin and 7==0)
         var base=-1
         var count=0
         var triangles=0
@@ -26,9 +30,9 @@ internal object JetRace {
             val op=data.getInt(i)
             when(op ushr 24) {
                 1 -> {
-                    base=(data.getInt(i+4) and 0xffffff)-0x1513e0
+                    base=data.getInt(i+4)-origin
                     count=(op ushr 12) and 255
-                    require(count in 1..32 && base>=0 && base+16*count<=0xbc0)
+                    require(count in 1..32 && base in 0..(0xbc0-16*count))
                     if(base==0x800) {
                         art["empty"]=ring.copy(Bitmap.Config.ARGB_8888,false)
                         paint.color=color(0xd70+26)
