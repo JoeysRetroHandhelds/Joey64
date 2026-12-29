@@ -56,7 +56,7 @@ rank	code	revision	source	sha256	decision	PC evidence
 55	NDTB	0	NDTE	afb86754f19cce5b563896d99343c234e96e1d48116ac2a9bdb366e6e1f5f484	held	Nine required label glyphs absent from both nearby regional RNC2 banks. No live admission.
 56	NDTD	0	NDTE	346ddcf6d1259bd31389267009d2caac74ddf79f608dfd826705e7c9fbfdad9e	held	Gameplay admitted once but nine required label glyphs unmatched in the nearby RNC2 banks.
 57	NSQP	0	NSQE	f2267c9325d608f283830a7d568dcd9a2fc126f93b1c7d3ea23a34082031c19a	enabled	Four BOLT banks, images, palettes and unit records match at -128. Map plane -96, reference palette +80. Eight live and five pause captures. No unit selected in replay.
-58	NALU	0	NALE	ae6bc07dec084e10bf8ed6364964425d29cd2dacf427c9f06e35fb33290f78bf	held	All 18 banks match. One-player match uses scene 2 instead of 1. Reader rejected live damage and SmashStage hardcodes scene 1.
+58	NALU	0	NALE	ae6bc07dec084e10bf8ed6364964425d29cd2dacf427c9f06e35fb33290f78bf	enabled	Scene offset +1. Verified one-player scoreboard, two-controller versus, training, targets and platforms at three points each, plus pause and menu guards. Race not reached.
 59	NTAF	0	NTAE	4dba12006cfbb965de11f95cde4042afde4fb53a5c8dfed0393dfadc87e7394f	enabled	Title and palette +33592, indicators +3392. Eight live matches. Only transparent token color 0 differs from source.
 60	NTAD	0	NTAE	e830ed7b598776dd2c26be160f0fe8d647bf30c56401b7598adfe457a9a9947c	enabled	Title and palette +36728, indicators -320. Eight live matches at HUD shifts +24 and +64. Only transparent token color 0 differs.
 61	NWKF	0	NHME	c2abd9801d992e9470d3a312d9bc9845d18e2e270826bb95c120371632297e1c	held	x9 failed across five late samples. No verified player coordinate array for this version.
