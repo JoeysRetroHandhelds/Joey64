@@ -40,8 +40,6 @@ object Hdr {
     const val HIGH = 2000
     const val PEAK_STEP = 10
     const val WHITE_STEP = 5
-    /** The most HDR10 can say: the white round the sun, and the metadata's peak while the sun is up. */
-    const val TOP = 10000
     /** [HdrPick.white]'s range: 1 nit on the brightest screen at full brightness, [HIGH] on the dimmest at the lowest. */
     val WHITES = 0.0001f..10000f
     val PEAKS = (LOW..1000 step PEAK_STEP).toList() + (1050..HIGH step 50)
@@ -107,7 +105,14 @@ object Hdr {
         return ((on + dir * times) * WHITE_STEP).coerceIn(WHITE_STEP, maxOf(WHITE_STEP, top))
     }
 
-    fun peakStep(now: Int, dir: Int, times: Int): Int = (now + dir * times * PEAK_STEP).coerceIn(LOW, HIGH)
+    fun peakStep(now: Int, dir: Int, times: Int, top: Int = HIGH): Int = (now + dir * times * PEAK_STEP).coerceIn(LOW, top)
+
+    // A tone mapper may preserve detail well above panel peak. The patch and its metadata stay
+    // at the reported peak. The manual Peak brightness list remains available separately.
+    fun reference(s: HdrScreen, p: HdrPick): Int = minOf(reported(s), peak(s, p))
+
+    // Controls follow the system slider even when the picture is being adjusted.
+    fun controls(s: HdrScreen, setting: Float): Float = menuDim(s, white(s, HdrPick(), setting))
 
     /** Settings › Video › Normal white's list. */
     fun whites(top: Int): List<Int> = (WHITE_STEP..minOf(top, 300) step WHITE_STEP) + (320..top step 20)
@@ -128,11 +133,12 @@ object Hdr {
 
     /**
      * The window's side: its HDR colour mode, and the light for it. Only what changes is set: the window's attributes set
-     * again rebuild its surface, a flicker. [top]: the brightest nits asked for (the sun's step asks for all there is).
+     * again rebuild its surface, a flicker. [top]: the brightest nits asked for (the sun uses the screen's reference).
      */
-    fun window(w: Window, s: HdrScreen?, on: Boolean, white: Int, top: Int) {
+    fun window(w: Window, s: HdrScreen?, on: Boolean, white: Int, top: Int, preview: Boolean = false) {
         val hdr = on && s != null
-        val mode = if (hdr) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+        // The preview has its own PQ SurfaceView. Leave the window drawing text in SDR.
+        val mode = if (hdr && !preview) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
         if (w.colorMode != mode) w.colorMode = mode
         if (Build.VERSION.SDK_INT >= 35) {
             val room = if (hdr && s!!.ratio) (top.toFloat() / white.coerceAtLeast(1)).coerceIn(1f, 10000f) else 0f

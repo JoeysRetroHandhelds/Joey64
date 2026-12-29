@@ -50,6 +50,7 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.video.Hdr
+import com.joeysretro.joey64.video.HdrPick
 import com.joeysretro.joey64.video.HdrGame
 import com.joeysretro.joey64.video.HdrPreview
 import com.joeysretro.joey64.video.HdrStore
@@ -60,8 +61,8 @@ internal val LocalTvControls = androidx.compose.runtime.staticCompositionLocalOf
 private enum class HdrStage { Sun, White, Ask, Ready }
 
 /**
- * HDR's two steps (hdr-calibrate mockup 2026-12-25): the brightest white the screen can show, where a sun in a patch of
- * the whitest white goes away, then normal white on the picture. Then one question, once, and the card with the numbers.
+ * HDR's two steps (hdr-calibrate mockup 2026-12-25): a sun in a patch at the reported peak,
+ * then normal white on the picture. Then one question, once, and the card with the numbers.
  * Over the paused game when it can show HDR ([HdrGame.now]), else on Joey64's own test picture. [onPicked] runs when both
  * steps are done (HDR goes on); leaving before that changes nothing.
  */
@@ -94,7 +95,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     var setting by remember { mutableFloatStateOf(Hdr.gameSetting(context)) }
     var pick by remember { mutableStateOf(store.of(screen)) }
     var stage by remember { mutableStateOf(HdrStage.Sun) }
-    var sun by remember { mutableIntStateOf(Hdr.peak(screen, pick)) }
+    var sun by remember { mutableIntStateOf(Hdr.reference(screen, pick)) }
     var white by remember { mutableIntStateOf(Hdr.white(screen, pick, setting)) }
     // [white] as a factor on the brightness setting, from its last step: a setting that moves meanwhile moves it along.
     var factor by remember { mutableStateOf(pick) }
@@ -117,14 +118,15 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     if (game == null && elsewhere != null) { LaunchedEffect(Unit) { elsewhere.bringHere() }; return }
     var preview by remember { mutableStateOf<HdrPreview?>(null) }
     val reported = Hdr.reported(screen)
-    // The sun never goes: this screen's peak is what it reports.
-    val still = sun >= Hdr.HIGH
-    val peak = if (stage == HdrStage.Ready) Hdr.peak(screen, pick) else if (still) reported else sun
+    // At the limit both patches are equal by construction. This tells us nothing about clipping.
+    val atLimit = sun >= reported
+    val peak = if (stage == HdrStage.Ready) Hdr.peak(screen, pick) else sun
     val whiteNow = if (stage == HdrStage.Ready) Hdr.white(screen, pick, setting) else white.coerceAtMost(peak)
 
     val shown = game ?: preview
-    LaunchedEffect(shown, stage, sun, whiteNow, peak, plain) {
-        if (route === Hdr.tv) shown?.show(!(plain && stage == HdrStage.White), whiteNow, peak, if (stage == HdrStage.Sun) sun else 0)
+    LaunchedEffect(shown, setting, stage, sun, whiteNow, peak, plain) {
+        if (route === Hdr.tv) shown?.show(!(plain && stage == HdrStage.White), if (stage == HdrStage.Sun) Hdr.white(screen, HdrPick(), setting) else whiteNow,
+            if (stage == HdrStage.Sun) reported else peak, if (stage == HdrStage.Sun) sun else 0)
     }
     DisposableEffect(Unit) { onDispose { if (route === Hdr.tv) game?.saved(); preview?.close() } }
 
@@ -135,7 +137,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
     // HDR10 that couldn't be started over the game: MainActivity noticed and saved it.
     if (game != null) LaunchedEffect(Unit) { while (true) { delay(500); if (game.failed) { onDone(); break } } }
 
-    fun save(p: com.joeysretro.joey64.video.HdrPick) { if (route !== Hdr.tv) return; pick = p; store.save(screen, p) }
+    fun save(p: HdrPick) { if (route !== Hdr.tv) return; pick = p; store.save(screen, p) }
     fun answer(a: String) { save(pick.copy(answer = a, asked = true)); stage = HdrStage.Ready }
     fun next() {
         if (route !== Hdr.tv) return
@@ -144,8 +146,8 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
         when (stage) {
             HdrStage.Sun -> { if (white != whiteNow) whiteTo(whiteNow); plain = false; stage = HdrStage.White }
             HdrStage.White -> {
-                save(Hdr.calibrated(screen, pick, setting, if (still) 0 else sun, whiteNow).copy(gone = !still, done = true, failed = false))
-                JLog.i("Joey64Video", "HDR calibrated: peak $peak nits (${if (still) "the sun stayed" else "the sun went"}), normal white $whiteNow, the screen reports $reported")
+                save(Hdr.calibrated(screen, pick, setting, if (atLimit) 0 else sun, whiteNow).copy(gone = if (atLimit) null else true, done = true, failed = false))
+                JLog.i("Joey64Video", "HDR calibrated: peak $peak nits (${if (atLimit) "screen report" else "the sun went"}), normal white $whiteNow, the screen reports $reported")
                 onPicked()
                 plain = false
                 stage = if (!pick.asked && com.joeysretro.joey64.reports.ReportPrefs.on(context)) HdrStage.Ask else HdrStage.Ready
@@ -163,7 +165,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
         else -> false
     }
     fun step(d: Int, times: Int) {
-        if (stage == HdrStage.Sun) sun = Hdr.peakStep(sun, d, times)
+        if (stage == HdrStage.Sun) sun = Hdr.peakStep(sun, d, times, reported)
         else if (stage == HdrStage.White && !plain) whiteTo(Hdr.whiteStep(whiteNow, d, times, peak))
     }
     // Pressed: one step at once, so a press shorter than a frame counts too.
@@ -206,13 +208,13 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
                     }
                     // The patch ends at 0.58 of the height.
                     Column(Modifier.align(Alignment.TopCenter).offset(y = h * 0.61f).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(if (still) R.string.hdr_step1_still else R.string.hdr_step1_help), style = JoeyTheme.type.row, color = Color.White, textAlign = TextAlign.Center)
-                        Text(if (still) stringResource(R.string.hdr_step1_goes_on, reported) else stringResource(R.string.hdr_step1_back),
+                        Text(stringResource(if (atLimit) R.string.hdr_step1_still else R.string.hdr_step1_help), style = JoeyTheme.type.row, color = Color.White, textAlign = TextAlign.Center)
+                        Text(if (atLimit) stringResource(R.string.hdr_step1_goes_on, reported) else stringResource(R.string.hdr_step1_back),
                             style = JoeyTheme.type.note, color = STEP_DIM, textAlign = TextAlign.Center)
                         Stepper(stringResource(R.string.video_hdr_nits, sun), Modifier.padding(top = 10.dp).widthIn(min = 240.dp)) { hold(it) }
                     }
                     HintRow(listOfNotNull(Hint("◀ ▶", stringResource(R.string.hint_change)), Hint("A", stringResource(R.string.hint_next)),
-                        if (still) null else Hint("X", stringResource(if (narrow) R.string.hdr_reported_short else R.string.hdr_reported)),
+                        if (atLimit) null else Hint("X", stringResource(if (narrow) R.string.hdr_reported_short else R.string.hdr_reported)),
                         Hint("B", stringResource(R.string.hint_back))), Modifier.align(Alignment.BottomCenter), onTap = ::tap)
                 } else {
                     if (plain) Row(Modifier.align(Alignment.TopStart).padding(16.dp).background(BAR, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -222,7 +224,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                         val words: @Composable (Modifier) -> Unit = { m ->
                             Column(m) {
-                                Text(stringResource(R.string.hdr_step2_help), style = JoeyTheme.type.row, color = Color.White)
+                                Text(stringResource(if (whiteNow == peak) R.string.hdr_no_room else R.string.hdr_step2_help), style = JoeyTheme.type.row, color = Color.White)
                                 Text(stringResource(R.string.hdr_step2_of), style = JoeyTheme.type.note, color = STEP_DIM)
                             }
                         }
@@ -255,7 +257,7 @@ internal fun HdrCalibration(onPicked: () -> Unit, onDone: () -> Unit) {
                                 Text(stringResource(R.string.video_hdr_nits, n), style = JoeyTheme.type.row, color = c.value)
                             }
                         JoeyRow(stringResource(R.string.hdr_done), Modifier.initialFocus()) { asDismiss = true; onDone() }
-                        JoeyRow(stringResource(R.string.hdr_again)) { sun = Hdr.peak(screen, pick); white = Hdr.white(screen, pick, setting); factor = pick; stage = HdrStage.Sun }
+                        JoeyRow(stringResource(R.string.hdr_again)) { sun = Hdr.reference(screen, pick); white = Hdr.white(screen, pick, setting); factor = pick; stage = HdrStage.Sun }
                         JoeyRow(stringResource(R.string.hdr_reset), detail = stringResource(R.string.hdr_reset_d, reported)) { save(pick.copy(peak = 0, white = 1f, gone = null)) }
                     }
                 }

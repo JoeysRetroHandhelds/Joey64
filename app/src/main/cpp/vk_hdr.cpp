@@ -184,7 +184,7 @@ void VkHdr::record(VkCommandBuffer cmd, uint32_t frame, VkImage dst) {
     const float peak = (float)std::max(o.peak.load(std::memory_order_relaxed), 1);
     const Push push{std::clamp((float)o.paper.load(std::memory_order_relaxed), 1.0f, peak), peak,
                     (float)o.sun.load(std::memory_order_relaxed)};
-    sendMetadata(push.paper, push.sun > 0 ? 10000.0f : push.peak);
+    sendMetadata(push.paper, push.peak);
     barrier(vkCmdPipelineBarrier, cmd, in_.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
             VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
     barrier(vkCmdPipelineBarrier, cmd, out_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, 0,

@@ -140,6 +140,21 @@ class HdrTest {
         assertTrue(Hdr.whites(420).all { it <= 420 })
     }
 
+    @Test fun calibrationUsesTheScreenAsItsReference() {
+        for (s in listOf(screen(), screen(ratio = true), screen(id = "TV|HDMI|", peak = 805f))) {
+            val top = Hdr.reported(s)
+            assertEquals(top, Hdr.reference(s, HdrPick()))
+            assertEquals(top, Hdr.reference(s, HdrPick(1600)))
+            assertEquals(300, Hdr.reference(s, HdrPick(300)))
+            assertEquals(top, Hdr.peakStep(top - 10, 1, 5, top))
+            assertEquals(top - 10, Hdr.peakStep(top, -1, 1, top))
+        }
+        val setting = 133f / 255
+        assertEquals(219, Hdr.white(screen(), HdrPick(), setting))
+        assertEquals(Hdr.menuDim(screen(), 219), Hdr.controls(screen(), setting), 0f)
+        assertEquals(1f, Hdr.controls(screen(ratio = true), setting), 0f)
+    }
+
     @Test fun menusAreDimmedOnlyOnARaisedWindow() {
         assertEquals(1f, Hdr.menuDim(screen(ratio = true), 100), 0f)
         assertEquals(1f, Hdr.menuDim(screen(), 420), 0f)

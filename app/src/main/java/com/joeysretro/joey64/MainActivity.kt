@@ -2625,8 +2625,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val s = hdrScreen ?: return
         val on = asked && !hdrFailed
         NativeBridge.setHdr(true, on, white, peak, sun)
-        Hdr.window(hdrTv ?: window, s, on, white, if (sun > 0) com.joeysretro.joey64.video.Hdr.TOP else peak)
-        com.joeysretro.joey64.video.HdrDim.set(if (on && hdrTv == null) com.joeysretro.joey64.video.Hdr.menuDim(s, white) else 1f)
+        Hdr.window(hdrTv ?: window, s, on, white, peak)
+        com.joeysretro.joey64.video.HdrDim.set(if (on && hdrTv == null) Hdr.controls(s, Hdr.setting(this)) else 1f)
         window.decorView.removeCallbacks(hdrLook)
         if (on) window.decorView.postDelayed(hdrLook, 1000)
     }

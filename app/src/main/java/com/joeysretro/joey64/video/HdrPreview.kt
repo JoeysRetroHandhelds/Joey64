@@ -37,8 +37,8 @@ class HdrPreview(ctx: Context, private val win: Window, private val screen: HdrS
 
     override fun show(on: Boolean, white: Int, peak: Int, sun: Int) {
         look = Look(on, white, peak, sun)
-        Hdr.window(win, screen, on, white, if (sun > 0) Hdr.TOP else peak)
-        HdrDim.set(if (on) Hdr.menuDim(screen, white) else 1f)
+        Hdr.window(win, screen, on, white, peak, preview = true)
+        HdrDim.set(if (on) Hdr.controls(screen, Hdr.setting(win.context)) else 1f)
         redraw()
     }
 
@@ -92,7 +92,7 @@ class HdrPreview(ctx: Context, private val win: Window, private val screen: HdrS
             if (!EGL14.eglMakeCurrent(display, surface, surface, context)) return giveUp("can't use the surface")
             if (program == 0) { program = build() ?: return giveUp("the shader didn't build"); picture(width, height) }
         }
-        if (l.on) metadata(if (l.sun > 0) Hdr.TOP else l.peak)
+        if (l.on) metadata(l.peak)
         GLES30.glViewport(0, 0, width, height)
         GLES30.glUseProgram(program)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "look"), if (l.on) 1f else 0f, l.white.toFloat(), l.peak.toFloat(), l.sun.toFloat())
@@ -200,7 +200,7 @@ void main() {
     vec3 nits;
     if (look.w > 0.0) {
         vec2 d = (at - vec2(0.5, 0.42) * size) / size.y;
-        nits = vec3(abs(d.x) > 0.22 || abs(d.y) > 0.16 ? 0.0 : inSun(d) ? look.w : 10000.0);
+        nits = vec3(abs(d.x) > 0.22 || abs(d.y) > 0.16 ? 0.0 : inSun(d) ? look.w : look.z);
     } else {
         vec3 c = pow(px.rgb, vec3(2.2));
         float over = max(max(c.r, max(c.g, c.b)) - 0.5, 0.0) * 2.0;

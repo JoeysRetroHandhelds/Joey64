@@ -4971,7 +4971,7 @@
     <string name="video_hdr_first">The first time, Joey64 sets it up with you: two short steps.</string>
     <string name="video_hdr_failed">HDR didn\'t start on this screen</string>
     <string name="video_row_hdr_calibrate">Calibrate HDR</string>
-    <string name="video_help_hdr_calibrate">Two steps: the brightest white this screen can show, then how bright normal white is. The numbers under it are what you picked. They can be changed by hand.</string>
+    <string name="video_help_hdr_calibrate">Check the peak this screen reports, then set the brightness of normal white. The numbers under it are what you picked. They can be changed by hand.</string>
     <string name="video_hdr_screen">These belong to this screen, so they count for every game.</string>
     <string name="video_row_hdr_peak">Peak brightness</string>
     <string name="video_row_hdr_white">Normal white</string>
@@ -4980,10 +4980,11 @@
     <string name="hdr_step1_of">1 of 2</string>
     <string name="hdr_step1_help">Press right until the sun is just gone.</string>
     <string name="hdr_step1_back">No sun to see? Go left until it\'s back, then right again.</string>
-    <string name="hdr_step1_still">Still there? This screen can\'t be measured this way.</string>
-    <string name="hdr_step1_goes_on">A goes on with what the screen reports: %1$d nits.</string>
+    <string name="hdr_step1_still">The sun matches the reported peak.</string>
+    <string name="hdr_step1_goes_on">Use %1$d nits or press left to check a lower peak.</string>
     <string name="hdr_reported">What the screen reports</string>
     <string name="hdr_reported_short">As reported</string>
+    <string name="hdr_no_room">White is at the peak. Press left to leave room for highlights.</string>
     <string name="hdr_step2_help">Press left or right until the picture is as bright as you like it.</string>
     <string name="hdr_step2_of">2 of 2 · Normal white. X shows the picture without HDR, to compare.</string>
     <string name="hdr_normal_picture">Normal picture</string>
