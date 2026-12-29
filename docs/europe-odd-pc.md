@@ -16,6 +16,9 @@ The checks cover the states listed here. They do not establish later-level cover
 | NLCP | 26 | Lap one, sixth place. All six cars had moving positions. |
 | NCTP | 33 | No Controller Pak. Ten health and 0 of 25 crowns. Matched 68 bytes around the room flag. |
 | NCBP | 8 | Siberia Mission 1, 20 rounds. Confirmed seven resident spans and the PAL space after the name. |
-| NARP | 3 | Three crates, 106 seconds and a pause. Matched both object types and the floor and edge. |
-| NCUP | 20 | One player and nine opponents. Seconds remaining fell from 73.8 to 41.8. Verified four resident spans. |
+| NARP | 1 | Three crates, 106 seconds and a pause. Matched both object types and the floor and edge. |
+| NCUP | 5 | One player and nine opponents. Seconds remaining fell from 73.8 to 41.8. Verified four resident spans. |
 | NDNP | 7 | 100 health, 48 pistol rounds and 13 secrets. Fields and graphics moved by 48 bytes. |
+| N7IP | 6 | A 240 second match. The clock reached 38 seconds and paused. The title tiles and play bank moved by 960 bytes. |
+| NKAP | 6 | Both fighter IDs and all 29 resident spans matched. The second fighter won twice. |
+| NBFP | 16 | Fighters 6 and 4. The timer fell to 21 and health changed. The title and matchup passed separate artwork hashes. |
