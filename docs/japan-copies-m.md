@@ -29,7 +29,7 @@ Each row below was checked against the full local image and replayed on the PC. 
 | 70 | NMLJ | Matched the Japanese title fragments to the title screen. Drove Indianapolis and checked six moving coordinates and rank permutations, sixth on screen, plus all three map samples. Map and place banks moved by different amounts. The board still requires Indianapolis. |
 | 73 | NALJ | Verified the Japanese title sprite positions and angled label against the display list, plus the portraits, fire textures and stage banks. The PC check returned eight title samples, 118 in play and 42 paused across solo, versus, targets, platforms and training. The practice scenes use 52 and training uses 53. Verified the fighter's model link and owner in play. The later race course was not reached. |
 | 74 | NOBJ | Verified the Japanese title layers and both indicators, plus the tutorial map, camera movement, all six stronghold coordinates and all four live blocks. New Game introduction lacked the map and was rejected. The page follows the reference tutorial only. |
-| 77 | NPGJ | Both garden references move by 0x6da80, but the device, letters and numerals differ. The helper read 0xa4b3a4a8 instead of the reference word. Mode 19 appeared, play mode 6 did not. |
+| 77 | NPGJ | Matched on follow-up. Decoded the Japanese mark, garden, device and glyphs. Verified the Japanese helper word 0xa4b3a4a8 from cartridge offset 0xddf7c. PC title 19, both training days, then mode 6 in the autumn forest at 300 points, voice 20 to 21, days 2. Pause 9 for 304 VI and back to 6. The PC harness simulated VRU word results from the Japanese vocabulary. No microphone test. |
 | 79 | NPFJ | Matched on follow-up. All 40 island tiles, the 16-piece Japanese logo, 27 course and tutorial tiles, 151 species and seven course labels decoded from the cartridge. Checked the seven level callbacks against their registration sites. The beach replay took 60 photos and paused at 13. The report kept a stale camera word outside RDRAM, so the reader requires the report overlay and phase 2. The one-photo report gave (540 + 800) × 2 + 240 = 2920. The PC check sampled the title twice, camera 113 times and report 83 times. |
 | 80 | CP2J | Mode 2 title, mode 32 battle. The 80-byte slots at 0xb4bf0 read HP 120, 159, 141 and the first fell to 46. The surrender prompt read 3 and 4. Checked all 151 portraits, 151 names and 165 moves. The name table alternates species and category. The JPEG crop ends above the credits and keeps the entire wordmark on narrow screens. |
 | 81 | NP3J | Checked all 251 portraits, species and move labels, including mixed single and double byte digits. Active slot changed from 0x80146898 to 0x801468ec. HP changed from 157 on the first to 145 on the second and the move counter dropped from 10 to 9. The surrender prompt read 4 and 8, then cleared. |
@@ -39,7 +39,7 @@ The board checks include synthetic valid and mismatched scene rows for every boa
 
 ## Ranks 83–102
 
-All 20 cartridges ran on the PC. Entries marked held have no selectable profile. The US plan alone is insufficient for these copies.
+All 20 cartridges ran on the PC and have exact profiles after follow-up checks.
 
 | Rank | Code | Checks |
 | --- | --- | --- |
