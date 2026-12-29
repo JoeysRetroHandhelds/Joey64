@@ -182,6 +182,12 @@ internal object PageRules {
                     }
                 }
                 "towerClock" -> if (row["day"]==0 && !TowerClock.validOpening(row)) return false
+                "speedwaySign" -> if (spec.has("speedwayTransform")) {
+                    val pointer=layout.getJSONArray(k+3)
+                    val x=pointer.getInt(1)+Float.fromBits(row.getValue("x"))*pointer.getDouble(6)
+                    val y=pointer.getInt(2)+Float.fromBits(row.getValue("z"))*pointer.getDouble(7)
+                    if (row["racePhase"]!=8 || x !in 152.0..1088.0 || y !in 332.0..948.0) return false
+                }
                 "inventory" -> repeat(w.getInt(6)) { slot ->
                     val id=row.getValue(w.getString(4)+slot)
                     if (id!=w.getInt(10)) {

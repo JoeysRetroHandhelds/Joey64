@@ -1,8 +1,37 @@
 package com.joeysretro.joey64.companion
 
 import android.graphics.*
+import java.nio.ByteBuffer
+import kotlin.math.roundToInt
+import org.json.JSONObject
 
 internal object SpeedwaySign {
+    // A 64x64 IA4 track is followed by the game's origin and scale in half-texels.
+    // Keep the original window unless a taller track needs more of the texture.
+    fun prepare(spec:JSONObject, source:ByteBuffer) {
+        val at=spec.getInt("speedwayTransform")
+        val originX=source.getFloat(at)
+        val originZ=source.getFloat(at+4)
+        val scale=source.getFloat(at+8)
+        require(scale.toRawBits()==spec.getInt("decodedCourse") && scale==source.getFloat(at+12))
+        fun occupied(y:Int):Boolean = (0 until 32).any {
+            source.get(at-2048+y*32+it).toInt() and 0x11 != 0
+        }
+        val padding=(0..11).firstOrNull { occupied(it) || occupied(63-it) } ?: 12
+        val inset=(padding-1).coerceAtLeast(0)
+        val crop=spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images").getJSONArray(0).getJSONArray(7)
+        crop.put(1,inset).put(3,64-inset)
+        val height=66-2*inset
+        spec.getJSONObject("combine").getJSONArray("track").getJSONArray(1).put(2,height-1)
+        val page=spec.getJSONArray("page")
+        val map=page.getJSONArray(2)
+        val step=map.getDouble(3)*scale/(2*height)
+        val pointer=page.getJSONArray(3)
+        pointer.put(1,(map.getInt(1)+originX*step).roundToInt())
+            .put(2,(map.getInt(2)-originZ*step).roundToInt())
+            .put(6,step).put(7,-step)
+    }
+
     private const val red = 0xffad172c.toInt()
     private const val navy = 0xff080d28.toInt()
     private const val chrome = 0xffa9ccef.toInt()
