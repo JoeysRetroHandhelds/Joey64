@@ -3,6 +3,7 @@ package com.joeysretro.joey64.companion
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 
 internal object Breakaway {
@@ -124,14 +125,15 @@ internal object Breakaway {
                 }
                 Bitmap.createBitmap(px,360,140,Bitmap.Config.ARGB_8888)
             }
-            image(c,paint,badge,620f,294f,3.8f)
+            image(c,paint,badge,620f,238f,3.2f)
             // The team picker projects 64x32 textures onto wider badges than the title sampling ratio.
             fun crest(tile: Bitmap, x: Float) {
-                c.drawBitmap(tile,null,RectF(x-189f,674f,x+189f,942f),paint)
+                c.drawBitmap(tile,null,RectF(x-189f,540f,x+189f,808f),paint)
             }
             crest(left,272f)
             crest(right,968f)
-            image(c,paint,art.getValue("at"),620f,808f,6f)
+            image(c,paint,art.getValue("at"),620f,672f,5f)
+            result(c,art,values,paint,true)
             return
         }
         val header = headers.getOrPut(mark) {
@@ -145,13 +147,75 @@ internal object Breakaway {
             }
             Bitmap.createBitmap(px,640,240,Bitmap.Config.ARGB_8888)
         }
-        image(c,paint,header,620f,350f,3f)
+        image(c,paint,header,620f,265f,2.4f)
         fun club(tile: Bitmap, center: Float) {
-            image(c,paint,tile,center,829f,minOf(920f/tile.width,388f/tile.height))
+            image(c,paint,tile,center,633f,minOf(810f/tile.width,300f/tile.height))
         }
         club(left,267f)
         club(right,973f)
-        image(c,paint,art.getValue("at"),620f,819f,6f)
+        image(c,paint,art.getValue("at"),620f,633f,5f)
+        result(c,art,values,paint,false)
+    }
+
+    // Both cartridges carry the same two sheets. The labels are sampled twice as
+    // wide as the jersey figures, with proportional spacing for the clock.
+    private val type = "0123456789:STNDRO".toList().zip(listOf(
+        Rect(0,75,22,87), Rect(24,25,37,37), Rect(24,72,44,84), Rect(80,34,103,46),
+        Rect(40,60,63,72), Rect(204,36,227,49), Rect(204,49,227,61), Rect(164,11,185,23),
+        Rect(204,0,228,12), Rect(104,56,127,68), Rect(152,24,161,34), Rect(160,37,183,49),
+        Rect(228,39,253,51), Rect(0,63,22,75), Rect(24,37,49,50), Rect(180,49,203,61),
+        Rect(48,0,73,12)
+    )).toMap()
+    private val figures = arrayOf(
+        Rect(48,35,62,56), Rect(0,49,13,70), Rect(24,37,38,58), Rect(32,66,46,87),
+        Rect(0,21,14,42), Rect(16,58,30,79), Rect(48,56,62,77), Rect(32,0,46,21),
+        Rect(16,0,30,21), Rect(0,0,14,21)
+    )
+
+    private val labels = java.util.WeakHashMap<Bitmap,Bitmap>()
+    private fun result(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>, paint: Paint, classic: Boolean) {
+        val y = if (classic) 940f else 912f
+        fun goals(score: Int, x: Float) {
+            val number = score.toString()
+            number.forEachIndexed { i, ch ->
+                val cx = x+(i-(number.length-1)*.5f)*134f
+                c.drawBitmap(art.getValue("numbers"),figures[ch-'0'],RectF(cx-56f,y-84f,cx+56f,y+84f),paint)
+            }
+        }
+        goals(values.getValue("awayScore"),if (classic) 272f else 267f)
+        goals(values.getValue("homeScore"),if (classic) 968f else 973f)
+        val sheet = art.getValue("type")
+        val lettering = labels.getOrPut(sheet) {
+            val pixels = IntArray(sheet.width*sheet.height)
+            sheet.getPixels(pixels,0,sheet.width,0,0,sheet.width,sheet.height)
+            for (i in pixels.indices) {
+                val pixel = pixels[i]
+                val light = 128 + (pixel and 255)/2
+                pixels[i] = (pixel and -0x1000000) or (light*0x010101)
+            }
+            Bitmap.createBitmap(pixels,sheet.width,sheet.height,Bitmap.Config.ARGB_8888)
+        }
+        fun label(text: String, cy: Float, size: Float) {
+            val width = text.sumOf { type.getValue(it).width()+3 }
+            var x = 620f-(width-3)*size/4
+            for (ch in text) {
+                val src = type.getValue(ch)
+                val w = src.width()*size/2
+                val h = src.height()*size/2
+                c.drawBitmap(lettering,src,RectF(x,cy-h,x+w,cy+h),paint)
+                x += w+1.5f*size
+            }
+        }
+        val period = when (values.getValue("period")) {
+            1 -> "1ST"
+            2 -> "2ND"
+            3 -> "3RD"
+            else -> "OT"
+        }
+        val seconds = values.getValue("seconds")
+        val clock = "${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"
+        label(period,if (classic) 484f else y-74f,5.3f)
+        label(clock,if (classic) y else y+40f,6.5f)
     }
 
     private val headers = java.util.WeakHashMap<Bitmap,Bitmap>()

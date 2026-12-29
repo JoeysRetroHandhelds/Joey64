@@ -65,4 +65,16 @@ class SportsPageTest {
         assertEquals(3,live?.get("leftScore"))
         assertEquals(PageRules.HELD,read(spec,"running" to 0))
     }
+
+    @Test fun breakawayAcceptsOvertimeAndHoldsOnPause() {
+        for (code in listOf("NHLE","NH9E")) {
+            val spec = profile(code)
+            val live = read(spec,"period" to 4,"seconds" to 0,"awayScore" to 6,"homeScore" to 3)!!
+            assertEquals(6,live["awayScore"])
+            assertEquals(3,live["homeScore"])
+            assertEquals(1,spec.getJSONObject("fields").getJSONArray("period").getInt(2))
+            assertEquals(1200,spec.getJSONObject("fields").getJSONArray("seconds").getInt(3))
+            assertEquals(PageRules.HELD,read(spec,"paused" to 1))
+        }
+    }
 }
