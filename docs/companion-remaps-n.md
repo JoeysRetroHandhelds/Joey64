@@ -86,3 +86,9 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ and NEVJ pages are 
 - The player and opponent waveforms follow the floating-point gauge widths at 0x1f0f14 and 0x1f2454. The two original name tags and the power panel tag must match. The external supply switches to the internal clock when 0x1fa168 becomes one. Each of five digits reads the seven alpha flags in its own palette, four bytes apart. The cartridge supplies the two sizes of segment artwork, three title words and both power labels.
 - Five PC runs on mission one. The reader admitted 47 samples, held both pause frames, found three title frames and rejected 63 other samples including all seven at Continue. The long run covered the second health recovery and the end of the fight. Other missions have not been validated.
 - Comparison at VI 5233 and 9605. At the latter capture the clock palette read 4:48:07 while the presented frame showed 4:48:04. The page uses the live palette with no timing correction. The other checks show external power and all segments lit.
+
+## Tetris 64 (NT6J)
+
+- The next piece and its color are separate halfwords at 0x2f28da and 0x2f28dc. Only the seven observed combinations pass. The page uses the darker preview tiles, original alphabet and cyan digits. Sampling four pixels out of every eight fits the game photograph and tiles in 94,976 bytes. Only the two verified opening photographs for A and B play are admitted.
+- Seven PC runs on levels 0, 3 and 5 include a line clear. At VI 1905 the total had reached 40 but the displayed score was 38. The page follows the latter at 0x2f2844. By VI 1942 both read 40, with one line. Start paused and resumed play. The active flag cleared before Continue.
+- 112 live samples, nine held at pause or startup, 16 title samples, 173 rejected including menu, Ready and end states. The comparison uses VI 431 and 2164. The width check uses the straight piece and eight score digits.
