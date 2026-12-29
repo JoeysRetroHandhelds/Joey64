@@ -27,6 +27,9 @@ object NativeBridge {
     /** Interpolation as it runs in this play ([com.joeysretro.joey64.video.InterpRun]): bits 0-1 why it is off, 4-5 why 120 became 60, 8 it ran at 120, 9 the GPU was too busy. */
     external fun interpolationState(): Int
 
+    /** Last displayed frame: -1 for black frame insertion, 60/120 for interpolation, 0 for neither. */
+    external fun videoStats(): Int
+
     /** The session log file every native log line is also written to (LogFiles); null closes it. */
     external fun openLog(path: String?)
 

@@ -5487,6 +5487,10 @@ JNIEXPORT jint JNICALL JNI(swapchainFails)(JNIEnv*, jobject) {
     return g_vulkan ? (jint)g_vk.swapchainFails() : 0;
 }
 
+JNIEXPORT jint JNICALL JNI(videoStats)(JNIEnv*, jobject) {
+    return g_vulkan ? g_vk.videoStats() : 0;
+}
+
 // Interpolation as it runs in this play (VkContext::interpolationState).
 JNIEXPORT jint JNICALL JNI(interpolationState)(JNIEnv*, jobject) {
     return g_vulkan ? (jint)g_vk.interpolationState() : 0;

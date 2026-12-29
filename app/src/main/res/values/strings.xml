@@ -4900,6 +4900,9 @@
     <string name="stats_game_widescreen">Widescreen</string>
     <string name="stats_game_60fps">60 fps</string>
     <string name="stats_game_shader">Shader</string>
+    <string name="stats_game_on">on</string>
+    <string name="stats_game_interpolation">Interpolation</string>
+    <string name="stats_game_black_frames">Black frames</string>
     <string name="stats_game_overclock">CPU overclock</string>
     <!-- The driver line: %1$s the driver's name and version. -->
     <string name="stats_driver_yours">Your driver %1$s</string>

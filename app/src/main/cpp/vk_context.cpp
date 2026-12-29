@@ -789,6 +789,7 @@ void VkContext::updateSwapInterval() {
 }
 
 void VkContext::destroySwapchain() {
+    videoStats_.store(0, std::memory_order_relaxed);
     if (!swapchain_) return;
     laterDone();
     {
@@ -1571,6 +1572,16 @@ void VkContext::endFrame() {
     extraTimed = interpTimedPair_ && !pausedShow_ && !bfi &&
                  ((interpEnabled_ && interpPair_) || (lsDouble_ && (lsPending_ || lsNextN_)));
 #endif
+    // Sample displayed frames only. A skipped frame must not briefly erase a running mode.
+    if (begun && !skip_) {
+        int mode = bfi ? -1 : 0;
+#ifdef JOEY64_LS_PILOT
+        if (!bfi && !pausedShow_ && !unthrottled_ && !slowed_ && !fill_.off &&
+            (interpEnabled_ || (lsRequested_ && ls_ && !lsFailed_)))
+            mode = interpDouble_ && !fill_.down ? 120 : 60;
+#endif
+        videoStats_.store(mode, std::memory_order_relaxed);
+    }
     bool shown = begun && !skip_ && (swapMode_ == 1 || bfi || extraTimed) && !needAcquire_;
     acquired_ = false;
     needAcquire_ = false;

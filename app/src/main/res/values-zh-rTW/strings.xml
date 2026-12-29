@@ -3919,6 +3919,9 @@
     <string name="stats_game_widescreen">寬螢幕</string>
     <string name="stats_game_60fps">60 fps</string>
     <string name="stats_game_shader">著色器</string>
+    <string name="stats_game_on">開啟</string>
+    <string name="stats_game_interpolation">插幀</string>
+    <string name="stats_game_black_frames">黑幀</string>
     <string name="stats_game_overclock">CPU 超頻</string>
     <string name="stats_driver_yours">你的驅動程式 %1$s</string>
     <string name="stats_driver_system">系統驅動程式</string>

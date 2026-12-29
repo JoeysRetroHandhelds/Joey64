@@ -514,6 +514,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         else if (shader != com.joeysretro.joey64.video.VideoKey.Shader.default)
             add(R.string.stats_game_shader, if (com.joeysretro.joey64.video.Slang.isSlang(shader)) com.joeysretro.joey64.video.Slang.name(shader)
                 else com.joeysretro.joey64.video.Picture.valueLabel(w, shader))
+        if (parallel) out += com.joeysretro.joey64.onscreen.StatsText.videoSettings(
+            w, hdrEnabled, NativeBridge.hdrState(), interpRun != null, NativeBridge.videoStats())
         val oc = emuAtStart[com.joeysretro.joey64.emulation.EmuKey.Overclock]
         if (oc != com.joeysretro.joey64.emulation.EmuKey.Overclock.default && !overclockSetAside)
             add(R.string.stats_game_overclock, com.joeysretro.joey64.emulation.EmuChoices.overclock.firstOrNull { it.value == oc }?.label(w) ?: oc)

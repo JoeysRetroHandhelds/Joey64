@@ -50,6 +50,26 @@ class OnScreenTest {
 
     private val game = listOf(GameSetting(GameSetting.RESOLUTION, "2x"), GameSetting("Run-ahead", "2"), GameSetting("Overclock", "2x"))
 
+    @Test fun liveVideoModesFollowTheOutputAndTheCurrentPlay() {
+        val w = com.joeysretro.joey64.TestWords
+        fun live(hdr: Boolean, state: Int, running: Boolean, mode: Int) =
+            StatsText.videoSettings(w, hdr, state, running, mode)
+        assertTrue(live(false, 0, false, 0).isEmpty())
+        assertTrue(live(false, 1, false, 120).isEmpty()) // toggled off and no interpolation this play
+        assertTrue(live(true, 2, true, 0).isEmpty()) // SDR fallback and interpolation stopped
+        assertTrue(live(true, 0, false, 0).isEmpty()) // no swapchain yet, no spare refresh
+        val lines = setOf(StatsLine.Game)
+        for ((mode, label, value) in listOf(Triple(120, "Interpolation", "120"),
+            Triple(60, "Interpolation", "60"), Triple(-1, "Black frames", "on"))) {
+            val current = sample.copy(game = live(true, 1, mode > 0, mode))
+            assertEquals(listOf("HDR" to "on", label to value),
+                StatsText.sideRows(w, current, lines).filter { it.value != null }.map { it.text to it.value })
+            assertEquals("HDR on · $label $value", StatsText.rows(w, current, lines).single().text)
+            assertTrue(StatsText.sideRows(w, current, emptySet()).isEmpty())
+            assertTrue(StatsText.rows(w, current, emptySet()).isEmpty())
+        }
+    }
+
     @Test fun cornerFoldsTheGameSettingsIntoOneLine() {
         // Resolution is left out: the renderer line already says 2x (mockup 2 screen 3).
         val rows = StatsText.rows(com.joeysretro.joey64.TestWords, sample.copy(game = game), StatsLine.entries.toSet())

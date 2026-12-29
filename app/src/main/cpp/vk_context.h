@@ -62,6 +62,8 @@ public:
         return swapchain_ != VK_NULL_HANDLE && w && h && (fullExtent_.width != w || fullExtent_.height != h) &&
                !(triedW_ == w && triedH_ == h);
     }
+    // Last displayed mode for THIS GAME. Black frames (-1) and interpolation (60/120) are exclusive.
+    int videoStats() const { return videoStats_.load(std::memory_order_relaxed); }
     bool hasWindow() const { return swapchain_ != VK_NULL_HANDLE; }
     // A window without a swapchain (its create failed) or whose surface was lost: the run loop calls retrySwapchain
     // every 250 ms, or for a lost surface attaches the window again (code audit 3, p5 L1). Before, the screen stayed
@@ -376,6 +378,7 @@ private:
     int64_t desiredShiftNs_ = 0; // N64_PACE_DESIRED_US: the desired time this much earlier than half a refresh
     int64_t pacedNs_ = 0; // timed pacing's sleeps, for takePacedMs
     bool pacedAhead_ = false; // paceAhead paced this frame already (run-ahead)
+    std::atomic<int> videoStats_{0};
     bool bfiIdle_ = false;    // black frame insertion is on but the screen has no spare refresh (updateSwapInterval's log)
     double heldMs_ = 0;       // setHeldMs, used up by paceFrame
     pace::Held held_;

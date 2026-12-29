@@ -45,6 +45,15 @@ data class StatsRow(val text: String, val dim: Boolean = false, val graph: Boole
 
 object StatsText {
 
+    /** Live output, independent of saved choices. See NativeBridge.videoStats for the current frame mode. */
+    internal fun videoSettings(w: Words, hdrEnabled: Boolean, hdrState: Int, interpolating: Boolean, mode: Int) = buildList {
+        if (hdrEnabled && hdrState == 1) add(GameSetting(w.get(R.string.video_row_hdr), w.get(R.string.stats_game_on)))
+        when (mode) {
+            60, 120 -> if (interpolating) add(GameSetting(w.get(R.string.stats_game_interpolation), mode.toString()))
+            -1 -> add(GameSetting(w.get(R.string.stats_game_black_frames), w.get(R.string.stats_game_on)))
+        }
+    }
+
     private fun f0(v: Double) = String.format(Locale.US, "%.0f", v)
 
     /** U+2007, a digit's width: pads the corner's numbers so "99%" to "100%" doesn't slide the line (player, 2026-12-05). */
