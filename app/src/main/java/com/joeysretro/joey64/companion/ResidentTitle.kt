@@ -11,12 +11,12 @@ internal class ResidentTitle(layout: JSONObject) {
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
-    private val separatePalettes = scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","sunPairs","partyStacks","crayonDuel")
+    private val separatePalettes = scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","sunPairs","partyStacks","crayonDuel","bellPocket")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
         "CI8", "I8" -> 1
-        "CI4" -> { require(layers != null || scene=="sunPairs" || scene=="crayonDuel"); 1 }
+        "CI4" -> { require(layers != null || scene in listOf("sunPairs","crayonDuel","bellPocket")); 1 }
         else -> error("title format")
     }
     private val digest = layout.getString("artSha256")
@@ -128,6 +128,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "crayonDuel" -> require(width == 464 && height == 124 && format == "CI4" && tiles.size in 11..12)
             "photoRoom" -> require(width == 640 && height == 300 && format == "RGBA16" && tiles.size == 1)
             "parcelRoute" -> require(width == 128 && height == 96 && format == "RGBA32" && tiles.size == 1)
+            "bellPocket" -> require(width == 256 && height == 138 && format == "CI4" && tiles.size == 9)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||

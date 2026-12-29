@@ -144,3 +144,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - Use the 128 by 96 RGBA32 mark only in the opening scene. The first beach supplies the water, parcel and red chevron. The pointer follows the HUD bearing from 0x142898 and 0x14289c with the vertical axis reversed. It indicates the same direction as the game, without estimating distance or deliveries.
 - Scene 52 and the checked textures limit coverage. The matrix flag at 0x1428a4 drops to zero on pause. Four PC runs include 16 verified title samples, 71 active, 8 paused and 77 excluded. Checked both sides of the crate, the camera turning and returning after falling into water. Comparison VI 1394 and 6408, opposite bearing at 7314.
+
+## Doraemon (NDRJ)
+
+- Nine CI4 strips supply the two lines of the title. The opening clearing uses the four face tiles, nose detail, bell and live heart digit. Restore the CI8 HUD's exchanged words on odd lines. Read the digit texture address from 0x1d2ed4, aligned to the ten tiles. The observed digit was 2. The portrait rises with world height at 0xfb834, including jumps and slopes.
+- Three PC runs include 31 verified title samples, 77 active, 43 held during pauses or dialogue and 89 excluded. Checks include repeated jumps, the fairy conversation and play after closing the menu. Comparison VI 1153 and 3331. Digit 8 was also rendered as a width check.
