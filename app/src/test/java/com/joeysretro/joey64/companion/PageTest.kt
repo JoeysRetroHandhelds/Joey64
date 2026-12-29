@@ -13,6 +13,23 @@ import java.io.File
 import java.security.MessageDigest
 
 class PageTest {
+    @Test fun fruitBookAcceptsTheOpeningCourseButNotItsIntroOrMismatchedFruit() {
+        val spec = JSONObject(File("src/main/assets/companion/NYSE.json").readText())
+        val plan = PagePlan.of(spec)
+        fun book(mode: Int, table: Int, melons: Int = 0): Map<String,Int>? {
+            val row = mapOf("mode" to mode, "table" to table, "anchor" to 35084,
+                "fruit" to 1, "enemies" to 1, "coins" to 1, "eaten" to 1,
+                "slot0" to 0, "melons" to melons)
+            return PageRules.values(spec, plan.names, plan.names.map { row[it] ?: 0 }.toIntArray(), emptySet())
+        }
+        assertNotNull(book(2, 14))
+        assertEquals(1, book(3, 15)?.get("fruit"))
+        assertNull(book(1, 14))
+        assertNull(book(3, 14))
+        assertNull(book(2, 15))
+        assertNull(book(3, 15, melons = 1))
+    }
+
     @Test fun offRoadCountdownNeedsRacePlayEvenWhenOtherScreensCountDown() {
         val spec = JSONObject(File("src/main/assets/companion/NOFE.json").readText())
         val names = PagePlan.of(spec).names
