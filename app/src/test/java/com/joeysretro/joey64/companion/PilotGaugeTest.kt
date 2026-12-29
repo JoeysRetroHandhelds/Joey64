@@ -7,7 +7,7 @@ import org.junit.Test
 
 class PilotGaugeTest {
     @Test fun pilotTitleAndPauseNeedTheOriginalGaugeLayout() {
-        val spec=JSONObject(File("src/debug/assets/companion/NBNJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NBNJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("pilotGauge",plan.title?.scene)
         assertEquals(4*PagePlan.STRIDE,plan.title!!.requests.size)

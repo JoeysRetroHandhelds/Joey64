@@ -7,7 +7,7 @@ import org.junit.Test
 
 class PowerMonitorTest {
     @Test fun combatRequiresBothNamePlatesAndThePowerPanel() {
-        val spec=JSONObject(File("src/debug/assets/companion/NEVJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NEVJ.json").readText())
         val plan=PagePlan.of(spec)
         val row=mutableMapOf("left" to 0x464e3031,"right" to 0x464e3041,"panel" to 0x494d3030,
             "life0" to 33f.toBits(),"life1" to 99f.toBits(),"internal" to 1,"ticks" to 5760)
