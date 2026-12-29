@@ -9,8 +9,23 @@ internal object CrayonDuel {
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
-        c.drawColor(0xff201e2a.toInt())
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
+        fun piece(key:String,x:Int,y:Int,w:Int,h:Int) {
+            c.drawBitmap(art.getValue(key),null,RectF(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat()),p)
+        }
+        if ("band" in art) {
+            for (i in 0..4) {
+                for (j in 0..2) piece("wall",272*i,256*j+124,273,257)
+                piece("band",272*i,0,273,136)
+                piece("rail",272*i,813,273,136)
+                piece("floor",272*i,944,273,136)
+            }
+            for (x in intArrayOf(0,588,1176)) piece("panel",x,136,64,678)
+            piece("stars",460,961,320,106)
+            piece("plant",0,718,168,168)
+            piece("comet",1050,155,190,143)
+        } else c.drawColor(0xff201e2a.toInt())
+        c.drawColor(0x660e091d)
         for (side in 0..1) {
             val center=330f+580*side
             val id=v.getValue("fighter$side")

@@ -18,6 +18,9 @@ class CrayonDuelTest {
         assertEquals("crayonDuel",plan.title?.scene)
         assertEquals(base,plan.rows[plan.names.indexOf("life0")*PagePlan.STRIDE])
         assertEquals(base+240,plan.rows[plan.names.indexOf("life1")*PagePlan.STRIDE])
+        val chunks=spec.getJSONArray("chunks")
+        assertTrue(chunks.length()<=48)
+        assertTrue((0 until chunks.length()).sumOf { chunks.getJSONArray(it).getInt(1) }<=96*1024)
         val pairs=spec.getJSONObject("matchArt")
         val key=pairs.keys().asSequence().single { pairs.getJSONArray(it).getInt(0)==left }
         spec.put("decodedTeams",pairs.getJSONArray(key))

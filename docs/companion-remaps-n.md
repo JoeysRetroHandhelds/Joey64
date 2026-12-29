@@ -127,7 +127,7 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - Reassemble the eleven opening tiles on black. Only the matching animation frames pass the title digest. Play pairs each player tag and fighter name with the upright portrait and life meter. Green covers the second 160 units and yellow the first. Red shows lost life rather than interpolating the damage animation.
 - The European reader checks complete banks and fighter IDs for Clione / Andy and George / Andy. Other pairs stay off. The two counters are at 0xacb88 and 0xacc78. A zero ends the display. At 0x19f29b the active value is 1 and pause is 5.
-- Four PC runs include 4 matching opening samples, 102 active, 2 paused and 102 excluded. Checked both rounds, knockouts, the two different name widths and life from 1 to 320. Comparison VI 790 and 5986, additional matchup at 9599.
+- Four PC runs include 4 matching opening samples, 102 active, 2 paused and 102 excluded. Checked both rounds, knockouts, the two different name widths and life from 1 to 320. Comparison VI 790 and 5986, additional matchup at 9599. Repeated all four runs with the paper wall, trim, stickers and floor in the two verified banks. The stage moves by 272 bytes between matchups. Counts unchanged.
 
 ## Rakugakids (NKRJ)
 
