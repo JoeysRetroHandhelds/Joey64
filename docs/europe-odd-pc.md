@@ -118,3 +118,32 @@ The checks cover the states listed here. They do not establish later-level cover
 | NWUP Worms Armageddon | 11 | English quick game on the lava map. All eight worms at 100, both teams at 400. Verified Player One and CPU against the cartridge, including the T in Tarmac from the game font. Other rosters and languages remain outside the exact match. |
 | NWNP WCW vs. nWo World Tour | 7 | Verified all three title pieces and their palettes. Lex Luger singles exhibition timer advanced from 00:06 to 00:42 with all five display commands and the crowd tiles checked. |
 | N9BP NBA Live 99 | 8 | Title and all thirteen artwork pieces matched. Utah and Chicago started at 0-0, the away score reached 2 and the first quarter clock fell from 3:00 to 2:13. |
+| NTAP Tarzan | 8 | All 48 title tiles and the palette matched. Level one showed three lives and full health as the token count rose from zero to four. |
+| NTKP Turok 3 | 6 | Resumed in the first room after the cinematic and pause. Checked the digit pointer, 100 health, 20 arrows, zero tokens, all 23 live pieces and the cartridge title. |
+| NG5P Mystical Ninja Starring Goemon | 9 | Reassembled the 13 flipped European title tiles at 280 by 94. All ten map and font pieces matched. Checked movement through town and excluded two paused samples. |
+| NTMP Mischief Makers | 15 | Stage 1-1 after the spaceship and map. The game pause screen agreed at 4:05 with 30 red gems and no gold gem. Verified all compressed art and both palettes. |
+| NGBP Top Gear Hyper-Bike | 10 | All five title pieces and four race textures matched. Followed the player and eleven opponents around the first dirt course with all twelve bike checks in place. |
+| NHWP Hot Wheels Turbo Racing | 17 | Located the European compressed title and 21-pixel cartridge font. All six positions and car names rendered in the canyon race with the complete model table checked. |
+| NSGY Shadowgate 64 | 5 | Played the Italian opening cell, spoke to the prisoner, ate and collected the bone. The inventory changed from empty to item 43. Its frame, icons and all four title layers matched. |
+| NWKX Michael Owen WLS 2000 | 8 | The signature and wordmark come from the European title and retain their proportions on the same pitch page. Checked the moving ball, 22 players and all 23 pitch vertices in Betis versus Lyon. |
+| NJMP Earthworm Jim 3D | 7 | The Brain hub, 100 health and three lives. Checked the regional head texture, shared actor, movement, pause and resume. All compressed pictures and their masks matched. |
+| NKIP Killer Instinct Gold | 3 | Europe even row 50. Fighters 1 and 8, clock 96 to 82, second health bar and knockout. Matched all eleven labels, all digit images and decoded the regional title emblem. |
+| NKEP Knife Edge | 3 | Amethyst Ravine. Shield 91 to 63, pause excluded, resumed at 63. Matched all 21 live chunks and checked the regional title tiles and three indicators. |
+| NZSP Majora's Mask | 3 | Original European release, fresh file, woods scene 101, three hearts, movement, pause state 6 and resume. Matched all bank images and both caption strings from the cartridge. |
+| NZSP Majora's Mask rev 1 | 3 | Independent forest run with three hearts. Pause state 6, resume and movement. Verified both SHA selections with the relocated banks, reads and two caption strings. |
+| NMFP Mario Golf | 21 | Opening par four, one player, phases 2 and 4 in the first event. Verified the full palette range and all four compressed gameplay and title banks. |
+| NMYP Mortal Kombat Mythologies Sub-Zero | 7 | Title tiles and palette matched, as did three live graphics blocks. Opening stage slot 1, health and mirror 200, counter 325. |
+| N9MP Madden NFL 99 | 3 | Packers and Broncos. First and ten at 4:55 to second and ten at 4:50. Pause excluded, resume checked. Nine live chunks and title matched. |
+| NM8P Mario Tennis | 4 | Two-player exhibition scenes 2 and 4, score digits and player tiles. Pause 1 excluded. All compressed images matched. Checked the five title values after returning from the menu. |
+| NBRP Milo's Astro Lanes | 2 | First lane and aim adjustment. Matched all 23 live blocks and 12 title tiles, three title indicators. Changed approach after the next button press excluded. |
+| NMLP Mickey's Speedway USA | 3 | Indianapolis. All six racers and the three map words matched. Ranks changed during acceleration, then tested Start. Five play banks and 43 title banks matched. |
+| NFXP Lylatwars | 11 | Corneria, shield 255 to 215, pause and resume. Matched the ship model and all gameplay images. Used the European lettering at 216 by 43, verified the seven numeral tiles and their used palette entries. |
+| NM3P Monster Truck Madness 64 | 5 | Four trucks, track and race positions. Matched 13 padded font rows, live map and icons, and all eight decompressed title strips at +200. |
+| N9CP NASCAR 99 | 2 | Nine-lap race, first lap counter advance, clock ticks 435 to 652. Pause excluded and resume live. Matched both play chunks and checked the regional title bitmap. |
+| NJAP NBA Jam 2000 | 3 | Knicks and Spurs. First-quarter clock 4:31 to 4:11 and home score 4 to 6. Exact seven blocks after tipoff, title bitmap and palette matched. This checks the opening matchup only. |
+| NGMP Mystical Ninja 2 | 6 | Edo, inside two rooms. Three lives, strength three and wallet 100. World map excluded. Checked the European 270 by 98 title and gameplay pictures. Second stage bank not reached. |
+| NMIP Mission Impossible | 12 | Snowy docks. Pistol selected, ammo 20 to 17 to 14. Matched icon and digits, title tiles and palette. Checked the European slot owner and item pointer. |
+| NMEP Mace The Dark Age | 5 | Executioner and Mordos Kull, clock 59 to 38, knockout and another round. Matched both names and timer art. Exact digit pointer base from this cartridge. Other opponents not replayed. |
+| NNLP NBA Live 2000 | 3 | Three-minute quarters. Clock 10800 to 10155 ticks, unchanged when paused, resumed at 9698. Decoded title, stands and font from moved banks. |
+| NNBP Kobe Bryant in NBA Courtside | 4 | Lakers in Seattle. Shot clock 22, 16, 24, pause code 67 excluded and 20 after resume. Both digit resources matched, decoded the regional title. |
+| NMWP Mario Party 2 | 2 | Pirate Land turns 1 and 2 of 20, coins 10 to 13 then 23 after the minigame. Title tiles and all 17 banks matched. Pause and return checked. |

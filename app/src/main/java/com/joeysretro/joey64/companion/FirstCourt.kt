@@ -8,8 +8,9 @@ internal object FirstCourt {
     private fun rgb(r:Int,g:Int,b:Int)=-0x1000000 or (r shl 16) or (g shl 8) or b
 
     // STF stores signed transform coefficients as 12-bit run/value pairs.
-    private fun screen(rom:ByteBuffer):IntArray {
-        val data=CourtClock.decode(rom,0x509ff8,0x46a08,8192*10,32)
+    private fun screen(rom:ByteBuffer,europe:Boolean):IntArray {
+        val data=if(europe) CourtClock.decode(rom,0x50bb88,0x46998,8192*10,32)
+            else CourtClock.decode(rom,0x509ff8,0x46a08,8192*10,32)
         require(data.getInt(0x324)==0x53544600)
         var bit=0x334*8
         val zig=(0..63).sortedBy {
@@ -61,7 +62,8 @@ internal object FirstCourt {
     }
 
     fun art(rom:ByteBuffer,title:Boolean):Map<String,Bitmap> {
-        val px=screen(rom)
+        val europe=rom.get(0x3e).toInt()=='P'.code
+        val px=screen(rom,europe)
         fun image(a:IntArray,w:Int)=Bitmap.createBitmap(a,w,a.size/w,Bitmap.Config.ARGB_8888)
         val wood=IntArray(296*38) { px[(202+it/296)*512+it%296] }
         for(i in px.indices) {
@@ -73,7 +75,8 @@ internal object FirstCourt {
         }
         val result=mutableMapOf("logo" to image(px,512),"wood" to image(wood,296))
         if(title) return result
-        fun resource(block:Int)=CourtClock.decode(rom,0xdfc98,0x1dd2cc,8192,block)
+        fun resource(block:Int)=if(europe) CourtClock.decode(rom,0xe1808,0x1dd2e8,8192,block)
+            else CourtClock.decode(rom,0xdfc98,0x1dd2cc,8192,block)
         val dial=resource(208)
         val palette=resource(246)
         fun color(i:Int):Int {
