@@ -1,0 +1,21 @@
+# European companion pages
+
+These PC checks used the retail cartridge hashes in the whole-page test index.
+Each row counts gameplay samples that passed the field limits and page rules,
+drew through the JVM panel with Android stubs and had a place on the page.
+For resident artwork, the emulator supplied the matching span contents by hash.
+The checks cover the states listed here. They do not establish later-level coverage.
+
+| Code | Live samples | PC observation |
+| --- | ---: | --- |
+| NTEP | 18 | Both riders. Health changed from 75 to 55. Paused and resumed. |
+| NAGP | 6 | Course pointer 17608 selected course data at 11320. Both coordinates changed. |
+| NLGP | 16 | Two courses, track masks 2 and 16. Checked the table entries against cartridge words. |
+| NBEP | 21 | Top of the first inning. Score and outs. Five identical compressed banks. |
+| NBLP | 20 | Mission one and pause. Objective pointed at 80250a30. Matched lettering and words. |
+| NLCP | 26 | Lap one, sixth place. All six cars had moving positions. |
+| NCTP | 33 | No Controller Pak. Ten health and 0 of 25 crowns. Matched 68 bytes around the room flag. |
+| NCBP | 8 | Siberia Mission 1, 20 rounds. Confirmed seven resident spans and the PAL space after the name. |
+| NARP | 3 | Three crates, 106 seconds and a pause. Matched both object types and the floor and edge. |
+| NCUP | 20 | One player and nine opponents. Seconds remaining fell from 73.8 to 41.8. Verified four resident spans. |
+| NDNP | 7 | 100 health, 48 pistol rounds and 13 secrets. Fields and graphics moved by 48 bytes. |
