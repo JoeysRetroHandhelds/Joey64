@@ -63,6 +63,72 @@ class PageRowsTest {
         }
     }
 
+    @Test fun farmCameraAndTelevisionStayBrightUntilPlayResumes() {
+        val game = profile("NYWE")
+        // Spring 3, 09:07. The TV changed only scene for 880 VI, including the forecast.
+        val names = "scene file season weekday day hour minute stamina maximum gold".split(" ") +
+            (0..8).map { "tool$it" }
+        fun reading(scene: Int, file: Int = 161) = PageRules.values(game, names,
+            intArrayOf(scene, file, 1, 3, 3, 9, 7, 100, 100, 300, 2, 1, 3, 4, 5, 0, 0, 0, 0), emptySet())
+        assertEquals(300, reading(1)?.get("gold"))
+        for (scene in listOf(8, 8, 6, 2, 4, 5, 18, 7, 20)) {
+            val row = reading(scene)
+            assertNull(row)
+            repeat(4800) {
+                assertTrue(PageHold.retain(row))
+                assertFalse(PageHold.dim(row))
+            }
+        }
+        assertEquals(100, reading(1)?.get("stamina"))
+        assertTrue(PageHold.dim(reading(35)))
+        assertFalse(PageHold.dim(reading(8)))
+        assertTrue(PageHold.retain(PageRules.HELD))
+        assertTrue(PageHold.dim(PageRules.HELD))
+        assertEquals(mapOf(PageRows.TITLE to 1), reading(18, 0))
+        assertFalse(PageHold.retain(reading(18, 0)))
+    }
+
+    @Test fun interactionsKeepTheirBrightnessUnlessPaused() {
+        fun check(code: String, paused: Boolean, vararg fields: Pair<String, Int>) {
+            val game = profile(code)
+            val raw = fields.toMap()
+            val names = raw.keys.toList()
+            val values = raw.values.toIntArray()
+            val signal = PageRules.signal(game, names, values)
+            if (paused) assertEquals(code, PageRules.HELD, signal)
+            else {
+                assertNull(code, signal)
+                assertTrue(code, PageRows.held(game, raw))
+                assertNull(code, PageRules.values(game, names, values, emptySet()))
+            }
+        }
+        // PC traces of pauses, a watch, a replay and the camera, plus profile boundary cases.
+        check("NSME", false, "level" to 16, "action" to 256)
+        check("CZLE", false, "mode" to 0, "scripted" to 1)
+        check("NKTE", false, "scene" to 4, "phase" to 2, "paused" to 0)
+        check("NGEE", true, "camera" to 0, "watch" to 1, "screen" to 3)
+        check("NGEE", false, "camera" to 1, "watch" to 0, "screen" to 0)
+        check("NBKE", false, "mode" to 3, "map" to 30)
+        check("NZSE", false, "mode" to 0, "film" to 65533)
+        check("NALE", false, "phase" to 0)
+        check("NMQE", false, "mode" to 4, "locked" to 1)
+        check("NDOE", false, "mode" to 6, "pause" to 0, "cut" to 1)
+        check("NDOE", true, "mode" to 6, "pause" to 2, "cut" to 1)
+        check("NP3E", true, "prompt" to 4, "command" to 8)
+        check("NFXE", false, "state" to 7)
+        check("CFZE", false, "intro" to 1)
+        check("NDYE", true, "pause" to 1)
+        check("NM8E", false, "scene" to 2, "replay" to 1, "digits" to 81657857, "tile" to 303174162)
+        check("NK4E", false, "world" to 6, "room" to 2, "ability" to 36)
+        check("NFUE", false, "film" to 256)
+        check("NCUE", true, "players" to 1, "ai" to 9, "pause" to 32785)
+        check("NEPE", true, "pause" to 2, "object" to 1)
+        check("NRSE", true, "pause" to 1)
+        check("NRSE", false, "pause" to 0, "overlay" to 2)
+        check("NSWE", false, "dialog" to 2)
+        check("NETE", false, "talk" to 2, "talking" to 16)
+    }
+
     @Test fun lairDoorAndPauseDoNotSignalATitle() {
         val game = profile("NBKE")
         fun signal(mode: Int, map: Int) = PageRules.signal(game, listOf("mode", "map"), intArrayOf(mode, map))
@@ -123,9 +189,9 @@ class PageRowsTest {
     @Test fun paperMarioBattleCanSupplyTheFirstNormalPage() {
         val spec = profile("NMQE")
         fun signal(mode: Int) = PageRules.signal(spec, listOf("mode", "locked"), intArrayOf(mode, 1))
-        assertEquals(PageRules.HELD, signal(4))
+        assertNull(signal(4))
         assertEquals(PageRules.HELD, signal(10))
-        assertEquals(PageRules.HELD, signal(5))
+        assertNull(signal(5))
         assertNull(signal(8))
         assertEquals(mapOf(PageRows.TITLE to 1), signal(14))
     }

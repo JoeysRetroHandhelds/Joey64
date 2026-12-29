@@ -221,8 +221,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
     private val viewport=Paint().apply { style=Paint.Style.STROKE; color=Color.WHITE }
     // A replacement window can open during a load. Carry only the scene, never the View or its Context.
     class Scene(val spec: JSONObject, val row: Map<String,Int>, val pictures: Map<String,Bitmap>,
-                val route: MapLayer?, val plane: IntArray?)
-    fun scene() = data?.let { Scene(spec, it, art, course, lastPlane) }
+                val route: MapLayer?, val plane: IntArray?, val dimmed: Boolean)
+    fun scene() = data?.let { Scene(spec, it, art, course, lastPlane, dimmed) }
 
     fun forget(black: Boolean = false) {
         dark = black
@@ -247,8 +247,10 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             .mapKeys { it.key.removePrefix("@title/") }
         logo = nextLogo
         if (keep) {
-            if (!dimmed || backgroundChanged || logoChanged) {
-                dimmed=true
+            // A short interruption (e.g. rotating the camera) is not a pause.
+            val dim = PageHold.dim(values)
+            if (dimmed != dim || backgroundChanged || logoChanged) {
+                dimmed = dim
                 invalidate()
             }
             return

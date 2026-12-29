@@ -2628,9 +2628,14 @@
   "pauseWhen": [
     [
       "phase",
-      0,
       2,
       3
+    ]
+  ],
+  "holdWhen": [
+    [
+      "phase",
+      0
     ]
   ],
   "logo": {
