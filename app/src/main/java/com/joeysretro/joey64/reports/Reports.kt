@@ -104,6 +104,12 @@ object ReportPrefs {
 
     /** The UTC day (yyyy-mm-dd) of the last report the server took. */
     fun lastSentDay(ctx: Context): String? = p(ctx).getString("sent_day", null)
+    internal fun reserveCrashPost(ctx: Context): Boolean {
+        val prefs = p(ctx)
+        return CrashPosts.reserve(ReportSender.today(), prefs.getString("crash_day", null), prefs.getInt("crash_posts", 0)) { day, count ->
+            prefs.edit().putString("crash_day", day).putInt("crash_posts", count).commit()
+        }
+    }
     fun setLastSentDay(ctx: Context, day: String) = p(ctx).edit().putString("sent_day", day).putLong("sent_at", System.currentTimeMillis()).apply()
     /** When the last report the server took went (ms), for Send now's line; 0 before the first. */
     fun lastSentAt(ctx: Context): Long = p(ctx).getLong("sent_at", 0L)

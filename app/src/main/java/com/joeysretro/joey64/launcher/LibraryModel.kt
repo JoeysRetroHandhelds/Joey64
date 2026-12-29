@@ -1084,6 +1084,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         _askReports.value = false
         val app = getApplication<Application>()
         com.joeysretro.joey64.reports.ReportPrefs.setOn(app, on)
+        if (on) com.joeysretro.joey64.reports.ReportSender.startCrashDelivery(app)
         JLog.i(TAG, "reports: ${if (on) "on" else "off"} (the library's question)")
     }
 

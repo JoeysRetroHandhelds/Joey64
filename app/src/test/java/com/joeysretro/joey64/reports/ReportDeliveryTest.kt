@@ -7,6 +7,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class ReportDeliveryTest {
@@ -33,14 +34,74 @@ class ReportDeliveryTest {
     }
 
     private fun deliver(once: Boolean = false, allowed: () -> Boolean = { true },
+                        reserve: () -> Boolean = { true },
                         sender: (String) -> ReportSender.Response) = ReportSender.deliver(
         root, once, CrashEvidence.pending(sessions), emptyMap(),
         "3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b", "0.2.16", null,
         if (once) ReportSender.Extras(library = LibraryRecords.Pending("{}") to JSONObject().put("type", "library"),
             covers = listOf(JSONObject().put("type", "nocover") to "blocked")) else ReportSender.Extras(),
         { "" to "" }, { ReportJson.Device("synthetic", "local", null, it.first, it.second, 33) },
-        allowed, sender, { _, _ -> error("Unexpected library event") }, {}
+        allowed, sender, { _, _ -> error("Unexpected library event") }, {}, reserve
     )
+
+    @Test fun refusedCrashDoesNotBlockSessionsOrOtherCrashes() {
+        session(1)
+        crash(101)
+        crash(102)
+        val sizes = mutableListOf<Int>()
+        assertEquals(ReportSender.Outcome.Sent, deliver { body ->
+            sizes.add(JSONObject(body).getJSONArray("events").length())
+            ReportSender.Response(if (body.contains(id(101))) 400 else 204)
+        })
+        assertEquals(listOf(3, 1, 1, 1), sizes)
+        assertTrue(File(root, "refused").listFiles()!!.single().readText().contains(id(101)))
+        assertEquals(ReportSender.Outcome.NothingToSend, deliver { error("replayed") })
+    }
+
+    @Test fun isolationSurvivesExhaustedBudget() {
+        repeat(3) { crash(101 + it) }
+        var budget = 2
+        assertEquals(ReportSender.Outcome.Failed, deliver(reserve = { budget-- > 0 }) {
+            ReportSender.Response(400)
+        })
+        assertEquals(2, CrashEvidence.pending(crashes).size)
+        assertEquals(ReportSender.Outcome.Sent, deliver {
+            assertEquals(1, JSONObject(it).getJSONArray("events").length())
+            ReportSender.Response(204)
+        })
+        assertFalse(File(root, "split-crashes").exists())
+    }
+
+    @Test fun dailyQuotaRequiresDurableReservation() {
+        val saved = mutableListOf<Int>()
+        for (n in 0..2) assertEquals(n < 2, CrashPosts.reserve("today", "today", n) { _, count -> saved.add(count) })
+        assertTrue(CrashPosts.reserve("today", "yesterday", 2) { _, count -> saved.add(count) })
+        assertEquals(listOf(1, 2, 1), saved)
+        assertFalse(CrashPosts.reserve("today", null, 0) { _, _ -> false })
+    }
+
+    @Test(timeout = 2000) fun handlerWaitsOnlyForAnotherThreadsActivePost() {
+        CrashPosts.awaitExisting()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val worker = kotlin.concurrent.thread {
+            CrashPosts.posting {
+                CrashPosts.awaitExisting()
+                entered.countDown()
+                release.await(3, TimeUnit.SECONDS)
+            }
+        }
+        try {
+            entered.await()
+            val start = System.nanoTime()
+            CrashPosts.awaitExisting(50)
+            assertTrue(System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(40))
+        } finally {
+            release.countDown()
+            worker.join()
+        }
+        CrashPosts.awaitExisting()
+    }
 
     @Test fun revocationBetweenBatchesBlocksSecondRequest() {
         session(1)

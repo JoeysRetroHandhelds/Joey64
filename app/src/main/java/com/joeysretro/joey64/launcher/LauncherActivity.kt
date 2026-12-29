@@ -255,6 +255,7 @@ class LauncherActivity : ComponentActivity() {
         // The session log (files/logs) starts here when the app opens to the launcher, so first run, the
         // import and library reads are in what a tester sends, not only what happens once a game is up.
         LogFiles.start(this, intent)
+        com.joeysretro.joey64.reports.ReportSender.startCrashDelivery(applicationContext)
         com.joeysretro.joey64.JLog.i("Joey64", com.joeysretro.joey64.launcher.text.AppLanguage.logLine(this, baseContext))
         // GammaOS Nano still holds the screens: nothing drawn here would show (2026-12-06).
         if (com.joeysretro.joey64.GammaOsNano.holdsScreens()) { com.joeysretro.joey64.JLog.w("Joey64", com.joeysretro.joey64.GammaOsNano.WHY); finish(); return }

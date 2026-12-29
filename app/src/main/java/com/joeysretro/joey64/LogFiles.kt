@@ -152,9 +152,12 @@ object LogFiles {
             // The game's save RAM first (2026-11-13, crash flush): it's written every ~2 s, so a save made just
             // before the crash would go with the process.
             try { NativeBridge.crashFlush() } catch (x: Throwable) {}
-            JLog.e(TAG, "uncaught exception on thread ${t.name}:\n${Log.getStackTraceString(e)}")
-            // Send reports on: the stack goes with the next report (the exit record has none for a Java crash).
-            com.joeysretro.joey64.reports.ReportSender.keepJavaCrash(app, "thread ${t.name}\n" + Log.getStackTraceString(e))
+            try {
+                val stack = Log.getStackTraceString(e)
+                com.joeysretro.joey64.reports.ReportSender.keepJavaCrash(app, stack)
+                JLog.e(TAG, "uncaught exception on thread ${t.name}:\n$stack")
+            } catch (_: Throwable) {}
+            try { com.joeysretro.joey64.reports.CrashPosts.awaitExisting() } catch (_: Throwable) {}
             previous?.uncaughtException(t, e)
         }
     }
