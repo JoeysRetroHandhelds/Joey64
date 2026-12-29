@@ -98,3 +98,9 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ and NEVJ pages are 
 - The cartridge table at 0xe20d0 references 300 CI8 tiles, including repeated sky tiles. The title leaves out the separately drawn prompt. The terrain and compass use the original palette, tree icon and compass. North is fixed at the top.
 - The map samples the central 120 by 120 plots. Water and slopes use every second plot from 0x1211b0 and 0x11d1b0. Tree cover uses every fourth plot from 0x1191b0. The 305 fields fit the current reader. This is a terrain overview. It omits building detail, individual street tiles and the outer four plots on each edge.
 - Five PC runs include four different generated sites, confirmation, both name entries and the first city tools. The reader admitted 70 map samples, held 49 dialogue or naming samples, detected eight title samples and rejected 32 startup and film samples. Comparison at VI 455 and 2193. A second generated site was checked at VI 4015.
+
+## Densha de Go! 64 (ND6J)
+
+- The title uses the upper 296 lines of the resident CI8 image. The dial, station passage sign, meters, clock labels and digits use the original indexed textures and palettes. Only the first verified 05:57:40 passage is covered.
+- Five PC runs included waiting, accelerating, braking, two pauses and the results. The last three runs gave 36 live samples, four held pause samples and three titles. The gauge pointer, art digest, scheduled time and end flag exclude setup and results.
+- At VI 4789 the simulation speed at 0x1bf4b4 gives 65.8 km/h. The needle travels 45 degrees per 20 km/h. Distance fell from 1639 m to 1332 m then 1114 m. Both clocks use 20 ticks per second. The comparison pairs VI 543 and 4789, with the stationary case at VI 2360.
