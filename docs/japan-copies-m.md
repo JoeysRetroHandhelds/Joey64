@@ -43,7 +43,7 @@ All 20 cartridges ran on the PC. Entries marked held have no selectable profile.
 
 | Rank | Code | Checks |
 | --- | --- | --- |
-| 83 | NRAJ | Held. The first replay reached the menu and demo without a verified set of the 29 timing graphics. |
+| 83 | NRAJ | Matched on follow-up. Arcade race active pointer 0x80180bf0, countdown 42 to 29 seconds, elapsed 12.72 and best 2:00.00. All 29 HUD blocks moved by -0x820. PC decoder produced 50 pictures and the full indexed Japanese title. The last two tile columns in the archive belong at the left. |
 | 84 | NRHJ | Enabled. The PC replay at step 4899 passed the digest for all eight chunks at +0x80d0. Separate flag, mask and cell shifts yielded 80 HP, zero cash and the visible nine cells around the player. |
 | 85 | NSGJ | Relocated the scene and slots by +0x490. Checked the directory at 0x136000 against cartridge offset 0x24f912. Three matching live chunks, title decode, empty inventory and pickup of item 43 in slot one. |
 | 86 | NSKJ | Matched on follow-up. All fields moved by -0xce0. Compared the 23 race pictures and palettes and assembled the 24 Japanese title tiles with tile 24 first. Saw title 1028/1/3, single-player course 9 with five laps, positions 27/110/108/62, ranks 3/0/1/2 (fourth on screen), then pause 1. |
