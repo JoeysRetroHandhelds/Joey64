@@ -41,6 +41,7 @@ NB4E	["@padded/0","@padded/7","@padded/8","@padded/a","@padded/colon","@padded/c
 NB7E	["'","0","1","A","E","G","H","I","L","O","S","comb","face","health","jiggy","jinjo","logo","page","painting","stone"]
 NB9E	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/A","@padded/C","@padded/H","@padded/I","@padded/T","@padded/U","@padded/colon"]
 NBAE	["logo","tile0","tile1","tile2","tile3","type"]
+NBAP	["logo","tile0","tile1","tile2","tile3","type"]
 NBAJ	["logo","tile0","tile1","tile2","tile3","type"]
 NBCE	["0","3","8","9","@padded/0","@padded/3","@padded/8","@padded/9","@padded/A","@padded/C","@padded/D","@padded/E","@padded/F","@padded/I","@padded/L","@padded/O","@padded/P","@padded/R","@padded/S","@padded/T","@padded/U","@padded/V","@padded/Y","A","C","D","E","F","I","L","O","P","R","S","T","U","V","Y","logo"]
 NBDE	["0","1","2","3","4","5","bomb","craft2","fire","gem","hp","logo"]
