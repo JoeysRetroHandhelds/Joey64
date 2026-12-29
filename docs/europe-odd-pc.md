@@ -109,3 +109,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NMGP | 1 | Rank 22 and gear six with all three resident blocks. Two MBM title layers and both separate 512-byte palette files matched. Neutral and uninitialized ranks stayed out. |
 | NRKP | 15 | Default character in hub 0, PAL mode 0. Red tickets rose from 0 to 1 and stayed at 1 through pause and resume. Eight title samples, one pause, all image banks and 23 palettes checked. |
 | NRUP | 15 | Starting course 1179172046 only. Six moving cars, all ranks valid, rank index for car 3 changed from 2 to 4. Verified all five resident blocks and compressed title. |
+| NM4P | 5 | Fighters 11 and 0, clock 96 to 60. One verified bank only. Checked the 768 header, both graphics blocks, active sprite and live digit pointer against clock units. Full title at VI 1199, 1439 and 1679. |
