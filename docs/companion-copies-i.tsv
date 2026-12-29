@@ -39,3 +39,23 @@ rank	code	revision	source	sha256	decision	PC evidence
 38	NPOF	0	NPOE	fdc743a54113b670b55ef84bda4eb8b25f5ef0de50ff1563f9a6de8a1f5fca08	held	French 151 species and 165 moves at 0x7725b0 and 0x772d98 decode. Two replays reached team selection but no confirmed live party.
 39	NPOD	0	NPOE	fd9a54dbcb80b85b0acf3e5c80f7c16631573f6e846d3ce74942a5954bafe438	held	151 species at 0x779b10. Move names at 0x77a238 include bytes C4 and DC unsupported by the caption reader.
 40	NPOI	0	NPOE	4cb1aab7c8fa510d3c85b86193077ce4fd32aa13cb62329e9c127c8f00623bcd	held	151 species at 0x772ab0. Move names at 0x773238 include C0 and C8 unsupported by the caption reader.
+41	NPOS	0	NPOE	cca3d1b2df433e96984dcce1469894e12b7ccd37033eb51807afc3895210e55f	held	Spanish moves at 0x776748 include C1 C9 CD D1 D3 DA DC. PageCaptions rejected the table.
+42	NP3F	0	NP3E	b661d92a94eb3c7a00cd27acc1e93d1e52299bf85a76397ee38e998a84af68ea	held	French species table at 0x1d718b8. Active party check failed and the YAY bank at US 0x18d52a8 did not match.
+43	NP3D	0	NP3E	f13571ff5dff3abe42ef1d3c7d2350301ea54dd71ab3c4ff5bf761b0194d6bff	held	German species table at 0x1d718b8. Active party check failed and the US 0x18d52a8 YAY bank did not match.
+44	NP3I	0	NP3E	466697442f7fb401f04fc2f97dc71cd8c097e12190916fee69dd98aa78b45c44	held	Italian species table at 0x1d718b8. Active party check failed and the US 0x18d52a8 YAY bank did not match.
+45	NP3S	0	NP3E	d91b466bebcf7bac8fb9d31709ea7d8049e810533195f7c4b2c402897d47babf	held	Spanish species table at 0x1d718b8. Active party check failed and the US 0x18d52a8 YAY bank did not match.
+46	NWKD	0	NHME	caac491eab833b97a5d1432e2670847e69d484eb3708275a59982116494956d1	held	Player z10 failed across five late snapshots. The -40752 address shift covers no confirmed player array.
+47	NMGD	0	NMGE	d06dcf5924f201a645988d624b4bc7beddb60d35ddc78f6b9a6b7e11d9f905cd	held	Live HUD hash matched after a longer replay. Monaco title layer reader rejects the shifted offsets (+2173).
+48	NRGF	0	NRGE	ec6d2cbe4db8c2a8dbc6d7f80e302f45e0752ec4a8745ebc6da8b8bf7609b12f	enabled	All 11 packed banks exact. Board, setup and game agree with one valid portrait in four captures.
+49	NRGD	0	NRGE	d05b146db52e386852df38acbe2ac27d3ef8de23dde64f5cbe9aede66be00215	enabled	Ten board banks exact. German title confirmed at 0x52b460 (77703 bytes). Four captures with matching board and one portrait.
+50	NSDB	0	NSDE	ca4cb06734007fd9ae09653e73a6ff46c6e8c83878bc468f96d66d0dfd608d75	held	No valid available flag after mapping. No reference capture for matching the resident icons.
+51	NSDF	0	NSDE	4b38312c467b825ee0472746fe572a13d5520e8db3638299ae33c98110bc72e0	held	Live icon check failed in five late captures. No verified resident icon mapping.
+52	NSDD	0	NSDE	6efd99af685a32105ddbc0b0193af38a0ce8d262c4921e0ddeec68e49b6921ce	held	Icon and pause checks failed. No verified resident icon mapping.
+53	NSKP	0	NSKE	9034eb5f375ccd8fa101e3638ddde8c1110437581db111a81c9c586fee11ebcf	held	All three banks matched. Title recognized. Still in setup with demo=1 and HUD=3 after 14500 VIs, no confirmed race.
+54	NK2P	0	NK2E	ba930f182f2d1ae73fa340a5eec4d1a1ef77b75c3498ba2867d98caef09e5fa7	held	Three of eight packed banks unmatched. Mode check failed across five late captures.
+55	NDTB	0	NDTE	afb86754f19cce5b563896d99343c234e96e1d48116ac2a9bdb366e6e1f5f484	held	Nine required label glyphs absent from both nearby regional RNC2 banks. No live admission.
+56	NDTD	0	NDTE	346ddcf6d1259bd31389267009d2caac74ddf79f608dfd826705e7c9fbfdad9e	held	Gameplay admitted once but nine required label glyphs unmatched in the nearby RNC2 banks.
+57	NSQP	0	NSQE	f2267c9325d608f283830a7d568dcd9a2fc126f93b1c7d3ea23a34082031c19a	enabled	Four BOLT banks, images, palettes and unit records match at -128. Map plane -96, reference palette +80. Eight live and five pause captures. No unit selected in replay.
+58	NALU	0	NALE	ae6bc07dec084e10bf8ed6364964425d29cd2dacf427c9f06e35fb33290f78bf	held	All 18 banks match. One-player match uses scene 2 instead of 1. Reader rejected live damage and SmashStage hardcodes scene 1.
+59	NTAF	0	NTAE	4dba12006cfbb965de11f95cde4042afde4fb53a5c8dfed0393dfadc87e7394f	enabled	Title and palette +33592, indicators +3392. Eight live matches. Only transparent token color 0 differs from source.
+60	NTAD	0	NTAE	e830ed7b598776dd2c26be160f0fe8d647bf30c56401b7598adfe457a9a9947c	enabled	Title and palette +36728, indicators -320. Eight live matches at HUD shifts +24 and +64. Only transparent token color 0 differs.

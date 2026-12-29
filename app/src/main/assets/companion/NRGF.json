@@ -1,0 +1,36 @@
+{
+  "sha256": "ec6d2cbe4db8c2a8dbc6d7f80e302f45e0752ec4a8745ebc6da8b8bf7609b12f",
+  "fields": {
+    "started": ["5a024", 4, 1, 1],
+    "board": ["5a02c", 4, 0, 2],
+    "setup": ["610c0", 2, 0, 2],
+    "game": ["5a060", 4, 0, 2],
+    "portrait0": ["61cb4", 4, 0, 2151677951],
+    "portrait1": ["61cb8", 4, 0, 2151677951],
+    "portrait2": ["61cbc", 4, 0, 2151677951],
+    "portrait3": ["61cc0", 4, 0, 2151677951],
+    "portrait4": ["61cc8", 4, 0, 2151677951],
+    "portrait5": ["61ccc", 4, 0, 2151677951],
+    "portrait6": ["61cd0", 4, 0, 2151677951],
+    "portrait7": ["61cd4", 4, 0, 2151677951]
+  },
+  "banks": [
+    {"codec": "huntPack", "offset": "f2b660", "length": 105390, "size": 124184, "images": [["paper", "200", 512, 240, 4, "0"]]},
+    {"codec": "huntPack", "offset": "564980", "length": 2788, "size": 4680, "images": [["statue", "200", 64, 64, 4, "0"]]},
+    {"codec": "huntPack", "offset": "565470", "length": 2441, "size": 3480, "images": [["chest", "200", 72, 40, 4, "0"]]},
+    {"codec": "huntPack", "offset": "f45210", "length": 2031, "size": 3480, "images": [["baby0", "200", 72, 40, 4, "0"]]},
+    {"codec": "huntPack", "offset": "f45a00", "length": 2686, "size": 3800, "images": [["baby1", "200", 80, 40, 4, "0"]]},
+    {"codec": "huntPack", "offset": "f46480", "length": 1671, "size": 3128, "images": [["baby2", "200", 64, 40, 4, "0"]]},
+    {"codec": "huntPack", "offset": "f46b10", "length": 1744, "size": 3800, "images": [["baby3", "200", 80, 40, 4, "0"]]},
+    {"codec": "huntPack", "offset": "f572a0", "length": 910, "size": 1320, "images": [["treat0", "200", 32, 24, 4, "0"]]},
+    {"codec": "huntPack", "offset": "f57630", "length": 862, "size": 1320, "images": [["treat1", "200", 32, 24, 4, "0"]]},
+    {"codec": "huntPack", "offset": "f57990", "length": 912, "size": 1320, "images": [["treat2", "200", 32, 24, 4, "0"]]}
+  ],
+  "page": [["huntBook", 0, 0, 1]],
+  "blur": 0,
+  "wash": ["#211534", 1.0],
+  "logo": {
+    "scene": "huntBook",
+    "banks": [{"codec": "huntPack", "offset": "50c660", "length": 78943, "size": 124184, "images": [["logo", "200", 512, 240, 4, "0"]]}]
+  }
+}
