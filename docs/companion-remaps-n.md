@@ -158,8 +158,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 ## Doraemon 3 (N3DJ)
 
-- Town and subtitle use CI8, with two CI4 pieces for the logo and numeral. In the opening street the portrait follows jump displacement at 0xfe878 from ground to 160 and back. The two halves of the HUD heart make a single background motif. This does not report HP.
-- Six PC sequences, 4 title, 37 live, 37 held during text, status or pause, 8 without the expected final heart texture and 146 excluded. Compared VI 821 and 8367 with a separate grounded render. Later characters and areas unverified.
+- Town and subtitle use CI8, with two CI4 pieces for the logo and numeral. In the opening street the portrait follows jump displacement at 0xfe878 from ground to 160 and back. The opening street uses its houses, shop, wall, tree, fence and gate. Read the task base at 0x10e350 and length at 0x10e354. Validate all six half-heart commands at 152-byte intervals from 860 bytes before the end, plus the end marker. Only the observed three-full-heart row is supported. Other layouts stay off.
+- The repeat run yielded one title, seven street scenes including takeoff and landing, four dialogue or pause holds and one rejected command layout. The other 17 did not match the street or jump bounds. Also checked the original title and street snapshots. Comparison VI 821 and 8931 with a separate grounded render.
 
 ## Goemon Mononoke Sugoroku (NGPJ)
 
