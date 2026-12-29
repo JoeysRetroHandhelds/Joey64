@@ -7,7 +7,7 @@ import org.junit.Test
 
 class InningLightsTest {
     @Test fun countAndBreakBetweenBatters() {
-        for (code in listOf("NJ5J","NP6J","NPEJ")) checkCount(code)
+        for (code in listOf("NJ5J","NP6J","NPEJ","NPAJ")) checkCount(code)
     }
 
     private fun checkCount(code:String) {
