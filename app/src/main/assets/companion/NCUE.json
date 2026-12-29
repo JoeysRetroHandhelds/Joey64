@@ -1,11 +1,12 @@
 {
   "sha256": "2eee547273101e02bb96d0ef3db5e400f0506fba77397719d33b1072617c0558",
+  "versus": "race",
   "fields": {
     "players": [
       "4a010",
       4,
       0,
-      1
+      2
     ],
     "ai": [
       "4a014",

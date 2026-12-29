@@ -1,0 +1,184 @@
+package com.joeysretro.joey64.companion
+
+import android.graphics.*
+import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.util.zip.Inflater
+
+/** Only compressed banks from the verified cartridge survive the initial decode.
+ * Render one background on demand. A map and its side rooms share one world. */
+internal class LevelPictures private constructor(
+    private val worlds: Map<Int, Int>?,
+    private val pictures: Map<Int, () -> Bitmap>,
+    val packedBytes: Int
+) {
+    fun key(row: Map<String, Int>): Int = if (worlds != null) worlds[row["map"]] ?: 0
+        else row["level"]?.takeIf { it in pictures || it == 16 } ?: 0
+
+    fun needsWorker(key: Int) = key in pictures
+    fun render(key: Int) = pictures.getValue(key)()
+
+    fun existing(key: Int, art: Map<String, Bitmap>): Bitmap? = when {
+        worlds != null && key == 1 -> art["mountain"]
+        worlds == null && key == 16 -> art["@title/castle"]
+        else -> null
+    }
+
+    companion object {
+        fun prepare(spec: JSONObject, bytes: ByteArray): LevelPictures? = when (spec.optString("levelBackdrop")) {
+            "world" -> worlds(spec, ByteBuffer.wrap(bytes))
+            "course" -> courses(bytes)
+            else -> null
+        }
+
+        private data class World(val id: Int, val primary: Int, val overlay: Int, val camera: SpiralMountain.Camera)
+
+        private fun worlds(spec: JSONObject, rom: ByteBuffer): LevelPictures {
+            val targets = listOf(
+                World(105, 0x14f3, 0x150b,
+                    SpiralMountain.Camera(4.2f, 0.06f, 0f, 620f, 0f, 1400f, 1070f, 494f, 190f, 0x342c20)),
+                World(2, 0x14aa, 0x14ab,
+                    SpiralMountain.Camera(4.7f, 0.45f, 500f, 1400f, 500f, 6700f, 1130f, 495f, 900f)),
+                World(7, 0x146b, 0x146c,
+                    SpiralMountain.Camera(0.25f, 0.42f, 0f, 1700f, -180f, 9800f, 1280f, 490f, 1500f)),
+                World(11, 0x14ed, 0x14ee,
+                    SpiralMountain.Camera(5.6f, 0.08f, 4000f, 3960f, 0f, 2500f, 1070f, 494f, 190f, 0x0b2b35)),
+                World(13, 0x14d1, 0x14d2,
+                    SpiralMountain.Camera(0.68f, 0.42f, 1100f, 300f, -1500f, 3150f, 1100f, 470f, 520f, 0x293c1e)),
+                World(39, 0x14c8, 0x14c9,
+                    SpiralMountain.Camera(1.25f, 0.13f, -400f, 4480f, 500f, 8850f, 980f, 478f, 950f, 0x2b437b)),
+                World(18, 0x1474, 0x1475,
+                    SpiralMountain.Camera(4.8f, 0.45f, 0f, 2400f, 1200f, 10600f, 1180f, 506f, 1400f)),
+                World(27, 0x147f, 0x1480,
+                    SpiralMountain.Camera(2.8f, 0.11f, 500f, 1170f, -500f, 4600f, 1070f, 494f, 190f, 0x16223b)),
+                World(49, 0x14b0, 0x14b1,
+                    SpiralMountain.Camera(2.8f, 0.18f, 0f, 1060f, 0f, 6300f, 1070f, 494f, 190f, 0x48525f)),
+                World(67, 0x14d9, 0x14e4,
+                    SpiralMountain.Camera(1.6f, 0.45f, 0f, 1600f, 0f, 7450f, 940f, 510f, 1570f))
+            )
+            val captions = spec.getJSONArray("captions").getJSONObject(0).getJSONObject("decoded")
+            val names = (targets.map { it.id } + 1).associateBy { captions.getString(it.toString()) }
+            val world = captions.keys().asSequence().associate { it.toInt() to names.getValue(captions.getString(it)) }
+            val count = rom.getInt(0x5e90)
+            require(count == 0x15c7 || count == 0xe24)
+            var total = 0
+            fun bank(index: Int): ByteArray {
+                // Both revisions keep the same distance from the end of the archive.
+                val entry = 0x5e98 + (index + count - 0x15c7) * 8
+                val start = 0x5e98 + count * 8 + rom.getInt(entry)
+                val length = rom.getInt(entry + 8) - rom.getInt(entry)
+                require(length in 7..524288 && rom.getShort(start).toInt() == 0x1172)
+                total += length
+                return ByteArray(length).also { rom.position(start); rom.get(it) }
+            }
+            val renderers = targets.associate { target ->
+                val first = bank(target.primary)
+                val second = bank(target.overlay)
+                target.id to { SpiralMountain.landscape(target.camera, inflate(first), inflate(second)) }
+            }
+            return LevelPictures(world, renderers, total)
+        }
+
+        private fun inflate(bytes: ByteArray): ByteBuffer {
+            val size = ByteBuffer.wrap(bytes).getInt(2)
+            require(size in 1..1048576)
+            val raw = ByteArray(size)
+            val stream = Inflater(true)
+            try {
+                stream.setInput(bytes, 6, bytes.size - 6)
+                require(stream.inflate(raw) == size && stream.finished())
+            } finally { stream.end() }
+            return ByteBuffer.wrap(raw)
+        }
+
+        private fun courses(bytes: ByteArray): LevelPictures {
+            val banks = mutableMapOf<Int, ByteArray>()
+            val renderers = mutableMapOf<Int, () -> Bitmap>()
+            fun bank(start: Int, end: Int) = banks.getOrPut(start) { bytes.copyOfRange(start, end) }
+            fun sky(id: Int, start: Int, end: Int, top: Int) {
+                val data = bank(start, end)
+                renderers[id] = { panorama(PageBanks.mio(ByteBuffer.wrap(data), 0), top) }
+            }
+            sky(9, 0x2ac6b0, 0x2b8f10, 39)
+            sky(24, 0x2e7880, 0x2f14e0, 10)
+            sky(12, 0x2c73d0, 0x2d0040, 1)
+            sky(5, 0x2b8f10, 0x2c73d0, 39)
+            sky(4, 0x2fb1b0, 0x301cd0, 16)
+            sky(22, 0x2d0040, 0x2d64f0, 39)
+            sky(8, 0x2f14e0, 0x2fb1b0, 39)
+            sky(23, 0x2ac6b0, 0x2b8f10, 39)
+            sky(10, 0x2b8f10, 0x2c73d0, 39)
+            sky(11, 0x2d64f0, 0x2e7880, 39)
+            sky(36, 0x2ac6b0, 0x2b8f10, 39)
+            sky(13, 0x2ac6b0, 0x2b8f10, 39)
+            sky(15, 0x2e7880, 0x2f14e0, 10)
+            sky(17, 0x301cd0, 0x30cec0, 32)
+            sky(19, 0x2d0040, 0x2d64f0, 24)
+            sky(21, 0x30cec0, 0x31e1d0, 10)
+            sky(30, 0x301cd0, 0x30cec0, 32)
+            sky(33, 0x2d0040, 0x2d64f0, 24)
+            sky(34, 0x30cec0, 0x31e1d0, 10)
+
+            fun room(id: Int, start: Int, end: Int, next: Int, material: Int, limit: Int, camera: CastleView.Camera) {
+                val model = bank(start, end)
+                val texture = bank(material, limit)
+                // Ordered display list calls in the area script, excluding repeats.
+                val source = ByteBuffer.wrap(bytes)
+                val calls = linkedSetOf<Int>()
+                for (at in end until next - 8 step 4) {
+                    if (bytes[at].toInt() == 0x15 && bytes[at+1].toInt() in 0..8 && bytes[at+4].toInt() == 7)
+                        calls += source.getInt(at+4) and 0xffffff
+                }
+                val lists = calls.toIntArray()
+                require(lists.size in 1..256)
+                renderers[id] = {
+                    val pixels = CastleView.interior(PageBanks.mio(ByteBuffer.wrap(model), 0),
+                        PageBanks.mio(ByteBuffer.wrap(texture), 0), camera, lists)
+                    Bitmap.createBitmap(pixels, CastleView.W, CastleView.H, Bitmap.Config.ARGB_8888)
+                }
+            }
+            room(6, 0x396340, 0x3cf0d0, 0x3d0dc0, 0x365980, 0x36f530,
+                CastleView.Camera(0f, 430f, 1900f, 0f, 0.07f))
+            room(7, 0x3d0dc0, 0x3e6a00, 0x3e76b0, 0x347a50, 0x34e760,
+                CastleView.Camera(4700f, 370f, 3900f, 1f, 0.06f))
+            room(14, 0x42cf20, 0x437400, 0x437870, 0x34e760, 0x351960,
+                CastleView.Camera(0f, -2100f, 1700f, 0.35f, 0.06f))
+            return LevelPictures(null, renderers, banks.values.sumOf { it.size })
+        }
+
+        /** A sky shares its last row and column with its neighbours. Follow the
+         * cartridge's tile pointers, including repeats, for the visible strip. */
+        private fun panorama(data: ByteBuffer, top: Int): Bitmap {
+            val pixels = IntArray(248 * 140)
+            for (i in pixels.indices) {
+                val x = i % 248
+                val y = top + i / 248
+                val tile = data.getInt(data.limit() - 320 + 4 * (y / 31 * 10 + x / 31)) and 0xffffff
+                val value = data.getShort(tile + 2 * (y % 31 * 32 + x % 31)).toInt() and 65535
+                pixels[i] = PageBanks.rgba(value) or (255 shl 24)
+            }
+            return Bitmap.createBitmap(pixels, 248, 140, Bitmap.Config.ARGB_8888)
+        }
+
+        fun draw(canvas: Canvas, bitmap: Bitmap, course: Boolean, ink: Paint) {
+            canvas.drawColor(0xff041324.toInt())
+            canvas.drawBitmap(bitmap, null, RectF(-340f, 0f, 1580f, 1080f), ink)
+            if (course) {
+                canvas.drawColor(0x7e00123a)
+                shade(canvas, course = true)
+            }
+        }
+
+        private val worldShade by lazy { gradient(120, 167) }
+        private val courseShade by lazy { gradient(70, 90) }
+        private fun gradient(top: Int, bottom: Int) = Paint().apply {
+            shader = LinearGradient(0f, 0f, 0f, 1080f,
+                intArrayOf(top shl 24, 0, 0, bottom shl 24),
+                floatArrayOf(0f, 260f/1080, 710f/1080, 1f), Shader.TileMode.CLAMP)
+        }
+
+        fun shade(canvas: Canvas, course: Boolean) {
+            canvas.drawRect(-340f, 0f, 1580f, 1080f, if (course) courseShade else worldShade)
+        }
+    }
+}

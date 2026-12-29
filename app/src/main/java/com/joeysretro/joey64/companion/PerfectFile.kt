@@ -122,7 +122,6 @@ internal object PerfectFile {
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>, spec: JSONObject) {
         background(c, art)
-        val info = spec.getJSONObject("briefings").getJSONObject(values.getValue("stage").toString())
         val pen = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         fun bar(x: Float, y: Float, w: Float, h: Float, color: Long) {
             pen.color = color.toInt()
@@ -159,6 +158,25 @@ internal object PerfectFile {
         }
         val white = 0xfff3fbff
         val cyan = 0xff4ae5fe
+        if (values["@versus"] == 1) {
+            val count = values.getValue("players")
+            fun label(name: String) = Versus.label(values, name)
+            text(label("sim"), 620f, 80f, 50f, 1100f, cyan, true)
+            text(label("challenge"), 620f, 188f, 94f, 1110f, white, true)
+            bar(50f, 281f, 1140f, 4f, cyan)
+            text(label("kills"), 720f, 340f, 44f, 260f, cyan, true)
+            text(label("deaths"), 1010f, 340f, 44f, 260f, cyan, true)
+            for (i in 0 until count) {
+                val y = 401f + 156f*i
+                bar(50f, y, 1140f, 136f, if (i%2 == 0) 0xb00a4070 else 0x740a4070)
+                bar(50f, y, 12f, 136f, cyan)
+                text(label("name${i}_"), 109f, y+68, 68f, 455f, white)
+                text(values.getValue("k$i").toString(), 720f, y+68, 87f, 245f, white, true)
+                text(values.getValue("d$i").toString(), 1010f, y+68, 87f, 245f, white, true)
+            }
+            return
+        }
+        val info = spec.getJSONObject("briefings").getJSONObject(values.getValue("stage").toString())
         val yellow = 0xffffdd46
         bar(-340f, 24f, 1920f, 146f, 0xb2081839)
         bar(-340f, 168f, 1920f, 3f, 0xff13b0ed)

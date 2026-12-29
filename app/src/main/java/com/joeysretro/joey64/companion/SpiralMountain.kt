@@ -7,7 +7,7 @@ import java.util.WeakHashMap
 import java.util.zip.Inflater
 import kotlin.math.*
 
-/** Static view of map 1. The two model banks are specific to the verified NBKE revision. */
+/** Cartridge world models. Only Spiral Mountain has the marked path. */
 internal object SpiralMountain {
     private const val W = 1920
     private const val H = 1080
@@ -45,11 +45,22 @@ internal object SpiralMountain {
         return bitmap
     }
 
-    private class View {
-        val pixels = IntArray(W * H) { 0xff83c7f5.toInt() }
+    data class Camera(val yaw: Float, val pitch: Float, val x: Float, val y: Float, val z: Float,
+                      val distance: Float, val lens: Float, val horizon: Float, val near: Float,
+                      val sky: Int = 0x83c7f5)
+
+    fun landscape(camera: Camera, terrain: ByteBuffer, detail: ByteBuffer): Bitmap {
+        val view = View(camera)
+        view.model(terrain)
+        view.model(detail)
+        return Bitmap.createBitmap(view.pixels, W, H, Bitmap.Config.ARGB_8888)
+    }
+
+    private class View(private val camera: Camera = Camera(.79f,.62f,0f,910f,0f,5000f,1450f,435f,1200f)) {
+        val pixels = IntArray(W * H) { camera.sky or (255 shl 24) }
         private val depth = FloatArray(W * H)
-        private val yaw = .79f
-        private val pitch = .62f
+        private val yaw = camera.yaw
+        private val pitch = camera.pitch
         private fun ByteBuffer.byte(p: Int) = get(p).toInt() and 255
         private fun ByteBuffer.short(p: Int) = getShort(p).toInt() and 65535
 
@@ -58,7 +69,7 @@ internal object SpiralMountain {
             val h = d.byte(header+9)
             val format = d.short(header+4)
             val p = data + d.getInt(header)
-            require(w in 1..64 && h in 1..64)
+            require(w in 1..256 && h in 1..256)
             val colors = IntArray(w*h) { i ->
                 when (format) {
                     1, 4 -> {
@@ -70,6 +81,7 @@ internal object SpiralMountain {
                         val high = ((rgba and 0xf800) shl 8) or ((rgba and 0x7c0) shl 5) or ((rgba and 62) shl 2)
                         (-(rgba and 1) shl 24) or high or ((high ushr 5) and 0x070707)
                     }
+                    2 -> PageBanks.rgba(d.short(p+2*i))
                     8 -> Integer.rotateRight(d.getInt(p+i*4), 8)
                     16 -> (d.byte(p+i) * 0x010101) or -0x1000000
                     else -> error("Unknown map texture")
@@ -80,29 +92,29 @@ internal object SpiralMountain {
 
         fun model(d: ByteBuffer): Array<Vertex> {
             val count = d.short(60)
-            require(count in 1..80)
+            require(count in 1..180)
             val materials = (0 until count).associate { i ->
                 val p = 64+i*16
                 d.getInt(p) to texture(d, p, 64+count*16)
             }
             val vi = d.getInt(16)
             val size = d.short(vi+20)
-            require(size in 1..4600)
+            require(size in 1..12000)
             val vertices = Array(size) { i ->
                 val p = vi+24+i*16
-                val x = d.getShort(p).toFloat()
-                val y = d.getShort(p+2)-910f
-                val z = d.getShort(p+4).toFloat()
+                val x = d.getShort(p) - camera.x
+                val y = d.getShort(p+2) - camera.y
+                val z = d.getShort(p+4) - camera.z
                 val toward = sin(yaw)*x + cos(yaw)*z
-                val q = 1f / (5000f - toward*cos(pitch) - y*sin(pitch))
-                Vertex(W/2f + 1450f*q*(cos(yaw)*x - sin(yaw)*z),
-                    435f + 1450f*q*(toward*sin(pitch) - y*cos(pitch)), q,
+                val q = 1f / (camera.distance - toward*cos(pitch) - y*sin(pitch))
+                Vertex(W/2f + camera.lens*q*(cos(yaw)*x - sin(yaw)*z),
+                    camera.horizon + camera.lens*q*(toward*sin(pitch) - y*cos(pitch)), q,
                     d.getShort(p+8)*q/64f, d.getShort(p+10)*q/64f,
                     d.byte(p+12)/255f, d.byte(p+13)/255f, d.byte(p+14)/255f)
             }
             val dl = d.getInt(12)
             val commands = d.getInt(dl)
-            require(commands in 1..20000)
+            require(commands in 1..65000)
             var first = 0
             var material: Texture? = null
             fun triangle(word: Int) {
@@ -125,7 +137,7 @@ internal object SpiralMountain {
         }
 
         private fun raster(a: Vertex, b: Vertex, c: Vertex, t: Texture) {
-            if (minOf(a.q,b.q,c.q) <= 0 || maxOf(a.q,b.q,c.q) > 1f/1200f) return
+            if (minOf(a.q,b.q,c.q) <= 0 || maxOf(a.q,b.q,c.q) > 1f/camera.near) return
             val x0 = max(0, minOf(a.x,b.x,c.x).toInt())
             val x1 = min(W-1, maxOf(a.x,b.x,c.x).toInt())
             val y0 = max(0, minOf(a.y,b.y,c.y).toInt())
@@ -177,45 +189,46 @@ internal object SpiralMountain {
             ink.alpha = alpha
             c.drawBitmap(im, null, RectF(x-dx, y-height/2, x+dx, y+height/2), ink)
         }
-        background(c, art)
-        ink.shader = LinearGradient(0f, 0f, 0f, 465f, 0xe7100b05.toInt(), 0x00100b05, Shader.TileMode.CLAMP)
-        c.drawRect(-SIDE, 0f, 1240f+SIDE, 465f, ink)
-        ink.shader = LinearGradient(0f, 728f, 0f, 1080f, 0x00191205, 0xea181009.toInt(), Shader.TileMode.CLAMP)
-        c.drawRect(-SIDE, 728f, 1240f+SIDE, 1080f, ink)
-        val trail = synchronized(trails) { trails.getValue(art.getValue("mountain")) }
-        val step = progress * trail.lastIndex / 100f
-        val i = min(step.toInt(), trail.lastIndex-1)
-        val (x, y) = trail[i]
-        val markerX = x + (trail[i+1].first-x)*(step-i)
-        val markerY = y + (trail[i+1].second-y)*(step-i)
-        val path = Path()
-        path.moveTo(trail.first().first, trail.first().second)
-        // The far side is indicated with dots, so the line never becomes a second ledge.
-        for (j in 0..i) {
-            val (startX, startY) = trail[j]
-            val endX = if (i == j) markerX else trail[j+1].first
-            val endY = if (i == j) markerY else trail[j+1].second
-            if (j in 3..6) {
-                val dots = if (i == j) ((step-i)*5).toInt() else 5
-                for (n in 1..dots) {
-                    val f = n / 5f
-                    oval(startX+(trail[j+1].first-startX)*f,
-                        startY+(trail[j+1].second-startY)*f, 5f, 5f, 0xccffdb58)
-                }
-                path.moveTo(endX, endY)
-            } else path.lineTo(endX, endY)
+        val spiral = values["map"] == 1
+        if (spiral && "@level" !in art) background(c, art)
+        LevelPictures.shade(c, course = false)
+        if (spiral) {
+            val trail = synchronized(trails) { trails.getValue(art.getValue("mountain")) }
+            val step = progress * trail.lastIndex / 100f
+            val i = min(step.toInt(), trail.lastIndex-1)
+            val (x, y) = trail[i]
+            val markerX = x + (trail[i+1].first-x)*(step-i)
+            val markerY = y + (trail[i+1].second-y)*(step-i)
+            val path = Path()
+            path.moveTo(trail.first().first, trail.first().second)
+            // The far side is indicated with dots, so the line never becomes a second ledge.
+            for (j in 0..i) {
+                val (startX, startY) = trail[j]
+                val endX = if (i == j) markerX else trail[j+1].first
+                val endY = if (i == j) markerY else trail[j+1].second
+                if (j in 3..6) {
+                    val dots = if (i == j) ((step-i)*5).toInt() else 5
+                    for (n in 1..dots) {
+                        val f = n / 5f
+                        oval(startX+(trail[j+1].first-startX)*f,
+                            startY+(trail[j+1].second-startY)*f, 5f, 5f, 0xccffdb58)
+                    }
+                    path.moveTo(endX, endY)
+                } else path.lineTo(endX, endY)
+            }
+            ink.style = Paint.Style.STROKE
+            ink.strokeCap = Paint.Cap.ROUND
+            solid(0xaa522c0a)
+            ink.strokeWidth = 17f
+            c.drawPath(path, ink)
+            solid(0xffffcf28)
+            ink.strokeWidth = 10f
+            c.drawPath(path, ink)
+            ink.style = Paint.Style.FILL
+            oval(markerX, markerY, 20f, 12f, 0xffffcf28)
+            picture("face", markerX, markerY-58f, 119f)
+
         }
-        ink.style = Paint.Style.STROKE
-        ink.strokeCap = Paint.Cap.ROUND
-        solid(0xaa522c0a)
-        ink.strokeWidth = 17f
-        c.drawPath(path, ink)
-        solid(0xffffcf28)
-        ink.strokeWidth = 10f
-        c.drawPath(path, ink)
-        ink.style = Paint.Style.FILL
-        oval(markerX, markerY, 20f, 12f, 0xffffcf28)
-        picture("face", markerX, markerY-58f, 119f)
 
         // Feather a shadow under the gold percentage where the sandy path crosses the HUD.
         for (i in 0..11) oval(176f, 221f, 171f-i*5f, 76f-i*3f, 0x220f0904)

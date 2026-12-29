@@ -38,23 +38,33 @@ internal object CastleView {
             3 to bank(source[3])), bank(source[4]), source[5]).pixels
     }
 
-    private class View(private val banks: Map<Int, ByteBuffer>, sky: ByteBuffer, private val waterOffset: Int) {
+    data class Camera(val x: Float, val y: Float, val z: Float, val yaw: Float, val pitch: Float)
+
+    fun interior(level: ByteBuffer, materials: ByteBuffer, camera: Camera, lists: IntArray): IntArray =
+        View(mapOf(7 to level, 9 to materials), null, 0, camera, lists).pixels
+
+    private class View(private val banks: Map<Int, ByteBuffer>, sky: ByteBuffer?, private val waterOffset: Int,
+                       private val camera: Camera? = null, lists: IntArray? = null) {
         val pixels = IntArray(W * H)
         private val depth = FloatArray(W * H)
         private val level = banks.getValue(7)
         private val textures = HashMap<List<Int>, Texture>()
         private var cull = true
         private var blend = false
-        private var budget = 20000
+        private var budget = if (lists == null) 20000 else 250000
 
         init {
-            sky(sky)
-            for (list in LISTS) {
-                if (list == LISTS.last()) sea()
-                run(list, State(), 0f, 0f, 0)
-                if (list == LISTS[0]) run(TOWER, State(), 2867f, -3924f, 0)
+            if (lists != null) {
+                for (list in lists) run(list, State(), 0f, 0f, 0)
+            } else {
+                sky(requireNotNull(sky))
+                for (list in LISTS) {
+                    if (list == LISTS.last()) sea()
+                    run(list, State(), 0f, 0f, 0)
+                    if (list == LISTS[0]) run(TOWER, State(), 2867f, -3924f, 0)
+                }
+                trees()
             }
-            trees()
         }
 
         private fun texture(bank: Int, at: Int, format: Int, w: Int, h: Int, u: Int = 0, v: Int = 0): Texture =
@@ -131,6 +141,16 @@ internal object CastleView {
                 r = min(1f, .5f + max(0f, .577f * (x + y + z) / max(1f, sqrt(x * x + y * y + z * z))))
                 g = r
                 b = r
+            }
+            if (camera != null) {
+                val dx = level.getShort(p) - camera.x
+                val dy = level.getShort(p + 2) - camera.y
+                val dz = level.getShort(p + 4) - camera.z
+                val tx = dx*cos(camera.yaw) - dz*sin(camera.yaw)
+                val tz = -(dx*sin(camera.yaw) + dz*cos(camera.yaw))
+                return Vertex(tx, dy*cos(camera.pitch) + tz*sin(camera.pitch),
+                    tz*cos(camera.pitch) - dy*sin(camera.pitch),
+                    level.getShort(p + 8)/32f, level.getShort(p + 10)/32f, r, g, b)
             }
             return Vertex(level.getShort(p).toFloat(), level.getShort(p + 2) + up - EYE_Y, EYE_Z - level.getShort(p + 4) - back,
                 level.getShort(p + 8) / 32f, level.getShort(p + 10) / 32f, r, g, b)
