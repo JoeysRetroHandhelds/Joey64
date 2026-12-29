@@ -27,3 +27,4 @@ One-based positions within the Europe even list, using the first occurrence of e
 | 94 | NSFP | Course zero, both grid constants and all eight car positions and ranks verified at +0xd0. Matched track pixels and palette in the 320145-byte European packet, other banks match in full. |
 | 93 | NR2P | Course 60456, map 5203, player zero and all eight distinct ranks during the race. Checked shifting positions, repacked fonts, dots, title and 22 routes. One European route starts 16 bytes earlier. |
 | 99 | NSVP | Smashing Start zone 1, state 3, active, score and cells zero. Matched the revised US addresses at +0xf0, all ten digits, the orb and both title banks. |
+| 96 | NSGP | Empty inventory then item 43 in slot one. Scene and inventory fields +0xde0, directory matched cartridge at 0x21e120. Three live chunks, 71 pictures and all four title pieces matched. |
