@@ -1,0 +1,29 @@
+package com.joeysretro.joey64.companion
+
+import android.graphics.*
+
+internal object PandaDay {
+    fun title(c:Canvas,image:Bitmap) {
+        c.drawColor(0xff921842.toInt())
+        c.drawBitmap(image,null,RectF(25f,251f,1215f,829f),Paint(Paint.FILTER_BITMAP_FLAG))
+    }
+
+    fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
+        c.drawColor(0xff311c33.toInt())
+        val p=Paint(Paint.FILTER_BITMAP_FLAG)
+        fun bar(key:String,y:Float,base:Int,fill:Int) {
+            p.color=base
+            c.drawRect(498f,y,1197f,y+68f,p)
+            p.color=fill
+            c.drawRect(498f,y,498f+699f*v.getValue(key)/255f,y+68f,p)
+        }
+        for (i in 0..3) {
+            val y=73f+248f*i
+            c.drawBitmap(art.getValue(i.toString()),null,RectF(36f,y-10f,236f,y+190f),p)
+            c.drawBitmap(art.getValue("looks"),null,RectF(250f,y-12f,480f,y+80f),p)
+            c.drawBitmap(art.getValue("energy"),null,RectF(250f,y+94f,480f,y+186f),p)
+            bar("looks$i",y,0xffffbabb.toInt(),0xfff93242.toInt())
+            bar("energy$i",y+106f,0xffa6dcfa.toInt(),0xff1772ec.toInt())
+        }
+    }
+}

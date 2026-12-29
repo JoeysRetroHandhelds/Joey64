@@ -138,6 +138,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "eggTurn" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 3)
             "stageMeter" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 2)
             "solidFlight" -> require(width == 240 && height == 76 && format == "CI8" && tiles.size == 11)
+            "pandaDay" -> require(width == 280 && height == 136 && format == "CI8" && tiles.size == 1)
             "partyStacks" -> require(width == 256 && height == 340 && format == "CI8" && tiles.size == 5)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
@@ -258,6 +259,7 @@ internal class ResidentTitle(layout: JSONObject) {
                         return@IntArray (byte(at+1) shl 24) or (byte(at)*0x010101)
                     }
                     val rawColor=rgba16(bytes-count*512+it*2)
+                    if (scene=="pandaDay") return@IntArray rawColor
                     if (scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
                     val rgb = if(scene=="pilotGauge" || scene=="valleyTrail" || scene=="partyStacks") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0

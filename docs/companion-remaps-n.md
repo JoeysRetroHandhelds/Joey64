@@ -180,3 +180,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 - Solid Gear only. Read spare ships at 0x23648d and score at 0x249f90. The count reaches zero before the score reaches 2400. Use the logo draw to distinguish the title from the editor and game picker which retain the same textures.
 - Nine PC runs, 13 title, 41 live, 2 held on Start and 302 excluded. Compared VI 1037 and 4771 and checked all eight digits with zero spare ships. The title shows the main wordmark and mode labels without the spinning cube.
+
+## Getter Love!! (NGLJ)
+
+- Normal mode. Use the original numbered markers and the two labels from the status screen. Appearance starts at 0x120844 and stamina at 0x120848, one byte per player. All start at 120. The first player reached 220 appearance and the fourth fell to 100 appearance and 115 stamina.
+- Four runs, 5 title, 153 live and 282 excluded. Compared VI 1796 and 13947 on the status screen. Checked the bars at 255. The game also shows the same stats on a later visit to this screen.
