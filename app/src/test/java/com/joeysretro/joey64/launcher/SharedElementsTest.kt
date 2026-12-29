@@ -41,6 +41,7 @@ class SharedElementsTest {
      */
     private val overlaysOutside = mapOf(
         "StatsOverlay.kt" to "the stats overlay",
+        "states/GameStates.kt" to "black bars around wide save previews, independent of the launcher theme",
         "netplay/NetChip.kt" to "the netplay players chip",
         "touch/TouchDraw.kt" to "the touch controls",
         "touch/TouchLayer.kt" to "the touch controls' window",
