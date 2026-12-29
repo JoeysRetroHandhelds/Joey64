@@ -24,7 +24,7 @@ class BoxingTest {
     @Test fun theSharedFontIsPartOfEveryPortraitCheck() {
         val expected = ByteArray(12) { it.toByte() }
         val digest = MessageDigest.getInstance("SHA-256").digest(expected).joinToString("") { "%02x".format(it) }
-        val spec = JSONObject().put("artCopies", 2).put("sharedTail", 4).put("artSha256", digest)
+        val spec = JSONObject().put("artCopies", 2).put("artSharedTail", 4).put("artSha256", digest)
         val data = ByteArray(8) + expected
         assertArrayEquals(expected, PageArtwork.verifiedBank(spec, data))
         data[data.lastIndex] = 0
