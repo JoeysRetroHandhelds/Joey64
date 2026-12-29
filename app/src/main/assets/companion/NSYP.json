@@ -1,0 +1,27 @@
+{
+  "sha256": "19e6b675083aa6b0c54d17f7d5b5a909e71f8d6e36eeff57f4dd143c038677f7",
+  "fields": {
+    "base": ["c1648", 4, 2147549184, 2151612416],
+    "count": ["c1648", 4, 101, 153, ["ptr", 0]],
+    "table": ["c1648", 4, 2147549184, 2151677951, ["ptr", 4]],
+    "first": ["c1648", 4, 40, 40, ["ptr", 8]],
+    "opcode": ["c1648", 1, 143, 143, ["ptr", 12]]
+  },
+  "allowed": {"count": [104, 101, 114, 153]},
+  "banks": [
+    {"codec": "yay", "offset": "d8f324", "images": [["episode104_21908", "8", 480, 240, 4, "1c208"]]},
+    {"codec": "yay", "offset": "d981a0", "images": [["episode101_17584", "8", 480, 240, 4, "1c208"]]},
+    {"codec": "yay", "offset": "d9f74c", "images": [["episode114_26264", "8", 480, 240, 4, "1c208"]]},
+    {"codec": "yay", "offset": "da8d28", "images": [["episode153_27348", "8", 480, 240, 4, "1c208"]]}
+  ],
+  "page": [["mysteryVan", 0, 0, 1]],
+  "blur": 0,
+  "wash": ["#140321", 1.0],
+  "logo": {
+    "scene": "mysteryVan",
+    "banks": [
+      {"codec": "yay", "offset": "d78448", "images": [["logo", "8", 480, 240, 4, "1c208"]]},
+      {"codec": "yay", "offset": "d81c70", "images": [["sub", "8", 256, 32, "i8-swap4"], ["colors", "2008", 40, 1, 1024]]}
+    ]
+  }
+}
