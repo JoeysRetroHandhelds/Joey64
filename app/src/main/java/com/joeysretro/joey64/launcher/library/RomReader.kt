@@ -171,7 +171,7 @@ object RomReader {
     /** [read] or, for a 64DD disk named [name], [readDisk]. */
     fun read(name: String, input: InputStream): RomInfo? = if (isDiskName(name)) readDisk(input) else read(input)
 
-    /** [maxHashed] is [MAX_HASHED]; smaller only in tests. */
+    /** [MAX_HASHED] for library IDs, Long.MAX_VALUE for a whole-cartridge check. */
     internal fun read(input: InputStream, maxHashed: Long): RomInfo? {
         val buf = ByteArray(64 * 1024)
         val first = readFully(input, buf, 0, buf.size)

@@ -680,8 +680,17 @@ object AutoWide {
         OWN_GAMES[id]?.let { put(OWN_ENV, it) }
     }
 
-    /** Whether Video's Widescreen row can turn it on for this game: it is on the list. */
-    fun listed(md5: String?): Boolean = md5 != null && md5.lowercase() in QUALIFIED
+    // The library uses the RetroAchievements 64 MiB limit. Only the complete
+    // +EXTRA image is qualified, even when a different build shares its prefix.
+    private const val EXTRA_LIBRARY = "b49d89a585d9fb46d88828805fcc13f2"
+    private const val EXTRA_WHOLE = "823dfa3414285939a44fd715413421f6"
+
+    fun listed(md5: String?): Boolean = md5 != null &&
+        (md5.lowercase() in QUALIFIED || (md5.equals(EXTRA_LIBRARY, true) && EXTRA_WHOLE in QUALIFIED))
+
+    internal fun checkedId(md5: String?, readWhole: () -> String?): String? =
+        if (md5.equals(EXTRA_LIBRARY, true)) readWhole()?.takeIf { it.equals(EXTRA_WHOLE, true) }
+        else md5
 
     /** The row's stored value is Off. Any other ("auto", or a code's name stored before 2026-12-20) means on. */
     fun rowOff(value: String): Boolean = value == "off" || value.isEmpty()
@@ -705,7 +714,7 @@ object AutoWide {
     }
 
     /** Whether a start whose MD5 was [given] (the library's, from when it last read the file) reads the ROM for it before [decide]. */
-    fun readsRom(given: String?, widescreenRow: String): Boolean = given != null && given.lowercase() in QUALIFIED && !rowOff(widescreenRow)
+    fun readsRom(given: String?, widescreenRow: String): Boolean = listed(given) && !rowOff(widescreenRow)
 
     fun decide(md5: String?, widescreenRow: String, extras: ExtrasOn, userLines: List<String>,
                wideCodes: List<String>, room: Boolean, devEnvWide: Boolean, hardcore: Boolean = false,

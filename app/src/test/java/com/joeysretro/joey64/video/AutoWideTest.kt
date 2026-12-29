@@ -423,8 +423,22 @@ class AutoWideTest {
         )) assertFalse(id, AutoWide.listed(id))
     }
     @Test fun undecidedGamesStayOff() {
-        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(399, AutoWide.QUALIFIED.size)
+        assertEquals(4, AutoWide.UNDECIDED.size); assertEquals(413, AutoWide.QUALIFIED.size)
         for ((id, name) in AutoWide.UNDECIDED) assertFalse(name, AutoWide.listed(id))
+    }
+    @Test fun remixWidescreenRequiresAnExactCheckedBuild() {
+        val prefix = "b49d89a585d9fb46d88828805fcc13f2"
+        val full = "823dfa3414285939a44fd715413421f6"
+        assertTrue(AutoWide.readsRom(prefix, "auto"))
+        assertFalse(AutoWide.readsRom(prefix, "off"))
+        assertEquals(full, AutoWide.checkedId(prefix) { full })
+        assertEquals(null, AutoWide.checkedId(prefix) { null })
+        assertEquals(null, AutoWide.checkedId(prefix) { full.dropLast(1) + "7" })
+        assertEquals(kart, AutoWide.checkedId(kart) { error("unnecessary read") })
+        assertTrue(AutoWide.listed("d8ab932afd1ced97acd33fa984b309ed"))
+        assertTrue(AutoWide.listed("2b2d6b295106c54216b7fc7a2f14346e"))
+        assertTrue(AutoWide.listed("823dfa3414285939a44fd715413421f6"))
+        assertFalse(AutoWide.listed("823dfa3414285939a44fd715413421f7"))
     }
     @Test fun offWithGLideN64() {
         fun with(parallel: Boolean) = AutoWide.decide(kart, GameExtras.ALL, ExtrasOn.NONE, emptyList(), emptyList(), false, false, parallel = parallel)

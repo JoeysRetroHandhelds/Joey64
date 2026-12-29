@@ -3401,7 +3401,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             catch (e: Exception) { JLog.e(TAG, "cheats: can't read this game's: $e"); emptyList() }
         val extras0 = gameExtras(if (disk) ddCart ?: "" else rom, cheats, if (disk) null else md5)
         // Automatic widescreen: never on top of a widescreen code, the game's own 16:9 mode or a code in Cheats.
-        val wide = com.joeysretro.joey64.video.AutoWide.decide(if (disk) null else md5,
+        val wideId = if (disk) null else com.joeysretro.joey64.video.AutoWide.checkedId(md5) {
+            romMd5(rom, whole = true)
+        }
+        val wide = com.joeysretro.joey64.video.AutoWide.decide(wideId,
             videoAtStart[com.joeysretro.joey64.video.VideoKey.Widescreen], extras0, cheats, extras0.wideCodes, roomPlay,
             devString("env")?.contains("N64_WIDE=") == true, com.joeysretro.joey64.achievements.RaHardcore.on(), parallel)
         val extras = com.joeysretro.joey64.video.ExtrasOn.withUserCode(com.joeysretro.joey64.video.AutoWide.shaped(extras0, wide), cheats)
@@ -6852,9 +6855,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The ROM's MD5 in .z64 order (as the library keys games), when the start didn't say it. Reads the whole ROM: off the main thread. */
     // A disk by the whole file, as the library reads it (a start without the library's MD5 got none for a disk: Paint
     // Studio's N64 Mouse, 2026-12-01).
-    private fun romMd5(rom: String, disk: Boolean = false): String? = try {
+    private fun romMd5(rom: String, disk: Boolean = false, whole: Boolean = false): String? = try {
         File(rom).inputStream().buffered(256 * 1024).use {
-            if (disk) com.joeysretro.joey64.launcher.library.RomReader.readDisk(it)?.md5 else com.joeysretro.joey64.launcher.library.RomReader.read(it)?.md5
+            val reader = com.joeysretro.joey64.launcher.library.RomReader
+            when {
+                disk -> reader.readDisk(it)
+                whole -> reader.read(it, Long.MAX_VALUE)
+                else -> reader.read(it)
+            }?.md5
         }
     } catch (e: Exception) { JLog.e(TAG, "controls: can't hash the ROM for Auto pak: $e"); null }
 
