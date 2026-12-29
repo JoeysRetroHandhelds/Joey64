@@ -108,3 +108,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NMRP | 10 | Verified both race timers and the countdown from 56 to 5. Both resident blocks matched, as did the full PAL title and palette at VI 1079 and 1439. |
 | NMGP | 1 | Rank 22 and gear six with all three resident blocks. Two MBM title layers and both separate 512-byte palette files matched. Neutral and uninitialized ranks stayed out. |
 | NRKP | 15 | Default character in hub 0, PAL mode 0. Red tickets rose from 0 to 1 and stayed at 1 through pause and resume. Eight title samples, one pause, all image banks and 23 palettes checked. |
+| NRUP | 15 | Starting course 1179172046 only. Six moving cars, all ranks valid, rank index for car 3 changed from 2 to 4. Verified all five resident blocks and compressed title. |
