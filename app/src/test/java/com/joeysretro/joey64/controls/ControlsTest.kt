@@ -14,6 +14,14 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class ControlsTest {
+    @Test fun hdrIsUnboundUntilAssigned() {
+        val action = HotkeyAction.HdrToggle
+        assertNull(Hotkeys().keys[action])
+        val mapped = Hotkeys().withKey(action, android.view.KeyEvent.KEYCODE_BUTTON_Y)
+        assertEquals(action, mapped.actionFor(android.view.KeyEvent.KEYCODE_BUTTON_Y, false))
+        assertNull(mapped.actionFor(android.view.KeyEvent.KEYCODE_BUTTON_Y, true))
+    }
+
     @get:Rule val tmp = TemporaryFolder()
 
     private val allKeys: (IntArray) -> BooleanArray = { BooleanArray(it.size) { true } }

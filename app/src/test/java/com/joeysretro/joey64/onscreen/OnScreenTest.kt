@@ -177,6 +177,7 @@ class OnScreenTest {
             K.AchievementsOff, K.NoAchievements, K.TexPackNote, K.GpuNote, K.InterpOff, K.MicOff), always)
         // Not listed while Report a problem isn't offered; still never on a switch.
         assertEquals(PopSwitch.Always, PopSwitch.of(K.Reported))
+        assertEquals(PopSwitch.Hotkeys, PopSwitch.of(K.Hdr))
         assertEquals(PopSwitch.Hotkeys, PopSwitch.of(K.DPadSwap))
         assertEquals(PopSwitch.Speed, PopSwitch.of(K.Rewind))
         assertEquals(PopSwitch.Gpu, PopSwitch.of(K.GpuBack))

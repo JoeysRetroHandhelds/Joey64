@@ -300,7 +300,7 @@ class TouchDraw(private val context: Context) {
             HotkeyAction.UpscaleUp -> R.drawable.ic_zoom_in
             HotkeyAction.UpscaleDown -> R.drawable.ic_zoom_out
             HotkeyAction.NextShader -> R.drawable.ic_shader_next
-            HotkeyAction.ShaderToggle -> R.drawable.ic_device_tv_old
+            HotkeyAction.HdrToggle, HotkeyAction.ShaderToggle -> R.drawable.ic_device_tv_old
             HotkeyAction.TexPackToggle -> R.drawable.ic_hd
             HotkeyAction.Stats -> R.drawable.ic_stats
             HotkeyAction.Pause -> R.drawable.ic_pause

@@ -51,7 +51,7 @@ object TouchActions {
         R.string.hotkeys_section_states to listOf(HotkeyAction.NextSlot, HotkeyAction.PrevSlot, HotkeyAction.UndoLoad, HotkeyAction.UndoSave),
         R.string.hotkeys_section_sound to listOf(HotkeyAction.VolumeUp, HotkeyAction.VolumeDown, HotkeyAction.Mute),
         R.string.hotkeys_section_picture to listOf(HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown, HotkeyAction.NextShader,
-            HotkeyAction.ShaderToggle, HotkeyAction.TexPackToggle, HotkeyAction.Stats),
+            HotkeyAction.ShaderToggle, HotkeyAction.HdrToggle, HotkeyAction.TexPackToggle, HotkeyAction.Stats),
         R.string.hotkeys_section_game to listOf(HotkeyAction.Pause, HotkeyAction.FrameAdvance, HotkeyAction.SlowMotion, HotkeyAction.Rewind,
             HotkeyAction.Turbo, HotkeyAction.DPadSwap, HotkeyAction.GameShark, HotkeyAction.Achievements, HotkeyAction.Reset, HotkeyAction.Quit),
     )

@@ -72,6 +72,14 @@ class SettingsSearchTest {
         assertTrue(rows.all { (it.tab == null) == (it.controls != null) })
     }
 
+    @Test fun hdrHotkeyIsBesideShaderAndSearchOpensPicture() {
+        val actions = HotkeyPage.Picture.actions
+        val hdr = com.joeysretro.joey64.controls.HotkeyAction.HdrToggle
+        assertEquals(hdr, actions[actions.indexOf(com.joeysretro.joey64.controls.HotkeyAction.ShaderToggle) + 1])
+        val at = SettingsSearch.search(w(hdr.label), rows, gameOnly = true).first { it.row.labelRes == hdr.label }.row.controls!!
+        assertEquals(ControlsPlace.HOTKEYS to HotkeyPage.Picture, at.tab to at.hotkeys)
+    }
+
     @Test fun everyHotkeyIsOnOnePlace() {
         val all = HotkeyPage.EVERYDAY + HotkeyPage.entries.flatMap { it.actions }
         assertEquals(com.joeysretro.joey64.controls.HotkeyAction.entries.toSet(), all.toSet())
@@ -249,7 +257,7 @@ class SettingsSearchTest {
 
     @Test fun theHdrRowsAreFoundOnlyWhenTheyAreThere() {
         fun hdr(screen: Boolean, on: Boolean) = SettingsSearch.here(rows, screen, on).count { it.labelRes != SettingsPage.Colour.label && ("HDR" in w(it.labelRes) || it.labelRes == R.string.video_row_hdr_peak || it.labelRes == R.string.video_row_hdr_white) }
-        assertEquals(listOf(0, 0, 1, 4), listOf(hdr(false, false), hdr(false, true), hdr(true, false), hdr(true, true)))
+        assertEquals(listOf(0, 0, 2, 5), listOf(hdr(false, false), hdr(false, true), hdr(true, false), hdr(true, true)))
         assertEquals(rows.filterNot { it.labelRes == R.string.video_row_portrait_page }, SettingsSearch.here(rows, hdr = true, on = true))
         // Other screen's row is only there with a second screen or a TV, now or once.
         assertEquals(2, rows.size - SettingsSearch.here(rows, hdr = true, on = true, tvRow = false).size)

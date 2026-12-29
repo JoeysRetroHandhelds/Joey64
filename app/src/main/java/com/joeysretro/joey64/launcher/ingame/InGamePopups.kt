@@ -78,7 +78,7 @@ data class InGamePopup(
         /** The Turbo hotkey and Undo load / save state (mockups 2026-11-08). */
         Turbo, TurboOff, Undo,
         /** Next shader and Shader on/off (Picture mockup 2026-11-08). */
-        Shader,
+        Shader, Hdr,
         /** A RetroArch overlay's word at game start: "No overlay for this game" (mockup 2026-11-08). */
         Sides,
         /** Netplay (mockup 2026-11-10): waiting for a slow player (screen 3), a hotkey that waits until you leave (screen 6). */

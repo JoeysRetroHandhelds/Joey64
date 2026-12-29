@@ -36,6 +36,8 @@ data class HdrPick(val peak: Int = 0, val white: Float = 1f, val gone: Boolean? 
 
 /** Settings › Video › HDR (hdr-calibrate mockup 2026-12-25): the numbers, in nits, and the window's side of it. */
 object Hdr {
+    fun available(screen: HdrScreen?, parallel: Boolean, failed: Boolean): Boolean =
+        screen != null && parallel && !failed
     const val LOW = 100
     const val HIGH = 2000
     const val PEAK_STEP = 10
@@ -135,7 +137,7 @@ object Hdr {
      * The window's side: its HDR colour mode, and the light for it. Only what changes is set: the window's attributes set
      * again rebuild its surface, a flicker. [top]: the brightest nits asked for (the sun uses the screen's reference).
      */
-    fun window(w: Window, s: HdrScreen?, on: Boolean, white: Int, top: Int, preview: Boolean = false) {
+    fun window(w: Window, s: HdrScreen?, on: Boolean, white: Int, top: Int, preview: Boolean = false, lightReady: Boolean = true) {
         val hdr = on && s != null
         // The preview has its own PQ SurfaceView. Leave the window drawing text in SDR.
         val mode = if (hdr && !preview) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
@@ -144,7 +146,7 @@ object Hdr {
             val room = if (hdr && s!!.ratio) (top.toFloat() / white.coerceAtLeast(1)).coerceIn(1f, 10000f) else 0f
             if (w.desiredHdrHeadroom != room) w.desiredHdrHeadroom = room
         }
-        val light = if (hdr && raise(s!!)) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        val light = if (hdr && lightReady && raise(s!!)) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         if (w.attributes.screenBrightness != light) w.attributes = w.attributes.apply { screenBrightness = light }
     }
 }
@@ -158,7 +160,7 @@ class HdrStore(private val file: File) {
     fun save(s: HdrScreen, p: HdrPick) {
         s.temporary?.let { it.value = p; return }
         try {
-            val all = all().put(s.id, toJson(p))
+            val all = all().put(HdrUpgrade.VERSION_KEY, HdrUpgrade.VERSION).put(s.id, toJson(p))
             file.parentFile?.mkdirs()
             val part = File(file.parentFile, file.name + ".part")
             part.writeText(all.toString(1))
@@ -171,7 +173,7 @@ class HdrStore(private val file: File) {
     /** Peak and Normal white of [s] as they come; what the calibration found out about the screen stays. */
     fun resetNumbers(s: HdrScreen) { val p = of(s); val back = p.copy(peak = 0, white = 1f); if (back != p) save(s, back) }
 
-    private fun all(): JSONObject = try { if (file.isFile) JSONObject(file.readText()) else JSONObject() } catch (e: Exception) { JSONObject() }
+    private fun all(): JSONObject = try { if (file.isFile) JSONObject(file.readText()).takeIf(HdrUpgrade::current) ?: JSONObject() else JSONObject() } catch (e: Exception) { JSONObject() }
 
     companion object {
         fun toJson(p: HdrPick) = JSONObject().put("peak", p.peak).put("white", p.white.toDouble()).put("answer", p.answer).put("asked", p.asked)

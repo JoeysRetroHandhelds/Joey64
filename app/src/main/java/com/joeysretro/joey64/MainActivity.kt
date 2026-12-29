@@ -161,6 +161,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun onCreate(savedInstanceState: Bundle?) {
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
         super.onCreate(savedInstanceState)
+        com.joeysretro.joey64.video.HdrUpgrade.start(this)
         folderReserved = com.joeysretro.joey64.launcher.storage.DataFolderMove.openGame()
         if (!folderReserved) {
             android.widget.Toast.makeText(this, R.string.saves_move_wait, android.widget.Toast.LENGTH_LONG).show()
@@ -2588,6 +2589,31 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var tvPick = SessionPick()
     private var hdrWatch: android.database.ContentObserver? = null
     private var hdrFailed = false
+    private var hdrEnabled = false
+    private var hdrForPlay: Boolean? = null
+    private var hdrLight: Runnable? = null
+
+    private fun toggleHdr() {
+        if (!Hdr.available(hdrScreen, parallel, hdrFailed) || hdrRoute !== Hdr.tv ||
+            (gameDisplay?.on != null && hdrTv == null) || (hdrTv != null && gameDisplay?.on?.isValid != true)) {
+            hdrUnavailable()
+            return
+        }
+        hdrForPlay = !hdrEnabled
+        applyHdr()
+        if (hotkeyPaused) NativeBridge.showAgain()
+        showActionsOn()
+        pop("hdr", InGamePopup.Kind.Hdr, getString(R.string.hotkeys_action_hdr_toggle),
+            getString(if (hdrEnabled) R.string.ingame_hdr_on else R.string.ingame_hdr_off), getString(R.string.ingame_shader_this_play))
+    }
+
+    private fun hdrUnavailable() = pop("hdr", InGamePopup.Kind.Hdr, getString(R.string.hotkeys_action_hdr_toggle),
+        getString(R.string.ingame_hdr_unavailable), "", answer = true)
+
+    private fun cancelHdrLight() {
+        hdrLight?.let { window.decorView.removeCallbacks(it) }
+        hdrLight = null
+    }
     /** The calibration's numbers are up, not the saved ones. */
     private var hdrShown = false
     private val hdrLook = Runnable { hdrOutcome() }
@@ -2603,6 +2629,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun stopHdr() {
+        cancelHdrLight()
         window.decorView.removeCallbacks(hdrLook)
         hdrWatch?.let { contentResolver.unregisterContentObserver(it) }
         hdrWatch = null
@@ -2616,7 +2643,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val s = hdrScreen ?: return
         if (gameDisplay?.on != null && hdrTv == null) return
         val p = com.joeysretro.joey64.video.HdrStore(this).of(s)
-        showHdr(parallel && com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName()).on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.gameSetting(this)),
+        val saved = com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName()).on(com.joeysretro.joey64.video.VideoKey.Hdr)
+        if (hdrForPlay == saved) hdrForPlay = null
+        showHdr(parallel && (hdrForPlay ?: saved), com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.gameSetting(this)),
             com.joeysretro.joey64.video.Hdr.peak(s, p), 0)
         com.joeysretro.joey64.video.HdrGame.now = if (parallel) hdrGame else null
     }
@@ -2624,8 +2653,33 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun showHdr(asked: Boolean, white: Int, peak: Int, sun: Int) {
         val s = hdrScreen ?: return
         val on = asked && !hdrFailed
+        cancelHdrLight()
+        val target = hdrTv ?: window
+        hdrEnabled = on
+        // Drop the override before returning to SDR. On the way up, let the HDR swapchain
+        // replace the last SDR frame before raising a handheld to full brightness.
+        val waitForPicture = on && Hdr.raise(s) && target.attributes.screenBrightness != 1f && !hdrShown && resumed
+        if (!on || waitForPicture) Hdr.window(target, s, on, white, peak, lightReady = false)
         NativeBridge.setHdr(true, on, white, peak, sun)
-        Hdr.window(hdrTv ?: window, s, on, white, peak)
+        if (waitForPicture) {
+            val view = window.decorView
+            hdrLight = object : Runnable {
+                var ready = false
+                override fun run() {
+                    if (hdrLight !== this || destroyed || !mine) return
+                    when (NativeBridge.hdrState()) {
+                        2 -> { hdrLight = null; return }
+                        1 -> if (ready) {
+                            hdrLight = null
+                            Hdr.window(target, s, true, white, peak)
+                            return
+                        } else ready = true
+                        else -> ready = false
+                    }
+                    view.postOnAnimation(this)
+                }
+            }.also { view.postOnAnimation(it) }
+        } else if (on) Hdr.window(target, s, true, white, peak)
         com.joeysretro.joey64.video.HdrDim.set(if (on && hdrTv == null) Hdr.controls(s, Hdr.setting(this)) else 1f)
         window.decorView.removeCallbacks(hdrLook)
         if (on) window.decorView.postDelayed(hdrLook, 1000)
@@ -2643,6 +2697,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (state != 2) return
         JLog.i(TAG, "HDR: didn't start on this screen, the normal picture")
         hdrFailed = true
+        if (hdrForPlay == true) hdrUnavailable()
         showHdr(false, com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.gameSetting(this)), com.joeysretro.joey64.video.Hdr.peak(s, p), 0)
     }
 
@@ -5251,6 +5306,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             HotkeyAction.DPadSwap -> swapDPad()
             HotkeyAction.NextShader -> nextShader()
             HotkeyAction.ShaderToggle -> toggleShader()
+            HotkeyAction.HdrToggle -> toggleHdr()
             HotkeyAction.TexPackToggle -> livePack?.toggle() ?: if (parallel) popNoTexPack() else pop("texpack", InGamePopup.Kind.Problem,
                 getString(R.string.ingame_texpack_label), getString(R.string.ingame_resolution_cant_change), getString(R.string.ingame_texpack_gliden64))
         }
@@ -6242,6 +6298,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Change calibration and output together. Built-in swaps retain the old SDR-only path. */
     private fun moveHdr(away: Boolean, tv: android.view.Window? = null, display: android.view.Display? = null) {
         window.decorView.removeCallbacks(hdrLook)
+        cancelHdrLight()
+        hdrEnabled = false
         hdrShown = false
         hdrFailed = false
         com.joeysretro.joey64.video.HdrGame.now = null
@@ -6633,6 +6691,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (muted) add(HotkeyAction.Mute)
         if (hotkeyPaused) add(HotkeyAction.Pause)
         if (shaderShown) add(HotkeyAction.ShaderToggle)
+        if (hdrEnabled) add(HotkeyAction.HdrToggle)
         if (livePack?.pack != null) add(HotkeyAction.TexPackToggle)
         if (turboOn && (0..3).any { controls.players[it].device != DeviceChoice.None && players[it].setup.let { s -> s.turbo - s.latch }.isNotEmpty() }) add(HotkeyAction.Turbo)
         if (dpadSwapped) add(HotkeyAction.DPadSwap)

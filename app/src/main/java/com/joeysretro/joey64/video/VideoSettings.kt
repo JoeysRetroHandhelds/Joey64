@@ -374,9 +374,13 @@ data class VideoSettings(val values: Map<VideoKey, String>) {
 
         fun resolve(all: Map<VideoKey, String>, game: Map<VideoKey, String>?): VideoSettings = VideoSettings(all + (game ?: emptyMap()))
 
-        fun toJson(m: Map<VideoKey, String>) = JSONObject().apply { put("version", 1); for ((k, v) in m) put(k.key, v) }
+        fun toJson(m: Map<VideoKey, String>) = JSONObject().apply {
+            put("version", 1)
+            if (VideoKey.Hdr in m) put(HdrUpgrade.VERSION_KEY, HdrUpgrade.VERSION)
+            for ((k, v) in m) put(k.key, v)
+        }
         fun fromJson(o: JSONObject): Map<VideoKey, String> = o.keys().asSequence().mapNotNull { k ->
-            VideoKey.of(k)?.let { it to o.optString(k) }?.takeIf { it.second.isNotEmpty() }
+            VideoKey.of(k)?.takeIf { it != VideoKey.Hdr || HdrUpgrade.current(o) }?.let { it to o.optString(k) }?.takeIf { it.second.isNotEmpty() }
                 // A driver saved by its old id (armsx2 until 2026-12-15) reads as the id it became.
                 ?.let { if (it.first == VideoKey.Driver) it.first to (com.joeysretro.joey64.GpuRules.Driver.canonical(it.second) ?: it.second) else it }
                 // Gamma was in tenths (5..20) until it moved by 0.01.

@@ -156,7 +156,7 @@ enum class HotkeyPage(@StringRes val label: Int, @StringRes val help: Int, val a
         listOf(HotkeyAction.FastForwardHold, HotkeyAction.SlowMotion, HotkeyAction.Pause, HotkeyAction.FrameAdvance)),
     Picture(R.string.hotkeys_page_picture, R.string.hotkeys_page_picture_help,
         listOf(HotkeyAction.VolumeUp, HotkeyAction.VolumeDown, HotkeyAction.Mute, HotkeyAction.UpscaleUp, HotkeyAction.UpscaleDown,
-            HotkeyAction.NextShader, HotkeyAction.ShaderToggle, HotkeyAction.TexPackToggle, HotkeyAction.Stats)),
+            HotkeyAction.NextShader, HotkeyAction.ShaderToggle, HotkeyAction.HdrToggle, HotkeyAction.TexPackToggle, HotkeyAction.Stats)),
     Other(R.string.hotkeys_page_other, R.string.hotkeys_page_other_help,
         listOf(HotkeyAction.Screenshot, HotkeyAction.Achievements, HotkeyAction.Turbo, HotkeyAction.DPadSwap, HotkeyAction.GameShark, HotkeyAction.Reset));
 
@@ -1273,6 +1273,9 @@ internal fun withControlsSearch(words: Words, hints: List<Hint>, searchable: Boo
     return hints.take(at) + Hint("Y", words.get(R.string.hint_search_settings)) + hints.drop(at)
 }
 
+private fun HotkeyPage.visibleActions() = if (com.joeysretro.joey64.video.Hdr.active != null) actions
+    else actions.filterNot { it == HotkeyAction.HdrToggle }
+
 private fun hotkeyAtDefault(editor: ControlsEditor, row: String): Boolean = hotkeyReset(editor, row)?.let { it == editor.hotkeys } ?: true
 
 private fun clearHotkey(editor: ControlsEditor, row: String) {
@@ -1385,7 +1388,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
     val hkPanel = remember(page) { com.joeysretro.joey64.launcher.components.ListPanelState() }
     val hkOf = remember(version, pads) { hotkeysForList(editor, pads).map { it.first } }
     val hkInfo = HotkeyPage.ofKey(focused)?.let { p -> com.joeysretro.joey64.launcher.components.PanelInfo(words.get(p.label), words.get(p.help),
-            lines = p.actions.map { words.get(it.label) to hotkeyValue(words, h, it, x) }) }
+            lines = p.visibleActions().map { words.get(it.label) to hotkeyValue(words, h, it, x) }) }
         ?: if (focused == "hkFor") com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.hotkeys_for), words.get(R.string.hotkeys_for_help),
             bottom = {
                 Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)) {
@@ -1415,7 +1418,7 @@ private fun HotkeysPage(editor: ControlsEditor, version: Int, pads: List<android
         } ?: com.joeysretro.joey64.launcher.components.PanelInfo(words.get(R.string.controls_tab_hotkeys), "")
     androidx.compose.runtime.key(page) {
     com.joeysretro.joey64.launcher.components.ListPanel(hkPanel, hkInfo, hints, onHints, Modifier.weight(1f)) {
-        if (page != null) { for (a in page.actions) row(a) } else {
+        if (page != null) { for (a in page.visibleActions()) row(a) } else {
             JoeyRow(stringResource(R.string.hotkeys_for), Modifier.initialFocus(focused == "hkFor"), value = deviceName(words, hkOf.firstOrNull { ControlsStore.idOf(it) == editor.hotkeysOf } ?: DeviceChoice.BuiltIn) + "  ›", sideways = true,
                 onFocused = { if (it) onFocused("hkFor") }) { onOpen(Popup.HotkeysFor) }
             JoeyRow(stringResource(R.string.hotkeys_button_title), value = hotkeyKey(words, h.button, x) + "  ›", sideways = true,
@@ -1474,6 +1477,7 @@ private fun hotkeyDescription(a: HotkeyAction): Int? = when (a) {
     HotkeyAction.DPadSwap -> R.string.hotkeys_desc_d_pad_swap
     HotkeyAction.NextShader -> R.string.hotkeys_desc_next_shader
     HotkeyAction.ShaderToggle -> R.string.hotkeys_desc_shader_toggle
+    HotkeyAction.HdrToggle -> R.string.hotkeys_desc_hdr_toggle
     HotkeyAction.TexPackToggle -> R.string.hotkeys_desc_texpack_toggle
     else -> null
 }
@@ -1503,6 +1507,7 @@ private fun hotkeyPopupLine(a: HotkeyAction): Int? = when (a) {
     HotkeyAction.DPadSwap -> R.string.hotkeys_line_d_pad_swap
     HotkeyAction.NextShader -> R.string.hotkeys_line_next_shader
     HotkeyAction.ShaderToggle -> R.string.hotkeys_line_shader_toggle
+    HotkeyAction.HdrToggle -> R.string.hotkeys_line_hdr_toggle
     HotkeyAction.TexPackToggle -> R.string.hotkeys_desc_texpack_toggle
     HotkeyAction.FastForward, HotkeyAction.FastForwardHold, HotkeyAction.SlowMotion, HotkeyAction.Rewind, HotkeyAction.Quit -> null
 }

@@ -246,6 +246,7 @@ class LauncherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         com.joeysretro.joey64.video.ScreenRefresh.update(this)
         super.onCreate(savedInstanceState)
+        com.joeysretro.joey64.video.HdrUpgrade.start(this)
         com.joeysretro.joey64.Controllers.init(this)
         applyTurn()
         // Settings' GPU driver lists only this GPU family's drivers (VideoChoices.driversFor).

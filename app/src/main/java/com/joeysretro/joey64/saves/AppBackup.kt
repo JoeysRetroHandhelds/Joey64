@@ -358,7 +358,10 @@ object AppBackup {
         // The copy's controls may be from before passed-on controllers went by their names: also when it stops halfway.
         fun lookAgain() { if (BackupPart.Settings in parts) com.joeysretro.joey64.controls.ControlsStore.restored(File(context.filesDir, "controls")) }
         lookAgain()
-        try { return restoreParts(context, data, parts, input, onFile, here) } finally { lookAgain() }
+        try { return restoreParts(context, data, parts, input, onFile, here) } finally {
+            lookAgain()
+            if (BackupPart.Settings in parts) com.joeysretro.joey64.video.HdrUpgrade.restored(File(context.filesDir, "video"))
+        }
     }
 
     private suspend fun restoreParts(context: Context, data: FileSpace, parts: Set<BackupPart>, input: InputStream, onFile: (Int) -> Unit, here: String): Int {

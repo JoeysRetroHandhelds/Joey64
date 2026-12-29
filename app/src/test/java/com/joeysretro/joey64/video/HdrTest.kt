@@ -140,6 +140,13 @@ class HdrTest {
         assertTrue(Hdr.whites(420).all { it <= 420 })
     }
 
+    @Test fun hdrHotkeyRequiresTheCurrentScreenAndRenderer() {
+        assertTrue(Hdr.available(screen(), true, false))
+        assertFalse(Hdr.available(Hdr.target(screen(), TvHdr(null)), true, false))
+        assertFalse(Hdr.available(screen(), false, false))
+        assertFalse(Hdr.available(screen(), true, true))
+    }
+
     @Test fun calibrationUsesTheScreenAsItsReference() {
         for (s in listOf(screen(), screen(ratio = true), screen(id = "TV|HDMI|", peak = 805f))) {
             val top = Hdr.reported(s)
@@ -159,6 +166,69 @@ class HdrTest {
         assertEquals(1f, Hdr.menuDim(screen(ratio = true), 100), 0f)
         assertEquals(1f, Hdr.menuDim(screen(), 420), 0f)
         assertTrue(Hdr.menuDim(screen(), 100) < 1f)
+    }
+
+    @Test fun updateResetsOnlyHdrOnceAndOldRestoresCannotUndoIt() {
+        val files = Files.createTempDirectory("hdr").toFile()
+        try {
+            val dir = File(files, "video")
+            val done = File(files, "done")
+            HdrUpgrade.start(dir, done)
+            assertFalse(dir.exists())
+            assertFalse(done.exists())
+            val games = File(dir, "games").also { it.mkdirs() }
+            val all = File(dir, "all.json")
+            val game = File(games, "a.json")
+            val only = File(games, "b.json")
+            val other = File(games, "c.json")
+            val calibration = File(dir, "hdr.json")
+            val local = screen()
+            val tv = screen(id = "TV|HDMI|SNY 1")
+            val old = HdrPick(1600, 1.005f, true, "right", asked = true, done = true)
+            fun oldFiles() {
+                all.writeText("""{"version":1,"hdr":"on","resolution":"2","future":17}""")
+                game.writeText("""{"version":1,"hdr":"on","resolution":"4"}""")
+                only.writeText("""{"version":1,"hdr":"on"}""")
+                calibration.writeText(JSONObject().put(local.id, HdrStore.toJson(old))
+                    .put(tv.id, HdrStore.toJson(old.copy(peak = 350))).toString())
+            }
+            val store = HdrStore(calibration)
+            val video = VideoStore(dir)
+            oldFiles()
+            val untouched = """{"version":1,  "resolution":"3"}"""
+            other.writeText(untouched)
+            HdrUpgrade.start(dir, done)
+            assertTrue(done.exists())
+            assertFalse(calibration.exists())
+            assertFalse(only.exists())
+            assertFalse(video.forGame(null).on(VideoKey.Hdr))
+            assertFalse(video.forGame("a").on(VideoKey.Hdr))
+            assertEquals(17, JSONObject(all.readText()).getInt("future"))
+            assertEquals("4", video.game("a")?.get(VideoKey.Resolution))
+            assertEquals(untouched, other.readText())
+            assertEquals(HdrPick(), store.of(local))
+            assertEquals(HdrPick(), store.of(tv))
+
+            val fresh = HdrPick(420, 0.75f, done = true)
+            store.save(local, fresh)
+            video.saveAll(mapOf(VideoKey.Hdr to "on"))
+            video.saveGame("a", mapOf(VideoKey.Hdr to "on"))
+            HdrUpgrade.start(dir, done)
+            assertTrue(HdrUpgrade.restored(dir))
+            assertEquals(fresh, store.of(local))
+            assertTrue(video.forGame(null).on(VideoKey.Hdr))
+            assertEquals("on", video.game("a")?.get(VideoKey.Hdr))
+
+            oldFiles()
+            // A single old file must be safe even without the backup hook.
+            assertFalse(video.forGame("a").on(VideoKey.Hdr))
+            assertEquals(HdrPick(), store.of(local))
+            assertTrue(HdrUpgrade.restored(dir))
+            assertFalse(calibration.exists())
+            assertFalse(only.exists())
+            assertFalse(JSONObject(all.readText()).has("hdr"))
+            assertFalse(JSONObject(game.readText()).has("hdr"))
+        } finally { files.deleteRecursively() }
     }
 
     @Test fun eachScreenKeepsItsOwn() {

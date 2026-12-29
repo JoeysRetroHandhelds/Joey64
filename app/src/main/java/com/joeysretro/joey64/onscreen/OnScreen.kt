@@ -180,7 +180,7 @@ enum class PopSwitch {
                 K.Saved, K.Loaded, K.Slot, K.Undo -> States
                 K.Screenshot -> Screenshots
                 K.Reset -> Reset
-                K.Volume, K.Mute, K.Resolution, K.Shader, K.TexPackToggle, K.Turbo, K.TurboOff, K.Stats, K.DPadSwap -> Hotkeys
+                K.Volume, K.Mute, K.Resolution, K.Shader, K.Hdr, K.TexPackToggle, K.Turbo, K.TurboOff, K.Stats, K.DPadSwap -> Hotkeys
                 K.SlowMotion, K.FastForward, K.Rewind -> Speed
                 K.PadConnected -> Pads
                 K.TexPack, K.Sides, K.PlayNote, K.NoSticks -> StartUp

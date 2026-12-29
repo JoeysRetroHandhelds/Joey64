@@ -1994,6 +1994,7 @@
     <string name="hotkeys_action_upscale_up">Resolution up</string>
     <string name="hotkeys_action_upscale_down">Resolution down</string>
     <string name="hotkeys_action_next_shader">Next shader</string>
+    <string name="hotkeys_action_hdr_toggle">HDR on/off</string>
     <string name="hotkeys_action_shader_toggle">Shader on/off</string>
     <string name="hotkeys_action_texpack_toggle">Texture pack on/off</string>
     <string name="hotkeys_action_pause_menu">Pause menu</string>
@@ -2437,6 +2438,7 @@
     <string name="hotkeys_desc_turbo">Turns turbo off for this play, and on again. Which buttons repeat is set for each player: Controls › Player 1 › Turbo.</string>
     <string name="hotkeys_desc_d_pad_swap">When the D-pad moves the stick, makes it the N64 D-pad for this play, and back again. Controls › Player 1 › Stick keeps its own.</string>
     <string name="hotkeys_desc_next_shader">Steps through the shaders and your presets for this play. Settings › Video keeps its own.</string>
+    <string name="hotkeys_desc_hdr_toggle">Switches HDR for this play on an HDR10 screen with parallel-RDP. Uses the starting values until you calibrate the screen.</string>
     <string name="hotkeys_desc_shader_toggle">Turns the shader off for this play, and on again. Settings › Video keeps its own.</string>
     <string name="hotkeys_desc_texpack_toggle">The game\'s own textures until you press it again. For this play only.</string>
     <string name="hotkeys_line_save">Saves to the current slot.</string>
@@ -2461,6 +2463,7 @@
     <string name="hotkeys_line_turbo">Turbo off for this play, and on again.</string>
     <string name="hotkeys_line_d_pad_swap">The D-pad as the N64 D-pad, and back to the stick, for this play only.</string>
     <string name="hotkeys_line_next_shader">The next shader, for this play only.</string>
+    <string name="hotkeys_line_hdr_toggle">HDR on or off for this play only.</string>
     <string name="hotkeys_line_shader_toggle">The shader off, and on again, for this play only.</string>
 
     <!-- The game's Paks card (library options and pause menu). -->
@@ -3562,6 +3565,9 @@
     <string name="ingame_shader_label">Shader</string>
     <string name="ingame_shader_next">Next shader</string>
     <string name="ingame_shader_n_of">%1$d of %2$d · for this play</string>
+    <string name="ingame_hdr_on">HDR on</string>
+    <string name="ingame_hdr_off">HDR off</string>
+    <string name="ingame_hdr_unavailable">HDR isn\'t available on this screen</string>
     <string name="ingame_shader_toggle">Shader on/off</string>
     <string name="ingame_shader_off">Shader off</string>
     <string name="ingame_shader_this_play">For this play</string>
