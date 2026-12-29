@@ -74,3 +74,4 @@ rank	code	revision	source	sha256	decision	PC evidence
 73	NV8F	0	NV8E	20c61c00a592b2084803fa1490af32b75bc225dd1bde3832dd2341116cf0b13e	enabled	JPEG title at 0x6b785c and two exact HUD banks. Player and rack -1376. Seven live matches with rack 0x802d36b8.
 74	NV8D	0	NV8E	33067628015f159e1a35387f0be04430e1bb52f5b3bd730117c1b397c1a4b918	enabled	JPEG title at 0x6b3e2c and two exact HUD banks. Player and rack +560. Seven live matches with rack 0x802d3e48.
 75	NTID	0	NTIE	97b7d1fa75de75181f9a4785ea9d7efc109a8cdcf26627fc3194aacdc3ebf268	enabled	Resident title verified. Four indicators and three HUD chunks +32. Three live matches with running match clock.
+76	NGDJ	0	NGXE	4e27d82c476bfaa48172aa6230b2d5beb66a7f326d915b1e2e4ad0ccf7736d24	enabled	Map Japanese Gauntlet Legends HUD slots, inventory and fonts. PC 37run/37walk 500 health, 80/120/160/90 stats, turbo 14 through 100. Menus excluded.
