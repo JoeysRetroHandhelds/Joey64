@@ -73,21 +73,31 @@ internal class GamePage(context: Context, private val rom: File, private val hos
     private fun prepare() {
         try {
             val code = RomImage.code(rom) ?: return
-            val spec = try { assets.open("companion/$code.json").bufferedReader().use { JSONObject(it.readText()) } } catch (_: FileNotFoundException) { return }
-            val scenes = spec.has("chunks")
-            val piece = spec.optJSONObject("cartridge")
+            val catalog = try { assets.open("companion/$code.json").bufferedReader().use { JSONObject(it.readText()) } } catch (_: FileNotFoundException) { return }
+            val scenes = catalog.has("chunks")
+            val piece = catalog.optJSONObject("cartridge")
             val base = if (scenes) piece?.getInt("base") ?: 0 else 0
             val size = if (scenes) piece?.getInt("size")?.also { require(it in 1..1048576) } ?: 0 else null
             // The title may lie anywhere on the cartridge.
-            val whole = scenes && spec.has("logo") && spec.optJSONObject("logo")?.has("resident") != true
+            val whole = scenes && (catalog.has("copies") && piece != null ||
+                catalog.has("logo") && catalog.optJSONObject("logo")?.has("resident") != true)
             val keep = if (whole || size == null) rom.length() else size.toLong()
             val free = Runtime.getRuntime().run { maxMemory() - (totalMemory() - freeMemory()) }
             val room = "${free shr 20} MB of memory free, ${keep shr 20} MB to keep"
             if (!RomImage.fits(keep, free)) { JLog.w(TAG, "$code: no page, $room"); return }
             JLog.i(TAG, "$code: $room")
             val (sum, read) = RomImage.read(rom, if (whole) 0 else base, if (whole) null else size) { closed } ?: return
-            if (sum != spec.getString("sha256")) { JLog.i(TAG, "another version of $code: no page"); return }
-            val bytes = if (whole && size != null) read.copyOfRange(base, base + size) else read
+            val spec = PageCopies.select(catalog, sum) ?: run {
+                JLog.i(TAG, "another version of $code: no page")
+                return
+            }
+            val bytes = if (whole && size != null) {
+                val part = spec.optJSONObject("cartridge")
+                val start = part?.getInt("base") ?: 0
+                val length = part?.getInt("size") ?: 0
+                require(length in 0..1048576 && start in 0..read.size - length)
+                read.copyOfRange(start, start + length)
+            } else read
             PageRules.cartridgeChecks(spec, bytes)
             val plan = PagePlan.of(spec)
             val art = if (scenes) null else PageArtwork.ofCartridge(spec, bytes)
@@ -254,7 +264,8 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             return try {
                 val code = RomImage.code(rom) ?: return false
                 val spec = context.assets.open("companion/$code.json").bufferedReader().use { JSONObject(it.readText()) }
-                RomImage.read(rom, 0, 0, stop)?.first == spec.getString("sha256")
+                val sum = RomImage.read(rom, 0, 0, stop)?.first ?: return false
+                PageCopies.select(spec, sum) != null
             } catch (_: Exception) { false }
         }
 

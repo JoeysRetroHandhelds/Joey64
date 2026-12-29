@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertSame
 import org.junit.Test
 import java.io.File
 import java.security.MessageDigest
@@ -100,6 +101,42 @@ class PageTest {
             if (width !in listOf(1, 2, 4) || at < 0 || at > memory - width || at % width != 0L || f[5] >= r || f[5] < -1 || f[8] !in 0..PagePlan.MAX_DEPTH) return "row $r"
         }
         return if (title && tiles == 0) "no title tiles" else null
+    }
+
+    @Test fun everyExtraCopyHasItsOwnExactPlan() {
+        val known = mutableSetOf<String>()
+        for (file in profiles) {
+            val catalog = JSONObject(file.readText())
+            val original = catalog.getString("sha256")
+            assertTrue(known.add(original))
+            assertSame(catalog, PageCopies.select(catalog, original))
+            val extra = catalog.optJSONObject("copies") ?: continue
+            for (sum in extra.keys()) {
+                assertTrue(known.add(sum))
+                val copy = requireNotNull(PageCopies.select(catalog, sum))
+                assertEquals(sum, copy.getString("sha256"))
+                assertEquals(original, catalog.getString("sha256"))
+                assertNull(file.name, fault(PagePlan.of(copy).rows))
+            }
+        }
+    }
+
+    @Test fun diddyRevisionRequiresAllAddressesAndAnExactDigest() {
+        val original = JSONObject(File("src/main/assets/companion/NDYE.json").readText())
+        val sum = "7de1a8fb2a9558cfc3d9ad4497df698c1e89cf7095ac1531557df2af40ba8bcf"
+        assertNull(PageCopies.select(original, sum.dropLast(1) + "0"))
+        val copy = requireNotNull(PageCopies.select(original, sum))
+        val fields = original.getJSONObject("fields")
+        assertEquals("11aeec", fields.getJSONArray("fruit").getString(0))
+        assertEquals("11b46c", copy.getJSONObject("fields").getJSONArray("fruit").getString(0))
+        val names = "racers driver highlight fruit lap limit active loading pause countdown world kind ticks0 ticks1 ticks2 balloons course".split(" ")
+        val race = intArrayOf(8,0,8,2,0,3,1,0,0,0,1,0,1585,0,0,0,5)
+        val live = requireNotNull(PageRules.values(copy, names, race, emptySet()))
+        assertEquals(8, live["highlight"])
+        assertEquals(1, live["current"])
+        assertEquals(2, live["fruit"])
+        fields.getJSONArray("fruit").put(0, "bad")
+        assertTrue(runCatching { PageCopies.select(original, sum) }.isFailure)
     }
 
     @Test fun everyGameFileHolds() {
