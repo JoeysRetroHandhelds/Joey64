@@ -436,6 +436,17 @@ class AutoWideTest {
             assertFalse(AutoWide.listed(id)); assertEquals(0, AutoWide.cameraWords(start(id, GameExtras.ALL, withCode = false)).size)
         }
     }
+    @Test fun nativeLabelSpacingKeepsTheGamesOtherWidescreenRules() {
+        assertEquals("4", AutoWide.envFor("04dd2a319f4f5c22569b612cfdf9f00c")[AutoWide.INK_ENV])
+        assertEquals("4", AutoWide.envFor("c2907eb2f9a350793317ece878a3b8e3")[AutoWide.INK_ENV])
+        assertEquals("5", AutoWide.envFor("5cdee5503a57d14533c66b35a5848899")[AutoWide.INK_ENV])
+        val rush = AutoWide.envFor("6A925AB624EE3B343231D799733BA898")
+        assertEquals("5", rush[AutoWide.INK_ENV])
+        assertEquals("1", rush[AutoWide.BAR_ENV])
+        assertEquals("1", AutoWide.envFor("427c5457d4a29a222811f0caa9cca7b9")[AutoWide.INK_ENV])
+        for ((id, title) in AutoWide.SPACED_GAMES) assertEquals(title, AutoWide.QUALIFIED[id])
+    }
+
     @Test fun aGamesSwitchesGoWithItAndAreUnsetAfterwards() {
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_BAR" to "1"), AutoWide.envFor("29BC5C1A24D3979D376AD421000AC9CB"))
         assertEquals(mapOf("N64_WIDE" to "1", "N64_WIDE_WALL" to "1", "N64_WIDE_INK" to "1"), AutoWide.envFor("722c3a74a90305d6079a37994cebf5b2"))

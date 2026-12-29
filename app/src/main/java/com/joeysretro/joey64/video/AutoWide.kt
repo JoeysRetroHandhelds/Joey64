@@ -245,6 +245,15 @@ object AutoWide {
     )
     const val INK_ENV = "N64_WIDE_INK"
 
+    /** Native 16:9 only. Keep short labels together and reserve space between letters.
+     * Mode 4 keeps drawing every letter by column, 5 otherwise keeps the thin-stroke rule. */
+    val SPACED_GAMES = mapOf(
+        "6a925ab624ee3b343231d799733ba898" to "Rush 2 - Extreme Racing USA (USA)",
+        "c2907eb2f9a350793317ece878a3b8e3" to "Rocket - Robot on Wheels (USA)",
+        "5cdee5503a57d14533c66b35a5848899" to "Forsaken 64 (USA)",
+        "04dd2a319f4f5c22569b612cfdf9f00c" to "Fighter Destiny 2 (USA)",
+    )
+
     /** Games with digits of 3 or 4 pixels, by ROM MD5: they keep their width at every resolution (N64_WIDE_INK=3). */
     val DIGIT_GAMES = mapOf(
         "29b79bf5812e5f9e5ecef073d59f8915" to "California Speed (Europe) (Proto)",
@@ -663,8 +672,11 @@ object AutoWide {
         if (id in PARK_GAMES) put(PARK_ENV, "1")
         BOARD_GAMES[id]?.let { put(BOARD_ENV, it) }
         KEEP_GAMES[id]?.let { put(KEEP_ENV, it) }
-        if (id in INK_GAMES) put(INK_ENV, "1")
-        if (id in DIGIT_GAMES) put(INK_ENV, "3")
+        when (id) {
+            in SPACED_GAMES -> put(INK_ENV, if (id in INK_GAMES) "4" else "5")
+            in INK_GAMES -> put(INK_ENV, "1")
+            in DIGIT_GAMES -> put(INK_ENV, "3")
+        }
         OWN_GAMES[id]?.let { put(OWN_ENV, it) }
     }
 
