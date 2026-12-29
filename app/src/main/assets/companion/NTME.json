@@ -608,5 +608,26 @@
         ["s53", 256, 160]
       ]
     }
+  },
+  "copies": {
+    "e00ab74c3dee79efaafe8e10f2a6b67784d7327ab588d8ef90ad8945427da627": [
+      ["fields/play/0", "d08d8", "d28e8"],
+      ["fields/scene/0", "d08dc", "d28ec"],
+      ["fields/stage/0", "ed0de", "ef5ee"],
+      ["fields/hp/0", "ed0e0", "ef5f0"],
+      ["fields/redGems/0", "175b66", "178136"],
+      ["fields/flags/0", "16f547", "171b17"],
+      ["fields/frames/0", "134bb8", "1370c8"],
+      ["banks/0/offset", "16a450", "16c960"],
+      ["banks/1/offset", "2c5510", "2c7a20"],
+      ["banks/2/savePalette/1", 881832, 890040],
+      ["banks/3/savePalette/1", 882792, 891000],
+      ["banks/4/offset", "1e43f0", "1e6900"],
+      ["banks/5/offset", "1e43f0", "1e6900"],
+      ["logo/banks/0/offset", "16a450", "16c960"],
+      ["logo/banks/1/offset", "2c5510", "2c7a20"],
+      ["logo/banks/2/offset", "2c9b70", "2cc080"],
+      ["logo/banks/3/offset", "3defd0", "3e14e0"]
+    ]
   }
 }
