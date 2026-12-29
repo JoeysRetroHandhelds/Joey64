@@ -64,10 +64,11 @@ internal object PageRules {
         if (spec.has("duelNames")) {
             // Mace can place both timer objects one slot later. The glyph pointer in
             // each object must identify exactly the digit that object claims to show.
+            val digitBase = spec.optLong("duelDigitBase", 0x80203c7cL).toInt()
             val slot = listOf("", "Alt").single { suffix ->
                 fun digit(key: String, max: Int): Boolean {
                     val n = read.getValue(key + suffix)
-                    return n in 0..max && read[key + suffix + "Tile"] == 0x80203c7c.toInt() + n * 32
+                    return n in 0..max && read[key + suffix + "Tile"] == digitBase + n * 32
                 }
                 digit("tens", 6) && digit("ones", 9)
             }

@@ -143,3 +143,4 @@ The checks cover the states listed here. They do not establish later-level cover
 | NJAP NBA Jam 2000 | 3 | Knicks and Spurs. First-quarter clock 4:31 to 4:11 and home score 4 to 6. Exact seven blocks after tipoff, title bitmap and palette matched. This checks the opening matchup only. |
 | NGMP Mystical Ninja 2 | 6 | Edo, inside two rooms. Three lives, strength three and wallet 100. World map excluded. Checked the European 270 by 98 title and gameplay pictures. Second stage bank not reached. |
 | NMIP Mission Impossible | 12 | Snowy docks. Pistol selected, ammo 20 to 17 to 14. Matched icon and digits, title tiles and palette. Checked the European slot owner and item pointer. |
+| NMEP Mace The Dark Age | 5 | Executioner and Mordos Kull, clock 59 to 38, knockout and another round. Matched both names and timer art. Exact digit pointer base from this cartridge. Other opponents not replayed. |
