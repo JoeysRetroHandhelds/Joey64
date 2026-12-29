@@ -44,8 +44,14 @@ bool AudioOut::open(int srcRate) {
     paused_ = false;
     lost_ = false;
     retryNs_ = 0;
+    const char* repeat = getenv("N64_AUDIO_STALL_REPEAT");
+    const int seconds = repeat ? std::clamp(atoi(repeat), 0, 600) : 0;
+    stallTestUntilNs_ = seconds ? nowNs() + seconds * 1000000000LL : 0;
     slowFloor_ = {}; slowBuf_ = {}; slowRoom_ = {};
-    return openStream();
+    failures_ = 0;
+    if (openStream()) return true;
+    scheduleRetry(nowNs(), true);
+    return false;
 }
 
 void AudioOut::onError(AAudioStream*, void* user, aaudio_result_t error) {
@@ -80,11 +86,22 @@ void AudioOut::endStream(bool broken) {
     stream_ = nullptr;
 }
 
+void AudioOut::scheduleRetry(int64_t now, bool failedOpen) {
+    if (now - lastFailureNs_ >= 15000000000LL) failures_ = 0;
+    lastFailureNs_ = now;
+    failures_ = std::min(3, failures_ + 1);
+    if (failures_ == 3) {
+        retryNs_ = now + 10000000000LL;
+        LOGE("audio: repeated output failures, playing without sound for 10 s before retrying");
+    } else if (failedOpen) {
+        retryNs_ = now + 1000000000LL;
+    }
+}
+
 void AudioOut::reopenIfLost() {
     if (!lost_ && !retryNs_) return;
     if (retryNs_ && nowNs() < retryNs_) return;
     std::lock_guard<std::mutex> lk(streamMutex_);
-    lost_ = false;
     // Timeouts since the last look: kPlainTimeouts of them within kPlainWindowNs move the play to the plain stream.
     for (const int n = timeouts_.load(std::memory_order_relaxed); timeoutsSeen_ < n; ++timeoutsSeen_) {
         const int64_t now = nowNs();
@@ -98,14 +115,19 @@ void AudioOut::reopenIfLost() {
         }
     }
     const int64_t t0 = nowNs();
-    endStream(true);
-    // What the stats windows saw so far was the lost stream's.
-    slowBuf_.lost(); slowRoom_ = {}; slowLeft_ = INT_MAX; quietWindows_ = 0;
+    if (stream_) {
+        endStream(true);
+        // What the stats windows saw so far was the lost stream's.
+        slowBuf_.lost(); slowRoom_ = {}; slowLeft_ = INT_MAX; quietWindows_ = 0;
+        scheduleRetry(nowNs(), false);
+    }
+    lost_ = false;
+    if (retryNs_ > t0) return; // no stream during backoff, so neither producer waits
     if (openStream(true)) {
         retryNs_ = 0;
         LOGI("audio: stream reopened%s in %.0f ms", paused_ ? " while paused" : "", (nowNs() - t0) / 1e6);
     } else {
-        retryNs_ = nowNs() + 1000000000LL;
+        scheduleRetry(nowNs(), true);
     }
 }
 
@@ -273,6 +295,7 @@ bool AudioOut::openStream(bool again) {
     {
         const char* sw = getenv("N64_AUDIO_STALL_WATCH"); stallWatch_ = !(sw && *sw == '0');
         const char* st = getenv("N64_AUDIO_STALL_TEST"); stallTestS_ = st ? atof(st) : 0;
+        stallTestFrames_ = 0;
         { const char* lt = getenv("N64_AUDIO_LOSE_TEST"); loseTestS_ = lt ? atof(lt) : 0; }
     }
     ++opens_;
@@ -321,24 +344,26 @@ void AudioOut::setPanelRefreshNs(uint64_t ns) {
 }
 
 void AudioOut::watchStream() {
-    if (stallWatch_ && !watchGaveUp_ && stream_ && !paused_ && !lost_) {
+    if (stallWatch_ && stream_ && !paused_ && !lost_) {
         const int64_t now = nowNs(), cb = cbNs_.load(std::memory_order_relaxed);
         const bool started = cb >= startedNs_;   // a callback since the start or resume
-        if (started) silentReopens_ = 0;
         const int64_t since = started ? cb : startedNs_;
+        // A delayed callback may still arrive before teardown. Trim stale audio
+        // on the consumer side even if a large write raised the wait ceiling.
+        if (resumeDropOn_ && now - since >= kNoWaitNs)
+            resumeDrop_.store(true, std::memory_order_release);
         if (now - since > (started ? kStallNs : kFirstNs)) {
-            if (!started && ++silentReopens_ > kSilentReopens) {
-                watchGaveUp_ = true;
-                LOGE("audio: no sound asked for after %d reopens in a row; the stall watchdog is off for this play",
-                     kSilentReopens);
-            } else {
-                LOGE("audio: no sound asked for in %.0f ms (stream state %d%s), reopening it", (now - since) / 1e6,
-                     (int)AAudioStream_getState(stream_), started ? "" : ", never started");
-                lost_ = true;
-            }
+            LOGE("audio: no sound asked for in %.0f ms (stream state %d%s)", (now - since) / 1e6,
+                 (int)AAudioStream_getState(stream_), started ? "" : ", never started");
+            lost_ = true;
         }
     }
     reopenIfLost();
+}
+
+int64_t AudioOut::waitBudgetUs() const {
+    const int64_t cb = cbNs_.load(std::memory_order_relaxed);
+    return cb < startedNs_ ? 0 : (cb + kNoWaitNs - nowNs()) / 1000;
 }
 
 void AudioOut::slowBuffer() {
@@ -448,8 +473,14 @@ void AudioOut::waitForRoom() {
     // a few wake-ups per frame. Polling every 250 us was ~47 per frame, ~3.5% of the Duo's CPU samples.
     auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(100); // never deadlock
     for (size_t f; !stActive_ && !keepDrain_ && (f = fill()) > ceiling && !lost_ && std::chrono::steady_clock::now() < deadline;) {
+        const int64_t budget = waitBudgetUs();
+        if (budget <= 0) {
+            if (resumeDropOn_) resumeDrop_.store(true, std::memory_order_release);
+            steadyFill_.reset();
+            return;
+        }
         long us = (long)((double)(f - ceiling) * 1e6 / (dstRate_ * 2.0));
-        std::this_thread::sleep_for(std::chrono::microseconds(std::max(250L, us)));
+        std::this_thread::sleep_for(std::chrono::microseconds(std::min<int64_t>(budget, std::max(250L, us))));
         waited = true;
     }
     // Fill right before the frame: target + a frame when audio paces the frames, ~target when vsync does.
@@ -617,7 +648,7 @@ bool AudioOut::push(float left, float right) {
         if (keepPitch_) return false; // fast-forward and slow motion never wait for room: what doesn't fit is dropped
         // Nothing takes sound until the stream has started: a wait here only held the game up (650 ms in one frame).
         if (resumeDrop_.load(std::memory_order_relaxed)) return false;
-        if (lost_ || stalled_ || ++spins > 2000) { stalled_ = true; return false; } // ~give up, avoid deadlock on pause
+        if (lost_ || stalled_ || ++spins > 2000 || waitBudgetUs() <= 0) { stalled_ = true; return false; }
         hitch::Span span(hitch::AUDIO);
         std::this_thread::sleep_for(std::chrono::microseconds(250));
     }
@@ -985,8 +1016,10 @@ aaudio_data_callback_result_t AudioOut::cb(AAudioStream*, void* user, void* data
     size_t samples = (size_t)frames * 2;
     self->outFrames_.fetch_add(frames, std::memory_order_relaxed);
     self->outWin_.fetch_add(frames, std::memory_order_relaxed);
-    self->cbNs_.store(nowNs(), std::memory_order_relaxed);
-    if (self->stallTestS_ > 0 && !stallTestDone_.load(std::memory_order_relaxed)) {
+    const int64_t now = nowNs();
+    self->cbNs_.store(now, std::memory_order_relaxed);
+    if (self->stallTestS_ > 0 && (self->stallTestUntilNs_ ? now < self->stallTestUntilNs_
+                                                       : !stallTestDone_.load(std::memory_order_relaxed))) {
         self->stallTestFrames_ += frames;
         if (self->stallTestFrames_ > self->stallTestS_ * self->dstRate_) {
             stallTestDone_.store(true, std::memory_order_relaxed);

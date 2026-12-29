@@ -141,7 +141,64 @@ static void loadDrain() {
     check(!a.loadFrames_, "load", "normal ceiling restored");
 }
 
+static void recovery() {
+    const char* name = "output recovery";
+    AudioOut a;
+    a.setFrameRate(60);
+    a.open(kRate);
+    for (int i = 0; i < 3; ++i) {
+        pass(4);
+        a.waitForRoom();
+        g_now += 60000000;
+        check(a.waitBudgetUs() <= 0, name, "no wait after callbacks stop");
+        sound(a, kOld, kRate / 2); // more than the ring can hold
+        a.waitForRoom();
+        check(a.resumeDrop_, name, "discard the excess on a late callback");
+        g_now += 450000000;
+        a.waitForRoom();
+    }
+    check(!g_run && !a.stream_ && a.opens_ == 3, name, "one callback cannot defeat backoff");
+    pass(9900);
+    a.keepAlive();
+    check(!g_run, name, "no early probe");
+    pass(101);
+    a.waitForRoom();
+    check(g_run && a.opens_ == 4, name, "probe after ten seconds");
+    a.lost_ = true;
+    a.keepAlive();
+    check(!g_run, name, "error callback also backs off");
+    pass(10001);
+    a.keepAlive();
+    pass(16000);
+    a.lost_ = true;
+    a.waitForRoom();
+    check(g_run && a.opens_ == 6, name, "prompt recovery after healthy playback");
+    a.close();
+    g_openResult = -896;
+    check(!a.open(kRate), name, "initial Android open failure");
+    for (int i = 0; i < 2; ++i) { pass(1001); a.waitForRoom(); }
+    g_openResult = 0;
+    pass(9000);
+    a.waitForRoom();
+    check(!g_run, name, "failed opens also back off");
+    pass(1001);
+    a.waitForRoom();
+    check(g_run, name, "failed initial open eventually recovers");
+    for (int i = 0; i < 5; ++i) {
+        g_now += 2100000000LL; // device opens but never asks for sound
+        a.keepAlive();
+        check(!g_run, name, "silent probe returns to backoff");
+        g_now += 10000000000LL;
+        a.keepAlive();
+        check(g_run, name, "silent probes never disable the watchdog");
+    }
+    pass(10);
+    check(!a.resumeDrop_, name, "sound resumes");
+    a.close();
+}
+
 int main() {
+    recovery();
     loadDrain();
     // Keep pitch and the plain ways of playing, with the stretch off as in the app.
     const char* ways[] = {"normal speed", "fast-forward", "Keep pitch, fast-forward", "Keep pitch, slow motion", "Keep pitch playing off"};

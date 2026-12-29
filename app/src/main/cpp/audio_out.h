@@ -141,12 +141,17 @@ private:
     static constexpr int64_t kStallNs = 500000000LL;
     // Audit 0.2.12 app 5: a start or resume gets kFirstNs to its first callback (a Bluetooth or USB output can be slow
     // to start, and each reopen started the 500 ms over, so one slower than that would never play); a stream that
-    // ran and then stopped still gets kStallNs. After kSilentReopens reopens in a row with no callback at all, the
-    // watchdog stops for this play (watchGaveUp_, kept across reopens).
+    // ran and then stopped still gets kStallNs.
     static constexpr int64_t kFirstNs = 2000000000LL;
-    static constexpr int kSilentReopens = 3;
-    int silentReopens_ = 0;
-    bool watchGaveUp_ = false;
+    // Report 5601: a few callbacks do not mean recovery. Two quick retries, then
+    // one probe every 10 s until we go 15 s without a failure (including the delay).
+    int64_t lastFailureNs_ = 0;
+    int failures_ = 0;
+    void scheduleRetry(int64_t now, bool failedOpen);
+    // Stop pacing much sooner than we would tear down the stream. Allow two
+    // normal 20 ms mixer periods plus jitter.
+    static constexpr int64_t kNoWaitNs = 50000000LL;
+    int64_t waitBudgetUs() const;
     std::atomic<int64_t> cbNs_{0};
     std::atomic<bool> devicesChanged_{false}; // devicesChanged, since the pause began
     int64_t startedNs_ = 0;   // the stream's start or resume (the watchdog waits kFirstNs after it)
@@ -154,6 +159,7 @@ private:
     // N64_AUDIO_STALL_TEST=<s> (dev): the stream's callback stops the stream after <s> s of output, once per process,
     // with no error, as a stream that stalls without saying so.
     double stallTestS_ = 0;
+    int64_t stallTestUntilNs_ = 0; // N64_AUDIO_STALL_REPEAT=<s> stops each new stream for this test window
     long long stallTestFrames_ = 0;
     static std::atomic<bool> stallTestDone_;
     // N64_AUDIO_LOSE_TEST=<s> (dev): after <s> s of output the stream is marked lost while still started, once per process,
