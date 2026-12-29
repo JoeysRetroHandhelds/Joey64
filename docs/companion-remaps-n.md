@@ -104,3 +104,9 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ and NEVJ pages are 
 - The title uses the upper 296 lines of the resident CI8 image. The dial, station passage sign, meters, clock labels and digits use the original indexed textures and palettes. Only the first verified 05:57:40 passage is covered.
 - Five PC runs included waiting, accelerating, braking, two pauses and the results. The last three runs gave 36 live samples, four held pause samples and three titles. The gauge pointer, art digest, scheduled time and end flag exclude setup and results.
 - At VI 4789 the simulation speed at 0x1bf4b4 gives 65.8 km/h. The needle travels 45 degrees per 20 km/h. Distance fell from 1639 m to 1332 m then 1114 m. Both clocks use 20 ticks per second. The comparison pairs VI 543 and 4789, with the stationary case at VI 2360.
+
+## Fuurai no Shiren 2 (NSIJ)
+
+- The title pairs a CI8 mark and its IA16 halo. The play page uses the dungeon water and stone, the HUD font and the live yellow cursor position and direction. The HUD guard admits the observed single-digit floor, level and gold with two-digit current and maximum HP on the first two floors.
+- At 0x143450 the 76-column terrain grid marks explored cells with 0x400 and impassable edges with 0x100. Rows 6 through 47 cover the observed route. Three masks per row per layer fit alongside the title in the 320-row plan. Unexplored rooms stay hidden.
+- Nine runs yielded five title samples and 169 gameplay samples. The room and corridor count went from 42 to 86 to 148 walkable cells, then reset to 43 on the next floor. The bridge prompt and transition lost the HUD guard. Comparison at VI 3597 and 8071, with the opening room checked at VI 5380.

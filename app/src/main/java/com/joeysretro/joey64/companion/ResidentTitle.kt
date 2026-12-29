@@ -11,7 +11,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
-    private val separatePalettes = scene == "orbitScore" || scene == "tourRing" || scene == "pilotGauge"
+    private val separatePalettes = scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -114,6 +114,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "pilotGauge" -> require(width == 512 && height == 340 && format == "CI8" && tiles.size == 2)
             "piecePreview" -> require(width == 320 && height == 192 && format == "RGBA16" && tiles.size == 1)
             "cabDial" -> require(width == 640 && height == 296 && format == "CI8" && tiles.size == 1)
+            "valleyTrail" -> require(width == 268 && height == 340 && format == "CI8" && tiles.size == 2)
             "scroll" -> require(width == 218 && height == 160 && unit == 2)
             "sky" -> require(width == 320 && height == 512 && unit == 4)
             "jungle" -> require(width == 384 && height == 256 && format == "CI8")
@@ -199,8 +200,13 @@ internal class ResidentTitle(layout: JSONObject) {
             "CI8" -> {
                 val count=if (separatePalettes) tiles.size else 1
                 IntArray(count*256) {
+                    if (scene=="valleyTrail" && it>=256) {
+                        // The halo has a separate IA16 table with a graded edge.
+                        val at=bytes-1024+2*it
+                        return@IntArray (byte(at+1) shl 24) or (byte(at)*0x010101)
+                    }
                     val rawColor=rgba16(bytes-count*512+it*2)
-                    val rgb = if(scene=="pilotGauge") rawColor else rawColor or -0x1000000
+                    val rgb = if(scene=="pilotGauge" || scene=="valleyTrail") rawColor else rawColor or -0x1000000
                     if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }
             }

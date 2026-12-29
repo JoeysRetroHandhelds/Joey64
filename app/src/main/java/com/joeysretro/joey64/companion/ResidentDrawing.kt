@@ -132,6 +132,7 @@ internal object ResidentDrawing {
             "pilotGauge" -> PilotGauge.title(c,image)
             "piecePreview" -> PiecePreview.title(c,image)
             "cabDial" -> CabDial.title(c,image)
+            "valleyTrail" -> ValleyTrail.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)
             "torqueClock" -> TorqueClock.title(c,image)
             "dogTags" -> DogTags.title(c,emptyMap(),image)
