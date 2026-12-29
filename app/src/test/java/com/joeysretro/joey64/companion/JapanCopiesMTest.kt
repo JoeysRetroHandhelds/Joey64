@@ -1,0 +1,75 @@
+package com.joeysretro.joey64.companion
+
+import java.io.File
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class JapanCopiesMTest {
+    private fun profile(code: String) = JSONObject(File("src/main/assets/companion/$code.json").readText())
+
+    @Test fun kartRevisionsMoveTheTimerAndGlyphsIndependently() {
+        val catalog = profile("NKTJ")
+        val first = requireNotNull(PageCopies.select(catalog,
+            "9231d689bcf0986a78a9e7505bde3c04dd38083cc94efc66591a1208b0d50371"))
+        val second = requireNotNull(PageCopies.select(catalog,
+            "ffe65c81d29a901cc6831eabf9a49aef31acbe6e55ec5b56b73d9238a00dfd8d"))
+        fun timer(page: JSONObject) = page.getJSONObject("fields").getJSONArray("time").getString(0)
+        fun digits(page: JSONObject) = page.getJSONArray("banks").getJSONObject(0)
+            .getJSONArray("images").getJSONArray(3).getString(1)
+        assertEquals("18a618", timer(first))
+        assertEquals("189238", timer(second))
+        assertEquals("c528", digits(first))
+        assertEquals("bb18", digits(second))
+        assertNull(PageCopies.select(catalog, profile("NKTE").getString("sha256")))
+    }
+
+    @Test fun naganoKeepsRosterAndClockRelocationsSeparate() {
+        val d = profile("NHNJ")
+        val row = mapOf("left" to 0, "leftCount" to 5, "leftRosterPtr" to 0x802593d8.toInt(),
+            "right" to 11, "rightCount" to 5, "rightRosterPtr" to 0x802597e2.toInt(), "teams" to 14,
+            "digit0Ptr" to 0x80277fc0.toInt(), "digit1Ptr" to 0x80277f80.toInt(),
+            "digit2Ptr" to 0x80277f20.toInt(), "digit3Ptr" to 0x80277f40.toInt(),
+            "clockBits" to 1141245798, "rinkPeriodPtr" to 0x80277e20.toInt())
+        val names = PagePlan.of(d).names
+        val live = requireNotNull(PageRules.values(d, names, names.map(row::getValue).toIntArray(), emptySet()))
+        assertEquals(0x802571c8.toInt(), live["leftRoster"])
+        assertEquals(0x802571c8.toInt()+11*94, live["rightRoster"])
+        assertEquals(0x802666b0.toInt(), live["rinkPeriod"])
+        for ((i, digit) in listOf(10,8,5,6).withIndex())
+            assertEquals(0x80266710.toInt()+32*digit, live["digit$i"])
+    }
+    @Test fun boardSceneTablesRequireMatchingBoardNumbers() {
+        val tables = mapOf(
+            "CLBJ" to (54..61).toList(),
+            "NMWJ" to listOf(62, 65, 67, 69, 71, 73),
+            "NMVJ" to (72..76).toList()
+        )
+        for ((code, scenes) in tables) {
+            val d = profile(code)
+            val names = PagePlan.of(d).names
+            fun sample(board: Int, scene: Int): Map<String, Int>? {
+                val row = names.map { key ->
+                    when (key) {
+                        "board" -> board
+                        "scene" -> scene
+                        "turn" -> 1
+                        "total" -> 20
+                        else -> when {
+                            key.startsWith("face") -> key.last().digitToInt()
+                            key.startsWith("coins") -> 10
+                            key.startsWith("slot") -> 255
+                            else -> 0
+                        }
+                    }
+                }
+                return PageRules.values(d, names, row.toIntArray(), emptySet())
+            }
+            for ((board, scene) in scenes.withIndex()) {
+                assertEquals(code, board, sample(board, scene)?.get("board"))
+                assertNull(code, sample(board, scenes[(board + 1) % scenes.size]))
+            }
+            assertNull(code, sample(0, 119))
+        }
+    }
+}

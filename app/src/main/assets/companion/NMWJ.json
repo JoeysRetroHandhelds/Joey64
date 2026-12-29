@@ -1,0 +1,230 @@
+{
+  "sha256": "bae1720d257791b58fc29189241553d64dece6ce241a6c2af275bf77d25bb96f",
+  "fields": {
+    "scene": ["f841e", 2, 0, 65535],
+    "turn": ["f7190", 2, 0, 65535],
+    "total": ["f718e", 2, 0, 65535],
+    "face0": ["fb0a4", 1, 0, 5],
+    "stars0": ["fb0ae", 2, 0, 99],
+    "coins0": ["fb0a8", 2, 0, 999],
+    "face1": ["fb0d8", 1, 0, 5],
+    "stars1": ["fb0e2", 2, 0, 99],
+    "coins1": ["fb0dc", 2, 0, 999],
+    "face2": ["fb10c", 1, 0, 5],
+    "stars2": ["fb116", 2, 0, 99],
+    "coins2": ["fb110", 2, 0, 999],
+    "face3": ["fb140", 1, 0, 5],
+    "stars3": ["fb14a", 2, 0, 99],
+    "coins3": ["fb144", 2, 0, 999],
+    "board": ["f718a", 2, 0, 65535],
+    "sky": ["ddbc0", 4, 0, 4294967295],
+    "boardPause": ["f650a", 1, 0, 255],
+    "pausePhase": ["dfd05", 1, 0, 255]
+  },
+  "banks": [
+    {
+      "codec": "ring-lz",
+      "offset": "8fdcd6",
+      "length": 4686,
+      "size": 8899,
+      "tagged": true,
+      "images": [["coin", "c5", 32, 32, 4, "20c5"]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "8fef24",
+      "length": 4720,
+      "size": 16581,
+      "tagged": true,
+      "images": [["star", "c5", 32, 32, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "998f46",
+      "length": 3764,
+      "size": 6251,
+      "tagged": true,
+      "images": [["face0", "6b", 32, 32, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "999dfa",
+      "length": 3288,
+      "size": 6251,
+      "tagged": true,
+      "images": [["face1", "6b", 32, 32, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "99aad2",
+      "length": 3902,
+      "size": 6251,
+      "tagged": true,
+      "images": [["face2", "6b", 32, 32, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "99ba10",
+      "length": 3212,
+      "size": 6251,
+      "tagged": true,
+      "images": [["face3", "6b", 32, 32, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "99c69c",
+      "length": 4890,
+      "size": 6251,
+      "tagged": true,
+      "images": [["face4", "6b", 32, 32, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "99d9b6",
+      "length": 3518,
+      "size": 6251,
+      "tagged": true,
+      "images": [["face5", "6b", 32, 32, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "bac5ba",
+      "length": 80840,
+      "size": 153644,
+      "tagged": true,
+      "images": [["islands", "2c", 320, 240, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9cb05a",
+      "length": 8792,
+      "size": 15644,
+      "tagged": true,
+      "images": [["land0", "2c", 130, 60, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9cd2b2",
+      "length": 12630,
+      "size": 15644,
+      "tagged": true,
+      "images": [["land1", "2c", 130, 60, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9d0408",
+      "length": 10000,
+      "size": 15644,
+      "tagged": true,
+      "images": [["land2", "2c", 130, 60, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9d2b18",
+      "length": 8234,
+      "size": 15644,
+      "tagged": true,
+      "images": [["land3", "2c", 130, 60, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9d4b42",
+      "length": 11228,
+      "size": 15644,
+      "tagged": true,
+      "images": [["land4", "2c", 130, 60, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "9d771e",
+      "length": 9221,
+      "size": 15644,
+      "tagged": true,
+      "images": [["land5", "2c", 130, 60, 1024]]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "43136a",
+      "length": 5846,
+      "size": 15934,
+      "tagged": true,
+      "images": [
+        ["T", "2d6a", 24, 24, 4, "3d2a"],
+        ["U", "2faa", 24, 24, 4, "3d2a"],
+        ["R", "28ea", 24, 24, 4, "3d2a"],
+        ["N", "1fea", 24, 24, 4, "3d2a"],
+        ["O", "222a", 24, 24, 4, "3d2a"],
+        ["F", "dea", 24, 24, 4, "3d2a"]
+      ]
+    },
+    {
+      "codec": "ring-lz",
+      "offset": "432a40",
+      "length": 2296,
+      "size": 6306,
+      "tagged": true,
+      "images": [
+        ["0", "11a", 24, 24, 4, "179a"],
+        ["1", "35a", 24, 24, 4, "179a"],
+        ["2", "59a", 24, 24, 4, "179a"],
+        ["3", "7da", 24, 24, 4, "179a"],
+        ["4", "a1a", 24, 24, 4, "179a"],
+        ["5", "c5a", 24, 24, 4, "179a"],
+        ["6", "e9a", 24, 24, 4, "179a"],
+        ["7", "10da", 24, 24, 4, "179a"],
+        ["8", "131a", 24, 24, 4, "179a"],
+        ["9", "155a", 24, 24, 4, "179a"]
+      ]
+    }
+  ],
+  "blur": 0,
+  "wash": ["#18264b", 1.0],
+  "page": [["partyIslands", 0, 0, 1]],
+  "titleWhen": [{"all": [["scene", 97], ["sky", 2149557888]]}],
+  "ranges": [
+    ["scene", 62, 62, {"when": "board", "in": [0]}],
+    ["scene", 65, 65, {"when": "board", "in": [1]}],
+    ["scene", 67, 67, {"when": "board", "in": [2]}],
+    ["scene", 69, 69, {"when": "board", "in": [3]}],
+    ["scene", 71, 71, {"when": "board", "in": [4]}],
+    ["scene", 73, 73, {"when": "board", "in": [5]}],
+    ["turn", 1, 20, {"when": "total", "in": [20]}],
+    ["turn", 1, 35, {"when": "total", "in": [35]}],
+    ["turn", 1, 50, {"when": "total", "in": [50]}],
+    ["boardPause", 0, 0],
+    ["pausePhase", 0, 0]
+  ],
+  "allowed": {"board": [0, 1, 2, 3, 4, 5], "total": [20, 35, 50]},
+  "pauseWhen": [{"all": [["scene", 62, 65, 67, 69, 71, 73], ["boardPause", 1], ["pausePhase", 1, 2]]}],
+  "logo": {
+    "resident": {
+      "layout": "islands",
+      "indicators": [[908324, 2149588848], [908704, 2149706496], [1016860, 97]],
+      "size": [320, 192],
+      "format": "RGBA16",
+      "artSha256": "1a53acfafc4248b1e5fb7c66013be607055a245ea7a596148570a29f245c4e7d",
+      "tiles": [
+        [2105200, 64, 48, 256, 144],
+        [2111392, 64, 48, 192, 144],
+        [2117584, 64, 48, 128, 144],
+        [2123776, 64, 48, 64, 144],
+        [2129968, 64, 48, 0, 144],
+        [2136160, 64, 48, 256, 96],
+        [2142352, 64, 48, 192, 96],
+        [2148544, 64, 48, 128, 96],
+        [2154736, 64, 48, 64, 96],
+        [2160928, 64, 48, 0, 96],
+        [2167120, 64, 48, 256, 48],
+        [2173312, 64, 48, 192, 48],
+        [2179504, 64, 48, 128, 48],
+        [2185696, 64, 48, 64, 48],
+        [2191888, 64, 48, 0, 48],
+        [2198080, 64, 48, 256, 0],
+        [2204272, 64, 48, 192, 0],
+        [2210464, 64, 48, 128, 0],
+        [2216656, 64, 48, 64, 0],
+        [2222848, 64, 48, 0, 0]
+      ]
+    }
+  }
+}
