@@ -1,0 +1,21 @@
+rank	code	revision	source	sha256	decision	PC evidence
+1	NARD	0	NARE	aebd316ab12bae8bf84f2cab21023a3cb08ae1bec04f6bc574cad415dfb3c090	held	Gameplay reached with ammo 20. First HUD chunk moved to 0x2f2160. The other six chunks and three caption selectors did not match.
+2	NB7U	0	NB7E	017495239c491c5f3575de171527732a80b597cbb6331bfa984efc677801df43	held	31 field references moved by 0x4d80. Health and transition moved separately. The digits stream at US 0xc21556 did not match.
+3	NBYF	0	NBYE	ca95b985145db27f39d08166829df792a08fb83192368aa4acf9174efa53b12d	held	Verified title and relocated HUD digest. Actor, lives and health moved by 0xd88. Training did not reproduce the play and level gates.
+4	NBYD	0	NBYE	296969309890de4f1b0b62ca6f8b0ad29742a26817794e33d6ee4846676b137b	held	Verified title and relocated HUD digest. Actor group moved by 0xd28. Training did not reproduce both play and level gates.
+5	NBYI	0	NBYE	9e1fe3d012dbe9814e4ef36dab7c18c1a84edf9bdfb7df4d04cea2134e5f3853	held	Verified title and relocated HUD digest. Same 0xd28 actor shift as Germany. Live level gate did not match.
+6	NCCD	0	NCCE	2c43a3277d7b3664ec4aad9e3db65a65d82da229bbf6808802cdf9fe1a39ab72	enabled	Campaign reached the base. Panel and badge at 0x80312810 and 0x803128d0. Four accepted samples, budget 2000, spent 0. Matched all 16 image and palette ranges.
+7	NMTF	0	NMTE	7d58b339526d2068f3801c213bca2c1443cab3897d553f3f2595ce2f94b9c857	held	Board and next piece moved in story play. Turn 1 to 2 and 4 to 8 occupied squares. Mode 0 instead of required 2. Kept original mode check.
+8	NDZF	0	NDZE	7fbfe76673e54b681ddeefcfc2c59a4910459af335cc9de22a2335f46abf4972	held	Gameplay admitted with 42 rounds and capacity 14. Resident title bank still needs verification.
+9	NDNF	0	NDNE	f51460caf18b6457befb79a62e2930537dceaa409e1dc8a2407226af04671a92	enabled	Exact bank and palette matches at +0x570. Player group at +0x580. Longer replay entered the street, health 100, pistol 48, 13 secrets, 1 rescue.
+10	NWID	0	NWIE	7da42aca9cd1daa7310aab8221085de14779d6d38fefe3dd2b0e09e2f37bb852	enabled	Title checksum and both live chunks matched. Timer 600 on entry, 598 paused and 596 resumed. Three markers moved by -0x500.
+11	NFWF	0	NFWE	673a8da8fc0dadf665d54f2cfcf319f8f876941dc0f691d956c6e7afebb4e346	held	Race ranking array 0x1329a8. Driver 4 rank 21. Font and two name entries differ, including P. WILLIAMS.
+12	NFWD	0	NFWE	b64f5b9a3c4afc1907aa71f81edd7df91222a961bd346e0ef57bba6d25900fb4	held	Race ranking array 0x136fe8. Driver 4 rank 22. Font and two name entries differ, including F. WILLIAMS.
+13	NKAF	0	NKAE	2e2bb4113ad0f987fb51b13250c015eec6fe8def0244d98be33b8675c82b0649	held	Scene art matched on first replay. Demo opponent 0x101 instead of 0x104. Retry could not validate that pairing with art.
+14	NKAD	0	NKAE	604cf4dc2f8bbf24091e1a3a9ae431d7a98ed10735de7e2f999fb68ce99a088f	held	Scene art matched on first replay. Demo opponent 0x101 instead of 0x104. Retry could not validate that pairing with art.
+15	NFOD	0	NFOE	bbe52d306ec9382629e3cc8c6cc14dcf7c9052c89ce3c0ad6172c8975d77795f	held	Title stream relocated by -488. Main RNX1 stream did not match and fullHu pointer failed before the menu.
+16	NNSX	0	NNSE	c1ab44c36d2442d8f3e2123bd976a2c2768a0940ebe4ac14408db924241e5a6d	held	Race and timer verified, six accepted samples. The HSV badge replaces the round VW mark and the fixed circular crop would clip its sides. Needs a separate fit.
+17	NHXF	0	NHXE	d2dd8eacd6697d0ae9a5bea2d45ed6182eedc3bb7e4f71a9b8330d4fdd9304f7	held	Live map has 1589 vertices instead of 1666. Lines 1772, vertex address 0x3029c8. Needs a different map and mask.
+18	NHXD	0	NHXE	19269d49e2916c9a4ef29cc82941ad152b9ac0213b57efcf4478891293bb3aaf	held	Live map has 1589 vertices instead of 1666. Lines 1772, vertex address 0x3028a8. Needs a different map and mask.
+19	NETF	0	NETE	6e861b0b50149ba9ccb751d06002728cac0610fc3147f0060369c6691f84b3ca	held	Player 0x8007d378, HP 50, MP 15. First raw digit atlas and palette differ, atlas markers not confirmed.
+20	NETD	0	NETE	047288fa8ff8b1490eb824ca82bb4662400e99312fb539bfbee0610bc697f62c	held	Player 0x8007d638, HP 50, MP 15. First raw digit atlas and palette differ, atlas markers not confirmed.
