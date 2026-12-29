@@ -165,5 +165,20 @@
         ]
       }
     ]
+  },
+  "copies": {
+    "cd332c229fd4340653c296290d44a2de5c9a9ec951d1fef432ee863e6121a338": [
+      ["fields/base/0", "c15a8", "c1548"],
+      ["fields/count/0", "c15a8", "c1548"],
+      ["fields/table/0", "c15a8", "c1548"],
+      ["fields/first/0", "c15a8", "c1548"],
+      ["fields/opcode/0", "c15a8", "c1548"],
+      ["banks/0/offset", "d8f284", "d8f224"],
+      ["banks/1/offset", "d98100", "d980a0"],
+      ["banks/2/offset", "d9f6ac", "d9f64c"],
+      ["banks/3/offset", "da8c88", "da8c28"],
+      ["logo/banks/0/offset", "d783a8", "d78348"],
+      ["logo/banks/1/offset", "d81bd0", "d81b70"]
+    ]
   }
 }

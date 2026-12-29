@@ -605,5 +605,45 @@
       47,
       48
     ]
-  ]
+  ],
+  "copies": {
+    "71f3f779613bf1f0e2050bfa600425385d2c257a647d2e40f63be1a7986e9aac": [
+      ["fields/personal/0", "e8e90", "e8ef0"],
+      ["fields/hero/0", "e8adb", "e8b3b"],
+      ["fields/actor/0", "e12d8", "e1338"],
+      ["fields/actor/3", 2148400052, 2148400148],
+      ["fields/model/0", "e12e8", "e1348"],
+      ["fields/hp/0", "e12c2", "e1322"],
+      ["fields/slot0/0", "e8e68", "e8ec8"],
+      ["fields/qty0/0", "e8e69", "e8ec9"],
+      ["fields/slot1/0", "e8e6c", "e8ecc"],
+      ["fields/slot2/0", "e8e70", "e8ed0"],
+      ["fields/qty2/0", "e8e71", "e8ed1"],
+      ["fields/slot3/0", "e8e74", "e8ed4"],
+      ["fields/qty3/0", "e8e75", "e8ed5"],
+      ["fields/slot4/0", "e8e78", "e8ed8"],
+      ["fields/qty4/0", "e8e79", "e8ed9"],
+      ["fields/slot5/0", "e8e7c", "e8edc"],
+      ["fields/qty5/0", "e8e7d", "e8edd"],
+      ["fields/slot6/0", "e8e80", "e8ee0"],
+      ["fields/qty6/0", "e8e81", "e8ee1"],
+      ["fields/slot7/0", "e8e84", "e8ee4"],
+      ["fields/qty7/0", "e8e85", "e8ee5"],
+      ["fields/qty1/0", "e8e6d", "e8ecd"],
+      ["banks/0/offset", "3b18766", "3b1886e"],
+      ["banks/1/offset", "3b1c77a", "3b1c882"],
+      ["banks/2/offset", "3b20968", "3b20a70"],
+      ["banks/3/offset", "3b27850", "3b27958"],
+      ["banks/4/offset", "3b278b8", "3b279c0"],
+      ["banks/5/offset", "3b27a46", "3b27b4e"],
+      ["banks/6/offset", "3b27b8e", "3b27c96"],
+      ["banks/7/offset", "3b28f00", "3b29008"],
+      ["banks/8/offset", "3b2b5b2", "3b2b6ba"],
+      ["banks/9/offset", "3b2b7bc", "3b2b8c4"],
+      ["logo/banks/0/offset", "3b11260", "3b11368"],
+      ["logo/banks/1/offset", "3ad49bc", "3ad4aaa"],
+      ["ranges/0/1", 2148400052, 2148400148],
+      ["ranges/0/2", 2148400052, 2148400148]
+    ]
+  }
 }
