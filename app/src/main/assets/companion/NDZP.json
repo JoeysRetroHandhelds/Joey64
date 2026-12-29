@@ -1,0 +1,955 @@
+{
+  "sha256": "4efcba37b79d2c1beeed9c3aa169346df763760996927aeee4cd1f2385f8b997",
+  "banks": [
+    {
+      "codec": "edl-glyph",
+      "offset": "384060",
+      "length": 136,
+      "images": [
+        [
+          "0",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            202,
+            46
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "384120",
+      "length": 156,
+      "images": [
+        [
+          "1",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            202,
+            46
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3841e0",
+      "length": 136,
+      "images": [
+        [
+          "2",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            202,
+            46
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3842a0",
+      "length": 140,
+      "images": [
+        [
+          "3",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            202,
+            46
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "384360",
+      "length": 132,
+      "images": [
+        [
+          "4",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            202,
+            46
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "384420",
+      "length": 144,
+      "images": [
+        [
+          "5",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            202,
+            46
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3844e0",
+      "length": 144,
+      "images": [
+        [
+          "6",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            202,
+            46
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3845a0",
+      "length": 132,
+      "images": [
+        [
+          "7",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            202,
+            46
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "384660",
+      "length": 152,
+      "images": [
+        [
+          "8",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            202,
+            46
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "384720",
+      "length": 144,
+      "images": [
+        [
+          "9",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            255,
+            202,
+            46
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "381d60",
+      "length": 124,
+      "images": [
+        [
+          "C",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "381e60",
+      "length": 112,
+      "images": [
+        [
+          "E",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "381ee0",
+      "length": 108,
+      "images": [
+        [
+          "F",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3820a0",
+      "length": 84,
+      "images": [
+        [
+          "I",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3821a0",
+      "length": 128,
+      "images": [
+        [
+          "K",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "382220",
+      "length": 104,
+      "images": [
+        [
+          "L",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3823e0",
+      "length": 132,
+      "images": [
+        [
+          "O",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3824a0",
+      "length": 124,
+      "images": [
+        [
+          "P",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3825e0",
+      "length": 132,
+      "images": [
+        [
+          "R",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3826a0",
+      "length": 136,
+      "images": [
+        [
+          "S",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "382760",
+      "length": 104,
+      "images": [
+        [
+          "T",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "3827e0",
+      "length": 104,
+      "images": [
+        [
+          "U",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "edl-glyph",
+      "offset": "382860",
+      "length": 132,
+      "images": [
+        [
+          "V",
+          "0",
+          16,
+          16,
+          32,
+          null,
+          [
+            110,
+            248,
+            207
+          ],
+          [
+            0,
+            2,
+            12,
+            14
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "raw",
+      "offset": "0",
+      "images": [
+        [
+          "right",
+          "be2ec0",
+          32,
+          128,
+          1,
+          "be2ea0"
+        ],
+        [
+          "top",
+          "be36e0",
+          128,
+          32,
+          1,
+          "be36c0"
+        ],
+        [
+          "left",
+          "be3f00",
+          32,
+          128,
+          1,
+          "be3ee0"
+        ],
+        [
+          "bottom",
+          "be4720",
+          128,
+          32,
+          1,
+          "be4700"
+        ]
+      ],
+      "padGlyphs": true
+    }
+  ],
+  "fields": {
+    "active": [
+      "12bfe6",
+      2,
+      1,
+      1
+    ],
+    "owned": [
+      "11aa48",
+      2,
+      1,
+      1
+    ],
+    "ammo": [
+      "11aa4a",
+      2,
+      0,
+      999
+    ],
+    "spent": [
+      "11aa50",
+      2,
+      0,
+      14
+    ],
+    "capacity": [
+      "11aa52",
+      2,
+      14,
+      14
+    ],
+    "kills": [
+      "1a1cf8",
+      2,
+      0,
+      999
+    ],
+    "enemies": [
+      "1a1cfa",
+      2,
+      1,
+      999
+    ],
+    "saved": [
+      "1a1cfc",
+      2,
+      0,
+      99
+    ],
+    "total": [
+      "1a1cfe",
+      2,
+      0,
+      99
+    ],
+    "secrets": [
+      "1a1d00",
+      2,
+      0,
+      99
+    ],
+    "hidden": [
+      "1a1d02",
+      2,
+      0,
+      99
+    ]
+  },
+  "compute": {
+    "room": [
+      "subtract",
+      "capacity",
+      "spent"
+    ],
+    "loaded": [
+      "capAt",
+      "room",
+      "ammo"
+    ],
+    "reserve": [
+      "subtract",
+      "ammo",
+      "loaded"
+    ],
+    "targets": [
+      "subtract",
+      "enemies",
+      "kills"
+    ],
+    "left": [
+      "subtract",
+      "hidden",
+      "secrets"
+    ],
+    "remaining": [
+      "subtract",
+      "total",
+      "saved"
+    ]
+  },
+  "page": [
+    [
+      "baseArmory",
+      0,
+      0,
+      1
+    ],
+    [
+      "text",
+      364,
+      142,
+      46,
+      "PISTOL",
+      9
+    ],
+    [
+      "text",
+      370,
+      256,
+      124,
+      "{loaded}",
+      12
+    ],
+    [
+      "text",
+      881,
+      142,
+      46,
+      "RESERVE",
+      9
+    ],
+    [
+      "text",
+      895,
+      256,
+      124,
+      "{reserve}",
+      12
+    ],
+    [
+      "text",
+      327,
+      521,
+      48,
+      "KILLS",
+      6
+    ],
+    [
+      "text",
+      853,
+      521,
+      48,
+      "{kills} OF {enemies}",
+      6
+    ],
+    [
+      "text",
+      327,
+      690,
+      48,
+      "SECRETS",
+      6
+    ],
+    [
+      "text",
+      853,
+      690,
+      48,
+      "{secrets} OF {hidden}",
+      6
+    ],
+    [
+      "text",
+      327,
+      859,
+      48,
+      "RESCUES",
+      6
+    ],
+    [
+      "text",
+      853,
+      859,
+      48,
+      "{saved} OF {total}",
+      6
+    ]
+  ],
+  "blur": 0,
+  "wash": [
+    "#081815",
+    1.0
+  ],
+  "logo": {
+    "resident": {
+      "layout": "baseArmory",
+      "size": [
+        512,
+        512
+      ],
+      "format": "I8",
+      "indicators": [
+        [
+          3526212,
+          3285439964
+        ],
+        [
+          3703056,
+          87390071
+        ],
+        [
+          3722712,
+          2426329566
+        ]
+      ],
+      "tiles": [
+        [
+          3525952,
+          320,
+          480,
+          0,
+          0
+        ],
+        [
+          3525440,
+          128,
+          4,
+          320,
+          192
+        ],
+        [
+          3702336,
+          120,
+          96,
+          320,
+          0
+        ],
+        [
+          3701824,
+          128,
+          4,
+          320,
+          196
+        ],
+        [
+          3714368,
+          128,
+          96,
+          320,
+          96
+        ],
+        [
+          3713856,
+          128,
+          4,
+          320,
+          200
+        ],
+        [
+          3786848,
+          192,
+          95,
+          320,
+          204
+        ],
+        [
+          3810864,
+          192,
+          15,
+          320,
+          299
+        ],
+        [
+          3891168,
+          192,
+          111,
+          320,
+          314
+        ],
+        [
+          3927984,
+          192,
+          23,
+          320,
+          425
+        ]
+      ],
+      "artSha256": "def5307432f57ffa1de5f006e43d229bc019a757073ac56ed0cd653003b0c1d4"
+    }
+  }
+}
