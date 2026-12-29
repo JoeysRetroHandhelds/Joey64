@@ -65,8 +65,8 @@ internal object SilkCourt {
     }
 
     fun draw(c:Canvas,values:Map<String,Int>) = with(Court(c)) {
-        banner(223,values.getValue("noob"))
-        banner(1017,values.getValue("jade"))
+        banner(223,values.getValue("left"))
+        banner(1017,values.getValue("right"))
         for(x in listOf(527,713)) box(x,91,12,261,0xffac713b)
         for(x in listOf(310,930)) {
             box(x-272,126,544,114,0xffbe884a)
