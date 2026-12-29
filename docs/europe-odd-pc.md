@@ -22,3 +22,9 @@ The checks cover the states listed here. They do not establish later-level cover
 | N7IP | 6 | A 240 second match. The clock reached 38 seconds and paused. The title tiles and play bank moved by 960 bytes. |
 | NKAP | 6 | Both fighter IDs and all 29 resident spans matched. The second fighter won twice. |
 | NBFP | 16 | Fighters 6 and 4. The timer fell to 21 and health changed. The title and matchup passed separate artwork hashes. |
+| NZLP revision 0 | 149 | Loaded a local test save in scene 52. Health was 48 of 48. Pause went from 0 to 6 and back to 0. Matched every archive bank to revision 1. |
+| NHTP | 16 | At rank 16 the 64 by 64 radar supplied the map and eight palette words. The game paused for two more samples. |
+| NKTP revision 0 | 16 | Course 8 with eight drivers. Time stopped at 3767 on pause. Scene reads moved by 144 bytes and vehicle reads by 320. |
+| NKTP revision 1 | 16 | Same course and eight drivers. Time stopped at 3763 on pause. Scene reads moved by 32 bytes and vehicle reads by 96. |
+| NPWP | 8 | Flying state 131072. Checked speed and altitude. Two changed bytes in the aircraft and alphabet sheets were outside the displayed crops. |
+| NSUP | 10 | Scene 26, area 0. Verified all 40 spans together in memory and matched the compressed title bank. |
