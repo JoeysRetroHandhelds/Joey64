@@ -920,6 +920,24 @@ internal object PageBanks {
         fun cover(bg:Bitmap) {
             val edges=c.clipBounds
             val scale=maxOf(edges.width().toFloat()/bg.width,1080f/bg.height)
+            // Some JPEGs include both the lettering and the crowd. On narrow
+            // screens fit the lettering intact and extend only the crowd below.
+            layout.optJSONArray("headline")?.let { area ->
+                val width=area.getInt(0).also { require(it in 1..bg.width) }
+                val bottom=area.getInt(1).also { require(it in 1 until bg.height) }
+                val fit=edges.width().toFloat()/width
+                if (fit < scale) {
+                    val x=edges.left+(edges.width()-bg.width*fit)/2
+                    val seam=bottom*fit
+                    val fill=(1080f-seam)/(bg.height-bottom)
+                    c.drawBitmap(bg,null,RectF(x,0f,x+bg.width*fit,bg.height*fit),brush)
+                    c.save()
+                    c.clipRect(x,seam,x+bg.width*fit,1080f)
+                    c.drawBitmap(bg,null,RectF(x,seam-bottom*fill,x+bg.width*fit,1080f),brush)
+                    c.restore()
+                    return
+                }
+            }
             val left=edges.left+(edges.width()-bg.width*scale)*layout.optDouble("anchorX",.5).coerceIn(0.0,1.0).toFloat()
             val top=(1080f-bg.height*scale)*layout.optDouble("anchorY",.5).coerceIn(0.0,1.0).toFloat()
             c.drawBitmap(bg,null,RectF(left,top,left+bg.width*scale,top+bg.height*scale),brush)

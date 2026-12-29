@@ -8,6 +8,25 @@ import org.junit.Test
 class JapanCopiesMTest {
     private fun profile(code: String) = JSONObject(File("src/main/assets/companion/$code.json").readText())
 
+    @Test fun stadiumUsesEachCartsPartyStrideAndFont() {
+        for ((code, stride) in mapOf("CP2J" to 80, "NP3J" to 84)) {
+            val d = profile(code)
+            val fields = d.getJSONObject("fields")
+            fun address(key: String) = fields.getJSONArray(key).getString(0).toInt(16)
+            for (i in 1..5) {
+                assertEquals(stride*i, address("species$i")-address("species0"))
+                assertEquals(stride*i, address("move${i}3")-address("move03"))
+            }
+            val names = d.getJSONArray("captions")
+            assertEquals(if (code=="CP2J") 151 else 251, names.getJSONObject(0).getJSONObject("entries").length())
+            assertEquals(if (code=="CP2J") 165 else 251, names.getJSONObject(1).getJSONObject("entries").length())
+        }
+        val spec = JSONObject("""{"captions":[{"field":"slot","encoding":"eucKana","entries":{"1":[0,3]}}]}""")
+        val data = java.nio.ByteBuffer.wrap(byteArrayOf(0xa3.toByte(), 0xb1.toByte(), 50))
+        PageCaptions.prepare(data, spec)
+        assertEquals("12", spec.getJSONArray("captions").getJSONObject(0).getJSONObject("decoded").getString("1"))
+    }
+
     @Test fun snapUsesCartridgeKanaAndTheJapaneseCameraCallback() {
         val d = profile("NPFJ")
         val names = PagePlan.of(d).names
