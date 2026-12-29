@@ -838,6 +838,8 @@ internal object PageBanks {
         val layout=profile.optJSONObject("logo") ?: return emptyMap()
         if (layout.has("resident")) return emptyMap()
         return try {
+            if (layout.optString("scene")=="templeFight")
+                return mapOf("logo" to TempleFight.fromCartridge(rom))
             if (layout.optString("scene")=="barrelTitle") {
                 val bg=Bitmap.createBitmap(BarrelTitle.backdrop(rom),440,299,Bitmap.Config.ARGB_8888)
                 val mark=Bitmap.createBitmap(BarrelTitle.emblem(rom),BarrelTitle.WIDTH,BarrelTitle.HEIGHT,Bitmap.Config.ARGB_8888)
@@ -896,6 +898,7 @@ internal object PageBanks {
 
     /** The background may bleed past the center. Keep the entire mark in the safe area. */
     fun drawTitle(c:Canvas,layout:JSONObject,art:Map<String,Bitmap>,mark:Bitmap) {
+        if (layout.optString("scene")=="templeFight") return TempleFight.title(c,art,mark)
         if (layout.optJSONObject("resident")?.optString("layout")=="commandPost") return CommandPost.title(c,art,mark)
         layout.optJSONObject("resident")?.let { return ResidentDrawing.draw(c,it.getString("layout"),mark) }
         val brush=Paint(Paint.FILTER_BITMAP_FLAG)

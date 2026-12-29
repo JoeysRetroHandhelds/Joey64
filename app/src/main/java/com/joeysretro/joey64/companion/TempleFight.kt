@@ -10,12 +10,20 @@ import android.graphics.Rect
 internal object TempleFight {
     private data class Point(val x:Float,val y:Float,val glow:Float)
 
+    fun fromCartridge(rom: java.nio.ByteBuffer): Bitmap {
+        val plane = TempleTitle.plane(rom)
+        return compose { plane[it].toInt() and 255 }
+    }
+
     // Read the resident model once. Project the front cap's indexed triangles
     // with the cartridge normals, then add the two tiled CI4 title ornaments.
     fun compose(mark:Bitmap):Bitmap {
         val raw=IntArray(512*152)
         mark.getPixels(raw,0,512,0,0,512,152)
-        fun byte(i:Int)=raw[i] and 255
+        return compose { raw[it] and 255 }
+    }
+
+    private fun compose(byte:(Int)->Int):Bitmap {
         fun word(i:Int)=byte(i)*256+byte(i+1)
         val out=IntArray(1720*740)
         val v=arrayOfNulls<Point>(128)
