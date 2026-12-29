@@ -28,3 +28,14 @@ The checks cover the states listed here. They do not establish later-level cover
 | NKTP revision 1 | 16 | Same course and eight drivers. Time stopped at 3763 on pause. Scene reads moved by 32 bytes and vehicle reads by 96. |
 | NPWP | 8 | Flying state 131072. Checked speed and altitude. Two changed bytes in the aircraft and alphabet sheets were outside the displayed crops. |
 | NSUP | 10 | Scene 26, area 0. Verified all 40 spans together in memory and matched the compressed title bank. |
+| NOFP | 18 | The countdown reached 8 on pause. The game-specific reader uses a 128-byte shift for ten matching image and palette spans. |
+| NPRP | 5 | Verified nine race spans, a separate title digest and racer positions. |
+| NABP | 20 | Board 10571 and pattern 10789895. Decoded both European LH5 blocks and compared the HUD glyphs, icons and deck banks. |
+| NRPP | 26 | Matched the new panel and tag addresses. Health fell from 39 to 20. The palettes moved 480 bytes and the packed pictures moved 576. |
+| NSPP | 13 | Timer reached 1 minute 2 seconds. Mode changed from 5 to 4 on pause. The title block matched byte for byte. |
+| NQ2P | 14 | 100 health, 4 secrets and 9 enemies. Inventory moved forward 2000 bytes and level counters moved back 48. |
+| NTRP | 22 | Player pointer moved 9472 bytes. Verified the 27 play spans and the separate title digest with three relocated pointers. |
+| NCSP | 17 | Race timer and pause. Verified three play spans. The PAL title digest repeated across three samples at the original addresses. |
+| NB9P | 5 | Utah and Chicago tied 2 to 2 at 4 minutes 9 seconds. Verified the full title and palette and the gameplay bank. |
+| NWTP | 24 | Score reached 69 in level 1. All used artwork matched, including the title lettering. |
+| NWXP | 12 | At 23 seconds the game paused with slots 1 and 3. The title and clock graphics moved 32 bytes. |
