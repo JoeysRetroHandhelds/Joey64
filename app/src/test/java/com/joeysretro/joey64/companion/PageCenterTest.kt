@@ -10,7 +10,8 @@ import kotlin.math.abs
 
 /** Replay the actual layout code without bringing ROMs into the test resources.
  * Each mask records only the horizontal extents of visible tiles. A check
- * gives a target center and a list of key or key#occurrence selectors. */
+ * gives a target center or [left,right] frame and a list of key or
+ * key#occurrence selectors. A framed run must also fit inside the frame. */
 class PageCenterTest {
     private val directory = File("src/test/resources/centers")
 
@@ -73,7 +74,9 @@ class PageCenterTest {
                         assertTrue("$code $name",checks.length()>0)
                         for (i in 0 until checks.length()) {
                             val check = checks.getJSONArray(i)
-                            val target = check.getDouble(0)
+                            val box = check.optJSONArray(0)
+                            val target = if (box == null) check.getDouble(0) else
+                                (box.getDouble(0) + box.getDouble(1)) / 2
                             val selected = (1 until check.length()).flatMap { j ->
                                 val selector = check.getString(j)
                                 val matches = tiles[selector.substringBefore('#')].orEmpty()
@@ -86,6 +89,9 @@ class PageCenterTest {
                             val left = selected.minOf { it[1].toInt() }
                             val right = selected.maxOf { it[2].toInt() }
                             val actual = (left + right) / 2.0
+                            if (box != null && (left < box.getDouble(0) || right > box.getDouble(1))) {
+                                errors.add("$code $name $check extends to [$left,$right]")
+                            }
                             if (abs(actual-target)>1) errors.add("$code $name $check measured $actual")
                         }
                     }

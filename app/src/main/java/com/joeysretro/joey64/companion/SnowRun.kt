@@ -94,11 +94,15 @@ internal object SnowRun {
         c.drawRoundRect(54f,119f,1186f,790f,64f,64f,p)
         val digits = speed.map { art.getValue("@padded/"+it) }
         val reading = PageStrip(c,p)
+        // Metric readings reach three digits. Leave the same clear margin
+        // inside the panel at either end and preserve the glyph aspect ratio.
+        val span = digits.sumOf { it.width-2 } + 5*(digits.size-1)
+        val scale = minOf(18f,1060f/span)
         var left = 0f
         for (glyph in digits) {
-            val right = left+(glyph.width-2)*18f
-            reading.tile(glyph,left-18,147f,glyph.width*18f,612f)
-            left=right+90
+            val height = glyph.height*scale
+            reading.tile(glyph,left-scale,453f-height/2,glyph.width*scale,height)
+            left += (glyph.width+3)*scale
         }
         reading.draw(620f)
         p.color=0xff305478.toInt()
