@@ -51,13 +51,18 @@ class PageCenterTest {
                         .walk().single { it.name == file.name }).readText()
                     val sample = JSONObject(fixture.readText())
                     val frames = sample.getJSONObject("frames")
+                    val layout = sample.optJSONObject("layout")?.let { data ->
+                        val decoded = JSONObject(spec)
+                        for (key in data.keys()) decoded.put(key,data.get(key))
+                        decoded.toString()
+                    } ?: spec
                     assertTrue("$code requires title and two play states", frames.has("title") && frames.length() >= 3)
                     for (name in frames.keys().asSequence()) {
                         val frame = frames.getJSONObject(name)
                         val masks = sample.getJSONObject(if (name=="title") "title" else "pictures")
                         val values = if (name=="title") name else frame.getJSONObject("values").toString()
                         val result = try {
-                            draw.invoke(null,spec,masks.toString(),values) as List<*>
+                            draw.invoke(null,layout,masks.toString(),values) as List<*>
                         } catch (error: java.lang.reflect.InvocationTargetException) {
                             val cause = generateSequence<Throwable>(error) { it.cause }.last()
                             errors.add("$code $name $cause at ${cause.stackTrace.firstOrNull()}")

@@ -199,15 +199,24 @@ internal object CourseStars {
         val h = minOf(row.getInt(3).toFloat(), row.getInt(4) * CELL / stars.getDouble("longest").toFloat())
         val unit = h / CELL
         val collected = values.getValue("slot" + (course.getInt("course") - 1)) ushr (star - 1) and 1 == 1
-        var x = row.getInt(1) - width(name, art) * unit / 2
-        fun put(code: Int) {
-            val step = advance(code, art) * unit
-            if (code != SPACE) draw(key(code), x + step / 2, row.getInt(2).toFloat(), h)
-            x += step
+        fun run(start: Float, bounds: PageInk?) {
+            var x = start
+            fun put(code: Int) {
+                val step = advance(code, art) * unit
+                if (code != SPACE) {
+                    val center = x + step / 2
+                    if (bounds == null) draw(key(code), center, row.getInt(2).toFloat(), h)
+                    else bounds.centered(art.getValue(key(code)), center, h)
+                }
+                x += step
+            }
+            put(if (collected) COLLECTED else MISSING)
+            x += WORD_GAP * unit
+            for (i in 0 until name.length()) put(name.getInt(i))
         }
-        put(if (collected) COLLECTED else MISSING)
-        x += WORD_GAP * unit
-        for (i in 0 until name.length()) put(name.getInt(i))
+        val bounds = PageInk()
+        run(0f, bounds)
+        run(bounds.shift(row.getInt(1).toFloat()), null)
     }
 
     /** One picture for each red coin collected, in the middle of the place for all eight. */

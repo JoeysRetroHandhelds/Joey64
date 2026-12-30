@@ -72,7 +72,7 @@ internal object Furry {
             c.drawOval(x-247,47f,x+247,541f,p)
             p.color=0xffffd254.toInt()
             c.drawOval(x-234,60f,x+234,528f,p)
-            c.drawBitmap(art.getValue(if(i==0)"left" else "right"),null,RectF(x-157.5f,136.5f,x+157.5f,451.5f),p)
+            c.drawCenteredImage(art.getValue(if(i==0)"left" else "right"),null,x,136.5f,315f,315f,p)
         }
         p.color=0xff6c1807.toInt()
         c.drawOval(119f,557f,1121f,1033f,p)
@@ -81,11 +81,13 @@ internal object Furry {
         val digits=seconds.toString().map { art.getValue(it.toString()) }
         val gap=28f
         val scale=15f
-        var x=620-(digits.sumOf { it.width-2 }*scale+gap*(digits.size-1))/2
+        val row=PageStrip(c,p)
+        var x=0f
         for(b in digits) {
-            c.drawBitmap(b,null,RectF(x-scale,600f,x+(b.width-1)*scale,990f),p)
+            row.tile(b,x-scale,600f,b.width*scale,390f)
             x+=(b.width-2)*scale+gap
         }
+        row.draw(620f)
     }
     fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
         rings(c)

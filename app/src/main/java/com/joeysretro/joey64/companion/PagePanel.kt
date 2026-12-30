@@ -382,7 +382,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             c.drawBitmap(padded ?: im,null,box,ink)
         }
         fun draw(key:String,x:Float,y:Float,h:Float) = picture(key,x,y,h,false)
-        fun drawText(content:String,x:Float,y:Float,h:Float,gap:Int,leftAligned:Boolean) {
+        fun drawText(content:String,x:Float,y:Float,h:Float,gap:Int,leftAligned:Boolean,group:PageInk?=null) {
             val widths=content.map { ch -> if(ch==' ') h*.55f else if(ch=='.' && art.getValue(".").height<(art["0"]?.height ?: 0)/2) h*.31f else art.getValue(ch.toString()).let { h*it.width/it.height } }
             fun run(start:Float, bounds:PageInk?) {
                 var left=start
@@ -403,7 +403,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 }
             }
             val start=if (leftAligned) x else PageInk().apply { run(0f,this) }.shift(x)
-            run(start,null)
+            run(start,group)
         }
         fun text(content:String,x:Float,y:Float,h:Float,gap:Int) = drawText(content,x,y,h,gap,false)
         val words=spec.optJSONObject("strings")
@@ -1147,10 +1147,16 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "counter" -> {
                     val num=values.getValue(row.getString(5)).toString()
                     val unit=minOf(h,row.getInt(6)/(1.9f+.72f*num.length))
-                    val left=x-unit*(1.9f+.72f*num.length)/2
-                    draw(row.getString(4),left+.5f*unit,y,unit)
+                    val icon=row.getString(4)
+                    val digits=unit*(1.9f+.36f*num.length)
+                    val bounds=PageInk()
+                    bounds.centered(art.getValue(icon),.5f*unit,unit)
+                    bounds.centered(art.getValue("times"),1.45f*unit,.55f*unit)
+                    drawText(num,digits,y,.72f*unit,-3,false,bounds)
+                    val left=bounds.shift(x)
+                    draw(icon,left+.5f*unit,y,unit)
                     draw("times",left+1.45f*unit,y,.55f*unit)
-                    text(num,left+unit*(1.9f+.36f*num.length),y,.72f*unit,-3)
+                    text(num,left+digits,y,.72f*unit,-3)
                 }
                 "fuel" -> {
                     val amount=Float.fromBits(values.getValue(row.getString(4)))

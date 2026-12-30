@@ -60,6 +60,11 @@ internal class PageInk {
 
     fun shift(center: Float) = if (left <= right) center - (left + right) / 2 else 0f
 
+    fun centered(image: Bitmap, x: Float, height: Float) {
+        val width = height * image.width / image.height
+        add(image, PageInk.start(image, x, width), width)
+    }
+
     data class Edges(val start: Float, val end: Float)
 
     companion object {
