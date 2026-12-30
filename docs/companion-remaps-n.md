@@ -315,3 +315,9 @@ Three PC runs gave 15 matching titles, 21 matching portraits and 102 other sampl
 The title uses the two facing machines. The hall menu enlarges the date, clock and balance on the blue menu surface. It covers the first Tuesday in April with the starting balance, from ten through noon on the hour. The time preview has a different display command.
 
 Four PC runs gave ten matching titles, 12 matching hall menus and 122 other samples. The clock agreed with the hour digits before and after advancing twice. Compared VI 685 and 3911.
+
+## Ide Yosuke no Mahjong Juku (NIMJ)
+
+The title retains the blue sky and hill behind the lettering. The mode page fills the display with the selected family or game record illustration. The hand moves vertically during its animation, so only its horizontal position selects the picture.
+
+Four PC runs gave 37 matching titles, 31 family selections, 26 game record selections and 91 other samples. Checked both directions and the return from the next menu. Compared VI 669 and 899.
