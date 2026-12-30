@@ -84,7 +84,7 @@ class FarMenu(private val activity: Activity, private val w: OtherWindow, privat
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 token = w.token
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                layoutInDisplayCutoutMode = displayCutoutMode()
             })
             added = true
         } catch (e: RuntimeException) {

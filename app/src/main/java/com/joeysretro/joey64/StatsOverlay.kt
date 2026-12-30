@@ -93,7 +93,7 @@ class StatsOverlay(private val activity: Activity, private val wm: WindowManager
             val safe = if (other?.builtIn == false) com.joeysretro.joey64.launcher.layout.Tv.edgePx(other.context) else com.joeysretro.joey64.launcher.layout.Tv.safePx(activity)
             x = (4 * dp).toInt() + safe.first; y = (2 * dp).toInt() + safe.second
             token = other?.token ?: activity.window.decorView.windowToken
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            layoutInDisplayCutoutMode = displayCutoutMode()
         }
         view.alignRight = !o.corner.left
         if (added) wm.updateViewLayout(view, lp) else { wm.addView(view, lp); added = true; if (other == null) com.joeysretro.joey64.video.HdrDim.attach(view) }

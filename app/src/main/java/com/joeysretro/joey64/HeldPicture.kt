@@ -52,7 +52,7 @@ class HeldPicture(private val activity: Activity, private val picture: Bitmap,
             PixelFormat.TRANSLUCENT, // for the fade out; the black behind the picture covers the rest
         ).apply {
             this.token = token
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            layoutInDisplayCutoutMode = displayCutoutMode()
             windowAnimations = 0
             // The whole screen, as the game's surface: a new window fits inside the system bars by default, so with
             // the bars still up from the launcher the picture sat in a smaller window and grew when the game took

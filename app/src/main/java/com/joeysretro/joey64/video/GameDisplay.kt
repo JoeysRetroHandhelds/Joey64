@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.displayCutoutMode
 import android.app.Activity
 import android.app.Presentation
 import android.content.Context
@@ -244,7 +245,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             // With the focus it would take the controller from the game screen, and Back would close it.
             w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
             w.attributes = w.attributes.apply {
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                layoutInDisplayCutoutMode = displayCutoutMode()
                 if (game) preferredDisplayModeId = host.modeFor(display)
             }
             // A TV's game mode (HDMI's low latency or content type), only while the game is on it.

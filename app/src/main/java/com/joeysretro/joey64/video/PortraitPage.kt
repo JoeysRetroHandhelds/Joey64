@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.displayCutoutMode
 import android.app.Activity
 import android.graphics.PixelFormat
 import android.os.Build
@@ -76,7 +77,7 @@ internal class PortraitPage(
             gravity = Gravity.TOP or Gravity.LEFT
             x = box.left
             y = box.top
-            layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            layoutInDisplayCutoutMode = displayCutoutMode()
             if (Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
         }
         try {

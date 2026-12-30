@@ -2060,8 +2060,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Fill the camera cutout (the window reaches behind it only when asked; it matters for Stretch) and Screen orientation. */
     private fun applyWindowVideo() {
         window.attributes = window.attributes.apply {
-            layoutInDisplayCutoutMode = if (video.on(com.joeysretro.joey64.video.VideoKey.Cutout))
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
+            layoutInDisplayCutoutMode = displayCutoutMode(video.on(com.joeysretro.joey64.video.VideoKey.Cutout))
             // Ask for the screen's fastest mode at its current size while the game screen is up (Fractal 0f0cc53b77,
             // 2026-11-21): Android keeps many screens at 60 Hz for an app that asks for
             // nothing, and Steady pacing presents each frame twice at 120 Hz. `--es env N64_TOP_REFRESH=0` (dev) asks
