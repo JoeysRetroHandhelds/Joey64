@@ -165,6 +165,14 @@ internal object PageRules {
         if ("crestA0" in row && SoccerBadge.club(row)==null) return false
         if ("studField" in row && !DerbyDistance.matches(row)) return false
         if ("shogiHead" in row && ShogiPosition.pieces(row)==null) return false
+        when (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)) {
+            "mahjongDo" -> if (MahjongDo.hand(row) == null) return false
+            "jinseiGame" -> if (!JinseiGame.valid(row)) return false
+            "stableGate" -> if (!StableGate.valid(row)) return false
+            "mahjongSchool" -> if (MahjongSchool.hand(row) == null) return false
+            "mahjongMaster" -> if (MahjongMaster.hand(row) == null) return false
+            "hourouki" -> if (Hourouki.hand(row) == null) return false
+        }
         if ("tennisPair" in row && !GrassCourt.matches(row)) return false
         if (spec.has("matchArt")) {
             val teams = spec.getJSONArray("decodedTeams")

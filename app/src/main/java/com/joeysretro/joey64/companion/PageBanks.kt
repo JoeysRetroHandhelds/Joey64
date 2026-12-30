@@ -861,6 +861,8 @@ internal object PageBanks {
                 return mapOf("@title/barrel" to bg,"@title/figure" to figure,"logo" to mark)
             }
             val layers=decodeBanks(rom.duplicate(),layout)
+            if (layout.optString("scene")=="jinseiGame")
+                return layers.mapKeys { "@title/"+it.key } + ("logo" to JinseiGame.logo(rom))
             if(layout.optString("scene")=="nightGame") return NightGame.pack(layers)
             if(layout.optString("scene")=="grandTour") return GrandTour.pack(layers)
             if(layout.optString("scene")=="showtime") return mapOf("logo" to Showtime.pack(layers))
@@ -914,6 +916,7 @@ internal object PageBanks {
 
     /** The background may bleed past the center. Keep the entire mark in the safe area. */
     fun drawTitle(c:Canvas,layout:JSONObject,art:Map<String,Bitmap>,mark:Bitmap) {
+        if (layout.optString("scene")=="jinseiGame") return JinseiGame.title(c,art,mark)
         if (layout.optString("scene")=="cityTerrain") return CityTerrain.title(c,mark)
         if (layout.optString("scene")=="powerMonitor") return PowerMonitor.title(c,art,mark)
         if (layout.optString("scene")=="ninth") return Ninth.title(c,mark)

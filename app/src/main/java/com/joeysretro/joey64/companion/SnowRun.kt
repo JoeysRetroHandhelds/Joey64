@@ -4,18 +4,32 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 
 internal object SnowRun {
-    // I8 transports the logo's IA8 texels and the separate CI8 mountain bank.
+    // I8 transports the logo's IA8 or RGBA32 texels and the separate CI8 mountain bank.
     fun compose(mark:Bitmap):Bitmap {
-        val sheet = IntArray(500*186)
-        mark.getPixels(sheet,0,500,0,0,500,186)
-        fun sample(x:Int,y:Int) = sheet[y*500+x] and 255
+        val sheet = IntArray(mark.width*mark.height)
+        mark.getPixels(sheet,0,mark.width,0,0,mark.width,mark.height)
+        fun sample(x:Int,y:Int) = sheet[y*mark.width+x] and 255
+        val base = if (mark.width == 512) 264 else 72
         val palette = IntArray(256) {
-            val v = sample(2*it%256,72+it/128)*256+sample(2*it%256+1,72+it/128)
+            val row = base+it/128
+            val v = sample(2*it%256,row)*256+sample(2*it%256+1,row)
             fun channel(shift:Int) = (v ushr shift and 31)*255/31
             0xff000000.toInt() or (channel(11) shl 16) or (channel(6) shl 8) or channel(1)
+        }
+        if (base == 264) {
+            // Keep the mountain and the Japanese mark separate to fill taller screens.
+            val layers = IntArray(256*(112+132)) { i ->
+                if (i < 256*112) palette[sample(i%256,base+2+i/256)] else {
+                    val start = (i-256*112)*4
+                    fun byte(j:Int) = sheet[start+j] and 255
+                    (byte(3) shl 24) or (byte(0) shl 16) or (byte(1) shl 8) or byte(2)
+                }
+            }
+            return Bitmap.createBitmap(layers,256,244,Bitmap.Config.ARGB_8888)
         }
         val pixels = IntArray(512*224) { palette[sample(it%512/2,74+it/1024)] }
         for (row in 0..1) for (y in 0 until 72) for (x in 0 until 242+16*row) {
@@ -55,16 +69,26 @@ internal object SnowRun {
     }
 
     fun title(c:Canvas,mark:Bitmap) {
-        slope(c)
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        if (mark.width == 256) {
+            val half = maxOf(1240f,c.clipBounds.width()/2f)
+            c.drawBitmap(mark,Rect(0,0,256,112),RectF(620-half,0f,620+half,1080f),p)
+            c.drawBitmap(mark,Rect(0,112,256,244),RectF(60f,251f,1180f,828.5f),p)
+            return
+        }
+        slope(c)
         p.color=0xffe8faff.toInt()
         c.drawRect(12f,268f,1228f,812f,p)
         c.drawBitmap(mark,null,RectF(20f,277.5f,1220f,802.5f),p)
     }
 
+    fun speed(bits: Int, metric: Boolean) =
+        (Float.fromBits(bits) * (if (metric) 3.6f else 2.237f)).toInt()
+
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         slope(c)
-        val speed = (Float.fromBits(values.getValue("speed"))*2.237f).toInt().toString()
+        val metric = "@padded/k" in art
+        val speed = speed(values.getValue("speed"),metric).toString()
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         p.color=0xff192c45.toInt()
         c.drawRoundRect(54f,119f,1186f,790f,64f,64f,p)
@@ -80,7 +104,7 @@ internal object SnowRun {
         p.color=0xff305478.toInt()
         c.drawRoundRect(300f,820f,940f,1010f,52f,52f,p)
         var x=404f
-        for (ch in "mph") {
+        for (ch in if (metric) "kph" else "mph") {
             val glyph=art.getValue("@padded/"+ch)
             c.drawBitmap(glyph,null,RectF(x,825f,x+glyph.width*10,1005f),p)
             x+=glyph.width*10+6

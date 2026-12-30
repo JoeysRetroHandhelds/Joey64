@@ -21,7 +21,10 @@ internal class ResidentTitle(layout: JSONObject) {
         "sunPairs","crystalCompass","pandaDay","famistaCount","trumpChapter" -> 1
         else -> 0
     }
-    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse","bassFile","derbyDistance","hamsterVoice","hallClock","mahjongMode","soccerBadge","kingInning","pitchClock")
+    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse","bassFile","derbyDistance","hamsterVoice","hallClock","mahjongMode","soccerBadge","kingInning","pitchClock","detectiveClub")
+    private val diamond = if (scene in listOf("inningLights","inningSky","inningDome")) layout.getJSONArray("tiles") else null
+    private val gradient = scene == "inningLights"
+    private val paletteCount = if (diamond == null) 0 else layout.getJSONArray("palettes").length()
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -72,6 +75,7 @@ internal class ResidentTitle(layout: JSONObject) {
         require(indicator[0] != indicator[6])
         val parts = layout.getJSONArray("tiles")
         val count = parts.length() + when {
+            diamond != null -> paletteCount.also { require(it in 3..5) }
             layers != null -> 6
             separatePalettes -> paletteCount(parts.length())
             format == "CI8" -> 1
@@ -112,7 +116,10 @@ internal class ResidentTitle(layout: JSONObject) {
             }
             range(i,row.getInt(0),length)
         }
-        if (layers != null) {
+        if (diamond != null) {
+            val addresses=layout.getJSONArray("palettes")
+            for (i in 0 until paletteCount) range(tiles.size+i,addresses.getInt(i),if (gradient && i==0) 32 else 512)
+        } else if (layers != null) {
             val addresses=layout.getJSONArray("palettes")
             require(addresses.length()==6)
             for (i in 0..5) range(tiles.size+i,addresses.getInt(i),32)
@@ -125,7 +132,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "metalRally" -> require(width == 320 && height == 192 && format == "CI8" && tiles.size == 60)
             "duelStone" -> require(width == 320 && height == 150 && format == "RGBA16" && tiles.size == 1)
             "ravine" -> require(width == 608 && height == 512 && format == "I8")
-            "snowRun" -> require(width == 500 && height == 186 && format == "I8" && tiles.size == 3)
+            "snowRun" -> require(((width == 500 && height == 186) || (width == 512 && height == 378)) && format == "I8" && tiles.size == 3)
             "alpineRace" -> require(width == 256 && height == 192 && format == "CI8" && tiles.size == 48)
             "catClub" -> require(width == 512 && height == 112 && format == "I8")
             "letterStage" -> require(width == 144 && height == 64 && format == "RGBA16" && tiles.size == 14)
@@ -140,6 +147,15 @@ internal class ResidentTitle(layout: JSONObject) {
             "stadiumClock" -> require(width == 288 && height == 150 && format == "I8" && tiles.size == 3)
             "leagueClock" -> require(width == 384 && height == 200 && format == "I8" && tiles.size == 4)
             "strikeCount" -> require(width == 256 && height == 61 && format == "I8" && tiles.size == 1)
+            "detectiveClub" -> require(width == 256 && height == 250 && format == "CI8" && tiles.size == 8)
+            "stableGate" -> require(width == 320 && height == 429 && format == "RGBA16" && tiles.size == 3)
+            "mahjongSchool" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 75)
+            "mahjongMaster" -> require(width == 536 && height == 312 && format == "RGBA16" && tiles.size == 5)
+            "hourouki" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
+            "mahjongDo" -> require(width==560 && height==488 && format=="I8" && bytes==73056 && tiles.size==6)
+            "inningSky", "inningDome" -> require(width==320 && height==264 && format=="CI8" && tiles.size>=3)
+            "inningLights" -> require(width==320 && height==264 && format=="CI8" &&
+                tiles.size>=3 && tiles.first().w==16 && tiles.first().h in setOf(192,256))
             "sprint" -> {
                 require(width == 320 && format == "RGBA16" && tiles.size == 2)
                 require(height == 270 || height == 293 || (height == 334 && tiles[0].w == 320 && tiles[0].h == 240 &&
@@ -240,7 +256,8 @@ internal class ResidentTitle(layout: JSONObject) {
             "attitudeClock" -> require(width == 280 && height == 196 && format == "CI8")
             "driveTime" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 1)
             "stoneGate" -> require(width == 320 && height == 240 && format == "CI8" && tiles.single().w == 320)
-            "rallyGarage" -> require(width == 336 && height == 325 && format == "I8")
+            "rallyGarage" -> require(format == "I8" && ((width == 336 && height == 325 && tiles.size == 21) ||
+                (width == 432 && height == 340 && tiles.size == 30)))
             "frostBar" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 6)
             "coastRally" -> require((width == 256 && height == 124 && format == "I8") ||
                 (width == 400 && height == 300 && format == "CI8"))
@@ -279,7 +296,12 @@ internal class ResidentTitle(layout: JSONObject) {
             }
             return (if (v and 1 == 1) -0x1000000 else 0) or (channel(11) shl 16) or (channel(6) shl 8) or channel(1)
         }
+        if (scene == "mahjongDo") return MahjongDo.pixels(raw,IntArray(288){rgba16(72480+2*it)})
         if (scene == "stadiumFight") return StadiumMark.pixels(raw,IntArray(0x300){rgba16(it*2)})
+        if (diamond != null) {
+            val colors=paletteCount*256 - if (gradient) 240 else 0
+            return InningLights.pixels(raw,diamond,IntArray(colors){rgba16(bytes-2*colors+2*it)},gradient,scene=="inningDome")
+        }
         if (layers != null) return QuizStage.layers(raw,layers,IntArray(96){rgba16(bytes-192+it*2)})
         if (format=="CI4") {
             val pixels=IntArray(width*height)
@@ -323,7 +345,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     val rawColor=rgba16(bytes-count*512+it*2)
                     if ((scene=="bassFile" || scene=="hamsterVoice" || scene=="hallClock" || scene=="mahjongMode" || scene=="soccerBadge" || scene=="spiritRound" || scene=="scenarioPair") && it>=256) return@IntArray rawColor
                     if (scene=="derbyDistance" || scene=="cabinPulse" || scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
-                    val rgb = if(scene=="pilotGauge" || scene=="partyStacks" || scene=="kingCount" || scene=="pitchClock") rawColor else rawColor or -0x1000000
+                    val rgb = if(scene=="pilotGauge" || scene=="partyStacks" || scene=="kingCount" || scene=="pitchClock" || (scene=="detectiveClub" && it < 256)) rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }
@@ -352,9 +374,9 @@ internal class ResidentTitle(layout: JSONObject) {
                 if (blockRow && x%64==0) offset=tile.start+(x/64)*2048+y*64
                 val pixel = when (pixelBytes) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
-                    2 -> rgba16(offset) or (if (scene == "towerRace" || scene=="capsuleBank" || (scene=="robotLab" && index in 1..30)) -0x1000000 else 0)
+                    2 -> rgba16(if (scene == "mahjongSchool" && y%2==1) offset xor 4 else offset) or (if (scene == "towerRace" || scene=="capsuleBank" || (scene=="robotLab" && index in 1..30)) -0x1000000 else 0)
                     else -> {
-                        val index = if ((scene == "stoneGate" || scene=="solidFlight" || scene=="derbyDistance") && y%2==1) offset xor 4 else offset
+                        val index = if ((scene == "stoneGate" || scene == "hourouki" || scene=="solidFlight" || scene=="derbyDistance") && y%2==1) offset xor 4 else offset
                         palette!![base+byte(index)]
                     }
                 }
@@ -366,6 +388,7 @@ internal class ResidentTitle(layout: JSONObject) {
                 offset += pixelBytes
             }
         }
+        if (scene == "stableGate") StableGate.clearPaper(result)
         return result
     }
 
