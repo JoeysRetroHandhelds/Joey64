@@ -297,3 +297,9 @@ Five PC runs gave 11 matching titles, 15 selections covering all eight faces, an
 The logo and championship subtitle sit over the marina. The file page follows the arrow through the three empty slots. The three sets of six status glyphs must match the empty-file message. Copy, confirmation and name entry have different commands. A populated save needs separate checks.
 
 Five PC runs gave 118 matching titles, 28 file choices and 179 other samples. The selection went down to the third file, left the list for Copy, then returned through all three. Compared VI 545 and 1079.
+
+## Derby Stallion 64 (NDAJ)
+
+The title layers the logo over the clouds and pasture. The stallion page enlarges the photograph and distance line for two entries. Each has a different field, horse and placement of the distance commands. All ten positions in the line must agree with that pair.
+
+Four PC runs gave eight matching titles, 20 matching selections and 280 other samples. Both ranges appeared again after leaving the list and selecting a different entry. Compared VI 469 and 3743.

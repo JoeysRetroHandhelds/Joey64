@@ -21,7 +21,7 @@ internal class ResidentTitle(layout: JSONObject) {
         "sunPairs","crystalCompass","pandaDay","famistaCount","trumpChapter" -> 1
         else -> 0
     }
-    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse","bassFile","kingInning","pitchClock")
+    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse","bassFile","derbyDistance","kingInning","pitchClock")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -181,6 +181,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "shogiPosition" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 1)
             "resortFace" -> require(width == 192 && height == 234 && format == "CI4" && tiles.size == 19)
             "bassFile" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 3)
+            "derbyDistance" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 8)
             "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
@@ -315,7 +316,7 @@ internal class ResidentTitle(layout: JSONObject) {
                 IntArray(count*256) {
                     val rawColor=rgba16(bytes-count*512+it*2)
                     if ((scene=="bassFile" || scene=="spiritRound" || scene=="scenarioPair") && it>=256) return@IntArray rawColor
-                    if (scene=="cabinPulse" || scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
+                    if (scene=="derbyDistance" || scene=="cabinPulse" || scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
                     val rgb = if(scene=="pilotGauge" || scene=="partyStacks" || scene=="kingCount" || scene=="pitchClock") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
@@ -325,6 +326,7 @@ internal class ResidentTitle(layout: JSONObject) {
             else -> null
         }
         val result = IntArray(width*height)
+        if (scene=="derbyDistance") result.fill(0xff4ac6ff.toInt())
         for ((index,tile) in tiles.withIndex()) for (y in 0 until tile.h) {
             val pixelBytes=tileUnit(index)
             val base=if (separatePalettes) index*256 else 0
@@ -346,12 +348,12 @@ internal class ResidentTitle(layout: JSONObject) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
                     2 -> rgba16(offset) or (if (scene == "towerRace" || scene=="capsuleBank" || (scene=="robotLab" && index in 1..30)) -0x1000000 else 0)
                     else -> {
-                        val index = if ((scene == "stoneGate" || scene=="solidFlight") && y%2==1) offset xor 4 else offset
+                        val index = if ((scene == "stoneGate" || scene=="solidFlight" || scene=="derbyDistance") && y%2==1) offset xor 4 else offset
                         palette!![base+byte(index)]
                     }
                 }
                 result[pos] = when (scene) {
-                    "bassFile","claySlate","boardGoods","eggTurn","stageMeter","solidFlight","spiritRound","scenarioPair","baselineScore","cabinPulse","robotLab" -> over(pixel,result[pos])
+                    "bassFile","derbyDistance","claySlate","boardGoods","eggTurn","stageMeter","solidFlight","spiritRound","scenarioPair","baselineScore","cabinPulse","robotLab" -> over(pixel,result[pos])
                     else -> pixel
                 }
                 pos++
