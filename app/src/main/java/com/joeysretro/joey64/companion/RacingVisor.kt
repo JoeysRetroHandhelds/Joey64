@@ -117,13 +117,14 @@ internal object RacingVisor {
             }
         }
 
-        fun sprite(key:String,x:Int,y:Int,h:Int) {
+        fun sprite(key:String,x:Int,y:Int,h:Int,strip:PageStrip?=null) {
             val src=art.getValue(key)
             val image=art["@padded/"+key] ?: src
             val scale=h*.5f/src.height
             val w=image.width*scale
             val half=image.height*scale
-            c.drawBitmap(image,null,RectF(x-w,y-half,x+w,y+half),ink(0xffffff))
+            if (strip != null) strip.tile(image,x-w,y-half,2*w,2*half)
+            else c.drawCenteredImage(image,null,x.toFloat(),y-half,2*w,2*half,ink(0xffffff))
         }
 
         fun shield(level:Int) {
@@ -147,7 +148,7 @@ internal object RacingVisor {
                 }
                 c.drawPath(path,ink(if (i<level) lit else 0x415273))
             }
-            sprite("shield",617,305,112)
+            sprite("shield",620,305,112)
         }
 
         fun boost(x:Int,on:Boolean) {
@@ -172,8 +173,10 @@ internal object RacingVisor {
         val rank=values.getValue("rank")
         val suffix="ord"+rank
         val width=art.getValue(suffix).width*10
-        sprite(rank.toString(),532,502,244)
-        sprite(suffix,606+width/2,540,120)
+        val strip=PageStrip(c,Paint(Paint.FILTER_BITMAP_FLAG))
+        sprite(rank.toString(),532,502,244,strip)
+        sprite(suffix,606+width/2,540,120,strip)
+        strip.draw(620f)
         for (i in 0..2) boost(348+i*272,i<values.getValue("nitro"))
     }
 }
