@@ -190,6 +190,7 @@ internal object ResidentDrawing {
             "parlorHand" -> ParlorHand.title(c,image)
             "leagueDome" -> LeagueDome.title(c,image)
             "toukonRing", "toukonSecond" -> ToukonRing.title(c,image)
+            "marbleRace" -> MarbleRace.title(c,image)
             "hallClock" -> HallClock.title(c,image)
             "northIsland" -> NorthIsland.title(c,image)
             "riverVillage" -> RiverVillage.title(c,image)
