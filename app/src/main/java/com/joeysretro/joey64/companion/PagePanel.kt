@@ -869,6 +869,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "lakeCast" -> LakeCast.draw(c,art,values,lastPlane)
                 "dirtSprint" -> DirtSprint.draw(c,art,values)
                 "strikeCount" -> StrikeCount.draw(c,art,values)
+                "mahjongSchool" -> MahjongSchool.draw(c,art,values)
                 "mahjongMaster" -> MahjongMaster.draw(c,art,values)
                 "hourouki" -> Hourouki.draw(c,art,values)
                 "mahjongDo" -> MahjongDo.draw(c,art,values)

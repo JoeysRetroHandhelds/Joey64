@@ -106,6 +106,7 @@ internal object ResidentDrawing {
             "stockOval" -> StockOval.title(c,image)
             "starBowl" -> StarBowl.title(c,emptyMap(),image)
             "collegeCourt" -> CollegeCourt.title(c,image)
+            "mahjongSchool" -> MahjongSchool.title(c,image)
             "mahjongMaster" -> MahjongMaster.title(c,image)
             "hourouki" -> Hourouki.title(c,image)
             "mahjongDo" -> MahjongDo.title(c,image)

@@ -110,6 +110,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "stadiumClock" -> require(width == 288 && height == 150 && format == "I8" && tiles.size == 3)
             "leagueClock" -> require(width == 384 && height == 200 && format == "I8" && tiles.size == 4)
             "strikeCount" -> require(width == 256 && height == 61 && format == "I8" && tiles.size == 1)
+            "mahjongSchool" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 75)
             "mahjongMaster" -> require(width == 536 && height == 312 && format == "RGBA16" && tiles.size == 5)
             "hourouki" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
             "mahjongDo" -> require(width==560 && height==488 && format=="I8" && bytes==73056 && tiles.size==6)
@@ -251,7 +252,7 @@ internal class ResidentTitle(layout: JSONObject) {
             repeat(tile.w) {
                 val pixel = when (unit) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
-                    2 -> rgba16(offset) or (if (scene == "towerRace") -0x1000000 else 0)
+                    2 -> rgba16(if (scene == "mahjongSchool" && y%2==1) offset xor 4 else offset) or (if (scene == "towerRace") -0x1000000 else 0)
                     else -> {
                         val index = if ((scene == "stoneGate" || scene == "hourouki") && y%2==1) offset xor 4 else offset
                         palette!![base+byte(index)]
