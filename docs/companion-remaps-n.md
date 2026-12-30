@@ -303,3 +303,9 @@ Five PC runs gave 118 matching titles, 28 file choices and 179 other samples. Th
 The title layers the logo over the clouds and pasture. The stallion page enlarges the photograph and distance line for two entries. Each has a different field, horse and placement of the distance commands. All ten positions in the line must agree with that pair.
 
 Four PC runs gave eight matching titles, 20 matching selections and 280 other samples. Both ranges appeared again after leaving the list and selecting a different entry. Compared VI 469 and 3743.
+
+## Hamster Monogatari 64 (NHSJ)
+
+The forest title includes the six hamsters. The street conversation page follows the boy and professor portraits over the dialogue paper. It skips the alternate expression and later scenes with different artwork.
+
+Three PC runs gave 15 matching titles, 21 matching portraits and 102 other samples. All eight boy and 13 professor pointers agreed with the drawn portrait. Compared VI 537 and 3869.
