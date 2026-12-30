@@ -7,7 +7,7 @@ import java.io.File
 
 class BaselineScoreTest {
     @Test fun matchCountersAndBothPauseDraws() {
-        val spec=JSONObject(File("src/debug/assets/companion/NTSP.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NTSP.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("baselineScore",plan.title?.scene)
         assertEquals(listOf(0,15,30,40),(0..3).map(BaselineScore::points))

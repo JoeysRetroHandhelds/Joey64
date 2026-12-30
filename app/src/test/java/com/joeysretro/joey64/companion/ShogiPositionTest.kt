@@ -7,7 +7,7 @@ import java.io.File
 
 class ShogiPositionTest {
     @Test fun wrapSkipsCapturedPiecesAndLeavesThePreviousFrameOut() {
-        val spec=JSONObject(File("src/debug/assets/companion/NS3J.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NS3J.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("shogiPosition",plan.title?.scene)
         val row=mutableMapOf("shogiHead" to 39)

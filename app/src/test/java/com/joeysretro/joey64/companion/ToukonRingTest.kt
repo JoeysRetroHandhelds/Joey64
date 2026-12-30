@@ -7,7 +7,7 @@ import org.junit.Test
 
 class ToukonRingTest {
     @Test fun singlesCountersRequireBothWrestlersAndTheRing() {
-        val spec = JSONObject(File("src/debug/assets/companion/NTOJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NTOJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("toukonRing", plan.title?.scene)
         val values = mutableMapOf("redMoves" to 0x1200f4, "blueMoves" to 0x2490249,
@@ -33,7 +33,7 @@ class ToukonRingTest {
     }
 
     @Test fun sequelUsesItsOwnCountersAndLiveNameStrips() {
-        val spec = JSONObject(File("src/debug/assets/companion/NT3J.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NT3J.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("toukonSecond", plan.title?.scene)
         for ((corner, address) in listOf("red" to 0x29664c, "blue" to 0x2a5024)) {

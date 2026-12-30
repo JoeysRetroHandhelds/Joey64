@@ -7,7 +7,7 @@ import java.io.File
 
 class MahjongModeTest {
     @Test fun horizontalHandPositionChoosesTheMode() {
-        val spec=JSONObject(File("src/debug/assets/companion/NIMJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NIMJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("mahjongMode",plan.title?.scene)
         val x=spec.getJSONObject("allowed").getJSONArray("handX")

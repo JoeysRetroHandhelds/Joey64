@@ -7,7 +7,7 @@ import org.junit.Test
 
 class ShogiDeskTest {
     @Test fun bishopPromotion() {
-        val spec = JSONObject(File("src/debug/assets/companion/NMSJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NMSJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("shogiDesk", plan.title?.scene)
         assertTrue(plan.rows.size <= 320*PagePlan.STRIDE)

@@ -7,7 +7,7 @@ import java.io.File
 
 class PartyStacksTest {
     @Test fun bothSettledPilesStopOnPauseAndResults() {
-        val spec=JSONObject(File("src/debug/assets/companion/NPTJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NPTJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("partyStacks",plan.title?.scene)
         assertEquals(424,plan.title?.height)

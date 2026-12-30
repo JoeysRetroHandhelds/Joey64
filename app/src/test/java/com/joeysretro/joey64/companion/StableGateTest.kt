@@ -7,7 +7,7 @@ import org.junit.Test
 
 class StableGateTest {
     @Test fun bothRevisionsReadTheSameHorseRecord() {
-        val base = JSONObject(File("src/debug/assets/companion/NGSJ.json").readText())
+        val base = JSONObject(File("src/main/assets/companion/NGSJ.json").readText())
         val revision = "4f21d245206efb17a208af9acabbd5e786705c668334ff293494853c785c0359"
         for (digest in listOf(base.getString("sha256"),revision)) {
             val spec = requireNotNull(PageCopies.select(base,digest))

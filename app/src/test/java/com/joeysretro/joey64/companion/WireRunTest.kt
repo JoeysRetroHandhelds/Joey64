@@ -7,7 +7,7 @@ import org.junit.Test
 
 class WireRunTest {
     @Test fun retryFollowsTheNewWandAndDials() {
-        val spec = JSONObject(File("src/debug/assets/companion/NIRJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NIRJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("wireRun", plan.title?.scene)
         fun pointer(key: String, vararg hops: Int) {

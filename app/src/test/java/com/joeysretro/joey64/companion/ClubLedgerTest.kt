@@ -7,7 +7,7 @@ import org.junit.Test
 
 class ClubLedgerTest {
     @Test fun ticketAndBonusStayWithSelectedClub() {
-        val spec=JSONObject(File("src/debug/assets/companion/NPMP.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NPMP.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("clubLedger",plan.title?.scene)
         val id=plan.names.indexOf("clubId")*PagePlan.STRIDE

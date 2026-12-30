@@ -7,7 +7,7 @@ import org.junit.Test
 
 class ParlorHandTest {
     @Test fun localDiscardsUseTheFaceByteWithoutFlags() {
-        val spec=JSONObject(File("src/debug/assets/companion/NNRJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NNRJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("parlorHand",plan.title?.scene)
         val readings=mutableMapOf("count" to 14,"cursor" to 13,"discards" to 5,"table" to 0xa529)

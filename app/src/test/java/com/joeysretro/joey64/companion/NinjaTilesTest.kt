@@ -7,7 +7,7 @@ import org.junit.Test
 
 class NinjaTilesTest {
     @Test fun puzzleReadings() {
-        val spec = JSONObject(File("src/debug/assets/companion/NHBJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NHBJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("ninjaTiles", plan.title?.scene)
         val board = IntArray(49)

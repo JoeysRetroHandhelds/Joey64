@@ -13,7 +13,7 @@ class CrayonDuelTest {
     }
 
     private fun checkPair(code:String,base:Int,left:Int,right:Int) {
-        val spec=JSONObject(File("src/debug/assets/companion/$code.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/$code.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("crayonDuel",plan.title?.scene)
         assertEquals(196,plan.title?.height)

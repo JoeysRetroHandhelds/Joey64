@@ -7,7 +7,7 @@ import java.io.File
 
 class BoardGoodsTest {
     @Test fun bothFramesAndOnlyKnownCards() {
-        val spec=JSONObject(File("src/debug/assets/companion/NGPJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NGPJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("boardGoods",plan.title?.scene)
         val row=mutableMapOf("selected" to 0x28ad50,"left" to 0x28be40,"right" to 0x2c8940,

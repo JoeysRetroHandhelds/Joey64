@@ -7,7 +7,7 @@ import java.io.File
 
 class HumanGrandPrixTest {
     @Test fun melbourneReadsAllCarsAndPausesAtTheMenu() {
-        val spec=JSONObject(File("src/debug/assets/companion/NHGJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NHGJ.json").readText())
         val plan=PagePlan.of(spec)
         fun field(name:String)=plan.names.indexOf(name)*PagePlan.STRIDE
         for (i in 0..21) {

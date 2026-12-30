@@ -7,7 +7,7 @@ import java.io.File
 
 class StageMeterTest {
     @Test fun stageGaugeAndButtons() {
-        val spec=JSONObject(File("src/debug/assets/companion/NDFJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NDFJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("stageMeter",plan.title?.scene)
         val level=plan.names.indexOf("level")*PagePlan.STRIDE

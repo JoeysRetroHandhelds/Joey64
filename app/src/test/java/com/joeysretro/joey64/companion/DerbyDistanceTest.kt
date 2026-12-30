@@ -7,7 +7,7 @@ import java.io.File
 
 class DerbyDistanceTest {
     @Test fun requiresMatchingPortraitAndBothEndsOfTheRange() {
-        val spec=JSONObject(File("src/debug/assets/companion/NDAJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NDAJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("derbyDistance",plan.title?.scene)
         val row=plan.names.associateWith { 0 }.toMutableMap()

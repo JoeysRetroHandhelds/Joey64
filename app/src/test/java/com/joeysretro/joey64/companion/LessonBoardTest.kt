@@ -7,7 +7,7 @@ import org.junit.Test
 
 class LessonBoardTest {
     @Test fun capturedPawnAndStartMenu() {
-        val spec = JSONObject(File("src/debug/assets/companion/NSHJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NSHJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("lessonBoard", plan.title?.scene)
         val values = mutableMapOf("menu" to 0, "firstTo" to 27, "secondTo" to 27,

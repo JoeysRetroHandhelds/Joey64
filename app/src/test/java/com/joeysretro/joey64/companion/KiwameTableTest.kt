@@ -7,7 +7,7 @@ import org.junit.Test
 
 class KiwameTableTest {
     @Test fun handAndDrawAcrossRevisions() {
-        val base=JSONObject(File("src/debug/assets/companion/NKMJ.json").readText())
+        val base=JSONObject(File("src/main/assets/companion/NKMJ.json").readText())
         val revision=PageCopies.select(base,base.getJSONObject("copies").keys().next())!!
         for ((spec,address,hand) in listOf(
             Triple(base,"274620",listOf(6,7,7,22,25,36,38,38,39,41,50,53,53,21)),

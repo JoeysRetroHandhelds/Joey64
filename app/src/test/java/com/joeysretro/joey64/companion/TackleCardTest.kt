@@ -7,7 +7,7 @@ import java.io.File
 
 class TackleCardTest {
     @Test fun lastTileSelectsACompleteCard() {
-        val spec=JSONObject(File("src/debug/assets/companion/NIBJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NIBJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("tackleCard",plan.title?.scene)
         val scene=spec.getJSONObject("cartridge")

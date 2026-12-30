@@ -7,7 +7,7 @@ import java.io.File
 
 class SoccerBadgeTest {
     @Test fun trainingCalendarNeedsMatchingDatesInBothLists() {
-        val base=JSONObject(File("src/debug/assets/companion/NSJJ.json").readText())
+        val base=JSONObject(File("src/main/assets/companion/NSJJ.json").readText())
         val revision=base.getJSONObject("copies").keys().next()
         val other=requireNotNull(PageCopies.select(base,revision))
         for ((index,spec) in listOf(base,other).withIndex()) {

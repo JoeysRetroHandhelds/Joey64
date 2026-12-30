@@ -7,7 +7,7 @@ import org.junit.Test
 
 class ZoolFieldTest {
     @Test fun townUsesTextAnchorsWithinTheMap() {
-        val plan = PagePlan.of(JSONObject(File("src/debug/assets/companion/NMZJ.json").readText()))
+        val plan = PagePlan.of(JSONObject(File("src/main/assets/companion/NMZJ.json").readText()))
         assertEquals("zoolField", plan.title?.scene)
         for ((name, address) in listOf("x" to 0x40040, "y" to 0x40042)) {
             val row = plan.names.indexOf(name) * PagePlan.STRIDE

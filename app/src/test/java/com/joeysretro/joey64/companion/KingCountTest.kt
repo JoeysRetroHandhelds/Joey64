@@ -7,7 +7,7 @@ import java.io.File
 
 class KingCountTest {
     @Test fun lampCountsAreSeparateFromThePitchTotal() {
-        val plan=PagePlan.of(JSONObject(File("src/debug/assets/companion/NP2J.json").readText()))
+        val plan=PagePlan.of(JSONObject(File("src/main/assets/companion/NP2J.json").readText()))
         assertEquals("kingCount",plan.title?.scene)
         val p=plan.names.indexOf("pitch")*PagePlan.STRIDE
         val o=plan.names.indexOf("outs")*PagePlan.STRIDE

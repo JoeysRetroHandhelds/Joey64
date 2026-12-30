@@ -7,7 +7,7 @@ import org.junit.Test
 
 class MarbleRaceTest {
     @Test fun trackAndScoreFieldsAreIndependent() {
-        val spec = JSONObject(File("src/debug/assets/companion/NB6J.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NB6J.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("marbleRace", plan.title?.scene)
         for ((name, address) in listOf("left" to 0x12cd08, "right" to 0x12cd0c, "elapsed" to 0x12d290)) {

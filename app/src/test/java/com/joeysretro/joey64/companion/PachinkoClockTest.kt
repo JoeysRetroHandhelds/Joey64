@@ -7,7 +7,7 @@ import org.junit.Test
 
 class PachinkoClockTest {
     @Test fun clockAdvancesAcrossFloors() {
-        val spec=JSONObject(File("src/debug/assets/companion/NPCJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NPCJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("pachinkoClock",plan.title?.scene)
         for ((floor,minute) in listOf(0 to 5,1 to 14,1 to 15,0 to 19)) {

@@ -7,7 +7,7 @@ import java.io.File
 
 class TrumpChapterTest {
     @Test fun memoryRoundKeepsEachScoreWithItsPortrait() {
-        val spec=JSONObject(File("src/debug/assets/companion/NTCJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NTCJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("trumpChapter",plan.title?.scene)
         fun address(key:String)=plan.rows[plan.names.indexOf(key)*PagePlan.STRIDE]

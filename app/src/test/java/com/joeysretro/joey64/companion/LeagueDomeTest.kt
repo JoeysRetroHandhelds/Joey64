@@ -7,7 +7,7 @@ import org.junit.Test
 
 class LeagueDomeTest {
     @Test fun twentyPitchRace() {
-        val spec=JSONObject(File("src/debug/assets/companion/NPLJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NPLJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("leagueDome",plan.title?.scene)
         val limit=plan.names.indexOf("limit")*PagePlan.STRIDE

@@ -7,7 +7,7 @@ import java.io.File
 
 class RobotLabTest {
     @Test fun selectedTextureAndVertexChooseTheWalkingFrame() {
-        val plan=PagePlan.of(JSONObject(File("src/debug/assets/companion/NR7J.json").readText()))
+        val plan=PagePlan.of(JSONObject(File("src/main/assets/companion/NR7J.json").readText()))
         assertEquals("robotLab",plan.title?.scene)
         val row=plan.names.indexOf("s")*PagePlan.STRIDE
         assertEquals(0xf0008,plan.rows[row])

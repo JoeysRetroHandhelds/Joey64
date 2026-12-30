@@ -7,7 +7,7 @@ import java.io.File
 
 class FamistaCountTest {
     @Test fun firstInningScoreAndCountAreBounded() {
-        val plan=PagePlan.of(JSONObject(File("src/debug/assets/companion/NFSJ.json").readText()))
+        val plan=PagePlan.of(JSONObject(File("src/main/assets/companion/NFSJ.json").readText()))
         assertEquals("famistaCount",plan.title?.scene)
         fun check(key:String,address:Int,max:Int) {
             val row=plan.names.indexOf(key)*PagePlan.STRIDE

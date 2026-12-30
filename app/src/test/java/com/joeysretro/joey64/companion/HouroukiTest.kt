@@ -7,7 +7,7 @@ import org.junit.Test
 
 class HouroukiTest {
     @Test fun highlightedTileFollowsTheCursor() {
-        val spec = JSONObject(File("src/debug/assets/companion/NMHJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NMHJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("hourouki", plan.title?.scene)
         val row = mutableMapOf("wall" to 53, "cursor" to 0x80346610.toInt(), "rack" to 0xfd500000.toInt())

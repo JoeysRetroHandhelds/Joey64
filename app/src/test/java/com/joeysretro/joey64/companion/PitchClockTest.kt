@@ -7,7 +7,7 @@ import java.io.File
 
 class PitchClockTest {
     @Test fun timerRollsDownAcrossTheMinuteBoundary() {
-        val plan=PagePlan.of(JSONObject(File("src/debug/assets/companion/NDSJ.json").readText()))
+        val plan=PagePlan.of(JSONObject(File("src/main/assets/companion/NDSJ.json").readText()))
         assertEquals("pitchClock",plan.title?.scene)
         assertEquals(0x21cc84,plan.rows[plan.names.indexOf("minutes")*PagePlan.STRIDE])
         assertEquals(0x21cc88,plan.rows[plan.names.indexOf("seconds")*PagePlan.STRIDE])

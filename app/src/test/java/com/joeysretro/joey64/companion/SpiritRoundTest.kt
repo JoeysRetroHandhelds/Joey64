@@ -7,7 +7,7 @@ import java.io.File
 
 class SpiritRoundTest {
     @Test fun opposingBarsDrainAndHoldOnStart() {
-        val spec=JSONObject(File("src/debug/assets/companion/NSSJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NSSJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("spiritRound",plan.title?.scene)
         val row=mutableMapOf("tens" to 0x801e6460.toInt(),"ones" to 0x801e6730.toInt(),"left" to 1261696,"right" to -465829732,"state" to 2,

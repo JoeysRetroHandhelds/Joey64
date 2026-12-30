@@ -7,7 +7,7 @@ import java.io.File
 
 class CapsuleBankTest {
     @Test fun sixPlaceBalanceSurvivesSuccessivePurchases() {
-        val spec=JSONObject(File("src/debug/assets/companion/NUBJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NUBJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("capsuleBank",plan.title?.scene)
         val k=plan.names.indexOf("balance")*PagePlan.STRIDE

@@ -7,7 +7,7 @@ import java.io.File
 
 class ResortFaceTest {
     @Test fun theFourAccountsFollowTheOrderOfPlay() {
-        val spec = JSONObject(File("src/debug/assets/companion/NBJJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NBJJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("resortFace", plan.title?.scene)
         fun row(name: String) = plan.names.indexOf(name) * PagePlan.STRIDE

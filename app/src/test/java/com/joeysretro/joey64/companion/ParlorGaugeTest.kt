@@ -7,7 +7,7 @@ import org.junit.Test
 
 class ParlorGaugeTest {
     @Test fun firstMachineCountersAndLaunchStrength() {
-        val spec=JSONObject(File("src/debug/assets/companion/NPPJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NPPJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("parlorGauge",plan.title?.scene)
         for ((balls,spins,strength) in listOf(Triple(0,0,0),Triple(117,0,37),Triple(200,3,37),Triple(260,7,64))) {

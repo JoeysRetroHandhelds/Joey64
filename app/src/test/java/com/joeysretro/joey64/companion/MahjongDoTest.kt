@@ -7,7 +7,7 @@ import org.junit.Test
 
 class MahjongDoTest {
     @Test fun drawLeavesTheHandOnDiscard() {
-        val spec = JSONObject(File("src/debug/assets/companion/NMAJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NMAJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("mahjongDo", plan.title?.scene)
         val row = mutableMapOf("rack" to 13, "draw" to 0xd3, "discard" to 0, "seat" to 1,
