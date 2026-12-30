@@ -124,7 +124,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             devString("opts")?.split(',')?.map { it.split('=', limit = 2) }?.firstOrNull { it.size == 2 && it[0].trim() == UPSCALE_KEY }
                 ?.let { com.joeysretro.joey64.video.ResStep.of(it[1]) },
             roomPlay, sourceSizeShader)
-    /** A RetroArch preset whose first pass takes the source size, with a Resolution above native: the game draws at native 1x for it (parallel-RDP). */
+    /** Whether the shader resolution choice forces parallel-RDP to draw at 1x instead of the chosen resolution. */
     private val sourceSizeShader by lazy {
         !video.step.native && devString("renderer") != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" &&
             com.joeysretro.joey64.video.SlangStore(this).wantsNative(video, com.joeysretro.joey64.video.PictureStore(this))

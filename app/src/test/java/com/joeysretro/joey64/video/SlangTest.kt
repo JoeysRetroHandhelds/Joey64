@@ -17,16 +17,16 @@ class SlangTest {
         for (value in listOf(name, preset)) {
             assertTrue(Slang.nativeInput(value, "native") { error("No preset read needed") })
             assertTrue(!Slang.nativeInput(value, "selected") { error("No preset read needed") })
-            for (choice in listOf("auto", "unknown")) {
-                assertTrue(Slang.nativeInput(value, choice) { Slang.wantsNative(mapOf("shaders" to "4")) })
-                assertTrue(!Slang.nativeInput(value, choice) { Slang.wantsNative(mapOf("scale_type0" to "viewport")) })
-            }
+            assertTrue(!Slang.nativeInput(value, "unknown") { error("Use the default") })
+            assertTrue(Slang.nativeInput(value, "auto") { Slang.wantsNative(mapOf("shaders" to "4")) })
+            assertTrue(!Slang.nativeInput(value, "auto") { Slang.wantsNative(mapOf("scale_type0" to "viewport")) })
         }
     }
 
     @Test fun resolutionChoiceRoundTripsAndInheritsWithoutChangingOutputScale() {
         val key = VideoKey.ShaderResolution
-        assertEquals("auto", VideoSettings.resolve(emptyMap(), null)[key])
+        assertEquals("selected", VideoSettings.resolve(emptyMap(), null)[key])
+        assertEquals(listOf("selected", "auto", "native"), VideoChoices.shaderResolution.map { it.value })
         val global = mapOf(key to "native", VideoKey.Resolution to "4", VideoKey.ShaderScale to "2")
         for (choice in VideoChoices.shaderResolution) {
             val own = mapOf(key to choice.value)
@@ -41,6 +41,26 @@ class SlangTest {
             assertEquals("1x", ResStep.atStart(v.step, null, true, native).option)
         }
         assertEquals("native", VideoSettings.resolve(global, emptyMap())[key])
+    }
+
+    @Test fun importedPresetKeepsTwoTimesUnlessAnOverrideRequestsNative() {
+        val key = VideoKey.ShaderResolution
+        val global = mapOf(VideoKey.Resolution to "2")
+        val auto = VideoSettings.fromJson(VideoSettings.toJson(mapOf(key to "auto")))
+        fun start(all: Map<VideoKey, String>, game: Map<VideoKey, String>?, preset: Map<String, String>): String {
+            val v = VideoSettings.resolve(all, game)
+            val native = Slang.nativeInput("slang:crt/example.slangp", v[key]) { Slang.wantsNative(preset) }
+            return ResStep.atStart(v.step, null, false, native).option
+        }
+        val single = mapOf("shaders" to "1")
+        for (source in listOf(mapOf("shaders" to "3"), mapOf("scale_type0" to "source"))) {
+            assertEquals("2x", start(global, null, source))
+            assertEquals("1x", start(global, auto, source))
+            assertEquals("2x", start(global, auto, single))
+            assertEquals("1x", start(global + auto, null, source))
+            assertEquals("2x", start(global + auto, mapOf(key to "selected"), source))
+            assertEquals("1x", start(global, mapOf(key to "native"), single))
+        }
     }
 
     @Test fun aYourPresetsRetroArchPresetCounts() {
