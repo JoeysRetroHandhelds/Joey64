@@ -180,7 +180,8 @@ internal class ResidentTitle(layout: JSONObject) {
             "attitudeClock" -> require(width == 280 && height == 196 && format == "CI8")
             "driveTime" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 1)
             "stoneGate" -> require(width == 320 && height == 240 && format == "CI8" && tiles.single().w == 320)
-            "rallyGarage" -> require(width == 336 && height == 325 && format == "I8")
+            "rallyGarage" -> require(format == "I8" && ((width == 336 && height == 325 && tiles.size == 21) ||
+                (width == 432 && height == 340 && tiles.size == 30)))
             "frostBar" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 6)
             "coastRally" -> require((width == 256 && height == 124 && format == "I8") ||
                 (width == 400 && height == 300 && format == "CI8"))

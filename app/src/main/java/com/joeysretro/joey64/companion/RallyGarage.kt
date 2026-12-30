@@ -8,10 +8,10 @@ import android.graphics.RectF
 @Suppress("UNUSED_PARAMETER")
 internal object RallyGarage {
     fun compose(mark:Bitmap):Bitmap {
-        require(mark.width==336 && mark.height==325)
-        val data=IntArray(336*325)
-        mark.getPixels(data,0,336,0,0,336,325)
-        fun byte(x:Int,y:Int)=data[336*y+x] and 255
+        val shortName = mark.width == 432
+        val data=IntArray(mark.width*mark.height)
+        mark.getPixels(data,0,mark.width,0,0,mark.width,mark.height)
+        fun byte(x:Int,y:Int)=data[mark.width*y+x] and 255
         fun color(index:Int,pal:Int):Int {
             val x=index%128*2
             val y=pal+index/128
@@ -20,16 +20,24 @@ internal object RallyGarage {
             return (if (n and 1==1 || pal==240) 0xff000000.toInt() else 0) or
                 (channel(11) shl 16) or (channel(6) shl 8) or channel(1)
         }
-        val out=IntArray(320*336)
-        for (y in 0..239) for (x in 0..319) out[y*320+x]=color(byte(x,y),240)
-        // The title cloth uses overlapping strips. Keep one copy of each seam.
-        val starts=intArrayOf(0,52,105,159,212,265,320)
-        for (i in 0..17) for (y in 0..23) for (x in 0 until starts[i%6+1]-starts[i%6]) {
-            val index=byte(i%6*56+(x xor ((y and 1)*4)),244+i/6*27+y)
-            val c=color(index,242)
-            if (c ushr 24!=0) out[(240+i/6*24+y)*320+starts[i%6]+x]=c
+        // TG Rally 2 has nine strips across the flag instead of six.
+        val starts = if (shortName) intArrayOf(0,43,88,132,176,221,265,309,354,400)
+            else intArrayOf(0,52,105,159,212,265,320)
+        val width = starts.last()
+        val strip = if (shortName) 48 else 56
+        val rows = if (shortName) 30 else 24
+        val stride = if (shortName) 32 else 27
+        val out=IntArray(width*336)
+        for (y in 0..239) for (x in 0..319) out[y*width+x]=color(byte(x,y),240)
+        // Keep one copy of each seam between overlapping strips.
+        for (i in 0..2) for (j in 0 until starts.lastIndex) {
+            for (y in 0 until rows) for (x in 0 until starts[j+1]-starts[j]) {
+                val index=byte(j*strip+(x xor ((y and 1)*4)),244+i*stride+y)
+                val c=color(index,242)
+                if (c ushr 24!=0) out[(240+i*rows+y)*width+starts[j]+x]=c
+            }
         }
-        return Bitmap.createBitmap(out,320,336,Bitmap.Config.ARGB_8888)
+        return Bitmap.createBitmap(out,width,336,Bitmap.Config.ARGB_8888)
     }
 
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
@@ -41,7 +49,7 @@ internal object RallyGarage {
         c.drawBitmap(mark,scene,RectF(620-145*scale,1080-236*scale,
             620+175*scale,1080+4*scale),p)
         val s=minOf(4.5f,(c.clipBounds.right-c.clipBounds.left)/320f)
-        c.drawBitmap(mark,android.graphics.Rect(0,240,320,312),
+        c.drawBitmap(mark,android.graphics.Rect(0,240,mark.width,240+mark.width*9/40),
             RectF(620-160*s,90f,620+160*s,90+72*s),p)
     }
 
