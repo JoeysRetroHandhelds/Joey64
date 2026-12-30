@@ -130,7 +130,18 @@ public final class Canvas {
         } else drawRect(box.left,box.top,box.right,box.bottom,paint);
     }
     public void drawLine(float x, float y, float u, float v, Paint paint) {}
+    // Vertex lists stay in the cartridge. Replay only the horizontal limits
+    // of each projected title layer through its actual canvas transform.
+    public final java.util.Queue<int[]> layers = new java.util.ArrayDeque<>();
     public void drawPath(Path path, Paint paint) {
+        if (!layers.isEmpty()) {
+            int[] bounds = layers.remove();
+            double[] corners = {bounds[0],0,bounds[1],0};
+            matrix.transform(corners,0,corners,0,2);
+            trace.add("layer " + Math.round(Math.min(corners[0],corners[2])) + " " +
+                    Math.round(Math.max(corners[0],corners[2])));
+            return;
+        }
         if (path.minX < path.maxX && "field".equals(cellColors.get(paint.color))) {
             drawRect(path.minX,0,path.maxX,1,paint);
         }

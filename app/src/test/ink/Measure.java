@@ -14,6 +14,14 @@ public final class Measure {
         var spec = new JSONObject(profile);
         var shapes = new JSONObject(pictures);
         Canvas canvas = new Canvas();
+        JSONArray layers = shapes.optJSONArray("@layers");
+        if (layers != null) {
+            shapes.remove("@layers");
+            for (int i = 0; i < layers.length(); i++) {
+                var edges = layers.getJSONArray(i);
+                canvas.layers.add(new int[]{edges.getInt(0),edges.getInt(1)});
+            }
+        }
         var colors = shapes.optJSONObject("@cells");
         if (colors != null) {
             for (var key : colors.keySet()) canvas.cellColors.put(colors.getInt(key),key);
@@ -38,7 +46,14 @@ public final class Measure {
                 if (key.startsWith("@title/")) images.putIfAbsent(key.substring(7),images.get(key));
                 else images.putIfAbsent("@title/"+key,images.get(key));
             }
-            PageBanks.INSTANCE.drawTitle(canvas, spec.getJSONObject("logo"), images, images.get("logo"));
+            var logo = spec.getJSONObject("logo");
+            if (layers != null && "baseArmory".equals(logo.getJSONObject("resident").getString("layout"))) {
+                // Populate the renderer's path cache without any display list data.
+                images.put("@made/320x288",images.get("logo"));
+                com.joeysretro.joey64.companion.BaseArmory.INSTANCE.compose(new Bitmap("empty",512,512));
+            }
+            PageBanks.INSTANCE.drawTitle(canvas, logo, images, images.get("logo"));
+            if (!canvas.layers.isEmpty()) throw new AssertionError("Missing title layers");
         } else {
             // Substitute width-only glyphs for decoded cartridge words. Always
             // read positions, sizes and spacing from the production page.
