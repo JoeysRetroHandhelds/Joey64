@@ -108,6 +108,8 @@ public final class Canvas {
     }
 
     public void drawColor(int color) {}
+    public void drawPoints(float[] points, Paint paint) {}
+    public void drawPoints(float[] points, int start, int count, Paint paint) {}
     public void drawPaint(Paint paint) {}
     public void drawRect(RectF box, Paint paint) {
         drawRect(box.left,box.top,box.right,box.bottom,paint);

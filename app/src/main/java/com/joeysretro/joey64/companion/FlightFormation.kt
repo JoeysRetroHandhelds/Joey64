@@ -63,7 +63,7 @@ internal object FlightFormation {
             val tile = art.getValue(key)
             val w = h * tile.width / tile.height
             pen.alpha = opacity
-            c.drawBitmap(tile, null, RectF(x-w/2, y-h/2, x+w/2, y+h/2), pen)
+            c.drawCenteredImage(tile,null,x,y-h/2,w,h,pen)
         }
         fun number(key: String, x: Float, y: Float) {
             values.getValue(key).toString().forEachIndexed { i, digit ->
@@ -79,9 +79,7 @@ internal object FlightFormation {
             c.drawRect(x-h/2, y-h/2, x+h/2, y+h/2, pen)
             sprite(key, x, y, h, if (active) 255 else 90)
             if (key != "pilot") {
-                // Optical centers of the padded name tiles in screen units.
-                val shift = when (key) { "wing1" -> 13f; "wing2" -> 10.5f; else -> 4.5f }
-                sprite(key+"Name", x+shift, y+h/2+28, 30f)
+                sprite(key+"Name", x, y+h/2+28, 30f)
             }
         }
         fun craft(x: Float, y: Float, scale: Float, shield: Int, max: Int = 255) {
@@ -118,9 +116,17 @@ internal object FlightFormation {
         number("lives", 164f, 85f)
         sprite("bomb", 1060f, 88f, 75f)
         number("bombs", 1150f, 85f)
-        val offset = 5f + (3 - values.getValue("hits").toString().length) * 30.5f
-        sprite("hit", 948f + offset, 802f, 37f)
-        number("hits", 1066f + offset, 802f)
+        val hits = PageStrip(c,pen)
+        fun hitTile(key: String, x: Float, h: Float) {
+            val tile = art.getValue(key)
+            val w = h * tile.width / tile.height
+            hits.tile(tile,x-w/2,802f-h/2,w,h)
+        }
+        hitTile("hit",0f,37f)
+        values.getValue("hits").toString().forEachIndexed { i, ch ->
+            hitTile(ch.toString(),118f+i*61,58f)
+        }
+        hits.draw(1043f)
         val rings = values.getValue("rings")
         repeat(3) { i ->
             val x = 956f + i*87
