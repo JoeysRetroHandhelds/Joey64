@@ -16,9 +16,13 @@ public class Paint {
     public int getColor() { return color; }
     Shader shader;
     public Shader setShader(Shader shader) { return this.shader = shader; }
-    public void setStyle(Style style) {}
+    private Style style = Style.FILL;
+    public void setStyle(Style style) { this.style = style; }
+    public Style getStyle() { return style; }
     public void setStrokeJoin(Join join) {}
-    public void setStrokeWidth(float w) {}
+    private float strokeWidth;
+    public void setStrokeWidth(float w) { strokeWidth = w; }
+    public float getStrokeWidth() { return strokeWidth; }
     public void setAlpha(int value) { alpha = value; }
     public ColorFilter setColorFilter(ColorFilter value) { return filter = value; }
     public Typeface setTypeface(Typeface typeface) { return typeface; }

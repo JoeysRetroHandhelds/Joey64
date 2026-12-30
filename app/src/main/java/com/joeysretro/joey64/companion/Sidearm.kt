@@ -68,7 +68,7 @@ internal object Sidearm {
             if (i<values.getValue("ammo")) tile("round",961f,y+27.5f,8f)
         }
         slot(110f,804f,1017f,128f,20f,0xff171b23)
-        tile("life",242f,868f,11f)
+        tile("life",245f,868f,11f)
         val hp = values.getValue("hp")
         for (i in 0..19) {
             val x = 380f+i*36
