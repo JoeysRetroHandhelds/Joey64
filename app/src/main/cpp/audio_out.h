@@ -5,6 +5,8 @@
 #include <climits>
 #include <cstdint>
 #include <mutex>
+#include <condition_variable>
+#include <thread>
 #include <string>
 #include <vector>
 #include "lump_room.h"
@@ -21,6 +23,7 @@
 // linearly resamples from the core's rate.
 class AudioOut {
 public:
+    ~AudioOut() { close(); }
     bool open(int srcRate);
     void close();
     // The game's own frame rate, before open(): the time stretch compares the frames run with it.
@@ -46,7 +49,7 @@ public:
     void stateLoaded(); // successful load, emulation thread
     // After a Continue's second load, after its discard(): the next sound waits for a full ring (start_fill.h). Emulation
     // thread. Not on Low, which keeps less than a frame.
-    void fillFirst() { if (startFillOn_ && grow_ && stream_) startFill_.arm(dstRate_); }
+    void fillFirst() { if (!recovering_ && startFillOn_ && grow_ && stream_) startFill_.arm(dstRate_); }
     void dontFill() { startFill_.end(); } // it doesn't wait any more
     // About once a second while the game is paused (emulation thread): an output that changed meanwhile (a headset gone
     // or back) is reopened then, so the resume starts a stream that is ready.
@@ -62,7 +65,7 @@ public:
     // What Android gave the stream now, for the report's sound numbers. Emulation thread, once per stats window.
     soundstats::Path path();
     // Milliseconds of sound queued in the ring now (the resume log line).
-    double fillMs() const { return dstRate_ ? fill() / 2 * 1000.0 / dstRate_ : 0; }
+    double fillMs() const { return !recovering_ && cap_ && dstRate_ ? fill() / 2 * 1000.0 / dstRate_ : 0; }
     // Audio sync, called before each emulated frame: blocks until the ring holds at most the target
     // plus one frame, so the wait lands before the frame polls input rather than in the middle of it.
     // Also reopens the stream when the output device went away (see onError).
@@ -70,7 +73,7 @@ public:
     // The stall watchdog and the reopen of a lost stream (route change, error), at the start of waitForRoom. Each frame
     // that skips waitForRoom (fast-forward, slow motion, rewind) calls it alone, so the sound comes back there too. The first
     // sound after a Continue doesn't wait there (fillFirst), also with their sound off.
-    void keepAlive() { loadFrames_ = 0; startFill_.end(); watchStream(); }
+    void keepAlive() { if (recovering_) return; loadFrames_ = 0; startFill_.end(); watchStream(); }
     // The panel's refresh period (0 = unknown), each frame before waitForRoom: smoothing is automatic on panels
     // faster than 60 Hz (see smooth_).
     void setPanelRefreshNs(uint64_t ns);
@@ -99,7 +102,7 @@ public:
     void takeRates(double secs, double& inHz, double& outHz);
     // The ring's fill as a percent of the target (100 = at the target or above), for the core's audio buffer status
     // callback (its automatic frame skip, N64_FRAMESKIP=2, treats 33 or less as falling behind).
-    unsigned occupancyPct() const { return target_ ? (unsigned)std::min<size_t>(100, fill() * 100 / target_) : 100; }
+    unsigned occupancyPct() const { return !recovering_ && stream_ && target_ ? (unsigned)std::min<size_t>(100, fill() * 100 / target_) : 100; }
     // Whether the ring ran dry since the last call: a game below full speed drains it within each slow frame, so the
     // fill seen before a frame can still look healthy (Duo at 70% speed: 15 of 20 ms on average, 824 underruns in 5 s).
     unsigned totalUnderruns() const { return underrunsTotal_.load(std::memory_order_relaxed); }
@@ -110,17 +113,27 @@ private:
     static aaudio_data_callback_result_t cb(AAudioStream*, void* user, void* data, int32_t frames);
     // A headset or Bluetooth device coming or going, or another route change, disconnects the
     // stream: its callbacks stop, so the ring would fill and every write stall. The error callback
-    // only flags it (a stream can't be closed from its own callbacks); the emulation thread reopens
-    // on the default device at the next frame, and retries once a second if that fails.
+    // only flags it (a stream can't be closed from its own callbacks); the next frame hands the stream
+    // to a worker. The producer skips sound until recovery finishes.
     static void onError(AAudioStream*, void* user, aaudio_result_t error);
     bool openStream(bool again = false);   // again: a reopen during the play
     void watchStream();                    // keepAlive's own part
     void reopenIfLost(bool routeRefresh = false);
-    void endStream(bool broken = false);   // stops and closes stream_ (streamMutex_ held), see audio_out.cpp
-    std::mutex streamMutex_;  // stream_ lifetime vs setPaused (UI thread)
+    void endStream(bool broken = false);   // stops and closes stream_ (exclusive ownership), see audio_out.cpp
+    // Only the emulation thread can hand off the stream and ring. Publication
+    // back to that thread uses recovering_. Pause requests use the mutex and
+    // remain available even while Android blocks in close, open or start.
+    std::mutex streamMutex_;
+    std::condition_variable wake_;
+    std::thread worker_;
+    std::atomic<bool> recovering_{false};
+    bool stopping_ = false, refresh_ = false;
+    void recoveryLoop();
+    void recover(bool routeRefresh);
+    void stopWorker();
     std::atomic<bool> lost_{false};
     bool stalled_ = false;    // push gave up on a full ring; the emulation thread's own (push, open)
-    bool paused_ = false;
+    std::atomic<bool> paused_{false};
     int srcRate_ = 0;
     int64_t retryNs_ = 0;     // when to try opening again after a failed reopen (0 = not failed)
     // Low-latency streams that keep timing out (report 789, 2026-12-02: an Odin 3 on the system driver, Super Mario 64:
@@ -144,7 +157,7 @@ private:
     // ran and then stopped still gets kStallNs.
     static constexpr int64_t kFirstNs = 2000000000LL;
     // Report 5601: a few callbacks do not mean recovery. Two quick retries, then
-    // one probe every 10 s until we go 15 s without a failure (including the delay).
+    // one probe every 10 s until we go 15 s of playback without a failure.
     int64_t lastFailureNs_ = 0;
     int failures_ = 0;
     void scheduleRetry(int64_t now, bool failedOpen);
@@ -154,7 +167,7 @@ private:
     int64_t waitBudgetUs() const;
     std::atomic<int64_t> cbNs_{0};
     std::atomic<bool> devicesChanged_{false}; // devicesChanged, since the pause began
-    int64_t startedNs_ = 0;   // the stream's start or resume (the watchdog waits kFirstNs after it)
+    std::atomic<int64_t> startedNs_{0};   // the stream's start or resume (the watchdog waits kFirstNs after it)
     bool stallWatch_ = true;
     // N64_AUDIO_STALL_TEST=<s> (dev): the stream's callback stops the stream after <s> s of output, once per process,
     // with no error, as a stream that stalls without saying so.

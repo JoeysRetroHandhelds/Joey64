@@ -30,6 +30,7 @@ int64_t nowNs() {
 }
 
 bool AudioOut::open(int srcRate) {
+    stopWorker();
     std::lock_guard<std::mutex> lk(streamMutex_);
     // A second open (another game in this process) closes the stream it had first.
     endStream();
@@ -102,7 +103,48 @@ void AudioOut::reopenIfLost(bool routeRefresh) {
     if (!lost_ && !retryNs_) return;
     if (retryNs_ && nowNs() < retryNs_) return;
     std::lock_guard<std::mutex> lk(streamMutex_);
-    // Timeouts since the last look: kPlainTimeouts of them within kPlainWindowNs move the play to the plain stream.
+    refresh_ = routeRefresh;
+    recovering_ = true;
+    if (!worker_.joinable()) worker_ = std::thread(&AudioOut::recoveryLoop, this);
+    wake_.notify_one();
+}
+
+void AudioOut::stopWorker() {
+    if (!worker_.joinable()) return;
+    {
+        std::lock_guard<std::mutex> lk(streamMutex_);
+        stopping_ = true;
+    }
+    wake_.notify_one();
+    worker_.join();
+    stopping_ = false;
+    recovering_ = false;
+}
+
+void AudioOut::recoveryLoop() {
+    std::unique_lock<std::mutex> lock(streamMutex_);
+    for (;;) {
+        wake_.wait(lock, [this] { return stopping_ || recovering_; });
+        if (stopping_) return;
+        const bool refresh = refresh_;
+        lock.unlock();
+        recover(refresh);
+        lock.lock();
+        // A pause or resume can race either the open or the start itself.
+        bool playing = false;
+        while (!stopping_ && stream_ && !lost_ && playing != !paused_) {
+            playing = !paused_;
+            lock.unlock();
+            if (playing) startedNs_ = nowNs();
+            const auto result = playing ? AAudioStream_requestStart(stream_) : AAudioStream_requestPause(stream_);
+            if (result != AAUDIO_OK) lost_ = true;
+            lock.lock();
+        }
+        recovering_ = false;
+    }
+}
+
+void AudioOut::recover(bool routeRefresh) {
     for (const int n = timeouts_.load(std::memory_order_relaxed); timeoutsSeen_ < n; ++timeoutsSeen_) {
         const int64_t now = nowNs();
         for (int i = 0; i + 1 < kPlainTimeouts; ++i) timeoutTimes_[i] = timeoutTimes_[i + 1];
@@ -124,6 +166,7 @@ void AudioOut::reopenIfLost(bool routeRefresh) {
     lost_ = false;
     if (retryNs_ > t0) return; // no stream during backoff, so neither producer waits
     if (openStream(true)) {
+        lastFailureNs_ = nowNs(); // Time spent waiting for Android is not healthy playback.
         retryNs_ = 0;
         LOGI("audio: stream reopened%s in %.0f ms", paused_ ? " while paused" : "", (nowNs() - t0) / 1e6);
     } else {
@@ -132,7 +175,7 @@ void AudioOut::reopenIfLost(bool routeRefresh) {
 }
 
 void AudioOut::whilePaused() {
-    if (!stream_ || !paused_) return;
+    if (recovering_ || !stream_ || !paused_) return;
     // A zero wait brings the state up to date with the audio server's; getState alone gives the last one seen here.
     aaudio_stream_state_t st = AAUDIO_STREAM_STATE_UNKNOWN;
     AAudioStream_waitForStateChange(stream_, AAUDIO_STREAM_STATE_UNKNOWN, &st, 0);
@@ -149,7 +192,7 @@ bool AudioOut::openStream(bool again) {
     startFill_.end();
     const int srcRate = srcRate_;
     AAudioStreamBuilder* b = nullptr;
-    AAudio_createStreamBuilder(&b);
+    if (AAudio_createStreamBuilder(&b) != AAUDIO_OK) return false;
     // No sample rate set: AAudio picks the device's native rate.
     AAudioStreamBuilder_setChannelCount(b, 2);
     AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_FLOAT);
@@ -306,11 +349,12 @@ bool AudioOut::openStream(bool again) {
     // Reopened mid-play: the game doesn't wait for the new output to start either (a Bluetooth one can take a while).
     if (again && resumeDropOn_) resumeDrop_.store(true, std::memory_order_release);
     // Reopened while paused: left open, the resume starts it.
-    if (!paused_) AAudioStream_requestStart(stream_);
+    if (!again && !paused_ && AAudioStream_requestStart(stream_) != AAUDIO_OK) lost_ = true;
     return true;
 }
 
 void AudioOut::close() {
+    stopWorker();
     std::lock_guard<std::mutex> lk(streamMutex_);
     retryNs_ = 0;
     if (!stream_) return;
@@ -322,7 +366,7 @@ void AudioOut::setPaused(bool p) {
     paused_ = p;
     if (p) devicesChanged_.store(false, std::memory_order_release); // while playing, the error callback tells
     if (!p) discard(); // the queue starts over too
-    if (!stream_) return;
+    if (recovering_ || !stream_) return;
     if (!p && resumeDropOn_) resumeDrop_.store(true, std::memory_order_release);
     if (!p) startedNs_ = nowNs();
     if (p) { AAudioStream_requestPause(stream_); return; }
@@ -336,6 +380,7 @@ void AudioOut::setPaused(bool p) {
 }
 
 void AudioOut::setPanelRefreshNs(uint64_t ns) {
+    if (recovering_) return;
     panelRefreshNs_ = ns;
     if (smoothMode_ != -1) return;
     bool on = ns > 0 && ns < 15000000; // faster than ~66 Hz
@@ -346,10 +391,11 @@ void AudioOut::setPanelRefreshNs(uint64_t ns) {
 }
 
 void AudioOut::watchStream() {
+    if (recovering_) return;
     if (stallWatch_ && stream_ && !paused_ && !lost_) {
         const int64_t now = nowNs(), cb = cbNs_.load(std::memory_order_relaxed);
         const bool started = cb >= startedNs_;   // a callback since the start or resume
-        const int64_t since = started ? cb : startedNs_;
+        const int64_t since = started ? cb : startedNs_.load();
         // A delayed callback may still arrive before teardown. Trim stale audio
         // on the consumer side even if a large write raised the wait ceiling.
         if (resumeDropOn_ && now - since >= kNoWaitNs)
@@ -387,7 +433,7 @@ void AudioOut::setOutputs(const int* ids, const int* kinds, int n) {
 
 soundstats::Path AudioOut::path() {
     soundstats::Path p;
-    if (!stream_) return p;
+    if (recovering_ || !stream_) return p;
     p.mode = AAudioStream_getPerformanceMode(stream_);
     p.burstMs = dstRate_ > 0 ? AAudioStream_getFramesPerBurst(stream_) * 1000.0 / dstRate_ : -1;
     p.exclusive = AAudioStream_getSharingMode(stream_) == AAUDIO_SHARING_MODE_EXCLUSIVE ? 1 : 0;
@@ -401,12 +447,13 @@ soundstats::Path AudioOut::path() {
 void AudioOut::stateLoaded() {
     discard();
     const char* off = getenv("N64_AUDIO_LOAD_DRAIN");
+    if (recovering_) return;
     loadFrames_ = slowPath_ && steady_ && !(off && *off == '0') ? 1500 : 0;
 }
 
 void AudioOut::waitForRoom() {
     watchStream();
-    if (!stream_) return;
+    if (recovering_ || !stream_) return;
     if (slowPath_) slowBuffer();
     if (resumeDrop_.load(std::memory_order_acquire)) {
         // Resumed or reopened, and the callback hasn't run yet: no wait, however long it takes (see resumeDrop_). The
@@ -520,7 +567,7 @@ void AudioOut::waitForRoom() {
 }
 
 double AudioOut::outputLatencyMs() {
-    if (!stream_) return -1;
+    if (recovering_ || !stream_) return -1;
     int64_t pos = 0, ns = 0;
     if (AAudioStream_getTimestamp(stream_, CLOCK_MONOTONIC, &pos, &ns) != AAUDIO_OK) return -1;
     timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -531,6 +578,11 @@ double AudioOut::outputLatencyMs() {
 }
 
 void AudioOut::takeStats(bool keepingUp, double& fillMs, double& targetMs, int& underruns, double emulatedSecs, bool tooSlow) {
+    if (recovering_) {
+        fillMs = targetMs = 0;
+        underruns = underruns_.exchange(0);
+        return;
+    }
     if (stream_ && !(slowPath_ && slowBuf_.halves < 4)) { // slowBuffer reads the count until then
         int x = AAudioStream_getXRunCount(stream_);
         if (x > xruns_) {
@@ -668,7 +720,7 @@ void AudioOut::takeRates(double secs, double& inHz, double& outHz) {
 }
 
 void AudioOut::write(const int16_t* frames, size_t frameCount) {
-    if (!stream_ || !frameCount) return;
+    if (recovering_ || !stream_ || !frameCount) return;
     startsOver(1);
     soundWritten(frames, frameCount);
     srcFrames_.fetch_add((long long)frameCount, std::memory_order_relaxed);
@@ -929,7 +981,7 @@ void AudioOut::stretchSequences(double tempo) {
 }
 
 void AudioOut::writeFast(const int16_t* frames, size_t frameCount, double speed, float gain, bool keepPitch) {
-    if (!stream_ || !cap_ || !frameCount) return;
+    if (recovering_ || !stream_ || !cap_ || !frameCount) return;
     if (startsOver(speed)) gainNow_ = gain;
     soundWritten(frames, frameCount);
     if (keepPitch_ && !keepPitch) endKeepPitch();

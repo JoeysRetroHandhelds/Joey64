@@ -1,7 +1,8 @@
 // Runs the real app/src/main/cpp/audio_out.cpp with a stand-in for AAudio and a clock the test moves: what the time stretch
 // and Keep pitch hold back must not come out after a loaded state, a pause, a rewind or a long break. Runs on a PC:
-//   g++ -std=c++20 -O1 -I devtools/audio_stub -I app/src/main/cpp devtools/audio_out_test.cpp -o audio_out_test && ./audio_out_test
+//   g++ -pthread -std=c++20 -O1 -I devtools/audio_stub -I app/src/main/cpp devtools/audio_out_test.cpp -o audio_out_test && ./audio_out_test
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -141,6 +142,57 @@ static void loadDrain() {
     check(!a.loadFrames_, "load", "normal ceiling restored");
 }
 
+// Keep the simulated clock and callbacks still while handing the fake device
+// back to the test. Real frames never wait here.
+static void settle(AudioOut& a) {
+    auto end = std::chrono::steady_clock::now() + std::chrono::seconds(8);
+    while (a.recovering_) {
+        if (std::chrono::steady_clock::now() > end) std::abort();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
+static void blockedDevice() {
+    const char* name = "slow open";
+    AudioOut a;
+    a.open(kRate);
+    static std::atomic<bool> opening{false};
+    g_beforeOpen = [] {
+        opening = true;
+        std::this_thread::sleep_for(std::chrono::seconds(5));
+    };
+    AudioOut::onError(&g_as, &a, AAUDIO_ERROR_TIMEOUT);
+    auto start = std::chrono::steady_clock::now();
+    a.waitForRoom();
+    while (!opening && std::chrono::steady_clock::now() - start < std::chrono::seconds(1))
+        std::this_thread::yield();
+    check(opening, name, "worker entered open");
+    a.setPaused(true);
+    a.whilePaused();
+    a.setPaused(false);
+    for (int i = 0; i < 300; ++i) {
+        a.waitForRoom();
+        sound(a, kNew);
+        a.keepAlive();
+        fast(a, kNew, 2, false);
+        double fill, target;
+        int underruns;
+        a.takeStats(true, fill, target, underruns);
+        check(a.outputLatencyMs() == -1 && !a.fillMs() && a.occupancyPct() == 100,
+              name, "producer and stats skip the recovering device");
+    }
+    a.setPaused(true);
+    check(a.recovering_ && std::chrono::steady_clock::now() - start < std::chrono::seconds(1),
+          name, "300 frames finish during a five second open");
+    settle(a);
+    g_beforeOpen = nullptr;
+    check(!g_run && a.stream_, name, "pause during open survives");
+    a.setPaused(false);
+    pass(10);
+    sound(a, kNew);
+    check(g_run && a.fillMs() > 0, name, "sound resumes");
+}
+
 static void recovery() {
     const char* name = "output recovery";
     {
@@ -149,7 +201,7 @@ static void recovery() {
         routes.setPaused(true);
         for (int i = 0; i < 4; ++i) {
             routes.devicesChanged();
-            routes.whilePaused();
+            routes.whilePaused(); settle(routes);
         }
         routes.setPaused(false);
         check(g_run && routes.opens_ == 5 && !routes.retryNs_, name, "routine route changes do not throttle resume");
@@ -160,48 +212,48 @@ static void recovery() {
     a.open(kRate);
     for (int i = 0; i < 3; ++i) {
         pass(4);
-        a.waitForRoom();
+        a.waitForRoom(); settle(a);
         g_now += 60000000;
         check(a.waitBudgetUs() <= 0, name, "no wait after callbacks stop");
         sound(a, kOld, kRate / 2); // more than the ring can hold
-        a.waitForRoom();
+        a.waitForRoom(); settle(a);
         check(a.resumeDrop_, name, "discard the excess on a late callback");
         g_now += 450000000;
-        a.waitForRoom();
+        a.waitForRoom(); settle(a);
     }
     check(!g_run && !a.stream_ && a.opens_ == 3, name, "one callback cannot defeat backoff");
     pass(9900);
-    a.keepAlive();
+    a.keepAlive(); settle(a);
     check(!g_run, name, "no early probe");
     pass(101);
-    a.waitForRoom();
+    a.waitForRoom(); settle(a);
     check(g_run && a.opens_ == 4, name, "probe after ten seconds");
     a.lost_ = true;
-    a.keepAlive();
+    a.keepAlive(); settle(a);
     check(!g_run, name, "error callback also backs off");
     pass(10001);
-    a.keepAlive();
+    a.keepAlive(); settle(a);
     pass(16000);
     a.lost_ = true;
-    a.waitForRoom();
+    a.waitForRoom(); settle(a);
     check(g_run && a.opens_ == 6, name, "prompt recovery after healthy playback");
     a.close();
     g_openResult = -896;
     check(!a.open(kRate), name, "initial Android open failure");
-    for (int i = 0; i < 2; ++i) { pass(1001); a.waitForRoom(); }
+    for (int i = 0; i < 2; ++i) { pass(1001); a.waitForRoom(); settle(a); }
     g_openResult = 0;
     pass(9000);
-    a.waitForRoom();
+    a.waitForRoom(); settle(a);
     check(!g_run, name, "failed opens also back off");
     pass(1001);
-    a.waitForRoom();
+    a.waitForRoom(); settle(a);
     check(g_run, name, "failed initial open eventually recovers");
     for (int i = 0; i < 5; ++i) {
         g_now += 2100000000LL; // device opens but never asks for sound
-        a.keepAlive();
+        a.keepAlive(); settle(a);
         check(!g_run, name, "silent probe returns to backoff");
         g_now += 10000000000LL;
-        a.keepAlive();
+        a.keepAlive(); settle(a);
         check(g_run, name, "silent probes never disable the watchdog");
     }
     pass(10);
@@ -210,6 +262,7 @@ static void recovery() {
 }
 
 int main() {
+    blockedDevice();
     recovery();
     loadDrain();
     // Keep pitch and the plain ways of playing, with the stretch off as in the app.
