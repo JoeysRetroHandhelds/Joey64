@@ -17,6 +17,21 @@ class CrashEvidenceTest {
     private fun session() = JSONObject().put("pid", 72).put("process", "app").put("logName", log)
         .put("md5", game).put("eventId", "c".repeat(32)).put("startedAt", 1000L).put("observedAt", 1200L)
 
+    @Test fun minifiedFrameKeepsItsRetraceLineButNotPrivateText() {
+        val trace = """
+            java.lang.IllegalArgumentException: secret save name
+                at s4.y1.c(Unknown Source:86)
+                at a.b.c(Unknown Source)
+                at x.y.z(SourceFile:12)
+                at x.y.z(Unknown Source:/private/game)
+                at x.y.z(Unknown Source:12 extra)
+        """.trimIndent()
+        assertEquals(
+            "java.lang.IllegalArgumentException\nat s4.y1.c(Unknown Source:86)\nat a.b.c(Unknown Source)\nat x.y.z(SourceFile:12)",
+            CrashEvidence.javaStack(trace)
+        )
+    }
+
     @Test fun boundedUniqueExitOnly() {
         val o = session()
         val wrong = listOf(exit.copy(pid = 99), exit.copy(process = "app:restart"), exit.copy(at = 1199),

@@ -50,7 +50,7 @@ internal object CrashEvidence {
     // Exception messages and thread names can contain document names, ROM paths, URIs or user input.
     // Keep class names and method locations only, including for the pre-0017 plaintext files.
     fun javaStack(text: String): String {
-        val frame = Regex("""at [\w.$<>-]+\((?:[\w.$-]+\.(?:java|kt)(?::\d+)?|Native Method|Unknown Source|SourceFile(?::\d+)?)\)""")
+        val frame = Regex("""at [\w.$<>-]+\((?:[\w.$-]+\.(?:java|kt)(?::\d+)?|Native Method|(?:Unknown Source|SourceFile)(?::\d+)?)\)""")
         val type = Regex("""(?:Caused by: |Suppressed: )?(?:[\w$]+\.)+[\w$]+(?::|$)""")
         return text.lineSequence().map { it.trim() }.mapNotNull { line ->
             when {
