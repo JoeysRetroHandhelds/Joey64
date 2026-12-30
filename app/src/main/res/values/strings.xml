@@ -904,7 +904,15 @@
     <string name="video_y_puts_back">X puts it back to global.</string>
     <!-- %1$s the row's help before it. -->
     <!-- %1$s the row's help before it, %2$s the RetroArch preset's name. -->
-    <string name="video_res_slang_native">%1$s With %2$s on, the game draws at Native (1x): the shader asks for the game\'s own size.</string>
+    <string name="video_res_slang_native">%1$s With %2$s on, the game draws at Native (1x).</string>
+    <string name="shader_resolution">Resolution with this shader</string>
+    <string name="shader_resolution_next">Applies next time the game starts</string>
+    <string name="shader_resolution_detail">The picture size an imported preset receives</string>
+    <string name="shader_resolution_auto">Use 1× when the preset asks for the original size</string>
+    <string name="shader_resolution_native">Original size (1×)</string>
+    <string name="shader_resolution_native_detail">Always draw the game at its original resolution</string>
+    <string name="shader_resolution_selected">Your resolution</string>
+    <string name="shader_resolution_selected_detail">Use your game resolution. Some shaders may show the wrong number of lines.</string>
     <string name="video_already_added">Already added</string>
     <string name="video_added_by_you">Added by you</string>
     <!-- An added driver's value in the choices. -->

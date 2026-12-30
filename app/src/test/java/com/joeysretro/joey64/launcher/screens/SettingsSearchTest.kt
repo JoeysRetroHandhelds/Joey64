@@ -202,6 +202,12 @@ class SettingsSearchTest {
         assertEquals(listOf(w(R.string.texpack_title_one)), rows.first { it.labelRes == R.string.video_row_texture_packs }.also)
     }
 
+    @Test fun importedShaderResolutionLeadsToShader() {
+        for (text in listOf(R.string.shader_resolution, R.string.shader_resolution_selected, R.string.shader_resolution_native)) {
+            assertTrue(SettingsSearch.search(w(text), rows).any { it.row.labelRes == R.string.video_row_shader && it.row.perGame })
+        }
+    }
+
     @Test fun findsByNameAndChoice() {
         val hits = SettingsSearch.search("sha", rows)
         val names = hits.map { it.row.label }

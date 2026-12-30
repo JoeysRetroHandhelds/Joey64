@@ -152,6 +152,14 @@ object Slang {
         return t.trim().equals("source", ignoreCase = true)
     }
 
+    /** Only an imported preset can change the game's resolution. Unknown choices follow Auto. */
+    fun nativeInput(value: String?, choice: String, auto: () -> Boolean): Boolean =
+        value != null && isSlang(value) && when (choice) {
+            "native" -> true
+            "selected" -> false
+            else -> auto()
+        }
+
     /** The files a shader's text #includes. */
     fun includes(text: String): List<String> = text.lines().mapNotNull { l ->
         val t = l.trim()
@@ -419,7 +427,11 @@ class SlangStore(private val context: Context) {
     fun localFile(value: String): File = Slang.under(dir, value.removePrefix(Slang.PREFIX))
 
     /** Whether the Shader value [shader] runs a RetroArch preset ([Slang.of], a Your preset's too) given the game at native 1x. */
-    fun wantsNative(shader: String?, pictures: PictureStore): Boolean = wantsNative(Slang.of(shader, pictures::preset))
+    fun wantsNative(v: VideoSettings, pictures: PictureStore): Boolean =
+        wantsNative(Slang.of(v[VideoKey.Shader], pictures::preset), v[VideoKey.ShaderResolution])
+
+    fun wantsNative(value: String?, choice: String): Boolean =
+        Slang.nativeInput(value, choice) { wantsNative(value) }
 
     /** Whether the preset [value] (a Shader value) is given the game at native 1x ([Slang.wantsNative]); false for others. */
     fun wantsNative(value: String?): Boolean {

@@ -86,6 +86,7 @@ import com.joeysretro.joey64.video.Shaders
 import com.joeysretro.joey64.video.Slang
 import com.joeysretro.joey64.video.SlangStore
 import com.joeysretro.joey64.video.VideoKey
+import com.joeysretro.joey64.video.VideoChoices
 import com.joeysretro.joey64.video.VideoSettings
 import com.joeysretro.joey64.video.VideoStore
 import kotlinx.coroutines.Dispatchers
@@ -129,6 +130,7 @@ internal sealed class PicPage {
     /** Pick a shader for stack place [index] (-1: add one). */
     data class StackPick(val index: Int) : PicPage()
     data object Scale : PicPage()
+    data object ShaderResolution : PicPage()
     data class Save(val setup: ShaderSetup, val name: String) : PicPage()
     data class Replace(val setup: ShaderSetup, val name: String) : PicPage()
     data class PresetOptions(val name: String) : PicPage()
@@ -173,6 +175,7 @@ internal fun PicturePopups(page: PicPage, ctx: PictureCtx, onPage: (PicPage?) ->
         PicPage.Advanced -> AdvancedShaderPopup(ctx, rows, onPage)
         is PicPage.StackPick -> StackPickPopup(ctx, page.index) { onPage(PicPage.Advanced) }
         PicPage.Scale -> ScalePopup(ctx) { onPage(PicPage.Advanced) }
+        PicPage.ShaderResolution -> ShaderResolutionPopup(ctx) { onPage(PicPage.Advanced) }
         is PicPage.Save -> SavePresetPopup(page.setup, page.name, { onPage(PicPage.Shader) }) { n ->
             if (ctx.presets.any { it.name.equals(n, ignoreCase = true) }) onPage(PicPage.Replace(page.setup, n))
             else { ctx.store.save(ShaderPreset(n, page.setup)); ctx.presetsChanged(); onPage(PicPage.Shader) }
@@ -627,7 +630,7 @@ private fun setStack(ctx: PictureCtx, stack: List<String>, scale: String? = null
 private fun AdvancedShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPage: (PicPage?) -> Unit) {
     val setup = ctx.setup
     if (setup.slang != null) {
-        AdvancedSlangPopup(ctx, { onPage(PicPage.Scale) }, { onPage(PicPage.Shader) })
+        AdvancedSlangPopup(ctx, rows, onPage)
         return
     }
     val stack = setup.stack
@@ -684,20 +687,50 @@ private fun ShaderScaleRow(scale: String, first: Boolean, onFocus: () -> Unit, o
 
 /** A RetroArch preset supplies its own stack. Shader scale controls the output viewport. */
 @Composable
-private fun AdvancedSlangPopup(ctx: PictureCtx, onScale: () -> Unit, onDone: () -> Unit) {
-    var row by remember { mutableIntStateOf(1) }
-    JoeyDialog(onDismiss = onDone, width = 520.dp, hints = listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_close)))) {
+private fun AdvancedSlangPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPage: (PicPage?) -> Unit) {
+    val inputFirst = remember { rows[PicPage.Advanced] == "input" }
+    var row by remember { mutableIntStateOf(if (inputFirst) 2 else 1) }
+    JoeyDialog(onDismiss = { rows.remove(PicPage.Advanced); onPage(PicPage.Shader) }, width = 520.dp, hints = listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_close)))) {
         Column {
             PopupTitle(stringResource(R.string.picture_advanced_title), ctx.whoName())
             SectionLabel(stringResource(R.string.picture_stack_order))
             JoeyRow(stringResource(R.string.picture_stack_row, 1, Slang.name(ctx.setup.slang ?: "")), detail = stringResource(R.string.picture_off_with_preset), enabled = false,
                 onFocused = { if (it) row = 0 })
             PopupDivider()
-            ShaderScaleRow(ctx.setup.scale, true, { row = 1 }, onScale)
+            ShaderScaleRow(ctx.setup.scale, !inputFirst, { row = 1 }) {
+                rows.remove(PicPage.Advanced)
+                onPage(PicPage.Scale)
+            }
+            ShaderResolutionRow(ctx, inputFirst, { row = 2 }) {
+                rows[PicPage.Advanced] = "input"
+                onPage(PicPage.ShaderResolution)
+            }
             Spacer(Modifier.height(6.dp))
             if (row == 0) DescriptionLine(stringResource(R.string.picture_stack), stringResource(R.string.picture_stack_slang_text))
+            else if (row == 2) DescriptionLine(stringResource(R.string.shader_resolution), stringResource(R.string.shader_resolution_detail))
             else DescriptionLine(stringResource(R.string.picture_shader_scale), stringResource(R.string.picture_shader_scale_text))
         }
+    }
+}
+
+@Composable
+private fun ShaderResolutionRow(ctx: PictureCtx, first: Boolean, onFocus: () -> Unit, onPick: () -> Unit) {
+    val current = ctx.v[VideoKey.ShaderResolution]
+    val choice = VideoChoices.shaderResolution.firstOrNull { it.value == current } ?: VideoChoices.shaderResolution.first()
+    JoeyRow(stringResource(R.string.shader_resolution), Modifier.initialFocus(first),
+        detailLead = choice.label(rememberWords()), detail = stringResource(R.string.shader_resolution_next), value = "›",
+        sideways = true, onFocused = { if (it) onFocus() }, onClick = onPick)
+}
+
+@Composable
+private fun ShaderResolutionPopup(ctx: PictureCtx, onDone: () -> Unit) {
+    val choices = VideoChoices.shaderResolution
+    val current = choices.firstOrNull { it.value == ctx.v[VideoKey.ShaderResolution] } ?: choices.first()
+    val words = rememberWords()
+    ChoicePopup(stringResource(R.string.shader_resolution), stringResource(R.string.shader_resolution_detail),
+        choices.map { Choice(it.label(words), it.detail(words), it == current) }, onDone) { i ->
+        ctx.set(VideoKey.ShaderResolution, choices[i].value)
+        onDone()
     }
 }
 
@@ -1057,9 +1090,14 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
     val canPlace = (v[VideoKey.Sides] == "image" && image != null) || raPlace != null
     // Read as the panel comes back from a popup: onFocused moves [back] on, and the panel's first-item fallback would too.
     val landOn = remember(p == null) { back }
-    val backTo = landOn?.takeIf { b -> if (b == "place") canPlace else !b.startsWith("sh:") || list.any { "sh:" + it.key == b } }
-    // The pause panel opens Shader scale directly, without the Advanced page.
+    val backTo = landOn?.takeIf { b -> when (b) {
+        "place" -> canPlace
+        "scale", "input" -> ctx.setup.slang != null
+        else -> !b.startsWith("sh:") || list.any { "sh:" + it.key == b }
+    } }
+    // The pause panel opens both preset choices directly, without the Advanced page.
     if (p == PicPage.Scale) { ScalePopup(ctx) { page = null }; return }
+    if (p == PicPage.ShaderResolution) { ShaderResolutionPopup(ctx) { page = null }; return }
     // Sub-pages go back to the Video tab's Shader, Sides or Overlay popup; here the panel is that list.
     if (p != null) { PicturePopups(p, ctx) { page = if (it == PicPage.Shader || it == PicPage.Sides || it == PicPage.Overlay) null else it }; return }
     JoeyDialog(onDismiss = onDone, sidePanel = true, width = 300.dp,
@@ -1100,8 +1138,10 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
                     sideways = e == ShEntry.Own,
                     set = on, onFocused = { if (it) { focused = e; back = "sh:" + e.key } }) { pick(e, ctx) { page = it } }
             }
-            if (Slang.isSlang(v[VideoKey.Shader]))
+            if (ctx.setup.slang != null) {
                 ShaderScaleRow(v[VideoKey.ShaderScale], backTo == "scale", { focused = null; back = "scale" }) { page = PicPage.Scale }
+                ShaderResolutionRow(ctx, backTo == "input", { focused = null; back = "input" }) { page = PicPage.ShaderResolution }
+            }
             SectionLabel(stringResource(R.string.video_row_sides))
             val raSel = if (v[VideoKey.Sides] == "retroarch") v[VideoKey.SidesRa] else ""
             for (ch in Picture.SIDES) {

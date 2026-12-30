@@ -100,7 +100,7 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
     val resSlow = remember { if (row == "res") com.joeysretro.joey64.video.ResNote.of(context) else null }
     // A shader that takes the source size plays the game at Native, whatever is set.
     val resPlays = remember(version, allGames) { row != "res" || !com.joeysretro.joey64.video.SlangStore(context).wantsNative(
-        com.joeysretro.joey64.video.Slang.of(v[VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(context)::preset)) }
+        v, com.joeysretro.joey64.video.PictureStore(context)) }
     val inner = sub
     val listKey = LIVE_ROWS[row] ?: when (inner) { "di" -> VideoKey.Deinterlace; "ss" -> VideoKey.Supersample; "lod" -> VideoKey.NativeTexLod; else -> null }
     val stepped = inner == null && (row == "col" && focused != "cb" || row == "shp" && focused == "strength")

@@ -717,7 +717,15 @@
     <string name="video_global_is">全局设置为「%1$s」。</string>
     <string name="video_global_is_trim">全局设置为「%1$s」，边缘修剪为「%2$s」。</string>
     <string name="video_y_puts_back">按 X 恢复全局设置。</string>
-    <string name="video_res_slang_native">%1$s 开启 %2$s 时，游戏将以原生（1x）分辨率渲染：该着色器要求使用游戏原始大小。</string>
+    <string name="video_res_slang_native">%1$s 开启 %2$s 时，游戏将以原生（1x）分辨率渲染。</string>
+    <string name="shader_resolution">使用此着色器时的分辨率</string>
+    <string name="shader_resolution_next">下次启动游戏时生效</string>
+    <string name="shader_resolution_detail">传给导入预设的画面大小</string>
+    <string name="shader_resolution_auto">预设需要原始画面大小时使用 1×</string>
+    <string name="shader_resolution_native">原始大小（1×）</string>
+    <string name="shader_resolution_native_detail">始终以原始分辨率渲染游戏</string>
+    <string name="shader_resolution_selected">你选择的分辨率</string>
+    <string name="shader_resolution_selected_detail">使用你为游戏选择的分辨率。部分着色器显示的扫描线数量可能不正确。</string>
     <string name="video_already_added">已添加</string>
     <string name="video_added_by_you">由你添加</string>
     <string name="video_added">已添加</string>

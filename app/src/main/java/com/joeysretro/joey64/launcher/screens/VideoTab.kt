@@ -440,7 +440,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // Only on parallel-RDP (the rule is the start's, for parallel-RDP alone), and a Your preset that holds one counts.
     val slangName = remember(v[VideoKey.Shader], presets) { com.joeysretro.joey64.video.Slang.of(v[VideoKey.Shader], pictures::preset) }
     val playsParallel = when (v[VideoKey.Renderer]) { "parallel" -> true; "gliden64" -> false; else -> lastPick(context, "auto_renderer") != "gliden64" }
-    val slangWantsNative = remember(slangName) { com.joeysretro.joey64.video.SlangStore(context).wantsNative(slangName) }
+    val slangWantsNative = remember(slangName, v[VideoKey.ShaderResolution]) {
+        com.joeysretro.joey64.video.SlangStore(context).wantsNative(slangName, v[VideoKey.ShaderResolution])
+    }
     val slangNative = playsParallel && slangWantsNative
     // The steps this GPU can't draw are greyed, and a saved one says what it plays at (above-4x mockup A, 2026-12-27).
     val resTop = remember(v, version) { com.joeysretro.joey64.video.ResTop.here(context, v, live = resLive) }
@@ -847,7 +849,7 @@ internal fun videoPage(start: String?): SettingsPage? {
 internal val COLOUR_KEYS = listOf(VideoKey.Brightness, VideoKey.Contrast, VideoKey.Saturation, VideoKey.Gamma)
 /** The Colour row: the four values and Colour-blind help. */
 internal val COLOUR_ROW_KEYS = COLOUR_KEYS + VideoKey.ColourBlind
-private val SHADER_KEYS = listOf(VideoKey.Shader, VideoKey.ShaderParams, VideoKey.ShaderScale, VideoKey.SlangParams)
+private val SHADER_KEYS = listOf(VideoKey.Shader, VideoKey.ShaderParams, VideoKey.ShaderScale, VideoKey.ShaderResolution, VideoKey.SlangParams)
 private val SIDES_KEYS = listOf(VideoKey.Sides, VideoKey.SidesImage, VideoKey.SidesPlace, VideoKey.SidesRa, VideoKey.SidesRaOther)
 private val OVERLAY_KEYS = listOf(VideoKey.Overlay, VideoKey.OverlayImage, VideoKey.OverlayOpacity)
 

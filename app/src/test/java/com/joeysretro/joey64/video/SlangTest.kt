@@ -6,6 +6,43 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SlangTest {
+    @Test fun resolutionOverrideOnlyAppliesToImportedShaders() {
+        val name = "slang:crt/guest.slangp"
+        for (value in listOf(null, "auto", "crt_light", "preset:missing")) {
+            for (choice in listOf("auto", "native", "selected")) {
+                assertTrue(!Slang.nativeInput(value, choice) { error("Not an imported preset") })
+            }
+        }
+        val preset = Slang.of("preset:CRT") { ShaderPreset("CRT", ShaderSetup(emptyList(), slang = name)) }
+        for (value in listOf(name, preset)) {
+            assertTrue(Slang.nativeInput(value, "native") { error("No preset read needed") })
+            assertTrue(!Slang.nativeInput(value, "selected") { error("No preset read needed") })
+            for (choice in listOf("auto", "unknown")) {
+                assertTrue(Slang.nativeInput(value, choice) { Slang.wantsNative(mapOf("shaders" to "4")) })
+                assertTrue(!Slang.nativeInput(value, choice) { Slang.wantsNative(mapOf("scale_type0" to "viewport")) })
+            }
+        }
+    }
+
+    @Test fun resolutionChoiceRoundTripsAndInheritsWithoutChangingOutputScale() {
+        val key = VideoKey.ShaderResolution
+        assertEquals("auto", VideoSettings.resolve(emptyMap(), null)[key])
+        val global = mapOf(key to "native", VideoKey.Resolution to "4", VideoKey.ShaderScale to "2")
+        for (choice in VideoChoices.shaderResolution) {
+            val own = mapOf(key to choice.value)
+            val read = VideoSettings.fromJson(VideoSettings.toJson(own))
+            assertEquals(own, read)
+            val v = VideoSettings.resolve(global, read)
+            assertEquals(choice.value, v[key])
+            assertEquals("2", v[VideoKey.ShaderScale])
+            assertEquals("4", v[VideoKey.Resolution])
+            val native = Slang.nativeInput("slang:crt/example.slangp", v[key]) { false }
+            assertEquals(if (choice.value == "native") "1x" else "4x", ResStep.atStart(v.step, null, false, native).option)
+            assertEquals("1x", ResStep.atStart(v.step, null, true, native).option)
+        }
+        assertEquals("native", VideoSettings.resolve(global, emptyMap())[key])
+    }
+
     @Test fun aYourPresetsRetroArchPresetCounts() {
         val royal = "slang:shaders_slang/crt/royal.slangp"
         val presets = mapOf("night" to ShaderPreset("Night", ShaderSetup(emptyList(), slang = royal)),

@@ -54,6 +54,7 @@ enum class VideoKey(val key: String, private val base: String) {
     /** Each adjusted shader's settings, "crt_heavy=60,0,1,20,10;lcd=50,30". */
     ShaderParams("shader_params", ""),
     ShaderScale("shader_scale", "auto"),
+    ShaderResolution("shader_resolution", "auto"),
     /** A RetroArch preset's settings changed from its own, "name=value;name=value" (Slang.paramsOf). */
     SlangParams("slang_params", ""),
     Sides("sides", "none"),
@@ -167,6 +168,10 @@ data class VideoChoice(val value: String, @StringRes val label: Int, @StringRes 
 }
 
 object VideoChoices {
+    val shaderResolution = listOf(
+        VideoChoice("auto", R.string.picture_auto, R.string.shader_resolution_auto),
+        VideoChoice("native", R.string.shader_resolution_native, R.string.shader_resolution_native_detail),
+        VideoChoice("selected", R.string.shader_resolution_selected, R.string.shader_resolution_selected_detail))
     private val PACING_NAMES = mapOf("lowest" to R.string.video_choice_pacing_lowest, "steady" to R.string.video_choice_pacing_steady,
         "timed" to R.string.video_choice_pacing_timed)
     val resolution = listOf(
@@ -301,6 +306,7 @@ object VideoChoices {
 
     fun of(key: VideoKey): List<VideoChoice> = when (key) {
         VideoKey.Resolution -> resolution
+        VideoKey.ShaderResolution -> shaderResolution
         VideoKey.Aspect -> aspect
         VideoKey.Integer -> integer
         VideoKey.Orientation -> orientation
