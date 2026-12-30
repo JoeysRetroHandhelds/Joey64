@@ -142,6 +142,23 @@ class PageRowsTest {
         }
     }
 
+    @Test fun taloraanKeepsTheMissionFlagAcrossPauseAndResume() {
+        val game = profile("NRSE")
+        val keys = "overlay scene mission flags lives goals pause panel ammo capacity hidden".split(" ")
+        fun read(mission: Int, pause: Int) = PageRules.values(game, keys,
+            intArrayOf(0, 0, mission, 17, 3, 2, pause, 0, 6, 6, 0), emptySet())
+        val flight = requireNotNull(read(10, 2))
+        assertEquals(10, flight["mission"])
+        assertTrue(PageRows.hasPlace(game, flight))
+        assertEquals(PageRules.HELD, read(10, 3))
+        assertEquals(flight, read(10, 2))
+        assertNull(read(9, 2))
+        assertNull(read(9, 3))
+        assertNull(read(10, 116))
+        assertEquals(9, read(9, 0)?.get("mission"))
+        assertEquals(PageRules.HELD, read(9, 1))
+    }
+
     @Test fun diddyHubAndRaceAfterBootOrAStateLoad() {
         val game = profile("NDYE")
         val names = "racers driver highlight fruit lap limit active loading pause countdown world kind ticks0 ticks1 ticks2 balloons course".split(" ")

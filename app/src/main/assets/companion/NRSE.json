@@ -178,13 +178,15 @@
       0
     ],
     "pause": [
-      0
+      0,
+      2
     ],
     "demo": [
       0
     ]
   },
   "ranges": [
+    ["mission", 10, 10, {"when": "pause", "in": [2]}],
     [
       "lives",
       1,
@@ -224,6 +226,7 @@
     ]
   ],
   "pauseWhen": [
+    {"all": [["mission", 10], ["pause", 3]]},
     [
       "pause",
       1
