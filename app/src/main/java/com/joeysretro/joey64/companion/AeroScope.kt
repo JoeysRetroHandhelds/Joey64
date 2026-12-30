@@ -96,6 +96,15 @@ internal object AeroScope {
         // The sprite's coordinates locate its upper left, four pixels before the centre.
         val x = left+(values.getValue("x")-16)*scale
         val y = top+(values.getValue("y")-66)*scale
+        val rivals = RivalMarkers(x, y, 20f, 45f)
+        for (slot in 1 until (values["gridSize"] ?: 0)) {
+            val color = RivalMarkers.spriteColor(values, slot) ?: continue
+            val xy = values.getValue("rivalXY$slot")
+            val rx = left + ((xy ushr 16) - 16) * scale
+            val ry = top + ((xy and 65535) - 66) * scale
+            rivals.add(rx, ry, color)
+        }
+        rivals.draw(c, p, 0xffe9faff.toInt())
         c.drawCircle(x,y,40f,p.apply { setColor(navy) })
         c.drawCircle(x,y,34f,p.apply { setColor(amber) })
         c.drawCircle(x,y,22f,p.apply { setColor(navy) })

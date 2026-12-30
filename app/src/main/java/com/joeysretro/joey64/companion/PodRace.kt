@@ -100,6 +100,14 @@ internal object PodRace {
             val y = course.y - course.scale * Float.fromBits(values.getValue("podY"))
             if (x in 170f..1070f && y in 254f..836f) {
                 ink.style = Paint.Style.FILL
+                val rivals = RivalMarkers(x, y, 12f, 31f)
+                for (slot in 1 until (values["gridSize"] ?: 0)) {
+                    if (!RivalMarkers.racing(values, slot)) continue
+                    val rx = course.x + course.scale * Float.fromBits(values.getValue("rivalX$slot"))
+                    val ry = course.y - course.scale * Float.fromBits(values.getValue("rivalY$slot"))
+                    if (rx in 170f..1070f && ry in 254f..836f) rivals.add(rx, ry, 0xffff6953.toInt())
+                }
+                rivals.draw(c, ink, 0xffffd4a7.toInt())
                 ink.color = 0xff051426.toInt()
                 c.drawCircle(x, y, 26f, ink)
                 ink.color = 0xffffd340.toInt()

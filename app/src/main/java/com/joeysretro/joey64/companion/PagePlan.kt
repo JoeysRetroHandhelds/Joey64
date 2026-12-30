@@ -87,6 +87,37 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                 require(extra.keys.none { it in names } && extra.values.all { it.size == STRIDE })
                 return PagePlan(names + extra.keys, rows + extra.values.flatten().toIntArray() + tail)
             }
+            val widget = spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)
+            if (widget == "podRace" || widget == "aeroScope") {
+                val roster = linkedMapOf<String, List<Int>>()
+                fun address(key: String) = fields.getJSONArray(key).getString(0).toInt(16)
+                fun direct(key: String, at: Int, width: Int, limit: Int = -1) {
+                    roster[key] = listOf(at, width, 0, limit, 0, -1, 0, 0, 0) + List(MAX_DEPTH) { 0 }
+                }
+                if (widget == "podRace") {
+                    // The race judge owns the count. Never follow inactive object pointers.
+                    direct("gridSize", address("routeId") + 8, 4, 12)
+                    for (slot in 1..11) {
+                        val obj = address("object") + 136 * slot
+                        direct("driverType$slot", obj - 128, 4)
+                        fun coordinate(offset: Int) = listOf(obj, 4, -1000000, 1000000, 1,
+                            names.size, slot + 1, 0, 1, offset) + List(MAX_DEPTH - 1) { 0 }
+                        roster["rivalX$slot"] = coordinate(80)
+                        roster["rivalY$slot"] = coordinate(84)
+                    }
+                } else {
+                    // The map sprite list keeps the unused entries from the previous race.
+                    val first = address("x")
+                    direct("gridSize", first + 161, 1, 8)
+                    for (slot in 1..7) {
+                        val at = first + 12 * slot
+                        direct("rivalXY$slot", at, 4)
+                        direct("rgba$slot", at + 4, 4)
+                        direct("sprite$slot", at + 8, 4)
+                    }
+                }
+                return PagePlan(names + roster.keys, rows + roster.values.flatten().toIntArray() + tail)
+            }
             if (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0) == "balloonCourse") {
                 val count = names.indexOf("racers")
                 require(count >= 0)
