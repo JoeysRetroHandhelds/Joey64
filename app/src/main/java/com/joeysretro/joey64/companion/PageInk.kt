@@ -60,6 +60,23 @@ internal class PageInk {
 
     fun shift(center: Float) = if (left <= right) center - (left + right) / 2 else 0f
 
+    /** Locate a row before adding a symmetric sampling border to its glyphs. */
+    fun digitRow(digits: List<Bitmap>, center: Float, scale: Float, pitch: Float? = null,
+                 stamp: (Bitmap, Float) -> Unit) {
+        var x = 0f
+        for (digit in digits) {
+            val w = digit.width * scale
+            add(digit, if (pitch == null) x else x - w / 2, w)
+            x += pitch ?: (w + 2 * scale)
+        }
+        x = shift(center)
+        for (digit in digits) {
+            val w = digit.width * scale
+            stamp(digit, if (pitch == null) x + w / 2 else x)
+            x += pitch ?: (w + 2 * scale)
+        }
+    }
+
     fun centered(image: Bitmap, x: Float, height: Float) {
         val width = height * image.width / image.height
         add(image, PageInk.start(image, x, width), width)
