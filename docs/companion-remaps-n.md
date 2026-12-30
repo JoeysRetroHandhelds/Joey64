@@ -273,3 +273,9 @@ Four PC runs gave 33 matching titles and 93 shape pages. Compared every admitted
 The title uses a single 320 by 240 image. At wrestler selection the first name texture identifies one of five wrestlers. Each has two or three large glyphs and a vertical type label on the shared purple flag. The flag and labels store reversed word pairs on odd rows. A separate menu check drops the page when the draw list persists into the next scene.
 
 Five PC runs gave 12 matching titles and 49 selections. Checked the glyph against the roster index and type texture across two passes through all five entries. The other 177 samples included the bout itself. Compared VI 690 and 1418.
+
+## 64 Trump Collection (NTCJ)
+
+The title uses the full logo over the garden. The contents page enlarges the entry under the hand, including the opening choice and the return entry. The menu draws the words upside down in texture memory. The chapter index runs down each column before moving to the next column.
+
+Three PC runs gave 25 matching titles, 66 selections and 112 other samples. All twelve entries appeared. Checked each admitted index against the cursor column and row, and checked the exit into the opening scene. Compared VI 1175 and 2274.

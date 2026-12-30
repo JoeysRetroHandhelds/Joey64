@@ -844,6 +844,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             "famistaCount" -> FamistaCount.draw(c,art,values)
             "robotLab" -> RobotLab.draw(c,art,values)
             "kingInning" -> KingInning.draw(c,art,values)
+            "trumpChapter" -> TrumpChapter.draw(c,art,values)
             "sumoRing" -> SumoRing.draw(c,art,values)
             "sumoEdit" -> SumoEdit.draw(c,art,values)
             "flowerHand" -> FlowerHand.draw(c,art,values)

@@ -153,6 +153,7 @@ internal object ResidentDrawing {
             "famistaCount" -> FamistaCount.title(c,image)
             "robotLab" -> RobotLab.title(c,image)
             "kingInning" -> KingInning.title(c,image)
+            "trumpChapter" -> TrumpChapter.title(c,image)
             "sumoRing" -> SumoRing.title(c,image)
             "sumoEdit" -> SumoEdit.title(c,image)
             "flowerHand" -> FlowerHand.title(c,image)
