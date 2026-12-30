@@ -98,6 +98,7 @@ internal class ResidentTitle(layout: JSONObject) {
             for (i in tiles.indices) range(tiles.size+i,addresses.getInt(i),512)
         } else if (format == "CI8") range(parts.length(),layout.getInt("palette"),512)
         when (scene) {
+            "monsterField" -> require(width==576 && height==500 && format=="I8" && tiles.size==3)
             "northIsland" -> require(width == 288 && height == 194 && format == "CI8" && tiles.size == 1)
             "riverVillage" -> Unit
             "ninjaTiles" -> require(tiles.first().w == 512 && tiles.first().h == 448)
@@ -223,6 +224,7 @@ internal class ResidentTitle(layout: JSONObject) {
             }
             return (if (v and 1 == 1) -0x1000000 else 0) or (channel(11) shl 16) or (channel(6) shl 8) or channel(1)
         }
+        if (scene == "monsterField") return MonsterField.landscape(raw)
         if (scene == "riverVillage") return RiverVillage.meadow(raw,IntArray(64) { rgba16(bytes-128+it*2) })
         if (scene == "stadiumFight") return StadiumMark.pixels(raw,IntArray(0x300){rgba16(it*2)})
         if (scene == "ninjaTiles") {

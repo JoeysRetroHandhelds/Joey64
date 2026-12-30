@@ -183,6 +183,7 @@ internal object ResidentDrawing {
             "raceGrid" -> RaceGrid.title(c,emptyMap(),image)
             "orbitScore" -> OrbitScore.title(c,image)
             "lessonBoard" -> LessonBoard.title(c,image)
+            "monsterField" -> MonsterField.title(c,image)
             "northIsland" -> NorthIsland.title(c,image)
             "riverVillage" -> RiverVillage.title(c,image)
             "puzzlePair" -> PuzzlePair.title(c,image)
