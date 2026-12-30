@@ -13,7 +13,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
     private val placement = if (scene == "lessonBoard") layout.getJSONArray("placement") else null
     private val blits = if (scene == "puzzlePair") layout.getJSONArray("blits") else null
-    private val separatePalettes = blits != null || placement != null || scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail")
+    private val separatePalettes = blits != null || placement != null || scene in listOf("parlorGauge","orbitScore","tourRing","pilotGauge","valleyTrail")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -74,6 +74,8 @@ internal class ResidentTitle(layout: JSONObject) {
             val length = when {
                 scene == "ninjaTiles" || scene == "riverVillage" -> t.w*t.h/2
                 layers != null -> 2048
+                // Six-line strips in the cabinet backdrop have a 16-byte header between them.
+                scene == "parlorGauge" && i == 0 -> 320*240+39*16
                 scene == "ringGold" -> (t.h-1)*1408+t.w
                 else -> t.w*t.h*unit
             }
@@ -99,6 +101,7 @@ internal class ResidentTitle(layout: JSONObject) {
         } else if (format == "CI8") range(parts.length(),layout.getInt("palette"),512)
         when (scene) {
             "monsterField" -> require(width==576 && height==500 && format=="I8" && tiles.size==3)
+            "parlorGauge" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 16 && tiles.first().w == 320 && tiles.first().h == 240)
             "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
             "northIsland" -> require(width == 288 && height == 194 && format == "CI8" && tiles.size == 1)
             "riverVillage" -> Unit
@@ -254,7 +257,7 @@ internal class ResidentTitle(layout: JSONObject) {
                         return@IntArray (byte(at+1) shl 24) or (byte(at)*0x010101)
                     }
                     val rawColor=rgba16(bytes-count*512+it*2)
-                    val rgb = if(scene=="pilotGauge" || scene=="valleyTrail") rawColor else rawColor or -0x1000000
+                    val rgb = if(scene=="parlorGauge" || scene=="pilotGauge" || scene=="valleyTrail") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }
@@ -272,6 +275,7 @@ internal class ResidentTitle(layout: JSONObject) {
             // The ring menu samples every second scanline of a 704-byte atlas.
             val stride = if (scene == "ringGold") 1408 else tile.w*unit
             var offset = tile.start + (if (flip) tile.h-1-y else y)*stride
+            if (scene == "parlorGauge" && index == 0) offset += y/6*16
             var pos = (y+tile.y)*width+tile.x
             repeat(tile.w) {
                 val pixel = when (unit) {
@@ -282,7 +286,7 @@ internal class ResidentTitle(layout: JSONObject) {
                         palette!![base+byte(index)]
                     }
                 }
-                result[pos] = if (scene == "claySlate") over(pixel,result[pos]) else pixel
+                result[pos] = if (scene == "claySlate" || scene == "parlorGauge") over(pixel,result[pos]) else pixel
                 pos++
                 offset += unit
             }
