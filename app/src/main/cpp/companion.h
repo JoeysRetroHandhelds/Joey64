@@ -295,6 +295,12 @@ static bool read(const uint8_t* mem, std::array<int, limit>& values) {
     for (size_t i = 0; i < plan.count - (plan.titleField >= 0); i++) {
         const int* f = plan.fields.data() + i * stride;
         int64_t addr = f[0];
+        // A counted pointer chain uses a zero step and a one-based minimum count.
+        // Never follow a pointer beyond the live portion of the list.
+        if (f[8] && f[5] >= 0 && !f[7] && values[f[5]] < f[6]) {
+            values[i] = 0;
+            continue;
+        }
         if (f[5] >= 0) addr += (int64_t(values[f[5]]) - f[6]) * f[7];
         for (int k = 0; k < f[8]; ++k) {
             if (addr < 0 || addr > memory - 4 || addr % 4) return false;

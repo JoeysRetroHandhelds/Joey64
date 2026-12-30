@@ -61,23 +61,70 @@ internal object BalloonCourse {
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
         coast(c, art)
         val course = art["course" + values.getValue("course")]
+        val ink = Paint(Paint.FILTER_BITMAP_FLAG)
+        fun sprite(b: Bitmap, x: Float, y: Float, h: Float) {
+            val half = h * b.width / (2 * b.height)
+            c.drawBitmap(b, null, RectF(x-half, y-h/2, x+half, y+h/2), ink)
+        }
+
+        // Transparent columns before and after the ink in each 16-pixel HUD digit.
+        fun left(ch: Char) = when (ch) {
+            '1' -> 3
+            '6', '7', '9' -> 2
+            else -> 1
+        }
+        fun right(ch: Char) = if (ch == '1' || ch == '5') 3 else 2
+        fun digits(text: String, x: Float, y: Float, h: Float, gap: Float = 0f) {
+            val step = h + gap
+            val correction = (right(text.last()) - left(text.first())) * h / 32
+            val start = x + correction - (text.length - 1) * step / 2
+            text.forEachIndexed { i, ch -> sprite(art.getValue(ch.toString()), start + i*step, y, h) }
+        }
+
         if (values.getValue("kind") == 5) {
             if (course != null) outline(c, course, 620f, 336f, 840f)
+            val y = if (values.getValue("course") == 0) 823f else 513f
+            sprite(art.getValue("balloon"), 628.5f, y, 407f)
+            digits(values.getValue("balloons").toString(), 620f, y-8.5f, 144f)
             return
         }
-        if (course != null) outline(c, course, 422f, 432f, 690f)
-        val ink = Paint(Paint.FILTER_BITMAP_FLAG)
+        if (course != null) {
+            val mirror = CourseRacers.mirrored(values)
+            c.save()
+            if (mirror) {
+                c.translate(844f, 0f)
+                c.scale(-1f, 1f)
+            }
+            outline(c, course, 422f, 432f, 690f)
+            c.restore()
+            CourseRacers.draw(c, art, values, course, mirror)
+        }
+
+        // The painted bodies span columns 1..40 in the 44-pixel sprites.
+        val solo = values.getValue("racers") == 1
         fun balloon(key: String, x: Float, y: Float) {
-            if (values.getValue("racers") == 1 && key == "leaf") c.drawBitmap(art.getValue(key+"Tail"), null, RectF(x-43f, y+146f, x+43f, y+300f), ink)
-            c.drawBitmap(art.getValue(key), null, RectF(x-158f, y-164f, x+158f, y+166f), ink)
+            if (solo && key == "leaf") sprite(art.getValue("leafTail"), x, y+222f, 154f)
+            sprite(art.getValue(key), x+330f/46, y, 330f)
         }
-        if (values.getValue("racers") > 1) {
-            balloon("leaf", 1030f, 890f)
-            balloon("blue", 952f, 537f)
-            balloon("red", 1028f, 182f)
-        } else {
-            balloon("leaf", 1030f, 718f)
-            balloon("blue", 952f, 280f)
+        if (!solo) {
+            balloon("red", 1028f, 183f)
+            // PLACE occupies columns [1,92) in the five adjacent glyphs.
+            val scale = 51f / 28
+            var x = 1028f - 46.5f * scale
+            for (ch in "PLACE") {
+                val b = art.getValue(ch.toString())
+                sprite(b, x + b.width*scale/2, 115f, 51f)
+                x += b.width * scale
+            }
+            digits(values.getValue("highlight").toString(), 1028f, 217f, 133f)
         }
+        val lapY = if (solo) 281f else 538f
+        balloon("blue", 952f, lapY)
+        sprite(art.getValue("lap"), 952f+2.5f*63/12, lapY-49f+63f/24, 63f)
+        digits("${values.getValue("current")}/${values.getValue("limit")}", 952f, lapY+49f, 66f, -4f)
+        val fruitY = if (solo) 719f else 891f
+        balloon("leaf", 1030f, fruitY)
+        sprite(art.getValue("fruit"), 1030f+92f/52, fruitY-55f, 92f)
+        digits(values.getValue("fruit").toString(), 1030f, fruitY+61f, 91f, -4f)
     }
 }

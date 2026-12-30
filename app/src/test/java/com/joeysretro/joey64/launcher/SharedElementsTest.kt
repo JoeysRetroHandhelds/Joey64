@@ -61,6 +61,7 @@ class SharedElementsTest {
         "companion/SpiralMountain.kt" to "a page from the game, drawn with its own pictures",
         "companion/Storybook.kt" to "a page from the game, drawn with its own pictures",
         "companion/TargetScope.kt" to "a page from the game, drawn with its own pictures",
+        "companion/CourseRacers.kt" to "the racer portraits on the course map",
         "companion/BalloonCourse.kt" to "a page from the game, drawn with its own pictures",
         "companion/CloudFlight.kt" to "a page from the game, drawn with its own pictures",
         "companion/FinishFlag.kt" to "a page from the game, drawn with its own pictures",

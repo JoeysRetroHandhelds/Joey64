@@ -87,6 +87,23 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                 require(extra.keys.none { it in names } && extra.values.all { it.size == STRIDE })
                 return PagePlan(names + extra.keys, rows + extra.values.flatten().toIntArray() + tail)
             }
+            if (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0) == "balloonCourse") {
+                val count = names.indexOf("racers")
+                require(count >= 0)
+                val list = fields.getJSONArray("driver").getString(0).toInt(16)
+                val roster = linkedMapOf<String, List<Int>>()
+                for (slot in 0..7) {
+                    fun field(key: String, width: Int, low: Int, high: Int, mode: Int, vararg offsets: Int) {
+                        roster["$key$slot"] = listOf(list, width, low, high, mode, count, slot+1, 0,
+                            1+offsets.size, slot*4) + List(MAX_DEPTH-1) { offsets.getOrNull(it) ?: 0 }
+                    }
+                    field("port", 2, -1, 3, 2, 100, 0)
+                    field("character", 1, 0, 9, 0, 100, 3)
+                    field("kartX", 4, -100000, 100000, 1, 12)
+                    field("kartZ", 4, -100000, 100000, 1, 20)
+                }
+                return PagePlan(names + roster.keys, rows + roster.values.flatten().toIntArray() + tail)
+            }
             return PagePlan(names, rows + tail)
         }
     }
