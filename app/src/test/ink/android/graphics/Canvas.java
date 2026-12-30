@@ -10,14 +10,17 @@ import java.util.List;
  * pixels, with a right-exclusive bound. Decoration is not part of the ink. */
 public final class Canvas {
     private final ArrayDeque<AffineTransform> stack = new ArrayDeque<>();
+    private final ArrayDeque<double[]> clips = new ArrayDeque<>();
+    private double[] clip = {Double.NEGATIVE_INFINITY,Double.POSITIVE_INFINITY};
     private AffineTransform matrix = new AffineTransform();
     public final List<String> trace = new ArrayList<>();
 
     public int save() {
         stack.push(new AffineTransform(matrix));
+        clips.push(clip);
         return stack.size();
     }
-    public void restore() { matrix = stack.pop(); }
+    public void restore() { matrix = stack.pop(); clip = clips.pop(); }
     public int saveLayer(RectF box, Paint paint) { return save(); }
     public void restoreToCount(int count) {
         if (count < 1 || count > stack.size()) throw new IllegalArgumentException();
@@ -28,7 +31,15 @@ public final class Canvas {
     public void rotate(float degrees) { matrix.rotate(Math.toRadians(degrees)); }
     public void rotate(float degrees, float x, float y) { matrix.rotate(Math.toRadians(degrees),x,y); }
     public void skew(float x, float y) { matrix.shear(x,y); }
-    public boolean clipPath(Path path) { return true; }
+    public boolean clipPath(Path path) {
+        // Clip the horizontal projection of a circular title window.
+        if (path.round && matrix.getShearX() == 0) {
+            double a = matrix.getTranslateX()+path.minX*matrix.getScaleX();
+            double b = matrix.getTranslateX()+path.maxX*matrix.getScaleX();
+            clip = new double[]{Math.max(clip[0],Math.min(a,b)),Math.min(clip[1],Math.max(a,b))};
+        }
+        return clip[0] < clip[1];
+    }
     public void scale(float x, float y, float cx, float cy) {
         translate(cx,cy);
         scale(x,y);
@@ -71,6 +82,7 @@ public final class Canvas {
         int last = -1;
         boolean visible = false;
         for (int x = (int)Math.floor(Math.min(x0,x1)); x < Math.max(x0,x1); x++) {
+            if (x+.5 < clip[0] || x+.5 >= clip[1]) continue;
             double u = (x + .5 - x0) / (x1 - x0);
             if (u < 0 || u >= 1) continue;
             int column = src.left + (int)(u * src.width());

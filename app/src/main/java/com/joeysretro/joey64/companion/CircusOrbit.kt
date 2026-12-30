@@ -35,10 +35,11 @@ internal object CircusOrbit {
     fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
         val p=space(c,586f)
         val shots=values.getValue("shots")
-        fun sprite(key: String, x: Float, y: Float, h: Float) {
+        fun sprite(key: String, x: Float, y: Float, h: Float, row: PageStrip?=null) {
             val im=art.getValue("@padded/"+key)
             val w=h*im.width/im.height
-            c.drawBitmap(im,null,RectF(x-w/2,y-h/2,x+w/2,y+h/2),p)
+            if (row==null) c.drawCenteredImage(im,null,x,y-h/2,w,h,p)
+            else row.tile(im,x-w/2,y-h/2,w,h)
         }
         sprite("word",620f,136f,208f)
         p.color=0xff0d1047.toInt()
@@ -58,8 +59,10 @@ internal object CircusOrbit {
         p.color=Color.WHITE
         sprite("star",620f,510f,339f)
         val digits=shots.toString()
+        val row=PageStrip(c,p)
         for ((i,ch) in digits.withIndex()) {
-            sprite(ch.toString(),620f+(i-(digits.length-1)*.5f)*165f,796f,195f)
+            sprite(ch.toString(),i*165f,796f,195f,row)
         }
+        row.draw(620f)
     }
 }
