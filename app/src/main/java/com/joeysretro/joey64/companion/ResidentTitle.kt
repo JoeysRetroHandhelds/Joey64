@@ -110,6 +110,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "stadiumClock" -> require(width == 288 && height == 150 && format == "I8" && tiles.size == 3)
             "leagueClock" -> require(width == 384 && height == 200 && format == "I8" && tiles.size == 4)
             "strikeCount" -> require(width == 256 && height == 61 && format == "I8" && tiles.size == 1)
+            "mahjongMaster" -> require(width == 536 && height == 312 && format == "RGBA16" && tiles.size == 5)
             "hourouki" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
             "mahjongDo" -> require(width==560 && height==488 && format=="I8" && bytes==73056 && tiles.size==6)
             "inningSky", "inningDome" -> require(width==320 && height==264 && format=="CI8" && tiles.size>=3)
