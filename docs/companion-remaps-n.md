@@ -309,3 +309,9 @@ Four PC runs gave eight matching titles, 20 matching selections and 280 other sa
 The forest title includes the six hamsters. The street conversation page follows the boy and professor portraits over the dialogue paper. It skips the alternate expression and later scenes with different artwork.
 
 Three PC runs gave 15 matching titles, 21 matching portraits and 102 other samples. All eight boy and 13 professor pointers agreed with the drawn portrait. Compared VI 537 and 3869.
+
+## Heiwa Pachinko World 64 (NHPJ)
+
+The title uses the two facing machines. The hall menu enlarges the date, clock and balance on the blue menu surface. It covers the first Tuesday in April with the starting balance, from ten through noon on the hour. The time preview has a different display command.
+
+Four PC runs gave ten matching titles, 12 matching hall menus and 122 other samples. The clock agreed with the hour digits before and after advancing twice. Compared VI 685 and 3911.
