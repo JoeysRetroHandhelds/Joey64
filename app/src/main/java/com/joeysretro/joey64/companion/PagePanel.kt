@@ -1342,7 +1342,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                                 val count=values.getValue(key).toString()
                                 if (spec.optBoolean("countBelow")) {
                                     val size = if (belowGame) (28f/s).coerceIn(36f,46f) else 36f
-                                    text(count,xx,yy+55f,size,3)
+                                    text(count,xx,yy+row.getInt(9)/2f,size,3)
                                 }
                                 else text(count,xx+h*.28f,yy+h*.35f,h*.42f,1)
                             }
