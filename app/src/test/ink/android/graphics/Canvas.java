@@ -38,7 +38,24 @@ public final class Canvas {
             paint.filter instanceof PorterDuffColorFilter tint && tint.shadow)) return;
         if (src == null) src = new Rect(0,0,image.getWidth(),image.getHeight());
         if (src.width() <= 0 || src.height() <= 0 || dst.width() <= 0) return;
-        if (Math.abs(matrix.getShearX()) > 1e-9) throw new AssertionError("Rotated tile " + image.key);
+        if (Math.abs(matrix.getShearX()) > 1e-9) {
+            // Project each visible column of the tilted photograph, including
+            // the translation from rotating around the paper's center.
+            double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
+            for (int col = src.left; col < src.right; col++) {
+                if (!image.visible(col,src.top,src.bottom)) continue;
+                double step = dst.width() / src.width();
+                double l = dst.left + step * (col-src.left);
+                double[] corners = {l,dst.top,l+step,dst.top,l,dst.bottom,l+step,dst.bottom};
+                matrix.transform(corners,0,corners,0,4);
+                for (int i=0; i<8; i+=2) {
+                    min = Math.min(min,corners[i]);
+                    max = Math.max(max,corners[i]);
+                }
+            }
+            if (min < max) trace.add(image.key + " " + Math.round(min) + " " + Math.round(max));
+            return;
+        }
         double x0 = matrix.getTranslateX() + dst.left*matrix.getScaleX();
         double x1 = matrix.getTranslateX() + dst.right*matrix.getScaleX();
         int left = Integer.MAX_VALUE, right = Integer.MIN_VALUE;
