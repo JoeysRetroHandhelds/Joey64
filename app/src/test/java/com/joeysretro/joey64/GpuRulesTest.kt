@@ -214,10 +214,37 @@ class GpuRulesTest {
         assertEquals(4, GpuRules.upscaleTop(GpuRules.family(adreno, "Turnip Adreno (TM) 722", null), customDriver = true).value)
     }
 
+    @Test fun otherAdrenosStartOn013AndCanFallBackTwice() {
+        val chain = listOf(GpuRules.Driver.JOEY64, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM)
+        for (n in (700..799).map { it.toString() } + listOf("A32", "X9", "")) {
+            val name = "Adreno (TM) $n"
+            val f = GpuRules.family(adreno, name, null)
+            for (step in listOf(1, 2, 4, 8)) assertEquals(name, chain, GpuRules.chain(f, 35, step).value)
+            if (n != "750") assertEquals(name, "joey64/libvulkan_freedreno.so", GpuRules.asset(chain.first(), f))
+            assertNull(GpuRules.carryOver(chain[1], "turnip", f))
+            if (n in listOf("725", "730", "732", "A32", "X9")) {
+                assertFalse(GpuRules.tested(f))
+                assertNull(GpuRules.carryOver(chain[1], null, f))
+                val store = MapStore()
+                fun trial() = GpuTrial(store, "1", name, chain.size, "a")
+                for (level in 0..1) trial().apply {
+                    assertEquals(level, decide().level)
+                    begin()
+                    assertTrue(fail("doesn't load on this GPU", anyGame = true))
+                }
+                val pick = trial().decide()
+                assertEquals(GpuRules.Driver.SYSTEM, chain[pick.level])
+                assertEquals(listOf(0, 1), pick.history.map { it.first })
+            }
+        }
+        for (m in 800..899) assertEquals(GpuRules.Driver.SYSTEM,
+            GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) $m", null)).value)
+    }
+
     @Test fun joey64TurnipFileByGpu() {
         fun at(name: String, d: GpuRules.Driver = GpuRules.Driver.JOEY64) = GpuRules.asset(d, GpuRules.family(adreno, name, null))
         for (m in listOf(610, 613, 650, 710, 722, 735, 740)) assertEquals("joey64/libvulkan_freedreno.so", at("Adreno (TM) $m"))
-        for (m in listOf(615, 618, 619, 640, 660, 680, 690, 720, 730, 750, 830)) assertEquals("joey64-009/libvulkan_freedreno.so", at("Adreno (TM) $m"))
+        for (m in listOf(615, 618, 619, 640, 660, 680, 690, 750, 830)) assertEquals("joey64-009/libvulkan_freedreno.so", at("Adreno (TM) $m"))
         assertEquals("libvulkan_freedreno.so", at("Adreno (TM) 650", GpuRules.Driver.TURNIP))
         assertEquals(null, at("Adreno (TM) 740", GpuRules.Driver.SYSTEM))
         // Both names of the 735 use the same file and the same fallback.
@@ -416,7 +443,6 @@ class GpuRulesTest {
             assertEquals(name, GpuRules.trialKey(name, f, step.whole))
         }
         assertNull(GpuRules.carryOver(gen8, null, f))
-        assertEquals(gen8, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 730", null), 4).value)
         val store = MapStore()
         fun trial(step: Int) = GpuTrial(store, "1", GpuRules.trialKey(name, f, step), 3, "a")
         trial(4).apply { decide(); begin(); assertTrue(fail(GpuTrial.NO_SWAPCHAIN, anyGame = true)) }

@@ -174,9 +174,6 @@ object GpuRules {
             // draws faint noise there, drvwhich o3p-which); Apex and
             // Mr Purple about half speed, so last
             f.vendor == Vendor.ADRENO && f.model in 800..899 -> listOf(Driver.TURNIP, Driver.JOEY64)
-            // The Duo's 722: faux123 (Mario Party 2's text boxes), then by the smoke bench (duo-dz): the Duo build, ARMSX2,
-            // Gen8 and K11 even with faux123, R2 ~10% slower, Apex and Mr Purple about half
-            f.vendor == Vendor.ADRENO && f.model == 722 -> listOf(Driver.TURNIP, Driver.SYSTEM)
             // Adreno 6xx: since the core's fallback for GPUs without 8-/16-bit storage (2026-11-21) every driver runs
             // parallel-RDP, so the order is by speed (1x uncapped, games 01/12/23/59). Retroid Pocket 5 (650): TurnipZ
             // 0.4.0 522/243/214/344 fps, ARMSX2 483/237/221/336, faux123 431/218/206/302, Gen8 424/228/212/304, Mr Purple
@@ -197,11 +194,7 @@ object GpuRules {
             // ARMSX2 none, within 3% of its speed (drv650-rp5: 582/361/293/348/255 fps against
             // TurnipZ 598/361/299/350/251, games 01/12/23/59/81), short compat 21/21 at 1x (armsx2c-rp5)
             f.vendor == Vendor.ADRENO && f.model in 650..699 -> listOf(Driver.JOEY64, Driver.TURNIP, Driver.SYSTEM)
-            // Other Adreno 7xx, the A32/A33 (G3 Gen 3, G3x Gen 2) and any Adreno with no model known
-            // (smoke bench o2p-dz, Odin 2 Portal's 740: R2, faux123 and ARMSX2 even with Gen8, ARMSX2 up to 10% faster;
-            // K11 R8 doesn't load there; Apex and Mr Purple about half speed)
-            f.vendor == Vendor.ADRENO && (f.model in 700..799 || f.model == 0) ->
-                listOf(Driver.TURNIP, Driver.JOEY64, Driver.SYSTEM)
+            f.vendor == Vendor.ADRENO && (f.model in 700..799 || f.model == 0) -> listOf(Driver.TURNIP, Driver.SYSTEM)
             f.vendor == Vendor.ADRENO -> listOf(Driver.SYSTEM)
             f.vendor == Vendor.MALI -> listOf(Driver.SYSTEM, Driver.MALISX2)
             else -> emptyList()
@@ -240,7 +233,7 @@ object GpuRules {
     fun carryOver(prev: Driver?, prevFirst: String?, f: Family): Driver? {
         prev ?: return null
         val first = Driver.byId(prevFirst) ?: when {
-            f.vendor == Vendor.ADRENO && f.model in setOf(735, 740, 750) -> Driver.TURNIP
+            f.vendor == Vendor.ADRENO && (f.model == 0 || f.model in 700..799 && f.model !in setOf(710, 722)) -> Driver.TURNIP
             f.vendor == Vendor.MALI && f.model == 615 -> Driver.SYSTEM
             else -> autoDriver(f).value
         }
@@ -284,8 +277,6 @@ object GpuRules {
         // 3x +27 to +35%, 4x +27 to +43%. 1x stays with malisx2, 4 to 75% faster there.
         f.vendor == Vendor.MALI && f.model == 615 && upscale > 1 -> Pick(Driver.SYSTEM, "Mali-G615 above 1x: system driver (fastest measured)")
         f.vendor == Vendor.MALI && f.model == 615 -> Pick(Driver.MALISX2, "Mali-G615: malisx2 (fastest measured)")
-        // The stock Adreno 740 driver (676.53) fails to compile a parallel-RDP shader; Turnip runs it. Turnip Gen8's
-        // device table knows every Adreno 6xx-8xx part (README item 38, offline coverage).
         // 8x on Adreno 8xx (Odin 3, Adreno 830; 2026-11-09): Turnip draws nothing with a 256 or
         // 512 MB upscaled RDRAM buffer although it reports 2047 MB (odin3-t8-*); Qualcomm's driver draws 8x (up8-odin3-sysdrv,
         // odin3-8xsysprdp-compat). Only a8xx: a6xx/a7xx report 128 MB, so 8x is capped to 4x there on any driver.
@@ -301,9 +292,9 @@ object GpuRules {
         f.vendor == Vendor.ADRENO && f.model in 600..649 -> Pick(Driver.JOEY64, "Adreno 610-640: our Turnip (as on the 613; the system driver ran slow in reports)")
         // The 650-690: ARMSX2 (TurnipZ's specks at 1x, see chain)
         f.vendor == Vendor.ADRENO && f.model in 650..699 -> Pick(Driver.JOEY64, "Adreno 650+: Joey64 Turnip (TurnipZ draws specks at 1x)")
-        f.vendor == Vendor.ADRENO && f.model in 700..899 -> Pick(Driver.TURNIP, "Adreno 6xx-8xx: bundled Turnip")
-        // An Adreno with no model known (a marketing name not in the table: A32, A33...): Turnip Gen8 first
-        f.vendor == Vendor.ADRENO && f.model == 0 -> Pick(Driver.TURNIP, "Adreno, model not known: bundled Turnip")
+        // An unsupported kernel chip ID returns VK_ERROR_INCOMPATIBLE_DRIVER. The trial then tries Gen8 and System.
+        f.vendor == Vendor.ADRENO && f.model in 700..799 -> Pick(Driver.JOEY64, "Adreno 7xx: Joey64 Turnip 013")
+        f.vendor == Vendor.ADRENO && f.model == 0 -> Pick(Driver.JOEY64, "Adreno, model not known: Joey64 Turnip 013")
         f.vendor == Vendor.ADRENO -> Pick(Driver.SYSTEM, "Adreno outside 6xx-8xx: system driver")
         // The phone's own driver on the other Malis: on the G52 1.10 to 1.24x malisx2 build 2, on the G57 up to 1.05x (2026-12-27).
         f.vendor == Vendor.MALI -> Pick(Driver.SYSTEM, "Mali: system driver")
@@ -508,15 +499,16 @@ object GpuRules {
     val NO8_TURNIP_UP = setOf(710)
     /** The same for a Qualcomm driver that names no model: the G2 Gen 2's 735 calls itself "Adreno (TM) 22" (RG DDS). */
     val NO8_SYSTEM_NAMES = setOf("Adreno (TM) 22")
-    /** The Adrenos Joey64 Turnip 013 was measured on, without a limit and with the same pictures. It is 012 with four-word
+    /** Where to use Joey64 Turnip 013. It is 012 with four-word
      *  buffer reads done as one on the Adreno 6xx that lack isam.v: 650 +5 to +7% at 4x and +6 to +7% at 2x, 613 -1 to +5%,
      *  both over 012; 610 +0.5 to +5.7% at 1x over 009. The 710, 722 and 740 get the same shaders as from 012. The other 6xx
      *  were not measured, so they keep 009. */
-    val TURNIP_013 = setOf(610, 613, 650, 710, 722, 735, 740)
+    // Both builds have the same chip table. Use 013 for an unknown model and the 7xx, except the 750.
+    private fun use013(model: Int) = model == 0 || model in setOf(610, 613, 650) || (model in 700..799 && model != 750)
     const val TURNIP_009_ASSET = "joey64-009/libvulkan_freedreno.so"
     /** The file under assets/drivers that [d] is on the system GPU [f]; null for the phone's own driver. */
     fun asset(d: Driver, f: Family): String? =
-        if (d == Driver.JOEY64 && !(f.vendor == Vendor.ADRENO && f.model in TURNIP_013)) TURNIP_009_ASSET else d.asset
+        if (d == Driver.JOEY64 && !(f.vendor == Vendor.ADRENO && use013(f.model))) TURNIP_009_ASSET else d.asset
 
     /** Environment a custom driver reads once, when it is first opened: set before its probe. Turnip on the Adreno 722
      *  (2026-12-23): its render passes drawn in tiles hang the GPU within seconds of an uncapped start or of fast-forward,

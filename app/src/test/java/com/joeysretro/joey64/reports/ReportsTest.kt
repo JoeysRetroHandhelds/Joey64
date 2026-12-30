@@ -405,6 +405,20 @@ class ReportsTest {
         assertFalse(s.has("lagMs")); assertFalse(s.has("cpuCore"))
     }
 
+    @Test fun reportsKeepTheActualDriverAndWhetherAutoMovedOn() {
+        for ((id, level, rule) in listOf(
+            Triple("joey64", 0, "trial joey64"),
+            Triple("turnip", 1, "trial turnip; failed joey64:noload"),
+            Triple("system", 1, "trial system; failed joey64:noload,turnip:noload"))) {
+            val stored = JSONObject().put("md5", md5).put("driverId", id).put("trialLevel", level)
+                .put("driverRule", rule).put("pickedBy", "auto")
+            val sent = ReportJson.session(stored, null)!!
+            assertEquals(id, sent.getString("driverId"))
+            assertEquals(level, sent.getInt("trialLevel"))
+            assertEquals(rule, sent.getString("driverRule"))
+        }
+    }
+
     @Test fun whyThisDriverAndRendererGoesAsTheServerTakesIt() {
         val stored = JSONObject().put("md5", md5).put("seconds", 60).put("ended", "quit")
             .put("driverRule", "Adreno 6xx-8xx: bundled Turnip").put("rendererRule", "custom driver: parallel-RDP")
