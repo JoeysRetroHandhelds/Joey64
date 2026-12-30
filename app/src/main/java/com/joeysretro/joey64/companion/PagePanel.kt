@@ -911,6 +911,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "toukonSecond" -> ToukonRing.second(c,art,values)
                 "marbleRace" -> MarbleRace.draw(c,art,values)
                 "nightSea" -> NightSea.draw(c,art,values)
+                "zoolField" -> ZoolField.draw(c,art,values)
                 "hallClock" -> HallClock.draw(c,art,values)
                 "northIsland" -> NorthIsland.draw(c,art,values)
                 "riverVillage" -> RiverVillage.draw(c,art,values)

@@ -192,6 +192,7 @@ internal object ResidentDrawing {
             "toukonRing", "toukonSecond" -> ToukonRing.title(c,image)
             "marbleRace" -> MarbleRace.title(c,image)
             "nightSea" -> NightSea.title(c,image)
+            "zoolField" -> ZoolField.title(c,image)
             "hallClock" -> HallClock.title(c,image)
             "northIsland" -> NorthIsland.title(c,image)
             "riverVillage" -> RiverVillage.title(c,image)

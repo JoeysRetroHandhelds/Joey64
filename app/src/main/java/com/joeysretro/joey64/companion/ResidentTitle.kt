@@ -14,7 +14,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
     private val placement = if (scene == "lessonBoard") layout.getJSONArray("placement") else null
     private val blits = if (scene == "puzzlePair") layout.getJSONArray("blits") else null
-    private val separatePalettes = blits != null || placement != null || scene in listOf("marbleRace","parlorGauge","orbitScore","tourRing","pilotGauge","valleyTrail")
+    private val separatePalettes = blits != null || placement != null || scene in listOf("zoolField","marbleRace","parlorGauge","orbitScore","tourRing","pilotGauge","valleyTrail")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -113,6 +113,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "toukonRing" -> require(width == 320 && height == 256 && format == "RGBA16" && tiles.size == 43)
             "marbleRace" -> require(width == 584 && height == 480 && format == "CI8" && tiles.size == 6)
             "nightSea" -> require(width == 640 && height == 480 && format == "I8" && tiles.size == 4)
+            "zoolField" -> require(width == 576 && height == 240 && format == "CI8" && tiles.size == 2)
             "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
             "northIsland" -> require(width == 288 && height == 194 && format == "CI8" && tiles.size == 1)
             "riverVillage" -> Unit
@@ -274,7 +275,7 @@ internal class ResidentTitle(layout: JSONObject) {
                         return@IntArray (byte(at+1) shl 24) or (byte(at)*0x010101)
                     }
                     val rawColor=rgba16(bytes-count*512+it*2)
-                    val rgb = if(scene=="marbleRace" || scene=="parlorGauge" || scene=="pilotGauge" || scene=="valleyTrail") rawColor else rawColor or -0x1000000
+                    val rgb = if(scene=="zoolField" || scene=="marbleRace" || scene=="parlorGauge" || scene=="pilotGauge" || scene=="valleyTrail") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }
