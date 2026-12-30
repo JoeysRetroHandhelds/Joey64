@@ -2,7 +2,7 @@ package com.joeysretro.joey64.companion
 
 import android.content.Context
 import android.graphics.*
-import android.view.View
+import android.widget.FrameLayout
 import org.json.JSONObject
 import java.nio.ByteBuffer
 
@@ -197,7 +197,7 @@ internal class Course(source:ByteBuffer, layout:org.json.JSONArray, widget:org.j
 }
 
 /** Draws a page from its profile and the last values. A page that can't be drawn whole isn't drawn: [reject]. */
-internal class PagePanel(context: Context, private var spec: JSONObject, private val reject:()->Unit) : android.widget.FrameLayout(context) {
+internal class PagePanel(context: Context, private var spec: JSONObject, private val reject:()->Unit) : FrameLayout(context) {
     private val filter = PageFilter(this, ::paintPage)
     init { setWillNotDraw(false) }
     override fun onAttachedToWindow() {
