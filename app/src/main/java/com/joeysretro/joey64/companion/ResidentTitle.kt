@@ -99,6 +99,7 @@ internal class ResidentTitle(layout: JSONObject) {
         } else if (format == "CI8") range(parts.length(),layout.getInt("palette"),512)
         when (scene) {
             "monsterField" -> require(width==576 && height==500 && format=="I8" && tiles.size==3)
+            "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
             "northIsland" -> require(width == 288 && height == 194 && format == "CI8" && tiles.size == 1)
             "riverVillage" -> Unit
             "ninjaTiles" -> require(tiles.first().w == 512 && tiles.first().h == 448)
