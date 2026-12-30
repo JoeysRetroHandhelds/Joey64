@@ -125,7 +125,7 @@ internal object RingLights {
             c.save()
             c.clipPath(Path().apply { addCircle(x,312f,208f,Path.Direction.CW) })
             p.color=Color.WHITE
-            c.drawBitmap(face,null,RectF(x-210,102f,x+210,522f),p)
+            c.drawCenteredImage(face,null,x,102f,420f,420f,p)
             c.restore()
             p.style=Paint.Style.STROKE
             p.strokeWidth=8f

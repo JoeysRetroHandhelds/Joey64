@@ -75,9 +75,12 @@ internal object BombBase {
         rect(71f,top+11f,1098f,171f,0xff465bac,53f)
         rect(84f,top+24f,1072f,145f,0xff09132e,44f)
         fun readout(key: String, digits: String, cx: Float) {
-            val start = cx - (92+digits.length*48)/2f
-            icon(key,start+38f,top+96f,76f)
-            for (i in digits.indices) icon(digits[i].toString(),start+116+i*48,top+96f,46f,82.8f)
+            val strip = PageStrip(c,ink)
+            strip.tile(art.getValue(key),0f,top+58f,76f,76f)
+            for (i in digits.indices) {
+                strip.tile(art.getValue(digits[i].toString()),93f+i*48,top+54.6f,46f,82.8f)
+            }
+            strip.draw(cx)
         }
         readout("face",values.getValue("lives").toString(),223f)
         readout("gem",values.getValue("gems").toString(),459f)

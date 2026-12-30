@@ -9,7 +9,10 @@ public class Paint {
     public Paint() {}
     public Paint(int flags) {}
     public void setFilterBitmap(boolean b) {}
-    public void setColor(int color) {}
+    int color;
+    int run;
+    public void setColor(int color) { this.color = color; run++; }
+    public int getColor() { return color; }
     public Shader setShader(Shader shader) { return shader; }
     public void setStyle(Style style) {}
     public void setStrokeJoin(Join join) {}

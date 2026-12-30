@@ -12,6 +12,12 @@ public final class Measure {
     public static List<String> draw(String profile, String pictures, String frame) throws Exception {
         var spec = new JSONObject(profile);
         var shapes = new JSONObject(pictures);
+        Canvas canvas = new Canvas();
+        var colors = shapes.optJSONObject("@cells");
+        if (colors != null) {
+            for (var key : colors.keySet()) canvas.cellColors.put(colors.getInt(key),key);
+            shapes.remove("@cells");
+        }
         var images = new HashMap<String, Bitmap>();
         for (var key : shapes.keySet()) {
             JSONArray a = shapes.getJSONArray(key);
@@ -23,7 +29,6 @@ public final class Measure {
             }
             images.put(key,b);
         }
-        Canvas canvas = new Canvas();
         if (images.containsKey("@lights")) images.get("board").setLights(images.get("@lights"));
         if (frame.equals("title")) {
             for (var key : shapes.keySet()) {

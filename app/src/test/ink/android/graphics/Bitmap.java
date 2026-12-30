@@ -27,6 +27,14 @@ public final class Bitmap {
 
     public void setLights(Bitmap mask) { lights = mask; }
 
+    public void getPixels(int[] dst, int offset, int stride, int x, int y, int w, int h) {
+        for (int row = 0; row < h; row++) {
+            for (int col = 0; col < w; col++) {
+                dst[offset + row * stride + col] = getPixel(x + col,y + row);
+            }
+        }
+    }
+
     public void fill(int left, int top, int right, int bottom) {
         if (left < 0 || top < 0 || right > width || bottom > height) {
             throw new IllegalArgumentException(key);

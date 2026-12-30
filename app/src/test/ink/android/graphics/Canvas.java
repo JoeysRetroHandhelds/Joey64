@@ -91,9 +91,36 @@ public final class Canvas {
     }
 
     public void drawColor(int color) {}
+    public void drawLine(float x, float y, float u, float v, Paint paint) {}
     public void drawPath(Path path, Paint paint) {}
     public void drawArc(RectF box, float start, float sweep, boolean center, Paint paint) {}
-    public void drawRect(float l, float t, float r, float b, Paint p) {}
+    // Some cartridge letters are drawn one cell at a time. A fresh paint
+    // color starts a new run even if the letters share the previous tint.
+    private Paint cellPaint;
+    private int run;
+    private int cellIndex;
+    private long cellLeft, cellRight;
+    public final java.util.Map<Integer,String> cellColors = new java.util.HashMap<>();
+    public void drawRect(float l, float t, float r, float b, Paint p) {
+        String name = cellColors.get(p.color);
+        if (name == null || p.alpha == 0 || r <= l || b <= t) return;
+        double[] corners = {l,t,r,b};
+        matrix.transform(corners,0,corners,0,2);
+        long left = Math.round(Math.min(corners[0],corners[2]));
+        long right = Math.round(Math.max(corners[0],corners[2]));
+        if (right <= left) return;
+        if (p != cellPaint || run != p.run) {
+            cellPaint = p;
+            run = p.run;
+            cellIndex = trace.size();
+            cellLeft = left;
+            cellRight = right;
+            trace.add("");
+        }
+        cellLeft = Math.min(cellLeft,left);
+        cellRight = Math.max(cellRight,right);
+        trace.set(cellIndex, name + " " + cellLeft + " " + cellRight);
+    }
     public void drawRoundRect(float l, float t, float r, float b, float rx, float ry, Paint p) {}
     public void drawCircle(float x, float y, float radius, Paint p) {}
     public void drawOval(float l, float t, float r, float b, Paint p) {}
