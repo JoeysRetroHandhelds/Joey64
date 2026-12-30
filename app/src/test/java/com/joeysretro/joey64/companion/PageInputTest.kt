@@ -6,10 +6,10 @@ import org.junit.Test
 
 class PageInputTest {
     @Test fun nativePresetFitsItsInputWithoutStretchingThePanel() {
-        assertEquals(320 to 240, PageInput.size(640, 480, true))
-        assertEquals(320 to 180, PageInput.size(1920, 1080, true))
-        assertEquals(240 to 240, PageInput.size(1080, 1080, true))
-        assertEquals(135 to 240, PageInput.size(1080, 1920, true))
+        assertEquals(640 to 480, PageInput.size(640, 480, true))
+        assertEquals(640 to 360, PageInput.size(1920, 1080, true))
+        assertEquals(480 to 480, PageInput.size(1080, 1080, true))
+        assertEquals(270 to 480, PageInput.size(1080, 1920, true))
     }
 
     @Test fun regularShaderLimitsUploadAndNeverEnlargesSmallPanels() {

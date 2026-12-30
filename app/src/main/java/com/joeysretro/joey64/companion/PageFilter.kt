@@ -170,7 +170,9 @@ internal class PageFilter(private val panel: FrameLayout, private val paint: (Ca
 internal object PageInput {
     fun size(w: Int, h: Int, small: Boolean): Pair<Int, Int> {
         require(w > 0 && h > 0)
-        val scale = minOf(1f, (if (small) 320f else 1280f) / w, (if (small) 240f else 1080f) / h)
+        // Source-relative passes need a bounded input. At 320x240 small inventory digits
+        // have just four rows. Use the high-resolution N64 raster as the upper bound.
+        val scale = minOf(1f, (if (small) 640f else 1280f) / w, (if (small) 480f else 1080f) / h)
         return (w * scale + .5f).toInt().coerceAtLeast(1) to (h * scale + .5f).toInt().coerceAtLeast(1)
     }
 }
