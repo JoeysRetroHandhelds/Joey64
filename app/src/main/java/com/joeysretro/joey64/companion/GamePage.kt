@@ -78,12 +78,12 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         try {
             val code = RomImage.code(rom) ?: return
             val catalog = try { assets.open("companion/$code.json").bufferedReader().use { JSONObject(it.readText()) } } catch (_: FileNotFoundException) { return }
-            val scenes = catalog.has("chunks")
+            val sceneCatalog = catalog.has("chunks")
             val piece = catalog.optJSONObject("cartridge")
-            val base = if (scenes) piece?.getInt("base") ?: 0 else 0
-            val size = if (scenes) piece?.getInt("size")?.also { require(it in 1..1048576) } ?: 0 else null
+            val base = if (sceneCatalog) piece?.getInt("base") ?: 0 else 0
+            val size = if (sceneCatalog) piece?.getInt("size")?.also { require(it in 1..1048576) } ?: 0 else null
             // The title may lie anywhere on the cartridge.
-            val whole = scenes && (catalog.has("copies") && piece != null ||
+            val whole = sceneCatalog && (catalog.has("copies") && piece != null ||
                 catalog.has("logo") && catalog.optJSONObject("logo")?.has("resident") != true)
             val keep = if (whole || size == null) rom.length() else size.toLong()
             val free = Runtime.getRuntime().run { maxMemory() - (totalMemory() - freeMemory()) }
@@ -91,11 +91,13 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             if (!RomImage.fits(keep, free)) { JLog.w(TAG, "$code: no page, $room"); return }
             JLog.i(TAG, "$code: $room")
             val (sum, read) = RomImage.read(rom, if (whole) 0 else base, if (whole) null else size) { closed } ?: return
-            val spec = PageCopies.select(catalog, sum) ?: run {
+            val spec = resolve(assets, code, catalog, sum) ?: run {
                 JLog.i(TAG, "another version of $code: no page")
                 return
             }
-            val bytes = if (whole && size != null) {
+            val scenes = spec.has("chunks")
+            val fromCartridge = scenes && !sceneCatalog
+            val bytes = if (fromCartridge || (whole && size != null)) {
                 val part = spec.optJSONObject("cartridge")
                 val start = part?.getInt("base") ?: 0
                 val length = part?.getInt("size") ?: 0
@@ -114,7 +116,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 JLog.w(TAG, "level pictures unavailable: $e")
                 null
             } catch (_: OutOfMemoryError) { null }
-            val first = art?.pictures ?: if (whole) PageBanks.titlePictures(ByteBuffer.wrap(read), spec) else emptyMap()
+            val first = art?.pictures ?: if (whole || (fromCartridge && spec.optJSONObject("logo")?.has("resident") != true)) PageBanks.titlePictures(ByteBuffer.wrap(read), spec) else emptyMap()
             ui.post {
                 if (closed) return@post
                 levels = levelArt
@@ -343,6 +345,13 @@ internal class GamePage(context: Context, private val rom: File, private val hos
     }
 
     companion object {
+        private fun resolve(assets: android.content.res.AssetManager, code: String, base: JSONObject, sum: String) =
+            PageCopies.resolve(base, sum) {
+                try {
+                    assets.open("companion-editions/$code/$sum.json").bufferedReader().use { JSONObject(it.readText()) }
+                } catch (_: FileNotFoundException) { null }
+            }
+
         /** Check the exact copy off the UI thread before reserving space for the first frame.
          * No artwork or cartridge is retained. The page worker still verifies the bytes it draws. */
         fun supports(context: Context, rom: File, stop: () -> Boolean): Boolean {
@@ -350,7 +359,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 val code = RomImage.code(rom) ?: return false
                 val spec = context.assets.open("companion/$code.json").bufferedReader().use { JSONObject(it.readText()) }
                 val sum = RomImage.read(rom, 0, 0, stop)?.first ?: return false
-                PageCopies.select(spec, sum) != null
+                resolve(context.assets, code, spec, sum) != null
             } catch (_: Exception) { false }
         }
 

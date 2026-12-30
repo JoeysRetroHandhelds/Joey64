@@ -339,8 +339,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         background?.let {
             val fill=maxOf(width.toFloat()/it.width,height.toFloat()/it.height)
             val x=(width-it.width*fill)/2
-            val y=(height-it.height*fill)/2
-            c.drawBitmap(it,null,RectF(x,y,width-x,height-y),ink)
+            val y=if (spec.optBoolean("alignTop")) 0f else (height-it.height*fill)/2
+            c.drawBitmap(it,null,RectF(x,y,width-x,y+it.height*fill),ink)
         }
         spec.optJSONArray("wash")?.let { wash ->
             val rgb=Color.parseColor(wash.getString(0)) and 0xffffff

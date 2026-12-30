@@ -9,6 +9,17 @@ import org.json.JSONObject
 internal object PageCopies {
     private val digest = Regex("[0-9a-f]{64}")
 
+    /** A different game can keep the cartridge code but need a completely different
+     * drawing. These profiles are independent and can only name their exact image. */
+    fun resolve(base: JSONObject, sum: String, edition: () -> JSONObject?): JSONObject? {
+        if (!digest.matches(sum)) return null
+        select(base, sum)?.let { return it }
+        // Only full-cartridge readers can supply a different set of banks.
+        if (base.has("chunks")) return null
+        val page = edition() ?: return null
+        return page.takeIf { it.optString("sha256") == sum && !it.has("copies") }
+    }
+
     fun select(base: JSONObject, sum: String): JSONObject? {
         if (!digest.matches(sum)) return null
         if (sum == base.getString("sha256")) return base
