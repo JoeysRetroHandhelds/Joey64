@@ -66,10 +66,12 @@ internal object KiwameTable {
             val top=if (j<10) j*64 else 640+(j-10)*32
             put("seat"+i,top,32,h,90+370*i+j%5*64,18+j/5*128,64,h*2)
         }
-        for (i in 0..13) {
+        val count=if (face(values.getValue("tile13"))<0) 13 else 14
+        for (i in 0 until count) {
             val slot=face(values.getValue("tile"+i))
             if (slot<0) continue
-            val x=620-80+(i%7-3)*171
+            val columns=minOf(7,count-i/7*7)
+            val x=620-80-(columns-1)*171/2+i%7*171
             val y=451+i/7*354
             put("edge",0,32,16,x,y-75,160,80)
             put("faces"+(slot/20),slot%20*48,32,48,x,y,160,240)
