@@ -279,3 +279,9 @@ Five PC runs gave 12 matching titles and 49 selections. Checked the glyph agains
 The title uses the full logo over the garden. The contents page enlarges the entry under the hand, including the opening choice and the return entry. The menu draws the words upside down in texture memory. The chapter index runs down each column before moving to the next column.
 
 Three PC runs gave 25 matching titles, 66 selections and 112 other samples. All twelve entries appeared. Checked each admitted index against the cursor column and row, and checked the exit into the opening scene. Compared VI 1175 and 2274.
+
+## AI Shougi 3 (NS3J)
+
+The opening logo appears over its stone background. The enlarged board follows the circular list of 99 sprite slots at 0xe406c with its next slot at 0xefbb0. The computer also uses the logical board to evaluate trial moves, so that array can disagree with the display. Reading backwards skips the hands and takes the squares in reverse drawing order. A complete frame has forty pieces including both hands. Both kings must be on the board.
+
+In three PC runs the reader found 8 matching titles and 158 boards. It held 33 transitional positions and excluded 70 other samples including the editor. Checked pawn advances, a bishop capture, drops and promotions in a computer match through VI 23782. At VI 6758 the displayed board has 40 pieces while the search array has 41. Compared VI 426 and 3912.
