@@ -9,6 +9,7 @@ public class Paint {
     public Paint() {}
     public Paint(int flags) {}
     public void setFilterBitmap(boolean b) {}
+    public Xfermode setXfermode(Xfermode mode) { return mode; }
     int color;
     int run;
     public void setColor(int color) { this.color = color; run++; }

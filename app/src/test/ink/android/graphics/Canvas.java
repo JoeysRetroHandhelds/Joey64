@@ -18,6 +18,7 @@ public final class Canvas {
         return stack.size();
     }
     public void restore() { matrix = stack.pop(); }
+    public int saveLayer(RectF box, Paint paint) { return save(); }
     public void restoreToCount(int count) {
         if (count < 1 || count > stack.size()) throw new IllegalArgumentException();
         while (stack.size() >= count) restore();

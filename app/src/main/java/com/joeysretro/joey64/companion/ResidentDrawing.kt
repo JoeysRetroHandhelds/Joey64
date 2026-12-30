@@ -262,7 +262,9 @@ internal object ResidentDrawing {
             }
             "jungle" -> {
                 val w = maxOf(width,1620f)
-                val x = 620f-width/2-(w-width)*.595f
+                // The lettering occupies columns 77..313 of the opaque forest.
+                // On wider displays keep both sides covered as the crop vanishes.
+                val x = 620f - minOf(w*195.5f/384f,w-width/2)
                 c.drawBitmap(image,null,RectF(x,0f,x+w,w*2/3),ink)
             }
             "islands" -> {

@@ -18,11 +18,13 @@ internal object PartyTable {
         ink.color = group.getPixel(0,0)
         c.drawRect(edges.left.toFloat(),0f,edges.right.toFloat(),1080f,ink)
         c.drawBitmap(group,null,RectF(-70f,45f,1310f,1080f),ink)
-        val target = RectF(244f,20f,996f,316f)
+        val mask = art.getValue("@title/mask")
+        val left = PageInk.start(mask,620f,752f)
+        val target = RectF(left,20f,left+752f,316f)
         c.saveLayer(target,null)
         c.drawBitmap(mark,null,target,ink)
         ink.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-        c.drawBitmap(art.getValue("@title/mask"),null,target,ink)
+        c.drawBitmap(mask,null,target,ink)
         c.restore()
     }
 
@@ -35,17 +37,19 @@ internal object PartyTable {
                 radius.toFloat(),radius.toFloat(),ink)
         }
         fun image(key: String, x: Int, y: Int, w: Int, h: Int = w) {
-            c.drawBitmap(art.getValue(key),null,RectF(x-w*.5f,y-h*.5f,x+w*.5f,y+h*.5f),ink)
+            c.drawCenteredImage(art.getValue(key),null,x.toFloat(),y-h*.5f,w.toFloat(),h.toFloat(),ink)
         }
         fun text(label: String, x: Int, y: Int, size: Int) {
-            var left = x - label.sumOf { if (it == ' ') size/2 else size } / 2
+            val strip = PageStrip(c,ink)
+            var left = 0f
             for (ch in label) {
                 if (ch == ' ') left += size/2
                 else {
-                    image(ch.toString(),left + size/2,y,size)
+                    strip.tile(art.getValue(ch.toString()),left,y-size*.5f,size.toFloat(),size.toFloat())
                     left += size
                 }
             }
+            strip.draw(x.toFloat())
         }
         val width = edges.right-edges.left
         box(edges.left,0,width,1080,0,0xff542614)
@@ -89,16 +93,20 @@ internal object PartyTable {
             c.restore()
             val stars = values.getValue("stars$i").toString()
             val coins = values.getValue("coins$i").toString()
-            var cursor = x+65-(170+44*(stars.length+coins.length))/2
+            val strip = PageStrip(c,ink)
+            var cursor = 0f
             fun amount(icon: String, n: String) {
-                image(icon,cursor+32,y,64)
+                strip.tile(art.getValue(icon),cursor,y-32f,64f,64f)
                 cursor += 72
-                text(n,cursor+22*n.length,y,44)
-                cursor += 44*n.length
+                for (ch in n) {
+                    strip.tile(art.getValue(ch.toString()),cursor,y-22f,44f,44f)
+                    cursor += 44
+                }
             }
             amount("star",stars)
             cursor += 26
             amount("coin",coins)
+            strip.draw(x+65f)
         }
     }
 }
