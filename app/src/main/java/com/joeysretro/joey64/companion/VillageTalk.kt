@@ -106,7 +106,7 @@ internal object VillageTalk {
 
     fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
         grass(c,art.getValue("@title/grass"))
-        c.drawBitmap(mark,null,RectF(38f,412f,1202f,668f),Paint(Paint.FILTER_BITMAP_FLAG))
+        c.drawCenteredImage(mark,null,620f,412f,1164f,256f,Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
@@ -116,13 +116,18 @@ internal object VillageTalk {
         fun image(key:String,l:Float,t:Float,r:Float,b:Float) {
             c.drawBitmap(art.getValue(key),null,RectF(l,t,r,b),p)
         }
-        fun text(bytes:List<Int>,x:Float,y:Float,w:Float) {
+        fun text(bytes:List<Int>,x:Float,y:Float,w:Float,centered:Boolean=false) {
+            val row=if(centered) PageStrip(c,p) else null
             for((index,code) in bytes.withIndex()) {
                 val u=code%16*12
                 val v=code/16*16
                 val left=x+index*w
-                c.drawBitmap(art.getValue("kana"),Rect(u,v,u+12,v+16),RectF(left,y,left+w,y+w*4/3),p)
+                val src=Rect(u,v,u+12,v+16)
+                val kana=art.getValue("kana")
+                if(row==null) c.drawBitmap(kana,src,RectF(left,y,left+w,y+w*4/3),p)
+                else row.tile(kana,left,y,w,w*4/3,src)
             }
+            row?.draw(x)
         }
         val top=if(msg.replies.isEmpty()) 228f else 78f
         image("balloon",0f,top,1240f,top+638f)
@@ -132,7 +137,7 @@ internal object VillageTalk {
         c.scale(-1f,1f)
         image("tab",96f,top-48f,372f,top+100f)
         c.restore()
-        text(msg.speaker,372f-msg.speaker.size*33,top-18f,66f)
+        text(msg.speaker,372f,top-18f,66f,centered=true)
         val width=minOf(78f,974f/msg.lines.maxOf { it.size })
         val first=top+334f-msg.lines.size*56
         msg.lines.forEachIndexed { i,line -> text(line,132f,first+i*112,width) }

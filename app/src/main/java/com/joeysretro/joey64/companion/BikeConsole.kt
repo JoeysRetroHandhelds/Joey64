@@ -197,7 +197,7 @@ internal object BikeConsole {
             }
             val w=1030f
             val h=w*mark.height/mark.width
-            c.drawBitmap(mark,null,RectF(648-w/2,538-h/2,648+w/2,538+h/2),p)
+            c.drawCenteredImage(mark,null,620f,538-h/2,w,h,p)
         }
     }
 }
