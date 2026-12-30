@@ -40,7 +40,7 @@ internal object ShogiDesk {
         val step = 112f
         if (lesson) {
             for (j in 0..5) for (i in 0..2)
-                strip("wood",j*6+i,32,16,left-26+i*354,6f+j*178,355f,179f)
+                strip("wood",j*6+i,32,16,620f-1063f/2+i*354,6f+j*178,355f,179f)
         } else for (j in 0..5) for (i in 0..3)
             strip("wood",j*3+i%2,64,32,left-26+i*265,6f+j*178,266f,179f)
         p.color = 0xff251708.toInt()

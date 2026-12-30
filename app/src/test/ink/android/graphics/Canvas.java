@@ -20,6 +20,8 @@ public final class Canvas {
     public void restore() { matrix = stack.pop(); }
     public void translate(float x, float y) { matrix.translate(x,y); }
     public void scale(float x, float y) { matrix.scale(x,y); }
+    public void rotate(float degrees) { matrix.rotate(Math.toRadians(degrees)); }
+    public boolean clipPath(Path path) { return true; }
     public void scale(float x, float y, float cx, float cy) {
         translate(cx,cy);
         scale(x,y);

@@ -31,7 +31,7 @@ internal object ToukonRing {
             c.drawRect(60f, y, 1180f, y + 178, p)
             p.color = color
             c.drawRect(60f, y, 76f, y + 178, p)
-            c.drawBitmap(art.getValue(name), null, RectF(96f, y + 29, 576f, y + 149), p)
+            c.drawCenteredImage(art.getValue(name),null,336f,y+29,480f,120f,p)
             for (i in 0..3) {
                 val top = y + 23 + 36 * i
                 p.color = 0xff48505b.toInt()

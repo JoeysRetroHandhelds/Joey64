@@ -47,10 +47,10 @@ internal object ShogiPosition {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         c.drawBitmap(art.getValue("board"),Rect(77,14,242,208),RectF(0f,0f,1240f,1080f),p)
         for ((square,piece) in board) {
-            val left=(10+16*(square%9))*1240f/165
+            val center=620f+(square%9-4)*16*1240f/165
             val top=(12+19*(square/9))*1080f/194
-            c.drawBitmap(art.getValue("piece$piece"),null,
-                RectF(left,top,left+16*1240f/165,top+18*1080f/194),p)
+            c.drawCenteredImage(art.getValue("piece$piece"),null,center,top,
+                16*1240f/165,18*1080f/194,p)
         }
     }
 }
