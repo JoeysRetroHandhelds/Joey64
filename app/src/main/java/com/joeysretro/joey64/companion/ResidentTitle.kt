@@ -95,7 +95,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "metalRally" -> require(width == 320 && height == 192 && format == "CI8" && tiles.size == 60)
             "duelStone" -> require(width == 320 && height == 150 && format == "RGBA16" && tiles.size == 1)
             "ravine" -> require(width == 608 && height == 512 && format == "I8")
-            "snowRun" -> require(width == 500 && height == 186 && format == "I8" && tiles.size == 3)
+            "snowRun" -> require(((width == 500 && height == 186) || (width == 512 && height == 378)) && format == "I8" && tiles.size == 3)
             "alpineRace" -> require(width == 256 && height == 192 && format == "CI8" && tiles.size == 48)
             "catClub" -> require(width == 512 && height == 112 && format == "I8")
             "letterStage" -> require(width == 144 && height == 64 && format == "RGBA16" && tiles.size == 14)
