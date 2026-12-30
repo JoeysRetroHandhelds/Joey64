@@ -11,9 +11,10 @@ internal class ResidentTitle(layout: JSONObject) {
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
-    private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts","valleyTrail","pandaDay","famistaCount","flowerHand","sumoEdit","trumpChapter")
+    private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts","valleyTrail","pandaDay","famistaCount","flowerHand","sumoEdit","trumpChapter","resortFace")
     // Some CI4 logos sit over a sequence of CI8 scene tiles.
     private val indexedLayers = when (scene) {
+        "resortFace" -> 18
         "sumoEdit" -> 8
         "flowerHand" -> 3
         "streetHearts","valleyTrail","bellPocket" -> 2
@@ -178,6 +179,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "sumoRing" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 1)
             "trumpChapter" -> require(width == 304 && height == 296 && format == "CI4" && tiles.size == 4)
             "shogiPosition" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 1)
+            "resortFace" -> require(width == 192 && height == 234 && format == "CI4" && tiles.size == 19)
             "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
@@ -287,14 +289,17 @@ internal class ResidentTitle(layout: JSONObject) {
                     for (y in 0 until tile.h) for (x in 0 until tile.w) {
                         val color=colors[byte(tile.start+y*tile.w+x)]
                         if (scene=="valleyTrail" || scene=="pandaDay" || scene=="famistaCount") pixels[(tile.y+y)*width+tile.x+x]=color
-                        else if (scene=="flowerHand" || scene=="sumoEdit" || scene=="trumpChapter") {
+                        else if (scene=="flowerHand" || scene=="sumoEdit" || scene=="trumpChapter" || scene=="resortFace") {
                             if (color<0) pixels[(tile.y+y)*width+tile.x+x]=color
                         } else if (index==0 || color<0) pixels[(tile.y+y)*width+tile.x+x]=color or -0x1000000
                     }
                     continue
                 }
                 val bank=bytes-32*(tiles.size-index)
-                val colors=IntArray(16){colorAt(index,bank+2*it)}
+                val colors=IntArray(16) {
+                    val color=colorAt(index,bank+2*it)
+                    if (scene=="resortFace") color or -0x1000000 else color
+                }
                 for (y in 0 until tile.h) for (x in 0 until tile.w) {
                     val pair=byte(tile.start+(y*tile.w+x)/2)
                     val color=colors[if (x%2==0) pair ushr 4 else pair and 15]

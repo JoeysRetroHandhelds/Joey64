@@ -285,3 +285,9 @@ Three PC runs gave 25 matching titles, 66 selections and 112 other samples. All 
 The opening logo appears over its stone background. The enlarged board follows the circular list of 99 sprite slots at 0xe406c with its next slot at 0xefbb0. The computer also uses the logical board to evaluate trial moves, so that array can disagree with the display. Reading backwards skips the hands and takes the squares in reverse drawing order. A complete frame has forty pieces including both hands. Both kings must be on the board.
 
 In three PC runs the reader found 8 matching titles and 158 boards. It held 33 transitional positions and excluded 70 other samples including the editor. Checked pawn advances, a bishop capture, drops and promotions in a computer match through VI 23782. At VI 6758 the displayed board has 40 pieces while the search array has 41. Compared VI 426 and 3912.
+
+## Bakushou Jinsei 64 (NBJJ)
+
+The two logo layers use separate palettes over the resort sky. The face page reads the cursor column and row. Each portrait has four tiles, with only the left half of the right tiles visible. Checks at both ends of the portrait list keep the selection separate from name entry and confirmation.
+
+Five PC runs gave 11 matching titles, 15 selections covering all eight faces, and 221 other samples. Compared VI 3178 and 3089.
