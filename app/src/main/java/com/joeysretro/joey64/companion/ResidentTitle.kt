@@ -102,6 +102,7 @@ internal class ResidentTitle(layout: JSONObject) {
         when (scene) {
             "monsterField" -> require(width==576 && height==500 && format=="I8" && tiles.size==3)
             "parlorGauge" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 16 && tiles.first().w == 320 && tiles.first().h == 240)
+            "leagueDome" -> require(width==480 && height==420 && format=="I8" && tiles.size==3)
             "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
             "northIsland" -> require(width == 288 && height == 194 && format == "CI8" && tiles.size == 1)
             "riverVillage" -> Unit
@@ -228,6 +229,7 @@ internal class ResidentTitle(layout: JSONObject) {
             }
             return (if (v and 1 == 1) -0x1000000 else 0) or (channel(11) shl 16) or (channel(6) shl 8) or channel(1)
         }
+        if (scene == "leagueDome") return LeagueDome.stadium(raw)
         if (scene == "monsterField") return MonsterField.landscape(raw)
         if (scene == "riverVillage") return RiverVillage.meadow(raw,IntArray(64) { rgba16(bytes-128+it*2) })
         if (scene == "stadiumFight") return StadiumMark.pixels(raw,IntArray(0x300){rgba16(it*2)})

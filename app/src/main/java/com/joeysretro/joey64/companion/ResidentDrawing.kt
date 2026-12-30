@@ -185,6 +185,7 @@ internal object ResidentDrawing {
             "lessonBoard" -> LessonBoard.title(c,image)
             "monsterField" -> MonsterField.title(c,image)
             "parlorGauge" -> ParlorGauge.title(c,image)
+            "leagueDome" -> LeagueDome.title(c,image)
             "hallClock" -> HallClock.title(c,image)
             "northIsland" -> NorthIsland.title(c,image)
             "riverVillage" -> RiverVillage.title(c,image)
