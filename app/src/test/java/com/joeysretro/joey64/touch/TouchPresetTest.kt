@@ -69,7 +69,8 @@ class TouchPresetTest {
                 assertEquals(auto.map { it.kind }, group.map { it.kind })
                 val placed = group.map { TouchLayouts.place(it, w, h, vertical) }
                 for ((i, key) in placed.withIndex()) {
-                    assertEquals(p == TouchPreset.Large, key.w > TouchLayouts.place(auto[i], w, h, vertical).w)
+                    val base = TouchLayouts.presetBase(vertical, w, h)
+                    assertEquals(p == TouchPreset.Large, key.w > TouchLayouts.place(base[i], w, h, vertical).w)
                     assertTrue(key.cx >= key.w / 2 && key.cx + key.w / 2 <= w)
                     assertTrue(key.cy >= key.h / 2 && key.cy + key.h / 2 <= h)
                     if (vertical) assertTrue("$p at $h covers picture: $key", key.cy - key.h / 2 > w * .75f)

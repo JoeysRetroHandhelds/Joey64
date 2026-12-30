@@ -100,6 +100,7 @@ fun JoeyRow(
     labelMatch: IntRange? = null,
     detailMatch: IntRange? = null,
     detailMaxLines: Int = 2,
+    wrapLabel: Boolean = false,
     /** One choice of several, and whether it's the one that is set: that row filled, its name bold in the value's colour. Null: not a choice. */
     set: Boolean? = null,
     /** The gold New tag after the label (triggers mockup 2026-12-22): a choice an update added. */
@@ -190,7 +191,7 @@ fun JoeyRow(
                 addStyle(androidx.compose.ui.text.SpanStyle(color = lit, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), at.first, at.last + 1)
         }
         if (!pin && !dot && !experimental && !isNew && detail == null && detailLead == null) Text(marked(label, labelMatch), style = labelType, color = labelColor, modifier = Modifier.weight(1f),
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
+            maxLines = if (wrapLabel) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
         else androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             // The label, then its marks: Experimental, the yellow dot.
             // Experimental goes under a name it doesn't fit beside (a long value at a large text size): the badge is
@@ -202,7 +203,8 @@ fun JoeyRow(
                 if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
             }
             else Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(marked(label, labelMatch), style = labelType, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(marked(label, labelMatch), style = labelType, color = labelColor,
+                    maxLines = if (wrapLabel) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
                 if (pin) androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.joeysretro.joey64.R.drawable.ic_pin), contentDescription = androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.state_pinned),
                     tint = labelColor, modifier = Modifier.padding(start = 8.dp).size(14.dp))

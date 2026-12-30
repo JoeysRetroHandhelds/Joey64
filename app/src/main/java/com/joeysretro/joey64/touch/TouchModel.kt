@@ -197,9 +197,54 @@ object TouchLayouts {
         p(TouchKind.Menu, 222f, 774f, 36f, 36f),
     )
 
-    /** Fit only the built-in layout below the default 4:3 picture. Leave saved coordinates alone. */
+    private fun key(kind: TouchKind, x: Int, y: Int, w: Int, h: Int = w) =
+        TouchControl(kind, x.toFloat(), y.toFloat(), w.toFloat(), h.toFloat(), fromBottom = true)
+
+    // Centre a tall phone's game above the button area when it has no page.
+    fun gameTop(width: Float, height: Float): Int {
+        if (width <= 0 || height <= 0 || fit(PORTRAIT, width, height) !== phone) return 48
+        return ((height - width * (.75f + 357f / UNITS)) * 500 / height).toInt().coerceAtLeast(48)
+    }
+
+    private val phone = listOf(
+        key(TouchKind.L, 61, 330, 94, 34), key(TouchKind.R, 313, 330, 94, 34),
+        key(TouchKind.C, 301, 251, 95), key(TouchKind.DPad, 73, 251, 86),
+        key(TouchKind.Stick, 79, 150, 112), key(TouchKind.B, 247, 172, 55),
+        key(TouchKind.A, 316, 135, 68), key(TouchKind.Z, 187, 242, 74, 40),
+        key(TouchKind.Start, 173, 114, 66, 30), key(TouchKind.Menu, 231, 114, 34),
+    )
+    private val upright = listOf(
+        key(TouchKind.L, 51, 276, 78, 29), key(TouchKind.R, 323, 276, 78, 29),
+        key(TouchKind.C, 310, 215, 76), key(TouchKind.DPad, 60, 226, 59),
+        key(TouchKind.Stick, 73, 150, 78), key(TouchKind.B, 259, 154, 44),
+        key(TouchKind.A, 322, 135, 50), key(TouchKind.Z, 187, 205, 63, 35),
+        key(TouchKind.Start, 170, 131, 60, 26), key(TouchKind.Menu, 220, 131, 29),
+    )
+    private val compact = listOf(
+        key(TouchKind.L, 50, 164, 78, 28), key(TouchKind.R, 324, 164, 78, 28),
+        key(TouchKind.C, 310, 112, 65), key(TouchKind.DPad, 62, 117, 63),
+        key(TouchKind.Stick, 74, 47, 75), key(TouchKind.B, 253, 60, 42),
+        key(TouchKind.A, 315, 44, 48), key(TouchKind.Z, 187, 107, 64, 33),
+        key(TouchKind.Start, 162, 30, 59, 25), key(TouchKind.Menu, 214, 30, 31),
+    )
+
+    /** Fit only Automatic below the default 4:3 picture. Leave saved coordinates alone. */
     fun fit(list: List<TouchControl>, width: Float, height: Float): List<TouchControl> {
-        if (list !== PORTRAIT || width <= 0f || height <= width) return list
+        if (list !== PORTRAIT || width <= 0f || height < width) return list
+        val room = (height * 0.952f / width - 0.75f) * UNITS
+        return when {
+            room >= 357 -> phone
+            room >= 300 -> upright
+            room >= 188 -> compact
+            else -> strip(list, room)
+        }
+    }
+
+    // Classic and the two named size presets retain their original dimensions.
+    fun presetBase(vertical: Boolean, width: Float, height: Float): List<TouchControl> {
+        if (!vertical) return LANDSCAPE
+        val list = PORTRAIT
+        if (width <= 0f || height < width) return list
         val room = (height * 0.952f / width - 0.75f) * UNITS
         val spread = PORTRAIT_H - 336f
         // A held shoulder glows six units past its face.
@@ -207,6 +252,10 @@ object TouchLayouts {
         if (scale >= 1f) return list
         if (scale >= 0.5f) return list.map { it.copy(y = it.y * scale, w = it.w * scale, h = it.h * scale) }
 
+        return strip(list, room)
+    }
+
+    private fun strip(list: List<TouchControl>, room: Float): List<TouchControl> {
         // Short inner displays have as little as 75 units. Keep the three directional
         // controls in their own columns and split the remaining buttons into two rows.
         val band = minOf(room, 114f)
@@ -406,6 +455,21 @@ enum class TouchShow(@StringRes val label: Int, @StringRes val detail: Int) {
     Never(R.string.touch_show_never, R.string.touch_show_never_detail),
 }
 
+enum class PortraitSize(@StringRes val label: Int, @StringRes val detail: Int) {
+    Automatic(R.string.touch_preset_auto, R.string.touch_page_auto_detail),
+    Full(R.string.touch_page_full, R.string.touch_page_full_detail),
+    Scaled(R.string.touch_page_scaled, R.string.touch_page_scaled_detail);
+
+    companion object {
+        fun available(context: android.content.Context, enabled: Boolean): Boolean {
+            val screens = com.joeysretro.joey64.video.OtherScreen
+            return enabled && screens.PAGES && screens.second(context) == null && screens.tv(context) == null
+        }
+    }
+
+    fun scaled(width: Int, height: Int) = this == Scaled || (this == Automatic && height * 4L >= 7L * width)
+}
+
 enum class TouchStick(@StringRes val label: Int, @StringRes val detail: Int) {
     Fixed(R.string.touch_stick_fixed, R.string.touch_stick_fixed_detail),
     Recentre(R.string.touch_stick_recentre, R.string.touch_stick_recentre_detail),
@@ -430,6 +494,7 @@ data class TouchSettings(
     // Missing selectors in old files imply Custom if that orientation has edits.
     val landscapePreset: TouchPreset? = null,
     val portraitPreset: TouchPreset? = null,
+    val pageSize: PortraitSize = PortraitSize.Automatic,
 ) {
     fun layout(portrait: Boolean): List<TouchControl> = (if (portrait) this.portrait else landscape)
         ?: if (portrait) TouchLayouts.PORTRAIT else TouchLayouts.LANDSCAPE
@@ -453,8 +518,8 @@ data class TouchSettings(
         if (selected == TouchPreset.Custom) return layout(vertical)
         val base = if (vertical) TouchLayouts.PORTRAIT else TouchLayouts.LANDSCAPE
         if (selected == TouchPreset.Classic) return base
-        val fitted = TouchLayouts.fit(base, width, height)
-        if (selected == TouchPreset.Automatic) return fitted
+        if (selected == TouchPreset.Automatic) return TouchLayouts.fit(base, width, height)
+        val fitted = TouchLayouts.presetBase(vertical, width, height)
         return TouchLayouts.sized(fitted, vertical, selected == TouchPreset.Large)
     }
 
@@ -481,6 +546,7 @@ data class TouchSettings(
     fun toJson(): JSONObject = JSONObject().put("version", 1).put("show", show.name).put("opacity", opacity).put("haptics", haptics)
         .put("hideAfter", hideAfter).put("stick", stick.name).put("sensitivity", sensitivity).put("deadZone", deadZone)
         .put("fullAt", fullAt).put("slide", slide)
+        .put("pageSize", pageSize.name)
         .put("landscapePreset", landscapePreset?.name).put("portraitPreset", portraitPreset?.name)
         .also { o -> landscape?.let { o.put("landscape", TouchLayouts.toJson(it)) }; portrait?.let { o.put("portrait", TouchLayouts.toJson(it)) } }
 
@@ -490,6 +556,7 @@ data class TouchSettings(
         if (hideAfter != o.hideAfter) add(ROW_HIDE); if (stick != o.stick) add(ROW_STICK); if (sensitivity != o.sensitivity) add(ROW_SENS)
         if (deadZone != o.deadZone) add(ROW_DEAD); if (fullAt != o.fullAt) add(ROW_FULL); if (slide != o.slide) add(ROW_SLIDE)
         if (landscape != o.landscape || preset(false) != o.preset(false)) add(ROW_LANDSCAPE)
+        if (pageSize != o.pageSize) add(ROW_PAGE)
         if (portrait != o.portrait || preset(true) != o.preset(true)) add(ROW_PORTRAIT)
     }
 
@@ -499,11 +566,13 @@ data class TouchSettings(
         ROW_HIDE -> copy(hideAfter = from.hideAfter); ROW_STICK -> copy(stick = from.stick); ROW_SENS -> copy(sensitivity = from.sensitivity)
         ROW_DEAD -> copy(deadZone = from.deadZone); ROW_FULL -> copy(fullAt = from.fullAt); ROW_SLIDE -> copy(slide = from.slide)
         ROW_LANDSCAPE -> copy(landscape = from.landscape, landscapePreset = from.landscapePreset)
+        ROW_PAGE -> copy(pageSize = from.pageSize)
         ROW_PORTRAIT -> copy(portrait = from.portrait, portraitPreset = from.portraitPreset)
         else -> this
     }
 
     companion object {
+        const val ROW_PAGE = "tPageSize"
         const val ROW_SHOW = "tShow"; const val ROW_OPACITY = "tOpacity"; const val ROW_HAPTICS = "tHaptics"; const val ROW_HIDE = "tHide"
         const val ROW_STICK = "tStick"; const val ROW_SENS = "tSens"; const val ROW_DEAD = "tDead"; const val ROW_FULL = "tFull"
         const val ROW_SLIDE = "tSlide"; const val ROW_LANDSCAPE = "tLandscape"; const val ROW_PORTRAIT = "tPortrait"
@@ -530,6 +599,7 @@ data class TouchSettings(
                 landscape = TouchLayouts.fromJson(o.optJSONArray("landscape")),
                 portrait = TouchLayouts.fromJson(o.optJSONArray("portrait")),
                 landscapePreset = TouchPreset.entries.find { it.name == o.optString("landscapePreset") },
+                pageSize = PortraitSize.entries.find { it.name == o.optString("pageSize") } ?: d.pageSize,
                 portraitPreset = TouchPreset.entries.find { it.name == o.optString("portraitPreset") },
             )
         }

@@ -26,6 +26,7 @@ internal class PortraitPage(
     private val canShow: () -> Boolean,
     loadingState: () -> Boolean,
     private val reserved: Boolean,
+    private val touchSettings: () -> com.joeysretro.joey64.touch.TouchSettings?,
     private val place: (Boolean) -> Unit,
     private val onAttached: () -> Unit
 ) {
@@ -33,6 +34,10 @@ internal class PortraitPage(
     private val decor get() = activity.window.decorView
     private var view: View? = null
     private var bounds: PortraitLayout.Box? = null
+    private var lastArea: PortraitLayout.Box? = null
+    private var lastSettings: com.joeysretro.joey64.touch.TouchSettings? = null
+    private var lastWidth = 0
+    private var lastHeight = 0
     private var closed = false
     var placed = false
         private set
@@ -63,7 +68,15 @@ internal class PortraitPage(
                     cut?.safeInsetLeft ?: 0, cut?.safeInsetRight ?: 0,
                     maxOf(bottom ?: 0, cut?.safeInsetBottom ?: 0))
                 if (box == null) { close(); return }
-                if (bounds != box) layout(box)
+                val settings = touchSettings()
+                if (box != lastArea || settings != lastSettings || decor.width != lastWidth || decor.height != lastHeight) {
+                    lastArea = box
+                    lastSettings = settings
+                    lastWidth = decor.width
+                    lastHeight = decor.height
+                    val fitted = PortraitLayout.fitPage(box, lastWidth, lastHeight, settings)
+                    if (bounds != fitted) layout(fitted)
+                }
             }
             if (!closed) ui.postDelayed(this, 64)
         }

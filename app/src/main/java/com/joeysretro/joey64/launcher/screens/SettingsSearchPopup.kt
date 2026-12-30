@@ -60,9 +60,14 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
     }
     val words = rememberWords()
     val hdr = com.joeysretro.joey64.video.Hdr.active != null
-    val rows = remember(words, hdr) { SettingsSearch.here(SettingsSearch.rows(words), hdr,
+    val rows = remember(words, hdr, gameSave, androidx.compose.ui.platform.LocalConfiguration.current) {
+        val dm = context.resources.displayMetrics
+        val sizes = com.joeysretro.joey64.video.PortraitLayout.sizes(
+            com.joeysretro.joey64.touch.TouchStore(context).forGame(gameSave), dm.widthPixels, dm.heightPixels)
+        SettingsSearch.here(SettingsSearch.rows(words, sizes), hdr,
         values.first.on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.OtherScreen.tvRow(context),
         com.joeysretro.joey64.video.OtherScreen.second(context) != null, com.joeysretro.joey64.video.OtherScreen.PAGES,
+        pageSize = com.joeysretro.joey64.touch.PortraitSize.available(context, values.first.on(com.joeysretro.joey64.video.VideoKey.PortraitPage)),
         tv = com.joeysretro.joey64.launcher.layout.Tv.isTv(context), touch = com.joeysretro.joey64.launcher.layout.Tv.hasTouch(context), play = com.joeysretro.joey64.BuildConfig.PLAY) }
     val hints = if (onResult) listOf(Hint("A", stringResource(R.string.hint_go_there)), Hint("Y", stringResource(R.string.hint_edit_search), search = true), Hint("B", stringResource(R.string.hint_close)))
         else listOf(Hint("A", stringResource(R.string.hint_type)), Hint("▼", stringResource(R.string.hint_results)), Hint("B", stringResource(R.string.hint_close)))

@@ -39,7 +39,7 @@ class PortraitLayoutTest {
 
     @Test fun turnSplitFoldResumeAndQuit() {
         assertFalse(show(width = 2400, height = 1080))
-        assertFalse(show(width = 700, height = 700))
+        assertTrue(show(width = 700, height = 700))
         assertFalse(show(width = 0))
         assertTrue(show(width = 700, height = 951))
         assertTrue(show(width = 1800, height = 2100))

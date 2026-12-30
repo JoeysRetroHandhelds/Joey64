@@ -4055,7 +4055,14 @@
     <string name="video_row_companion">伴隨螢幕</string>
     <string name="video_help_companion">未連接電視或使用鏡像時，在第二個螢幕上顯示遊戲的即時資訊頁。</string>
     <string name="video_row_portrait_page">直向伴隨螢幕</string>
-    <string name="video_help_portrait_page">直向時，在遊戲畫面下方顯示遊戲資訊頁。觸控按鍵會顯示在資訊頁上，無需手把。</string>
+    <string name="touch_row_page_size">伴隨螢幕大小</string>
+    <string name="touch_help_page_size">在按鍵後方或上方顯示伴隨螢幕。按鍵位置保持不變。</string>
+    <string name="touch_page_auto_detail">在較高的螢幕上顯示於按鍵上方，在較矮的螢幕上顯示於按鍵後方。</string>
+    <string name="touch_page_full">原始大小</string>
+    <string name="touch_page_full_detail">使用遊戲畫面下方的所有空間，顯示於按鍵後方。</string>
+    <string name="touch_page_scaled">縮小</string>
+    <string name="touch_page_scaled_detail">將伴隨螢幕縮小至遊戲畫面與按鍵之間。</string>
+    <string name="video_help_portrait_page">直向時，在遊戲畫面下方顯示遊戲資訊頁。可在觸控按鍵中選擇大小。無需手把。</string>
     <string name="video_row_swap">交換螢幕</string>
     <string name="video_help_swap">未連接電視時，遊戲顯示在第二個螢幕上。</string>
     <string name="video_help_swap_page">未連接電視時，遊戲顯示在第二個螢幕上，資訊頁顯示在主螢幕上。</string>

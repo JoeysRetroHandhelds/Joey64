@@ -56,12 +56,12 @@ class TouchTest {
         val original = TouchLayouts.PORTRAIT
         val saved = original.map { it.copy() }
         assertTrue(TouchLayouts.fit(saved, 1080f, 1920f) === saved)
-        assertTrue(TouchLayouts.fit(original, 1080f, 2400f) === original)
-        for (pixels in 1081..2400) {
+        assertEquals(150f, TouchLayouts.fit(original, 1080f, 2400f).single { it.kind == TouchKind.Stick }.y, .01f)
+        for (pixels in 1080..2400) {
             val h = pixels.toFloat()
             val controls = TouchLayouts.fit(original, 1080f, h)
             val placed = controls.map { TouchLayouts.place(it, 1080f, h, true) }
-            val bottom = h * 0.048f + 810f
+            val bottom = h * TouchLayouts.gameTop(1080f, h) / 1000f + 810f
             val shoulders = placed.filter { it.c.kind == TouchKind.L || it.c.kind == TouchKind.R }
             assertEquals(2, shoulders.size)
             assertEquals(TouchLayouts.detailScale(shoulders[0].c), TouchLayouts.detailScale(shoulders[1].c), 0.001f)
