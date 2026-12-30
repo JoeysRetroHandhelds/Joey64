@@ -107,6 +107,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "kiwameTable" -> require(width==640 && height==480 && format=="I8" && tiles.size==5)
             "parlorHand" -> require(width==640 && height==512 && format=="I8" && tiles.size==7)
             "leagueDome" -> require(width==480 && height==420 && format=="I8" && tiles.size==3)
+            "toukonRing" -> require(width == 320 && height == 256 && format == "RGBA16" && tiles.size == 43)
             "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
             "northIsland" -> require(width == 288 && height == 194 && format == "CI8" && tiles.size == 1)
             "riverVillage" -> Unit
@@ -295,7 +296,7 @@ internal class ResidentTitle(layout: JSONObject) {
                         palette!![base+byte(index)]
                     }
                 }
-                result[pos] = if (scene == "claySlate" || scene == "parlorGauge") over(pixel,result[pos]) else pixel
+                result[pos] = if (scene == "claySlate" || scene == "toukonRing" || scene == "parlorGauge") over(pixel,result[pos]) else pixel
                 pos++
                 offset += unit
             }
