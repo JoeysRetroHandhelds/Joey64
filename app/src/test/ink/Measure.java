@@ -1,0 +1,45 @@
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import com.joeysretro.joey64.companion.PagePanel;
+import com.joeysretro.joey64.companion.PageBanks;
+import java.util.HashMap;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Loaded with test graphics isolated from the rest of the Android unit tests. */
+public final class Measure {
+    public static List<String> draw(String profile, String pictures, String frame) throws Exception {
+        var spec = new JSONObject(profile);
+        var shapes = new JSONObject(pictures);
+        var images = new HashMap<String, Bitmap>();
+        for (var key : shapes.keySet()) {
+            JSONArray a = shapes.getJSONArray(key);
+            int w = a.getInt(0), h = a.getInt(1);
+            Bitmap b = new Bitmap(key, w, h);
+            if (a.length() == 2) b.fill(0,0,w,h);
+            for (int i = 2; i < a.length(); i += 4) {
+                b.fill(a.getInt(i),a.getInt(i+1),a.getInt(i+2),a.getInt(i+3));
+            }
+            images.put(key,b);
+        }
+        Canvas canvas = new Canvas();
+        if (frame.equals("title")) {
+            for (var key : shapes.keySet()) {
+                if (key.startsWith("@title/")) images.putIfAbsent(key.substring(7),images.get(key));
+                else images.putIfAbsent("@title/"+key,images.get(key));
+            }
+            PageBanks.INSTANCE.drawTitle(canvas, spec.getJSONObject("logo"), images, images.get("logo"));
+        } else {
+            var values = new HashMap<String,Integer>();
+            var row = new JSONObject(frame);
+            for (var key : row.keySet()) values.put(key,row.getInt(key));
+            var panel = new PagePanel(new android.content.Context(),spec,()->kotlin.Unit.INSTANCE);
+            panel.present(values,images,null,null);
+            var draw = PagePanel.class.getDeclaredMethod("drawPage",Canvas.class);
+            draw.setAccessible(true);
+            draw.invoke(panel,canvas);
+        }
+        return canvas.trace;
+    }
+}

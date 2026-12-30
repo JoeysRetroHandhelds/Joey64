@@ -1,0 +1,34 @@
+package android.graphics;
+
+/**
+ * ROM-free test mask. A sample specifies the first and last opaque columns
+ * for a source tile. Never retain the picture, its colors, or a glyph outline.
+ */
+public final class Bitmap {
+    final String key;
+    private final int width;
+    private final int height;
+    private final java.util.BitSet pixels = new java.util.BitSet();
+
+    public Bitmap(String key, int width, int height) {
+        this.key = key;
+        this.width = width;
+        this.height = height;
+    }
+
+    public int getWidth() { return width; }
+    public int getHeight() { return height; }
+    public int getPixel(int x, int y) { return pixels.get(y * width + x) ? -1 : 0; }
+
+    public void fill(int left, int top, int right, int bottom) {
+        if (left < 0 || top < 0 || right > width || bottom > height) {
+            throw new IllegalArgumentException(key);
+        }
+        for (int y = top; y < bottom; y++) pixels.set(y*width + left, y*width + right);
+    }
+
+    boolean visible(int x, int top, int bottom) {
+        for (int y = top; y < bottom; y++) if (getPixel(x, y) != 0) return true;
+        return false;
+    }
+}

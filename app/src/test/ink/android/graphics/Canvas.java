@@ -1,0 +1,91 @@
+package android.graphics;
+
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Independent horizontal mask rasterizer. All positions are in display
+ * pixels, with a right-exclusive bound. Decoration is not part of the ink. */
+public final class Canvas {
+    private final ArrayDeque<AffineTransform> stack = new ArrayDeque<>();
+    private AffineTransform matrix = new AffineTransform();
+    public final List<String> trace = new ArrayList<>();
+
+    public int save() {
+        stack.push(new AffineTransform(matrix));
+        return stack.size();
+    }
+    public void restore() { matrix = stack.pop(); }
+    public void translate(float x, float y) { matrix.translate(x,y); }
+    public void scale(float x, float y) { matrix.scale(x,y); }
+    public void scale(float x, float y, float cx, float cy) {
+        translate(cx,cy);
+        scale(x,y);
+        translate(-cx,-cy);
+    }
+    public Rect getClipBounds() { return new Rect(0,0,1240,1080); }
+
+    public void drawBitmap(Bitmap image, Rect src, RectF dst, Paint paint) {
+        if (paint != null && (paint.alpha == 0 || paint.filter instanceof PorterDuffColorFilter)) return;
+        if (src == null) src = new Rect(0,0,image.getWidth(),image.getHeight());
+        if (src.width() <= 0 || src.height() <= 0 || dst.width() <= 0) return;
+        if (matrix.getShearX() != 0) throw new AssertionError("Rotated tile " + image.key);
+        double x0 = matrix.getTranslateX() + dst.left*matrix.getScaleX();
+        double x1 = matrix.getTranslateX() + dst.right*matrix.getScaleX();
+        int left = Integer.MAX_VALUE, right = Integer.MIN_VALUE;
+        // Sample the destination pixel centers. Do not call production PageInk
+        // or infer a center from the destination rectangle.
+        int last = -1;
+        boolean visible = false;
+        for (int x = (int)Math.floor(Math.min(x0,x1)); x < Math.max(x0,x1); x++) {
+            double u = (x + .5 - x0) / (x1 - x0);
+            if (u < 0 || u >= 1) continue;
+            int column = src.left + (int)(u * src.width());
+            if (column != last) {
+                last = column;
+                visible = image.visible(column, src.top, src.bottom);
+            }
+            if (visible) {
+                left = Math.min(left, x);
+                right = x + 1;
+            }
+        }
+        if (left < right) trace.add(image.key + " " + left + " " + right);
+    }
+
+    public void drawBitmap(Bitmap image, float x, float y, Paint paint) {
+        drawBitmap(image, null, new RectF(x,y,x+image.getWidth(),y+image.getHeight()),paint);
+    }
+
+    public void drawText(String s, float x, float y, Paint paint) {
+        int height = (int)(paint.textSize*2 + 8);
+        BufferedImage mask = new BufferedImage(1240,height,BufferedImage.TYPE_BYTE_GRAY);
+        var g = mask.createGraphics();
+        try {
+            g.setFont(paint.font());
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+                java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.drawString(s,x,height*2/3f);
+        } finally {
+            g.dispose();
+        }
+        int first = 1240, last = 0;
+        var raster = mask.getRaster();
+        for (int i = 0; i < 1240; i++) for (int j = 0; j < height; j++) {
+            if (raster.getSample(i,j,0) >= 128) {
+                first = Math.min(first, i);
+                last = i+1;
+                break;
+            }
+        }
+        if (last > first) trace.add("text " + first + " " + last);
+    }
+
+    public void drawColor(int color) {}
+    public void drawRect(float l, float t, float r, float b, Paint p) {}
+    public void drawRoundRect(float l, float t, float r, float b, float rx, float ry, Paint p) {}
+    public void drawCircle(float x, float y, float radius, Paint p) {}
+    public void drawOval(float l, float t, float r, float b, Paint p) {}
+}

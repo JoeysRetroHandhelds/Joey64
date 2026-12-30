@@ -1,0 +1,29 @@
+package android.graphics;
+
+public class Paint {
+    public enum Style { FILL, STROKE }
+    public enum Join { ROUND }
+    int alpha = 255;
+    float textSize;
+    ColorFilter filter;
+    public Paint() {}
+    public Paint(int flags) {}
+    public void setFilterBitmap(boolean b) {}
+    public void setColor(int color) {}
+    public void setStyle(Style style) {}
+    public void setStrokeJoin(Join join) {}
+    public void setStrokeWidth(float w) {}
+    public void setAlpha(int value) { alpha = value; }
+    public ColorFilter setColorFilter(ColorFilter value) { return filter = value; }
+    public Typeface setTypeface(Typeface typeface) { return typeface; }
+    public void setTextSize(float value) { textSize = value; }
+    java.awt.Font font() {
+        return new java.awt.Font("SansSerif", java.awt.Font.BOLD, Math.round(textSize));
+    }
+    public void getTextBounds(String text, int start, int end, Rect out) {
+        var context = new java.awt.font.FontRenderContext(null, true, false);
+        var glyphs = font().createGlyphVector(context, text.substring(start, end));
+        var b = glyphs.getPixelBounds(context, 0, 0);
+        out.set(b.x, b.y, b.x + b.width, b.y + b.height);
+    }
+}
