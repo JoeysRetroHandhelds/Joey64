@@ -1055,6 +1055,19 @@ class GpuRulesTest {
     }
 
     // The adaptive present lead is on for every GPU; the native side applies it under 65 Hz only.
+    @Test fun extraLeadLimitOnSlowKonaDisplays() {
+        fun limit(name: String, hz: Float = 60f, board: String = "kona") =
+            GpuRules.settings(GpuRules.family(adreno, name, null), platform = board, refreshHz = hz)
+                .singleOrNull { it.key == "N64_PACE_LEAD_MAX" }?.value
+        val turnip = "Turnip Adreno (TM) 650"
+        assertEquals("0.85", limit(turnip))
+        assertNull(limit(turnip, 65f))
+        assertNull(limit(turnip, 120f))
+        assertNull(limit(turnip, board = "other"))
+        assertNull(limit("Adreno (TM) 650"))
+        assertNull(limit("Turnip Adreno (TM) 710"))
+    }
+
     @Test fun adaptiveLeadOnEverywhere() {
         fun ad(f: GpuRules.Family, p: String?, hz: Float = 60f) = GpuRules.settings(f, platform = p, refreshHz = hz).associate { it.key to it.value }["N64_PACE_ADAPTIVE"]
         assertEquals("2", ad(GpuRules.family(arm, "Mali-G52 MC2", null), "rk356x"))

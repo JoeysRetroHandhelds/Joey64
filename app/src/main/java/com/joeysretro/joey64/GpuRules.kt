@@ -647,6 +647,10 @@ object GpuRules {
         // Mario Tennis 13.9 vs 10.6, Conker 14.0 vs 7.7 (+1.5 ms); Flip Mario Tennis 3.1 vs 2.0, Conker level; RP5 Mario
         // Tennis 3.5 vs 2.8. Never more stutters than =1.
         add(Setting("N64_PACE_ADAPTIVE", "2", false, "adaptive present lead with the cadence test"))
+        // On the 60 Hz Snapdragon 865 display, a long queue can turn a steady two-refresh
+        // cadence into alternating three and one. Keep the extra lead below one refresh.
+        if (adreno && f.model == 650 && f.name.contains("Turnip") && platform.equals("kona", true) && refreshHz < PACE_LEAD_MAX_HZ)
+            add(Setting("N64_PACE_LEAD_MAX", "0.85", false, "Adreno 650 on Turnip: cap extra present lead"))
         // Timed pacing stays on through one slow 2 s window that was near full speed without its long frames (a load or a scene
         // change; the second in a row still turns it off, vk_context.cpp). 60 Hz class screens only: it acts nowhere else. Capped
         // 60 s plays, stutters off -> on: Retroid Pocket 5 2x Tony Hawk 2 238 -> 137 (10 plays); Tony Hawk 2, Jet Force Gemini
