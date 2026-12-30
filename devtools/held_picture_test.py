@@ -2,7 +2,8 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from subprocess import run
-src = (Path(__file__).resolve().parents[1] / 'app/src/main/cpp/hitch_monitor.cpp').read_text()
+cpp = Path(__file__).resolve().parents[1] / 'app/src/main/cpp'
+src = (cpp / 'hitch_monitor.cpp').read_text()
 def section(start, stop):
     i = src.index(start)
     return src[i:src.index(stop, i)]
@@ -16,6 +17,8 @@ test = r"""
 #include <cstdio>
 #include <cstdint>
 #include <string>
+#include "frame_starts.h"
+FrameStarts g_starts;
 #define LOGI(...) ((void)0)
 constexpr bool t_emu = true;
 constexpr int PACE = 0, RUN = 1;
@@ -37,7 +40,7 @@ void noteStutter(double ms, const std::string& why) {
     recorded = ms;
     reason = why;
 }
-""" + section('struct Rec {', '// The watchdog:') + section('void presented(', 'bool overlay(') + r"""
+""" + section('struct Rec {', '// The watchdog:') + section('void presented(', 'GpuFrames gpuFrames(') + r"""
 int main() {
     for (int ratio : {1, 2}) {
         const int64_t refresh = ratio == 1 ? 16666667 : 8300000;
@@ -80,5 +83,5 @@ int main() {
 """
 with TemporaryDirectory() as tmp:
     exe = Path(tmp) / 'monitor'
-    run(['g++', '-std=c++17', '-x', 'c++', '-', '-o', exe], input=test.encode(), check=True)
+    run(['g++', '-std=c++17', '-I', cpp, '-x', 'c++', '-', '-o', exe], input=test.encode(), check=True)
     run([exe], check=True, cwd=tmp)

@@ -546,8 +546,8 @@ void watchdog() {
     }
 }
 
-// A hang inside the recompiled code: the host instructions its samples were in and the registers, since "dynarec code"
-// alone doesn't say which loop it was (reports of a game stuck there couldn't be followed up). Only pages a sample was in are read.
+// A sampled PC can be unmapped or protected by the time the watchdog runs.
+// Log only the captured values. Never read instructions through a sampled address.
 static void logJitCode(uint64_t id) {
 #if defined(__aarch64__)
     uint64_t lo, hi, regs[31];
@@ -558,16 +558,6 @@ static void logJitCode(uint64_t id) {
         std::copy(g_jitRegs, g_jitRegs + 31, regs);
     }
     LOGI("HANG code: samples between %llx and %llx (%llu instructions)", (unsigned long long)lo, (unsigned long long)hi, (unsigned long long)((hi - lo) / 4 + 1));
-    const auto words = [](uint64_t from, uint64_t to) {
-        for (uint64_t at = from; at < to; at += 64) {
-            char s[160]; int k = 0;
-            for (uint64_t q = at; q < std::min(at + 64, to); q += 4) k += snprintf(s + k, sizeof s - k, " %08x", *(const uint32_t*)q);
-            LOGI("HANG code %llx:%s", (unsigned long long)at, s);
-        }
-    };
-    const uint64_t page = 4096, from = std::max(lo - 64, lo & ~(page - 1)), end = std::min(hi + 64, (hi | (page - 1)) + 1);
-    if (end - from <= 512 && (hi & ~(page - 1)) - (lo & ~(page - 1)) <= page) words(from, end);
-    else { words(from, std::min(from + 192, (lo | (page - 1)) + 1)); words(std::max(hi - 64, hi & ~(page - 1)), end); }
     char s[700]; int k = 0;
     for (int i = 0; i < 31; ++i) k += snprintf(s + k, sizeof s - k, " x%d=%llx", i, (unsigned long long)regs[i]);
     LOGI("HANG registers:%s", s);
