@@ -321,3 +321,9 @@ Four PC runs gave ten matching titles, 12 matching hall menus and 122 other samp
 The title retains the blue sky and hill behind the lettering. The mode page fills the display with the selected family or game record illustration. The hand moves vertically during its animation, so only its horizontal position selects the picture.
 
 Four PC runs gave 37 matching titles, 31 family selections, 26 game record selections and 91 other samples. Checked both directions and the return from the next menu. Compared VI 669 and 899.
+
+## Itoi Shigesato no Bass Tsuri No. 1 Kettei Ban! (NIBJ)
+
+The original three lines sit on the yellow title background. The clubhouse page follows the four equipment cards. The last tile identifies the visible card even if the script has advanced to the next item. A partially visible card has a different final tile.
+
+Three PC runs gave eight matching titles, 16 complete equipment cards and 146 other samples. Verified the displayed texture for all four cards. Compared VI 911 and 5781.

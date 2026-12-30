@@ -11,7 +11,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
-    private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts","valleyTrail","pandaDay","famistaCount","flowerHand","sumoEdit","trumpChapter","resortFace")
+    private val ci4Logo = scene in listOf("tackleCard","sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts","valleyTrail","pandaDay","famistaCount","flowerHand","sumoEdit","trumpChapter","resortFace")
     // Some CI4 logos sit over a sequence of CI8 scene tiles.
     private val indexedLayers = when (scene) {
         "resortFace" -> 18
@@ -185,6 +185,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "hamsterVoice" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 6)
             "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 2)
             "mahjongMode" -> require(width == 304 && height == 224 && format == "CI8" && tiles.size == 2)
+            "tackleCard" -> require(width == 320 && height == 208 && format == "CI4" && tiles.size == 19)
             "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
@@ -281,6 +282,7 @@ internal class ResidentTitle(layout: JSONObject) {
         if (layers != null) return QuizStage.layers(raw,layers,IntArray(96){rgba16(bytes-192+it*2)})
         if (format=="CI4") {
             val pixels=IntArray(width*height)
+            if (scene=="tackleCard") pixels.fill(0xffffff7b.toInt())
             fun colorAt(index:Int,at:Int):Int {
                 if (scene!="valleyTrail" || index !in 1..4) return rgba16(at)
                 // The title halo and drifting clouds have IA16 palettes.
