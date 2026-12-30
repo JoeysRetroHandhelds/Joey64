@@ -57,8 +57,10 @@ internal object IndyBoard {
         val rank = values.getValue("rank0")
         val digit = art.getValue("place$rank")
         val ordinal = art.getValue("ord$rank")
-        c.drawBitmap(pad(digit),null,RectF(462f,60f,642f,360f),p)
-        c.drawBitmap(pad(ordinal),null,RectF(630f,70f,774f,198f),p)
+        val place = PageStrip(c,p)
+        place.tile(pad(digit),0f,60f,180f,300f)
+        place.tile(pad(ordinal),168f,70f,144f,128f)
+        place.draw(620f)
 
         val map = art.getValue("indy")
         val box = RectF(72f,437f,1168f,985f)
