@@ -6,13 +6,20 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 
-/** Toukon Road singles. The four damage counters at each corner start at 120. */
+/** Toukon Road singles. The four damage counters at each corner have different maxima in the two games. */
 internal object ToukonRing {
     fun title(c: Canvas, image: Bitmap) {
-        c.drawBitmap(image, Rect(22, 0, 298, 240), RectF(0f, 0f, 1240f, 1080f), Paint(Paint.FILTER_BITMAP_FLAG))
+        val crop = if (image.height == 192) Rect(14, 0, 306, 192) else Rect(22, 0, 298, 240)
+        c.drawBitmap(image, crop, RectF(0f, 0f, 1240f, 1080f), Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
-    fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
+    fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) =
+        ring(c, art, values, 120)
+
+    fun second(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) =
+        ring(c, art, values, 135)
+
+    private fun ring(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>, maximum: Int) {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         for (i in 0..7) {
             val x = i % 2 * 620f
@@ -30,7 +37,7 @@ internal object ToukonRing {
                 p.color = 0xff48505b.toInt()
                 c.drawRect(612f, top, 1140f, top + 24, p)
                 p.color = color
-                c.drawRect(612f, top, 612f + 528f * values.getValue(name + i) / 120, top + 24, p)
+                c.drawRect(612f, top, 612f + 528f * values.getValue(name + i) / maximum, top + 24, p)
             }
         }
         corner("red", 40f, 0xffff5440.toInt())

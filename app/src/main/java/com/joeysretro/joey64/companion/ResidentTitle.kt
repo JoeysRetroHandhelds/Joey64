@@ -107,6 +107,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "kiwameTable" -> require(width==640 && height==480 && format=="I8" && tiles.size==5)
             "parlorHand" -> require(width==640 && height==512 && format=="I8" && tiles.size==7)
             "leagueDome" -> require(width==480 && height==420 && format=="I8" && tiles.size==3)
+            "toukonSecond" -> require(width == 320 && height == 192 && format == "RGBA16" && tiles.size == 40)
             "toukonRing" -> require(width == 320 && height == 256 && format == "RGBA16" && tiles.size == 43)
             "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
             "northIsland" -> require(width == 288 && height == 194 && format == "CI8" && tiles.size == 1)
@@ -290,13 +291,13 @@ internal class ResidentTitle(layout: JSONObject) {
             repeat(tile.w) {
                 val pixel = when (unit) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
-                    2 -> rgba16(offset) or (if (scene == "towerRace") -0x1000000 else 0)
+                    2 -> rgba16(offset) or (if (scene == "towerRace" || (scene == "toukonSecond" && index < 10)) -0x1000000 else 0)
                     else -> {
                         val index = if ((scene == "stoneGate" || scene == "shogiDesk") && y%2==1) offset xor 4 else offset
                         palette!![base+byte(index)]
                     }
                 }
-                result[pos] = if (scene == "claySlate" || scene == "toukonRing" || scene == "parlorGauge") over(pixel,result[pos]) else pixel
+                result[pos] = if (scene == "claySlate" || scene == "toukonRing" || scene == "toukonSecond" || scene == "parlorGauge") over(pixel,result[pos]) else pixel
                 pos++
                 offset += unit
             }

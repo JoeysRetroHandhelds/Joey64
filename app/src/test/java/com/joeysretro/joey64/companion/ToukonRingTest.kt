@@ -31,4 +31,21 @@ class ToukonRingTest {
             assertEquals(120, plan.rows[start + 3])
         }
     }
+
+    @Test fun sequelUsesItsOwnCountersAndLiveNameStrips() {
+        val spec = JSONObject(File("src/debug/assets/companion/NT3J.json").readText())
+        val plan = PagePlan.of(spec)
+        assertEquals("toukonSecond", plan.title?.scene)
+        for ((corner, address) in listOf("red" to 0x29664c, "blue" to 0x2a5024)) {
+            for (i in 0..3) {
+                val start = plan.names.indexOf(corner + i) * PagePlan.STRIDE
+                assertEquals(address + i, plan.rows[start])
+                assertEquals(135, plan.rows[start + 3])
+            }
+        }
+        val chunks = spec.getJSONArray("chunks")
+        assertEquals(0x397d08, chunks.getJSONArray(0).getInt(0))
+        assertEquals(0x398508, chunks.getJSONArray(1).getInt(0))
+        assertTrue(runCatching { PageArtwork.verifiedBank(spec, ByteArray(2560)) }.isFailure)
+    }
 }
