@@ -175,6 +175,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "oldCourse" -> require(width == 640 && height == 384 && format == "CI8" && tiles.size == 12 && tiles.all { it.w == 640 && it.h == 32 })
             "flowerHand" -> require(width == 240 && height == 128 && format == "CI4" && tiles.size == 4)
             "sumoEdit" -> require(width == 288 && height == 116 && format == "CI4" && tiles.size == 10)
+            "sumoRing" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 1)
             "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)

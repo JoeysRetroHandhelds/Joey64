@@ -267,3 +267,9 @@ Three PC runs gave 14 matching titles and 72 hands, covering one to eight cards.
 The title combines eight indexed strips, the red 2 and the wave pattern. The shape tab uses the four editor values spaced twelve bytes apart from 0x17984e. Two draw commands identify the shape tab and body label. The other tabs use different commands.
 
 Four PC runs gave 33 matching titles and 93 shape pages. Compared every admitted value with the body texture and the three number textures, including a wrap from body 3 to 1. The other 128 samples stayed out. Compared VI 2443 and 3821.
+
+## 64 Oozumou (NOSJ)
+
+The title uses a single 320 by 240 image. At wrestler selection the first name texture identifies one of five wrestlers. Each has two or three large glyphs and a vertical type label on the shared purple flag. The flag and labels store reversed word pairs on odd rows. A separate menu check drops the page when the draw list persists into the next scene.
+
+Five PC runs gave 12 matching titles and 49 selections. Checked the glyph against the roster index and type texture across two passes through all five entries. The other 177 samples included the bout itself. Compared VI 690 and 1418.
