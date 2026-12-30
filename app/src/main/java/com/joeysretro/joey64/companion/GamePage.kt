@@ -323,7 +323,11 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             val art = try {
                 if (title == null) PageArtwork.ofScene(spec, bytes, extra)
                 else {
-                    mark = ResidentDrawing.bitmap(title, bytes)
+                    val logo = ResidentDrawing.bitmap(title, bytes)
+                    mark = if (title.scene == "tackleCard") {
+                        val scene = PageBanks.decode(ByteBuffer.wrap(requireNotNull(extra)), spec.getJSONObject("cartridge"))
+                        TackleCard.compose(logo, scene)
+                    } else logo
                     null
                 }
             } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }

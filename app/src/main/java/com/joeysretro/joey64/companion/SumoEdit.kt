@@ -12,31 +12,20 @@ internal object SumoEdit {
         c.drawBitmap(image,Rect(0,0,288,84),RectF(44f,372f,1196f,708f),p)
     }
 
-    fun choices(v:Map<String,Int>)=listOf(
-        "body" to "size${v.getValue("size")}",
-        "head" to "digit${v.getValue("head")}",
-        "eyes" to "digit${v.getValue("eyes")}",
-        "mouth" to "digit${v.getValue("mouth")}"
-    )
+    // Each end of the meter grows away from the centre. Extract the quarter-pixel
+    // rectangle coordinates only when both commands retain their original Y values.
+    fun meters(v:Map<String,Int>):Pair<Int,Int>? {
+        val left=v["pushLeft"] ?: return null
+        val right=v["pushRight"] ?: return null
+        if (left and 0x3fff != 0x7c || right and 0x3fff != 0xb0) return null
+        val a=130-(left ushr 14)
+        val b=((right ushr 14) and 1023)-190
+        return if (a in 1..100 && b in 1..100) a to b else null
+    }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
-        val p=Paint(Paint.FILTER_BITMAP_FLAG)
-        fun tile(key:String,x:Float,y:Float,w:Float,h:Float) {
-            c.drawBitmap(art.getValue(key),null,RectF(x,y,x+w,y+h),p)
-        }
-        for (y in 0..8) for (x in 0..9) tile("wave",128f*x,128f*y,128f,128f)
-        for (i in 0..3) tile("wood",320f*i,34f,320f,160f)
-        tile("wrestler",204f,47f,320f,128f)
-        tile("edit",524f,47f,512f,128f)
-        p.color=0xff123055.toInt()
-        c.drawRect(78f,224f,1162f,1020f,p)
-        p.color=Color.WHITE
-        c.drawRect(100f,246f,1140f,998f,p)
-        choices(v).forEachIndexed { i,(label,value) ->
-            val y=276f+i*186f
-            tile(label,176f,y,art.getValue(label).width*4f,128f)
-            val w=art.getValue(value).width*4f
-            tile(value,862f-w/2,y,w,128f)
-        }
+        val levels=meters(v) ?: return
+        fun tint(key:String)=(v.getValue(key)-0xf00d0e0)/32
+        SumoRing.board(c,art,levels,tint("leftTint") to tint("rightTint"))
     }
 }

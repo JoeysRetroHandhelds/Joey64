@@ -6,15 +6,14 @@ import org.junit.Test
 import java.io.File
 
 class HamsterVoiceTest {
-    @Test fun conversationOnlyUsesTheTwoResidentPortraits() {
+    @Test fun cageTracksBothDepthOrders() {
         val spec=JSONObject(File("src/debug/assets/companion/NHSJ.json").readText())
-        val plan=PagePlan.of(spec)
-        assertEquals("hamsterVoice",plan.title?.scene)
-        val ids=spec.getJSONObject("allowed").getJSONArray("speaker")
-        assertEquals(listOf("boy","professor"),(0 until ids.length()).map { HamsterVoice.face(ids.getInt(it)) })
-        val guest=plan.names.indexOf("guest")*PagePlan.STRIDE
-        assertEquals(0x6990,plan.rows[guest+2])
-        assertEquals(0x6990,plan.rows[guest+3])
-        assertTrue(runCatching { HamsterVoice.face(0x6fe0) }.isFailure)
+        assertEquals("hamsterVoice",PagePlan.of(spec).title?.scene)
+        val back=mapOf("order" to 0x2e18,"middleId" to 0x2078,"lastId" to 0xa758,"lastBank" to 0x8037)
+        val front=mapOf("order" to 0x26c8,"lastId" to 0x2e18,"middleId" to 0x45c8,"middleBank" to 0x8036)
+        assertEquals("last" to "first",HamsterVoice.slots(back))
+        assertEquals("middle" to "last",HamsterVoice.slots(front))
+        assertNull(HamsterVoice.slots(front+("middleBank" to 0x8037)))
+        assertNull(HamsterVoice.slots(back+("middleId" to 0x45c8)))
     }
 }

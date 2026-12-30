@@ -6,18 +6,20 @@ import org.junit.Test
 import java.io.File
 
 class BassFileTest {
-    @Test fun arrowOnlySelectsTheThreeVerifiedEmptyFiles() {
-        val spec=JSONObject(File("src/debug/assets/companion/NVBJ.json").readText())
-        val plan=PagePlan.of(spec)
-        assertEquals("bassFile",plan.title?.scene)
-        val arrows=spec.getJSONObject("allowed").getJSONArray("arrow")
-        assertEquals(listOf(1,2,3),(0 until arrows.length()).map { BassFile.slot(arrows.getInt(it)) })
-        val cursor=plan.names.indexOf("cursor")*PagePlan.STRIDE
-        assertEquals(0x42e8,plan.rows[cursor+2])
-        assertEquals(0x42e8,plan.rows[cursor+3])
-        for (i in 0 until 18) {
-            val at=plan.names.indexOf("glyph$i")*PagePlan.STRIDE
-            assertEquals(plan.rows[at+2],plan.rows[at+3])
-        }
+    @Test fun lakeClockFollowsTheFishingSession() {
+        val spec = JSONObject(File("src/debug/assets/companion/NVBJ.json").readText())
+        val plan = PagePlan.of(spec)
+        assertEquals("bassFile", plan.title?.scene)
+        fun row(name: String) = plan.names.indexOf(name) * PagePlan.STRIDE
+        assertEquals(0x1c84a4, plan.rows[row("seconds")])
+        assertEquals(21600, plan.rows[row("seconds")+2])
+        assertEquals(64799, plan.rows[row("seconds")+3])
+        assertEquals(0x1c9584, plan.rows[row("paused")])
+        assertTrue(PageRows.paused(spec, mapOf("paused" to 1)))
+        assertFalse(PageRows.paused(spec, mapOf("paused" to 0)))
+        assertEquals("06:00", BassFile.clock(21600))
+        assertEquals("06:23", BassFile.clock(22980))
+        assertEquals("12:00", BassFile.clock(43200))
+        assertEquals("17:59", BassFile.clock(64799))
     }
 }

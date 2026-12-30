@@ -162,7 +162,11 @@ internal object PageRules {
     private fun agrees(spec: JSONObject, row: Map<String, Int>, pictures: Set<String>): Boolean {
         if (spec.has("courseArt") && row["courseID"] != spec.getInt("decodedCourse")) return false
         if ("wrestler" in row && (row["wrestler"] != row["bout"] || row["bout"] != row["slot"])) return false
-        if ("crestA0" in row && SoccerBadge.club(row)==null) return false
+        if ("middleId" in row && "cage" in row && HamsterVoice.slots(row)==null) return false
+        if ("strainLeft" in row && SumoRing.meters(row)==null) return false
+        if ("pushLeft" in row && SumoEdit.meters(row)==null) return false
+        if ("memoryPhase" in row && row["remainingTime"]!=row["shownTime"]) return false
+        if ("practiceA" in row && SoccerBadge.training(row)==null) return false
         if ("studField" in row && !DerbyDistance.matches(row)) return false
         if ("shogiHead" in row && ShogiPosition.pieces(row)==null) return false
         when (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)) {

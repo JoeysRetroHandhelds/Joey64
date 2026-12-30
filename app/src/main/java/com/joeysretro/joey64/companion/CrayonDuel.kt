@@ -4,8 +4,17 @@ import android.graphics.*
 
 internal object CrayonDuel {
     fun title(c:Canvas,image:Bitmap) {
-        c.drawColor(Color.BLACK)
-        c.drawBitmap(image,null,RectF(17f,379f,1223f,701f),Paint(Paint.FILTER_BITMAP_FLAG))
+        val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        fun layer(src: Rect, dst: RectF) = c.drawBitmap(image, src, dst, p)
+        c.drawColor(0xff558ee0.toInt())
+        for (i in 0..17) {
+            p.color = Color.rgb(45 + 8*i, 94 + 7*i, 197 + 3*i)
+            c.drawRect(0f, i*60f, 1240f, i*60f+60f, p)
+        }
+        layer(Rect(160,124,288,164), RectF(36f,24f,548f,184f))
+        layer(Rect(288,124,416,172), RectF(720f,414f,1232f,606f))
+        layer(Rect(0,124,160,196), RectF(0f,522f,1240f,1080f))
+        layer(Rect(0,0,464,124), RectF(17f,148f,1223f,470f))
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
