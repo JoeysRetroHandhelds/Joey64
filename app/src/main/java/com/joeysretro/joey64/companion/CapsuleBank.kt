@@ -17,11 +17,13 @@ internal object CapsuleBank {
             val y=144f*(i/3)
             c.drawBitmap(art.getValue(i.toString()),null,RectF(x,y,x+400f,y+144f),p)
         }
+        val row=PageStrip(c,p)
         v.getValue("balance").toString().padStart(6,'0').forEachIndexed { i,ch ->
             val y=ch.digitToInt()*8
             val x=76f+152f*i
-            c.drawBitmap(art.getValue("digits"),Rect(0,y,8,y+8),RectF(x,904f,x+152f,1056f),p)
+            row.tile(art.getValue("digits"),x,904f,152f,152f,Rect(0,y,8,y+8))
         }
-        c.drawBitmap(art.getValue("unit"),null,RectF(1012f,904f,1164f,1056f),p)
+        row.tile(art.getValue("unit"),1012f,904f,152f,152f)
+        row.draw(620f)
     }
 }

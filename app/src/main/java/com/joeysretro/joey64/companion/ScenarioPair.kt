@@ -6,7 +6,7 @@ internal object ScenarioPair {
     fun title(c:Canvas,image:Bitmap) {
         c.drawColor(Color.BLACK)
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
-        c.drawBitmap(image,Rect(124,0,388,88),RectF(26f,192f,1214f,588f),p)
+        c.drawCenteredImage(image,Rect(124,0,388,88),620f,192f,1188f,396f,p)
         c.drawBitmap(image,Rect(96,88,416,216),RectF(0f,584f,1240f,1080f),p)
     }
 

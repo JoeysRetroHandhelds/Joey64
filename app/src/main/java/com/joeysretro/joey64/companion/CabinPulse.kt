@@ -7,7 +7,7 @@ internal object CabinPulse {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         c.drawBitmap(image,Rect(38,8,282,124),RectF(0f,0f,1240f,603f),p)
         c.drawBitmap(image,Rect(38,124,282,158),RectF(0f,603f,1240f,1080f),p)
-        c.drawBitmap(image,Rect(0,160,192,224),RectF(32f,610f,1208f,1002f),p)
+        c.drawCenteredImage(image,Rect(0,160,192,224),620f,610f,1176f,392f,p)
     }
 
     fun color(word:Int):Int {
