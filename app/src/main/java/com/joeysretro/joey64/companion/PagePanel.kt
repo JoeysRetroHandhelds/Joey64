@@ -904,6 +904,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "monsterField" -> MonsterField.draw(c,art,values)
                 "parlorGauge" -> ParlorGauge.draw(c,art,values)
                 "clubLedger" -> ClubLedger.draw(c,art,values)
+                "kiwameTable" -> KiwameTable.draw(c,art,values)
                 "leagueDome" -> LeagueDome.draw(c,art,values)
                 "hallClock" -> HallClock.draw(c,art,values)
                 "northIsland" -> NorthIsland.draw(c,art,values)
