@@ -327,3 +327,9 @@ Four PC runs gave 37 matching titles, 31 family selections, 26 game record selec
 The original three lines sit on the yellow title background. The clubhouse page follows the four equipment cards. The last tile identifies the visible card even if the script has advanced to the next item. A partially visible card has a different final tile.
 
 Three PC runs gave eight matching titles, 16 complete equipment cards and 146 other samples. Verified the displayed texture for all four cards. Compared VI 911 and 5781.
+
+## J.League Tactics Soccer (NSJJ, both revisions)
+
+The logo sits over the club flags and players. The team page follows the foreground flag. Both display lists must identify the same club with a matching palette. The updated cartridge moves the title art and both command buffers.
+
+Four PC runs on the original gave ten matching titles, 79 team selections and 128 other samples. Three runs on the revision gave seven matching titles, 72 selections and 99 other samples. Each covered all 18 teams. Compared VI 1694 and 4120 on the original and VI 1694 and 4272 on the revision.

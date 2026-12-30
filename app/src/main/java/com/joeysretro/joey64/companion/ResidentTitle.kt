@@ -21,7 +21,7 @@ internal class ResidentTitle(layout: JSONObject) {
         "sunPairs","crystalCompass","pandaDay","famistaCount","trumpChapter" -> 1
         else -> 0
     }
-    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse","bassFile","derbyDistance","hamsterVoice","hallClock","mahjongMode","kingInning","pitchClock")
+    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse","bassFile","derbyDistance","hamsterVoice","hallClock","mahjongMode","soccerBadge","kingInning","pitchClock")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -186,6 +186,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 2)
             "mahjongMode" -> require(width == 304 && height == 224 && format == "CI8" && tiles.size == 2)
             "tackleCard" -> require(width == 320 && height == 208 && format == "CI4" && tiles.size == 19)
+            "soccerBadge" -> require(width == 320 && height == 216 && format == "CI8" && tiles.size == 11)
             "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
@@ -320,7 +321,7 @@ internal class ResidentTitle(layout: JSONObject) {
                 val count=if (separatePalettes) paletteCount(tiles.size) else 1
                 IntArray(count*256) {
                     val rawColor=rgba16(bytes-count*512+it*2)
-                    if ((scene=="bassFile" || scene=="hamsterVoice" || scene=="hallClock" || scene=="mahjongMode" || scene=="spiritRound" || scene=="scenarioPair") && it>=256) return@IntArray rawColor
+                    if ((scene=="bassFile" || scene=="hamsterVoice" || scene=="hallClock" || scene=="mahjongMode" || scene=="soccerBadge" || scene=="spiritRound" || scene=="scenarioPair") && it>=256) return@IntArray rawColor
                     if (scene=="derbyDistance" || scene=="cabinPulse" || scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
                     val rgb = if(scene=="pilotGauge" || scene=="partyStacks" || scene=="kingCount" || scene=="pitchClock") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
@@ -358,7 +359,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     }
                 }
                 result[pos] = when (scene) {
-                    "bassFile","derbyDistance","hamsterVoice","hallClock","mahjongMode","claySlate","boardGoods","eggTurn","stageMeter","solidFlight","spiritRound","scenarioPair","baselineScore","cabinPulse","robotLab" -> over(pixel,result[pos])
+                    "bassFile","derbyDistance","hamsterVoice","hallClock","mahjongMode","soccerBadge","claySlate","boardGoods","eggTurn","stageMeter","solidFlight","spiritRound","scenarioPair","baselineScore","cabinPulse","robotLab" -> over(pixel,result[pos])
                     else -> pixel
                 }
                 pos++
