@@ -157,10 +157,12 @@ internal object Rift {
         }
         bar("left",42f)
         bar("right",768f)
+        val row=PageStrip(c,p)
         fun digit(key:String,x:Float) {
-            c.drawBitmap(art.getValue(values.getValue(key).toString()),null,RectF(x,755f,x+132f,1019f),p)
+            row.tile(art.getValue(values.getValue(key).toString()),x,755f,132f,264f)
         }
         digit("tens",488f)
         digit("ones",620f)
+        row.draw(620f)
     }
 }

@@ -14,7 +14,7 @@ internal object DirtSprint {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         background(c,art,p)
         c.drawBitmap(mark,null,RectF(159f,35f,1081f,459f),p)
-        c.drawBitmap(art.getValue("@title/bike"),null,RectF(191f,478f,1049f,1062f),p)
+        c.drawCenteredImage(art.getValue("@title/bike"),null,620f,478f,858f,584f,p)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
@@ -30,12 +30,13 @@ internal object DirtSprint {
         val frac=values.getValue("frac")
         val digits=listOf(values.getValue("minute"),10,sec/10,sec%10,10,frac/10,frac%10)
         val slots=intArrayOf(182,318,454,620,756,892,1058)
+        val row=PageStrip(c,p)
         for ((i,n) in digits.withIndex()) {
             val key=if (n==10) "t" else n.toString()
             val im=art.getValue("@padded/"+key)
-            val x=slots[i]+16f
             val half=im.width*8f
-            c.drawBitmap(im,null,RectF(x-half,714f,x+half,934f),p)
+            row.tile(im,slots[i]-half,714f,half*2,220f)
         }
+        row.draw(620f)
     }
 }

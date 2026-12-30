@@ -92,6 +92,7 @@ public final class Canvas {
 
     public void drawColor(int color) {}
     public void drawPath(Path path, Paint paint) {}
+    public void drawArc(RectF box, float start, float sweep, boolean center, Paint paint) {}
     public void drawRect(float l, float t, float r, float b, Paint p) {}
     public void drawRoundRect(float l, float t, float r, float b, float rx, float ry, Paint p) {}
     public void drawCircle(float x, float y, float radius, Paint p) {}

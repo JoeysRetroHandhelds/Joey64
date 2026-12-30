@@ -122,13 +122,13 @@ internal object BrickGrid {
         val map = art.getValue("map$track")
         val h = 422f*map.height/map.width
         c.drawBitmap(map,null,RectF(198f,402-h,1042f,402+h),p)
-        fun label(text: String, x: Float, y: Float, scale: Float) {
+        fun label(row: PageStrip, text: String, x: Float, y: Float, scale: Float) {
             val width = text.sumOf { art.getValue(it.toString()).width+1 }-1
             var left = x-width*scale/2
             for (ch in text) {
                 val im = art.getValue(ch.toString())
                 val w = im.width*scale
-                c.drawBitmap(im,null,RectF(left,y-8*scale,left+w,y+8*scale),p)
+                row.tile(im,left,y-8*scale,w,16*scale)
                 left += w+scale
             }
         }
@@ -142,11 +142,15 @@ internal object BrickGrid {
         }
         brick(66f,390f,0xffbe1228,0xfffa5141,0xff690a1a)
         brick(469f,705f,0xff14212e,0xff596477,0xff030611)
-        label("LAP",216f,903f,6.75f)
-        label(values.getValue("lap").toChar().toString(),391f,903f,8f)
+        val lap=PageStrip(c,p)
+        label(lap,"LAP",216f,903f,6.75f)
+        label(lap,values.getValue("lap").toChar().toString(),391f,903f,8f)
+        lap.draw(261f)
         val clock = values.getValue("millis")/10
         val digits = clock.toString().padStart(2,'0').takeLast(2)
         val seconds = (clock/100%60).toString().padStart(2,'0')
-        label((clock/6000).toString()+":"+seconds+":"+digits,821.5f,903f,7.75f)
+        val time=PageStrip(c,p)
+        label(time,(clock/6000).toString()+":"+seconds+":"+digits,0f,903f,7.75f)
+        time.draw(821.5f)
     }
 }
