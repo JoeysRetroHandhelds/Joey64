@@ -31,4 +31,5 @@ public class Paint {
         var b = glyphs.getPixelBounds(context, 0, 0);
         out.set(b.x, b.y, b.x + b.width, b.y + b.height);
     }
+    public void setAntiAlias(boolean enabled) {}
 }
