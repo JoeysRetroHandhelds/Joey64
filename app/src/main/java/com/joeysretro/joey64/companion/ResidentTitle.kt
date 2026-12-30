@@ -23,6 +23,8 @@ internal class ResidentTitle(layout: JSONObject) {
         else -> error("title format")
     }
     private val digest = layout.getString("artSha256")
+    // The ocean is a film. Verify each complete background and lettering combination.
+    private val seaFrames = if (scene == "nightSea") layout.getJSONArray("seaFrames") else null
     private class Tile(val w:Int,val h:Int,val x:Int,val y:Int,val start:Int)
     private val tiles = mutableListOf<Tile>()
     private var bytes = 0
@@ -110,6 +112,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "toukonSecond" -> require(width == 320 && height == 192 && format == "RGBA16" && tiles.size == 40)
             "toukonRing" -> require(width == 320 && height == 256 && format == "RGBA16" && tiles.size == 43)
             "marbleRace" -> require(width == 584 && height == 480 && format == "CI8" && tiles.size == 6)
+            "nightSea" -> require(width == 640 && height == 480 && format == "I8" && tiles.size == 4)
             "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
             "northIsland" -> require(width == 288 && height == 194 && format == "CI8" && tiles.size == 1)
             "riverVillage" -> Unit
@@ -226,7 +229,9 @@ internal class ResidentTitle(layout: JSONObject) {
 
     fun pixels(raw: ByteArray): IntArray {
         require(raw.size == bytes)
-        require(MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") { "%02x".format(it) } == digest)
+        val sum = MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") { "%02x".format(it) }
+        require(sum == digest || seaFrames != null && (0 until seaFrames.length()).any { seaFrames.getString(it) == sum })
+        if (scene == "nightSea") return NightSea.ocean(raw)
         fun byte(i:Int) = raw[i xor 3].toInt() and 255
         fun rgba16(i:Int):Int {
             val v = byte(i)*256 + byte(i+1)

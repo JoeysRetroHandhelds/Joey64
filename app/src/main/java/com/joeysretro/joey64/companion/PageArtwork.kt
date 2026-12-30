@@ -15,7 +15,9 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             val source = ByteBuffer.wrap(rom)
             if (spec.has("stringBanks")) PackedArt(source).strings(spec)
             words(spec, "words", rom)
-            return PageArtwork(spec, PageBanks.decode(source, spec), spec.optJSONArray("lineMap")?.let { LineMap(source, it) })
+            val pictures = PageBanks.decode(source, spec)
+            if (spec.optBoolean("nightSea")) return PageArtwork(spec, pictures + NightSea.text(rom), null)
+            return PageArtwork(spec, pictures, spec.optJSONArray("lineMap")?.let { LineMap(source, it) })
         }
 
         // A game can relocate the same HUD between rounds. Only accept a complete
