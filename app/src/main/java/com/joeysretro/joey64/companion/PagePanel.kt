@@ -1367,7 +1367,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     val u=coord(1,"x")
                     val v=coord(2,"z")
                     if (u<0 || v<0 || u>=map.width || v>=map.height) continue
-                    val cx=x+(u-map.width/2f)*scale
+                    val cx=PageInk.start(map,x,map.width*scale)+u*scale
                     val cy=y+(v-map.height/2f)*scale
                     ink.color=0xff372008.toInt()
                     c.drawCircle(cx,cy,14.5f,ink)
@@ -1452,8 +1452,9 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     val total=values.getValue(row.getString(6))/step
                     repeat(total) { i ->
                         val part=(values.getValue(row.getString(5))-step*i).coerceIn(0,step)
+                        val inRow=minOf(cols,total-i/cols*cols)
                         draw(row.getString(4)+((4*part+step-1)/step),
-                            x+(i%cols-(minOf(total,cols)-1)/2f)*row.getInt(9),y+i/cols*row.getInt(10),h)
+                            x+(i%cols-(inRow-1)/2f)*row.getInt(9),y+i/cols*row.getInt(10),h)
                     }
                 }
                 "bits" -> {
