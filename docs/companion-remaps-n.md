@@ -189,6 +189,8 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 ## Last Legion UX (NLLJ)
 
+The opening animation provides a transparent mark and the static title supplies two brushed metal tiles. All 22 tiles matched at VI 550, 600 and 650.
+
 - First story arena. Use the original paired gauge clip edges at 0x323ca8 and 0x3241f8 and the exact pointer for one of nine targeting frames. The top edge moved from 384 through 372 to 312. The enemy bar stayed full in this run.
 - Three runs, 6 title, 35 live, 2 paused and 60 excluded. Compared VI 829 and 9021. Also checked both gauges full.
 
@@ -318,9 +320,9 @@ Four PC runs gave ten matching titles, 12 matching hall menus and 122 other samp
 
 ## Ide Yosuke no Mahjong Juku (NIMJ)
 
-The title retains the blue sky and hill behind the lettering. The mode page fills the display with the selected family or game record illustration. The hand moves vertically during its animation, so only its horizontal position selects the picture.
+The title retains the sky and hill. In a match the blue tray, tile faces and counter come from the game's own three palettes and textures. Only the player's visible bottom rack is read, from 0xb527d through 0xb528a. A value of 255 in the last position means there is no separate draw.
 
-Four PC runs gave 37 matching titles, 31 family selections, 26 game record selections and 91 other samples. Checked both directions and the return from the next menu. Compared VI 669 and 899.
+Three PC runs gave 30, 55 and 50 accepted samples. Each rack matched all 13 or 14 tile commands and the remaining count at 0xb526b matched both displayed digits, from 68 down to 27. The initial 69 is excluded because the deal can be in memory before the rack appears. Only the two observed table variants are enabled.
 
 ## Itoi Shigesato no Bass Tsuri No. 1 Kettei Ban! (NIBJ)
 
