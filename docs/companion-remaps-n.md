@@ -261,3 +261,9 @@ Five PC runs gave 26 matching titles and 259 course samples. The other 36 sample
 The brick tile backs three indexed layers of the title. The play page reads only the eight player slots starting at 0xc1a1c, keeping the order and omitting zero slots as cards move onto the table. The deck has 48 images and one shared palette. A deal state check excludes cards that are already assigned but still face down.
 
 Three PC runs gave 14 matching titles and 72 hands, covering one to eight cards. Checked the order against the face-up player textures. The remaining 145 samples included dialogue, incomplete deals, empty hands and results. Compared VI 452 and 5658.
+
+## 64 Oozumou 2 (NO2J)
+
+The title combines eight indexed strips, the red 2 and the wave pattern. The shape tab uses the four editor values spaced twelve bytes apart from 0x17984e. Two draw commands identify the shape tab and body label. The other tabs use different commands.
+
+Four PC runs gave 33 matching titles and 93 shape pages. Compared every admitted value with the body texture and the three number textures, including a wrap from body 3 to 1. The other 128 samples stayed out. Compared VI 2443 and 3821.
