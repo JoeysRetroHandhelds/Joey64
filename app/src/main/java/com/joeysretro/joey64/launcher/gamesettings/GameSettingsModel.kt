@@ -240,7 +240,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
     private companion object {
         // Colour-blind help sits in the Colour row (VideoTab.COLOUR_ROW_KEYS).
         val COLOUR = listOf(VideoKey.Brightness, VideoKey.Contrast, VideoKey.Saturation, VideoKey.Gamma, VideoKey.ColourBlind)
-        val SHADER = listOf(VideoKey.Shader, VideoKey.ShaderParams, VideoKey.ShaderScale, VideoKey.SlangParams)
+        val SHADER = listOf(VideoKey.Shader, VideoKey.ShaderParams, VideoKey.ShaderScale, VideoKey.ShaderResolution, VideoKey.SlangParams)
         val SIDES = listOf(VideoKey.Sides, VideoKey.SidesImage, VideoKey.SidesPlace, VideoKey.SidesRa, VideoKey.SidesRaOther)
         val OVERLAY = listOf(VideoKey.Overlay, VideoKey.OverlayImage, VideoKey.OverlayOpacity)
     }

@@ -717,7 +717,15 @@
     <string name="video_global_is">全域設定為「%1$s」。</string>
     <string name="video_global_is_trim">全域設定為「%1$s」，邊緣裁切為「%2$s」。</string>
     <string name="video_y_puts_back">按 X 還原全域設定。</string>
-    <string name="video_res_slang_native">%1$s 開啟 %2$s 時，遊戲將以原生（1x）解析度渲染：該著色器要求使用遊戲原始大小。</string>
+    <string name="video_res_slang_native">%1$s 開啟 %2$s 時，遊戲將以原生（1x）解析度渲染。</string>
+    <string name="shader_resolution">使用此著色器時的解析度</string>
+    <string name="shader_resolution_next">下次啟動遊戲時生效</string>
+    <string name="shader_resolution_detail">傳給匯入預設的畫面大小</string>
+    <string name="shader_resolution_auto">預設需要原始畫面大小時使用 1×</string>
+    <string name="shader_resolution_native">原始大小（1×）</string>
+    <string name="shader_resolution_native_detail">一律以原始解析度繪製遊戲</string>
+    <string name="shader_resolution_selected">你選擇的解析度</string>
+    <string name="shader_resolution_selected_detail">使用你為遊戲選擇的解析度。部分著色器顯示的掃描線數量可能不正確。</string>
     <string name="video_already_added">已新增</string>
     <string name="video_added_by_you">由你新增</string>
     <string name="video_added">已新增</string>

@@ -127,7 +127,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** A RetroArch preset whose first pass takes the source size, with a Resolution above native: the game draws at native 1x for it (parallel-RDP). */
     private val sourceSizeShader by lazy {
         !video.step.native && devString("renderer") != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" &&
-            com.joeysretro.joey64.video.SlangStore(this).wantsNative(video[com.joeysretro.joey64.video.VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(this))
+            com.joeysretro.joey64.video.SlangStore(this).wantsNative(video, com.joeysretro.joey64.video.PictureStore(this))
     }
     private fun devFlag(name: String): Boolean = devBuild && intent?.getBooleanExtra(name, false) == true
 
@@ -354,7 +354,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // (2026-12-06); the Resolution row says so while one is on. Read at start, as Resolution is.
         val slangNative = renderer == "parallel" && !room1x && sourceSizeShader
         slangNativeAtStart = slangNative
-        if (slangNative) JLog.i(TAG, "shader: ${video[com.joeysretro.joey64.video.VideoKey.Shader]} takes the source size, so the game draws at native 1x for it")
+        if (slangNative) JLog.i(TAG, "shader: drawing at native 1x for ${video[com.joeysretro.joey64.video.VideoKey.Shader]}")
         val native1x = room1x || slangNative
         val vApply = com.joeysretro.joey64.video.VideoApply.of(video, renderer == "parallel")
         for ((k, v) in vApply.coreOptions) NativeBridge.setOption(k, if (slangNative && k == UPSCALE_KEY) "1x" else capUpscaling(k, v))
@@ -2140,9 +2140,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // (A Resolution change is its own row.)
         if (parallel && !roomPlay && !v.step.native &&
             v[com.joeysretro.joey64.video.VideoKey.Resolution] == videoAtStart[com.joeysretro.joey64.video.VideoKey.Resolution] &&
-            com.joeysretro.joey64.video.SlangStore(this).wantsNative(v[com.joeysretro.joey64.video.VideoKey.Shader], com.joeysretro.joey64.video.PictureStore(this)) != slangNativeAtStart)
-            out += Triple("v:Shader", getString(R.string.video_row_shader),
-                com.joeysretro.joey64.video.Picture.valueLabel(com.joeysretro.joey64.launcher.text.ContextWords(this), v[com.joeysretro.joey64.video.VideoKey.Shader]))
+            com.joeysretro.joey64.video.SlangStore(this).wantsNative(v, com.joeysretro.joey64.video.PictureStore(this)) != slangNativeAtStart) {
+            val key = com.joeysretro.joey64.video.VideoKey.ShaderResolution
+            val words = com.joeysretro.joey64.launcher.text.ContextWords(this)
+            if (v[key] != videoAtStart[key])
+                out += Triple("v:" + key.name, getString(R.string.shader_resolution),
+                    com.joeysretro.joey64.video.VideoChoices.label(words, key, v[key]))
+            else out += Triple("v:Shader", getString(R.string.video_row_shader),
+                com.joeysretro.joey64.video.Picture.valueLabel(words, v[com.joeysretro.joey64.video.VideoKey.Shader]))
+        }
         val e = com.joeysretro.joey64.emulation.EmuStore(this).forGame(saveName)
         for (k in com.joeysretro.joey64.emulation.EmuKey.entries) {
             if (e[k] == emuAtStart[k]) continue
