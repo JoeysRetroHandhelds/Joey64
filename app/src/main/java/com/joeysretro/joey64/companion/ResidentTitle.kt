@@ -10,6 +10,7 @@ internal class ResidentTitle(layout: JSONObject) {
     val height = layout.getJSONArray("size").getInt(1)
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
+    private val cloth = if (scene == "parlorHand") layout.getJSONArray("cloth") else null
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
     private val placement = if (scene == "lessonBoard") layout.getJSONArray("placement") else null
     private val blits = if (scene == "puzzlePair") layout.getJSONArray("blits") else null
@@ -104,6 +105,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "parlorGauge" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 16 && tiles.first().w == 320 && tiles.first().h == 240)
             "clubLedger" -> require(width==496 && height==432 && format=="I8" && tiles.size==9)
             "kiwameTable" -> require(width==640 && height==480 && format=="I8" && tiles.size==5)
+            "parlorHand" -> require(width==640 && height==512 && format=="I8" && tiles.size==7)
             "leagueDome" -> require(width==480 && height==420 && format=="I8" && tiles.size==3)
             "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 75)
             "northIsland" -> require(width == 288 && height == 194 && format == "CI8" && tiles.size == 1)
@@ -233,6 +235,7 @@ internal class ResidentTitle(layout: JSONObject) {
         }
         if (scene == "clubLedger") return ClubLedger.menu(raw)
         if (scene == "kiwameTable") return KiwameTable.dragons(raw)
+        if (cloth != null) return ParlorHand.scene(raw,cloth)
         if (scene == "leagueDome") return LeagueDome.stadium(raw)
         if (scene == "monsterField") return MonsterField.landscape(raw)
         if (scene == "riverVillage") return RiverVillage.meadow(raw,IntArray(64) { rgba16(bytes-128+it*2) })

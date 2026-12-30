@@ -187,6 +187,7 @@ internal object ResidentDrawing {
             "parlorGauge" -> ParlorGauge.title(c,image)
             "clubLedger" -> ClubLedger.title(c,image)
             "kiwameTable" -> KiwameTable.title(c,image)
+            "parlorHand" -> ParlorHand.title(c,image)
             "leagueDome" -> LeagueDome.title(c,image)
             "hallClock" -> HallClock.title(c,image)
             "northIsland" -> NorthIsland.title(c,image)
