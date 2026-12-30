@@ -58,8 +58,10 @@ class PageCenterTest {
                         val values = if (name=="title") name else frame.getJSONObject("values").toString()
                         val result = try {
                             draw.invoke(null,spec,masks.toString(),values) as List<*>
-                        } catch (error: Exception) {
-                            throw AssertionError("$code $name",error)
+                        } catch (error: java.lang.reflect.InvocationTargetException) {
+                            val cause = generateSequence<Throwable>(error) { it.cause }.last()
+                            errors.add("$code $name $cause at ${cause.stackTrace.firstOrNull()}")
+                            continue
                         }
                         val tiles = result.map { it.toString().split(' ') }.groupBy { it.first() }
                         val checks = frame.getJSONArray("checks")

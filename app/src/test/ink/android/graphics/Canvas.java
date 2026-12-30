@@ -21,6 +21,7 @@ public final class Canvas {
     public void translate(float x, float y) { matrix.translate(x,y); }
     public void scale(float x, float y) { matrix.scale(x,y); }
     public void rotate(float degrees) { matrix.rotate(Math.toRadians(degrees)); }
+    public void rotate(float degrees, float x, float y) { matrix.rotate(Math.toRadians(degrees),x,y); }
     public void skew(float x, float y) { matrix.shear(x,y); }
     public boolean clipPath(Path path) { return true; }
     public void scale(float x, float y, float cx, float cy) {
@@ -33,7 +34,8 @@ public final class Canvas {
 
     public void drawBitmap(Bitmap image, Rect src, RectF dst, Paint paint) {
         if (image.lights != null) drawBitmap(image.lights,src,dst,paint);
-        if (paint != null && (paint.alpha == 0 || paint.filter instanceof PorterDuffColorFilter)) return;
+        if (paint != null && (paint.alpha == 0 ||
+            paint.filter instanceof PorterDuffColorFilter tint && tint.shadow)) return;
         if (src == null) src = new Rect(0,0,image.getWidth(),image.getHeight());
         if (src.width() <= 0 || src.height() <= 0 || dst.width() <= 0) return;
         if (Math.abs(matrix.getShearX()) > 1e-9) throw new AssertionError("Rotated tile " + image.key);
@@ -89,6 +91,7 @@ public final class Canvas {
     }
 
     public void drawColor(int color) {}
+    public void drawPath(Path path, Paint paint) {}
     public void drawRect(float l, float t, float r, float b, Paint p) {}
     public void drawRoundRect(float l, float t, float r, float b, float rx, float ry, Paint p) {}
     public void drawCircle(float x, float y, float radius, Paint p) {}

@@ -25,12 +25,14 @@ internal object StreetHearts {
         put("gate",520f,830f,774f,1050f,Rect(0,32,32,64))
         put("brick",774f,830f,1240f,1050f,Rect(0,0,64,40))
         val y=185f-Float.fromBits(v.getValue("rise"))
-        put("face",32f,y,382f,y+350f)
+        val row=PageStrip(c,p)
+        row.tile(art.getValue("face"),32f,y,350f,350f)
         // The profile verifies the six half-heart commands at the end of the task.
         for (i in 0..2) {
             val x=398f+274*i
-            put("left",x,90f,x+126f,342f)
-            put("right",x+126f,90f,x+252f,342f)
+            row.tile(art.getValue("left"),x,90f,126f,252f)
+            row.tile(art.getValue("right"),x+126f,90f,126f,252f)
         }
+        row.draw(620f)
     }
 }
