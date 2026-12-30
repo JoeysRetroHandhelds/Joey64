@@ -493,7 +493,7 @@ private fun SlangPackPopup(ctx: PictureCtx, store: SlangStore, pack: SlangPackSt
                 Spacer(Modifier.width(12.dp))
                 // On a folder: the preset in use.
                 val shown = if (fv != null) fv.takeIf { err == null } else current.takeIf { Slang.isSlang(it) && it !in failures }
-                val spec = if (shown == null) PreviewSpec(ShaderSetup(emptyList())) else PreviewSpec(ShaderSetup(emptyList(), slang = shown,
+                val spec = if (shown == null) PreviewSpec(ShaderSetup(emptyList())) else PreviewSpec(ShaderSetup(emptyList(), scale = ctx.v[VideoKey.ShaderScale], slang = shown,
                     slangParams = if (shown == current) Slang.paramsOf(ctx.v[VideoKey.SlangParams]) else emptyMap()), browsing = shown != current)
                 PicturePreview(spec, ctx.store, shown?.let { Slang.name(it) } ?: stringResource(R.string.slang_shown_with_none), 300.dp,
                     Modifier.padding(top = 4.dp), stock = "slang", onSlangError = { v, e -> previewErr = v to e })

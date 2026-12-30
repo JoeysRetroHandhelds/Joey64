@@ -253,7 +253,7 @@ internal fun SlangFolderPopup(ctx: PictureCtx, store: SlangStore, at: SlangAt, o
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                val spec = if (fv != null && err == null) PreviewSpec(ShaderSetup(emptyList(), slang = fv,
+                val spec = if (fv != null && err == null) PreviewSpec(ShaderSetup(emptyList(), scale = ctx.v[VideoKey.ShaderScale], slang = fv,
                     slangParams = if (fv == current) Slang.paramsOf(ctx.v[VideoKey.SlangParams]) else emptyMap()), browsing = fv != current)
                     else PreviewSpec(ShaderSetup(emptyList()))
                 PicturePreview(spec, ctx.store, if (fv == null || err != null) stringResource(R.string.slang_shown_with_none) else Slang.name(fv), 300.dp,
@@ -335,7 +335,7 @@ internal fun SlangAdjustPopup(ctx: PictureCtx, value: String, onDone: () -> Unit
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                PicturePreview(PreviewSpec(ShaderSetup(emptyList(), slang = value, slangParams = changed)), ctx.store, Slang.name(value), 300.dp,
+                PicturePreview(PreviewSpec(ShaderSetup(emptyList(), scale = ctx.v[VideoKey.ShaderScale], slang = value, slangParams = changed)), ctx.store, Slang.name(value), 300.dp,
                     Modifier.padding(top = 4.dp), stock = "slangadjust")
             }
             Spacer(Modifier.height(6.dp))

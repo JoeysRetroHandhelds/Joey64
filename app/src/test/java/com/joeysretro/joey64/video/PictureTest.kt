@@ -32,6 +32,21 @@ class PictureTest {
         assertNull(n.sidesImage); assertNull(n.overlayImage)
     }
 
+    @Test fun importedPresetKeepsItsSettingsAtEveryShaderScale() {
+        val preset = "slang:crt/test.slangp"
+        for ((scale, code) in mapOf("auto" to 0, "game" to 1, "2" to 2, "3" to 3, "screen" to 4)) {
+            val settings = v(VideoKey.Shader to preset, VideoKey.SlangParams to "strength=0.5",
+                VideoKey.ShaderScale to scale, VideoKey.Sides to "blur")
+            val setup = Picture.setup(settings, noPresets, autoSharp = true)
+            assertEquals(preset, setup.slang)
+            assertEquals(mapOf("strength" to 0.5f), setup.slangParams)
+            assertTrue(setup.stack.isEmpty())
+            val native = Picture.native(settings, setup)
+            assertEquals(code, native.scale)
+            assertEquals(1, native.sides)
+        }
+    }
+
     @Test fun aStackWithItsSettingsReachesTheHost() {
         val s = v(VideoKey.Shader to "ntsc+crt_heavy", VideoKey.ShaderParams to "crt_heavy=40,1,2,0,5", VideoKey.ShaderScale to "3")
         val setup = Picture.setup(s, noPresets, true)

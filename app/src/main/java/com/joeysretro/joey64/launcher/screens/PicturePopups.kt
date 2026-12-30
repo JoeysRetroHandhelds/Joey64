@@ -356,9 +356,9 @@ internal fun PicturePreview(spec: PreviewSpec, store: PictureStore, label: Strin
         var setup = spec.setup
         val slang = setup.slang
         if (slang != null) {
-            // librashader draws it at 640 x 480 first (moving through the list doesn't build every preset passed).
+            // Moving through the list doesn't build every preset passed.
             kotlinx.coroutines.delay(350)
-            val (img, err) = withContext(Dispatchers.IO) { slangPreview(context, words, slang, setup.slangParams, src, spec.browsing) }
+            val (img, err) = withContext(Dispatchers.IO) { slangPreview(context, words, slang, setup, src, spec.browsing) }
             if (img != null) { src = img; onSlangLoaded?.invoke(slang) } else if (err != null) onSlangError?.invoke(slang, err)
             setup = ShaderSetup(emptyList())
         }
@@ -392,25 +392,26 @@ internal fun PicturePreview(spec: PreviewSpec, store: PictureStore, label: Strin
     }
 }
 
-/** [value] drawn by librashader on [src] at 640 x 480 (copied in first); the picture, or null and why. */
-private fun slangPreview(context: Context, words: com.joeysretro.joey64.launcher.text.Words, value: String, params: Map<String, Float>, src: LookPreview.Img, browsing: Boolean): Pair<LookPreview.Img?, String?> {
+/** Imported presets use the selected scale within the 640 x 480 preview. */
+private fun slangPreview(context: Context, words: com.joeysretro.joey64.launcher.text.Words, value: String, setup: ShaderSetup, src: LookPreview.Img, browsing: Boolean): Pair<LookPreview.Img?, String?> {
     val store = SlangStore(context)
     if (!slangAvailable()) return null to words.get(R.string.picture_no_librashader)
-    fun draw(file: File) = renderSlang(file, words, params, src)
+    val scale = when (setup.scale) { "game" -> 1; "3" -> 3; else -> 2 }
+    fun draw(file: File) = renderSlang(file, words, setup.slangParams, src, 320 * scale, 240 * scale)
     if (browsing) return store.preview(value, ::draw) { null to it }
     store.ensure(value)?.let { return null to it }
     return draw(store.localFile(value))
 }
 
 private fun renderSlang(file: File, words: com.joeysretro.joey64.launcher.text.Words, params: Map<String, Float>,
-                        src: LookPreview.Img): Pair<LookPreview.Img?, String?> {
+                        src: LookPreview.Img, width: Int, height: Int): Pair<LookPreview.Img?, String?> {
     val names = params.keys.toTypedArray()
     val values = FloatArray(names.size) { params.getValue(names[it]) }
     val err = arrayOfNulls<String>(1)
     val out = try {
-        com.joeysretro.joey64.NativeBridge.slangPreview(file.path, names, values, src.px, src.w, src.h, 640, 480, err)
+        com.joeysretro.joey64.NativeBridge.slangPreview(file.path, names, values, src.px, src.w, src.h, width, height, err)
     } catch (e: LinkageError) { null }
-    return if (out != null) LookPreview.Img(out, 640, 480) to null else null to (err[0] ?: words.get(R.string.picture_librashader_failed))
+    return if (out != null) LookPreview.Img(out, width, height) to null else null to (err[0] ?: words.get(R.string.picture_librashader_failed))
 }
 
 /** Whether this build has librashader (its .so is built separately); false when the host lib isn't there either. */
@@ -625,7 +626,10 @@ private fun setStack(ctx: PictureCtx, stack: List<String>, scale: String? = null
 @Composable
 private fun AdvancedShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, String>, onPage: (PicPage?) -> Unit) {
     val setup = ctx.setup
-    if (setup.slang != null) { AdvancedSlangPopup(ctx) { onPage(PicPage.Shader) }; return }
+    if (setup.slang != null) {
+        AdvancedSlangPopup(ctx, { onPage(PicPage.Scale) }, { onPage(PicPage.Shader) })
+        return
+    }
     val stack = setup.stack
     // Back from a stack row's list, Add a shader or Shader scale: the row you left from (after Add, the shader added).
     // Fixed as the popup opens: the popup's first-item fallback moves [row] before a marked row can land.
@@ -660,9 +664,7 @@ private fun AdvancedShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, Strin
                 JoeyRow(stringResource(R.string.picture_add_shader), Modifier.initialFocus(landRow == stack.size), detail = stringResource(R.string.picture_up_to_four), value = "+", sideways = true,
                     onFocused = { if (it) row = stack.size }) { onPage(PicPage.StackPick(-1)) }
             PopupDivider()
-            JoeyRow(stringResource(R.string.picture_shader_scale), Modifier.initialFocus(landRow == 99), detail = stringResource(R.string.picture_shader_scale_detail),
-                value = Picture.SCALES.firstOrNull { it.value == setup.scale }?.label(rememberWords()) ?: stringResource(R.string.picture_auto),
-                sideways = true, onFocused = { if (it) row = 99 }) { onPage(PicPage.Scale) }
+            ShaderScaleRow(setup.scale, landRow == 99, { row = 99 }) { onPage(PicPage.Scale) }
             Spacer(Modifier.height(6.dp))
             when {
                 row < stack.size -> DescriptionLine(Shaders.of(stack[row])?.let { stringResource(it.label) } ?: "", stringResource(R.string.picture_stack_row_text))
@@ -673,21 +675,28 @@ private fun AdvancedShaderPopup(ctx: PictureCtx, rows: MutableMap<PicPage, Strin
     }
 }
 
-/** Advanced with a RetroArch preset: Stack greyed (screen 2: a preset is its own stack), and Shader scale (the preset sets its own). */
 @Composable
-private fun AdvancedSlangPopup(ctx: PictureCtx, onDone: () -> Unit) {
-    var row by remember { mutableIntStateOf(0) }
-    JoeyDialog(onDismiss = onDone, width = 520.dp, hints = listOf(Hint("B", stringResource(R.string.hint_close)))) {
+private fun ShaderScaleRow(scale: String, first: Boolean, onFocus: () -> Unit, onScale: () -> Unit) {
+    JoeyRow(stringResource(R.string.picture_shader_scale), Modifier.initialFocus(first), detail = stringResource(R.string.picture_shader_scale_detail),
+        value = Picture.SCALES.firstOrNull { it.value == scale }?.label(rememberWords()) ?: stringResource(R.string.picture_auto),
+        sideways = true, onFocused = { if (it) onFocus() }, onClick = onScale)
+}
+
+/** A RetroArch preset supplies its own stack. Shader scale controls the output viewport. */
+@Composable
+private fun AdvancedSlangPopup(ctx: PictureCtx, onScale: () -> Unit, onDone: () -> Unit) {
+    var row by remember { mutableIntStateOf(1) }
+    JoeyDialog(onDismiss = onDone, width = 520.dp, hints = listOf(Hint("A", stringResource(R.string.hint_change)), Hint("B", stringResource(R.string.hint_close)))) {
         Column {
             PopupTitle(stringResource(R.string.picture_advanced_title), ctx.whoName())
             SectionLabel(stringResource(R.string.picture_stack_order))
-            JoeyRow(stringResource(R.string.picture_stack_row, 1, Slang.name(ctx.setup.slang ?: "")), Modifier.initialFocus(), detail = stringResource(R.string.picture_off_with_preset), enabled = false,
+            JoeyRow(stringResource(R.string.picture_stack_row, 1, Slang.name(ctx.setup.slang ?: "")), detail = stringResource(R.string.picture_off_with_preset), enabled = false,
                 onFocused = { if (it) row = 0 })
             PopupDivider()
-            JoeyRow(stringResource(R.string.picture_shader_scale), detail = stringResource(R.string.picture_off_with_preset), value = stringResource(R.string.picture_its_own), enabled = false, onFocused = { if (it) row = 1 })
+            ShaderScaleRow(ctx.setup.scale, true, { row = 1 }, onScale)
             Spacer(Modifier.height(6.dp))
             if (row == 0) DescriptionLine(stringResource(R.string.picture_stack), stringResource(R.string.picture_stack_slang_text))
-            else DescriptionLine(stringResource(R.string.picture_shader_scale), stringResource(R.string.picture_scale_slang_text))
+            else DescriptionLine(stringResource(R.string.picture_shader_scale), stringResource(R.string.picture_shader_scale_text))
         }
     }
 }
@@ -709,7 +718,9 @@ private fun ScalePopup(ctx: PictureCtx, onDone: () -> Unit) {
     val cur = ctx.setup.scale
     val words = rememberWords()
     ChoicePopup(stringResource(R.string.picture_shader_scale), stringResource(R.string.picture_shader_scale_detail), Picture.SCALES.map { Choice(it.label(words), it.detail(words), it.value == cur) }, onDone) { i ->
-        setStack(ctx, ctx.setup.stack, Picture.SCALES[i].value)
+        val scale = Picture.SCALES[i].value
+        if (ctx.setup.slang != null) ctx.set(VideoKey.ShaderScale, scale)
+        else setStack(ctx, ctx.setup.stack, scale)
         onDone()
     }
 }
@@ -1047,6 +1058,8 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
     // Read as the panel comes back from a popup: onFocused moves [back] on, and the panel's first-item fallback would too.
     val landOn = remember(p == null) { back }
     val backTo = landOn?.takeIf { b -> if (b == "place") canPlace else !b.startsWith("sh:") || list.any { "sh:" + it.key == b } }
+    // The pause panel opens Shader scale directly, without the Advanced page.
+    if (p == PicPage.Scale) { ScalePopup(ctx) { page = null }; return }
     // Sub-pages go back to the Video tab's Shader, Sides or Overlay popup; here the panel is that list.
     if (p != null) { PicturePopups(p, ctx) { page = if (it == PicPage.Shader || it == PicPage.Sides || it == PicPage.Overlay) null else it }; return }
     JoeyDialog(onDismiss = onDone, sidePanel = true, width = 300.dp,
@@ -1080,13 +1093,15 @@ internal fun PicturePanel(saveName: String, row: String, onChanged: () -> Unit, 
             SectionLabel(stringResource(R.string.video_row_shader))
             for (e in list) {
                 val on = isOn(e, v)
-                // Screen 6: the Shader section ends with Your own, the preset's name beside it.
+                // Your own shows the preset's name beside it.
                 JoeyRow(if (e == ShEntry.Own) stringResource(R.string.picture_your_own) else entryLabel(e), Modifier.initialFocus(if (backTo != null) backTo == "sh:" + e.key else row == "sh" && on),
                     detail = when (e) { ShEntry.Auto -> Picture.autoGives(rememberWords(), autoSharp); is ShEntry.Preset -> stringResource(R.string.picture_preset); else -> null },
                     value = if (e == ShEntry.Own) (v[VideoKey.Shader].takeIf { Slang.isSlang(it) }?.let { Slang.name(it) + "  ›" } ?: "›") else null,
                     sideways = e == ShEntry.Own,
                     set = on, onFocused = { if (it) { focused = e; back = "sh:" + e.key } }) { pick(e, ctx) { page = it } }
             }
+            if (Slang.isSlang(v[VideoKey.Shader]))
+                ShaderScaleRow(v[VideoKey.ShaderScale], backTo == "scale", { focused = null; back = "scale" }) { page = PicPage.Scale }
             SectionLabel(stringResource(R.string.video_row_sides))
             val raSel = if (v[VideoKey.Sides] == "retroarch") v[VideoKey.SidesRa] else ""
             for (ch in Picture.SIDES) {

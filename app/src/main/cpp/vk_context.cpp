@@ -2011,12 +2011,15 @@ void VkContext::present(bool newImage) {
         // Colour or sharpening changed: the compute pass (vk_post.cpp) samples the picture into an
         // image at the shown size, which is copied in; else the plain blit (no extra cost).
         // Your own RetroArch preset (libra.h): Colour first at the game's size (no Sharpening), then the
-        // preset into libraImage_ at the shown size, then Sides and Overlay around and over it.
+        // preset into libraImage_ at Shader scale, then Sides and Overlay around and over it.
         // A new preset: the old chain goes once the frames in flight are done with it.
         if (libra_.stale()) { std::lock_guard<std::mutex> lk(queueMutex_); vkQueueWaitIdle(queue_); }
         bool libra = picView && dstW > 0 && dstH > 0 &&
-                     libra_.ready(instance_, gpu_, device_, queue_, queueFamily_, gipa_, queueMutex_, kSyncFrames) &&
-                     ensureLibraImage((uint32_t)dstW, (uint32_t)dstH);
+                     libra_.ready(instance_, gpu_, device_, queue_, queueFamily_, gipa_, queueMutex_, kSyncFrames);
+        if (libra) {
+            const auto size = Display::presetSize(dstW, dstH, Display::opts().scale.load());
+            libra = ensureLibraImage(size.w, size.h);
+        }
         uint32_t postW = libra ? cropW : (uint32_t)dstW, postH = libra ? cropH : (uint32_t)dstH;
         bool post = (libra ? Display::opts().colourOn() : Display::opts().postOn()) && picView && dstW > 0 && dstH > 0 &&
                     post_.prepare(postW, postH);
@@ -2140,7 +2143,7 @@ void VkContext::present(bool newImage) {
             if (!told) {
                 told = true;
                 LOGI("librashader: picture %ux%u (format %d, layout %d) -> %dx%d", cropW, cropH,
-                     (int)picFormat, (int)layout, dstW, dstH);
+                     (int)picFormat, (int)layout, (int)libraW_, (int)libraH_);
             }
             VkImageSubresourceRange one{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
             VkImage in = pic;
@@ -2159,13 +2162,13 @@ void VkContext::present(bool newImage) {
                          0, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
             libra_.frame(cmd, in, inFormat, cropW, cropH, libraImage_, VK_FORMAT_R8G8B8A8_UNORM,
-                         (uint32_t)dstW, (uint32_t)dstH);
+                         libraW_, libraH_);
             if (look) { // Sides and Overlay around and over the preset's picture
                 imageBarrier(cmd, libraImage_, one, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                              VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
                              VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
                 VkImage win = VK_NULL_HANDLE;
-                Display::LookPush lp = Display::lookPush(winW, winH, dstW, dstH, (int)cropH, x, y, dstW, dstH, 1.0f);
+                Display::LookPush lp = Display::lookPush(winW, winH, (int)libraW_, (int)libraH_, (int)cropH, x, y, dstW, dstH, 1.0f);
                 look_.record(cmd, sync_, libraView_, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, lp, &win);
                 vkCmdBlitImage(cmd, win, VK_IMAGE_LAYOUT_GENERAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &whole,
                                VK_FILTER_NEAREST);
@@ -2173,8 +2176,9 @@ void VkContext::present(bool newImage) {
                 imageBarrier(cmd, libraImage_, one, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                              VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                              VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+                placed.srcOffsets[1] = {(int)libraW_, (int)libraH_, 1};
                 vkCmdBlitImage(cmd, libraImage_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                               1, &placed, VK_FILTER_NEAREST);
+                               1, &placed, libraH_ == (uint32_t)dstH ? VK_FILTER_NEAREST : VK_FILTER_LINEAR);
             }
         } else if (post && look) {
             VkImage out = VK_NULL_HANDLE, win = VK_NULL_HANDLE;
@@ -3086,6 +3090,7 @@ bool VkContext::ensureLibraImage(uint32_t w, uint32_t h) {
     vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     if (vkCreateImageView(device_, &vi, nullptr, &libraView_) != VK_SUCCESS) { libraView_ = VK_NULL_HANDLE; destroyLibraImage(); return false; }
     libraW_ = w; libraH_ = h;
+    LOGI("librashader: output %ux%u", w, h);
     return true;
 }
 

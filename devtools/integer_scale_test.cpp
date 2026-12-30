@@ -21,6 +21,24 @@ static R run(int mode, int winW, int winH, int imgW, int imgH, int up = 1, int a
 static bool none(const Cut& c) { return !(c.l || c.t || c.r || c.b); }
 
 int main() {
+    // Imported presets render to the chosen size before placement. Auto and Screen
+    // retain even an odd-sized viewport. Portrait uses the picture, not the window.
+    for (int scale : {0, 4}) {
+        auto size = presetSize(973, 729, scale);
+        assert(size.w == 973 && size.h == 729);
+    }
+    for (int scale = 1; scale <= 3; ++scale) {
+        auto size = presetSize(1440, 1080, scale);
+        assert(size.w == 320 * scale && size.h == 240 * scale);
+    }
+    auto wide = presetSize(1920, 1080, 2);
+    assert(wide.w == 853 && wide.h == 480);
+    auto placed = presetSize(1080, 810, 3);
+    assert(placed.w == 960 && placed.h == 720);
+    auto small = presetSize(320, 240, 3);
+    assert(small.w == 960 && small.h == 720);
+    assert(presetSize(0, 0, 2).h == 0);
+
     // 240 lines on 1080: 4.5x. Fit 4x, Fill 5x with 12 lines off the top and the bottom, Smart the same (90% stays).
     assert(run(0, 1920, 1080, 320, 240).h == 1080);
     R r = run(1, 1920, 1080, 320, 240); assert(none(r.c) && r.h == 960 && r.w == 1280);
