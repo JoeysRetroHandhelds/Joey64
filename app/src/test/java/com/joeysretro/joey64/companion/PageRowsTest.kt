@@ -368,15 +368,15 @@ class PageRowsTest {
     }
 
     @Test fun itemColumnsUseVisibleEdgesInBothLayouts() {
-        for (layout in listOf("page", "fallback")) {
-            val rows = profile("NBKE").getJSONArray(layout)
-            val offsets = listOf(-3.5, -1.5, 0.5, 0.5, 0.0, 0.0)
+        for (code in listOf("NBKE","NBKJ","NBKP")) for (layout in listOf("page", "fallback")) {
+            val rows = profile(code).getJSONArray(layout)
             val bottoms = listOf(15, 14, 15, 15, 14, 12)
-            for (j in offsets.indices) {
+            for (j in bottoms.indices) {
                 val icon = rows.getJSONArray(4 + j * 2)
                 val num = rows.getJSONArray(5 + j * 2)
                 val scale = icon.getDouble(3) / 32
-                assertEquals(num.getDouble(1), icon.getDouble(1) + offsets[j] * scale, 0.001)
+                // PageInk now accounts for each glyph's transparent margins.
+                assertEquals(num.getDouble(1), icon.getDouble(1), 0.001)
                 assertEquals(942.0, icon.getDouble(2) + bottoms[j] * scale, 0.001)
             }
         }
