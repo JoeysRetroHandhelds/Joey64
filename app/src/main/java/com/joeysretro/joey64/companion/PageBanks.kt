@@ -1179,6 +1179,8 @@ internal object PageBanks {
         val art=decodeBanks(rom,profile)
         if (profile.optJSONObject("logo")?.optString("scene")=="grandTour")
             art["course"]=GrandTour.track(art)
+        if (profile.optJSONObject("logo")?.optString("scene")=="runner")
+            art["coin"]=RunnerPage.coin(art.getValue("coin"))
         if (profile.has("instrument")) {
             // Optional layer. Never discard the ordinary page for a bad prompt or missing label.
             try {
