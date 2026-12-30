@@ -3025,7 +3025,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         preparing = true
         fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
         reportGameState(loading = true)
-        val checkPortrait = portraitEnabled && window.decorView.height > window.decorView.width &&
+        val checkPortrait = portraitEnabled && window.decorView.height >= window.decorView.width &&
             gameDisplay?.hasOtherScreen == false && !roomPlay
         gameIo.execute {
             val p = try { prepareGame(checkPortrait) } catch (e: Exception) { JLog.e(TAG, "can't get the game ready: $e"); null }
@@ -5990,6 +5990,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
         if (!mine) return
         ownW = w; ownH = h
+        if (started && touch != null && !portraitAtTop) NativeBridge.setPortraitTop(portraitTopFor(touchSettings))
         // The panel follows the native edge. Repeated size events must not restart its artwork.
         if (portraitEnabled) window.decorView.post { syncPortrait() }
         if (gameDisplay?.on == null) surfaceSize(holder, w, h)
@@ -6134,7 +6135,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!canUsePortrait()) { stopPortrait(); return }
         if (portraitPage != null) return
         portraitPage = com.joeysretro.joey64.video.PortraitPage(this, File(startRom ?: return),
-            { canUsePortrait() }, { pageLoadingState }, portraitReserved, ::placePortrait) {
+            { canUsePortrait() }, { pageLoadingState }, portraitReserved, { touch?.let { touchSettings } }, ::placePortrait) {
             // Both panels share a window token. The page can finish loading after the buttons.
             touch?.takeIf { it.showing }?.raise()
             overlay?.raisePopups()
@@ -6720,7 +6721,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Where a portrait picture sits: near the top, room for the touch controls under it, unless they're never shown. */
     private fun portraitTopFor(s: com.joeysretro.joey64.touch.TouchSettings) =
         if (portraitAtTop) 0
-        else if (s.show == com.joeysretro.joey64.touch.TouchShow.Never || gameDisplay?.on != null) -1 else PORTRAIT_TOP_PER_MILLE
+        else if (s.show == com.joeysretro.joey64.touch.TouchShow.Never || gameDisplay?.on != null) -1
+        else if (s.preset(true) == com.joeysretro.joey64.touch.TouchPreset.Automatic)
+            com.joeysretro.joey64.touch.TouchLayouts.gameTop(ownW.toFloat(), ownH.toFloat())
+        else PORTRAIT_TOP_PER_MILLE
 
     /** The touch controls take no room from the picture while it is on another screen. */
     private fun placeForTouch() {

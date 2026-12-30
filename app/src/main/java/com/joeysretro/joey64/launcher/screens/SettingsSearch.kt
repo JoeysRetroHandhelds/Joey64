@@ -250,6 +250,8 @@ object SettingsSearch {
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_preset_port),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_landscape),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_portrait),
+            c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_page_size,
+                com.joeysretro.joey64.touch.PortraitSize.entries.map { t(it.label) }),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_reset_layouts),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_stick),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_sensitivity),
@@ -319,10 +321,11 @@ object SettingsSearch {
 
     /** The rows there are now: HDR's only on a screen that takes it, and the three under it only while it's [on]; no Screens page on a
      * [tv], no Touch rows without a touchscreen, no update check in a [play] build. */
-    fun here(rows: List<SearchRow>, hdr: Boolean, on: Boolean, tvRow: Boolean = true, twoScreens: Boolean = true, pages: Boolean = true, tv: Boolean = false, touch: Boolean = true, play: Boolean = false): List<SearchRow> =
+    fun here(rows: List<SearchRow>, hdr: Boolean, on: Boolean, tvRow: Boolean = true, twoScreens: Boolean = true, pages: Boolean = true, tv: Boolean = false, touch: Boolean = true, play: Boolean = false, pageSize: Boolean = false): List<SearchRow> =
         rows.filter { (hdr || it.labelRes != R.string.hotkeys_action_hdr_toggle) &&
             (it.labelRes !in HDR_ROWS || (hdr && (on || it.labelRes == R.string.video_row_hdr))) && (tvRow || it.labelRes != R.string.video_row_tv) &&
             (twoScreens || it.labelRes != R.string.video_row_swap) && (twoScreens && pages || it.labelRes != R.string.video_row_companion) &&
+            (pageSize || it.labelRes != R.string.touch_row_page_size) &&
             (!twoScreens && pages || it.labelRes != R.string.video_row_portrait_page) &&
             !(tv && (it.page == SettingsPage.Screens || it.labelRes == SettingsPage.Screens.label)) && (touch || it.controls?.tab != ControlsPlace.TOUCH) && !(play && it.labelRes == R.string.about_row_check) }
 

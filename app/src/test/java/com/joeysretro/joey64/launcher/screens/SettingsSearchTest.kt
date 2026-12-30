@@ -90,8 +90,8 @@ class SettingsSearchTest {
     @Test fun rowsThatArentThereAreNotListed() {
         fun here(tv: Boolean = false, touch: Boolean = true, play: Boolean = false) = SettingsSearch.here(rows, hdr = true, on = true, tv = tv, touch = touch, play = play)
         // The whole Screens page and its own row, TV output seen once or not.
-        assertEquals(rows.filter { it.page == SettingsPage.Screens || it.labelRes == SettingsPage.Screens.label }.toSet(), (rows - here(tv = true).toSet()).toSet())
-        assertEquals(7, (rows - here(tv = true).toSet()).size)
+        assertEquals(rows.filter { it.labelRes == R.string.touch_row_page_size || it.page == SettingsPage.Screens || it.labelRes == SettingsPage.Screens.label }.toSet(), (rows - here(tv = true).toSet()).toSet())
+        assertEquals(8, (rows - here(tv = true).toSet()).size)
         assertTrue((here() - here(touch = false).toSet()).let { gone -> gone.isNotEmpty() && gone.all { it.controls?.tab == ControlsPlace.TOUCH } })
         assertEquals(listOf(R.string.about_row_check), (here() - here(play = true).toSet()).map { it.labelRes })
         assertEquals(ControlsPlace.tabs(touch = true) - ControlsPlace.TOUCH, ControlsPlace.tabs(touch = false))
@@ -264,14 +264,16 @@ class SettingsSearchTest {
     @Test fun theHdrRowsAreFoundOnlyWhenTheyAreThere() {
         fun hdr(screen: Boolean, on: Boolean) = SettingsSearch.here(rows, screen, on).count { it.labelRes != SettingsPage.Colour.label && ("HDR" in w(it.labelRes) || it.labelRes == R.string.video_row_hdr_peak || it.labelRes == R.string.video_row_hdr_white) }
         assertEquals(listOf(0, 0, 2, 5), listOf(hdr(false, false), hdr(false, true), hdr(true, false), hdr(true, true)))
-        assertEquals(rows.filterNot { it.labelRes == R.string.video_row_portrait_page }, SettingsSearch.here(rows, hdr = true, on = true))
+        assertEquals(rows.filterNot { it.labelRes == R.string.video_row_portrait_page || it.labelRes == R.string.touch_row_page_size }, SettingsSearch.here(rows, hdr = true, on = true))
         // Other screen's row is only there with a second screen or a TV, now or once.
-        assertEquals(2, rows.size - SettingsSearch.here(rows, hdr = true, on = true, tvRow = false).size)
-        assertEquals(2, rows.size - SettingsSearch.here(rows, hdr = true, on = true, twoScreens = false).size)
+        assertEquals(3, rows.size - SettingsSearch.here(rows, hdr = true, on = true, tvRow = false).size)
+        assertEquals(3, rows.size - SettingsSearch.here(rows, hdr = true, on = true, twoScreens = false).size)
         val single = SettingsSearch.here(rows, hdr = true, on = true, twoScreens = false)
+        val enabled = SettingsSearch.here(rows, hdr = true, on = true, twoScreens = false, pageSize = true)
+        assertEquals(listOf(R.string.touch_row_page_size), (enabled - single.toSet()).map { it.labelRes })
         assertTrue(single.any { it.labelRes == R.string.video_row_portrait_page })
         assertTrue(single.none { it.labelRes == R.string.video_row_companion })
         // A build without a page from a game: no Companion screen.
-        assertEquals(listOf(R.string.video_row_companion, R.string.video_row_portrait_page), (rows - SettingsSearch.here(rows, hdr = true, on = true, pages = false).toSet()).map { it.labelRes })
+        assertEquals(listOf(R.string.video_row_companion, R.string.video_row_portrait_page, R.string.touch_row_page_size), (rows - SettingsSearch.here(rows, hdr = true, on = true, pages = false).toSet()).map { it.labelRes })
     }
 }

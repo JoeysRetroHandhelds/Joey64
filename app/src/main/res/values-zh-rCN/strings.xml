@@ -4047,7 +4047,14 @@
     <string name="video_row_companion">伴随屏幕</string>
     <string name="video_help_companion">未连接电视或使用镜像时，在第二块屏幕上显示游戏的实时信息页。</string>
     <string name="video_row_portrait_page">竖屏伴随屏幕</string>
-    <string name="video_help_portrait_page">竖屏时，在游戏画面下方显示游戏信息页。触控按键显示在信息页上，无需手柄。</string>
+    <string name="touch_row_page_size">竖屏伴随屏幕</string>
+    <string name="touch_help_page_size">将伴随屏幕显示在按键后方或上方。按键位置保持不变。</string>
+    <string name="touch_page_auto_detail">在较高的屏幕上显示在按键上方，在较矮的屏幕上显示在按键后方。</string>
+    <string name="touch_page_full">原始大小</string>
+    <string name="touch_page_full_detail">利用游戏画面下方的所有空间，显示在按键后方。</string>
+    <string name="touch_page_scaled">缩小</string>
+    <string name="touch_page_scaled_detail">将伴随屏幕缩小到游戏画面与按键之间。</string>
+    <string name="video_help_portrait_page">竖屏时，在游戏画面下方显示游戏信息页。可在触控按键中选择大小。无需手柄。</string>
     <string name="video_row_swap">交换屏幕</string>
     <string name="video_help_swap">未连接电视时，游戏显示在第二块屏幕上。</string>
     <string name="video_help_swap_page">未连接电视时，游戏显示在第二块屏幕上，信息页显示在主屏幕上。</string>

@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.joeysretro.joey64.touch.TouchPreset
 import com.joeysretro.joey64.touch.TouchSettings
+import com.joeysretro.joey64.touch.PortraitSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -607,7 +608,12 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             val upright = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
             chips { PageChip(stringResource(R.string.touch_row_edit_layout), Modifier.focusRequester(firstChip).initialFocus(focused == "tChipEdit"),
                 onFocused = { if (it) focused = "tChipEdit" }) { touchEdit = upright } }
-            TouchControlsPage(touchNow, shown.players[0], nav, touchOwn,
+            val showSize = remember(target, androidx.compose.ui.platform.LocalConfiguration.current) {
+                val enabled = com.joeysretro.joey64.video.VideoStore(context).forGame(target)
+                    .on(com.joeysretro.joey64.video.VideoKey.PortraitPage)
+                PortraitSize.available(context, enabled)
+            }
+            TouchControlsPage(touchNow, showSize, shown.players[0], nav, touchOwn,
                 editor.changed(0), focused, onFocused = { focused = it },
                 onEdit = { touchEdit = it },
                 onPopup = { row -> popup = when (row) { "Tap" -> Popup.Tap; "Macros" -> Popup.Macros; "tResetLayouts" -> Popup.TouchResetLayouts
@@ -960,6 +966,11 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                         if (preset == TouchPreset.Custom && !touchNow.hasCustom(vertical)) touchEdit = vertical
                         else setTouch(touchNow.withPreset(vertical, preset))
                     }
+            }
+            TouchSettings.ROW_PAGE -> ChoicePopup(words.get(R.string.touch_row_page_size), null,
+                PortraitSize.entries.map { Choice(words.get(it.label), words.get(it.detail), it == touchNow.pageSize, detailMaxLines = Int.MAX_VALUE) }, close) { i ->
+                setTouch(touchNow.copy(pageSize = PortraitSize.entries[i]))
+                close()
             }
             com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW -> ChoicePopup(words.get(R.string.controls_touch_show_title), null,
                 com.joeysretro.joey64.touch.TouchShow.entries.map { Choice(words.get(it.label), words.get(it.detail), it == touchNow.show) }, close) { i ->

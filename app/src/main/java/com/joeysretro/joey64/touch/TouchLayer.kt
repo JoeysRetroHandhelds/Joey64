@@ -151,7 +151,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
 
     private var controls = emptyList<TouchControl>()
 
-    private fun portrait(): Boolean = view.height > view.width
+    private fun portrait(): Boolean = view.height >= view.width
 
     private fun setupInput() {
         controls = settings.resolved(portrait(), view.width.toFloat(), view.height.toFloat())

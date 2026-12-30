@@ -102,6 +102,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun TouchControlsPage(
     t: TouchSettings,
+    showPageSize: Boolean,
     player1: PlayerSetup,
     nav: PageNav,
     changed: Set<String>,
@@ -122,6 +123,7 @@ internal fun TouchControlsPage(
     val words = rememberWords()
     val (title, help) = touchRowHelp(words, focused)
     val now = when (focused) {
+        TouchSettings.ROW_PAGE -> stringResource(t.pageSize.label)
         TouchSettings.ROW_SHOW -> stringResource(t.show.label); TouchSettings.ROW_HIDE -> TouchSettings.hideLabel(words, t.hideAfter)
         TouchSettings.ROW_STICK -> stringResource(t.stick.label); TouchSettings.ROW_OPACITY -> "${t.opacity}%"; TouchSettings.ROW_SENS -> "${t.sensitivity}%"
         TouchSettings.ROW_DEAD -> "${t.deadZone}%"; TouchSettings.ROW_FULL -> "${t.fullAt}%"; else -> null
@@ -143,6 +145,8 @@ internal fun TouchControlsPage(
             TRow(stringResource(R.string.touch_preset_port), "tPresetPort", stringResource(t.preset(true).label) + "  ›", focused, changed, onFocused) { onPopup("tPresetPort") }
             TRow(stringResource(R.string.touch_row_landscape), TouchSettings.ROW_LANDSCAPE, edit, focused, changed, onFocused) { onEdit(false) }
             TRow(stringResource(R.string.touch_row_portrait), TouchSettings.ROW_PORTRAIT, edit, focused, changed, onFocused) { onEdit(true) }
+            if (showPageSize) TRow(stringResource(R.string.touch_row_page_size), TouchSettings.ROW_PAGE,
+                stringResource(t.pageSize.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_PAGE) }
             TRow(stringResource(R.string.touch_row_reset_layouts), "tResetLayouts", null, focused, changed, onFocused) { onPopup("tResetLayouts") }
             SectionLabel(stringResource(R.string.touch_section_stick))
             TRow(stringResource(R.string.touch_row_stick), TouchSettings.ROW_STICK, stringResource(t.stick.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_STICK) }
@@ -169,6 +173,7 @@ private fun touchRowHelp(words: Words, row: String): Pair<String, String> = when
     "tPresetLand" -> R.string.touch_preset_land to R.string.touch_preset_help
     "tPresetPort" -> R.string.touch_preset_port to R.string.touch_preset_help
     TouchSettings.ROW_LANDSCAPE -> R.string.touch_row_landscape to R.string.touch_help_landscape
+    TouchSettings.ROW_PAGE -> R.string.touch_row_page_size to R.string.touch_help_page_size
     TouchSettings.ROW_PORTRAIT -> R.string.touch_row_portrait to R.string.touch_help_portrait
     "tResetLayouts" -> R.string.touch_row_reset_layouts to R.string.touch_help_reset_layouts
     TouchSettings.ROW_STICK -> R.string.touch_row_stick to R.string.touch_help_stick
@@ -186,6 +191,7 @@ private fun touchRowHelp(words: Words, row: String): Pair<String, String> = when
 @Composable
 private fun ColumnScope.TRow(label: String, key: String, value: String?, focused: String, changed: Set<String>, onFocused: (String) -> Unit, onClick: () -> Unit) {
     JoeyRow(label, Modifier.initialFocus(focused == key), value = value, sideways = true, dot = key in changed,
+        wrapLabel = key == TouchSettings.ROW_PAGE,
         onFocused = { if (it) onFocused(key) }, onClick = onClick)
 }
 
@@ -267,7 +273,7 @@ internal fun TouchEditor(
             val ww = with(density) { maxWidth.toPx() }
             val wh = with(density) { maxHeight.toPx() }
             // The screen being laid out: the window, or a frame of the other shape inside it.
-            val windowPortrait = wh > ww
+            val windowPortrait = wh >= ww
             val (aw, ah) = when {
                 portrait == windowPortrait -> ww to wh
                 portrait -> wh * wh / ww to wh
@@ -286,7 +292,11 @@ internal fun TouchEditor(
                 // The game where it would be: 4:3, full height in landscape, at the top in portrait (mockup screen 6).
                 shot?.let { img ->
                     val gw = if (portrait) aw else minOf(aw, ah * 4f / 3f); val gh = gw * 3f / 4f
-                    val gy = if (portrait) ah * 0.048f else (ah - gh) / 2
+                    val gy = when {
+                        !portrait -> (ah - gh) / 2
+                        (if (reset) resetTo else start).preset(true) != com.joeysretro.joey64.touch.TouchPreset.Automatic -> ah * .048f
+                        else -> ah * TouchLayouts.gameTop(aw, ah) / 1000f
+                    }
                     Image(img, null, Modifier.offset { IntOffset(((aw - gw) / 2).roundToInt(), gy.roundToInt()) }
                         .size(with(density) { gw.toDp() }, with(density) { gh.toDp() }), contentScale = ContentScale.FillBounds)
                 }

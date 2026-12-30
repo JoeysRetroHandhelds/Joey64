@@ -332,7 +332,7 @@ inline void fillCut(int w, int h, int winW, int winH, Cut& c) {
     if (std::floor(s) >= 1 && std::floor(s) >= s * 0.97) return; // bars under 3% are left, not a whole step cut for them
     if (step < 1 || step <= s || s * 2 <= step || (o.integer == 3 && s / step < 0.8)) return;
     // Upright, with room kept for the touch controls: no taller than the 4:3 picture they are placed under (TouchLayouts.fit).
-    const int roomH = shaped && o.portraitTop >= 0 && winH > winW ? std::min(winH, winW * 3 / 4) : winH;
+    const int roomH = shaped && o.portraitTop >= 0 && winH >= winW ? std::min(winH, winW * 3 / 4) : winH;
     const int keepH = std::min(kh, (int)(roomH / (double)step * rows + 1e-6));
     int keepW = kw;
     if (shaped) keepW = std::min(kw, (int)std::lround(kw * std::min(1.0, winW / (lines * step * ratio))));
@@ -421,7 +421,7 @@ inline void fitWhole(int winW, int winH, int imgW, int imgH, int& x, int& y, int
     if (panel > 0) return;
     // Touch controls in portrait (mockup 2026-11-09, screen 6): the game on top, the controls below.
     int top = o.portraitTop;
-    if (top >= 0 && winH > winW) y = std::min(y, (int)((long long)winH * top / 1000));
+    if (top >= 0 && winH >= winW) y = std::min(y, (int)((long long)winH * top / 1000));
 }
 
 // fitWhole, kept out of the camera cutout when Fill the camera cutout is Off (Opts::safe): a picture that would cover
@@ -454,7 +454,7 @@ inline void fitSafe(int winW, int winH, int imgW, int imgH, int& x, int& y, int&
 inline void fit(int winW, int winH, int imgW, int imgH, int& x, int& y, int& w, int& h, double shape = 1.0) {
     fitSafe(winW, winH, imgW, imgH, x, y, w, h, shape);
     // Never use the held save-state preview or a layout query as a rendered frame.
-    if (winH > winW && winW > 0 && opts().portraitTop == 0 && heldFlat() < 0) {
+    if (winH >= winW && winW > 0 && opts().portraitTop == 0 && heldFlat() < 0) {
         const int bottom = std::clamp(y + h, 0, winH);
         opts().pageEdge = (int)((1000000LL * bottom + winH - 1) / winH);
     }
