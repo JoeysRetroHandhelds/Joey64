@@ -263,8 +263,14 @@ internal object PageBanks {
                     else (if(packed) index*17 else index)*0x01010101
                 }
                 // Odd scanlines have the two words of each 64-bit group exchanged.
+                -648 -> {
+                    require(w%8==0)
+                    val i=if ((n/w)%2==0) n else n xor 4
+                    rgba(src.getShort(requireNotNull(palette)+2*(src.get(start+i).toInt() and 255)).toInt())
+                }
                 -1024 -> rgba(src.getShort(start+2*(if ((n/w)%2==1) n xor 2 else n)).toInt())
                 1024 -> rgba(src.getShort(start+2*n).toInt())
+                -1025 -> rgba(src.getShort(start+2*n).toInt() or 1)
                 2048 -> Integer.rotateRight(src.getInt(start+4*n),8)
                 else -> error("unknown texture")
             }
@@ -1605,9 +1611,11 @@ internal object PageBanks {
                     val little=row.getString(4)=="ci4le" || row.getString(4)=="ci8le"
                     val fmt=when(row.getString(4)) {
                         "rgb555le" -> -555
+                        "rgb5551-opaque" -> -1025
                         "ci4le" -> 1
                         "ci8le" -> 4
                         "i8-swap4" -> -64
+                        "ci8-swap4" -> -648
                         "a5" -> -5
                         "ci8-rgb" -> -84
                         "ci8-rgba32" -> -832

@@ -10,7 +10,7 @@ class ValleyTrailTest {
         val spec=JSONObject(File("src/debug/assets/companion/NSIJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("valleyTrail",plan.title?.scene)
-        assertEquals(4*PagePlan.STRIDE,plan.title!!.requests.size)
+        assertEquals(16*PagePlan.STRIDE,plan.title!!.requests.size)
         assertTrue(plan.rows.size<=320*PagePlan.STRIDE)
         val data=mutableMapOf("font" to 0x8013d980.toInt(),"x" to 52,"y" to 19,
             "floor" to 1,"level" to 1,"hp1" to 1,"hp2" to 5,"cap1" to 1,"cap2" to 5,

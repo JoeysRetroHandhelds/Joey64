@@ -11,12 +11,22 @@ internal class ResidentTitle(layout: JSONObject) {
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
-    private val separatePalettes = scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail")
+    private val ci4Logo = scene in listOf("tackleCard","sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts","valleyTrail","pandaDay","famistaCount","flowerHand","sumoEdit","trumpChapter","resortFace")
+    // Some CI4 logos sit over a sequence of CI8 scene tiles.
+    private val indexedLayers = when (scene) {
+        "resortFace" -> 18
+        "sumoEdit" -> 8
+        "flowerHand" -> 3
+        "streetHearts","valleyTrail","bellPocket" -> 2
+        "sunPairs","crystalCompass","pandaDay","famistaCount","trumpChapter" -> 1
+        else -> 0
+    }
+    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse","bassFile","derbyDistance","hamsterVoice","hallClock","mahjongMode","soccerBadge","kingInning","pitchClock")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
         "CI8", "I8" -> 1
-        "CI4" -> { require(layers != null); 1 }
+        "CI4" -> { require(layers != null || ci4Logo); 1 }
         else -> error("title format")
     }
     private val digest = layout.getString("artSha256")
@@ -25,6 +35,22 @@ internal class ResidentTitle(layout: JSONObject) {
     private var bytes = 0
     val indicator = IntArray(PagePlan.STRIDE)
     val requests: IntArray
+
+    // Dezaemon stores the reflection and cube faces in direct colour after the indexed logo.
+    private fun tileUnit(i:Int)=when {
+        scene=="robotLab" && i>0 -> 2
+        scene=="kingInning" && i>=12 -> 2
+        scene=="kingCount" && i>=4 -> 2
+        scene=="solidFlight" && i>=11 -> 2
+        scene=="parcelRoute" && i>0 -> 2
+        scene=="baselineScore" && i==0 -> 2
+        else -> unit
+    }
+    private fun paletteCount(n:Int)=when(scene) {
+        "solidFlight" -> 11
+        "kingInning" -> 12
+        else -> n
+    }
 
     init {
         require(width in 1..640 && (height in 1..512 || scene == "relicBook" && height == 963))
@@ -47,7 +73,7 @@ internal class ResidentTitle(layout: JSONObject) {
         val parts = layout.getJSONArray("tiles")
         val count = parts.length() + when {
             layers != null -> 6
-            separatePalettes -> parts.length()
+            separatePalettes -> paletteCount(parts.length())
             format == "CI8" -> 1
             else -> 0
         }
@@ -70,8 +96,19 @@ internal class ResidentTitle(layout: JSONObject) {
             tiles.add(t)
             val length = when {
                 layers != null -> 2048
+                i < indexedLayers -> t.w*t.h
+                scene=="valleyTrail" -> {
+                    require(t.w%2==0)
+                    (t.w*t.h/2+3) and -4
+                }
+                format == "CI4" -> {
+                    require(t.w%8==0)
+                    t.w*t.h/2
+                }
+                scene == "pitchClock" -> (t.h-1)*1024+t.w
                 scene == "ringGold" -> (t.h-1)*1408+t.w
-                else -> t.w*t.h*unit
+                scene == "photoRoom" -> (t.h-1)*1368+t.w*2
+                else -> t.w*t.h*tileUnit(i)
             }
             range(i,row.getInt(0),length)
         }
@@ -81,8 +118,8 @@ internal class ResidentTitle(layout: JSONObject) {
             for (i in 0..5) range(tiles.size+i,addresses.getInt(i),32)
         } else if (separatePalettes) {
             val addresses=layout.getJSONArray("palettes")
-            require(addresses.length()==parts.length())
-            for (i in tiles.indices) range(tiles.size+i,addresses.getInt(i),512)
+            require(addresses.length()==paletteCount(parts.length()))
+            for (i in 0 until addresses.length()) range(tiles.size+i,addresses.getInt(i),if (format=="CI4" && i>=indexedLayers) 32 else 512)
         } else if (format == "CI8") range(parts.length(),layout.getInt("palette"),512)
         when (scene) {
             "metalRally" -> require(width == 320 && height == 192 && format == "CI8" && tiles.size == 60)
@@ -118,7 +155,46 @@ internal class ResidentTitle(layout: JSONObject) {
             "pilotGauge" -> require(width == 512 && height == 340 && format == "CI8" && tiles.size == 2)
             "piecePreview" -> require(width == 320 && height == 192 && format == "RGBA16" && tiles.size == 1)
             "cabDial" -> require(width == 640 && height == 296 && format == "CI8" && tiles.size == 1)
-            "valleyTrail" -> require(width == 268 && height == 340 && format == "CI8" && tiles.size == 2)
+            "valleyTrail" -> require(width == 448 && height == 340 && format == "CI4" && tiles.size == 8)
+            "sunPairs" -> require(width == 320 && height == 232 && format == "CI4" && tiles.size == 9)
+            "crayonDuel" -> require(width == 464 && height == 124 && format == "CI4" && tiles.size in 11..12)
+            "photoRoom" -> require(width == 560 && height == 358 && format == "RGBA16" && tiles.size == 1)
+            "parcelRoute" -> require(width == 128 && height == 192 && format == "RGBA32" && tiles.size == 9)
+            "bellPocket" -> require(width == 256 && height == 232 && format == "CI4" && tiles.size == 12)
+            "crystalCompass" -> require(width == 480 && height == 342 && format == "CI4" && tiles.size == 7)
+            "streetHearts" -> require(width == 320 && height == 240 && format == "CI4" && tiles.size == 4)
+            "boardGoods" -> require(width == 288 && height == 208 && format == "CI8" && tiles.size == 19)
+            "eggTurn" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 3)
+            "stageMeter" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 2)
+            "solidFlight" -> require(width == 240 && height == 108 && format == "CI8" && tiles.size == 15)
+            "pandaDay" -> require(width == 320 && height == 376 && format == "CI4" && tiles.size == 2)
+            "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
+            "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
+            "kingCount" -> require(width == 304 && height == 160 && format == "CI8" && tiles.size == 45)
+            "pitchClock" -> require(width == 320 && height == 416 && format == "CI8" && tiles.size == 9)
+            "beatClock" -> require(width == 280 && height == 248 && format == "RGBA16" && tiles.size == 2)
+            "oldCourse" -> require(width == 640 && height == 384 && format == "CI8" && tiles.size == 12 && tiles.all { it.w == 640 && it.h == 32 })
+            "flowerHand" -> require(width == 240 && height == 128 && format == "CI4" && tiles.size == 4)
+            "sumoEdit" -> require(width == 288 && height == 116 && format == "CI4" && tiles.size == 10)
+            "sumoRing" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 1)
+            "trumpChapter" -> require(width == 304 && height == 296 && format == "CI4" && tiles.size == 4)
+            "shogiPosition" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 1)
+            "resortFace" -> require(width == 192 && height == 234 && format == "CI4" && tiles.size == 19)
+            "bassFile" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 3)
+            "derbyDistance" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 8)
+            "hamsterVoice" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 6)
+            "hallClock" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 2)
+            "mahjongMode" -> require(width == 304 && height == 224 && format == "CI8" && tiles.size == 2)
+            "tackleCard" -> require(width == 320 && height == 208 && format == "CI4" && tiles.size == 19)
+            "soccerBadge" -> require(width == 320 && height == 216 && format == "CI8" && tiles.size == 11)
+            "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
+            "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
+            "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
+            "cabinPulse" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 47)
+            "scenarioPair" -> require(width == 512 && height == 216 && format == "CI8" && tiles.size == 2)
+            "baselineScore" -> require(width == 320 && height == 192 && format == "RGBA32" && tiles.size == 20)
+            "spiritRound" -> require(width == 640 && height == 240 && format == "CI8" && tiles.size == 2)
+            "partyStacks" -> require(width == 320 && height == 424 && format == "CI8" && tiles.size == 6)
             "scroll" -> require(unit == 2 && (
                 (width == 218 && height == 160) ||
                 (width == 280 && height == 94 && flip && tiles.size == 13)
@@ -205,17 +281,49 @@ internal class ResidentTitle(layout: JSONObject) {
         }
         if (scene == "stadiumFight") return StadiumMark.pixels(raw,IntArray(0x300){rgba16(it*2)})
         if (layers != null) return QuizStage.layers(raw,layers,IntArray(96){rgba16(bytes-192+it*2)})
+        if (format=="CI4") {
+            val pixels=IntArray(width*height)
+            if (scene=="tackleCard") pixels.fill(0xffffff7b.toInt())
+            fun colorAt(index:Int,at:Int):Int {
+                if (scene!="valleyTrail" || index !in 1..4) return rgba16(at)
+                // The title halo and drifting clouds have IA16 palettes.
+                return (byte(at+1) shl 24) or (byte(at)*0x010101)
+            }
+            for ((index,tile) in tiles.withIndex()) {
+                if (index < indexedLayers) {
+                    val bank=bytes-32*(tiles.size-indexedLayers)-512*(indexedLayers-index)
+                    val colors=IntArray(256){colorAt(index,bank+2*it)}
+                    if (scene=="sunPairs" && index==0) pixels.fill(colors[0] or -0x1000000)
+                    for (y in 0 until tile.h) for (x in 0 until tile.w) {
+                        val color=colors[byte(tile.start+y*tile.w+x)]
+                        if (scene=="valleyTrail" || scene=="pandaDay" || scene=="famistaCount") pixels[(tile.y+y)*width+tile.x+x]=color
+                        else if (scene=="flowerHand" || scene=="sumoEdit" || scene=="trumpChapter" || scene=="resortFace") {
+                            if (color<0) pixels[(tile.y+y)*width+tile.x+x]=color
+                        } else if (index==0 || color<0) pixels[(tile.y+y)*width+tile.x+x]=color or -0x1000000
+                    }
+                    continue
+                }
+                val bank=bytes-32*(tiles.size-index)
+                val colors=IntArray(16) {
+                    val color=colorAt(index,bank+2*it)
+                    if (scene=="resortFace") color or -0x1000000 else color
+                }
+                for (y in 0 until tile.h) for (x in 0 until tile.w) {
+                    val pair=byte(tile.start+(y*tile.w+x)/2)
+                    val color=colors[if (x%2==0) pair ushr 4 else pair and 15]
+                    if (color ushr 24 != 0) pixels[(tile.y+y)*width+tile.x+x]=color
+                }
+            }
+            return pixels
+        }
         val palette = when (format) {
             "CI8" -> {
-                val count=if (separatePalettes) tiles.size else 1
+                val count=if (separatePalettes) paletteCount(tiles.size) else 1
                 IntArray(count*256) {
-                    if (scene=="valleyTrail" && it>=256) {
-                        // The halo has a separate IA16 table with a graded edge.
-                        val at=bytes-1024+2*it
-                        return@IntArray (byte(at+1) shl 24) or (byte(at)*0x010101)
-                    }
                     val rawColor=rgba16(bytes-count*512+it*2)
-                    val rgb = if(scene=="pilotGauge" || scene=="valleyTrail") rawColor else rawColor or -0x1000000
+                    if ((scene=="bassFile" || scene=="hamsterVoice" || scene=="hallClock" || scene=="mahjongMode" || scene=="soccerBadge" || scene=="spiritRound" || scene=="scenarioPair") && it>=256) return@IntArray rawColor
+                    if (scene=="derbyDistance" || scene=="cabinPulse" || scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
+                    val rgb = if(scene=="pilotGauge" || scene=="partyStacks" || scene=="kingCount" || scene=="pitchClock") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }
@@ -224,24 +332,38 @@ internal class ResidentTitle(layout: JSONObject) {
             else -> null
         }
         val result = IntArray(width*height)
+        if (scene=="derbyDistance") result.fill(0xff4ac6ff.toInt())
         for ((index,tile) in tiles.withIndex()) for (y in 0 until tile.h) {
+            val pixelBytes=tileUnit(index)
             val base=if (separatePalettes) index*256 else 0
             // The ring menu samples every second scanline of a 704-byte atlas.
-            val stride = if (scene == "ringGold") 1408 else tile.w*unit
-            var offset = tile.start + (if (flip) tile.h-1-y else y)*stride
+            val stride = when (scene) {
+                "pitchClock" -> 1024
+                "ringGold" -> 1408
+                "photoRoom" -> 684*2
+                else -> tile.w*pixelBytes
+            }
+            val reverse=flip || (scene=="stageMeter" && index==1)
+            var offset = tile.start + (if (reverse) tile.h-1-y else y)*stride
             var pos = (y+tile.y)*width+tile.x
-            repeat(tile.w) {
-                val pixel = when (unit) {
+            // The course title stores each row as ten consecutive 64 by 32 tiles.
+            val blockRow=scene=="oldCourse"
+            repeat(tile.w) { x ->
+                if (blockRow && x%64==0) offset=tile.start+(x/64)*2048+y*64
+                val pixel = when (pixelBytes) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
-                    2 -> rgba16(offset) or (if (scene == "towerRace") -0x1000000 else 0)
+                    2 -> rgba16(offset) or (if (scene == "towerRace" || scene=="capsuleBank" || (scene=="robotLab" && index in 1..30)) -0x1000000 else 0)
                     else -> {
-                        val index = if (scene == "stoneGate" && y%2==1) offset xor 4 else offset
+                        val index = if ((scene == "stoneGate" || scene=="solidFlight" || scene=="derbyDistance") && y%2==1) offset xor 4 else offset
                         palette!![base+byte(index)]
                     }
                 }
-                result[pos] = if (scene == "claySlate") over(pixel,result[pos]) else pixel
+                result[pos] = when (scene) {
+                    "bassFile","derbyDistance","hamsterVoice","hallClock","mahjongMode","soccerBadge","claySlate","boardGoods","eggTurn","stageMeter","solidFlight","spiritRound","scenarioPair","baselineScore","cabinPulse","robotLab" -> over(pixel,result[pos])
+                    else -> pixel
+                }
                 pos++
-                offset += unit
+                offset += pixelBytes
             }
         }
         return result

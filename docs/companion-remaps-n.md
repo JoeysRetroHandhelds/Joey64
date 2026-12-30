@@ -107,6 +107,241 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 ## Fuurai no Shiren 2 (NSIJ)
 
-- The title pairs a CI8 mark and its IA16 halo. The play page uses the dungeon water and stone, the HUD font and the live yellow cursor position and direction. The HUD guard admits the observed single-digit floor, level and gold with two-digit current and maximum HP on the first two floors.
+- The CI8 mark and its IA16 halo sit over three cloud textures, the roof, and the two walking sprites. The sprite stamp at 0x331e9c selects a stable pose as the other frames relocate the clouds. Both matching snapshots in the first repeat and all 12 in a denser pass verified against the combined digest. The play page uses the dungeon water and stone, the HUD font and the live yellow cursor position and direction. The HUD guard admits the observed single-digit floor, level and gold with two-digit current and maximum HP on the first two floors.
 - At 0x143450 the 76-column terrain grid marks explored cells with 0x400 and impassable edges with 0x100. Rows 6 through 47 cover the observed route. Three masks per row per layer fit alongside the title in the 320-row plan. Unexplored rooms stay hidden.
 - Nine runs yielded five title samples and 169 gameplay samples. The room and corridor count went from 42 to 86 to 148 walkable cells, then reset to 43 on the next floor. The bridge prompt and transition lost the HUD guard. Comparison at VI 3597 and 8071, with the opening room checked at VI 5380.
+
+## Puyo Puyo Sun 64 (NPYJ)
+
+- The CI8 source panorama at 0x3a8a00, its sky colour and three CI4 clouds sit behind five overlapping sun and logo layers. All 14 title samples in the repeat run matched the full digest. The scrolling copies of the landscape vary each frame and are excluded. A palette check excludes fades. Gameplay shows both upcoming pairs for each side using all five original colours, the central sun, NEXT and the two score palettes.
+- The first match uses the shared sequence at 0x163720. The independent indices at 0x163a2a and 0x163e5a select the large pair at -3 and -4 and the small pair at -1 and -2. The reader requires both pointers, valid indices, stage word 356 and the exact art digest. It shows the queued pair during the short slide into position.
+- Five PC runs yielded 33 titles with matching digests, 78 match samples, 11 pauses and 131 excluded startup, menu, film and result samples. Checked scores at 0x1632cc and 0x1632d0 through the first match and a seven-digit width case. Comparison at VI 3334 and 2596.
+
+## Puyo Puyoon Party (NPTJ)
+
+- The full 320 by 240 CI8 balloon field from 0x1c8b80 sits behind the five original logo layers. All 14 title samples in the repeat run matched the combined digest. The play page uses the first round's wells, upright borders, original score and clock glyphs, and the settled piles. It leaves out moving pairs and uses the single-piece art for connected cells.
+- The colour byte in each 16-bit tile starts at 0xeb265 and 0xebe4d on the bottom row with a stride of -32. Verified red, green, blue and grey nuisance cells. The glyphs follow the simulation count by two ticks, including 50.11 at VI 5736. Scores are the live counters and can lead a rolling digit.
+- Four PC runs include 16 title samples, 81 playing, 13 paused and 78 excluded outside the round. The long run passed 60 seconds before results. Comparison at VI 1208 and 5736, plus a width check with two seven-digit scores.
+
+## Rakugakids (NKRP)
+
+- Reassemble the eleven opening tiles on black. Only the matching animation frames pass the title digest. Play pairs each player tag and fighter name with the upright portrait and life meter. Green covers the second 160 units and yellow the first. Red shows lost life rather than interpolating the damage animation.
+- The European reader checks complete banks and fighter IDs for Clione / Andy and George / Andy. Other pairs stay off. The two counters are at 0xacb88 and 0xacc78. A zero ends the display. At 0x19f29b the active value is 1 and pause is 5.
+- Four PC runs include 4 matching opening samples, 102 active, 2 paused and 102 excluded. Checked both rounds, knockouts, the two different name widths and life from 1 to 320. Comparison VI 790 and 5986, additional matchup at 9599. Repeated all four runs with the paper wall, trim, stickers and floor in the two verified banks. The stage moves by 272 bytes between matchups. Counts unchanged.
+
+## Rakugakids (NKRJ)
+
+- The Japanese opening adds a twelfth tile for the subtitle. The verified matchup is 2 / 5, with a separate name and portrait bank. Life is at 0xac338 and 0xac428. The pause byte is at 0x18521b.
+- Three PC runs include 5 matching opening samples, 45 active and 3 paused. The other 88 include the knockouts, name entry and return to the opening. Comparison VI 798 and 6409, plus a full and near-empty life check. Repeated all three runs with the Japanese stage wall, crate, post and grass in the checked bank. Counts unchanged.
+
+## Mario no Photopie (NMPJ)
+
+- Fill the page with columns 24 through 583 of the 684-pixel-wide title, stopping at row 357 above the credits. The room uses the seven activity signs, door textures including CLOSED, wallpaper and rug from the cartridge.
+- The centre door follows the selection at 0x12eb68. Skip window slot 2 while turning. Only the observed room without writable SmartMedia is supported. The page does not infer edits, storage or availability beyond the textures and stops when leaving the room.
+- Four PC runs saw 33 title and 168 room samples including all seven doors in both directions. Six window samples and 22 entering or inside options were excluded. Rechecked 12 title and 95 room samples after reframing. Comparison VI 528 and 1103, with the options door also rendered at full size.
+- The final 88,192-byte bank keeps the Japanese label strip of each sign and repeats the lower panels for open doors. Reran the complete rotation with this bank, verifying 12 title, 95 room and 3 window samples. The full companion suite passed with the 96 KiB limit unchanged.
+
+## Taz Express (NTXP)
+
+- Use the 128 by 96 RGBA32 mark only in the opening scene. The first beach supplies the water, parcel and red chevron. The pointer follows the HUD bearing from 0x142898 and 0x14289c with the vertical axis reversed. It indicates the same direction as the game, without estimating distance or deliveries.
+- Scene 52 and the checked textures limit coverage. The matrix flag at 0x1428a4 drops to zero on pause. Four PC runs include 16 verified title samples, 71 active, 8 paused and 77 excluded. Checked both sides of the crate, the camera turning and returning after falling into water. Comparison VI 1394 and 6408, opposite bearing at 7314.
+- Repeated all four runs with beach art behind both pages. Follow the active task at 0x13fe00 to the display list address and size. The three parcel sprites matched the rendered texture in all 71 active samples, including two with an extra message after them. Do not infer a count when the draws disagree.
+
+## Doraemon (NDRJ)
+
+- Nine CI4 strips supply the two lines of the title over the original indexed clouds and wave tile. Ten repeat title samples matched. The final face scanline rounds off the chin above the separate bell. The opening clearing uses the four face tiles, nose detail, bell and live heart digit. Restore the CI8 HUD's exchanged words on odd lines. Read the digit texture address from 0x1d2ed4, aligned to the ten tiles. The observed digit was 2. The portrait rises with world height at 0xfb834, including jumps and slopes.
+- Three PC runs include 31 verified title samples, 77 active, 43 held during pauses or dialogue and 89 excluded. Checks include repeated jumps, the fairy conversation and play after closing the menu. Comparison VI 1153 and 3331. Digit 8 was also rendered as a width check.
+
+## Doraemon 2 (ND2J)
+
+- The three independent title palettes supply the main lettering, subtitle and numeral. The daytime panorama at 0x2158e0, two cliff tiles and grass fill the background. The ridge approximates the slope in the opening view. All three repeat title samples matched. The first forest HUD supplies the two dials, needle, star and crystal count. Follow the compass angle at 0x20db52 in degrees and the count at 0x20def8, observed from 000 through 003.
+- Four PC runs include 11 title, 77 active, 45 held for dialogue, camera sequences or pause and 85 excluded. The long run returned from two cutscenes and a pause after collecting three crystals. Comparison VI 884 and 9983. Checked a second bearing and 888 at full size.
+
+## Doraemon 3 (N3DJ)
+
+- Town and subtitle use CI8, with two CI4 pieces for the logo and numeral. In the opening street the portrait follows jump displacement at 0xfe878 from ground to 160 and back. The opening street uses its houses, shop, wall, tree, fence and gate. Read the task base at 0x10e350 and length at 0x10e354. Validate all six half-heart commands at 152-byte intervals from 860 bytes before the end, plus the end marker. Only the observed three-full-heart row is supported. Other layouts stay off.
+- The repeat run yielded one title, seven street scenes including takeoff and landing, four dialogue or pause holds and one rejected command layout. The other 17 did not match the street or jump bounds. Also checked the original title and street snapshots. Comparison VI 821 and 8931 with a separate grounded render.
+
+## Goemon Mononoke Sugoroku (NGPJ)
+
+- The first hand uses the last three card draws, with the front card at 0x97c34 and its frame or cross at 0x97ca4. The flanking cards follow draw order, which can differ from menu navigation order. Eight verified designs only. The board, die and later hands without these draws stay out.
+- Nine PC runs, 45 title frames, 74 hand frames and 631 excluded. Followed five successive selections and the reverse trip to the hammer. Compared VI 970 and 7048, then 7400 for the uncrossed frame. Logo overlays the patterned background in 18 pieces.
+
+## 64 de Hakken!! Tamagotchi (NTWJ)
+
+- Opening board only. The game draws the same case with four palettes. Read all four board counts at 0xb56d6, stride 968, and enlarge the case indexed by 0x108a14. The first circuit moved from 64 each to 61, 62, 64, 61 in the comparison. The first minigame changes the texture bank and the later board is outside this profile.
+- Four PC sequences, 19 titles, 83 live, 3 held for instructions and 186 excluded. Compared VI 803 and 10434. Checked 0, 99, 88 and 11 separately.
+
+## Dance Dance Revolution (NDFJ)
+
+- First stage life meter at 0x34ac78, 13 at entry, falling to 1 before failure and increasing from 11 to 12 in the play run. The four stationary arrow textures use the adjacent inverse palette. Light the held pad directions from 0xd0114, including combinations.
+- Four PC sequences, 25 title frames including a return after failure, 81 stage frames and 109 excluded. Two repeat runs after adding the first stage backdrop and step ratings gave 64 live, 59 excluded and eight title samples. Compared VI 1335 and 3745. The HUD shows judgements in place of a numeric score. Only draw PERFECT, GREAT, GOOD or MISS when the command points into the matching message bank. Checked 26 segments and four arrows lit at once.
+
+## Dezaemon 3D (CDZJ)
+
+- Solid Gear only. Read spare ships at 0x23648d and score at 0x249f90. The count reaches zero before the score reaches 2400. Use the logo draw to distinguish the title from the editor and game picker which retain the same textures.
+- Nine PC runs, 13 title, 41 live, 2 held on Start and 302 excluded. Compared VI 1037 and 4771 and checked all eight digits with zero spare ships. The revised title uses the reflection source at 0x27f020 and all three visible cube faces. It holds the cube still. Three repeat runs with the Solid Gear lettering and tower textures gave five title, 41 live, two paused and 64 excluded samples.
+
+## Getter Love!! (NGLJ)
+
+- Normal mode. Use the original numbered markers and the two labels from the status screen. Appearance starts at 0x120844 and stamina at 0x120848, one byte per player. All start at 120. The first player reached 220 appearance and the fourth fell to 100 appearance and 115 stamina.
+- Four runs, 5 title, 153 live and 282 excluded. Compared VI 1796 and 13947 on the status screen. Checked the bars at 255. The game also shows the same stats on a later visit to this screen. Repeated the opening with its original CI4 static at 0x2d3dc0 under the CI8 logo. Both VI 1732 and 1796 match the combined digest. The other 73 opening-run samples stayed off.
+
+## Last Legion UX (NLLJ)
+
+- First story arena. Use the original paired gauge clip edges at 0x323ca8 and 0x3241f8 and the exact pointer for one of nine targeting frames. The top edge moved from 384 through 372 to 312. The enemy bar stayed full in this run.
+- Three runs, 6 title, 35 live, 2 paused and 60 excluded. Compared VI 829 and 9021. Also checked both gauges full.
+
+## PD Ultraman Battle Collection 64 (NUBJ)
+
+- The capsule shop displays six digits and the yellow U glyph. Follow the balance at 0xbab30 through three 500 U purchases from 002000 to 000500. The title and machine use 16-bit colour without the low alpha bit. The shop page uses the center three tiles from six rows.
+- Four PC runs, 16 title, 27 live and 333 excluded, including capsule openings and corridor visits. Compared VI 552 and 16251. Checked 888888 separately. The revised opening crops to columns 20-299 and rows 0-181, above the copyright line, to fill the page.
+
+NSSJ Super Robot Spirits (debug). Two resident title layers. 64 Mode opening R-1 vs Daitarn 3 only, gated on both name textures. Two opposing HUD clip edges followed damage, KO and round reset. Six PC runs, 130 title/menu, 52 live, 2 held on Start, 53 excluded. NSSJ-compare.jpg uses VIs 1341 and 4233. Repeated 64 Mode with twelve hillside tiles, the three frame strips and two timer texture addresses at 0x2609b4 and 0x260ad4. The 24 clock comparisons included 40 to 60 on round reset and a hold at 52. The revised run had five title, 24 active, two paused and five excluded samples. Only aligned addresses from the digit table pass.
+
+NS4J Super Robot Taisen 64 (debug). The first bay movement view uses terrain from the 512-wide atlas, two ally sprites, the 59 highlighted squares and the cursor. The bank binds the 13 by 11 area to the matching terrain commands and eight observed water palettes. Three map runs yielded 25 movement views, five title samples and 228 exclusions including name entry, dialogue, movement completion and unit details. Compared VI 930 and 18621, and checked cursor travel to VI 19097.
+
+
+## Centre Court Tennis (NTSP)
+
+The title uses the stadium above the copyright line, with the ball and eighteen lettering tiles. The court shows points in white and completed games in yellow, in the same order as the pause scoreboard. Both counters use the live values. The pause board is drawn at two different offsets during play.
+
+Six PC runs yielded 11 matching titles, 156 active samples, six paused and 125 excluded, including the demo. The pause board showed 15 to 30 at zero games to one, then zero to 40 at zero games to two. Coverage is limited to that range of completed games and standard point values through 40. Compared VI 1148 and 6752.
+
+## Wonder Project J2 (NJ2J)
+
+The opening island scene retains the Japanese title and J2 lettering in memory. The cabin page enlarges the HP and MP sweeps beneath the porthole. The shapes stay fixed while the game cycles 31 colors per trace. Both palettes are read separately.
+
+Two opening runs showed 20 matching title samples and 138 excluded samples. The cabin run showed 30 matching views with 19 distinct palette states. Compared VI 1398 and 17183. Coverage is limited to the opening cabin.
+
+## Famista 64 (NFSJ)
+
+The opening logo sits above the stands and mound. The game page enlarges the two team marks and runs around the strike, ball and out lamps. Four PC runs yielded nine matching titles, 53 matching batting views and 204 excluded samples including the demo and fielding views. Compared VI 1593 and 8046.
+
+The first inning check covers both sides of the opening matchup. The visitors stayed at zero, the home side scored from zero to four, and strikes, balls and outs each reached two. Higher counts are excluded.
+
+## Robot Poncots 64 (NR7J)
+
+The title uses the opening cloud tiles, sea texture and three layers of lettering. The lab shows the active partner strip and gauge above the consoles. The player follows the selected walking texture and the horizontal texture coordinate of its first vertex. Both power readings stayed at 999, so the profile admits only that value and the observed partner strip.
+
+Four PC runs gave 26 matching titles and 25 lab samples across four player textures. The other 400 samples included the menu and story scenes. Compared VI 3109 and 21904, including the second frame of the left walk.
+
+## Chou Kuukan Nighter Pro Yakyuu King (NPKJ)
+
+The title combines the forty logo tiles with twelve club badges and the stadium light texture. The play page reads the inning, side and runs from four consecutive bytes at 0x379190. The second half label and dash are IA8. The numerals and first half label use I4.
+
+Six PC runs gave 14 matching title samples and 89 scoreboard samples. The stadium and matchup checks kept the alternate clubs off the page. The opening matchup includes the stadium introduction and the pause menu. Only innings one and two, zero visiting runs and zero or one home run were verified. Compared VI 683 and 17840.
+
+## Chou Kuukan Nighter Pro Yakyuu King 2 (NP2J)
+
+The title overlays the four indexed tiles of the numeral on the direct color logo. The field uses the grass texture and base diagram behind the three rows of count lamps. Strikes and balls occupy separate parts of 0x1a1b36. Outs occupy the upper bits of the next byte. The page admits the recorded packed values through the top of the third inning.
+
+Three PC runs gave three matching titles, 62 active counts and 62 excluded samples including two third-out transitions. Compared VI 557 and 15701. At the second frame the game and page show two strikes, one ball and one out.
+
+## J.League Dynamite Soccer 64 (NDSJ)
+
+The title reads the 256-pixel lineup and rearranges the logo strips from two indexed sheets with a 1024-byte row stride. A palette check excludes the fade. The timer uses the original dot-matrix tiles over the pitch diagram and turf. The clock reads minutes and seconds separately for the five-minute setting. The minute word becomes negative when regulation time expires.
+
+Four PC runs gave five matching titles, 247 clock samples including pauses and 44 excluded samples including the black transition, added time and the formation menu. Compared VI 669 and 21923 at 0:12. Near the minute and second boundaries the live counter can advance before the displayed frame.
+
+## J.League Eleven Beat 1997 (NJEJ)
+
+The original title mark sits over the sky texture. The game page uses the goal net and both club flags with the score and timer glyphs. The displayed clock at 0xf7b04 counts 30 ticks per second. A second counter at 0xf7b00 diverges after stoppages. Score checks at 0xea6a4 and 0xea6a5 cover the opening fixture, zero on the left and zero to two on the right.
+
+Three PC runs gave three matching titles and 65 match samples. The two goal replays changed the artwork and were excluded along with 40 samples outside play. Compared VI 632 and 23182 at 0–2 and 1:02.
+
+## Eikou no Saint Andrews (NSTJ)
+
+The opening scene uses twelve rows of ten 64 by 32 tiles. The page crops the scene just below the crest. The first hole uses eight map tiles and the selected golfer portrait. The shot counter advances before the ball lands, so the page reads the displayed shot and remaining distance together at 0x11c324 and 0x11c338. The last reading persists during flight.
+
+Five PC runs gave 26 matching titles and 259 course samples. The other 36 samples included player selection. Verified the first eight shots, including 441Y, 319Y, 196Y, 97Y, 81F, 37F, 34F and 4F. Compared VI 251 and 4711, with a second distance check at 7008.
+
+## 64 Hanafuda Tenshi no Yakusoku (NHFJ)
+
+The brick tile backs three indexed layers of the title. The play page reads only the eight player slots starting at 0xc1a1c, keeping the order and omitting zero slots as cards move onto the table. The deck has 48 images and one shared palette. A deal state check excludes cards that are already assigned but still face down.
+
+Three PC runs gave 14 matching titles and 72 hands, covering one to eight cards. Checked the order against the face-up player textures. The remaining 145 samples included dialogue, incomplete deals, empty hands and results. Compared VI 452 and 5658.
+
+## 64 Oozumou 2 (NO2J)
+
+The title combines eight indexed strips, the red 2 and the wave pattern. The shape tab uses the four editor values spaced twelve bytes apart from 0x17984e. Two draw commands identify the shape tab and body label. The other tabs use different commands.
+
+Four PC runs gave 33 matching titles and 93 shape pages. Compared every admitted value with the body texture and the three number textures, including a wrap from body 3 to 1. The other 128 samples stayed out. Compared VI 2443 and 3821.
+
+## 64 Oozumou (NOSJ)
+
+The title uses a single 320 by 240 image. At wrestler selection the first name texture identifies one of five wrestlers. Each has two or three large glyphs and a vertical type label on the shared purple flag. The flag and labels store reversed word pairs on odd rows. A separate menu check drops the page when the draw list persists into the next scene.
+
+Five PC runs gave 12 matching titles and 49 selections. Checked the glyph against the roster index and type texture across two passes through all five entries. The other 177 samples included the bout itself. Compared VI 690 and 1418.
+
+## 64 Trump Collection (NTCJ)
+
+The title uses the full logo over the garden. The contents page enlarges the entry under the hand, including the opening choice and the return entry. The menu draws the words upside down in texture memory. The chapter index runs down each column before moving to the next column.
+
+Three PC runs gave 25 matching titles, 66 selections and 112 other samples. All twelve entries appeared. Checked each admitted index against the cursor column and row, and checked the exit into the opening scene. Compared VI 1175 and 2274.
+
+## AI Shougi 3 (NS3J)
+
+The opening logo appears over its stone background. The enlarged board follows the circular list of 99 sprite slots at 0xe406c with its next slot at 0xefbb0. The computer also uses the logical board to evaluate trial moves, so that array can disagree with the display. Reading backwards skips the hands and takes the squares in reverse drawing order. A complete frame has forty pieces including both hands. Both kings must be on the board.
+
+In three PC runs the reader found 8 matching titles and 158 boards. It held 33 transitional positions and excluded 70 other samples including the editor. Checked pawn advances, a bishop capture, drops and promotions in a computer match through VI 23782. At VI 6758 the displayed board has 40 pieces while the search array has 41. Compared VI 426 and 3912.
+
+## Bakushou Jinsei 64 (NBJJ)
+
+The two logo layers use separate palettes over the resort sky. The face page reads the cursor column and row. Each portrait has four tiles, with only the left half of the right tiles visible. Checks at both ends of the portrait list keep the selection separate from name entry and confirmation.
+
+Five PC runs gave 11 matching titles, 15 selections covering all eight faces, and 221 other samples. Compared VI 3178 and 3089.
+
+## Bass Rush (NVBJ)
+
+The logo and championship subtitle sit over the marina. The file page follows the arrow through the three empty slots. The three sets of six status glyphs must match the empty-file message. Copy, confirmation and name entry have different commands. A populated save needs separate checks.
+
+Five PC runs gave 118 matching titles, 28 file choices and 179 other samples. The selection went down to the third file, left the list for Copy, then returned through all three. Compared VI 545 and 1079.
+
+## Derby Stallion 64 (NDAJ)
+
+The title layers the logo over the clouds and pasture. The stallion page enlarges the photograph and distance line for two entries. Each has a different field, horse and placement of the distance commands. All ten positions in the line must agree with that pair.
+
+Four PC runs gave eight matching titles, 20 matching selections and 280 other samples. Both ranges appeared again after leaving the list and selecting a different entry. Compared VI 469 and 3743.
+
+## Hamster Monogatari 64 (NHSJ)
+
+The forest title includes the six hamsters. The street conversation page follows the boy and professor portraits over the dialogue paper. It skips the alternate expression and later scenes with different artwork.
+
+Three PC runs gave 15 matching titles, 21 matching portraits and 102 other samples. All eight boy and 13 professor pointers agreed with the drawn portrait. Compared VI 537 and 3869.
+
+## Heiwa Pachinko World 64 (NHPJ)
+
+The title uses the two facing machines. The hall menu enlarges the date, clock and balance on the blue menu surface. It covers the first Tuesday in April with the starting balance, from ten through noon on the hour. The time preview has a different display command.
+
+Four PC runs gave ten matching titles, 12 matching hall menus and 122 other samples. The clock agreed with the hour digits before and after advancing twice. Compared VI 685 and 3911.
+
+## Ide Yosuke no Mahjong Juku (NIMJ)
+
+The title retains the blue sky and hill behind the lettering. The mode page fills the display with the selected family or game record illustration. The hand moves vertically during its animation, so only its horizontal position selects the picture.
+
+Four PC runs gave 37 matching titles, 31 family selections, 26 game record selections and 91 other samples. Checked both directions and the return from the next menu. Compared VI 669 and 899.
+
+## Itoi Shigesato no Bass Tsuri No. 1 Kettei Ban! (NIBJ)
+
+The original three lines sit on the yellow title background. The clubhouse page follows the four equipment cards. The last tile identifies the visible card even if the script has advanced to the next item. A partially visible card has a different final tile.
+
+Three PC runs gave eight matching titles, 16 complete equipment cards and 146 other samples. Verified the displayed texture for all four cards. Compared VI 911 and 5781.
+
+## J.League Tactics Soccer (NSJJ, both revisions)
+
+The logo sits over the club flags and players. The team page follows the foreground flag. Both display lists must identify the same club with a matching palette. The updated cartridge moves the title art and both command buffers.
+
+Four PC runs on the original gave ten matching titles, 79 team selections and 128 other samples. Three runs on the revision gave seven matching titles, 72 selections and 99 other samples. Each covered all 18 teams. Compared VI 1694 and 4120 on the original and VI 1694 and 4272 on the revision.
+
+## Human Grand Prix (NHGJ)
+
+The Japanese cartridge has a single compressed title picture. The Melbourne map uses the first driver's car and the other 21 positions at 1,208-byte intervals. The race must have started. The course texture changes on retirement even though the race pointer stays set.
+
+Two PC runs gave 18 race samples, seven pauses and 150 other samples. Checked the start, resume, second pause and exit to the results. Compared VI 462 and 10137.
+
+## Hybrid Heaven (NHYJ)
+
+Creature Battle reads the two fighters at 0x1bf2cc and 0x1bf668. Both the title tiles in memory and the battle graphics match the US pictures. The title tiles moved by 0x3140 and the fighter data by 0x3290.
+
+PC checks gave 44 matching title samples, 52 battle samples and 60 samples outside the battle limits, including the tunnel. Player health fell from 100 to 93. A second run showed both power meters rising from 0 to 48. Compared VI 3579 and 6852. The meters remain visible during battle help.
