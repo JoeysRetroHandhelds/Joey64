@@ -367,10 +367,12 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             c.restore()
             return
         }
+        var measuring: PageInk? = null
         fun picture(key: String,x: Float,y: Float,h: Float, glyph: Boolean) {
             val im=art.getValue(key)
             val w=h*im.width/im.height
             val left=if (glyph) x-w/2 else PageInk.start(im,x,w)
+            measuring?.let { it.add(im,left,w); return }
             val box=RectF(left,y-h/2,left+w,y+h/2)
             // Keep advances based on the source ink, including when an atlas
             // has no transparent gutter for bilinear filtering.
@@ -455,8 +457,18 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             return
         }
         val widgets=PageRows.select(spec,values)
+        val grouped=if (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)=="standings") {
+            races.drawGroups(widgets) { center, render ->
+                val bounds=PageInk()
+                measuring=bounds
+                render(0f)
+                measuring=null
+                render(bounds.shift(center))
+            }
+        } else emptySet()
         for (i in 0 until widgets.length()) {
             val main = widgets.getJSONArray(i)
+            if (main in grouped) continue
             val row = if (courseTable != null && !mapped && main.getString(0) in listOf("counter", "redCoins"))
                 courseTable.getJSONObject(if (values["coinsShown"] == 0) "largePair" else "large")
                     .getJSONArray(if (main.getString(0) == "counter") main.getString(5) else "redCoins") else expanded?.optJSONArray(i.toString()) ?: main

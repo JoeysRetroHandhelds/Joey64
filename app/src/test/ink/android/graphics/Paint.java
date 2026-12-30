@@ -1,7 +1,7 @@
 package android.graphics;
 
 public class Paint {
-    public enum Style { FILL, STROKE }
+    public enum Style { FILL, STROKE, FILL_AND_STROKE }
     public enum Join { ROUND }
     int alpha = 255;
     float textSize;
