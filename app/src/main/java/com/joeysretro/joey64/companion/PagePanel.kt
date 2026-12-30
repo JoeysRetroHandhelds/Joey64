@@ -457,14 +457,15 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             return
         }
         val widgets=PageRows.select(spec,values)
+        fun centeredGroup(center: Float, render: (Float) -> Unit) {
+            val bounds = PageInk()
+            measuring = bounds
+            render(0f)
+            measuring = null
+            render(bounds.shift(center))
+        }
         val grouped=if (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)=="standings") {
-            races.drawGroups(widgets) { center, render ->
-                val bounds=PageInk()
-                measuring=bounds
-                render(0f)
-                measuring=null
-                render(bounds.shift(center))
-            }
+            races.drawGroups(widgets,::centeredGroup)
         } else emptySet()
         for (i in 0 until widgets.length()) {
             val main = widgets.getJSONArray(i)
@@ -710,7 +711,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "storybook" -> Storybook.draw(c)
                 "teamSheet" -> TeamSheet.draw(c,art,values,spec,::draw,::text)
                 "stadiumParty" -> StadiumParty.draw(c,art,values,spec)
-                "arena" -> BattleField.draw(c,art,values,spec,::draw,::text)
+                "arena" -> BattleField.draw(c,art,values,spec,::draw,::text,::centeredGroup)
                 "dashboard" -> RoadDashboard.draw(c,art,values)
                 "tennisBoard" -> TennisBoard.draw(c,art,values)
                 "podRace" -> PodRace.draw(c,art,values)
