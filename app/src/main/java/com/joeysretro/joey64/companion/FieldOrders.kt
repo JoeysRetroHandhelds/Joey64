@@ -56,16 +56,17 @@ internal object FieldOrders {
             val widths=word.map { ch -> if (ch==' ') 5 else art.getValue(ch.toString()).width }
             val units=widths.sum()+word.length-1
             val scale=minOf(size/11,limit/units)
-            var left=x-units*scale/2
+            val strip=PageStrip(c,p)
+            var left=0f
             p.colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN)
             for ((i,ch) in word.withIndex()) {
                 if (ch!=' ') {
                     val image=art.getValue("@padded/"+ch)
-                    val box=RectF(left-scale,y-6.5f*scale,left+(widths[i]+1)*scale,y+6.5f*scale)
-                    c.drawBitmap(image,null,box,p)
+                    strip.tile(image,left-scale,y-6.5f*scale,(widths[i]+2)*scale,13*scale)
                 }
                 left+=(widths[i]+1)*scale
             }
+            strip.draw(x)
             p.colorFilter=null
         }
         val black=0xff0d150e.toInt()

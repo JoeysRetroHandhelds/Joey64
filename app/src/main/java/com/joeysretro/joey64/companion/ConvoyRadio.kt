@@ -63,19 +63,19 @@ internal object ConvoyRadio {
             plate(147f,y-137,946f,270f,25f,black)
             plate(164f,y-120,912f,228f,19f,0xff25182a.toInt())
             p.color = Color.WHITE
-            // The second sprite has one extra empty column on the left.
-            val left = if (key=="tube") 196f else 180f
-            c.drawBitmap(art.getValue(key),null,RectF(left,y-110,left+512,y+82),p)
+            c.drawCenteredImage(art.getValue(key),null,452f,y-110,512f,192f,p)
             p.color = black
             c.drawRect(740f,y-120,758f,y+108,p)
             val digits = count.toString().map { art.getValue("@padded/"+it) }
             val scale = 15f
-            var x = 917f-(digits.sumOf { it.width-2 }+digits.size-1)*scale/2
+            val strip = PageStrip(c,p)
+            var x = 0f
             p.color = Color.WHITE
             for (b in digits) {
-                c.drawBitmap(b,null,RectF(x-scale,y-111,x+(b.width-1)*scale,y+99),p)
+                strip.tile(b,x-scale,y-111,b.width*scale,210f)
                 x += (b.width-1)*scale
             }
+            strip.draw(917f)
         }
         // The game compacts the object list when the launcher is discarded.
         if (values.getValue("weapon")==0x03000006) {

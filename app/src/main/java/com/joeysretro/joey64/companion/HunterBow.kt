@@ -50,12 +50,14 @@ internal object HunterBow {
         c.restore()
         letter("f19",1007f,273f,217f,306f)
         val subtitle = intArrayOf(0,3,4,5,7,10,9,6,2,9,4,8,1,6)
-        var x = 116f
+        val strip = PageStrip(c,ink)
+        var x = 0f
         for ((i,j) in subtitle.withIndex()) {
             if (i==8) x+=42
-            letter("letter$j",x,667f,67f,70f)
+            strip.tile(art.getValue("letter$j"),x,667f,67f,70f)
             x+=69
         }
+        strip.draw(620f)
     }
 
     fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
@@ -106,16 +108,16 @@ internal object HunterBow {
         }
         val count = values.getValue("arrows").toString()
         val digits = count.map { art.getValue(it.toString()) }
-        val span = digits.sumOf { it.width * 7 } - (digits.size-1)*5
         val brush = Paint(Paint.FILTER_BITMAP_FLAG)
-        var start = 620f-(90+20+span)*.5f
-        c.drawBitmap(art.getValue("arrow"),null,RectF(start,729f,start+90,837f),brush)
-        start += 110
+        val strip = PageStrip(c,brush)
+        strip.tile(art.getValue("arrow"),0f,729f,90f,108f)
+        var start = 110f
         for (digit in digits) {
             val w = 7f*digit.width
-            c.drawBitmap(digit,null,RectF(start,737.5f,start+w,828.5f),brush)
+            strip.tile(digit,start,737.5f,w,91f)
             start += w-5
         }
+        strip.draw(620f)
         // One fletching per arrow. Empty slots stay dark.
         for (i in 0..29) {
             val x = 199.5f+i*29
