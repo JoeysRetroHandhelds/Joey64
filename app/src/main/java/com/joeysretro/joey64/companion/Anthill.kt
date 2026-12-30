@@ -63,7 +63,7 @@ internal object Anthill {
             val tile = if (i==0) art.getValue("face") else
                 art.getValue("@padded/leaf"+values.getValue("health"))
             p.isFilterBitmap = true
-            c.drawBitmap(tile,null,RectF(x-197,219f,x+197,613f),p)
+            c.drawCenteredImage(tile,null,x,219f,394f,394f,p)
             dot(x,813f,154f,0xff102813)
             dot(x,804f,154f,0xffd2eb70)
             dot(x,804f,143f,0xff0a1d0d)
