@@ -395,6 +395,45 @@ class GpuRulesTest {
     }
 
     /** A level is a place in the chain: a resolution with another first driver keeps its levels apart. */
+    @Test fun adreno750OnlyAtExactlyFour() {
+        val name = "Adreno (TM) 750"
+        val f = GpuRules.family(adreno, name, null)
+        val gen8 = GpuRules.Driver.TURNIP
+        val ours = GpuRules.Driver.JOEY64
+        assertEquals("joey64-009/libvulkan_freedreno.so", GpuRules.asset(ours, f))
+        for (step in com.joeysretro.joey64.video.ResStep.ALL) {
+            val four = step.value == "4"
+            val first = if (four) ours else gen8
+            assertEquals(step.value, first, GpuRules.autoDriver(f, step.packed).value)
+            assertEquals(listOf(first, if (four) gen8 else ours, GpuRules.Driver.SYSTEM), GpuRules.chain(f, 35, step.packed).value)
+            val suffix = GpuRules.driverSuffix(GpuRules.familyKey(f), step.packed)
+            assertEquals(if (four) "@joey64" else "", suffix)
+            assertEquals(name + suffix, GpuRules.trialKey(name, f, step.packed))
+        }
+        assertEquals(gen8, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 735", null), 4).value)
+        val store = MapStore()
+        fun trial(step: Int) = GpuTrial(store, "1", GpuRules.trialKey(name, f, step), 3, "a")
+        trial(4).apply { decide(); begin(); assertTrue(fail(GpuTrial.NO_SWAPCHAIN, anyGame = true)) }
+        assertEquals(0, trial(2).decide().level)
+        assertEquals(1, trial(4).decide().level)
+        assertEquals(1, trial(4).deviceLevel())
+
+        // An interrupted start in just one game must not steer the next game's shader preparation.
+        for (scale in listOf(4, 2)) {
+            val key = GpuRules.trialKey(name, f, scale)
+            val chain = GpuRules.chain(f, 35, scale).value
+            val games = MapStore()
+            fun start(game: String) = GpuTrial(games, "1", key, chain.size, game)
+            start("a").apply { decide(); begin() }
+            val retry = start("a")
+            assertEquals(1, retry.decide().level)
+            retry.begin(); retry.drew()
+            assertEquals(0, retry.deviceLevel())
+            assertEquals(chain[start("b").decide().level], chain[retry.deviceLevel()])
+            assertEquals(1, start("a").decide().level)
+        }
+    }
+
     @Test fun trialKeyByChain() {
         val g615 = GpuRules.family(arm, "Mali-G615 MC2", null)
         assertEquals("Mali-G615 MC2", GpuRules.trialKey("Mali-G615 MC2", g615, 1))

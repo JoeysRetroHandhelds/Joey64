@@ -265,7 +265,10 @@ object GpuRules {
     fun insteadOf(pickId: String?, ranId: String?, auto: Driver, chain: List<Driver>): Driver =
         (listOfNotNull(autoRan(ranId), auto) + chain).firstOrNull { it.id != pickId } ?: auto
 
-    /** Auto's driver for the system GPU's family; [upscale] is the parallel-RDP Resolution the game starts at. */
+    /** Keep the 750's 4x trial fallback and speed choice apart from Gen8's, including while warming a game's own setup. */
+    fun driverSuffix(family: String?, packed: Int) = if (family == "adreno750" && packed == 4) "@joey64" else ""
+
+    /** Auto's driver for the system GPU's family; [upscale] is the packed start step (3.5x must stay distinct from 4x). */
     fun autoDriver(f: Family, upscale: Int = 1): Pick<Driver> = when {
         // faux123's Turnip (Duo fixes) draws Mario Party 2's text boxes without the stray lines the general build
         // leaves, and passed the 82-game compat run (2026-11-04)
@@ -283,6 +286,8 @@ object GpuRules {
         // which was the faster there against 009 (2026-12-09).
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.JOEY64, "Adreno 722: Joey64 Turnip (fastest measured)")
         f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.JOEY64, "Adreno 740: Joey64 Turnip (fastest measured)")
+        // At 4x on the Pocket FIT, 009 beat Gen8 by 4-8% in the slowest window of six games.
+        f.vendor == Vendor.ADRENO && f.model == 750 && upscale == 4 -> Pick(Driver.JOEY64, "Adreno 750 at 4x: Joey64 Turnip 009")
         // The 710 since Turnip 010 (2026-12-24): +9.9% over 7 games at 2x uncapped against Turnip Gen8 V38, same pictures.
         f.vendor == Vendor.ADRENO && f.model == 710 -> Pick(Driver.JOEY64, "Adreno 710: Joey64 Turnip (fastest measured)")
         // Above 1x the phone's own driver (RG477M, 2026-12-25, uncapped against malisx2 0.6.1, same pictures): 2x +2 to +14% over 4 games,
@@ -1009,6 +1014,9 @@ class GpuTrial(private val store: Store, private val install: String, private va
 
     /** This start's level and whether it is known good there; [own]: the game's own level, not the GPU's. */
     private data class At(val level: Int, val good: Boolean, val own: Boolean)
+
+    /** The level for other games and their shader warm-up. A single game's failure only moves [at] for that game. */
+    fun deviceLevel(): Int = read().level
 
     private fun at(s: State): At {
         val gs = game?.let { gameState(it) }

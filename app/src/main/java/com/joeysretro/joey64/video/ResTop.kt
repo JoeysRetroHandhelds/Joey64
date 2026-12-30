@@ -15,8 +15,8 @@ internal object ResTop {
     /** What a driver said: its GPU and maxStorageBufferRange in MB. */
     data class Gpu(val vendor: GpuRules.Vendor, val model: Int, val rangeMb: Int)
 
-    /** [autoId]: the driver Auto last ran, at a Resolution of [autoWhole]; [gpus]: by driver id ("system", a bundled one's, "user:<key>"). */
-    data class Kept(val autoId: String? = null, val autoWhole: Int = 1, val gpus: Map<String, Gpu> = emptyMap())
+    /** [autoId]: the driver Auto last ran, at a Resolution of [autoPacked]; [gpus]: by driver id ("system", a bundled one's, "user:<key>"). */
+    data class Kept(val autoId: String? = null, val autoPacked: Int = 1, val gpus: Map<String, Gpu> = emptyMap())
 
     /** The driver the running game plays with, as its start took it: [custom] for any but the system's, [driver] null for one of the user's. */
     data class Running(val family: GpuRules.Family, val custom: Boolean, val driver: GpuRules.Driver?, val rangeMb: Int)
@@ -33,11 +33,13 @@ internal object ResTop {
     /** The driver Settings' [pick] runs [step] with. A driver picked in Settings that failed here runs as "auto". */
     fun driverFor(kept: Kept, pick: String, step: ResStep): String? {
         val seen = kept.gpus.values.firstOrNull() ?: return null
-        fun auto(whole: Int) = GpuRules.autoDriver(GpuRules.Family(seen.vendor, seen.model, ""), whole).value
+        val family = GpuRules.Family(seen.vendor, seen.model, "")
+        fun auto(packed: Int) = GpuRules.autoDriver(family, packed).value
+        fun suffix(packed: Int) = GpuRules.driverSuffix(GpuRules.familyKey(family), packed)
         return when (pick) {
-            // Auto's own driver goes by the step; one that Auto moved to on this device stays for every step.
-            "auto", "" -> kept.autoId?.takeIf { it != auto(kept.autoWhole).id } ?: auto(step.whole).id
-            "bundled" -> auto(step.whole).takeIf { it != GpuRules.Driver.SYSTEM }?.id ?: "turnip"
+            // Auto's own driver goes by the step; keep a fallback only within its group of steps.
+            "auto", "" -> kept.autoId?.takeIf { suffix(kept.autoPacked) == suffix(step.packed) && it != auto(kept.autoPacked).id } ?: auto(step.packed).id
+            "bundled" -> auto(step.packed).takeIf { it != GpuRules.Driver.SYSTEM }?.id ?: "turnip"
             in VideoChoices.REMOVED_DRIVERS -> driverFor(kept, "auto", step)
             else -> GpuRules.Driver.canonical(pick)
         }
@@ -139,11 +141,11 @@ internal object ResTop {
 
     fun read(context: Context): Kept = parse(try { file(context).readText() } catch (_: java.io.IOException) { "" })
 
-    /** [id]: the driver in use; [autoWhole]: the Resolution Auto picked it for, null when Settings or a game's rule did. Another process may read it: written whole. */
-    fun remember(context: Context, id: String, family: GpuRules.Family, rangeMb: Int, autoWhole: Int?) {
+    /** [id]: the driver in use; [autoPacked]: the Resolution Auto picked it for, null when Settings or a game's rule did. Another process may read it: written whole. */
+    fun remember(context: Context, id: String, family: GpuRules.Family, rangeMb: Int, autoPacked: Int?) {
         if (rangeMb <= 0 || family.vendor == GpuRules.Vendor.OTHER) return
         val old = read(context)
-        val new = old.copy(autoId = if (autoWhole != null) id else old.autoId, autoWhole = autoWhole ?: old.autoWhole,
+        val new = old.copy(autoId = if (autoPacked != null) id else old.autoId, autoPacked = autoPacked ?: old.autoPacked,
             gpus = old.gpus + (id to Gpu(family.vendor, family.model, rangeMb)))
         if (new == old) return
         val f = file(context)
@@ -154,8 +156,8 @@ internal object ResTop {
         } catch (_: java.io.IOException) {}
     }
 
-    /** "auto|<whole>|<id>", then "<vendor>|<model>|<MB>|<id>" a driver. */
-    fun write(k: Kept): String = (listOfNotNull(k.autoId?.let { "auto|${k.autoWhole}|$it" }) +
+    /** "auto|<packed>|<id>", then "<vendor>|<model>|<MB>|<id>" a driver. */
+    fun write(k: Kept): String = (listOfNotNull(k.autoId?.let { "auto|${k.autoPacked}|$it" }) +
         k.gpus.map { (id, g) -> "${g.vendor.name}|${g.model}|${g.rangeMb}|$id" }).joinToString("\n")
 
     fun parse(text: String): Kept {
@@ -163,7 +165,7 @@ internal object ResTop {
         for (line in text.lines()) {
             if (line.startsWith("auto|")) {
                 val p = line.split('|', limit = 3).takeIf { it.size == 3 && it[2].isNotEmpty() } ?: continue
-                kept = kept.copy(autoId = p[2], autoWhole = p[1].toIntOrNull() ?: continue)
+                kept = kept.copy(autoId = p[2], autoPacked = p[1].toIntOrNull() ?: continue)
             } else {
                 val p = line.split('|', limit = 4).takeIf { it.size == 4 && it[3].isNotEmpty() } ?: continue
                 val vendor = GpuRules.Vendor.entries.firstOrNull { it.name == p[0] } ?: continue

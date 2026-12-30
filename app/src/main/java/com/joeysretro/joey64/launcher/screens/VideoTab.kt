@@ -447,7 +447,10 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     // The steps this GPU can't draw are greyed, and a saved one says what it plays at (above-4x mockup A, 2026-12-27).
     val resTop = remember(v, version) { com.joeysretro.joey64.video.ResTop.here(context, v, live = resLive) }
     val resNote = com.joeysretro.joey64.video.ResTop.box(words, resTop, v[VideoKey.Resolution], !slangNative, resNoteOwn)
-    val speedTried = remember { speedTried(context) }
+    val driverSuffix = remember(v.step) {
+        com.joeysretro.joey64.GpuRules.driverSuffix(com.joeysretro.joey64.video.ResNote.family(context), v.step.packed)
+    }
+    val speedTried = remember(driverSuffix) { speedTried(context, driverSuffix) }
     val changed = target != null && VIDEO_ROW_KEYS[focused].orEmpty().any { it in own }
     val (title, text) = when (focused) {
         "ws" -> words.get(R.string.video_row_widescreen) to if (wideCamera && hardcoreNext && wideListed == true) words.get(R.string.video_widescreen_hardcore) else if (wideOwn) words.get(R.string.video_help_widescreen_own) else extraText(words, ExtraKind.Widescreen, hardcore, target != null && wideListed == false)
@@ -496,7 +499,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val slangOn = com.joeysretro.joey64.video.Slang.isSlang(v[VideoKey.Shader])
     fun auto(k: VideoKey, pick: String?) = if (v[k] == "auto" && pick != null) words.get(R.string.video_auto_pick, pick) else VideoChoices.label(words, k, v[k])
     val renderer = when (lastPick(context, "auto_renderer")) { "parallel" -> "parallel-RDP"; "gliden64" -> "GLideN64"; else -> null }
-    val driver = when (val d = lastPick(context, "driver")) { "system" -> stringResource(R.string.video_driver_system); "custom" -> stringResource(R.string.video_driver_your_own)
+    val driver = when (val d = lastPick(context, "driver" + driverSuffix)) { "system" -> stringResource(R.string.video_driver_system); "custom" -> stringResource(R.string.video_driver_your_own)
         else -> com.joeysretro.joey64.GpuRules.autoRan(d)?.shown }
     fun advanced(k: VideoKey) = auto(k, when (k) { VideoKey.Renderer -> renderer; VideoKey.Driver -> driver; else -> autoPace })
     val colourValue = words.get(if (COLOUR_ROW_KEYS.all { v[it] == it.default }) R.string.video_colour_default else R.string.video_colour_changed)
@@ -761,7 +764,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     when (val p = popup) {
         null -> {}
         // Keyed by the driver landing: back from the picker or a card, the popup opens again on the added or picked driver.
-        is VPopup.Choice -> androidx.compose.runtime.key(if (p.key == VideoKey.Driver) "$drvLand|$drvVersion" else "") { ChoicePopup(p.key, v[p.key], sub = p.row?.let { describe(words, it, v).second },
+        is VPopup.Choice -> androidx.compose.runtime.key(if (p.key == VideoKey.Driver) "$drvLand|$drvVersion" else "") { ChoicePopup(p.key, v[p.key], speedTried, sub = p.row?.let { describe(words, it, v).second },
             land = if (p.key == VideoKey.Driver) drvLand else null, already = if (p.key == VideoKey.Driver) drvAlready else null,
             // The choices stay open under the picker and the driver card (narrow screens; TV audit 2026-11-29: they closed and
             // B from the card landed on the list row), as Texture packs' popup does.
@@ -996,14 +999,13 @@ private fun ExtraPopup(title: String, subtitle: String?, options: List<ExtraOpti
 
 /** The small popup: a title and the choices with their lines, the one in use filled. */
 @Composable
-private fun ChoicePopup(k: VideoKey, current: String, sub: String? = null,
+private fun ChoicePopup(k: VideoKey, current: String, tried: List<Pair<String, Double?>>, sub: String? = null,
                         onAddDriver: (() -> Unit)? = null, addDriverOff: String? = null, onUserDriver: ((String) -> Unit)? = null,
                         land: String? = null, already: String? = null, use: String? = null, onUse: ((String) -> Unit)? = null,
                         autoDetail: String? = null, note: String? = null, resTop: com.joeysretro.joey64.video.ResTop.Here? = null, resNote: String? = null, resPlays: Boolean = true,
                         onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val choices = VideoChoices.of(k)
     val failed = if (k == VideoKey.Driver) failedDrivers(LocalContext.current) else emptyMap()
-    val tried = if (k == VideoKey.Driver) speedTried(LocalContext.current) else emptyList()
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
@@ -1199,7 +1201,7 @@ private fun installOf(context: Context): String = context.packageManager.getPack
  * work a frame (ms), or null for one that didn't start; the one in use first. MainActivity writes "speed_note"; one from
  * before an app update isn't shown (GpuSpeed.noteOf).
  */
-private fun speedTried(context: Context): List<Pair<String, Double?>> = com.joeysretro.joey64.GpuSpeed.noteOf(lastPick(context, "speed_note"), installOf(context)).split(',').mapNotNull { e ->
+private fun speedTried(context: Context, suffix: String): List<Pair<String, Double?>> = com.joeysretro.joey64.GpuSpeed.noteOf(lastPick(context, "speed_note" + suffix), installOf(context)).split(',').mapNotNull { e ->
     val id = e.substringBefore(':'); if (com.joeysretro.joey64.GpuRules.Driver.byId(id) == null) null else id to e.substringAfter(':', "").toDoubleOrNull()
 }
 

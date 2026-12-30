@@ -24,6 +24,23 @@ class PipelineWarmupPickTest {
     private fun gameRuns(id: String, failed: Map<String, String>, autoRan: String?, auto: Driver): Driver =
         if (failed[id] == null) Driver.byId(id)!! else GpuRules.insteadOf(id, autoRan, auto, chain830)
 
+    @Test fun adreno750WarmsTheStartDriver() {
+        val f = Family(Vendor.ADRENO, 750, "Adreno 750")
+        fun warm(step: String, id: String? = null, failed: Map<String, String> = emptyMap(), ran: String? = null): Driver {
+            val scale = ResStep.of(step)!!.packed
+            val auto = GpuRules.autoDriver(f, scale).value
+            return pick(id, failed, ran, auto = auto, chain = GpuRules.chain(f, 35, scale).value,
+                tested = GpuRules.tested(f), firstThen = auto.id, family = f)
+        }
+        assertEquals(Driver.TURNIP, warm("2"))
+        assertEquals(Driver.TURNIP, warm("3.5"))
+        assertEquals(Driver.JOEY64, warm("4"))
+        assertEquals(Driver.TURNIP, warm("4", "turnip"))
+        assertEquals(Driver.TURNIP, warm("4", "joey64", mapOf("joey64" to "failed")))
+        assertEquals(Driver.TURNIP, warm("4", ran = "turnip"))
+        assertEquals(Driver.JOEY64, warm("2", "joey64"))
+    }
+
     @Test fun pickThatWorksIsWarmed() {
         assertEquals(Driver.TURNIP, pick("turnip"))
         assertEquals(Driver.JOEY64, pick("joey64"))
