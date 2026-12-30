@@ -1,8 +1,47 @@
 package com.joeysretro.joey64.companion
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import java.util.WeakHashMap
+
+/** These labels use the default left-aligned paint. The advance also includes
+ * space before and after the ink, which can differ even on a single digit. */
+internal fun Canvas.drawCenteredText(text: String, x: Float, y: Float, paint: Paint) {
+    val ink = Rect()
+    paint.getTextBounds(text, 0, text.length, ink)
+    drawText(text, x - (ink.left + ink.right) * .5f, y, paint)
+}
+
+internal fun Canvas.drawCenteredImage(image: Bitmap, src: Rect?, center: Float, top: Float,
+                                      width: Float, height: Float, paint: Paint) {
+    val left = PageInk.start(image, center, width, src)
+    drawBitmap(image, src, RectF(left, top, left + width, top + height), paint)
+}
+
+/** A row can mix different atlas slices and sizes. Measure without drawing
+ * first so the same shift applies to every tile, including internal spaces. */
+internal class PageStrip(private val canvas: Canvas, private val paint: Paint) {
+    private val bounds = PageInk()
+    private val tiles = mutableListOf<Tile>()
+    private data class Tile(val image: Bitmap, val src: Rect?, val box: RectF)
+
+    fun tile(image: Bitmap, x: Float, y: Float, w: Float, h: Float, src: Rect? = null) {
+        bounds.add(image, x, w, src)
+        tiles.add(Tile(image, src, RectF(x, y, x + w, y + h)))
+    }
+
+    fun draw(center: Float) {
+        val shift = bounds.shift(center)
+        for ((image, src, box) in tiles) {
+            box.offset(shift, 0f)
+            canvas.drawBitmap(image, src, box, paint)
+        }
+        tiles.clear()
+    }
+}
 
 /** Horizontal extent of a picture or a run of glyphs. Keep the original
  * advances inside the run, then translate it once using its visible edges. */

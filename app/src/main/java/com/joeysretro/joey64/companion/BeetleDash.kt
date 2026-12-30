@@ -77,12 +77,11 @@ internal object BeetleDash {
         pen.shader = face
         disc(456f,-1)
         pen.shader = null
-        pen.textAlign = Paint.Align.CENTER
         pen.typeface = Typeface.DEFAULT_BOLD
         fun label(s: String,x: Float,y: Float,size: Float,color: Int) {
             pen.textSize = size
             pen.color = color
-            c.drawText(s,x,y,pen)
+            c.drawCenteredText(s,x,y,pen)
         }
         for (i in 0..40) {
             val angle = -120f+i*6

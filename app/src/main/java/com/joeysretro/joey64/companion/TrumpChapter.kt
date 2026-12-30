@@ -19,7 +19,7 @@ internal object TrumpChapter {
         plant(Rect(128,168,192,232),1050f,4f,174f)
         val bush=Rect(0,168,128,296)
         for (i in 0..4) plant(bush,i*290f-188,if (i==0 || i==4) 600f else 788f,510f)
-        c.drawBitmap(image,Rect(0,0,304,168),RectF(12f,169f,1228f,841f),p)
+        c.drawCenteredImage(image,Rect(0,0,304,168),620f,169f,1216f,672f,p)
     }
 
     // The table numbers seats counterclockwise from the bottom right in its own coordinates.

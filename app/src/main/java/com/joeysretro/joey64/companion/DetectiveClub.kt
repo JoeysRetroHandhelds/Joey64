@@ -45,7 +45,6 @@ internal object DetectiveClub {
         val colors = intArrayOf(0xffed6b65.toInt(),0xff65b4ff.toInt(),0xffffcd55.toInt(),0xff65d894.toInt())
         c.drawColor(0xff121a36.toInt())
         p.typeface = Typeface.DEFAULT_BOLD
-        p.textAlign = Paint.Align.CENTER
         for (i in 0..3) {
             val x = 25f + (i%2)*607
             val y = 27f + (i/2)*525
@@ -55,26 +54,27 @@ internal object DetectiveClub {
             c.drawRoundRect(x+6,y+6,x+577,y+495,20f,20f,p)
             p.textSize = 64f
             p.color = colors[i]
-            c.drawText("${i+1}P",x+71,y+90,p)
+            c.drawCenteredText("${i+1}P",x+71,y+90,p)
             val name = (0..5).map { values.getValue("name${i}_$it") }.takeWhile { it != 0 }.map(::glyph)
             if (name.isNotEmpty() && name.all { it in 0..223 }) {
+                val letters=PageStrip(c,p)
                 for ((j,id) in name.withIndex()) {
-                    val left = x+354f+(j-name.size/2f)*68
-                    c.drawBitmap(art.getValue("chars${id/64}"),Rect(0,id%64*16,16,id%64*16+16),RectF(left,y+30,left+68,y+98),p)
+                    letters.tile(art.getValue("chars${id/64}"),j*68f,y+30,68f,68f,Rect(0,id%64*16,16,id%64*16+16))
                 }
+                letters.draw(x+354f)
             }
             p.color = 0xff101934.toInt()
             c.drawRoundRect(x+22,y+128,x+561,y+271,17f,17f,p)
             for ((j,key) in keys.withIndex()) {
                 val top = icons[j]*16
-                val left = x + if (j<2) 46f+263*j else 62f+178*(j-2)
+                val left = x + if (j<2) 46f+263*j else 65.5f+178*(j-2)
                 val base = y + if (j<2) 154 else 298
-                c.drawBitmap(art.getValue("stats"),Rect(0,top,16,top+16),RectF(left,base,left+96,base+96),p)
+                c.drawCenteredImage(art.getValue("stats"),Rect(0,top,16,top+16),left+48,base,96f,96f,p)
                 val number = values.getValue("$key$i").toString()
                 p.textSize = if (number.length > 3) 49f else 68f
                 p.color = Color.WHITE
-                if (j<2) c.drawText(number,left+168,base+71,p)
-                else c.drawText(number,left+48,base+163,p)
+                if (j<2) c.drawCenteredText(number,left+168,base+71,p)
+                else c.drawCenteredText(number,left+48,base+163,p)
             }
         }
     }

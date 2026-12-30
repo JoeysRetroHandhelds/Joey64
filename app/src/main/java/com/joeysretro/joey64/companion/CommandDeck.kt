@@ -110,11 +110,10 @@ internal object CommandDeck {
         val hp=(raw+255)/256
         p.style=Paint.Style.FILL
         p.typeface=Typeface.create(Typeface.MONOSPACE,Typeface.BOLD)
-        p.textAlign=Paint.Align.CENTER
         p.textSize=45f
         p.color=-1
         p.setShadowLayer(5f,1f,3f,0xff000000.toInt())
-        c.drawText(record.getString("label"),159f,692f,p)
+        c.drawCenteredText(record.getString("label"),159f,692f,p)
         p.clearShadowLayer()
         p.color=0xff0a1a21.toInt()
         c.drawRect(25f,722f,293f,752f,p)
@@ -123,6 +122,6 @@ internal object CommandDeck {
         p.textSize=40f
         p.color=-1
         p.setShadowLayer(5f,1f,3f,0xff000000.toInt())
-        c.drawText("$hp/$cap",159f,814f,p)
+        c.drawCenteredText("$hp/$cap",159f,814f,p)
     }
 }

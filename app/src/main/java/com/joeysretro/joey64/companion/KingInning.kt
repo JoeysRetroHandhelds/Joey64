@@ -6,7 +6,7 @@ internal object KingInning {
     fun title(c:Canvas,image:Bitmap) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         c.drawBitmap(image,Rect(240,0,272,16),RectF(0f,0f,1240f,1080f),p)
-        c.drawBitmap(image,Rect(0,0,240,160),RectF(20f,140f,1220f,940f),p)
+        c.drawCenteredImage(image,Rect(0,0,240,160),620f,140f,1200f,800f,p)
         for (i in 0..11) {
             val x=50f+(i%6)*196
             val y=if (i<6) 18f else 902f
@@ -29,17 +29,21 @@ internal object KingInning {
             val y=if (i<3) 156f else 636f
             put("panel$i",20f+(i%3)*400f,y,400f,if (i<3) 480f else 240f)
         }
-        put(inning(v.getValue("inning")),272f,174f,232f,232f)
-        put("round",506f,174f,232f,232f)
-        if (v.getValue("half")==0) put("top",754f,174f,232f,232f)
+        val header=PageStrip(c,p)
+        header.tile(art.getValue(inning(v.getValue("inning"))),272f,174f,232f,232f)
+        header.tile(art.getValue("round"),506f,174f,232f,232f)
+        if (v.getValue("half")==0) header.tile(art.getValue("top"),754f,174f,232f,232f)
         else {
-            put("last0",754f,174f,116f,232f)
-            put("last1",870f,174f,116f,232f)
+            header.tile(art.getValue("last0"),754f,174f,116f,232f)
+            header.tile(art.getValue("last1"),870f,174f,116f,232f)
         }
+        header.draw(620f)
         put("club6",68f,438f,288f,288f)
         put("club4",884f,438f,288f,288f)
-        put("d"+v.getValue("away"),348f,460f,216f,216f)
-        put("dash",566f,460f,108f,216f)
-        put("d"+v.getValue("home"),676f,460f,216f,216f)
+        val score=PageStrip(c,p)
+        score.tile(art.getValue("d"+v.getValue("away")),348f,460f,216f,216f)
+        score.tile(art.getValue("dash"),566f,460f,108f,216f)
+        score.tile(art.getValue("d"+v.getValue("home")),676f,460f,216f,216f)
+        score.draw(620f)
     }
 }

@@ -6,8 +6,8 @@ internal object KingCount {
     fun title(c:Canvas,image:Bitmap) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         c.drawBitmap(image,Rect(240,64,272,72),RectF(0f,0f,1240f,1080f),p)
-        c.drawBitmap(image,Rect(0,0,240,153),RectF(20f,158f,1220f,923f),p)
-        c.drawBitmap(image,Rect(240,0,304,50),RectF(455f,668f,775f,918f),p)
+        c.drawCenteredImage(image,Rect(0,0,240,153),620f,158f,1200f,765f,p)
+        c.drawCenteredImage(image,Rect(240,0,304,50),620f,668f,320f,250f,p)
     }
 
     fun strikes(pitch:Int)=pitch ushr 3 and 3

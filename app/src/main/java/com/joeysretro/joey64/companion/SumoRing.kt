@@ -29,19 +29,20 @@ internal object SumoRing {
         }
         c.drawColor(0xff141021.toInt())
         if (tints==null) {
-            for (i in 0..2) tile("legend$i",316+i*228,12,304,304)
+            val labels=PageStrip(c,p)
+            for (i in 0..2) labels.tile(art.getValue("legend$i"),i*228f,12f,304f,304f)
+            labels.draw(620f)
         } else {
-            tile("caption",260,48,720,240)
+            c.drawCenteredImage(art.getValue("caption"),null,620f,48f,720f,240f,p)
             for (i in 0..7) tile("stand",i*160,744,160,160)
         }
         p.typeface=Typeface.DEFAULT_BOLD
         p.textSize=208f
-        p.textAlign=Paint.Align.CENTER
         for (side in 0..1) {
             val x=56f+side*592
             val amount=if (side==0) levels.first else levels.second
             p.color=Color.WHITE
-            c.drawText(amount.toString(),x+268f,516f,p)
+            c.drawCenteredText(amount.toString(),x+268f,516f,p)
             c.drawRect(x,582f,x+536,712f,p)
             p.color=0xff403e48.toInt()
             c.drawRect(x+8,590f,x+528,704f,p)
@@ -57,6 +58,8 @@ internal object SumoRing {
         }
         p.color=if (tints==null) 0xff366374.toInt() else 0xff312041.toInt()
         c.drawRect(0f,886f,1240f,1080f,p)
-        for (i in 0..5) tile("fan$i",i*204-12,778,244,292)
+        val crowd=PageStrip(c,p)
+        for (i in 0..5) crowd.tile(art.getValue("fan$i"),i*204f,778f,244f,292f)
+        crowd.draw(620f)
     }
 }

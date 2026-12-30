@@ -37,21 +37,20 @@ internal object BaselineScore {
         tile("post",1188,606,52,133)
         // Keep the scoreboard order even as the players change ends.
         p.typeface=Typeface.DEFAULT_BOLD
-        p.textAlign=Paint.Align.CENTER
         for (i in 0..1) {
             val x=351f+i*538f
             val score=points(v.getValue("points$i")).toString()
             val games=v.getValue("games$i").toString()
             p.textSize=252f
             p.color=0xff071a29.toInt()
-            c.drawText(score,x+6f,565f,p)
+            c.drawCenteredText(score,x+6f,565f,p)
             p.color=-1
-            c.drawText(score,x,556f,p)
+            c.drawCenteredText(score,x,556f,p)
             p.textSize=216f
             p.color=0xff071a29.toInt()
-            c.drawText(games,x+6f,957f,p)
+            c.drawCenteredText(games,x+6f,957f,p)
             p.color=0xffffdc47.toInt()
-            c.drawText(games,x,949f,p)
+            c.drawCenteredText(games,x,949f,p)
         }
         tile("racket",481,6,278,278)
     }

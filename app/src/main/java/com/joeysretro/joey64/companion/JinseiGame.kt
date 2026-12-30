@@ -30,7 +30,7 @@ internal object JinseiGame {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         fun picture(key: String, bounds: RectF) = c.drawBitmap(art.getValue("@title/$key"),null,bounds,p)
         picture("country",RectF(-190f,0f,1430f,1080f))
-        c.drawBitmap(mark,null,RectF(36f,91f,1204f,981f),p)
+        c.drawCenteredImage(mark,null,620f,91f,1168f,890f,p)
         picture("angel",RectF(37f,601f,325f,1033f))
         picture("devil",RectF(876f,601f,1236f,1033f))
     }
@@ -50,7 +50,6 @@ internal object JinseiGame {
         val keys = listOf("intellect","strength","sense","morals")
         val tiles = intArrayOf(0,1,3,2)
         val colors = intArrayOf(0xffff8d88.toInt(),0xff88cfff.toInt(),0xff9aef91.toInt(),0xffffd982.toInt())
-        p.textAlign = Paint.Align.CENTER
         p.typeface = Typeface.DEFAULT_BOLD
         val top = (1080f-count*240f)/2
         for (i in 0 until count) {
@@ -61,22 +60,21 @@ internal object JinseiGame {
             c.drawRoundRect(42f,y+8,1198f,y+216,19f,19f,p)
             p.color = colors[i]
             p.textSize = 80f
-            c.drawText("${i+1}P",131f,y+141,p)
+            c.drawCenteredText("${i+1}P",131f,y+141,p)
             p.color = Color.WHITE
             for ((j,key) in keys.withIndex()) {
                 val x = 300f+j*150
                 val t = 16*tiles[j]
-                c.drawBitmap(art.getValue("stats"),Rect(0,t,16,t+16),RectF(x-44,y+23,x+44,y+111),p)
+                c.drawCenteredImage(art.getValue("stats"),Rect(0,t,16,t+16),x,y+23,88f,88f,p)
                 p.textSize = 67f
-                c.drawText(values.getValue("$key$i").toString(),x,y+186,p)
+                c.drawCenteredText(values.getValue("$key$i").toString(),x,y+186,p)
             }
-            for (j in 0..1) {
-                val x = 922f+j*75
-                c.drawBitmap(art.getValue("yen"),Rect(0,16*j,16,16*j+16),RectF(x,y+28,x+76,y+104),p)
-            }
+            val label=PageStrip(c,p)
+            for (j in 0..1) label.tile(art.getValue("yen"),j*75f,y+28,76f,76f,Rect(0,16*j,16,16*j+16))
+            label.draw(998f)
             val money = values.getValue("cash$i").toString()
             p.textSize = minOf(67f,460f/money.length)
-            c.drawText(money,998f,y+186,p)
+            c.drawCenteredText(money,998f,y+186,p)
         }
     }
 }
