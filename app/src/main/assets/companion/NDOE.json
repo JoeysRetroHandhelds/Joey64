@@ -2620,5 +2620,13 @@
     ],
     "scene": "kongTree",
     "dim": 0.22
+  },
+  "copies": {
+    "9bb19ac3da1db3e0063a1eb0968b6b140a1fecef2a07603968050b9309b0e663": [
+      ["captions/0/deflate/0", 17924270, 17924266],
+      ["captions/1/deflate/0", 17924270, 17924266],
+      ["logo/banks/0/offset", "112f54e", "200f68a"],
+      ["logo/banks/0/length", 16174, 19762]
+    ]
   }
 }
