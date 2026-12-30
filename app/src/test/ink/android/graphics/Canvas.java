@@ -91,6 +91,10 @@ public final class Canvas {
     }
 
     public void drawColor(int color) {}
+    public void drawPaint(Paint paint) {}
+    public void drawRect(RectF box, Paint paint) {
+        drawRect(box.left,box.top,box.right,box.bottom,paint);
+    }
     public void drawRect(Rect box, Paint paint) {
         // Measure the primary tile. Reflected sky only extends the backdrop.
         if (paint.shader instanceof BitmapShader fill) {
