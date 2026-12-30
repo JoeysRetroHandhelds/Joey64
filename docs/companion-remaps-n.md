@@ -231,3 +231,9 @@ Four PC runs gave 26 matching titles and 25 lab samples across four player textu
 The title combines the forty logo tiles with twelve club badges and the stadium light texture. The play page reads the inning, side and runs from four consecutive bytes at 0x379190. The second half label and dash are IA8. The numerals and first half label use I4.
 
 Six PC runs gave 14 matching title samples and 89 scoreboard samples. The stadium and matchup checks kept the alternate clubs off the page. The opening matchup includes the stadium introduction and the pause menu. Only innings one and two, zero visiting runs and zero or one home run were verified. Compared VI 683 and 17840.
+
+## Chou Kuukan Nighter Pro Yakyuu King 2 (NP2J)
+
+The title overlays the four indexed tiles of the numeral on the direct color logo. The field uses the grass texture and base diagram behind the three rows of count lamps. Strikes and balls occupy separate parts of 0x1a1b36. Outs occupy the upper bits of the next byte. The page admits the recorded packed values through the top of the third inning.
+
+Three PC runs gave three matching titles, 62 active counts and 62 excluded samples including two third-out transitions. Compared VI 557 and 15701. At the second frame the game and page show two strikes, one ball and one out.

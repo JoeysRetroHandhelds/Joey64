@@ -37,6 +37,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private fun tileUnit(i:Int)=when {
         scene=="robotLab" && i>0 -> 2
         scene=="kingInning" && i>=12 -> 2
+        scene=="kingCount" && i>=4 -> 2
         scene=="solidFlight" && i>=11 -> 2
         scene=="parcelRoute" && i>0 -> 2
         scene=="baselineScore" && i==0 -> 2
@@ -165,6 +166,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "pandaDay" -> require(width == 320 && height == 376 && format == "CI4" && tiles.size == 2)
             "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
+            "kingCount" -> require(width == 304 && height == 160 && format == "CI8" && tiles.size == 45)
             "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
@@ -295,7 +297,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     val rawColor=rgba16(bytes-count*512+it*2)
                     if ((scene=="spiritRound" || scene=="scenarioPair") && it>=256) return@IntArray rawColor
                     if (scene=="cabinPulse" || scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
-                    val rgb = if(scene=="pilotGauge" || scene=="partyStacks") rawColor else rawColor or -0x1000000
+                    val rgb = if(scene=="pilotGauge" || scene=="partyStacks" || scene=="kingCount") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }
