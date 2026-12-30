@@ -490,7 +490,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
         ).apply {
             gravity = gravityOf(spot)   // top left for pop-ups and bottom right for badges by default
             token = popupsOn?.token ?: activity.window.decorView.windowToken
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            layoutInDisplayCutoutMode = displayCutoutMode()
         }
         return try {
             val wm = popupsOn?.windows ?: activity.windowManager

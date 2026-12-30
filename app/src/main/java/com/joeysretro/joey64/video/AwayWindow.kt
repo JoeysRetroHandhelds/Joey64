@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.displayCutoutMode
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Color
@@ -32,7 +33,7 @@ internal class AwayWindow(private val activity: Activity) {
             PixelFormat.OPAQUE,
         ).apply {
             token = activity.window.decorView.windowToken
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            layoutInDisplayCutoutMode = displayCutoutMode()
         })
         true
     } catch (e: Exception) { JLog.w("Joey64Display", "no window for the screen the game left: $e"); false }

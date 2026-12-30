@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.netplay
 
+import com.joeysretro.joey64.displayCutoutMode
 import android.app.Activity
 import android.content.Context
 import android.graphics.Canvas
@@ -55,7 +56,7 @@ class NetChip(private val activity: Activity, private val wm: WindowManager) {
             val safe = com.joeysretro.joey64.launcher.layout.Tv.safePx(activity)   // a TV's safe area (TV audit 2026-11-29)
             x = (8 * dp).toInt() + safe.first; y = (10 * dp).toInt() + safe.second
             token = activity.window.decorView.windowToken
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            layoutInDisplayCutoutMode = displayCutoutMode()
         }
         if (added) wm.updateViewLayout(view, lp) else { wm.addView(view, lp); added = true; com.joeysretro.joey64.video.HdrDim.attach(view) }
         view.requestLayout(); view.invalidate()

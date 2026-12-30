@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.touch
 
+import com.joeysretro.joey64.displayCutoutMode
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -280,7 +281,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 token = activity.window.decorView.windowToken
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                layoutInDisplayCutoutMode = displayCutoutMode()
                 title = "Joey64 touch controls"
             }
             try { activity.windowManager.addView(view, lp); added = true; com.joeysretro.joey64.video.HdrDim.attach(view); touched() }

@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -354,14 +357,13 @@ class LauncherActivity : ComponentActivity() {
             debugShow = show
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        // No bar backgrounds: while a popup window has focus, Android takes the launcher's hide flags off, and its
-        // theme's black navigation-bar band was drawn over the bottom tabs' names under the popup (portrait check
-        // 2026-12-05 on the PC emulator, Android 10). The bars themselves stay hidden by the focused popup. The old
-        // theme doesn't draw bar backgrounds itself, so Android painted a plain black band there; with this flag the
-        // window draws them, in the transparent colours below.
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        // Android 15 enforces edge-to-edge. On older devices a focused popup can otherwise
+        // leave the navigation bar's black background across the bottom tabs.
+        if (android.os.Build.VERSION.SDK_INT < 35) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        }
         if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         hideSystemBars()
         // Inside a FocusSafeFrame: a focus request from the view tree that finds a Compose element gone is refused there.
@@ -397,7 +399,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
         // The library keeps out of the camera cutout (Fold 8, 2026-12-07: the cover screen's camera sat over the UI;
         // from Android 15 the window is laid out behind it whatever it asks). The page colour still fills behind it.
         Box(Modifier.fillMaxSize().background(JoeyTheme.colors.page)
-            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout)
+            .windowInsetsPadding(if (android.os.Build.VERSION.SDK_INT >= 35) WindowInsets.systemBars.union(WindowInsets.displayCutout) else WindowInsets.displayCutout)
             // Under a popup, focus stays on the row the popup came from (Global chip flash, Fold 8 2026-12-07).
             .keepPressedFocus()) {
         Column(Modifier.fillMaxSize().shellPage()) {

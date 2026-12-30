@@ -1,5 +1,10 @@
 package com.joeysretro.joey64.launcher.components
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.isImeVisible
 import android.os.Build
 import android.view.KeyEvent
@@ -302,6 +307,9 @@ private fun PopupFrame(entries: List<PopupEntry>, inFront: Boolean = true) {
         com.joeysretro.joey64.launcher.layout.DevFrame {
         // On a TV the popup and its hint row stay inside the safe area; the dim still covers the edges (TV mockup screens 5-6).
         Box(Modifier.fillMaxSize().then(if (isTv && !sidePanel && !bare) Modifier.background(c.scrim) else Modifier)
+            // This window has its own insets, independent of the launcher behind it.
+            .then(if (android.os.Build.VERSION.SDK_INT >= 35)
+                Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)) else Modifier)
             .then(if (isTv) Modifier.padding(horizontal = com.joeysretro.joey64.launcher.layout.Tv.SAFE_SIDES,
                 vertical = com.joeysretro.joey64.launcher.layout.Tv.SAFE_ENDS) else Modifier)) {
         com.joeysretro.joey64.launcher.layout.ProvideScreenLayout(Modifier.fillMaxSize()) {
