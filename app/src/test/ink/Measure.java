@@ -38,6 +38,19 @@ public final class Measure {
             }
             PageBanks.INSTANCE.drawTitle(canvas, spec.getJSONObject("logo"), images, images.get("logo"));
         } else {
+            // Substitute width-only glyphs for decoded cartridge words. Always
+            // read positions, sizes and spacing from the production page.
+            var words = spec.optJSONObject("measuredWords");
+            if (words != null) {
+                var page = spec.getJSONArray("page");
+                for (int i = 0; i < page.length(); i++) {
+                    var widget = page.getJSONArray(i);
+                    if (widget.getString(0).equals("word")) {
+                        widget.put(4, words.getString(widget.getString(4)));
+                        widget.put(0, "text");
+                    }
+                }
+            }
             var values = new HashMap<String,Integer>();
             var row = new JSONObject(frame);
             for (var key : row.keySet()) values.put(key,row.getInt(key));
