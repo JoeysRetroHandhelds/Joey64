@@ -32,7 +32,7 @@ internal object TorqueClock {
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         track(c)
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
-        c.drawBitmap(art.getValue("@padded/badge"),null,RectF(165f,76f,1075f,622f),p)
+        c.drawCenteredImage(art.getValue("@padded/badge"),null,620f,76f,910f,546f,p)
         p.color = 0xffaf1411.toInt()
         c.drawRect(24f,655f,1216f,969f,p)
         p.color = 0xffffce4c.toInt()

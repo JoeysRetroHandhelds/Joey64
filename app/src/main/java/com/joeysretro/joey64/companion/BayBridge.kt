@@ -37,14 +37,15 @@ internal object BayBridge {
             p.color = color.toInt()
             c.drawCircle(x,y,radius,p)
         }
-        fun pic(key: String, x: Float, y: Float, h: Float) {
+        fun pic(key: String, x: Float, y: Float, h: Float, row: PageStrip? = null) {
             val b = art.getValue(key)
             val a = h*b.width/b.height/2
             p.color = -1
-            val rank = key.startsWith("place") || key == "total" || key == "slash"
-            val edge = if (rank) h/b.height else 0f
-            c.drawBitmap(if (rank) glyph(b) else b,null,
-                RectF(x-a-edge,y-h/2-edge,x+a+edge,y+h/2+edge),p)
+            if (row == null) c.drawCenteredImage(b,null,x,y-h/2,2*a,h,p)
+            else {
+                val edge = h/b.height
+                row.tile(glyph(b),x-a-edge,y-h/2-edge,2*(a+edge),h+2*edge)
+            }
         }
         fun cable(x: Float, y: Float, u: Float, v: Float, w: Float, color: Long) {
             p.color = color.toInt()
@@ -116,10 +117,11 @@ internal object BayBridge {
         val lead = width(place,160f)
         val slash = width("slash",90f)
         val total = width("total",116f)
-        val center = 937f + (lead-total)/2
-        pic(place,center-slash/2-17f-lead/2,471f,160f)
-        pic("slash",center,471f,90f)
-        pic("total",center+slash/2+17f+total/2,471f,116f)
+        val row = PageStrip(c,p)
+        pic(place,-slash/2-17f-lead/2,471f,160f,row)
+        pic("slash",0f,471f,90f,row)
+        pic("total",slash/2+17f+total/2,471f,116f,row)
+        row.draw(937f)
 
         c.restore()
         if (!mapped) return
@@ -129,10 +131,13 @@ internal object BayBridge {
         for (i in 0..7) pic("track",350f+9*cos(i*.785398f),540f+9*sin(i*.785398f),954f)
         p.colorFilter = null
         pic("track",350f,540f,954f)
+        val track = art.getValue("track")
+        val width = 954f*track.width/track.height
+        val dx = PageInk.start(track,350f,width)+width/2-350f
         val px = FloatArray(8)
         val py = FloatArray(8)
         for (i in 0..7) {
-            val x = 292f - .099f*Float.fromBits(values.getValue("x$i"))
+            val x = 292f + dx - .099f*Float.fromBits(values.getValue("x$i"))
             val y = 360f + .095f*Float.fromBits(values.getValue("z$i"))
             px[i] = x
             py[i] = y

@@ -21,11 +21,12 @@ internal object WreckTour {
             p.color=rgb or -0x1000000
             c.drawRect(l.toFloat(),t.toFloat(),r.toFloat(),b.toFloat(),p)
         }
-        fun sprite(key:String,x:Int,y:Int,scale:Int) {
+        fun sprite(key:String,x:Int,y:Int,scale:Int,row:PageStrip?=null) {
             val b=art["@padded/"+key] ?: art.getValue(key)
             val w=b.width*scale*.5f
             val h=b.height*scale*.5f
-            c.drawBitmap(b,null,RectF(x-w,y-h,x+w,y+h),p)
+            if (row == null) c.drawCenteredImage(b,null,x.toFloat(),y-h,2*w,2*h,p)
+            else row.tile(b,x-w,y-h,2*w,2*h)
         }
         fun night() {
             box(-342,0,1582,1080,0x07031b)
@@ -74,9 +75,11 @@ internal object WreckTour {
                 }
             }
             val lives=v.getValue("count")
-            sprite("head"+id,427,735,13)
-            sprite((lives/10).toString(),668,735,16)
-            sprite((lives%10).toString(),834,735,16)
+            val row=PageStrip(c,p)
+            sprite("head"+id,427,735,13,row)
+            sprite((lives/10).toString(),668,735,16,row)
+            sprite((lives%10).toString(),834,735,16,row)
+            row.draw(620f)
         }
         fun title(mark:Bitmap) {
             box(-342,0,1582,1080,0x211132)
