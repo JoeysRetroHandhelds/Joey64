@@ -339,3 +339,9 @@ Four PC runs on the original gave ten matching titles, 79 team selections and 12
 The Japanese cartridge has a single compressed title picture. The Melbourne map uses the first driver's car and the other 21 positions at 1,208-byte intervals. The race must have started. The course texture changes on retirement even though the race pointer stays set.
 
 Two PC runs gave 18 race samples, seven pauses and 150 other samples. Checked the start, resume, second pause and exit to the results. Compared VI 462 and 10137.
+
+## Hybrid Heaven (NHYJ)
+
+Creature Battle reads the two fighters at 0x1bf2cc and 0x1bf668. Both the title tiles in memory and the battle graphics match the US pictures. The title tiles moved by 0x3140 and the fighter data by 0x3290.
+
+PC checks gave 44 matching title samples, 52 battle samples and 60 samples outside the battle limits, including the tunnel. Player health fell from 100 to 93. A second run showed both power meters rising from 0 to 48. Compared VI 3579 and 6852. The meters remain visible during battle help.
