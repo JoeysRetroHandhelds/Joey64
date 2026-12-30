@@ -59,8 +59,10 @@ internal object NeonRoute {
         for (i in 1..10) box(50f,42+i*70f,1140f,2f,0xff122047.toInt())
         val track = tracks.getValue(values.getValue("courseID"))
         val half = 32*track.scale
-        c.drawBitmap(art.getValue("course"),track.crop,RectF(620-half,83.2f,620+half,716.8f),p)
-        val ax = FloatArray(6) { 620+(track.x-Float.fromBits(values.getValue("x$it"))/track.units)*track.scale }
+        val course = art.getValue("course")
+        val origin = PageInk.start(course,620f,2*half,track.crop)+half
+        c.drawBitmap(course,track.crop,RectF(origin-half,83.2f,origin+half,716.8f),p)
+        val ax = FloatArray(6) { origin+(track.x-Float.fromBits(values.getValue("x$it"))/track.units)*track.scale }
         val ay = FloatArray(6) { 400+(track.z+Float.fromBits(values.getValue("z$it"))/track.units)*track.scale }
         val xs = ax.copyOf()
         val ys = ay.copyOf()
@@ -105,7 +107,7 @@ internal object NeonRoute {
             box(x-75,822f,150f,178f,if (active) 0xff0c3469.toInt() else navy)
             val number = art.getValue("place$i")
             val half = 61f*number.width/number.height
-            c.drawBitmap(number,null,RectF(x-half,847f,x+half,969f),p)
+            c.drawCenteredImage(number,null,x,847f,2*half,122f,p)
             if (active) box(x-51,979f,102f,10f,cyan)
         }
     }

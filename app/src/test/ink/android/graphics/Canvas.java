@@ -35,6 +35,8 @@ public final class Canvas {
         translate(-cx,-cy);
     }
     public Rect getClipBounds() { return new Rect(0,0,1240,1080); }
+    public int getWidth() { return 1240; }
+    public int getHeight() { return 1080; }
     public boolean clipRect(float l, float t, float r, float b) { return l<r && t<b; }
 
     public void drawBitmap(Bitmap image, Rect src, RectF dst, Paint paint) {
