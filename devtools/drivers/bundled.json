@@ -51,18 +51,6 @@
       "tag": "v0.8.1",
       "md5": "8d1d1ff6993a6272c80bbe9961d9f291",
       "bundled": "2026-12-27"
-    },
-    {
-      "name": "PanVK kbase (zenithblue-oss)",
-      "file": "panvk/libvulkan_panfrost.so",
-      "used_on": "Mali step-down (Android 15+)",
-      "repo": "zenithblue-oss/panvk-kbase-android",
-      "match": "",
-      "release": "panvk-kbase v26.3.1",
-      "shown": "PanVK kbase v26.3.1",
-      "tag": "panvk-kbase-v26.3.1",
-      "md5": "8ca4d0f3d146dc0f23b81700495c8f4a",
-      "bundled": "2026-11-15"
     }
   ],
   "watch_only": []

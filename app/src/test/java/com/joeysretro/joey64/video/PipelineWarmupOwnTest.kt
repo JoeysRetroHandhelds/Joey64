@@ -218,7 +218,7 @@ class PipelineWarmupOwnTest {
 
     @Test fun aRuleDriverOnlyWithEverythingOnAuto() {
         val auto = video(); val picked = video(VideoKey.Driver to "malisx2")
-        assertEquals("panvk", PipelineWarmup.ownOf(auto, auto.step, false, "panvk")!!.driver)
-        assertEquals("malisx2", PipelineWarmup.ownOf(picked, picked.step, false, "panvk")!!.driver)
+        assertEquals("system", PipelineWarmup.ownOf(auto, auto.step, false, "system")!!.driver)
+        assertEquals("malisx2", PipelineWarmup.ownOf(picked, picked.step, false, "system")!!.driver)
     }
 }

@@ -220,8 +220,8 @@ object VideoChoices {
         VideoChoice("auto", R.string.video_choice_auto, R.string.video_choice_renderer_auto_detail),
         VideoChoice("parallel", R.string.video_choice_parallel, R.string.video_choice_parallel_detail),
         VideoChoice("gliden64", R.string.video_choice_gliden64, R.string.video_choice_gliden64_detail))
-    /** Bundled drivers taken out 2026-12-05 and 2026-12-10 (purple19, turnipz) (GpuRules.Driver): a saved pick of one runs as Auto. */
-    val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11", "purple19", "turnipz")
+    /** Bundled drivers removed from the app (GpuRules.Driver): a saved pick of one runs as Auto. */
+    val REMOVED_DRIVERS = setOf("faux123", "r2", "apex", "purple", "duo", "k11", "purple19", "turnipz", "panvk")
     /** The bundled drivers this GPU can run ([gpuFamily]), then the ones the user added (queue 5k, [UserDrivers.listed]) as "user:<key>". */
     val driver get() = driversFor(gpuFamily) + userDrivers()
     private fun userDrivers() = UserDrivers.listed.map { d -> VideoChoice(d.value, 0, labelText = { d.name }, detailText = { w -> d.line(w) }) }
@@ -230,8 +230,8 @@ object VideoChoices {
     @Volatile var gpuFamily: String? = null
     /** Bundled drivers for one GPU family only (2026-12-07). */
     private val ADRENO_DRIVERS = setOf("bundled", "turnip", "joey64")
-    private val MALI_DRIVERS = setOf("malisx2", "panvk")
-    /** The bundled choices shown on [family]: Auto and System everywhere, the Turnip family on Adreno, malisx2 and PanVK on Mali. */
+    private val MALI_DRIVERS = setOf("malisx2")
+    /** The bundled choices shown on [family]: Auto and System everywhere, the Turnip family on Adreno, malisx2 on Mali. */
     fun driversFor(family: String?): List<VideoChoice> = when (family) {
         "adreno" -> DRIVERS.filter { it.value !in MALI_DRIVERS }
         "mali" -> DRIVERS.filter { it.value !in ADRENO_DRIVERS }
@@ -256,7 +256,6 @@ object VideoChoices {
         named("turnip", "Turnip Gen8", R.string.video_choice_driver_turnip_detail),
         named("joey64", "Joey64 Turnip", R.string.video_choice_driver_joey64_detail),
         named("malisx2", "malisx2", R.string.video_choice_driver_malisx2_detail),
-        named("panvk", "PanVK", R.string.video_choice_driver_panvk_detail),
         VideoChoice("system", R.string.video_choice_driver_system, R.string.video_choice_driver_system_detail))
     /** Auto first (queue 5l): its line says what it picks on this screen, so Steady's line no longer names 120 Hz screens. */
     val pacing get() = listOf(
@@ -389,8 +388,12 @@ data class VideoSettings(val values: Map<VideoKey, String>) {
         }
         fun fromJson(o: JSONObject): Map<VideoKey, String> = o.keys().asSequence().mapNotNull { k ->
             VideoKey.of(k)?.takeIf { it != VideoKey.Hdr || HdrUpgrade.current(o) }?.let { it to o.optString(k) }?.takeIf { it.second.isNotEmpty() }
-                // A driver saved by its old id (armsx2 until 2026-12-15) reads as the id it became.
-                ?.let { if (it.first == VideoKey.Driver) it.first to (com.joeysretro.joey64.GpuRules.Driver.canonical(it.second) ?: it.second) else it }
+                // Keep an explicit per-game Auto even when the global setting names a different driver.
+                ?.let { (key, id) -> when {
+                    key != VideoKey.Driver -> key to id
+                    id in VideoChoices.REMOVED_DRIVERS -> key to AUTO
+                    else -> key to (com.joeysretro.joey64.GpuRules.Driver.canonical(id) ?: id)
+                } }
                 // Gamma was in tenths (5..20) until it moved by 0.01.
                 ?.let { (key, s) -> if (key == VideoKey.Gamma && s.toIntOrNull() in 5..20) key to "${s}0" else key to s }
         }.toMap()

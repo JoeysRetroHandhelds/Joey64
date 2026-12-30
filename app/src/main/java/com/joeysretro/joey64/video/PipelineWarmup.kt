@@ -455,7 +455,7 @@ object PipelineWarmup {
      * either way, and after an update that brings a new first pick the first game start changes both prefs, which would warm the same driver again.
      */
     fun ranField(driver: String?, first: String?, fell: Boolean = false): String =
-        driver?.takeIf { it != first && GpuRules.Driver.byId(it)?.auto != false }?.let { if (fell) FELL + it else it } ?: NOT_RUN
+        driver?.takeIf { it != first && it !in VideoChoices.REMOVED_DRIVERS }?.let { if (fell) FELL + it else it } ?: NOT_RUN
     const val NOT_RUN = "-"
     const val TESTED = "tested"
     const val FIRST = "first:"

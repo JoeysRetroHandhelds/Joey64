@@ -119,7 +119,7 @@ val OSS_ENTRIES = listOf(
         listOf("xz-java.txt"), R.string.licences_note_7z),
     OssEntry("App", "LZMA SDK (7-Zip)", "Public domain", "Public domain", "7-zip.org/sdk.html",
         listOf("lzma-sdk.txt"), R.string.licences_note_7z),
-    OssEntry("App", "Turnip and PanVK (Mesa)", "MIT", "MIT", "mesa3d.org",
+    OssEntry("App", "Turnip (Mesa)", "MIT", "MIT", "mesa3d.org",
         listOf("mesa.txt"), R.string.licences_note_mesa),
     OssEntry("App", "malisx2", "MIT", "MIT", "github.com/bmdhacks/malisx2",
         listOf("malisx2.txt", "mesa.txt"), R.string.licences_note_malisx2),

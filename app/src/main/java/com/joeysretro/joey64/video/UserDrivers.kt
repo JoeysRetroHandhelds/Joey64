@@ -18,7 +18,7 @@ import java.util.zip.ZipInputStream
  * `files/gpu_driver/user/<key>/` with an `info.json` (where it came from, when, the .so's md5). Settings › Video ›
  * GPU driver stores one as "user:<key>"; the game screen loads it like a bundled driver, with the same check that
  * it loads and can run parallel-RDP. Adreno and Mali (2026-12-08; Mali has its own
- * drivers, malisx2 and PanVK); the picker's row is greyed on other GPUs.
+ * driver, malisx2); the picker's row is greyed on other GPUs.
  */
 data class UserDriver(
     val key: String,

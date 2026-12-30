@@ -478,7 +478,7 @@ class GpuRulesTest {
         assertEquals(emptySet<Int>(), GpuRules.speedSkip(GpuRules.family(adreno, "Adreno (TM) 650", null), chain))
     }
 
-    /** PanVK is a pick in Settings only: Auto has it on no Mali, at no resolution, on no Android. */
+    /** Auto has the removed driver on no Mali, at no resolution, on no Android. */
     @Test fun autoNeverTriesPanvk() {
         val names = listOf("Mali-G52 MC2", "Mali-G57 MC2", "Mali-G68 MC4", "Mali-G76", "Mali-G610 MC4", "Mali-G615 MC2", "Mali-G615 MC6",
             "Mali-G710", "Mali-G720-Immortalis MC12", "Mali-T860", "Mali")
@@ -489,7 +489,7 @@ class GpuRulesTest {
             assertEquals("$n sdk $sdk ${x}x", GpuRules.autoDriver(f, x).value, c.value.first())
             assertFalse(c.rule, "PanVK" in c.rule)
         }
-        for (d in GpuRules.Driver.entries) assertEquals(d.id, d != GpuRules.Driver.PANVK, d.auto)
+        assertEquals(null, GpuRules.Driver.byId("panvk"))
         // the players' reports' list can't bring it back
         assertEquals(null, GpuOrder.pick(listOf("panvk"), GpuRules.chain(GpuRules.family(arm, "Mali-G68 MC4", null), 36).value, 0))
     }
@@ -506,7 +506,7 @@ class GpuRulesTest {
             // the game screen's start after it
             val chain = GpuRules.chain(f, 36, x).value
             val t = GpuTrial(st, "2", key, chain.size, "aa")
-            assertEquals(null, GpuRules.carryOver(GpuRules.Driver.PANVK, first, f))
+            assertEquals(null, GpuRules.carryOver(GpuRules.autoRan("panvk"), first, f))
             GpuRules.carryOver(GpuRules.autoRan("panvk"), first, f)?.let { t.carry(chain.indexOf(it)) }
             val p = t.decide()
             assertEquals("$n ${x}x half $half", 0, p.level); assertFalse(p.good); assertEquals(emptyList<Pair<Int, String>>(), p.history)
@@ -909,17 +909,12 @@ class GpuRulesTest {
         assertTrue(GpuRules.Driver.byId("faux123") == null)
         assertEquals("Needs a newer CPU", GpuRules.failedText(TestWords, GpuRules.CPU))
         assertEquals("Needs a newer Android", GpuRules.failedText(TestWords, GpuRules.OS))
-        // PanVK (minSdk 35) on Android 13 / 14 / 15, the names its notes show
-        assertEquals(false, GpuRules.runsOnOs(GpuRules.Driver.PANVK, 33))
-        assertEquals(false, GpuRules.runsOnOs(GpuRules.Driver.PANVK, 34))
-        assertEquals(true, GpuRules.runsOnOs(GpuRules.Driver.PANVK, 35))
         assertEquals(true, GpuRules.runsOnOs(GpuRules.Driver.SYSTEM, 26))
         assertEquals("15", GpuRules.androidName(35))
         assertEquals("11", GpuRules.androidName(30))
         assertFalse(CpuFeatures.lse("processor : 0" + "\n" + "Features : fp asimd evtstrm aes pmull sha1 sha2 crc32 cpuid" + "\n"))
         assertTrue(CpuFeatures.lse("processor : 0" + "\n" + "Features : fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp" + "\n"))
         assertTrue(CpuFeatures.lse(""))
-        assertFalse(GpuRules.Driver.PANVK in names(GpuRules.family(0x13B5, "Mali-G615", null), 34))
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 650", null)).value)
         // the 613: our Turnip first (no GPU lost in 10-minute plays), the system driver next
         val a613 = names(GpuRules.family(adreno, "Adreno (TM) 613", null), 33)

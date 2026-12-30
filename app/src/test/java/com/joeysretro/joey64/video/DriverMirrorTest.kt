@@ -10,7 +10,7 @@ import org.junit.Test
 class DriverMirrorTest {
     @Test fun takesBackOnlyThisVendorsDrivers() {
         val adreno = """{"from":"turnip.zip","md5":"abc","vendor":"adreno"}"""
-        val mali = """{"from":"panvk.zip","md5":"def","vendor":"mali"}"""
+        val mali = """{"from":"mali.zip","md5":"def","vendor":"mali"}"""
         assertTrue(DriverMirror.forVendor(adreno, "adreno"))
         assertFalse(DriverMirror.forVendor(adreno, "mali"))
         assertTrue(DriverMirror.forVendor(mali, "mali"))

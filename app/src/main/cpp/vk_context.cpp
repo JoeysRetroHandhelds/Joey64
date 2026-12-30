@@ -60,7 +60,7 @@ void* systemLibrary() {
 
 // N64_VK_DIRECT=1 (test switch, 2026-11-22, from WatermelonDS 0.8.0.rc4 openDriverWithAndroidSurface): open the custom
 // driver itself as a Vulkan ICD (loader interface 5, vk_icdGetInstanceProcAddr) so it draws through its own Android
-// surface, with no loader and no adrenotools hooks in between. Mesa drivers for Mali (PanVK) have their own Android
+// surface, with no loader and no adrenotools hooks in between. Mesa drivers for Mali have their own Android
 // surface code but did not start through adrenotools on the RG353P. Any failed check falls back to adrenotools.
 // g_customGipa: set when the driver was opened this way (no exported vkGetInstanceProcAddr then).
 PFN_vkGetInstanceProcAddr g_customGipa = nullptr;
@@ -577,7 +577,7 @@ bool VkContext::createSwapchain() {
         return false;
     };
     if (surfaceLost_) return false; // the run loop makes the surface again first
-    // Dev: N64_SWAP_FAIL_TEST=1 fails every create, as PanVK's did on the RG477M (the game screen's swapWatch test); a
+    // Dev: N64_SWAP_FAIL_TEST=1 fails every create, as seen on the RG477M (the game screen's swapWatch test); a
     // number over 1 fails that many first (one every 250 ms), for a first picture that comes late.
     static const char* const failTest = getenv("N64_SWAP_FAIL_TEST");
     static const int failFirst = failTest && atoi(failTest) > 1 ? atoi(failTest) : 0;

@@ -81,12 +81,7 @@ object GpuRules {
                        * others have them only in the compiler's __aarch64_* helpers, which check the CPU (report 528,
                        * AIR X, Adreno 610: Apex picked in Settings, SIGILL at its `ldsetal`).
                        */
-                      val needsLse: Boolean = false,
-                      /**
-                       * Auto may use it; false: a pick in Settings only. PanVK since 2026-12-26: 13 reported starts, one picture (a G57 on
-                       * Android 12); on Android 15 and up 8 starts on the G57, G615 and G68, no picture.
-                       */
-                      val auto: Boolean = true) {
+                      val needsLse: Boolean = false) {
         // faux123, R2, Balemuni Apex, Mr Purple T30, Turnip Duo and K11MCH1 were taken out 2026-12-05 ():
         // in 1,828 Auto sessions from 427 installs Auto never ran any of them (only players' own picks, 67 plays),
         // and they were ~87 MB of the APK. A Settings pick of one of them now runs as Auto (MainActivity.setupGpu).
@@ -100,7 +95,6 @@ object GpuRules {
         // to 2026-12-15; saved picks, order.json and switches.json may still say so ([LEGACY]).
         JOEY64("joey64", "joey64/libvulkan_freedreno.so", "Joey64 Turnip"),
         MALISX2("malisx2", "malisx2/libvulkan_malisx2.so", "malisx2", mali = true),
-        PANVK("panvk", "panvk/libvulkan_panfrost.so", "PanVK", minSdk = 35, mali = true, auto = false),
         SYSTEM("system", null, "The phone's own driver");
 
         companion object {
@@ -121,9 +115,7 @@ object GpuRules {
     /** The driver needs a newer CPU than this one ([Driver.needsLse] on a CPU without LSE atomics): never loaded. */
     const val CPU = "cpu"
     /**
-     * The driver needs a newer Android than this one ([Driver.minSdk] above the device's SDK): never loaded. Settings lists
-     * every bundled driver, and a pick skipped the minSdk check Auto makes, so PanVK (Android 15) ran on Android 13/14 and
-     * never made a swapchain (VK_ERROR_INVALID_EXTERNAL_HANDLE, forever, black screen; reports 977/980, RG477M 2026-12-06).
+     * The driver needs a newer Android than this one ([Driver.minSdk] above the device's SDK): never loaded.
      */
     const val OS = "os"
 
@@ -214,7 +206,7 @@ object GpuRules {
             f.vendor == Vendor.MALI -> listOf(Driver.SYSTEM, Driver.MALISX2)
             else -> emptyList()
         }
-        val list = (listOf(first.value) + rest).distinct().filter { it.auto && sdk >= it.minSdk && !(it.pages4k && pageSize > 4096) && runsOnCpu(it, lse) }
+        val list = (listOf(first.value) + rest).distinct().filter { sdk >= it.minSdk && !(it.pages4k && pageSize > 4096) && runsOnCpu(it, lse) }
         return Pick(list, first.rule + if (list.size > 1) ", then " + list.drop(1).joinToString(", ") { it.shown } else "")
     }
 
@@ -252,11 +244,11 @@ object GpuRules {
             f.vendor == Vendor.MALI && f.model == 615 -> Driver.SYSTEM
             else -> autoDriver(f).value
         }
-        return prev.takeIf { it != first && it.auto }
+        return prev.takeIf { it != first }
     }
 
-    /** The driver Auto last ran here ([id], the `device` pref "driver"); null for one Auto doesn't use any more ([Driver.auto]). */
-    fun autoRan(id: String?): Driver? = Driver.byId(id)?.takeIf { it.auto }
+    /** The driver Auto last ran here ([id], the `device` pref "driver"); null for a removed driver. */
+    fun autoRan(id: String?): Driver? = Driver.byId(id)
 
     /**
      * What runs in place of Settings' pick [pickId] once it has failed here: the driver Auto last ran ([ranId]), else

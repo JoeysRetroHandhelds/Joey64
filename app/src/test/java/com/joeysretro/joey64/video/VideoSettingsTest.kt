@@ -9,6 +9,32 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class VideoSettingsTest {
+    @Test fun removedDriverReadsAsAutoGloballyAndForOneGameIncludingRestoredFiles() {
+        val dir = tmp.newFolder()
+        val video = VideoStore(dir)
+        val driver = VideoKey.Driver
+        val old = mapOf(driver to "panvk", VideoKey.Renderer to "parallel")
+        video.saveAll(old)
+        assertEquals("auto", video.forGame("Game")[driver])
+        video.saveAll(mapOf(driver to "system"))
+        video.saveGame("Game", old)
+        assertEquals("auto", video.forGame("Game")[driver])
+        assertEquals("system", video.forGame("Other")[driver])
+
+        fun restore(file: String) {
+            val data = VideoSettings.toJson(old).toString().byteInputStream()
+            com.joeysretro.joey64.saves.AppBackup.restoreSetting(java.io.File(dir, file), data)
+            assertTrue(HdrUpgrade.restored(dir))
+        }
+        video.removeGame("Game")
+        restore("games/Game.json")
+        assertEquals("auto", video.game("Game")?.get(driver))
+        assertEquals("parallel", video.forGame("Game")[VideoKey.Renderer])
+        assertEquals("system", video.forGame("Other")[driver])
+        restore("all.json")
+        assertEquals("auto", video.forGame("Other")[driver])
+    }
+
     @Test fun nativeTextureDetailUpgradesAndResetsWithoutRewritingSavedChoices() {
         val key = VideoKey.NativeTexLod
         val dir = tmp.newFolder()
@@ -209,8 +235,8 @@ class VideoSettingsTest {
         val adreno = VideoChoices.driversFor("adreno").map { it.value }
         val mali = VideoChoices.driversFor("mali").map { it.value }
         assertEquals(listOf("auto", "bundled", "turnip", "joey64", "system"), adreno)
-        assertEquals(listOf("auto", "malisx2", "panvk", "system"), mali)
-        assertEquals(7, VideoChoices.driversFor(null).size)
+        assertEquals(listOf("auto", "malisx2", "system"), mali)
+        assertEquals((adreno + mali).toSet(), VideoChoices.driversFor(null).map { it.value }.toSet())
     }
 
     @Test fun perGameCustomLookKeepsExplicitRowsWhenResolutionChanges() {

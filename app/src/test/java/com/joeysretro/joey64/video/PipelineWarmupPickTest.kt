@@ -55,16 +55,13 @@ class PipelineWarmupPickTest {
         }
     }
 
-    @Test fun blockedPickIsNotWarmed() {
-        // PanVK needs Android 15: at 34 it never loads, so the game runs Auto's (MainActivity notes it as an OS failure).
-        assertEquals(Driver.SYSTEM, pick("panvk", sdk = 34, chain = GpuRules.chain(g615, 34).value))
-        assertEquals(Driver.PANVK, pick("panvk", sdk = 35, chain = GpuRules.chain(g615, 35).value))
-    }
-
-    /** PanVK picked in Settings is kept and warmed; as the driver Auto ran before it isn't, and the first game start asks for nothing more. */
-    @Test fun panvkIsAPickOnly() {
+    @Test fun removedDriverWarmsAsAuto() {
+        for (sdk in listOf(34, 35)) {
+            val drivers = GpuRules.chain(g615, sdk).value
+            assertEquals(drivers.first(), pick("panvk", sdk = sdk, chain = drivers, family = g615))
+        }
         val g68 = Family(Vendor.MALI, 68, "Mali-G68 MC4"); val chain = GpuRules.chain(g68, 36).value
-        assertEquals(Driver.PANVK, pick("panvk", autoRan = "system", sdk = 36, chain = chain, tested = false, firstThen = "system", family = g68))
+        assertEquals(Driver.SYSTEM, pick("panvk", autoRan = "system", sdk = 36, chain = chain, tested = false, firstThen = "system", family = g68))
         assertEquals(Driver.SYSTEM, pick(null, autoRan = "panvk", sdk = 36, chain = chain, tested = false, firstThen = "system", family = g68))
         assertEquals(Driver.SYSTEM, pick("malisx2", mapOf("malisx2" to "load"), "panvk", 36, chain = chain, tested = false, firstThen = "system", family = g68))
         assertEquals(PipelineWarmup.ranField("system", "system"), PipelineWarmup.ranField("panvk", "system"))

@@ -905,7 +905,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val cpuBlocked = pickChecked && GpuRules.Driver.byId(videoDriver)?.let { !GpuRules.runsOnCpu(it, cpuLse) } == true
         if (cpuBlocked && GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] != GpuRules.CPU)
             devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.CPU)).commit()
-        // A pick that needs a newer Android (GpuRules.OS: PanVK on Android 13/14 never made a swapchain) is never loaded either.
+        // A pick that needs a newer Android (GpuRules.OS) is never loaded either.
         val osBlocked = pickChecked && !cpuBlocked && GpuRules.Driver.byId(videoDriver)?.let { !GpuRules.runsOnOs(it, Build.VERSION.SDK_INT) } == true
         if (osBlocked && GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] != GpuRules.OS)
             devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.OS)).commit()
@@ -1018,7 +1018,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 RestartActivity.restart(this, trialNextStart())
                 return "gliden64"
             }
-            // It loads and has what parallel-RDP needs, but its swapchain may never come (PanVK on the RG477M,
+            // It loads and has what parallel-RDP needs, but its swapchain may never come (RG477M,
             // VK_ERROR_INVALID_EXTERNAL_HANDLE on every try; report 928): [swapWatch] notes that as a failed load.
             val id = userDriver?.value ?: stepDriver.id
             val name = userDriver?.name ?: stepDriver.shown
