@@ -249,3 +249,9 @@ Four PC runs gave five matching titles, 247 clock samples including pauses and 4
 The original title mark sits over the sky texture. The game page uses the goal net and both club flags with the score and timer glyphs. The displayed clock at 0xf7b04 counts 30 ticks per second. A second counter at 0xf7b00 diverges after stoppages. Score checks at 0xea6a4 and 0xea6a5 cover the opening fixture, zero on the left and zero to two on the right.
 
 Three PC runs gave three matching titles and 65 match samples. The two goal replays changed the artwork and were excluded along with 40 samples outside play. Compared VI 632 and 23182 at 0–2 and 1:02.
+
+## Eikou no Saint Andrews (NSTJ)
+
+The opening scene uses twelve rows of ten 64 by 32 tiles. The page crops the scene just below the crest. The first hole uses eight map tiles and the selected golfer portrait. The shot counter advances before the ball lands, so the page reads the displayed shot and remaining distance together at 0x11c324 and 0x11c338. The last reading persists during flight.
+
+Five PC runs gave 26 matching titles and 259 course samples. The other 36 samples included player selection. Verified the first eight shots, including 441Y, 319Y, 196Y, 97Y, 81F, 37F, 34F and 4F. Compared VI 251 and 4711, with a second distance check at 7008.

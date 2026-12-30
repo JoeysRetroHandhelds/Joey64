@@ -170,6 +170,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "kingCount" -> require(width == 304 && height == 160 && format == "CI8" && tiles.size == 45)
             "pitchClock" -> require(width == 320 && height == 416 && format == "CI8" && tiles.size == 9)
             "beatClock" -> require(width == 280 && height == 248 && format == "RGBA16" && tiles.size == 2)
+            "oldCourse" -> require(width == 640 && height == 384 && format == "CI8" && tiles.size == 12 && tiles.all { it.w == 640 && it.h == 32 })
             "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
@@ -322,7 +323,10 @@ internal class ResidentTitle(layout: JSONObject) {
             val reverse=flip || (scene=="stageMeter" && index==1)
             var offset = tile.start + (if (reverse) tile.h-1-y else y)*stride
             var pos = (y+tile.y)*width+tile.x
-            repeat(tile.w) {
+            // The course title stores each row as ten consecutive 64 by 32 tiles.
+            val blockRow=scene=="oldCourse"
+            repeat(tile.w) { x ->
+                if (blockRow && x%64==0) offset=tile.start+(x/64)*2048+y*64
                 val pixel = when (pixelBytes) {
                     4 -> (byte(offset+3) shl 24) or (byte(offset) shl 16) or (byte(offset+1) shl 8) or byte(offset+2)
                     2 -> rgba16(offset) or (if (scene == "towerRace" || scene=="capsuleBank" || (scene=="robotLab" && index in 1..30)) -0x1000000 else 0)
