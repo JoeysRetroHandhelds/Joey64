@@ -216,13 +216,22 @@ class GpuRulesTest {
 
     @Test fun joey64TurnipFileByGpu() {
         fun at(name: String, d: GpuRules.Driver = GpuRules.Driver.JOEY64) = GpuRules.asset(d, GpuRules.family(adreno, name, null))
-        for (m in listOf(610, 613, 650, 710, 722, 740)) assertEquals("joey64/libvulkan_freedreno.so", at("Adreno (TM) $m"))
-        for (m in listOf(615, 618, 619, 640, 660, 680, 690, 720, 730, 735, 750, 830)) assertEquals("joey64-009/libvulkan_freedreno.so", at("Adreno (TM) $m"))
+        for (m in listOf(610, 613, 650, 710, 722, 735, 740)) assertEquals("joey64/libvulkan_freedreno.so", at("Adreno (TM) $m"))
+        for (m in listOf(615, 618, 619, 640, 660, 680, 690, 720, 730, 750, 830)) assertEquals("joey64-009/libvulkan_freedreno.so", at("Adreno (TM) $m"))
         assertEquals("libvulkan_freedreno.so", at("Adreno (TM) 650", GpuRules.Driver.TURNIP))
         assertEquals(null, at("Adreno (TM) 740", GpuRules.Driver.SYSTEM))
-        // Auto: the 710 moves to it; the 735 stays on Gen8
+        // Both names of the 735 use the same file and the same fallback.
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 710", null)).value)
-        assertEquals(GpuRules.Driver.TURNIP, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 735", null)).value)
+        for (name in listOf("Adreno (TM) 22", "Adreno (TM) 735", "Turnip Adreno (TM) 735")) {
+            val gpu = GpuRules.family(adreno, name, null)
+            assertEquals(735, gpu.model)
+            assertEquals("joey64/libvulkan_freedreno.so", at(name))
+            assertTrue(GpuRules.tested(gpu))
+            for (step in 1..9) {
+                assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(gpu, step).value)
+                assertEquals(listOf(GpuRules.Driver.JOEY64, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM), GpuRules.chain(gpu, 35, step).value)
+            }
+        }
         // an installed 710 that ran Auto's old first pick moves along
         assertEquals(null, GpuRules.carryOver(GpuRules.Driver.TURNIP, "turnip", GpuRules.family(adreno, "Adreno (TM) 710", null)))
     }
@@ -407,7 +416,7 @@ class GpuRulesTest {
             assertEquals(name, GpuRules.trialKey(name, f, step.whole))
         }
         assertNull(GpuRules.carryOver(gen8, null, f))
-        assertEquals(gen8, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 735", null), 4).value)
+        assertEquals(gen8, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 730", null), 4).value)
         val store = MapStore()
         fun trial(step: Int) = GpuTrial(store, "1", GpuRules.trialKey(name, f, step), 3, "a")
         trial(4).apply { decide(); begin(); assertTrue(fail(GpuTrial.NO_SWAPCHAIN, anyGame = true)) }
@@ -525,7 +534,7 @@ class GpuRulesTest {
             assertTrue(n, GpuRules.tested(GpuRules.family(adreno, n, null)))
         assertTrue(GpuRules.tested(GpuRules.family(arm, "Mali-G615 MC6", null)))
         assertTrue(GpuRules.tested(GpuRules.family(arm, "Mali-G52 MC2", null)))
-        for (n in listOf("Adreno (TM) 660", "Adreno (TM) 22"))
+        for (n in listOf("Adreno (TM) 660", "Adreno (TM) 730"))
             assertFalse(n, GpuRules.tested(GpuRules.family(adreno, n, null)))
         assertFalse(GpuRules.tested(GpuRules.family(arm, "Mali-G57 MC2", null)))
         // reports 1704-1705: a G615 with 2 cores isn't the RG477M's 6; one without a count is taken as ours
