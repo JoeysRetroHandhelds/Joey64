@@ -11,7 +11,7 @@ internal class ResidentTitle(layout: JSONObject) {
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
-    private val separatePalettes = scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail")
+    private val separatePalettes = scene in listOf("orbitScore","tourRing","pilotGauge","valleyTrail","detectiveClub")
     private val diamond = if (scene in listOf("inningLights","inningSky","inningDome")) layout.getJSONArray("tiles") else null
     private val gradient = scene == "inningLights"
     private val paletteCount = if (diamond == null) 0 else layout.getJSONArray("palettes").length()
@@ -110,6 +110,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "stadiumClock" -> require(width == 288 && height == 150 && format == "I8" && tiles.size == 3)
             "leagueClock" -> require(width == 384 && height == 200 && format == "I8" && tiles.size == 4)
             "strikeCount" -> require(width == 256 && height == 61 && format == "I8" && tiles.size == 1)
+            "detectiveClub" -> require(width == 256 && height == 250 && format == "CI8" && tiles.size == 8)
             "stableGate" -> require(width == 320 && height == 429 && format == "RGBA16" && tiles.size == 3)
             "mahjongSchool" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 75)
             "mahjongMaster" -> require(width == 536 && height == 312 && format == "RGBA16" && tiles.size == 5)
@@ -235,7 +236,7 @@ internal class ResidentTitle(layout: JSONObject) {
                         return@IntArray (byte(at+1) shl 24) or (byte(at)*0x010101)
                     }
                     val rawColor=rgba16(bytes-count*512+it*2)
-                    val rgb = if(scene=="pilotGauge" || scene=="valleyTrail") rawColor else rawColor or -0x1000000
+                    val rgb = if(scene=="pilotGauge" || scene=="valleyTrail" || (scene=="detectiveClub" && it < 256)) rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }
