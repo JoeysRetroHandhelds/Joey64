@@ -27,9 +27,9 @@ internal object RiverVillage {
             val v = sample(16384,8,x*256/210,(105-y)*144/106,2)
             if (v<0) picture[(150+y)*320+x]=v
         }
-        val left = intArrayOf(88,44,112,146,146,171,171,215,230)
-        val top = intArrayOf(44,44,75,25,44,43,25,76,20)
-        for (k in 0..8) for (y in 0..63) for (x in 0..63) {
+        val left = intArrayOf(85,45,112,146,146,180,179,213,217)
+        val top = intArrayOf(42,42,77,23,44,43,24,76,7)
+        for (k in intArrayOf(1,0,2,3,4,5,6,7,8)) for (y in 0..63) for (x in 0..63) {
             val v = raw[(49152+k*2048+(63-y)*32+x/2) xor 3].toInt() and 255
             val ink = colors[48+if (x%2==0) v shr 4 else v and 15]
             if (ink<0) picture[(top[k]+y+28)*320+left[k]+x-8]=ink
@@ -42,7 +42,7 @@ internal object RiverVillage {
     }
 
     fun map(b:ByteArray):Map<String,Bitmap> {
-        require(b.size==256+32768+24*1144+32+1728+32+2048)
+        require(b.size==256+32768+24*1144+32+1728+32+2048+32+3072+1024)
         fun byte(i:Int)=b[i].toInt() and 255
         fun color(i:Int):Int {
             val v=byte(i)*256+byte(i+1)
@@ -84,6 +84,22 @@ internal object RiverVillage {
         for (y in 0..45) for (x in 0..63) {
             val index=tex(house+32,64,x,y)
             if (index!=0) pixels[(y+128)*448+136+x]=color(house+index*2)
+        }
+        val palette = house+2080
+        fun stamp(first:Int, cols:Int, rows:Int, left:Int, top:Int) {
+            for (y in 0 until rows*16) for (x in 0 until cols*16) {
+                val tile = first+y/16*cols+x/16
+                val ink = tex(palette+32,64,tile%4*16+x%16,tile/4*16+y%16)
+                if (ink!=0) pixels[(top+y)*448+left+x]=color(palette+ink*2)
+            }
+        }
+        stamp(0,3,3,116,238)
+        stamp(9,3,2,176,201)
+        stamp(15,2,2,177,250)
+        // Planks join the footpaths on the two banks.
+        for (x in 384 until 432) for (y in 256 until 272) {
+            val ink = tex(palette+3104,64,(x%6),16+y%16)
+            pixels[y*448+x] = color(palette+ink*2)
         }
         return mapOf("map" to Bitmap.createBitmap(pixels,448,384,Bitmap.Config.ARGB_8888))
     }
