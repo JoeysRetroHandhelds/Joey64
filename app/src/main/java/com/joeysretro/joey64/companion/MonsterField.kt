@@ -105,33 +105,37 @@ internal object MonsterField {
         }
         for (j in 0..3) for (i in -4..7) picture("paper",i*320,j*320,320,320)
         c.drawCenteredImage(art.getValue("heading"),null,620f,12f,916f,141f,p)
-        fun label(key:String,x:Int,y:Int) {
+        fun PageStrip.label(key:String,x:Int,y:Int) {
             val strip=art.getValue(key)
             for (i in 0 until strip.height/24) {
                 val step=if (key=="food46") 59f else if (key=="element") 44f else 72f
                 val start=x+i*step
-                c.drawBitmap(strip,Rect(0,i*24,32,i*24+24),RectF(start,y.toFloat(),start+step*1.33f,y+84f),p)
+                tile(strip,start,y.toFloat(),step*1.33f,84f,Rect(0,i*24,32,i*24+24))
             }
+        }
+        fun column(center:Float,content:PageStrip.()->Unit) {
+            PageStrip(c,p).apply(content).draw(center)
         }
         p.color=0xee331921.toInt()
         c.drawRect(68f,163f,1172f,1050f,p)
-        label("day",118,166)
-        label("dayTail",190,166)
-        label("meal",595,166)
-        label("element",875,166)
+        column(214f) { label("day",0,166); label("dayTail",72,166) }
+        column(659f) { label("meal",0,166) }
+        column(1028f) { label("element",0,166) }
         for (day in 0..6) {
             val y=256+day*112
             p.color=if (day%2==0) 0xe116165f.toInt() else 0xdb252585.toInt()
             c.drawRect(76f,y.toFloat(),1164f,y+110f,p)
-            label("day$day",112,y+12)
+            column(214f) { label("day$day",0,y+12) }
             val id=values.getValue("meal$day")
-            if (id!=0) picture("item$id",435,y+4,104,104)
-            label("food$id",548,y+12)
-            if (id==1) {
-                label("coinMiddle",620,y+12)
-                label("coinEnd",692,y+12)
+            column(659f) {
+                if (id!=0) tile(art.getValue("item$id"),-113f,y+4f,104f,104f)
+                label("food$id",0,y+12)
+                if (id==1) {
+                    label("coinMiddle",72,y+12)
+                    label("coinEnd",144,y+12)
+                }
             }
-            if (id!=0) label("element$id",1052,y+12)
+            if (id!=0) column(1028f) { label("element$id",0,y+12) }
         }
     }
 }

@@ -39,8 +39,10 @@ internal object TrumpChapter {
         item("tree3",20,46,220,220,true)
         item("tree3",1000,46,220,220,true)
         item("panel",166,40,908,228)
-        item("remaining",208,94,256,104)
-        item("time",776,94,256,104)
+        for ((key,x) in listOf("remaining" to 336f,"time" to 904f)) {
+            val label=art.getValue(key)
+            c.drawCenteredImage(label,null,x,94f,PageInk.widthForInk(label,224f),104f,p)
+        }
         val seconds=v.getValue("remainingTime")
         val clock=PageStrip(c,p)
         clock.tile(art.getValue("digit${seconds/10}"),0f,52f,196f,196f)

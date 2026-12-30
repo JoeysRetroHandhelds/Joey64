@@ -63,6 +63,12 @@ internal class PageInk {
     data class Edges(val start: Float, val end: Float)
 
     companion object {
+        /** Give the two labels flanking a value equal visible widths. */
+        fun widthForInk(image: Bitmap, visible: Float): Float {
+            val span = edges(image, null) ?: return visible
+            return visible / (span.end - span.start)
+        }
+
         // Immutable decoded pictures have the same lifetime as the page.
         // Copy atlas coordinates as callers reuse their source rectangle.
         private val cache = WeakHashMap<Bitmap, MutableMap<Long, Edges?>>()

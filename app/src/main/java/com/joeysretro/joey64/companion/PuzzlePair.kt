@@ -52,9 +52,13 @@ internal object PuzzlePair {
         stamp("body",72,32,56,32,920,452,192,110)
         stamp("head",0,0,96,64,851,261,330,220)
         stamp("slate",16,101,64,19,470,54,300,89)
-        for (i in 0..3) {
-            val color = (values.getValue("next$i")-16)/4
-            stamp("ball$color",0,0,16,16,465+(i/2)*175,176+i%2*142,138,138)
+        for (row in 0..1) {
+            val balls=PageStrip(c,p)
+            for (column in 0..1) {
+                val color = (values.getValue("next${column*2+row}")-16)/4
+                balls.tile(art.getValue("ball$color"),column*175f,176f+row*142f,138f,138f)
+            }
+            balls.draw(620f)
         }
         fun PageStrip.digit(key:String,n:Int,x:Int,y:Int,width:Int) {
             tile(art.getValue(key),x.toFloat(),y.toFloat(),width.toFloat(),width*2f,Rect(0,n*17,8,n*17+16))
