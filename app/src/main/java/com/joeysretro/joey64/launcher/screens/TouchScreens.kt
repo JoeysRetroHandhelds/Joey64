@@ -103,6 +103,7 @@ import kotlin.math.roundToInt
 internal fun TouchControlsPage(
     t: TouchSettings,
     showPageSize: Boolean,
+    displayedSize: com.joeysretro.joey64.touch.PortraitSize,
     player1: PlayerSetup,
     nav: PageNav,
     changed: Set<String>,
@@ -123,7 +124,7 @@ internal fun TouchControlsPage(
     val words = rememberWords()
     val (title, help) = touchRowHelp(words, focused)
     val now = when (focused) {
-        TouchSettings.ROW_PAGE -> stringResource(t.pageSize.label)
+        TouchSettings.ROW_PAGE -> stringResource(displayedSize.label)
         TouchSettings.ROW_SHOW -> stringResource(t.show.label); TouchSettings.ROW_HIDE -> TouchSettings.hideLabel(words, t.hideAfter)
         TouchSettings.ROW_STICK -> stringResource(t.stick.label); TouchSettings.ROW_OPACITY -> "${t.opacity}%"; TouchSettings.ROW_SENS -> "${t.sensitivity}%"
         TouchSettings.ROW_DEAD -> "${t.deadZone}%"; TouchSettings.ROW_FULL -> "${t.fullAt}%"; else -> null
@@ -146,7 +147,7 @@ internal fun TouchControlsPage(
             TRow(stringResource(R.string.touch_row_landscape), TouchSettings.ROW_LANDSCAPE, edit, focused, changed, onFocused) { onEdit(false) }
             TRow(stringResource(R.string.touch_row_portrait), TouchSettings.ROW_PORTRAIT, edit, focused, changed, onFocused) { onEdit(true) }
             if (showPageSize) TRow(stringResource(R.string.touch_row_page_size), TouchSettings.ROW_PAGE,
-                stringResource(t.pageSize.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_PAGE) }
+                stringResource(displayedSize.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_PAGE) }
             TRow(stringResource(R.string.touch_row_reset_layouts), "tResetLayouts", null, focused, changed, onFocused) { onPopup("tResetLayouts") }
             SectionLabel(stringResource(R.string.touch_section_stick))
             TRow(stringResource(R.string.touch_row_stick), TouchSettings.ROW_STICK, stringResource(t.stick.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_STICK) }

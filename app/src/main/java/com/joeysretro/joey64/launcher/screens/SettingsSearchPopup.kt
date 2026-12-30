@@ -60,7 +60,11 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
     }
     val words = rememberWords()
     val hdr = com.joeysretro.joey64.video.Hdr.active != null
-    val rows = remember(words, hdr) { SettingsSearch.here(SettingsSearch.rows(words), hdr,
+    val rows = remember(words, hdr, gameSave, androidx.compose.ui.platform.LocalConfiguration.current) {
+        val dm = context.resources.displayMetrics
+        val sizes = com.joeysretro.joey64.video.PortraitLayout.sizes(
+            com.joeysretro.joey64.touch.TouchStore(context).forGame(gameSave), dm.widthPixels, dm.heightPixels)
+        SettingsSearch.here(SettingsSearch.rows(words, sizes), hdr,
         values.first.on(com.joeysretro.joey64.video.VideoKey.Hdr), com.joeysretro.joey64.video.OtherScreen.tvRow(context),
         com.joeysretro.joey64.video.OtherScreen.second(context) != null, com.joeysretro.joey64.video.OtherScreen.PAGES,
         pageSize = com.joeysretro.joey64.touch.PortraitSize.available(context, values.first.on(com.joeysretro.joey64.video.VideoKey.PortraitPage)),

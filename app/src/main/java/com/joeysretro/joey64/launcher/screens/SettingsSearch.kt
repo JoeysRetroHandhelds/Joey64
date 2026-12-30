@@ -59,7 +59,7 @@ object SettingsSearch {
     private fun ak(words: Words, k: AudioKey) = AudioChoices.of(k).map { it.label(words) }
 
     /** Every row, in tab order, with its names read through [words] (the tabs' own string resources). */
-    fun rows(words: Words): List<SearchRow> {
+    fun rows(words: Words, pageSizes: List<com.joeysretro.joey64.touch.PortraitSize> = com.joeysretro.joey64.touch.PortraitSize.entries): List<SearchRow> {
         fun t(@StringRes id: Int) = words.get(id)
         val onOff = listOf(t(R.string.common_on), t(R.string.common_off))
         fun row(tab: SettingsTab?, page: SettingsPage?, label: Int, choices: List<String> = emptyList(), perGame: Boolean = false,
@@ -251,7 +251,7 @@ object SettingsSearch {
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_landscape),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_portrait),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_page_size,
-                com.joeysretro.joey64.touch.PortraitSize.entries.map { t(it.label) }),
+                pageSizes.map { t(it.label) }),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_reset_layouts),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_stick),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_sensitivity),

@@ -4047,7 +4047,7 @@
     <string name="video_row_companion">伴随屏幕</string>
     <string name="video_help_companion">未连接电视或使用镜像时，在第二块屏幕上显示游戏的实时信息页。</string>
     <string name="video_row_portrait_page">竖屏伴随屏幕</string>
-    <string name="touch_row_page_size">竖屏伴随屏幕</string>
+    <string name="touch_row_page_size">伴随屏幕大小</string>
     <string name="touch_help_page_size">将伴随屏幕显示在按键后方或上方。按键位置保持不变。</string>
     <string name="touch_page_auto_detail">在较高的屏幕上显示在按键上方，在较矮的屏幕上显示在按键后方。</string>
     <string name="touch_page_full">原始大小</string>

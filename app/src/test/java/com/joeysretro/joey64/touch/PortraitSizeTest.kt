@@ -35,8 +35,14 @@ class PortraitSizeTest {
                     return PortraitLayout.fitPage(area,w,h,t)
                 }
                 val small = page(PortraitSize.Scaled)
-                assertTrue(small.height in 1 until area.height)
-                assertTrue(small.top + small.height <= top)
+                val sizes = PortraitLayout.sizes(defaults, w, h)
+                assertEquals(sizes, PortraitLayout.sizes(defaults, h, w))
+                assertEquals(h == 2400, PortraitSize.Scaled in sizes)
+                if (h == 2400) {
+                    assertTrue(small.width * 3 >= w)
+                    assertTrue(small.height in 1 until area.height)
+                    assertTrue(small.top + small.height <= top)
+                } else assertEquals(area, small)
                 assertEquals(area, page(PortraitSize.Full))
                 assertEquals(if (w == 1080 && h >= 1920) small else area, page(PortraitSize.Automatic))
                 assertEquals(area, PortraitLayout.fitPage(area,w,h,defaults.copy(show = TouchShow.Never)))

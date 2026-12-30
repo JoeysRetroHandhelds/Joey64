@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.video
 
+import com.joeysretro.joey64.touch.PortraitSize
 import com.joeysretro.joey64.touch.TouchLayouts
 import com.joeysretro.joey64.touch.TouchSettings
 import com.joeysretro.joey64.touch.TouchShow
@@ -29,7 +30,20 @@ internal object PortraitLayout {
         val room = (top - box.top - minOf(gap, (top - box.top) / 4)).toInt().coerceIn(1, box.height)
         // Keep the same aspect as the sample page on a tall phone.
         val pageWidth = minOf(box.width, (room * 54L / 55).toInt().coerceAtLeast(1))
+        if (pageWidth * 3L < w) return box
         return Box(box.left + (box.width - pageWidth) / 2, box.top, pageWidth, room)
+    }
+
+    // Preview the portrait 4:3 window in either menu orientation. During play the actual
+    // video edge and insets can leave less room, so fitPage also checks the final width.
+    fun sizes(settings: TouchSettings, width: Int, height: Int): List<PortraitSize> {
+        val w = minOf(width, height)
+        val h = maxOf(width, height)
+        val top = (w * .75f + h * .048f).toInt()
+        val area = Box(0, top, w, h - top)
+        val preview = settings.copy(pageSize = PortraitSize.Scaled, show = TouchShow.NoController)
+        return if (w > 0 && top < h && fitPage(area, w, h, preview) != area) PortraitSize.entries
+            else listOf(PortraitSize.Automatic, PortraitSize.Full)
     }
 
     fun below(w: Int, h: Int, edge: Int, left: Int, right: Int, bottom: Int): Box? {

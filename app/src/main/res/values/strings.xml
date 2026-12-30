@@ -2733,7 +2733,7 @@
     <string name="touch_row_haptics">Haptics</string>
     <string name="touch_row_hide">Hide when not touched</string>
     <string name="touch_row_landscape">Landscape layout</string>
-    <string name="touch_row_page_size">Companion screen in portrait</string>
+    <string name="touch_row_page_size">Companion screen size</string>
     <string name="touch_help_page_size">Show the companion screen behind the buttons or above them. The buttons stay in place.</string>
     <string name="touch_page_auto_detail">Above the buttons on tall screens, behind them on shorter screens.</string>
     <string name="touch_page_full">Full size</string>
