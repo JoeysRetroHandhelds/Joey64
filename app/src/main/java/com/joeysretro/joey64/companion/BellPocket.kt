@@ -28,31 +28,24 @@ internal object BellPocket {
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
-        fun stamp(key:String,x:Float,y:Float,w:Float,h:Float) {
-            c.drawBitmap(art.getValue(key),null,RectF(x-w/2,y-h/2,x+w/2,y+h/2),p)
+        fun landscape(key:String,x:Float,y:Float,w:Float,h:Float) {
+            c.drawBitmap(art.getValue(key),null,RectF(x,y,x+w,y+h),p)
         }
-        c.drawColor(art.getValue("face0").getPixel(0,0))
-        // Rise with the player's world height in the opening clearing.
-        val rise=(Float.fromBits(v.getValue("height"))-101f).coerceIn(-20f,60f)*3f
-        for (i in 0..3) stamp("face$i",468f+304*(i/2),352f+304*(i%2)-rise,304f,304f)
-        val nose=art.getValue("nose")
-        c.drawBitmap(nose,Rect(31,20,33,21),RectF(601f,338f-rise,639f,354f-rise),p)
-        c.drawBitmap(nose,Rect(30,21,34,24),RectF(582f,353f-rise,658f,400f-rise),p)
-        c.drawBitmap(nose,Rect(31,24,33,25),RectF(601f,399f-rise,639f,415f-rise),p)
-        // The last two face tiles end on a flat seam. Continue their edge
-        // down to the collar using the same final scanline.
-        for (i in 0..1) for (j in 0..5) {
-            val width=94f-j*j*2.8f
-            val x=if(i==0)620f-width else 620f
-            val y=807f-rise+j*4f
-            c.drawBitmap(art.getValue(if(i==0)"face1" else "face3"),
-                if(i==0)Rect(44,63,64,64) else Rect(0,63,20,64),
-                RectF(x,y,x+width,y+5f),p)
+        for (i in 0..1) {
+            c.drawBitmap(art.getValue("sky$i"),Rect(1,1,87,61),
+                RectF(i*620f,0f,i*620f+621f,742f),p)
         }
-        stamp("bell",620f,929f-rise,176f,176f)
-        stamp("heart",233f,862f,294f,294f)
-        // The HUD display list points at one of ten consecutive CI8 digits.
+        for (i in 0..3) landscape("meadow",310f*i,684f,311f,396f)
+        // Keep the bottom of the portrait behind the flowers as the player rises.
+        val rise=(Float.fromBits(v.getValue("height"))-101f).coerceIn(-20f,60f)
+        fun stamp(key:String,x:Float,top:Float,w:Float,h:Float) {
+            c.drawCenteredImage(art.getValue(key),null,x,top,w,h,p)
+        }
+        stamp("portrait",620f,103f-rise,736f,644f)
+        for (i in 0..7) landscape("flowers",155f*i,682f,156f,84f)
         val digit=(v.getValue("digit")-0x801cfed0.toInt())/256
-        stamp(digit.toString(),1007f,862f,294f,294f)
+        stamp("heart",246f,779f,278f,278f)
+        stamp("bell",620f,804f,226f,226f)
+        stamp(digit.toString(),994f,779f,278f,278f)
     }
 }

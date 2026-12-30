@@ -21,6 +21,7 @@ public final class Canvas {
     public void translate(float x, float y) { matrix.translate(x,y); }
     public void scale(float x, float y) { matrix.scale(x,y); }
     public void rotate(float degrees) { matrix.rotate(Math.toRadians(degrees)); }
+    public void skew(float x, float y) { matrix.shear(x,y); }
     public boolean clipPath(Path path) { return true; }
     public void scale(float x, float y, float cx, float cy) {
         translate(cx,cy);
@@ -35,7 +36,7 @@ public final class Canvas {
         if (paint != null && (paint.alpha == 0 || paint.filter instanceof PorterDuffColorFilter)) return;
         if (src == null) src = new Rect(0,0,image.getWidth(),image.getHeight());
         if (src.width() <= 0 || src.height() <= 0 || dst.width() <= 0) return;
-        if (matrix.getShearX() != 0) throw new AssertionError("Rotated tile " + image.key);
+        if (Math.abs(matrix.getShearX()) > 1e-9) throw new AssertionError("Rotated tile " + image.key);
         double x0 = matrix.getTranslateX() + dst.left*matrix.getScaleX();
         double x1 = matrix.getTranslateX() + dst.right*matrix.getScaleX();
         int left = Integer.MAX_VALUE, right = Integer.MIN_VALUE;
