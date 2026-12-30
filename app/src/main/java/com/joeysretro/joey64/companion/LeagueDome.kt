@@ -99,15 +99,19 @@ internal object LeagueDome {
         put("board",0,0,64,57,0,290,1240,790)
         val count=values.getValue("pitch")
         val limit=values.getValue("limit")
-        fun number(n:Int,x:Int) {
-            val a=n.toString()
-            for ((i,ch) in a.withIndex()) put("digits",0,(ch-'0')*16,10,12,x+(i-a.length)*94,350,100,120)
+        val line=PageStrip(c,p)
+        val number=count.toString()
+        for ((i,ch) in number.withIndex()) {
+            val y=(ch-'0')*16
+            line.tile(art.getValue("digits"),i*94f,350f,100f,120f,Rect(0,y,10,y+12))
         }
-        number(count,650)
-        put("label",46,0,16,16,652,344,160,160)
+        line.tile(art.getValue("label"),number.length*94f+2,344f,160f,160f,Rect(46,0,62,16))
+        line.draw(620f)
+        val columns=minOf(limit,10)
+        val first=PageInk.start(art.getValue("helmet"),620f-(columns-1)*52,87f,Rect(10,46,22,58))
         for (i in 0 until limit) {
             p.alpha=if (i<count) 255 else 55
-            put("helmet",10,46,12,12,108+i%10*104,567+i/10*180,87,87)
+            put("helmet",10,46,12,12,kotlin.math.round(first).toInt()+i%10*104,567+i/10*180,87,87)
         }
     }
 }

@@ -56,19 +56,23 @@ internal object PuzzlePair {
             val color = (values.getValue("next$i")-16)/4
             stamp("ball$color",0,0,16,16,465+(i/2)*175,176+i%2*142,138,138)
         }
-        fun digit(key:String,n:Int,x:Int,y:Int,width:Int) {
-            stamp(key,0,n*17,8,16,x,y,width,width*2)
+        fun PageStrip.digit(key:String,n:Int,x:Int,y:Int,width:Int) {
+            tile(art.getValue(key),x.toFloat(),y.toFloat(),width.toFloat(),width*2f,Rect(0,n*17,8,n*17+16))
         }
+        val clock=PageStrip(c,p)
         for (i in 0..4) {
             val value = if (i==2) 10 else clockDigit(values.getValue("clock"+if (i<2) i else i-1))
-            digit("green",value,455+i*67,610,64)
+            clock.digit("green",value,i*67,610,64)
         }
+        clock.draw(620f)
         for (side in 0..1) {
+            val digits=PageStrip(c,p)
             var score = values.getValue(if (side==0) "scoreA" else "scoreB")
             for (i in 7 downTo 0) {
-                digit(if (side==0) "blue" else "green",score%10,18+side*792+i*52,923,51)
+                digits.digit(if (side==0) "blue" else "green",score%10,i*52,923,51)
                 score /= 10
             }
+            digits.draw(224f+side*792)
         }
     }
 }

@@ -16,9 +16,9 @@ internal object MarbleRace {
         layer(0, 0, 320, 188, 0, 0, 1240, 1080)
         layer(0, 240, 216, 240, -46, 420, 594, 660)
         layer(216, 240, 176, 240, 766, 420, 484, 660)
-        layer(392, 240, 132, 160, 386, 514, 468, 566)
-        layer(320, 0, 264, 136, 72, 0, 1096, 564)
-        layer(320, 136, 176, 72, 255, 150, 730, 299)
+        c.drawCenteredImage(image,Rect(392,240,524,400),620f,514f,468f,566f,p)
+        c.drawCenteredImage(image,Rect(320,0,584,136),620f,0f,1096f,564f,p)
+        c.drawCenteredImage(image,Rect(320,136,496,208),620f,150f,730f,299f,p)
     }
 
     // Estimate course progress from active ticks. The opening countdown precedes the start line.
@@ -34,14 +34,16 @@ internal object MarbleRace {
         put("sky", 0, 0, 1240, 840)
         for (i in 0..4) for (j in 0..1) put("turf", i * 256, 840 + j * 128, 256, 128)
         fun side(x: Int, player: String, name: String, ball: String, score: Int) {
-            put(player, x - 91, 32, 182, 117)
-            put(name, x - 184, 156, 368, 144)
-            put(ball, x - 229, 310, 458, 458)
+            c.drawCenteredImage(art.getValue(player),null,x.toFloat(),32f,182f,117f,p)
+            c.drawCenteredImage(art.getValue(name),null,x.toFloat(),156f,368f,144f,p)
+            c.drawCenteredImage(art.getValue(ball),null,x.toFloat(),310f,458f,458f,p)
             val number = score.toString()
+            val digits = PageStrip(c,p)
             number.forEachIndexed { i, ch ->
                 val u = (ch - '0') * 18
-                put("digits", x - number.length * 86 + i * 172, 438, 172, 188, Rect(u, 0, u + 18, 18))
+                digits.tile(art.getValue("digits"),i*172f,438f,172f,188f,Rect(u,0,u+18,18))
             }
+            digits.draw(x.toFloat())
         }
         side(309, "human", "egg", "marble", values.getValue("left"))
         side(931, "cpu", "gamma", "ruby", values.getValue("right"))

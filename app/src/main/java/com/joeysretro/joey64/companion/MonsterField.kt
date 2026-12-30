@@ -104,7 +104,7 @@ internal object MonsterField {
             c.drawBitmap(art.getValue(key),null,RectF(x.toFloat(),y.toFloat(),(x+w).toFloat(),(y+h).toFloat()),p)
         }
         for (j in 0..3) for (i in -4..7) picture("paper",i*320,j*320,320,320)
-        picture("heading",162,12,916,141)
+        c.drawCenteredImage(art.getValue("heading"),null,620f,12f,916f,141f,p)
         fun label(key:String,x:Int,y:Int) {
             val strip=art.getValue(key)
             for (i in 0 until strip.height/24) {

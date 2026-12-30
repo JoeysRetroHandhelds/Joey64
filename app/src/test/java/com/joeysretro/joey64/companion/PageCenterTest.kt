@@ -12,6 +12,19 @@ import kotlin.math.abs
  * Each mask records only the horizontal extents of visible tiles. A check
  * gives a target center and a list of key or key#occurrence selectors. */
 class PageCenterTest {
+    private val directory = File("src/test/resources/centers")
+
+    @Test fun everyNewPageHasMeasurements() {
+        val assets = File("src/main/assets")
+        val profiles = listOf("companion", "companion-editions").flatMap { folder ->
+            File(assets, folder).walk().filter { it.extension == "json" }.toList()
+        }.associateBy { it.nameWithoutExtension }
+        val measured = directory.walk().filter { it.extension == "json" }.map { it.nameWithoutExtension }.toSet()
+        val pending = directory.resolve("pending.txt").readLines().toSet()
+        assertEquals("Missing or obsolete centring fixtures", profiles.keys, measured + pending)
+        assertTrue("Remove measured pages from pending.txt", measured.intersect(pending).isEmpty())
+    }
+
     @Test fun centersAt1240() {
         val classes = Files.createTempDirectory("companion-ink").toFile()
         try {
@@ -29,13 +42,16 @@ class PageCenterTest {
                 val draw = loader.loadClass("Measure").getMethod("draw",String::class.java,
                     String::class.java,String::class.java)
                 val errors = mutableListOf<String>()
-                val fixtures = File("src/test/resources/centers").walk().filter { it.extension=="json" }.toList()
+                val fixtures = directory.walk().filter { it.extension=="json" }.toList()
                 assertTrue(fixtures.isNotEmpty())
                 for (fixture in fixtures) {
                     val code = fixture.nameWithoutExtension
-                    val spec = File("src/main/assets/companion/$code.json").readText()
+                    val file = File("src/main/assets/companion/$code.json")
+                    val spec = (if (file.isFile) file else File("src/main/assets/companion-editions")
+                        .walk().single { it.name == file.name }).readText()
                     val sample = JSONObject(fixture.readText())
                     val frames = sample.getJSONObject("frames")
+                    assertTrue("$code requires title and two play states", frames.has("title") && frames.length() >= 3)
                     for (name in frames.keys().asSequence()) {
                         val frame = frames.getJSONObject(name)
                         val masks = sample.getJSONObject(if (name=="title") "title" else "pictures")

@@ -78,7 +78,7 @@ internal object ParlorHand {
         }
         val used=values.getValue("discards")
         for (i in 0 until 20) {
-            val x=30+i%10*118
+            val x=33+i%10*118
             val y=28+i/10*166
             if (i<used) tile(values.getValue("out"+i),x,y,112,156)
             else put("back",0,0,32,28,x,y,112,156)
@@ -87,7 +87,8 @@ internal object ParlorHand {
         for (i in 0 until count) {
             val selected=count==14 && values.getValue("cursor")==i
             val y=443+i/7*334-(if (selected) 68 else 0)
-            tile(values.getValue("in"+i),25+i%7*171,y,164,260)
+            val columns=minOf(7,count-i/7*7)
+            tile(values.getValue("in"+i),620-82-(columns-1)*171/2+i%7*171,y,164,260)
         }
     }
 }

@@ -69,7 +69,7 @@ internal object KiwameTable {
         for (i in 0..13) {
             val slot=face(values.getValue("tile"+i))
             if (slot<0) continue
-            val x=20+i%7*171
+            val x=620-80+(i%7-3)*171
             val y=451+i/7*354
             put("edge",0,32,16,x,y-75,160,80)
             put("faces"+(slot/20),slot%20*48,32,48,x,y,160,240)
