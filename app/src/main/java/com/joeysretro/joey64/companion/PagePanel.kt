@@ -367,10 +367,11 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             c.restore()
             return
         }
-        fun draw(key: String,x: Float,y: Float,h: Float) {
+        fun picture(key: String,x: Float,y: Float,h: Float, glyph: Boolean) {
             val im=art.getValue(key)
             val w=h*im.width/im.height
-            val box=RectF(x-w/2,y-h/2,x+w/2,y+h/2)
+            val left=if (glyph) x-w/2 else PageInk.start(im,x,w)
+            val box=RectF(left,y-h/2,left+w,y+h/2)
             // Keep advances based on the source ink, including when an atlas
             // has no transparent gutter for bilinear filtering.
             val padded=if (key.length==1) art["@padded/"+key] else null
@@ -380,17 +381,29 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             box.offset(-2f,-5f)
             c.drawBitmap(padded ?: im,null,box,ink)
         }
+        fun draw(key:String,x:Float,y:Float,h:Float) = picture(key,x,y,h,false)
         fun drawText(content:String,x:Float,y:Float,h:Float,gap:Int,leftAligned:Boolean) {
             val widths=content.map { ch -> if(ch==' ') h*.55f else if(ch=='.' && art.getValue(".").height<(art["0"]?.height ?: 0)/2) h*.31f else art.getValue(ch.toString()).let { h*it.width/it.height } }
-            var left=if (leftAligned) x else x-(widths.sum()+gap*(content.length-1))/2
-            content.forEachIndexed { j,ch ->
-                val xx=left+widths[j]/2
-                if (ch.code==39 && art["@raisedApostrophe"]!==art["'"] &&
-                    art.getValue("'").height<art.getValue("0").height) draw(ch.toString(),xx,y-h*.32f,h*.33f)
-                else if (ch=='.' && art.getValue(".").height<(art["0"]?.height ?: 0)/2) draw(".",xx,y+h*.32f,h*.31f)
-                else if (ch!=' ') draw(ch.toString(),xx,y,h)
-                left+=widths[j]+gap
+            fun run(start:Float, bounds:PageInk?) {
+                var left=start
+                content.forEachIndexed { j,ch ->
+                    val xx=left+widths[j]/2
+                    if (ch!=' ') {
+                        val key=ch.toString()
+                        val im=art.getValue(key)
+                        val raised=ch.code==39 && art["@raisedApostrophe"]!==art["'"] && im.height<art.getValue("0").height
+                        val dot=ch=='.' && im.height<(art["0"]?.height ?: 0)/2
+                        val size=when { raised -> h*.33f; dot -> h*.31f; else -> h }
+                        if (bounds!=null) {
+                            val width=size*im.width/im.height
+                            bounds.add(im,xx-width/2,width)
+                        } else picture(key,xx,when { raised -> y-h*.32f; dot -> y+h*.32f; else -> y },size,true)
+                    }
+                    left+=widths[j]+gap
+                }
             }
+            val start=if (leftAligned) x else PageInk().apply { run(0f,this) }.shift(x)
+            run(start,null)
         }
         fun text(content:String,x:Float,y:Float,h:Float,gap:Int) = drawText(content,x,y,h,gap,false)
         val words=spec.optJSONObject("strings")

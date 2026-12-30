@@ -1170,7 +1170,8 @@ internal object PageBanks {
         val x=layout.optInt("x",620).toFloat().coerceIn(w,maxOf(w,1240f-w))
         val y=layout.optInt("y",540).toFloat().coerceIn(h,maxOf(h,1080f-h))
         if (layout.optBoolean("finishFlag")) FinishFlag.draw(c,x,y,2*w)
-        c.drawBitmap(mark,null,RectF(x-w,y-h,x+w,y+h),brush)
+        val left=PageInk.start(mark,x,2*w)
+        c.drawBitmap(mark,null,RectF(left,y-h,left+2*w,y+h),brush)
         if (layout.optBoolean("cloudRider")) CloudFlight.title(c,art)
     }
 
