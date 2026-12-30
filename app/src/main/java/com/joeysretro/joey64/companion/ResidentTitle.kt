@@ -18,7 +18,7 @@ internal class ResidentTitle(layout: JSONObject) {
         "sunPairs","crystalCompass","pandaDay","famistaCount" -> 1
         else -> 0
     }
-    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse","kingInning")
+    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse","kingInning","pitchClock")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -102,6 +102,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     require(t.w%8==0)
                     t.w*t.h/2
                 }
+                scene == "pitchClock" -> (t.h-1)*1024+t.w
                 scene == "ringGold" -> (t.h-1)*1408+t.w
                 scene == "photoRoom" -> (t.h-1)*1368+t.w*2
                 else -> t.w*t.h*tileUnit(i)
@@ -167,6 +168,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
             "kingCount" -> require(width == 304 && height == 160 && format == "CI8" && tiles.size == 45)
+            "pitchClock" -> require(width == 320 && height == 416 && format == "CI8" && tiles.size == 9)
             "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
@@ -297,7 +299,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     val rawColor=rgba16(bytes-count*512+it*2)
                     if ((scene=="spiritRound" || scene=="scenarioPair") && it>=256) return@IntArray rawColor
                     if (scene=="cabinPulse" || scene=="solidFlight" || (scene=="boardGoods" && it>=256)) return@IntArray rawColor
-                    val rgb = if(scene=="pilotGauge" || scene=="partyStacks" || scene=="kingCount") rawColor else rawColor or -0x1000000
+                    val rgb = if(scene=="pilotGauge" || scene=="partyStacks" || scene=="kingCount" || scene=="pitchClock") rawColor else rawColor or -0x1000000
                     if (scene == "coastRally" && it == 255) 0
                     else if (scene == "alpineRace" && rgb == -0x1000000) 0 else rgb
                 }
@@ -311,6 +313,7 @@ internal class ResidentTitle(layout: JSONObject) {
             val base=if (separatePalettes) index*256 else 0
             // The ring menu samples every second scanline of a 704-byte atlas.
             val stride = when (scene) {
+                "pitchClock" -> 1024
                 "ringGold" -> 1408
                 "photoRoom" -> 684*2
                 else -> tile.w*pixelBytes

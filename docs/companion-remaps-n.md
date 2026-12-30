@@ -237,3 +237,9 @@ Six PC runs gave 14 matching title samples and 89 scoreboard samples. The stadiu
 The title overlays the four indexed tiles of the numeral on the direct color logo. The field uses the grass texture and base diagram behind the three rows of count lamps. Strikes and balls occupy separate parts of 0x1a1b36. Outs occupy the upper bits of the next byte. The page admits the recorded packed values through the top of the third inning.
 
 Three PC runs gave three matching titles, 62 active counts and 62 excluded samples including two third-out transitions. Compared VI 557 and 15701. At the second frame the game and page show two strikes, one ball and one out.
+
+## J.League Dynamite Soccer 64 (NDSJ)
+
+The title reads the 256-pixel lineup and rearranges the logo strips from two indexed sheets with a 1024-byte row stride. A palette check excludes the fade. The timer uses the original dot-matrix tiles over the pitch diagram and turf. The clock reads minutes and seconds separately for the five-minute setting. The minute word becomes negative when regulation time expires.
+
+Four PC runs gave five matching titles, 247 clock samples including pauses and 44 excluded samples including the black transition, added time and the formation menu. Compared VI 669 and 21923 at 0:12. Near the minute and second boundaries the live counter can advance before the displayed frame.
