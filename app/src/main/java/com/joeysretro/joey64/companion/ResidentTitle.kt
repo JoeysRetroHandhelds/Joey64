@@ -110,6 +110,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "stadiumClock" -> require(width == 288 && height == 150 && format == "I8" && tiles.size == 3)
             "leagueClock" -> require(width == 384 && height == 200 && format == "I8" && tiles.size == 4)
             "strikeCount" -> require(width == 256 && height == 61 && format == "I8" && tiles.size == 1)
+            "mahjongDo" -> require(width==560 && height==488 && format=="I8" && bytes==73056 && tiles.size==6)
             "inningSky", "inningDome" -> require(width==320 && height==264 && format=="CI8" && tiles.size>=3)
             "inningLights" -> require(width==320 && height==264 && format=="CI8" &&
                 tiles.size>=3 && tiles.first().w==16 && tiles.first().h in setOf(192,256))
@@ -213,6 +214,7 @@ internal class ResidentTitle(layout: JSONObject) {
             }
             return (if (v and 1 == 1) -0x1000000 else 0) or (channel(11) shl 16) or (channel(6) shl 8) or channel(1)
         }
+        if (scene == "mahjongDo") return MahjongDo.pixels(raw,IntArray(288){rgba16(72480+2*it)})
         if (scene == "stadiumFight") return StadiumMark.pixels(raw,IntArray(0x300){rgba16(it*2)})
         if (diamond != null) {
             val colors=paletteCount*256 - if (gradient) 240 else 0

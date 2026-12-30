@@ -106,6 +106,7 @@ internal object ResidentDrawing {
             "stockOval" -> StockOval.title(c,image)
             "starBowl" -> StarBowl.title(c,emptyMap(),image)
             "collegeCourt" -> CollegeCourt.title(c,image)
+            "mahjongDo" -> MahjongDo.title(c,image)
             "inningSky" -> InningLights.sky(c,image)
             "inningLights", "inningDome" -> InningLights.title(c,image)
             "sprint" -> Sprint.title(c,image)
