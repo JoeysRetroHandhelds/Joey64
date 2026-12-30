@@ -218,7 +218,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "stageMeter" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 2)
             "solidFlight" -> require(width == 240 && height == 108 && format == "CI8" && tiles.size == 15)
             "pandaDay" -> require(width == 320 && height == 376 && format == "CI4" && tiles.size == 2)
-            "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
+            "legionLock" -> require(width == 320 && height == 160 && format == "RGBA16" && tiles.size == 22)
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
             "kingCount" -> require(width == 304 && height == 160 && format == "CI8" && tiles.size == 45)
             "pitchClock" -> require(width == 320 && height == 416 && format == "CI8" && tiles.size == 9)

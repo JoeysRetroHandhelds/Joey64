@@ -4,8 +4,19 @@ import android.graphics.*
 
 internal object LegionLock {
     fun title(c:Canvas,image:Bitmap) {
-        c.drawColor(Color.BLACK)
-        c.drawBitmap(image,null,RectF(0f,292f,1240f,788f),Paint(Paint.FILTER_BITMAP_FLAG))
+        // The opening animation has a transparent mark. Two extra tiles
+        // supply the brushed metal from the left edge of the static title.
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        val metal = Rect(0, 128, 116, 154)
+        repeat(9) { i ->
+            val top = i * 120f
+            c.save()
+            c.translate(0f, if (i % 2 == 0) top else top + 120f)
+            if (i % 2 != 0) c.scale(1f, -1f)
+            c.drawBitmap(image, metal, RectF(-340f, 0f, 1580f, 120f), paint)
+            c.restore()
+        }
+        c.drawBitmap(image, Rect(0, 0, 320, 128), RectF(0f, 292f, 1240f, 788f), paint)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
