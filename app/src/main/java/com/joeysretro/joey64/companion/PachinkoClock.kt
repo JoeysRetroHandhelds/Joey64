@@ -21,7 +21,7 @@ internal object PachinkoClock {
         val fabric=if (values.getValue("floor")==0) "carpet" else "wall"
         for (row in 0..5) for (col in -3..5) draw(fabric,0,0,64,32,col*384,row*192,6)
         for (i in 0..5) {
-            val x=18+i*202
+            val x=19+i*202
             draw("upper$i",0,0,64,32,x,22,3)
             draw("lower$i",0,0,64,32,x,118,3)
         }
@@ -44,7 +44,9 @@ internal object PachinkoClock {
         digit(h%10,44+26*18,502,18)
         digit(m/10,44+42*18,502,18)
         digit(m%10,44+50*18,502,18)
-        draw("hoursL",1,0,62,32,197,764,9)
-        draw("hoursR",1,0,31,32,755,764,9)
+        val hours=PageStrip(c,p)
+        hours.tile(art.getValue("hoursL"),0f,764f,558f,288f,Rect(1,0,63,32))
+        hours.tile(art.getValue("hoursR"),558f,764f,279f,288f,Rect(1,0,32,32))
+        hours.draw(620f)
     }
 }

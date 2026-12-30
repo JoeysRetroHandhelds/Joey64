@@ -18,7 +18,14 @@ public final class Bitmap {
 
     public int getWidth() { return width; }
     public int getHeight() { return height; }
-    public int getPixel(int x, int y) { return pixels.get(y * width + x) ? -1 : 0; }
+    Bitmap lights;
+
+    public int getPixel(int x, int y) {
+        if (lights != null && lights.getPixel(x,y) != 0) return 0xffffff00;
+        return pixels.get(y * width + x) ? -1 : 0;
+    }
+
+    public void setLights(Bitmap mask) { lights = mask; }
 
     public void fill(int left, int top, int right, int bottom) {
         if (left < 0 || top < 0 || right > width || bottom > height) {

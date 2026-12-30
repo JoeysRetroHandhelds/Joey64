@@ -6,7 +6,7 @@ internal object PitchClock {
     fun title(c:Canvas,image:Bitmap) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         c.drawBitmap(image,Rect(0,0,256,256),RectF(0f,0f,1240f,1080f),p)
-        c.drawBitmap(image,Rect(0,256,320,416),RectF(0f,-30f,1240f,590f),p)
+        c.drawCenteredImage(image,Rect(0,256,320,416),620f,-30f,1240f,620f,p)
     }
 
     fun digits(minutes:Int,seconds:Int)=intArrayOf(12,11,minutes,10,seconds/10,seconds%10,13)

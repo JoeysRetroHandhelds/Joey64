@@ -12,17 +12,19 @@ internal object MahjongMode {
         c.drawBitmap(art.getValue("felt"), null, RectF(-340f, 0f, 1580f, 1080f), paint)
         val marks = art.getValue("marks")
         val left = v.getValue("wall")
+        val counter = PageStrip(c,paint)
         fun mark(x:Int, y:Int, w:Int, h:Int, at:Int) {
             val top = 177f - h*10f
-            c.drawBitmap(marks, Rect(x, y, x+w, y+h),
-                RectF(at.toFloat(), top, at+w*20f, top+h*20f), paint)
+            counter.tile(marks,at.toFloat(),top,w*20f,h*20f,Rect(x,y,x+w,y+h))
         }
         mark(8, 2, 8, 11, 340)
         mark(24 + left/10*8, 0, 8, 8, 540)
         mark(24 + left%10*8, 0, 8, 8, 700)
+        counter.draw(620f)
 
         // Only the bottom rack. A drawn tile stands apart until the discard.
         val tiles = art.getValue("rack")
+        val rows = Array(2) { PageStrip(c,paint) }
         for (i in 0..13) {
             val id = v.getValue("tile$i")
             if (id == 255) continue
@@ -30,7 +32,8 @@ internal object MahjongMode {
             val y = id / 9 * 24
             val l = 25f + i%7*168f + if (i==13) 24f else 0f
             val t = if (i<7) 340f else if (i==13) 645f else 687f
-            c.drawBitmap(tiles, Rect(x,y,x+14,y+24), RectF(l,t,l+168f,t+288f), paint)
+            rows[i/7].tile(tiles,l,t,168f,288f,Rect(x,y,x+14,y+24))
         }
+        rows.forEach { it.draw(620f) }
     }
 }

@@ -24,6 +24,7 @@ public final class Measure {
             images.put(key,b);
         }
         Canvas canvas = new Canvas();
+        if (images.containsKey("@lights")) images.get("board").setLights(images.get("@lights"));
         if (frame.equals("title")) {
             for (var key : shapes.keySet()) {
                 if (key.startsWith("@title/")) images.putIfAbsent(key.substring(7),images.get(key));

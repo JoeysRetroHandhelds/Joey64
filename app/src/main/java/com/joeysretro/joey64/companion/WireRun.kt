@@ -91,12 +91,14 @@ internal object WireRun {
         stamp("heading",28f,56f,476f,136f)
         stamp("pulse",510f,64f,372f,124f)
         stamp("meter",902f,16f,302f,234f,Rect(0,0,53,41))
+        val time=PageStrip(c,p)
         fun digit(key:String,x:Float) {
             val y=values.getValue(key)
-            stamp("seconds",x,28f,125f,213f,Rect(1,y,23,y+37))
+            time.tile(art.getValue("seconds"),x,28f,125f,213f,Rect(1,y,23,y+37))
         }
         digit("tens",925f)
         digit("ones",1055f)
+        time.draw(1053f)
         val x=mapX(values.getValue("wandX"))
         val y=mapY(values.getValue("wandY"))
         fun wand(cx:Float,cy:Float,r:Float) {
@@ -105,8 +107,9 @@ internal object WireRun {
             p.color=0xffffffff.toInt()
             c.drawCircle(cx,cy,r,p)
         }
-        stamp("rails",0f,210f,1240f,542f)
-        wand(x*1240f/WIDTH,210f+y*542f/HEIGHT,10f)
+        val offset=PageInk.start(art.getValue("rails"),620f,1240f)
+        stamp("rails",offset,210f,1240f,542f)
+        wand(offset+x*1240f/WIDTH,210f+y*542f/HEIGHT,10f)
         val left=(x-175).coerceIn(0,WIDTH-620)
         val top=(y-93).coerceIn(0,HEIGHT-186)
         stamp("rails",0f,708f,1240f,372f,Rect(left,top,left+620,top+186))

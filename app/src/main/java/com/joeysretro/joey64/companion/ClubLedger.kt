@@ -100,18 +100,22 @@ internal object ClubLedger {
         fun label(key:String,y:Int,maxWidth:Int,height:Int) {
             val w=art.getValue(key).width
             val dw=minOf(w*height/16,maxWidth)
-            put(key,0,0,w,16,(1240-dw)/2,y,dw,height)
+            c.drawCenteredImage(art.getValue(key),Rect(0,0,w,16),620f,y.toFloat(),dw.toFloat(),height.toFloat(),p)
         }
         label("club",28,900,106)
         label("ground",139,780,66)
-        put("heading",0,0,80,32,363,212,514,180)
+        c.drawCenteredImage(art.getValue("heading"),Rect(0,0,80,32),620f,212f,514f,180f,p)
         fun money(key:String,y:Int) {
             label(key,y,1080,65)
             val value=String.format(Locale.ROOT,"$%,d",values.getValue(key))
+            val amount=PageStrip(c,p)
             for ((i,ch) in value.withIndex()) {
                 val slot=ch.code-32
-                put("font",slot%32*16,48+slot/32*16,16,16,620-value.length*30+i*60,y+63,89,113)
+                val x=slot%32*16
+                val top=48+slot/32*16
+                amount.tile(art.getValue("font"),i*60f,y+63f,89f,113f,Rect(x,top,x+16,top+16))
             }
+            amount.draw(620f)
         }
         money("cash",410)
         money("ticket",610)
