@@ -42,7 +42,7 @@ internal object NightGame {
     private fun centered(c:Canvas,b:Bitmap,x:Float,y:Float,s:Float,p:Paint) {
         val w=b.width*s/2
         val h=b.height*s/2
-        c.drawBitmap(b,null,RectF(x-w,y-h,x+w,y+h),p)
+        c.drawCenteredImage(b,null,x,y-h,w*2,h*2,p)
     }
 
     fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
@@ -60,16 +60,19 @@ internal object NightGame {
         for (y in intArrayOf(180,691)) c.drawRect(100f,y.toFloat(),1140f,y+4f,p)
         fun word(text:String,x:Float,y:Float,s:Float,color:Int=gold) {
             fun width(ch:Char)=if (ch==' ') 4f else art.getValue(ch.toString()).let { 15f*it.width/it.height }
-            var left=x-s*(text.fold(0f) { total,ch -> total+width(ch) }+1.7f*(text.length-1))/2
+            val row=PageStrip(c,p)
+            var left=0f
             p.colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN)
             for (ch in text) {
                 val w=width(ch)
                 if (ch!=' ') {
                     val b=art.getValue("@padded/"+ch)
-                    centered(c,b,left+w*s/2,y,15f*s/(b.height-2),p)
+                    val scale=15f*s/(b.height-2)
+                    row.tile(b,left+(w*s-b.width*scale)/2,y-b.height*scale/2,b.width*scale,b.height*scale)
                 }
                 left+=(w+1.7f)*s
             }
+            row.draw(x)
             p.colorFilter=null
         }
         fun digit(key:String,x:Float,y:Float,s:Float) {
