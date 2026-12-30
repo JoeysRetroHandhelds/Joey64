@@ -16,18 +16,25 @@ internal object TemplePuzzle {
             val tile = art.getValue(key)
             val w = size*tile.width/tile.height
             p.alpha = opacity
-            c.drawBitmap(tile,null,RectF(x-w/2,y-size/2,x+w/2,y+size/2),p)
+            c.drawCenteredImage(tile,null,x,y-size/2,w,size,p)
             p.alpha = 255
         }
-        fun number(key: String, x: Float, y: Float, size: Float) {
-            val digits = values.getValue(key).toString()
-            fun width(d: Char) = art.getValue(d.toString()).run { size*width/height }
-            val span = digits.fold(-10f) { n,d -> n+width(d)+10 }
-            var left = x-span/2
-            for (d in digits) {
-                image(d.toString(),left+width(d)/2,y,size)
-                left += width(d)+10
+        fun number(key: String, x: Float, y: Float, size: Float, icon: String? = null) {
+            val strip = PageStrip(c,p)
+            var left = 0f
+            if (icon != null) {
+                val tile = art.getValue(icon)
+                val width = 142f*tile.width/tile.height
+                strip.tile(tile,0f,y-71,width,142f)
+                left = width + 20f
             }
+            for (d in values.getValue(key).toString()) {
+                val tile = art.getValue(d.toString())
+                val width = size*tile.width/tile.height
+                strip.tile(tile,left,y-size/2,width,size)
+                left += width+10
+            }
+            strip.draw(x)
         }
 
         val edges = c.clipBounds
@@ -51,7 +58,10 @@ internal object TemplePuzzle {
         val hp = values.getValue(if (duo) "duoHealth" else "health")
         val max = values.getValue(if (duo) "duoMax" else "maximum")
         val spacing = minOf(104f, 922f/max)
-        val origin = 620f-(max-1)*spacing/2+if (duo) 66f else 0f
+        val bounds = PageInk()
+        if (duo) bounds.centered(art.getValue("face"),-spacing-31,113f)
+        repeat(max) { bounds.centered(art.getValue("health"),it*spacing,spacing*.91f) }
+        val origin = bounds.shift(620f)
         if (duo) image("face",origin-spacing-31,241f,113f)
         repeat(max) { i ->
             image("health",origin+i*spacing,245f,spacing*.91f,if (i<hp) 255 else 69)
@@ -84,8 +94,7 @@ internal object TemplePuzzle {
         number("total",833f,681f,114f)
         for ((i,key) in listOf("jinjo","comb","page").withIndex()) {
             val x = 286f+334*i
-            image(key,x-77,896f,142f)
-            number(listOf("jinjos","empty","pages")[i],x+71,896f,72f)
+            number(listOf("jinjos","empty","pages")[i],x,896f,72f,key)
         }
     }
 }
