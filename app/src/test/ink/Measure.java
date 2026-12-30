@@ -29,6 +29,7 @@ public final class Measure {
             }
             images.put(key,b);
         }
+        Bitmap.generated = images;
         if (images.containsKey("@lights")) images.get("board").setLights(images.get("@lights"));
         if (images.containsKey("@raisedApostrophe")) images.putIfAbsent("'",images.get("@raisedApostrophe"));
         if (frame.equals("title")) {

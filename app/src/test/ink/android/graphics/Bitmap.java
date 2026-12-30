@@ -5,6 +5,17 @@ package android.graphics;
  * for a source tile. Never retain the picture, its colors, or a glyph outline.
  */
 public final class Bitmap {
+    public enum Config { ARGB_8888 }
+
+    // Reuse measured extents when the renderer assembles an atlas at draw time.
+    // The isolated test loader renders one frame at a time.
+    public static java.util.Map<String,Bitmap> generated = java.util.Map.of();
+
+    public static Bitmap createBitmap(int[] colors, int w, int h, Config config) {
+        String key = "@made/" + w + "x" + h;
+        return java.util.Objects.requireNonNull(generated.get(key), key);
+    }
+
     final String key;
     private final int width;
     private final int height;

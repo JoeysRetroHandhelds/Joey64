@@ -12,7 +12,7 @@ internal object ZoneCourt {
     private fun stamp(c: Canvas, tile: Bitmap, x: Float, y: Float, scale: Float, paint: Paint) {
         val w = tile.width*scale/2
         val h = tile.height*scale/2
-        c.drawBitmap(tile,null,RectF(x-w,y-h,x+w,y+h),paint)
+        c.drawCenteredImage(tile,null,x,y-h,2*w,2*h,paint)
     }
 
     fun title(c: Canvas, art: Map<String,Bitmap>, mark: Bitmap) {
@@ -160,7 +160,7 @@ internal object ZoneCourt {
 
     private fun classicScore(c: Canvas, font: Bitmap, values: Map<String,Int>, home: Int, away: Int, paint: Paint) {
         fun line(text: String, x: Float, y: Float, scale: Float) {
-            val left = x-(text.length*8-1)*scale/2
+            val strip = PageStrip(c,paint)
             text.forEachIndexed { index, ch ->
                 if (ch==' ') return@forEachIndexed
                 val slot = when (ch) {
@@ -171,9 +171,10 @@ internal object ZoneCourt {
                 }
                 val u = slot%18*9
                 val v = slot/18*14
-                val px = left+index*8*scale
-                c.drawBitmap(font,Rect(u,v,u+9,v+14),RectF(px-scale,y-7*scale,px+8*scale,y+7*scale),paint)
+                val px = index*8*scale
+                strip.tile(font,px-scale,y-7*scale,9*scale,14*scale,Rect(u,v,u+9,v+14))
             }
+            strip.draw(x)
         }
         fun team(id: Int, points: Int, y: Float) {
             val club = clubs[id]
@@ -269,7 +270,8 @@ internal object ZoneCourt {
     private fun label(c: Canvas, font: Bitmap, text:String, center:Float, y:Float, size:Float) {
         // The game builds the HUD lettering from a 16-column sheet of eight-pixel cells.
         val ink = Paint()
-        var x = center - text.sumOf { if (it==':') 4 else 7 }*size/2
+        val strip = PageStrip(c,ink)
+        var x = 0f
         for (ch in text) {
             val dot = ch==':'
             val slot = when (ch) {
@@ -282,7 +284,7 @@ internal object ZoneCourt {
             val v = (slot/16)*8
             val rect = Rect(u,v,u+7,v+8)
             fun cell(left:Float,top:Float) {
-                c.drawBitmap(font,rect,RectF(left,top,left+7*size,top+8*size),ink)
+                strip.tile(font,left,top,7*size,8*size,rect)
             }
             if (dot) {
                 cell(x-1.5f*size,y-7*size)
@@ -290,6 +292,7 @@ internal object ZoneCourt {
             } else cell(x,y-4*size)
             x += (if (dot) 4 else 7)*size
         }
+        strip.draw(center)
     }
 
     // In the Zone '99 keeps the two club marks stacked on the blue court.
