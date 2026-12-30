@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: c9906711996a309f24c6bc16da437f94d6615268 2026-12-29 16:39:49 -0600 Keep native mip filtering for steep texture footprints in Auto
+commit: 628c120ba9429ef8773474c89c7fb34e3546e9dc 2026-12-29 19:52:49 -0600 Skip CPU samples when no instruction is current
 uncommitted: none
-built: 2026-12-29 16:51
-md5: 7dabb21f01d78f04ba1ff81a6c2e3b2a
+built: 2026-12-29 19:53
+md5: 360a0e465b3485c76a7574b58852aa89
