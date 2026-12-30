@@ -870,6 +870,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "dirtSprint" -> DirtSprint.draw(c,art,values)
                 "strikeCount" -> StrikeCount.draw(c,art,values)
                 "detectiveClub" -> DetectiveClub.draw(c,art,values)
+                "jinseiGame" -> JinseiGame.draw(c,art,values)
                 "stableGate" -> StableGate.draw(c,art,values)
                 "mahjongSchool" -> MahjongSchool.draw(c,art,values)
                 "mahjongMaster" -> MahjongMaster.draw(c,art,values)

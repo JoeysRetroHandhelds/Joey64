@@ -164,6 +164,7 @@ internal object PageRules {
         if ("wrestler" in row && (row["wrestler"] != row["bout"] || row["bout"] != row["slot"])) return false
         when (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)) {
             "mahjongDo" -> if (MahjongDo.hand(row) == null) return false
+            "jinseiGame" -> if (!JinseiGame.valid(row)) return false
             "stableGate" -> if (!StableGate.valid(row)) return false
             "mahjongSchool" -> if (MahjongSchool.hand(row) == null) return false
             "mahjongMaster" -> if (MahjongMaster.hand(row) == null) return false
