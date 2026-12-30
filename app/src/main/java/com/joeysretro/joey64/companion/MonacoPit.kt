@@ -124,14 +124,15 @@ internal object MonacoPit {
         val pitch = if (art.getValue("@padded/0").width>11) 14f else 9f
         fun line(text: String, y: Float, scale: Float) {
             p.color = Color.WHITE
-            val center = if (text == "1") 620f-scale else 620f
+            val strip = PageStrip(c,p)
             for (i in text.indices) {
                 val im = art.getValue("@padded/"+text[i])
-                val x = center+(i-(text.length-1)/2f)*pitch*scale
+                val x = i*pitch*scale
                 val w = im.width*scale/2
                 val h = im.height*scale/2
-                c.drawBitmap(im,null,RectF(x-w,y-h,x+w,y+h),p)
+                strip.tile(im,x-w,y-h,2*w,2*h)
             }
+            strip.draw(620f)
         }
         fun instrument(label: String, key: String, top: Float) {
             p.color = 0xff010408.toInt()

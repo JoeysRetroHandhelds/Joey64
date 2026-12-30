@@ -70,7 +70,9 @@ internal object CountryRun {
         if(!circuit) c.drawBitmap(art.getValue("sign"),null,box(620f,120f,810f,180f),ink)
         val track=art.getValue("country")
         val side=64*(if(circuit) circuitScale else scale)
-        c.drawBitmap(track,null,box(620f,if(circuit) 540f else 635f,side,side),ink)
+        // Shift the markers with the course so they keep their map coordinates.
+        val center=PageInk.start(track,620f,side)+side/2
+        c.drawBitmap(track,null,box(center,if(circuit) 540f else 635f,side,side),ink)
         // Draw the player's marker last, including when cars share a map pixel.
         for(i in 5 downTo 0) {
             val bx=values.getValue("x$i")
@@ -79,7 +81,7 @@ internal object CountryRun {
             val y=if(circuit) circuitY(bz) else carY(bz)
             val dot=art.getValue(if(i==0) "player" else "rival")
             val size=if(i==0) 92f else 60f
-            c.drawBitmap(dot,null,box(x,y,size,size),ink)
+            c.drawBitmap(dot,null,box(x+(center-620f),y,size,size),ink)
         }
     }
 }
