@@ -43,18 +43,21 @@ internal object Clancer {
             fun width(ch: Char) = if (ch==' ') 4 else glyph(ch).width
             val units = s.sumOf { width(it) } + 2*(s.length-1)
             val scale = minOf(height/12,limit/units)
-            var x = cx-units*scale/2
+            val row=PageStrip(c,p)
+            var x = 0f
             if (gem!=null) {
-                x += 74f
-                image(c,p,art.getValue(gem),x-102f,cy-57.5f,92f)
+                val icon=art.getValue(gem)
+                row.tile(icon,0f,cy-57.5f,92f,92f*icon.height/icon.width)
+                x=148f
             }
             for (ch in s) {
                 if (ch!=' ') {
                     val tile = glyph(ch)
-                    image(c,p,tile,x+tile.width*scale/2,cy-tile.height*scale/2,tile.width*scale)
+                    row.tile(tile,x,cy-tile.height*scale/2,tile.width*scale,tile.height*scale)
                 }
                 x += (width(ch)+2)*scale
             }
+            row.draw(cx)
         }
         val mid = 931f
         val stage = values.getValue("stage")
