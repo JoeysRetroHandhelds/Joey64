@@ -18,6 +18,10 @@ public final class Canvas {
         return stack.size();
     }
     public void restore() { matrix = stack.pop(); }
+    public void restoreToCount(int count) {
+        if (count < 1 || count > stack.size()) throw new IllegalArgumentException();
+        while (stack.size() >= count) restore();
+    }
     public void translate(float x, float y) { matrix.translate(x,y); }
     public void scale(float x, float y) { matrix.scale(x,y); }
     public void rotate(float degrees) { matrix.rotate(Math.toRadians(degrees)); }
@@ -123,7 +127,11 @@ public final class Canvas {
         } else drawRect(box.left,box.top,box.right,box.bottom,paint);
     }
     public void drawLine(float x, float y, float u, float v, Paint paint) {}
-    public void drawPath(Path path, Paint paint) {}
+    public void drawPath(Path path, Paint paint) {
+        if (path.minX < path.maxX && "field".equals(cellColors.get(paint.color))) {
+            drawRect(path.minX,0,path.maxX,1,paint);
+        }
+    }
     public void drawArc(RectF box, float start, float sweep, boolean center, Paint paint) {}
     // Some cartridge letters are drawn one cell at a time. A fresh paint
     // color starts a new run even if the letters share the previous tint.

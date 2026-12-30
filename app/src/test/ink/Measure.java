@@ -2,6 +2,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import com.joeysretro.joey64.companion.PagePanel;
 import com.joeysretro.joey64.companion.PageBanks;
+import com.joeysretro.joey64.companion.LineMap;
 import java.util.HashMap;
 import java.util.List;
 import org.json.JSONArray;
@@ -56,7 +57,18 @@ public final class Measure {
             var row = new JSONObject(frame);
             for (var key : row.keySet()) values.put(key,row.getInt(key));
             var panel = new PagePanel(new android.content.Context(),spec,()->kotlin.Unit.INSTANCE);
-            panel.present(values,images,null,null);
+            LineMap map = null;
+            var span = spec.optJSONArray("measuredLine");
+            if (span != null) {
+                // Only the outermost pen positions are needed to replay the
+                // world-to-panel transform. Keep the actual map out of fixtures.
+                var data = java.nio.ByteBuffer.allocate(24);
+                for (int i=0; i<2; i++) data.putFloat(0).putFloat((float)span.getDouble(i)).putFloat(i);
+                var layout = new JSONArray(spec.getJSONArray("lineMap").toString());
+                layout.put(0,0).put(1,2);
+                map = new LineMap(data,layout);
+            }
+            panel.present(values,images,map,null);
             var draw = PagePanel.class.getDeclaredMethod("drawPage",Canvas.class);
             draw.setAccessible(true);
             draw.invoke(panel,canvas);
