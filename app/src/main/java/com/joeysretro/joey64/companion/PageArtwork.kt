@@ -86,6 +86,7 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                 bytes[i+2]=b
                 bytes[i+3]=a
             }
+            if (spec.optBoolean("northIsland")) return PageArtwork(spec,NorthIsland.map(bytes),null)
             if (spec.optBoolean("riverVillage")) return PageArtwork(spec,RiverVillage.map(bytes),null)
             val banks=spec.getJSONArray("banks")
             for (i in 0 until banks.length()) {

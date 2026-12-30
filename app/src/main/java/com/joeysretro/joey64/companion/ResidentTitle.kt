@@ -98,6 +98,7 @@ internal class ResidentTitle(layout: JSONObject) {
             for (i in tiles.indices) range(tiles.size+i,addresses.getInt(i),512)
         } else if (format == "CI8") range(parts.length(),layout.getInt("palette"),512)
         when (scene) {
+            "northIsland" -> require(width == 288 && height == 194 && format == "CI8" && tiles.size == 1)
             "riverVillage" -> Unit
             "ninjaTiles" -> require(tiles.first().w == 512 && tiles.first().h == 448)
             "metalRally" -> require(width == 320 && height == 192 && format == "CI8" && tiles.size == 60)
