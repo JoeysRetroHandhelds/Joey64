@@ -15,6 +15,7 @@ internal class ResidentTitle(layout: JSONObject) {
     // Some CI4 logos sit over a sequence of CI8 scene tiles.
     private val indexedLayers = when (scene) {
         "resortFace" -> 18
+        "crayonDuel" -> 12
         "sumoEdit" -> 8
         "flowerHand" -> 3
         "streetHearts","valleyTrail","bellPocket" -> 2
@@ -157,7 +158,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "cabDial" -> require(width == 640 && height == 296 && format == "CI8" && tiles.size == 1)
             "valleyTrail" -> require(width == 448 && height == 340 && format == "CI4" && tiles.size == 8)
             "sunPairs" -> require(width == 320 && height == 232 && format == "CI4" && tiles.size == 9)
-            "crayonDuel" -> require(width == 464 && height == 124 && format == "CI4" && tiles.size in 11..12)
+            "crayonDuel" -> require(width == 464 && height == 196 && format == "CI4" && tiles.size in 23..24)
             "photoRoom" -> require(width == 560 && height == 358 && format == "RGBA16" && tiles.size == 1)
             "parcelRoute" -> require(width == 128 && height == 192 && format == "RGBA32" && tiles.size == 9)
             "bellPocket" -> require(width == 256 && height == 232 && format == "CI4" && tiles.size == 12)
@@ -297,7 +298,7 @@ internal class ResidentTitle(layout: JSONObject) {
                     for (y in 0 until tile.h) for (x in 0 until tile.w) {
                         val color=colors[byte(tile.start+y*tile.w+x)]
                         if (scene=="valleyTrail" || scene=="pandaDay" || scene=="famistaCount") pixels[(tile.y+y)*width+tile.x+x]=color
-                        else if (scene=="flowerHand" || scene=="sumoEdit" || scene=="trumpChapter" || scene=="resortFace") {
+                        else if (scene=="crayonDuel" || scene=="flowerHand" || scene=="sumoEdit" || scene=="trumpChapter" || scene=="resortFace") {
                             if (color<0) pixels[(tile.y+y)*width+tile.x+x]=color
                         } else if (index==0 || color<0) pixels[(tile.y+y)*width+tile.x+x]=color or -0x1000000
                     }

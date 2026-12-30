@@ -125,13 +125,13 @@ The ten remapped copies and the CPSJ, NCZJ, NDCJ, NAFJ, NBNJ, NEVJ, NT6J, NS2J a
 
 ## Rakugakids (NKRP)
 
-- Reassemble the eleven opening tiles on black. Only the matching animation frames pass the title digest. Play pairs each player tag and fighter name with the upright portrait and life meter. Green covers the second 160 units and yellow the first. Red shows lost life rather than interpolating the damage animation.
+- Layer the eleven opening tiles over twelve pieces of the hillside and sky. Three opening samples matched the combined artwork. Only the matching animation frames pass the title digest. Play pairs each player tag and fighter name with the upright portrait and life meter. Green covers the second 160 units and yellow the first. Red shows lost life rather than interpolating the damage animation.
 - The European reader checks complete banks and fighter IDs for Clione / Andy and George / Andy. Other pairs stay off. The two counters are at 0xacb88 and 0xacc78. A zero ends the display. At 0x19f29b the active value is 1 and pause is 5.
 - Four PC runs include 4 matching opening samples, 102 active, 2 paused and 102 excluded. Checked both rounds, knockouts, the two different name widths and life from 1 to 320. Comparison VI 790 and 5986, additional matchup at 9599. Repeated all four runs with the paper wall, trim, stickers and floor in the two verified banks. The stage moves by 272 bytes between matchups. Counts unchanged.
 
 ## Rakugakids (NKRJ)
 
-- The Japanese opening adds a twelfth tile for the subtitle. The verified matchup is 2 / 5, with a separate name and portrait bank. Life is at 0xac338 and 0xac428. The pause byte is at 0x18521b.
+- The Japanese opening adds a twelfth logo tile for the subtitle over the same hillside layout. Five samples matched the combined artwork. The verified matchup is 2 / 5, with a separate name and portrait bank. Life is at 0xac338 and 0xac428. The pause byte is at 0x18521b.
 - Three PC runs include 5 matching opening samples, 45 active and 3 paused. The other 88 include the knockouts, name entry and return to the opening. Comparison VI 798 and 6409, plus a full and near-empty life check. Repeated all three runs with the Japanese stage wall, crate, post and grass in the checked bank. Counts unchanged.
 
 ## Mario no Photopie (NMPJ)
@@ -264,21 +264,21 @@ Three PC runs gave 14 matching titles and 72 hands, covering one to eight cards.
 
 ## 64 Oozumou 2 (NO2J)
 
-The title combines eight indexed strips, the red 2 and the wave pattern. The shape tab uses the four editor values spaced twelve bytes apart from 0x17984e. Two draw commands identify the shape tab and body label. The other tabs use different commands.
+The title combines the indexed strips, red 2 and waves. The bout uses two 100-unit bars. Their widths come from opposite ends of the two texture rectangles. Each bar also uses its current palette. The label and spectators come from the same arena.
 
-Four PC runs gave 33 matching titles and 93 shape pages. Compared every admitted value with the body texture and the three number textures, including a wrap from body 3 to 1. The other 128 samples stayed out. Compared VI 2443 and 3821.
+Of 44 PC samples, eight showed the title and 15 the gauges, including the pause overlay. Checked 87 on the right and 74 then 58 on the left. The page drops when a different command layout replaces the pair or only one bar remains.
 
 ## 64 Oozumou (NOSJ)
 
-The title uses a single 320 by 240 image. At wrestler selection the first name texture identifies one of five wrestlers. Each has two or three large glyphs and a vertical type label on the shared purple flag. The flag and labels store reversed word pairs on odd rows. A separate menu check drops the page when the draw list persists into the next scene.
+The title uses the complete picture. During a grapple, two floats measure strain from zero to 40. The page shows how much of each 100-unit bar remains. The original three-part label and six spectators come from the arena. The result still contains the final strain, so a depleted bar closes the page.
 
-Five PC runs gave 12 matching titles and 49 selections. Checked the glyph against the roster index and type texture across two passes through all five entries. The other 177 samples included the bout itself. Compared VI 690 and 1418.
+Of 64 PC samples, three showed the title and 14 the grapple. Checked both sides taking damage and recovering, including 62 and 71 remaining together. Seven depleted samples and 40 other samples stayed out.
 
 ## 64 Trump Collection (NTCJ)
 
-The title uses the full logo over the garden. The contents page enlarges the entry under the hand, including the opening choice and the return entry. The menu draws the words upside down in texture memory. The chapter index runs down each column before moving to the next column.
+The garden title leads into a four-seat scoreboard for the 24-card memory game. The timer must agree with its display copy. The active seat gets a gold frame and each portrait keeps its own score. The game stores its images upside down.
 
-Three PC runs gave 25 matching titles, 66 selections and 112 other samples. All twelve entries appeared. Checked each admitted index against the cursor column and row, and checked the exit into the opening scene. Compared VI 1175 and 2274.
+Of 92 PC samples, three showed the title, 20 stayed outside play and 69 showed the round. Compared all 69 against the drawn timer digits, four point totals and foreground player. All four seats took a turn. The two scores on the right reached four and two.
 
 ## AI Shougi 3 (NS3J)
 
@@ -288,15 +288,15 @@ In three PC runs the reader found 8 matching titles and 158 boards. It held 33 t
 
 ## Bakushou Jinsei 64 (NBJJ)
 
-The two logo layers use separate palettes over the resort sky. The face page reads the cursor column and row. Each portrait has four tiles, with only the left half of the right tiles visible. Checks at both ends of the portrait list keep the selection separate from name entry and confirmation.
+The board with a 30,000 G goal has four balances at 52-byte intervals from 0x1a209c. The current player at 0x1a207e runs from zero to three. The money strips use the two ends of the original counter, skipping the digits the game replaces.
 
-Five PC runs gave 11 matching titles, 15 selections covering all eight faces, and 221 other samples. Compared VI 3178 and 3089.
+PC checks covered 109 board samples and 47 others including setup and changes to the background. Starting at 5,000 G each, purchases cost 860, 245 and 230 G. Player four then paid player three 11 G. The balances were 4,140, 4,755, 4,781 and 4,989 G when the turn returned to player one. The title is unchanged.
 
 ## Bass Rush (NVBJ)
 
-The logo and championship subtitle sit over the marina. The file page follows the arrow through the three empty slots. The three sets of six status glyphs must match the empty-file message. Copy, confirmation and name entry have different commands. A populated save needs separate checks.
+The fishing clock reads seconds at 0x1c84a4 during the 06:00 to 18:00 session in 12-degree water. The lake shore, lure and clock digits come from the cartridge. The lure decorates the clock and does not track equipment.
 
-Five PC runs gave 118 matching titles, 28 file choices and 179 other samples. The selection went down to the third file, left the list for Copy, then returned through all three. Compared VI 545 and 1079.
+Three PC runs gave 15 matching titles, 64 fishing samples and five paused samples. Compared the clock with the HUD from 06:00 through 06:23, including casting, retrieving and returning to the boat. One sample preceded the HUD and one changed a minute before the HUD refreshed. Compared VI 9215 at 06:13. The other 109 samples stayed out.
 
 ## Derby Stallion 64 (NDAJ)
 
@@ -306,9 +306,9 @@ Four PC runs gave eight matching titles, 20 matching selections and 280 other sa
 
 ## Hamster Monogatari 64 (NHSJ)
 
-The forest title includes the six hamsters. The street conversation page follows the boy and professor portraits over the dialogue paper. It skips the alternate expression and later scenes with different artwork.
+The forest title includes the six hamsters. In the cage, the map shows the pet and hand positions relative to the food and water. The hamster is a fixed marker for position, independent of the pose. The hand moves from the first to the last drawing command as it comes forward, moving the pet from last to middle. Coordinates are quarter pixels relative to the screen, with the cage starting near (22,24).
 
-Three PC runs gave 15 matching titles, 21 matching portraits and 102 other samples. All eight boy and 13 professor pointers agreed with the drawn portrait. Compared VI 537 and 3869.
+Five consecutive PC segments gave one title, 60 excluded samples and 45 matching cage samples. The hand was behind in 35 and in front in ten. The bank check includes the bedding, right edge, bottle, bowl and both markers.
 
 ## Heiwa Pachinko World 64 (NHPJ)
 
@@ -324,15 +324,15 @@ Four PC runs gave 37 matching titles, 31 family selections, 26 game record selec
 
 ## Itoi Shigesato no Bass Tsuri No. 1 Kettei Ban! (NIBJ)
 
-The original three lines sit on the yellow title background. The clubhouse page follows the four equipment cards. The last tile identifies the visible card even if the script has advanced to the next item. A partially visible card has a different final tile.
+The original three lines sit between the seven figures from the underwater introduction. The water and figures are read from the cartridge, with the figures turned upright. The clubhouse page follows the four equipment cards. The last tile identifies the visible card even if the script has advanced to the next item. A partially visible card has a different final tile.
 
 Three PC runs gave eight matching titles, 16 complete equipment cards and 146 other samples. Verified the displayed texture for all four cards. Compared VI 911 and 5781.
 
 ## J.League Tactics Soccer (NSJJ, both revisions)
 
-The logo sits over the club flags and players. The team page follows the foreground flag. Both display lists must identify the same club with a matching palette. The updated cartridge moves the title art and both command buffers.
+The title uses the flags and players. In the clubhouse the training calendar reads the month, week, weekday and weather from both display lists. The two dates must agree. A new week, an unknown weather tile or a room change can hide the page until the commands settle. The revised cartridge moves the club photo and display lists separately.
 
-Four PC runs on the original gave ten matching titles, 79 team selections and 128 other samples. Three runs on the revision gave seven matching titles, 72 selections and 99 other samples. Each covered all 18 teams. Compared VI 1694 and 4120 on the original and VI 1694 and 4272 on the revision.
+PC training runs admitted 16 of 26 samples on the original and eight of 30 on the revision, all with matching art. Checked the weekday changes from Monday through Thursday. The page covers the clubhouse, not matches or club selection.
 
 ## Human Grand Prix (NHGJ)
 

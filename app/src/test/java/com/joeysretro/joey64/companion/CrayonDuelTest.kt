@@ -16,6 +16,7 @@ class CrayonDuelTest {
         val spec=JSONObject(File("src/debug/assets/companion/$code.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("crayonDuel",plan.title?.scene)
+        assertEquals(196,plan.title?.height)
         assertEquals(base,plan.rows[plan.names.indexOf("life0")*PagePlan.STRIDE])
         assertEquals(base+240,plan.rows[plan.names.indexOf("life1")*PagePlan.STRIDE])
         val chunks=spec.getJSONArray("chunks")
