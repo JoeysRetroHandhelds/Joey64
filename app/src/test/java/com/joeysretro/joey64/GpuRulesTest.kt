@@ -1,5 +1,8 @@
 package com.joeysretro.joey64
 
+import com.joeysretro.joey64.video.VideoKey
+import com.joeysretro.joey64.video.VideoSettings
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -214,13 +217,13 @@ class GpuRulesTest {
         assertEquals(4, GpuRules.upscaleTop(GpuRules.family(adreno, "Turnip Adreno (TM) 722", null), customDriver = true).value)
     }
 
-    @Test fun otherAdrenosStartOn013AndCanFallBackTwice() {
+    @Test fun otherAdrenosStartOnJoey64AndCanFallBackTwice() {
         val chain = listOf(GpuRules.Driver.JOEY64, GpuRules.Driver.TURNIP, GpuRules.Driver.SYSTEM)
         for (n in (700..799).map { it.toString() } + listOf("A32", "X9", "")) {
             val name = "Adreno (TM) $n"
             val f = GpuRules.family(adreno, name, null)
             for (step in listOf(1, 2, 4, 8)) assertEquals(name, chain, GpuRules.chain(f, 35, step).value)
-            if (n != "750") assertEquals(name, "joey64/libvulkan_freedreno.so", GpuRules.asset(chain.first(), f))
+            assertEquals(name, "joey64-015/libvulkan_freedreno.so", chain.first().asset)
             assertNull(GpuRules.carryOver(chain[1], "turnip", f))
             if (n in listOf("725", "730", "732", "A32", "X9")) {
                 assertFalse(GpuRules.tested(f))
@@ -241,18 +244,20 @@ class GpuRulesTest {
             GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) $m", null)).value)
     }
 
-    @Test fun joey64TurnipFileByGpu() {
-        fun at(name: String, d: GpuRules.Driver = GpuRules.Driver.JOEY64) = GpuRules.asset(d, GpuRules.family(adreno, name, null))
-        for (m in listOf(610, 613, 650, 710, 722, 735, 740)) assertEquals("joey64/libvulkan_freedreno.so", at("Adreno (TM) $m"))
-        for (m in listOf(615, 618, 619, 640, 660, 680, 690, 750, 830)) assertEquals("joey64-009/libvulkan_freedreno.so", at("Adreno (TM) $m"))
-        assertEquals("libvulkan_freedreno.so", at("Adreno (TM) 650", GpuRules.Driver.TURNIP))
-        assertEquals(null, at("Adreno (TM) 740", GpuRules.Driver.SYSTEM))
-        // Both names of the 735 use the same file and the same fallback.
+    @Test fun oneJoey64TurnipForSavedAndAutomaticPicks() {
+        for (id in listOf("armsx2", "joey64-009", "joey64-013", "joey64")) {
+            val saved = VideoSettings.fromJson(JSONObject().put("driver", id))
+            assertEquals("joey64", saved[VideoKey.Driver])
+            assertEquals(GpuRules.Driver.JOEY64, GpuRules.Driver.byId(id))
+            assertEquals("joey64-015/libvulkan_freedreno.so", GpuRules.Driver.byId(id)?.asset)
+        }
+        assertEquals("libvulkan_freedreno.so", GpuRules.Driver.TURNIP.asset)
+        assertNull(GpuRules.Driver.SYSTEM.asset)
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 710", null)).value)
         for (name in listOf("Adreno (TM) 22", "Adreno (TM) 735", "Turnip Adreno (TM) 735")) {
             val gpu = GpuRules.family(adreno, name, null)
             assertEquals(735, gpu.model)
-            assertEquals("joey64/libvulkan_freedreno.so", at(name))
+            assertEquals("joey64-015/libvulkan_freedreno.so", GpuRules.autoDriver(gpu).value.asset)
             assertTrue(GpuRules.tested(gpu))
             for (step in 1..9) {
                 assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(gpu, step).value)
@@ -436,7 +441,7 @@ class GpuRulesTest {
         val f = GpuRules.family(adreno, name, null)
         val gen8 = GpuRules.Driver.TURNIP
         val ours = GpuRules.Driver.JOEY64
-        assertEquals("joey64-009/libvulkan_freedreno.so", GpuRules.asset(ours, f))
+        assertEquals("joey64-015/libvulkan_freedreno.so", ours.asset)
         for (step in com.joeysretro.joey64.video.ResStep.ALL) {
             assertEquals(step.value, ours, GpuRules.autoDriver(f, step.whole).value)
             assertEquals(listOf(ours, gen8, GpuRules.Driver.SYSTEM), GpuRules.chain(f, 35, step.whole).value)
@@ -675,7 +680,7 @@ class GpuRulesTest {
         val a21 = GpuRules.family(adreno, "Adreno (TM) A21", null)
         assertEquals(710, a21.model)
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(a21, 2).value)
-        assertEquals("joey64/libvulkan_freedreno.so", GpuRules.asset(GpuRules.Driver.JOEY64, a21))
+        assertEquals("joey64-015/libvulkan_freedreno.so", GpuRules.Driver.JOEY64.asset)
         // kgsl fills in a name without a number; the name's number wins over kgsl's
         assertEquals(650, GpuRules.family(adreno, "Adreno (TM) A1", "Adreno650v2").model)
         assertEquals(740, GpuRules.family(adreno, "Adreno (TM) 740", "Adreno999v1").model)

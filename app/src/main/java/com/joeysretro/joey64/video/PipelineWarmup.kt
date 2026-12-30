@@ -1087,12 +1087,12 @@ open class PipelineWarmupService : Service() {
             if (pickId != null || pickedRenderer !in setOf("auto", "")) return none("Settings pick the driver or renderer, no rule applies")
             if (!GpuRules.tested(systemFamily)) return none("no game rules on this GPU")
             val ruled = games.mapNotNull { GpuRules.gameDriver(it, systemFamily)?.value }.distinct()
-                .filter { it != mainDriver && (GpuRules.asset(it, systemFamily)?.let { a -> BundledDriverFile.get(ctx, a) != null } ?: true) }
+                .filter { it != mainDriver && (it.asset?.let { a -> BundledDriverFile.get(ctx, a) != null } ?: true) }
             ruled.firstOrNull()?.also { JLog.i(TAG, "pipeline second-driver warm-up: ${it.id} for ${games.count { m -> GpuRules.gameDriver(m, systemFamily)?.value == it }} rule game(s), the main warm-up's is ${mainDriver.id}") }
                 ?: return none("no rule game needs another driver on ${GpuRules.familyKey(systemFamily)}")
         }
         var custom: Probe? = null
-        val asset = GpuRules.asset(driver, systemFamily)
+        val asset = driver.asset
         if (asset != null) {
             val lib = BundledDriverFile.get(ctx, asset) ?: return none("driver not bundled")
             val tmp = File(ctx.cacheDir, "gpu_tmp_warm").apply { mkdirs() }

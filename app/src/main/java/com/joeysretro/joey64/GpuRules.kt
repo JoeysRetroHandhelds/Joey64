@@ -90,16 +90,14 @@ object GpuRules {
         // and Flip 2 testers 2026-11-08); T30 shows none on the 650 (RP Mini V2 log 2026-11-16). 2026-11-16.
         // Mr Purple T19 and TurnipZ taken out 2026-12-10: since 0.2.14 Auto ran neither (our Turnip first on the
         // 610-690, 0 fallbacks); TurnipZ was only ever the fallback when the system driver drew black on a 619/630.
-        // Our own Turnip build: 013 (bmdhacks' armsx2-turnip axfl3-012 plus newer Mesa work, 2026-12-27) where it was
-        // measured, 009 (axfl3-007 plus our host memory import, 2026-12-11) on the other GPUs: [asset]. Its id was "armsx2"
-        // to 2026-12-15; saved picks, order.json and switches.json may still say so ([LEGACY]).
-        JOEY64("joey64", "joey64/libvulkan_freedreno.so", "Joey64 Turnip"),
+        // The saved id stays the same across bundled builds. The versioned path identifies the build in reports.
+        JOEY64("joey64", "joey64-015/libvulkan_freedreno.so", "Joey64 Turnip"),
         MALISX2("malisx2", "malisx2/libvulkan_malisx2.so", "malisx2", mali = true),
         SYSTEM("system", null, "The phone's own driver");
 
         companion object {
             /** Old ids still found in saved settings and remote lists, by the id they became. */
-            val LEGACY = mapOf("armsx2" to "joey64")
+            val LEGACY = mapOf("armsx2" to "joey64", "joey64-009" to "joey64", "joey64-013" to "joey64")
             fun canonical(id: String?): String? = LEGACY[id] ?: id
             fun byId(id: String?): Driver? = canonical(id).let { c -> entries.firstOrNull { it.id == c } }
         }
@@ -268,9 +266,8 @@ object GpuRules {
         // which was the faster there against 009 (2026-12-09).
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.JOEY64, "Adreno 722: Joey64 Turnip (fastest measured)")
         f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.JOEY64, "Adreno 740: Joey64 Turnip (fastest measured)")
-        f.vendor == Vendor.ADRENO && f.model == 735 -> Pick(Driver.JOEY64, "Adreno 735: Joey64 Turnip 013")
-        // At 4x on the Pocket FIT, 009 beat Gen8 by 4-8% in the slowest window of six games.
-        f.vendor == Vendor.ADRENO && f.model == 750 -> Pick(Driver.JOEY64, "Adreno 750: Joey64 Turnip 009")
+        f.vendor == Vendor.ADRENO && f.model == 735 -> Pick(Driver.JOEY64, "Adreno 735: Joey64 Turnip 015")
+        f.vendor == Vendor.ADRENO && f.model == 750 -> Pick(Driver.JOEY64, "Adreno 750: Joey64 Turnip 015")
         // The 710 since Turnip 010 (2026-12-24): +9.9% over 7 games at 2x uncapped against Turnip Gen8 V38, same pictures.
         f.vendor == Vendor.ADRENO && f.model == 710 -> Pick(Driver.JOEY64, "Adreno 710: Joey64 Turnip (fastest measured)")
         // Above 1x the phone's own driver (RG477M, 2026-12-25, uncapped against malisx2 0.6.1, same pictures): 2x +2 to +14% over 4 games,
@@ -293,8 +290,8 @@ object GpuRules {
         // The 650-690: ARMSX2 (TurnipZ's specks at 1x, see chain)
         f.vendor == Vendor.ADRENO && f.model in 650..699 -> Pick(Driver.JOEY64, "Adreno 650+: Joey64 Turnip (TurnipZ draws specks at 1x)")
         // An unsupported kernel chip ID returns VK_ERROR_INCOMPATIBLE_DRIVER. The trial then tries Gen8 and System.
-        f.vendor == Vendor.ADRENO && f.model in 700..799 -> Pick(Driver.JOEY64, "Adreno 7xx: Joey64 Turnip 013")
-        f.vendor == Vendor.ADRENO && f.model == 0 -> Pick(Driver.JOEY64, "Adreno, model not known: Joey64 Turnip 013")
+        f.vendor == Vendor.ADRENO && f.model in 700..799 -> Pick(Driver.JOEY64, "Adreno 7xx: Joey64 Turnip 015")
+        f.vendor == Vendor.ADRENO && f.model == 0 -> Pick(Driver.JOEY64, "Adreno, model not known: Joey64 Turnip 015")
         f.vendor == Vendor.ADRENO -> Pick(Driver.SYSTEM, "Adreno outside 6xx-8xx: system driver")
         // The phone's own driver on the other Malis: on the G52 1.10 to 1.24x malisx2 build 2, on the G57 up to 1.05x (2026-12-27).
         f.vendor == Vendor.MALI -> Pick(Driver.SYSTEM, "Mali: system driver")
@@ -499,16 +496,6 @@ object GpuRules {
     val NO8_TURNIP_UP = setOf(710)
     /** The same for a Qualcomm driver that names no model: the G2 Gen 2's 735 calls itself "Adreno (TM) 22" (RG DDS). */
     val NO8_SYSTEM_NAMES = setOf("Adreno (TM) 22")
-    /** Where to use Joey64 Turnip 013. It is 012 with four-word
-     *  buffer reads done as one on the Adreno 6xx that lack isam.v: 650 +5 to +7% at 4x and +6 to +7% at 2x, 613 -1 to +5%,
-     *  both over 012; 610 +0.5 to +5.7% at 1x over 009. The 710, 722 and 740 get the same shaders as from 012. The other 6xx
-     *  were not measured, so they keep 009. */
-    // Both builds have the same chip table. Use 013 for an unknown model and the 7xx, except the 750.
-    private fun use013(model: Int) = model == 0 || model in setOf(610, 613, 650) || (model in 700..799 && model != 750)
-    const val TURNIP_009_ASSET = "joey64-009/libvulkan_freedreno.so"
-    /** The file under assets/drivers that [d] is on the system GPU [f]; null for the phone's own driver. */
-    fun asset(d: Driver, f: Family): String? =
-        if (d == Driver.JOEY64 && !(f.vendor == Vendor.ADRENO && use013(f.model))) TURNIP_009_ASSET else d.asset
 
     /** Environment a custom driver reads once, when it is first opened: set before its probe. Turnip on the Adreno 722
      *  (2026-12-23): its render passes drawn in tiles hang the GPU within seconds of an uncapped start or of fast-forward,

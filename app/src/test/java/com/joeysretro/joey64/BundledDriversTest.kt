@@ -18,10 +18,11 @@ class BundledDriversTest {
             val file = drivers.getJSONObject(i).getString("file")
             assertNotNull(file, BundledDrivers.shownName(json, file))
         }
-        // Turnip Gen8 and ARMSX2 (Auto's Adreno picks); faux123 is gone since 2026-12-05.
+        assertEquals("Joey64 Turnip 015", BundledDrivers.shownName(json, GpuRules.Driver.JOEY64.asset!!))
+        assertEquals(1, (0 until drivers.length()).count { drivers.getJSONObject(it).getString("file").startsWith("joey64") })
         assertNotNull(BundledDrivers.shownName(json, "libvulkan_freedreno.so"))
         assertEquals("Joey64 Turnip 013", BundledDrivers.shownName(json, "joey64/libvulkan_freedreno.so"))
-        assertEquals("Joey64 Turnip 009", BundledDrivers.shownName(json, GpuRules.TURNIP_009_ASSET))
+        assertEquals("Joey64 Turnip 009", BundledDrivers.shownName(json, "joey64-009/libvulkan_freedreno.so"))
         assertEquals("malisx2 0.8.1 (Joey64 build 2)", BundledDrivers.shownName(json, GpuRules.Driver.MALISX2.asset!!))
         assertNull(BundledDrivers.shownName(json, "faux123/libvulkan_freedreno.so"))
     }

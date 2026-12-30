@@ -1,5 +1,9 @@
 {
   "_comment": "Vulkan drivers the app bundles (app/src/main/assets/drivers) and the GitHub releases they come from. devtools/check-drivers.py compares each watched repo's newest matching release with 'release' here. After bundling a newer one, update release, md5, shown (the stats overlay's name, read by the app) and the date, and the names in app/src/main/assets/licenses/mesa.txt. A release build checks every driver's md5 (checkBundledFiles in app/build.gradle.kts).",
+  "previousNames": {
+    "joey64/libvulkan_freedreno.so": "Joey64 Turnip 013",
+    "joey64-009/libvulkan_freedreno.so": "Joey64 Turnip 009"
+  },
   "drivers": [
     {
       "name": "Turnip Gen8 (StevenMXZ)",
@@ -15,30 +19,16 @@
       "bundled": "2026-11-02"
     },
     {
-      "name": "Joey64 Turnip 013: our build of bmdhacks' ARMSX2 Turnip",
-      "file": "joey64/libvulkan_freedreno.so",
-      "used_on": "Auto first on Adreno 610, 613, 650, 710, 722 and 740",
+      "name": "Joey64 Turnip 015",
+      "file": "joey64-015/libvulkan_freedreno.so",
+      "used_on": "Adreno, wherever Joey64 Turnip is selected by Auto or by the player",
       "repo": "bmdhacks/armsx2-turnip",
       "match": "",
-      "release": "ours013 (built as ours013r3): armsx2-turnip cc5337883e (their axfl3-012) plus eleven commits from Mesa: the nine of merge request 46978 (integer multiply-add in the shader compiler) and two for the 710, 720 and 722 from 47662 (no BV bin preamble, 32x16 tile alignment), 3da4d508938, and three of ours: submit from the calling thread on Adreno 6xx, d452c099491, four-word buffer reads through one RGBA32 view on Adreno 6xx without isam.v, e440a3a6921, and descriptor arrays indexed by any stride, dd25ed406d9; NDK r29. Without a limit against ours012 (6e380815): 650 at 4x +4.8 to +7.2%, 2x +5.7 to +7.4%, 613 at 1x -1.3 to +4.8%, 2x 0 to +4.0%; 610 at 1x +0.5 to +5.7% over ours009 (8320c584); 740 level, 710, 722 and 740 compile the same shaders; same pictures",
-      "shown": "Joey64 Turnip 013",
-      "tag": "cc5337883e+dd25ed406d9",
-      "skip": {"axfl3-012": "this is its source, built by us"},
-      "md5": "86ad81495412b61bbe031a96792456c5",
-      "bundled": "2026-12-27"
-    },
-    {
-      "name": "Joey64 Turnip 009: our build of bmdhacks' ARMSX2 Turnip",
-      "file": "joey64-009/libvulkan_freedreno.so",
-      "used_on": "Auto first on Adreno 615-640, and 660-690; step-down on the GPUs 013 was not measured on",
-      "repo": "bmdhacks/armsx2-turnip",
-      "match": "",
-      "release": "ours009: ours007 (armsx2-turnip e7de771b6a, their axfl3-007) plus our VK_EXT_external_memory_host on KGSL (host pointers imported with KGSL_USER_MEM_TYPE_ADDR, cached IO-coherent memory only; patch c8e90d24237, joey64-notes turnip/patches.md), NDK r29; replaced ours007 (6b8c1e98) 2026-12-11: parallel-RDP imports RDRAM instead of copying it, 1x +4-13% on the 613/650/722/740, pictures identical",
-      "shown": "Joey64 Turnip 009",
-      "tag": "e7de771b6a+c8e90d24237",
-      "skip": {"axfl3-012": "the GPUs it was measured on use Joey64 Turnip 013, built from it"},
-      "md5": "8320c584a786acaf54b61a3e0b5f2ff6",
-      "bundled": "2026-12-11"
+      "release": "ours015, unified Adreno build 39355c24cb9 with the Adreno 750 changes",
+      "shown": "Joey64 Turnip 015",
+      "tag": "39355c24cb9",
+      "md5": "03289661ad3d506e470f74954705214f",
+      "bundled": "2026-12-30"
     },
     {
       "name": "malisx2, our build (bmdhacks/malisx2 v0.8.1, 62af14b8, plus 3 commits)",

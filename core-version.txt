@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 42de441f986a603c85efcf1b1aa93c507ce2884f 2026-12-29 21:48:59 -0600 Keep pipeline caches in memory on the proprietary Imagination driver
+commit: f33d97fa9b0d708c06e9a88ea650ae2ae92a6a4b 2026-12-30 09:44:36 -0600 Specialize native depth blending for frequent pass states on Mali-G52 and Adreno 610 and 613
 uncommitted: none
-built: 2026-12-29 22:41
-md5: e90bce118e51a28cabcf73a232e8c706
+built: 2026-12-30 16:49
+md5: 12ccbe9ff6321ab319d3829852beae4b
