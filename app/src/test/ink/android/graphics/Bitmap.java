@@ -9,9 +9,19 @@ public final class Bitmap {
 
     // Reuse measured extents when the renderer assembles an atlas at draw time.
     // The isolated test loader renders one frame at a time.
-    public static java.util.Map<String,Bitmap> generated = java.util.Map.of();
+    private static java.util.Map<String,Bitmap> generated = java.util.Map.of();
+    private static String source;
+
+    public static void beginFrame(java.util.Map<String,Bitmap> masks) {
+        generated = masks;
+        source = null;
+    }
 
     public static Bitmap createBitmap(int[] colors, int w, int h, Config config) {
+        // Cropped letters and badges can share dimensions but have different ink.
+        Bitmap crop = generated.get("@from/" + source);
+        source = null;
+        if (crop != null && crop.width == w && crop.height == h) return crop;
         String key = "@made/" + w + "x" + h;
         return java.util.Objects.requireNonNull(generated.get(key), key);
     }
@@ -39,6 +49,7 @@ public final class Bitmap {
     public void setLights(Bitmap mask) { lights = mask; }
 
     public void getPixels(int[] dst, int offset, int stride, int x, int y, int w, int h) {
+        source = key;
         for (int row = 0; row < h; row++) {
             for (int col = 0; col < w; col++) {
                 dst[offset + row * stride + col] = getPixel(x + col,y + row);
