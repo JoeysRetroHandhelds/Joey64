@@ -690,7 +690,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "tennisBoard" -> TennisBoard.draw(c,art,values)
                 "podRace" -> PodRace.draw(c,art,values)
                 "skyCircuit" -> SkyCircuit.draw(c,art,values)
-                "towerClock" -> TowerClock.draw(c,art,values,if (values["day"]==0) PageCaptions.value(spec,0,values) else null,::text)
+                "towerClock" -> TowerClock.draw(c,art,values,TowerClock.place(spec,values),::text)
                 "pubBoard" -> PubBoard.draw(c,art,values)
                 "cloudFlight" -> CloudFlight.draw(c,art,values)
                 "kongTree" -> KongTree.draw(c,art,values)

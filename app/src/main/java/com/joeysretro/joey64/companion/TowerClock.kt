@@ -6,6 +6,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import org.json.JSONObject
 import kotlin.math.sqrt
 
 /** Front view of the tower. The dial changes hourly, the outer ring every two minutes. */
@@ -13,6 +14,10 @@ internal object TowerClock {
     private val pattern=intArrayOf(2,0,1,1,0,1,1,0,1,1,0,2)
     // Twice the horizontal centre of visible ink in each 16-pixel cartridge glyph.
     private val centres=intArrayOf(10,6,9,10,10,10,9,9,9,9)
+
+    // Japanese cartridges use place images without a text table.
+    fun place(spec:JSONObject,values:Map<String,Int>):String? =
+        if (values["day"]==0 && spec.has("captions")) PageCaptions.value(spec,0,values) else null
 
     // Before the first dawn, the save already contains time and magic even when neither is shown.
     fun magicLimit(v:Map<String,Int>):Int = when (v.getValue("hasMagic")) {

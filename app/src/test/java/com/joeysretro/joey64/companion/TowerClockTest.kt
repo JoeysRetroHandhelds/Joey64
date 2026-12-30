@@ -24,6 +24,11 @@ class TowerClockTest {
         assertEquals(PageRules.HELD,play(0,"paused" to 6))
     }
 
+    @Test fun japaneseOpeningUsesPlaceImagesWithoutCaptions() {
+        val japanese=JSONObject(File("src/main/assets/companion/NZSJ.json").readText())
+        assertNull(TowerClock.place(japanese,play(0)!!))
+    }
+
     @Test fun openingChecksHeartsAndWallet() {
         assertNull(play(0,"health" to 49))
         assertNull(play(0,"capacity" to 51))
