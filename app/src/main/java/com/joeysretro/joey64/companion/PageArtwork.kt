@@ -15,7 +15,9 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             val source = ByteBuffer.wrap(rom)
             if (spec.has("stringBanks")) PackedArt(source).strings(spec)
             words(spec, "words", rom)
-            return PageArtwork(spec, PageBanks.decode(source, spec), spec.optJSONArray("lineMap")?.let { LineMap(source, it) })
+            val pictures = PageBanks.decode(source, spec)
+            if (spec.optBoolean("nightSea")) return PageArtwork(spec, pictures + NightSea.text(rom), null)
+            return PageArtwork(spec, pictures, spec.optJSONArray("lineMap")?.let { LineMap(source, it) })
         }
 
         // A game can relocate the same HUD between rounds. Only accept a complete
@@ -74,10 +76,45 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             error("unknown texture bank")
         }
 
+        /**
+         * Reuse glyphs and expand strided reads after verifying the compact bank.
+         * Each part gives source, destination and length in bytes, optionally
+         * followed by row count and signed input and positive output strides.
+         * Unused regions of a sparse atlas stay zero-filled.
+         */
+        internal fun assemble(source: ByteArray, layout: JSONObject): ByteArray {
+            val size = layout.getInt("size")
+            require(size in 4..256 * 1024 && size % 4 == 0)
+            val result = ByteArray(size)
+            val parts = layout.getJSONArray("parts")
+            require(parts.length() in 1..256)
+            for (i in 0 until parts.length()) {
+                val row = parts.getJSONArray(i)
+                require(row.length() == 3 || row.length() == 6)
+                val from = row.getInt(0)
+                val to = row.getInt(1)
+                val length = row.getInt(2)
+                val count = row.optInt(3, 1)
+                val inputStride = row.optInt(4, length)
+                val outputStride = row.optInt(5, length)
+                require(length in 1..minOf(size, source.size) && count in 1..(size / length))
+                require(from in 0..(source.size - length) && to in 0..(size - length))
+                val last = from + inputStride.toLong() * (count - 1)
+                require(last in 0L..(source.size - length).toLong())
+                require(outputStride >= length && to + outputStride.toLong() * (count - 1) <= size - length)
+                for (n in 0 until count) {
+                    val start = from + n * inputStride
+                    source.copyInto(result, to + n * outputStride, start, start + length)
+                }
+            }
+            return result
+        }
+
         /** From the running game's [snapshot] and [extra], a part of the cartridge. */
         fun ofScene(profile: JSONObject, snapshot: ByteArray, extra: ByteArray?): PageArtwork {
             val spec = JSONObject(profile.toString())
-            val bytes = verifiedBank(spec, snapshot)
+            val compact = verifiedBank(spec, snapshot)
+            val bytes = spec.optJSONObject("artAssembly")?.let { assemble(compact, it) } ?: compact
             for(i in bytes.indices step 4) {
                 val a=bytes[i]
                 val b=bytes[i+1]
@@ -86,6 +123,8 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                 bytes[i+2]=b
                 bytes[i+3]=a
             }
+            if (spec.optBoolean("northIsland")) return PageArtwork(spec,NorthIsland.map(bytes),null)
+            if (spec.optBoolean("riverVillage")) return PageArtwork(spec,RiverVillage.map(bytes),null)
             val banks=spec.getJSONArray("banks")
             for (i in 0 until banks.length()) {
                 val rows=banks.getJSONObject(i).optJSONArray("swizzle") ?: continue
@@ -125,6 +164,10 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                 else -> PageBanks.decode(source,spec) + PageBanks.decode(
                     ByteBuffer.wrap(extra),spec.getJSONObject("cartridge"))
             }
+            if (spec.optBoolean("clubLedger"))
+                return PageArtwork(spec, ClubLedger.prepare(source,decoded), decodedRoute)
+            if (spec.optBoolean("wireRun"))
+                return PageArtwork(spec, WireRun.prepare(source,decoded), decodedRoute)
             return PageArtwork(spec, decoded, decodedRoute)
         }
 
