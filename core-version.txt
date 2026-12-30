@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 628c120ba9429ef8773474c89c7fb34e3546e9dc 2026-12-29 19:52:49 -0600 Skip CPU samples when no instruction is current
+commit: 42de441f986a603c85efcf1b1aa93c507ce2884f 2026-12-29 21:48:59 -0600 Keep pipeline caches in memory on the proprietary Imagination driver
 uncommitted: none
-built: 2026-12-29 19:53
-md5: 360a0e465b3485c76a7574b58852aa89
+built: 2026-12-29 22:41
+md5: e90bce118e51a28cabcf73a232e8c706
