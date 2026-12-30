@@ -146,6 +146,6 @@ internal object Hyper {
         val half=maxOf(720f,c.clipBounds.width()/2f)
         c.drawBitmap(art.getValue("sky"),null,RectF(620-half,540-half*.75f,620+half,540+half*.75f),p)
         val w=minOf(720f,c.clipBounds.width()/2f)
-        c.drawBitmap(art.getValue("badge"),null,RectF(620-w,540-w*.75f,620+w,540+w*.75f),p)
+        c.drawCenteredImage(art.getValue("badge"),null,620f,540-w*.75f,2*w,w*1.5f,p)
     }
 }
