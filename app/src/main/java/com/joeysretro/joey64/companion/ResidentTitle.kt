@@ -11,9 +11,10 @@ internal class ResidentTitle(layout: JSONObject) {
     private val flip = layout.optBoolean("flipEachY")
     private val format = layout.getString("format")
     private val layers = if (scene == "quizStage") layout.getJSONArray("tiles") else null
-    private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts","valleyTrail","pandaDay","famistaCount")
+    private val ci4Logo = scene in listOf("sunPairs","crayonDuel","bellPocket","crystalCompass","streetHearts","valleyTrail","pandaDay","famistaCount","flowerHand")
     // Some CI4 logos sit over a sequence of CI8 scene tiles.
     private val indexedLayers = when (scene) {
+        "flowerHand" -> 3
         "streetHearts","valleyTrail","bellPocket" -> 2
         "sunPairs","crystalCompass","pandaDay","famistaCount" -> 1
         else -> 0
@@ -171,6 +172,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "pitchClock" -> require(width == 320 && height == 416 && format == "CI8" && tiles.size == 9)
             "beatClock" -> require(width == 280 && height == 248 && format == "RGBA16" && tiles.size == 2)
             "oldCourse" -> require(width == 640 && height == 384 && format == "CI8" && tiles.size == 12 && tiles.all { it.w == 640 && it.h == 32 })
+            "flowerHand" -> require(width == 240 && height == 128 && format == "CI4" && tiles.size == 4)
             "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
@@ -280,7 +282,9 @@ internal class ResidentTitle(layout: JSONObject) {
                     for (y in 0 until tile.h) for (x in 0 until tile.w) {
                         val color=colors[byte(tile.start+y*tile.w+x)]
                         if (scene=="valleyTrail" || scene=="pandaDay" || scene=="famistaCount") pixels[(tile.y+y)*width+tile.x+x]=color
-                        else if (index==0 || color<0) pixels[(tile.y+y)*width+tile.x+x]=color or -0x1000000
+                        else if (scene=="flowerHand") {
+                            if (color<0) pixels[(tile.y+y)*width+tile.x+x]=color
+                        } else if (index==0 || color<0) pixels[(tile.y+y)*width+tile.x+x]=color or -0x1000000
                     }
                     continue
                 }

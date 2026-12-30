@@ -255,3 +255,9 @@ Three PC runs gave three matching titles and 65 match samples. The two goal repl
 The opening scene uses twelve rows of ten 64 by 32 tiles. The page crops the scene just below the crest. The first hole uses eight map tiles and the selected golfer portrait. The shot counter advances before the ball lands, so the page reads the displayed shot and remaining distance together at 0x11c324 and 0x11c338. The last reading persists during flight.
 
 Five PC runs gave 26 matching titles and 259 course samples. The other 36 samples included player selection. Verified the first eight shots, including 441Y, 319Y, 196Y, 97Y, 81F, 37F, 34F and 4F. Compared VI 251 and 4711, with a second distance check at 7008.
+
+## 64 Hanafuda Tenshi no Yakusoku (NHFJ)
+
+The brick tile backs three indexed layers of the title. The play page reads only the eight player slots starting at 0xc1a1c, keeping the order and omitting zero slots as cards move onto the table. The deck has 48 images and one shared palette. A deal state check excludes cards that are already assigned but still face down.
+
+Three PC runs gave 14 matching titles and 72 hands, covering one to eight cards. Checked the order against the face-up player textures. The remaining 145 samples included dialogue, incomplete deals, empty hands and results. Compared VI 452 and 5658.
