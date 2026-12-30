@@ -91,6 +91,14 @@ public final class Canvas {
     }
 
     public void drawColor(int color) {}
+    public void drawRect(Rect box, Paint paint) {
+        // Measure the primary tile. Reflected sky only extends the backdrop.
+        if (paint.shader instanceof BitmapShader fill) {
+            Matrix m = fill.transform;
+            drawBitmap(fill.image,null,new RectF(m.tx,m.ty,
+                m.tx+m.sx*fill.image.getWidth(),m.ty+m.sy*fill.image.getHeight()),paint);
+        } else drawRect(box.left,box.top,box.right,box.bottom,paint);
+    }
     public void drawLine(float x, float y, float u, float v, Paint paint) {}
     public void drawPath(Path path, Paint paint) {}
     public void drawArc(RectF box, float start, float sweep, boolean center, Paint paint) {}

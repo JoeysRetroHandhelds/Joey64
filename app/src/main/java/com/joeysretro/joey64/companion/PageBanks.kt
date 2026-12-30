@@ -1181,6 +1181,8 @@ internal object PageBanks {
             art["course"]=GrandTour.track(art)
         if (profile.optJSONObject("logo")?.optString("scene")=="runner")
             art["coin"]=RunnerPage.coin(art.getValue("coin"))
+        if (profile.optJSONObject("logo")?.optString("scene")=="spiderDials")
+            SpiderDials.prepare(art)
         if (profile.has("instrument")) {
             // Optional layer. Never discard the ordinary page for a bad prompt or missing label.
             try {

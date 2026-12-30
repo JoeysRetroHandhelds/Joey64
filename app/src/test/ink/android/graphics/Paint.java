@@ -13,7 +13,8 @@ public class Paint {
     int run;
     public void setColor(int color) { this.color = color; run++; }
     public int getColor() { return color; }
-    public Shader setShader(Shader shader) { return shader; }
+    Shader shader;
+    public Shader setShader(Shader shader) { return this.shader = shader; }
     public void setStyle(Style style) {}
     public void setStrokeJoin(Join join) {}
     public void setStrokeWidth(float w) {}
