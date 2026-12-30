@@ -7,7 +7,7 @@ internal object SolidFlight {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         c.drawBitmap(image,Rect(0,76,32,108),RectF(-40f,-36f,1280f,1850f),p)
         c.drawColor(0x77001012)
-        c.drawBitmap(image,Rect(0,0,240,76),RectF(20f,226f,1220f,606f),p)
+        c.drawCenteredImage(image,Rect(0,0,240,76),620f,226f,1200f,380f,p)
         // View the D and 3 faces from the same side as the title screen.
         for (i in 0 until 32) {
             val x=810f+6*i
@@ -35,23 +35,26 @@ internal object SolidFlight {
             c.drawBitmap(art.getValue(if(i<2) "12" else "13"),null,RectF(x,y,x+410f,y+205f),p)
         }
         c.drawColor(0x660c0714)
+        val mark=PageStrip(c,p)
         for (i in 0..3) {
-            val x=280f+(i%2)*340f
+            val x=(i%2)*340f
             val y=15f+(i/2)*170f
-            c.drawBitmap(art.getValue((45+i%2-2*(i/2)).toString()),null,RectF(x,y,x+340f,y+170f),p)
+            mark.tile(art.getValue((45+i%2-2*(i/2)).toString()),x,y,340f,170f)
         }
+        mark.draw(620f)
         val ships=v.getValue("ships")
         repeat(ships) { i ->
             val x=620f+(i-(ships-1)*0.5f)*396f
-            c.drawBitmap(art.getValue("ships"),Rect(0,0,16,16),RectF(x-145f,357f,x+145f,647f),p)
+            c.drawCenteredImage(art.getValue("ships"),Rect(0,0,16,16),x,357f,290f,290f,p)
         }
         val score=v.getValue("score").toString()
         val w=minOf(280f,1184f/score.length)
         val y=if (ships==0) 635f else 846f
+        val row=PageStrip(c,p)
         score.forEachIndexed { i,ch ->
             val sx=ch.digitToInt()*12
-            val x=620f+(i-score.length/2f)*w
-            c.drawBitmap(art.getValue("digits"),Rect(sx,0,sx+12,12),RectF(x,y-w/2,x+w,y+w/2),p)
+            row.tile(art.getValue("digits"),i*w,y-w/2,w,w,Rect(sx,0,sx+12,12))
         }
+        row.draw(620f)
     }
 }

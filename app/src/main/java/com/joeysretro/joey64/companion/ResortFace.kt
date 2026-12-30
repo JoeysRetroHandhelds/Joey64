@@ -10,8 +10,8 @@ internal object ResortFace {
         c.scale(1f,-1f)
         c.drawBitmap(image,Rect(0,170,64,234),RectF(0f,0f,1240f,1080f),p)
         c.restore()
-        c.drawBitmap(image,Rect(0,0,192,128),RectF(44f,57f,1196f,825f),p)
-        c.drawBitmap(image,Rect(0,128,192,170),RectF(44f,786f,1196f,1038f),p)
+        c.drawCenteredImage(image,Rect(0,0,192,128),620f,57f,1152f,768f,p)
+        c.drawCenteredImage(image,Rect(0,128,192,170),620f,786f,1152f,252f,p)
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, v: Map<String, Int>) {

@@ -21,8 +21,9 @@ internal object PandaDay {
         for (i in 0..3) {
             val y=73f+248f*i
             c.drawBitmap(art.getValue(i.toString()),null,RectF(36f,y-10f,236f,y+190f),p)
-            c.drawBitmap(art.getValue("looks"),null,RectF(250f,y-12f,480f,y+80f),p)
-            c.drawBitmap(art.getValue("energy"),null,RectF(250f,y+94f,480f,y+186f),p)
+            val labelCenter=(236f+498f)/2
+            c.drawCenteredImage(art.getValue("looks"),null,labelCenter,y-12f,230f,92f,p)
+            c.drawCenteredImage(art.getValue("energy"),null,labelCenter,y+94f,230f,92f,p)
             bar("looks$i",y,0xffffbabb.toInt(),0xfff93242.toInt())
             bar("energy$i",y+106f,0xffa6dcfa.toInt(),0xff1772ec.toInt())
         }
