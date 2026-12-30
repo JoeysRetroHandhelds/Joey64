@@ -243,3 +243,9 @@ Three PC runs gave three matching titles, 62 active counts and 62 excluded sampl
 The title reads the 256-pixel lineup and rearranges the logo strips from two indexed sheets with a 1024-byte row stride. A palette check excludes the fade. The timer uses the original dot-matrix tiles over the pitch diagram and turf. The clock reads minutes and seconds separately for the five-minute setting. The minute word becomes negative when regulation time expires.
 
 Four PC runs gave five matching titles, 247 clock samples including pauses and 44 excluded samples including the black transition, added time and the formation menu. Compared VI 669 and 21923 at 0:12. Near the minute and second boundaries the live counter can advance before the displayed frame.
+
+## J.League Eleven Beat 1997 (NJEJ)
+
+The original title mark sits over the sky texture. The game page uses the goal net and both club flags with the score and timer glyphs. The displayed clock at 0xf7b04 counts 30 ticks per second. A second counter at 0xf7b00 diverges after stoppages. Score checks at 0xea6a4 and 0xea6a5 cover the opening fixture, zero on the left and zero to two on the right.
+
+Three PC runs gave three matching titles and 65 match samples. The two goal replays changed the artwork and were excluded along with 40 samples outside play. Compared VI 632 and 23182 at 0–2 and 1:02.
