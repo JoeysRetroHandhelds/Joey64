@@ -992,7 +992,7 @@ internal object PageBanks {
         if (layout.optString("scene")=="overdriveTracker") return OverdriveTracker.title(c,mark)
         if (layout.optString("scene")=="trophyWall") return TrophyWall.title(c,art,mark)
         if (layout.optString("scene")=="parkGuide") return ParkGuide.title(c,mark)
-        if (layout.optString("scene")=="starOrbit") return StarOrbit.title(c,mark)
+        if (layout.optString("scene")=="starOrbit") return StarOrbit.title(c,art,mark)
         if (layout.optString("scene")=="supplyCrate") return SupplyCrate.title(c,art,mark)
         if (layout.optString("scene")=="festivalStall") return FestivalStall.title(c,art,mark)
         if (layout.optString("scene")=="shelterDoor") return ShelterDoor.title(c,art,mark)

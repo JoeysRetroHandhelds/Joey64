@@ -31,8 +31,18 @@ internal object StarOrbit {
         }
     }
 
-    fun title(c: Canvas, mark: Bitmap) {
+    fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val left = art["saeki"]
+        val right = art["pielle"]
+        if (left != null && right != null) {
+            c.drawColor(night)
+            c.drawBitmap(left, null, RectF(-95f, 0f, 670f, 1080f), p)
+            c.drawBitmap(right, null, RectF(620f, 0f, 1385f, 1080f), p)
+            val halfHeight = 532f * mark.height / mark.width
+            c.drawBitmap(mark, null, RectF(88f, 776f-halfHeight, 1152f, 776f+halfHeight), p)
+            return
+        }
         floor(c,p)
         p.color = night
         c.drawCircle(620f,540f,416f,p)
