@@ -12,6 +12,15 @@
 
 namespace Display {
 
+// Imported presets use the placed picture's aspect ratio, including custom placement.
+// Auto and Screen keep the entire viewport. Explicit scales count 240-line steps.
+struct PresetSize { int w, h; };
+inline PresetSize presetSize(int w, int h, int scale) {
+    if (scale < 1 || scale > 3 || w <= 0 || h <= 0) return {w, h};
+    const int lines = 240 * scale;
+    return {std::max(1, int((int64_t(w) * lines + h / 2) / h)), lines};
+}
+
 struct Opts {
     std::atomic<int> aspW{4}, aspH{3};   // the picture's shape; 0:0 = stretch to the window
     // Integer scaling: 0 off, 1 Fit (the largest whole step that fits), 2 Fill (the next whole step, what runs off the
