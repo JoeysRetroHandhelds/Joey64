@@ -333,3 +333,9 @@ Three PC runs gave eight matching titles, 16 complete equipment cards and 146 ot
 The logo sits over the club flags and players. The team page follows the foreground flag. Both display lists must identify the same club with a matching palette. The updated cartridge moves the title art and both command buffers.
 
 Four PC runs on the original gave ten matching titles, 79 team selections and 128 other samples. Three runs on the revision gave seven matching titles, 72 selections and 99 other samples. Each covered all 18 teams. Compared VI 1694 and 4120 on the original and VI 1694 and 4272 on the revision.
+
+## Human Grand Prix (NHGJ)
+
+The Japanese cartridge has a single compressed title picture. The Melbourne map uses the first driver's car and the other 21 positions at 1,208-byte intervals. The race must have started. The course texture changes on retirement even though the race pointer stays set.
+
+Two PC runs gave 18 race samples, seven pauses and 150 other samples. Checked the start, resume, second pause and exit to the results. Compared VI 462 and 10137.
