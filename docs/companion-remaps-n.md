@@ -291,3 +291,9 @@ In three PC runs the reader found 8 matching titles and 158 boards. It held 33 t
 The two logo layers use separate palettes over the resort sky. The face page reads the cursor column and row. Each portrait has four tiles, with only the left half of the right tiles visible. Checks at both ends of the portrait list keep the selection separate from name entry and confirmation.
 
 Five PC runs gave 11 matching titles, 15 selections covering all eight faces, and 221 other samples. Compared VI 3178 and 3089.
+
+## Bass Rush (NVBJ)
+
+The logo and championship subtitle sit over the marina. The file page follows the arrow through the three empty slots. The three sets of six status glyphs must match the empty-file message. Copy, confirmation and name entry have different commands. A populated save needs separate checks.
+
+Five PC runs gave 118 matching titles, 28 file choices and 179 other samples. The selection went down to the third file, left the list for Copy, then returned through all three. Compared VI 545 and 1079.
