@@ -165,6 +165,10 @@ object NativeBridge {
      * colourBlind 0 off, 1 red-, 2 green-, 3 blue-weak; overlay opacity in percent (0 off); place in
      * tenths of a percent of the window (placeW 0 = centred). Any time.
      */
+    external fun pageOpen(surface: android.view.Surface): Long
+    external fun pageDraw(handle: Long, bitmap: android.graphics.Bitmap, preset: Boolean): Boolean
+    external fun pageClose(handle: Long)
+
     external fun setLook(ids: IntArray, params: IntArray, scale: Int, sides: Int, colourBlind: Int, overlay: Int,
                          placeX: Int, placeY: Int, placeW: Int)
 

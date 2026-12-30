@@ -12,9 +12,10 @@
 // Each frame the FBO is blitted to the window surface (handles scaling/letterbox).
 class EglContext {
 public:
-    bool init();                              // display + context + pbuffer, no window yet
+    bool init(bool page = false);                              // display + context + pbuffer, no window yet
     bool attachWindow(ANativeWindow* win);    // nullptr detaches
     bool makeCurrent();
+    bool pageFrame(const void* rgba, int stride, int w, int h, bool preset);
     void showBlack();
     void setSwapInterval(int interval);       // 1 = vsync, 0 = unthrottled (fast-forward)
     void ensureFbo(int w, int h);             // (re)create FBO at core's max size
@@ -69,7 +70,7 @@ private:
     bool ensurePic(int w, int h);
     void uploadLookImage(GLuint& tex, uint32_t& seen, bool sides);
     void drawLook(GLuint picTex, const float* picUv, int imgW, int imgH, int coreH, int winW, int winH,
-                  int x, int y, int w, int h);
+                  int x, int y, int w, int h, bool page = false);
     void destroyLook();
     // Your own RetroArch preset (libra.h): the picture drawn upright into libraIn at its own size (through
     // Colour when that's on), the preset draws libraOut at the shown size, which is blitted in or drawn by

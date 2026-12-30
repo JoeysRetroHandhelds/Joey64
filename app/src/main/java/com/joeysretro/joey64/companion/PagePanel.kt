@@ -197,7 +197,21 @@ internal class Course(source:ByteBuffer, layout:org.json.JSONArray, widget:org.j
 }
 
 /** Draws a page from its profile and the last values. A page that can't be drawn whole isn't drawn: [reject]. */
-internal class PagePanel(context: Context, private var spec: JSONObject, private val reject:()->Unit) : View(context) {
+internal class PagePanel(context: Context, private var spec: JSONObject, private val reject:()->Unit) : android.widget.FrameLayout(context) {
+    private val filter = PageFilter(this, ::paintPage)
+    init { setWillNotDraw(false) }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        filter.attach()
+    }
+    override fun onDetachedFromWindow() {
+        filter.detach()
+        super.onDetachedFromWindow()
+    }
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        filter.changed()
+    }
     fun bind(decoded:JSONObject) {
         spec=decoded
     }
@@ -234,7 +248,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         art = emptyMap()
         dimmed = false
         title = true
-        invalidate()
+        filter.changed()
     }
     fun present(values: Map<String, Int>?, pictures: Map<String,Bitmap>, route: MapLayer?, plane:IntArray?=null) {
         // A vanished match must not leave the previous roster on the menu.
@@ -257,7 +271,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             val dim = PageHold.dim(values)
             if (dimmed != dim || backgroundChanged || logoChanged) {
                 dimmed = dim
-                invalidate()
+                filter.changed()
             }
             return
         }
@@ -308,9 +322,13 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         if (!changed && art === pictures && PageRows.sameDisplay(spec,data,live)) return
         data = live
         art = pictures
-        invalidate()
+        filter.changed()
     }
     override fun onDraw(c: Canvas) {
+        if (!filter.showing) paintPage(c)
+    }
+
+    private fun paintPage(c: Canvas) {
         val checkpoint=c.save()
         fun refuse(e:Throwable) {
             com.joeysretro.joey64.JLog.e("Joey64Page","not drawn: $e")

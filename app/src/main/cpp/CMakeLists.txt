@@ -60,7 +60,7 @@ target_compile_definitions(natpmp PUBLIC NATPMP_STATICLIB ENABLE_STRNATPMPERR)
 target_compile_options(natpmp PRIVATE -O2 -w)
 
 target_include_directories(joey64host PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(joey64host android log EGL GLESv3 aaudio dl adrenotools rcheevos miniupnpc natpmp z)
+target_link_libraries(joey64host android jnigraphics log EGL GLESv3 aaudio dl adrenotools rcheevos miniupnpc natpmp z)
 
 # Interpolation (Settings > Video): every build type has it, as its rows are in every build.
 if(ANDROID_ABI STREQUAL "arm64-v8a")

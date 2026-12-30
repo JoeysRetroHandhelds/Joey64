@@ -12,7 +12,7 @@
 #define LOGE(...) joeyLog(ANDROID_LOG_ERROR, "joey64host", __VA_ARGS__)
 #define LOGI(...) joeyLog(ANDROID_LOG_INFO, "joey64host", __VA_ARGS__)
 
-bool EglContext::init() {
+bool EglContext::init(bool page) {
     display_ = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (!eglInitialize(display_, nullptr, nullptr)) { LOGE("eglInitialize failed"); return false; }
 
@@ -37,6 +37,7 @@ bool EglContext::init() {
     const EGLint pb[] = { EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE };
     pbuffer_ = eglCreatePbufferSurface(display_, config_, pb);
     if (!makeCurrent()) return false;
+    if (page) return true;
     // The GL chip's name, for the reports of devices without a Vulkan GPU (no SoC name before Android 12).
     auto glStr = [](GLenum e) { const char* s = (const char*)glGetString(e); return std::string(s ? s : ""); };
     const std::string renderer = glStr(GL_RENDERER), version = glStr(GL_VERSION);
@@ -452,10 +453,14 @@ void EglContext::uploadLookImage(GLuint& tex, uint32_t& seen, bool sides) {
 }
 
 void EglContext::drawLook(GLuint picTex, const float* picUv, int imgW, int imgH, int coreH, int winW, int winH,
-                          int x, int y, int w, int h) {
-    uploadLookImage(sidesTex_, sidesSeen_, true);
-    uploadLookImage(overlayTex_, overlaySeen_, false);
+                          int x, int y, int w, int h, bool page) {
+    if (!page) {
+        uploadLookImage(sidesTex_, sidesSeen_, true);
+        uploadLookImage(overlayTex_, overlaySeen_, false);
+    }
     Display::LookPush lp = Display::lookPush(winW, winH, imgW, imgH, coreH, x, y, w, h, 1.0f);
+    // A companion window has no game bezel, controller overlay or side artwork.
+    if (page) { lp.mode[0] = lp.mode[2] = 0; lp.misc[2] = 0; }
     int cur = lookCur_;
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, lookFbo_[cur]);
     glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST); glDisable(GL_STENCIL_TEST); glDisable(GL_SCISSOR_TEST);
@@ -488,6 +493,40 @@ void EglContext::drawLook(GLuint picTex, const float* picUv, int imgW, int imgH,
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glBlitFramebuffer(0, 0, winW, winH, 0, 0, winW, winH, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     lookCur_ = cur ^ 1;
+}
+
+// Only the page worker touches this context. Its bitmap is already bottom-up for GLES.
+// Android composites this SDR UI layer at paper white even when the game surface is HDR.
+bool EglContext::pageFrame(const void* rgba, int stride, int w, int h, bool preset) {
+    EGLint width = 0, height = 0;
+    if (!eglQuerySurface(display_, window_, EGL_WIDTH, &width) ||
+        !eglQuerySurface(display_, window_, EGL_HEIGHT, &height) || width <= 0 || height <= 0) return false;
+    if (!ensurePic(w, h)) return false;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, picTex_);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, stride / 4);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (preset) {
+        if (!libra_.ready(true)) return false;
+        if (width != libraOutW_ || height != libraOutH_) {
+            freeTarget(libraOutTex_, libraOutFbo_);
+            if (!makeTarget(libraOutTex_, libraOutFbo_, width, height, GL_NEAREST)) return false;
+            libraOutW_ = width;
+            libraOutH_ = height;
+        }
+        if (!libra_.frame(picTex_, w, h, libraOutTex_, width, height)) return false;
+        glDisable(GL_SCISSOR_TEST);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, libraOutFbo_);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    } else {
+        if (!ensureLook() || !ensureLookTargets(width, height)) return false;
+        const float uv[4] = {1, 1, 1, 0};
+        drawLook(picTex_, uv, w, h, h, width, height, 0, 0, width, height, true);
+    }
+    return glGetError() == GL_NO_ERROR && eglSwapBuffers(display_, window_);
 }
 
 void EglContext::destroyLook() {
