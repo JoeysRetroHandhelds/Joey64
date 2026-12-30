@@ -30,6 +30,7 @@ public final class Measure {
             images.put(key,b);
         }
         if (images.containsKey("@lights")) images.get("board").setLights(images.get("@lights"));
+        if (images.containsKey("@raisedApostrophe")) images.putIfAbsent("'",images.get("@raisedApostrophe"));
         if (frame.equals("title")) {
             for (var key : shapes.keySet()) {
                 if (key.startsWith("@title/")) images.putIfAbsent(key.substring(7),images.get(key));

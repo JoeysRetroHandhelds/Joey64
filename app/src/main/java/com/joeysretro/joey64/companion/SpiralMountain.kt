@@ -187,7 +187,7 @@ internal object SpiralMountain {
             val dx = height * im.width / im.height * .5f
             solid(0xffffffff)
             ink.alpha = alpha
-            c.drawBitmap(im, null, RectF(x-dx, y-height/2, x+dx, y+height/2), ink)
+            c.drawCenteredImage(im, null, x, y-height/2, 2*dx, height, ink)
         }
         val spiral = values["map"] == 1
         if (spiral && "@level" !in art) background(c, art)
