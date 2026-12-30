@@ -152,6 +152,7 @@ internal object ResidentDrawing {
             "cabinPulse" -> CabinPulse.title(c,image)
             "famistaCount" -> FamistaCount.title(c,image)
             "robotLab" -> RobotLab.title(c,image)
+            "kingInning" -> KingInning.title(c,image)
             "baselineScore" -> BaselineScore.title(c,image)
             "partyStacks" -> PartyStacks.title(c,image)
             "extremeClock" -> ExtremeClock.title(c,image)

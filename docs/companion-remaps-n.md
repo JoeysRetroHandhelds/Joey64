@@ -225,3 +225,9 @@ The first inning check covers both sides of the opening matchup. The visitors st
 The title uses the opening cloud tiles, sea texture and three layers of lettering. The lab shows the active partner strip and gauge above the consoles. The player follows the selected walking texture and the horizontal texture coordinate of its first vertex. Both power readings stayed at 999, so the profile admits only that value and the observed partner strip.
 
 Four PC runs gave 26 matching titles and 25 lab samples across four player textures. The other 400 samples included the menu and story scenes. Compared VI 3109 and 21904, including the second frame of the left walk.
+
+## Chou Kuukan Nighter Pro Yakyuu King (NPKJ)
+
+The title combines the forty logo tiles with twelve club badges and the stadium light texture. The play page reads the inning, side and runs from four consecutive bytes at 0x379190. The second half label and dash are IA8. The numerals and first half label use I4.
+
+Six PC runs gave 14 matching title samples and 89 scoreboard samples. The stadium and matchup checks kept the alternate clubs off the page. The opening matchup includes the stadium introduction and the pause menu. Only innings one and two, zero visiting runs and zero or one home run were verified. Compared VI 683 and 17840.

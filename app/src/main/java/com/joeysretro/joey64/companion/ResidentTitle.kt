@@ -18,7 +18,7 @@ internal class ResidentTitle(layout: JSONObject) {
         "sunPairs","crystalCompass","pandaDay","famistaCount" -> 1
         else -> 0
     }
-    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse")
+    private val separatePalettes = ci4Logo || scene in listOf("orbitScore","tourRing","pilotGauge","partyStacks","boardGoods","solidFlight","spiritRound","scenarioPair","cabinPulse","kingInning")
     private val unit = when (format) {
         "RGBA32" -> 4
         "RGBA16" -> 2
@@ -36,12 +36,17 @@ internal class ResidentTitle(layout: JSONObject) {
     // Dezaemon stores the reflection and cube faces in direct colour after the indexed logo.
     private fun tileUnit(i:Int)=when {
         scene=="robotLab" && i>0 -> 2
+        scene=="kingInning" && i>=12 -> 2
         scene=="solidFlight" && i>=11 -> 2
         scene=="parcelRoute" && i>0 -> 2
         scene=="baselineScore" && i==0 -> 2
         else -> unit
     }
-    private fun paletteCount(n:Int)=if (scene=="solidFlight") 11 else n
+    private fun paletteCount(n:Int)=when(scene) {
+        "solidFlight" -> 11
+        "kingInning" -> 12
+        else -> n
+    }
 
     init {
         require(width in 1..640 && (height in 1..512 || scene == "relicBook" && height == 963))
@@ -160,6 +165,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "pandaDay" -> require(width == 320 && height == 376 && format == "CI4" && tiles.size == 2)
             "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
+            "kingInning" -> require(width == 288 && height == 192 && format == "CI8" && tiles.size == 53)
             "robotLab" -> require(width == 320 && height == 224 && format == "CI8" && tiles.size == 62)
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
             "cabinPulse" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 47)
