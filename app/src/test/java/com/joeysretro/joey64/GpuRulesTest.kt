@@ -169,7 +169,7 @@ class GpuRulesTest {
         assertEquals(740, f.model)
         assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(f).value)
         // other 7xx keep Turnip Gen8 until a finding covers them
-        assertEquals(GpuRules.Driver.TURNIP, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 750", null)).value)
+        assertEquals(GpuRules.Driver.JOEY64, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 750", null)).value)
         // with Turnip loaded the name is Turnip's
         val t = GpuRules.family(adreno, "Turnip Adreno (TM) 740", null)
         assertEquals(mapOf("N64_PACE_ADAPTIVE" to "2", "PARALLEL_RDP_SINGLE_THREADED_COMMAND" to "1", "N64_RSP_BJIT" to "1", "N64_RSP_NATIVE" to "1", "N64_DBOX" to "1", "N64_RDP_MAX_PRIMS" to "512", "N64_RDP_LEAN_AT" to "all", "N64_RDP_SIMPLE_BLEND_AT" to "4", "N64_RDP_DEPTH_SKIP_AT" to "4", "N64_RDP_TILE_COVER_AT" to "all", "N64_SPIN_SHORT" to "3000", "N64_THREAD_NAMES" to "1", "N64_THREAD_STATS" to "1", "N64_PRIME_RULE" to "1", "PARALLEL_RDP_ZSKIP" to "1", "N64_RDP_TILE_HIDE" to "1", "N64_RDP_SMALL_ARITH" to "1", "N64_RDP_TEXEL_DATA" to "1", "N64_RDP_TEXEL_DATA_UP" to "1", "N64_RDP_NATIVE_BLEND" to "4", "PARALLEL_RDP_NO_STORAGE_8BIT" to "1", "N64_PACE60_NEAR" to "2", "N64_AUDIO_DRIFT" to "0.02", "N64_DRC_THREAD" to "1", "N64_DRC_SETTLE_MS" to "500", "N64_DRC_BOOT_SYNC" to "1", "N64_SMOOTHER" to "1", "mupen64plus-parallel-rdp-synchronous" to "True", "N64_GPU_TURBO" to "3"), env(t))
@@ -395,26 +395,23 @@ class GpuRulesTest {
     }
 
     /** A level is a place in the chain: a resolution with another first driver keeps its levels apart. */
-    @Test fun adreno750OnlyAtExactlyFour() {
+    @Test fun adreno750OneDriverAcrossSteps() {
         val name = "Adreno (TM) 750"
         val f = GpuRules.family(adreno, name, null)
         val gen8 = GpuRules.Driver.TURNIP
         val ours = GpuRules.Driver.JOEY64
         assertEquals("joey64-009/libvulkan_freedreno.so", GpuRules.asset(ours, f))
         for (step in com.joeysretro.joey64.video.ResStep.ALL) {
-            val four = step.value == "4"
-            val first = if (four) ours else gen8
-            assertEquals(step.value, first, GpuRules.autoDriver(f, step.packed).value)
-            assertEquals(listOf(first, if (four) gen8 else ours, GpuRules.Driver.SYSTEM), GpuRules.chain(f, 35, step.packed).value)
-            val suffix = GpuRules.driverSuffix(GpuRules.familyKey(f), step.packed)
-            assertEquals(if (four) "@joey64" else "", suffix)
-            assertEquals(name + suffix, GpuRules.trialKey(name, f, step.packed))
+            assertEquals(step.value, ours, GpuRules.autoDriver(f, step.whole).value)
+            assertEquals(listOf(ours, gen8, GpuRules.Driver.SYSTEM), GpuRules.chain(f, 35, step.whole).value)
+            assertEquals(name, GpuRules.trialKey(name, f, step.whole))
         }
+        assertNull(GpuRules.carryOver(gen8, null, f))
         assertEquals(gen8, GpuRules.autoDriver(GpuRules.family(adreno, "Adreno (TM) 735", null), 4).value)
         val store = MapStore()
         fun trial(step: Int) = GpuTrial(store, "1", GpuRules.trialKey(name, f, step), 3, "a")
         trial(4).apply { decide(); begin(); assertTrue(fail(GpuTrial.NO_SWAPCHAIN, anyGame = true)) }
-        assertEquals(0, trial(2).decide().level)
+        assertEquals(1, trial(2).decide().level)
         assertEquals(1, trial(4).decide().level)
         assertEquals(1, trial(4).deviceLevel())
 
@@ -524,11 +521,11 @@ class GpuRulesTest {
     }
 
     @Test fun testedGpus() {
-        for (n in listOf("Adreno (TM) 740", "Turnip Adreno (TM) 722", "Adreno (TM) 830", "Adreno (TM) 650", "Adreno (TM) 613"))
+        for (n in listOf("Adreno (TM) 750", "Adreno (TM) 740", "Turnip Adreno (TM) 722", "Adreno (TM) 830", "Adreno (TM) 650", "Adreno (TM) 613"))
             assertTrue(n, GpuRules.tested(GpuRules.family(adreno, n, null)))
         assertTrue(GpuRules.tested(GpuRules.family(arm, "Mali-G615 MC6", null)))
         assertTrue(GpuRules.tested(GpuRules.family(arm, "Mali-G52 MC2", null)))
-        for (n in listOf("Adreno (TM) 750", "Adreno (TM) 660", "Adreno (TM) 22"))
+        for (n in listOf("Adreno (TM) 660", "Adreno (TM) 22"))
             assertFalse(n, GpuRules.tested(GpuRules.family(adreno, n, null)))
         assertFalse(GpuRules.tested(GpuRules.family(arm, "Mali-G57 MC2", null)))
         // reports 1704-1705: a G615 with 2 cores isn't the RG477M's 6; one without a count is taken as ours

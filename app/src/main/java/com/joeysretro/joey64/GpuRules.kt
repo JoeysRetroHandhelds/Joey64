@@ -248,7 +248,7 @@ object GpuRules {
     fun carryOver(prev: Driver?, prevFirst: String?, f: Family): Driver? {
         prev ?: return null
         val first = Driver.byId(prevFirst) ?: when {
-            f.vendor == Vendor.ADRENO && f.model == 740 -> Driver.TURNIP
+            f.vendor == Vendor.ADRENO && f.model in setOf(740, 750) -> Driver.TURNIP
             f.vendor == Vendor.MALI && f.model == 615 -> Driver.SYSTEM
             else -> autoDriver(f).value
         }
@@ -265,10 +265,7 @@ object GpuRules {
     fun insteadOf(pickId: String?, ranId: String?, auto: Driver, chain: List<Driver>): Driver =
         (listOfNotNull(autoRan(ranId), auto) + chain).firstOrNull { it.id != pickId } ?: auto
 
-    /** Keep the 750's 4x trial fallback and speed choice apart from Gen8's, including while warming a game's own setup. */
-    fun driverSuffix(family: String?, packed: Int) = if (family == "adreno750" && packed == 4) "@joey64" else ""
-
-    /** Auto's driver for the system GPU's family; [upscale] is the packed start step (3.5x must stay distinct from 4x). */
+    /** Auto's driver for the system GPU's family; [upscale] is the parallel-RDP Resolution the game starts at. */
     fun autoDriver(f: Family, upscale: Int = 1): Pick<Driver> = when {
         // faux123's Turnip (Duo fixes) draws Mario Party 2's text boxes without the stray lines the general build
         // leaves, and passed the 82-game compat run (2026-11-04)
@@ -287,7 +284,7 @@ object GpuRules {
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.JOEY64, "Adreno 722: Joey64 Turnip (fastest measured)")
         f.vendor == Vendor.ADRENO && f.model == 740 -> Pick(Driver.JOEY64, "Adreno 740: Joey64 Turnip (fastest measured)")
         // At 4x on the Pocket FIT, 009 beat Gen8 by 4-8% in the slowest window of six games.
-        f.vendor == Vendor.ADRENO && f.model == 750 && upscale == 4 -> Pick(Driver.JOEY64, "Adreno 750 at 4x: Joey64 Turnip 009")
+        f.vendor == Vendor.ADRENO && f.model == 750 -> Pick(Driver.JOEY64, "Adreno 750: Joey64 Turnip 009")
         // The 710 since Turnip 010 (2026-12-24): +9.9% over 7 games at 2x uncapped against Turnip Gen8 V38, same pictures.
         f.vendor == Vendor.ADRENO && f.model == 710 -> Pick(Driver.JOEY64, "Adreno 710: Joey64 Turnip (fastest measured)")
         // Above 1x the phone's own driver (RG477M, 2026-12-25, uncapped against malisx2 0.6.1, same pictures): 2x +2 to +14% over 4 games,
@@ -373,13 +370,13 @@ object GpuRules {
      * GPUs we run ourselves (2026-11-15 night: where we have the device to test on, we choose its best
      * driver, and it stays unless a game is broken): Auto's pick there is our measured best, so the speed
      * check and the reports' list leave them alone; a broken game gets a [gameDriver] rule. Thor and Odin 2
-     * Portal (Adreno 740), Duo (722), Odin 3 and Odin 3 Portal (830), Retroid Pocket 5 (650), RG 55G1 (613;
+     * Portal (Adreno 740), Pocket FIT (750), Duo (722), Odin 3 and Odin 3 Portal (830), Retroid Pocket 5 (650), RG 55G1 (613;
      * both since 2026-11-30), RG477M (Mali-G615), Flip and Pocket Block (Mali-G52). The trial still steps
      * down from a driver that doesn't load. A new test device's GPU joins once measured. Not the A32 (AYANEO
      * Pocket S, Snapdragon G3x Gen 2): a 740 by its family, but none of ours ([UNTESTED_MARKETING]).
      */
     fun tested(f: Family): Boolean = when (f.vendor) {
-        Vendor.ADRENO -> f.model in setOf(740, 722, 830, 650, 613) && marketingName(f) !in UNTESTED_MARKETING
+        Vendor.ADRENO -> f.model in setOf(740, 750, 722, 830, 650, 613) && marketingName(f) !in UNTESTED_MARKETING
         Vendor.MALI -> f.model in setOf(615, 52) && TESTED_MALI_CORES[f.model].let { it == null || (maliCores(f) ?: it) == it }
         Vendor.OTHER -> false
     }

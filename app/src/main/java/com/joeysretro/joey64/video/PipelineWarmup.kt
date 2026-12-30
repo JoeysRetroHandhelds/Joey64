@@ -44,7 +44,7 @@ object PipelineWarmup {
      * can bring a new system driver, whose cache is another file). A changed key warms again; a cache file is named by
      * its driver's pipelineCacheUUID, so a wrong driver's never loads whatever the key says.
      */
-    fun key(ctx: Context, own: Own? = null): String = key(ctx, picked(ctx, own), own)
+    fun key(ctx: Context, own: Own? = null): String = key(ctx, picked(ctx), own)
     fun key(ctx: Context, picked: Picked, own: Own? = null): String = picked.key(system(), PipelineRecords.stamp(ctx), own)
     private fun system() = Integer.toHexString(Build.FINGERPRINT.hashCode())
 
@@ -69,13 +69,11 @@ object PipelineWarmup {
             warmDriver(pickId, GpuRules.failedPicks(driverFailed, install), driverRan, auto, chain, tested, cpuLse, sdk, driverFirst, family, fell)
     }
 
-    fun picked(ctx: Context, own: Own? = null): Picked {
+    fun picked(ctx: Context): Picked {
         val v = VideoStore(ctx).forGame(null)
         val install = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime.toString()
         val d = ctx.getSharedPreferences("device", Context.MODE_PRIVATE)
-        val step = ResStep.of(own?.step) ?: v.step
-        val suffix = GpuRules.driverSuffix(ResNote.family(ctx), step.packed)
-        return Picked(install, v[VideoKey.Renderer], v[VideoKey.Driver], v.step, d.getString("driver" + suffix, null), d.getString("driver_first" + suffix, null),
+        return Picked(install, v[VideoKey.Renderer], v[VideoKey.Driver], v.step, d.getString("driver", null), d.getString("driver_first", null),
             d.getString(FELL_PREF, null) == install, d.getString("driver_failed", null))
     }
 
@@ -976,7 +974,7 @@ open class PipelineWarmupService : Service() {
         val ctx = applicationContext
         val own = own
         // One read for the key and for what is built (PipelineWarmup.Picked).
-        val picked = PipelineWarmup.picked(ctx, own); val games = if (second) PipelineWarmup.ruleGames(ctx) else emptyList()
+        val picked = PipelineWarmup.picked(ctx); val games = if (second) PipelineWarmup.ruleGames(ctx) else emptyList()
         val key = if (second) PipelineWarmup.secondKey(ctx, picked, games) else PipelineWarmup.key(ctx, picked, own)
         lineKey = key
         // A stop request left by an earlier game start isn't this run's.
@@ -1071,8 +1069,8 @@ open class PipelineWarmupService : Service() {
         PipelineWarmup.noteFamilyIn(PipelineWarmup.familyFile(ctx), GpuRules.familyKey(systemFamily))
         val cpuLse = CpuFeatures.lse()
         val pageSize = try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (_: Exception) { 4096L }
-        val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, step.packed, pageSize, cpuLse).value
-        val auto = GpuRules.autoDriver(systemFamily, step.packed).value
+        val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale, pageSize, cpuLse).value
+        val auto = GpuRules.autoDriver(systemFamily, upscale).value
         // Settings' pick as MainActivity reads it: "bundled" is Auto's Turnip (else Gen8), then the failure map and the
         // CPU and Android checks for that id. A pick that failed or can't run here warms what the game will run instead:
         // the driver Auto last ran here unless it is the pick, else Auto's (Mobile 10).
@@ -1105,7 +1103,7 @@ open class PipelineWarmupService : Service() {
         InterpGpu.remember(ctx, pickedDriver, probed, NativeBridge.computeGroupLimit(custom != null))
         val gpu = custom ?: system
         val family = GpuRules.family(gpu.vendor, gpu.name, kgsl)
-        ResTop.remember(ctx, if (custom == null) GpuRules.Driver.SYSTEM.id else driver.id, family, gpu.rangeMb, step.packed.takeIf { !second && pickId == null })
+        ResTop.remember(ctx, if (custom == null) GpuRules.Driver.SYSTEM.id else driver.id, family, gpu.rangeMb, upscale.takeIf { !second && pickId == null })
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (_: Exception) { null }
         val renderer = GpuRules.autoRenderer(system.vk11, system.parallel, custom != null, family, GpuRules.littleCoresOnly(cpuinfo), upscale)
         if (renderer.value != "parallel" && pickedRenderer != "parallel") return none("GLideN64 on this GPU")

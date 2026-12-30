@@ -877,13 +877,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // For Settings › Video › Resolution's note (the launcher doesn't open Vulkan).
         if (systemFamily.vendor != GpuRules.Vendor.OTHER) com.joeysretro.joey64.video.ResNote.remember(this, GpuRules.familyKey(systemFamily))
         gpuFamilyKey = if (systemFamily.vendor != GpuRules.Vendor.OTHER) GpuRules.familyKey(systemFamily) else null
-        val step = startStep()
-        val upscale = step.whole
-        driverSuffix = GpuRules.driverSuffix(gpuFamilyKey, step.packed)
-        val auto = GpuRules.autoDriver(systemFamily, step.packed)
+        val upscale = startStep().whole
+        val auto = GpuRules.autoDriver(systemFamily, upscale)
         // Every driver Auto tries on this GPU, best first (GpuRules.chain; 2026-11-15)
         val cpuLse = CpuFeatures.lse()
-        val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, step.packed,
+        val chain = GpuRules.chain(systemFamily, Build.VERSION.SDK_INT, upscale,
             try { android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE) } catch (e: Exception) { 4096L }, cpuLse)
         if (!cpuLse) JLog.i(TAG, "CPU: no LSE atomics (ARMv8.0), drivers that need them are left out")
         // A driver the user added (queue 5k) is "user:<key>"; one that isn't there any more runs as Auto.
@@ -913,18 +911,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             devicePrefs.edit().putString("driver_failed", GpuRules.withFailedPick(devicePrefs.getString("driver_failed", null), install, videoDriver!!, GpuRules.OS)).commit()
         val pickFailed = if (pickChecked) GpuRules.failedPicks(devicePrefs.getString("driver_failed", null), install)[videoDriver] else null
         val autoInstead = if (pickFailed == null) null else
-            GpuRules.insteadOf(videoDriver, devicePrefs.getString("driver" + driverSuffix, null), auto.value, chain.value)
+            GpuRules.insteadOf(videoDriver, devicePrefs.getString("driver", null), auto.value, chain.value)
         // The start-up trial (GpuTrial) runs only on Auto's own choice: nothing in Settings, no dev driver or switch.
         val autoOnly = dev == null && devString("driver") == null && videoDriver == null && devString("renderer") == null &&
             video[com.joeysretro.joey64.video.VideoKey.Renderer] != "gliden64" && video[com.joeysretro.joey64.video.VideoKey.Renderer] != "parallel"
         trialGpuName = system?.name ?: "none"
-        trialKey = GpuRules.trialKey(trialGpuName, systemFamily, step.packed)
+        trialKey = GpuRules.trialKey(trialGpuName, systemFamily, upscale)
         trialTested = GpuRules.tested(systemFamily)
         fun trialNow() = GpuTrial(trialStore(), install, trialKey, chain.value.size, earlyMd5()).apply {
             // After an update, start on the driver Auto ran before (review 2026-11-15)
             // (not when that was only Auto's first pick then: a new best first replaces it, GpuRules.carryOver; never on
             // a GPU we test, where our pick is the one to run)
-            if (!GpuRules.tested(systemFamily)) GpuRules.carryOver(GpuRules.Driver.byId(devicePrefs.getString("driver" + driverSuffix, null)), devicePrefs.getString("driver_first" + driverSuffix, null), systemFamily)
+            if (!GpuRules.tested(systemFamily)) GpuRules.carryOver(GpuRules.Driver.byId(devicePrefs.getString("driver", null)), devicePrefs.getString("driver_first", null), systemFamily)
                 ?.let { d -> carry(chain.value.indexOf(d)) }
         }.also { it.pid = { android.os.Process.myPid() } }
         // Only the renderer was picked (Driver on Auto): the driver is still Auto's, so it is the one the trial settled on,
@@ -951,7 +949,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Not on the GPUs we test ourselves: Auto runs our pick there (GpuRules.tested, 2026-11-15 night)
         if (trialPick != null && trialPick.good && level < chain.value.size && md5Now != null && !GpuRules.tested(systemFamily) && (devString("env") == null || devString("env")!!.matches(Regex("N64_TRIAL_BLACK=[0-9:]+|N64_SWAP_FAIL_TEST=[0-9a-z]+"))) &&
             devString("opts") == null && GpuRules.gameRenderer(md5Now) == null) {
-            val sp = GpuSpeed(trialStore(), install, trialKey, chain.value.size, step.packed).also { it.pid = { android.os.Process.myPid() } }
+            val sp = GpuSpeed(trialStore(), install, trialKey, chain.value.size, startStep().packed).also { it.pid = { android.os.Process.myPid() } }
             val listLevel = GpuOrder.pick(GpuOrder.cached(this, trialGpuName), chain.value, level)
             when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt, lastMemoryKillPid)) {
                 is GpuSpeed.Start.Run -> speedTry = st.t
@@ -1076,7 +1074,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // For Settings' Resolution: how far this driver goes. Auto's own pick only when no game rule or failed pick stood in for it.
         if (dev == null && devString("driver") == null)
             com.joeysretro.joey64.video.ResTop.remember(this, if (custom == null) GpuRules.Driver.SYSTEM.id else userDriver?.value ?: stepDriver.id, gpuFamily, storageRangeMb,
-                step.packed.takeIf { videoDriver == null && gameDrv == null })
+                upscale.takeIf { videoDriver == null && gameDrv == null })
         // A step this driver can't draw plays at a lower one (capUpscaling): the speed check goes by that one, until the first
         // picture says what it was drawn at (speedSample).
         speed?.drawnAt(cappedStep(startStep()).packed)
@@ -1132,7 +1130,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // A picked renderer on the trial's stock driver reads as GLideN64 here, though Auto runs parallel-RDP there: kept as Auto left it.
         if (!glPicked && (rendererLevel == null || parallelForGpu)) prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
         if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level)) {
-            prefs.putString("driver" + driverSuffix, when {
+            prefs.putString("driver", when {
                 level > sharedLevel -> chain.value.getOrNull(sharedLevel)?.id
                 custom == null -> "system"
                 dev != null -> "custom"
@@ -1142,8 +1140,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             })
             if (trialTested && sharedLevel in 1 until chain.value.size) prefs.putString(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF, install) else prefs.remove(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF)
         }
-        chain.value.firstOrNull()?.let { prefs.putString("driver_first" + driverSuffix, it.id) }
-        speedNote()?.let { prefs.putString("speed_note" + driverSuffix, it) }
+        chain.value.firstOrNull()?.let { prefs.putString("driver_first", it.id) }
+        speedNote()?.let { prefs.putString("speed_note", it) }
         prefs.apply()
         devString("renderer")?.let { return it }
         // Settings › Video › Renderer: parallel-RDP only where it can start (Vulkan 1.1), else
@@ -1179,8 +1177,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var trialGpuName = "none"
     /** [trialGpuName] as the trial's levels are kept under ([GpuRules.trialKey]). */
     private var trialKey = "none"
-    // A live scale change keeps the running Vulkan device. Save any speed decision under its start chain.
-    private var driverSuffix = ""
     private var trialGameDriver: GpuRules.Driver? = null
     /** The system GPU is one we test ([GpuRules.tested]): the watch doesn't fail its pick for a black screen. */
     private var trialTested = false
@@ -1215,7 +1211,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun noteFell(level: Int) {
         if (level !in 1 until trialChain.size) return
-        val e = getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver" + driverSuffix, trialChain[level].id).putString("driver_first" + driverSuffix, trialChain[0].id)
+        val e = getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain[level].id).putString("driver_first", trialChain[0].id)
         if (trialTested) e.putString(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF, packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString())
         e.commit()
     }
@@ -1335,7 +1331,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 GpuTrial(trialStore(), speedInstall, trialKey, trialChain.size).keep(v.level)
                 speedGood = v.level; speedTry = null
                 JLog.i(TAG, "GPU speed: ${chainName(v.level)} kept, faster than ${chainName(v.from)}")
-                getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver" + driverSuffix, trialChain.getOrNull(v.level)?.id).apply()
+                getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain.getOrNull(v.level)?.id).apply()
                 if (popups) overlay?.show(InGamePopup("gpuspeed", InGamePopup.Kind.GpuOk, getString(R.string.ingame_gpu_faster_found), chainName(v.level),
                     getString(R.string.ingame_gpu_from_now_on)))
             }
@@ -1347,7 +1343,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             GpuSpeed.Verdict.None -> {}
         }
-        speedNote()?.let { getSharedPreferences("device", MODE_PRIVATE).edit().putString("speed_note" + driverSuffix, it).apply() }
+        speedNote()?.let { getSharedPreferences("device", MODE_PRIVATE).edit().putString("speed_note", it).apply() }
     }
 
     /** The same start again (the same game, state and extras), for the trial's next driver. */

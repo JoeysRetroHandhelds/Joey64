@@ -18,16 +18,6 @@ class ResTopTest {
         ResTop.Kept(auto, whole, ids.associateWith { ResTop.Gpu(vendor, model, mb) })
     private fun greyed(h: ResTop.Here?) = ResStep.ALL.filter { !ResTop.open(h, it.value, "1") }.map { it.value }
 
-    @Test fun adreno750DoesNotShareFallbacksAcrossChains() {
-        val four = kept(Vendor.ADRENO, 750, 128, "turnip", "joey64", "system", auto = "joey64", whole = 4)
-        assertEquals("turnip", ResTop.driverFor(four, "auto", s("3.5")))
-        assertEquals("joey64", ResTop.driverFor(four, "auto", s("4")))
-        val fell = four.copy(autoId = "system")
-        assertEquals("system", ResTop.driverFor(fell, "auto", s("4")))
-        assertEquals("turnip", ResTop.driverFor(fell, "auto", s("2")))
-        assertEquals("joey64", ResTop.driverFor(fell.copy(autoPacked = 2), "auto", s("4")))
-    }
-
     @Test fun nothingIsGreyedBeforeADriverWasSeen() {
         for (pick in listOf("auto", "system", Driver.JOEY64.id, "user:abc", "bundled")) assertNull(ResTop.of(ResTop.Kept(), pick))
         // Seen with another driver, or without a range: still not known.
