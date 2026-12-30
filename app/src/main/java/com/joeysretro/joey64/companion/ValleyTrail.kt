@@ -16,9 +16,10 @@ internal object ValleyTrail {
         for (i in 0..5) part(338,236,64,64,248f*i,923f,3.9f)
         part(268,236,42,57,714f,661f,5f)
         part(310,236,28,36,964f,765f,5f)
-        val area=RectF(-12f,0f,1252f,788f)
+        val mark=PageStrip(c,p)
         // The game gives the white silhouette its own palette and texture.
-        for (y in intArrayOf(170,0)) c.drawBitmap(image,Rect(0,y,268,y+170),area,p)
+        for (y in intArrayOf(170,0)) mark.tile(image,0f,0f,1264f,788f,Rect(0,y,268,y+170))
+        mark.draw(620f)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
@@ -79,19 +80,31 @@ internal object ValleyTrail {
         c.restore()
 
         val hud=art.getValue("hud")
-        fun glyph(tile:Int,x:Float,y:Float,scale:Float=7f,wide:Boolean=false) {
+        fun PageStrip.glyph(tile:Int,x:Float,y:Float,scale:Float=7f,wide:Boolean=false) {
             val w=if (wide) 16 else 8
-            c.drawBitmap(hud,Rect(tile*8,0,tile*8+w,16),RectF(x,y,x+w*scale,y+16*scale),p)
+            tile(hud,x,y,w*scale,16*scale,Rect(tile*8,0,tile*8+w,16))
         }
-        glyph(15,198f,4f,wide=true)
-        glyph(v.getValue("floor"),142f,4f)
-        glyph(13,536f,4f,wide=true)
-        glyph(v.getValue("level"),648f,4f)
-        glyph(v.getValue("gold"),941f,4f)
-        glyph(17,997f,4f,wide=true)
-        glyph(11,368f,926f,9f,true)
-        listOf("hp1","hp2",null,"cap1","cap2").forEachIndexed { i,key ->
-            glyph(if (key==null) 10 else v.getValue(key),512f+i*72,926f,9f)
+        with(PageStrip(c,p)) {
+            glyph(15,56f,4f,wide=true)
+            glyph(v.getValue("floor"),0f,4f)
+            draw(220f)
+        }
+        with(PageStrip(c,p)) {
+            glyph(13,0f,4f,wide=true)
+            glyph(v.getValue("level"),112f,4f)
+            draw(620f)
+        }
+        with(PageStrip(c,p)) {
+            glyph(v.getValue("gold"),0f,4f)
+            glyph(17,56f,4f,wide=true)
+            draw(1020f)
+        }
+        with(PageStrip(c,p)) {
+            glyph(11,0f,926f,9f,true)
+            listOf("hp1","hp2",null,"cap1","cap2").forEachIndexed { i,key ->
+                glyph(if (key==null) 10 else v.getValue(key),144f+i*72,926f,9f)
+            }
+            draw(620f)
         }
     }
 }
