@@ -16,6 +16,7 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             val spec = JSONObject(profile.toString())
             val source = ByteBuffer.wrap(rom)
             if (spec.has("stringBanks")) PackedArt(source).strings(spec)
+            if (spec.has("riders")) DirtOrder.riders(spec, source)
             words(spec, "words", rom)
             val work = cache?.takeIf { LevelPictures.maps(spec) != null }?.let { PageWork(it) }
             val pictures = PageBanks.decode(source, spec, work)

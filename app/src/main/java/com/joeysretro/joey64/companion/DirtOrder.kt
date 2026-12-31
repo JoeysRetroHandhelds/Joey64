@@ -2,9 +2,38 @@ package com.joeysretro.joey64.companion
 
 import android.graphics.*
 import java.nio.ByteBuffer
+import org.json.JSONObject
+import java.util.Locale
 
 internal object DirtOrder {
     // RefPack-compressed SHPN pictures. Both the full ROM and a bounded slice are accepted.
+    /** A rider's last name. One the player made isn't in the game's list and shows as it was typed. */
+    fun name(place: Int, values: Map<String,Int>, names: JSONObject): String {
+        val known=names.optString(values.getValue("id$place").toString())
+        if (place!=0) return known
+        val typed=buildString {
+            append(values.getValue("own").toChar())
+            for (i in 0..4) for (shift in 24 downTo 0 step 8) append(((values.getValue("own$i") ushr shift) and 255).toChar())
+        }.substringBefore('{').substringBefore('\u0000').trim().uppercase(Locale.ROOT)
+        if (known.isNotEmpty() && typed.endsWith(" $known")) return known
+        return typed.filter { it in 'A'..'Z' || it in '0'..'9' || it==' ' }
+    }
+
+    /** The game's own list of riders: a number and the last name for each. */
+    fun riders(spec: JSONObject, rom: ByteBuffer) {
+        val row=spec.getJSONArray("riders")
+        val file=unpack(rom,row.getString(0).toInt(16),row.getInt(1),row.getInt(2))
+        val names=JSONObject()
+        for (i in 0 until row.getInt(3)) {
+            val at=4+i*116
+            val end=(at until at+32).first { file.get(it).toInt()==0 }
+            val name=String(file.array(),at,end-at,Charsets.US_ASCII).substringAfter(' ').uppercase(Locale.ROOT)
+            require(name.isNotEmpty() && name.all { it in 'A'..'Z' })
+            names.put((file.get(at+44).toInt() and 255).toString(),name)
+        }
+        spec.put("riderNames",names)
+    }
+
     fun unpack(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
         require(size in 1..262144 && length in 5..size && start in 0..rom.limit()-length)
         val input=rom.duplicate().apply { position(start); limit(start+length) }
@@ -62,7 +91,7 @@ internal object DirtOrder {
         c.drawBitmap(mark,null,RectF(620f-half,-1f,620f+half,1081f),Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
-    fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>, names: List<String>) {
+    fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>, names: JSONObject) {
         val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val photo=art.getValue("bikes")
         val half=maxOf(725f,621f-c.clipBounds.left,c.clipBounds.right-619f)
@@ -81,11 +110,15 @@ internal object DirtOrder {
             c.drawPath(shape,p)
         }
         fun word(text: String, x: Float, y: Float, height: Float) {
-            val glyphs=text.map { art.getValue("@padded/"+it) }
+            val glyphs=text.map { art["@padded/"+it] }
             val gap=-height*.045f
             val strip=PageStrip(c,p)
             var cursor=0f
             for (im in glyphs) {
+                if (im==null) {
+                    cursor+=height*.5f
+                    continue
+                }
                 val w=height*im.width/im.height
                 strip.tile(im,cursor,y-height/2,w,height)
                 cursor+=w+gap
@@ -103,7 +136,7 @@ internal object DirtOrder {
             bar(290f,320f,y,43f,accent)
             // At the row midline the sloping divider spans x=301..309.
             word((place+1).toString(),213.5f,y,67f)
-            word(names[id],711.5f,y,73f)
+            word(name(id,values,names),711.5f,y,73f)
         }
     }
 }
