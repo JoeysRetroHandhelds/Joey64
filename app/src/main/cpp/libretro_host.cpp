@@ -1422,7 +1422,7 @@ void reset() {
     pcN = 0; pcOther = 0; pcSamples = 0;
 }
 
-// Is the N64's processor at work between these two frames? Not to be asked before the game's first frame: the core has no PC then.
+// Is the N64's processor at work between these two frames? No before the game's first frame and right after a reset: the core has no PC then and gives none.
 // Not when it is in the idle loop every libultra game rests in while
 // it waits (for a time, a button, the cartridge): "b to itself". An address outside plain RAM can't be told: no.
 bool cpuBusy() {
@@ -3151,7 +3151,7 @@ void runLoop() {
     if (probeAt >= 0 && stateWait < 0) probeFrame = 0;
     const int probeLen = getenv("N64_LAG_PROBE_LEN") ? atoi(getenv("N64_LAG_PROBE_LEN")) : 0;
     auto ffNext = std::chrono::steady_clock::now(), ffLastShown = ffNext, ffFrameAt = ffNext, capNext = ffNext, rewindNext = ffNext;
-    QuietRun quietRun; // N64_QUIET_RUN
+    QuietRun quietRun; // off with N64_QUIET_RUN=0
     uint32_t quietDrawn = 0;
     bool quietOn = false; // the frame about to run starts without a wait
     bool quietPaceOff = false; // its timed pacing is off: for that one frame, back on before anything else in the loop
@@ -3617,7 +3617,7 @@ void runLoop() {
             double aw = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             g_statAudioWaitMs += aw;
             // No sound and no new picture from the game, no look at the controllers, and its processor at work: no wait for these
-            // frames (quiet_run.h). Dev, off: N64_QUIET_RUN=1. Never in a room (every player's game keeps the same time), with run-ahead (its hidden frames read
+            // frames (quiet_run.h). N64_QUIET_RUN=0: as before. Never in a room (every player's game keeps the same time), with run-ahead (its hidden frames read
             // the controllers and draw too), nor with black frames or pictures drawn in between, which count on timed frames.
             static DevEnv eQuiet("N64_QUIET_RUN");
             // A pause, a state, a reset or codes since the last frame: what it did says nothing about this one, so it isn't counted.
@@ -3626,7 +3626,7 @@ void runLoop() {
             const uint32_t drawnNow = g_framesDrawn.load(std::memory_order_relaxed);
             bool hurry = false;
             if (fresh) { quietOn = false; quietRun.reset(); }
-            else if (eQuiet.is('1') && !slow && !catchUp && !devSlow && !netplay && !runAhead && !Display::opts().bfi && !(g_vulkan && g_vk.framegenOn())) {
+            else if (!eQuiet.is('0') && !slow && !catchUp && !devSlow && !netplay && !runAhead && !Display::opts().bfi && !(g_vulkan && g_vk.framegenOn())) {
                 hurry = quietRun.next(g_frameAudio > 0 || freeze::lastRead || !quietRun.looks() || !freeze::cpuBusy(), g_frameAudio > 0, drawnNow != quietDrawn);
                 if (hurry && !quietOn) { quietAt = steadyMs(); quietFrom = quietRun.skipped; }
                 else if (!hurry && quietOn)
