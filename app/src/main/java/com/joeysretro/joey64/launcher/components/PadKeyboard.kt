@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.components
 
+import com.joeysretro.joey64.launcher.theme.fitted
 import android.view.KeyEvent
 import android.view.View
 import androidx.compose.foundation.background
@@ -227,13 +228,35 @@ fun PadKeyboardBar(modifier: Modifier = Modifier) {
         .pointerInput(Unit) { detectTapGestures { } }, horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalDivider(thickness = 1.dp, color = c.border)
         BoxWithConstraints(Modifier.widthIn(max = 820.dp).fillMaxWidth().padding(horizontal = 10.dp, vertical = gap + 2.dp)) {
-            val unit = (maxWidth + gap) / KeyboardModel.COLUMNS
+            val room = maxWidth
+            m.pack(packedWidths(room, gap))
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 m.rows.forEachIndexed { r, row ->
+                    val unit = (room + gap) / m.units(row)
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                         row.forEachIndexed { i, k -> KeyCap(s, k, r, i, unit * k.span - gap, keyHeight) }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The last row's key widths when a word there doesn't fit its usual key; null when all do. Space takes what is left. */
+@Composable
+private fun packedWidths(room: Dp, gap: Dp): List<Int>? {
+    val measure = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = JoeyTheme.type.small
+    val words = listOf(R.string.keyboard_shift, R.string.keyboard_symbols, R.string.keyboard_space, R.string.keyboard_android, R.string.hint_clear).map { stringResource(it) }
+    val density = LocalDensity.current
+    return remember(words, room, gap, density, style) {
+        with(density) {
+            val need = words.map { measure.measure(it, style, maxLines = 1, softWrap = false).size.width + 8.dp.roundToPx() + gap.roundToPx() }
+            val usual = ((room + gap) / KeyboardModel.COLUMNS * 4).roundToPx()
+            if (need.filterIndexed { i, _ -> i != 2 }.all { it <= usual }) null
+            else (room + gap).roundToPx().minus(need.sum()).coerceAtLeast(0).let { left ->
+                // Half of what is left goes to Space, the rest is shared, so the short words don't get the narrowest keys.
+                need.mapIndexed { i, w -> w + if (i == 2) left - left / 8 * 4 else left / 8 }
             }
         }
     }
@@ -262,7 +285,13 @@ private fun KeyCap(s: PadKeyboard.Session, k: KeyboardModel.Key, r: Int, i: Int,
         Kind.Delete -> "X"; Kind.Done -> "Start"; Kind.Left -> "L1"; Kind.Right -> "R1"; Kind.Symbols -> "L2"; Kind.Space -> "Y"
         Kind.Shift -> if (s.stickPress) "L3" else null
         else -> null
-    }.takeIf { !RemoteKeys.active && s.pads.isNotEmpty() && width >= (if (k.kind == Kind.Left || k.kind == Kind.Right) 44.dp else 78.dp) }
+    }.takeIf { !RemoteKeys.active && s.pads.isNotEmpty() && width >= (if (k.kind == Kind.Left || k.kind == Kind.Right) 44.dp else if (k.kind == Kind.Space) 66.dp else 78.dp) }
+    // A word too wide for its key at a large text size is drawn a little smaller, never cut.
+    val small = JoeyTheme.type.small
+    val measure = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = LocalDensity.current
+    val wordWidth = remember(word, small, density) { with(density) { measure.measure(word, small, maxLines = 1, softWrap = false).size.width.toDp() } }
+    val wordStyle = small.fitted(wordWidth, width - 4.dp)
     val ink = when { on -> c.navy; lit -> if (c.isDark) c.accent else c.navy; else -> c.text }
     Row(
         Modifier.height(height).widthIn(min = width, max = width)
@@ -284,7 +313,7 @@ private fun KeyCap(s: PadKeyboard.Session, k: KeyboardModel.Key, r: Int, i: Int,
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (k.kind == Kind.Left || k.kind == Kind.Right) Arrow(k.kind == Kind.Left, ink)
-        else Text(word, style = if (k.kind == Kind.Char) JoeyTheme.type.row else JoeyTheme.type.small, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        else Text(word, style = if (k.kind == Kind.Char) JoeyTheme.type.row else wordStyle, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         if (badge != null) KeyBadge(badge)
     }
 }

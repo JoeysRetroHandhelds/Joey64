@@ -165,7 +165,8 @@ fun JoeyRow(
             .fillMaxWidth()
             .then(if (sideways) Modifier else Modifier.focusProperties { left = FocusRequester.Cancel; right = FocusRequester.Cancel })
             .focusRequester(self)
-            .then(if (panel != null && panel.tappedRow === self) Modifier.landFocus(panel.rowLanding) else Modifier)
+            // Always in the chain: added at the first tap, it made [pressable] anew, and the element just noted was gone.
+            .landFocus(panel?.rowLanding, panel != null && panel.tappedRow === self)
             .then(if (lit) Modifier.background(c.accent.copy(alpha = 0.22f), shape) else Modifier)
             .rowSet(set == true, focused, shape)
             .rowSelection(focused, shape, set == true)
@@ -387,12 +388,25 @@ fun InfoRow(
     }
 }
 
+/** [one] when it fits the width without being cut, else [two]; as tall as [two] either way, so nothing moves as it changes. */
+@Composable
+fun FirstThatFits(one: @Composable () -> Unit, two: @Composable () -> Unit) =
+    androidx.compose.ui.layout.Layout(contents = listOf(one, two)) { (a, b), c ->
+        val free = androidx.compose.ui.unit.Constraints.Infinity
+        val fits = !c.hasBoundedWidth || a.all { it.maxIntrinsicWidth(free) <= c.maxWidth }
+        val p = (if (fits) a else b).map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+        val w = p.maxOfOrNull { it.width } ?: 0
+        val h = maxOf(p.maxOfOrNull { it.height } ?: 0, if (fits) b.maxOfOrNull { it.maxIntrinsicHeight(c.maxWidth) } ?: 0 else 0)
+        layout(w, h) { p.forEach { it.placeRelative(0, h - it.height) } }
+    }
+
 /** The line under a page's rows that says what the focused one does: "**Check for updates** · Also checked when ...". */
 @Composable
 fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, /** More lines than the layout's, for a long help text. */ lines: Int? = null,
                     /** Said before [text], in the value colour (a game with its own setting). */ lead: String? = null) {
     val c = JoeyTheme.colors
-    val most = lines ?: com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.descriptionLines
+    val most = lines ?: com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current
+        .helpLines(androidx.compose.ui.platform.LocalDensity.current.fontScale)
     // More than fits (a long help, a large text size, Chinese): it moves up a line at a time once there was time to read it.
     val scroll = androidx.compose.foundation.rememberScrollState()
     var step by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -411,7 +425,7 @@ fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, 
         androidx.compose.ui.text.buildAnnotatedString {
             withStyle(androidx.compose.ui.text.SpanStyle(color = c.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(title) }
             if (lead != null) { append(" · "); withStyle(androidx.compose.ui.text.SpanStyle(color = c.value)) { append(lead) } }
-            if (text.isNotEmpty()) append(" · $text")
+            if (text.isNotEmpty()) append(if (title.isEmpty() && lead == null) text else " · $text")
         },
         style = JoeyTheme.type.small, color = c.textDim,
         onTextLayout = { t ->

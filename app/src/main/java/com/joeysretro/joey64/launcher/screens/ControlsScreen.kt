@@ -616,10 +616,8 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         /** The buttons under a player's tab and Touch. They scroll sideways like the tabs (PC emulator 2026-12-05: "Profi..."). */
         @Composable
         fun chips(content: @Composable () -> Unit) = com.joeysretro.joey64.launcher.components.OutlineRoom {
-            // tabScroll, not horizontalScroll: it leaves 10 dp at the ends, so the first and last chip's focus outline isn't clipped.
-            Row(Modifier.padding(top = 4.dp, bottom = 2.dp).tabScroll(rememberScrollState())) {
-                Row(Modifier.focusRequester(chipsEntry).focusRestorer(firstChip).focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { content() }
-            }
+            com.joeysretro.joey64.launcher.components.WrapChips(Modifier.padding(top = 4.dp, bottom = 6.dp)
+                .focusRequester(chipsEntry).focusRestorer(firstChip).focusGroup(), gap = 12.dp, content = content)
         }
         // A focus stop too (2026-11-09): Up from the chips, ◀ ▶, A picks the tab.
         if (!onePage) SettingsTabs(tabs.map { controlsTabName(words, it) },

@@ -176,6 +176,7 @@ fun Modifier.landFocus(landing: FocusLanding?, enabled: Boolean = true): Modifie
         val keys = inputModes.inputMode == InputMode.Keyboard
         LaunchedEffect(landing, generation, windowFocused, keys) {
             if (!windowFocused) return@LaunchedEffect
+            PressedFocus.awaited = requester
             // The element can still be composed while its focus node is already gone (the library
             // coming back after a game, window focus gained mid-teardown): requestFocus then throws
             // "FocusRequester is not initialized" (report 1220, Thor, 0.2.12, the launcher crashed).
@@ -184,16 +185,17 @@ fun Modifier.landFocus(landing: FocusLanding?, enabled: Boolean = true): Modifie
                 JLog.i(TAG, "A focus request found its element detached (landing $generation): ${e.message}")
                 false
             }
-            if (landed) landing.landedAt = generation
-            // Refused in touch mode while the last press was a key (a popup page opened by a tap, then B back to the
-            // row it came from): the controller is in use, so keyboard mode again; the input mode change runs this
-            // effect once more and the landing goes through (Flip 2026-12-21: options › Add to collection tapped, B,
-            // nothing lit). A landing after a touch stays refused, as before: touch use keeps no focus ring.
-            else if (!keys && PressedFocus.keyed) inputModes.requestInputMode(InputMode.Keyboard)
+            if (landed) { landing.landedAt = generation; PressedFocus.awaited = null }
+            // Refused in touch mode (a page or popup page opened by a tap, or B back to a row that was tapped): keyboard
+            // mode again; the input mode change runs this effect once more and the landing goes through. Touch and the
+            // controller so light the same row, and the hints are that row's (a page opened by a tap had nothing lit, or
+            // the bar's first place: Zero 40, 2026-12-30).
+            else if (!keys) inputModes.requestInputMode(InputMode.Keyboard)
             // Refused (not focusable now, or in touch mode): logged, since the only symptom is
             // "nothing highlighted"; it tries again on the next window focus or input mode change.
             else JLog.i(TAG, "A focus request was refused (landing $generation)")
         }
+        androidx.compose.runtime.DisposableEffect(requester) { onDispose { if (PressedFocus.awaited === requester) PressedFocus.awaited = null } }
     }
     this.focusRequester(requester)
 }
@@ -239,19 +241,23 @@ fun Modifier.pressable(
  */
 internal object PressedFocus {
     private val pressed = java.util.WeakHashMap<android.view.View, FocusRequester>()
+    /**
+     * The element a landing waits to focus: a window that leaves touch mode with nothing focused gives focus to its first
+     * item, and this one takes it instead.
+     */
+    internal var awaited: FocusRequester? = null
+    /** A popup just closed and focus is on its way back to the element it came from. */
+    internal var returning = false
     /** Popup windows up now (JoeyDialog's PopupWindowSetup). */
     var popupWindows = 0
         internal set
     fun note(view: android.view.View, element: FocusRequester) { pressed[view] = element }
     /**
-     * The last press a popup window saw was a key, not a touch ([KeyOrTouch]). A tap anywhere (a row, the on-screen
-     * keyboard's Done) puts Android in touch mode, where Compose focuses no button; B on a popup doesn't leave it, so
-     * the row the popup came from stayed unlit and the first D-pad press went to the top bar (Flip dev_tv 2026-12-21).
-     * A popup closed by a key therefore asks for keyboard mode again where focus goes next.
+     * Popup windows closed, by a key or a touch: the launcher's root ([keepPressedFocus]) lands focus again on each. A tap
+     * puts Android in touch mode, where no button takes focus, so the row a popup came from stayed unlit and the first
+     * D-pad press went to the first item.
      */
-    @Volatile var keyed = false
-    /** Popup windows closed while [keyed]: the launcher's root ([keepPressedFocus]) lands focus again on each. */
-    var keyCloses by mutableIntStateOf(0)
+    var closes by mutableIntStateOf(0)
         internal set
     /** Focus to [view]'s last pressed element; false when there is none or it's gone. */
     fun restore(view: android.view.View): Boolean {
@@ -260,16 +266,28 @@ internal object PressedFocus {
     }
 }
 
+/**
+ * Out of touch mode, and only then on: after a tap Android answers some frames later, and until it does no button takes
+ * focus. Half a second at most, for a window that never gets the answer.
+ */
+internal suspend fun androidx.compose.ui.input.InputModeManager.leaveTouch() {
+    if (inputMode == InputMode.Touch) {
+        requestInputMode(InputMode.Keyboard)
+        kotlinx.coroutines.withTimeoutOrNull(500) { while (inputMode == InputMode.Touch) androidx.compose.runtime.withFrameNanos { } }
+    }
+    androidx.compose.runtime.withFrameNanos { }
+}
+
 /** A window's root: focus coming in while a popup is up goes to the element pressed last ([PressedFocus]). */
 fun Modifier.keepPressedFocus(): Modifier = composed {
     val view = androidx.compose.ui.platform.LocalView.current
-    // A popup closed by a key ([PressedFocus.keyed]): focus back on the element pressed last, the row or chip the popup
+    // A popup closed, by a key or a touch: focus back on the element pressed last, the row or chip the popup
     // came from (TV focus guidance: Back returns focus to where it was). Opened by a tap, that element never had focus
     // (touch mode), so the window gave focus to its first item, the top bar, when the popup went (Flip dev_tv
     // 2026-12-21: the Show chip tapped, B, Library lit). Only while Android is still in touch mode.
     val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
     val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-    val closes = PressedFocus.keyCloses
+    val closes = PressedFocus.closes
     val handled = remember { intArrayOf(closes) }
     // This window's input mode while a popup was up: the B that closes it can reach this window as it goes and leave
     // touch mode before the effect below runs (Flip: the Show chip tapped, B, Library lit), so the mode now can't tell.
@@ -283,16 +301,23 @@ fun Modifier.keepPressedFocus(): Modifier = composed {
         // (Down to a game, Start, B: back on the game, not the chip pressed before).
         if (!touchWhileUp[0] && inputMode.inputMode != InputMode.Touch) return@LaunchedEffect
         touchWhileUp[0] = false
-        if (inputMode.inputMode == InputMode.Touch) inputMode.requestInputMode(InputMode.Keyboard)
-        androidx.compose.runtime.withFrameNanos { }
+        // The popup's row opened a page, whose own landing is on its way: that one lights its row.
+        if (PressedFocus.awaited != null) return@LaunchedEffect
+        // Focus the window hands to its first item as it leaves touch mode goes to that element too (onEnter below).
+        PressedFocus.returning = true
+        try {
+        inputMode.leaveTouch()
         val back = PressedFocus.restore(view)
         // A landing left pending from the touch time tries again once the input mode changes and can take focus
         // after this; once more when that has run.
         kotlinx.coroutines.delay(120)
-        if (back) PressedFocus.restore(view)
-        else JLog.i(TAG, "A popup closed by a key: no pressed element to land on")
+        if (!PressedFocus.restore(view) && !back) JLog.i(TAG, "A popup closed: no pressed element to land on")
+        } finally { PressedFocus.returning = false }
     }
-    this.focusProperties { onEnter = { if (PressedFocus.popupWindows > 0) PressedFocus.restore(view) } }.focusGroup()
+    this.focusProperties { onEnter = {
+        if (PressedFocus.popupWindows > 0 || PressedFocus.returning) PressedFocus.restore(view)
+        else PressedFocus.awaited?.let { runCatching { it.requestFocus() } }
+    } }.focusGroup()
 }
 
 /**

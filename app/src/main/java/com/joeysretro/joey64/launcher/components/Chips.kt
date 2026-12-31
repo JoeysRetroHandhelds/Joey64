@@ -43,10 +43,46 @@ fun PageChip(text: String, modifier: Modifier = Modifier, /** One of several, an
             .semantics { if (on != null) { role = Role.RadioButton; selected = on } }
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         Text(text, style = JoeyTheme.type.tab, color = if (blue) c.onButtonPrimary else c.textSecondary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
+}
+
+/**
+ * A page's chips on one line. Without room for all of them, the longest goes on a line of its own under the rest, the
+ * line's whole width, until the rest fit: no chip is cut short or scrolled away.
+ */
+@Composable
+fun WrapChips(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable () -> Unit) =
+    androidx.compose.ui.layout.Layout(content, modifier) { chips, c ->
+        val g = gap.roundToPx()
+        val lines = chipLines(chips.map { it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) }, c.maxWidth, g)
+        val placed = lines.map { line -> line.map { i ->
+            chips[i].measure(androidx.compose.ui.unit.Constraints(minWidth = if (lines.size > 1 && line.size == 1) c.maxWidth else 0, maxWidth = c.maxWidth))
+        } }
+        val heights = placed.map { l -> l.maxOfOrNull { it.height } ?: 0 }
+        val width = placed.maxOfOrNull { l -> l.sumOf { it.width } + g * (l.size - 1) } ?: 0
+        layout(width.coerceIn(c.minWidth, maxOf(c.minWidth, c.maxWidth)), heights.sum() + g * (lines.size - 1)) {
+            var y = 0
+            placed.forEachIndexed { n, line ->
+                var x = 0
+                for (p in line) { p.placeRelative(x, y + (heights[n] - p.height) / 2); x += p.width + g }
+                y += heights[n] + g
+            }
+        }
+    }
+
+/** Which of the chips, [widths] wide, go on each line of [room]. */
+internal fun chipLines(widths: List<Int>, room: Int, gap: Int): List<List<Int>> {
+    val first = widths.indices.toMutableList()
+    val under = mutableListOf<List<Int>>()
+    while (first.size > 1 && first.sumOf { widths[it].toLong() } + gap * (first.size - 1) > room) {
+        val longest = first.maxBy { widths[it] }
+        first.remove(longest)
+        under.add(0, listOf(longest))
+    }
+    return listOf(first.toList()) + under
 }
 
 /** Whether the tab [TabRow] is drawing has focus: a focused tab is blue, as a focused chip or button is. */

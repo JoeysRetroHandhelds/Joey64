@@ -232,19 +232,18 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         // progress line as reading, or why they paused.
         // 6 dp under the chips is outside the grid, so covers scrolled up stop there instead of running into the chips
         // (2026-11-26, Odin 3 Portal); the grid keeps 8 dp (the focus ring), so the first row sits where it did.
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp, bottom = 3.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+        com.joeysretro.joey64.launcher.components.WrapChips(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp, bottom = 3.dp)) {
             com.joeysretro.joey64.launcher.components.PageChip(viewLabel(view),
                 on = view != com.joeysretro.joey64.launcher.library.LibraryView.All,
                 onFocused = { model.chipFocused.value = it }) { showing = true }
             // Sort, its own chip by the filter (as drawn 2026-11-12, sortchip_mock.png): what the library is
             // sorted by; A opens Settings › Library's Sort by popup (one setting, both places).
-            com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.sort_chip, stringResource(sortLabel(sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name))), modifier = Modifier.padding(start = 8.dp),
+            com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.sort_chip, stringResource(sortLabel(sortBy ?: com.joeysretro.joey64.launcher.library.SortBy.Name))),
                 onFocused = { model.chipFocused.value = it }) { sorting = true }
             // Search sits by the filter on every screen, not on the bar (2026-11-12; it was portrait's only, as
             // the bottom bar holds five), and Y opens it from anywhere on the Library. B on Search comes back here.
             com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.library_search_chip),
-                modifier = Modifier.padding(start = 8.dp).initialFocus(chipBack),
+                modifier = Modifier.initialFocus(chipBack),
                 onFocused = { searchChipFocused = it; model.searchChipFocused.value = it }) { model.searchFromChip = true; onSearch() }
         }
         // Box art progress, or why it paused, on its own line under the chips while it shows (5e option A, 2026-11-28):

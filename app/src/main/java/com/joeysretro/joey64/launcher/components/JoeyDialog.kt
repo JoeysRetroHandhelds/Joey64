@@ -281,7 +281,7 @@ private fun PopupWindowSetup(blur: Boolean) {
     // Counted before the keyboard-mode request, so the windows under it keep their pressed element ([PressedFocus]).
     androidx.compose.runtime.DisposableEffect(Unit) {
         PressedFocus.popupWindows++
-        onDispose { PressedFocus.popupWindows--; if (PressedFocus.keyed) PressedFocus.keyCloses++ }
+        onDispose { PressedFocus.popupWindows--; PressedFocus.closes++ }
     }
     KeyboardModeOnceFocused()
 }
@@ -585,12 +585,11 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
         else if (windowFocused && wasBelow) {
             wasBelow = false
             if (cardFocus?.restore() == true) return@LaunchedEffect
-            // The popup over this one closed by a key after a tap: leave touch mode, or the row stays unlit ([PressedFocus.keyed]).
+            // The popup over this one closed after a tap: leave touch mode, or the row stays unlit.
             // The row tapped to open it never had focus (touch mode), so the card's focusRestorer has nothing: go to
             // the row pressed last in this window (Flip 2026-12-21: Add to collection tapped, B, nothing lit).
-            if (PressedFocus.keyed && inputMode.inputMode == InputMode.Touch) {
-                inputMode.requestInputMode(InputMode.Keyboard)
-                androidx.compose.runtime.withFrameNanos { }
+            if (inputMode.inputMode == InputMode.Touch) {
+                inputMode.leaveTouch()
                 if (PressedFocus.restore(view)) return@LaunchedEffect
             }
             body.requestFocus(FocusDirection.Enter)
@@ -598,15 +597,14 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     }
 }
 
-/** Notes whether a popup window's last press was a key or a touch ([PressedFocus.keyed]). */
+/** A popup window's keys go to the on-screen keyboard first, which also learns of touches. */
 internal class KeyOrTouch(private val inner: android.view.Window.Callback, private val tv: Boolean, private val root: android.view.View) :
     android.view.Window.Callback by inner {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN && event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE) PressedFocus.keyed = true
         return PadKeyboard.key(event, tv, root) || inner.dispatchKeyEvent(event)
     }
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) { PressedFocus.keyed = false; PadKeyboard.tapped = true }
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) PadKeyboard.tapped = true
         return inner.dispatchTouchEvent(event)
     }
 }

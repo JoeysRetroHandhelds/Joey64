@@ -129,8 +129,8 @@ private sealed interface Lists {
 private sealed interface FocusedRow {
     data object Folder : FocusedRow
     /** A plain cheat, by name: whether it's on is read from the choices, so the hint follows a press. */
-    data class Plain(val name: String) : FocusedRow
-    data object Choice : FocusedRow
+    data class Plain(val name: String, val note: String?) : FocusedRow
+    data class Choice(val note: String?) : FocusedRow
     data class Own(val name: String) : FocusedRow
     data object GameShark : FocusedRow
 }
@@ -234,7 +234,7 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
             FocusedRow.Folder -> listOf(Hint("A", words.get(R.string.hint_open)), add, back)
             FocusedRow.GameShark -> listOf(Hint("A", words.get(R.string.cheats_hint_press)), add, back)
             is FocusedRow.Plain -> listOf(Hint("A", offOn(f.name in current.on)), add, back)
-            FocusedRow.Choice -> listOf(Hint("A", words.get(R.string.cheats_hint_choose)), add, back)
+            is FocusedRow.Choice -> listOf(Hint("A", words.get(R.string.cheats_hint_choose)), add, back)
             is FocusedRow.Own -> listOf(Hint("A", offOn(current.own.any { it.name == f.name && it.on })), Hint("Start", words.get(R.string.hint_options)), add, back)
             null -> listOf(add, back)
         })
@@ -250,6 +250,8 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
         ) {
             Text(stringResource(R.string.cheats_hardcore_line), style = JoeyTheme.type.note, color = c.text)
         }
+        // On a small screen a cheat's line shows for the chosen one only, whole, under the list.
+        val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.singleColumnSettings
         val gs = gameShark?.takeIf { path.isEmpty() && !hardcore }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             if (gs != null) item(key = "gs") {
@@ -279,11 +281,12 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
                         val ch = n.cheat
                         val key = "c:" + ch.name
                         val on = current.on[ch.name]
+                        val note = CheatLogic.noteLine(words, ch)
                         val choice = on?.value?.let { v -> ch.options.firstOrNull { it.value.equals(v, ignoreCase = true) }?.label ?: v }
                         JoeyRow(n.label, Modifier.initialFocus(focusKey == key || (focusKey == null && first)), enabled = !hardcore,
-                            detail = CheatLogic.noteLine(words, ch),
+                            detail = note.takeIf { !narrow },
                             value = when { on == null -> null; ch.options.isEmpty() -> stringResource(R.string.common_on); else -> choice },
-                            onFocused = { if (it) { focused = if (ch.options.isEmpty()) FocusedRow.Plain(ch.name) else FocusedRow.Choice; focusKey = key } },
+                            onFocused = { if (it) { focused = if (ch.options.isEmpty()) FocusedRow.Plain(ch.name, note) else FocusedRow.Choice(note); focusKey = key } },
                             trailing = { f -> if (on == null) OffText(f) }) {
                             if (ch.options.isEmpty()) toggle(ch) else popup = CheatPopup.Options(ch)
                         }
@@ -297,6 +300,9 @@ private fun CheatsContent(game: CheatsGame, sink: CheatsSink, onHints: (List<Hin
             is Lists.Empty -> EmptyLine(l.why)
             is Lists.Ready -> if (l.nodes.isEmpty()) EmptyLine(stringResource(R.string.cheats_none_yet))
         } else if (path.isEmpty() && l is Lists.Empty) EmptyLine(l.why)
+        if (narrow) when (val f = focused) { is FocusedRow.Plain -> f.note; is FocusedRow.Choice -> f.note; else -> null }?.let {
+            com.joeysretro.joey64.launcher.components.DescriptionLine("", it, Modifier.padding(top = 8.dp, bottom = 4.dp))
+        }
         // The GameShark row's own help: only while that row is the one chosen.
         if (gs != null && focused == FocusedRow.GameShark) Text(
             gs.keys?.let { stringResource(R.string.cheats_gs_help_keys, it) } ?: stringResource(R.string.cheats_gs_help),
