@@ -33,6 +33,7 @@ import com.joeysretro.joey64.launcher.library.LibraryArrange
 import com.joeysretro.joey64.launcher.data.LibraryGame
 import com.joeysretro.joey64.launcher.library.GameLauncher
 import com.joeysretro.joey64.launcher.library.LibraryScanner
+import com.joeysretro.joey64.launcher.library.lasting
 import com.joeysretro.joey64.launcher.library.Progress
 import com.joeysretro.joey64.launcher.library.RomCheck
 import com.joeysretro.joey64.launcher.storage.FolderNames
@@ -129,6 +130,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     private val _reading = MutableStateFlow<Progress?>(null)
     /** Non-null while new or changed files are being read: files read, files to read. */
     val reading: StateFlow<Progress?> = _reading
+    /** [reading] for over a second: the line above the grid is up only then. */
+    val readingLong: StateFlow<Boolean> = _reading.map { it != null }.lasting(1_000).stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private var scan: Job? = null
     private var starting = false
@@ -1213,7 +1216,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun lookNow(folders: List<Uri>) {
         _lookResult.value = null
         val before = _all.value?.size
-        if (!refresh(folders)) return
+        if (!refresh(folders, automatic = false, everything = true)) return
         val job = scan ?: return
         viewModelScope.launch {
             job.join()
@@ -1230,7 +1233,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** Brings the library up to date with [folders]: quick when nothing changed (sizes and dates only). False: one is already under way. */
     fun refresh(folders: List<Uri>): Boolean = refresh(folders, automatic = false)
 
-    private fun refresh(folders: List<Uri>, automatic: Boolean, dailyDay: Long? = null): Boolean {
+    private fun refresh(folders: List<Uri>, automatic: Boolean, dailyDay: Long? = null, everything: Boolean = false): Boolean {
         if (scan?.isActive == true || folders.isEmpty()) return false
         readFolders = folders.toSet()
         _looking.value = true
@@ -1244,7 +1247,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 withContext(Dispatchers.IO) { db.forgetFoldersBut(keep) }.let { if (it > 0) JLog.i(TAG, "library: $it files of folders no longer listed removed") }
                 val started = android.os.SystemClock.elapsedRealtime()
                 LibraryReads.runScan(dailyDay, { settings.setLastLookDay(it) }) {
-                    val result = scanner.scan(folders) { done, total ->
+                    val result = scanner.scan(folders, everything) { done, total ->
                         _reading.value = Progress(done, total, started)
                         // New games appear as they're read, a few at a time.
                         if (done % 6 == 0 || done == total) _all.value = db.libraryGames()
@@ -2189,6 +2192,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                         }
                         seven && app.contentResolver.withChannel(f.uri) { RomCheck.isN64In7z(it) }
                     } catch (e: Exception) { false }
+                    // A 7z packed with more memory than the app may have: only that file isn't a game, the folder's others are.
+                    catch (e: OutOfMemoryError) { JLog.w(TAG, "look: not enough memory to look in ${f.name}"); false }
                 }
             }
             files.filterIndexed { i, _ -> n64[i].get() }

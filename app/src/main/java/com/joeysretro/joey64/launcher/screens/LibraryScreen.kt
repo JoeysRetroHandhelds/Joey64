@@ -112,6 +112,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     // Settings › Library's order, regions and one version per game (2026-11-08); hidden games left out.
     val games by model.shown.collectAsStateWithLifecycle()
     val reading by model.reading.collectAsStateWithLifecycle()
+    val readingLong by model.readingLong.collectAsStateWithLifecycle()
     val art by model.artProgress.collectAsStateWithLifecycle()
     val artPaused by model.artPaused.collectAsStateWithLifecycle()
     val artOffline by model.artOffline.collectAsStateWithLifecycle()
@@ -223,7 +224,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
             return
         }
         // New games appear as they're read; the bar says how far it has got.
-        reading?.let { r ->
+        reading?.takeIf { readingLong }?.let { r ->
             Column(Modifier.padding(start = JoeyTheme.spacing.margin, top = 12.dp)) {
                 Text(stringResource(R.string.library_reading), style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(bottom = 6.dp))
                 ProgressLine(r, width = 320.dp, centred = false)
