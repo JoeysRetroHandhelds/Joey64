@@ -47,15 +47,19 @@ internal object RainbowOps {
             0f,0f,2.5f,0f,-20f,
             0f,0f,0f,1f,0f
         ))
-        c.drawBitmap(art.getValue("@padded/weapon"),null,RectF(134f,165f,1106f,435f),p)
+        // The gun in hand: the first or second place of whoever is being played.
+        val hand = values.getValue("hand")
+        c.drawBitmap(art.getValue("@padded/gun"+values.getValue("gun"+hand)),null,RectF(134f,165f,1106f,435f),p)
         p.colorFilter = null
 
-        // Keep the four physical slots in inventory order. Reload can select
+        val clips = values.getValue("clips"+hand)
+        val capacity = values.getValue("capacity"+hand)
+        // Keep the gun's physical slots in inventory order. Reload can select
         // a partially used magazine, so each meter reads its own remaining count.
-        for (slot in 0..3) {
-            val x = 200f+280f*slot
-            val active = values.getValue("active") == slot
-            val count = values.getValue("rounds"+slot)
+        for (slot in 0 until clips) {
+            val x = 620f+280f*(slot-(clips-1)*.5f)
+            val active = values.getValue("active"+hand) == slot
+            val count = values.getValue("rounds"+(hand*4+slot))
             val tint = if (active) cyan else dim
             p.color = if (active) 0xff0d3459.toInt() else 0xea010519.toInt()
             c.drawRect(x-125f,577f,x+125f,969f,p)
@@ -77,10 +81,11 @@ internal object RainbowOps {
                 c.drawBitmap(digit,null,RectF(cursor-12f,625f,cursor+(digit.width-1)*12f,829f),p)
                 cursor += (digit.width-1)*12f
             }
-            for (i in 0 until 30) {
+            for (i in 0 until capacity) {
                 p.color = if (i < count) tint else 0xff19283e.toInt()
-                val start = x-104f+i*7f
-                c.drawRect(start,862f,start+5f,922f,p)
+                val step = 210f/capacity
+                val start = x-104f+i*step
+                c.drawRect(start,862f,start+step-2f,922f,p)
             }
         }
     }
