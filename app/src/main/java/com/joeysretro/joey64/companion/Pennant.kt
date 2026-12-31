@@ -63,6 +63,7 @@ internal object Pennant {
         // The cartridge uses magenta for the transparent parts of its uniform lettering.
         fun lettering(text: String, x: Float, y: Float, scale: Float) {
             val advance = if (text.first().isDigit()) 28f else 9f
+            val strip = PageStrip(c,paint)
             text.forEachIndexed { index, ch ->
                 val image = art.getValue("ink$ch")
                 val glyph = centered.getOrPut(image) {
@@ -80,11 +81,12 @@ internal object Pennant {
                     }
                     Bitmap.createBitmap(pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
                 }
-                val cx = x+(index-(text.length-1)*.5f)*advance*scale
+                val cx = index*advance*scale
                 val w = glyph.width*scale/2
                 val h = glyph.height*scale/2
-                c.drawBitmap(glyph,null,RectF(cx-w,y-h,cx+w,y+h),paint)
+                strip.tile(glyph,cx-w,y-h,w*2,h*2)
             }
+            strip.draw(x)
         }
         fun plate(src: Bitmap, x: Float, runs: Int) {
             val logo = crest(src)
