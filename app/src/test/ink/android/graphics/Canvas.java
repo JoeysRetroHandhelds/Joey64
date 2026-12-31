@@ -61,10 +61,16 @@ public final class Canvas {
             // the translation from rotating around the paper's center.
             double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
             for (int col = src.left; col < src.right; col++) {
-                if (!image.visible(col,src.top,src.bottom)) continue;
+                int first = src.top, last = src.bottom;
+                while (first < last && image.getPixel(col,first) == 0) first++;
+                if (first == last) continue;
+                while (image.getPixel(col,last-1) == 0) last--;
+                double dy = (dst.bottom-dst.top) / src.height();
+                double top = dst.top + (first-src.top)*dy;
+                double bottom = dst.top + (last-src.top)*dy;
                 double step = dst.width() / src.width();
                 double l = dst.left + step * (col-src.left);
-                double[] corners = {l,dst.top,l+step,dst.top,l,dst.bottom,l+step,dst.bottom};
+                double[] corners = {l,top,l+step,top,l,bottom,l+step,bottom};
                 matrix.transform(corners,0,corners,0,4);
                 for (int i=0; i<8; i+=2) {
                     min = Math.min(min,corners[i]);

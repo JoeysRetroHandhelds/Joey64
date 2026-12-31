@@ -98,22 +98,33 @@ internal object WaterWorks {
         fun oval(x:Int,y:Int,w:Int,h:Int,color:Int) {
             c.drawOval((x-w).toFloat(),(y-h).toFloat(),(x+w).toFloat(),(y+h).toFloat(),ink(color))
         }
-        fun upright(key:String,x:Int,y:Int,w:Int) {
-            c.save()
-            c.rotate(-90f,x.toFloat(),y.toFloat())
-            sprite(key,x,y,w)
-            c.restore()
+        fun upright(keys:List<String>,x:Int,y:Int,unit:Float) {
+            val bounds=PageInk()
+            var left=0f
+            for(key in keys) {
+                val glyph=art[key] ?: return
+                val width=glyph.height*unit
+                bounds.addQuarterTurn(glyph,left,width)
+                left+=width+unit
+            }
+            left=bounds.shift(x.toFloat())
+            for(key in keys) {
+                val glyph=art.getValue(key)
+                val tile=art["@padded/"+key] ?: glyph
+                val width=glyph.height*unit
+                val w=tile.width*unit/2
+                val h=tile.height*unit/2
+                c.save()
+                c.translate(left+width/2,y.toFloat())
+                c.rotate(-90f)
+                c.drawBitmap(tile,null,RectF(-w,-h,w,h),p)
+                c.restore()
+                left+=width+unit
+            }
         }
         fun line(keys:List<Int>,x:Int,y:Int,maxWidth:Int,size:Int) {
             val span=keys.sumOf { (art[it.toString()]?.height ?: 0)+1 }-1
-            val unit=min(size.toFloat(),maxWidth.toFloat()/span)
-            var l=x-span*unit/2
-            for(k in keys) {
-                val key=k.toString()
-                val width=(art[key]?.height ?: return)*unit
-                upright(key,(l+width/2).roundToInt(),y,width.roundToInt())
-                l+=width+unit
-            }
+            upright(keys.map { it.toString() },x,y,min(size.toFloat(),maxWidth.toFloat()/span))
         }
         fun title(mark:Bitmap) {
             gradient(0,1080,0xff13073e.toInt(),0xff49013b.toInt())
@@ -189,7 +200,8 @@ internal object WaterWorks {
                 11 -> 4
                 else -> 5
             }
-            upright("p"+piece,620,680,340)
+            val next="p"+piece
+            upright(listOf(next),620,680,340f/art.getValue(next).height)
             line(listOf(18,2,14,17,4),399,80,632,6)
             line(listOf(11,4,21,4,11),984,80,390,6)
             line(v.getValue("score").toString().map { 26+it.digitToInt() },399,193,694,8)

@@ -74,6 +74,18 @@ internal class PageInk {
         edges(image, src)?.let { add(x, width, it) }
     }
 
+    /** After a counterclockwise quarter turn, source rows run left to right. */
+    fun addQuarterTurn(image: Bitmap, x: Float, width: Float) {
+        val rows = synchronized(cache) {
+            val slices = cache.getOrPut(image) { mutableMapOf() }
+            if (-1L !in slices) {
+                slices[-1L] = measure(image.height,image.width) { u,v -> image.getPixel(v,u) }
+            }
+            slices[-1L]
+        }
+        if (rows != null) add(x,width,rows)
+    }
+
     fun shift(center: Float) = if (left <= right) center - (left + right) / 2 else 0f
 
     /** Locate a row before adding a symmetric sampling border to its glyphs. */
