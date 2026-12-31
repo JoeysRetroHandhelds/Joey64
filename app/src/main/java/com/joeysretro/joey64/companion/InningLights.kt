@@ -113,17 +113,15 @@ internal object InningLights {
         for(row in keys.indices) {
             val y=342f+row*189f
             box(537f,y,619f,164f,32f,0xff062456.toInt())
-            val strip=PageStrip(c,p)
-            strip.tile(art.getValue("labels"),576f,y+19f,98f,126f,Rect(0,5+8*row,7,14+8*row))
+            // All three native rows start on the same lamp column.
+            c.drawCenteredImage(art.getValue("labels"),Rect(0,5+8*row,7,14+8*row),619f,y+19f,98f,126f,p)
             val lit=values.getValue(keys[row])
-            // Keep S/B/O in one column and use the same outer lamp positions.
             val count=if(row==1) 3 else 2
             for(i in 0 until count) {
                 val key=if (i<lit) lamps[row] else if (dome) "labels" else "off"
                 val crop=if (key=="labels") Rect(8,6,15,13) else Rect(0,0,7,7)
-                strip.tile(art.getValue(key),728f+i*278f/(count-1),y+20f,124f,124f,crop)
+                c.drawCenteredImage(art.getValue(key),crop,784f+i*139f,y+20f,124f,124f,p)
             }
-            strip.draw(846.5f)
         }
     }
 }

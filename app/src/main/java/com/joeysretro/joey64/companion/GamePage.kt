@@ -322,14 +322,15 @@ internal class GamePage(context: Context, private val rom: File, private val hos
         val extra = part
         Thread({
             var mark: Bitmap? = null
+            var scenery = emptyMap<String,Bitmap>()
             val art = try {
                 if (title == null) PageArtwork.ofScene(spec, bytes, extra)
                 else {
                     val logo = ResidentDrawing.bitmap(title, bytes)
-                    mark = if (title.scene == "tackleCard") {
-                        val scene = PageBanks.decode(ByteBuffer.wrap(requireNotNull(extra)), spec.getJSONObject("cartridge"))
-                        TackleCard.compose(logo, scene)
-                    } else logo
+                    if (title.scene == "tackleCard") {
+                        scenery = PageBanks.decode(ByteBuffer.wrap(requireNotNull(extra)), spec.getJSONObject("cartridge"))
+                    }
+                    mark = logo
                     null
                 }
             } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
@@ -337,8 +338,15 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             ui.postDelayed({
                 decoding = false
                 if (closed || epoch != at) return@postDelayed
-                if (mark != null) still = still + ("logo" to requireNotNull(mark))
-                else if (art != null) { profile = art.spec; artwork = art }
+                if (mark != null) still = still + scenery + ("logo" to requireNotNull(mark))
+                else if (art != null) {
+                    profile = art.spec
+                    val metal = still["logo"]?.takeIf {
+                        art.spec.optJSONObject("logo")?.optJSONObject("resident")?.optString("layout") == "legionLock"
+                    }
+                    artwork = if (metal == null) art else
+                        PageArtwork(art.spec,art.pictures + ("metal" to metal),art.map)
+                }
                 else if (tries < (if (title != null) TITLE_TRIES else TRIES)) host.retry(token, at)
             }, if (art != null || mark != null) 0L else if (title != null) TITLE_RETRY_MS else RETRY_MS)
         }, "joey64-page-art").start()

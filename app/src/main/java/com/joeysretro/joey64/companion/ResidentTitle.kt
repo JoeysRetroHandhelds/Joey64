@@ -367,7 +367,6 @@ internal class ResidentTitle(layout: JSONObject) {
         if (layers != null) return QuizStage.layers(raw,layers,IntArray(96){rgba16(bytes-192+it*2)})
         if (format=="CI4") {
             val pixels=IntArray(width*height)
-            if (scene=="tackleCard") pixels.fill(0xffffff7b.toInt())
             fun colorAt(index:Int,at:Int):Int {
                 if (scene!="valleyTrail" || index !in 1..4) return rgba16(at)
                 // The title halo and drifting clouds have IA16 palettes.
@@ -397,6 +396,10 @@ internal class ResidentTitle(layout: JSONObject) {
                     val color=colors[if (x%2==0) pair ushr 4 else pair and 15]
                     if (color ushr 24 != 0) pixels[(tile.y+y)*width+tile.x+x]=color
                 }
+            }
+            if (scene=="tackleCard") {
+                // Separate the yellow paper from the ink before measuring it.
+                for (i in pixels.indices) if (pixels[i]==0xffffff7b.toInt()) pixels[i]=0
             }
             return pixels
         }

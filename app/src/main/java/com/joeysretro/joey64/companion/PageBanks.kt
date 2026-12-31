@@ -916,6 +916,7 @@ internal object PageBanks {
 
     /** The background may bleed past the center. Keep the entire mark in the safe area. */
     fun drawTitle(c:Canvas,layout:JSONObject,art:Map<String,Bitmap>,mark:Bitmap) {
+        if (layout.optJSONObject("resident")?.optString("layout")=="tackleCard") return TackleCard.title(c,art,mark)
         if (layout.optString("scene")=="jinseiGame") return JinseiGame.title(c,art,mark)
         if (layout.optString("scene")=="cityTerrain") return CityTerrain.title(c,mark)
         if (layout.optString("scene")=="powerMonitor") return PowerMonitor.title(c,art,mark)

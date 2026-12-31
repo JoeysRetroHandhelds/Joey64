@@ -95,7 +95,11 @@ internal object LeagueDome {
                 RectF(x.toFloat(),y.toFloat(),(x+dw).toFloat(),(y+dh).toFloat()),p)
         }
         for (i in 0..3) put("crowd",0,0,64,64,i*310,0,310,310)
-        put("shirt",0,0,40,20,280,0,680,315)
+        // Keep the entire chest lettering clear of the scoreboard below it.
+        p.isFilterBitmap=false
+        put("shirt",0,3,8,4,244,24,752,232)
+        put("shirt",0,8,39,9,269,59,702,162)
+        p.isFilterBitmap=true
         put("board",0,0,64,57,0,290,1240,790)
         val count=values.getValue("pitch")
         val limit=values.getValue("limit")

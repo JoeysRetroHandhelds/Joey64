@@ -162,7 +162,6 @@ internal object ResidentDrawing {
             "robotLab" -> RobotLab.title(c,image)
             "kingInning" -> KingInning.title(c,image)
             "soccerBadge" -> SoccerBadge.title(c,image)
-            "tackleCard" -> TackleCard.title(c,image)
             "mahjongMode" -> MahjongMode.title(c,image)
             "pachinkoClock" -> PachinkoClock.title(c,image)
             "hamsterVoice" -> HamsterVoice.title(c,image)

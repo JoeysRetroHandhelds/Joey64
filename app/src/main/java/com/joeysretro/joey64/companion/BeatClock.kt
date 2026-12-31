@@ -30,7 +30,16 @@ internal object BeatClock {
         fun row(numbers:IntArray,y:Float,w:Float,h:Float) {
             val strip=PageStrip(c,p)
             for ((i,d) in numbers.withIndex()) {
-                strip.tile(art.getValue("clock"),w*i,y,w,h,Rect(0,d*10,8,d*10+10))
+                val glyph=art.getValue("clock")
+                if (d==10) {
+                    // Leave daylight between the two dots of the native colon.
+                    // Its touching outlines read as an eight at panel scale.
+                    for (j in 0..1) {
+                        val top=101+j*4
+                        strip.tile(glyph,w*(i+.275f),y+h*(.10f+j*.44f),w*.45f,h*.36f,
+                            Rect(2,top,6,top+4))
+                    }
+                } else strip.tile(glyph,w*i,y,w,h,Rect(0,d*10,8,d*10+10))
             }
             strip.draw(620f)
         }

@@ -3,19 +3,15 @@ package com.joeysretro.joey64.companion
 import android.graphics.*
 
 internal object TackleCard {
-    fun title(c:Canvas,image:Bitmap) {
-        c.drawBitmap(image,null,RectF(0f,0f,1240f,1080f),Paint(Paint.FILTER_BITMAP_FLAG))
-    }
-
-    fun compose(logo:Bitmap,art:Map<String,Bitmap>):Bitmap {
-        val result=Bitmap.createBitmap(620,540,Bitmap.Config.ARGB_8888)
-        val c=Canvas(result)
+    fun title(c:Canvas,art:Map<String,Bitmap>,logo:Bitmap) {
+        c.save()
+        c.scale(2f,2f)
         val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        for(y in 0..3) for(x in 0..4) {
+        for(y in 0..3) for(x in -2..5) {
             c.drawBitmap(art.getValue("water"),null,RectF(x*144f,y*144f,x*144f+144,y*144f+144),p)
         }
         p.color=0x99004370.toInt()
-        c.drawRect(0f,0f,620f,540f,p)
+        c.drawRect(-170f,0f,790f,540f,p)
         for(i in 0..6) {
             val x=if(i<3) 120f+190*i else 85f+150*(i-3)
             val y=if(i<3) 80f else 460f
@@ -27,12 +23,14 @@ internal object TackleCard {
             c.save()
             c.translate(x,y)
             c.scale(1f,-1f)
-            c.drawBitmap(art.getValue("bubble$i"),null,RectF(-64f,-64f,64f,64f),p)
+            c.drawCenteredImage(art.getValue("bubble$i"),null,0f,-64f,128f,128f,p)
             c.restore()
             c.drawCircle(x-41,y-41,6f,p)
         }
-        c.drawBitmap(logo,Rect(0,47,320,162),RectF(0f,159f,620f,381f),p)
-        return result
+        p.color=0xffffff7b.toInt()
+        c.drawRect(-170f,159f,790f,381f,p)
+        c.drawCenteredImage(logo,Rect(0,47,320,162),310f,159f,620f,222f,p)
+        c.restore()
     }
 
     // The last visible tile reaches the end of the card once it has slid into view.

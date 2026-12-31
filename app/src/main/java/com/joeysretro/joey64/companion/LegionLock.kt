@@ -4,9 +4,14 @@ import android.graphics.*
 
 internal object LegionLock {
     fun title(c:Canvas,image:Bitmap) {
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        wall(c,image,paint)
+        c.drawCenteredImage(image, Rect(0,0,320,128), 620f,292f,1240f,496f,paint)
+    }
+
+    private fun wall(c:Canvas,image:Bitmap,paint:Paint) {
         // The opening animation has a transparent mark. Two extra tiles
         // supply the brushed metal from the left edge of the static title.
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         val metal = Rect(0, 128, 116, 154)
         repeat(9) { i ->
             val top = i * 120f
@@ -16,12 +21,20 @@ internal object LegionLock {
             c.drawBitmap(image, metal, RectF(-340f, 0f, 1580f, 120f), paint)
             c.restore()
         }
-        c.drawCenteredImage(image, Rect(0,0,320,128), 620f,292f,1240f,496f,paint)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
         c.drawColor(0xff0b101e.toInt())
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
+        val metal=art["metal"]
+        if (metal!=null) {
+            wall(c,metal,p)
+        } else {
+            // Loading directly into a fight skips the title bank. Use the
+            // metallic rim of the first lock frame behind the active one.
+            c.drawCenteredImage(art.getValue("0"),Rect(21,0,43,22),620f,-300f,1680f,1680f,p)
+        }
+        c.drawColor(0x88061325.toInt())
         fun gauge(frame:String,fill:String,y:Float) {
             val rim=art.getValue(frame)
             val left=PageInk.start(rim,620f,1120f)
