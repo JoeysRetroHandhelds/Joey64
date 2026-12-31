@@ -234,7 +234,7 @@ object AppBackup {
                     GameBoyFolders.write(this, s.gbFolders)
                     put("console_colour", s.consoleColour.name)
                     put("theme", s.theme.name); put("popup_theme", s.popupTheme.name); put("keyboard", s.keyboard.name); put("big_downloads", s.bigDownloads.name)
-                    put("download_box_art", s.downloadBoxArt); put("download_cheats", s.downloadCheats)
+                    put("download_box_art", if (s.artFolder != null) s.artBefore else s.downloadBoxArt); put("download_cheats", s.downloadCheats)
                     put("box_art_low", s.boxArtLow)
                     put("library_sort", s.sortBy.name); put("library_favourites_first", s.favouritesFirst)
                     put("library_regions", org.json.JSONArray(s.regions.map { it.name })); put("library_one_version", s.oneVersion)
@@ -452,7 +452,7 @@ object AppBackup {
                 PopupTheme.entries.firstOrNull { it.name == l.optString("popup_theme") }?.let { store.setPopupTheme(it) }
                 com.joeysretro.joey64.launcher.BigDownloadsChoice.entries.firstOrNull { it.name == l.optString("big_downloads") }?.let { store.setBigDownloads(it) }
                 com.joeysretro.joey64.launcher.components.KeyboardChoice.entries.firstOrNull { it.name == l.optString("keyboard") }?.let { store.setKeyboard(it) }
-                if (l.has("download_box_art")) store.setDownloadBoxArt(l.optBoolean("download_box_art"))
+                if (l.has("download_box_art")) store.restoreDownloadBoxArt(l.optBoolean("download_box_art"))
                 if (l.has("download_cheats")) store.setDownloadCheats(l.optBoolean("download_cheats"))
                 if (l.has("box_art_low")) store.setBoxArtLow(l.optBoolean("box_art_low"))
                 com.joeysretro.joey64.launcher.library.SortBy.entries.firstOrNull { it.name == l.optString("library_sort") }?.let { store.setSortBy(it) }

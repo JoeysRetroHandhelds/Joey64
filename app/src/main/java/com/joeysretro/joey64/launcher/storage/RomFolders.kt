@@ -171,7 +171,7 @@ object RomFolders {
      */
     suspend fun releaseIfUnused(context: Context, tree: String, readOnly: Boolean = false) {
         val s = com.joeysretro.joey64.launcher.settings.SettingsStore(context).settings.first()
-        val used = tree in s.romFolders || tree in s.gbFolders || tree == DataFolders.treeUri(context) || tree == RetroArchSaves.treeUri(context) ||
+        val used = tree in s.romFolders || tree in s.gbFolders || tree == s.artFolder || tree == DataFolders.treeUri(context) || tree == RetroArchSaves.treeUri(context) ||
             tree == com.joeysretro.joey64.video.SlangStore(context).folder()?.uri ||
             tree == com.joeysretro.joey64.video.RaOverlayStore(context).folder()?.uri ||
             com.joeysretro.joey64.video.TexPackStore(context).needsGrant(tree)

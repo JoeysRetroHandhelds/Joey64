@@ -3,133 +3,581 @@
   "banks": [
     {
       "codec": "raw",
-      "offset": "0",
+      "offset": "15e830",
       "images": [
         [
           "clock",
-          "0",
+          "28",
           32,
           32,
           1,
-          "200"
-        ],
-        [
-          "wood",
-          "220",
-          64,
-          64,
-          1,
-          "a20"
-        ],
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "raw",
+      "offset": "1586b0",
+      "images": [
         [
           "crowd",
-          "a40",
+          "109c0",
           128,
           32,
           1,
-          "1240"
-        ],
+          "0"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4da250",
+      "length": 10761,
+      "size": 32032,
+      "images": [
         [
-          "russell",
-          "1260",
-          80,
-          17,
-          32,
-          null
-        ],
-        [
-          "stockton",
-          "1508",
-          96,
-          17,
-          32,
-          null
-        ],
-        [
-          "hornacek",
-          "1838",
-          96,
-          17,
-          32,
-          null
-        ],
-        [
-          "pippen",
-          "1b68",
+          "wood",
+          "fc0",
           64,
-          17,
-          32,
-          null
+          64,
+          1,
+          "db8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a1864",
+      "length": 1813,
+      "size": 3496,
+      "images": [
+        [
+          "team0",
+          "28",
+          96,
+          61,
+          1,
+          "ba8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a1f7c",
+      "length": 2746,
+      "size": 4888,
+      "images": [
+        [
+          "team1",
+          "28",
+          80,
+          108,
+          1,
+          "1118"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a2a38",
+      "length": 2857,
+      "size": 4568,
+      "images": [
+        [
+          "team2",
+          "28",
+          72,
+          111,
+          1,
+          "fd8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a3564",
+      "length": 2039,
+      "size": 4608,
+      "images": [
+        [
+          "team3",
+          "28",
+          80,
+          101,
+          1,
+          "1000"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a3d5c",
+      "length": 1985,
+      "size": 4288,
+      "images": [
+        [
+          "team4",
+          "28",
+          80,
+          105,
+          1,
+          "10a0"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a4520",
+      "length": 1312,
+      "size": 2728,
+      "images": [
+        [
+          "team5",
+          "28",
+          88,
+          49,
+          1,
+          "8a8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a4a40",
+      "length": 1859,
+      "size": 3960,
+      "images": [
+        [
+          "team6",
+          "28",
+          88,
+          77,
+          1,
+          "d78"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a5184",
+      "length": 2595,
+      "size": 4224,
+      "images": [
+        [
+          "team7",
+          "28",
+          88,
+          83,
+          1,
+          "e80"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a5ba8",
+      "length": 2698,
+      "size": 5752,
+      "images": [
+        [
+          "team8",
+          "28",
+          96,
+          108,
+          1,
+          "1478"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a6634",
+      "length": 2264,
+      "size": 4136,
+      "images": [
+        [
+          "team9",
+          "28",
+          88,
+          81,
+          1,
+          "e28"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a6f0c",
+      "length": 1741,
+      "size": 4488,
+      "images": [
+        [
+          "team10",
+          "28",
+          88,
+          89,
+          1,
+          "f88"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a75dc",
+      "length": 2105,
+      "size": 3912,
+      "images": [
+        [
+          "team11",
+          "28",
+          88,
+          76,
+          1,
+          "d48"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a7e18",
+      "length": 1789,
+      "size": 3736,
+      "images": [
+        [
+          "team12",
+          "28",
+          96,
+          66,
+          1,
+          "c98"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a8518",
+      "length": 2159,
+      "size": 4024,
+      "images": [
+        [
+          "team13",
+          "28",
+          64,
+          108,
+          1,
+          "db8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a8d88",
+      "length": 2288,
+      "size": 4600,
+      "images": [
+        [
+          "team14",
+          "28",
+          72,
+          112,
+          1,
+          "ff8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4a9678",
+      "length": 2738,
+      "size": 4696,
+      "images": [
+        [
+          "team15",
+          "28",
+          96,
+          86,
+          1,
+          "1058"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4aa12c",
+      "length": 2462,
+      "size": 4808,
+      "images": [
+        [
+          "team16",
+          "28",
+          80,
+          106,
+          1,
+          "10c8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4aaacc",
+      "length": 2305,
+      "size": 4936,
+      "images": [
+        [
+          "team17",
+          "28",
+          96,
+          91,
+          1,
+          "1148"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4ab3d0",
+      "length": 1463,
+      "size": 2288,
+      "images": [
+        [
+          "team18",
+          "28",
+          88,
+          39,
+          1,
+          "6f0"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4ab988",
+      "length": 1901,
+      "size": 3520,
+      "images": [
+        [
+          "team19",
+          "28",
+          88,
+          67,
+          1,
+          "bc0"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4ac0f8",
+      "length": 2181,
+      "size": 4728,
+      "images": [
+        [
+          "team20",
+          "28",
+          80,
+          104,
+          1,
+          "1078"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4ac980",
+      "length": 1589,
+      "size": 3520,
+      "images": [
+        [
+          "team21",
+          "28",
+          62,
+          95,
+          1,
+          "bc0"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4acfb8",
+      "length": 3009,
+      "size": 4528,
+      "images": [
+        [
+          "team22",
+          "28",
+          72,
+          110,
+          1,
+          "fb0"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4adb7c",
+      "length": 1413,
+      "size": 2552,
+      "images": [
+        [
+          "team23",
+          "28",
+          88,
+          56,
+          1,
+          "9d8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4ae104",
+      "length": 2367,
+      "size": 4928,
+      "images": [
+        [
+          "team24",
+          "28",
+          88,
+          99,
+          1,
+          "1140"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4aea44",
+      "length": 3028,
+      "size": 4880,
+      "images": [
+        [
+          "team25",
+          "28",
+          88,
+          98,
+          1,
+          "1110"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4af618",
+      "length": 2110,
+      "size": 4264,
+      "images": [
+        [
+          "team26",
+          "28",
+          96,
+          77,
+          1,
+          "ea8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4afe58",
+      "length": 2591,
+      "size": 4264,
+      "images": [
+        [
+          "team27",
+          "28",
+          88,
+          84,
+          1,
+          "ea8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4b0878",
+      "length": 1807,
+      "size": 3912,
+      "images": [
+        [
+          "team28",
+          "28",
+          88,
+          76,
+          1,
+          "d48"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4b5024",
+      "length": 2851,
+      "size": 4584,
+      "images": [
+        [
+          "team29",
+          "28",
+          84,
+          107,
+          1,
+          "11c8"
+        ]
+      ]
+    },
+    {
+      "codec": "dirtPack",
+      "offset": "4b5b48",
+      "length": 2488,
+      "size": 4672,
+      "images": [
+        [
+          "team30",
+          "28",
+          84,
+          109,
+          1,
+          "1220"
         ]
       ]
     }
   ],
   "fields": {
-    "jazz": [
-      "19e9c0",
-      4,
-      1431585024,
-      1431585024
-    ],
-    "bulls": [
-      "19ea1c",
-      4,
-      1128810752,
-      1128810752
-    ],
-    "game": [
-      "1d18b8",
-      4,
-      1,
-      1
-    ],
-    "periodLength": [
-      "1d18c4",
-      4,
-      10800,
-      10800
-    ],
-    "ticks": [
-      "1d18bc",
-      4,
-      3600,
-      10800
-    ],
-    "minute": [
-      "17c57e",
-      1,
-      49,
-      51
-    ],
-    "colon": [
-      "17c57f",
-      1,
-      58,
-      58
-    ],
-    "tens": [
-      "17c580",
-      1,
-      48,
-      53
-    ],
-    "ones": [
-      "17c581",
-      1,
-      48,
-      57
+    "away": [
+      "1d3466",
+      2,
+      0,
+      199
     ],
     "home": [
       "1d3464",
       2,
       0,
-      99
+      199
     ],
-    "away": [
-      "1d3466",
-      2,
+    "game": [
+      "1d18b8",
+      4,
+      1,
+      2
+    ],
+    "ticks": [
+      "1d18bc",
+      4,
       0,
-      99
+      43200
+    ],
+    "teamHome": [
+      "1d169c",
+      4,
+      0,
+      30
+    ],
+    "teamAway": [
+      "1d16a0",
+      4,
+      0,
+      30
     ]
   },
   "page": [
@@ -145,61 +593,6 @@
     "#17111b",
     1.0
   ],
-  "chunks": [
-    [
-      1457768,
-      512
-    ],
-    [
-      1457728,
-      32
-    ],
-    [
-      1741984,
-      2048
-    ],
-    [
-      1741464,
-      32
-    ],
-    [
-      1500800,
-      2048
-    ],
-    [
-      1432768,
-      32
-    ],
-    [
-      3917760,
-      680
-    ],
-    [
-      3919424,
-      816
-    ],
-    [
-      3918528,
-      816
-    ],
-    [
-      3913920,
-      544
-    ],
-    [
-      1698240,
-      4
-    ],
-    [
-      1698332,
-      4
-    ],
-    [
-      1432768,
-      512
-    ]
-  ],
-  "artSha256": "ea4a2eaea5b41187e4b0aeebcb2771b8986fe88c446c9cb17fcd3059c1b50e91",
   "logo": {
     "resident": {
       "layout": "hardwood99",

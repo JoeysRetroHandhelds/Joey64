@@ -62,8 +62,8 @@ fun SetupBody(text: String) {
 
 /** The small grey line under the buttons. */
 @Composable
-fun SetupSmall(text: String) {
-    Text(text, style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim, textAlign = TextAlign.Center,
+fun SetupSmall(text: String, bright: Boolean = false) {
+    Text(text, style = JoeyTheme.type.small, color = if (bright) JoeyTheme.colors.text else JoeyTheme.colors.textDim, textAlign = TextAlign.Center,
         modifier = Modifier.padding(top = 14.dp))
 }
 

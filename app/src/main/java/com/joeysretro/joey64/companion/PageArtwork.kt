@@ -16,7 +16,28 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             val spec = JSONObject(profile.toString())
             val source = ByteBuffer.wrap(rom)
             if (spec.has("stringBanks")) PackedArt(source).strings(spec)
+            if (spec.has("riders")) DirtOrder.riders(spec, source)
             words(spec, "words", rom)
+            spec.optJSONObject("packedWords")?.let { packed ->
+                // Each file gives its place, packed length, full size and, for a list of names, its kind.
+                val files = packed.getJSONArray("files")
+                require(files.length() in 1..8)
+                val text = java.io.ByteArrayOutputStream()
+                for (i in 0 until files.length()) {
+                    val row = files.getJSONArray(i)
+                    val start = row.getString(0).toInt(16)
+                    val length = row.getInt(1)
+                    val size = row.getInt(2)
+                    text.write(if (row.optString(3) == "names")
+                        AidynJournal.names(PageBanks.lzo(source, start, length, size).array())
+                    else {
+                        require(length == size)
+                        rom.copyOfRange(start, start + size)
+                    })
+                }
+                spec.put("packedLabels", packed.getJSONObject("labels"))
+                words(spec, "packedLabels", text.toByteArray())
+            }
             val work = cache?.takeIf { LevelPictures.maps(spec) != null }?.let { PageWork(it) }
             val pictures = PageBanks.decode(source, spec, work)
             if (spec.optBoolean("nightSea")) return PageArtwork(spec, pictures + NightSea.text(rom), null)
@@ -211,7 +232,8 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                     }
                     val pos=words.getString(w.getString(4)).toInt(16)
                     val length=(1..63).first { archive[pos+it].toInt()==0 }
-                    val text=String(archive,pos,length,Charsets.US_ASCII).trimEnd().uppercase(java.util.Locale.ROOT)
+                    // Of a line the game prints a number into, the words before it.
+                    val text=String(archive,pos,length,Charsets.US_ASCII).substringBefore('%').trimEnd().uppercase(java.util.Locale.ROOT)
                     require(text.isNotEmpty() && text.all { it in 'A'..'Z' || it in '0'..'9' || it==' ' || it=='.' || it==':' || it.code==39 })
                     w.put(0,"text")
                     w.put(4,text)

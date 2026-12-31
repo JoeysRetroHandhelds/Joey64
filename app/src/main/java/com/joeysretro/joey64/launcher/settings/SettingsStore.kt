@@ -43,6 +43,9 @@ data class LauncherSettings(
     /** Decision 3: both on by default (2026-11-05). */
     val downloadBoxArt: Boolean = true,
     val downloadCheats: Boolean = true,
+    /** Tree URI of the player's own box art folder, and what Download box art was before it was picked. */
+    val artFolder: String? = null,
+    val artBefore: Boolean = true,
     /** Box art quality (2026-11-07): High = covers 640 px wide (the default), Low = 320. */
     val boxArtLow: Boolean = false,
     /** First run is finished (ROMs folder picked, Import from RetroArch offered); until then the app opens to it. */
@@ -106,6 +109,7 @@ class SettingsStore(context: Context) {
             downloadBoxArt = p[BOX_ART] ?: true,
             downloadCheats = p[CHEATS] ?: true,
             boxArtLow = p[BOX_ART_LOW] ?: false,
+            artFolder = p[ART_FOLDER], artBefore = p[ART_BEFORE] ?: true,
             setupDone = p[SETUP_DONE] ?: false,
             dataAsked = p[DATA_ASKED] ?: false,
             importAsked = p[IMPORT_ASKED] ?: false,
@@ -143,6 +147,18 @@ class SettingsStore(context: Context) {
     suspend fun setDataFolder(treeUri: String?) = store.edit { if (treeUri == null) it.remove(DATA_FOLDER) else it[DATA_FOLDER] = treeUri }
     suspend fun setDownloadBoxArt(on: Boolean) = store.edit { it[BOX_ART] = on }
     suspend fun setDownloadCheats(on: Boolean) = store.edit { it[CHEATS] = on }
+    /** The player's own box art folder: picking one turns Download box art off, letting it go turns it back to what it was. */
+    suspend fun setArtFolder(tree: String?) = store.edit {
+        if (tree != null) {
+            if (it[ART_FOLDER] == null) it[ART_BEFORE] = it[BOX_ART] ?: true
+            it[ART_FOLDER] = tree; it[BOX_ART] = false
+        } else if (it[ART_FOLDER] != null) {
+            it[BOX_ART] = it[ART_BEFORE] ?: true
+            it.remove(ART_FOLDER); it.remove(ART_BEFORE)
+        }
+    }
+    /** Download box art from a copy of the settings: with a box art folder here, it's what the switch goes back to. */
+    suspend fun restoreDownloadBoxArt(on: Boolean) = store.edit { it[if (it[ART_FOLDER] != null) ART_BEFORE else BOX_ART] = on }
     suspend fun setBoxArtLow(on: Boolean) = store.edit { it[BOX_ART_LOW] = on }
     suspend fun setSetupDone() = store.edit { it[SETUP_DONE] = true }
     suspend fun setDataAsked() = store.edit { it[DATA_ASKED] = true }
@@ -174,6 +190,8 @@ class SettingsStore(context: Context) {
         val BOX_ART = booleanPreferencesKey("download_box_art")
         val CHEATS = booleanPreferencesKey("download_cheats")
         val BOX_ART_LOW = booleanPreferencesKey("box_art_low")
+        val ART_FOLDER = stringPreferencesKey("box_art_folder")
+        val ART_BEFORE = booleanPreferencesKey("box_art_before_folder")
         val SETUP_DONE = booleanPreferencesKey("setup_done")
         val DATA_ASKED = booleanPreferencesKey("data_asked")
         val IMPORT_ASKED = booleanPreferencesKey("import_asked")

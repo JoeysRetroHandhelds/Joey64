@@ -60,12 +60,49 @@ internal object Sidearm {
         }
         slot(110f,248f,646f,518f,31f,0xff121921)
         slot(121f,259f,624f,496f,23f,0xff708592)
-        tile("pistol",444f,487f,22f)
-        tile("reserve",649f,686f,12f)
-        for (i in 0..8) {
-            val y = 240f+60*i
+        val gun = values.getValue("gun")
+        fun number(text: String,y: Float) {
+            // The game's own spacing: digits six pixels apart, the cross between the two numbers.
+            val wide = 10f
+            val letters = text.map { it.toString() }
+            val total = letters.sumOf { art.getValue(it).width }+2*(letters.size-1)
+            var x = 433f-total*wide/2
+            for (letter in letters) {
+                val a = art.getValue(letter)
+                tile(letter,x+a.width*wide/2,y,wide)
+                x += (a.width+2)*wide
+            }
+        }
+        val spare = if (values.getValue("endless")==1) null else when (gun) {
+            1 -> "30x"+values.getValue("clips")
+            2 -> values.getValue("boxes").toString()
+            else -> null
+        }
+        when (gun) {
+            1 -> tile("smg",433f,463f,20f)
+            2 -> tile("shotgun",433f,480f,22f)
+            3 -> {
+                tile("launcher",433f,507f,16f)
+                for (i in 4-values.getValue("rockets").coerceIn(0,4) until 4)
+                    tile("rocket",433f+(if (i%2==0) -104 else 104),507f+(if (i<2) -104 else 104),16f)
+            }
+            20 -> tile("quiet",433f,487f,22f)
+            else -> tile("pistol",444f,487f,22f)
+        }
+        if (spare!=null) number(spare,714f)
+        else if (gun==0 || values.getValue("endless")==1) tile("reserve",649f,686f,12f)
+        val rows = when (gun) { 1 -> 15; 2 -> 8; 3 -> 4; else -> 9 }
+        val round = when (gun) { 1 -> "smgRound"; 2 -> "shell"; 3 -> "rocket"; 20 -> "quietRound"; else -> "round" }
+        val left = values.getValue(when (gun) { 1 -> "smgAmmo"; 2 -> "shells"; 3 -> "rockets"; 20 -> "quietAmmo"; else -> "ammo" })
+        if (gun==1) for (i in 0..29) {
+            val x = 795f+(i%2)*169
+            val y = 240f+36*(i/2)
+            slot(x,y,163f,31f,9f,0xff101820)
+            if (i<left) tile(round,x+81.5f,y+15.5f,6f)
+        } else for (i in 0 until rows) {
+            val y = 240f+60*i+30*(9-rows)
             slot(795f,y,332f,55f,12f,0xff101820)
-            if (i<values.getValue("ammo")) tile("round",961f,y+27.5f,8f)
+            if (i<left) tile(round,961f,y+27.5f,if (gun==3) 6f else 8f)
         }
         slot(110f,804f,1017f,128f,20f,0xff171b23)
         tile("life",245f,868f,11f)

@@ -281,6 +281,9 @@ class LauncherActivity : ComponentActivity() {
         com.joeysretro.joey64.emulation.EmuStore(this)
         // Quit saves staged in Joey64's own storage that a process ended before they were in the data folder.
         com.joeysretro.joey64.states.GameStates.commitAllLater(this)
+        // Unpacked games that earlier plays left in the cache.
+        cacheDir.let { dir -> Thread({ com.joeysretro.joey64.RestartActivity.romCache.tidyOld(dir) }, "joey64-tidy").start() }
+        com.joeysretro.joey64.OldDrivers.tidyLater(this)
         // RetroAchievements: the kept account signs in now, so Settings shows it with its points.
         com.joeysretro.joey64.achievements.RaBridge.init(this)
         // Debug builds: adb shell am broadcast -a com.joeysretro.joey64.RA_FAKE --ez on true shows the
@@ -571,12 +574,13 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     androidx.compose.ui.res.stringResource(it.label), androidx.compose.ui.res.stringResource(it.help)) }) {
                             val debugPage by model.debugSetup.collectAsStateWithLifecycle()
                             when {
-                                debugPage == "first-run" -> FirstRunScreen(model) { model.debugSetupPage(null) }
+                                debugPage == "first-run" -> FirstRunScreen(model) { _, _ -> model.debugSetupPage(null) }
                                 debugPage == "data" -> com.joeysretro.joey64.launcher.screens.DataFolderStep(debugOnly = true) { model.debugSetupPage(null) }
                                 debugPage == "import" -> ImportScreen(importModel, s.dataFolder, debugOnly = true, firstRun = true) { model.debugSetupPage(null) }
                                 debugPage == "ra-setup" -> com.joeysretro.joey64.launcher.screens.RaSetupStep(debugOnly = true) { model.debugSetupPage(null) }
-                                !s.setupDone && backToRoms && folders.isNotEmpty() -> FirstRunScreen(model, initial = folders) { trees ->
+                                !s.setupDone && backToRoms && folders.isNotEmpty() -> FirstRunScreen(model, initial = folders, initialArt = s.artFolder?.toUri()) { trees, art ->
                                     scope.launch {
+                                        if (art == null) model.stopArtFolder() else if (art.toString() != s.artFolder) model.useArtFolder(art)
                                         var refused = false
                                         for (tree in trees) if (tree !in folders) { if (RomFolders.tryKeep(context, tree)) store.addRomFolder(tree.toString()) else refused = true }
                                         // Nothing leaves the list while a picked folder couldn't take its place.
@@ -587,8 +591,10 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                         backToRoms = false
                                     }
                                 }
-                                folders.isEmpty() -> FirstRunScreen(model) { trees ->
+                                folders.isEmpty() -> FirstRunScreen(model, initialArt = s.artFolder?.toUri()) { trees, art ->
                                     scope.launch {
+                                        // Before the games are read: their covers come from it, and none is downloaded.
+                                        if (art == null) model.stopArtFolder() else if (art.toString() != s.artFolder) model.useArtFolder(art, look = false)
                                         for (tree in trees) {
                                             if (RomFolders.tryKeep(context, tree)) store.addRomFolder(tree.toString()) else model.folderWasRefused()
                                         }

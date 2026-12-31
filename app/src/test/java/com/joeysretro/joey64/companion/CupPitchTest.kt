@@ -11,20 +11,28 @@ class CupPitchTest {
         val fields = spec.getJSONObject("fields")
         val names = fields.keys().asSequence().toList()
         val values = names.associateWith { fields.getJSONArray(it).getInt(2) }.toMutableMap()
-        val flags = spec.getJSONObject("matchArt")
+        val words = spec.getJSONArray("flagWords")
         fun page() = PageRules.values(spec, names, names.map { values.getValue(it) }.toIntArray(), emptySet())
-        assertEquals(3, flags.length())
-        for (hash in flags.keys()) {
-            val teams = flags.getJSONArray(hash)
-            spec.put("decodedTeams", teams)
-            values["teamB"] = teams.getInt(1)
-            values["right"] = mapOf(2 to 833, 5 to 53249, 24 to 65535).getValue(teams.getInt(1))
+        assertEquals(42, words.length())
+        for ((a, b) in listOf(30 to 2, 0 to 41, 6 to 1)) {
+            values["teamA"] = a
+            values["teamB"] = b
+            values["left"] = words.getInt(a)
+            values["right"] = words.getInt(b)
             assertNotNull(page())
+            assertEquals(false, CupPitch.swapped(words, values))
             values["menu"] = 1
             assertEquals(PageRules.HELD, page())
             values["menu"] = 0
+            values["left"] = words.getInt(b)
+            values["right"] = words.getInt(a)
+            assertNotNull(page())
+            assertEquals(true, CupPitch.swapped(words, values))
             values["teamB"] = 10
             assertNull(page())
+            values["play"] = 8
+            assertEquals(1, page()?.get(PageRows.TITLE))
+            values["play"] = 5
         }
     }
 }

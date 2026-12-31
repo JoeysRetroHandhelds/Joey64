@@ -162,6 +162,10 @@ class ResTopTest {
         val k = ResTop.Kept("turnip", 4, mapOf("turnip" to ResTop.Gpu(Vendor.ADRENO, 740, 128), "user:a|b" to ResTop.Gpu(Vendor.ADRENO, 740, 128)))
         assertEquals(k, ResTop.parse(ResTop.write(k)))
         assertEquals(ResTop.Kept(), ResTop.parse(""))
+        // the RK3568's G52: Auto's malisx2 is for 1x, the steps above go by the phone's own driver
+        val g52 = ResTop.Kept("malisx2", 1, mapOf("malisx2" to ResTop.Gpu(Vendor.MALI, 52, 128)), rk3568 = true)
+        assertEquals(g52, ResTop.parse(ResTop.write(g52)))
+        assertEquals("malisx2", ResTop.driverFor(g52, "auto", ResStep.of("1")!!)); assertEquals("system", ResTop.driverFor(g52, "auto", ResStep.of("2")!!))
         assertEquals(ResTop.Kept(), ResTop.parse("auto|x|system\nnonsense\nADRENO|740|128|\nOTHERS|1|2|system"))
     }
 

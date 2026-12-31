@@ -1067,6 +1067,7 @@ open class PipelineWarmupService : Service() {
         var probed = NativeBridge.probeVulkan(false)
         val system = parse(probed) ?: return none("no Vulkan")
         val systemFamily = GpuRules.family(system.vendor, system.name, kgsl)
+            .copy(rk3568 = GpuRules.rk3568(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null, system.vulkan13))
         // Written whole (temp file + rename): the game screen may read it in another process meanwhile.
         PipelineWarmup.noteFamilyIn(PipelineWarmup.familyFile(ctx), GpuRules.familyKey(systemFamily))
         val cpuLse = CpuFeatures.lse()
@@ -1105,7 +1106,7 @@ open class PipelineWarmupService : Service() {
         InterpGpu.remember(ctx, pickedDriver, probed, NativeBridge.computeGroupLimit(custom != null))
         val gpu = custom ?: system
         val family = GpuRules.family(gpu.vendor, gpu.name, kgsl)
-        ResTop.remember(ctx, if (custom == null) GpuRules.Driver.SYSTEM.id else driver.id, family, gpu.rangeMb, upscale.takeIf { !second && pickId == null })
+        ResTop.remember(ctx, if (custom == null) GpuRules.Driver.SYSTEM.id else driver.id, family, gpu.rangeMb, upscale.takeIf { !second && pickId == null }, systemFamily.rk3568)
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (_: Exception) { null }
         val renderer = GpuRules.autoRenderer(system.vk11, system.parallel, custom != null, family, GpuRules.littleCoresOnly(cpuinfo), upscale)
         if (renderer.value != "parallel" && pickedRenderer != "parallel") return none("GLideN64 on this GPU")
@@ -1154,14 +1155,15 @@ open class PipelineWarmupService : Service() {
     }
 
     /** probeVulkan's "vendor|major.minor|storage|range|name|driver": vendor, name, (Vulkan 1.1, can run parallel-RDP). */
-    private data class Probe(val vendor: Int, val name: String, val vk11: Boolean, val parallel: Boolean, val rangeMb: Int)
+    private data class Probe(val vendor: Int, val name: String, val vk11: Boolean, val parallel: Boolean, val rangeMb: Int, val vulkan13: Boolean)
 
     private fun parse(s: String): Probe? {
         val p = s.split('|', limit = 6).takeIf { it.size >= 5 } ?: return null
         val v = p[1].split('.').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: return null
         val vk11 = v[0] > 1 || (v[0] == 1 && v[1] >= 1)
         val storage = p[2].toIntOrNull() ?: -1
-        return Probe(p[0].toIntOrNull() ?: return null, p[4], vk11, vk11 && storage >= 0, p[3].toIntOrNull() ?: 0)
+        return Probe(p[0].toIntOrNull() ?: return null, p[4], vk11, vk11 && storage >= 0, p[3].toIntOrNull() ?: 0,
+            v[0] > 1 || (v[0] == 1 && v[1] >= 3))
     }
 
     private companion object { const val TAG = "Joey64Warm" }

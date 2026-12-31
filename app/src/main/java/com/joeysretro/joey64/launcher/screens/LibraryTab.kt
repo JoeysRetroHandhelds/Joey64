@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +32,7 @@ import com.joeysretro.joey64.launcher.text.rememberWords
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.launcher.LibraryModel
+import com.joeysretro.joey64.launcher.boxart.OwnArt
 import com.joeysretro.joey64.launcher.components.DescriptionLine
 import com.joeysretro.joey64.launcher.components.Hint
 import com.joeysretro.joey64.launcher.components.JoeyDialog
@@ -59,7 +63,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The Library tab's popups (mockup 2026-11-08, screens 2-10). */
-private enum class LibPopup { Sort, Regions, Betas, Hidden, Size, Names, Style, Folders, Look }
+private enum class LibPopup { Sort, Regions, Betas, Hidden, Size, Names, Style, Folders, Look, Art, NoArt }
 
 /**
  * Settings › Library (mockup 2026-11-08, scratchpad build_libtab.py / libtab_mock.png);
@@ -119,6 +123,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
     var popup by remember { mutableStateOf<LibPopup?>(null) }
     // Regions: the hint says Select on Betas and demos (a popup, not On / Off); back from its choices, focus lands on it.
     var onBetas by remember { mutableStateOf(false) }
+    var fromNoArt by remember { mutableStateOf(false) }
     var backFromBetas by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<String?>(null) }
     // Add a folder's outcome ("Added · 82 games"), or "Looking…" while it reads.
@@ -179,8 +184,8 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
 
     fun set(block: suspend SettingsStore.() -> Unit) { scope.launch { store.block() } }
     @Composable
-    fun row(key: String, label: String, value: String?, enabled: Boolean = true, choices: Boolean = false, onClick: () -> Unit) =
-        JoeyRow(label, Modifier.initialFocus(focused == key), value = value, enabled = enabled, sideways = true, choices = choices,
+    fun row(key: String, label: String, value: String?, enabled: Boolean = true, choices: Boolean = false, isNew: Boolean = false, onClick: () -> Unit) =
+        JoeyRow(label, Modifier.initialFocus(focused == key), value = value, enabled = enabled, sideways = true, choices = choices, isNew = isNew,
             onFocused = { if (it) focused = key }, onClick = onClick)
 
     val gamesWord = { n: Int -> words.plural(R.plurals.library_tab_games, n, n) }
@@ -194,11 +199,21 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
     fun <T> pick(all: List<T>, cur: T, label: (T) -> String, detail: (T) -> String?, on: (T) -> Unit) =
         com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> on(all[i]) }
+    // The player's own box art folder: picking one shows what it has.
+    val artFolderName = s.artFolder?.let { f -> remember(f, OwnArt.state) { OwnArt.state?.takeIf { it.tree == f }?.let { com.joeysretro.joey64.launcher.boxart.OwnArtRules.label(it.folders) ?: it.place } ?: folderName(context, words, f).first } } ?: stringResource(R.string.library_tab_none)
+    val artPicker = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        landing?.arm()
+        uri ?: return@rememberFilePicker
+        popup = LibPopup.Art
+        tabWork.launch { if (!library.useArtFolder(uri)) popup = null }
+    }
+    val openArt = rememberOpenAtArt(artPicker) { s.artFolder }
     /** Covers and names' rows with their values, for the panel of the row that opens it. */
     fun inside(page: SettingsPage): List<Pair<String, String>> = listOf(R.string.library_tab_row_cover_size to words.get(s.coverSize.label), R.string.library_tab_row_names to words.get(s.names.label),
         R.string.library_tab_row_name_style to words.get(s.nameStyle.label), R.string.library_tab_row_tidy to (if (s.tidyNames) on else off),
         R.string.library_tab_row_dl_box_art to (if (s.downloadBoxArt) on else off),
-        R.string.library_tab_row_box_art_quality to words.get(if (s.boxArtLow) R.string.library_tab_quality_low else R.string.library_tab_quality_high)).map { (l, v) -> words.get(l) to v }
+        R.string.library_tab_row_box_art_quality to words.get(if (s.boxArtLow) R.string.library_tab_quality_low else R.string.library_tab_quality_high),
+        R.string.library_tab_row_art_folder to artFolderName).map { (l, v) -> words.get(l) to v }
     val info = if (navRow(focused)) navPanel(words, nav, focused, ::inside)!! else when (focused) {
         "size" -> pick(CoverSize.entries, s.coverSize, { words.get(it.label) }, { words.get(R.string.library_tab_across, LibraryArrange.columns(base, it)) }) { z -> set { setCoverSize(z) } }
         "names" -> pick(NamesMode.entries, s.names, { words.get(it.label) }, { words.get(it.detail) }) { n -> set { setNames(n) } }
@@ -248,6 +263,9 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                     row("tidy", stringResource(R.string.library_tab_row_tidy), if (s.tidyNames) on else off) { set { setTidyNames(!s.tidyNames) } }
                     row("art", stringResource(R.string.library_tab_row_dl_box_art), if (s.downloadBoxArt) on else off) { set { setDownloadBoxArt(!s.downloadBoxArt) } }
                     row("artq", stringResource(R.string.library_tab_row_box_art_quality), if (s.boxArtLow) stringResource(R.string.library_tab_quality_low) else stringResource(R.string.library_tab_quality_high)) { set { setBoxArtLow(!s.boxArtLow) } }
+                    row("artf", stringResource(R.string.library_tab_row_art_folder), if (OwnArt.looking) stringResource(R.string.library_tab_looking) else more(artFolderName), isNew = true) {
+                        if (s.artFolder == null) openArt() else popup = LibPopup.Art
+                    }
                 }
             }
         }
@@ -312,6 +330,8 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                 }
             }
         }
+        LibPopup.Art -> ArtFolderPopup(library, { close(); fromNoArt = false }, fromNoArt, onAnother = openArt) { popup = LibPopup.NoArt }
+        LibPopup.NoArt -> WithoutArtPopup(library) { left -> fromNoArt = left; popup = LibPopup.Art }
         null -> {}
     }
 
@@ -385,6 +405,68 @@ private fun HiddenPopup(hidden: List<LibraryGame>, onDismiss: () -> Unit, onShow
     }
 }
 
+/** Box art folder (Settings › Library › Covers and names): what the folder has, look again, the games it has nothing for, another one, none. */
+@Composable
+private fun ArtFolderPopup(library: LibraryModel, onDismiss: () -> Unit, /** Back from its list of games. */ landWithout: Boolean, onAnother: () -> Unit, onWithout: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val at = OwnArt.state
+    val looking = OwnArt.looking
+    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
+        Column {
+            val have = at?.pictures?.size ?: 0
+            PopupTitle(stringResource(R.string.library_tab_row_art_folder), at?.let { it.folders.joinToString("/").ifEmpty { it.place } })
+            androidx.compose.material3.Text(when {
+                at == null || looking && at.games == 0 -> stringResource(R.string.library_tab_looking)
+                !at.open -> stringResource(R.string.art_folder_closed)
+                else -> pluralStringResource(R.plurals.art_folder_have, at.games, have, at.games)
+            }, style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.note, color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.text,
+                modifier = Modifier.padding(horizontal = com.joeysretro.joey64.launcher.theme.JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp))
+            val open = at?.open != false
+            // Games with a picture chosen for them alone don't count. Before that is read: the folder's own number.
+            val left by androidx.compose.runtime.produceState((at?.games ?: 0) - have, at) { value = library.withoutOwnArt().size }
+            val without = open && at != null && left > 0
+            JoeyRow(stringResource(R.string.art_folder_again), Modifier.initialFocus(!landWithout || !without), detail = if (open) stringResource(R.string.art_folder_again_detail) else null,
+                value = if (looking) stringResource(R.string.library_tab_looking) else null) { if (!looking) tabWork.launch { library.lookAtOwnArt() } }
+            if (without) JoeyRow(stringResource(R.string.art_folder_without), Modifier.initialFocus(landWithout), value = stringResource(R.string.library_tab_value_more, "$left"), sideways = true) { if (!looking) onWithout() }
+            JoeyRow(stringResource(R.string.art_folder_another), value = "›", sideways = true) { if (!looking) onAnother() }
+            JoeyRow(stringResource(R.string.art_folder_stop), detail = if (open) stringResource(R.string.art_folder_stop_detail) else null) {
+                onDismiss(); tabWork.launch { library.stopArtFolder() }
+            }
+        }
+    }
+}
+
+/** The games the box art folder has no picture for, each with the name its picture needs. A picks an image for that game. [onDismiss]: whether any are left. */
+@Composable
+private fun WithoutArtPopup(library: LibraryModel, onDismiss: (Boolean) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var list by remember { mutableStateOf<List<Pair<com.joeysretro.joey64.launcher.data.ShownFile, String>>?>(null) }
+    var at by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { list = library.withoutOwnArt() }
+    val pick = rememberFilePicker(ActivityResultContracts.OpenDocument()) { uri ->
+        val game = list?.getOrNull(at)?.first
+        if (uri != null && game != null) scope.launch {
+            if (!library.chooseImage(game, uri)) return@launch
+            val left = library.withoutOwnArt()
+            if (left.isEmpty()) onDismiss(false) else { at = at.coerceAtMost(left.lastIndex); list = left }
+        }
+    }
+    val all = list ?: return
+    JoeyDialog(onDismiss = { onDismiss(true) }, hints = listOf(Hint("A", stringResource(R.string.hint_choose_image)), Hint("B", stringResource(R.string.hint_back))), width = 470.dp) {
+        // A game that got its image leaves the list: the next one is focused.
+        val landing = LocalFocusLanding.current
+        androidx.compose.runtime.LaunchedEffect(all) { landing?.arm() }
+        Column {
+            PopupTitle(stringResource(R.string.art_folder_without), stringResource(R.string.art_folder_without_note))
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                itemsIndexed(all, key = { _, g -> g.first.md5 }) { i, (g, name) ->
+                    JoeyRow(LibraryArrange.shortTitle(com.joeysretro.joey64.launcher.components.gameName(g.title)), Modifier.initialFocus(i == at), detail = name, onFocused = { if (it) at = i }) { at = i; pick.launch(arrayOf("image/*")) }
+                }
+            }
+        }
+    }
+}
+
 /** The description line under the tab for the focused row. */
 private fun describe(words: Words, key: String): Pair<String, String> = when (key) {
     "sort" -> R.string.library_tab_row_sort to R.string.library_tab_sort_help
@@ -399,6 +481,7 @@ private fun describe(words: Words, key: String): Pair<String, String> = when (ke
     "now" -> R.string.library_tab_row_look_now to R.string.library_tab_look_now_help
     "art" -> R.string.library_tab_row_dl_box_art to R.string.library_tab_dl_box_art_help
     "artq" -> R.string.library_tab_row_box_art_quality to R.string.library_tab_box_art_quality_help
+    "artf" -> R.string.library_tab_row_art_folder to R.string.library_tab_art_folder_help
     "bios" -> R.string.library_tab_row_bios_64dd to R.string.library_tab_bios_help
     else -> R.string.library_tab_row_dl_cheats to R.string.library_tab_dl_cheats_help
 }.let { (t, h) -> words.get(t) to words.get(h) }

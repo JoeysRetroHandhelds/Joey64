@@ -20,14 +20,12 @@ class CountryRunTest {
         assertEquals(listOf(1, 1), bounds("loaded"))
         assertEquals(listOf(1, 1), bounds("grid"))
         assertEquals(listOf(1288, 1288), bounds("country"))
-        for (race in listOf(0x12e2000, 0x12e5800, 0x12ef800, 0x1e88e00)) {
-            values["race"] = race
-            assertNotNull(page())
-        }
+        // The menus' timer is no part of the page: it is different at every start.
+        assertFalse("race" in names)
+        assertNotNull(page())
         values["paused"] = 1
         assertEquals(PageRules.HELD, page())
         values["paused"] = 0
-        values["race"] = 0x12e3800
-        assertNull(page())
+        assertNotNull(page())
     }
 }

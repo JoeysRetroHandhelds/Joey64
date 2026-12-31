@@ -22,6 +22,7 @@ object CoverImages {
     }
 
     private val keys = CoverKeys()
+    private const val OWN_WIDTH = 1024
     /** A few at a time: more only makes each wait longer on a card. */
     private val readers = Dispatchers.IO.limitedParallelism(4)
 
@@ -34,8 +35,12 @@ object CoverImages {
         val key = keys.key(cover.name, width)
         cache.get(key)?.let { return it }
         return withContext(readers) {
-            val bytes = if (cover.file != null) runCatching { cover.file.readBytes() }.getOrNull() else Covers.store(context).read(cover.name)
-            bytes?.let { decode(it, width) }?.asImageBitmap()?.also { cache.put(key, it) }
+            val bytes = if (cover.file != null) runCatching { cover.file.readBytes() }.getOrNull()
+                else if (cover.own != null) OwnArt.bytes(context, cover.own) else Covers.store(context).read(cover.name)
+            // The player's own pictures can be any size: never read whole.
+            val picture = bytes?.let { decode(it, if (cover.own != null && width == 0) OWN_WIDTH else width) }?.asImageBitmap()?.also { cache.put(key, it) }
+            if (picture == null && cover.own != null) OwnArt.failed(context, cover.name.split('/')[1], cover.own)
+            picture
         }
     }
 

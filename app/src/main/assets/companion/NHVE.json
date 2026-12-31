@@ -2,8 +2,10 @@
   "sha256": "5476523049dd35c287cf05e0cc743cf5942dbc88d29bd7c351c220257bd18790",
   "banks": [
     {
-      "codec": "raw",
-      "offset": "0",
+      "codec": "goemon-pic",
+      "offset": "b0b6ac",
+      "length": 203,
+      "size": 704,
       "images": [
         [
           "0",
@@ -169,25 +171,41 @@
             88,
             8
           ]
-        ],
+        ]
+      ]
+    },
+    {
+      "codec": "goemon-pic",
+      "offset": "b0b8bc",
+      "length": 159,
+      "size": 2048,
+      "images": [
         [
           "hp",
-          "2c0",
+          "0",
           64,
           32,
           "ia8",
           null,
           null,
           [
-            35,
-            23,
+            36,
+            24,
             50,
             29
           ]
-        ],
+        ]
+      ]
+    },
+    {
+      "codec": "goemon-pic",
+      "offset": "b0b9dc",
+      "length": 239,
+      "size": 2048,
+      "images": [
         [
           "power",
-          "ac0",
+          "0",
           64,
           32,
           "ia8",
@@ -201,23 +219,8 @@
           ]
         ],
         [
-          "staA",
-          "12c0",
-          64,
-          32,
-          "ia8",
-          null,
-          null,
-          [
-            59,
-            10,
-            64,
-            15
-          ]
-        ],
-        [
           "staB",
-          "ac0",
+          "0",
           64,
           32,
           "ia8",
@@ -229,10 +232,41 @@
             27,
             15
           ]
-        ],
+        ]
+      ]
+    },
+    {
+      "codec": "goemon-pic",
+      "offset": "b0b95c",
+      "length": 127,
+      "size": 2048,
+      "images": [
+        [
+          "staA",
+          "0",
+          64,
+          32,
+          "ia8",
+          null,
+          null,
+          [
+            59,
+            10,
+            64,
+            15
+          ]
+        ]
+      ]
+    },
+    {
+      "codec": "goemon-pic",
+      "offset": "b0b41c",
+      "length": 137,
+      "size": 1024,
+      "images": [
         [
           "orb0",
-          "1ac0",
+          "0",
           32,
           32,
           "ia8",
@@ -245,7 +279,7 @@
         ],
         [
           "orb1",
-          "1ac0",
+          "0",
           32,
           32,
           "ia8",
@@ -255,28 +289,24 @@
             83,
             59
           ]
-        ],
+        ]
+      ]
+    },
+    {
+      "codec": "goemon-pic",
+      "offset": "b0b4b0",
+      "length": 504,
+      "size": 2048,
+      "images": [
         [
           "ring",
-          "1ec0",
+          "0",
           32,
           32,
           1024,
           null
         ]
-      ],
-      "tints": {
-        "orb0": [
-          46,
-          127,
-          255
-        ],
-        "orb1": [
-          255,
-          83,
-          59
-        ]
-      }
+      ]
     }
   ],
   "combine": {
@@ -297,74 +327,74 @@
     "life0Max": [
       "1bc03c",
       2,
-      100,
-      100
+      1,
+      9999
     ],
     "life0": [
       "1bc03e",
       2,
-      0,
-      100
+      1,
+      9999
     ],
     "charge0Max": [
       "1bc040",
       2,
-      100,
-      100
+      1,
+      9999
     ],
     "charge0": [
       "1bc042",
       2,
       0,
-      100
+      9999
     ],
     "energy0Max": [
       "1bc044",
       2,
-      100,
-      100
+      1,
+      9999
     ],
     "energy0": [
       "1bc046",
       2,
       0,
-      100
+      9999
     ],
     "life1Max": [
       "1bc3d8",
       2,
-      120,
-      120
+      1,
+      9999
     ],
     "life1": [
       "1bc3da",
       2,
-      0,
-      120
+      1,
+      9999
     ],
     "charge1Max": [
       "1bc3dc",
       2,
-      100,
-      100
+      1,
+      9999
     ],
     "charge1": [
       "1bc3de",
       2,
       0,
-      100
+      9999
     ],
     "energy1Max": [
       "1bc3e0",
       2,
-      100,
-      100
+      1,
+      9999
     ],
     "energy1": [
       "1bc3e2",
       2,
       0,
-      100
+      9999
     ]
   },
   "page": [
@@ -380,33 +410,6 @@
     "#111624",
     1.0
   ],
-  "chunks": [
-    [
-      2649240,
-      704
-    ],
-    [
-      2982936,
-      2048
-    ],
-    [
-      2987032,
-      2048
-    ],
-    [
-      2984984,
-      2048
-    ],
-    [
-      2646168,
-      1024
-    ],
-    [
-      2647192,
-      2048
-    ]
-  ],
-  "artSha256": "586bf4fabdcae06e363604962cac60b1be2938fdceb6cb40420c46f2f4f2f8dc",
   "logo": {
     "resident": {
       "layout": "genePods",
@@ -580,5 +583,69 @@
       ],
       "artSha256": "722978f5a1ff4599133562090157ede351029c5641f039ffe66a0ec730168ca6"
     }
-  }
+  },
+  "compute": {
+    "life0Left": [
+      "subtract",
+      "life0Max",
+      "life0"
+    ],
+    "charge0Left": [
+      "subtract",
+      "charge0Max",
+      "charge0"
+    ],
+    "energy0Left": [
+      "subtract",
+      "energy0Max",
+      "energy0"
+    ],
+    "life1Left": [
+      "subtract",
+      "life1Max",
+      "life1"
+    ],
+    "charge1Left": [
+      "subtract",
+      "charge1Max",
+      "charge1"
+    ],
+    "energy1Left": [
+      "subtract",
+      "energy1Max",
+      "energy1"
+    ]
+  },
+  "ranges": [
+    [
+      "life0Left",
+      0,
+      9999
+    ],
+    [
+      "charge0Left",
+      0,
+      9999
+    ],
+    [
+      "energy0Left",
+      0,
+      9999
+    ],
+    [
+      "life1Left",
+      0,
+      9999
+    ],
+    [
+      "charge1Left",
+      0,
+      9999
+    ],
+    [
+      "energy1Left",
+      0,
+      9999
+    ]
+  ]
 }

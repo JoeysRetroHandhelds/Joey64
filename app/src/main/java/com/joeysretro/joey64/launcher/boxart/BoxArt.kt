@@ -115,7 +115,7 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         if (!store.inFolder) return 0
         val now = System.currentTimeMillis()
         var n = 0
-        for (g in db.artToLookUp(now - RETRY_NONE_MS)) {
+        for (g in toLookUp(now)) {
             val custom = Cover.custom(g.md5).name; val got = Cover.downloaded(g.md5).name
             if (custom in names && isPicture(custom)) db.chooseArt(g.gameId, ArtKind.Custom)
             else if (got in names && isPicture(got)) db.setLookedUpArt(g.gameId, ArtKind.Downloaded.db, "datafolder", now)
@@ -126,6 +126,9 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         if (n > 0) JLog.i(TAG, "box art: $n covers from the data folder")
         return n
     }
+
+    /** Games the player's own folder has a picture for are never looked up. */
+    private fun toLookUp(now: Long) = db.artToLookUp(now - RETRY_NONE_MS).filter { !OwnArt.covers(it.md5) }
 
     private fun isPicture(name: String): Boolean {
         val bytes = store.read(name) ?: return false
@@ -144,10 +147,10 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         val installed = try { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime } catch (e: Exception) { 0L }
         db.retryNone(listed, installed).takeIf { it > 0 }?.let { JLog.i(TAG, "box art: $it games without a cover are listed in fixes.tsv now, looking them up again") }
         // On mobile data only when there is something to look up: a library with all its covers says nothing.
-        val waiting = { db.artToLookUp(now - RETRY_NONE_MS).isNotEmpty() }
+        val waiting = { toLookUp(now).isNotEmpty() }
         if (!may()) return if (waiting()) Outcome.Waits(0) else CoverRun(0, 0).done()
         val ours = joeyCovers(now, may, onCover)
-        val todo = db.artToLookUp(now - RETRY_NONE_MS)
+        val todo = toLookUp(now)
         val run = CoverRun(ours, todo.size)
         if (todo.isEmpty()) return run.done()
         if (!ScreenScraper.usable) {
@@ -160,6 +163,7 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         dir.mkdirs()
         for ((i, g) in todo.withIndex()) {
             coroutineContext.ensureActive()
+            if (OwnArt.covers(g.md5)) continue // its picture came into the folder since
             if (!may()) {
                 JLog.i(TAG, "box art: waits for Wi-Fi with ${todo.size - i} of ${todo.size} to look up")
                 return Outcome.Waits(run.done().found)
@@ -216,7 +220,7 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         val index = covers.index()
         var n = 0
         for (row in db.artOfGames(index.keys)) {
-            if (row.kind == ArtKind.Custom.db || row.kind == ArtKind.Hidden.db) continue
+            if (row.kind == ArtKind.Custom.db || row.kind == ArtKind.Hidden.db || OwnArt.covers(row.md5)) continue
             val hash = index[row.md5] ?: continue
             val want = JoeyCovers.PREFIX + hash
             val name = Cover.downloaded(row.md5).name

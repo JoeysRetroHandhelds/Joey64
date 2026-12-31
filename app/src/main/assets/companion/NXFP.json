@@ -1,25 +1,162 @@
 {
   "sha256": "07173ba69bda3c300c2c2353a241fcaa1d9fe5eaf9abb56fe815433fc1343696",
   "fields": {
-    "fighters": ["be734", 4, 0, 2147483647],
-    "slotA": ["b5f02", 2, 0, 65535],
-    "slotB": ["b60e6", 2, 0, 65535],
-    "phase": ["c09a8", 4, 0, 2147483647],
-    "mode": ["bf410", 4, 0, 2147483647],
-    "seconds": ["8ec44", 4, 0, 2147483647],
-    "limit": ["c09a4", 4, 0, 2147483647],
-    "left": ["967c8", 4, 0, 2147483647],
-    "right": ["967cc", 4, 0, 2147483647]
+    "fighters": [
+      "be734",
+      4,
+      0,
+      2147483647
+    ],
+    "slotA": [
+      "b5f02",
+      2,
+      0,
+      65535
+    ],
+    "slotB": [
+      "b60e6",
+      2,
+      0,
+      65535
+    ],
+    "phase": [
+      "c09a8",
+      4,
+      0,
+      2147483647
+    ],
+    "mode": [
+      "bf410",
+      4,
+      0,
+      2147483647
+    ],
+    "seconds": [
+      "8ec44",
+      4,
+      -1,
+      90,
+      "signed"
+    ],
+    "limit": [
+      "c09a4",
+      4,
+      -1082130432,
+      1119092736,
+      "signed"
+    ],
+    "left": [
+      "967c8",
+      4,
+      0,
+      2147483647
+    ],
+    "right": [
+      "967cc",
+      4,
+      0,
+      2147483647
+    ]
   },
-  "ranges": [["seconds", 0, 60], ["left", 0, 1065353216], ["right", 0, 1065353216]],
-  "allowed": {"fighters": [2], "slotA": [0], "slotB": [1], "mode": [30], "phase": [1], "limit": [1114636288]},
-  "pauseWhen": [{"all": [["fighters", 2], ["slotA", 0], ["slotB", 1], ["mode", 6], ["phase", 1], ["limit", 1114636288]]}],
-  "page": [["talisman", 0, 0, 1]],
-  "banks": [{"codec": "raw", "offset": "0", "length": 16, "images": [], "talismanArt": true}],
-  "wash": ["#000000", 1.0],
+  "ranges": [
+    [
+      "seconds",
+      -1,
+      90
+    ],
+    [
+      "left",
+      0,
+      1065353216
+    ],
+    [
+      "right",
+      0,
+      1065353216
+    ]
+  ],
+  "allowed": {
+    "fighters": [
+      2
+    ],
+    "slotA": [
+      0
+    ],
+    "slotB": [
+      1
+    ],
+    "mode": [
+      30
+    ],
+    "phase": [
+      1
+    ],
+    "limit": [
+      1106247680,
+      1114636288,
+      1119092736,
+      -1082130432
+    ]
+  },
+  "pauseWhen": [
+    {
+      "all": [
+        [
+          "fighters",
+          2
+        ],
+        [
+          "slotA",
+          0
+        ],
+        [
+          "slotB",
+          1
+        ],
+        [
+          "mode",
+          6
+        ],
+        [
+          "phase",
+          1
+        ]
+      ]
+    }
+  ],
+  "page": [
+    [
+      "talisman",
+      0,
+      0,
+      1
+    ]
+  ],
+  "banks": [
+    {
+      "codec": "raw",
+      "offset": "0",
+      "length": 16,
+      "images": [],
+      "talismanArt": true
+    }
+  ],
+  "wash": [
+    "#000000",
+    1.0
+  ],
   "blur": 0,
   "logo": {
     "scene": "talisman",
-    "banks": [{"codec": "raw", "offset": "0", "length": 16, "images": [], "talismanArt": true, "talismanTitle": true}]
+    "banks": [
+      {
+        "codec": "raw",
+        "offset": "0",
+        "length": 16,
+        "images": [],
+        "talismanArt": true,
+        "talismanTitle": true
+      }
+    ]
   }
 }

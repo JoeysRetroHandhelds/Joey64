@@ -20,6 +20,24 @@ STAMINA|STARS|STATUS|STOPS|STRENGTH|SURVIVORS|TIME|TOTAL|TURBO|TURN OF|VOICE|WAV
 """.strip().replace("\n", "|").split("|"))
 STATUS = {"COMPLETE", "INCOMPLETE", "FAILED", "OK", "FAINTED", "NOT YET", "GOT IT",
           "1ST", "2ND", "3RD", "4TH", "R"}
+# Words a page only compares with the game's memory. They are never drawn: each one tells
+# whether the thing the page shows is there, and the page waits when it isn't.
+COMPARED = {
+    ("N3PE", "N9HE", "N9HP"): {
+        "visitor0": "head of the visiting team's picture file", "visitor3": "its picture section",
+        "home0": "head of the home team's picture file", "home3": "its picture section",
+        "awayS": "head of the away team's picture file", "awayG": "its picture section",
+        "homeS": "head of the home team's picture file", "homeG": "its picture section"},
+    ("NASE",): {name: "which call the scoreboard has loaded" for name in ("BALL", "STRI", "OUTS")},
+    ("NBEE", "NBEP"): {"top": "the scoreboard says the top half", "first": "and the first inning"},
+    ("NCSE", "NCSP"): {"check0": "colour bytes of a loaded picture that happen to be letters"},
+    ("NKGE", "NKGP"): {"mph": "the speed display is loaded"},
+    ("NPXE",): {"header": "head of the loaded track file", "type": "the file is a track"},
+    ("NSTJ",): {"shot": "the shot display is loaded"},
+}
+# Filled in from the player's own cartridge before the first comparison, so the profile
+# holds the whole range instead of zeros: the game keeps other maps at the same place.
+FROM_CARTRIDGE = {"NACE": {"terrain0", "terrain1", "terrain2", "terrain3"}}
 TOKEN = re.compile(r"\{([a-zA-Z_]\w*)(?::0?\d+)?\}")
 
 
@@ -27,17 +45,20 @@ def check(spec, code):
     for name, field in spec["fields"].items():
         width, low, high = field[1:4]
         if name in spec.get("cartridgeChecks", {}):
-            if field[2:] != [0, 0] or not re.fullmatch("[0-9a-fA-F]+", spec["cartridgeChecks"][name]):
+            wide = name in FROM_CARTRIDGE.get(code, ()) and field[2:] == [0, 0xffffffff]
+            if (field[2:] != [0, 0] and not wide) or not re.fullmatch("[0-9a-fA-F]+", spec["cartridgeChecks"][name]):
                 yield f"invalid cartridge check for {name}"
         if width == 4 and low == high and isinstance(low, int) and 0 <= low <= 0xffffffff:
             word = low.to_bytes(4, "big").rstrip(b"\0")
             if len(word) >= 2 and re.fullmatch(rb"[ -~]+", word) and re.search(rb"[a-zA-Z]", word):
-                yield f"fixed printable word in {name}"
+                shown = any("{" + name in json.dumps(row) for row in spec["page"])
+                if shown or not any(code in codes and name in names for codes, names in COMPARED.items()):
+                    yield f"fixed printable word in {name}"
     computed = spec.get("compute", {})
     keys = set(spec["fields"]) | set(computed)
     tables = spec.get("captions", [])
     for index, table in enumerate(tables):
-        if table.get("field") not in keys or "decoded" in table:
+        if ("partyNames" not in table and table.get("field") not in keys) or "decoded" in table:
             yield f"caption {index} invalid selector or embedded text"
         if any(name not in spec["fields"] for name in table.get("live", [])):
             yield f"caption {index} missing live source"
@@ -45,7 +66,13 @@ def check(spec, code):
             field = spec["fields"].get(name)
             if field and field[2] == field[3]:
                 yield f"caption {index} fixed live word"
-        for selector, entry in table["entries"].items():
+        # A table of names in the cartridge: where it starts, the size of a row, how many.
+        names = table.get("partyNames")
+        if names is not None:
+            if len(names) != 3 or not all(type(v) is int for v in names) or "kana" not in spec:
+                yield f"caption {index} expected a name table and its letters"
+            continue
+        for selector, entry in table.get("entries", {}).items():
             if not selector.isdecimal() or not isinstance(entry, list) or not all(type(n) is int for n in entry):
                 yield f"caption {index} expected an offset and length"
     moments = [row for moment in spec.get("moments", []) for row in moment["page"]]
@@ -53,7 +80,7 @@ def check(spec, code):
         if row[0] == "caption" and (type(row[4]) is not int or not 0 <= row[4] < len(tables)):
             yield f"page[{index}] missing caption table"
         if row[0] == "word":
-            if not any(row[4] in spec.get(k, {}) for k in ("words", "residentWords")):
+            if not any(row[4] in spec.get(k, {}) for k in ("words", "residentWords")) and row[4] not in spec.get("packedWords", {}).get("labels", {}):
                 yield f"page[{index}] missing word reference"
         if row[0] not in ("text", "scorecard"):
             continue

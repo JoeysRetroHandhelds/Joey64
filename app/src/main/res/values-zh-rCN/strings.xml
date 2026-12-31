@@ -24,6 +24,7 @@
     <string name="hint_jump">跳转</string>
     <string name="hint_games">游戏</string>
     <string name="hint_pick">选择</string>
+    <string name="hint_choose_image">选择图片</string>
     <string name="hint_choices">可选项</string>
     <string name="hint_cancel">取消</string>
     <string name="hint_reset_to_default">恢复默认</string>
@@ -218,6 +219,7 @@
     <string name="game_box_art_choose">选择图片…</string>
     <string name="game_box_art_downloaded">已下载封面</string>
     <string name="game_box_art_none">无封面</string>
+    <string name="game_box_art_own">来自你的文件夹</string>
     <string name="collection_chosen">已选中</string>
     <string name="collection_show_title">显示</string>
     <string name="collection_group_collections">合集</string>
@@ -348,6 +350,7 @@
     <string name="library_tab_row_bios_64dd">64DD BIOS</string>
     <string name="library_tab_row_dl_box_art">下载游戏封面</string>
     <string name="library_tab_row_box_art_quality">封面质量</string>
+    <string name="library_tab_row_art_folder">封面文件夹</string>
     <string name="library_tab_row_dl_cheats">下载金手指</string>
     <string name="ra_section_account">账号</string>
     <string name="ra_section_play">游玩</string>
@@ -1458,6 +1461,19 @@
     <string name="library_tab_look_now_help">立即扫描 ROM 文件夹，检查新增、变动或移除的游戏。</string>
     <string name="library_tab_dl_box_art_help">从 ScreenScraper 为每款游戏下载一次封面。关闭后不再下载，已有的封面保留。</string>
     <string name="library_tab_box_art_quality_help">高：640 像素宽封面。低：320 像素宽，仅占四分之一空间且下载更快。已下载的封面保持不变。</string>
+    <string name="library_tab_art_folder_help">使用你自己的图片，例如 ES-DE 的封面。每张图片的名称必须与游戏文件名相同。\n\n选择文件夹后，“下载游戏封面”会关闭。重新开启后，会为没有图片的游戏下载封面。</string>
+    <!-- %1$d: games with a picture, %2$d: all games (its number decides the form). -->
+    <plurals name="art_folder_have">
+        <item quantity="other">%2$d 款游戏中有 %1$d 款在此文件夹中有图片。</item>
+    </plurals>
+    <string name="art_folder_again">重新查找</string>
+    <string name="art_folder_again_detail">添加或更改图片后使用</string>
+    <string name="art_folder_without">没有图片的游戏</string>
+    <string name="art_folder_without_note">按此名称命名图片，并放入该文件夹。</string>
+    <string name="art_folder_another">选择其他文件夹…</string>
+    <string name="art_folder_stop">停止使用此文件夹</string>
+    <string name="art_folder_stop_detail">你的图片会保留在原处</string>
+    <string name="art_folder_closed">无法打开此文件夹。能够打开时，图片会重新显示。</string>
     <string name="library_tab_bios_help">仅 64DD 磁盘需要 BIOS，卡带游戏不需要。建议使用日版 64DD IPL v1.2（MD5 8d3d9f294b6e174bc7b1d2fd1c727530），可启动所有零售版磁盘。文件名不限，是否压缩均可：选择其所在文件夹，Joey64 会保存一份副本。</string>
     <string name="library_tab_dl_cheats_help">从 joey64-data 获取各游戏的金手指列表。关闭后不再下载，已有的列表保留。</string>
     <string name="ra_sign_in_title">登录 RetroAchievements</string>
@@ -3083,6 +3099,22 @@
     <string name="pause_resume">继续游戏</string>
     <string name="pause_save_state">即时存档</string>
     <string name="pause_load_state">读取即时存档</string>
+    <string name="pause_change_disk">更换磁盘</string>
+    <string name="disk_in_drive">驱动器中：%1$s</string>
+    <string name="disk_drive_empty">驱动器中没有磁盘</string>
+    <string name="disk_asked">此游戏需要它</string>
+    <string name="disk_start">游戏由此磁盘启动</string>
+    <string name="disk_take_out">取出磁盘</string>
+    <string name="disk_take_out_line">让驱动器空着</string>
+    <string name="disk_is_in">%1$s 已放入驱动器</string>
+    <string name="disk_is_out">磁盘已取出</string>
+    <string name="disk_not_changed">磁盘没有更换</string>
+    <string name="disk_not_read">无法读取 %1$s。</string>
+    <string name="disk_not_saved">无法写入驱动器中磁盘的存档。</string>
+    <string name="disk_busy">游戏正在使用驱动器，请稍后再试。</string>
+    <string name="disk_state_title">无法读取此即时存档</string>
+    <string name="disk_state_text">保存它时驱动器中是 %1$s，而你的游戏库中没有这张磁盘。</string>
+    <string name="disk_state_text_unknown">保存它时驱动器中是另一张磁盘，而你的游戏库中没有那张磁盘。</string>
     <string name="pause_game_settings">游戏设置</string>
     <string name="pause_paks">手柄配件</string>
     <string name="pause_cheats">金手指</string>
@@ -3661,9 +3693,13 @@
     <string name="firstrun_remove">移除</string>
     <string name="firstrun_add_another">添加另一个文件夹</string>
     <string name="firstrun_not_added">在 %1$s 中未找到 N64 游戏，未添加该文件夹。</string>
-    <plurals name="firstrun_use">
-        <item quantity="other">使用所选文件夹</item>
-    </plurals>
+    <string name="firstrun_looking_art">正在查找游戏封面</string>
+    <string name="firstrun_own_art">使用我自己的封面文件夹</string>
+    <!-- At the right of firstrun_own_art: what happens without it. -->
+    <string name="firstrun_own_art_otherwise">否则由 Joey64 下载</string>
+    <string name="firstrun_no_art">在 %1$s 中未找到与你的游戏匹配的封面，不会使用该文件夹。</string>
+    <string name="firstrun_use">使用所选文件夹</string>
+    <string name="firstrun_continue">继续</string>
     <string name="datafolder_picked">已选文件夹</string>
     <string name="datafolder_preparing">正在准备数据文件夹</string>
     <string name="datafolder_loading">正在加载已有数据</string>

@@ -2,11 +2,13 @@ package com.joeysretro.joey64.companion
 
 import android.graphics.*
 import java.nio.ByteBuffer
+import org.json.JSONArray
 
 internal object CupPitch {
-    // The ISS splash uses 64 x 32 strips, stored bottom up in each column.
-    fun unpack(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
-        require(size==320*240*2 && length in 1..size && start in 0..rom.limit()-length)
+    // The runs both the splash and the match pictures are packed in.
+    // Later games follow 255 with a count, for a longer run of zeros.
+    fun runs(rom: ByteBuffer, start: Int, length: Int, size: Int, longZeros: Boolean=false): ByteArray {
+        require(size in 1..180_000 && length in 1..size && start in 0..rom.limit()-length)
         val src=rom.duplicate().apply { position(start); limit(start+length) }
         fun next()=src.get().toInt() and 255
         val sheet=ByteArray(size)
@@ -35,14 +37,39 @@ internal object CupPitch {
                     sheet.fill(src.get(),pos,pos+count)
                     pos+=count
                 }
-                else -> error("Unexpected ISS title packet")
+                in 224..255 -> {
+                    val count=if (longZeros && op==255) next()+2 else op-222
+                    require(count<=size-pos)
+                    pos+=count
+                }
+                else -> error("Unexpected ISS picture packet")
             }
         }
         require(!src.hasRemaining())
+        return sheet
+    }
+
+    // The ISS splash uses 64 x 32 strips, stored bottom up in each column.
+    fun unpack(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
+        require(size==320*240*2)
+        val sheet=runs(rom,start,length,size)
         val image=ByteArray(size)
         // Only the first seven strips are used, above the legal footer.
         for (column in 0..4) for (y in 0 until 224) {
             val offset=128*(column*224+(y xor 31))
+            sheet.copyInto(image,y*640+column*128,offset,offset+128)
+        }
+        return ByteBuffer.wrap(image)
+    }
+
+    // A whole screen in columns of 64 pixels: seven strips of 32 rows each, then one of 16 for
+    // every column, each strip stored bottom up.
+    fun screen(sheet: ByteArray, from: Int): ByteBuffer {
+        require(from in 0..sheet.size-320*240*2)
+        val image=ByteArray(320*240*2)
+        for (column in 0..4) for (y in 0 until 240) {
+            val line=if (y<224) column*224+(y xor 31) else 5*224+column*16+(y-224 xor 15)
+            val offset=from+128*line
             sheet.copyInto(image,y*640+column*128,offset,offset+128)
         }
         return ByteBuffer.wrap(image)
@@ -53,7 +80,21 @@ internal object CupPitch {
         c.drawBitmap(mark,null,RectF(620f-half,-1f,620f+half,1081f),Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
-    fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
+    // The scoreboard has the team of the left goal first. Its two flags lie in memory with their
+    // palettes, whose second pair of colours says which team's each is; null when they are not
+    // the two teams' own. Players 0 to 10 are team A's whichever way it plays.
+    fun swapped(words: JSONArray, values: Map<String,Int>): Boolean? {
+        val a=words.getInt(values.getValue("teamA"))
+        val b=words.getInt(values.getValue("teamB"))
+        val left=values.getValue("left")
+        val right=values.getValue("right")
+        val straight=left==a && right==b
+        val turned=left==b && right==a
+        if (!straight && !turned) return null
+        return if (straight && turned) Float.fromBits(values.getValue("x0"))<0 else turned
+    }
+
+    fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>, words: JSONArray?=null) {
         val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         fun rect(l: Float,t: Float,r: Float,b: Float,color: Int) {
             p.color=color
@@ -118,10 +159,12 @@ internal object CupPitch {
             val cy=if (key=="-") 107f else 112f
             c.drawBitmap(im,null,RectF(x-w/2,cy-h/2,x+w/2,cy+h/2),p)
         }
-        sprite("home",270f,143f)
-        sprite("away",970f,143f)
-        sprite(values.getValue("a").toString(),505f,122f)
+        val turned=words!=null && swapped(words,values)==true
+        fun flag(side: String,team: String) = if (words==null) side else "flag"+values.getValue(team)
+        sprite(flag("home",if(turned) "teamB" else "teamA"),270f,143f)
+        sprite(flag("away",if(turned) "teamA" else "teamB"),970f,143f)
+        sprite(values.getValue(if(turned) "b" else "a").toString(),505f,122f)
         sprite("-",626f,104f)
-        sprite(values.getValue("b").toString(),747f,122f)
+        sprite(values.getValue(if(turned) "a" else "b").toString(),747f,122f)
     }
 }

@@ -862,6 +862,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private class VkGpu(val vendor: Int, val major: Int, val minor: Int, val storage16: Int, val name: String, val driver: String = "",
                         /** maxStorageBufferRange in MB (0: not known). */ val storageRangeMb: Int = 0) {
         val vulkan11 get() = major > 1 || (major == 1 && minor >= 1)
+        val vulkan13 get() = major > 1 || (major == 1 && minor >= 3)
         val canParallel get() = vulkan11 && storage16 >= 0
         val adreno get() = vendor == 0x5143
         val mali get() = vendor == 0x13B5
@@ -881,6 +882,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val system = parseGpu(probed)
         val kgsl = kgslModel()
         val systemFamily = GpuRules.family(system?.vendor ?: 0, system?.name.orEmpty(), kgsl)
+            .copy(rk3568 = GpuRules.rk3568(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null, system?.vulkan13 == true))
         // For Settings › Video › Resolution's note (the launcher doesn't open Vulkan).
         if (systemFamily.vendor != GpuRules.Vendor.OTHER) com.joeysretro.joey64.video.ResNote.remember(this, GpuRules.familyKey(systemFamily))
         gpuFamilyKey = if (systemFamily.vendor != GpuRules.Vendor.OTHER) GpuRules.familyKey(systemFamily) else null
@@ -1082,7 +1084,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // For Settings' Resolution: how far this driver goes. Auto's own pick only when no game rule or failed pick stood in for it.
         if (dev == null && devString("driver") == null)
             com.joeysretro.joey64.video.ResTop.remember(this, if (custom == null) GpuRules.Driver.SYSTEM.id else userDriver?.value ?: stepDriver.id, gpuFamily, storageRangeMb,
-                upscale.takeIf { videoDriver == null && gameDrv == null })
+                upscale.takeIf { videoDriver == null && gameDrv == null }, systemFamily.rk3568)
         // A step this driver can't draw plays at a lower one (capUpscaling): the speed check goes by that one, until the first
         // picture says what it was drawn at (speedSample).
         speed?.drawnAt(cappedStep(startStep()).packed)
@@ -1801,7 +1803,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** [rom]'s header (game code, cheat keys, pack name), or null ("" a 64DD disk with no cartridge, or unreadable: logged under [what]). */
     private fun romHeader(rom: String, what: String): com.joeysretro.joey64.launcher.library.RomHeader? = if (rom.isEmpty()) null else try {
-        val buf = File(rom).inputStream().use { i -> ByteArray(0x40).also { b -> if (i.read(b) < b.size) throw java.io.IOException("short ROM") } }
+        val buf = HeldRom.open(rom).use { i -> ByteArray(0x40).also { b -> if (i.read(b) < b.size) throw java.io.IOException("short ROM") } }
         val order = com.joeysretro.joey64.launcher.library.RomByteOrder.of(buf) ?: throw java.io.IOException("not an N64 ROM")
         order.toBigEndian(buf, buf.size)
         com.joeysretro.joey64.launcher.library.RomReader.parseHeader(buf)
@@ -2280,7 +2282,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (!hasExtra(EXTRA_SOURCE_URI)) putExtra(EXTRA_SOURCE_URI, d.toString())
                 if (!hasExtra(EXTRA_SOURCE_NAME)) displayName(d)?.let { putExtra(EXTRA_SOURCE_NAME, it) }
             }
-            putExtra(EXTRA_ROM_PATH, rom)
             putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
             gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
             restartFrom(this, null); removeExtra(EXTRA_PLAY_NOTE)
@@ -2290,7 +2291,20 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         plannedRestart("settings", "hardcore")
-        stopThenRestart(next)
+        stateHandler.post {
+            val romExtras = romHanded(rom)
+            runOnUiThread { romExtras(next); stopThenRestart(next) }
+        }
+    }
+
+    /** [handRom] ahead of the restart's own intent, off the main thread. */
+    private fun romHanded(rom: String): (Intent) -> Unit {
+        val with = Intent().also { handRom(it, rom) }
+        return { next ->
+            next.removeExtra(EXTRA_ROM_PATH)
+            with.getStringExtra(EXTRA_ROM_PATH)?.let { next.putExtra(EXTRA_ROM_PATH, it) }
+            with.data?.let { next.data = it; next.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
     }
 
     /**
@@ -2319,6 +2333,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 return@post
             }
             if (saved || (failed && !fresh)) keepRecovery = true
+            val romExtras = romHanded(rom)
             runOnUiThread {
                 val load = com.joeysretro.joey64.states.StartLoad.afterRestart(fresh, saved, failed, startLoad(), STATE_RECOVERY)
                 JLog.i(TAG, "game settings: restarting for the new settings, ${if (fresh) "fresh (no state)" else "its state ${if (saved) "kept as the recovery state" else "not written"}"}" +
@@ -2330,7 +2345,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         if (!hasExtra(EXTRA_SOURCE_URI)) putExtra(EXTRA_SOURCE_URI, d.toString())
                         if (!hasExtra(EXTRA_SOURCE_NAME)) displayName(d)?.let { putExtra(EXTRA_SOURCE_NAME, it) }
                     }
-                    putExtra(EXTRA_ROM_PATH, rom)
+                    romExtras(this)
                     putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
                     gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
                     restartFrom(this, load)
@@ -2840,7 +2855,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * ROM comes from a VIEW intent, else (dev) `--es rom <file>` in roms/, else test.z64, whose save
      * is named by content hash since different games get pushed there. M5 replaces this with a game list.
      */
-    private fun resolveRom(): Pair<String, String>? {
+    private fun resolveRom(forNext: Boolean = false): Pair<String, String>? {
+        romInUse?.let(::romDone)
+        return findRom(forNext)?.also { RestartActivity.romCache.use(it.first); romInUse = it.first }
+    }
+
+    /** What [resolveRom] found last, until the game screen goes ([romDone]). Only on [gameIo]. */
+    private var romInUse: String? = null
+
+    /** Nothing reads [rom] for this start any more: its memory, or what was unpacked for it, goes. */
+    private fun romDone(rom: String) {
+        romInUse = null
+        HeldRom.of(rom)?.forget() ?: RestartActivity.romCache.done(rom)
+    }
+
+    private fun findRom(forNext: Boolean): Pair<String, String>? {
         // Handed over by switchGame from the process before this one: the ROM is already unpacked.
         if (launcherString(EXTRA_ROM_PATH) != null) return handedRom()
         RestartActivity.unpacking(this)
@@ -2861,10 +2890,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     }
             }
             val shown = displayName(uri)
+            val save0 = launcherString(EXTRA_SAVE_NAME)?.let(::cleanSaveName)?.takeIf { it.isNotEmpty() }
+                ?: com.joeysretro.joey64.launcher.library.startFileName(launcherString(EXTRA_LOAD_STATE), launcherString(EXTRA_SOURCE_NAME), shown)?.let(::saveName)
+            if (save0 != null && !RomFiles.isDiskName(shown)) (unpackedByLibrary(uri) ?: heldRom(uri, shown, forNext))?.let { return it to save0 }
             val inner = copyToCache(uri, shown) ?: run { JLog.e(TAG, "No N64 ROM in $uri"); return null }
             if (inner.isNotEmpty()) JLog.i(TAG, "ROM $inner from archive $uri")
-            val save = saveName(com.joeysretro.joey64.launcher.library.startFileName(
-                launcherString(EXTRA_LOAD_STATE), launcherString(EXTRA_SOURCE_NAME), shown) ?: inner)
+            val save = save0 ?: saveName(inner)
             return placeDisk(inner.ifEmpty { shown }, save) to save
         }
         // Some Android 11 devices (Retroid Pocket Flip) block adb from Android/data: there, copy the
@@ -2885,6 +2916,80 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun saveName(fileName: String) = GameStates.saveNameOf(fileName)
+
+    /** The file behind [uri] when the library unpacked it for this start (GameLauncher, cache/launch): played where it is. */
+    private fun unpackedByLibrary(uri: Uri): String? = try {
+        if (uri.authority != "$packageName.launch") null
+        else {
+            val dir = File(cacheDir, com.joeysretro.joey64.launcher.library.GameLauncher.LAUNCH_DIR).canonicalFile
+            val f = File(dir, uri.path.orEmpty().removePrefix("/").substringAfter('/')).canonicalFile
+            if (f.path.startsWith(dir.path + File.separator) && f.isFile && !RomFiles.isDiskName(f.name) &&
+                RomFiles.isRom(f.inputStream().use { i -> ByteArray(4).also { i.read(it) } })) f.path.also { JLog.i(TAG, "ROM: the library's unpacked file, no copy") }
+            else null
+        }
+    } catch (e: java.io.IOException) { null }
+
+    /**
+     * The plain ROM behind [uri] read into memory ([HeldRom]); null when it's an archive, a patch or no ROM, or the storage
+     * can't give it that way (no size, another length than it says), and it is copied to the cache as before.
+     * [forNext]: it is the next process that reads it, when it still may; this one only looks that it is there.
+     */
+    private fun heldRom(uri: Uri, name: String?, forNext: Boolean): String? {
+        if (com.joeysretro.joey64.patch.RomPatch.kindOf(name.orEmpty()) != null) return null
+        var rom: HeldRom? = null
+        try {
+            val fd = contentResolver.openFileDescriptor(uri, "r") ?: return null
+            val size = fd.statSize
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { file ->
+                val input = java.io.PushbackInputStream(startRead.counted(file), 4)
+                if (size !in 0x1000L..RomFiles.MAX_FILE || !RomFiles.isRom(RomFiles.peek(input))) return null
+                if (forNext && !grantStays(uri)) return null
+                val held = HeldRom(HeldRom.HOST) { contentResolver.openInputStream(uri) }.also { rom = it; heldFrom = uri }
+                if (forNext) return held.path
+                startRead.begin(size, timed = true)
+                val t0 = android.os.SystemClock.elapsedRealtime()
+                if (held.fill(input, size)) {
+                    JLog.i(TAG, "ROM: read into memory, ${size shr 20} MB in ${android.os.SystemClock.elapsedRealtime() - t0} ms, no copy")
+                    return held.path
+                }
+            }
+            JLog.w(TAG, "ROM: can't be held in memory, copied to the cache")
+        } catch (e: GameRead.Cancelled) { rom?.forget(); throw e }
+        catch (e: Exception) { JLog.w(TAG, "ROM: not read in place (${e.javaClass.simpleName}), copied to the cache") }
+        rom?.forget()
+        return null
+    }
+
+    /** The file the last [heldRom] is. */
+    @Volatile private var heldFrom: Uri? = null
+
+    /** Whether the next process may read [uri] too: another app's grant goes with this game screen, a picked folder's stays. */
+    private fun grantStays(uri: Uri) = contentResolver.persistedUriPermissions.any { p ->
+        p.isReadPermission && (p.uri == uri || (p.uri.authority == uri.authority && try {
+            android.provider.DocumentsContract.getTreeDocumentId(p.uri) == android.provider.DocumentsContract.getTreeDocumentId(uri)
+        } catch (e: IllegalArgumentException) { false }))
+    }
+
+    /** [next] starts [rom] in the next process: a file by its path, a [HeldRom] from the player's file again, or by a copy when that process mayn't read it. Reads and writes files. */
+    private fun handRom(next: Intent, rom: String) {
+        next.removeExtra(EXTRA_ROM_PATH)
+        val held = HeldRom.of(rom)
+        val from = heldFrom
+        if (held == null || from == null) { next.putExtra(EXTRA_ROM_PATH, rom); return }
+        if (!grantStays(from)) try {
+            next.putExtra(EXTRA_ROM_PATH, copyOf(held).path)
+            return
+        } catch (e: java.io.IOException) { JLog.w(TAG, "ROM: no copy for the restart ($e), its file is asked for again") }
+        next.data = from
+        next.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
+    private fun copyOf(held: HeldRom): File {
+        val f = RestartActivity.romCache.place(cacheDir, "current", ".rom")
+        try { held.open().use { i -> f.outputStream().use { i.copyTo(it, 256 * 1024) } } }
+        catch (e: java.io.IOException) { f.delete(); throw e }
+        return f
+    }
 
     /**
      * A 64DD disk just unpacked to [romCache] ([name] is its file name) moves to cache/dd/<save name>.<ext>, since the
@@ -3408,7 +3513,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         var hashed: String? = null
         if (!disk && saveName.isNotEmpty() && com.joeysretro.joey64.launcher.storage.SaveFormats.needsGame(this)) try {
             hashed = knownMd5()?.takeUnless { TrainController.matches(it) } ?: romMd5(rom)
-            hashed?.let { com.joeysretro.joey64.launcher.storage.SaveFormats.started(this, saveName, it, File(rom)) }
+            hashed?.let { com.joeysretro.joey64.launcher.storage.SaveFormats.started(this, saveName, it) { HeldRom.open(rom) } }
         } catch (e: Exception) { JLog.e(TAG, "saves: can't read the ROM's name: $e") }
         com.joeysretro.joey64.launcher.storage.SrmSync.pull(this, saveName)
         com.joeysretro.joey64.saves.SaveBackups.maybeBackUp(com.joeysretro.joey64.launcher.storage.DataFolders.current(this).space,
@@ -3456,8 +3561,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             com.joeysretro.joey64.video.LosslessFile(this).load()
         val texLook = if (!parallel || devString("env")?.contains("N64_RDP_TEXPACK=") == true) null
             else try { lookForTexPack(if (disk) ddCart ?: "" else rom) } catch (e: Exception) { JLog.w(TAG, "texture packs: $e"); null }
-        return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, cheats,
-            checkPortrait && !disk && com.joeysretro.joey64.companion.GamePage.supports(this, File(rom)) { startRead.cancelled }, texLook)
+        val tpak = if (disk) null else transferPak(saveName)
+        // The core's Transfer Pak start reads the cartridge from its path.
+        if (tpak != null) HeldRom.of(rom)?.let { held ->
+            val f = copyOf(held)
+            romDone(rom); rom = f.path
+            RestartActivity.romCache.use(rom); romInUse = rom
+        }
+        return Prepared(rom, saveName, ddCart, opts, extras, tpak, md5, cheats,
+            checkPortrait && !disk && com.joeysretro.joey64.companion.GamePage.supports(this, rom) { startRead.cancelled }, texLook)
     }
 
     /**
@@ -4172,7 +4284,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (speedTry != null) speed?.begin()
         NativeBridge.workTotals(workBase)
         session?.action("startup")
-        if (NativeBridge.loadGame(rom, saveName, rg353pEligible.getAndSet(false) && playUpscale == "1x")) {
+        val exact = rg353pEligible.getAndSet(false) && playUpscale == "1x"
+        val held = HeldRom.of(rom)
+        if (if (held != null) held.kept { NativeBridge.loadGame(rom, saveName, exact) } else NativeBridge.loadGame(rom, saveName, exact)) {
+            // The core has its own copy; the page on another screen reads the ROM in the first seconds.
+            held?.let { fpsHandler.postDelayed(it::drop, HELD_ROM_MS) }
             pageLoadingState = fromState && saveName.isNotEmpty()
             drawnAtStart = NativeBridge.framesDrawn()
             if (p.portraitCopy && canUsePortrait(starting = true)) {
@@ -4181,6 +4297,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 updateSafeArea()
             }
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
+            OldDrivers.tidyLater(this)   // players who start games from a frontend may never open the library
             fpsHandler.post(pictureWatch)
             RestartActivity.gameStarted(this)
             startPage()
@@ -4202,7 +4319,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 speedFlushAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(speedSample, SPEED_POLL_MS)
             } else { if (speedTry != null) speed?.cancel(); speed = null } // netplay: not measured, and the try's start doesn't count
             startLivePack(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom, saveName)
-            startStates(saveName)
+            startStates(saveName, rom)
             if (portraitEnabled) syncPortrait()
             startSession(rom, saveName)
             // Android's compositor deadline: logged every game, used by the dev switch N64_PACE_DEADLINE=1 (video/PaceDeadline).
@@ -4353,13 +4470,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         ran = { NativeBridge.framesRun() > 0 },
         stop = { quitting || isFinishing || destroyed || menuOpen || hotkeyPaused || NativeBridge.coreShutDown() != 0 },
         away = { !resumed }, unseen = { states?.loadUnseen == true },
-        clock = android.os.SystemClock::elapsedRealtime, sleep = Thread::sleep) { stateAction("stateLoad", load) }.also { pageLoadingState = false; if (!it) states?.startLoadFailed() }
+        clock = android.os.SystemClock::elapsedRealtime, sleep = Thread::sleep) { stateAction("stateLoad", load) }.also { pageLoadingState = false; if (!it) { states?.startLoadFailed(); states?.let(::tellMissingDisk) } }
 
     /** The game is up: load the state the launcher asked for (Continue), and start the recovery state's timer. */
-    private fun startStates(saveName: String) {
+    private fun startStates(saveName: String, rom: String) {
         if (saveName.isEmpty()) { JLog.i(TAG, "states: off for a ROM without a name (the dev path)"); return }
         val st = GameStates(this, saveName)
         states = st
+        if (RomFiles.isDiskName(rom)) st.drive = com.joeysretro.joey64.disks.DiskDrive(this, rom, saveName, startTitle() ?: saveName,
+            launcherString(EXTRA_MD5), RestartActivity.romCache.place(cacheDir, "dd")).also { drive = it }
         st.opened()
         // A save the data folder couldn't take: it's kept and tried again, and the player hears it once.
         saveWaits = { game, slot, need -> if (game == saveName) {
@@ -4499,10 +4618,64 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return RecentlyPlayed.Entry(title ?: saveName, file, uri, path, saveName, System.currentTimeMillis())
     }
 
+    /** The game's saves into a picked data folder: its own ([save]) and those of the other 64DD disks that were in the drive. */
+    private fun pushSaves(context: Context, save: String, disks: List<String> = drive?.saveNames.orEmpty()) {
+        for (name in listOf(save) + disks) com.joeysretro.joey64.launcher.storage.SrmSync.push(context, name)
+    }
+
+    // ---- The 64DD's drive (disk-swap mockup 2026-12-27) ----
+
+    /** The running 64DD game's drive; null for every other game. */
+    @Volatile private var drive: com.joeysretro.joey64.disks.DiskDrive? = null
+    /** A disk is on its way in or out (the states' thread). */
+    private var diskChanging = false
+
+    /** [disk] into the drive (null: the disk comes out), while the game goes on; a line says how it went. */
+    private fun changeDisk(disk: com.joeysretro.joey64.disks.DiskDrive.Disk?) {
+        val d = drive ?: return
+        stateHandler.post {
+            if (diskChanging) { runOnUiThread { popDisk(disk, com.joeysretro.joey64.disks.DiskDrive.Result.Busy) }; return@post }
+            diskChanging = true
+            val refused = d.begin(disk)
+            fun end(r: com.joeysretro.joey64.disks.DiskDrive.Result) {
+                diskChanging = false
+                if (r != com.joeysretro.joey64.disks.DiskDrive.Result.Dropped) runOnUiThread { popDisk(disk, r) }
+            }
+            // Not waited for here: a state can be saved or loaded meanwhile, and the game may be paused again.
+            fun look() {
+                if (destroyed || quitting) return
+                d.finished()?.let { end(it) } ?: stateHandler.postDelayed({ look() }, DISK_LOOK_MS)
+            }
+            if (refused != null) end(refused) else look()
+        }
+    }
+
+    private fun popDisk(disk: com.joeysretro.joey64.disks.DiskDrive.Disk?, r: com.joeysretro.joey64.disks.DiskDrive.Result) {
+        val label = getString(R.string.pause_change_disk)
+        val (name, line) = when (r) {
+            com.joeysretro.joey64.disks.DiskDrive.Result.Done -> (if (disk == null) getString(R.string.disk_is_out) else getString(R.string.disk_is_in, disk.title)) to ""
+            com.joeysretro.joey64.disks.DiskDrive.Result.NotOpened -> getString(R.string.disk_not_changed) to getString(R.string.disk_not_read, disk?.title.orEmpty())
+            com.joeysretro.joey64.disks.DiskDrive.Result.NotSaved -> getString(R.string.disk_not_changed) to getString(R.string.disk_not_saved)
+            else -> getString(R.string.disk_not_changed) to getString(R.string.disk_busy)
+        }
+        pop("disk", if (r == com.joeysretro.joey64.disks.DiskDrive.Result.Done) InGamePopup.Kind.Disk else InGamePopup.Kind.Problem, label, name, line)
+    }
+
+    /** A state that needs a disk the library doesn't have: the popup says which, and nothing was loaded. */
+    private fun tellMissingDisk(st: GameStates): Boolean {
+        val title = st.missingDisk ?: return false
+        runOnUiThread {
+            if (destroyed || quitting) return@runOnUiThread
+            if (!menuOpen) openMenu(force = true)
+            overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.DiskMissing(title)
+        }
+        return true
+    }
+
     private val srmTick = object : Runnable {
         override fun run() {
             val st = states ?: return
-            com.joeysretro.joey64.launcher.storage.SrmSync.push(this@MainActivity, st.saveName)
+            pushSaves(this@MainActivity, st.saveName)
             stateHandler.postDelayed(this, SRM_PUSH_MS)
         }
     }
@@ -5111,6 +5284,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val st = states ?: return
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Paks(st.saveName)
         }
+        override val diskNow: String? get() = drive?.let { it.now?.title ?: "" }
+        override fun openDisks() {
+            val d = drive ?: return
+            // The library's disks are looked at the first time: a moment, off the main thread.
+            stateHandler.post {
+                val rows = d.rows().map { r -> com.joeysretro.joey64.launcher.ingame.DiskRow(r.disk?.title, r.mark) { overlay?.screen = null; resumeOrAsk(); changeDisk(r.disk) } }
+                runOnUiThread { if (menuOpen && drive === d) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Disks(d.now?.title, rows) }
+            }
+        }
         override fun closePaks() {
             reloadControls()
             if (menuOpen) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu(com.joeysretro.joey64.launcher.ingame.MenuRow.Paks)
@@ -5201,6 +5383,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 val ok = if (save) stateAction("stateSave") { st.save(slot) { closed = true; runOnUiThread { resumeOrAsk() } } } else stateAction("stateLoad") { st.load(slot, undoable = true) }
                 if (ok && !save) loadedThisPlay = true
                 if (ok && save) savedThisPlay = true
+                if (!ok && !save && tellMissingDisk(st)) return@post
                 runOnUiThread {
                     if (ok && slot != StateSlots.AUTO) setCurrentSlot(slot)
                     if (!closed) resumeOrAsk()
@@ -5630,6 +5813,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (savedAt == null) { runOnUiThread { popEmpty(slot) }; return@post }
             val ok = stateAction("stateLoad") { st.load(slot, undoable = true) }
             if (ok) loadedThisPlay = true
+            if (!ok && tellMissingDisk(st)) return@post
             runOnUiThread { popLoaded(slot, ok, savedAt) }
         }
     }
@@ -6184,7 +6368,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun syncPortrait() {
         if (!canUsePortrait()) { stopPortrait(); return }
         if (portraitPage != null) return
-        portraitPage = com.joeysretro.joey64.video.PortraitPage(this, File(startRom ?: return),
+        portraitPage = com.joeysretro.joey64.video.PortraitPage(this, startRom ?: return,
             { canUsePortrait() }, { pageLoadingState }, { video.on(com.joeysretro.joey64.video.VideoKey.Hints) }, portraitReserved, { touch?.let { touchSettings } }, ::placePortrait) {
             // Both panels share a window token. The page can finish loading after the buttons.
             touch?.takeIf { it.showing }?.raise()
@@ -6271,7 +6455,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (gameDisplay?.pageWanted != true || gamePage != null || quitting || destroyed || !com.joeysretro.joey64.companion.GamePage.may(wanted = true,
                 playing = gameLoaded, room = roomPlay, hardcore = com.joeysretro.joey64.achievements.RaHardcore.on(), disk = RomFiles.isDiskName(rom))) return
         stopPortrait()
-        gamePage = com.joeysretro.joey64.companion.GamePage(this, File(rom), loadingState = { pageLoadingState },
+        gamePage = com.joeysretro.joey64.companion.GamePage(this, rom, loadingState = { pageLoadingState },
             hints = { video.on(com.joeysretro.joey64.video.VideoKey.Hints) }) { gameDisplay?.page = gamePage?.ready == true }
     }
     private fun endPage() {
@@ -6383,6 +6567,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun closeLate(save: String?) {
         val app = applicationContext
+        val disks = drive?.saveNames.orEmpty()
         val from = android.os.SystemClock.uptimeMillis()
         lateClose.begin(lateKey, leftInDriver,
             // The driver's watch has the save RAM's write under way already ([screenHangs]): that one is waited for, but not for
@@ -6390,7 +6575,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             flush = { stuckSave?.join(STUCK_SAVE_WAIT_MS) ?: NativeBridge.stuckFlush() },
             push = {
                 JLog.i(TAG, "late close: the core is done after ${android.os.SystemClock.uptimeMillis() - from} ms, its save goes to the data folder")
-                if (save != null) com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save)
+                if (save != null) pushSaves(app, save, disks)
             },
             closed = {
                 JLog.i(TAG, "late close: done after ${android.os.SystemClock.uptimeMillis() - from} ms")
@@ -6491,13 +6676,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             // RestartActivity can kill this process before onDestroy's asynchronous push runs.
             if (!late) closing?.let { save ->
-                try { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, save) }
+                try { pushSaves(this, save) }
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
             if (startRead.cancelled) { runOnUiThread { lateClose.release() }; return@execute }
-            val got = try { resolveRom() } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
+            val got = try { resolveRom(forNext = true) } catch (e: Exception) { JLog.e(TAG, "can't get the new game ready: $e"); null }
             // Its MD5 here too, so the next process's onCreate doesn't hash it (code audit 3, M18).
-            val md5 = got?.let { knownMd5() ?: romMd5(it.first) }
+            val md5 = got?.let { knownMd5() ?: if (HeldRom.isHeld(it.first)) null else romMd5(it.first) }
             // A core still closing (this game's, or one quit just before) writes its save first: the restart ends the process.
             lateClose.whenClosed { runOnUiThread {
                 if (isDestroyed || isFinishing || startRead.cancelled) { lateClose.release(); return@runOnUiThread }
@@ -6533,7 +6718,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         if (!hasExtra(EXTRA_SOURCE_URI)) putExtra(EXTRA_SOURCE_URI, d.toString())
                         if (!hasExtra(EXTRA_SOURCE_NAME)) displayName(d)?.let { putExtra(EXTRA_SOURCE_NAME, it) }
                     }
-                    putExtra(EXTRA_ROM_PATH, rom)
+                    handRom(this, rom)   // held only when the next process may read it: no copy here
                     putExtra(EXTRA_SAVE_NAME, saveName)
                     if (fromOutside) putExtra(EXTRA_OUTSIDE_START, true) else removeExtra(EXTRA_OUTSIDE_START)
                     md5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
@@ -6874,7 +7059,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // A disk by the whole file, as the library reads it (a start without the library's MD5 got none for a disk: Paint
     // Studio's N64 Mouse, 2026-12-01).
     private fun romMd5(rom: String, disk: Boolean = false, whole: Boolean = false): String? = try {
-        File(rom).inputStream().buffered(256 * 1024).use {
+        HeldRom.open(rom).buffered(256 * 1024).use {
             val reader = com.joeysretro.joey64.launcher.library.RomReader
             when {
                 disk -> reader.readDisk(it)
@@ -7851,7 +8036,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (stateAction("recovery") { st.saveRecovery(GameStates.Recovery.BACKGROUND) }) JLog.i(TAG, "recovery state: written on going to the background")
             recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
         }
-        stateHandler.post { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, st.saveName) }
+        stateHandler.post { pushSaves(this, st.saveName) }
     }
     override fun onResume() {
         super.onResume()
@@ -8014,12 +8199,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
         // A core that hasn't stopped yet writes them later: closeLate has the push then.
-        if (!late) startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
+        if (!late) startSave?.let { save -> val app = applicationContext; val disks = drive?.saveNames.orEmpty(); gameIo.execute { pushSaves(app, save, disks) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.endRecovery() }
         if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
         if (saveMoved != null && GameStates.onSaveMoved === saveMoved) GameStates.onSaveMoved = null
         if (states != null) { val st = states; stateHandler.post { st?.closed() }; stateThread.quitSafely() }
+        // After a start still being read. A core that hasn't stopped may still have its disk open: the next tidying takes that.
+        gameIo.execute { romInUse?.let { if (!late || HeldRom.isHeld(it)) romDone(it) } }
         // Wait for the final save push on this same serial executor, or for the late one.
         if (!late) gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
         else lateClose.whenClosed { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
@@ -8268,6 +8455,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         fun gameStart(context: Context): Intent = Intent().setClassName(context, GAME_START)
         /** switchGame -> the next process: the ROM already unpacked, and its save name. */
         const val EXTRA_ROM_PATH = "com.joeysretro.joey64.ROM_PATH"
+        private const val HELD_ROM_MS = 30_000L
         const val EXTRA_SAVE_NAME = "com.joeysretro.joey64.SAVE_NAME"
         /** switchGame -> the next process: this game was sent by another app, so Continue on Play applies ([outsideStart]). */
         const val EXTRA_OUTSIDE_START = "com.joeysretro.joey64.OUTSIDE_START"
@@ -8342,6 +8530,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         const val STATE_SLOT = "slot:"
         /** The first release that saved the game's border with a state's picture (0.2.6, 2026-11-22 10:50 -0600; 066e105c). */
         const val BORDERS_SAVED_FROM = 1_795_366_227_000L
+        /** How often a disk change is looked at. */
+        private const val DISK_LOOK_MS = 100L
         private const val SRM_PUSH_MS = 30_000L
         /** "Every few minutes" (2026-11-05). */
         /** The pause menu's "Press GameShark button": how long it holds it (2026-11-07: a second). */

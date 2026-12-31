@@ -106,10 +106,10 @@ internal object Talisman {
             return result
         }
         val font=block(if (pal) 0xb39716 else 0xb36ad0,3048)
-        for(i in 0..9) {
+        for(i in 0..10) {
             val meta=8+i*7
             val start=if(i==0)120 else font.getInt(meta-4) and 0xffffff
-            result[i.toString()]=image(font,start,font.get(meta+1).toInt(),font.get(meta+2).toInt(),88,pad=1)
+            result[if(i==10)"endless" else i.toString()]=image(font,start,font.get(meta+1).toInt(),font.get(meta+2).toInt(),88,pad=1)
         }
         val hud=block(if (pal) 0xad29d8 else 0xb03010,4280)
         result["left"]=image(hud,24,160,20,0x658)
@@ -128,7 +128,9 @@ internal object Talisman {
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         scene(c,art,p,230f,2.6f)
-        val digits=values.getValue("seconds").toString().map { art.getValue(it.toString()) }
+        // Practice, and a round length of INF, have no clock: the game shows its own sign there.
+        val seconds=values.getValue("seconds")
+        val digits=if(seconds<0) listOf(art.getValue("endless")) else seconds.toString().map { art.getValue(it.toString()) }
         val size=11f
         val gap=32f
         val row=PageStrip(c,p)

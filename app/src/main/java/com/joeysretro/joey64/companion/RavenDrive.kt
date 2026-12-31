@@ -58,14 +58,14 @@ internal object RavenDrive {
         strip(49,94,1142,892,0xff0c192e)
         for (i in 0..1) {
             val x = 340+i*560
-            strip(x-271,114,542,214,if (i==0) 0xff1d386f else 0xff492575)
-            val name = art.getValue(if (i==0) "@padded/giants" else "@padded/ravens")
+            val name = art.getValue("@padded/name"+values.getValue(if (i==0) "teamB" else "teamA"))
+            strip(x-271,114,542,214,MaddenBank.panel(name).toLong() and 0xffffffff)
             c.drawBitmap(name,null,RectF(x-245f,136f,x+245f,306f),p)
         }
         val seconds = values.getValue("seconds")
         val clock = (seconds/60).toString()+":"+(seconds%60).toString().padStart(2,'0')
         line("QTR "+values.getValue("quarter"),340,467,8)
-        line(clock,900,467,10)
+        line(clock,900,467,if (clock.length>4) 8 else 10)
         strip(78,595,1084,5,0xffd8b05c)
         strip(618,636,4,313,0xff57728d)
         line("DOWN",340,690,6)

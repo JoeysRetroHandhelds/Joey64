@@ -244,8 +244,8 @@
     "hidden": [
       "2a5b05",
       1,
-      13,
-      13
+      0,
+      99
     ],
     "saved": [
       "2a5b0e",
@@ -256,10 +256,11 @@
     "total": [
       "2a5b0d",
       1,
-      1,
-      1
+      0,
+      99
     ]
   },
+  "ranges": [["left", 0, 99], ["remaining", 0, 99]],
   "compute": {
     "left": [
       "subtract",

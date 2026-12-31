@@ -21,48 +21,47 @@ class MaddenDriveTest {
         }
     }
 
-    @Test fun helmetsMustMatchBothLiveTeams() {
-        val spec = JSONObject(File("src/main/assets/companion/NMDE.json").readText())
-        val matches = spec.getJSONObject("matchArt")
-        assertEquals(23,spec.getJSONArray("chunks").length())
-        assertEquals(3,spec.getInt("artCopies"))
-        assertEquals("[3,13]",matches.getJSONArray(spec.getString("artSha256")).toString())
-        val names = listOf("teamA","teamB","quarter","seconds","down","yards","paused")
-        fun drive(home:Int, away:Int) =
-            PageRules.values(spec,names,intArrayOf(home,away,1,291,1,10,0),emptySet())
-        assertNull(drive(3,13))
-        val pairs = matches.keys().asSequence().map { matches.getJSONArray(it) }.toList()
-        assertEquals(setOf("[3,12]","[3,13]","[3,14]","[2,13]","[4,13]"),pairs.map { it.toString() }.toSet())
-        for (pair in pairs) {
-            spec.put("decodedTeams",pair)
-            for (home in 2..4) for (away in 12..14)
-                assertEquals(home==pair.getInt(0) && away==pair.getInt(1),drive(home,away)!=null)
-        }
-    }
-
-    @Test fun scoreboardLogosFollowTheThreeVerifiedVisitors() {
-        scoreboard("NFLE",23,29)
-        scoreboard("N2ME",24,15)
-    }
-
-    private fun scoreboard(code:String, home:Int, original:Int) {
-        val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
-        val matches = spec.getJSONObject("matchArt")
-        val names = listOf("teamA","teamB","quarter","seconds","down","yards","paused") +
-            if (code=="N2ME") listOf("font") else emptyList()
-        assertEquals(3,matches.length())
-        assertEquals("[$home,$original]",matches.getJSONArray(spec.getString("artSha256")).toString())
-        val seen = mutableSetOf<Int>()
-        for (hash in matches.keys()) {
-            val teams = matches.getJSONArray(hash)
-            spec.put("decodedTeams",teams)
-            seen.add(teams.getInt(1))
-            for (visitor in original-1..original+1) {
-                val snapshot = intArrayOf(home,visitor,1,291,1,10,0,55807).copyOf(names.size)
-                val live = PageRules.values(spec,names,snapshot,emptySet())
-                assertEquals(visitor==teams.getInt(1),live!=null)
+    @Test fun everyTeamHasItsOwnPictures() {
+        for ((code,teams) in listOf("NMDE" to 33,"NFLE" to 33,"N2ME" to 34,"N9ME" to 30,"N9MP" to 30)) {
+            val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
+            assertFalse(code,spec.has("chunks"))
+            val banks = spec.getJSONArray("banks")
+            val pictures = (0 until banks.length()).map {
+                banks.getJSONObject(it).getJSONArray("images").getJSONArray(0).getString(0)
+            }.toSet()
+            for (team in 0 until teams) {
+                assertTrue("$code $team","name$team" in pictures)
+                if (code=="NMDE" || code.startsWith("N9M")) assertTrue("$code $team","helmet$team" in pictures)
             }
+            val names = listOf("teamA","teamB","quarter","seconds","down","yards","paused") +
+                if (code=="N2ME") listOf("font") else emptyList()
+            fun drive(home:Int, away:Int, quarter:Int) = PageRules.values(spec,names,
+                intArrayOf(home,away,quarter,754,1,10,0,55807).copyOf(names.size),emptySet())
+            for (quarter in 1..4) assertNotNull(code,drive(teams-1,0,quarter))
+            // The host only takes values inside these limits.
+            val fields = spec.getJSONObject("fields")
+            for (team in listOf("teamA","teamB")) assertEquals(code,teams-1,fields.getJSONArray(team).getInt(3))
+            assertEquals(code,4,fields.getJSONArray("quarter").getInt(3))
         }
-        assertEquals(setOf(original-1,original,original+1),seen)
+    }
+
+    @Test fun filesUnpackAcrossBlocks() {
+        // Two literal runs, the second pushed into the next 256-byte block.
+        val bits = StringBuilder()
+        fun put(v:Int, n:Int) { for (i in n-1 downTo 0) bits.append((v shr i) and 1) }
+        val first = ByteArray(127) { (it*7).toByte() }
+        put(1,1); put(127,7); first.forEach { put(it.toInt() and 255,8) }
+        put(1,1); put(100,7); repeat(100) { put(it,8) }
+        put(1,1); put(0,7)
+        while (bits.length < (256-5)*8) bits.append('0')
+        put(1,1); put(3,7); put(9,8); put(8,8); put(7,8)
+        val file = java.nio.ByteBuffer.allocate(400)
+        file.put(3).putInt(256)
+        val text = bits.toString()
+        for (i in text.indices step 8) file.put(text.substring(i,minOf(i+8,text.length)).padEnd(8,'0').toInt(2).toByte())
+        val out = MaddenBank.unpack(file,0,400,230)
+        assertArrayEquals(first,out.copyOf(127))
+        assertEquals(99,out[226].toInt())
+        assertArrayEquals(byteArrayOf(9,8,7),out.copyOfRange(227,230))
     }
 }
