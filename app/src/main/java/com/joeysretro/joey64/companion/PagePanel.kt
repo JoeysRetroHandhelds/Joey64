@@ -394,28 +394,34 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             c.drawBitmap(padded ?: im,null,box,ink)
         }
         fun draw(key:String,x:Float,y:Float,h:Float) = picture(key,x,y,h,false)
-        fun drawText(content:String,x:Float,y:Float,h:Float,gap:Int,leftAligned:Boolean,group:PageInk?=null) {
+        fun drawText(content:String,x:Float,y:Float,h:Float,gap:Int,leftAligned:Boolean,group:PageInk?=null,
+                     maxWidth:Float=Float.POSITIVE_INFINITY) {
             val widths=content.map { ch -> if(ch==' ') h*.55f else if(ch=='.' && art.getValue(".").height<(art["0"]?.height ?: 0)/2) h*.31f else art.getValue(ch.toString()).let { h*it.width/it.height } }
-            fun run(start:Float, bounds:PageInk?) {
+            fun run(start:Float, bounds:PageInk?, scale:Float=1f) {
                 var left=start
                 content.forEachIndexed { j,ch ->
-                    val xx=left+widths[j]/2
+                    val xx=left+widths[j]*scale/2
                     if (ch!=' ') {
                         val key=ch.toString()
                         val im=art.getValue(key)
                         val raised=ch.code==39 && art["@raisedApostrophe"]!==art["'"] && im.height<art.getValue("0").height
                         val dot=ch=='.' && im.height<(art["0"]?.height ?: 0)/2
-                        val size=when { raised -> h*.33f; dot -> h*.31f; else -> h }
+                        val size=scale*when { raised -> h*.33f; dot -> h*.31f; else -> h }
                         if (bounds!=null) {
                             val width=size*im.width/im.height
                             bounds.add(im,xx-width/2,width)
-                        } else picture(key,xx,when { raised -> y-h*.32f; dot -> y+h*.32f; else -> y },size,true)
+                        } else picture(key,xx,when { raised -> y-h*scale*.32f; dot -> y+h*scale*.32f; else -> y },size,true)
                     }
-                    left+=widths[j]+gap
+                    left+=(widths[j]+gap)*scale
                 }
             }
-            val start=if (leftAligned) x else PageInk().apply { run(0f,this) }.shift(x)
-            run(start,group)
+            if (leftAligned) {
+                run(x,group)
+                return
+            }
+            val bounds=PageInk().apply { run(0f,this) }
+            val scale=bounds.fit(maxWidth)
+            run(x+bounds.shift(0f)*scale,group,scale)
         }
         fun text(content:String,x:Float,y:Float,h:Float,gap:Int) = drawText(content,x,y,h,gap,false)
         val words=spec.optJSONObject("strings")
@@ -1165,7 +1171,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                         c.drawRoundRect(x-478f,cy-h*.74f,x+478f,cy+h*.74f,16f,16f,ink)
                         ink.color=Color.WHITE
                     }
-                    drawText(content,x,cy,h,row.getInt(5),row.optString(6)=="left")
+                    val limit=row.optJSONObject(6)?.optInt("maxWidth",Int.MAX_VALUE) ?: Int.MAX_VALUE
+                    drawText(content,x,cy,h,row.getInt(5),row.optString(6)=="left",maxWidth=limit.toFloat())
                 }
                 "counter" -> {
                     val num=values.getValue(row.getString(5)).toString()

@@ -87,6 +87,7 @@ internal class PageInk {
     }
 
     fun shift(center: Float) = if (left <= right) center - (left + right) / 2 else 0f
+    fun fit(limit: Float) = if (right-left > limit) limit/(right-left) else 1f
 
     /** Locate a row before adding a symmetric sampling border to its glyphs. */
     fun digitRow(digits: List<Bitmap>, center: Float, scale: Float, pitch: Float? = null,

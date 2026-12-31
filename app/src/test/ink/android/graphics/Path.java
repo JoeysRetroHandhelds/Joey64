@@ -24,6 +24,10 @@ public class Path {
         maxX = Math.max(maxX,x);
     }
     public void lineTo(float x, float y) { moveTo(x,y); }
+    public void rLineTo(float dx, float dy) {
+        float[] last = vertices.isEmpty() ? new float[2] : vertices.get(vertices.size()-1);
+        lineTo(last[0]+dx,last[1]+dy);
+    }
     public void quadTo(float cx, float cy, float x, float y) {}
     public void cubicTo(float ax, float ay, float bx, float by, float x, float y) {}
     public void close() {}
