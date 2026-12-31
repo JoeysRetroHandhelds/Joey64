@@ -523,9 +523,11 @@ object GpuRules {
      *  Resolutions where first minutes had fewer sound gaps with it. */
     val REUSE_ADRENO = mapOf(650 to listOf(2))
     /** Where a smaller general program draws until a pass's own is built (N64_RDP_SINGLE_FALLBACK_AT), by GPU: only
-     *  Resolutions where a first play froze for less time with it. */
-    val SINGLE_ADRENO = mapOf(650 to listOf(2), 613 to listOf(1, 2))
-    val SINGLE_MALI = mapOf(52 to listOf(1, 2))
+     *  Resolutions where a first play froze for less time with it. A half step by its factors across and down: "1x2" is 1.5x,
+     *  "2x3" 2.5x, "3x4" 3.5x. */
+    val SINGLE_ADRENO = mapOf(610 to listOf("1x2", "2x3"), 613 to listOf("1", "2", "1x2", "2x3", "3x4"), 650 to listOf("2", "1x2", "2x3", "3x4"),
+        710 to listOf("1x2", "2x3", "3x4"), 722 to listOf("2x3", "3x4"), 740 to listOf("2x3", "3x4"), 750 to listOf("2x3", "3x4"), 830 to listOf("1x2", "3x4"))
+    val SINGLE_MALI = mapOf(52 to listOf("1", "2", "1x2", "2x3", "3x4"), 57 to listOf("1x2", "2x3", "3x4"))
 
     /**
      * Where parallel-RDP's lean tile binning (992 triangles a pass) runs and what a pass surely paints over later is left out
@@ -716,10 +718,18 @@ object GpuRules {
         }
         // A smaller general program, built after 120 pictures, draws one-cycle passes until their own is there
         // (N64_RDP_SINGLE_FALLBACK_AT, 2026-12-27). Longest frame at a scene change of Tony Hawk 2, first plays, limit on: 650 2x
-        // 620 -> 137 ms, 613 2x 518 -> 319 and 1x 227 -> 174, G52 1x 213 -> 132 and 2x 277 -> 215. No freeze there to shorten,
-        // left out: 740 4x, 830 8x, G57 2x, G615 4x. 710 and 722 not measured. RK3566 (G52 too) 1x 322 -> 205. Later starts load it in under 5 ms.
+        // 620 -> 137 ms, 613 2x 518 -> 319 and 1x 227 -> 174, G52 1x 213 -> 132 and 2x 277 -> 215. RK3566
+        // (G52 too) 1x 322 -> 205. No freeze there to shorten, left out: 740 4x, 830 8x, G57 2x, G615 4x. Later starts load it
+        // in under 5 ms. Half steps (2026-12-31), 1.5x / 2.5x / 3.5x, two first plays an arm: 610 1121 -> 532 / 3181 -> 1535 /
+        // 3933 -> 2945, 613 508 -> 402 / 1387 -> 1094 / 2522 -> 1921, 650 252 -> 124 / 1124 -> 229 / 702 -> 348, 710 91 -> 59 / 297 -> 175 /
+        // 575 -> 339, 722 none / 129 -> 69 / 258 -> 156, 740 none / 58 -> 39 / 115 -> 80, 750 none / 87 -> 53 / 175 -> 124,
+        // 830 86 -> 50 / 101 -> 132 / 139 -> 81, G52 360 -> 251 / 1217 -> 595 / 2323 -> 1106, G57 91 -> 67 / 222 -> 189 /
+        // 473 -> 358, G615 none / none / 76 -> 67. The 830 at 2.5x lost with it, the 610
+        // at 3.5x fell from 5.4 to 3.7 fps after it, and the G615 has nothing worth it: left out.
+        // The rest of each play ran at the same speed.
         singleAt(f)?.let {
-            add(Setting("N64_RDP_SINGLE_FALLBACK_AT", it, false, "a smaller general program draws until a pass's own is built at ${it.replace("_", "x and ")}x"))
+            add(Setting("N64_RDP_SINGLE_FALLBACK_AT", it, false, "a smaller general program draws until a pass's own is built at " +
+                it.split('_').joinToString(" and ") { n -> when (n) { "1x2" -> "1.5x"; "2x3" -> "2.5x"; "3x4" -> "3.5x"; else -> "${n}x" } }))
         }
         // What a pass surely paints over later is left out of its binning (N64_RDP_TILE_COVER_AT, 2026-12-26). Uncapped, same
         // pictures and console memory; F-Zero X / Super Mario 64 / Mario Kart 64 / Star Road, 3 plays an arm: 722 4x
