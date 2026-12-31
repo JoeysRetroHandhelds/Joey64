@@ -59,27 +59,43 @@ class GoalNetTest {
         assertEquals("[2,40]", spec.getJSONArray("decodedTeams").toString())
     }
 
-    @Test fun preseasonUsesTheSameKitAndFreezesAtPause() {
-        val spec = JSONObject(File("src/main/assets/companion/NISE.json").readText())
-        val fields = spec.getJSONObject("fields")
-        val names = fields.keys().asSequence().toList()
-        val values = names.associateWith { fields.getJSONArray(it).getLong(2).toInt() }.toMutableMap()
-        fun page() = PageRules.values(spec, names, names.map { values.getValue(it) }.toIntArray(), emptySet())
-        for ((blue, red) in listOf(20 to 10, 3 to 11, 5 to 11, 9 to 12)) {
-            values["blue"] = blue
-            values["red"] = red
-            assertEquals(blue, page()?.get("blue"))
-            assertEquals(red, page()?.get("red"))
+    @Test fun everyTeamHasItsFlagAndTheMenusShowTheTitle() {
+        for (code in listOf("NISE", "NISX", "NISY")) {
+            val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
+            val fields = spec.getJSONObject("fields")
+            val names = fields.keys().asSequence().toList()
+            val values = names.associateWith { fields.getJSONArray(it).getInt(2) }.toMutableMap()
+            fun page() = PageRules.values(spec, names, names.map { values.getValue(it) }.toIntArray(), emptySet())
+            values["blue"] = 4
+            values["red"] = 10
+            values["match"] = 16
+            values["side"] = 65027
+            val banks = spec.getJSONArray("banks")
+            val art = (0 until banks.length()).flatMap { i ->
+                val images = banks.getJSONObject(i).getJSONArray("images")
+                (0 until images.length()).map { images.getJSONArray(it).getString(0) }
+            }
+            for ((a, b) in listOf(61 to 64, 0 to 105, 14 to 0)) {
+                values["teamA"] = a
+                values["teamB"] = b
+                assertEquals(a, page()?.get("teamA"))
+                assertEquals(b, page()?.get("teamB"))
+            }
+            for (team in 0..105) assertEquals(1, art.count { it == "flag$team" })
+            values["teamA"] = 106
+            assertNull(page())
+            values["teamA"] = 1
+            values["side"] = 0
+            assertNull(page())
+            values["side"] = 509
+            assertNotNull(page())
+            values["paused"] = 1
+            assertEquals(PageRules.HELD, page())
+            values["paused"] = 0
+            values["match"] = 0
+            assertEquals(1, page()?.get(PageRows.TITLE))
+            values["match"] = 104
+            assertNull(page())
         }
-        values["paused"] = 1
-        assertEquals(PageRules.HELD, page())
-        values["paused"] = 0
-        values["format"] = 135
-        assertNotNull(page())
-        values["format"] = 1
-        assertNull(page())
-        values["format"] = 0
-        values["kit"] = 0
-        assertNull(page())
     }
 }

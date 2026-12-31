@@ -43,18 +43,21 @@ internal object GoalNet {
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         backdrop(c)
+        // The teams change ends at half time, and a captain may choose an end at the toss.
+        val turned = values["side"]==65027
         for (i in 0..1) {
             val left = i==0
+            val blue = left!=turned
             val x = if (left) 310f else 930f
-            val edge = if (left) 0xff083aa3.toInt() else 0xff971325.toInt()
-            val light = if (left) 0xff247cf3.toInt() else 0xfff1343b.toInt()
+            val edge = if (blue) 0xff083aa3.toInt() else 0xff971325.toInt()
+            val light = if (blue) 0xff247cf3.toInt() else 0xfff1343b.toInt()
             c.save()
             c.translate(x,0f)
             p.color = 0xff061125.toInt()
             c.drawRoundRect(-248f,48f,248f,392f,18f,18f,p)
             p.color = 0xffe0f4ff.toInt()
             c.drawRect(-234f,62f,234f,378f,p)
-            val flag = art.getValue(if (left) "left" else "right")
+            val flag = art["flag${values[if (blue) "teamA" else "teamB"]}"] ?: art.getValue(if (blue) "left" else "right")
             c.drawBitmap(flag,null,RectF(-228f,68f,228f,372f),p)
 
             val shirt = Path().apply {
@@ -80,7 +83,7 @@ internal object GoalNet {
             p.shader = LinearGradient(0f,480f,0f,1006f,light,edge,Shader.TileMode.CLAMP)
             c.drawPath(shirt,p)
             p.shader = null
-            val number = values.getValue(if (left) "blue" else "red").toString()
+            val number = values.getValue(if (blue) "blue" else "red").toString()
             val row = PageStrip(c,p)
             for ((j,digit) in number.withIndex()) {
                 val mid = (2*j-number.lastIndex)*74f

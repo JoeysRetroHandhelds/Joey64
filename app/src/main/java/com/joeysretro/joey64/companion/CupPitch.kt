@@ -6,8 +6,9 @@ import org.json.JSONArray
 
 internal object CupPitch {
     // The runs both the splash and the match pictures are packed in.
-    fun runs(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteArray {
-        require(size in 1..320*240*2 && length in 1..size && start in 0..rom.limit()-length)
+    // Later games follow 255 with a count, for a longer run of zeros.
+    fun runs(rom: ByteBuffer, start: Int, length: Int, size: Int, longZeros: Boolean=false): ByteArray {
+        require(size in 1..180_000 && length in 1..size && start in 0..rom.limit()-length)
         val src=rom.duplicate().apply { position(start); limit(start+length) }
         fun next()=src.get().toInt() and 255
         val sheet=ByteArray(size)
@@ -37,7 +38,7 @@ internal object CupPitch {
                     pos+=count
                 }
                 in 224..255 -> {
-                    val count=op-222
+                    val count=if (longZeros && op==255) next()+2 else op-222
                     require(count<=size-pos)
                     pos+=count
                 }
@@ -56,6 +57,19 @@ internal object CupPitch {
         // Only the first seven strips are used, above the legal footer.
         for (column in 0..4) for (y in 0 until 224) {
             val offset=128*(column*224+(y xor 31))
+            sheet.copyInto(image,y*640+column*128,offset,offset+128)
+        }
+        return ByteBuffer.wrap(image)
+    }
+
+    // A whole screen in columns of 64 pixels: seven strips of 32 rows each, then one of 16 for
+    // every column, each strip stored bottom up.
+    fun screen(sheet: ByteArray, from: Int): ByteBuffer {
+        require(from in 0..sheet.size-320*240*2)
+        val image=ByteArray(320*240*2)
+        for (column in 0..4) for (y in 0 until 240) {
+            val line=if (y<224) column*224+(y xor 31) else 5*224+column*16+(y-224 xor 15)
+            val offset=from+128*line
             sheet.copyInto(image,y*640+column*128,offset,offset+128)
         }
         return ByteBuffer.wrap(image)

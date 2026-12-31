@@ -1147,6 +1147,7 @@ internal object PageBanks {
         if (layout.optString("scene")=="salvageGauge") return SalvageGauge.title(c,mark)
         if (layout.optString("scene")=="blackDogs") return BlackDogs.title(c,art,mark)
         if (layout.optString("scene")=="cupPitch") return CupPitch.title(c,mark)
+        if (layout.optString("scene")=="goalNet") return GoalNet.title(c,mark)
         if (layout.optString("scene")=="dirtOrder") return DirtOrder.title(c,mark)
         if (layout.optString("scene")=="bowlRack") return BowlRack.title(c,art,mark)
         if (layout.optString("scene")=="streetBlocks") return StreetBlocks.title(c,art,mark)
@@ -1498,6 +1499,12 @@ internal object PageBanks {
                 "cupPack" -> CupBoard.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "ring-lz" -> ring(rom,start,bank.getInt("length"),bank.getInt("size"),bank.optBoolean("tagged"),bank.optBoolean("wideRing"),bank.optBoolean("zeroRing"))
                 "yay" -> yay(rom,start)
+                "cupRun" -> {
+                    fun runs(part:JSONObject)=CupPitch.runs(rom,part.getString("offset").toInt(16),part.getInt("length"),part.getInt("size"),bank.optBoolean("longZeros"))
+                    val sheet=runs(bank)
+                    if (bank.has("screen")) CupPitch.screen(sheet,bank.getInt("screen"))
+                    else ByteBuffer.wrap(bank.optJSONObject("colours")?.let { sheet+runs(it) } ?: sheet)
+                }
                 "packed-i4" -> {
                     val length=bank.getInt("length")
                     val size=bank.getInt("size")
@@ -1505,7 +1512,6 @@ internal object PageBanks {
                     val decoded=ByteArray(size)
                     var dest=0
                     for (offset in 0 until length step 2) {
-                "cupRun" -> ByteBuffer.wrap(CupPitch.runs(rom,start,bank.getInt("length"),bank.getInt("size")))
                         val token=rom.getShort(start+offset).toInt() and 65535
                         if (token>=32768) {
                             val back=(token and 32767) ushr 5
