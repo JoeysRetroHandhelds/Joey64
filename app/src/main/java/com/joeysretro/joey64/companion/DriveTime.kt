@@ -4,13 +4,52 @@ import android.graphics.*
 import java.nio.ByteBuffer
 
 internal object DriveTime {
-    // Ten rows of 544 pixels, followed by an untouched 16-color palette.
+    // The scoreboard's letters: ten rows of 544 pixels after a table of widths and a
+    // 16-color palette in little-endian words. The last row stops after the letters.
     fun decode(rom:ByteBuffer,start:Int,length:Int,size:Int):ByteBuffer {
-        require(length==2752 && size==length && start in 0..rom.limit()-length)
-        return ByteBuffer.wrap(ByteArray(size) { i ->
-            val v=rom.get(start+i).toInt() and 255
-            if(i>=2720) v.toByte() else ((v ushr 4) or (v shl 4)).toByte()
-        })
+        require(size==2752)
+        val file=unpack(rom,start,length,5100)
+        val out=ByteArray(size)
+        for(i in 0 until 2660) {
+            val v=file.get(2440+i).toInt() and 255
+            out[i]=((v ushr 4) or (v shl 4)).toByte()
+        }
+        for(i in 0..15) {
+            val v=(file.get(416+i*2).toInt() and 255) or ((file.get(417+i*2).toInt() and 255) shl 8)
+            val c=((v and 31) shl 11) or ((v shr 5 and 31) shl 6) or ((v shr 10 and 31) shl 1) or (if(v==0) 0 else 1)
+            out[2720+i*2]=(c shr 8).toByte()
+            out[2721+i*2]=c.toByte()
+        }
+        return ByteBuffer.wrap(out)
+    }
+
+    // A picture file: a kind byte and a block size, then runs. A byte over 127 is
+    // that many plain bytes, any other a length and a 16-bit distance back.
+    fun unpack(rom:ByteBuffer,start:Int,length:Int,size:Int):ByteBuffer {
+        require(length in 6..4096 && size in 1..65536 && start in 0..rom.limit()-length)
+        require(rom.get(start).toInt()==1 && rom.getInt(start+1)==4096)
+        val end=start+length
+        var p=start+5
+        val out=ByteArray(size)
+        var at=0
+        while(at<size) {
+            require(p<end)
+            val t=rom.get(p++).toInt() and 255
+            val n=t and 127
+            require(n>0 && at+n<=size)
+            if(t>127) {
+                require(p+n<=end)
+                repeat(n) { out[at++]=rom.get(p++) }
+            } else {
+                require(p+2<=end)
+                val back=(rom.get(p).toInt() and 255) or ((rom.get(p+1).toInt() and 255) shl 8)
+                p+=2
+                require(back in 1..at)
+                repeat(n) { out[at]=out[at-back]; at++ }
+            }
+        }
+        require(p==end)
+        return ByteBuffer.wrap(out)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
@@ -57,7 +96,8 @@ internal object DriveTime {
             val x=324f+592*i
             panel(x,144f,556f,172f)
             val team=if(i==0) "away" else "home"
-            text(values.getValue(team+"Score").toString(),x,150f,7.5f,art.getValue(team))
+            text(values.getValue(team+"Score").toString(),x,150f,7.5f,
+                art.getValue("name"+(values.getValue(if(i==0) "teamA" else "teamB")-1)))
         }
         panel(620f,461f,1148f,342f)
         val t=values.getValue("seconds")
@@ -71,7 +111,7 @@ internal object DriveTime {
             fill(x,757f,342f,106f,0x272431)
             text(when(i) { 0 -> "DOWN"; 1 -> "QTR"; else -> "TO GO" },x,762f,6.8f)
             val value=values.getValue(when(i) { 0 -> "down"; 1 -> "quarter"; else -> "yards" })
-            text(if(i==2 && yards == -960) "GL" else value.toString(),x,922f,16f)
+            text(if(i==2 && yards == -960) "GL" else if(i==1 && value==5) "OT" else value.toString(),x,922f,16f)
         }
     }
 }
