@@ -71,6 +71,33 @@ class PagePictureTest {
         }
     }
 
+    @Test fun twoColourPicturesNameTheirImage() {
+        val pages = File("src/main/assets/companion").listFiles().orEmpty().filter { it.extension == "json" } +
+            File("src/main/assets/companion-editions").walk().filter { it.extension == "json" }
+        for (file in pages) {
+            val banks = JSONObject(file.readText()).optJSONArray("banks") ?: continue
+            for (i in 0 until banks.length()) {
+                val bank = banks.getJSONObject(i)
+                val bases = bank.optJSONObject("ia8Bases") ?: continue
+                val rows = bank.optJSONArray("images").rows()
+                for (key in bases.keys()) assertTrue("${file.name} $key", bases.getJSONArray(key).length() == 3 &&
+                    rows.filter { it.optString(0) == key }.all { it.optString(4) in listOf("ia8", "-8") })
+            }
+        }
+        // Hearts fade between the game's two colours in every copy, from full to empty.
+        for (code in listOf("NZSE", "NZSJ", "NZSP", "CZLE", "CZLJ")) {
+            val banks = JSONObject(File("src/main/assets/companion/$code.json").readText()).getJSONArray("banks")
+            val hearts = (0 until banks.length()).map { banks.getJSONObject(it) }.flatMap { bank ->
+                bank.optJSONArray("images").rows().filter { Regex("(heart|hp)[0-4]").matches(it.optString(0)) }.map { bank to it }
+            }
+            assertTrue(code, hearts.size == 5)
+            for ((bank, row) in hearts) {
+                assertTrue(code, row.getJSONArray(6).toString() == "[255,70,50]")
+                assertTrue(code, bank.getJSONObject("ia8Bases").getJSONArray(row.getString(0)).toString() == "[50,40,60]")
+            }
+        }
+    }
+
     @Test fun eachPageSuppliesItsNamedPicturesAndText() {
         // Each TSV row holds a cartridge code and the JSON array of dependencies observed
         // in play or in a drawing fixture. Keep resolved words as glyph IDs. @decoder/ entries

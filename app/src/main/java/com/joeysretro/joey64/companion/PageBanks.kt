@@ -1695,7 +1695,8 @@ internal object PageBanks {
                         }
                         im=output
                     }
-                    row.optJSONArray(6)?.let { tint ->
+                    val base=if(fmt==-8) bank.optJSONObject("ia8Bases")?.optJSONArray(row.optString(0)) else null
+                    row.optJSONArray(6)?.takeIf { base==null }?.let { tint ->
                         val rgb=Color.rgb(tint.getInt(0),tint.getInt(1),tint.getInt(2))
                         val output=Bitmap.createBitmap(im.width,im.height,Bitmap.Config.ARGB_8888)
                         val paint=android.graphics.Paint().apply {
@@ -1708,16 +1709,16 @@ internal object PageBanks {
                         im=Bitmap.createBitmap(im,box.getInt(0),box.getInt(1),box.getInt(2)-box.getInt(0),box.getInt(3)-box.getInt(1))
                     }
                     // IA8 supplies separate coverage and intensity. Interpolate
-                    // from the environment colour to white without changing alpha.
-                    bank.optJSONObject("ia8Bases")?.optJSONArray(row.optString(0))?.let { base ->
-                        require(fmt == -8)
+                    // from the environment colour to the image's own colour, or white, without changing alpha.
+                    if(base!=null) {
+                        val top=row.optJSONArray(6)
                         val px=IntArray(im.width*im.height)
                         im.getPixels(px,0,im.width,0,0,im.width,im.height)
                         for (i in px.indices) {
                             val intensity=Color.red(px[i])
                             fun component(c:Int):Int {
                                 val low=base.getInt(c)
-                                return low+(255-low)*intensity/255
+                                return low+((top?.getInt(c) ?: 255)-low)*intensity/255
                             }
                             px[i]=Color.argb(Color.alpha(px[i]),component(0),component(1),component(2))
                         }
