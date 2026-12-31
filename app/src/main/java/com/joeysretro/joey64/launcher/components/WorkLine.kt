@@ -50,13 +50,13 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.delay
 
 /** The room the chips leave at their line's end while there is work: the ring, clear of the last chip with its outline. */
-val WORK_ROOM = 24.dp
+val WORK_ROOM = 28.dp
 /** How far the ring reaches into the page's margin. */
-val WORK_PAST = 10.dp
+val WORK_PAST = 8.dp
 private val RING = 22.dp
 private val PAD = 10.dp
 /** The line stops short of [WORK_PAST]: focused it grows 3 % and gets its outline, all inside the screen. */
-private val SHORT = 8.dp
+private val SHORT = 6.dp
 
 @Composable
 private fun secondsClock(): Long {
@@ -97,7 +97,7 @@ fun WorkLine(work: LibraryWork, modifier: Modifier = Modifier, onClick: () -> Un
                 label = stringResource(work.label)
                 val p = work.progress
                 counts = mapOf(WorkForm.Full to p.text(words, now), WorkForm.Count to p.count(words), WorkForm.ShortBar to p.count(words),
-                    WorkForm.BarOnly to "${p.done} / ${p.total}")
+                    WorkForm.BarOnly to if (p.megabytes) p.count(words) else "${p.done} / ${p.total}")
                 val l = wide(label, note) + dp(24.dp)
                 widths = counts.map { (form, n) -> form to wide(n, small) + dp(barWidth(form)) + if (form == WorkForm.BarOnly) dp(10.dp) else l }
             }
@@ -116,7 +116,7 @@ fun WorkLine(work: LibraryWork, modifier: Modifier = Modifier, onClick: () -> Un
             .then(if (focused) Modifier.background(c.buttonPrimary, shape) else Modifier)
             .pressable(source, onClick = onClick)
             .semantics { role = Role.Button; if (form == WorkForm.Ring || form == WorkForm.BarOnly) contentDescription = said }
-        if (form == WorkForm.Ring) Ring(if (work is LibraryWork.Running) shown else null, fill, if (focused) track else c.textFaint, ink, press.size(RING))
+        if (form == WorkForm.Ring) Ring(if (work is LibraryWork.Running) shown else null, fill, if (focused) track else if (work is LibraryWork.Running) c.textFaint.copy(alpha = if (c.isDark) .25f else .4f) else c.textFaint, ink, press.size(RING))
         else Row(Modifier.padding(end = SHORT).then(press).fillMaxHeight().padding(horizontal = PAD), verticalAlignment = Alignment.CenterVertically) {
             if (form != WorkForm.BarOnly) Text(label, style = note, color = ink, maxLines = 1, softWrap = false)
             if (work is LibraryWork.Running) {
@@ -139,10 +139,12 @@ private fun Bar(shown: Float, track: Color, fill: Color, height: Dp, modifier: M
 @Composable
 private fun Ring(shown: Float?, fill: Color, track: Color, ink: Color, modifier: Modifier) = Canvas(modifier) {
     val w = 2.5.dp.toPx()
+    val arc = 4.dp.toPx()
     val r = 8.dp.toPx()
     val at = Offset(center.x - r, center.y - r)
     drawCircle(track, r, style = Stroke(w))
-    if (shown != null) drawArc(fill, -90f, 360f * shown, false, at, Size(2 * r, 2 * r), style = Stroke(w))
+    // Thicker than its faint track and never less than a twentieth: the first percent reads as begun.
+    if (shown != null) drawArc(fill, -90f, 360f * shown.coerceIn(.05f, 1f), false, at, Size(2 * r, 2 * r), style = Stroke(arc, cap = androidx.compose.ui.graphics.StrokeCap.Round))
     else for (x in listOf(-3f, 1f)) drawRoundRect(ink, Offset(center.x + x.dp.toPx(), center.y - 3.5.dp.toPx()), Size(2.dp.toPx(), 7.dp.toPx()), CornerRadius(.5.dp.toPx()))
 }
 

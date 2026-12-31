@@ -58,7 +58,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
      * [onProgress] gets (files read so far, files to read) as reading starts and after each one. Cancellable between files. [everything]: the player
      * asked, so files that failed before are tried again too ([UnreadFiles]).
      */
-    suspend fun scan(treeUris: List<Uri>, everything: Boolean = false, onProgress: (Int, Int) -> Unit = { _, _ -> }): Result = withContext(Dispatchers.IO) {
+    suspend fun scan(treeUris: List<Uri>, everything: Boolean = false, onTally: (ReadTally) -> Unit = {}, onProgress: (Int, Int) -> Unit = { _, _ -> }): Result = withContext(Dispatchers.IO) {
         val t0 = SystemClock.uptimeMillis()
         val resolver = context.contentResolver
         val found = ArrayList<FoundRom>()
@@ -155,7 +155,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             com.joeysretro.joey64.reports.LibraryRecords.ScanTime(outcome, read.get(), done.get(), toRead.size,
                 SystemClock.uptimeMillis() - t1 - (GameInFront.millis() - played1), sevenZ, error))
         // From the start, not from the first file's end: one big file on a slow card was read with nothing said (2026-12-31).
-        if (toRead.isNotEmpty()) onProgress(0, toRead.size)
+        val tally = ReadTally(toRead.associate { it.uri to it.size })
+        if (toRead.isNotEmpty()) { onTally(tally); onProgress(0, toRead.size) }
         fun step(n: Int) {
             if (job?.isActive == false) return
             onProgress(n, toRead.size)
@@ -164,6 +165,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 com.joeysretro.joey64.reports.LibraryRecords.keep(context, scanRecord("running"))
             }
         }
+        fun step(f: FoundRom) { tally.finished(f.uri); step(done.incrementAndGet()) }
         JLog.i(TAG, "reading $threads files at a time, 7z ${NativeSevenZ.permits} at a time natively, ${SevenZGate.permits} through Java (heap ${Runtime.getRuntime().maxMemory() shr 20} MB)")
         // Below the game's threads, and each read waits while a game is in front (the scan runs in the launcher's
         // view model, which a game start doesn't stop)
@@ -176,7 +178,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 GameInFront.waitWhilePlaying { job?.isActive != false }
                 if (job?.isActive == false) return@submit   // cancelled: the rest wait for the next scan
                 if (!whole && i >= firstRecheck) {
-                    if (!mayHaveMissed(f)) { step(done.incrementAndGet()); return@submit }
+                    if (!mayHaveMissed(f)) { step(f); return@submit }
                     rechecked.incrementAndGet()
                 }
                 meter.begin()
@@ -187,10 +189,10 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         synchronized(db) { db.saveRead(f, told.info, ScanPlanner.titleOf(f.name), now, unchecked = if (told.fromZip) LibraryDb.Unchecked.Play else LibraryDb.Unchecked.Later) }
                         unread.read(f)
                         quick.incrementAndGet(); read.incrementAndGet()
-                        step(done.incrementAndGet())
+                        step(f)
                         return@submit
                     }
-                    readFile(f, meter, giveUp = !whole)
+                    readFile(f, meter, giveUp = !whole, tally = tally)
                 } catch (e: ReadMeter.SlowRead) {
                     givenUp += f
                     return@submit
@@ -205,14 +207,14 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     // don't read it whole and count it failed again; a changed file is read again (0.2.13 audit M6).
                     // Other errors (a card pulled, a grant gone) leave it to be tried again.
                     if (e is ArchiveReader.ZipUnreadable) { synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }; unread.failed(f, always = true) }
-                    step(done.incrementAndGet())
+                    step(f)
                     return@submit
                 }
                 synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
                 unread.read(f)
                 if (info != null) read.incrementAndGet()
                 else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
-                step(done.incrementAndGet())
+                step(f)
             }
         }
         fun finish(workers: List<java.util.concurrent.Future<*>>) = workers.forEach { worker ->
@@ -237,7 +239,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 for (f in again.sortedBy { it.name }) {
                     coroutineContext.ensureActive()
                     val info = try {
-                        readFile(f, meter)
+                        readFile(f, meter, tally = tally)
                     } catch (e: Exception) {
                         coroutineContext.ensureActive()
                         JLog.w(TAG, "can't read ${f.name} again" + "\n" + Log.getStackTraceString(e))
@@ -247,7 +249,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         if (e is ArchiveReader.ZipUnreadable) { synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }; unread.failed(f, always = true) }
                         // Not when its folder went away while reading: that says nothing about the file.
                         else if (RomFolders.readableNow(context, android.net.Uri.parse(f.treeUri))) unread.failed(f) else unread.away(f.treeUri)
-                        step(done.incrementAndGet())
+                        step(f)
                         continue
                     }
                     coroutineContext.ensureActive()
@@ -256,7 +258,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     unread.read(f)
                     if (info != null) read.incrementAndGet()
                     else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
-                    step(done.incrementAndGet())
+                    step(f)
                 }
                 JLog.i(TAG, "read again: $ok of ${again.size}")
             }
@@ -449,8 +451,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
      * The 7z [f] read by the native reader ([NativeSevenZ], each entry offered to [take]); one it can't read goes
      * through Commons Compress ([java]) under [SevenZGate], as every 7z did before 2026-12-07.
      */
-    private fun <T : Any> sevenZ(f: FoundRom, take: (String, java.io.InputStream) -> T?, java: (java.nio.channels.SeekableByteChannel) -> T?): T? {
-        when (val o = NativeSevenZ.read(context.contentResolver, f.uri.toUri(), take)) {
+    private fun <T : Any> sevenZ(f: FoundRom, take: (String, java.io.InputStream) -> T?, tally: ReadTally? = null, java: (java.nio.channels.SeekableByteChannel) -> T?): T? {
+        when (val o = NativeSevenZ.read(context.contentResolver, f.uri.toUri(), tally?.let { t -> { soFar -> t.reading(f.uri, soFar) } }, take)) {
             is NativeSevenZ.Outcome.Read -> return o.value
             is NativeSevenZ.Outcome.Unavailable -> JLog.w(TAG, "${f.name}: the native 7z reader can't read it (${o.why}), using Commons Compress")
         }
@@ -594,9 +596,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
      * [giveUp], [ReadMeter.SlowRead] for a plain file once the storage is found slow; [ReadMeter.Stopped] at the next
      * read once [stop] says so (not for a 7z). */
     private fun readFile(f: FoundRom, meter: ReadMeter, giveUp: Boolean = false, stop: (() -> Boolean)? = null,
-                         read: com.joeysretro.joey64.GameRead? = null): RomInfo? {
-        if (ArchiveReader.is7z(f.name)) return sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info }.also { meter.add(f.size) }
-        val input = (context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")).let { read?.counted(it) ?: it }
+                         read: com.joeysretro.joey64.GameRead? = null, tally: ReadTally? = null): RomInfo? {
+        if (ArchiveReader.is7z(f.name)) return sevenZ(f, { n, s -> RomReader.read(n, s) }, tally) { ArchiveReader.read7z(it)?.info }.also { meter.add(f.size) }
+        val input = (context.contentResolver.openInputStream(f.uri.toUri()) ?: throw IOException("no stream")).let { read?.counted(it) ?: it }.let { tally?.counted(f.uri, it) ?: it }
         var plain = false
         val seven = meter.counted(input, stop) { giveUp && plain }.buffered(256 * 1024).use { s ->
             when (ArchiveReader.kindOf(f.name, s)) {
@@ -608,7 +610,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 }
             }
         }
-        return if (seven) sevenZ(f, { n, s -> RomReader.read(n, s) }) { ArchiveReader.read7z(it)?.info } else null
+        return if (seven) sevenZ(f, { n, s -> RomReader.read(n, s) }, tally) { ArchiveReader.read7z(it)?.info } else null
     }
 
     // A failed Future.get leaves sibling reads running even after pool.shutdown().

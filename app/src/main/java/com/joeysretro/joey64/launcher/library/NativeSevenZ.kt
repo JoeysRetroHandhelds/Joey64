@@ -49,20 +49,22 @@ object NativeSevenZ {
      * Offers each file in the 7z at [uri] to [take], as [ArchiveReader.firstIn7z] does, until it returns non-null.
      * Throws what opening the file throws (a grant gone, a card out), like the Java path.
      */
-    fun <T : Any> read(resolver: ContentResolver, uri: Uri, take: (String, InputStream) -> T?): Outcome<T> =
-        decode({ resolver.openFileDescriptor(uri, "r") ?: throw java.io.IOException("no descriptor") }, take)
+    fun <T : Any> read(resolver: ContentResolver, uri: Uri, /** Given what says how many bytes are read. */ reading: ((() -> Long) -> Unit)? = null, take: (String, InputStream) -> T?): Outcome<T> =
+        decode({ resolver.openFileDescriptor(uri, "r") ?: throw java.io.IOException("no descriptor") }, take, reading)
 
     /** Launch already holds a bounded, seekable copy in the private game cache. */
     internal fun <T : Any> read(file: File, take: (String, InputStream) -> T?): Outcome<T> =
         decode({ ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY) }, take)
 
     private fun <T : Any> decode(descriptor: () -> ParcelFileDescriptor,
-                                 take: (String, InputStream) -> T?): Outcome<T> {
+                                 take: (String, InputStream) -> T?, reading: ((() -> Long) -> Unit)? = null): Outcome<T> {
         if (!loaded) return Outcome.Unavailable("no library")
         gate.acquire()
         try {
             descriptor().use {
-                val h = open(it.fd)
+                val got = reading?.let { ByteBuffer.allocateDirect(8).order(java.nio.ByteOrder.nativeOrder()) }
+                if (got != null) reading { got.getLong(0) }
+                val h = open(it.fd, got)
                 if (h == 0L) return Outcome.Unavailable("can't open it as a 7z")
                 try {
                     val why = IntArray(1)
@@ -70,8 +72,8 @@ object NativeSevenZ {
                         val name = name(h, i) ?: continue
                         if (ArchiveReader.skip(name)) continue
                         val buf = extract(h, i, why) ?: return Outcome.Unavailable("entry $i: error ${why[0]}")
-                        val got = take(name, ByteBufferInput(buf))
-                        if (got != null) return Outcome.Read(got)
+                        val taken = take(name, ByteBufferInput(buf))
+                        if (taken != null) return Outcome.Read(taken)
                     }
                     return Outcome.Read(null)
                 } finally {
@@ -101,7 +103,7 @@ object NativeSevenZ {
         override fun available(): Int = b.remaining()
     }
 
-    @JvmStatic private external fun open(fd: Int): Long
+    @JvmStatic private external fun open(fd: Int, got: ByteBuffer?): Long
     @JvmStatic private external fun count(h: Long): Int
     @JvmStatic private external fun name(h: Long, i: Int): String?
     @JvmStatic private external fun extract(h: Long, i: Int, why: IntArray): ByteBuffer?

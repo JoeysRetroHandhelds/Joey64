@@ -11,10 +11,20 @@ sealed interface LibraryWork {
     companion object {
         /** Reading first, but only once it has taken a second ([readingLong]); until then box art keeps the line. */
         fun of(reading: Progress?, readingLong: Boolean, art: Progress?, pause: ArtPause?): LibraryWork? = when {
-            reading != null && readingLong -> Running(R.string.library_reading, reading)
+            reading != null && readingLong -> Running(R.string.library_reading, reading.oneInMegabytes())
             pause != null && (art == null || pause.overProgress) -> Paused(pause)
             art != null -> Running(R.string.library_getting_box_art, art)
             else -> null
+        }
+
+        /**
+         * What a screen reader is told as [before] becomes [now], as string resources: a pause when it starts, and with the
+         * details [open] their new title too. Nothing for a count that moves.
+         */
+        fun said(before: LibraryWork?, now: LibraryWork?, open: Boolean): List<Int> = when {
+            now is Paused && (before as? Paused)?.why != now.why -> listOf(R.string.library_box_art_paused, now.why.text)
+            open && now is Running && (before as? Running)?.label != now.label -> listOf(now.label)
+            else -> emptyList()
         }
     }
 }
