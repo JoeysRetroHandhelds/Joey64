@@ -309,7 +309,7 @@ internal object PageBanks {
         return Bitmap.createBitmap(px,w,h,Bitmap.Config.ARGB_8888)
     }
 
-    private fun lzo(rom:ByteBuffer,start:Int,length:Int,size:Int):ByteBuffer {
+    internal fun lzo(rom:ByteBuffer,start:Int,length:Int,size:Int):ByteBuffer {
         require(length in 3..8388608 && size in 1..8388608 && start in 0..rom.limit()-length)
         val dst=ByteArray(size)
         var at=start

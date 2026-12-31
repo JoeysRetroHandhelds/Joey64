@@ -53,7 +53,7 @@ def check(spec, code):
         if row[0] == "caption" and (type(row[4]) is not int or not 0 <= row[4] < len(tables)):
             yield f"page[{index}] missing caption table"
         if row[0] == "word":
-            if not any(row[4] in spec.get(k, {}) for k in ("words", "residentWords")):
+            if not any(row[4] in spec.get(k, {}) for k in ("words", "residentWords")) and row[4] not in spec.get("packedWords", {}).get("labels", {}):
                 yield f"page[{index}] missing word reference"
         if row[0] not in ("text", "scorecard"):
             continue
