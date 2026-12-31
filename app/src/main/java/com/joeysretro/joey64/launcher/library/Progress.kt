@@ -37,6 +37,12 @@ data class Progress(
         return ((elapsed * (1 - f) / f) / 1000).toLong()
     }
 
+    /** One file: how much of it, as "0 of 1" would stand there until its end. */
+    fun oneInMegabytes(): Progress = if (total != 1 || totalBytes <= 0) this else {
+        val all = ((totalBytes + MB - 1) / MB).toInt()
+        copy(done = if (doneBytes >= totalBytes) all else (doneBytes / MB).toInt(), total = all, megabytes = true)
+    }
+
     /** "37 of 211", "12 of 28 MB": the count alone. */
     fun count(words: Words): String = words.get(if (megabytes) R.string.progress_of_mb else R.string.progress_of, done, total)
 
@@ -56,4 +62,6 @@ data class Progress(
             else -> ((left + 1800) / 3600).toInt().let { words.plural(R.plurals.progress_hours_left, it, it) }
         }
     }
+
+    private companion object { const val MB = 1L shl 20 }
 }

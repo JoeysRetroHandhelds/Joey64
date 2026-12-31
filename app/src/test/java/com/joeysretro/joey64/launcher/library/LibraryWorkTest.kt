@@ -22,6 +22,19 @@ class LibraryWorkTest {
         assertEquals(LibraryWork.Running(R.string.library_getting_box_art, q), LibraryWork.of(null, false, q, ArtPause.Busy))
     }
 
+    @Test fun aScreenReaderHearsPausesAndTheOpenTitle() {
+        val read = LibraryWork.Running(R.string.library_reading, p); val art = LibraryWork.Running(R.string.library_getting_box_art, q)
+        val off = LibraryWork.Paused(ArtPause.Offline)
+        val offline = listOf(R.string.library_box_art_paused, R.string.library_box_art_offline_why)
+        assertEquals(offline, LibraryWork.said(art, off, false))
+        assertEquals(offline, LibraryWork.said(LibraryWork.Paused(ArtPause.Busy), off, true))
+        assertEquals(emptyList<Int>(), LibraryWork.said(off, off, true))
+        assertEquals(listOf(R.string.library_getting_box_art), LibraryWork.said(read, art, true))
+        assertEquals(emptyList<Int>(), LibraryWork.said(read, art, false))
+        assertEquals(emptyList<Int>(), LibraryWork.said(art, art.copy(progress = p), true))
+        assertEquals(emptyList<Int>(), LibraryWork.said(art, null, true))
+    }
+
     @Test fun theLongestThatFits() {
         val w = listOf(WorkForm.Full to 380, WorkForm.Count to 283, WorkForm.ShortBar to 223, WorkForm.BarOnly to 91)
         assertEquals(listOf(WorkForm.Full, WorkForm.Count, WorkForm.ShortBar, WorkForm.BarOnly, WorkForm.Ring),

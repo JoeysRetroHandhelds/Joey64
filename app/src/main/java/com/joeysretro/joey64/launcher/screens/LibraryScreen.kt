@@ -238,6 +238,16 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
         }
         workKept = null
     }
+    // A screen reader hears a pause as it starts, and the open details' new title. Announced, not a live region: that
+    // would read every count.
+    val workView = androidx.compose.ui.platform.LocalView.current
+    var workSaid by remember { mutableStateOf(work) }
+    LaunchedEffect((work as? com.joeysretro.joey64.launcher.library.LibraryWork.Paused)?.why, (work as? com.joeysretro.joey64.launcher.library.LibraryWork.Running)?.label) {
+        val say = com.joeysretro.joey64.launcher.library.LibraryWork.said(workSaid, work, workOpen)
+        workSaid = work
+        @Suppress("DEPRECATION")
+        if (say.isNotEmpty()) workView.announceForAccessibility(say.joinToString(". ") { context.getString(it) })
+    }
     if (workOpen && work != null) com.joeysretro.joey64.launcher.components.WorkPopup(work) { workOpen = false }
 
     val c = JoeyTheme.colors
@@ -247,7 +257,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(if (reading != null) stringResource(R.string.library_reading) else stringResource(R.string.library_no_games),
                     style = JoeyTheme.type.heading, color = c.text)
-                reading?.let { ProgressLine(it, Modifier.padding(top = 20.dp)) }
+                reading?.let { ProgressLine(it.oneInMegabytes(), Modifier.padding(top = 20.dp)) }
             }
             return
         }

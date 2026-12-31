@@ -1241,6 +1241,15 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         _looking.value = true
         scan = viewModelScope.launch {
             var newGames = false
+            var tally: com.joeysretro.joey64.launcher.library.ReadTally? = null
+            // The bytes of the files being read, twice a second: a big one says nothing until its end otherwise.
+            val bytes = launch {
+                while (true) {
+                    kotlinx.coroutines.delay(500)
+                    val n = tally?.done ?: continue
+                    _reading.update { it?.copy(doneBytes = maxOf(n, it.doneBytes)) }
+                }
+            }
             try {
                 LibraryReads.running.value = true
                 // Files of folders that are no ROM folder any more go first (code audit 3, M2): one a removed folder's
@@ -1249,8 +1258,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 withContext(Dispatchers.IO) { db.forgetFoldersBut(keep) }.let { if (it > 0) JLog.i(TAG, "library: $it files of folders no longer listed removed") }
                 val started = android.os.SystemClock.elapsedRealtime()
                 LibraryReads.runScan(dailyDay, { settings.setLastLookDay(it) }) {
-                    val result = scanner.scan(folders, everything) { done, total ->
-                        _reading.value = Progress(done, total, started)
+                    val result = scanner.scan(folders, everything, { tally = it }) { done, total ->
+                        _reading.value = Progress(done, total, started, tally?.done ?: 0, tally?.total ?: 0)
                         // New games appear as they're read, a few at a time.
                         if (done > 0 && (done % 6 == 0 || done == total)) _all.value = db.libraryGames()
                     }
@@ -1266,6 +1275,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             } catch (e: Exception) {
                 JLog.w(TAG, "library read failed" + "\n" + Log.getStackTraceString(e))
             } finally {
+                bytes.cancel()
                 _reading.value = null
                 _looking.value = false
                 LibraryReads.running.value = false

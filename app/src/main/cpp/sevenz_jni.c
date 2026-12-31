@@ -32,6 +32,7 @@ typedef struct {
     int fd;
     Int64 pos;
     Int64 size;
+    Int64 *got;     /* the caller's count of bytes read, or null */
 } FdStream;
 
 typedef struct {
@@ -56,6 +57,7 @@ static SRes fdRead(ISeekInStreamPtr pp, void *buf, size_t *size) {
         }
         if (n == 0) break;
         p->pos += n;
+        if (p->got) __atomic_fetch_add(p->got, (Int64)n, __ATOMIC_RELAXED);
         *size += (size_t)n;
         /* One read is enough for the look-ahead buffer; it asks again for more. */
         break;
@@ -84,7 +86,7 @@ static void closeArchive(Archive *a) {
 static Archive *archiveOf(jlong h) { return (Archive *)(intptr_t)h; }
 
 JNIEXPORT jlong JNICALL
-Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_open(JNIEnv *env, jclass cls, jint fd) {
+Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_open(JNIEnv *env, jclass cls, jint fd, jobject got) {
     /* Up to 6 scan threads open archives at once: the CRC table is made once, before any of them reads it. */
     static pthread_once_t crcOnce = PTHREAD_ONCE_INIT;
     pthread_once(&crcOnce, CrcGenerateTable);
@@ -95,6 +97,7 @@ Java_com_joeysretro_joey64_launcher_library_NativeSevenZ_open(JNIEnv *env, jclas
     a->in.vt.Read = fdRead;
     a->in.vt.Seek = fdSeek;
     a->in.fd = fd;
+    a->in.got = got ? (Int64 *)(*env)->GetDirectBufferAddress(env, got) : NULL;
     a->in.size = (Int64)st.st_size;
     a->blockIndex = 0xFFFFFFFF;
     LookToRead2_CreateVTable(&a->look, False);
