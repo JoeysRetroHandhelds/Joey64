@@ -4091,7 +4091,9 @@
             9,
             16
           ]
-        ]
+        ],
+        ["-", "10f830", 16, 16, 1, "1144b0", null, [0, 0, 9, 16]],
+        ["!", "10f230", 16, 16, 1, "1144b0", null, [3, 0, 6, 16]]
       ]
     }
   ],
@@ -5510,6 +5512,10 @@
     "background": "landscape"
   },
   "battleBook": true,
+  "tattles": {"names": "1af9e4", "said": "1b1478", "messages": "1b83000"},
+  "moments": [
+    {"when": [["tattled", 1]], "bg": "bg", "wash": ["#000000", 0], "art": ["bg", "item23", "hp", "item4", "item25"], "page": []}
+  ],
   "copies": {
     "d8787f049f4fe5b3a23f482f43b777d904d05f37193b539f863337ff589f9dd6": [
       ["banks/0/images/43/1", "26b8d8e", "2780e8e"],
@@ -5650,7 +5656,8 @@
       ["captions/3/entries/218/0", 29865224, 29864940],
       ["captions/4/entries/2/0", 29715358, 29734054],
       ["logo/banks/0/offset", "27da76c", "28b1cf0"],
-      ["logo/banks/1/offset", "27d2ffa", "28aa5e0"]
+      ["logo/banks/1/offset", "27d2ffa", "28aa5e0"],
+      ["tattles/names", "1af9e4", "0"]
     ]
   }
 }

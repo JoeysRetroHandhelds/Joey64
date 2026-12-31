@@ -391,6 +391,11 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         c.translate((width-1240*s)/2,(height-1080*s)/2)
         c.scale(s,s)
         art["@level"]?.let { LevelPictures.draw(c, it, spec.has("courseTable") || spec.has("levelAreas"), ink) }
+        if (values[PageRows.MOMENT] != null && spec.has("tattles")) {
+            TattleCard.draw(c, art, spec, values)
+            c.restore()
+            return
+        }
         if (BattleBook.active(spec, values)) {
             BattleBook.draw(c, art, spec, values)
             c.restore()
