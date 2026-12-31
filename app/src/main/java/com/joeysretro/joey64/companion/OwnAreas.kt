@@ -188,7 +188,7 @@ internal object OwnAreas {
             val segment = area.optInt("segment", 14)
             val code = DrawCode.of(area.opt("newer"))
             val ground = { if (without == null) OwnGround(data(), segment, others, bright, code) else OwnGround(data(), segment, others, bright, code) { it in without } }
-            grounds[id.toInt()] = { ground().above(lists, view, box.first, box.second, low) }
+            grounds[id.toInt()] = { MapLight.lifted(ground().above(lists, view, box.first, box.second, low)) }
             val sky = area.optJSONArray("sky")
             behind[id.toInt()] = if (sky != null) {
                 val from = sky.getString(0).toInt(16)
