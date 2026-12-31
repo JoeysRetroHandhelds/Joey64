@@ -87,7 +87,14 @@ internal object StrikeCount {
         c.scale(1.89f,1.89f)
         c.translate(0f,4f)
         p.color=Color.BLACK or 0x2a0d0b
-        c.drawPath(mark.name,p)
+        fun name() {
+            c.save()
+            // The name's front faces run from -169 to 177 in model coordinates.
+            c.translate(-4f,0f)
+            c.drawPath(mark.name,p)
+            c.restore()
+        }
+        name()
         c.drawPath(mark.plate,p)
         c.translate(0f,-4f)
         p.shader=LinearGradient(0f,-190f,0f,220f,0xffda3411.toInt(),0xff3e0805.toInt(),Shader.TileMode.CLAMP)
@@ -98,7 +105,7 @@ internal object StrikeCount {
         c.drawPath(mark.letters,p)
         c.translate(0f,-5f)
         p.shader=LinearGradient(0f,-230f,0f,88f,0xffffeb83.toInt(),0xffff9711.toInt(),Shader.TileMode.CLAMP)
-        c.drawPath(mark.name,p)
+        name()
         c.drawPath(mark.letters,p)
         c.restore()
     }
@@ -108,17 +115,19 @@ internal object StrikeCount {
         val p=Paint(0)
         val font=art.getValue("@padded/letters")
         // Omit the separate runner lamps to the right of the count.
-        c.drawBitmap(art.getValue("@padded/count"),Rect(1,1,29,33),RectF(200f,60f,1040f,1020f),p)
+        val count=art.getValue("@padded/count")
+        val src=Rect(1,1,29,33)
+        val left=PageInk.start(count,620f,840f,src)
+        c.drawBitmap(count,src,RectF(left,60f,left+840f,1020f),p)
         fun glyph(x:Float,y:Float,u:Int) {
             val width=if(u==129)5 else 6
-            val half=width*13.5f
-            c.drawBitmap(font,Rect(u,1,u+width,10),RectF(x-half,y-121.5f,x+half,y+121.5f),p)
+            c.drawCenteredImage(font,Rect(u,1,u+width,10),left+x,y-121.5f,width*27f,243f,p)
         }
         val digits=intArrayOf(174,129,133,138)
         for((row,key) in listOf("balls","strikes","outs").withIndex()) {
             val y=270f+row*270
-            glyph(500f,y,intArrayOf(6,90,69)[row])
-            glyph(815f,y,digits[values.getValue(key)])
+            glyph(300f,y,intArrayOf(6,90,69)[row])
+            glyph(615f,y,digits[values.getValue(key)])
         }
     }
 }

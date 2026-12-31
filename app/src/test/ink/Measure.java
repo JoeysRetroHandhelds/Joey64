@@ -68,7 +68,8 @@ public final class Measure {
                 else images.putIfAbsent("@title/"+key,images.get(key));
             }
             var logo = spec.getJSONObject("logo");
-            if (layers != null && "baseArmory".equals(logo.getJSONObject("resident").getString("layout"))) {
+            if (layers != null && logo.has("resident") &&
+                    "baseArmory".equals(logo.getJSONObject("resident").getString("layout"))) {
                 // Populate the renderer's path cache without any display list data.
                 images.put("@made/320x288",images.get("logo"));
                 com.joeysretro.joey64.companion.BaseArmory.INSTANCE.compose(new Bitmap("empty",512,512));
