@@ -125,8 +125,12 @@ internal object BaseArmory {
             c.drawBitmap(art.getValue("bottom"),null,RectF(x,992f,end,1080f),p)
         }
         box(616f,88f,8f,350f,0xff29554d)
-        for (j in 0..13) {
-            box(147f+j*30,347f,22f,39f,if (j<values.getValue("loaded")) 0xffffca2e else 0xff373931)
+        val clip = values.getValue("full")
+        val step = minOf(30f,420f/clip)
+        val shell = step*22/30
+        for (j in 0 until clip) {
+            box(353f-(clip*step-(step-shell))/2+j*step,347f,shell,39f,
+                if (j<values.getValue("loaded")) 0xffffca2e else 0xff373931)
         }
         for (j in 0..3) box(111f,433f+169*j,1018f,6f,0xff29554d)
     }
