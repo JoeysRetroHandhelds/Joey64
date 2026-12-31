@@ -94,7 +94,8 @@ internal object RelicBook {
             c.drawCircle(187f,y,105f,p)
             val tile = art.getValue("@padded/"+key)
             val h = 72f*tile.height/tile.width
-            c.drawBitmap(tile,null,RectF(115f,y-h,259f,y+h),p)
+            val left = PageInk.start(tile,187f,144f)
+            c.drawBitmap(tile,null,RectF(left,y-h,left+144f,y+h),p)
         }
     }
 }
