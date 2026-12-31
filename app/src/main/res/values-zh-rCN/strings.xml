@@ -2262,7 +2262,7 @@
     <string name="touch_help_colours">所有触控按键的颜色。在“编辑布局”中为单个按键设置的颜色会保留。</string>
     <string name="touch_colours_sub">适用于所有触控按键。单个按键自己的颜色会保留。</string>
     <string name="touch_colours_n64">Nintendo 64</string>
-    <string name="touch_colours_n64_detail">保持现状</string>
+    <string name="touch_colours_n64_detail">N64 手柄的颜色</string>
     <string name="touch_colours_grey">灰色</string>
     <string name="touch_colours_grey_detail">全部使用一种低调的颜色</string>
     <string name="touch_colours_sfc">Super Famicom</string>

@@ -2784,7 +2784,7 @@
     <string name="touch_help_colours">Colours for every touch button. A button\'s own colour from Edit layout stays.</string>
     <string name="touch_colours_sub">For every touch button. One button\'s own colour stays.</string>
     <string name="touch_colours_n64">Nintendo 64</string>
-    <string name="touch_colours_n64_detail">As now</string>
+    <string name="touch_colours_n64_detail">The N64 controller\'s colours</string>
     <string name="touch_colours_grey">Grey</string>
     <string name="touch_colours_grey_detail">One quiet colour for all</string>
     <string name="touch_colours_sfc">Super Famicom</string>
