@@ -83,7 +83,8 @@ private class SavesData(
 private sealed interface SvPopup {
     data object Restore : SvPopup
     data object DeleteSave : SvPopup
-    data object Paks : SvPopup
+    /** With the paks as they were: the page has none any more once the last note is deleted, and the popup says so first. */
+    data class Paks(val paks: List<com.joeysretro.joey64.saves.PakFile.Pak>) : SvPopup
     /** Save a copy as (save format mockup 2026-12-25, B4). */
     data object Copy : SvPopup
     /** [fromDelete]: back from Delete's question (B or Keep it), focus on Delete (A8 2026-11-12). */
@@ -264,7 +265,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             JoeyRow(w(R.string.save_copy_row), Modifier.initialFocus(at == "copy"), value = w(R.string.saves_value_opens), enabled = hasSrm, isNew = true,
                 onFocused = { if (it) focused = "copy" }) { if (hasSrm && !working) popup = SvPopup.Copy }
             if (d.paks != null) JoeyRow(w(R.string.pak_row), Modifier.initialFocus(at == "pak"), value = w(R.string.saves_value_opens), isNew = true,
-                detail = paksLine(words, d.paks), onFocused = { if (it) focused = "pak" }) { if (!working) popup = SvPopup.Paks }
+                detail = paksLine(words, d.paks), onFocused = { if (it) focused = "pak" }) { if (!working) popup = SvPopup.Paks(d.paks) }
             JoeyRow(w(R.string.saves_page_restore), Modifier.initialFocus(at == "rs"), value = if (hasBackups) w(R.string.saves_page_restore_count, count) else null, enabled = hasBackups,
                 onFocused = { if (it) focused = "rs" }) { if (hasBackups) popup = SvPopup.Restore }
             JoeyRow(w(R.string.saves_page_delete_save), Modifier.initialFocus(at == "del"), enabled = hasSave,
@@ -415,8 +416,8 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             }
         }
         SvPopup.Copy -> SaveCopyFlow(g.saveName, { text, busy -> if (text != null && !busy) copied = false to text }) { popup = null }
-        SvPopup.Paks -> d?.paks?.let { paks ->
-            PakFlow(g, manager, remember { paks }, games, nameOf, onChanged = { version++ },
+        is SvPopup.Paks -> d?.let {
+            PakFlow(g, manager, p.paks, games, nameOf, onChanged = { version++ },
                 onBackups = if (d.backups.isEmpty()) null else ({ popup = SvPopup.Restore })) { popup = null }
         }
         SvPopup.DeleteSave -> JoeyDialog(onDismiss = { popup = null }, hints = hints, width = 470.dp) {

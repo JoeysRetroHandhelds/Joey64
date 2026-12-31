@@ -3473,10 +3473,10 @@
     <string name="pak_empty_used">没有记录，但仍有页面标记为已用。</string>
     <string name="pak_damaged">无法读取此记忆卡。</string>
     <string name="pak_damaged_text">记录列表已损坏。游戏可能会提示修复。</string>
-    <string name="pak_damaged_older">较早的副本在存档备份中。</string>
-    <string name="pak_backups">存档备份</string>
+    <string name="pak_damaged_older">较早的副本可在“恢复备份”中找到。</string>
+    <string name="pak_backups">恢复备份</string>
     <string name="pak_copied">已将 %1$s 复制到%2$s。</string>
-    <string name="pak_deleted">已删除 %1$s。原来的记忆卡在存档备份中。</string>
+    <string name="pak_deleted">已删除 %1$s。原来的记忆卡可在“恢复备份”中找到。</string>
     <string name="pak_said_has_it">未复制：该记忆卡已有 %1$s。</string>
     <string name="pak_said_full">未复制：一张记忆卡最多 16 条记录，该卡已满。</string>
     <string name="pak_in_play">未做更改：有游戏正在运行，请先退出。</string>
@@ -3491,7 +3491,7 @@
         <item quantity="other">还差 %1$d 页</item>
     </plurals>
     <plurals name="pak_delete_sub">
-        <item quantity="other">将释放 %1$d 页。现在的记忆卡会保留在存档备份中。</item>
+        <item quantity="other">将释放 %1$d 页。现在的记忆卡会保留在“恢复备份”中。</item>
     </plurals>
     <string name="saves_page_restore_count">"%1$d  ›"</string>
     <string name="saves_page_delete_save">删除游戏存档</string>

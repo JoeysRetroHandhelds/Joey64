@@ -4355,10 +4355,10 @@
     <string name="pak_empty_used">No notes, but some pages are still marked as used.</string>
     <string name="pak_damaged">This pak can\'t be read.</string>
     <string name="pak_damaged_text">Its list of notes is damaged. The game may offer to repair it.</string>
-    <string name="pak_damaged_older">Older copies are in Save backups.</string>
-    <string name="pak_backups">Save backups</string>
+    <string name="pak_damaged_older">Older copies are under Restore a backup.</string>
+    <string name="pak_backups">Restore a backup</string>
     <string name="pak_copied">%1$s copied to %2$s.</string>
-    <string name="pak_deleted">%1$s deleted. The pak as it was is in Save backups.</string>
+    <string name="pak_deleted">%1$s deleted. The pak as it was is under Restore a backup.</string>
     <string name="pak_said_has_it">Not copied: that pak already has %1$s.</string>
     <string name="pak_said_full">Not copied: a pak holds 16 notes, and that one has them.</string>
     <string name="pak_in_play">Nothing changed: a game is running. Quit it first.</string>
@@ -4376,8 +4376,8 @@
         <item quantity="other">%1$d pages short</item>
     </plurals>
     <plurals name="pak_delete_sub">
-        <item quantity="one">Frees %1$d page. The pak as it is now stays in Save backups.</item>
-        <item quantity="other">Frees %1$d pages. The pak as it is now stays in Save backups.</item>
+        <item quantity="one">Frees %1$d page. The pak as it is now stays under Restore a backup.</item>
+        <item quantity="other">Frees %1$d pages. The pak as it is now stays under Restore a backup.</item>
     </plurals>
     <string name="saves_page_restore_sub">Today\'s save is backed up first.</string>
     <!-- %1$s the game. -->

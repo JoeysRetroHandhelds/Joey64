@@ -3473,10 +3473,10 @@
     <string name="pak_empty_used">沒有記錄，但仍有頁面標記為已用。</string>
     <string name="pak_damaged">無法讀取此記憶卡。</string>
     <string name="pak_damaged_text">記錄清單已損毀。遊戲可能會提示修復。</string>
-    <string name="pak_damaged_older">較早的副本在存檔備份中。</string>
-    <string name="pak_backups">存檔備份</string>
+    <string name="pak_damaged_older">較早的副本可在「還原備份」中找到。</string>
+    <string name="pak_backups">還原備份</string>
     <string name="pak_copied">已將 %1$s 複製到%2$s。</string>
-    <string name="pak_deleted">已刪除 %1$s。原來的記憶卡在存檔備份中。</string>
+    <string name="pak_deleted">已刪除 %1$s。原來的記憶卡可在「還原備份」中找到。</string>
     <string name="pak_said_has_it">未複製：該記憶卡已有 %1$s。</string>
     <string name="pak_said_full">未複製：一張記憶卡最多 16 筆記錄，該卡已滿。</string>
     <string name="pak_in_play">未做變更：有遊戲正在執行，請先退出。</string>
@@ -3491,7 +3491,7 @@
         <item quantity="other">還差 %1$d 頁</item>
     </plurals>
     <plurals name="pak_delete_sub">
-        <item quantity="other">將釋放 %1$d 頁。現在的記憶卡會保留在存檔備份中。</item>
+        <item quantity="other">將釋放 %1$d 頁。現在的記憶卡會保留在「還原備份」中。</item>
     </plurals>
     <string name="saves_page_restore_count">"%1$d  ›"</string>
     <string name="saves_page_delete_save">刪除遊戲存檔</string>

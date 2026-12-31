@@ -92,7 +92,7 @@ private sealed interface PakStep {
 
 /**
  * A game's Controller Paks (drawing 2026-12-27): the four players' notes with the pages they take; a note is copied to
- * another player's pak or the same player's in another game, or deleted. The save as it is goes to Save backups before
+ * another player's pak or the same player's in another game, or deleted. The save as it is is kept as a backup before
  * every change, a pak that can't be read is only shown. [onBackups] opens Restore a backup, null when there are none.
  */
 @Composable
