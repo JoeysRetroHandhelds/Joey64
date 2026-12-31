@@ -262,6 +262,7 @@
     <string name="game_box_art_choose">Choose image…</string>
     <string name="game_box_art_downloaded">Downloaded art</string>
     <string name="game_box_art_none">No box art</string>
+    <string name="game_box_art_own">From your folder</string>
 
     <!-- Show (the filter popup) and collections -->
     <string name="collection_chosen">Chosen</string>
@@ -436,6 +437,7 @@
     <string name="library_tab_row_bios_64dd">64DD BIOS</string>
     <string name="library_tab_row_dl_box_art">Download box art</string>
     <string name="library_tab_row_box_art_quality">Box art quality</string>
+    <string name="library_tab_row_art_folder">Box art folder</string>
     <string name="library_tab_row_dl_cheats">Download cheats</string>
 
     <!-- Settings › RetroAchievements: section and row names (Settings search reads the same ones). -->
@@ -1787,6 +1789,20 @@
     <string name="library_tab_look_now_help">Reads the ROM folders for new, changed and removed games.</string>
     <string name="library_tab_dl_box_art_help">Covers from ScreenScraper, once per game. Off: no downloads; covers already here stay.</string>
     <string name="library_tab_box_art_quality_help">High: covers 640 pixels wide. Low: 320, a quarter of the space and quicker to download. Covers already here stay as they are.</string>
+    <string name="library_tab_art_folder_help">Use your own pictures, like the ones from ES-DE. Each one needs the same name as its game file.\n\nPicking a folder turns Download box art off. Turn it on to fill in the games without a picture.</string>
+    <!-- %1$d: games with a picture, %2$d: all games (its number decides the form). -->
+    <plurals name="art_folder_have">
+        <item quantity="one">%1$d of %2$d game has a picture here.</item>
+        <item quantity="other">%1$d of %2$d games have a picture here.</item>
+    </plurals>
+    <string name="art_folder_again">Look again</string>
+    <string name="art_folder_again_detail">After you add or change pictures</string>
+    <string name="art_folder_without">Games without a picture</string>
+    <string name="art_folder_without_note">Name a picture like this and put it in the folder.</string>
+    <string name="art_folder_another">Choose another folder…</string>
+    <string name="art_folder_stop">Stop using this folder</string>
+    <string name="art_folder_stop_detail">Your pictures stay where they are</string>
+    <string name="art_folder_closed">This folder can\'t be opened. Its pictures come back when it can.</string>
     <string name="library_tab_bios_help">Only 64DD disks need a BIOS; cartridge games don\'t. The one to have is the Japan 64DD IPL v1.2 (MD5 8d3d9f294b6e174bc7b1d2fd1c727530), which starts every retail disk. Any file name works, zipped or not: pick the folder it\'s in and Joey64 keeps a copy.</string>
     <string name="library_tab_dl_cheats_help">Each game\'s cheat lists from joey64-data. Off: no downloads; lists already here stay.</string>
 
@@ -4540,6 +4556,11 @@
     <string name="firstrun_add_another">Add another folder</string>
     <!-- %1$s the folder. -->
     <string name="firstrun_not_added">No N64 games in %1$s, so it wasn\'t added.</string>
+    <string name="firstrun_looking_art">Looking for box art</string>
+    <string name="firstrun_own_art">Use my own box art folder</string>
+    <!-- At the right of firstrun_own_art: what happens without it. -->
+    <string name="firstrun_own_art_otherwise">Joey64 downloads it otherwise</string>
+    <string name="firstrun_no_art">No box art for your games in %1$s, so it isn\'t used.</string>
     <plurals name="firstrun_use">
         <item quantity="one">Use this folder</item>
         <item quantity="other">Use these folders</item>

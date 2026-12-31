@@ -218,6 +218,7 @@
     <string name="game_box_art_choose">選擇圖片…</string>
     <string name="game_box_art_downloaded">已下載封面</string>
     <string name="game_box_art_none">無封面</string>
+    <string name="game_box_art_own">來自你的資料夾</string>
     <string name="collection_chosen">已選取</string>
     <string name="collection_show_title">顯示</string>
     <string name="collection_group_collections">合集</string>
@@ -348,6 +349,7 @@
     <string name="library_tab_row_bios_64dd">64DD BIOS</string>
     <string name="library_tab_row_dl_box_art">下載遊戲封面</string>
     <string name="library_tab_row_box_art_quality">封面畫質</string>
+    <string name="library_tab_row_art_folder">封面資料夾</string>
     <string name="library_tab_row_dl_cheats">下載金手指</string>
     <string name="ra_section_account">帳號</string>
     <string name="ra_section_play">遊玩</string>
@@ -1458,6 +1460,19 @@
     <string name="library_tab_look_now_help">立即掃描 ROM 資料夾，檢查新增、變動或移除的遊戲。</string>
     <string name="library_tab_dl_box_art_help">從 ScreenScraper 為每款遊戲下載一次封面。關閉後不再下載，現有的封面保留。</string>
     <string name="library_tab_box_art_quality_help">高：640 像素寬封面。低：320 像素寬，僅佔四分之一空間且下載更快。已下載的封面保持不變。</string>
+    <string name="library_tab_art_folder_help">使用你自己的圖片，例如 ES-DE 的封面。每張圖片的名稱必須與遊戲檔名相同。\n\n選擇資料夾後，「下載遊戲封面」會關閉。重新開啟後，會為沒有圖片的遊戲下載封面。</string>
+    <!-- %1$d: games with a picture, %2$d: all games (its number decides the form). -->
+    <plurals name="art_folder_have">
+        <item quantity="other">%2$d 款遊戲中有 %1$d 款在此資料夾中有圖片。</item>
+    </plurals>
+    <string name="art_folder_again">重新尋找</string>
+    <string name="art_folder_again_detail">新增或變更圖片後使用</string>
+    <string name="art_folder_without">沒有圖片的遊戲</string>
+    <string name="art_folder_without_note">依此名稱命名圖片，並放入該資料夾。</string>
+    <string name="art_folder_another">選擇其他資料夾…</string>
+    <string name="art_folder_stop">停止使用此資料夾</string>
+    <string name="art_folder_stop_detail">你的圖片會保留在原處</string>
+    <string name="art_folder_closed">無法開啟此資料夾。能夠開啟時，圖片會重新顯示。</string>
     <string name="library_tab_bios_help">僅 64DD 磁碟需要 BIOS，卡匣遊戲不需要。建議使用日版 64DD IPL v1.2（MD5 8d3d9f294b6e174bc7b1d2fd1c727530），可啟動所有零售版磁碟。檔名不限，是否壓縮皆可：選擇其所在資料夾，Joey64 會儲存一份副本。</string>
     <string name="library_tab_dl_cheats_help">從 joey64-data 取得各遊戲的金手指清單。關閉後不再下載，現有的清單保留。</string>
     <string name="ra_sign_in_title">登入 RetroAchievements</string>
@@ -3661,6 +3676,11 @@
     <string name="firstrun_remove">移除</string>
     <string name="firstrun_add_another">新增另一個資料夾</string>
     <string name="firstrun_not_added">在 %1$s 中找不到 N64 遊戲，未新增該資料夾。</string>
+    <string name="firstrun_looking_art">正在尋找遊戲封面</string>
+    <string name="firstrun_own_art">使用我自己的封面資料夾</string>
+    <!-- At the right of firstrun_own_art: what happens without it. -->
+    <string name="firstrun_own_art_otherwise">否則由 Joey64 下載</string>
+    <string name="firstrun_no_art">在 %1$s 中找不到與你的遊戲相符的封面，不會使用該資料夾。</string>
     <plurals name="firstrun_use">
         <item quantity="other">使用所選資料夾</item>
     </plurals>

@@ -362,6 +362,9 @@ data class GameInfo(val year: String?, val developer: String?, val genre: String
 
 /** A game whose cover hasn't been looked up against the current listing: its first file's name, without extension. */
 /** A game's box_art row as [LibraryDb.artOfGames] reads it. */
+/** One of a game's files; [title]: the game's name as shown. */
+data class ShownFile(val md5: String, val title: String, val uri: String, val name: String, val hidden: Boolean)
+
 data class ArtRow(val gameId: Long, val md5: String, val kind: String?, val cover: String?)
 
 /** A cover event for reports: [kind] "none" or "replaced" (with the [cover] it had), [title] the file name without extension. */
@@ -1002,6 +1005,11 @@ class LibraryDb private constructor(context: Context) :
             ).use { c -> buildList { while (c.moveToNext()) add(ArtRow(c.getLong(0), c.getString(1), c.getString(2), c.getString(3))) } }
         }
     }
+
+    /** Every library game's files, the newest first: for the box art folder. */
+    fun filesByGame(): List<ShownFile> =
+        readableDatabase.rawQuery("SELECT g.md5, g.title, g.own_name, f.uri, f.name, g.hidden_at IS NOT NULL FROM files f JOIN games g ON g.id = f.game_id ORDER BY f.seen_at DESC, f.id", null)
+            .use { c -> buildList { while (c.moveToNext()) add(ShownFile(c.getString(0), c.getString(2) ?: c.getString(1), c.getString(3), c.getString(4), c.getInt(5) != 0)) } }
 
     /** Game [gameId]'s cover is looked up again. */
     fun forgetArt(gameId: Long) { writableDatabase.delete("box_art", "game_id = ?", arrayOf(gameId.toString())) }

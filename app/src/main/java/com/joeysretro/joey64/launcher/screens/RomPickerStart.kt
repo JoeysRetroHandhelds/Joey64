@@ -10,8 +10,30 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import com.joeysretro.joey64.launcher.components.FilePicker
 import com.joeysretro.joey64.launcher.storage.RomFolders
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+
+/** Opens [picker] at [now], the box art folder in use, else at ES-DE's covers where there are any, else as Android likes. Looked for off the main thread, at most a moment. */
+@Composable
+internal fun rememberOpenAtArt(picker: FilePicker<Uri?>?, now: () -> String?): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val to by rememberUpdatedState(picker)
+    val at by rememberUpdatedState(now)
+    return remember(scope) {
+        var opening: Job? = null
+        {
+            val known = pickerStart(at())
+            if (known != null) to?.launch(known)
+            else if (opening?.isActive != true) opening = scope.launch {
+                val found = scope.async(Dispatchers.IO) { com.joeysretro.joey64.launcher.boxart.OwnArt.pickerStart(context) }
+                to?.launch(kotlinx.coroutines.withTimeoutOrNull(500) { found.await() })
+            }
+        }
+    }
+}
 
 /**
  * Opens [picker] at the ROM folders' start ([RomFolders.start]), or at [above]'s answer when it has one. The start is looked

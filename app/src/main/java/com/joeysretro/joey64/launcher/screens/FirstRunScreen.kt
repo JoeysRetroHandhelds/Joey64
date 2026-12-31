@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
  * Screens 3-4 (where saves go) follow: [DataFolderStep].
  */
 @Composable
-fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse: (List<Uri>) -> Unit) {
+fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), initialArt: Uri? = null, onUse: (List<Uri>, /** The player's own box art folder. */ Uri?) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val landing = LocalFocusLanding.current
@@ -66,6 +66,24 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
     // The last folder picked, when it had no N64 games (it isn't added).
     var empty by remember { mutableStateOf<FolderLook?>(null) }
     var looking by remember { mutableStateOf(false) }
+    // The player's own box art folder, and one that had no picture for any of the games (it isn't used).
+    var art by remember { mutableStateOf<com.joeysretro.joey64.launcher.boxart.OwnArt.Look?>(null) }
+    var noArt by remember { mutableStateOf<String?>(null) }
+    var lookingArt by remember { mutableStateOf(false) }
+    suspend fun lookArt(uri: Uri) {
+        lookingArt = true
+        val look = model.previewArt(uri, picked)
+        if (look != null && look.games > 0) { art = look; noArt = null }
+        else noArt = look?.folders?.lastOrNull() ?: com.joeysretro.joey64.launcher.storage.FolderNames.of(context, uri).let { it.folders.lastOrNull() ?: it.place }
+        lookingArt = false
+    }
+    val artPicker = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) { landing?.arm(); return@rememberFilePicker }
+        scope.launch { lookArt(uri); landing?.arm() }
+    }
+    val chooseArt = rememberOpenAtArt(artPicker) { art?.tree?.toString() }
+    /** Another ROMs folder, or one less: the box art folder's count is for the games that are listed. */
+    suspend fun countAgain() { val a = art ?: return; if (picked.isNotEmpty()) model.previewArt(a.tree, picked)?.let { art = it } }
 
     val picker = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) { landing?.arm(); return@rememberFilePicker }
@@ -74,7 +92,7 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
             val look = try { model.look(uri) } catch (e: Exception) { FolderLook(uri, 0, "", emptyList()) }
             when {
                 look.roms == 0 -> empty = look
-                picked.none { it.tree == uri } -> { picked += look; empty = null }
+                picked.none { it.tree == uri } -> { picked += look; empty = null; countAgain() }
                 else -> empty = null   // the same folder again: already on the list
             }
             looking = false
@@ -86,19 +104,28 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (initial.isEmpty()) return@LaunchedEffect
         looking = true
+        initialArt?.let { lookingArt = true }
         for (u in initial) picked += try { model.look(u) } catch (e: Exception) { FolderLook(u, 0, "", emptyList()) }
         looking = false
+        // One that can't be read now (its card is out) stays the player's choice.
+        if (initialArt != null) {
+            art = model.previewArt(initialArt, picked) ?: com.joeysretro.joey64.launcher.storage.FolderNames.of(context, initialArt)
+                .let { com.joeysretro.joey64.launcher.boxart.OwnArt.Look(initialArt, it.place, it.folders, 0) }
+            lookingArt = false
+        }
         landing?.arm()
     }
 
     BackHandler(enabled = picked.isNotEmpty() || empty != null) {
-        if (empty != null) empty = null else picked.removeAt(picked.lastIndex)
+        if (empty != null) empty = null else if (art != null) art = null else picked.removeAt(picked.lastIndex)
+        noArt = null
         landing?.arm()
     }
 
     SetupPage {
         when {
             looking -> SetupHeading(stringResource(R.string.firstrun_looking))
+            lookingArt -> SetupHeading(stringResource(R.string.firstrun_looking_art))
             picked.isEmpty() && empty == null -> {
                 SetupHeading(stringResource(R.string.firstrun_title))
                 SetupBody(stringResource(R.string.firstrun_body))
@@ -124,13 +151,12 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
                 ) {
                     // On a phone the count and Remove can leave only a few letters for the path.
                     val narrow = LocalScreenLayout.current.widthDp < 480f
-                    for (look in picked) {
-                        val count = pluralStringResource(R.plurals.firstrun_games, look.roms, look.roms)
-                        val remove = stringResource(R.string.firstrun_remove)
-                        val onRemove = { picked.remove(look); landing?.arm(); Unit }
+                    val remove = stringResource(R.string.firstrun_remove)
+                    @Composable
+                    fun folder(place: String, folders: List<String>, count: String, onRemove: () -> Unit) {
                         if (narrow) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FolderBox(look.place, look.folders, Modifier.fillMaxWidth())
+                                FolderBox(place, folders, Modifier.fillMaxWidth())
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(count, style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim,
@@ -141,17 +167,27 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
                         } else {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                FolderBox(look.place, look.folders, Modifier.weight(1f), subs = count)
+                                FolderBox(place, folders, Modifier.weight(1f), subs = count)
                                 JoeyButton(remove, primary = false, onClick = onRemove)
                             }
                         }
                     }
+                    for (look in picked) folder(look.place, look.folders, pluralStringResource(R.plurals.firstrun_games, look.roms, look.roms)) {
+                        picked.remove(look); landing?.arm(); scope.launch { countAgain() }
+                    }
                     AddLine(stringResource(R.string.firstrun_add_another), Modifier.fillMaxWidth(), onClick = choose)
+                    val a = art
+                    if (a == null) AddLine(stringResource(R.string.firstrun_own_art), Modifier.fillMaxWidth(), note = stringResource(R.string.firstrun_own_art_otherwise), onClick = chooseArt)
+                    else {
+                        Text(stringResource(R.string.game_box_art_title), style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(start = 14.dp))
+                        folder(a.place, a.folders, pluralStringResource(R.plurals.firstrun_games, a.games, a.games)) { art = null; landing?.arm() }
+                    }
                 }
+                noArt?.let { SetupSmall(stringResource(R.string.firstrun_no_art, it)) }
                 empty?.let { SetupSmall(stringResource(R.string.firstrun_not_added, it.folders.lastOrNull() ?: it.place)) }
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
                     JoeyButton(pluralStringResource(R.plurals.firstrun_use, picked.size), primary = true, modifier = Modifier.initialFocus()) {
-                        onUse(picked.map { it.tree })
+                        onUse(picked.map { it.tree }, art?.tree)
                     }
                 }
             }

@@ -18,6 +18,7 @@ import android.net.Network
 import com.joeysretro.joey64.launcher.boxart.BoxArt
 import com.joeysretro.joey64.launcher.boxart.Cover
 import com.joeysretro.joey64.launcher.boxart.Covers
+import com.joeysretro.joey64.launcher.boxart.OwnArt
 import com.joeysretro.joey64.launcher.boxart.coverStartAllowed
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.states.StateSlots
@@ -51,7 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What a picked ROMs folder holds, for first run's Found screen: "Found 82 N64 games" in "SD card › ROMs › n64". */
-data class FolderLook(val tree: Uri, val roms: Int, val place: String, val folders: List<String>)
+data class FolderLook(val tree: Uri, val roms: Int, val place: String, val folders: List<String>, /** The games' paths. */ val files: List<List<String>> = emptyList())
 
 
 /**
@@ -532,7 +533,10 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             }
         }
         viewModelScope.launch {
-            _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
+            _all.value = withContext(Dispatchers.IO) {
+                try { OwnArt.start(app, settings.settings.first().artFolder) } catch (e: Exception) { JLog.w(TAG, "own box art: $e") }
+                db.libraryGames()
+            }
             try { reloadCollections() } catch (e: Exception) { JLog.e(TAG, "can't read collections" + "\n" + Log.getStackTraceString(e)) }
         }
         // A game the library started didn't start: a disk with no IPL for its region or a cartridge that didn't unpack is asked for again, a game that stopped gets its won't-start popup.
@@ -629,6 +633,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             artChoice = settings.settings.first().bigDownloads
             // No network at all: said at once, not after the first lookup's timeouts; an answer clears it.
             _artOffline.value = !hasNetwork()
+            // The player's own pictures come before any download.
+            if (OwnArt.toLook(settings.settings.first().artFolder)) lookAtOwnArt()
             val outcome = try {
                 // One ScreenScraper request at a time (no user account): room covers wait for this run.
                 screenScraperOne.withLock { boxArt.fetch(maxWidth = if (settings.settings.first().boxArtLow) BoxArt.LOW_WIDTH else BoxArt.HIGH_WIDTH,
@@ -742,6 +748,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             before?.cancelAndJoin()
             val store = Covers.store(app)
             if (store.refresh()) com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
+            // The card with the box art folder is in again.
+            if (OwnArt.back(app)) lookAtOwnArt()
             store.settle { isActive }
             if (!Covers.lost(app)) return@launch
             val names = store.names() ?: return@launch
@@ -752,6 +760,47 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
+    /** The player's own box art folder as it is now, matched to the library. */
+    suspend fun lookAtOwnArt() {
+        if (OwnArt.state == null) return
+        try {
+            if (OwnArt.look(getApplication(), db)) com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { JLog.w(TAG, "own box art: $e") }
+        _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
+    }
+
+    /** What the picked folder [tree] has for the games in [roms] (first setup); null when it can't be read. */
+    suspend fun previewArt(tree: Uri, roms: List<FolderLook>): OwnArt.Look? = try { OwnArt.preview(getApplication(), tree, roms.flatMap { it.files }) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { JLog.w(TAG, "own box art: $e"); null }
+
+    /** [tree] is the box art folder from now on; Download box art goes off. False: Android gives no lasting access to it. [look]: match it now. */
+    suspend fun useArtFolder(tree: Uri, look: Boolean = true): Boolean {
+        val app = getApplication<Application>()
+        if (!withContext(Dispatchers.IO) { RomFolders.tryKeep(app, tree) }) { folderWasRefused(); return false }
+        val old = settings.settings.first().artFolder
+        settings.setArtFolder(tree.toString())
+        if (old != tree.toString()) withContext(Dispatchers.IO) { OwnArt.set(app, tree.toString()) }
+        if (old != null && old != tree.toString()) RomFolders.releaseIfUnused(app, old, readOnly = true)
+        if (look) lookAtOwnArt()
+        return true
+    }
+
+    /** No box art folder any more: Download box art is as it was before it, and covers come back that way. */
+    suspend fun stopArtFolder() {
+        val app = getApplication<Application>()
+        val old = settings.settings.first().artFolder ?: return
+        settings.setArtFolder(null)
+        withContext(Dispatchers.IO) { OwnArt.set(app, null) }
+        com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
+        RomFolders.releaseIfUnused(app, old, readOnly = true)
+        fetchArt(newGames = false, automatic = false)
+    }
+
+    /** The games the box art folder has no picture for, with the name one needs. */
+    suspend fun withoutOwnArt() = OwnArt.without(db)
+
     fun debugResetArt() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { db.debugForgetArt() }
@@ -761,9 +810,10 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** [game]'s cover, null when it shows none (a title tile). */
     fun cover(game: LibraryGame): Cover? = when (game.art) {
-        com.joeysretro.joey64.launcher.data.ArtKind.Downloaded -> Cover.downloaded(game.md5)
         com.joeysretro.joey64.launcher.data.ArtKind.Custom -> Cover.custom(game.md5)
-        else -> null
+        com.joeysretro.joey64.launcher.data.ArtKind.Hidden -> null
+        com.joeysretro.joey64.launcher.data.ArtKind.Downloaded -> OwnArt.cover(game.md5) ?: Cover.downloaded(game.md5)
+        else -> OwnArt.cover(game.md5)
     }
 
     suspend fun details(game: LibraryGame): com.joeysretro.joey64.launcher.data.GameDetails? = withContext(Dispatchers.IO) { db.details(game.id) }
@@ -773,6 +823,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** Change box art: Downloaded art (one deleted from the data folder is downloaded again) or No box art. */
     suspend fun chooseArt(game: LibraryGame, kind: com.joeysretro.joey64.launcher.data.ArtKind) {
+        // The folder's picture steps aside for a downloaded one asked for here.
+        if (kind == com.joeysretro.joey64.launcher.data.ArtKind.Downloaded && OwnArt.picture(game.md5) != null) OwnArt.use(getApplication(), game.md5, own = false)
         val again = kind == com.joeysretro.joey64.launcher.data.ArtKind.Downloaded && !hasDownloaded(game) && settings.settings.first().downloadBoxArt
         withContext(Dispatchers.IO) {
             if (again) db.forgetArt(game.id) else db.chooseArt(game.id, kind)
@@ -782,6 +834,15 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
         _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
         if (again) fetchArt(newGames = false, automatic = false)
+    }
+
+    /** Box art, From your folder: its picture again, in place of a chosen one, a downloaded one or none. */
+    suspend fun chooseOwnArt(game: LibraryGame) {
+        OwnArt.use(getApplication(), game.md5, own = true)
+        withContext(Dispatchers.IO) { db.forgetArt(game.id); boxArt.dropCustom(game.md5) }
+        com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
+        OwnArt.tidy(getApplication(), db)
+        _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
     }
 
     /** Change box art › Choose image: [image] (a picked document) becomes the game's cover. */
@@ -1333,6 +1394,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 LibraryReads.running.value = false
                 _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
             }
+            lookAtOwnArt()
             fetchArt(newGames, automatic)
             fetchCheats()
             fetchAchievements(afterScan = true)
@@ -1348,7 +1410,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (checking?.isActive == true) return
         checking = viewModelScope.launch {
             try {
-                if (scanner.checkQuick { starting } > 0) { _all.value = withContext(Dispatchers.IO) { db.libraryGames() }; fetchArt(newGames = true) }
+                if (scanner.checkQuick { starting } > 0) { _all.value = withContext(Dispatchers.IO) { db.libraryGames() }; lookAtOwnArt(); fetchArt(newGames = true) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -2270,7 +2332,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         val name = FolderNames.of(app, tree)
         // The N64 folder the scan went into, when there is one ("ROMs" picked, "n64" inside).
         val subs = roms.filter { it.path.size > 1 }.map { it.path.first() }.distinct()
-        FolderLook(tree, roms.size, name.place, name.folders + (if (roms.isNotEmpty() && subs.size == 1 && roms.all { it.path.size > 1 }) subs else emptyList()))
+        FolderLook(tree, roms.size, name.place, name.folders + (if (roms.isNotEmpty() && subs.size == 1 && roms.all { it.path.size > 1 }) subs else emptyList()), roms.map { it.path })
     }
 
     private companion object {

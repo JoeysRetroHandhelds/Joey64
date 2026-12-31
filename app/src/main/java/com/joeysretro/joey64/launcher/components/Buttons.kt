@@ -3,6 +3,7 @@ package com.joeysretro.joey64.launcher.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -91,7 +92,7 @@ fun FolderBox(place: String, folders: List<String>, modifier: Modifier = Modifie
  * size and shape, selected like a row.
  */
 @Composable
-fun AddLine(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun AddLine(text: String, modifier: Modifier = Modifier, /** What happens without it, at the right end; under it on a phone. */ note: String? = null, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     val shape = RoundedCornerShape(8.dp)
@@ -105,6 +106,12 @@ fun AddLine(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(text, style = JoeyTheme.type.path, color = rowTextColor(c, focused, c.textDim))
+        val said: @Composable (Modifier) -> Unit = { m -> if (note != null) Text(note, style = JoeyTheme.type.small, color = rowTextColor(c, focused, c.textDim), modifier = m) }
+        if (note != null && com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.widthDp < 480f) Column {
+            Text(text, style = JoeyTheme.type.path, color = rowTextColor(c, focused, c.textDim)); said(Modifier)
+        } else {
+            Text(text, style = JoeyTheme.type.path, color = rowTextColor(c, focused, c.textDim), modifier = if (note != null) Modifier.weight(1f) else Modifier)
+            said(Modifier)
+        }
     }
 }

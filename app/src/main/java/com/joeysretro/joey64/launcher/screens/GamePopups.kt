@@ -386,19 +386,28 @@ private fun BoxArtPopup(game: LibraryGame, d: GameDetails?, model: LibraryModel,
         if (uri != null) scope.launch { onDone(model.chooseImage(game, uri)) }
     }
     val inUse = d?.art
+    val downloads = com.joeysretro.joey64.launcher.settings.lastSettings?.downloadBoxArt != false
     JoeyDialog(onDismiss = { onDone(false) }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 300.dp) {
         Column {
-            PopupTitle(stringResource(R.string.game_box_art_title))
+            PopupTitle(stringResource(R.string.game_box_art_title), com.joeysretro.joey64.launcher.components.gameName(game.shown))
+            val fromFolder = com.joeysretro.joey64.launcher.boxart.OwnArt.picture(game.md5) != null
             @Composable
-            fun Choice(label: String, on: Boolean, land: Boolean, onClick: () -> Unit) =
-                JoeyRow(label, modifier = Modifier.initialFocus(land), set = on, onClick = onClick)
+            fun Choice(label: String, on: Boolean, land: Boolean, detail: String? = null, onClick: () -> Unit) =
+                JoeyRow(label, modifier = Modifier.initialFocus(land), set = on, detail = detail, isNew = detail != null,
+                    value = if (on && fromFolder) stringResource(R.string.game_box_art_in_use) else null, onClick = onClick)
             // Focus lands on the one in use, as in every choice popup (A8 2026-11-12: it was always Choose image…).
             // Deleted from the data folder: A on it downloads it again.
-            val downloaded = model.hasDownloaded(game) || inUse == ArtKind.Downloaded
-            val none = inUse == ArtKind.Hidden || inUse == ArtKind.None
-            val onDownloaded = downloaded && inUse == ArtKind.Downloaded
-            Choice(stringResource(R.string.game_box_art_choose), inUse == ArtKind.Custom, land = !none && !onDownloaded) { pick.launch(arrayOf("image/*")) }
-            if (downloaded) Choice(stringResource(R.string.game_box_art_downloaded), inUse == ArtKind.Downloaded, land = onDownloaded) { scope.launch { model.chooseArt(game, ArtKind.Downloaded); onDone(true) } }
+            val mine = com.joeysretro.joey64.launcher.boxart.OwnArt.picture(game.md5)
+            val onMine = mine != null && com.joeysretro.joey64.launcher.boxart.OwnArt.covers(game.md5) && inUse != ArtKind.Custom && inUse != ArtKind.Hidden
+            // With a picture in the folder a download is only offered where it can come.
+            val downloaded = model.hasDownloaded(game) || inUse == ArtKind.Downloaded || mine != null && downloads
+            val none = !onMine && (inUse == ArtKind.Hidden || inUse == ArtKind.None)
+            val onDownloaded = !onMine && downloaded && inUse == ArtKind.Downloaded
+            if (mine != null) Choice(stringResource(R.string.game_box_art_own), onMine, land = onMine, detail = mine.name) { scope.launch { model.chooseOwnArt(game); onDone(true) } }
+            val choose: @Composable () -> Unit = { Choice(stringResource(R.string.game_box_art_choose), inUse == ArtKind.Custom, land = !none && !onDownloaded && !onMine) { pick.launch(arrayOf("image/*")) } }
+            if (mine == null) choose()
+            if (downloaded) Choice(stringResource(R.string.game_box_art_downloaded), onDownloaded, land = onDownloaded) { scope.launch { model.chooseArt(game, ArtKind.Downloaded); onDone(true) } }
+            if (mine != null) choose()
             Choice(stringResource(R.string.game_box_art_none), none, land = none) { scope.launch { model.chooseArt(game, ArtKind.Hidden); onDone(true) } }
         }
     }
