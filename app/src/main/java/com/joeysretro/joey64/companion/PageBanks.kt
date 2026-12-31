@@ -1602,7 +1602,9 @@ internal object PageBanks {
             if(bank.optBoolean("alleyLogo")) result["logo"]=AlleyFight.logo(data.duplicate().order(data.order()))
             if(bank.optBoolean("carrierModel")) result["logo"]=CarrierLaunch.model(data.duplicate().order(data.order()))
             if(bank.optBoolean("goldModel")) result["emblem"]=GoldBlades.emblem(data.duplicate().order(data.order()))
-            bank.optJSONObject("areaTitle")?.let { OwnAreas.title(data, it, result) }
+            bank.optJSONObject("areaTitle")?.let {
+                OwnAreas.title(data, it, result) { from, end -> rom.duplicate().apply { position(from); limit(end) }.slice() }
+            }
             bank.optJSONArray("titleModel")?.let {
                 val draw={
                     val image=TitlePixels.model(data,it.getInt(0),DrawCode.of(it.opt(1)))

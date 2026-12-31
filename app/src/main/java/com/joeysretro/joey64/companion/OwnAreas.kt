@@ -47,28 +47,61 @@ internal object OwnAreas {
             for (code in name) if (code != SPACE) CourseStars.glyph(data, font, code, art, false)
             result.put(id, JSONArray(name))
         }
+        // A game without a picture for a star still to get has its own star in grey.
+        art["star"]?.let { star -> for (key in listOf("starOff", "starOff100")) if (key !in art) art[key] = grey(star) }
         return result
     }
 
-    /** The title's room without its sign, and the sign. */
-    fun title(data: ByteBuffer, spec: JSONObject, art: MutableMap<String, Bitmap>) {
+    private fun grey(star: Bitmap): Bitmap {
+        val pixels = IntArray(star.width * star.height)
+        star.getPixels(pixels, 0, star.width, 0, 0, star.width, star.height)
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val light = ((p ushr 16 and 255) * 77 + (p ushr 8 and 255) * 150 + (p and 255) * 29 ushr 8) * 3 / 4
+            pixels[i] = (p ushr 24) * 5 / 8 shl 24 or (light * 0x10101)
+        }
+        return Bitmap.createBitmap(pixels, star.width, star.height, Bitmap.Config.ARGB_8888)
+    }
+
+    /** The title's room without its sign, and the sign; or a place of the game under its sky, with the "model" of the
+     * hack's own title screen as the logo. */
+    fun title(data: ByteBuffer, spec: JSONObject, art: MutableMap<String, Bitmap>, part: (Int, Int) -> ByteBuffer) {
         fun textures(name: String) = spec.getJSONArray(name).let { a -> (0 until a.length()).map { a.getString(it).toInt(16) }.toSet() }
-        val sign = textures("sign")
-        val away = textures("away")
         val lists = spec.getJSONArray("lists")
         val eye = spec.getJSONArray("eye")
+        val model = spec.optJSONObject("model")
+        if (model != null) {
+            val place = OwnGround(data).seen(lists, eye, 1920, 1080)
+            val sky = spec.getJSONArray("sky")
+            val room = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
+            val c = Canvas(room)
+            val ink = Paint(Paint.FILTER_BITMAP_FLAG)
+            val behind = LevelPictures.panorama(part(sky.getString(0).toInt(16), sky.getString(1).toInt(16)), sky.getInt(2))
+            c.drawBitmap(behind, null, RectF(0f, 0f, 1920f, 1084f), ink)
+            c.drawBitmap(place, null, RectF(0f, 0f, 1920f, 1080f), ink)
+            art["room"] = room
+            art["logo"] = trimmed(OwnGround(part(model.at("rom"), model.at("end")), model.getInt("segment"))
+                .seen(model.getJSONArray("lists"), model.getJSONArray("eye"), 1920, 1080))
+            return
+        }
+        val sign = textures("sign")
+        val away = textures("away")
         art["room"] = OwnGround(data) { it in sign || it in away }.seen(lists, eye, 1920, 1080)
-        val whole = OwnGround(data) { it !in sign }.seen(lists, eye, 1920, 1080)
-        val row = IntArray(1920)
-        var left = 1920; var right = -1; var top = 1080; var bottom = -1
-        for (y in 0 until 1080) {
-            whole.getPixels(row, 0, 1920, 0, y, 1920, 1)
-            for (x in 0 until 1920) if (row[x] ushr 24 != 0) {
+        art["logo"] = trimmed(OwnGround(data) { it !in sign }.seen(lists, eye, 1920, 1080))
+    }
+
+    /** The part of a picture that has anything on it. */
+    private fun trimmed(whole: Bitmap): Bitmap {
+        val row = IntArray(whole.width)
+        var left = whole.width; var right = -1; var top = whole.height; var bottom = -1
+        for (y in 0 until whole.height) {
+            whole.getPixels(row, 0, whole.width, 0, y, whole.width, 1)
+            for (x in row.indices) if (row[x] ushr 24 != 0) {
                 left = minOf(left, x); right = maxOf(right, x); top = minOf(top, y); bottom = maxOf(bottom, y)
             }
         }
         require(right > left && bottom > top)
-        art["logo"] = Bitmap.createBitmap(whole, left, top, right - left + 1, bottom - top + 1)
+        return Bitmap.createBitmap(whole, left, top, right - left + 1, bottom - top + 1)
     }
 
     /** Every area's block, packed, and the two pictures made from it when the player gets there. */
@@ -90,7 +123,10 @@ internal object OwnAreas {
             val low = area.optDouble("low", -1e9).toFloat()
             fun side(i: Int) = view.getDouble(i)
             val box = box(view)
-            grounds[id.toInt()] = { OwnGround(data()).above(lists, view, box.first, box.second, low) }
+            // A sheet of cloud over the whole place would be all that's seen from above.
+            val without = area.optJSONArray("without")?.let { a -> (0 until a.length()).map { a.getString(it).toInt(16) }.toSet() }
+            val ground = { if (without == null) OwnGround(data()) else OwnGround(data()) { it in without } }
+            grounds[id.toInt()] = { ground().above(lists, view, box.first, box.second, low) }
             val sky = area.optJSONArray("sky")
             behind[id.toInt()] = if (sky != null) {
                 val start = sky.getString(0).toInt(16)
@@ -103,7 +139,7 @@ internal object OwnAreas {
                 val x = (side(0) + side(1)) / 2
                 val z = (side(2) + side(3)) / 2
                 val wide = JSONArray(listOf(x - half, x + half, z - half * 9 / 16, z + half * 9 / 16));
-                { OwnGround(data()).above(lists, wide, 32, 18, low) }
+                { ground().above(lists, wide, 32, 18, low) }
             }
         }
         return Triple(behind, grounds, blocks.values.sumOf { it.size })
