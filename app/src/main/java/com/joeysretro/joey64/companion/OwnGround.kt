@@ -8,11 +8,11 @@ import kotlin.math.*
 /**
  * One area of a hack that keeps every area in a plain block of its own, seen from above or from a camera: its display
  * lists with their textures, without the faces whose texture is one to [leave]. Lists of the see-through layers
- * (5 and up) are laid over the solid ones. A place that also draws from the game's segment 7 has it in the same data,
- * from [more] on.
+ * (5 and up) are laid over the solid ones. [others] says where in the same data another segment the place draws from
+ * begins. A [bright] place is one whose lights the game turns to full white as it loads.
  */
-internal class OwnGround(private val data: ByteBuffer, private val segment: Int = 14, private val more: Int = 0,
-    private val leave: (Int) -> Boolean = { false }) {
+internal class OwnGround(private val data: ByteBuffer, private val segment: Int = 14, private val others: Map<Int, Int> = emptyMap(),
+    private val bright: Boolean = false, private val leave: (Int) -> Boolean = { false }) {
     private class V(val x: Float, val y: Float, val z: Float, val s: Float, val t: Float, val rgba: Int)
     private class P(val x: Float, val y: Float, val near: Float, val w: Float, val s: Float, val t: Float, val light: Int)
     private class Texture(val levels: List<IntArray>, val width: Int, val height: Int)
@@ -68,7 +68,7 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
     }
 
     private fun draw(lists: JSONArray, w: Int, h: Int, corner: (V, Int) -> P): IntArray {
-        require(w in 16..2048 && h in 16..2048 && lists.length() in 1..16)
+        require(w in 16..2048 && h in 16..2048 && lists.length() in 1..128)
         width = w
         height = h
         pixels = IntArray(w * h)
@@ -76,10 +76,31 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
         budget = 400_000
         for (glass in listOf(false, true)) for (i in 0 until lists.length()) {
             val list = lists.getJSONArray(i)
-            if (list.getInt(1) >= 5 == glass) run(list.getInt(0), glass, corner)
+            if (list.getInt(1) >= 5 == glass) {
+                put = if (list.length() > 2) placed(list) else null
+                run(list.getInt(0), glass, corner)
+            }
         }
         return pixels
     }
+
+    /** Where the model being drawn stands: three rows of its turn, then its place. Null for the ground itself. */
+    private var put: FloatArray? = null
+
+    /** A list with a place: x, y, z, then its turns about the three axes in degrees, applied z, x, y as the game does. */
+    private fun placed(list: JSONArray): FloatArray {
+        fun turn(i: Int) = Math.toRadians(list.optDouble(i, 0.0))
+        val sx = sin(turn(5)).toFloat(); val cx = cos(turn(5)).toFloat()
+        val sy = sin(turn(6)).toFloat(); val cy = cos(turn(6)).toFloat()
+        val sz = sin(turn(7)).toFloat(); val cz = cos(turn(7)).toFloat()
+        return floatArrayOf(cy * cz + sx * sy * sz, cx * sz, sx * cy * sz - sy * cz,
+            sx * sy * cz - cy * sz, cx * cz, sy * sz + sx * cy * cz,
+            cx * sy, -sx, cx * cy,
+            list.getDouble(2).toFloat(), list.getDouble(3).toFloat(), list.getDouble(4).toFloat())
+    }
+
+    private fun stand(m: FloatArray?, x: Float, y: Float, z: Float, i: Int) =
+        if (m == null) floatArrayOf(x, y, z)[i] else x * m[i] + y * m[3 + i] + z * m[6 + i] + m[9 + i]
 
     private fun picture(w: Int, h: Int, drawn: IntArray) = Bitmap.createBitmap(drawn, w, h, Bitmap.Config.ARGB_8888)
 
@@ -120,23 +141,31 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
         return argb(part(4, 24), part(0, 16), part(0, 8), part(0, 0))
     }
 
-    private fun inside(arg: Int) = arg ushr 24 == segment || (more > 0 && arg ushr 24 == 7)
-    private fun place(arg: Int) = (arg and 0xffffff) + if (arg ushr 24 == segment) 0 else more
+    private fun inside(arg: Int) = arg ushr 24 == segment || arg ushr 24 in others
+    private fun place(arg: Int) = (arg and 0xffffff) + if (arg ushr 24 == segment) 0 else others.getValue(arg ushr 24)
 
-    private fun run(start: Int, glass: Boolean, corner: (V, Int) -> P) {
+    /** What a list has set so far. A list called from another one goes on with its caller's. */
+    private class State {
         val vertices = arrayOfNulls<V>(16)
-        var at = start
         var source = -1; var palette = -1; var image = -1; var size = 0
         var format = 0; var depthBits = 2
         var wrapS = 0; var wrapT = 0; var w = 32; var h = 32
         var scaleS = 0f; var scaleT = 0f
         var on = false
-        rule(-1, 0)
-        prim = -1
-        env = -1
         var lit = true
         var light = -1
         var dark = 0xff7f7f7f.toInt()
+    }
+
+    private fun run(start: Int, glass: Boolean, corner: (V, Int) -> P) {
+        rule(-1, 0)
+        prim = -1
+        env = -1
+        State().run(start, glass, corner)
+    }
+
+    private fun State.run(start: Int, glass: Boolean, corner: (V, Int) -> P) {
+        var at = start
         while (true) {
             require(--budget >= 0)
             val cmd = data.getInt(at)
@@ -145,7 +174,7 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
             when (cmd ushr 24) {
                 0xb8 -> return
                 6 -> if (inside(arg)) {
-                    if (cmd and 0xff0000 != 0) at = place(arg) else run(place(arg), glass, corner)
+                    if (cmd and 0xff0000 != 0) at = place(arg) else this.run(place(arg), glass, corner)
                 }
                 3 -> if (inside(arg)) when (cmd ushr 16 and 255) {
                     0x86 -> light = data.getInt(place(arg)) ushr 8 or (255 shl 24)
@@ -180,7 +209,8 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
                     val first = cmd ushr 16 and 15
                     repeat(min(n, 16 - first)) {
                         val k = place(arg) + 16 * it
-                        vertices[first + it] = V(data.getShort(k).toFloat(), data.getShort(k + 2).toFloat(), data.getShort(k + 4).toFloat(),
+                        val x = data.getShort(k).toFloat(); val y = data.getShort(k + 2).toFloat(); val z = data.getShort(k + 4).toFloat()
+                        vertices[first + it] = V(stand(put, x, y, z, 0), stand(put, x, y, z, 1), stand(put, x, y, z, 2),
                             data.getShort(k + 8) * scaleS, data.getShort(k + 10) * scaleT, data.getInt(k + 12))
                     }
                 }
@@ -201,6 +231,7 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
     }
 
     private fun shade(v: V, light: Int, dark: Int): Int {
+        if (bright) return -1
         val l = (((v.rgba shr 24) * sun[0] + (v.rgba shl 8 shr 24) * sun[1] + (v.rgba shl 16 shr 24) * sun[2]) / 127f).coerceIn(0f, 1f)
         fun sum(part: (Int) -> Int) = min(255, part(dark) + (part(light) * l).toInt())
         return rgb(sum(::redOf), sum(::greenOf), sum(::blueOf))

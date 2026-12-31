@@ -64,14 +64,18 @@ internal object OwnAreas {
     }
 
     /** The title's room without its sign, and the sign; or a place of the game under its sky, with the "model" of the
-     * hack's own title screen as the logo. */
+     * hack's own title screen as the logo, or its "words". */
     fun title(data: ByteBuffer, spec: JSONObject, art: MutableMap<String, Bitmap>, part: (Int, Int) -> ByteBuffer) {
         fun textures(name: String) = spec.getJSONArray(name).let { a -> (0 until a.length()).map { a.getString(it).toInt(16) }.toSet() }
         val lists = spec.getJSONArray("lists")
         val eye = spec.getJSONArray("eye")
         val model = spec.optJSONObject("model")
-        if (model != null) {
-            val place = OwnGround(data).seen(lists, eye, 1920, 1080)
+        val words = spec.optJSONObject("words")
+        if (model != null || words != null) {
+            val others = if (spec.has("common")) mapOf(9 to data.limit()) else emptyMap()
+            val whole = if (others.isEmpty()) data else spec.at("common").let { PageBanks.mio(part(it, it + 65536), 0) }
+                .let { ByteBuffer.allocate(data.limit() + it.limit()).put(data.duplicate()).put(it).apply { rewind() } }
+            val place = OwnGround(whole, spec.optInt("segment", 14), others, spec.optBoolean("bright")).seen(lists, eye, 1920, 1080)
             val sky = spec.getJSONArray("sky")
             val room = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
             val c = Canvas(room)
@@ -80,7 +84,7 @@ internal object OwnAreas {
             c.drawBitmap(behind, null, RectF(0f, 0f, 1920f, 1084f), ink)
             c.drawBitmap(place, null, RectF(0f, 0f, 1920f, 1080f), ink)
             art["room"] = room
-            art["logo"] = trimmed(OwnGround(part(model.at("rom"), model.at("end")), model.getInt("segment"))
+            art["logo"] = if (model == null) written(requireNotNull(words), part) else trimmed(OwnGround(part(model.at("rom"), model.at("end")), model.getInt("segment"))
                 .seen(model.getJSONArray("lists"), model.getJSONArray("eye"), 1920, 1080))
             return
         }
@@ -88,6 +92,37 @@ internal object OwnAreas {
         val away = textures("away")
         art["room"] = OwnGround(data) { it in sign || it in away }.seen(lists, eye, 1920, 1080)
         art["logo"] = trimmed(OwnGround(data) { it !in sign }.seen(lists, eye, 1920, 1080))
+    }
+
+    /** A title the game writes in its coloured letters, line under line in a frame of its stars. */
+    private fun written(words: JSONObject, part: (Int, Int) -> ByteBuffer): Bitmap {
+        val from = words.at("font")
+        val font = part(from, from + 32768)
+        val table = words.getInt("table")
+        fun glyph(at: Int) = Bitmap.createBitmap(IntArray(256) { PageBanks.rgba(font.getShort(at + 2 * it).toInt()) }, 16, 16, Bitmap.Config.ARGB_8888)
+        val lines = words.getJSONArray("lines").let { a -> (0 until a.length()).map { a.getString(it).toInt(16) } }.map { at ->
+            val text = part(at, at + 24)
+            (0 until 24).map { text.get(it).toInt().toChar() }.takeWhile { it.code != 0 }
+        }
+        val size = 4
+        val across = 24 * 10 + 16
+        val down = 25 * (lines.size + 1) + 16
+        val made = Bitmap.createBitmap(across * size, down * size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(made)
+        val ink = Paint()
+        fun put(art: Bitmap, x: Int, y: Int) = c.drawBitmap(art, null, RectF((x * size).toFloat(), (y * size).toFloat(), ((x + 16) * size).toFloat(), ((y + 16) * size).toFloat()), ink)
+        val star = glyph(words.getInt("star"))
+        for (row in 0..lines.size + 1) for (i in 0..10) if (row == 0 || row == lines.size + 1 || i == 0 || i == 10) put(star, 24 * i, 25 * row)
+        lines.forEachIndexed { row, line ->
+            require(line.size in 1..18)
+            line.forEachIndexed { i, letter ->
+                if (letter == ' ') return@forEachIndexed
+                val n = if (letter in '0'..'9') letter - '0' else 10 + (letter - 'A')
+                require(n in 0..35)
+                put(glyph(font.getInt(table + 4 * n) and 0xffffff), (across - 12 * line.size - 4) / 2 + 12 * i, 25 * (row + 1))
+            }
+        }
+        return trimmed(made)
     }
 
     /** The part of a picture that has anything on it. */
@@ -118,12 +153,15 @@ internal object OwnAreas {
         for (id in areas.keys()) {
             val area = areas.getJSONObject(id)
             val own = block(area.at("rom"), area.getInt("size"))
-            // What the place draws from the game's segment 7 goes behind its own block.
+            // What the place draws from the game's segment 7, and the shared textures of segment 9, go behind its own block.
             val more = area.optJSONArray("more")?.let { val from = it.getString(0).toInt(16); block(from, it.getString(1).toInt(16) - from) }
-            val start = if (more == null) 0 else area.getInt("size")
+            val common = if (area.has("common")) area.at("common").let { at -> { PageBanks.mio(ByteBuffer.wrap(rom), at) } } else null
+            val others = mutableMapOf<Int, Int>()
+            if (more != null) others[7] = area.getInt("size")
+            if (common != null) others[9] = area.getInt("size") + more?.invoke().let { it?.limit() ?: 0 }
             val data = {
-                val first = own()
-                if (more == null) first else more().let { ByteBuffer.allocate(first.limit() + it.limit()).put(first).put(it).apply { rewind() } }
+                val parts = listOfNotNull(own(), more?.invoke(), common?.invoke())
+                if (parts.size == 1) parts[0] else ByteBuffer.allocate(parts.sumOf { it.limit() }).apply { parts.forEach { put(it) }; rewind() }
             }
             val lists = area.getJSONArray("lists")
             val view = area.getJSONArray("view")
@@ -132,7 +170,9 @@ internal object OwnAreas {
             val box = box(view)
             // A sheet of cloud over the whole place would be all that's seen from above.
             val without = area.optJSONArray("without")?.let { a -> (0 until a.length()).map { a.getString(it).toInt(16) }.toSet() }
-            val ground = { if (without == null) OwnGround(data(), more = start) else OwnGround(data(), more = start) { it in without } }
+            val bright = area.optBoolean("bright")
+            val segment = area.optInt("segment", 14)
+            val ground = { if (without == null) OwnGround(data(), segment, others, bright) else OwnGround(data(), segment, others, bright) { it in without } }
             grounds[id.toInt()] = { ground().above(lists, view, box.first, box.second, low) }
             val sky = area.optJSONArray("sky")
             behind[id.toInt()] = if (sky != null) {
@@ -223,9 +263,11 @@ internal object OwnAreas {
         if (u in -.04f..1.04f && v in -.04f..1.04f) draw("mario", 620 - w / 2 + u * w, y - h / 2 + v * h, 66f)
         if (stars != null) {
             val got = values.getValue("slot" + (area.getInt("course") - 1))
+            // Some games only say how many of a place's stars are found, not which.
+            val found = if (area.optBoolean("counted")) (got and 0x3f).countOneBits() else -1
             for (i in 0 until stars.length()) {
                 val bit = stars.getInt(i)
-                val key = if (got ushr bit and 1 == 1) "star" else if (bit == 6) "starOff100" else "starOff"
+                val key = if (if (found >= 0) i < found else got ushr bit and 1 == 1) "star" else if (bit == 6) "starOff100" else "starOff"
                 draw(key, 620 + (i - (stars.length() - 1) / 2f) * 92, 908f, 80f)
             }
         }
