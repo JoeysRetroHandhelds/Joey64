@@ -244,7 +244,7 @@ internal object SmashStage {
         fun span(keys: List<String>) = keys.sumOf { art.getValue(it).width }
         val scale = minOf(6.3f, width/maxOf(1, damage.values.maxOf { span(it) }))
         val lift = when (values.getValue("display")) {
-            17, 37, 89 -> 0f
+            17, 19, 37, 89 -> 0f
             else -> 82f
         }
         active.forEachIndexed { index, i ->
@@ -287,7 +287,8 @@ internal object SmashStage {
                     tally("KOs", "kos", 861f-lift)
                     tally("FALLS", "falls", 982f-lift)
                 }
-                18, 89 -> tally("LIVES", "left", 905f-lift)
+                // A stock match may run a clock as well.
+                18, 19, 89 -> tally("LIVES", "left", 905f-lift)
             }
         }
     }

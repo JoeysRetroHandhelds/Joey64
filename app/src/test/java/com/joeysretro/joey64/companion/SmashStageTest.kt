@@ -32,6 +32,27 @@ class SmashStageTest {
         assertEquals(PageRules.HELD,read("phase" to 2))
     }
 
+    @Test fun aStockMatchWithAClockShowsBothInEveryRemixVersion() {
+        val editions = File("src/main/assets/companion-editions/NALE").listFiles()!!.filter { it.extension == "json" }
+        assertTrue(editions.size >= 5)
+        for (file in editions) {
+            val page = JSONObject(file.readText())
+            val fields = page.getJSONObject("fields")
+            val names = fields.keys().asSequence().toList()
+            fun read(vararg change: Pair<String,Int>): Map<String,Int>? {
+                val v = names.associateWith { fields.getJSONArray(it).getInt(2) } + mapOf("phase" to 1,
+                    "scene" to 22,"battle" to 1,"rule" to 3,"humans" to 1,"cpus" to 3,"minutes" to 8,
+                    "ticks" to 27845,"type0" to 0,"type1" to 1,"type2" to 1,"type3" to 1,"stock0" to 2) + change
+                return PageRules.values(page,names,names.map { v.getValue(it) }.toIntArray(),emptySet())
+            }
+            val rows = PageRows.select(page,read()!!)
+            assertEquals(file.name,listOf("smashStage","text"),
+                (0 until rows.length()).map { rows.getJSONArray(it).getString(0) })
+            assertEquals(3,read()!!.getValue("left0"))
+            assertNull(read("rule" to 4))
+        }
+    }
+
     @Test fun inconsistentTargetDataStaysHidden() {
         assertNull(read("id0" to 0))
         assertNull(read("targetCount" to 11))
