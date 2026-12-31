@@ -105,11 +105,21 @@ internal class Survey(source:ByteBuffer,layout:org.json.JSONArray):MapLayer {
                     (points[p+2]-x)*scale,(y-points[p+3])*scale,paint)
             }
         }
-        c.rotate(-180f*values.getValue("angle")/2147483648f)
+        // Keep the arrow's visible span on the map center at every heading.
+        // Project the tip and both rear corners before rotating the outline.
+        val degrees=-180f*values.getValue("angle")/2147483648f
+        val radians=Math.toRadians(degrees.toDouble())
+        val forward=kotlin.math.cos(radians).toFloat()
+        val side=24f*kotlin.math.abs(kotlin.math.sin(radians)).toFloat()
+        val tip=39f*forward
+        val rear=-27f*forward
+        c.translate(-(minOf(tip,rear-side)+maxOf(tip,rear+side))/2,0f)
+        c.rotate(degrees)
         paint.style=Paint.Style.FILL
         paint.color=0xfffff6d6.toInt()
         c.drawPath(marker,paint)
         paint.style=Paint.Style.STROKE
+        paint.strokeJoin=Paint.Join.ROUND
         paint.strokeWidth=5f
         paint.color=0xff3a1c11.toInt()
         c.drawPath(marker,paint)

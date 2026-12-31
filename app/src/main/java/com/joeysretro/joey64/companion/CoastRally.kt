@@ -91,7 +91,7 @@ internal object CoastRally {
         p.isFilterBitmap=true
         val w=minOf(890f,(c.clipBounds.right-c.clipBounds.left-32)*.5f,500f*mark.width/mark.height)
         val h=w*mark.height/mark.width
-        c.drawBitmap(mark,null,RectF(620-w,540-h,620+w,540+h),p)
+        c.drawCenteredImage(mark,null,620f,540-h,2*w,2*h,p)
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {

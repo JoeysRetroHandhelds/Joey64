@@ -3,6 +3,9 @@ import android.graphics.Canvas;
 import com.joeysretro.joey64.companion.PagePanel;
 import com.joeysretro.joey64.companion.PageBanks;
 import com.joeysretro.joey64.companion.LineMap;
+import com.joeysretro.joey64.companion.MapLayer;
+import com.joeysretro.joey64.companion.Course;
+import com.joeysretro.joey64.companion.Survey;
 import java.util.HashMap;
 import java.util.List;
 import org.json.JSONArray;
@@ -72,7 +75,20 @@ public final class Measure {
             var row = new JSONObject(frame);
             for (var key : row.keySet()) values.put(key,row.getInt(key));
             var panel = new PagePanel(new android.content.Context(),spec,()->kotlin.Unit.INSTANCE);
-            LineMap map = null;
+            MapLayer map = null;
+            var extents = spec.optJSONArray("courseBounds");
+            if (extents != null) {
+                // The straight route's extreme coordinates determine its fit.
+                var data = java.nio.ByteBuffer.allocate(16);
+                for (int i=0; i<4; i++) data.putFloat((float)extents.getDouble(i));
+                var route = new JSONArray("[\"0\",2,8,0,4]");
+                map = new Course(data,route,spec.getJSONArray("page").getJSONArray(1));
+            }
+            if (spec.has("survey")) {
+                // One stationary wall exercises the moving camera. Only the
+                // rotating player marker is meant to stay on the page axis.
+                map = new Survey(java.nio.ByteBuffer.allocate(24+8704),new JSONArray("[0,1,0,1]"));
+            }
             var span = spec.optJSONArray("measuredLine");
             if (span != null) {
                 // Only the outermost pen positions are needed to replay the

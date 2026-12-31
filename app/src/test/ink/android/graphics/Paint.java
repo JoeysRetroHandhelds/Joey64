@@ -3,6 +3,8 @@ package android.graphics;
 public class Paint {
     public enum Style { FILL, STROKE, FILL_AND_STROKE }
     public enum Join { ROUND }
+    public enum Cap { ROUND }
+    public void setStrokeCap(Cap cap) {}
     int alpha = 255;
     float textSize;
     ColorFilter filter;

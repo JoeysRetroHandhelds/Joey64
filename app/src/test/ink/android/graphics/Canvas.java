@@ -154,7 +154,17 @@ public final class Canvas {
                     Math.round(Math.max(corners[0],corners[2])));
             return;
         }
-        if (path.minX < path.maxX && "field".equals(cellColors.get(paint.color))) {
+        if ("map".equals(cellColors.get(paint.color)) && !path.vertices.isEmpty()) {
+            double left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
+            for (var point : path.vertices) {
+                double[] dest = new double[2];
+                matrix.transform(point,0,dest,0,1);
+                left = Math.min(left,dest[0]);
+                right = Math.max(right,dest[0]);
+            }
+            double radius = paint.getStrokeWidth()/2;
+            trace.add("map " + Math.round(left-radius) + " " + Math.round(right+radius));
+        } else if (path.minX < path.maxX && "field".equals(cellColors.get(paint.color))) {
             drawRect(path.minX,0,path.maxX,1,paint);
         }
     }
