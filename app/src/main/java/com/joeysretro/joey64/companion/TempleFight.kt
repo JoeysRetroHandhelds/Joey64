@@ -160,7 +160,7 @@ internal object TempleFight {
     fun stadiumTitle(c:Canvas,mark:Bitmap) {
         val p=Paint(3)
         backdrop(c,p)
-        c.drawBitmap(mark,null,RectF(32f,246f,1208f,834f),p)
+        c.drawCenteredImage(mark,null,620f,246f,1176f,588f,p)
     }
 
     fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {

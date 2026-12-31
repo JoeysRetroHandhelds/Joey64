@@ -40,7 +40,7 @@ internal object Gridiron {
     fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         fun image(key:String,x:Int,y:Int,w:Int,h:Int) {
-            c.drawBitmap(art.getValue(key),null,RectF(x-w/2f,y-h/2f,x+w/2f,y+h/2f),p)
+            c.drawCenteredImage(art.getValue(key),null,x.toFloat(),y-h/2f,w.toFloat(),h.toFloat(),p)
         }
         fun rim(x:Int,y:Int,w:Int,h:Int,r:Int,color:Long) {
             p.color = color.toInt()
@@ -66,14 +66,16 @@ internal object Gridiron {
         val seconds = values.getValue("second")
         val keys = listOf(values.getValue("minute").toString(),"colon",(seconds/10).toString(),(seconds%10).toString())
         val cells = intArrayOf(200,84,200,200)
-        var left = 620-cells.sum()/2
+        var left = 0
+        val strip = PageStrip(c,p)
         for ((i,key) in keys.withIndex()) {
             val glyph = digit(art.getValue(key))
             val x = left+cells[i]/2
             val u = glyph.width*3.5f
             val v = glyph.height*3.5f
-            c.drawBitmap(glyph,null,RectF(x-u,853-v,x+u,853+v),p)
+            strip.tile(glyph,x-u,853-v,2*u,2*v)
             left+=cells[i]
         }
+        strip.draw(620f)
     }
 }

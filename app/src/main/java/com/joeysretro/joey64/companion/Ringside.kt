@@ -42,7 +42,7 @@ internal object Ringside {
         piece(208,84,40,273f)
     }
 
-    fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String,Int>) {
+    fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String,Int>, secondRound: Boolean=false) {
         val p=Paint(1)
         p.isFilterBitmap=true
         val l=c.clipBounds.left.toFloat()
@@ -53,7 +53,9 @@ internal object Ringside {
         }
         box(l,0f,r-l,1080f,0xff080910)
         for(i in 0..1) {
-            val key=if(i==0) "rivera" else "brown"
+            val key=if(secondRound) {
+                if(i==0) "thunder" else "samchay"
+            } else if(i==0) "rivera" else "brown"
             val tint=if(i==0) 0xffc61915 else 0xff153ec4
             val y=226f+i*428
             for(j in 0..2) {
@@ -62,9 +64,9 @@ internal object Ringside {
             }
             box(211f,y,991f,378f,0xff11131c)
             box(38f,y,345f,346f,tint)
-            box(50f,y+12,321f,322f,0xff292833)
+            box(50f,y+12,321f,322f,if(secondRound) 0xff080910 else 0xff292833)
             p.alpha=255
-            c.drawCenteredImage(art.getValue(key),null,210.5f,y+13,320f,320f,p)
+            c.drawCenteredImage(art.getValue(key),null,210.5f,y+13,if(secondRound) 223f else 320f,320f,p)
             for(j in 0..1) {
                 val top=y+105+78*j
                 val n=values.getValue(key+if(j==0) "HP" else "Energy")
@@ -75,7 +77,12 @@ internal object Ringside {
                 box(419f,top+4,width,10f,0x44ffffff)
             }
             val count=values.getValue(key+"Letters")
-            val letters="RUMBLE".map { padded(art.getValue(it.toString())) }
+            // The sequel has a different first letter for the red transition.
+            if(secondRound && count>7) continue
+            val letters="RUMBLE".mapIndexed { j,ch ->
+                val red=secondRound && j==0 && count==7
+                padded(art.getValue(if(red) "r" else ch.toString()))
+            }
             val bounds=PageInk()
             letters.forEachIndexed { j,b -> bounds.add(b,124f*j,126f) }
             val start=bounds.shift(790f)

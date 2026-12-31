@@ -25,13 +25,13 @@ internal object SecondRound {
         ring(c,p)
         p.color=-1
         fun piece(y:Int,w:Int,h:Int,x:Float,top:Float,scale:Float) {
-            c.drawBitmap(padded(mark,y,w,h),null,RectF(x-scale,top-scale,x+(w+1)*scale,top+(h+1)*scale),p)
+            c.drawCenteredImage(padded(mark,y,w,h),null,x,top-scale,(w+2)*scale,(h+2)*scale,p)
         }
-        piece(0,168,63,184f,140f,4.1f)
-        piece(63,228,68,54f,589f,4.1f)
-        piece(131,180,59,148f,396f,4.1f)
-        piece(190,84,40,336f,315f,4.1f)
-        piece(230,64,64,884f,545f,5.6f)
+        piece(0,168,63,518f,140f,4.1f)
+        piece(63,228,68,518f,589f,4.1f)
+        piece(131,180,59,518f,396f,4.1f)
+        piece(190,84,40,518f,315f,4.1f)
+        piece(230,64,64,1072f,545f,5.6f)
     }
 
     // Perspective of the opening bout. Keep the far ropes and the two
@@ -98,45 +98,6 @@ internal object SecondRound {
         box(-340f,0f,1580f,1080f,0x42061027)
     }
 
-    fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String,Int>) {
-        val p=Paint(1)
-        p.isFilterBitmap=true
-        val l=c.clipBounds.left.toFloat()
-        val r=c.clipBounds.right.toFloat()
-        fun box(x:Float,y:Float,w:Float,h:Float,color:Long) {
-            p.color=color.toInt()
-            c.drawRect(x,y,x+w,y+h,p)
-        }
-        box(l,0f,r-l,1080f,0xff080910)
-        for(i in 0..1) {
-            val key=if(i==0) "thunder" else "samchay"
-            val tint=if(i==0) 0xffc61915 else 0xff153ec4
-            val y=226f+i*428
-            for(j in 0..2) {
-                box(l,y+38+j*140,r-l,24f,tint)
-                box(l,y+41+j*140,r-l,4f,0x66ffffff)
-            }
-            box(211f,y,991f,378f,0xff11131c)
-            box(38f,y,345f,346f,tint)
-            box(50f,y+12,321f,322f,0xff080910)
-            c.drawBitmap(art.getValue(key),null,RectF(99f,y+13,322f,y+333),p)
-            for(j in 0..1) {
-                val top=y+105+78*j
-                val n=values.getValue(key+if(j==0) "HP" else "Energy")
-                box(418f,top,750f,62f,0xff828292)
-                box(422f,top+4,742f,54f,0xff04040c)
-                val width=742f*n/100
-                box(422f,top+4,width,54f,if(j==0) 0xffea4018 else 0xff204bf5)
-                box(422f,top+4,width,10f,0x44ffffff)
-            }
-            val count=values.getValue(key+"Letters")
-            // The first red letter is the last transition captured for this bout.
-            if(count>7) continue
-            for(j in 0..5) {
-                val x=427f+124*j
-                p.alpha=if(j<count) 255 else 80
-                c.drawBitmap(padded(art.getValue(if(j==0 && count==7) "r" else "RUMBLE"[j].toString())),null,RectF(x-7,y+244,x+119,y+370),p)
-            }
-        }
-    }
+    fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String,Int>) =
+        Ringside.draw(c,art,values,secondRound=true)
 }
