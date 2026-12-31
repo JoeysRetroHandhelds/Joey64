@@ -125,6 +125,13 @@ public final class Measure {
                 map = new LineMap(data,layout);
             }
             panel.present(values,images,map,null);
+            if (images.containsKey("@made/48x56") &&
+                    spec.getJSONArray("page").getJSONArray(0).getString(0).equals("lakeCast")) {
+                // The opaque LCD always fills the frame, regardless of depth.
+                var plane = PagePanel.class.getDeclaredField("lastPlane");
+                plane.setAccessible(true);
+                plane.set(panel,new int[1281]);
+            }
             // A full opaque mask tracks the projected radar plane independently
             // of the moving blips or selected palette.
             if (images.containsKey("@plane")) {

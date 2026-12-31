@@ -48,8 +48,8 @@ internal object LakeCast {
         tile("weed",990f,404f,380f,760f)
         tile("grass",1270f,280f,410f,820f)
         val side=175f-c.clipBounds.left
-        tile("bass",c.clipBounds.left.toFloat(),73f,side,side*31/52)
-        tile("bait",1065f,73f,side,side*37/60)
+        c.drawCenteredImage(art.getValue("bass"),null,175f-side/2,73f,side,side*31/52,p)
+        c.drawCenteredImage(art.getValue("bait"),null,1065f+side/2,73f,side,side*37/60,p)
 
         // The HUD uses a 48 x 56 I4 LCD. The game draws both scale and depth into it.
         val first=plane.size-1281

@@ -124,11 +124,14 @@ internal object CapsuleGlass {
             val face=art.getValue("face$i")
             pic(face,796,y,6f)
             val glyphs=counts[i].toString().map { art.getValue(it.toString()) }
-            var left=1055-(glyphs.sumOf { it.width }+2*(glyphs.size-1))*4
+            val strip=PageStrip(c,pixel)
+            var left=0f
             for (digit in glyphs) {
-                pic(digit,left+4*digit.width,y,8f)
+                val image=pad(digit)
+                strip.tile(image,left,y-4f*image.height,8f*image.width,8f*image.height)
                 left+=8*(digit.width+2)
             }
+            strip.draw(1055f)
         }
     }
 }
