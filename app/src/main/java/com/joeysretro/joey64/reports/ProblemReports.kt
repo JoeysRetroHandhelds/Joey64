@@ -130,6 +130,7 @@ object ProblemReports {
 
     /** This play's log: the header, then the app's lines and the system's since the play's start, cleaned as a report's are. */
     internal fun writeLog(play: LogFiles.Play, out: File, names: List<String>, games: GameNames) {
+        com.joeysretro.joey64.JLog.flush()
         for (max in RAW) {
             GZIPOutputStream(out.outputStream().buffered(), 64 * 1024).bufferedWriter().use { w ->
                 lines(play.app, 0, play.headerEnd, w, names, games)

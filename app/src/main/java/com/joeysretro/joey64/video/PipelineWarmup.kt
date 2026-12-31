@@ -961,10 +961,11 @@ open class PipelineWarmupService : Service() {
         if (worker?.isAlive == true) {
             try { PipelineWarmup.progressFile(applicationContext, second).delete() } catch (_: Exception) {}
             JLog.i(TAG, "pipeline ${if (second) "second-driver " else ""}warm-up: stopped before the end")
+            JLog.flush()
             android.os.Process.killProcess(android.os.Process.myPid())
         }
         super.onDestroy()
-        if (worker == null) android.os.Process.killProcess(android.os.Process.myPid()) // nothing built: an empty process would look like one that comes up
+        if (worker == null) { JLog.flush(); android.os.Process.killProcess(android.os.Process.myPid()) } // nothing built: an empty process would look like one that comes up
     }
 
     private fun runOnce() {
@@ -1043,6 +1044,7 @@ open class PipelineWarmupService : Service() {
         // the library's, so it builds nothing when a game is up by now (one that waited for this warm-up, or one just started).
         if (!second && own == null && result.rc != PipelineWarmup.RC_STOPPED) PipelineWarmup.kickSecond(ctx, library = true)
         stopSelf()
+        JLog.flush()
         android.os.Process.killProcess(android.os.Process.myPid())
     }
 

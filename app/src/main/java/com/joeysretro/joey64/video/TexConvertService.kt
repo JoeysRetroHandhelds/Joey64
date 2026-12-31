@@ -125,6 +125,7 @@ class TexConvertService : Service() {
         // from the PNG copy (GLideNHQ clears a cache it can't load when the PNG folder is there).
         if (building) {
             JLog.w(TAG, "texture packs: the pack file was being made; this process ends so it stops")
+            JLog.flush()
             android.os.Process.killProcess(android.os.Process.myPid())
         }
     }
@@ -582,7 +583,7 @@ class TexConvertService : Service() {
         if (!stillListed(job)) {
             // The core's build calls this from native code, where an exception can't stop it: this process (:texconv,
             // holding nothing else) ends, as for Android's time limit.
-            if (building) { JLog.i(TAG, "texture packs: ${job.pack.shown} was removed while being made, this process ends"); android.os.Process.killProcess(android.os.Process.myPid()) }
+            if (building) { JLog.i(TAG, "texture packs: ${job.pack.shown} was removed while being made, this process ends"); JLog.flush(); android.os.Process.killProcess(android.os.Process.myPid()) }
             throw Removed()
         }
         var waited = false

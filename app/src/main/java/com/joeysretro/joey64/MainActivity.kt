@@ -6449,7 +6449,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     RestartActivity.restart(app, Intent(app, com.joeysretro.joey64.launcher.LauncherActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                         .also { com.joeysretro.joey64.launcher.GameStartFailed.carry(it) })
-                } else android.os.Process.killProcess(android.os.Process.myPid())
+                } else { JLog.flush(); android.os.Process.killProcess(android.os.Process.myPid()) }
             }
         }, "joey64-stuck-end").start()
     }
@@ -8094,9 +8094,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     "back" -> if (waitingPlayer >= 0) playerBack(waitingPlayer, null) else (onBuiltIn + leftOut + onTouch).firstOrNull()?.let { playerBack(it, null) }
                     // The screenshot hotkey without the chord (taking the stock preview pictures, 2026-11-12).
                     "screenshot" -> hotkeyScreenshot()
-                    "nospace" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, 4 * mb, slotName(currentSlot()), devFree = mb)
                     // Any hotkey by its name: --es what hotkey --es name TexPackToggle
                     "hotkey" -> HotkeyAction.entries.firstOrNull { it.name == i.getStringExtra("name") }?.let { hotkey(it) }
+                    "nospace" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, 4 * mb, slotName(currentSlot()), devFree = mb)
                     "nospace-shot" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.Screenshot, 900 * 1024L, devFree = mb / 2)
                     "nospace-save" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.GameSave, 290 * 1024L, devFree = 100 * 1024L)
                     "resolution" -> stepUpscale(i.getIntExtra("step", 1))
