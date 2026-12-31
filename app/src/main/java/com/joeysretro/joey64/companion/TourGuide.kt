@@ -17,7 +17,7 @@ internal object TourGuide {
     private fun piece(c: Canvas, tile: Bitmap, x: Float, y: Float, scale: Float, paint: Paint) {
         val w = tile.width*scale/2
         val h = tile.height*scale/2
-        c.drawBitmap(tile,null,RectF(x-w,y-h,x+w,y+h),paint)
+        c.drawCenteredImage(tile,null,x,y-h,2*w,2*h,paint)
     }
 
     // Reuse the course's cloud, distant tree line and mown grass textures.
@@ -121,10 +121,12 @@ internal object TourGuide {
                 Bitmap.createBitmap(pixels,width,src.height,Bitmap.Config.ARGB_8888)
             }
         }
-        var x = 278f-(digits.sumOf { it.width })*4.5f
+        val strip = PageStrip(c,paint)
+        var x = 0f
         for (d in digits) {
-            piece(c,d,x+4.5f*d.width,870f,9f,paint)
+            strip.tile(d,x,870f-4.5f*d.height,9f*d.width,9f*d.height)
             x += 9f*d.width
         }
+        strip.draw(278f)
     }
 }

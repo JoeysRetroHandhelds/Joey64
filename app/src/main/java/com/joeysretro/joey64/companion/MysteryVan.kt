@@ -92,7 +92,7 @@ internal object MysteryVan {
             for (i in pixels.indices) pixels[i] = colors[pixels[i] ushr 24]
             Bitmap.createBitmap(pixels, 250, 32, Bitmap.Config.ARGB_8888)
         }
-        c.drawBitmap(subtitle, null, RectF(26f, 437f, 776f, 581f), Paint(Paint.FILTER_BITMAP_FLAG))
+        c.drawCenteredImage(subtitle,null,401f,437f,750f,144f, Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {

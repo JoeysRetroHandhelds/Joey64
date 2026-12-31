@@ -71,7 +71,7 @@ internal object Townsville {
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) =
         backdrop(c,mark,Paint(Paint.FILTER_BITMAP_FLAG))
 
-    private val sprites = java.util.WeakHashMap<Bitmap,Array<Bitmap>>()
+    private val sprites = Array(2) { java.util.WeakHashMap<Bitmap,Bitmap>() }
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
         // The match loads the two portrait planes directly after the star, in HUD order.
         // Exclude selection screens, duplicate slots and incomplete loads.
@@ -92,20 +92,19 @@ internal object Townsville {
         fun piece(key: String, x: Float, y: Float, scale: Float) {
             val src = art.getValue(key)
             // The left HUD portrait samples right to left. Pad both edges for filtering.
-            val tile = sprites.getOrPut(src) {
+            val side = if (x < 620f) 1 else 0
+            val tile = sprites[side].getOrPut(src) {
                 val stride = src.width+2
                 val pixels = IntArray(stride*(src.height+2))
                 src.getPixels(pixels,stride+1,stride,0,0,src.width,src.height)
-                Array(2) { side ->
-                    if (side == 1) for (row in 1..src.height) {
-                        pixels.reverse(row*stride,(row+1)*stride)
-                    }
-                    Bitmap.createBitmap(pixels,stride,src.height+2,Bitmap.Config.ARGB_8888)
+                if (side == 1) for (row in 1..src.height) {
+                    pixels.reverse(row*stride,(row+1)*stride)
                 }
-            }[if (x < 620f) 1 else 0]
+                Bitmap.createBitmap(pixels,stride,src.height+2,Bitmap.Config.ARGB_8888)
+            }
             val w = tile.width*scale/2
             val h = tile.height*scale/2
-            c.drawBitmap(tile,null,RectF(x-w,y-h,x+w,y+h),paint)
+            c.drawCenteredImage(tile,null,x,y-h,2*w,2*h,paint)
         }
         piece("brand",620f,195f,5f)
         piece("face$left",252f,636f,10f)

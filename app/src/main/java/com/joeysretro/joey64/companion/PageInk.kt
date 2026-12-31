@@ -24,6 +24,20 @@ internal fun Canvas.drawCenteredImage(image: Bitmap, src: Rect?, center: Float, 
 /** A row can mix different atlas slices and sizes. Measure without drawing
  * first so the same shift applies to every tile, including internal spaces. */
 internal class PageStrip(private val canvas: Canvas, private val paint: Paint) {
+    fun paddedRow(art: Map<String, Bitmap>, text: String, center: Float, y: Float, scale: Float) {
+        var x = 0f
+        for (ch in text) {
+            if (ch == ' ') {
+                x += 6*scale
+                continue
+            }
+            val image = art.getValue("@padded/"+ch)
+            tile(image,x,y-6*scale,image.width*scale,12*scale)
+            x += image.width*scale
+        }
+        draw(center)
+    }
+
     private var bounds = PageInk()
     private val tiles = mutableListOf<Tile>()
     private data class Tile(val image: Bitmap, val src: Rect?, val box: RectF)

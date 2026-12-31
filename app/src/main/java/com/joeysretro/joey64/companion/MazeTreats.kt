@@ -93,10 +93,15 @@ internal object MazeTreats {
         base(c,p)
         fun sprite(key: String, x: Float, y: Float, side: Float) {
             val a = side/2
-            c.drawBitmap(art.getValue(key),null,RectF(x-a,y-a,x+a,y+a),p)
+            c.drawCenteredImage(art.getValue(key),null,x,y-a,side,side,p)
         }
         fun word(s: String, y: Float, size: Float) {
-            s.forEachIndexed { i, ch -> sprite(if (ch=='/') "slash" else ch.toString(),620f+(i-(s.length-1)*.5f)*size*.88f,y,size) }
+            val strip = PageStrip(c,p)
+            s.forEachIndexed { i, ch ->
+                val image = art.getValue(if (ch=='/') "slash" else ch.toString())
+                strip.tile(image,i*size*.88f,y-size/2,size,size)
+            }
+            strip.draw(620f)
         }
         sprite("cherries",218f,204f,204f)
         sprite("apple",1022f,204f,204f)
@@ -114,7 +119,8 @@ internal object MazeTreats {
         val dy = 288f/maxOf(12,rows)
         val radius = minOf(10f,dy*10/24)
         for (i in 0 until total) {
-            val x = 620f+(i%columns-(columns-1)*.5f)*dx
+            val count = minOf(columns,total-i/columns*columns)
+            val x = 620f+(i%columns-(count-1)*.5f)*dx
             val y = 850f+(i/columns-(rows-1)*.5f)*dy
             if (i<dots) {
                 dst.left=x-radius

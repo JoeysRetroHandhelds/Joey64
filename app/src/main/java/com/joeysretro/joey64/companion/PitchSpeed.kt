@@ -55,17 +55,8 @@ internal object PitchSpeed {
             speed.toInt() > 120) return
         ballpark(c)
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
-        fun row(text:String,cy:Float,scale:Float) {
-            fun advance(ch:Char) = if (ch==' ') 6 else art.getValue(ch.toString()).width+2
-            var x = 620f-(text.sumOf { advance(it) }-2)*scale/2
-            for (ch in text) {
-                if (ch!=' ') {
-                    val im = art.getValue("@padded/"+ch)
-                    c.drawBitmap(im,null,RectF(x-scale,cy-6*scale,x+(im.width-1)*scale,cy+6*scale),p)
-                }
-                x += advance(ch)*scale
-            }
-        }
+        val strip = PageStrip(c,p)
+        fun row(text:String,cy:Float,scale:Float) = strip.paddedRow(art,text,620f,cy,scale)
         row("LAST PITCH",265f,7f)
         row(speed,540f,22f)
         row("MPH",813f,12f)
