@@ -30,6 +30,36 @@ class RomCacheTest {
         assertFalse(b.exists())
     }
 
+    @Test fun aGameThatEndedLeavesNothingUnlessItIsHandedOver() {
+        val a = rom().apply { writeText("a") }; val b = rom().apply { writeText("b") }
+        val disk = File(cache.place(tmp.root, "dd").apply { mkdirs() }, "A Disk.ndd").apply { writeText("disk") }
+        val library = File(File(tmp.root, "0123abcd").apply { mkdirs() }, "Game.z64").apply { writeText("kept for the next start") }
+        for (f in listOf(a, b, disk, library)) cache.use(f.path)
+        cache.tidy(tmp.root)
+        assertTrue(a.isFile && b.isFile && disk.isFile)
+        cache.hand(b.path)
+        for (f in listOf(a, b, disk, library)) cache.done(f.path)
+        assertFalse(a.exists()); assertTrue(b.isFile); assertFalse(disk.parentFile!!.exists()); assertTrue(library.isFile)
+    }
+
+    @Test fun theLibraryTakesWhatOlderPlaysLeft() {
+        val now = System.currentTimeMillis()
+        val old = File(tmp.root, "current-1.rom"); val legacy = File(tmp.root, "current.rom"); val young = File(tmp.root, "current-2.rom")
+        val playing = rom(); val other = File(tmp.root, "other.rom")
+        for (f in listOf(old, legacy, young, playing, other)) { f.writeText("x"); if (f != young) f.setLastModified(now - 3_600_000) }
+        cache.use(playing.path)
+        cache.tidyOld(tmp.root, now)
+        assertEquals(listOf("current-2.rom", "other.rom", playing.name).sorted(), tmp.root.list()!!.sorted())
+    }
+
+    /** A settings restart after hours of play: the next process's library doesn't take the file before its game does. */
+    @Test fun whatIsHandedOverIsYoungForTheNextProcess() {
+        val f = rom().apply { writeText("x"); setLastModified(System.currentTimeMillis() - 3 * 3_600_000) }
+        cache.hand(f.path)
+        RomCache().tidyOld(tmp.root)
+        assertTrue(f.isFile)
+    }
+
     @Test fun tidyLeavesWhatIsHandedOverAndEverythingElse() {
         val disk = File(cache.place(tmp.root, "dd").apply { mkdirs() }, "A Disk.ndd").apply { writeText("disk") }
         cache.hand(disk.path)

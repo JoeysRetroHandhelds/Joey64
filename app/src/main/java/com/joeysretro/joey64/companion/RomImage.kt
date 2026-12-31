@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.companion
 
+import com.joeysretro.joey64.HeldRom
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
@@ -15,21 +16,23 @@ internal object RomImage {
     fun fits(keep: Long, free: Long) = free - keep >= SPARE
 
     /** The four characters that name the game and its region ("NSME"), null for a file that isn't a cartridge or names none. */
-    fun code(file: File): String? {
-        if (file.length() !in 0x1000L..MOST.toLong()) return null
-        val head = file.inputStream().use { s -> ByteArray(0x40).also { if (fill(s, it) < it.size) return null } }
+    fun code(file: File): String? = code(file.path)
+    fun code(rom: String): String? {
+        if (HeldRom.length(rom) !in 0x1000L..MOST.toLong()) return null
+        val head = HeldRom.open(rom).use { s -> ByteArray(0x40).also { if (fill(s, it) < it.size) return null } }
         if (!straighten(head, head.size, order(head) ?: return null)) return null
         return String(head, 0x3b, 4, Charsets.ISO_8859_1).takeIf { c -> c.all { it in 'A'..'Z' || it in '0'..'9' } }
     }
 
     /** SHA-256 of the whole cartridge, and its bytes from [from] on, [size] of them (null: every byte). Null: it changed or ended early. */
-    fun read(file: File, from: Int, size: Int?, stop: () -> Boolean): Pair<String, ByteArray>? {
-        val whole = file.length().toInt()
+    fun read(file: File, from: Int, size: Int?, stop: () -> Boolean): Pair<String, ByteArray>? = read(file.path, from, size, stop)
+    fun read(rom: String, from: Int, size: Int?, stop: () -> Boolean): Pair<String, ByteArray>? {
+        val whole = HeldRom.length(rom).toInt()
         val kept = ByteArray(size ?: whole)
         require(from >= 0 && from + kept.size <= whole && whole % 4 == 0)
         val sum = MessageDigest.getInstance("SHA-256")
         val block = ByteArray(BLOCK)
-        file.inputStream().use { s ->
+        HeldRom.open(rom).use { s ->
             var at = 0
             var how: Int? = null
             while (at < whole) {

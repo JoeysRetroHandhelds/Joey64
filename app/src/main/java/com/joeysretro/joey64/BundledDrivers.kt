@@ -11,6 +11,13 @@ import org.json.JSONObject
 object BundledDrivers {
     const val ASSET = "bundled-drivers.json"
 
+    /** Every bundled driver's file, as its path under assets/drivers; empty when the list can't be read. */
+    fun files(json: String): Set<String> = try {
+        val drivers = JSONObject(json).optJSONArray("drivers")
+        if (drivers == null) emptySet()
+        else (0 until drivers.length()).mapNotNull { drivers.optJSONObject(it)?.optString("file")?.takeIf(String::isNotBlank) }.toSet()
+    } catch (e: JSONException) { emptySet() }
+
     /** The name of the driver bundled as [file] (its path under assets/drivers), or null when the list doesn't have it. */
     fun shownName(json: String, file: String): String? = try {
         val manifest = JSONObject(json)
