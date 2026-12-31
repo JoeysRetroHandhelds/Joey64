@@ -157,8 +157,13 @@ internal class TitlePixels(val width: Int, val height: Int) {
             return out
         }
 
+        /** Glow inside and edge, the captions' shadow, edge and ink. */
+        private val EMBLEM_TINT=intArrayOf(0xffffaa,0xff6400,0x640064,0x646432,0xc8c896)
+
         /** Nine I4 tiles, repeating I8 noise, the RGBA32 emblem and two I8 captions. */
-        fun emblem(src:ByteBuffer, base:Int, mask:Int, noise:Int, upper:Int, lower:Int):TitlePixels {
+        fun emblem(src:ByteBuffer, base:Int, mask:Int, noise:Int, upper:Int, lower:Int,
+                tint:IntArray=EMBLEM_TINT):TitlePixels {
+            require(tint.size==5)
             val out=TitlePixels(192,192)
             fun byte(i:Int)=src.get(i).toInt() and 255
             fun over(x:Int,y:Int,r:Int,g:Int,b:Int,a:Int) {
@@ -176,8 +181,13 @@ internal class TitlePixels(val width: Int, val height: Int) {
                 val intensity=(if (x%2==0) pair ushr 4 else pair and 15)*17
                 val pattern=byte(noise+(y%64)/2*32+(x%64)/2)
                 val alpha=(intensity+(pattern-255)/2).coerceIn(0,255)
-                val blue=(intensity+(pattern-170)/2).coerceIn(0,255)
-                over(x,y,255,100+155*alpha/255,170*blue/255,alpha)
+                // The game's sum: a channel's own mix, then the outer colour to the inner one.
+                fun glow(shift:Int):Int {
+                    val inner=(tint[0] ushr shift) and 255
+                    val outer=(tint[1] ushr shift) and 255
+                    return outer+(inner-outer)*(intensity+(pattern-inner)/2).coerceIn(0,255)/255
+                }
+                over(x,y,glow(16),glow(8),glow(0),alpha)
             }
             for (y in 0 until 160) for (x in 0 until 160) {
                 val p=base+4*(160*y+x)
@@ -186,9 +196,13 @@ internal class TitlePixels(val width: Int, val height: Int) {
             fun strip(pos:Int,width:Int,left:Int,top:Int) {
                 for (shadow in 1 downTo 0) for (y in 0..7) for (x in 0 until width) {
                     val a=byte(pos+y*width+x)
-                    val shade=100-100*a/255
-                    if (shadow==1) over(left+x+1,top+y+1,shade,0,shade,a)
-                    else over(left+x,top+y,200-shade,200-shade,150-shade,a)
+                    fun mix(edge:Int,ink:Int,shift:Int):Int {
+                        val from=(edge ushr shift) and 255
+                        val to=(ink ushr shift) and 255
+                        return if (to>=from) to-(to-from+(from-to)*a/255) else from+(to-from)*a/255
+                    }
+                    if (shadow==1) over(left+x+1,top+y+1,mix(tint[2],0,16),mix(tint[2],0,8),mix(tint[2],0,0),a)
+                    else over(left+x,top+y,mix(tint[3],tint[4],16),mix(tint[3],tint[4],8),mix(tint[3],tint[4],0),a)
                 }
             }
             strip(upper,72,89,72)

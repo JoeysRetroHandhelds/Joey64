@@ -24,7 +24,7 @@ internal object BattleBook {
 
     // Trim sprite borders once, without changing the ordinary book's tiles.
     fun prepare(art: MutableMap<String, Bitmap>) {
-        val icons = listOf("jumper", "bright", "hp", "fp", "cash", "points") + (128..218).map { "item$it" }
+        val icons = listOf("jumper", "bright", "hp", "fp", "cash", "points") + ((128..218) + (364..455)).map { "item$it" }
         for (key in icons) {
             val image = art[key] ?: continue
             val box = Rect()

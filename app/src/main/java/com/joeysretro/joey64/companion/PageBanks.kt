@@ -1619,7 +1619,9 @@ internal object PageBanks {
                 }
             } catch (_:Exception) { }
             bank.optJSONArray("emblem")?.let {
-                val image=TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4))
+                val tint=bank.optJSONArray("emblemTint")?.let { t -> IntArray(t.length()) { i -> t.getString(i).toInt(16) } }
+                val image=if (tint==null) TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4))
+                    else TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4),tint)
                 result["logo"]=Bitmap.createBitmap(image.pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
             }
             bank.optJSONArray("lineMap")?.let { result["plan"]=lineMap(data,it) }
