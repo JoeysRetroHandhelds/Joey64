@@ -2203,7 +2203,7 @@
     <string name="stickfeel_changed_for_game">此遊戲使用自訂設定。全域值為 %1$s。</string>
     <string name="stickfeel_preview_dpad">方向鍵會將搖桿推至最大行程。</string>
     <string name="stickfeel_preview_try">推動搖桿進行預覽。</string>
-    <string name="stickfeel_preview_n64">N64 搖桿輸出 %1$d、%2$d，最大值 80</string>
+    <string name="stickfeel_preview_n64">N64 搖桿輸出</string>
     <string name="stickfeel_preview_key">"○ 搖桿輸入  ● 遊戲收到的輸出"</string>
     <string name="diagram_title">玩家 %1$d · %2$s</string>
     <string name="diagram_subtitle">N64 按鍵及其對應按鍵。按任意按鍵即可測試</string>
