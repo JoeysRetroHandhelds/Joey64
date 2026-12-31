@@ -71,7 +71,7 @@ internal object LumGrove {
             for (i in pixels.indices) if ((pixels[i] and 0xffffff)==0) pixels[i]=0
             val letters = Bitmap.createBitmap(pixels,mark.width,mark.height,Bitmap.Config.ARGB_8888)
             ink.alpha = 255
-            c.drawBitmap(letters,null,RectF(68f,264f,1172f,816f),ink)
+            c.drawCenteredImage(letters,null,620f,264f,1104f,552f,ink)
             return
         }
         // Five pendants correspond to the five yellow Lums in the Woods.

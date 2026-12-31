@@ -13,7 +13,7 @@ internal object GadgetWatch {
         val edges = c.clipBounds
         val ink = Paint(Paint.FILTER_BITMAP_FLAG)
         // Keep the lettering at bottom right and the faces at left on screen.
-        val left = maxOf(-100f,edges.left-97f)
+        val left = 620f-720f
         c.drawBitmap(mark,null,RectF(left,0f,left+1440,1080f),ink)
         if (edges.left < left) {
             c.save()
