@@ -368,7 +368,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         // The custom cups reuse the same course number. The loaded course
         // header selects both the preview and its matching name.
         val moment = if (title) null else data?.let { PageRows.moment(spec,it) }
-        val preview = if (title) null else moment?.let { art[it.getString("bg")] } ?: data?.get("raceCard")?.let { art["track$it"] }
+        val preview = if (title) null else moment?.let { art[it.optString("bg")] } ?: data?.get("raceCard")?.let { art["track$it"] }
         (preview ?: background)?.let {
             val fill=maxOf(width.toFloat()/it.width,height.toFloat()/it.height)
             val x=(width-it.width*fill)/2
@@ -928,6 +928,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "puzzleGrid" -> PuzzleGrid.draw(c,art,values)
                 "capsuleGlass" -> CapsuleGlass.draw(c,art,values)
                 "goldBlades" -> GoldBlades.draw(c,art,values)
+                "moveBook" -> MoveBook.draw(c,art,spec,values)
                 "championBelt" -> ChampionBelt.draw(c,art,values)
                 "pitBoard" -> PitBoard.draw(c,art,values)
                 "bullCircuit" -> BullCircuit.draw(c,art,values)
