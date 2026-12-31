@@ -4195,6 +4195,16 @@
     <string name="stick_split_change">%1$s　 改為　 %2$s</string>
     <string name="stick_split_move">把 %1$s 改為 %2$s</string>
     <string name="stick_split_pick">為 %1$s 選擇其他輸入</string>
+    <string name="saves_row_game_saves">遊戲存檔</string>
+    <string name="game_saves_joey64">Joey64</string>
+    <string name="game_saves_retroarch">RetroArch</string>
+    <string name="game_saves_help">選擇遊戲進度的保存位置。即時存檔仍保存在 Joey64。</string>
+    <string name="game_saves_help_retroarch">存檔保存到 %1$s。即時存檔仍保存在 Joey64。</string>
+    <string name="game_saves_note">兩個應用程式使用同一份遊戲存檔。\n即時存檔仍保存在 Joey64。</string>
+    <string name="game_saves_choose">選擇要使用的存檔</string>
+    <string name="game_saves_choose_note">每個存檔的另一份副本會作為備份保留</string>
+    <string name="game_saves_use">使用所選存檔</string>
+    <string name="game_saves_not_retroarch">不是 RetroArch 資料夾</string>
     <string name="picker_missing_title">無法開啟資料夾選擇器</string>
     <string name="picker_missing_text">Joey64 使用 Android 的「檔案」應用程式來選擇資料夾，但此裝置上該應用程式已停用或遺失。請在 Android 設定中啟用它，然後再試一次。</string>
     <string name="picker_missing_settings">開啟設定</string>

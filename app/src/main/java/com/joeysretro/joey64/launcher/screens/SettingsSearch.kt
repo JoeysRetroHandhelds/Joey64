@@ -178,6 +178,7 @@ object SettingsSearch {
             r(SettingsTab.Saves, null, R.string.saves_row_continue, com.joeysretro.joey64.saves.ContinueOnPlay.entries.map { t(it.label) }),
             r(SettingsTab.Saves, null, R.string.saves_row_continue_from, com.joeysretro.joey64.saves.ContinueFrom.entries.map { t(it.label) }),
             r(SettingsTab.Saves, null, R.string.saves_row_data_folder),
+            r(SettingsTab.Saves, null, R.string.saves_row_game_saves, listOf(t(R.string.game_saves_joey64), t(R.string.game_saves_retroarch))),
             r(SettingsTab.Saves, null, R.string.storage_title),
             r(SettingsTab.Saves, SettingsPage.SaveStates, R.string.saves_row_increment, onOff),
             r(SettingsTab.Saves, SettingsPage.SaveStates, R.string.saves_row_increment_keep),

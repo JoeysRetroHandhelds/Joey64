@@ -83,6 +83,41 @@ object RetroArchImport {
 
     private val RaFound.hasFiles get() = saves.isNotEmpty() || states.isNotEmpty()
 
+    /** Where RetroArch's N64 saves are in a picked folder: a new one goes in [home], [files] are there now (the newest of each name). */
+    class SavePlace(val home: List<String>, val files: List<RaFile>)
+
+    /**
+     * RetroArch's N64 saves in [ra], RetroArch's own folder, its saves folder, one inside that, or a folder with one named
+     * RetroArch in it. States aren't looked at. Null when none of these: nothing says RetroArch would read a save put there.
+     * A new save goes where most of the N64 saves are, else in the core's own folder, as RetroArch sorts them unless told not to.
+     */
+    fun savePlace(ra: FileSpace, picked: List<String> = emptyList()): SavePlace? {
+        val space = ra as? ReadOnlySpace ?: ReadOnlySpace(ra)
+        fun savesIn(dir: List<String>) = space.list(dir).firstOrNull { it.isDir && it.name.equals("saves", ignoreCase = true) }?.let { dir + it.name }
+        val top = space.list(emptyList())
+        val root = savesIn(emptyList())
+            ?: emptyList<String>().takeIf {
+                onlyKindOf(picked) == DataKind.Saves || top.any { it.isDir && (isOtherCore(it.name) || isN64Core(it.name)) || isSave(it) }
+            }
+            ?: NamedFolders.below(space, setOf("RetroArch")).mapNotNull(::savesIn).singleOrNull()
+            ?: return null
+        val saves = ArrayList<RaFile>()
+        walk(space, root, 0) { dir, entries -> for (e in entries) if (isSave(e)) saves += RaFile(DataKind.Saves, dir + e.name, e.size, e.modified) }
+        val files = newestByName(saves).first
+        val most = files.groupBy { it.path.dropLast(1) }.maxByOrNull { (_, f) -> f.size }?.key
+        val folders = space.list(root).filter { it.isDir }
+        val insideCore = picked.isNotEmpty() && isN64Core(picked.last())
+        val home = most ?: folders.firstOrNull { isN64Core(it.name) }?.let { root + it.name }
+            ?: if (insideCore && root.isEmpty()) root else root + CORE_FOLDER
+        return SavePlace(home, files)
+    }
+
+    /** The folder RetroArch gives this core's saves. */
+    const val CORE_FOLDER = "Mupen64Plus-Next"
+    private fun isN64Core(name: String) = name.trim().lowercase() in N64_CORES
+    private fun isSave(e: SpaceEntry) = !e.isDir && e.size == N64_SRM_SIZE && e.name.endsWith(".srm", ignoreCase = true) &&
+        !e.name.startsWith(".") && ".sync-conflict-" !in e.name
+
     /** The N64 files in [roots] and the folders in them. */
     private fun findIn(space: FileSpace, roots: List<List<String>>, threads: Int): RaFound {
         val saves = ArrayList<RaFile>()

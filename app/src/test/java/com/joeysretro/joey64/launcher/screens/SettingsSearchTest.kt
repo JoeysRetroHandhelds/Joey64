@@ -39,7 +39,7 @@ class SettingsSearchTest {
         onscreen_row_startup onscreen_row_gpu_notes onscreen_row_ach_unlocks onscreen_row_ach_progress onscreen_row_start_banner onscreen_row_always
         saves_row_auto_state saves_row_continue saves_row_continue_from saves_row_keep saves_row_increment saves_row_increment_keep
         saves_row_back_up_saves saves_row_back_up_joey64 saves_row_restore saves_row_import_ra saves_row_import_fz save_copy_row
-        saves_row_data_folder storage_title save_format_row saves_row_recovery saves_row_timed library_tab_row_sort
+        saves_row_data_folder saves_row_game_saves storage_title save_format_row saves_row_recovery saves_row_timed library_tab_row_sort
         library_tab_row_regions library_tab_row_hidden library_tab_row_cover_size library_tab_row_names library_tab_row_name_style library_tab_row_tidy
         library_tab_row_rom_folders library_tab_row_look_for library_tab_row_look_now library_tab_row_bios_64dd library_tab_row_dl_box_art library_tab_row_box_art_quality
         library_tab_row_dl_cheats ra_row_achievements ra_row_offline ra_row_web_key ra_row_sign_out ra_row_hardcore
@@ -53,7 +53,7 @@ class SettingsSearchTest {
     """.trim().split(Regex("\\s+"))
 
     @Test fun everyRowThereWasIsStillThereAndFound() {
-        assertEquals(147, before.size)
+        assertEquals(148, before.size)
         for (key in before) {
             val row = rows.firstOrNull { name(it.labelRes) == key }
             assertTrue("$key is gone", row != null)
