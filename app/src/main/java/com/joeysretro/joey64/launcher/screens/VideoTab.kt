@@ -411,8 +411,17 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     val onInterp = focused in InterpolationPanel.ROWS
     LaunchedEffect(focused) { if (focused != "lsfile") lsBad = false }
 
+    // Offered only when it would change something: the row isn't at its default, or the game has its own.
+    val resettable = when (focused) {
+        "hdrpeak" -> hdrPick.peak != 0
+        "hdrwhite" -> hdrPick.white != 1f
+        else -> VIDEO_ROW_KEYS[focused].orEmpty().let { keys ->
+            if (target == null) differs(v, keys)
+            else VideoKey.resetOnGame(keys).let { back -> if (back.any { it in VideoKey.ALL_GAMES }) differs(v, back) else back.any { it in own } }
+        }
+    }
     val hints = if (navRow(focused)) navHints(words, focused)!! else listOfNotNull((if (onInterp) interp.hint(focused) else R.string.hint_change.takeIf { !greyed })?.let { Hint("A", words.get(it)) },
-        if (focused == "lsfile" || focused == "hdrcal") null else Hint("Y", words.get(if (target == null || focused in EVERY_GAME_ROWS || focused == "hdrpeak" || focused == "hdrwhite") R.string.hint_reset_to_default else R.string.hint_use_global)), Hint("B", words.get(R.string.hint_back)))
+        if (!resettable) null else Hint("Y", words.get(if (target == null || focused in EVERY_GAME_ROWS || focused == "hdrpeak" || focused == "hdrwhite") R.string.hint_reset_to_default else R.string.hint_use_global)), Hint("B", words.get(R.string.hint_back)))
 
     // One list with the panel beside it (2026-11-11, setlist_mock.png): Picture, then Look, then Advanced.
     val panel = remember(nav.page) { com.joeysretro.joey64.launcher.components.ListPanelState() }
@@ -814,6 +823,9 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
 }
 
 /** Screens' rows that are every game's, on a game's page too. */
+/** Whether any of [keys] isn't at its default in [v]. */
+internal fun differs(v: VideoSettings, keys: Collection<VideoKey>) = keys.any { v[it] != VideoSettings.DEFAULTS[it] }
+
 private val EVERY_GAME_ROWS = setOf("tvo", "cmp", "portrait", "swp")
 
 /** What each row of the tab and its pages sets, by the rows' focus ids. */

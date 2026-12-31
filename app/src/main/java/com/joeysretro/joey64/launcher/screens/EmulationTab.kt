@@ -144,10 +144,11 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     fun fixedRow(id: String) = keyOf(id)?.let { fixed(it) } ?: game
     val defaults = com.joeysretro.joey64.controls.Hotkeys()
     /** Y on a Speed row: back to its default (they have no All games / game split). */
-    fun resetSpeed(id: String) = setHk { h -> when (id) {
+    fun speedReset(h: com.joeysretro.joey64.controls.Hotkeys, id: String) = when (id) {
         SPEED_FF -> h.copy(ffSpeed = defaults.ffSpeed); SPEED_FF_MODE -> h.copy(ffMode = defaults.ffMode)
         SPEED_SLOW -> h.copy(slowSpeed = defaults.slowSpeed); SPEED_SLOW_MODE -> h.copy(slowMode = defaults.slowMode)
-        SPEED_RW -> h.copy(rewindOn = defaults.rewindOn); SPEED_RW_BACK -> h.copy(rewindSeconds = defaults.rewindSeconds); else -> h } }
+        SPEED_RW -> h.copy(rewindOn = defaults.rewindOn); SPEED_RW_BACK -> h.copy(rewindSeconds = defaults.rewindSeconds); else -> h }
+    fun resetSpeed(id: String) = setHk { speedReset(it, id) }
 
     // The handler is set once per target; it calls this composition's Y (with the game's needs list as loaded since)
     // through rememberUpdatedState.
@@ -158,13 +159,16 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     LaunchedEffect(target) {
         onControl { ctl -> if (ctl == Control.Search) onY() else false }
     }
-    val y = Hint("Y", if (target == null || keyOf(focused) == null) stringResource(R.string.hint_reset_to_default) else stringResource(R.string.hint_use_global))
+    // Offered only when it would change something: the row isn't at its default, or the game has its own.
+    val changed = keyOf(focused)?.let { if (game) it in own else e[it] != EmuSettings.resolve(emptyMap(), null)[it] }
+        ?: soundKey(focused)?.let { sound[it] != AudioSettings.DEFAULTS[it] } ?: (speedReset(hk, focused) != hk)
+    val y = if (!changed) null else Hint("Y", if (target == null || keyOf(focused) == null) stringResource(R.string.hint_reset_to_default) else stringResource(R.string.hint_use_global))
     val hBack = stringResource(R.string.hint_back)
     val hChange = stringResource(R.string.hint_change)
     val hints = if (navRow(focused)) navHints(words, focused)!! else when {
         fixedRow(focused) -> listOf(Hint("B", hBack))
-        focused == SPEED_SLOW -> listOf(Hint("◀▶", hChange), y, Hint("B", hBack))
-        else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
+        focused == SPEED_SLOW -> listOfNotNull(Hint("◀▶", hChange), y, Hint("B", hBack))
+        else -> listOfNotNull(Hint("A", hChange), y, Hint("B", hBack))
     }
 
     // One list with the panel beside it (2026-11-11).

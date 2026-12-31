@@ -227,7 +227,8 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                         } + "  ›") {
                         speechOpen = true; paksBack = false }
                     com.joeysretro.joey64.launcher.components.PopupDivider()
-                    JoeyOption(stringResource(R.string.game_options_cheats), modifier = at("cheats"), value = "›") { model.openCheats(game) { onPopup(null) }; model.openedFromOptions(game.id, "cheats") }
+                    // As Game settings: no page without a readable file.
+                    if (gameSettings != null || !settingsRead) JoeyOption(stringResource(R.string.game_options_cheats), modifier = at("cheats"), value = "›") { model.openCheats(game) { onPopup(null) }; model.openedFromOptions(game.id, "cheats") }
                     // no onPopup(null): see openCheats
                     if (signedIn) JoeyOption(stringResource(R.string.game_options_achievements), modifier = at("achievements"),
                         value = if (offline == null) "›" else stringResource(R.string.ra_ready_count,offline.earned,offline.total)) {

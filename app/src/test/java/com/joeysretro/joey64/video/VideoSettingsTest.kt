@@ -273,4 +273,15 @@ class VideoSettingsTest {
         val mixed = com.joeysretro.joey64.launcher.screens.VIDEO_ROW_KEYS.filterValues { k -> k.any { it in VideoKey.ALL_GAMES } && k.any { it !in VideoKey.ALL_GAMES } }.keys
         assertEquals(setOf("ori"), mixed)
     }
+
+    /** A row offers its reset only when it isn't at its default; one saved at its default has nothing to put back. */
+    @Test fun aRowDiffersOnlyFromItsDefault() {
+        val row = listOf(VideoKey.Bfi)
+        val default = VideoSettings.DEFAULTS[VideoKey.Bfi]
+        fun differs(all: Map<VideoKey, String>) = com.joeysretro.joey64.launcher.screens.differs(VideoSettings.resolve(all, null), row)
+        assertFalse(differs(emptyMap()))
+        assertFalse(differs(mapOf(VideoKey.Bfi to default)))
+        assertTrue(differs(mapOf(VideoKey.Bfi to if (default == "on") "off" else "on")))
+        assertFalse(com.joeysretro.joey64.launcher.screens.differs(VideoSettings.DEFAULTS, emptyList()))
+    }
 }
