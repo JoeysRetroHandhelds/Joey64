@@ -10,6 +10,7 @@
     <string name="hint_options">选项</string>
     <string name="hint_show">显示</string>
     <string name="hint_later">稍后</string>
+    <string name="hint_wait">等待</string>
     <string name="hint_open">打开</string>
     <string name="hint_change">更改</string>
     <string name="hint_search">搜索</string>
@@ -88,6 +89,9 @@
     <string name="library_box_art_paused">封面下载已暂停</string>
     <string name="library_box_art_offline_why">无网络。网络恢复后会自动重试。</string>
     <string name="library_box_art_busy_why">ScreenScraper 繁忙。稍后会自动重试。</string>
+    <string name="library_box_art_waits">封面等待下载：当前网络按流量计费。可在「设置 › 常规 › 大文件下载」中更改。</string>
+    <string name="library_box_art_waits_short">封面等待下载：当前网络按流量计费</string>
+    <string name="library_box_art_waits_why">当前网络按流量计费。可在「设置 › 常规 › 大文件下载」中更改。</string>
     <string name="library_getting_box_art">正在下载封面</string>
     <string name="library_empty_view">这里还没有游戏</string>
     <string name="library_tile_name_copy">%1$s %2$s</string>
@@ -234,6 +238,11 @@
     <string name="appearance_row_language">语言</string>
     <string name="appearance_row_keyboard">键盘</string>
     <string name="appearance_keyboard_text">输入名称、搜索内容或密码时打开的键盘。</string>
+    <string name="big_downloads_title">大文件下载</string>
+    <string name="big_downloads_text">更新和封面。使用移动数据、手机热点，或被 Android 标记为按流量计费的 Wi-Fi 时，可以等待。</string>
+    <string name="big_downloads_text_play">封面。使用移动数据、手机热点，或被 Android 标记为按流量计费的 Wi-Fi 时，可以等待。更新由 Google Play 提供，请在 Google Play 中设置更新方式。</string>
+    <string name="big_downloads_wifi">不使用按流量计费的网络</string>
+    <string name="big_downloads_any">任何网络</string>
     <string name="keyboard_choice_auto">自动</string>
     <string name="keyboard_choice_auto_detail">使用手柄或遥控器时打开 Joey64 的键盘，点按时打开 Android 的键盘</string>
     <string name="keyboard_choice_joey64">Joey64 的键盘</string>
@@ -981,7 +990,7 @@
     <string name="slangpack_on_device">占用本机空间</string>
     <string name="slangpack_room">下载期间所需的可用空间</string>
     <string name="slangpack_free">当前可用空间</string>
-    <string name="slangpack_mobile">你正在使用移动数据。</string>
+    <string name="slangpack_mobile">当前网络按流量计费。</string>
     <string name="slangpack_mobile_text">将消耗约 %1$d MB 流量。</string>
     <string name="slangpack_licence_line">这些着色器由许多作者制作，各有自己的许可证。约 %1$d 个文件未注明许可证，约 %2$d 个不可用于商业用途。</string>
     <string name="slangpack_no_space">空间不足：还需要 %1$d MB</string>
@@ -3746,6 +3755,8 @@
     <string name="update_update">立即更新</string>
     <string name="update_later">稍后</string>
     <string name="update_updating">正在更新 Joey64</string>
+    <string name="update_wait_wifi">等待其他网络</string>
+    <string name="update_update_now">立即更新</string>
     <string name="update_downloading">正在下载 &lt;b&gt;%1$s&lt;/b&gt;，完成后 Android 将提示你确认安装。</string>
     <string name="update_cancel">取消</string>
     <string name="update_permission_title">允许 Joey64 安装更新</string>
@@ -3754,6 +3765,7 @@
     <string name="update_not_now">暂不</string>
     <string name="update_failed_title">无法下载更新</string>
     <string name="update_dropped">连接在 %1$d/%2$d MB 处中断。</string>
+    <string name="update_wifi_went">Wi-Fi 在 %1$d/%2$d MB 处断开，当前网络按流量计费。</string>
     <string name="update_not_started">下载未能开始。</string>
     <string name="update_failed_text">%1$s 未做任何更改：你当前仍使用 %2$s。</string>
     <string name="update_try_again">重试</string>

@@ -22,6 +22,7 @@ sealed interface LibraryWork {
 /** Why box art waits: the line's words, its [short] ones, and the popup's text under "Box art paused". A new reason is one more here. */
 enum class ArtPause(val full: Int, val short: Int, val text: Int, /** Said even while a run counts: it waits for an answer. */ val overProgress: Boolean = false) {
     Offline(R.string.library_box_art_offline, R.string.library_box_art_offline_short, R.string.library_box_art_offline_why, overProgress = true),
+    Limited(R.string.library_box_art_waits, R.string.library_box_art_waits_short, R.string.library_box_art_waits_why),
     Busy(R.string.library_box_art_busy, R.string.library_box_art_busy_short, R.string.library_box_art_busy_why),
 }
 

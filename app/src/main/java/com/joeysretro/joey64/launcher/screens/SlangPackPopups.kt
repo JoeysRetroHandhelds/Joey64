@@ -139,15 +139,17 @@ internal fun presetCount(n: Int): String = pluralStringResource(R.plurals.slangp
 private fun size(bytes: Long): String =
     if (bytes >= 1_000_000_000) stringResource(R.string.texpack_gb, "%.1f".format(bytes / 1e9)) else stringResource(R.string.texpack_mb, SlangPack.mb(bytes).toInt())
 
+/** Broke off or damaged: the question was answered, so A starts it again. On a [limited] connection, or short of room, it's asked again. */
+internal fun packGoesOn(why: PackState.Why?, limited: Boolean, fits: Boolean): Boolean =
+    (why == PackState.Why.BrokeOff || why == PackState.Why.Damaged) && !limited && fits
+
 /** Asks before a download, or says on its row that there is no connection. */
 private fun ask(context: Context, at: SlangAt, under: SlangAt.Card?, offline: (Boolean) -> Unit) {
     if (!SlangPackJob.online(context)) { offline(true); return }
     offline(false)
     at.under = under
-    // Broke off or damaged: the question was answered, so A starts it again. On mobile data it's asked again.
     val why = (SlangPackJob.state.value as? PackState.Failed)?.why
-    if ((why == PackState.Why.BrokeOff || why == PackState.Why.Damaged) && !SlangPackJob.mobile(context)
-        && SlangPackJob.free(context) >= SlangPack.CURRENT.room) SlangPackJob.start(context)
+    if (packGoesOn(why, com.joeysretro.joey64.launcher.BigDownloads.limited(context), SlangPackJob.free(context) >= SlangPack.CURRENT.room)) SlangPackJob.start(context)
     else at.card = SlangAt.Card.Ask
 }
 
@@ -198,7 +200,7 @@ private fun PackAskPopup(at: SlangAt) {
     val context = LocalContext.current
     val v = SlangPack.CURRENT
     val free = remember { SlangPackJob.free(context) }
-    val mobile = remember { SlangPackJob.mobile(context) }
+    val limited = remember { com.joeysretro.joey64.launcher.BigDownloads.limited(context) }
     val short = v.room - free
     fun close() { at.card = at.under; at.under = null }
     JoeyDialog(onDismiss = { close() }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back))), width = 460.dp) {
@@ -208,12 +210,7 @@ private fun PackAskPopup(at: SlangAt) {
             InfoRow(stringResource(R.string.slangpack_on_device), size(v.unpacked))
             InfoRow(stringResource(R.string.slangpack_room), size(v.room))
             InfoRow(stringResource(R.string.slangpack_free), size(free), valueColor = if (short > 0) JoeyTheme.colors.error else null)
-            if (mobile) Text(buildAnnotatedString {
-                withStyle(SpanStyle(color = JoeyTheme.colors.value, fontWeight = FontWeight.Bold)) { append(stringResource(R.string.slangpack_mobile)) }
-                append(" " + stringResource(R.string.slangpack_mobile_text, SlangPack.mb(v.zip).toInt()))
-            }, style = JoeyTheme.type.small, color = JoeyTheme.colors.text,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp).fillMaxWidth().background(JoeyTheme.colors.chip, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp))
+            if (limited) MobileDataLine(SlangPack.mb(v.zip).toInt())
             PopupNote(stringResource(R.string.slangpack_licence_line, v.noLicence, v.notCommercial))
             PopupDivider()
             JoeyRow(stringResource(R.string.slangpack_download), Modifier.initialFocus(short <= 0), enabled = short <= 0,

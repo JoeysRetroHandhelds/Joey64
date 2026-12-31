@@ -38,6 +38,7 @@ object AppUpdates {
     private const val PREFS = "app_updates"
     private const val KEY_LAST_CHECK = "last_check"
     private const val KEY_SKIPPED = "skipped_version"
+    private const val KEY_WAITS = "waits_for_wifi"
     private const val KEY_TESTING = "testing_builds"
     private const val KEY_SEEN = "seen_version"
     private const val KEY_NOTES = "notes_"
@@ -63,6 +64,10 @@ object AppUpdates {
     /** The version Later was chosen for: the automatic check doesn't offer it again; a newer one still is. */
     fun skipped(context: Context): String? = prefs(context).getString(KEY_SKIPPED, null)
     fun skip(context: Context, version: String) = prefs(context).edit().putString(KEY_SKIPPED, version).apply()
+
+    /** The version Wait for Wi-Fi was chosen for: not offered on mobile data again, offered by itself on Wi-Fi. */
+    fun waits(context: Context): String? = prefs(context).getString(KEY_WAITS, null)
+    fun setWaits(context: Context, version: String?) = prefs(context).edit().putString(KEY_WAITS, version).apply()
 
     /** Testing builds, switched on or off per device by seven taps on the version (Settings › About). */
     fun testing(context: Context): Boolean = prefs(context).getBoolean(KEY_TESTING, false)

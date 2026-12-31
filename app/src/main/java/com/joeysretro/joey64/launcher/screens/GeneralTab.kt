@@ -87,6 +87,10 @@ fun GeneralTab(updates: com.joeysretro.joey64.launcher.update.UpdateModel, nav: 
     val keyTitle = stringResource(R.string.appearance_row_keyboard)
     val keyText = stringResource(R.string.appearance_keyboard_text)
     val keyChoices = com.joeysretro.joey64.launcher.components.KeyboardChoice.entries
+    // Big downloads (drawing 2026-12-27): updates and box art on a limited connection; Google Play does the updates in its own version.
+    val bigTitle = stringResource(R.string.big_downloads_title)
+    val bigText = stringResource(if (com.joeysretro.joey64.BuildConfig.PLAY) R.string.big_downloads_text_play else R.string.big_downloads_text)
+    val bigChoices = com.joeysretro.joey64.launcher.BigDownloadsChoice.entries
     fun pickLanguage(tag: String) {
         if (tag == language) return
         var c: android.content.Context = context
@@ -116,6 +120,8 @@ fun GeneralTab(updates: com.joeysretro.joey64.launcher.update.UpdateModel, nav: 
         langs.map { com.joeysretro.joey64.launcher.components.PanelChoice(langName(it), on = it == language) }) { i -> pickLanguage(langs[i]) }
     else if (focused == "keys") PanelInfo(keyTitle, keyText,
         keyChoices.map { PanelChoice(words.get(it.label), words.get(it.detail), on = it == s.keyboard) }) { i -> scope.launch { store.setKeyboard(keyChoices[i]) } }
+    else if (focused == "big") PanelInfo(bigTitle, bigText,
+        bigChoices.map { PanelChoice(words.get(it.label), on = it == s.bigDownloads) }) { i -> scope.launch { store.setBigDownloads(bigChoices[i]) } }
     else if (focused == "theme") ThemeChoice.entries.let { all ->
         com.joeysretro.joey64.launcher.components.PanelInfo(themeTitle, themeText,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(words.get(it.label), on = it == s.theme) }) { i -> scope.launch { store.setTheme(all[i]) } }
@@ -144,6 +150,8 @@ fun GeneralTab(updates: com.joeysretro.joey64.launcher.update.UpdateModel, nav: 
         PageRow(SettingsPage.Overlay, nav, focused) { focused = it }
         PageRow(SettingsPage.Notifications, nav, focused) { focused = it }
         SectionLabel("Joey64")
+        JoeyRow(bigTitle, value = stringResource(s.bigDownloads.label), sideways = true, modifier = Modifier.initialFocus(focused == "big"),
+            choices = true, onFocused = { if (it) focused = "big" }) { if (!panel.enter()) picker = "big" }
         // The Google Play build has no Check for updates: Play updates it.
         if (!com.joeysretro.joey64.BuildConfig.PLAY) JoeyRow(stringResource(R.string.about_row_check), Modifier.initialFocus(focused == "chk"), sideways = true, onFocused = { if (it) focused = "chk" },
             trailing = { f -> CheckValue(check, updates.lastCheck, now, f) }) { updates.checkNow() }
@@ -156,6 +164,9 @@ fun GeneralTab(updates: com.joeysretro.joey64.launcher.update.UpdateModel, nav: 
         }
         "keys" -> ChoicePicker(keyTitle, keyChoices, s.keyboard, { words.get(it.label) }, sub = keyText, detail = { words.get(it.detail) }, onDismiss = { picker = null }) { t ->
             scope.launch { store.setKeyboard(t) }; picker = null
+        }
+        "big" -> ChoicePicker(bigTitle, bigChoices, s.bigDownloads, { words.get(it.label) }, sub = bigText, onDismiss = { picker = null }) { t ->
+            scope.launch { store.setBigDownloads(t) }; picker = null
         }
         "theme" -> ChoicePicker(themeTitle, ThemeChoice.entries, s.theme, { words.get(it.label) }, sub = themeText, onDismiss = { picker = null }) { t ->
             scope.launch { store.setTheme(t) }; picker = null

@@ -20,6 +20,8 @@ class LibraryWorkTest {
         assertEquals(LibraryWork.Paused(ArtPause.Offline), LibraryWork.of(null, false, q, ArtPause.Offline))
         assertEquals(LibraryWork.Paused(ArtPause.Busy), LibraryWork.of(null, false, null, ArtPause.Busy))
         assertEquals(LibraryWork.Running(R.string.library_getting_box_art, q), LibraryWork.of(null, false, q, ArtPause.Busy))
+        assertEquals(LibraryWork.Paused(ArtPause.Limited), LibraryWork.of(null, false, null, ArtPause.Limited))
+        assertEquals(LibraryWork.Running(R.string.library_getting_box_art, q), LibraryWork.of(null, false, q, ArtPause.Limited))
     }
 
     @Test fun theLongestThatFits() {

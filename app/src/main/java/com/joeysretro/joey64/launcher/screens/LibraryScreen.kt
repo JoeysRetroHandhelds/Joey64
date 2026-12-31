@@ -118,6 +118,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     val art by model.artProgress.collectAsStateWithLifecycle()
     val artPaused by model.artPaused.collectAsStateWithLifecycle()
     val artOffline by model.artOffline.collectAsStateWithLifecycle()
+    val artWaits by model.artWaits.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
     val facts by model.facts.collectAsStateWithLifecycle()
     val landing = LocalFocusLanding.current
@@ -218,6 +219,7 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     // becomes the other. Focus on it (or in its popup) goes to Search first.
     val workNow = com.joeysretro.joey64.launcher.library.LibraryWork.of(reading, readingLong, art, when {
         artOffline -> com.joeysretro.joey64.launcher.library.ArtPause.Offline
+        artWaits -> com.joeysretro.joey64.launcher.library.ArtPause.Limited
         artPaused -> com.joeysretro.joey64.launcher.library.ArtPause.Busy
         else -> null
     })

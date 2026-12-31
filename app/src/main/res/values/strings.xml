@@ -17,6 +17,7 @@
     <string name="hint_options">Options</string>
     <string name="hint_show">Show</string>
     <string name="hint_later">Later</string>
+    <string name="hint_wait">Wait</string>
     <string name="hint_open">Open</string>
     <string name="hint_change">Change</string>
     <string name="hint_search">Search</string>
@@ -102,6 +103,9 @@
     <string name="library_box_art_paused">Box art paused</string>
     <string name="library_box_art_offline_why">No internet. Joey64 will try again when it\'s back.</string>
     <string name="library_box_art_busy_why">ScreenScraper is busy. Joey64 will try again later.</string>
+    <string name="library_box_art_waits">Box art waits: this connection is limited. Settings › General › Big downloads changes that.</string>
+    <string name="library_box_art_waits_short">Box art waits: this connection is limited</string>
+    <string name="library_box_art_waits_why">This connection is limited. Settings › General › Big downloads changes that.</string>
     <string name="library_getting_box_art">Getting box art</string>
     <string name="library_empty_view">No games here yet</string>
     <!-- TalkBack: a tile's game name and which copy it is. -->
@@ -282,6 +286,11 @@
     <string name="appearance_row_language">Language</string>
     <string name="appearance_row_keyboard">Keyboard</string>
     <string name="appearance_keyboard_text">What opens when you type a name, a search or a password.</string>
+    <string name="big_downloads_title">Big downloads</string>
+    <string name="big_downloads_text">Updates and box art. They can wait on mobile data, a phone\'s hotspot, or Wi-Fi that Android marks as limited.</string>
+    <string name="big_downloads_text_play">Box art. It can wait on mobile data, a phone\'s hotspot, or Wi-Fi that Android marks as limited. Updates come from Google Play, which has its own setting for this.</string>
+    <string name="big_downloads_wifi">Not on limited connections</string>
+    <string name="big_downloads_any">On any connection</string>
     <string name="keyboard_choice_auto">Auto</string>
     <string name="keyboard_choice_auto_detail">Joey64\'s with a controller or remote, Android\'s when you tap</string>
     <string name="keyboard_choice_joey64">Joey64\'s</string>
@@ -1234,7 +1243,7 @@
     <string name="slangpack_on_device">On this device</string>
     <string name="slangpack_room">Free space needed meanwhile</string>
     <string name="slangpack_free">Free now</string>
-    <string name="slangpack_mobile">You are on mobile data.</string>
+    <string name="slangpack_mobile">This connection is limited.</string>
     <string name="slangpack_mobile_text">This uses about %1$d MB of it.</string>
     <string name="slangpack_licence_line">The shaders are by many people, each with its own licence. About %1$d files name none, and about %2$d may not be used commercially.</string>
     <string name="slangpack_no_space">Not enough space: %1$d MB more needed</string>
@@ -4671,6 +4680,8 @@
     <string name="update_update">Update</string>
     <string name="update_later">Later</string>
     <string name="update_updating">Updating Joey64</string>
+    <string name="update_wait_wifi">Wait for another connection</string>
+    <string name="update_update_now">Update now</string>
     <!-- %1$s the version. -->
     <string name="update_downloading">Downloading &lt;b&gt;%1$s&lt;/b&gt;. Android asks you to confirm the install when it\'s done.</string>
     <string name="update_cancel">Cancel</string>
@@ -4682,6 +4693,7 @@
     <string name="update_failed_title">Couldn\'t download the update</string>
     <!-- %1$d of %2$d MB. -->
     <string name="update_dropped">The connection dropped at %1$d of %2$d MB.</string>
+    <string name="update_wifi_went">Wi-Fi went at %1$d of %2$d MB, and this connection is limited.</string>
     <string name="update_not_started">The download didn\'t start.</string>
     <!-- %1$s update_dropped or update_not_started, %2$s the version installed. -->
     <string name="update_failed_text">%1$s Nothing was changed: you\'re still on %2$s.</string>

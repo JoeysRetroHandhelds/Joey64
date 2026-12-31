@@ -98,11 +98,6 @@ object SlangPackJob {
 
     fun online(context: Context): Boolean = caps(context)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 
-    /** Whether the connection now is the phone network's. */
-    fun mobile(context: Context): Boolean = caps(context)?.let {
-        it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-    } == true
-
     private fun caps(context: Context): NetworkCapabilities? = try {
         context.getSystemService(ConnectivityManager::class.java)?.let { cm -> cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } }
     } catch (e: Exception) { JLog.w(TAG, "connection not read: $e"); null }

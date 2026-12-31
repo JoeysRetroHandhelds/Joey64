@@ -5,11 +5,15 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.launcher.BigDownloads
+import com.joeysretro.joey64.launcher.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +35,8 @@ class UpdateModel(app: Application) : AndroidViewModel(app) {
         data class Downloading(override val release: Releases.Release, val startedAt: Long, val bytes: Long) : Prompt
         /** Downloaded, but Install unknown apps is off for Joey64. */
         data class NeedPermission(override val release: Releases.Release, val apk: File) : Prompt
-        data class Failed(override val release: Releases.Release, val bytes: Long) : Prompt
+        /** [wentLimited]: Wi-Fi went, and the connection now is limited. */
+        data class Failed(override val release: Releases.Release, val bytes: Long, val wentLimited: Boolean = false) : Prompt
     }
 
     /** The Check for updates row. */
@@ -59,6 +64,53 @@ class UpdateModel(app: Application) : AndroidViewModel(app) {
     private var checking: Job? = null
     private var downloading: Job? = null
 
+    /** Big downloads wait for Wi-Fi and the connection is mobile data ([BigDownloads]). */
+    private val _limited = MutableStateFlow(false)
+    val limited: StateFlow<Boolean> = _limited
+    /** The release Wait for Wi-Fi was chosen for, this run. */
+    private var waiting: Releases.Release? = null
+    /** The download going on may use mobile data: the player said Update now there. */
+    private var onMobile = false
+
+    init {
+        viewModelScope.launch {
+            combine(BigDownloads.limitedFlow(context), SettingsStore(context).settings) { limited, s -> BigDownloads.waits(s.bigDownloads, limited) }
+                .distinctUntilChanged().collect { on ->
+                    _limited.value = on
+                    if (on) stopOnMobile() else offerWaiting()
+                }
+        }
+    }
+
+    /** On Wi-Fi: the update that waited for it is offered again. */
+    private fun offerWaiting() {
+        val r = waiting ?: return
+        if (_prompt.value != null) return
+        waiting = null
+        AppUpdates.setWaits(context, null)
+        JLog.i(TAG, "${r.version} waited for Wi-Fi: offered again")
+        _prompt.value = Prompt.Available(r)
+    }
+
+    /** Wi-Fi went and mobile data took over: the download stops and says so. */
+    private fun stopOnMobile() {
+        val p = _prompt.value as? Prompt.Downloading ?: return
+        if (onMobile || fake || downloading?.isActive != true) return
+        downloading?.cancel()
+        JLog.i(TAG, "download stopped at ${p.bytes} bytes: Wi-Fi went, mobile data took over")
+        _prompt.value = Prompt.Failed(p.release, p.bytes, wentLimited = true)
+    }
+
+    fun waitForWifi() {
+        if (closedFake()) return
+        val r = _prompt.value?.release ?: return
+        JLog.i(TAG, "Wait for Wi-Fi: ${r.version}")
+        waiting = r
+        AppUpdates.setWaits(context, r.version)
+        _prompt.value = null
+        if (!_limited.value) offerWaiting() // Wi-Fi came in the meantime
+    }
+
     fun toastShown() { _updated.value = null }
 
     /** The automatic check: on start and every 15 minutes in the library; a skipped version isn't offered. */
@@ -70,6 +122,7 @@ class UpdateModel(app: Application) : AndroidViewModel(app) {
             val r = AppUpdates.check(context)
             if (r is AppUpdates.Check.Newer && _prompt.value == null) {
                 if (r.release.version == AppUpdates.skipped(context)) JLog.i(TAG, "${r.release.version} skipped (Later)")
+                else if (_limited.value && r.release.version == AppUpdates.waits(context)) { waiting = r.release; JLog.i(TAG, "${r.release.version} waits for Wi-Fi") }
                 else _prompt.value = Prompt.Available(r.release)
             }
             if (r is AppUpdates.Check.UpToDate && _row.value == RowState.Failed) _row.value = RowState.Idle
@@ -107,6 +160,7 @@ class UpdateModel(app: Application) : AndroidViewModel(app) {
             "update-downloading" -> Prompt.Downloading(r, System.currentTimeMillis() - 4_000, 9_800_000)
             "update-permission" -> Prompt.NeedPermission(r, File(context.cacheDir, "none.apk"))
             "update-failed" -> Prompt.Failed(r, 9_800_000)
+            "update-wifi-went" -> Prompt.Failed(r, 9_800_000, wentLimited = true)
             else -> return
         }
         fake = true
@@ -115,10 +169,14 @@ class UpdateModel(app: Application) : AndroidViewModel(app) {
     /** A made-up prompt's buttons close it and do nothing else. */
     private fun closedFake(): Boolean { if (!fake) return false; fake = false; _prompt.value = null; return true }
 
+    /** B: Later, or Wait on a limited connection, so closing the question never drops the update. */
+    fun closed() { if (closingWaits(_prompt.value, _limited.value)) waitForWifi() else later() }
+
     fun later() {
         if (closedFake()) return
         val p = _prompt.value ?: return
         AppUpdates.skip(context, p.release.version)
+        waiting = null
         JLog.i(TAG, "Later: ${p.release.version}")
         _prompt.value = null
     }
@@ -126,6 +184,11 @@ class UpdateModel(app: Application) : AndroidViewModel(app) {
     fun update() {
         if (closedFake()) return
         val release = _prompt.value?.release ?: return
+        // Try again after Wi-Fi went: the question with its line about the connection first.
+        if (_prompt.value is Prompt.Failed && _limited.value && !onMobile) { _prompt.value = Prompt.Available(release); return }
+        onMobile = _limited.value
+        waiting = null
+        AppUpdates.setWaits(context, null)
         downloading?.cancel()
         val started = SystemClock.elapsedRealtime()
         _prompt.value = Prompt.Downloading(release, started, 0)
@@ -170,6 +233,9 @@ class UpdateModel(app: Application) : AndroidViewModel(app) {
 
     private companion object { const val TAG = "Joey64Update" }
 }
+
+/** Whether closing [prompt] waits for another connection. */
+internal fun closingWaits(prompt: UpdateModel.Prompt?, limited: Boolean): Boolean = limited && prompt is UpdateModel.Prompt.Available
 
 internal suspend fun downloadPrompt(
     prompt: MutableStateFlow<UpdateModel.Prompt?>,
