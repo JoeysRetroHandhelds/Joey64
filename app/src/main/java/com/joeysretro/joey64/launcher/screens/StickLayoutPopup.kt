@@ -1,16 +1,16 @@
 package com.joeysretro.joey64.launcher.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.joeysretro.joey64.R
 import com.joeysretro.joey64.controls.*
 import com.joeysretro.joey64.launcher.components.*
@@ -45,7 +45,8 @@ internal fun StickLayoutPopup(setup: PlayerSetup, player: Int, twoSticks: Boolea
                     if (small) Text(stringResource(R.string.stick_layout_count, choices.indexOf(focus) + 1, choices.size),
                         style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim)
                 }
-                PopupRows {
+                val scroll = rememberScrollState()
+                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
                     for (choice in choices) {
                         val enabled = choice.available(player, twoSticks, free)
                         val preview = remember(choice, setup) { setup.selectLayout(choice) }
@@ -57,7 +58,7 @@ internal fun StickLayoutPopup(setup: PlayerSetup, player: Int, twoSticks: Boolea
                             choice == StickLayout.Two -> R.string.stick_layout_two_help
                             else -> R.string.stick_layout_custom_help
                         }
-                        JoeyRow(stringResource(choice.titleId), Modifier.initialFocus(choice == initial),
+                        JoeyRow(stringResource(choice.titleId) + (if (selected == choice) "   ✓" else ""), Modifier.initialFocus(choice == initial),
                             enabled = enabled, set = selected == choice, detail = stringResource(detail),
                             onFocused = { if (it) focus = choice },
                             trailing = { active ->
@@ -69,7 +70,7 @@ internal fun StickLayoutPopup(setup: PlayerSetup, player: Int, twoSticks: Boolea
                             }) { if (enabled) choose(choice) }
                     }
                 }
-                if (small && focus != choices.last()) Text("↓  " + stringResource(R.string.hint_more),
+                if (small && scroll.maxValue > 0) Text(if (scroll.canScrollForward) "↓  " + stringResource(R.string.hint_more) else "",
                     Modifier.align(Alignment.End), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim)
             }
         }
@@ -82,7 +83,7 @@ private fun StickDiagram(s: PlayerSetup, right: Boolean, active: Boolean, enable
     val axes = if (right) rightDirections else leftDirections
     Box(Modifier.size(54.dp)) {
         Text(if (right) "R" else "L", Modifier.align(Alignment.Center).background(colors.chip, CircleShape).padding(5.dp),
-            color = if (enabled) colors.text else colors.textDim, fontSize = 12.sp, lineHeight = 13.sp)
+            color = if (enabled) colors.text else colors.textDim, style = JoeyTheme.type.tag)
         val positions = listOf(Alignment.TopCenter, Alignment.BottomCenter, Alignment.CenterStart, Alignment.CenterEnd)
         axes.forEachIndexed { i, axis ->
             val mark = when {
@@ -91,12 +92,12 @@ private fun StickDiagram(s: PlayerSetup, right: Boolean, active: Boolean, enable
                 N64Button.C.any { axis in s.inputs(it) } -> "C"
                 else -> "·"
             }
-            Text(mark, Modifier.align(positions[i]), fontSize = 11.sp, lineHeight = 12.sp,
+            Text(mark, Modifier.align(positions[i]), style = JoeyTheme.type.tag,
                 color = when {
                     !enabled -> colors.textDim
-                    active -> colors.navy
-                    mark == "S" -> Color(0xff75caff)
-                    mark == "C" -> colors.gold
+                    active && !colors.isDark -> colors.navy
+                    mark == "S" -> colors.tagChallenge
+                    mark == "C" -> colors.value
                     else -> colors.text
                 })
         }

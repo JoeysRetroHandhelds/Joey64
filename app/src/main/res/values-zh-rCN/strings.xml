@@ -4166,4 +4166,33 @@
     <string name="data_lost_value">无法访问</string>
     <string name="data_lost_state_kept">%1$s已保存在 Joey64 中</string>
     <string name="data_lost_state_kept_line">数据文件夹恢复后就会复制过去。</string>
+    <string name="stick_layout">摇杆布局</string>
+    <string name="stick_layout_key">S = N64 摇杆　 C = C 键　 1 / 2 = 手柄编号</string>
+    <string name="stick_layout_short_key">S = N64 摇杆　 C = C 键</string>
+    <string name="stick_layout_standard">标准</string>
+    <string name="stick_layout_swapped">交换摇杆</string>
+    <string name="stick_layout_shooter">射击</string>
+    <string name="stick_layout_two">双手柄</string>
+    <string name="stick_layout_custom">自定义</string>
+    <string name="stick_layout_standard_help">左摇杆控制 N64 摇杆，右摇杆按 C 键。</string>
+    <string name="stick_layout_swapped_help">左摇杆按 C 键，右摇杆控制 N64 摇杆。</string>
+    <string name="stick_layout_shooter_help">左摇杆移动，右摇杆控制视角。使用游戏默认操作。</string>
+    <string name="stick_layout_standard_short">左摇杆 + 右侧 C 键</string>
+    <string name="stick_layout_swapped_short">左侧 C 键 + 右摇杆</string>
+    <string name="stick_layout_shooter_short">左摇杆移动，右摇杆控制视角。</string>
+    <string name="stick_layout_two_help">GoldenEye 007 · 2.2 Galore　 /　 Perfect Dark · 2.2</string>
+    <string name="stick_layout_custom_help">编辑已保存的方向。</string>
+    <string name="stick_layout_busy">需要空闲的 2 号端口</string>
+    <string name="stick_layout_count">%1$d / %2$d</string>
+    <string name="stick_split_help">摇杆保留模拟输入，按键相当于推到底。</string>
+    <string name="stick_split_up">摇杆上</string>
+    <string name="stick_split_down">摇杆下</string>
+    <string name="stick_split_left">摇杆左</string>
+    <string name="stick_split_right">摇杆右</string>
+    <string name="stick_split_capture">推动摇杆或按一个键。</string>
+    <string name="stick_split_used">%1$s 正在使用 %2$s</string>
+    <string name="stick_split_ask">你为 %2$s 选择了 %1$s。也要更改 %3$s 吗？</string>
+    <string name="stick_split_change">%1$s　 改为　 %2$s</string>
+    <string name="stick_split_move">把 %1$s 改为 %2$s</string>
+    <string name="stick_split_pick">为 %1$s 选择其他输入</string>
 </resources>
