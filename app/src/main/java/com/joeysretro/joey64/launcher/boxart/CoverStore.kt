@@ -8,11 +8,13 @@ import com.joeysretro.joey64.launcher.storage.FileSpace
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-/** A cover by its place in boxart/ ("<md5>.jpg", "custom/<md5>.jpg" for a chosen picture), or a plain [file] (a room's). */
-data class Cover(val name: String, val file: File? = null) {
+/** A cover by its place in boxart/ ("<md5>.jpg", "custom/<md5>.jpg" for a chosen picture), a plain [file] (a room's), or a picture in the player's own folder ([own]). */
+data class Cover(val name: String, val file: File? = null, val own: OwnPicture? = null) {
     companion object {
         fun downloaded(md5: String) = Cover("$md5.jpg")
         fun custom(md5: String) = Cover("$CUSTOM/$md5.jpg")
+        /** [md5]'s [picture] in the box art folder; one replaced there is another cover. */
+        fun own(md5: String, picture: OwnPicture) = Cover("own/$md5/${picture.size}-${picture.modified}", own = picture)
         internal const val CUSTOM = "custom"
     }
 }

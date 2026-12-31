@@ -209,6 +209,7 @@ object SettingsSearch {
             r(SettingsTab.Library, SettingsPage.Covers, R.string.library_tab_row_tidy, onOff),
             r(SettingsTab.Library, SettingsPage.Covers, R.string.library_tab_row_dl_box_art, onOff),
             r(SettingsTab.Library, SettingsPage.Covers, R.string.library_tab_row_box_art_quality, listOf(t(R.string.library_tab_quality_high), t(R.string.library_tab_quality_low))),
+            r(SettingsTab.Library, SettingsPage.Covers, R.string.library_tab_row_art_folder, listOf("ES-DE")),
 
             r(SettingsTab.RetroAchievements, null, R.string.ra_row_achievements, onOff),
             r(SettingsTab.RetroAchievements, null, R.string.ra_row_hardcore, onOff),

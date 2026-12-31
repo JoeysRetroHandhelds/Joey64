@@ -28,7 +28,7 @@ internal object Covers {
             mayWrite = { !moving && DataFolders.treeUri(app) == now }, onChanged = CoverImages::replaced).also { store = it; tree = now }
     }
 
-    private fun whole(bytes: ByteArray): Boolean {
+    internal fun whole(bytes: ByteArray): Boolean {
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 4 }) ?: return false
         b.recycle()
         return true
