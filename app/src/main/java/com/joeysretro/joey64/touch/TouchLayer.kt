@@ -115,7 +115,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         override fun onAttachedToWindow() { super.onAttachedToWindow(); keepBarsHidden(this) }
         override fun onDraw(canvas: Canvas) {
             on = host.touchActionsOn()
-            draw.draw(canvas, controls, width.toFloat(), height.toFloat(), portrait(), settings.opacity,
+            draw.draw(canvas, controls, width.toFloat(), height.toFloat(), portrait(), settings.opacity, settings.colours,
                 input.drawState().copy(on = on, fill = holdFill()))
             if (holdSince.isNotEmpty()) postInvalidateOnAnimation()
         }

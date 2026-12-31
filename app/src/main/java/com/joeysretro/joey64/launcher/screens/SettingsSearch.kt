@@ -248,6 +248,7 @@ object SettingsSearch {
 
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_show),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_opacity),
+            c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_colours, com.joeysretro.joey64.touch.TouchColours.entries.map { t(it.label) }),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_haptics),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_row_hide),
             c(TOUCH_AT, t(R.string.controls_tab_touch), R.string.touch_preset_land),

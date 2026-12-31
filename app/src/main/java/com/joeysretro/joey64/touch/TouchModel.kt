@@ -85,6 +85,8 @@ data class TouchControl(
     val macro: String? = null,
     val action: HotkeyAction? = null,
     val shows: TouchShows? = null,
+    /** Its own colour; null: the page's set decides ([TouchColours]). */
+    val colour: TouchColour? = null,
 ) {
     val shape: TouchShape get() = when (kind) {
         TouchKind.Stick -> TouchShape.Stick
@@ -129,7 +131,8 @@ data class TouchControl(
     fun toJson(): JSONObject = JSONObject().put("kind", kind.name).put("x", x.toDouble()).put("y", y.toDouble())
         .put("w", w.toDouble()).put("h", h.toDouble()).put("right", fromRight).put("bottom", fromBottom).put("size", size)
         .also { o -> opacity?.let { o.put("opacity", it) }; if (hidden) o.put("hidden", true); macro?.let { o.put("macro", it) }
-            action?.let { o.put("action", it.name) }; shows?.let { o.put("shows", it.name) } }
+            action?.let { o.put("action", it.name) }; shows?.let { o.put("shows", it.name) }
+            colour?.let { o.put("colour", it.name) } }
 
     companion object {
         fun fromJson(o: JSONObject): TouchControl? {
@@ -141,7 +144,8 @@ data class TouchControl(
                 o.optBoolean("right"), o.optBoolean("bottom"), o.optInt("size", 100).coerceIn(TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX),
                 if (o.has("opacity")) o.optInt("opacity").coerceIn(10, 100) else null, o.optBoolean("hidden"),
                 o.optString("macro").takeIf { o.has("macro") }, action.takeIf { kind == TouchKind.Action },
-                TouchShows.entries.firstOrNull { it.name == o.optString("shows") })
+                TouchShows.entries.firstOrNull { it.name == o.optString("shows") },
+                TouchColour.entries.firstOrNull { it.name == o.optString("colour") })
         }
     }
 }
@@ -495,6 +499,7 @@ data class TouchSettings(
     val landscapePreset: TouchPreset? = null,
     val portraitPreset: TouchPreset? = null,
     val pageSize: PortraitSize = PortraitSize.Automatic,
+    val colours: TouchColours = TouchColours.N64,
 ) {
     fun layout(portrait: Boolean): List<TouchControl> = (if (portrait) this.portrait else landscape)
         ?: if (portrait) TouchLayouts.PORTRAIT else TouchLayouts.LANDSCAPE
@@ -546,7 +551,7 @@ data class TouchSettings(
     fun toJson(): JSONObject = JSONObject().put("version", 1).put("show", show.name).put("opacity", opacity).put("haptics", haptics)
         .put("hideAfter", hideAfter).put("stick", stick.name).put("sensitivity", sensitivity).put("deadZone", deadZone)
         .put("fullAt", fullAt).put("slide", slide)
-        .put("pageSize", pageSize.name)
+        .put("pageSize", pageSize.name).put("colours", colours.name)
         .put("landscapePreset", landscapePreset?.name).put("portraitPreset", portraitPreset?.name)
         .also { o -> landscape?.let { o.put("landscape", TouchLayouts.toJson(it)) }; portrait?.let { o.put("portrait", TouchLayouts.toJson(it)) } }
 
@@ -557,6 +562,7 @@ data class TouchSettings(
         if (deadZone != o.deadZone) add(ROW_DEAD); if (fullAt != o.fullAt) add(ROW_FULL); if (slide != o.slide) add(ROW_SLIDE)
         if (landscape != o.landscape || preset(false) != o.preset(false)) add(ROW_LANDSCAPE)
         if (pageSize != o.pageSize) add(ROW_PAGE)
+        if (colours != o.colours) add(ROW_COLOURS)
         if (portrait != o.portrait || preset(true) != o.preset(true)) add(ROW_PORTRAIT)
     }
 
@@ -567,12 +573,14 @@ data class TouchSettings(
         ROW_DEAD -> copy(deadZone = from.deadZone); ROW_FULL -> copy(fullAt = from.fullAt); ROW_SLIDE -> copy(slide = from.slide)
         ROW_LANDSCAPE -> copy(landscape = from.landscape, landscapePreset = from.landscapePreset)
         ROW_PAGE -> copy(pageSize = from.pageSize)
+        ROW_COLOURS -> copy(colours = from.colours)
         ROW_PORTRAIT -> copy(portrait = from.portrait, portraitPreset = from.portraitPreset)
         else -> this
     }
 
     companion object {
         const val ROW_PAGE = "tPageSize"
+        const val ROW_COLOURS = "tColours"
         const val ROW_SHOW = "tShow"; const val ROW_OPACITY = "tOpacity"; const val ROW_HAPTICS = "tHaptics"; const val ROW_HIDE = "tHide"
         const val ROW_STICK = "tStick"; const val ROW_SENS = "tSens"; const val ROW_DEAD = "tDead"; const val ROW_FULL = "tFull"
         const val ROW_SLIDE = "tSlide"; const val ROW_LANDSCAPE = "tLandscape"; const val ROW_PORTRAIT = "tPortrait"
@@ -600,6 +608,7 @@ data class TouchSettings(
                 portrait = TouchLayouts.fromJson(o.optJSONArray("portrait")),
                 landscapePreset = TouchPreset.entries.find { it.name == o.optString("landscapePreset") },
                 pageSize = PortraitSize.entries.find { it.name == o.optString("pageSize") } ?: d.pageSize,
+                colours = TouchColours.entries.find { it.name == o.optString("colours") } ?: d.colours,
                 portraitPreset = TouchPreset.entries.find { it.name == o.optString("portraitPreset") },
             )
         }
