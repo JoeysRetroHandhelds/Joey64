@@ -66,7 +66,9 @@ internal object GrandTour {
         val mark=art.getValue("logo")
         val half=115f*mark.width/mark.height
         c.drawBitmap(mark,null,RectF(620f-half,36f,620f+half,266f),ink)
-        val box=if (kyoto) RectF(87f,317f,1231f,993f) else RectF(80f,310f,1280f,1000f)
+        val width=if (kyoto) 1144f else 1200f
+        val left=PageInk.start(course,620f,width)
+        val box=if (kyoto) RectF(left,317f,left+width,993f) else RectF(left,310f,left+width,1000f)
         ink.colorFilter=PorterDuffColorFilter(0xffaaaac6.toInt(),PorterDuff.Mode.SRC_IN)
         for (dx in -1..1) for (dy in -1..1) {
             if (dx==0 && dy==0) continue
