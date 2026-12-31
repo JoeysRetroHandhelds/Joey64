@@ -87,7 +87,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             val base = if (sceneCatalog) piece?.getInt("base") ?: 0 else 0
             val size = if (sceneCatalog) piece?.getInt("size")?.also { require(it in 1..1048576) } ?: 0 else null
             // The title may lie anywhere on the cartridge.
-            val whole = sceneCatalog && (catalog.has("copies") && piece != null ||
+            val whole = sceneCatalog && (catalog.has("words") || catalog.has("copies") && piece != null ||
                 catalog.has("logo") && catalog.optJSONObject("logo")?.has("resident") != true)
             val keep = if (whole || size == null) rom.length() else size.toLong()
             val free = Runtime.getRuntime().run { maxMemory() - (totalMemory() - freeMemory()) }
@@ -109,6 +109,8 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 read.copyOfRange(start, start + length)
             } else read
             PageRules.cartridgeChecks(spec, bytes)
+            // A page drawn from the game's memory can still have words from the cartridge.
+            if (scenes) PageArtwork.words(spec, "words", read)
             val soloPlan = PagePlan.of(spec)
             val scores = if (spec.optString("versus") == "scores") ScorePlans(soloPlan) else null
             val plan = scores?.scores ?: soloPlan

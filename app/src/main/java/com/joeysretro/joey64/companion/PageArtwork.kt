@@ -232,7 +232,8 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                     }
                     val pos=words.getString(w.getString(4)).toInt(16)
                     val length=(1..63).first { archive[pos+it].toInt()==0 }
-                    val text=String(archive,pos,length,Charsets.US_ASCII).trimEnd().uppercase(java.util.Locale.ROOT)
+                    // Of a line the game prints a number into, the words before it.
+                    val text=String(archive,pos,length,Charsets.US_ASCII).substringBefore('%').trimEnd().uppercase(java.util.Locale.ROOT)
                     require(text.isNotEmpty() && text.all { it in 'A'..'Z' || it in '0'..'9' || it==' ' || it=='.' || it==':' || it.code==39 })
                     w.put(0,"text")
                     w.put(4,text)
