@@ -389,7 +389,12 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         c.save()
         c.translate((width-1240*s)/2,(height-1080*s)/2)
         c.scale(s,s)
-        art["@level"]?.let { LevelPictures.draw(c, it, spec.has("courseTable"), ink) }
+        art["@level"]?.let { LevelPictures.draw(c, it, spec.has("courseTable") || spec.has("levelAreas"), ink) }
+        if (values[PageRows.MOMENT] != null && spec.has("tattles")) {
+            TattleCard.draw(c, art, spec, values)
+            c.restore()
+            return
+        }
         if (BattleBook.active(spec, values)) {
             BattleBook.draw(c, art, spec, values)
             c.restore()
@@ -446,6 +451,19 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             run(x+bounds.shift(0f)*scale,group,scale)
         }
         fun text(content:String,x:Float,y:Float,h:Float,gap:Int) = drawText(content,x,y,h,gap,false)
+        fun counter(icon:String,field:String,x:Float,y:Float,h:Float,room:Int=1040) {
+            val num=values.getValue(field).toString()
+            val unit=minOf(h,room/(1.9f+.72f*num.length))
+            val digits=unit*(1.9f+.36f*num.length)
+            val bounds=PageInk()
+            bounds.centered(art.getValue(icon),.5f*unit,unit)
+            bounds.centered(art.getValue("times"),1.45f*unit,.55f*unit)
+            drawText(num,digits,y,.72f*unit,-3,false,bounds)
+            val left=bounds.shift(x)
+            draw(icon,left+.5f*unit,y,unit)
+            draw("times",left+1.45f*unit,y,.55f*unit)
+            text(num,left+digits,y,.72f*unit,-3)
+        }
         val words=spec.optJSONObject("strings")
         fun line(value:String,left:Float,y:Float,size:Float,limit:Float,color:Int=0xff221d17.toInt()) {
             val widths=value.map { ch ->
@@ -537,6 +555,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     }
                 }
                 "starName" -> CourseStars.name(row,spec,values,art,::draw)
+                "area" -> OwnAreas.draw(c, spec, values, art, ink, ::draw) { icon, field, cx, cy, size -> counter(icon, field, cx, cy, size) }
                 "redCoins" -> CourseStars.coins(row,values,::draw)
                 "commandDeck" -> CommandDeck.draw(c,art,values,spec,requireNotNull(minimap))
                 "rescueScope" -> RescueScope.draw(c,art,values)
@@ -1232,20 +1251,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     val limit=row.optJSONObject(6)?.optInt("maxWidth",Int.MAX_VALUE) ?: Int.MAX_VALUE
                     drawText(content,x,cy,h,row.getInt(5),row.optString(6)=="left",maxWidth=limit.toFloat())
                 }
-                "counter" -> {
-                    val num=values.getValue(row.getString(5)).toString()
-                    val unit=minOf(h,row.getInt(6)/(1.9f+.72f*num.length))
-                    val icon=row.getString(4)
-                    val digits=unit*(1.9f+.36f*num.length)
-                    val bounds=PageInk()
-                    bounds.centered(art.getValue(icon),.5f*unit,unit)
-                    bounds.centered(art.getValue("times"),1.45f*unit,.55f*unit)
-                    drawText(num,digits,y,.72f*unit,-3,false,bounds)
-                    val left=bounds.shift(x)
-                    draw(icon,left+.5f*unit,y,unit)
-                    draw("times",left+1.45f*unit,y,.55f*unit)
-                    text(num,left+digits,y,.72f*unit,-3)
-                }
+                "counter" -> counter(row.getString(4),row.getString(5),x,y,h,row.getInt(6))
                 "fuel" -> {
                     val amount=Float.fromBits(values.getValue(row.getString(4)))
                     val cap=Float.fromBits(values.getValue(row.getString(5)))

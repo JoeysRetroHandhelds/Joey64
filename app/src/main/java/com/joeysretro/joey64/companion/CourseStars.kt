@@ -163,7 +163,7 @@ internal object CourseStars {
     }
 
     /** One letter without its empty columns. The atlas stores it turned a quarter. */
-    private fun glyph(data: ByteBuffer, font: Int, code: Int, art: MutableMap<String, Bitmap>, pal: Boolean) {
+    fun glyph(data: ByteBuffer, font: Int, code: Int, art: MutableMap<String, Bitmap>, pal: Boolean) {
         if (key(code) in art) return
         val samples = alpha(data, font, code, pal)
         val alpha = IntArray(8 * CELL)

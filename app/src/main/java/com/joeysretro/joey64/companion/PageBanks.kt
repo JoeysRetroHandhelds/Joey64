@@ -1597,6 +1597,7 @@ internal object PageBanks {
             if(bank.optBoolean("alleyLogo")) result["logo"]=AlleyFight.logo(data.duplicate().order(data.order()))
             if(bank.optBoolean("carrierModel")) result["logo"]=CarrierLaunch.model(data.duplicate().order(data.order()))
             if(bank.optBoolean("goldModel")) result["emblem"]=GoldBlades.emblem(data.duplicate().order(data.order()))
+            bank.optJSONObject("areaTitle")?.let { OwnAreas.title(data, it, result) }
             bank.optJSONArray("titleModel")?.let {
                 val draw={
                     val image=TitlePixels.model(data,it.getInt(0),DrawCode.of(it.opt(1)))
@@ -1827,6 +1828,7 @@ internal object PageBanks {
                 val places=bank.optJSONArray("glyphAt")
                 for (g in 0 until glyphs.length()) if (!glyphs.isNull(g))
                     result[glyphs.getString(g)]=tile(data,places?.getInt(g) ?: (g*512),16,16,1024)
+                profile.optJSONObject("levelAreas")?.let { profile.put("areaNames", OwnAreas.names(rom, data, it, result)) }
                 profile.optJSONObject("courseTable")?.let courses@{ layout ->
                     if (layout.optBoolean("kana")) {
                         CourseStars.prepareKana(rom, data, layout, result, profile)

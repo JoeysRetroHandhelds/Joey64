@@ -15,13 +15,16 @@ internal class LevelPictures private constructor(
     /** By level: the map's name on the page and how to draw it. */
     private val maps: Map<Int, Pair<String, () -> Bitmap>> = emptyMap(),
     private val cache: PageCache? = null,
-    private val arenas: Boolean = false
+    private val arenas: Boolean = false,
+    /** The areas' grounds, drawn with their backdrops. */
+    private val grounds: Map<Int, () -> Bitmap>? = null
 ) {
     /** The same, with a play's level maps and its kept pictures. */
     fun with(drawn: Map<Int, Pair<String, () -> Bitmap>>, kept: PageCache) =
-        LevelPictures(worlds, pictures, packedBytes, drawn, kept, arenas)
+        LevelPictures(worlds, pictures, packedBytes, drawn, kept, arenas, grounds)
 
-    fun key(row: Map<String, Int>): Int = if (arenas) row["stage"]?.takeIf { it in pictures } ?: -1
+    fun key(row: Map<String, Int>): Int = if (grounds != null) OwnAreas.key(row).takeIf { it in pictures } ?: -1
+        else if (arenas) row["stage"]?.takeIf { it in pictures } ?: -1
         else if (worlds != null) worlds[row["map"]] ?: 0
         else row["level"]?.takeIf { it in pictures || it in maps || it == 16 } ?: 0
 
@@ -34,6 +37,7 @@ internal class LevelPictures private constructor(
             added[name] = cache?.picture("$key-${name.removePrefix("@")}", draw) ?: draw()
         } catch (e: Exception) { failed(e) } catch (e: OutOfMemoryError) { failed(e) }
         pictures[key]?.let { add(LEVEL, it) }
+        grounds?.get(key)?.let { add(OwnAreas.GROUND, it) }
         maps[key]?.let { (name, draw) -> add(name, draw) }
         return added
     }
@@ -46,7 +50,7 @@ internal class LevelPictures private constructor(
     fun late(name: String, draw: () -> Bitmap): Bitmap = cache?.picture(name.substringAfterLast('/'), draw) ?: draw()
 
     private fun existing(key: Int, art: Map<String, Bitmap>): Bitmap? = when {
-        arenas -> null
+        arenas || grounds != null -> null
         worlds != null && key == 1 -> art["mountain"]
         worlds == null && pictures.isNotEmpty() && key == 16 -> art[CASTLE]
         else -> null
@@ -69,6 +73,9 @@ internal class LevelPictures private constructor(
             "world" -> worlds(spec, ByteBuffer.wrap(bytes))
             "course" -> courses(bytes, spec.optJSONObject("levelBanks"))
             "arena" -> arenas(spec.getJSONObject("levelBanks"), bytes)
+            "areas" -> OwnAreas.prepare(spec.getJSONObject("levelAreas"), bytes).let { (behind, grounds, size) ->
+                LevelPictures(null, behind, size, grounds = grounds)
+            }
             else -> null
         }
 
@@ -226,7 +233,7 @@ internal class LevelPictures private constructor(
         /** A sky shares its last row and column with its neighbours. Follow the
          * cartridge's tile pointers, including repeats, for the visible strip. They
          * come after the tiles, or [first]. */
-        private fun panorama(data: ByteBuffer, top: Int, first: Boolean = false): Bitmap {
+        fun panorama(data: ByteBuffer, top: Int, first: Boolean = false): Bitmap {
             val table = if (first) 0 else data.limit() - 320
             val pixels = IntArray(248 * 140)
             for (i in pixels.indices) {
