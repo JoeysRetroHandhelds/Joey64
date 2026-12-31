@@ -175,6 +175,10 @@ object Controllers {
      * clamped to the unit circle. Reach starts at the profile's guess and only grows; it is kept per
      * device (InputDevice.descriptor) across launches.
      */
+    /** [dev]'s own stick reach, as the game, View controller and Stick feel use it. */
+    fun stickCal(dev: android.view.InputDevice?, prefs: SharedPreferences) =
+        StickCal(dev?.let { com.joeysretro.joey64.controls.PadIds.of(it) } ?: "unknown", profile(dev).stickReach, prefs)
+
     class StickCal(private val key: String, start: Float, prefs: SharedPreferences) {
         // [axis pair][x+, x-, y+, y-]
         private val reach = Array(2) { s -> FloatArray(4) { i -> prefs.getFloat("$key:$s:$i", start) } }

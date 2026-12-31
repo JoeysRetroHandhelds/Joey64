@@ -7400,7 +7400,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.i(TAG, "Pad: ${dev?.name} (" + "%04x:%04x".format(dev?.vendorId ?: 0, dev?.productId ?: 0) + "), profile ${profile.name}" +
             (profile.toggle?.let { ", layout toggle " + (if (Controllers.toggleXbox(profile)) "Xbox" else "Nintendo") + " (${it.first})" } ?: "") +
             Controllers.padDetails(dev))
-        return Controllers.StickCal(dev?.let { PadIds.of(it) } ?: "unknown", profile.stickReach, stickPrefs).also { stickCals[id] = it }
+        return Controllers.stickCal(dev, stickPrefs).also { stickCals[id] = it }
     }
 
     private fun push(p: Int) {

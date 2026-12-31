@@ -19,8 +19,9 @@ class StickReadingTest {
     }
 
     @Test fun staysInRange() {
-        assertEquals("1.00", stickNumber(1.5f))
-        assertEquals("-1.00", stickNumber(-1.5f))
+        assertEquals("1.20", stickNumber(1.2f))
+        assertEquals("1.50", stickNumber(1.5f))
+        assertEquals("-1.50", stickNumber(-2f))
     }
 
     @Test fun sameInEveryLanguage() {
