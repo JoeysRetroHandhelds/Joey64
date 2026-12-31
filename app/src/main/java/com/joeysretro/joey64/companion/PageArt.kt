@@ -24,7 +24,7 @@ internal class PageArt(private val rom: ByteBuffer, private val spec: JSONObject
         val inflater = Inflater(true)
         try {
             inflater.setInput(src, 6, src.size - 6)
-            require(inflater.inflate(out) == size && inflater.finished())
+            require(inflater.inflate(out) == size && ended(inflater))
         } finally { inflater.end() }
         return ByteBuffer.wrap(out)
     }
@@ -37,12 +37,11 @@ internal class PageArt(private val rom: ByteBuffer, private val spec: JSONObject
         val pixels = IntArray(w * h) { i ->
             if (format == 2048) Integer.rotateRight(b.getInt(offset + i * 4), 8)
             else {
-                val idx = when (format) {
+                val c = if (format == 1024) b.u(offset + i * 2) else b.u(palette + 2 * when (format) {
                     1 -> (b[offset + i/2].toInt() ushr (4 - (i and 1)*4)) and 15
                     4 -> b[offset + i].toInt() and 255
                     else -> error("texture format")
-                }
-                val c = b.u(palette + idx * 2)
+                })
                 if (c and 1 == 0) 0 else Color.rgb(expand(c shr 11), expand(c shr 6), expand(c shr 1))
             }
         }
@@ -54,13 +53,13 @@ internal class PageArt(private val rom: ByteBuffer, private val spec: JSONObject
         val fmt = b.u(2)
         val frame = 16 + 4*b.u(0) + b.getInt(16)
         val pal = align(frame + 20)
-        var p = if (fmt == 2048) frame + 20 else pal + if (fmt == 1) 32 else 512
+        var p = if (fmt == 2048 || fmt == 1024) frame + 20 else pal + if (fmt == 1) 32 else 512
         return List(b.u(frame + 8)) {
             val w = b.u(p + 4)
             val h = b.u(p + 6)
             p = align(p + 8)
             val part = tile(b,p,w,h,pal,fmt)
-            p += when (fmt) { 1 -> (w*h+1)/2; 4 -> w*h; else -> w*h*4 }
+            p += when (fmt) { 1 -> (w*h+1)/2; 4 -> w*h; 1024 -> w*h*2; else -> w*h*4 }
             part
         }
     }
@@ -108,5 +107,11 @@ internal class PageArt(private val rom: ByteBuffer, private val spec: JSONObject
         require(mat.u(offset+12)==1)
         art["bg"] = tile(mat,pal+32,64,64,pal,1)
         return art
+    }
+
+    companion object {
+        /** An edited cartridge may pack up to 8 bytes of padding past the size it states. */
+        fun ended(inflater: Inflater) =
+            inflater.finished() || (inflater.inflate(ByteArray(16)) <= 8 && inflater.finished())
     }
 }

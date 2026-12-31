@@ -100,7 +100,7 @@ internal class LevelPictures private constructor(
         private data class World(val id: Int, val primary: Int, val overlay: Int, val camera: SpiralMountain.Camera)
 
         private fun worlds(spec: JSONObject, rom: ByteBuffer): LevelPictures {
-            val targets = listOf(
+            val targets = spec.optJSONArray("worlds")?.let(::ownWorlds) ?: listOf(
                 World(105, 0x14f3, 0x150b,
                     SpiralMountain.Camera(4.2f, 0.06f, 0f, 620f, 0f, 1400f, 1070f, 494f, 190f, 0x342c20)),
                 World(2, 0x14aa, 0x14ab,
@@ -123,26 +123,42 @@ internal class LevelPictures private constructor(
                     SpiralMountain.Camera(1.6f, 0.45f, 0f, 1600f, 0f, 7450f, 940f, 510f, 1570f))
             )
             val captions = spec.getJSONArray("captions").getJSONObject(0).getJSONObject("decoded")
-            val names = (targets.map { it.id } + 1).associateBy { captions.getString(it.toString()) }
+            val names = (targets.map { it.id } + if (spec.has("worlds")) emptyList() else listOf(1)).associateBy { captions.getString(it.toString()) }
             val world = captions.keys().asSequence().associate { it.toInt() to names.getValue(captions.getString(it)) }
-            val count = rom.getInt(0x5e90)
-            require(count == 0x15c7 || count == 0xe24)
             var total = 0
-            fun bank(index: Int): ByteArray {
-                // Both revisions keep the same distance from the end of the archive.
-                val entry = 0x5e98 + (index + count - 0x15c7) * 8
-                val start = 0x5e98 + count * 8 + rom.getInt(entry)
-                val length = rom.getInt(entry + 8) - rom.getInt(entry)
-                require(length in 7..524288 && rom.getShort(start).toInt() == 0x1172)
-                total += length
-                return ByteArray(length).also { rom.position(start); rom.get(it) }
-            }
+            fun bank(index: Int) = worldBank(rom, index).also { total += it.size }
             val renderers = targets.associate { target ->
                 val first = bank(target.primary)
                 val second = bank(target.overlay)
                 target.id to { SpiralMountain.landscape(target.camera, inflate(first), inflate(second)) }
             }
             return LevelPictures(world, renderers, total)
+        }
+
+        private fun worldBank(rom: ByteBuffer, index: Int): ByteArray {
+            val count = rom.getInt(0x5e90)
+            require(count == 0x15c7 || count == 0xe24)
+            // Both revisions keep the same distance from the end of the archive.
+            val entry = 0x5e98 + (index + count - 0x15c7) * 8
+            val start = 0x5e98 + count * 8 + rom.getInt(entry)
+            val length = rom.getInt(entry + 8) - rom.getInt(entry)
+            require(length in 7..524288 && rom.getShort(start).toInt() == 0x1172)
+            return ByteArray(length).also { rom.position(start); rom.get(it) }
+        }
+
+        fun ownWorld(row: JSONArray, rom: ByteBuffer): Bitmap {
+            val world = ownWorlds(JSONArray().put(row)).single()
+            return SpiralMountain.landscape(world.camera, inflate(worldBank(rom, world.primary)),
+                inflate(worldBank(rom, world.overlay)))
+        }
+
+        /** A hack's own places: map, ground, details, then the camera's numbers and the colours behind the top and bottom. */
+        private fun ownWorlds(rows: JSONArray) = List(rows.length()) { i ->
+            val row = rows.getJSONArray(i)
+            fun n(at: Int) = row.getDouble(at).toFloat()
+            World(row.getInt(0), row.getInt(1), row.getInt(2),
+                SpiralMountain.Camera(n(3), n(4), n(5), n(6), n(7), n(8), 1070f, n(9), n(10), row.getString(11).toInt(16),
+                    skipClear = true, floor = row.getString(12).toInt(16)))
         }
 
         private fun inflate(bytes: ByteArray): ByteBuffer {
@@ -152,7 +168,7 @@ internal class LevelPictures private constructor(
             val stream = Inflater(true)
             try {
                 stream.setInput(bytes, 6, bytes.size - 6)
-                require(stream.inflate(raw) == size && stream.finished())
+                require(stream.inflate(raw) == size && PageArt.ended(stream))
             } finally { stream.end() }
             return ByteBuffer.wrap(raw)
         }

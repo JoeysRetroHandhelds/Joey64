@@ -1555,6 +1555,8 @@ internal object PageBanks {
             if (bank.optBoolean("lair")) result["lair"]=LairView.render(decodedBank.duplicate())
             if (bank.optBoolean("spiralModel")) result["mountain"]=SpiralMountain.render(
                 decodedBank.duplicate(),rom.duplicate(),bank.getString("spiralOverlay").toInt(16))
+            if (bank.has("worldModel")) result["mountain"]=LevelPictures.ownWorld(
+                profile.getJSONArray("worlds").getJSONArray(bank.getInt("worldModel")),rom.duplicate())
             if (bank.optBoolean("flightModel")) result["ship"]=FlightModel.render(decodedBank.duplicate())
             // Some CI8 tiles carry indices only. Their 256 colours live in another bank.
             bank.optJSONArray("savePalette")?.let { spec ->
