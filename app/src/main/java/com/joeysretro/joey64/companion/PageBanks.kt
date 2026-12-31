@@ -1238,7 +1238,10 @@ internal object PageBanks {
             // Optional layer. Never discard the ordinary page for a bad prompt or missing label.
             try {
                 art.putAll(InstrumentPage.prepare(rom,profile.getString("instrument")=="town",
-                    profile.optJSONObject("instrumentOffsets")) { yaz(rom,it) })
+                    profile.optJSONObject("instrumentOffsets")) {
+                        // Some hacks keep the interface bank uncompressed.
+                        if (rom.getInt(it)==0x59617a30) yaz(rom,it) else rom.duplicate().apply { position(it) }.slice()
+                    })
             } catch (_:Exception) { }
         }
         if (profile.has("podRace")) PodRace.decode(rom.duplicate(),profile,art)
