@@ -1257,6 +1257,7 @@ internal object PageBanks {
     private fun decodeBanks(rom:ByteBuffer,profile:JSONObject,work:PageWork?=null):MutableMap<String,Bitmap> {
         PageCaptions.prepare(rom, profile)
         TattleCard.prepare(rom, profile)
+        TeamCard.prepare(rom, profile)
         val banks=profile.getJSONArray("banks")
         val result=mutableMapOf<String,Bitmap>()
         val palettes=mutableMapOf<String,ByteArray>()

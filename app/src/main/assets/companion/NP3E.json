@@ -1,24 +1,13 @@
 {
   "sha256": "8160abe7d4b9734317000c44e9f882efefe4cc6359eacded98be62f2811e40a9",
   "fields": {
-    "party": [
-      "145258",
-      1,
-      1,
-      6
-    ],
-    "active": [
-      "d1b88",
-      4,
-      2148815464,
-      2148815904
-    ],
-    "battle": [
-      "d1b80",
-      4,
-      2148342680,
-      2148342680
-    ],
+    "party": ["145258", 1, 0, 255],
+    "active": ["d1b88", 4, 0, 4294967295],
+    "battle": ["d1b80", 4, 0, 4294967295],
+    "cardLeft": ["19d628", 4, 0, 4294967295],
+    "cardRight": ["19d62c", 4, 0, 4294967295],
+    "cardSpecies": ["19d647", 1, 0, 255],
+    "cardOpen": ["19d654", 1, 0, 255],
     "species0": [
       "145268",
       1,
@@ -464,7 +453,13 @@
       255
     ]
   },
+  "weaknesses": {"chart": "98a90", "species": "98f21", "names": "1d8c100", "types": [0, 1, 2, 3, 4, 5, 7, 8, 9, 19, 20, 21, 22, 23, 24, 25, 26, 27]},
+  "moments": [
+    {"hint": true, "when": [{"all": [["cardLeft", 3080447], ["cardRight", 3080447], ["cardOpen", 1], ["cardSpecies", {"min": 1, "max": 251}]]}],
+     "bg": "grass", "wash": ["#000000", 0], "art": ["grass", "west", "east", "arrow3"], "page": [["teamCard", 0, 0, 1]]}
+  ],
   "allowed": {
+    "battle": [2148342680],
     "active": [
       2148815464,
       2148815552,
@@ -1474,6 +1469,7 @@
     ]
   },
   "ranges": [
+    ["party", 1, 6],
     [
       "species0",
       1,
