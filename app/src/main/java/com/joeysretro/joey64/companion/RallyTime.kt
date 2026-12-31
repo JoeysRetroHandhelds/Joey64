@@ -103,18 +103,21 @@ internal object RallyTime {
             c.drawRect(left,top,right,top+6f,ink)
         }
         ink.color = Color.WHITE
+        val strip = PageStrip(c,ink)
         fun stamp(key: String, x: Float, y: Float, scale: Float) {
             val im = art.getValue("@padded/"+key)
             val w = im.width*scale/2
             val h = im.height*scale/2
-            c.drawBitmap(im,null,RectF(x-w,y-h,x+w,y+h),ink)
+            strip.tile(im,x-w,y-h,2*w,2*h)
         }
         val seconds = values.getValue("seconds").toString()
         for (i in seconds.indices) {
             stamp(('A'+seconds[i].digitToInt()).toString(),620f+(2*i-seconds.length+1)*106f,160f,14f)
         }
+        strip.draw(620f)
         fun row(label: String, field: String, y: Float) {
-            stamp(label,580f,y,10f)
+            stamp(label,0f,y,10f)
+            strip.draw(620f)
             val t = values.getValue(field)
             val digits = "%02d'%02d\"%02d".format(Locale.ROOT,t/6000,t/100%60,t%100)
             var x = 620f - 69f*6f
@@ -124,6 +127,7 @@ internal object RallyTime {
                 stamp(key,x+width/2,if (ch.isDigit()) y+142f else y+94f,12f)
                 x += width+12f
             }
+            strip.draw(620f)
         }
         row("lap","time",406f)
         row("best","goal",768f)
