@@ -60,7 +60,14 @@ import com.joeysretro.joey64.launcher.theme.DarkColors
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 
 /** What the game screen shows over the paused game (plan, Phase 3). */
+/** A row of the Change disk list: the disk's [title], null for taking the disk out. */
+class DiskRow(val title: String?, val mark: com.joeysretro.joey64.disks.Disks.Mark, val pick: () -> Unit)
+
 sealed interface PauseScreen {
+    /** Change disk (disk-swap mockup 2026-12-27): [now] is in the drive (null: nothing). */
+    class Disks(val now: String?, val rows: List<DiskRow>) : PauseScreen
+    /** A state that wasn't loaded: the disk [title] it was made with isn't in the library ("": not known which). */
+    data class DiskMissing(val title: String) : PauseScreen
     companion object {
         /** [Achievements.board] for the leaderboard timer: the board that's running. */
         const val RUNNING_BOARD = -1
@@ -226,7 +233,7 @@ internal fun boldParts(s: String, style: SpanStyle): AnnotatedString = buildAnno
 /** What the Controller disconnected popup's rows do. */
 enum class DisconnectChoice { BuiltIn, Touch, WithoutThem, Quit }
 
-enum class MenuRow { Resume, Save, Load, GameSettings, Paks, Cheats, Report, Hardcore, Achievements }
+enum class MenuRow { Resume, Save, Load, Disk, GameSettings, Paks, Cheats, Report, Hardcore, Achievements }
 
 /** One cell of the slot picker. [savedAt] null: nothing in the slot. [picture]: the PNG beside the state, if any. */
 data class SlotView(val slot: Int, val name: String, val savedAt: Long?, val picture: ImageBitmap?,
@@ -267,6 +274,9 @@ interface PauseActions {
     fun restartLater()
     /** Paks (paksmenu mockup 2026-11-17, screens 5-6): the card over the paused game. */
     fun openPaks() {}
+    /** The disk in a 64DD game's drive ("": none); null for every other game, which has no Change disk row. */
+    val diskNow: String? get() = null
+    fun openDisks() {}
     /** Back from Paks to the menu; Controller, Rumble Pak and None take effect when the game resumes. */
     fun closePaks() {}
     /** The menu's Paks value: "Rumble Pak", or "P1 Rumble · P2 Transfer". */
@@ -409,6 +419,44 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
         com.joeysretro.joey64.launcher.screens.PickStartPopup(screen.gameTitle, screen.states, null, cover) { slot, always -> actions.pickStartAnswered(slot, always) }
         return
     }
+    if (screen is PauseScreen.Disks) {
+        val back = { actions.backToMenu(MenuRow.Disk) }
+        JoeyDialog(onDismiss = back, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back))), width = 470.dp) {
+            Column {
+                PopupTitle(stringResource(R.string.pause_change_disk), driveLine(screen.now.orEmpty()))
+                // Upright, what a disk is goes under its name: beside it, the name got a few letters.
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                val under = maxWidth < 380.dp
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    screen.rows.forEachIndexed { i, r ->
+                        if (r.title == null) com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.disk_take_out), Modifier.initialFocus(i == 0),
+                            detail = stringResource(R.string.disk_take_out_line)) { r.pick() }
+                        else {
+                            val mark = when (r.mark) {
+                                com.joeysretro.joey64.disks.Disks.Mark.Asked -> stringResource(R.string.disk_asked)
+                                com.joeysretro.joey64.disks.Disks.Mark.Start -> stringResource(R.string.disk_start)
+                                com.joeysretro.joey64.disks.Disks.Mark.None -> null
+                            }
+                            com.joeysretro.joey64.launcher.components.JoeyRow(r.title, Modifier.initialFocus(i == 0),
+                                value = mark.takeUnless { under }, detail = mark.takeIf { under }) { r.pick() }
+                        }
+                    }
+                }
+                }
+            }
+        }
+        return
+    }
+    if (screen is PauseScreen.DiskMissing) {
+        JoeyDialog(onDismiss = { actions.closeNoSpace() }, hints = listOf(Hint("A", stringResource(R.string.hint_ok)), Hint("B", stringResource(R.string.hint_back_to_game))), width = 470.dp) {
+            Column {
+                PopupTitle(stringResource(R.string.disk_state_title), if (screen.title.isEmpty()) stringResource(R.string.disk_state_text_unknown)
+                    else stringResource(R.string.disk_state_text, screen.title))
+                JoeyOption(stringResource(R.string.common_ok), Modifier.initialFocus()) { actions.closeNoSpace() }
+            }
+        }
+        return
+    }
     if (screen is PauseScreen.NoSpace || screen == PauseScreen.NotRestarted) {
         JoeyDialog(onDismiss = { actions.closeNoSpace() }, hints = listOf(Hint("A", stringResource(R.string.hint_ok)), Hint("B", stringResource(R.string.hint_back_to_game))), width = 470.dp) {
             Column {
@@ -507,6 +555,10 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                     value = "›", enabled = false, lock = true) {}
                 else JoeyOption(loadState, Modifier.initialFocus(screen.from == MenuRow.Load), value = "›") { actions.openLoad() }
                 }
+                androidx.compose.runtime.remember(screen) { actions.diskNow }?.let { now ->
+                    com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.pause_change_disk), Modifier.initialFocus(screen.from == MenuRow.Disk),
+                        value = "›", detail = driveLine(now)) { actions.openDisks() }
+                }
                 PopupDivider()
                 JoeyOption(stringResource(R.string.pause_game_settings), Modifier.initialFocus(screen.from == MenuRow.GameSettings),
                     value = androidx.compose.runtime.remember(screen) { actions.gameSettingsLabel } + "  ›") { actions.openGameSettings() }
@@ -561,7 +613,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                 com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.pause_restart_later),
                     detail = stringResource(R.string.pause_restart_later_line)) { actions.restartLater() }
             }
-            is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn, is PauseScreen.Report,
+            is PauseScreen.Disks, is PauseScreen.DiskMissing, is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn, is PauseScreen.Report,
             is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, PauseScreen.NotRestarted, PauseScreen.OwnWide, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
             is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Recover, is PauseScreen.Preparing, is PauseScreen.Loading -> {}
         }
@@ -576,6 +628,10 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
 }
 
 /** Save state doesn't save here: quitting writes the auto ones, and nothing writes over a pinned one. */
+@Composable
+private fun driveLine(now: String) = if (now.isEmpty()) stringResource(R.string.disk_drive_empty)
+    else stringResource(R.string.disk_in_drive, now)
+
 private fun offForSave(s: SlotView) = com.joeysretro.joey64.states.StateSlots.isAuto(s.slot) || s.label.pinned
 
 @Composable

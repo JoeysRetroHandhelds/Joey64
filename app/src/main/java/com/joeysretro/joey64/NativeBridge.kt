@@ -435,8 +435,19 @@ object NativeBridge {
      * [atStart]: the state a start asked for. The host then runs it unseen and silent for a moment, at most about 0.7 s, so the
      * game's code is compiled, and loads it again; this returns after that second load. Not in Hardcore, a netplay room, a
      * 64DD or Transfer Pak game or on GLideN64.
+     * [disk]: a 64DD state made with another disk in the drive: that disk's file goes in first ("": an empty drive), and
+     * [diskWas], the one in it now, goes back when the state doesn't load. Null: the drive stays as it is.
      */
-    external fun loadState(data: ByteArray, achv: ByteArray?, vru: ByteArray?, wide: ByteArray?, cheats: ByteArray?, atStart: Boolean, timeoutMs: Int): Boolean
+    external fun loadState(data: ByteArray, achv: ByteArray?, vru: ByteArray?, wide: ByteArray?, cheats: ByteArray?, disk: String?, diskWas: String?, atStart: Boolean, timeoutMs: Int): Boolean
+
+    /** The 64DD's drive: [path] goes in ("": the disk only comes out), [now] is the file in it. False: no 64DD, or a change is under way. [diskStatus] tells how it went. */
+    external fun changeDisk(now: String, path: String): Boolean
+    /** 0: no change asked for, 1: under way, 2: done, 3: the drive stayed busy, 4: the disk couldn't be opened, 5: the old disk's save couldn't be read back. */
+    external fun diskStatus(): Int
+    /** The 4 characters of the disk in the drive ("----": none); null without a 64DD. */
+    external fun diskId(): String?
+    /** The same for the disk that was in the drive when the state [data] was made; null: not known. */
+    external fun stateDiskId(data: ByteArray): String?
     /** The last [loadState] that failed never reached the core (paused before the first frame, another request in the way, out of time): the state itself may be fine. */
     external fun loadUnseen(): Boolean
 

@@ -4202,7 +4202,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 speedFlushAt = android.os.SystemClock.elapsedRealtime(); fpsHandler.postDelayed(speedSample, SPEED_POLL_MS)
             } else { if (speedTry != null) speed?.cancel(); speed = null } // netplay: not measured, and the try's start doesn't count
             startLivePack(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom, saveName)
-            startStates(saveName)
+            startStates(saveName, rom)
             if (portraitEnabled) syncPortrait()
             startSession(rom, saveName)
             // Android's compositor deadline: logged every game, used by the dev switch N64_PACE_DEADLINE=1 (video/PaceDeadline).
@@ -4353,13 +4353,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         ran = { NativeBridge.framesRun() > 0 },
         stop = { quitting || isFinishing || destroyed || menuOpen || hotkeyPaused || NativeBridge.coreShutDown() != 0 },
         away = { !resumed }, unseen = { states?.loadUnseen == true },
-        clock = android.os.SystemClock::elapsedRealtime, sleep = Thread::sleep) { stateAction("stateLoad", load) }.also { pageLoadingState = false; if (!it) states?.startLoadFailed() }
+        clock = android.os.SystemClock::elapsedRealtime, sleep = Thread::sleep) { stateAction("stateLoad", load) }.also { pageLoadingState = false; if (!it) { states?.startLoadFailed(); states?.let(::tellMissingDisk) } }
 
     /** The game is up: load the state the launcher asked for (Continue), and start the recovery state's timer. */
-    private fun startStates(saveName: String) {
+    private fun startStates(saveName: String, rom: String) {
         if (saveName.isEmpty()) { JLog.i(TAG, "states: off for a ROM without a name (the dev path)"); return }
         val st = GameStates(this, saveName)
         states = st
+        if (RomFiles.isDiskName(rom)) st.drive = com.joeysretro.joey64.disks.DiskDrive(this, rom, saveName, startTitle() ?: saveName,
+            launcherString(EXTRA_MD5), RestartActivity.romCache.place(cacheDir, "dd")).also { drive = it }
         st.opened()
         // A save the data folder couldn't take: it's kept and tried again, and the player hears it once.
         saveWaits = { game, slot, need -> if (game == saveName) {
@@ -4499,10 +4501,64 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return RecentlyPlayed.Entry(title ?: saveName, file, uri, path, saveName, System.currentTimeMillis())
     }
 
+    /** The game's saves into a picked data folder: its own ([save]) and those of the other 64DD disks that were in the drive. */
+    private fun pushSaves(context: Context, save: String, disks: List<String> = drive?.saveNames.orEmpty()) {
+        for (name in listOf(save) + disks) com.joeysretro.joey64.launcher.storage.SrmSync.push(context, name)
+    }
+
+    // ---- The 64DD's drive (disk-swap mockup 2026-12-27) ----
+
+    /** The running 64DD game's drive; null for every other game. */
+    @Volatile private var drive: com.joeysretro.joey64.disks.DiskDrive? = null
+    /** A disk is on its way in or out (the states' thread). */
+    private var diskChanging = false
+
+    /** [disk] into the drive (null: the disk comes out), while the game goes on; a line says how it went. */
+    private fun changeDisk(disk: com.joeysretro.joey64.disks.DiskDrive.Disk?) {
+        val d = drive ?: return
+        stateHandler.post {
+            if (diskChanging) { runOnUiThread { popDisk(disk, com.joeysretro.joey64.disks.DiskDrive.Result.Busy) }; return@post }
+            diskChanging = true
+            val refused = d.begin(disk)
+            fun end(r: com.joeysretro.joey64.disks.DiskDrive.Result) {
+                diskChanging = false
+                if (r != com.joeysretro.joey64.disks.DiskDrive.Result.Dropped) runOnUiThread { popDisk(disk, r) }
+            }
+            // Not waited for here: a state can be saved or loaded meanwhile, and the game may be paused again.
+            fun look() {
+                if (destroyed || quitting) return
+                d.finished()?.let { end(it) } ?: stateHandler.postDelayed({ look() }, DISK_LOOK_MS)
+            }
+            if (refused != null) end(refused) else look()
+        }
+    }
+
+    private fun popDisk(disk: com.joeysretro.joey64.disks.DiskDrive.Disk?, r: com.joeysretro.joey64.disks.DiskDrive.Result) {
+        val label = getString(R.string.pause_change_disk)
+        val (name, line) = when (r) {
+            com.joeysretro.joey64.disks.DiskDrive.Result.Done -> (if (disk == null) getString(R.string.disk_is_out) else getString(R.string.disk_is_in, disk.title)) to ""
+            com.joeysretro.joey64.disks.DiskDrive.Result.NotOpened -> getString(R.string.disk_not_changed) to getString(R.string.disk_not_read, disk?.title.orEmpty())
+            com.joeysretro.joey64.disks.DiskDrive.Result.NotSaved -> getString(R.string.disk_not_changed) to getString(R.string.disk_not_saved)
+            else -> getString(R.string.disk_not_changed) to getString(R.string.disk_busy)
+        }
+        pop("disk", if (r == com.joeysretro.joey64.disks.DiskDrive.Result.Done) InGamePopup.Kind.Disk else InGamePopup.Kind.Problem, label, name, line)
+    }
+
+    /** A state that needs a disk the library doesn't have: the popup says which, and nothing was loaded. */
+    private fun tellMissingDisk(st: GameStates): Boolean {
+        val title = st.missingDisk ?: return false
+        runOnUiThread {
+            if (destroyed || quitting) return@runOnUiThread
+            if (!menuOpen) openMenu(force = true)
+            overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.DiskMissing(title)
+        }
+        return true
+    }
+
     private val srmTick = object : Runnable {
         override fun run() {
             val st = states ?: return
-            com.joeysretro.joey64.launcher.storage.SrmSync.push(this@MainActivity, st.saveName)
+            pushSaves(this@MainActivity, st.saveName)
             stateHandler.postDelayed(this, SRM_PUSH_MS)
         }
     }
@@ -5111,6 +5167,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val st = states ?: return
             overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Paks(st.saveName)
         }
+        override val diskNow: String? get() = drive?.let { it.now?.title ?: "" }
+        override fun openDisks() {
+            val d = drive ?: return
+            // The library's disks are looked at the first time: a moment, off the main thread.
+            stateHandler.post {
+                val rows = d.rows().map { r -> com.joeysretro.joey64.launcher.ingame.DiskRow(r.disk?.title, r.mark) { overlay?.screen = null; resumeOrAsk(); changeDisk(r.disk) } }
+                runOnUiThread { if (menuOpen && drive === d) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Disks(d.now?.title, rows) }
+            }
+        }
         override fun closePaks() {
             reloadControls()
             if (menuOpen) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu(com.joeysretro.joey64.launcher.ingame.MenuRow.Paks)
@@ -5201,6 +5266,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 val ok = if (save) stateAction("stateSave") { st.save(slot) { closed = true; runOnUiThread { resumeOrAsk() } } } else stateAction("stateLoad") { st.load(slot, undoable = true) }
                 if (ok && !save) loadedThisPlay = true
                 if (ok && save) savedThisPlay = true
+                if (!ok && !save && tellMissingDisk(st)) return@post
                 runOnUiThread {
                     if (ok && slot != StateSlots.AUTO) setCurrentSlot(slot)
                     if (!closed) resumeOrAsk()
@@ -5630,6 +5696,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (savedAt == null) { runOnUiThread { popEmpty(slot) }; return@post }
             val ok = stateAction("stateLoad") { st.load(slot, undoable = true) }
             if (ok) loadedThisPlay = true
+            if (!ok && tellMissingDisk(st)) return@post
             runOnUiThread { popLoaded(slot, ok, savedAt) }
         }
     }
@@ -6383,6 +6450,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      */
     private fun closeLate(save: String?) {
         val app = applicationContext
+        val disks = drive?.saveNames.orEmpty()
         val from = android.os.SystemClock.uptimeMillis()
         lateClose.begin(lateKey, leftInDriver,
             // The driver's watch has the save RAM's write under way already ([screenHangs]): that one is waited for, but not for
@@ -6390,7 +6458,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             flush = { stuckSave?.join(STUCK_SAVE_WAIT_MS) ?: NativeBridge.stuckFlush() },
             push = {
                 JLog.i(TAG, "late close: the core is done after ${android.os.SystemClock.uptimeMillis() - from} ms, its save goes to the data folder")
-                if (save != null) com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save)
+                if (save != null) pushSaves(app, save, disks)
             },
             closed = {
                 JLog.i(TAG, "late close: done after ${android.os.SystemClock.uptimeMillis() - from} ms")
@@ -6491,7 +6559,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             // RestartActivity can kill this process before onDestroy's asynchronous push runs.
             if (!late) closing?.let { save ->
-                try { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, save) }
+                try { pushSaves(this, save) }
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
             if (startRead.cancelled) { runOnUiThread { lateClose.release() }; return@execute }
@@ -7851,7 +7919,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (stateAction("recovery") { st.saveRecovery(GameStates.Recovery.BACKGROUND) }) JLog.i(TAG, "recovery state: written on going to the background")
             recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
         }
-        stateHandler.post { com.joeysretro.joey64.launcher.storage.SrmSync.push(this, st.saveName) }
+        stateHandler.post { pushSaves(this, st.saveName) }
     }
     override fun onResume() {
         super.onResume()
@@ -8014,7 +8082,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
         // A core that hasn't stopped yet writes them later: closeLate has the push then.
-        if (!late) startSave?.let { save -> val app = applicationContext; gameIo.execute { com.joeysretro.joey64.launcher.storage.SrmSync.push(app, save) } }
+        if (!late) startSave?.let { save -> val app = applicationContext; val disks = drive?.saveNames.orEmpty(); gameIo.execute { pushSaves(app, save, disks) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.endRecovery() }
         if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
@@ -8342,6 +8410,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         const val STATE_SLOT = "slot:"
         /** The first release that saved the game's border with a state's picture (0.2.6, 2026-11-22 10:50 -0600; 066e105c). */
         const val BORDERS_SAVED_FROM = 1_795_366_227_000L
+        /** How often a disk change is looked at. */
+        private const val DISK_LOOK_MS = 100L
         private const val SRM_PUSH_MS = 30_000L
         /** "Every few minutes" (2026-11-05). */
         /** The pause menu's "Press GameShark button": how long it holds it (2026-11-07: a second). */
