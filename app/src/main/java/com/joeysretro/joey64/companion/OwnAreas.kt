@@ -28,6 +28,12 @@ internal object OwnAreas {
 
     private fun JSONObject.at(name: String) = getString(name).toInt(16)
 
+    private const val PACKED = 0x524e4301
+
+    /** A piece of the ROM of [size] bytes, unpacked, when the hack keeps it packed. */
+    private fun opened(rom: ByteBuffer, start: Int, size: Int): ByteBuffer? =
+        if (start in 0..rom.limit() - 18 && rom.getInt(start) == PACKED && rom.getInt(start + 4) == size) PageBanks.mio(rom, start) else null
+
     /** The names, as codes of the game's font, and the letters they use. */
     fun names(rom: ByteBuffer, data: ByteBuffer, spec: JSONObject, art: MutableMap<String, Bitmap>): JSONObject {
         val areas = spec.getJSONObject("areas")
@@ -65,7 +71,8 @@ internal object OwnAreas {
 
     /** The title's room without its sign, and the sign; or a place of the game under its sky, with the "model" of the
      * hack's own title screen as the logo, or its "words". */
-    fun title(data: ByteBuffer, spec: JSONObject, art: MutableMap<String, Bitmap>, part: (Int, Int) -> ByteBuffer) {
+    fun title(data: ByteBuffer, spec: JSONObject, art: MutableMap<String, Bitmap>, rom: ByteBuffer) {
+        fun part(from: Int, end: Int) = opened(rom, from, end - from) ?: rom.duplicate().apply { position(from); limit(end) }.slice()
         fun textures(name: String) = spec.getJSONArray(name).let { a -> (0 until a.length()).map { a.getString(it).toInt(16) }.toSet() }
         val lists = spec.getJSONArray("lists")
         val eye = spec.getJSONArray("eye")
@@ -75,16 +82,16 @@ internal object OwnAreas {
             val others = if (spec.has("common")) mapOf(9 to data.limit()) else emptyMap()
             val whole = if (others.isEmpty()) data else spec.at("common").let { PageBanks.mio(part(it, it + 65536), 0) }
                 .let { ByteBuffer.allocate(data.limit() + it.limit()).put(data.duplicate()).put(it).apply { rewind() } }
-            val place = OwnGround(whole, spec.optInt("segment", 14), others, spec.optBoolean("bright")).seen(lists, eye, 1920, 1080)
+            val place = OwnGround(whole, spec.optInt("segment", 14), others, spec.optBoolean("bright"), DrawCode.of(spec.opt("newer"))).seen(lists, eye, 1920, 1080)
             val sky = spec.getJSONArray("sky")
             val room = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
             val c = Canvas(room)
             val ink = Paint(Paint.FILTER_BITMAP_FLAG)
-            val behind = LevelPictures.panorama(part(sky.getString(0).toInt(16), sky.getString(1).toInt(16)), sky.getInt(2))
+            val behind = LevelPictures.panorama(part(sky.getString(0).toInt(16), sky.getString(1).toInt(16)), sky.getInt(2), sky.optBoolean(3))
             c.drawBitmap(behind, null, RectF(0f, 0f, 1920f, 1084f), ink)
             c.drawBitmap(place, null, RectF(0f, 0f, 1920f, 1080f), ink)
             art["room"] = room
-            art["logo"] = if (model == null) written(requireNotNull(words), part) else trimmed(OwnGround(part(model.at("rom"), model.at("end")), model.getInt("segment"))
+            art["logo"] = if (model == null) written(requireNotNull(words), ::part) else trimmed(OwnGround(part(model.at("rom"), model.at("end")), model.getInt("segment"), code = DrawCode.of(model.opt("newer")))
                 .seen(model.getJSONArray("lists"), model.getJSONArray("eye"), 1920, 1080))
             return
         }
@@ -143,8 +150,15 @@ internal object OwnAreas {
     fun prepare(spec: JSONObject, rom: ByteArray): Triple<Map<Int, () -> Bitmap>, Map<Int, () -> Bitmap>, Int> {
         val blocks = mutableMapOf<Int, ByteArray>()
         fun block(start: Int, size: Int): () -> ByteBuffer {
-            require(size in 1..2097152 && start in 0..rom.size - size)
-            val packed = blocks.getOrPut(start) { deflate(rom, start, size) }
+            require(size in 1..2097152)
+            val packed = blocks.getOrPut(start) {
+                val open = opened(ByteBuffer.wrap(rom), start, size)
+                if (open != null) deflate(ByteArray(size).also { open.duplicate().get(it) }, 0, size)
+                else {
+                    require(start in 0..rom.size - size)
+                    deflate(rom, start, size)
+                }
+            }
             return { inflate(packed, size) }
         }
         val behind = mutableMapOf<Int, () -> Bitmap>()
@@ -172,13 +186,14 @@ internal object OwnAreas {
             val without = area.optJSONArray("without")?.let { a -> (0 until a.length()).map { a.getString(it).toInt(16) }.toSet() }
             val bright = area.optBoolean("bright")
             val segment = area.optInt("segment", 14)
-            val ground = { if (without == null) OwnGround(data(), segment, others, bright) else OwnGround(data(), segment, others, bright) { it in without } }
+            val code = DrawCode.of(area.opt("newer"))
+            val ground = { if (without == null) OwnGround(data(), segment, others, bright, code) else OwnGround(data(), segment, others, bright, code) { it in without } }
             grounds[id.toInt()] = { ground().above(lists, view, box.first, box.second, low) }
             val sky = area.optJSONArray("sky")
             behind[id.toInt()] = if (sky != null) {
                 val from = sky.getString(0).toInt(16)
                 val picture = block(from, sky.getString(1).toInt(16) - from)
-                ({ LevelPictures.panorama(picture(), sky.getInt(2)) })
+                ({ LevelPictures.panorama(picture(), sky.getInt(2), sky.optBoolean(3)) })
             } else {
                 // An area without a sky stands on its own colours: so few pixels that
                 // the ground's outlines can't be taken for part of the map over them.
@@ -249,7 +264,9 @@ internal object OwnAreas {
         val stars = area.optJSONArray("stars")
         if (name != null) line(name, 62f, art, draw)
         val top = if (name != null) 120f else 40f
-        val bottom = if (stars != null) 850f else 945f
+        // A place with more stars than one row holds has them in two, and no name over it.
+        val rows = if (stars != null && stars.length() > ROW) 2 else 1
+        val bottom = if (rows == 2) 770f else if (stars != null) 850f else 945f
         val view = area.getJSONArray("view")
         val h = ground.height.toFloat()
         val w = ground.width.toFloat()
@@ -262,13 +279,21 @@ internal object OwnAreas {
         // A step past the edge of the ground is still on it.
         if (u in -.04f..1.04f && v in -.04f..1.04f) draw("mario", 620 - w / 2 + u * w, y - h / 2 + v * h, 66f)
         if (stars != null) {
-            val got = values.getValue("slot" + (area.getInt("course") - 1))
+            // One course's stars are its bits; stars of the whole game are eight times their course plus the bit.
+            val course = area.optInt("course")
+            fun got(star: Int) = values.getValue("slot" + if (course > 0) course - 1 else star / 8 - 1)
+            val each = (stars.length() + rows - 1) / rows
             // Some games only say how many of a place's stars are found, not which.
-            val found = if (area.optBoolean("counted")) (got and 0x3f).countOneBits() else -1
+            val found = if (area.optBoolean("counted")) (got(0) and 0x3f).countOneBits() else -1
             for (i in 0 until stars.length()) {
                 val bit = stars.getInt(i)
-                val key = if (if (found >= 0) i < found else got ushr bit and 1 == 1) "star" else if (bit == 6) "starOff100" else "starOff"
-                draw(key, 620 + (i - (stars.length() - 1) / 2f) * 92, 908f, 80f)
+                val key = if (if (found >= 0) i < found else got(bit) ushr (if (course > 0) bit else bit % 8) and 1 == 1) "star" else if (course > 0 && bit == 6) "starOff100" else "starOff"
+                if (rows == 1) draw(key, 620 + (i - (stars.length() - 1) / 2f) * 92, 908f, 80f)
+                else {
+                    val row = i / each
+                    val long = minOf(each, stars.length() - row * each)
+                    draw(key, 620 + (i % each - (long - 1) / 2f) * 86, 822f + 88 * row, 76f)
+                }
             }
         }
         if (stage) {
@@ -295,6 +320,7 @@ internal object OwnAreas {
         run(bounds.shift(620f)) { key, x -> draw(key, x, y, h) }
     }
 
+    private const val ROW = 7
     private const val WIDTH = 1100.0
     private const val HEIGHT = 730.0
 }

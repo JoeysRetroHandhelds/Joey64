@@ -539,7 +539,7 @@ internal object PageBanks {
     }
 
     private fun rnc1(src:ByteBuffer,start:Int,length:Int,size:Int,magic:Int=0x524e4301):ByteBuffer {
-        require(size in 1..1048576 && start>=0 && length in 18..(src.limit()-start))
+        require(size in 1..2097152 && start>=0 && length in 18..(src.limit()-start))
         require(src.getInt(start)==magic && src.getInt(start+4)==size)
         val indexed=magic==0x524e4381
         val entries=if (indexed) src.getShort(start+12).toInt() and 65535 else 0
@@ -1608,7 +1608,7 @@ internal object PageBanks {
             if(bank.optBoolean("carrierModel")) result["logo"]=CarrierLaunch.model(data.duplicate().order(data.order()))
             if(bank.optBoolean("goldModel")) result["emblem"]=GoldBlades.emblem(data.duplicate().order(data.order()))
             bank.optJSONObject("areaTitle")?.let {
-                OwnAreas.title(data, it, result) { from, end -> rom.duplicate().apply { position(from); limit(end) }.slice() }
+                OwnAreas.title(data, it, result, rom)
             }
             bank.optJSONArray("titleModel")?.let {
                 val draw={

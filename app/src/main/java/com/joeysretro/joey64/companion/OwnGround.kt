@@ -12,11 +12,16 @@ import kotlin.math.*
  * begins. A [bright] place is one whose lights the game turns to full white as it loads.
  */
 internal class OwnGround(private val data: ByteBuffer, private val segment: Int = 14, private val others: Map<Int, Int> = emptyMap(),
-    private val bright: Boolean = false, private val leave: (Int) -> Boolean = { false }) {
-    private class V(val x: Float, val y: Float, val z: Float, val s: Float, val t: Float, val rgba: Int)
+    private val bright: Boolean = false, private val code: DrawCode = DrawCode(0),
+    private val leave: (Int) -> Boolean = { false }) {
+    private data class V(val x: Float, val y: Float, val z: Float, val s: Float, val t: Float, val rgba: Int)
     private class P(val x: Float, val y: Float, val near: Float, val w: Float, val s: Float, val t: Float, val light: Int)
     private class Texture(val levels: List<IntArray>, val width: Int, val height: Int)
 
+    /** The second texture of a material that mixes two: its own size of step and start on the same corners. */
+    private class Skin(val texture: Texture, val wrapS: Int, val wrapT: Int, val stepS: Float, val stepT: Float, val s: Float, val t: Float)
+
+    private var second: Skin? = null
     private var width = 0
     private var height = 0
     private var pixels = IntArray(0)
@@ -106,6 +111,8 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
 
     /** The colour rule of a material, (a - b) x c + d, for colour and then for opacity: the first pass of the two. */
     private val mix = IntArray(8)
+    private val then = IntArray(8)
+    private var twice = false
     private var prim = -1
     private var env = -1
 
@@ -119,25 +126,59 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
         mix[5] = arg ushr 12 and 7
         mix[6] = cmd ushr 9 and 7
         mix[7] = arg ushr 9 and 7
+        then[0] = cmd ushr 5 and 15
+        then[1] = arg ushr 24 and 15
+        then[2] = cmd and 31
+        then[3] = arg ushr 6 and 7
+        then[4] = arg ushr 21 and 7
+        then[5] = arg ushr 3 and 7
+        then[6] = arg ushr 18 and 7
+        then[7] = arg and 7
     }
 
-    /** One colour of the rule's four at [slot], as a number from 0 to 255 in the place [shift] of a colour. */
-    private fun input(slot: Int, shift: Int, texel: Int, shade: Int): Int = when (mix[slot]) {
-        1, 2 -> texel ushr shift and 255
+    /** The second pass: what the first one made is one of its colours, and the two textures have changed places. */
+    private fun again(slot: Int, shift: Int, made: Int, texel: Int, other: Int, shade: Int): Int = when (then[slot]) {
+        0 -> if (slot == 6) 0 else made ushr shift and 255
+        1 -> other ushr shift and 255
+        2 -> texel ushr shift and 255
         3 -> prim ushr shift and 255
         4 -> shade ushr shift and 255
         5 -> env ushr shift and 255
         6 -> if (slot == 2 || slot == 6) 0 else 255
-        8, 9 -> if (slot == 2) texel ushr 24 else 0
+        7 -> if (slot == 2) made ushr 24 else 0
+        8 -> if (slot == 2) other ushr 24 else 0
+        9 -> if (slot == 2) texel ushr 24 else 0
         10 -> if (slot == 2) prim ushr 24 else 0
         11 -> if (slot == 2) shade ushr 24 else 0
         12 -> if (slot == 2) env ushr 24 else 0
         else -> 0
     }
 
-    private fun mixed(texel: Int, shade: Int): Int {
-        fun part(first: Int, shift: Int) = ((input(first, shift, texel, shade) - input(first + 1, shift, texel, shade)) *
-            input(first + 2, shift, texel, shade) / 255 + input(first + 3, shift, texel, shade)).coerceIn(0, 255)
+    private fun mixedAgain(made: Int, texel: Int, other: Int, shade: Int): Int {
+        fun part(first: Int, shift: Int) = ((again(first, shift, made, texel, other, shade) - again(first + 1, shift, made, texel, other, shade)) *
+            again(first + 2, shift, made, texel, other, shade) / 255 + again(first + 3, shift, made, texel, other, shade)).coerceIn(0, 255)
+        return argb(part(4, 24), part(0, 16), part(0, 8), part(0, 0))
+    }
+
+    /** One colour of the rule's four at [slot], as a number from 0 to 255 in the place [shift] of a colour. */
+    private fun input(slot: Int, shift: Int, texel: Int, other: Int, shade: Int): Int = when (mix[slot]) {
+        1 -> texel ushr shift and 255
+        2 -> other ushr shift and 255
+        3 -> prim ushr shift and 255
+        4 -> shade ushr shift and 255
+        5 -> env ushr shift and 255
+        6 -> if (slot == 2 || slot == 6) 0 else 255
+        8 -> if (slot == 2) texel ushr 24 else 0
+        9 -> if (slot == 2) other ushr 24 else 0
+        10 -> if (slot == 2) prim ushr 24 else 0
+        11 -> if (slot == 2) shade ushr 24 else 0
+        12 -> if (slot == 2) env ushr 24 else 0
+        else -> 0
+    }
+
+    private fun mixed(texel: Int, other: Int, shade: Int): Int {
+        fun part(first: Int, shift: Int) = ((input(first, shift, texel, other, shade) - input(first + 1, shift, texel, other, shade)) *
+            input(first + 2, shift, texel, other, shade) / 255 + input(first + 3, shift, texel, other, shade)).coerceIn(0, 255)
         return argb(part(4, 24), part(0, 16), part(0, 8), part(0, 0))
     }
 
@@ -145,11 +186,16 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
     private fun place(arg: Int) = (arg and 0xffffff) + if (arg ushr 24 == segment) 0 else others.getValue(arg ushr 24)
 
     /** What a list has set so far. A list called from another one goes on with its caller's. */
-    private class State {
-        val vertices = arrayOfNulls<V>(16)
+    private class State(slots: Int) {
+        /** The tiles' own set-up, for a second texture: format, depth, wraps, size, start, place in texture memory. */
+        val tiles = Array(8) { IntArray(10) }
+        val loads = HashMap<Int, Pair<Int, Int>>()
+        val vertices = arrayOfNulls<V>(slots)
         var source = -1; var palette = -1; var image = -1; var size = 0
         var format = 0; var depthBits = 2
         var wrapS = 0; var wrapT = 0; var w = 32; var h = 32
+        // A piece cut from a wider picture: that picture's row in bytes, and where the piece starts in it.
+        var across = 0; var row = 0; var left = 0; var top = 0
         var scaleS = 0f; var scaleT = 0f
         var on = false
         var lit = true
@@ -161,15 +207,18 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
         rule(-1, 0)
         prim = -1
         env = -1
-        State().run(start, glass, corner)
+        twice = false
+        State(code.slots).run(start, glass, corner)
     }
 
     private fun State.run(start: Int, glass: Boolean, corner: (V, Int) -> P) {
         var at = start
         while (true) {
             require(--budget >= 0)
-            val cmd = data.getInt(at)
-            val arg = data.getInt(at + 4)
+            val pair = code.read(data.getInt(at), data.getInt(at + 4))
+            val cmd = (pair ushr 32).toInt()
+            val arg = pair.toInt()
+            if (code.second) tile(data.getInt(at), arg)
             at += 8
             when (cmd ushr 24) {
                 0xb8 -> return
@@ -185,14 +234,23 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
                 0xfb -> env = arg ushr 8 or (arg shl 24)
                 0xb6 -> if (arg and 0x20000 != 0) lit = false
                 0xb7 -> if (arg and 0x20000 != 0) lit = true
+                DrawCode.MODES -> if (code.second) lit = lit && cmd and 0x20000 == 0 || arg and 0x20000 != 0
+                DrawCode.LIGHT -> if (code.second) light = arg ushr 8 or (255 shl 24)
                 0xbb -> {
                     on = cmd and 255 != 0
                     scaleS = (arg ushr 16) / 65536f / 32f
                     scaleT = (arg and 65535) / 65536f / 32f
                 }
-                0xfd -> { image = if (inside(arg)) place(arg) else -1; size = cmd ushr 19 and 3 }
+                0xfd -> { image = if (inside(arg)) place(arg) else -1; size = cmd ushr 19 and 3; across = (cmd and 0xfff) + 1 }
                 0xf0 -> palette = image
-                0xf3, 0xf4 -> source = image
+                0xf3, 0xf4 -> {
+                    source = image
+                    row = 0
+                    if (code.second && cmd ushr 24 == 0xf4 && image >= 0) {
+                        row = across * (4 shl size) / 8
+                        source += ((cmd and 0xfff) ushr 2) * row + ((cmd ushr 12 and 0xfff) ushr 2) * (4 shl size) / 8
+                    }
+                }
                 0xf5 -> if (arg ushr 24 and 7 == 0) {
                     format = cmd ushr 21 and 7
                     depthBits = cmd ushr 19 and 3
@@ -203,31 +261,76 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
                 0xf2 -> if (arg ushr 24 and 7 == 0) {
                     w = ((arg ushr 12 and 0xfff) ushr 2) + 1
                     h = ((arg and 0xfff) ushr 2) + 1
+                    if (code.second) {
+                        left = (cmd ushr 12 and 0xfff) ushr 2
+                        top = (cmd and 0xfff) ushr 2
+                        w -= left
+                        h -= top
+                    }
                 }
                 4 -> if (inside(arg)) {
-                    val n = (cmd and 0xffff) / 16
-                    val first = cmd ushr 16 and 15
-                    repeat(min(n, 16 - first)) {
+                    val n = code.count(cmd)
+                    val first = code.first(cmd)
+                    repeat(min(n, code.slots - first)) {
                         val k = place(arg) + 16 * it
                         val x = data.getShort(k).toFloat(); val y = data.getShort(k + 2).toFloat(); val z = data.getShort(k + 4).toFloat()
                         vertices[first + it] = V(stand(put, x, y, z, 0), stand(put, x, y, z, 1), stand(put, x, y, z, 2),
                             data.getShort(k + 8) * scaleS, data.getShort(k + 10) * scaleT, data.getInt(k + 12))
                     }
                 }
-                0xbf -> {
-                    val corners = intArrayOf(arg ushr 16 and 255, arg ushr 8 and 255, arg and 255)
-                    if (corners.any { it / 10 > 15 || vertices[it / 10] == null }) continue
-                    if (source >= 0 && leave(source)) continue
-                    if (corners.all { requireNotNull(vertices[it / 10]).y < lowest }) continue
-                    val texture = if (on && source >= 0) texture(source, palette, format, depthBits, w, h) ?: continue else null
-                    val face = corners.map { i ->
-                        val v = requireNotNull(vertices[i / 10])
-                        corner(v, if (lit) shade(v, light, dark) else v.rgba ushr 8 or (v.rgba shl 24))
-                    }
-                    triangle(face, texture, wrapS, wrapT, glass)
+                0xbf, 0xb1 -> code.faces(cmd, arg)?.let { faces ->
+                    for (k in faces.indices step 3) face(faces, k, glass, corner)
                 }
             }
         }
+    }
+
+    private fun State.tile(cmd: Int, arg: Int) {
+        val t = tiles[arg ushr 24 and 7]
+        when (cmd ushr 24) {
+            0xe3 -> if (cmd and 0xffffff == 0xa01) twice = arg ushr 20 and 3 == 1
+            0xf5 -> {
+                t[0] = cmd ushr 21 and 7
+                t[1] = cmd ushr 19 and 3
+                t[2] = arg ushr 4 and 0x3f
+                t[3] = arg ushr 14 and 0x3f
+                t[8] = cmd and 0x1ff
+                t[9] = arg
+            }
+            0xf2 -> {
+                t[6] = (cmd ushr 12 and 0xfff) ushr 2
+                t[7] = (cmd and 0xfff) ushr 2
+                t[4] = ((arg ushr 12 and 0xfff) ushr 2) + 1 - t[6]
+                t[5] = ((arg and 0xfff) ushr 2) + 1 - t[7]
+            }
+            0xf3 -> if (image >= 0) loads[t[8]] = image to 0 else loads.remove(t[8])
+            0xf4 -> {
+                val wide = across * (4 shl size) / 8
+                if (image >= 0) loads[t[8]] = image + ((cmd and 0xfff) ushr 2) * wide + ((cmd ushr 12 and 0xfff) ushr 2) * (4 shl size) / 8 to wide
+                else loads.remove(t[8])
+            }
+        }
+    }
+
+    /** A material's second texture. Its steps can be a power of two longer or shorter than the first one's. */
+    private fun State.second(): Skin? {
+        val t = tiles[1]
+        val (from, wide) = loads[t[8]] ?: return null
+        fun step(bits: Int) = if (bits > 10) (1 shl 16 - bits).toFloat() else 1f / (1 shl bits)
+        return Skin(texture(from, palette, t[0], t[1], t[4], t[5], wide) ?: return null, t[2], t[3], step(t[9] and 15), step(t[9] ushr 10 and 15),
+            left * step(t[9] and 15) - t[6], top * step(t[9] ushr 10 and 15) - t[7])
+    }
+
+    private fun State.face(faces: IntArray, k: Int, glass: Boolean, corner: (V, Int) -> P) {
+        val corners = List(3) { vertices.getOrNull(faces[k + it]) ?: return }
+        second = null
+        if (code.second && on) loads[tiles[0][8]]?.let { source = it.first; row = it.second }
+        if (source >= 0 && leave(source)) return
+        if (corners.all { it.y < lowest }) return
+        val texture = if (on && source >= 0) texture(source, palette, format, depthBits, w, h, row) ?: return else null
+        val face = corners.map { if (left == 0 && top == 0) it else it.copy(s = it.s - left, t = it.t - top) }.map { corner(it, if (lit) shade(it, light, dark) else it.rgba ushr 8 or (it.rgba shl 24)) }
+        if (code.second && twice && texture != null) second = second()
+        triangle(face, texture, wrapS, wrapT, glass)
     }
 
     private fun shade(v: V, light: Int, dark: Int): Int {
@@ -237,17 +340,17 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
         return rgb(sum(::redOf), sum(::greenOf), sum(::blueOf))
     }
 
-    private fun texture(at: Int, palette: Int, format: Int, bits: Int, w: Int, h: Int): Texture? =
-        textures.getOrPut(listOf(at, palette, format, bits, w, h)) {
+    private fun texture(at: Int, palette: Int, format: Int, bits: Int, w: Int, h: Int, across: Int): Texture? =
+        textures.getOrPut(listOf(at, palette, format, bits, w, h, across)) {
             if (w !in 1..256 || h !in 1..256 || at + (w * h * (4 shl bits) + 7) / 8 > data.limit()) return@getOrPut null
             if (format == 2 && (palette < 0 || palette + (if (bits == 0) 32 else 512) > data.limit())) return@getOrPut null
             // Rows start on a whole word.
-            val row = ((w * (4 shl bits) + 63) / 64) * 8
+            val row = if (across > 0) across else ((w * (4 shl bits) + 63) / 64) * 8
             fun grey(i: Int, a: Int) = argb(a, i, i, i)
             val first = IntArray(w * h) { i ->
                 val x = i % w
                 val line = at + i / w * row
-                if (line + row > data.limit()) return@getOrPut null
+                if (line + (if (across > 0) (w * (4 shl bits) + 7) / 8 else row) > data.limit()) return@getOrPut null
                 when (bits) {
                     0 -> {
                         val v = data.get(line + x / 2).toInt() ushr (if (x % 2 == 0) 4 else 0) and 15
@@ -345,13 +448,22 @@ internal class OwnGround(private val data: ByteBuffer, private val segment: Int 
             fun light(shift: Int) = ((a.light ushr shift and 255) * k + (b.light ushr shift and 255) * u + (c.light ushr shift and 255) * v).toInt()
             val shade = argb(light(24), light(16), light(8), light(0))
             var texel = -1
+            var other = -1
             if (texture != null) {
                 val w = a.w + (b.w - a.w) * u + (c.w - a.w) * v
                 val s = wrap(floor((a.s + (b.s - a.s) * u + (c.s - a.s) * v) / w).toInt(), texture.width, wrapS) shr level
                 val t = wrap(floor((a.t + (b.t - a.t) * u + (c.t - a.t) * v) / w).toInt(), texture.height, wrapT) shr level
                 texel = texture.levels[level][t * (texture.width shr level) + s]
+                other = texel
+                second?.let {
+                    val near2 = min(level, it.texture.levels.size - 1)
+                    val s2 = wrap(floor((a.s + (b.s - a.s) * u + (c.s - a.s) * v) / w * it.stepS + it.s).toInt(), it.texture.width, it.wrapS) shr near2
+                    val t2 = wrap(floor((a.t + (b.t - a.t) * u + (c.t - a.t) * v) / w * it.stepT + it.t).toInt(), it.texture.height, it.wrapT) shr near2
+                    other = it.texture.levels[near2][t2 * (it.texture.width shr near2) + s2]
+                }
             }
-            val colour = mixed(texel, shade)
+            val once = mixed(texel, other, shade)
+            val colour = if (twice) mixedAgain(once, texel, other, shade) else once
             val alpha = alphaOf(colour)
             val red = redOf(colour)
             val green = greenOf(colour)
