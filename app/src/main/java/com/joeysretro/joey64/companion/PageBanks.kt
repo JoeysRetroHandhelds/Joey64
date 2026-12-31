@@ -900,6 +900,9 @@ internal object PageBanks {
             if (!layout.has("background") && !layout.has("scene")) return mapOf("logo" to mark)
             val scene=layout.optString("scene")
             val art=when {
+                // The logo's two text layers share names with the dial halves.
+                // They are already in the composed mark.
+                scene=="clock" -> layers - "upper" - "lower"
                 (scene=="dashboard" || scene=="targetScope") && profile.has("chunks") -> {
                     val block=profile.getJSONObject("cartridge")
                     val start=block.getInt("base")

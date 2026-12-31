@@ -52,6 +52,22 @@ public final class Canvas {
     public int getHeight() { return 1080; }
     public boolean clipRect(float l, float t, float r, float b) { return l<r && t<b; }
 
+    public void drawBitmap(Bitmap image, Matrix projection, Paint paint) {
+        // The twelve clock rim pieces have opaque corners. The outer edges
+        // of their perspective projections are straight between the corners.
+        float[] corners = projection.quad.clone();
+        for (int y : new int[]{0,image.getHeight()-1}) for (int x : new int[]{0,image.getWidth()-1}) {
+            if (image.getPixel(x,y)==0) throw new AssertionError("Transparent rim on "+image.key);
+        }
+        matrix.transform(corners,0,corners,0,4);
+        float left = Float.POSITIVE_INFINITY, right = Float.NEGATIVE_INFINITY;
+        for (int i=0; i<8; i+=2) {
+            left = Math.min(left,corners[i]);
+            right = Math.max(right,corners[i]);
+        }
+        trace.add(image.key+" "+Math.round(left)+" "+Math.round(right));
+    }
+
     public void drawBitmap(Bitmap image, Rect src, RectF dst, Paint paint) {
         if (image.lights != null) drawBitmap(image.lights,src,dst,paint);
         if (paint != null && (paint.alpha == 0 ||
