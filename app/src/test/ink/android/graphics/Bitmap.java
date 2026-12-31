@@ -30,6 +30,16 @@ public final class Bitmap {
         return java.util.Objects.requireNonNull(generated.get(key), key);
     }
 
+    public static Bitmap createBitmap(int w, int h, Config config) {
+        return new Bitmap("@made/" + w + "x" + h,w,h);
+    }
+
+    public void setPixels(int[] colors, int offset, int stride, int x, int y, int w, int h) {
+        for (int j=0; j<h; j++) for (int i=0; i<w; i++) {
+            pixels.set((y+j)*width+x+i,(colors[offset+j*stride+i] >>> 24) >= 128);
+        }
+    }
+
     final String key;
     private final int width;
     private final int height;

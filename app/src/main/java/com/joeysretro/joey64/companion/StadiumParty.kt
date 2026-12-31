@@ -43,17 +43,13 @@ internal object StadiumParty {
         fun line(tiles: String, x: Float, y: Float, height: Float) {
             val width = height * 1.2f
             val step = height * 1.04f
-            val start = x - (tiles.length-1)*step/2 - height/2
-            val rect = RectF()
-            val src = Rect()
+            val strip = PageStrip(c,p)
             for ((index,ch) in tiles.withIndex()) {
                 val tile = ch.code
                 val top = (tile%48)*20
-                src.set(0,top,24,top+20)
-                val left = start + index*step
-                rect.set(left,y-height/2,left+width,y+height/2)
-                c.drawBitmap(art.getValue("font"+tile/48),src,rect,p)
+                strip.tile(art.getValue("font"+tile/48),index*step,y-height/2,width,height,Rect(0,top,24,top+20))
             }
+            strip.draw(x)
         }
         fun bar(i: Int, x: Float, y: Float, w: Float, h: Float) {
             val ratio = v.getValue("hp$i").toFloat()/v.getValue("cap$i")

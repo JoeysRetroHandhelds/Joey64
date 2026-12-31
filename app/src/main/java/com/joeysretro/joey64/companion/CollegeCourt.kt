@@ -47,32 +47,25 @@ internal object CollegeCourt {
         val keys=Array(pixels.size/(if(clock) 4 else 8)) { prefix+it }
         fun render(c:Canvas,values:Map<String,Int>,cx:Float,cy:Float,scale:Float,ink:Paint) {
             var i=0
-            var left=w
-            var right=0
             for(key in keys) {
                 val word=values.getValue(key)
                 for(shift in 24 downTo 0 step 8) {
                     val v=word ushr shift and 255
                     if(clock) {
                         // 1..7 are off segments. Other palette entries are trim.
-                        if(v in 8..14) {
-                            left=minOf(left,i%w)
-                            right=maxOf(right,i%w+1)
-                        }
                         pixels[i++]=if(v in 8..14) Color.argb(90+27*(v-8),255,222,24) else 0
                     } else {
-                        if(v!=0) {
-                            left=minOf(left,i%w)
-                            right=maxOf(right,i%w+2)
-                        }
                         pixels[i++]=((v ushr 4)*17 shl 24) or 0xffffff
                         pixels[i++]=((v and 15)*17 shl 24) or 0xffffff
                     }
                 }
             }
+            // This texture changes every frame. Measure the current pixels,
+            // including individual nibbles of the packed score samples.
+            val edges=PageInk.measure(w,h) { x,y -> pixels[y*w+x] } ?: return
             image.setPixels(pixels,0,w,1,1,w,h)
             val dx=if(clock) scale else scale/2
-            val x=cx-dx*(left+right)/2
+            val x=cx-dx*w*(edges.start+edges.end)/2
             val y=cy-h*scale/2
             c.drawBitmap(image,null,RectF(x-dx,y-scale,x+(w+1)*dx,y+(h+1)*scale),ink)
         }
@@ -113,7 +106,7 @@ internal object CollegeCourt {
             c.drawBitmap(fans[(row+col)%3],null,RectF(x,y,x+400,y+200),ink)
         }
         ink.alpha=255
-        layer("ncaa",148f,66f,1008f,105f)
+        c.drawCenteredImage(art.getValue("ncaa"),null,620f,66f,1008f,105f,ink)
         repeat(2) { row ->
             val y=211f+row*190
             layer("board",60f,y,1120f,178f,Rect(0,19*row,160,19*row+19))
@@ -122,7 +115,7 @@ internal object CollegeCourt {
             ink.colorFilter=null
             scores[row].render(c,values,1055f,y+86,9f,ink)
         }
-        layer("half",274f,635f,432f,72f)
+        c.drawCenteredImage(art.getValue("half"),null,476f,635f,432f,72f,ink)
         ink.color=0xff020409.toInt()
         c.drawRect(841f,624f,1105f,716f,ink)
         layer("fox",841f,631f,264f,66f)
