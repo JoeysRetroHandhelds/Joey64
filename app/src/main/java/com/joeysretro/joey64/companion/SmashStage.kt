@@ -108,16 +108,18 @@ internal object SmashStage {
         pen.color = 0x9e060516.toInt()
         c.drawRect(-340f,0f,1580f,1080f,pen)
         pen.color = Color.WHITE
-        var at = 278f
+        var at = 0f
+        val clock = PageStrip(c,pen)
         val scale = 138f/art.getValue("0").width
         for (ch in raceTime(values.getValue("ticks"))) {
             val digit = art.getValue(ch.toString())
             val span = if (ch == ':') 72f else 138f
             val w = digit.width*scale
             val h = digit.height*scale
-            tile(ch.toString(),at+(span-w)/2,209f-h/2,w,h)
+            clock.tile(digit,at+(span-w)/2,209f-h/2,w,h)
             at += span+15
         }
+        clock.draw(620f)
         for (floor in floors) {
             val line = Path()
             line.moveTo(mapX(floor[0].toFloat()),mapY(floor[1].toFloat()))
@@ -162,12 +164,15 @@ internal object SmashStage {
         val h = backdrop.height*scale/2
         c.drawBitmap(backdrop,null,RectF(620f-w,540f-h,620f+w,540f+h),pen)
         val target = art.getValue(if (platforms) "platform" else "target")
-        repeat(values.getValue(if (platforms) "platformCount" else "targetCount")) { i ->
-            val x = 620f+(i%5-2)*222f
+        val count = values.getValue(if (platforms) "platformCount" else "targetCount")
+        repeat(count) { i ->
+            val rowSize = minOf(5,count-i/5*5)
+            val x = 620f+(i%5-(rowSize-1)*.5f)*222f
             val y = 207f+i/5*237f
-            c.drawBitmap(target,null,RectF(x-93f,y-93f,x+93f,y+93f),pen)
+            c.drawCenteredImage(target,null,x,y-93f,186f,186f,pen)
         }
-        var x = 108f
+        var x = 0f
+        val strip = PageStrip(c,pen)
         val clock = if (platforms && values["minutes"] == 2) "ticks" else "targetTicks"
         targetTime(values.getValue(clock)).forEachIndexed { i, ch ->
             val digit = art.getValue(ch.toString())
@@ -179,9 +184,10 @@ internal object SmashStage {
             val unit = width / (if (ch==':') 6f else 12f)
             val half = unit*digit.height/2
             val inset = (width-unit*digit.width)/2
-            c.drawBitmap(digit,null,RectF(x+inset,803f-half,x+width-inset,803f+half),pen)
+            strip.tile(digit,x+inset,803f-half,unit*digit.width,half*2)
             x += width+12f
         }
+        strip.draw(620f)
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
@@ -205,9 +211,10 @@ internal object SmashStage {
             val image = art.getValue(key)
             val dx = height*image.width/image.height/2
             pen.alpha = 255
-            c.drawBitmap(image, null, RectF(x-dx, y-height/2, x+dx, y+height/2), pen)
+            c.drawCenteredImage(image,null,x,y-height/2,dx*2,height,pen)
         }
-        fun label(text: String, x: Float, y: Float, h: Float, limit: Float) {
+        val strip = PageStrip(c,pen)
+        fun label(text: String, x: Float, y: Float, h: Float, limit: Float, paired: Boolean = false) {
             fun glyph(ch: Char) = if (ch.isDigit()) "hit$ch" else ch.toString()
             fun width(ch: Char) = if (ch == ' ') .35f else art.getValue(glyph(ch)).let { it.width.toFloat()/it.height }
             val units = text.fold(0f) { total, ch -> total+width(ch)+.13f }-.13f
@@ -215,9 +222,10 @@ internal object SmashStage {
             var left = x - units*height/2
             for (ch in text) {
                 val span = width(ch)*height
-                if (ch != ' ') picture(glyph(ch), left+span/2, y, height)
+                if (ch != ' ') strip.tile(art.getValue(glyph(ch)),left,y-height/2,span,height)
                 left += span+.13f*height
             }
+            if (!paired) strip.draw(x)
         }
         val active = (0..3).filter { values.getValue("type$it") in 0..1 }
         val colors = intArrayOf(0xffe83936.toInt(), 0xff428bec.toInt(), 0xffffd635.toInt(), 0xff45c453.toInt())
@@ -256,15 +264,18 @@ internal object SmashStage {
             for (key in keys) {
                 val image = art.getValue(key)
                 val advance = image.width*scale
-                picture(key, edge+advance/2, 718f-lift, image.height*scale)
+                val height = image.height*scale
+                strip.tile(image,edge,718f-lift-height/2,advance,height)
                 edge += advance
             }
+            strip.draw(x)
             fun tally(key: String, field: String, y: Float) {
                 val number = values.getValue(field+i).toString()
                 val word = if (key=="KOs") 84f else 134f
                 val n = minOf(width-word-20f, number.length*53f)
-                label(key, x-(n+20f)/2, y, 31f, word)
-                label(number, x+(word+20f)/2, y, 58f, n)
+                label(key, x-(n+20f)/2, y, 31f, word, paired=true)
+                label(number, x+(word+20f)/2, y, 58f, n, paired=true)
+                strip.draw(x)
             }
             when (values.getValue("show$i")) {
                 17 -> {
