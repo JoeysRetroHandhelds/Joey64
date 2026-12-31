@@ -393,7 +393,8 @@ private fun BoxArtPopup(game: LibraryGame, d: GameDetails?, model: LibraryModel,
             fun Choice(label: String, on: Boolean, land: Boolean, onClick: () -> Unit) =
                 JoeyRow(label, modifier = Modifier.initialFocus(land), set = on, onClick = onClick)
             // Focus lands on the one in use, as in every choice popup (A8 2026-11-12: it was always Choose image…).
-            val downloaded = model.hasDownloaded(game)
+            // Deleted from the data folder: A on it downloads it again.
+            val downloaded = model.hasDownloaded(game) || inUse == ArtKind.Downloaded
             val none = inUse == ArtKind.Hidden || inUse == ArtKind.None
             val onDownloaded = downloaded && inUse == ArtKind.Downloaded
             Choice(stringResource(R.string.game_box_art_choose), inUse == ArtKind.Custom, land = !none && !onDownloaded) { pick.launch(arrayOf("image/*")) }

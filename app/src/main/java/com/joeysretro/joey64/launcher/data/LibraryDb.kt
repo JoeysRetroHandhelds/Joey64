@@ -1003,6 +1003,9 @@ class LibraryDb private constructor(context: Context) :
         }
     }
 
+    /** Game [gameId]'s cover is looked up again. */
+    fun forgetArt(gameId: Long) { writableDatabase.delete("box_art", "game_id = ?", arrayOf(gameId.toString())) }
+
     /** Covers in no folder Joey64 can reach (the data folder was lost): those games are looked up again. [has]: by MD5 and chosen or not. */
     fun forgetLostArt(has: (md5: String, custom: Boolean) -> Boolean): Int {
         val gone = readableDatabase.rawQuery("SELECT a.game_id, g.md5, a.kind FROM box_art a JOIN games g ON g.id = a.game_id WHERE a.kind IN (?, ?)",

@@ -771,15 +771,17 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** The downloaded cover is still there, so Downloaded art can be chosen. */
     fun hasDownloaded(game: LibraryGame) = boxArt.has(Cover.downloaded(game.md5))
 
-    /** Change box art: Downloaded art or No box art. */
+    /** Change box art: Downloaded art (one deleted from the data folder is downloaded again) or No box art. */
     suspend fun chooseArt(game: LibraryGame, kind: com.joeysretro.joey64.launcher.data.ArtKind) {
+        val again = kind == com.joeysretro.joey64.launcher.data.ArtKind.Downloaded && !hasDownloaded(game) && settings.settings.first().downloadBoxArt
         withContext(Dispatchers.IO) {
-            db.chooseArt(game.id, kind)
+            if (again) db.forgetArt(game.id) else db.chooseArt(game.id, kind)
             // Away from a chosen picture: there's no way back to it but picking it again, so it goes, here and in the
             // data folder, or a new install on the folder would bring it back as the game's cover.
             if (kind != com.joeysretro.joey64.launcher.data.ArtKind.Custom) boxArt.dropCustom(game.md5)
         }
         _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
+        if (again) fetchArt(newGames = false, automatic = false)
     }
 
     /** Change box art › Choose image: [image] (a picked document) becomes the game's cover. */
