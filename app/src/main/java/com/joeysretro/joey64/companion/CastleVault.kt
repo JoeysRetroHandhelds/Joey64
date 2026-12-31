@@ -71,12 +71,12 @@ internal object CastleVault {
         }
         ink.alpha = 255
         ink.isFilterBitmap = false
-        val cols = kotlin.math.ceil(kotlin.math.sqrt(n.toDouble())).toInt()
-        val rows = (n+cols-1)/cols
-        val size = minOf(660f,784f/cols,736f/rows)
+        // The inventory has 70 slots. Keep the same nine columns as the full page.
+        val cols = 9
+        val rows = 8
+        val size = 784f/cols
         for (i in 0 until n) {
-            val count = minOf(cols,n-i/cols*cols)
-            val x = 620f+(i%cols-(count-1)/2f)*size
+            val x = 620f+(i%cols-4)*size
             val y = 640f+(i/cols-(rows-1)/2f)*size
             fun tile(key: String, h: Float) {
                 c.drawCenteredImage(art.getValue(key),null,x,y-h,2*h,2*h,ink)

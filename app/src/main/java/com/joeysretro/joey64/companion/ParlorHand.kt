@@ -87,8 +87,7 @@ internal object ParlorHand {
         for (i in 0 until count) {
             val selected=count==14 && values.getValue("cursor")==i
             val y=443+i/7*334-(if (selected) 68 else 0)
-            val columns=minOf(7,count-i/7*7)
-            tile(values.getValue("in"+i),620-82-(columns-1)*171/2+i%7*171,y,164,260)
+            tile(values.getValue("in"+i),620-82+(i%7-3)*171,y,164,260)
         }
     }
 }

@@ -60,15 +60,12 @@ internal object MahjongMaster {
             tile(hand.tiles.last(),60f,44f,242f)
         }
         for ((i,id) in hand.discards.withIndex()) {
-            val columns = minOf(8,hand.discards.size-i/8*8)
-            val center = if (hand.tiles.size == 14) 776f else 620f
-            val x = center + (i%8-(columns-1)*.5f)*100f - 43f
+            val x = 776f + (i%8-3.5f)*100f - 43f
             val y = 20f + i/8*140f
             tile(id,x,y,86f)
         }
         for ((i,id) in hand.tiles.withIndex()) {
-            val columns = minOf(7,hand.tiles.size-i/7*7)
-            val x = 620f - 76f + (i%7-(columns-1)*.5f)*169f
+            val x = 620f - 76f + (i%7-3)*169f
             val y = 514f + i/7*277f
             if (i == 13) panel(x-9,y-9,170f,249f,14f,0xffffc556.toInt())
             tile(id,x,y,152f)

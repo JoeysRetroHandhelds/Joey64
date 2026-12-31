@@ -24,16 +24,14 @@ internal object MahjongMode {
 
         // Only the bottom rack. A drawn tile stands apart until the discard.
         val tiles = art.getValue("rack")
-        val rows = Array(2) { PageStrip(c,paint) }
         for (i in 0..13) {
             val id = v.getValue("tile$i")
             if (id == 255) continue
             val x = id % 9 * 14
             val y = id / 9 * 24
-            val l = 25f + i%7*168f + if (i==13) 24f else 0f
+            val l = 32f + i%7*168f + if (i==13) 12f else if (i>=7) -12f else 0f
             val t = if (i<7) 340f else if (i==13) 645f else 687f
-            rows[i/7].tile(tiles,l,t,168f,288f,Rect(x,y,x+14,y+24))
+            c.drawBitmap(tiles,Rect(x,y,x+14,y+24),RectF(l,t,l+168,t+288),paint)
         }
-        rows.forEach { it.draw(620f) }
     }
 }

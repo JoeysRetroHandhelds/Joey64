@@ -132,7 +132,11 @@ public final class Canvas {
                 right = x + 1;
             }
         }
-        if (left < right) trace.add(image.key + " " + left + " " + right);
+        if (left < right) {
+            double[] center = {(dst.left+dst.right)/2.0, (dst.top+dst.bottom)/2.0};
+            matrix.transform(center,0,center,0,1);
+            trace.add(image.key + " " + left + " " + right + " " + Math.round(center[1]));
+        }
     }
 
     public void drawBitmap(Bitmap image, float x, float y, Paint paint) {

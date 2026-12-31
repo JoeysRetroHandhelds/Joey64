@@ -27,6 +27,8 @@ internal object KingCount {
         val counts=PageStrip(c,p)
         fun row(key:String,color:String,y:Float,n:Int) {
             counts.tile(art.getValue(key),376f,y,256f,144f)
+            // Both lamp columns are present in the layout even at 0-0.
+            counts.reserve(art.getValue(color),664f,256f)
             repeat(n) { counts.tile(art.getValue(color),536f+it*128f,y+16f,256f,112f) }
         }
         val pitch=v.getValue("pitch")

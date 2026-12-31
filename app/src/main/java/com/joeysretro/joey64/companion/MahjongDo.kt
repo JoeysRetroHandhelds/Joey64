@@ -71,8 +71,7 @@ internal object MahjongDo {
             c.drawCenteredText((values.getValue("score$i") * 100).toString(),x+141,398f,p)
         }
         for ((i,id) in tiles.withIndex()) {
-            val columns = minOf(7,tiles.size-i/7*7)
-            val x = 620f - 76f + (i%7 - (columns-1)*.5f)*169f
+            val x = 620f - 76f + (i%7-3)*169f
             val y = 537f + i/7 * 259f
             if (i == 13) box(x-8,y-8,168f,245f,21f,0xffefbc54.toInt())
             box(x,y,152f,229f,14f,0xffa87e40.toInt())

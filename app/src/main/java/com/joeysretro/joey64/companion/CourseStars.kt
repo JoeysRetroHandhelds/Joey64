@@ -219,12 +219,12 @@ internal object CourseStars {
         run(bounds.shift(row.getInt(1).toFloat()), null)
     }
 
-    /** One picture for each red coin collected, in the middle of the place for all eight. */
+    /** Keep the first of the eight coin slots fixed in both orientations. */
     fun coins(row: JSONArray, values: Map<String, Int>, draw: (String, Float, Float, Float) -> Unit) {
         val count = values.getValue("redCoins").coerceIn(0, 8)
         val step = row.getInt(4)
         for (i in 0 until count) {
-            val along = (i - (count - 1) / 2f) * step
+            val along = (i - 3.5f) * step
             val down = row.optBoolean(5)
             draw("redCoin", row.getInt(1) + if (down) 0f else along, row.getInt(2) + if (down) along else 0f, row.getInt(3).toFloat())
         }

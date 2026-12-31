@@ -56,6 +56,8 @@ class PageCenterTest {
                         decoded.toString()
                     } ?: spec
                     assertTrue("$code requires title and two play states", frames.has("title") && frames.length() >= 3)
+                    val fixed = sample.optJSONArray("fixedRows")
+                    val anchors = mutableMapOf<String,Map<String,List<List<String>>>>()
                     for (name in frames.keys().asSequence()) {
                         val frame = frames.getJSONObject(name)
                         val masks = sample.getJSONObject(if (name=="title") "title" else "pictures")
@@ -68,6 +70,7 @@ class PageCenterTest {
                             continue
                         }
                         val tiles = result.map { it.toString().split(' ') }.groupBy { it.first() }
+                        if (fixed!=null) anchors[name] = tiles
                         val checks = frame.getJSONArray("checks")
                         assertTrue("$code $name",checks.length()>0)
                         for (i in 0 until checks.length()) {
@@ -93,6 +96,26 @@ class PageCenterTest {
                             }
                             if (abs(actual-target)>1) errors.add("$code $name $check measured $actual")
                         }
+                    }
+                    // A partial row keeps the first slot of the full row. Check
+                    // both axes, including the start of any continuation row.
+                    if (fixed!=null) for (i in 0 until fixed.length()) {
+                        val samples = fixed.getJSONArray(i)
+                        val seen = mutableSetOf<String>()
+                        val positions = (0 until samples.length()).map { j ->
+                            val pair = samples.getJSONArray(j)
+                            val frame = pair.getString(0)
+                            val key = pair.getString(1)
+                            seen.add(frame)
+                            val index = key.substringAfter("#","0").toInt()
+                            val tile = anchors[frame]?.get(key.substringBefore('#'))?.getOrNull(index)
+                            require(tile!=null && tile.size>=4) { "$code $frame missing fixed slot $key" }
+                            (tile[1].toInt()+tile[2].toInt())/2.0 to tile[3].toInt()
+                        }
+                        require(seen.size>=2) { "$code needs distinct fill states" }
+                        if (positions.maxOf { it.first }-positions.minOf { it.first }>1 ||
+                            positions.maxOf { it.second }-positions.minOf { it.second }>1)
+                            errors.add("$code $samples moved $positions")
                     }
                 }
                 assertTrue(errors.joinToString("\n"),errors.isEmpty())

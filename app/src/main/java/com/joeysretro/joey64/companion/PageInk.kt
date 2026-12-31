@@ -47,6 +47,8 @@ internal class PageStrip(private val canvas: Canvas, private val paint: Paint) {
         tiles.add(Tile(image, src, RectF(x, y, x + w, y + h)))
     }
 
+    fun reserve(image: Bitmap, x: Float, width: Float) = bounds.add(image, x, width)
+
     fun shift(center: Float) = bounds.shift(center)
 
     fun atlas(text: String, sheet: Bitmap, glyphs: Map<Char, Rect>, center: Float,

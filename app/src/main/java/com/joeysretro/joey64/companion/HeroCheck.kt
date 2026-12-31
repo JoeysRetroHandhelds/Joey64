@@ -70,8 +70,8 @@ internal object HeroCheck {
         digits(values.getValue("tens")*10, 5, 880f, 170f, 106f)
         box(597f, 295f, 565f, 3f, edge)
         val count = values.getValue("capacity")
-        val size = minOf(112f, 533f/count)
-        for (i in 0 until count) pic("hp", 880f+(i-(count-1)/2f)*size, 427f, size,
+        val size = 533f/8
+        for (i in 0 until count) pic("hp", 880f+(i-3.5f)*size, 427f, size,
             if (i < values.getValue("hp")) 255 else 62)
         frame(44f, 586f, 1152f, 450f)
         for (i in 1..2) box(42f+384*i, 622f, 4f, 378f, edge)

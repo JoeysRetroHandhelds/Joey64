@@ -166,8 +166,7 @@ internal object SmashStage {
         val target = art.getValue(if (platforms) "platform" else "target")
         val count = values.getValue(if (platforms) "platformCount" else "targetCount")
         repeat(count) { i ->
-            val rowSize = minOf(5,count-i/5*5)
-            val x = 620f+(i%5-(rowSize-1)*.5f)*222f
+            val x = 620f+(i%5-2)*222f
             val y = 207f+i/5*237f
             c.drawCenteredImage(target,null,x,y-93f,186f,186f,pen)
         }

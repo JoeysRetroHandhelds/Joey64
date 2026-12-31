@@ -233,12 +233,11 @@ internal object SpiralMountain {
         // Feather a shadow under the gold percentage where the sandy path crosses the HUD.
         for (i in 0..11) oval(176f, 221f, 171f-i*5f, 76f-i*3f, 0x220f0904)
         val max = values.getValue("max").coerceIn(1, 8)
-        val top = (max+1)/2
+        val top = 4
         for (i in 0 until max) {
             val second = i >= top
-            val count = if (second) max-top else top
             val j = if (second) i-top else i
-            picture("health", 176f + (j-(count-1)/2f)*78f, if (second) 137f else 63f,
+            picture("health", 176f + (j-1.5f)*78f, if (second) 137f else 63f,
                 72f, if (i < values.getValue("health")) 255 else 67)
         }
         for (i in 0..5) oval(105f+i*206f, 937f, 62f, 13f, 0x550a300e)

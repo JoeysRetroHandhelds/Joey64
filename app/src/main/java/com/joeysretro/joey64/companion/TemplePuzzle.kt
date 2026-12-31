@@ -57,10 +57,11 @@ internal object TemplePuzzle {
         val duo = values.getValue("form") in listOf(1,9)
         val hp = values.getValue(if (duo) "duoHealth" else "health")
         val max = values.getValue(if (duo) "duoMax" else "maximum")
-        val spacing = minOf(104f, 922f/max)
+        val capacity = if (duo) 10 else 11
+        val spacing = 922f/capacity
         val bounds = PageInk()
         if (duo) bounds.centered(art.getValue("face"),-spacing-31,113f)
-        repeat(max) { bounds.centered(art.getValue("health"),it*spacing,spacing*.91f) }
+        repeat(capacity) { bounds.centered(art.getValue("health"),it*spacing,spacing*.91f) }
         val origin = bounds.shift(620f)
         if (duo) image("face",origin-spacing-31,241f,113f)
         repeat(max) { i ->

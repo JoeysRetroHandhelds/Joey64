@@ -1130,6 +1130,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "icon" -> draw(row.getString(4),x,y,h)
                 "fill" -> {
                     val n=row.optInt(6,-1).takeIf { it>=0 } ?: values.getValue(row.getString(6))
+                    val slots=if (row.optInt(6,-1)>=0) n else
+                        spec.getJSONObject("fields").getJSONArray(row.getString(6)).getInt(3)
                     val amount=values.getValue(row.getString(5))-row.optInt(8,0)
                     val icons=row.getJSONArray(4)
                     val extraTiers=(row.length()-9).coerceAtLeast(0)
@@ -1137,7 +1139,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                         ink.alpha=if (j<amount) 255 else 80
                         val tier=((amount-1-j).coerceAtLeast(0)/n).coerceAtMost(extraTiers)
                         val strip=if (tier==0) icons else row.getJSONArray(8+tier)
-                        draw(strip.getString(j%strip.length()),x+row.getInt(7)*(j-(n-1)/2f),y,h)
+                        draw(strip.getString(j%strip.length()),x+row.getInt(7)*(j-(slots-1)/2f),y,h)
                     }
                     ink.alpha=255
                 }
@@ -1501,9 +1503,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     val total=values.getValue(row.getString(6))/step
                     repeat(total) { i ->
                         val part=(values.getValue(row.getString(5))-step*i).coerceIn(0,step)
-                        val inRow=minOf(cols,total-i/cols*cols)
                         draw(row.getString(4)+((4*part+step-1)/step),
-                            x+(i%cols-(inRow-1)/2f)*row.getInt(9),y+i/cols*row.getInt(10),h)
+                            x+(i%cols-(cols-1)/2f)*row.getInt(9),y+i/cols*row.getInt(10),h)
                     }
                 }
                 "bits" -> {

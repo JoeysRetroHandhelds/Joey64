@@ -113,14 +113,14 @@ internal object MazeTreats {
         val dot = art.getValue("dot")
         p.color = 0xff393755.toInt()
         val dst = RectF(0f,0f,0f,0f)
-        val columns = maxOf(34, kotlin.math.ceil(kotlin.math.sqrt(total*34.0/12)).toInt())
-        val rows = (total+columns-1)/columns
+        // Reserve the same grid for every total up to 999.
+        val columns = 54
+        val rows = 19
         val dx = 1020f/columns
         val dy = 288f/maxOf(12,rows)
         val radius = minOf(10f,dy*10/24)
         for (i in 0 until total) {
-            val count = minOf(columns,total-i/columns*columns)
-            val x = 620f+(i%columns-(count-1)*.5f)*dx
+            val x = 620f+(i%columns-(columns-1)*.5f)*dx
             val y = 850f+(i/columns-(rows-1)*.5f)*dy
             if (i<dots) {
                 dst.left=x-radius

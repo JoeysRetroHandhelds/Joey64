@@ -48,12 +48,11 @@ internal object TowerClock {
                 c.drawCenteredImage(plate,null,620f,233f,width,64f,pen)
             } else if (place!=null) text(place,620f,297f,if (place.length>6) 36f else 62f,-5)
             val count=values.getValue("capacity")/16
-            val size=minOf(88f,380f/minOf(10,count))
+            val size=38f
             repeat(count) { i ->
                 val units=(values.getValue("health")-16*i).coerceIn(0,16)
-                val cols=minOf(10,count-i/10*10)
-                val x=620f+(i%10-(cols-1)/2f)*size
-                val y=401f+(i/10-(count-1)/10/2f)*size
+                val x=620f+(i%10-4.5f)*size
+                val y=401f+(i/10-.5f)*size
                 c.drawCenteredImage(art.getValue("heart"+((units+3)/4)),null,x,y-size/2,size,size,pen)
             }
             val limit=magicLimit(values)
