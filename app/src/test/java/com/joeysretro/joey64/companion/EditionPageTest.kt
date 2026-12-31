@@ -8,6 +8,28 @@ import org.junit.Test
 class EditionPageTest {
     private val assets = File("src/main/assets")
 
+    @Test fun laceCounterRequiresAnIntactHudStrip() {
+        val spec = JSONObject(assets.resolve("companion-editions/NSME/bf71715af07e4355f332ea6b4d4c41a431ec02694cda7463b177ac21eadea728.json").readText())
+        val names = PagePlan.of(spec).names
+        val row = mutableMapOf("laceIcon" to 0xfd100000.toInt(), "iconTile" to 0x020176f8,
+            "cross" to 0xfd100000.toInt(), "crossTile" to 0x020180f8,
+            "load0" to 0xfd100000.toInt(), "tile0" to 0x0201e2f8,
+            "end0" to 0xde000000.toInt(), "return0" to 0x02008cf0)
+        fun signal() = PageRules.signal(spec,names,IntArray(names.size) { row[names[it]] ?: 0 })
+        assertNull(signal())
+        assertEquals("0",LaceCounter.digits(row))
+        row["tile0"] = 0x0201e2f7
+        assertEquals(1,signal()?.get(PageRows.TITLE))
+        row["tile0"] = 0x0201e0f8
+        row["end0"] = 0xe7000000.toInt()
+        assertEquals(1,signal()?.get(PageRows.TITLE))
+        row.putAll(mapOf("load1" to 0xfd100000.toInt(), "tile1" to 0x0201d0f8,
+            "end1" to 0xde000000.toInt(), "return1" to 0x02008cf0))
+        assertEquals("19",LaceCounter.digits(row))
+        row["crossTile"] = 0
+        assertEquals(1,signal()?.get(PageRows.TITLE))
+    }
+
     @Test fun alternatePagesRequireTheirOwnFullDigest() {
         val editions = assets.resolve("companion-editions").walkTopDown().filter { it.extension == "json" }.toList()
         assertTrue(editions.isNotEmpty())
