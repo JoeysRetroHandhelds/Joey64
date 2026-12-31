@@ -4,9 +4,9 @@ import android.graphics.*
 import java.nio.ByteBuffer
 
 internal object DirtOrder {
-    // RefPack-compressed SHPN title. Both the full ROM and a bounded slice are accepted.
+    // RefPack-compressed SHPN pictures. Both the full ROM and a bounded slice are accepted.
     fun unpack(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
-        require(size==197176 && length in 5..size && start in 0..rom.limit()-length)
+        require(size in 1..262144 && length in 5..size && start in 0..rom.limit()-length)
         val input=rom.duplicate().apply { position(start); limit(start+length) }
         fun next()=input.get().toInt() and 255
         require(next()==16 && next()==251 && next()*65536+next()*256+next()==size)
