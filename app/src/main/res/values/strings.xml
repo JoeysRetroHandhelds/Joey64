@@ -4349,7 +4349,7 @@
     <string name="pak_full">Full: 16 notes</string>
     <string name="pak_unreadable">Can\'t be read</string>
     <string name="pak_other_game">Another game…</string>
-    <string name="pak_other_game_detail">For example the same game from another region</string>
+    <string name="pak_other_game_detail">For example another version of the same game</string>
     <string name="pak_delete_title">Delete %1$s?</string>
     <string name="pak_empty">No notes. The game makes them when you save to the pak.</string>
     <string name="pak_empty_used">No notes, but some pages are still marked as used.</string>

@@ -3467,7 +3467,7 @@
     <string name="pak_full">已满：16 条记录</string>
     <string name="pak_unreadable">无法读取</string>
     <string name="pak_other_game">其他游戏…</string>
-    <string name="pak_other_game_detail">例如同一游戏的其他地区版本</string>
+    <string name="pak_other_game_detail">例如同一游戏的其他版本</string>
     <string name="pak_delete_title">删除 %1$s？</string>
     <string name="pak_empty">没有记录。在游戏中存档到记忆卡时会创建。</string>
     <string name="pak_empty_used">没有记录，但仍有页面标记为已用。</string>
