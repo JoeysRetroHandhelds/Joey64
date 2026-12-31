@@ -634,6 +634,19 @@ internal object PageBanks {
         return ByteBuffer.wrap(out)
     }
 
+    /** A plain deflate stream with no header of its own. */
+    internal fun inflate(src:ByteBuffer,start:Int,length:Int,size:Int):ByteBuffer {
+        require(start>=0 && length>0 && size in 1..1048576 && start<=src.limit()-length)
+        val packed=ByteArray(length) { src.get(start+it) }
+        val raw=ByteArray(size)
+        val stream=java.util.zip.Inflater(true)
+        try {
+            stream.setInput(packed)
+            require(stream.inflate(raw)==size && PageArt.ended(stream))
+        } finally { stream.end() }
+        return ByteBuffer.wrap(raw)
+    }
+
     internal fun erz2(src:ByteBuffer,blocks:JSONArray)=readBlocks(src,blocks,false)
 
     internal fun readBlocks(src:ByteBuffer,blocks:JSONArray,rnx:Boolean):ByteBuffer {
@@ -1507,6 +1520,7 @@ internal object PageBanks {
                     if (bank.has("screen")) CupPitch.screen(sheet,bank.getInt("screen"))
                     else ByteBuffer.wrap(bank.optJSONObject("colours")?.let { sheet+runs(it) } ?: sheet)
                 }
+                "deflate" -> inflate(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "packed-i4" -> {
                     val length=bank.getInt("length")
                     val size=bank.getInt("size")
