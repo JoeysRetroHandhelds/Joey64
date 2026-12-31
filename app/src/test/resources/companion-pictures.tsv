@@ -446,7 +446,7 @@ NWQE	["@padded/'","@padded/0","@padded/1","@padded/2","@padded/4","@padded/5","@
 NWRE	["0","1","2","3","4","5","7","9","A","C","E","H","I","J","M","N","O","P","R","S","T","U","W","Y","helm0","helm1","helm2","helm3","logo","water"]
 NWRJ	["0","1","2","3","4","5","7","9","A","C","E","H","I","J","M","N","O","P","R","S","T","U","W","Y","helm0","helm1","helm2","helm3","logo","water"]
 NWRP	["0","A","C","H","I","M","N","O","P","R","S","T","U","Y","helm0","logo","water"]
-NWSE	["1","left","right"]
+NWSE	["1","flag0","flag40"]
 NWTE	["11","13","14","17","18","19","2","21","23","26","27","29","30","34","4","@padded/11","@padded/13","@padded/14","@padded/17","@padded/18","@padded/19","@padded/2","@padded/21","@padded/23","@padded/26","@padded/27","@padded/29","@padded/30","@padded/34","@padded/4","@padded/lava","@padded/p0","@padded/p4","@padded/stone","@padded/tube","lava","logo","p0","p4","stone","tube"]
 NWTJ	["11","13","14","17","18","19","2","21","23","26","27","29","30","34","4","@padded/11","@padded/13","@padded/14","@padded/17","@padded/18","@padded/19","@padded/2","@padded/21","@padded/23","@padded/26","@padded/27","@padded/29","@padded/30","@padded/34","@padded/4","@padded/lava","@padded/p0","@padded/p4","@padded/stone","@padded/tube","lava","logo","p0","p4","stone","tube"]
 NWVE	["@decoder/wrestleArt","logo"]

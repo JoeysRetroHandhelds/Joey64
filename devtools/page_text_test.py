@@ -20,6 +20,24 @@ STAMINA|STARS|STATUS|STOPS|STRENGTH|SURVIVORS|TIME|TOTAL|TURBO|TURN OF|VOICE|WAV
 """.strip().replace("\n", "|").split("|"))
 STATUS = {"COMPLETE", "INCOMPLETE", "FAILED", "OK", "FAINTED", "NOT YET", "GOT IT",
           "1ST", "2ND", "3RD", "4TH", "R"}
+# Words a page only compares with the game's memory. They are never drawn: each one tells
+# whether the thing the page shows is there, and the page waits when it isn't.
+COMPARED = {
+    ("N3PE", "N9HE", "N9HP"): {
+        "visitor0": "head of the visiting team's picture file", "visitor3": "its picture section",
+        "home0": "head of the home team's picture file", "home3": "its picture section",
+        "awayS": "head of the away team's picture file", "awayG": "its picture section",
+        "homeS": "head of the home team's picture file", "homeG": "its picture section"},
+    ("NASE",): {name: "which call the scoreboard has loaded" for name in ("BALL", "STRI", "OUTS")},
+    ("NBEE", "NBEP"): {"top": "the scoreboard says the top half", "first": "and the first inning"},
+    ("NCSE", "NCSP"): {"check0": "colour bytes of a loaded picture that happen to be letters"},
+    ("NKGE", "NKGP"): {"mph": "the speed display is loaded"},
+    ("NPXE",): {"header": "head of the loaded track file", "type": "the file is a track"},
+    ("NSTJ",): {"shot": "the shot display is loaded"},
+}
+# Filled in from the player's own cartridge before the first comparison, so the profile
+# holds the whole range instead of zeros: the game keeps other maps at the same place.
+FROM_CARTRIDGE = {"NACE": {"terrain0", "terrain1", "terrain2", "terrain3"}}
 TOKEN = re.compile(r"\{([a-zA-Z_]\w*)(?::0?\d+)?\}")
 
 
@@ -27,12 +45,15 @@ def check(spec, code):
     for name, field in spec["fields"].items():
         width, low, high = field[1:4]
         if name in spec.get("cartridgeChecks", {}):
-            if field[2:] != [0, 0] or not re.fullmatch("[0-9a-fA-F]+", spec["cartridgeChecks"][name]):
+            wide = name in FROM_CARTRIDGE.get(code, ()) and field[2:] == [0, 0xffffffff]
+            if (field[2:] != [0, 0] and not wide) or not re.fullmatch("[0-9a-fA-F]+", spec["cartridgeChecks"][name]):
                 yield f"invalid cartridge check for {name}"
         if width == 4 and low == high and isinstance(low, int) and 0 <= low <= 0xffffffff:
             word = low.to_bytes(4, "big").rstrip(b"\0")
             if len(word) >= 2 and re.fullmatch(rb"[ -~]+", word) and re.search(rb"[a-zA-Z]", word):
-                yield f"fixed printable word in {name}"
+                shown = any("{" + name in json.dumps(row) for row in spec["page"])
+                if shown or not any(code in codes and name in names for codes, names in COMPARED.items()):
+                    yield f"fixed printable word in {name}"
     computed = spec.get("compute", {})
     keys = set(spec["fields"]) | set(computed)
     tables = spec.get("captions", [])

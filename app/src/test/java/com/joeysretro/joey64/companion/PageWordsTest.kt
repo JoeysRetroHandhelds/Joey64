@@ -14,5 +14,7 @@ class PageWordsTest {
 
     @Test fun aLabelMayEndInAColon() = assertEquals("BONUS:", read("Bonus:"))
 
+    @Test fun aLineWithANumberGivesTheWordsBeforeIt() = assertEquals("ROUND", read("Round %d"))
+
     @Test fun otherPunctuationIsRefused() { assertThrows(IllegalArgumentException::class.java) { read("a/b") } }
 }
