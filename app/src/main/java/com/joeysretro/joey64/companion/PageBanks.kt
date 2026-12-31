@@ -1161,7 +1161,7 @@ internal object PageBanks {
         if (layout.optString("scene")=="blackDogs") return BlackDogs.title(c,art,mark)
         if (layout.optString("scene")=="cupPitch") return CupPitch.title(c,mark)
         if (layout.optString("scene")=="goalNet") return GoalNet.title(c,mark)
-        if (layout.optString("scene")=="cup98") return Cup98.title(c,mark)
+        if (layout.optString("scene")=="cup98") return Cup98.title(c,mark,layout.optJSONArray("footer"))
         if (layout.optString("scene")=="dirtOrder") return DirtOrder.title(c,mark)
         if (layout.optString("scene")=="bowlRack") return BowlRack.title(c,art,mark)
         if (layout.optString("scene")=="streetBlocks") return StreetBlocks.title(c,art,mark)
