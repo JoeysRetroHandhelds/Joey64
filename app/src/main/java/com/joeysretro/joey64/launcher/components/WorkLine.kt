@@ -50,13 +50,13 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlinx.coroutines.delay
 
 /** The room the chips leave at their line's end while there is work: the ring, clear of the last chip with its outline. */
-val WORK_ROOM = 24.dp
+val WORK_ROOM = 28.dp
 /** How far the ring reaches into the page's margin. */
-val WORK_PAST = 10.dp
+val WORK_PAST = 8.dp
 private val RING = 22.dp
 private val PAD = 10.dp
 /** The line stops short of [WORK_PAST]: focused it grows 3 % and gets its outline, all inside the screen. */
-private val SHORT = 8.dp
+private val SHORT = 6.dp
 
 @Composable
 private fun secondsClock(): Long {
@@ -116,7 +116,7 @@ fun WorkLine(work: LibraryWork, modifier: Modifier = Modifier, onClick: () -> Un
             .then(if (focused) Modifier.background(c.buttonPrimary, shape) else Modifier)
             .pressable(source, onClick = onClick)
             .semantics { role = Role.Button; if (form == WorkForm.Ring || form == WorkForm.BarOnly) contentDescription = said }
-        if (form == WorkForm.Ring) Ring(if (work is LibraryWork.Running) shown else null, fill, if (focused || work is LibraryWork.Running) track else c.textFaint, ink, press.size(RING))
+        if (form == WorkForm.Ring) Ring(if (work is LibraryWork.Running) shown else null, fill, if (focused) track else if (work is LibraryWork.Running) c.textFaint.copy(alpha = if (c.isDark) .25f else .4f) else c.textFaint, ink, press.size(RING))
         else Row(Modifier.padding(end = SHORT).then(press).fillMaxHeight().padding(horizontal = PAD), verticalAlignment = Alignment.CenterVertically) {
             if (form != WorkForm.BarOnly) Text(label, style = note, color = ink, maxLines = 1, softWrap = false)
             if (work is LibraryWork.Running) {
