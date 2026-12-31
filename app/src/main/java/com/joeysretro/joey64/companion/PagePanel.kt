@@ -272,7 +272,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         val backgroundChanged=background !== nextBackground
         background=nextBackground
         val nextLogo = pictures["logo"] ?: logo
-        val logoChanged = nextLogo !== logo
+        // The castle behind the title can come after it.
+        val logoChanged = nextLogo !== logo || pictures[LevelPictures.CASTLE].let { it != null && it !== titleArt["castle"] }
         if (logoChanged) titleArt=pictures + pictures.filterKeys { it.startsWith("@title/") }
             .mapKeys { it.key.removePrefix("@title/") }
         logo = nextLogo

@@ -867,7 +867,7 @@ internal object PageBanks {
     /** The logo is optional. A missing layer must not disable gameplay. */
     fun logo(rom:ByteBuffer, profile:JSONObject):Bitmap? = titlePictures(rom,profile)["logo"]
 
-    fun titlePictures(rom:ByteBuffer,profile:JSONObject):Map<String,Bitmap> {
+    fun titlePictures(rom:ByteBuffer,profile:JSONObject,later:MutableMap<String,()->Bitmap>?=null):Map<String,Bitmap> {
         val layout=profile.optJSONObject("logo") ?: return emptyMap()
         if (layout.has("resident")) return emptyMap()
         return try {
@@ -883,7 +883,9 @@ internal object PageBanks {
                 val figure=Bitmap.createBitmap(BarrelTitle.figure(rom),512,512,Bitmap.Config.ARGB_8888)
                 return mapOf("@title/barrel" to bg,"@title/figure" to figure,"logo" to mark)
             }
-            val layers=decodeBanks(rom.duplicate(),layout)
+            val slow=if (later==null) null else mutableMapOf<String,()->Bitmap>()
+            val layers=decodeBanks(rom.duplicate(),layout,slow)
+            slow?.forEach { (name,draw) -> later?.put("@title/"+name,draw) }
             if (layout.optString("scene")=="jinseiGame")
                 return layers.mapKeys { "@title/"+it.key } + ("logo" to JinseiGame.logo(rom))
             if(layout.optString("scene")=="nightGame") return NightGame.pack(layers)
@@ -1215,7 +1217,7 @@ internal object PageBanks {
         if (layout.optBoolean("cloudRider")) CloudFlight.title(c,art)
     }
 
-    /** With [maps], the level maps are not drawn: each is put there to draw when its level is played. */
+    /** With [maps], the level maps and the title's castle are not drawn: each is put there under its name to draw later. */
     fun decode(rom:ByteBuffer,profile:JSONObject,maps:MutableMap<String,()->Bitmap>?=null):Map<String,Bitmap> {
         val art=decodeBanks(rom,profile,maps)
         if (profile.optJSONObject("logo")?.optString("scene")=="grandTour")
@@ -1232,7 +1234,7 @@ internal object PageBanks {
             } catch (_:Exception) { }
         }
         if (profile.has("podRace")) PodRace.decode(rom.duplicate(),profile,art)
-        if (!profile.has("chunks") && profile.optJSONObject("logo")?.has("resident")!=true) art.putAll(titlePictures(rom,profile))
+        if (!profile.has("chunks") && profile.optJSONObject("logo")?.has("resident")!=true) art.putAll(titlePictures(rom,profile,maps))
         return art
     }
 
@@ -1605,7 +1607,13 @@ internal object PageBanks {
                     fun all(key: String) = p.getJSONArray(key).let { a -> IntArray(a.length()) { a.getString(it).toInt(16) } }
                     CastleView.Place(all("lists"),p.getString("tower").toInt(16),p.getString("objects").toInt(16),all("trees"),p.optBoolean("newer"))
                 }
-                result["castle"]=Bitmap.createBitmap(CastleView.render(sources,place) { mio(rom,it) },CastleView.W,CastleView.H,Bitmap.Config.ARGB_8888)
+                fun draw(bank:(Int)->ByteBuffer)=
+                    Bitmap.createBitmap(CastleView.render(sources,place,bank),CastleView.W,CastleView.H,Bitmap.Config.ARGB_8888)
+                if (maps==null) result["castle"]=draw { mio(rom,it) }
+                else {
+                    val kept=CastleView.banks(sources).associateWith { packed(rom,it) }
+                    maps["castle"]={ draw { mio(kept.getValue(it),0) } }
+                }
             } catch (_:Exception) { }
             bank.optJSONArray("emblem")?.let {
                 val image=TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4))

@@ -139,11 +139,29 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 ready = true
                 changed()
             }
+            val castle = art?.maps?.get(LevelPictures.CASTLE)
+            if (castle != null) lateCastle(levelArt, castle)
         } catch (e: Exception) { JLog.e(TAG, "no page: $e")
         } catch (e: OutOfMemoryError) { JLog.e(TAG, "no page: no memory for the cartridge")
         } finally {
             // Ordered after the plan on the UI queue. Release any first-frame reservation on failure.
             ui.post { if (!closed && !ready) changed() }
+        }
+    }
+
+    /** The title's castle takes seconds to draw the first time: the page doesn't wait for it. */
+    private fun lateCastle(source: LevelPictures?, draw: () -> Bitmap) {
+        val began = android.os.SystemClock.elapsedRealtime()
+        val image = try { source?.late(LevelPictures.CASTLE, draw) ?: draw() } catch (e: Exception) {
+            JLog.w(TAG, "no castle: $e")
+            return
+        } catch (_: OutOfMemoryError) { return }
+        JLog.i(TAG, "castle in ${android.os.SystemClock.elapsedRealtime() - began} ms")
+        ui.post {
+            if (closed) return@post
+            still = still + (LevelPictures.CASTLE to image)
+            artwork = artwork?.let { PageArtwork(it.spec, it.pictures + (LevelPictures.CASTLE to image), it.map, it.maps) }
+            background.revise { key, pictures -> source?.withExisting(key, pictures + (LevelPictures.CASTLE to image)) ?: pictures }
         }
     }
 
@@ -306,17 +324,17 @@ internal class GamePage(context: Context, private val rom: File, private val hos
 
     private fun loadLevel(source: LevelPictures, key: Int, base: Map<String, Bitmap>) {
         if (!source.needsWorker(key)) {
-            val image = source.existing(key, base)
-            background.complete(key, if (image == null) base else base + (LevelPictures.LEVEL to image))
+            background.complete(key, source.withExisting(key, base))
             return
         }
         Thread({
             yieldToGame()
             val began = android.os.SystemClock.elapsedRealtime()
-            val added = source.render(key, base) { JLog.w(TAG, "level $key unavailable: $it") }
+            val added = source.render(key) { JLog.w(TAG, "level $key unavailable: $it") }
             JLog.i(TAG, "level $key: ${added.size} pictures in ${android.os.SystemClock.elapsedRealtime() - began} ms")
             if (!closed) ui.post {
-                if (!closed) background.complete(key, base + added)
+                // The castle may have come meanwhile.
+                if (!closed) background.complete(key, source.withExisting(key, (artwork?.pictures ?: base) + added))
             }
         }, "joey64-level").start()
     }

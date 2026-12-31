@@ -26,25 +26,32 @@ internal class LevelPictures private constructor(
     fun needsWorker(key: Int) = key in pictures || key in maps
 
     /** What the page adds in level [key]: its background and its map. One that fails leaves the other. */
-    fun render(key: Int, art: Map<String, Bitmap>, failed: (Throwable) -> Unit): Map<String, Bitmap> {
+    fun render(key: Int, failed: (Throwable) -> Unit): Map<String, Bitmap> {
         val added = mutableMapOf<String, Bitmap>()
         fun add(name: String, draw: () -> Bitmap) = try {
             added[name] = cache?.picture("$key-${name.removePrefix("@")}", draw) ?: draw()
         } catch (e: Exception) { failed(e) } catch (e: OutOfMemoryError) { failed(e) }
-        val picture = pictures[key]
-        if (picture != null) add(LEVEL, picture) else existing(key, art)?.let { added[LEVEL] = it }
+        pictures[key]?.let { add(LEVEL, it) }
         maps[key]?.let { (name, draw) -> add(name, draw) }
         return added
     }
 
-    fun existing(key: Int, art: Map<String, Bitmap>): Bitmap? = when {
+    /** [art] with the picture it already has for level [key] as its background, if it has none of its own. */
+    fun withExisting(key: Int, art: Map<String, Bitmap>): Map<String, Bitmap> =
+        if (LEVEL in art) art else existing(key, art)?.let { art + (LEVEL to it) } ?: art
+
+    /** The title's castle, kept or drawn now. */
+    fun late(name: String, draw: () -> Bitmap): Bitmap = cache?.picture(name.substringAfterLast('/'), draw) ?: draw()
+
+    private fun existing(key: Int, art: Map<String, Bitmap>): Bitmap? = when {
         worlds != null && key == 1 -> art["mountain"]
-        worlds == null && pictures.isNotEmpty() && key == 16 -> art["@title/castle"]
+        worlds == null && pictures.isNotEmpty() && key == 16 -> art[CASTLE]
         else -> null
     }
 
     companion object {
         const val LEVEL = "@level"
+        const val CASTLE = "@title/castle"
 
         /** The name of each level's map, for a page that can draw them one at a time. */
         fun maps(spec: JSONObject): Map<Int, String>? {

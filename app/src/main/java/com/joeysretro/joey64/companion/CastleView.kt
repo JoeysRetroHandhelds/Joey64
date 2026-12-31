@@ -40,8 +40,13 @@ internal object CastleView {
 
     private val ORIGINAL = Place(LISTS, TOWER, OBJECTS, intArrayOf(LEFT_TREE, RIGHT_TREE), false)
 
+    private val SOURCES = intArrayOf(LEVEL, OUTSIDE, COMMON, ACTORS, SKY, WATER)
+
+    /** Where the banks [render] asks for are; the last number is a place inside one of them. */
+    fun banks(offsets: IntArray?): List<Int> = (offsets ?: SOURCES).take(5)
+
     fun render(offsets: IntArray? = null, place: Place? = null, bank: (Int) -> ByteBuffer): IntArray {
-        val source = offsets ?: intArrayOf(LEVEL, OUTSIDE, COMMON, ACTORS, SKY, WATER)
+        val source = offsets ?: SOURCES
         require(source.size == 6)
         return View(mapOf(7 to bank(source[0]), 9 to bank(source[1]), 2 to bank(source[2]),
             3 to bank(source[3])), bank(source[4]), source[5], place = place ?: ORIGINAL).pixels
@@ -68,13 +73,13 @@ internal object CastleView {
             if (lists != null) {
                 for (list in lists) run(list, State(), 0f, 0f, 0)
             } else {
-                sky(requireNotNull(sky))
                 for (list in place.lists) {
                     if (list == place.lists.last()) sea()
                     run(list, State(), 0f, 0f, 0)
                     if (list == place.lists[0]) run(place.tower, State(), 2867f, -3924f, 0)
                 }
                 trees()
+                sky(requireNotNull(sky))
             }
         }
 
@@ -91,7 +96,7 @@ internal object CastleView {
             return ((p and 1) * 255 shl 24) or (c(11) shl 16) or (c(6) shl 8) or c(1)
         }
 
-        /** The panorama is 8 by 8 tiles, which share their edge row and column. */
+        /** The panorama is 8 by 8 tiles, which share their edge row and column. Last, where nothing stands before it. */
         private fun sky(d: ByteBuffer) {
             val n = 248
             val all = IntArray(n * n) { i ->
@@ -101,7 +106,7 @@ internal object CastleView {
             }
             val t = Texture(n, n, all, 0, 2)
             val top = W / 2 - HORIZON
-            for (y in 0 until H) for (x in 0 until W)
+            for (y in 0 until H) for (x in 0 until W) if (depth[y * W + x] == 0f)
                 pixels[y * W + x] = sample(t, (x + .5f) * n / W, (y + top + .5f) * n / W) or -0x1000000
         }
 
@@ -226,32 +231,48 @@ internal object CastleView {
             if (cull && area >= 0 || abs(area) < 1e-6f) return
             val x0 = max(0, minOf(ax, bx, cx).toInt()); val x1 = min(W - 1, maxOf(ax, bx, cx).toInt())
             val y0 = max(0, minOf(ay, by, cy).toInt()); val y1 = min(H - 1, maxOf(ay, by, cy).toInt())
-            for (y in y0..y1) for (x in x0..x1) {
-                val dx = x + .5f - cx
+            for (y in y0..y1) {
                 val dy = y + .5f - cy
-                val u = ((by - cy) * dx + (cx - bx) * dy) / area
-                val v = ((cy - ay) * dx + (ax - cx) * dy) / area
-                if (u < 0 || v < 0 || u + v > 1) continue
-                val i = u / a.z
-                val j = v / b.z
-                val k = (1 - u - v) / c.z
-                val near = i + j + k
-                val at = y * W + x
-                if (near <= depth[at]) continue
-                fun mix(p: Float, q: Float, r: Float) = (i * p + j * q + k * r) / near
-                val texel = if (t == null) -1 else sample(t, mix(a.s, b.s, c.s), mix(a.t, b.t, c.t))
-                val alpha = texel ushr 24
-                if (alpha < if (blend) 6 else 128) continue
-                val r = ((texel ushr 16 and 255) * mix(a.r, b.r, c.r)).toInt()
-                val g = ((texel ushr 8 and 255) * mix(a.g, b.g, c.g)).toInt()
-                val l = ((texel and 255) * mix(a.b, b.b, c.b)).toInt()
-                if (blend) {
-                    val old = pixels[at]
-                    fun over(new: Int, shift: Int) = ((old ushr shift and 255) * (255 - alpha) + new * alpha) / 255 shl shift
-                    pixels[at] = -0x1000000 or over(r, 16) or over(g, 8) or over(l, 0)
-                } else {
-                    pixels[at] = -0x1000000 or (r shl 16) or (g shl 8) or l
-                    depth[at] = near
+                // The row's part inside the triangle, two pixels more on each side for rounding.
+                var from = x0.toFloat()
+                var to = x1.toFloat()
+                fun edge(step: Float, start: Float) { // start + step * x >= 0
+                    if (abs(step) < 1e-9f) return
+                    val x = -start / step
+                    if (step > 0) from = max(from, x - 2) else to = min(to, x + 2)
+                }
+                val left = .5f - cx
+                val uStep = (by - cy) / area; val uStart = ((by - cy) * left + (cx - bx) * dy) / area
+                val vStep = (cy - ay) / area; val vStart = ((cy - ay) * left + (ax - cx) * dy) / area
+                edge(uStep, uStart)
+                edge(vStep, vStart)
+                edge(-uStep - vStep, 1 - uStart - vStart)
+                for (x in max(x0, floor(from).toInt())..min(x1, ceil(to).toInt())) {
+                    val dx = x + .5f - cx
+                    val u = ((by - cy) * dx + (cx - bx) * dy) / area
+                    val v = ((cy - ay) * dx + (ax - cx) * dy) / area
+                    if (u < 0 || v < 0 || u + v > 1) continue
+                    val i = u / a.z
+                    val j = v / b.z
+                    val k = (1 - u - v) / c.z
+                    val near = i + j + k
+                    val at = y * W + x
+                    if (near <= depth[at]) continue
+                    fun mix(p: Float, q: Float, r: Float) = (i * p + j * q + k * r) / near
+                    val texel = if (t == null) -1 else sample(t, mix(a.s, b.s, c.s), mix(a.t, b.t, c.t))
+                    val alpha = texel ushr 24
+                    if (alpha < if (blend) 6 else 128) continue
+                    val r = ((texel ushr 16 and 255) * mix(a.r, b.r, c.r)).toInt()
+                    val g = ((texel ushr 8 and 255) * mix(a.g, b.g, c.g)).toInt()
+                    val l = ((texel and 255) * mix(a.b, b.b, c.b)).toInt()
+                    if (blend) {
+                        val old = pixels[at]
+                        fun over(new: Int, shift: Int) = ((old ushr shift and 255) * (255 - alpha) + new * alpha) / 255 shl shift
+                        pixels[at] = -0x1000000 or over(r, 16) or over(g, 8) or over(l, 0)
+                    } else {
+                        pixels[at] = -0x1000000 or (r shl 16) or (g shl 8) or l
+                        depth[at] = near
+                    }
                 }
             }
         }
