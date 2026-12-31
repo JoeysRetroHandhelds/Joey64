@@ -1,6 +1,8 @@
 {
   "sha256": "9ec37fba6890362eba86fb855697a9cff1519275531b172083a1a6a045483583",
   "fields": {
+    "cheats8b0": ["12c770", 1, 0, 255, ["ptr", 8]],
+    "cheats9b0": ["12c770", 1, 0, 255, ["ptr", 9]],
     "map": [
       "132dc2",
       2,
@@ -570,6 +572,8 @@
     ]
   },
   "banks": [
+    {"codec": "deflate", "offset": "c1bea6", "length": 964, "size": 1816, "images": [["nest0", "228", 32, 32, 4, "28", null, [7, 3, 26, 30]]]},
+    {"codec": "deflate", "offset": "c1c26e", "length": 1113, "size": 1816, "images": [["nest1", "228", 32, 32, 4, "28", null, [6, 1, 26, 31]]]},
     {
       "codec": "deflate",
       "offset": "ba800e",
@@ -2037,7 +2041,16 @@
         214,
         385
       ]
-    }
+    },
+    {"field": "mode", "deflate": [12887598, 55, 55], "entries": {"0": [29, 8]}},
+    {"field": "mode", "deflate": [12981478, 572, 1214], "entries": {"0": [275, 23]}}
+  ],
+  "moments": [
+    {"when": [{"all": [["map", 188], ["cheats8b0", {"mask": 16, "equals": 16}], ["cheats9b0", {"mask": 2, "equals": 0}], ["scene", 65263], ["mode", 0], ["phase", 3], ["transition", 0]]}],
+     "bg": "stone", "wash": ["#000000", 0], "art": ["stone", "nest0", "nest1", "page"],
+     "page": [["templeWall", 0, 0, 1], ["icon", 225, 286, 238, "nest0"], ["icon", 620, 265, 356, "page"], ["icon", 1020, 286, 238, "nest1"],
+      ["caption", 627, 643, 163, 1, 8, null, "#2a1100"], ["caption", 620, 633, 163, 1, 8, null, "#ffe969"],
+      ["caption", 627, 918, 50, 2, 3, null, "#2a1100"], ["caption", 620, 908, 50, 2, 3, null, "#fff5d2"]]}
   ],
   "allowed": {
     "map": [

@@ -837,6 +837,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "dirtTrack" -> DirtTrack.draw(c,art,values)
                 "townScroll" -> TownScroll.draw(c,art,values)
                 "snapAlbum" -> SnapAlbum.draw(c,art,values)
+                "templeWall" -> TemplePuzzle.wall(c,art.getValue("stone"))
                 "templePuzzle" -> TemplePuzzle.draw(c,art,values)
                 "worldCard" -> WorldCard.draw(c,art,values)
                 "partyTable" -> PartyTable.draw(c,art,values)
