@@ -31,7 +31,7 @@ class TitleModelTest {
     @Test fun drawsTheNewerCommandsUnderALamp() {
         val image = TitlePixels.model(source(true,
             0x03860010, 0x07000280, 0x03880010, 0x07000290, 0xb7000000, 0x00020000,
-            0x0400103f, 0x07000200, 0xb1000204, 0x00000406, 0xb8000000, 0), 0, true)
+            0x0400103f, 0x07000200, 0xb1000204, 0x00000406, 0xb8000000, 0), 0, DrawCode(1))
         assertEquals(0xff905030.toInt(), image.pixels[image.width * (image.height / 2) + 940])
     }
 

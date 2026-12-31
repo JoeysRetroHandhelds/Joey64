@@ -15,13 +15,16 @@ internal class LevelPictures private constructor(
     /** By level: the map's name on the page and how to draw it. */
     private val maps: Map<Int, Pair<String, () -> Bitmap>> = emptyMap(),
     private val cache: PageCache? = null,
-    private val arenas: Boolean = false
+    private val arenas: Boolean = false,
+    /** The areas' grounds, drawn with their backdrops. */
+    private val grounds: Map<Int, () -> Bitmap>? = null
 ) {
     /** The same, with a play's level maps and its kept pictures. */
     fun with(drawn: Map<Int, Pair<String, () -> Bitmap>>, kept: PageCache) =
-        LevelPictures(worlds, pictures, packedBytes, drawn, kept, arenas)
+        LevelPictures(worlds, pictures, packedBytes, drawn, kept, arenas, grounds)
 
-    fun key(row: Map<String, Int>): Int = if (arenas) row["stage"]?.takeIf { it in pictures } ?: -1
+    fun key(row: Map<String, Int>): Int = if (grounds != null) OwnAreas.key(row).takeIf { it in pictures } ?: -1
+        else if (arenas) row["stage"]?.takeIf { it in pictures } ?: -1
         else if (worlds != null) worlds[row["map"]] ?: 0
         else row["level"]?.takeIf { it in pictures || it in maps || it == 16 } ?: 0
 
@@ -34,6 +37,7 @@ internal class LevelPictures private constructor(
             added[name] = cache?.picture("$key-${name.removePrefix("@")}", draw) ?: draw()
         } catch (e: Exception) { failed(e) } catch (e: OutOfMemoryError) { failed(e) }
         pictures[key]?.let { add(LEVEL, it) }
+        grounds?.get(key)?.let { add(OwnAreas.GROUND, it) }
         maps[key]?.let { (name, draw) -> add(name, draw) }
         return added
     }
@@ -46,7 +50,7 @@ internal class LevelPictures private constructor(
     fun late(name: String, draw: () -> Bitmap): Bitmap = cache?.picture(name.substringAfterLast('/'), draw) ?: draw()
 
     private fun existing(key: Int, art: Map<String, Bitmap>): Bitmap? = when {
-        arenas -> null
+        arenas || grounds != null -> null
         worlds != null && key == 1 -> art["mountain"]
         worlds == null && pictures.isNotEmpty() && key == 16 -> art[CASTLE]
         else -> null
@@ -69,6 +73,9 @@ internal class LevelPictures private constructor(
             "world" -> worlds(spec, ByteBuffer.wrap(bytes))
             "course" -> courses(bytes, spec.optJSONObject("levelBanks"))
             "arena" -> arenas(spec.getJSONObject("levelBanks"), bytes)
+            "areas" -> OwnAreas.prepare(spec.getJSONObject("levelAreas"), bytes).let { (behind, grounds, size) ->
+                LevelPictures(null, behind, size, grounds = grounds)
+            }
             else -> null
         }
 
@@ -93,7 +100,7 @@ internal class LevelPictures private constructor(
         private data class World(val id: Int, val primary: Int, val overlay: Int, val camera: SpiralMountain.Camera)
 
         private fun worlds(spec: JSONObject, rom: ByteBuffer): LevelPictures {
-            val targets = listOf(
+            val targets = spec.optJSONArray("worlds")?.let(::ownWorlds) ?: listOf(
                 World(105, 0x14f3, 0x150b,
                     SpiralMountain.Camera(4.2f, 0.06f, 0f, 620f, 0f, 1400f, 1070f, 494f, 190f, 0x342c20)),
                 World(2, 0x14aa, 0x14ab,
@@ -116,26 +123,42 @@ internal class LevelPictures private constructor(
                     SpiralMountain.Camera(1.6f, 0.45f, 0f, 1600f, 0f, 7450f, 940f, 510f, 1570f))
             )
             val captions = spec.getJSONArray("captions").getJSONObject(0).getJSONObject("decoded")
-            val names = (targets.map { it.id } + 1).associateBy { captions.getString(it.toString()) }
+            val names = (targets.map { it.id } + if (spec.has("worlds")) emptyList() else listOf(1)).associateBy { captions.getString(it.toString()) }
             val world = captions.keys().asSequence().associate { it.toInt() to names.getValue(captions.getString(it)) }
-            val count = rom.getInt(0x5e90)
-            require(count == 0x15c7 || count == 0xe24)
             var total = 0
-            fun bank(index: Int): ByteArray {
-                // Both revisions keep the same distance from the end of the archive.
-                val entry = 0x5e98 + (index + count - 0x15c7) * 8
-                val start = 0x5e98 + count * 8 + rom.getInt(entry)
-                val length = rom.getInt(entry + 8) - rom.getInt(entry)
-                require(length in 7..524288 && rom.getShort(start).toInt() == 0x1172)
-                total += length
-                return ByteArray(length).also { rom.position(start); rom.get(it) }
-            }
+            fun bank(index: Int) = worldBank(rom, index).also { total += it.size }
             val renderers = targets.associate { target ->
                 val first = bank(target.primary)
                 val second = bank(target.overlay)
                 target.id to { SpiralMountain.landscape(target.camera, inflate(first), inflate(second)) }
             }
             return LevelPictures(world, renderers, total)
+        }
+
+        private fun worldBank(rom: ByteBuffer, index: Int): ByteArray {
+            val count = rom.getInt(0x5e90)
+            require(count == 0x15c7 || count == 0xe24)
+            // Both revisions keep the same distance from the end of the archive.
+            val entry = 0x5e98 + (index + count - 0x15c7) * 8
+            val start = 0x5e98 + count * 8 + rom.getInt(entry)
+            val length = rom.getInt(entry + 8) - rom.getInt(entry)
+            require(length in 7..524288 && rom.getShort(start).toInt() == 0x1172)
+            return ByteArray(length).also { rom.position(start); rom.get(it) }
+        }
+
+        fun ownWorld(row: JSONArray, rom: ByteBuffer): Bitmap {
+            val world = ownWorlds(JSONArray().put(row)).single()
+            return SpiralMountain.landscape(world.camera, inflate(worldBank(rom, world.primary)),
+                inflate(worldBank(rom, world.overlay)))
+        }
+
+        /** A hack's own places: map, ground, details, then the camera's numbers and the colours behind the top and bottom. */
+        private fun ownWorlds(rows: JSONArray) = List(rows.length()) { i ->
+            val row = rows.getJSONArray(i)
+            fun n(at: Int) = row.getDouble(at).toFloat()
+            World(row.getInt(0), row.getInt(1), row.getInt(2),
+                SpiralMountain.Camera(n(3), n(4), n(5), n(6), n(7), n(8), 1070f, n(9), n(10), row.getString(11).toInt(16),
+                    skipClear = true, floor = row.getString(12).toInt(16)))
         }
 
         private fun inflate(bytes: ByteArray): ByteBuffer {
@@ -145,7 +168,7 @@ internal class LevelPictures private constructor(
             val stream = Inflater(true)
             try {
                 stream.setInput(bytes, 6, bytes.size - 6)
-                require(stream.inflate(raw) == size && stream.finished())
+                require(stream.inflate(raw) == size && PageArt.ended(stream))
             } finally { stream.end() }
             return ByteBuffer.wrap(raw)
         }
@@ -154,10 +177,11 @@ internal class LevelPictures private constructor(
         private fun courses(bytes: ByteArray, moved: JSONObject?): LevelPictures {
             val banks = mutableMapOf<Int, ByteArray>()
             val renderers = mutableMapOf<Int, () -> Bitmap>()
+            val code = DrawCode.of(moved?.opt("newer"))
             fun bank(start: Int, end: Int) = banks.getOrPut(start) { bytes.copyOfRange(start, end) }
             fun sky(id: Int, start: Int, end: Int, top: Int) {
                 val data = bank(start, end)
-                renderers[id] = { panorama(PageBanks.mio(ByteBuffer.wrap(data), 0), top) }
+                renderers[id] = { panorama(PageBanks.mio(ByteBuffer.wrap(data), 0), top, code.second) }
             }
             if (moved != null) {
                 fun JSONArray.at(i: Int) = getString(i).toInt(16)
@@ -185,7 +209,7 @@ internal class LevelPictures private constructor(
                 sky(34, 0x30cec0, 0x31e1d0, 10)
             }
 
-            fun room(id: Int, start: Int, end: Int, next: Int, material: Int, limit: Int, camera: CastleView.Camera, newer: Boolean = false) {
+            fun room(id: Int, start: Int, end: Int, next: Int, material: Int, limit: Int, camera: CastleView.Camera, code: DrawCode = DrawCode(0)) {
                 val model = bank(start, end)
                 val texture = bank(material, limit)
                 // Ordered display list calls in the area script, excluding repeats.
@@ -199,7 +223,7 @@ internal class LevelPictures private constructor(
                 require(lists.size in 1..256)
                 renderers[id] = {
                     val pixels = CastleView.interior(PageBanks.mio(ByteBuffer.wrap(model), 0),
-                        PageBanks.mio(ByteBuffer.wrap(texture), 0), camera, lists, newer)
+                        PageBanks.mio(ByteBuffer.wrap(texture), 0), camera, lists, code)
                     Bitmap.createBitmap(pixels, CastleView.W, CastleView.H, Bitmap.Config.ARGB_8888)
                 }
             }
@@ -209,7 +233,7 @@ internal class LevelPictures private constructor(
                     fun at(i: Int) = room.getString(i).toInt(16)
                     val eye = room.getJSONArray(5).let { a -> FloatArray(5) { a.getDouble(it).toFloat() } }
                     room(id.toInt(), at(0), at(1), at(2), at(3), at(4),
-                        CastleView.Camera(eye[0], eye[1], eye[2], eye[3], eye[4]), moved.optBoolean("newer"))
+                        CastleView.Camera(eye[0], eye[1], eye[2], eye[3], eye[4]), DrawCode.of(moved.opt("newer")))
                 }
                 return LevelPictures(null, renderers, banks.values.sumOf { it.size })
             }
@@ -223,13 +247,15 @@ internal class LevelPictures private constructor(
         }
 
         /** A sky shares its last row and column with its neighbours. Follow the
-         * cartridge's tile pointers, including repeats, for the visible strip. */
-        private fun panorama(data: ByteBuffer, top: Int): Bitmap {
+         * cartridge's tile pointers, including repeats, for the visible strip. They
+         * come after the tiles, or [first]. */
+        fun panorama(data: ByteBuffer, top: Int, first: Boolean = false): Bitmap {
+            val table = if (first) 0 else data.limit() - 320
             val pixels = IntArray(248 * 140)
             for (i in pixels.indices) {
                 val x = i % 248
                 val y = top + i / 248
-                val tile = data.getInt(data.limit() - 320 + 4 * (y / 31 * 10 + x / 31)) and 0xffffff
+                val tile = data.getInt(table + 4 * (y / 31 * 10 + x / 31)) and 0xffffff
                 val value = data.getShort(tile + 2 * (y % 31 * 32 + x % 31)).toInt() and 65535
                 pixels[i] = PageBanks.rgba(value) or (255 shl 24)
             }

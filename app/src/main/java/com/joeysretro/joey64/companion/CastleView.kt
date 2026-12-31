@@ -34,11 +34,11 @@ internal object CastleView {
     private class Vertex(val x: Float, val y: Float, val z: Float, val s: Float, val t: Float, val r: Float, val g: Float, val b: Float)
 
     /** Where another cartridge keeps the same scene. */
-    class Place(val lists: IntArray, val tower: Int, val objects: Int, val trees: IntArray, val newer: Boolean) {
-        init { require(lists.size == LISTS.size && trees.size == 2) }
+    class Place(val lists: IntArray, val tower: Int, val objects: Int, val trees: IntArray, val code: DrawCode) {
+        init { require(lists.size == LISTS.size && trees.size in listOf(2, 4)) }
     }
 
-    private val ORIGINAL = Place(LISTS, TOWER, OBJECTS, intArrayOf(LEFT_TREE, RIGHT_TREE), false)
+    private val ORIGINAL = Place(LISTS, TOWER, OBJECTS, intArrayOf(LEFT_TREE, RIGHT_TREE), DrawCode(0))
 
     private val SOURCES = intArrayOf(LEVEL, OUTSIDE, COMMON, ACTORS, SKY, WATER)
 
@@ -54,8 +54,8 @@ internal object CastleView {
 
     data class Camera(val x: Float, val y: Float, val z: Float, val yaw: Float, val pitch: Float)
 
-    fun interior(level: ByteBuffer, materials: ByteBuffer, camera: Camera, lists: IntArray, newer: Boolean = false): IntArray =
-        View(mapOf(7 to level, 9 to materials), null, 0, camera, lists, if (newer) Place(LISTS, TOWER, OBJECTS, ORIGINAL.trees, true) else ORIGINAL).pixels
+    fun interior(level: ByteBuffer, materials: ByteBuffer, camera: Camera, lists: IntArray, code: DrawCode = DrawCode(0)): IntArray =
+        View(mapOf(7 to level, 9 to materials), null, 0, camera, lists, Place(LISTS, TOWER, OBJECTS, ORIGINAL.trees, code)).pixels
 
     private class View(private val banks: Map<Int, ByteBuffer>, sky: ByteBuffer?, private val waterOffset: Int,
                        private val camera: Camera? = null, lists: IntArray? = null,
@@ -64,7 +64,7 @@ internal object CastleView {
         private val depth = FloatArray(W * H)
         private val level = banks.getValue(7)
         private val textures = HashMap<List<Int>, Texture>()
-        private val code = DrawCode(place.newer)
+        private val code = place.code
         private var cull = true
         private var blend = false
         private var budget = if (lists == null) 20000 else 250000
@@ -90,6 +90,14 @@ internal object CastleView {
                 Texture(w, h, IntArray(w * h) { i -> colour(d.getShort(at + 2 * i).toInt() and 65535, format) }, u, v)
             }
 
+        private fun indexed(bank: Int, at: Int, table: Int, w: Int, h: Int): Texture {
+            val d = banks.getValue(bank)
+            require(at in 0..d.limit() - w * h)
+            return Texture(w, h, IntArray(w * h) { i ->
+                colour(d.getShort(table + 2 * (d.get(at + i).toInt() and 255)).toInt() and 65535, 0x10)
+            }, 2, 2)
+        }
+
         private fun colour(p: Int, format: Int): Int {
             if (format == 0x70) return (p and 255 shl 24) or (p ushr 8) * 0x010101
             fun c(shift: Int) = (p ushr shift and 31) * 255 / 31
@@ -102,7 +110,9 @@ internal object CastleView {
             val all = IntArray(n * n) { i ->
                 val x = i % n
                 val y = i / n
-                colour(d.getShort(2 * ((y / 31 * 8 + x / 31) * 1024 + y % 31 * 32 + x % 31)).toInt() and 65535, 0x10)
+                // Tiles in the order they are seen, or named by a table of ten a row before them.
+                val tile = if (code.second) d.getInt(4 * (y / 31 * 10 + x / 31)) and 0xffffff else (y / 31 * 8 + x / 31) * 2048
+                colour(d.getShort(tile + 2 * (y % 31 * 32 + x % 31)).toInt() and 65535, 0x10)
             }
             val t = Texture(n, n, all, 0, 2)
             val top = W / 2 - HORIZON
@@ -121,13 +131,23 @@ internal object CastleView {
             var p = list
             while (true) {
                 require(--budget >= 0)
-                val cmd = level.getInt(p)
-                val arg = level.getInt(p + 4)
+                val word = code.read(level.getInt(p), level.getInt(p + 4))
+                val cmd = (word ushr 32).toInt()
+                val arg = word.toInt()
                 val at = arg and 0xffffff
                 p += 8
                 when (cmd ushr 24) {
                     0xb8 -> return
-                    6 -> run(at, s, up, back, deep + 1)
+                    6 -> {
+                        run(at, s, up, back, deep + 1)
+                        if (code.second && cmd and 0xff0000 != 0) return
+                    }
+                    DrawCode.MODES -> {
+                        if (cmd and 0x20000 != 0) s.lit = false
+                        if (cmd and 0x2000 != 0) s.cull = false
+                        if (arg and 0x20000 != 0) s.lit = true
+                        if (arg and 0x2000 != 0) s.cull = true
+                    }
                     0xfd -> { s.bank = arg ushr 24; s.at = at; s.format = cmd ushr 16 and 255 }
                     0xf2 -> { s.w = (arg ushr 12 and 0xfff) / 4 + 1; s.h = (arg and 0xfff) / 4 + 1 }
                     0xf5 -> if (arg ushr 24 == 0) { s.u = arg ushr 8 and 3; s.v = arg ushr 18 and 3 }
@@ -189,8 +209,11 @@ internal object CastleView {
             require(level.getShort(place.objects).toInt() == 67)
             cull = false
             blend = false
-            val left = texture(3, place.trees[0], 0x10, 32, 64, 2, 2)
-            val right = texture(3, place.trees[1], 0x10, 32, 64, 2, 2)
+            // Pictures with a colour table name the two tables after them.
+            fun half(i: Int) = if (place.trees.size == 2) texture(3, place.trees[i], 0x10, 32, 64, 2, 2)
+                else indexed(3, place.trees[i], place.trees[i + 2], 32, 64)
+            val left = half(0)
+            val right = half(1)
             for (i in 0 until 26) {
                 val p = place.objects + 14 + 8 * i
                 require(level.getShort(p).toInt() == TREE)

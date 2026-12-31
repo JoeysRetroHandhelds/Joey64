@@ -117,6 +117,10 @@ internal object PageRules {
                 "count" -> (0 until op.getInt(2).also { require(it in 0..320) }).sumOf {
                     Integer.bitCount(number(op.getString(1)+it) and op.getInt(3))
                 }
+                // Whether a list of slots has one id, such as a bag that adds room.
+                "holds" -> if ((0 until op.getInt(2).also { require(it in 0..320) }).any {
+                    number(op.getString(1)+it) == op.getInt(3)
+                }) 1 else 0
                 "weightedScore" -> {
                     val count = number(op.getString(1)).coerceAtMost(op.getInt(4))
                     val prefix = op.getString(2)

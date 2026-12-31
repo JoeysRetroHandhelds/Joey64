@@ -267,7 +267,11 @@ internal object PageCaptions {
         val table = spec.getJSONArray("captions").getJSONObject(index)
         val id = (values.getValue(table.getString("field")).toLong() and 0xffffffffL).toString()
         val live = table.optJSONArray("live")
-        if (live == null) return table.getJSONObject("decoded").optString(id).ifEmpty { null }
+        if (live == null) {
+            val words = table.getJSONObject("decoded").optString(id).ifEmpty { null }
+            // A label that ends in a colon leaves room for its own number, as the game prints it.
+            return if (table.optBoolean("number") && words?.endsWith(':') == true) "$words $id" else words
+        }
         if (!table.getJSONObject("entries").has(id)) return null
         val bytes = buildString {
             for (i in 0 until live.length()) {

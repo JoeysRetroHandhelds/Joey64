@@ -6,15 +6,30 @@ import android.graphics.*
 internal object WidePlate {
     fun pack(pixels:IntArray,trimEdge:Boolean):Bitmap {
         require(pixels.size==320*240)
-        val out=IntArray(512*304)
-        for(y in 0 until 240) {
-            if(trimEdge) {
+        if(trimEdge) {
+            for(y in 0 until 240) {
                 // The sky has a dark line in the outside column on each side.
                 pixels[y*320]=pixels[y*320+1]
                 pixels[y*320+319]=pixels[y*320+318]
             }
-            pixels.copyInto(out,(32+y)*512+96,y*320,y*320+320)
         }
+        return spread(pixels,320,240,96,32)
+    }
+
+    /** A title as tall as the page: carry its own scenery out to the sides. */
+    fun sides(image:Bitmap):Bitmap {
+        val pixels=IntArray(image.width*image.height)
+        image.getPixels(pixels,0,image.width,0,0,image.width,image.height)
+        return spread(pixels,image.width,image.height,SIDE,0)
+    }
+
+    const val SIDE=96
+
+    private fun spread(pixels:IntArray,w:Int,h:Int,side:Int,end:Int):Bitmap {
+        val wide=w+2*side
+        val high=h+2*end
+        val out=IntArray(wide*high)
+        for(y in 0 until h) pixels.copyInto(out,(end+y)*wide+side,y*w,y*w+w)
         // A growing box filter softens the scenery away from the live area.
         fun extend(base:Int,along:Int,step:Int,len:Int,depth:Int) {
             val sums=Array(3) { IntArray(len+100) }
@@ -44,11 +59,13 @@ internal object WidePlate {
                 }
             }
         }
-        extend(32*512+96,512,1,240,96)
-        extend(32*512+415,512,-1,240,96)
-        extend(32*512,1,512,512,32)
-        extend(271*512,1,-512,512,32)
-        return Bitmap.createBitmap(out,512,304,Bitmap.Config.ARGB_8888)
+        extend(end*wide+side,wide,1,h,side)
+        extend(end*wide+side+w-1,wide,-1,h,side)
+        if(end>0) {
+            extend(end*wide,1,wide,wide,end)
+            extend((end+h-1)*wide,1,-wide,wide,end)
+        }
+        return Bitmap.createBitmap(out,wide,high,Bitmap.Config.ARGB_8888)
     }
 
     fun draw(c:Canvas,image:Bitmap) {

@@ -13,7 +13,8 @@ internal object SpiralMountain {
     private const val H = 1080
     private const val SIDE = (W - 1240) / 2f
     private class Vertex(val x: Float, val y: Float, val q: Float,
-                         val u: Float, val v: Float, val r: Float, val g: Float, val b: Float)
+                         val u: Float, val v: Float, val r: Float, val g: Float, val b: Float,
+                         val clear: Boolean)
     private class Texture(val width: Int, val height: Int, val pixels: IntArray)
     private val trails = WeakHashMap<Bitmap, List<Pair<Float, Float>>>()
 
@@ -47,7 +48,8 @@ internal object SpiralMountain {
 
     data class Camera(val yaw: Float, val pitch: Float, val x: Float, val y: Float, val z: Float,
                       val distance: Float, val lens: Float, val horizon: Float, val near: Float,
-                      val sky: Int = 0x83c7f5)
+                      val sky: Int = 0x83c7f5, val skipClear: Boolean = false,
+                      val floor: Int = sky)
 
     fun landscape(camera: Camera, terrain: ByteBuffer, detail: ByteBuffer): Bitmap {
         val view = View(camera)
@@ -57,17 +59,17 @@ internal object SpiralMountain {
     }
 
     private class View(private val camera: Camera = Camera(.79f,.62f,0f,910f,0f,5000f,1450f,435f,1200f)) {
-        val pixels = IntArray(W * H) { camera.sky or (255 shl 24) }
+        val pixels = IntArray(W * H) { (if (it < W * H * 3 / 10) camera.sky else camera.floor) or (255 shl 24) }
         private val depth = FloatArray(W * H)
         private val yaw = camera.yaw
         private val pitch = camera.pitch
         private fun ByteBuffer.byte(p: Int) = get(p).toInt() and 255
         private fun ByteBuffer.short(p: Int) = getShort(p).toInt() and 65535
 
-        private fun texture(d: ByteBuffer, header: Int, data: Int): Texture {
+        private fun texture(d: ByteBuffer, header: Int, data: Int, wide: Boolean): Texture {
             val w = d.byte(header+8)
             val h = d.byte(header+9)
-            val format = d.short(header+4)
+            val format = d.short(header+4).let { if (wide && it == 1) 4 else it }
             val p = data + d.getInt(header)
             require(w in 1..256 && h in 1..256)
             val colors = IntArray(w*h) { i ->
@@ -93,13 +95,26 @@ internal object SpiralMountain {
         fun model(d: ByteBuffer): Array<Vertex> {
             val count = d.short(60)
             require(count in 1..180)
+            val dl = d.getInt(12)
+            val commands = d.getInt(dl)
+            require(commands in 1..65000)
+            // Edited cartridges list 256-colour textures as 16-colour ones; the tile command has the truth.
+            val wide = mutableSetOf<Int>()
+            var loaded = -1
+            repeat(commands) { i ->
+                val word = d.getInt(dl+8+i*8)
+                val arg = d.getInt(dl+12+i*8)
+                if (word ushr 24 == 0xfd) loaded = arg and 0xffffff
+                else if (word ushr 24 == 0xf5 && (arg ushr 24) and 7 == 0 && (word ushr 9) and 511 != 0 &&
+                    (word ushr 19) and 31 == 9) wide += loaded - 512 // Its pixels follow its palette.
+            }
             val materials = (0 until count).associate { i ->
                 val p = 64+i*16
-                d.getInt(p) to texture(d, p, 64+count*16)
+                d.getInt(p) to texture(d, p, 64+count*16, d.getInt(p) in wide)
             }
             val vi = d.getInt(16)
-            val size = d.short(vi+20)
-            require(size in 1..12000)
+            val size = d.short(50)
+            require(size in 1..16000)
             val vertices = Array(size) { i ->
                 val p = vi+24+i*16
                 val x = d.getShort(p) - camera.x
@@ -110,17 +125,16 @@ internal object SpiralMountain {
                 Vertex(W/2f + camera.lens*q*(cos(yaw)*x - sin(yaw)*z),
                     camera.horizon + camera.lens*q*(toward*sin(pitch) - y*cos(pitch)), q,
                     d.getShort(p+8)*q/64f, d.getShort(p+10)*q/64f,
-                    d.byte(p+12)/255f, d.byte(p+13)/255f, d.byte(p+14)/255f)
+                    d.byte(p+12)/255f, d.byte(p+13)/255f, d.byte(p+14)/255f, d.byte(p+15) == 0)
             }
-            val dl = d.getInt(12)
-            val commands = d.getInt(dl)
-            require(commands in 1..65000)
             var first = 0
             var material: Texture? = null
             fun triangle(word: Int) {
                 val a = vertices[first+((word ushr 17) and 127)]
                 val b = vertices[first+((word ushr 9) and 127)]
                 val c = vertices[first+((word ushr 1) and 127)]
+                // Walls the game keeps invisible.
+                if (camera.skipClear && a.clear && b.clear && c.clear) return
                 raster(a, b, c, material ?: return)
             }
             repeat(commands) { i ->
@@ -189,11 +203,12 @@ internal object SpiralMountain {
             ink.alpha = alpha
             c.drawCenteredImage(im, null, x, y-height/2, 2*dx, height, ink)
         }
-        val spiral = values["map"] == 1
+        // A hack's own places have no marked path.
+        val trail = art["mountain"]?.let { synchronized(trails) { trails[it] } }
+        val spiral = values["map"] == 1 && trail != null
         if (spiral && "@level" !in art) background(c, art)
         LevelPictures.shade(c, course = false)
-        if (spiral) {
-            val trail = synchronized(trails) { trails.getValue(art.getValue("mountain")) }
+        if (trail != null && spiral) {
             val step = progress * trail.lastIndex / 100f
             val i = min(step.toInt(), trail.lastIndex-1)
             val (x, y) = trail[i]
@@ -231,7 +246,7 @@ internal object SpiralMountain {
         }
 
         // Feather a shadow under the gold percentage where the sandy path crosses the HUD.
-        for (i in 0..11) oval(176f, 221f, 171f-i*5f, 76f-i*3f, 0x220f0904)
+        if (trail != null) for (i in 0..11) oval(176f, 221f, 171f-i*5f, 76f-i*3f, 0x220f0904)
         val max = values.getValue("max").coerceIn(1, 8)
         val top = 4
         for (i in 0 until max) {
