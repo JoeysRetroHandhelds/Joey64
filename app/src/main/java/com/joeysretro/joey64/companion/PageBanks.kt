@@ -1239,6 +1239,7 @@ internal object PageBanks {
             art["coin"]=RunnerPage.coin(art.getValue("coin"))
         if (profile.optJSONObject("logo")?.optString("scene")=="spiderDials")
             SpiderDials.prepare(art)
+        if (profile.has("moveBook")) MoveBook.mirror(art)
         if (profile.has("instrument")) {
             // Optional layer. Never discard the ordinary page for a bad prompt or missing label.
             try {
@@ -1258,6 +1259,7 @@ internal object PageBanks {
         PageCaptions.prepare(rom, profile)
         TattleCard.prepare(rom, profile)
         TeamCard.prepare(rom, profile)
+        MoveBook.prepare(rom, profile)
         val banks=profile.getJSONArray("banks")
         val result=mutableMapOf<String,Bitmap>()
         val palettes=mutableMapOf<String,ByteArray>()
@@ -1414,10 +1416,12 @@ internal object PageBanks {
                     val limit=bank.getInt("length")
                     require(limit in 1..(rom.limit()-start))
                     val wanted=bank.getString("letters")
+                    val prefix=bank.optString("prefix")
                     for (ch in bank.getString("charset")) {
                         require(pos<=start+limit-8)
                         val width=rom.get(pos).toInt() and 255
                         val height=rom.get(pos+1).toInt() and 255
+                        val drop=rom.get(pos+3).toInt()
                         val len=rom.getInt(pos+4)
                         require(width in 1..64 && height in 1..64 && len in 9..(start+limit-pos))
                         val end=pos+len
@@ -1432,7 +1436,15 @@ internal object PageBanks {
                             cursor+=count
                         }
                         require(cursor==pixels.size)
-                        if(ch in wanted) result[ch.toString()]=Bitmap.createBitmap(pixels,width,height,Bitmap.Config.ARGB_8888)
+                        if(ch !in wanted) continue
+                        if(prefix.isEmpty()) result[ch.toString()]=Bitmap.createBitmap(pixels,width,height,Bitmap.Config.ARGB_8888)
+                        else {
+                            // As low as the game draws it, with a clear edge for smooth scaling. An arrow has only the edge.
+                            val top=1+drop.coerceAtLeast(0)
+                            val framed=IntArray((width+2)*(height+top+1))
+                            for(y in 0 until height) pixels.copyInto(framed,(y+top)*(width+2)+1,y*width,(y+1)*width)
+                            result[prefix+ch]=Bitmap.createBitmap(framed,width+2,height+top+1,Bitmap.Config.ARGB_8888)
+                        }
                     }
                     continue
                 }

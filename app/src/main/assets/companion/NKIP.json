@@ -653,6 +653,14 @@
           10
         ]
       }
+    },
+    {
+      "codec": "rle-font",
+      "offset": "a69a80",
+      "length": 3872,
+      "charset": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.0123456789-↘→↓+',/",
+      "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.0123456789-↘→↓+',/",
+      "prefix": "move/"
     }
   ],
   "fields": {
@@ -662,11 +670,23 @@
       1,
       11
     ],
+    "leftCpu": [
+      "1d3533",
+      1,
+      0,
+      255
+    ],
     "rightID": [
       "1d3630",
       1,
       1,
       11
+    ],
+    "rightCpu": [
+      "1d3633",
+      1,
+      0,
+      255
     ],
     "tens": [
       "1d5e52",
@@ -1220,5 +1240,125 @@
         ]
       }
     ]
+  ],
+  "moveBook": {
+    "offset": "b010b2",
+    "length": 81235,
+    "size": 154160,
+    "base": "801ad900",
+    "motions": "1882c",
+    "buttons": "18898",
+    "parts": "1a4e8",
+    "lists": "1a4c0"
+  },
+  "moments": [
+    {
+      "hint": true,
+      "when": [
+        {
+          "all": [
+            [
+              "leftCpu",
+              0
+            ],
+            [
+              "leftID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ],
+            [
+              "rightCpu",
+              1
+            ]
+          ]
+        },
+        {
+          "all": [
+            [
+              "rightCpu",
+              0
+            ],
+            [
+              "rightID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ],
+            [
+              "leftCpu",
+              1
+            ]
+          ]
+        },
+        {
+          "all": [
+            [
+              "leftCpu",
+              0
+            ],
+            [
+              "leftID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ],
+            [
+              "rightCpu",
+              0
+            ],
+            [
+              "rightID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ]
+          ]
+        },
+        {
+          "all": [
+            [
+              "leftCpu",
+              128
+            ],
+            [
+              "leftID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ],
+            [
+              "rightCpu",
+              0
+            ],
+            [
+              "rightID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ]
+          ]
+        }
+      ],
+      "wash": [
+        "#252135",
+        1.0
+      ],
+      "art": [],
+      "page": [
+        [
+          "moveBook",
+          0,
+          0,
+          1
+        ]
+      ]
+    }
   ]
 }

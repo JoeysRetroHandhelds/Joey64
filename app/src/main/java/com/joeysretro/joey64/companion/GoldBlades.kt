@@ -111,13 +111,16 @@ internal object GoldBlades {
         return Bitmap.createBitmap(pixels,width,height,Bitmap.Config.ARGB_8888)
     }
 
-    private fun backdrop(c: Canvas,p: Paint) {
+    /** The dark red ground with the title's flames along its foot, [flame] times as tall. */
+    fun backdrop(c: Canvas, p: Paint, flame: Float = 1f) {
         val edges = c.clipBounds
         for (i in 0..89) {
             val tone = i*i/72
             p.color = 0xff000000.toInt() or ((20+tone) shl 16) or ((4+tone/7) shl 8) or 22
             c.drawRect(edges.left.toFloat(),12f*i,edges.right.toFloat(),12f*i+13,p)
         }
+        c.save()
+        c.scale(1f,flame,0f,1080f)
         for (i in -26..26) {
             val x = 620f+i*40
             val h = 86f+((i+27)*71+i*i*39)%95
@@ -140,6 +143,7 @@ internal object GoldBlades {
                 close()
             },p)
         }
+        c.restore()
     }
 
     fun title(c: Canvas, art: Map<String,Bitmap>, mark: Bitmap) {

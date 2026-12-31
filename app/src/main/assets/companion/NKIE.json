@@ -653,6 +653,14 @@
           10
         ]
       }
+    },
+    {
+      "codec": "rle-font",
+      "offset": "a69a70",
+      "length": 3872,
+      "charset": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.0123456789-↘→↓+',/",
+      "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.0123456789-↘→↓+',/",
+      "prefix": "move/"
     }
   ],
   "fields": {
@@ -662,11 +670,23 @@
       1,
       11
     ],
+    "leftCpu": [
+      "1d3433",
+      1,
+      0,
+      255
+    ],
     "rightID": [
       "1d3530",
       1,
       1,
       11
+    ],
+    "rightCpu": [
+      "1d3533",
+      1,
+      0,
+      255
     ],
     "tens": [
       "1d5d52",
@@ -1274,7 +1294,17 @@
       ["logo/banks/0/offset", "a6aa72", "a6aa62"],
       ["logo/banks/0/length", 36610, 36617],
       ["logo/banks/0/size", 70729, 70732],
-      ["logo/banks/1/offset", "a73982", "a73972"]
+      ["logo/banks/1/offset", "a73982", "a73972"],
+      ["fields/leftCpu/0", "1d3433", "1d34c3"],
+      ["fields/rightCpu/0", "1d3533", "1d35c3"],
+      ["moveBook/offset", "b00eb2", "b00df2"],
+      ["moveBook/length", 81131, 81224],
+      ["moveBook/size", 153904, 154048],
+      ["moveBook/motions", "18728", "187bc"],
+      ["moveBook/buttons", "18794", "18828"],
+      ["moveBook/parts", "1a3e4", "1a478"],
+      ["moveBook/lists", "1a3bc", "1a450"],
+      ["banks/12/offset", "a69a70", "a69a60"]
     ],
     "6cb27a5e1be6e65a8959a1b35dcd92f6203b45a1aaf5bcf573452d027943266c": [
       ["banks/0/images/0/1", "36818", "36878"],
@@ -1303,7 +1333,129 @@
       ["fields/leftWidth/0", "11e670", "11e6d0"],
       ["fields/leftHeight/0", "11e674", "11e6d4"],
       ["fields/rightWidth/0", "11e990", "11e9f0"],
-      ["fields/rightHeight/0", "11e994", "11e9f4"]
+      ["fields/rightHeight/0", "11e994", "11e9f4"],
+      ["moveBook/offset", "b00eb2", "b00da2"],
+      ["moveBook/length", 81131, 81134]
     ]
-  }
+  },
+  "moveBook": {
+    "offset": "b00eb2",
+    "length": 81131,
+    "size": 153904,
+    "base": "801ad900",
+    "motions": "18728",
+    "buttons": "18794",
+    "parts": "1a3e4",
+    "lists": "1a3bc"
+  },
+  "moments": [
+    {
+      "hint": true,
+      "when": [
+        {
+          "all": [
+            [
+              "leftCpu",
+              0
+            ],
+            [
+              "leftID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ],
+            [
+              "rightCpu",
+              1
+            ]
+          ]
+        },
+        {
+          "all": [
+            [
+              "rightCpu",
+              0
+            ],
+            [
+              "rightID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ],
+            [
+              "leftCpu",
+              1
+            ]
+          ]
+        },
+        {
+          "all": [
+            [
+              "leftCpu",
+              0
+            ],
+            [
+              "leftID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ],
+            [
+              "rightCpu",
+              0
+            ],
+            [
+              "rightID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ]
+          ]
+        },
+        {
+          "all": [
+            [
+              "leftCpu",
+              128
+            ],
+            [
+              "leftID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ],
+            [
+              "rightCpu",
+              0
+            ],
+            [
+              "rightID",
+              {
+                "min": 1,
+                "max": 10
+              }
+            ]
+          ]
+        }
+      ],
+      "wash": [
+        "#252135",
+        1.0
+      ],
+      "art": [],
+      "page": [
+        [
+          "moveBook",
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  ]
 }
