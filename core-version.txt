@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: b5281c1db20e72dfa326957758a3b75214ced106 2026-12-30 21:08:50 -0600 Keep the general blender for a slower five-state program on Adreno 613
+commit: a628a9a5cfdae6038f7bf7ad3e725390f071eeda 2026-12-30 23:54:46 -0600 RSP HLE: the simple resampler counts its position in bytes, the pole filter's sum wraps at 32
 uncommitted: none
-built: 2026-12-30 21:47
-md5: bae92c1533d7febd49248b2744594f6e
+built: 2026-12-31 04:33
+md5: 498d68ba6b04ccfd7fa96ec13d4a60ea
