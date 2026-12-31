@@ -74,6 +74,7 @@
 #include "sound_join.h"
 #include "speed_hold.h"
 #include "tap_hold.h"
+#include "quiet_run.h"
 #include "wide_words.h"
 
 // In a netplay room every player's game must take the same inputs at the same input count, so anything that
@@ -1385,13 +1386,14 @@ uint32_t pcLine[kLines], pcCount[kLines];
 int pcN = 0;
 uint32_t pcOther = 0, pcSamples = 0;
 uint32_t drawnSeen = 0;
+bool lastRead = false;          // the game read a controller in the frame before this one (the emulation thread only)
 int (*cpuProbe)(uint32_t*, int) = nullptr;
 
 // After each frame (the run loop, before logStats). skip: not normal speed (fast-forward, slow motion, rewind, a frame
 // advance step, a benchmark, netplay). Pausing isn't a skip: paused, no frame runs (nothing counted, nothing broken).
 void frame(bool skip) {
     const uint32_t drawn = g_framesDrawn.load(std::memory_order_relaxed);
-    const bool read = readThisFrame.exchange(false, std::memory_order_relaxed);
+    const bool read = lastRead = readThisFrame.exchange(false, std::memory_order_relaxed);
     const uint32_t newPics = drawn - drawnSeen;
     drawnSeen = drawn;
     if (skip) { skipped.fetch_add(1, std::memory_order_relaxed); return; }
@@ -1414,10 +1416,24 @@ void frame(bool skip) {
 // The game screen's start: counts from this game only.
 void reset() {
     frames = 0; skipped = 0; pictures = 0; readFrames = 0; presses = 0; disturbed = 0; viIgnored = 0; audioFrames = 0;
-    readThisFrame = false;
+    readThisFrame = false; lastRead = false;
     drawnSeen = g_framesDrawn.load();
     std::lock_guard<std::mutex> lk(mu);
     pcN = 0; pcOther = 0; pcSamples = 0;
+}
+
+// Is the N64's processor at work between these two frames? No before the game's first frame and right after a reset: the core has no PC then and gives none.
+// Not when it is in the idle loop every libultra game rests in while
+// it waits (for a time, a button, the cartridge): "b to itself". An address outside plain RAM can't be told: no.
+bool cpuBusy() {
+    uint32_t pc = 0;
+    if (!cpuProbe || cpuProbe(&pc, 1) < 1 || (pc >> 30) != 2) return false;
+    const uint32_t at = pc & 0x1ffffffc;
+    const auto* ram = static_cast<const uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
+    if (!ram || at + 4 > core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM)) return false;
+    uint32_t op;
+    memcpy(&op, ram + at, 4); // the core keeps RAM in words of the host's order
+    return op != 0x1000ffff && op != (0x08000000 | (at >> 2 & 0x03ffffff));
 }
 } // namespace freeze
 
@@ -3135,6 +3151,14 @@ void runLoop() {
     if (probeAt >= 0 && stateWait < 0) probeFrame = 0;
     const int probeLen = getenv("N64_LAG_PROBE_LEN") ? atoi(getenv("N64_LAG_PROBE_LEN")) : 0;
     auto ffNext = std::chrono::steady_clock::now(), ffLastShown = ffNext, ffFrameAt = ffNext, capNext = ffNext, rewindNext = ffNext;
+    QuietRun quietRun; // off with N64_QUIET_RUN=0
+    uint32_t quietDrawn = 0;
+    bool quietOn = false; // the frame about to run starts without a wait
+    bool quietPaceOff = false; // its timed pacing is off: for that one frame, back on before anything else in the loop
+    bool quietFresh = false; // a pause came in between: the frame before it doesn't count
+    uint32_t quietChanges = freeze::changes.load(std::memory_order_relaxed);
+    int64_t quietAt = 0;
+    int quietFrom = 0;
     bool logResume = false; // set at a resume, logged by the first frame's pacing
     // Fast-forward's shown frames (2026-11-10: it stuttered and looked choppy): emulated frames since the
     // last one shown, and per 5 s how many were shown, how many frames each moved on, and how evenly they were spaced.
@@ -3177,7 +3201,11 @@ void runLoop() {
     PauseSteps wideSteps;  // of this pause, or since the last frame advance in it (wide_words.h)
     bool widePaused = false; // this pause has settled
     if (!g_vulkan) g_egl.makeCurrent();
+    // A frame without a wait has run (or something came in between): pacing is as it was before a pause, a state, a lost GPU
+    // or the end of the game is looked at. Only this sets it: such frames never run in a room, whose catch-up owns it there.
+    const auto quietPaceBack = [&] { if (quietPaceOff) { quietPaceOff = false; g_vk.setPaceOff(false); } };
     while (g_running) {
+        quietPaceBack();
         // The GPU stopped answering: the save RAM is written, the game screen is told (coreShutDown 7) and closes, and this
         // thread fails any state request at once and waits for the stop instead of running frames.
         if (gpuLost()) {
@@ -3214,6 +3242,7 @@ void runLoop() {
         bool gone = false; // the paused picture's redraw lost the game: the checks above end it
         if (wasPaused) {
             companion::clear();
+            quietFresh = true;
             restClocks(); // first: the save can take a while
             flushSave(); hitch::unmeasured();
             // Black frame insertion: the last frame before the pause ends on a black repeat (audit 0.2.9).
@@ -3587,6 +3616,26 @@ void runLoop() {
             if (g_audioStatusCb) g_audioStatusCb(!slow, g_audio.occupancyPct(), !slow && g_audio.ranDrySinceLastAsked());
             double aw = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             g_statAudioWaitMs += aw;
+            // No sound and no new picture from the game, no look at the controllers, and its processor at work: no wait for these
+            // frames (quiet_run.h). N64_QUIET_RUN=0: as before. Never in a room (every player's game keeps the same time), with run-ahead (its hidden frames read
+            // the controllers and draw too), nor with black frames or pictures drawn in between, which count on timed frames.
+            static DevEnv eQuiet("N64_QUIET_RUN");
+            // A pause, a state, a reset or codes since the last frame: what it did says nothing about this one, so it isn't counted.
+            if (const uint32_t c = freeze::changes.load(std::memory_order_relaxed); c != quietChanges) { quietChanges = c; quietFresh = true; }
+            const bool fresh = std::exchange(quietFresh, false);
+            const uint32_t drawnNow = g_framesDrawn.load(std::memory_order_relaxed);
+            bool hurry = false;
+            if (fresh) { quietOn = false; quietRun.reset(); }
+            else if (!eQuiet.is('0') && !slow && !catchUp && !devSlow && !netplay && !runAhead && !Display::opts().bfi && !(g_vulkan && g_vk.framegenOn())) {
+                hurry = quietRun.next(g_frameAudio > 0 || freeze::lastRead || !quietRun.looks() || !freeze::cpuBusy(), g_frameAudio > 0, drawnNow != quietDrawn);
+                if (hurry && !quietOn) { quietAt = steadyMs(); quietFrom = quietRun.skipped; }
+                else if (!hurry && quietOn)
+                    LOGI("no sound and no new picture from the game: %d frames without a wait took %lld ms, %.1f ms of sound queued (%d so far)",
+                         quietRun.skipped - quietFrom + 1, (long long)(steadyMs() - quietAt), g_audio.fillMs(), quietRun.runs);
+            } else quietRun.reset();
+            quietOn = hurry;
+            if (hurry && g_vulkan) { quietPaceOff = true; g_vk.setPaceOff(true); } // timed pacing sleeps before a frame, not knowing it has no picture
+            quietDrawn = drawnNow;
             traceFrame(aw);
             // Speed cap. Audio sync and vsync normally pace, but a game that stops producing audio
             // (New Tetris) ran at the panel rate on 120 Hz: 2x. 2% slack keeps it out of the way
@@ -3596,6 +3645,7 @@ void runLoop() {
             static DevEnv eSlow("N64_SLOW_PCT"); // dev_env.h: changes mid-game
             const double capSpeed = eSlow.get() ? std::clamp(atoi(eSlow.get()), 10, 100) / 100.0 : 1.02;
             capNext += std::chrono::microseconds((long long)(1e6 / (g_av.timing.fps * (slow ? slowPct / 100.0 : catchUp ? kCatchUpSpeed : capSpeed))));
+            if (hurry) capNext = now;
             // Slow motion and netplay's catch-up aren't at the game's own rate: their waits say nothing about the slots.
             if (g_vulkan && !slow && !catchUp) g_vk.setHeldMs(aw + std::max(0.0, std::chrono::duration<double, std::milli>(capNext - now).count()));
             if (capNext > now) { hitch::Span span(hitch::PACE); std::this_thread::sleep_until(capNext); }
@@ -3605,7 +3655,8 @@ void runLoop() {
                 LOGI("resume: first frame waited %.1f ms for audio, %.1f ms for the speed cap, %.1f ms of sound queued",
                      aw, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - now).count(), g_audio.fillMs());
             }
-        } else if (!g_bench && !g_paused) {
+        } else { quietOn = false; quietRun.reset(); } // fast-forward, rewind or a paused step
+        if ((ff || rewinding) && !g_bench && !g_paused) {
             g_audio.keepAlive(); // fast-forward, rewind: no wait, but a lost stream still reopens (settings audit 2026-12-10, A1)
         }
         // Dev (2026-12-06, queue 60 Hz lag ideas (b) / (4), DuckStation's pre-frame sleep): N64_FRAME_DELAY=<ms> sleeps
@@ -4443,6 +4494,7 @@ void runLoop() {
             if (hintMode == 2 && !hintThreadsAdded) { perfHint.addThreads(coreWorkerThreads()); hintThreadsAdded = true; }
         }
     }
+    quietPaceBack();
     clockBoost.stop(); // their threads end before the core and the renderer go
     clockPin.stop();
     serveStateRequest(false, true);   // a request that came too late fails now, not at its timeout

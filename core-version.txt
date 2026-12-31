@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 48c9c5fcda21201c3f290e8d5e44ca967dd62086 2026-12-31 07:45:49 -0600 Join the GE8300 8x4 raster and depth groups with their alpha test and pipeline wait
-uncommitted: none
-built: 2026-12-31 07:48
-md5: 4617bd52a507f9d21db3ab632f9a6dc5
+commit: a729ea522a1c14a405ad4a363bed310e5aa16ad3 2026-12-31 09:18:41 -0600 Interpolation: the worker leaves the emulation thread's own core alone
+uncommitted: mupen64plus-video-paraLLEl/joey/single_any.inc mupen64plus-video-paraLLEl/joey/single_cycle.inc 
+built: 2026-12-31 09:22
+md5: 395cd2f4df4c9f5bb0013a5cd3bc15e1
