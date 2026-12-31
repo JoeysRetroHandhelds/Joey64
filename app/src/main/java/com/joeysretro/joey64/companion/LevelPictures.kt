@@ -154,10 +154,11 @@ internal class LevelPictures private constructor(
         private fun courses(bytes: ByteArray, moved: JSONObject?): LevelPictures {
             val banks = mutableMapOf<Int, ByteArray>()
             val renderers = mutableMapOf<Int, () -> Bitmap>()
+            val code = DrawCode.of(moved?.opt("newer"))
             fun bank(start: Int, end: Int) = banks.getOrPut(start) { bytes.copyOfRange(start, end) }
             fun sky(id: Int, start: Int, end: Int, top: Int) {
                 val data = bank(start, end)
-                renderers[id] = { panorama(PageBanks.mio(ByteBuffer.wrap(data), 0), top) }
+                renderers[id] = { panorama(PageBanks.mio(ByteBuffer.wrap(data), 0), top, code.second) }
             }
             if (moved != null) {
                 fun JSONArray.at(i: Int) = getString(i).toInt(16)
@@ -185,7 +186,7 @@ internal class LevelPictures private constructor(
                 sky(34, 0x30cec0, 0x31e1d0, 10)
             }
 
-            fun room(id: Int, start: Int, end: Int, next: Int, material: Int, limit: Int, camera: CastleView.Camera, newer: Boolean = false) {
+            fun room(id: Int, start: Int, end: Int, next: Int, material: Int, limit: Int, camera: CastleView.Camera, code: DrawCode = DrawCode(0)) {
                 val model = bank(start, end)
                 val texture = bank(material, limit)
                 // Ordered display list calls in the area script, excluding repeats.
@@ -199,7 +200,7 @@ internal class LevelPictures private constructor(
                 require(lists.size in 1..256)
                 renderers[id] = {
                     val pixels = CastleView.interior(PageBanks.mio(ByteBuffer.wrap(model), 0),
-                        PageBanks.mio(ByteBuffer.wrap(texture), 0), camera, lists, newer)
+                        PageBanks.mio(ByteBuffer.wrap(texture), 0), camera, lists, code)
                     Bitmap.createBitmap(pixels, CastleView.W, CastleView.H, Bitmap.Config.ARGB_8888)
                 }
             }
@@ -209,7 +210,7 @@ internal class LevelPictures private constructor(
                     fun at(i: Int) = room.getString(i).toInt(16)
                     val eye = room.getJSONArray(5).let { a -> FloatArray(5) { a.getDouble(it).toFloat() } }
                     room(id.toInt(), at(0), at(1), at(2), at(3), at(4),
-                        CastleView.Camera(eye[0], eye[1], eye[2], eye[3], eye[4]), moved.optBoolean("newer"))
+                        CastleView.Camera(eye[0], eye[1], eye[2], eye[3], eye[4]), DrawCode.of(moved.opt("newer")))
                 }
                 return LevelPictures(null, renderers, banks.values.sumOf { it.size })
             }
@@ -223,13 +224,15 @@ internal class LevelPictures private constructor(
         }
 
         /** A sky shares its last row and column with its neighbours. Follow the
-         * cartridge's tile pointers, including repeats, for the visible strip. */
-        private fun panorama(data: ByteBuffer, top: Int): Bitmap {
+         * cartridge's tile pointers, including repeats, for the visible strip. They
+         * come after the tiles, or [first]. */
+        private fun panorama(data: ByteBuffer, top: Int, first: Boolean = false): Bitmap {
+            val table = if (first) 0 else data.limit() - 320
             val pixels = IntArray(248 * 140)
             for (i in pixels.indices) {
                 val x = i % 248
                 val y = top + i / 248
-                val tile = data.getInt(data.limit() - 320 + 4 * (y / 31 * 10 + x / 31)) and 0xffffff
+                val tile = data.getInt(table + 4 * (y / 31 * 10 + x / 31)) and 0xffffff
                 val value = data.getShort(tile + 2 * (y % 31 * 32 + x % 31)).toInt() and 65535
                 pixels[i] = PageBanks.rgba(value) or (255 shl 24)
             }

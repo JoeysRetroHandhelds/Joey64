@@ -14,7 +14,7 @@ internal object PageMesh {
     private data class V(val x:Float,val h:Float,val y:Float)
     fun draw(data:ByteBuffer,spec:JSONArray,bank:ByteBuffer,parts:JSONArray?=null):Bitmap {
         val N=spec.optInt(4,640)
-        val code=DrawCode(spec.optBoolean(6))
+        val code=DrawCode.of(spec.opt(6))
         require(N in 160..640)
         val start=spec.getString(1).toInt(16)
         data.position(start)
@@ -92,7 +92,8 @@ internal object PageMesh {
             if(kind==65) break
             val n=word()
             require(n in 1..4096)
-            val extra=contains(spec.getJSONArray(2),kind)
+            // Most games give a fourth number to a few kinds of floor only; -1 is a game that gives it to all.
+            val extra=contains(spec.getJSONArray(2),kind) || contains(spec.getJSONArray(2),-1)
             val water=contains(spec.getJSONArray(3),kind)
             repeat(n) {
                 val a=vertices[word()]
@@ -105,9 +106,14 @@ internal object PageMesh {
         }
         var batch=emptyList<V>()
         var tint=0
-        for(p in 0 until start step 8) {
-            val cmd=data.getInt(p)
-            val arg=data.getInt(p+4)
+        // The second generation also has lists after the floors.
+        val floors=(start and -8)..data.position()
+        val end=if(code.second) data.limit()-7 else start
+        for(p in 0 until end step 8) {
+            if(code.second && p in floors) continue
+            val word=code.read(data.getInt(p),data.getInt(p+4))
+            val cmd=(word ushr 32).toInt()
+            val arg=word.toInt()
             val off=arg and 0xffffff
             when(cmd ushr 24) {
                 253 -> {
@@ -124,7 +130,10 @@ internal object PageMesh {
                 }
                 4 -> if(arg ushr 24==7) {
                     val n=code.count(cmd)
-                    batch=if(code.first(cmd)==0 && n in 3..code.slots && off+n*16<=start) List(n) {
+                    // The second generation also fills up a set it has begun.
+                    val first=if(code.second) code.first(cmd) else 0
+                    val kept=if(first in 1..batch.size) batch.take(first) else emptyList()
+                    batch=if((code.first(cmd)==0 || kept.isNotEmpty()) && n in (if(kept.isEmpty()) 3 else 1)..code.slots && off+n*16<=(if(code.second) data.limit() else start)) kept+List(n) {
                         val k=off+16*it
                         project(V(data.getShort(k).toFloat(),data.getShort(k+2).toFloat(),data.getShort(k+4).toFloat()))
                     } else emptyList()
@@ -203,13 +212,22 @@ internal object PageMesh {
             var p=start
             while (true) {
                 require(--budget>=0)
-                val cmd=data.getInt(p)
-                val arg=data.getInt(p+4)
+                val word=code.read(data.getInt(p),data.getInt(p+4))
+                val cmd=(word ushr 32).toInt()
+                val arg=word.toInt()
                 val off=arg and 0xffffff
                 p+=8
                 when (cmd ushr 24) {
                     0xb8 -> return
-                    6 -> run(off,deep+1,out)
+                    6 -> if (!code.second || arg ushr 24==7) {
+                        run(off,deep+1,out)
+                        if (code.second && cmd and 0xff0000!=0) return
+                    }
+                    DrawCode.MODES -> {
+                        if (cmd and 0x20000!=0) lit=false
+                        if (arg and 0x20000!=0) lit=true
+                    }
+                    DrawCode.LIGHT -> light=(arg ushr 8) or (255 shl 24)
                     0xfd -> {
                         source=if (cmd ushr 16 and 255!=0x10) null else when (arg ushr 24) { 7 -> data; 9 -> bank; else -> null }
                         offset=off

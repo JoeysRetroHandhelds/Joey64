@@ -16,8 +16,8 @@ internal class TitlePixels(val width: Int, val height: Int) {
 
         /** Front view of a segmented display list with 32x32 RGBA16 textures. The [newer] kind may also have parts lit by
          * one lamp and textures with a palette. */
-        fun model(src: ByteBuffer, start: Int, newer: Boolean = false): TitlePixels {
-            val code = DrawCode(newer)
+        fun model(src: ByteBuffer, start: Int, code: DrawCode = DrawCode(0)): TitlePixels {
+            val newer = code.newer
             val vertices = arrayOfNulls<Vertex>(code.slots)
             val faces = ArrayList<Face>()
             var texture = -1
@@ -50,8 +50,9 @@ internal class TitlePixels(val width: Int, val height: Int) {
                 var pos = address
                 while (true) {
                     require(--budget >= 0 && pos in 0..src.limit()-8)
-                    val cmd = src.getInt(pos)
-                    val arg = src.getInt(pos+4)
+                    val word = code.read(src.getInt(pos), src.getInt(pos+4))
+                    val cmd = (word ushr 32).toInt()
+                    val arg = word.toInt()
                     pos += 8
                     val offset = arg and 0xffffff
                     when (cmd ushr 24) {
@@ -79,6 +80,10 @@ internal class TitlePixels(val width: Int, val height: Int) {
                         }
                         0xb9,0xba,0xbc,0xf8 -> require(newer)
                         0xbb -> textured = cmd and 1 != 0
+                        DrawCode.MODES -> {
+                            if (cmd and 0x20000 != 0) lighting = false
+                            if (arg and 0x20000 != 0) lighting = true
+                        }
                         0xb7 -> if (arg and 0x20000 != 0) lighting = true
                         0xb6 -> if (arg and 0x20000 != 0) lighting = false
                         0xbf,0xb1 -> {

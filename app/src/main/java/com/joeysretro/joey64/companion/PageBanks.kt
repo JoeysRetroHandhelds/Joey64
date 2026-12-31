@@ -78,6 +78,7 @@ internal object PageBanks {
     }
 
     internal fun mio(src:ByteBuffer, pos:Int):ByteBuffer {
+        if (src.getInt(pos)==0x524e4301) return rnc1(src,pos,18+src.getInt(pos+8),src.getInt(pos+4))
         require(src.getInt(pos)==0x4d494f30)
         val len=src.getInt(pos+4)
         require(len in 1..8388608)
@@ -294,6 +295,8 @@ internal object PageBanks {
                 -1024 -> rgba(src.getShort(start+2*(if ((n/w)%2==1) n xor 2 else n)).toInt())
                 1024 -> rgba(src.getShort(start+2*n).toInt())
                 -1025 -> rgba(src.getShort(start+2*n).toInt() or 1)
+                // Made for a black screen: black itself is the clear part.
+                -1026 -> src.getShort(start+2*n).toInt().let { if (it and 0xfffe==0) 0 else rgba(it or 1) }
                 2048 -> Integer.rotateRight(src.getInt(start+4*n),8)
                 else -> error("unknown texture")
             }
@@ -1596,7 +1599,7 @@ internal object PageBanks {
             if(bank.optBoolean("goldModel")) result["emblem"]=GoldBlades.emblem(data.duplicate().order(data.order()))
             bank.optJSONArray("titleModel")?.let {
                 val draw={
-                    val image=TitlePixels.model(data,it.getInt(0),it.optBoolean(1))
+                    val image=TitlePixels.model(data,it.getInt(0),DrawCode.of(it.opt(1)))
                     Bitmap.createBitmap(image.pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
                 }
                 result["logo"]=work?.cache?.picture("logo",draw) ?: draw()
@@ -1608,7 +1611,7 @@ internal object PageBanks {
                 }
                 val place = bank.optJSONObject("castlePlace")?.let { p ->
                     fun all(key: String) = p.getJSONArray(key).let { a -> IntArray(a.length()) { a.getString(it).toInt(16) } }
-                    CastleView.Place(all("lists"),p.getString("tower").toInt(16),p.getString("objects").toInt(16),all("trees"),p.optBoolean("newer"))
+                    CastleView.Place(all("lists"),p.getString("tower").toInt(16),p.getString("objects").toInt(16),all("trees"),DrawCode.of(p.opt("newer")))
                 }
                 fun draw(bank:(Int)->ByteBuffer)=
                     Bitmap.createBitmap(CastleView.render(sources,place,bank),CastleView.W,CastleView.H,Bitmap.Config.ARGB_8888)
@@ -1685,6 +1688,7 @@ internal object PageBanks {
                     val fmt=when(row.getString(4)) {
                         "rgb555le" -> -555
                         "rgb5551-opaque" -> -1025
+                        "rgb5551-black" -> -1026
                         "ci4le" -> 1
                         "ci8le" -> 4
                         "i8-swap4" -> -64
@@ -1819,8 +1823,10 @@ internal object PageBanks {
                 }
             }
             bank.optJSONArray("glyphs")?.let { glyphs ->
+                // A font whose letters don't lie in a row says where each one is.
+                val places=bank.optJSONArray("glyphAt")
                 for (g in 0 until glyphs.length()) if (!glyphs.isNull(g))
-                    result[glyphs.getString(g)]=tile(data,g*512,16,16,1024)
+                    result[glyphs.getString(g)]=tile(data,places?.getInt(g) ?: (g*512),16,16,1024)
                 profile.optJSONObject("courseTable")?.let courses@{ layout ->
                     if (layout.optBoolean("kana")) {
                         CourseStars.prepareKana(rom, data, layout, result, profile)
@@ -1910,14 +1916,14 @@ internal object PageBanks {
                     val image=if (part.length()==3) source else {
                         val w=part.getInt(3)
                         val h=part.getInt(4)
-                        require(w in 1..1024 && h in 1..1024)
+                        require(w in 1..2048 && h in 1..2048)
                         Bitmap.createScaledBitmap(source,w,h,true)
                     }
                     Triple(image,part.getInt(1),part.getInt(2))
                 }
                 val width=layers.maxOf { it.first.width+it.second }
                 val height=layers.maxOf { it.first.height+it.third }
-                require(width in 1..1024 && height in 1..1024)
+                require(width in 1..2048 && height in 1..2048)
                 val target=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
                 val canvas=android.graphics.Canvas(target)
                 for ((im,x,y) in layers) canvas.drawBitmap(im,x.toFloat(),y.toFloat(),null)
