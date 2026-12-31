@@ -116,6 +116,8 @@ internal class PageInk {
     }
 
     fun shift(center: Float) = if (left <= right) center - (left + right) / 2 else 0f
+    fun gapTo(next: PageInk, fallback: Float): Float =
+        if (right.isFinite() && next.left.isFinite()) (right + next.left) / 2 else fallback
     fun include(row: PageInk, offset: Float) {
         left = minOf(left,row.left+offset)
         right = maxOf(right,row.right+offset)

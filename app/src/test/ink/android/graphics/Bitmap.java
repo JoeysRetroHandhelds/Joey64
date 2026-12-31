@@ -68,7 +68,8 @@ public final class Bitmap {
     public void setLights(Bitmap mask) { lights = mask; }
 
     public void getPixels(int[] dst, int offset, int stride, int x, int y, int w, int h) {
-        source = key;
+        String slice = key + "/" + x + "/" + y;
+        source = generated.containsKey("@from/" + slice) ? slice : key;
         // DirtTrack stores millimetre coordinates in three columns. Rebuild
         // only a line across the course bounds to measure its projection.
         if (key.startsWith("sp2/") && width == 3 && height == 2) {

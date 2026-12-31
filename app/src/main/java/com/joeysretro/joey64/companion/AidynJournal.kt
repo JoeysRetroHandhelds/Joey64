@@ -96,13 +96,14 @@ internal object AidynJournal {
         }
         fun line(text:String,x:Int,y:Int,s:Int) {
             val widths=text.map { if(it==' ') 3 else art.getValue(it.toString()).width }
-            var left=x-(widths.sum()+text.length-1)*s/2
+            val strip=PageStrip(c,pixel)
+            var left=0
             text.forEachIndexed { i,ch ->
                 val right=left+widths[i]*s
-                if(ch!=' ') c.drawBitmap(art.getValue(ch.toString()),null,
-                    RectF(left.toFloat(),y-4.5f*s,right.toFloat(),y+4.5f*s),pixel)
+                if(ch!=' ') strip.tile(art.getValue(ch.toString()),left.toFloat(),y-4.5f*s,(right-left).toFloat(),9f*s)
                 left=right+s
             }
+            strip.draw(x.toFloat())
         }
         fun label(index:Int)=widgets.getJSONArray(index).getString(4)
         val ink=0xff613627

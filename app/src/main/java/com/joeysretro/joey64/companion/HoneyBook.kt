@@ -59,16 +59,21 @@ internal object HoneyBook {
             c.drawBitmap(art.getValue(key),null,RectF(x,y,x+size,y+size),p)
         }
         for(i in -4..3) tile("plank",620f+i*256,60f,256f)
-        fun number(n:Int,x:Float) {
+        fun number(n:Int):Bitmap {
             val slot=if(n==9) 0 else n
             val sheet=art.getValue(if(n==9) "nine" else "digits")
-            c.drawBitmap(glyph(sheet,slot),null,RectF(x-5,127f,x+113,245f),p)
+            return glyph(sheet,slot)
         }
         tile("face",32f,87f,190f)
-        number(values.getValue("tries"),221f)
-        tile("jar",360f,87f,190f)
-        number(count/10,560f)
-        number(count%10,680f)
+        val tries=number(values.getValue("tries"))
+        c.drawBitmap(tries,null,RectF(216f,127f,334f,245f),p)
+        val left=PageInk().apply { add(tries,216f,118f) }
+        val right=PageInk().apply { add(art.getValue("owl"),832f,190f) }
+        val strip=PageStrip(c,p)
+        strip.tile(art.getValue("jar"),0f,87f,190f,190f)
+        strip.tile(number(count/10),195f,127f,118f,118f)
+        strip.tile(number(count%10),315f,127f,118f,118f)
+        strip.draw(left.gapTo(right,583f))
         tile("owl",832f,87f,190f)
         tile("goal",1022f,87f,190f)
         for(i in 0 until 60) {
@@ -77,7 +82,7 @@ internal object HoneyBook {
             p.color=0xbb452405.toInt()
             c.drawCircle(x,y,47f,p)
             p.color=-1
-            if(i<count) tile("jar",x-43,y-43,86f)
+            if(i<count) c.drawCenteredImage(art.getValue("jar"),null,x,y-43,86f,86f,p)
         }
     }
 }
