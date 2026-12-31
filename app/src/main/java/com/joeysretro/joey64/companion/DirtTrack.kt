@@ -93,7 +93,8 @@ internal object DirtTrack {
             p.color = color.toInt()
             c.drawCircle(x,y,r,p)
         }
-        fun label(text: String,x: Float,y: Float,h: Float) {
+        val strip = PageStrip(c,p)
+        fun label(text: String,x: Float,y: Float,h: Float,center: Float? = x) {
             fun width(ch: Char): Float {
                 val b = art.getValue(ch.toString())
                 return b.width*h/b.height
@@ -101,9 +102,10 @@ internal object DirtTrack {
             var u = x - text.fold(0f) { total,ch -> total+width(ch)-h*.13f }/2 - h*.065f
             for (ch in text) {
                 val w = width(ch)
-                c.drawBitmap(art.getValue(ch.toString()),null,RectF(u,y-h/2,u+w,y+h/2),p)
+                strip.tile(art.getValue(ch.toString()),u,y-h/2,w,h)
                 u += w-h*.13f
             }
+            if (center!=null) strip.draw(center)
         }
         ground(c,art)
         if (course != null) {
@@ -200,8 +202,8 @@ internal object DirtTrack {
         c.restore()
         if (values.getValue("entries") > 1) {
             val place = values.getValue("place")+1
-            label(place.toString(),cx-49,149f,137f)
-            label(":;<="[min(place-1,3)].toString(),cx+70,120f,59f)
+            label(place.toString(),cx-49,149f,137f,null)
+            label(":;<="[min(place-1,3)].toString(),cx+70,120f,59f,cx)
         }
         val lap = min(values.getValue("lap")+1,values.getValue("laps"))
         label("LAP",cx,873f,58f)

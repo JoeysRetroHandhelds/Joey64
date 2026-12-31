@@ -50,6 +50,17 @@ public final class Bitmap {
 
     public void getPixels(int[] dst, int offset, int stride, int x, int y, int w, int h) {
         source = key;
+        // DirtTrack stores millimetre coordinates in three columns. Rebuild
+        // only a line across the course bounds to measure its projection.
+        if (key.startsWith("sp2/") && width == 3 && height == 2) {
+            String[] limits = key.split("/");
+            for (int i=0; i<2; i++) {
+                dst[offset+i*stride] = Integer.parseInt(limits[1+2*i]);
+                dst[offset+i*stride+1] = Integer.parseInt(limits[2+2*i]);
+                dst[offset+i*stride+2] = 1-i;
+            }
+            return;
+        }
         for (int row = 0; row < h; row++) {
             for (int col = 0; col < w; col++) {
                 dst[offset + row * stride + col] = getPixel(x + col,y + row);

@@ -19,7 +19,8 @@ internal object Nagano {
         fun stamp(tile: Bitmap, x: Float, y: Float, scale: Float) {
             val w = tile.width*scale/2
             val h = tile.height*scale/2
-            c.drawBitmap(tile,null,RectF(x-w,y-h,x+w,y+h),paint)
+            val start = PageInk.start(tile,x,2*w)
+            c.drawBitmap(tile,null,RectF(start,y-h,start+2*w,y+h),paint)
         }
         for (i in -4..4) for (j in 0..3) {
             stamp(art.getValue("BKTILE"),620f+280*i,140f+280*j,3.5f)
