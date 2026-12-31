@@ -41,12 +41,14 @@ internal object MarineBar {
             val digits=values.getValue(key).toString().map { it.toString() }
             val extent=digits.sumOf { art.getValue(it).width }+digits.size-1
             val unit=minOf(bound/extent,height/11)
-            var left=x-unit*extent/2
+            val strip=PageStrip(c,paint)
+            var left=0f
             for (digit in digits) {
                 val width=unit*art.getValue(digit).width
-                stamp(digit,left+width/2,y,unit*11)
+                strip.tile(art.getValue(digit),left,y-unit*5.5f,width,unit*11)
                 left+=width+unit
             }
+            strip.draw(x)
         }
         val metal=Paint()
         fun slab(x:Float,y:Int,w:Int,h:Int,color:Int) {
