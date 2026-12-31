@@ -79,7 +79,7 @@ internal object CastleVault {
             val x = 620f+(i%cols-(count-1)/2f)*size
             val y = 640f+(i/cols-(rows-1)/2f)*size
             fun tile(key: String, h: Float) {
-                c.drawBitmap(art.getValue(key),null,RectF(x-h,y-h,x+h,y+h),ink)
+                c.drawCenteredImage(art.getValue(key),null,x,y-h,2*h,2*h,ink)
             }
             tile("frame",size*.496f)
             val pad = size*.36f

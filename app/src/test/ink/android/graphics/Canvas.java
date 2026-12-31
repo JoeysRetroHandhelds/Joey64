@@ -159,6 +159,9 @@ public final class Canvas {
         }
     }
     public void drawArc(RectF box, float start, float sweep, boolean center, Paint paint) {}
+    public void drawArc(float l, float t, float r, float b, float start, float sweep,
+                        boolean center, Paint paint) {}
+    public boolean clipRect(int l, int t, int r, int b) { return clipRect((float)l,t,r,b); }
     // Some cartridge letters are drawn one cell at a time. A fresh paint
     // color starts a new run even if the letters share the previous tint.
     private Paint cellPaint;

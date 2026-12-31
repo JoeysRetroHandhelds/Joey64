@@ -83,12 +83,12 @@
     ["targetScope", 0, 0, 1],
     ["text", 620, 262, 83, "Time", 8],
     ["text", 620, 380, 106, "{elapsed}", 11],
-    ["text", 278, 818, 46, "Challenge", 4],
-    ["text", 278, 859, 46, "Points", 4],
-    ["text", 278, 914, 76, "{points}", 8],
+    ["text", 284, 818, 46, "Challenge", 4],
+    ["text", 284, 859, 46, "Points", 4],
+    ["text", 284, 914, 76, "{points}", 8],
     ["icon", 664, 842, 190, "portrait"],
-    ["text", 935, 821, 51, "Lives", 5],
-    ["text", 935, 894, 94, "{lives}", 8]
+    ["text", 932, 821, 51, "Lives", 5],
+    ["text", 932, 894, 94, "{lives}", 8]
   ],
   "blur": 0,
   "wash": ["#020610", 1.0],
