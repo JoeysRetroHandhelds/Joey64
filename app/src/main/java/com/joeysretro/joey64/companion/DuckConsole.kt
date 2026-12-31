@@ -8,17 +8,19 @@ internal object DuckConsole {
     private val padded = WeakHashMap<Bitmap, Bitmap>()
 
     // Clear sampling border around the cartridge's tightly packed glyphs.
+    private fun border(src: Bitmap) = padded.getOrPut(src) {
+        val w = src.width+2
+        val h = src.height+2
+        val pixels = IntArray(w*h)
+        src.getPixels(pixels,w+1,w,0,0,w-2,h-2)
+        Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
+    }
+
     private fun stamp(c: Canvas, p: Paint, src: Bitmap, x: Float, y: Float, scale: Float) {
-        val b = padded.getOrPut(src) {
-            val w = src.width+2
-            val h = src.height+2
-            val pixels = IntArray(w*h)
-            src.getPixels(pixels,w+1,w,0,0,w-2,h-2)
-            Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
-        }
+        val b = border(src)
         val w = b.width*scale/2
         val h = b.height*scale/2
-        c.drawBitmap(b,null,RectF(x-w,y-h,x+w,y+h),p)
+        c.drawCenteredImage(b,null,x,y-h,2*w,2*h,p)
     }
 
     private val composites = WeakHashMap<Bitmap, Bitmap>()
@@ -114,7 +116,7 @@ internal object DuckConsole {
         oval(478f,713f,102f,102f,0x4d4660)
         oval(478f,713f,94f,94f,0xaca6bf)
         oval(478f,713f,83f,83f,0x0b1039)
-        stamp(c,p,art.getValue("duck"),474f,715f,3.3f)
+        stamp(c,p,art.getValue("duck"),478f,715f,3.3f)
         oval(478f,902f,91f,15f,0x514963)
         oval(478f,909f,89f,11f,0xd24016)
     }
@@ -152,22 +154,31 @@ internal object DuckConsole {
         p.setStyle(Paint.Style.FILL)
         val hp = values.getValue("hp")
         dial(620f,318f,275f)
-        stamp(c,p,layer(art,23),650f,318f,11f)
-        for (j in 0 until hp) stamp(c,p,art.getValue("p${27-j}_0"),710f,466.5f-j*99f,11f)
-        stamp(c,p,layer(art,23-hp),650f,318f,11f)
+        val meter = PageStrip(c,p)
+        fun segment(src: Bitmap,x: Float,y: Float) {
+            val b = border(src)
+            meter.tile(b,x-b.width*5.5f,y-b.height*5.5f,b.width*11f,b.height*11f)
+        }
+        segment(layer(art,23),650f,318f)
+        for (j in 0 until hp) segment(art.getValue("p${27-j}_0"),710f,466.5f-j*99f)
+        segment(layer(art,23-hp),650f,318f)
+        meter.draw(620f)
         fun number(value: Int,x: Float,y: Float,scale: Float) {
             val glyphs = value.toString().map { art.getValue(it.toString()) }
-            var left = x-(glyphs.sumOf { it.width }+glyphs.size-1)*scale/2
+            val row = PageStrip(c,p)
+            var left = 0f
             for (glyph in glyphs) {
-                stamp(c,p,glyph,left+glyph.width*scale/2,y,scale)
+                val b = border(glyph)
+                row.tile(b,left,y-b.height*scale/2,b.width*scale,b.height*scale)
                 left+=(glyph.width+1)*scale
             }
+            row.draw(x)
         }
         number(values.getValue("lives"),620f,739f,15f)
         for (i in 0..1) {
             val x = 237f+i*766f
             dial(x,706f,178f)
-            stamp(c,p,art.getValue(if(i==0) "atom" else "star"),x-6,706f,10f)
+            stamp(c,p,art.getValue(if(i==0) "atom" else "star"),x,706f,10f)
             number(values.getValue(if(i==0) "atoms" else "stars"),x,977f,11f)
         }
     }
