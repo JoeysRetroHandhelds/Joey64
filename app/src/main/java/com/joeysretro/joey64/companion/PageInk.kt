@@ -35,6 +35,19 @@ internal class PageStrip(private val canvas: Canvas, private val paint: Paint) {
 
     fun shift(center: Float) = bounds.shift(center)
 
+    fun atlas(text: String, sheet: Bitmap, glyphs: Map<Char, Rect>, center: Float,
+              y: Float, scaleX: Float, scaleY: Float, gap: Float) {
+        var x = 0f
+        for (ch in text) {
+            val src = glyphs.getValue(ch)
+            val w = src.width()*scaleX
+            val h = src.height()*scaleY
+            tile(sheet,x,y-h/2,w,h,src)
+            x += w+gap
+        }
+        draw(center)
+    }
+
     fun draw(center: Float) {
         val shift = shift(center)
         for ((image, src, box) in tiles) {
