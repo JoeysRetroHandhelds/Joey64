@@ -132,11 +132,14 @@ internal object BubblePress {
             repeat(4) { append(values.getValue("points"+it).toString(16).padStart(2,'0')) }
             append('0')
         }.trimStart('0').ifEmpty { "0" }.map { art.getValue(it.toString()) }
-        var x=272f-(digits.sumOf { it.width }-2)*2f
+        val score=PageStrip(c,ink)
+        var x=0f
         for(digit in digits) {
-            pic(digit,x+(digit.width-2)*2,964f,4f)
+            score.tile(digit,x,964f-digit.height*2,digit.width*4f,digit.height*4f)
             x+=digit.width*4
         }
+        // Between the inside of the score panel and the loaded bubble socket.
+        score.draw((37f+521f)/2)
         fun socket(x:Int,r:Int,key:String) {
             for(i in 0..2) {
                 p.color=when(i) { 0 -> 0xff381702.toInt(); 1 -> 0xffffb817.toInt(); else -> 0xff061929.toInt() }

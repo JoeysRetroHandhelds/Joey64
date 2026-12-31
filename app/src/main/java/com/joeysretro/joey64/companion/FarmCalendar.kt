@@ -21,21 +21,28 @@ internal object FarmCalendar {
             val b = art[key] ?: return
             val half = h * b.width / (2 * b.height)
             ink.color = -1
-            c.drawBitmap(b, null, RectF(x-half, y-h/2, x+half, y+h/2), ink)
+            c.drawCenteredImage(b,null,x,y-h/2,2*half,h,ink)
         }
         fun line(text: String, x: Float, y: Float, h: Float, gap: Float = h/9) {
             fun width(ch: Char): Float {
                 val b = art[ch.toString()] ?: return h * .25f
                 return h * b.width / b.height
             }
-            var left = x - (text.sumOf { width(it).toDouble() }.toFloat() + (text.length-1)*gap)/2
+            val row = PageStrip(c,ink)
+            var left = 0f
+            var colon: Float? = null
             for (ch in text) {
-                val mid = left + width(ch)/2
-                if (ch == ':') {
-                    for (dy in intArrayOf(-13,13)) dot(mid.toInt(), y.toInt()+dy, 6, 0xff562e1d)
-                } else image(ch.toString(), mid, y, h)
-                left += width(ch)+gap
+                val w = width(ch)
+                if (ch == ':') colon = left+w/2
+                else row.tile(art.getValue(ch.toString()),left,y-h/2,w,h)
+                left += w+gap
             }
+            colon?.let {
+                val mid = (it+row.shift(x)).toInt()
+                for (dy in intArrayOf(-13,13)) dot(mid,y.toInt()+dy,6,0xff562e1d)
+            }
+            ink.color = -1
+            row.draw(x)
         }
         fun plank(top: Int, bottom: Int) {
             box(28, top, 1212, bottom, 0xff59301a, 19f)

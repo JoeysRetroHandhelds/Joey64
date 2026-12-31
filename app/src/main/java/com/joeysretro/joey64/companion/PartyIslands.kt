@@ -20,11 +20,12 @@ internal object PartyIslands {
         val board = values.getValue("board")
         val banner = art.getValue("land$board")
         ink.alpha = 255
-        c.drawBitmap(banner, null, RectF(412f,16f,828f,208f),ink)
+        c.drawCenteredImage(banner,null,620f,16f,416f,192f,ink)
 
+        val row = PageStrip(c,ink)
         fun stamp(key: String, x: Float, y: Float, size: Float) {
             val r = size / 2
-            c.drawBitmap(art.getValue(key),null,RectF(x-r,y-r,x+r,y+r),ink)
+            row.tile(art.getValue(key),x-r,y-r,size,size)
         }
         for (slot in 0..3) {
             val x = if (slot % 2 == 0) 222f else 1018f
@@ -54,7 +55,7 @@ internal object PartyIslands {
             val coins = values.getValue("coins$slot").toString()
             val digit = 43f
             val icon = 59f
-            var left = x - (2*icon + 36 + digit*(stars.length+coins.length))/2
+            var left = 0f
             fun counter(key: String, number: String) {
                 stamp(key,left+icon/2,y+139,icon)
                 left += icon + 6
@@ -66,13 +67,14 @@ internal object PartyIslands {
             counter("star",stars)
             left += 24
             counter("coin",coins)
+            row.draw(x)
         }
         ink.color = 0xffffd359.toInt()
         c.drawRoundRect(244f,940f,996f,1056f,58f,58f,ink)
         ink.color = 0xff152959.toInt()
         c.drawRoundRect(252f,948f,988f,1048f,50f,50f,ink)
         val label = listOf("TURN",values.getValue("turn"),"OF",values.getValue("total")).joinToString(" ")
-        var left = 620f - (label.length * 57 - 3 * 27) / 2f
+        var left = 0f
         for (ch in label) {
             if (ch == ' ') left += 30
             else {
@@ -80,5 +82,6 @@ internal object PartyIslands {
                 left += 57
             }
         }
+        row.draw(620f)
     }
 }
