@@ -955,6 +955,7 @@ internal object PageBanks {
                     val slice=rom.duplicate().apply { position(start); limit(start+size) }.slice()
                     decodeBanks(slice,block)+layers
                 }
+                layout.optBoolean("spread") -> layers+("@spread" to WidePlate.sides(mark))
                 else -> layers
             }
             art.filterKeys { it!="logo" }.mapKeys { "@title/"+it.key }+("logo" to mark)
@@ -1221,7 +1222,11 @@ internal object PageBanks {
         val y=layout.optInt("y",540).toFloat().coerceIn(h,maxOf(h,1080f-h))
         if (layout.optBoolean("finishFlag")) FinishFlag.draw(c,x,y,2*w)
         val left=PageInk.start(mark,x,2*w)
-        c.drawBitmap(mark,null,RectF(left,y-h,left+2*w,y+h),brush)
+        val spread=art["@spread"]
+        if (layout.optBoolean("spread") && spread!=null) {
+            val side=WidePlate.SIDE*scale
+            c.drawBitmap(spread,null,RectF(left-side,y-h,left+2*w+side,y+h),brush)
+        } else c.drawBitmap(mark,null,RectF(left,y-h,left+2*w,y+h),brush)
         if (layout.optBoolean("cloudRider")) CloudFlight.title(c,art)
     }
 
