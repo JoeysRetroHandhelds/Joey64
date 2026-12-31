@@ -84,6 +84,7 @@ enum class StickSource(@StringRes val label: Int, @StringRes val detail: Int? = 
     DPad(R.string.controls_stick_dpad, R.string.controls_stick_dpad_detail, usesDPad = true),
     /** Stick feel mockup screen 8 (2026-11-07): both move it, the D-pad at full tilt while held. */
     LeftStickDPad(R.string.controls_stick_left_dpad, R.string.controls_stick_left_dpad_detail, usesDPad = true),
+    Split(R.string.controls_split),
 }
 
 /**
@@ -154,6 +155,9 @@ data class PlayerSetup(
     val extra: Map<N64Button, List<PadInput>> = emptyMap(),
     /** Second N64 controller (Controls extras); Player 1's is the one that counts. */
     val second: SecondPad = SecondPad(),
+    val split: List<PadInput?> = leftDirections,
+    val lastCustom: CustomStick? = null,
+    val editingCustom: Boolean = false,
 ) {
     /** This setup for [p]'s player: the pak and its Game Boy game are the player's, everything else is the controller's. */
     fun withPlayersOwn(p: PlayerSetup) = copy(pak = p.pak, gbGame = p.gbGame, gbSave = p.gbSave)
@@ -213,7 +217,7 @@ data class PlayerSetup(
     /** Rows that differ from [other] (the per-game page's yellow dots), by row key. */
     fun differences(other: PlayerSetup): Set<String> = buildSet {
         for (b in N64Button.entries) if (inputs(b) != other.inputs(b)) add(b.name)
-        if (stick != other.stick) add("Stick")
+        if (stick != other.stick || split != other.split || lastCustom != other.lastCustom || editingCustom != other.editingCustom) add("Stick")
         if (deadZone != other.deadZone) add("DeadZone")
         if (pak != other.pak || gbGame != other.gbGame || gbSave != other.gbSave) add("Pak")
         if (rumbleOn != other.rumbleOn) add("RumbleOn")
@@ -229,7 +233,7 @@ data class PlayerSetup(
     /** This setup with [rows] ([differences]' names) as [from] has them: a game's own rows over All games'. */
     fun withRowsFrom(from: PlayerSetup, rows: Collection<String>): PlayerSetup = rows.fold(this) { s, r ->
         when (r) {
-            "Stick" -> s.copy(stick = from.stick)
+            "Stick" -> s.copy(stick = from.stick, split = from.split, lastCustom = from.lastCustom, editingCustom = from.editingCustom)
             "DeadZone" -> s.copy(deadZone = from.deadZone)
             "Pak" -> s.copy(pak = from.pak, gbGame = from.gbGame, gbSave = from.gbSave)
             "RumbleOn" -> s.copy(rumbleOn = from.rumbleOn)
@@ -252,6 +256,9 @@ data class PlayerSetup(
         })
         put("buttons", JSONObject().apply { for (b in N64Button.entries) put(b.name, buttons[b]?.encode() ?: "") })
         put("stick", stick.name)
+        put("split", encodeDirections(split))
+        put("editingCustom", editingCustom)
+        lastCustom?.let { put("lastCustom", it.toJson()) }
         put("deadZone", deadZone)
         put("pak", pak.name)
         put("feel", feel.toJson())
@@ -324,6 +331,9 @@ data class PlayerSetup(
                 rumbleOn = RumbleOn.entries.firstOrNull { it.name == o.optString("rumbleOn") } ?: fallback.rumbleOn,
                 rumbleStrength = o.optInt("rumbleStrength", fallback.rumbleStrength).takeIf { it in RUMBLE_RANGE } ?: fallback.rumbleStrength,
                 cHold = if (o.has("cHold")) PadInput.decode(o.optString("cHold")) as? PadInput.Key else fallback.cHold,
+                split = readDirections(o),
+                editingCustom = o.optBoolean("editingCustom", false),
+                lastCustom = o.optJSONObject("lastCustom")?.let { CustomStick.read(it) },
                 second = o.optJSONObject("second")?.let { SecondPad.fromJson(it) } ?: fallback.second,
                 gbGame = if (o.has("gbGame")) found(o.optJSONObject("gbGame")) else fallback.gbGame,
                 gbSave = if (o.has("gbSave")) found(o.optJSONObject("gbSave")) else fallback.gbSave,

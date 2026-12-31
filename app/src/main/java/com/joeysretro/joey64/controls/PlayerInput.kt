@@ -68,6 +68,7 @@ class PlayerInput(setup: PlayerSetup) {
 
     /** Whether this player uses [keyCode] for an N64 button (or, with the stick on the D-pad, for the stick; or to hold for the C buttons). */
     fun uses(keyCode: Int): Boolean = keyCode in keyBits ||
+        (setup.stick == StickSource.Split && setup.split.any { it is PadInput.Key && it.code == keyCode }) ||
         (stickOnDPad && keyCode in DPAD_CODES) || (setup.stick.usesTriggers && keyCode in TRIGGER_CODES) || keyCode == setup.cHold?.code
 
     fun key(keyCode: Int, down: Boolean) {
@@ -164,6 +165,7 @@ class PlayerInput(setup: PlayerSetup) {
      * zone and Stick feel (calibration is applied to the axes before). The D-pad gives full tilt.
      */
     fun stick(): Pair<Float, Float> = touchStick ?: when (setup.stick) {
+        StickSource.Split -> setup.feel.apply(tilt(3) - tilt(2), tilt(1) - tilt(0), setup.deadZone)
         StickSource.LeftStick -> setup.feel.apply(axes[0], axes[1], setup.deadZone)
         StickSource.RightStick -> setup.feel.apply(axes[2], axes[3], setup.deadZone)
         // A pad whose triggers only click sends only their keys: full tilt while held.
@@ -171,6 +173,12 @@ class PlayerInput(setup: PlayerSetup) {
             if (!depthTriggers && KeyEvent.KEYCODE_BUTTON_L2 in held) 1f else stickL, if (!depthTriggers && KeyEvent.KEYCODE_BUTTON_R2 in held) 1f else stickR, setup.deadZone)
         StickSource.DPad -> if (dpadSwapped) 0f to 0f else dpad()
         StickSource.LeftStickDPad -> dpad().takeIf { !dpadSwapped && (it.first != 0f || it.second != 0f) } ?: setup.feel.apply(axes[0], axes[1], setup.deadZone)
+    }
+
+    private fun tilt(i: Int): Float = when (val input = setup.split[i]) {
+        null -> 0f
+        is PadInput.Key -> if (isHeld(input.code)) 1f else 0f
+        is PadInput.Axis -> axisValue(input.axis).let { (if (input.positive) it else -it).coerceAtLeast(0f) }
     }
 
     private fun dpad(): Pair<Float, Float> {

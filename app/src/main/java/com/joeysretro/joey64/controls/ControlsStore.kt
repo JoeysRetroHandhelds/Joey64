@@ -355,7 +355,10 @@ class ControlsStore(private val dir: File) {
         val own = List(4) { i ->
             val mine = set.players[i].copy(device = a.players[i].device)
             val kept = if (old == null) emptySet() else had[i] - mine.differences(old.players[i].copy(device = mine.device)) - drop[i].orEmpty()
-            mine.differences(a.players[i]) + kept
+            val changed = mine.differences(a.players[i]) + kept
+            // A selected layout owns all its directions, even those currently identical to Global.
+            if ("Stick" in changed && (mine.lastCustom != null || mine.editingCustom))
+                changed + (layoutRows - drop[i].orEmpty()) else changed
         }
         if (own.all { it.isEmpty() }) { removeGame(saveName); return }
         write(gameFile(saveName), set.toJson().put("own", org.json.JSONArray().apply { own.forEach { put(org.json.JSONArray(it.sorted())) } }))

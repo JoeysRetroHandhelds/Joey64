@@ -1,0 +1,98 @@
+package com.joeysretro.joey64.controls
+
+import android.view.KeyEvent
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class StickLayoutTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val all = ControlsSet.defaults()
+    private val p = all.players[0]
+    private val key = PadInput.Key(KeyEvent.KEYCODE_BUTTON_X)
+    private val custom = p.withDirection(0, key).withAdded(N64Button.CLeft, key)
+
+    @Test fun legacyDetectionLeavesBindingsAlone() {
+        val old = p.with(N64Button.CLeft, key)
+        val data = old.toJson().apply { remove("split"); remove("editingCustom") }
+        val read = PlayerSetup.fromJson(data, p)
+        assertEquals(old, read)
+        assertEquals(StickLayout.Custom, read.layout())
+        assertEquals(StickLayout.Standard, p.layout())
+    }
+
+    @Test fun presetRoundTripsAndRestoresCustom() {
+        for (choice in StickLayout.entries) {
+            val preset = custom.selectLayout(choice)
+            val loaded = PlayerSetup.fromJson(preset.toJson(), p)
+            assertEquals(choice, loaded.layout())
+            assertEquals(custom, loaded.selectLayout(StickLayout.Custom))
+            assertEquals(p.inputs(N64Button.A), loaded.inputs(N64Button.A))
+        }
+    }
+
+    @Test fun smoothThroughCentreAndOneGate() {
+        val s = p.selectLayout(StickLayout.Shooter)
+        val pad = PlayerInput(s)
+        for (i in -100..100) {
+            val x = i / 100f
+            pad.setAxes(-0.9f, 0.47f, x, 0.9f)
+            assertEquals(s.feel.apply(x, 0.47f, s.deadZone), pad.stick())
+        }
+        assertEquals(leftDirections[2], s.buttons[N64Button.CLeft])
+        assertEquals(rightDirections[1], s.buttons[N64Button.CDown])
+    }
+
+    @Test fun keyGivesFullTiltAndReleases() {
+        val pad = PlayerInput(p.withDirection(0, key))
+        assertTrue(pad.uses(key.code))
+        pad.key(key.code, true)
+        assertEquals(-1f, pad.stick().second, 0.001f)
+        pad.release()
+        assertEquals(0f, pad.stick().second, 0.001f)
+    }
+
+    @Test fun swapped() {
+        val s = p.selectLayout(StickLayout.Swapped)
+        assertEquals(StickSource.RightStick, s.stick)
+        assertEquals(leftDirections, N64Button.C.map { s.buttons[it] })
+    }
+
+    @Test fun portAndHardwareLimits() {
+        for (choice in StickLayout.entries) assertEquals(choice == StickLayout.Custom, choice.available(0, false, true))
+        assertFalse(StickLayout.Two.available(1, true, true))
+        assertFalse(StickLayout.Two.available(0, true, false))
+        val a = all.with(0, p.selectLayout(StickLayout.Two))
+        val b = a.with(1, a.players[1].copy(device = DeviceChoice.Pad("id", "pad")))
+        assertSame(b, b.playing())
+        assertSame(a, a.playing(false))
+        assertEquals(DeviceChoice.Second, a.playing().players[1].device)
+    }
+
+    @Test fun conflictAndCancel() {
+        val d = Direction(2)
+        val other = d.conflict(p, rightDirections[2])!!
+        assertEquals(Direction(2, true), other)
+        val moved = other.set(d.set(p, other.get(p)), d.get(p))
+        assertEquals(leftDirections[2], other.get(moved))
+        assertEquals(rightDirections[2], d.get(moved))
+        assertEquals(all.players[0], p)
+        assertEquals(leftDirections[2], d.get(p))
+    }
+
+    @Test fun globalGameAndProfile() {
+        val dir = tmp.newFolder()
+        val store = ControlsStore(dir)
+        val s = custom.selectLayout(StickLayout.Shooter)
+        store.saveAll(all.with(0, custom))
+        store.saveGame("Test", all.with(0, s))
+        store.saveProfile(Profile("Aim", 1L, "Pad", s))
+        val read = ControlsStore(dir)
+        assertEquals(custom, read.all().players[0])
+        assertEquals(s, read.forGame("Test").players[0])
+        assertEquals(s, Profile.applyTo(p, read.profiles().single()))
+        read.saveAll(all.with(0, p.selectLayout(StickLayout.Swapped)))
+        assertEquals(s, read.forGame("Test").players[0])
+    }
+}

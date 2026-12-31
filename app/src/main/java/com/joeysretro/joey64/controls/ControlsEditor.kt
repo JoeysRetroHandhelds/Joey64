@@ -103,7 +103,7 @@ class ControlsEditor(
     }
 
     /** The own rows [resetRow] puts back for [row]. */
-    private fun dropped(row: String): Set<String> = if (row == "StickFeel") StickFeel.ROWS.toSet() else setOf(row)
+    private fun dropped(row: String): Set<String> = if (row == "Layout") layoutRows else if (row == "StickFeel") StickFeel.ROWS.toSet() else setOf(row)
     private fun dropped(group: List<N64Button>): Set<String> = group.map { it.name }.toSet() + if (group == N64Button.C) setOf("CHold") else emptySet()
 
     /** Whether [row] already has its default (Auto map's on All games, All games' on a game): X then clears it (queue 39). */
@@ -117,7 +117,8 @@ class ControlsEditor(
         val cur = shown.players[player]
         val base = baseFor(player)
         return when (row) {
-            "Stick" -> cur.copy(stick = base.stick)
+            "Layout" -> cur.withRowsFrom(base, layoutRows)
+            "Stick" -> cur.withRowsFrom(base, listOf("Stick"))
             "DeadZone" -> cur.copy(deadZone = base.deadZone)
             "Pak" -> cur.copy(pak = base.pak, gbGame = base.gbGame, gbSave = base.gbSave)
             "RumbleOn" -> cur.copy(rumbleOn = base.rumbleOn)

@@ -202,6 +202,8 @@ data class Profile(
 
         /** [player] with [profile]'s buttons, stick, Stick feel, dead zone, tap to hold, turbo, macros and rumble; the controller and pak stay. */
         fun applyTo(player: PlayerSetup, profile: Profile): PlayerSetup = player.copy(
+            split = profile.setup.split, lastCustom = profile.setup.lastCustom, editingCustom = profile.setup.editingCustom,
+            extra = profile.setup.extra, second = profile.setup.second,
             buttons = profile.setup.buttons, stick = profile.setup.stick, deadZone = profile.setup.deadZone,
             feel = profile.setup.feel, latch = profile.setup.latch, macros = profile.setup.macros,
             turbo = profile.setup.turbo, turboSpeed = profile.setup.turboSpeed,

@@ -102,7 +102,7 @@ data class SecondPad(
  */
 fun ControlsSet.playing(alone: Boolean = true): ControlsSet {
     val s = players[0]
-    if (!alone || !s.second.on || s.device == DeviceChoice.None) return this
+    if (!alone || players[1].plugged || !s.second.on || s.device == DeviceChoice.None) return this
     return with(0, s.second.first(s)).with(1, s.second.second(s, players[1]))
 }
 
