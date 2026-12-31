@@ -45,7 +45,7 @@
       {"codec": "jpeg", "offset": "f1e228", "length": 52091, "width": 512, "height": 448, "key": "hangar"}
     ],
     "combine": {"logo": [["badge", 0, 0], ["reg", 328, 9, 11, 11], ["tm", 331, 49, 10, 8]]},
-    "x": 616,
+    "x": 620,
     "y": 144,
     "height": 224,
     "background": "hangar",
