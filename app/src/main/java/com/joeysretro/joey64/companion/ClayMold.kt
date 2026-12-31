@@ -53,7 +53,7 @@ internal object ClayMold {
     fun slate(c: Canvas, image: Bitmap) {
         val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         table(c,p)
-        c.drawBitmap(image,null,RectF(-20f,52f,1260f,1028f),p)
+        c.drawCenteredImage(image,null,620f,52f,1280f,976f,p)
     }
 
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {

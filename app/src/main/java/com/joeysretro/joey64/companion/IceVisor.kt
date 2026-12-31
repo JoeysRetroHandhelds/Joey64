@@ -53,12 +53,16 @@ internal object IceVisor {
         }
         fun label(text:String,y:Int,height:Int,width:Int,color:Int) {
             val size=minOf(height.toFloat(),width.toFloat()/text.length)
-            val x=620f-size*text.length/2
+            val r=size*.625f
+            val bounds=PageInk()
+            text.forEachIndexed { j,ch ->
+                if (ch!=' ') bounds.add(art.getValue("@padded/"+ch),j*size-r,2*r)
+            }
+            val x=bounds.shift(620f)
             p.colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN)
             for ((j,ch) in text.withIndex()) {
                 if (ch==' ') continue
-                val center=x+(j+.5f)*size
-                val r=size*.625f
+                val center=x+j*size
                 c.drawBitmap(art.getValue("@padded/"+ch),null,RectF(center-r,y-r,center+r,y+r),p)
             }
             p.colorFilter=null

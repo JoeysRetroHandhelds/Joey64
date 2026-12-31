@@ -17,6 +17,9 @@ public final class Measure {
         var spec = new JSONObject(profile);
         var shapes = new JSONObject(pictures);
         Canvas canvas = new Canvas();
+        // The badge and lettering on this title are black foreground masks.
+        canvas.blackForeground = frame.equals("title") &&
+            spec.getJSONArray("page").getJSONArray(0).getString(0).equals("pitWall");
         JSONArray layers = shapes.optJSONArray("@layers");
         if (layers != null) {
             shapes.remove("@layers");

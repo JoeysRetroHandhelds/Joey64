@@ -187,7 +187,7 @@ internal object NightWatch {
                 for(y in 344..920 step 96) boss(edge,y)
             }
             val skull=art["@padded/skull"] ?: art.getValue("skull")
-            c.drawBitmap(skull,null,RectF(x-75f,142f,x+75f,292f),p)
+            c.drawCenteredImage(skull,null,x.toFloat(),142f,150f,150f,p)
             brass(x,300,163,41)
             brass(x,891,163,41)
             rect(x-126,341,252,550,0x312b2e)

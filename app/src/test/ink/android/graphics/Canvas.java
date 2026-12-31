@@ -14,6 +14,7 @@ public final class Canvas {
     private double[] clip = {Double.NEGATIVE_INFINITY,Double.POSITIVE_INFINITY};
     private AffineTransform matrix = new AffineTransform();
     public final List<String> trace = new ArrayList<>();
+    public boolean blackForeground;
 
     public int save() {
         stack.push(new AffineTransform(matrix));
@@ -53,7 +54,7 @@ public final class Canvas {
     public void drawBitmap(Bitmap image, Rect src, RectF dst, Paint paint) {
         if (image.lights != null) drawBitmap(image.lights,src,dst,paint);
         if (paint != null && (paint.alpha == 0 ||
-            paint.filter instanceof PorterDuffColorFilter tint && tint.shadow)) return;
+            !blackForeground && paint.filter instanceof PorterDuffColorFilter tint && tint.shadow)) return;
         if (src == null) src = new Rect(0,0,image.getWidth(),image.getHeight());
         if (src.width() <= 0 || src.height() <= 0 || dst.width() <= 0) return;
         if (Math.abs(matrix.getShearX()) > 1e-9) {
