@@ -234,6 +234,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         private val game = role == ScreenRole.Game
         /** What it counted as when the window was made: the size it says can come later, and then it gets a new one. */
         val builtIn = OtherScreen.builtIn(display)
+        private val givesKeys = !game && builtIn
         /** It got as far as showing something. */
         var wasUp = false
         private var windowsUp = false
@@ -242,8 +243,12 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
             val w = window ?: return
-            // With the focus it would take the controller from the game screen, and Back would close it.
-            w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+            // With the focus it would take the controller from the game screen, and Back would close it. The page on the
+            // device's second screen needs that screen's focus: Android lets no other window hide the navigation
+            // buttons while another app is open there. It gives the game every press it gets (below).
+            if (!givesKeys) w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            else w.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) // the other app's keyboard stays away
+            w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
             w.attributes = w.attributes.apply {
                 layoutInDisplayCutoutMode = displayCutoutMode()
                 if (game) preferredDisplayModeId = host.modeFor(display)
@@ -261,11 +266,27 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             }
             if (Build.VERSION.SDK_INT >= 30) {
                 w.setDecorFitsSystemWindows(false)
-                w.decorView.windowInsetsController?.hide(android.view.WindowInsets.Type.systemBars())
+                w.decorView.windowInsetsController?.let {
+                    it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    it.hide(android.view.WindowInsets.Type.systemBars())
+                }
             } else @Suppress("DEPRECATION") {
                 w.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
                     android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             }
+        }
+
+        /** The controller plays the game, whichever screen was touched last. */
+        override fun dispatchKeyEvent(event: android.view.KeyEvent) =
+            if (givesKeys) playing()?.dispatchKeyEvent(event) ?: false else super.dispatchKeyEvent(event)
+        override fun dispatchGenericMotionEvent(event: android.view.MotionEvent) =
+            if (givesKeys && event.isFromSource(android.view.InputDevice.SOURCE_CLASS_JOYSTICK)) playing()?.dispatchGenericMotionEvent(event) ?: false
+            else super.dispatchGenericMotionEvent(event)
+
+        /** Our top window that takes keys, but for this one: the game's, or the pause menu or pop-up over it. */
+        private fun playing(): android.view.View? = android.view.inspector.WindowInspector.getGlobalWindowViews().lastOrNull {
+            it !== window?.decorView && it.isShown && it.windowVisibility == android.view.View.VISIBLE &&
+                (it.layoutParams as? WindowManager.LayoutParams)?.let { p -> p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0 } == true
         }
 
         override fun onAttachedToWindow() {
