@@ -138,7 +138,7 @@ private fun Modifier.scaledTo(k: Float) = layout { m, _ ->
 }
 
 private val DRAW_W = 740.dp
-private val DRAW_H = 340.dp
+private val DRAW_H = 368.dp
 
 @Composable
 private fun Drawing(setup: PlayerSetup, v: (N64Button) -> String, state: PadTry.State) {
@@ -170,7 +170,7 @@ private fun Drawing(setup: PlayerSetup, v: (N64Button) -> String, state: PadTry.
             Box(Modifier.offset(knob(state.x), knob(state.y)).size(30.dp).background(if (moved) c.gold else c.textDim, CircleShape))
         }
         Caption(stringResource(R.string.diagram_stick), 360.dp, 270.dp); Value(stringResource(setup.stick.label), 360.dp, 290.dp, width = 200.dp)
-        if (moved) Note(stringResource(R.string.stickfeel_preview_n64, (state.x * 80).roundToInt(), (-state.y * 80).roundToInt()), 360.dp, 312.dp, c.text)
+        if (moved) Centered(360.dp, 312.dp, 200.dp) { com.joeysretro.joey64.launcher.components.StickReading(state.x, -state.y) }
         else if (setup.stick.usesDPad) Note(stringResource(R.string.diagram_dpad_full_tilt), 360.dp, 312.dp)
         // B, A and the C buttons
         Dot(c.good, 470.dp, 118.dp, 36.dp, "B", on = on(N64Button.B)); Value(v(N64Button.B), 470.dp, 158.dp, on = on(N64Button.B))

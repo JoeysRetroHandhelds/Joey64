@@ -2709,8 +2709,8 @@
     <string name="stickfeel_changed_for_game">Changed for this game. Global is %1$s.</string>
     <string name="stickfeel_preview_dpad">The D-pad moves the stick at full tilt.</string>
     <string name="stickfeel_preview_try">Move the stick to try it.</string>
-    <!-- What the game gets: %1$d across, %2$d up, each out of 80. -->
-    <string name="stickfeel_preview_n64">N64 stick %1$d, %2$d of 80</string>
+    <!-- What the game gets, over two rows: X 0.87, Y -0.25. -->
+    <string name="stickfeel_preview_n64">N64 stick</string>
     <!-- The preview's key; keep the two spaces between the parts. -->
     <string name="stickfeel_preview_key">"○ your stick  ● what the game gets"</string>
 

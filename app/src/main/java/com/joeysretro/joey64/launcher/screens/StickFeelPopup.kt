@@ -46,7 +46,6 @@ import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.controls.StickWatch
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** The page row's value: Default until something in Stick feel changes. */
@@ -189,8 +188,7 @@ private fun StickPreview(setup: PlayerSetup, axes: FloatArray, modifier: Modifie
             if (setup.stick != StickSource.DPad) drawCircle(c.textDim, 6.dp.toPx(), at(rx, ry), style = Stroke(2.dp.toPx()))
             drawCircle(c.gold, 6.dp.toPx(), at(ox, oy))
         }
-        Text(stringResource(R.string.stickfeel_preview_n64, (ox * 80).roundToInt(), (-oy * 80).roundToInt()), style = JoeyTheme.type.small, color = c.text,
-            modifier = Modifier.padding(top = 4.dp))
+        com.joeysretro.joey64.launcher.components.StickReading(ox, -oy, Modifier.padding(top = 4.dp, bottom = 4.dp))
         Text(stringResource(R.string.stickfeel_preview_key), style = JoeyTheme.type.small, color = c.textDim)
     }
 }
