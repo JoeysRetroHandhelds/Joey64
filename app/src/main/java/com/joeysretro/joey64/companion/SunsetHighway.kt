@@ -129,11 +129,9 @@ internal object SunsetHighway {
             val speed = key == "mph"
             val total = key == "total"
             val gap = if (total) 5 else 0
-            val left = center - (plate.width + gap) * unit / 2
-            ink.color = color.toInt()
-            for (y in 1 until plate.height - 1) for (x in 1 until plate.width - 1) {
-                val red = (plate.getPixel(x,y) ushr 16) and 255
-                if (red >= (if (speed) 100 else 32)) continue
+            fun marked(x: Int,y: Int) =
+                (plate.getPixel(x,y) ushr 16 and 255) < (if (speed) 100 else 32)
+            fun column(x: Int): Int {
                 val space = when {
                     !total -> 0
                     x >= 17 -> gap
@@ -142,7 +140,18 @@ internal object SunsetHighway {
                     x >= 4 -> 1
                     else -> 0
                 }
-                val u = left + (x + space) * unit
+                return x + space
+            }
+            val columns = 1 until plate.width-1
+            val rows = 1 until plate.height-1
+            fun visible(x: Int) = rows.any { marked(x,it) }
+            val first = columns.firstOrNull(::visible) ?: return
+            val last = columns.last(::visible)
+            val left = center - (column(first)+column(last)+1)*unit/2
+            ink.color = color.toInt()
+            for (y in rows) for (x in columns) {
+                if (!marked(x,y)) continue
+                val u = left + column(x) * unit
                 val v = top + (y-1) * unit
                 c.drawRect(u,v,u+unit+0.5f,v+unit+0.5f,ink)
             }
@@ -151,17 +160,20 @@ internal object SunsetHighway {
         label("total",865f,81f,12f,0xffeeefdb)
         label("mph",916f,764f,12f,0xff161822)
         // All three signs use the large countdown font, including elapsed hundredths.
+        val row = PageStrip(c,ink)
         for (i in 0..2) {
             val x = 786f+i*130
             val digit = values.getValue("digit$i")
-            c.drawBitmap(art.getValue(digit.toString()),null,RectF(x-46,589f,x+46,721f),ink)
+            row.tile(art.getValue(digit.toString()),x-46,589f,92f,132f)
         }
+        row.draw(916f)
         val slots = intArrayOf(-219,-87,0,132,219)
         for (i in slots.indices) {
             val x = 865f+slots[i]
             val digit = values.getValue("t$i")
-            c.drawBitmap(art.getValue(digit.toString()),null,RectF(x-36,205f,x+36,308f),ink)
+            row.tile(art.getValue(digit.toString()),x-36,205f,72f,103f)
         }
+        row.draw(865f)
         for (x in intArrayOf(712,931)) for (y in intArrayOf(229,267)) {
             box(x.toFloat(),y.toFloat(),18f,18f,5f,0xffffdc80)
         }
