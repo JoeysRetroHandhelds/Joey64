@@ -132,6 +132,43 @@ class SaveManager(private val context: Context, val saveName: String) {
         return ok
     }
 
+    /** The four players' Controller Paks; null when the save can't be read. */
+    internal fun paks(): List<PakFile.Pak>? = synchronized(SrmSync) {
+        try {
+            SrmSync.push(context, saveName)
+            (space.raw() as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
+            PakChange.paks(space, saveName)
+        } catch (e: IOException) { JLog.w(TAG, "can't read the Controller Paks: $e"); null }
+    }
+
+    /** The names that have an in-game save here ("Hexen (USA).srm"). */
+    internal fun savedFiles(): Set<String> = space.list(listOf(DataKind.Saves.dir)).mapTo(HashSet()) { it.name }
+
+    /** [player]'s pak in [name]'s save. */
+    internal fun pakIn(name: String, player: Int): PakFile.Pak =
+        try { synchronized(SrmSync) { PakChange.paks(space, name)[player] } } catch (e: IOException) { PakFile.Damaged }
+
+    internal fun deleteNote(player: Int, note: PakFile.Note): PakChange.Done = pakWork(saveName) {
+        PakChange.delete(space, saveName, player, note) { keepSave(saveName) }
+    }
+
+    internal fun copyNote(player: Int, note: PakFile.Note, toName: String, toPlayer: Int): PakChange.Done = pakWork(toName) {
+        PakChange.copy(space, saveName, player, note, toName, toPlayer) { keepSave(toName) }
+    }
+
+    /** A running game would write its own paks over the change. */
+    private fun pakWork(changed: String, job: () -> PakChange.Done): PakChange.Done = synchronized(SrmSync) {
+        if (com.joeysretro.joey64.MainActivity.gameRunning) return PakChange.Done.InPlay
+        try {
+            for (n in setOf(saveName, changed)) SrmSync.push(context, n)
+            (space.raw() as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.invalidateAfterSync()
+            job().also { if (it == PakChange.Done.Ok) dropWorkingCopy("$changed.srm") }
+        } catch (e: Exception) { JLog.e(TAG, "Controller Pak: $e"); PakChange.Done.Failed }
+    }
+
+    /** The save as it is, in backups; no older backup goes for it, however many notes are changed in a row. */
+    private fun keepSave(name: String): Boolean = change("$name.srm").keep { SaveBackups.keepAside(space, "$name.srm") }
+
     fun labelState(slot: Int, label: com.joeysretro.joey64.states.StateLabels.Label): Boolean =
         GameStates(context, saveName, space).setLabel(slot, label.name, label.pinned)
 

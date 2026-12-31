@@ -625,7 +625,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                                     com.joeysretro.joey64.launcher.screens.SavesTabsHost(savesFor!!, 0, { model.savesTab(it) }, { settingsHints = it }) { hints, tabs ->
                                         com.joeysretro.joey64.launcher.screens.SavesScreen(savesFor!!, onHints = hints,
                                             onPlay = { which, casual -> model.playWith(savesFor!!.game, which, casual) { intent -> context.startActivity(intent) } },
-                                            tabs = tabs) { backFromGamePage { model.closeSaves(back = true) } }
+                                            tabs = tabs, games = { model.games.value.orEmpty() }, nameOf = { model.saveNameOf(it) }) { backFromGamePage { model.closeSaves(back = true) } }
                                     }
                                     com.joeysretro.joey64.launcher.screens.DataLostPopup(model, onlyGame = true)
                                 }

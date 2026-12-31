@@ -77,11 +77,14 @@ private class SavesData(
     val backups: List<SaveManager.Backup>,
     val kept: List<com.joeysretro.joey64.saves.TransferBackups.Copy>,
     val replaced: List<ReplacedStates.Kept>,
+    val paks: List<com.joeysretro.joey64.saves.PakFile.Pak>?,
 )
 
 private sealed interface SvPopup {
     data object Restore : SvPopup
     data object DeleteSave : SvPopup
+    /** With the paks as they were: the page has none any more once the last note is deleted, and the popup says so first. */
+    data class Paks(val paks: List<com.joeysretro.joey64.saves.PakFile.Pak>) : SvPopup
     /** Save a copy as (save format mockup 2026-12-25, B4). */
     data object Copy : SvPopup
     /** [fromDelete]: back from Delete's question (B or Keep it), focus on Delete (A8 2026-11-12). */
@@ -118,7 +121,9 @@ private fun shortName(t: String) = com.joeysretro.joey64.launcher.library.Librar
 @Composable
 fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: String?, casual: Boolean) -> Unit,
                 /** The Saves | Screenshots tab row under the header (paksmenu mockup 2026-11-17, screen 2). */
-                tabs: (@Composable () -> Unit)? = null, onClose: () -> Unit) {
+                tabs: (@Composable () -> Unit)? = null,
+                /** The library's games and the name each one's save goes by, for a Controller Pak note copied to another game. */
+                games: () -> List<LibraryGame> = { emptyList() }, nameOf: suspend (LibraryGame) -> String? = { null }, onClose: () -> Unit) {
     val context = LocalContext.current
     val words = com.joeysretro.joey64.launcher.text.rememberWords()
     val c = JoeyTheme.colors
@@ -164,7 +169,9 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             val states = manager.states()
             SavesData(manager.gameSaves(), states,
                 states.mapNotNull { st -> st.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePreview(p)?.asImageBitmap()?.let { st.slot to it } } }.toMap(),
-                manager.backups(), manager.keptCopies(), manager.replaced())
+                manager.backups(), manager.keptCopies(), manager.replaced(),
+                // A running game could write to a pak at the same moment.
+                if (com.joeysretro.joey64.MainActivity.gameRunning) null else manager.paks()?.takeIf(::paksUsed))
         }
     }
     BackHandler { onClose() }
@@ -218,7 +225,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         val count = d.backups.size + d.kept.size
         val hasBackups = count > 0
         // A deleted state's row went: focus goes back to the first row.
-        val keys = listOf("bu", "copy", "rs", "del") + d.states.map { "s:${it.slot}" } + d.replaced.map { "r:${it.file}" }
+        val keys = listOfNotNull("bu", "copy", "pak".takeIf { d.paks != null }, "rs", "del") + d.states.map { "s:${it.slot}" } + d.replaced.map { "r:${it.file}" }
         val at = if (focused in keys) focused else keys.first()
         // The right panel's picture is no taller than leaves room for its lines (Odin 2 Portal 1920x1080: the
         // Last backup line was cut off at the bottom, and the panel has nothing to focus to scroll to it). What the
@@ -257,6 +264,8 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             val hasSrm = d.saves.any { !it.isDisk }
             JoeyRow(w(R.string.save_copy_row), Modifier.initialFocus(at == "copy"), value = w(R.string.saves_value_opens), enabled = hasSrm, isNew = true,
                 onFocused = { if (it) focused = "copy" }) { if (hasSrm && !working) popup = SvPopup.Copy }
+            if (d.paks != null) JoeyRow(w(R.string.pak_row), Modifier.initialFocus(at == "pak"), value = w(R.string.saves_value_opens), isNew = true,
+                detail = paksLine(words, d.paks), onFocused = { if (it) focused = "pak" }) { if (!working) popup = SvPopup.Paks(d.paks) }
             JoeyRow(w(R.string.saves_page_restore), Modifier.initialFocus(at == "rs"), value = if (hasBackups) w(R.string.saves_page_restore_count, count) else null, enabled = hasBackups,
                 onFocused = { if (it) focused = "rs" }) { if (hasBackups) popup = SvPopup.Restore }
             JoeyRow(w(R.string.saves_page_delete_save), Modifier.initialFocus(at == "del"), enabled = hasSave,
@@ -327,6 +336,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         val (title, text) = when (at) {
             "bu" -> w(R.string.saves_page_back_up_now) to w(if (hasSave) R.string.saves_page_back_up_help else R.string.saves_page_back_up_help_none, name)
             "copy" -> w(R.string.save_copy_row) to w(R.string.save_copy_help_game, name)
+            "pak" -> w(R.string.pak_row) to w(R.string.pak_help)
             "rs" -> w(R.string.saves_page_restore) to when {
                 d.kept.isNotEmpty() -> w(R.string.saves_pak_help, name, n, d.kept.size)
                 !hasBackups -> w(R.string.saves_page_restore_help_none, name)
@@ -406,6 +416,10 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             }
         }
         SvPopup.Copy -> SaveCopyFlow(g.saveName, { text, busy -> if (text != null && !busy) copied = false to text }) { popup = null }
+        is SvPopup.Paks -> d?.let {
+            PakFlow(g, manager, p.paks, games, nameOf, onChanged = { version++ },
+                onBackups = if (d.backups.isEmpty()) null else ({ popup = SvPopup.Restore })) { popup = null }
+        }
         SvPopup.DeleteSave -> JoeyDialog(onDismiss = { popup = null }, hints = hints, width = 470.dp) {
             Column {
                 PopupTitle(w(R.string.saves_page_delete_save_title, name), w(R.string.saves_page_delete_save_sub))

@@ -183,6 +183,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
             com.joeysretro.joey64.touch.TouchSettings.ROW_PAGE -> words.get(s.pageSize.label)
             com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW -> words.get(s.show.label)
             com.joeysretro.joey64.touch.TouchSettings.ROW_OPACITY -> pct(s.opacity)
+            com.joeysretro.joey64.touch.TouchSettings.ROW_COLOURS -> words.get(s.colours.label)
             com.joeysretro.joey64.touch.TouchSettings.ROW_HAPTICS -> onOff(s.haptics)
             com.joeysretro.joey64.touch.TouchSettings.ROW_HIDE -> com.joeysretro.joey64.touch.TouchSettings.hideLabel(words, s.hideAfter)
             com.joeysretro.joey64.touch.TouchSettings.ROW_STICK -> words.get(s.stick.label)
@@ -193,6 +194,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
             else -> words.get(if (s === t) R.string.picture_its_own else R.string.settings_global)
         }
         val names = listOf(com.joeysretro.joey64.touch.TouchSettings.ROW_SHOW to R.string.touch_row_show, com.joeysretro.joey64.touch.TouchSettings.ROW_OPACITY to R.string.touch_row_opacity,
+            com.joeysretro.joey64.touch.TouchSettings.ROW_COLOURS to R.string.touch_row_colours,
             com.joeysretro.joey64.touch.TouchSettings.ROW_HAPTICS to R.string.touch_row_haptics, com.joeysretro.joey64.touch.TouchSettings.ROW_HIDE to R.string.touch_row_hide,
             com.joeysretro.joey64.touch.TouchSettings.ROW_LANDSCAPE to R.string.touch_row_landscape, com.joeysretro.joey64.touch.TouchSettings.ROW_PORTRAIT to R.string.touch_row_portrait,
             com.joeysretro.joey64.touch.TouchSettings.ROW_PAGE to R.string.touch_row_page_size,

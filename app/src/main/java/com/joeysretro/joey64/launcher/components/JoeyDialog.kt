@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -149,10 +150,12 @@ fun JoeyDialog(
     wrap: Boolean = false,
     /** A single focused stepper handles L1/R1 itself, including repeats and release. */
     rowHandlesShoulders: Boolean = false,
+    /** A tap on a hint, by its key, for one that touch has no other way to (L/R). */
+    onHintTap: ((String) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val spec = PopupSpec(onDismiss, hints, dismissible, tapOutsideCloses, onOptions, interceptBack, onPadButton, onPadButtonUp, width,
-        fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, hintMore, bare, wrap, rowHandlesShoulders,
+        fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, hintMore, bare, wrap, rowHandlesShoulders, onHintTap,
         JoeyTheme.colors, JoeyTheme.type, JoeyTheme.spacing, content)
     val entry = remember { PopupEntry(spec) }
     // Handed over while composing, not after: a popup whose contents follow its own state (Options turning into
@@ -194,7 +197,7 @@ internal class PopupSpec(
     val onDismiss: () -> Unit, val hints: List<Hint>, val dismissible: Boolean, val tapOutsideCloses: Boolean,
     val onOptions: (() -> Unit)?, val interceptBack: (() -> Boolean)?, val onPadButton: ((Int) -> Unit)?, val onPadButtonUp: ((Int) -> Unit)?,
     val width: Dp, val fullScreen: Boolean, val atTop: Boolean, val riseWithKeyboard: Boolean, val sidePanel: Boolean,
-    val hintEnd: String?, val hintMore: List<HintEnd>, val bare: Boolean, val wrap: Boolean, val rowHandlesShoulders: Boolean,
+    val hintEnd: String?, val hintMore: List<HintEnd>, val bare: Boolean, val wrap: Boolean, val rowHandlesShoulders: Boolean, val onHintTap: ((String) -> Unit)?,
     val colors: com.joeysretro.joey64.launcher.theme.JoeyColors, val type: com.joeysretro.joey64.launcher.theme.JoeyType,
     val spacing: com.joeysretro.joey64.launcher.theme.JoeySpacing, val content: @Composable () -> Unit,
 )
@@ -335,7 +338,7 @@ private fun PopupFrame(entries: List<PopupEntry>, inFront: Boolean = true) {
             }
             if (!bare) CompositionLocalProvider(LocalPageHints provides null) {
                 val typing = padKeyboardHints()
-                HintRow(typing ?: ts.hints, end = ts.hintEnd.takeIf { typing == null }, endMore = if (typing == null) ts.hintMore else emptyList())
+                HintRow(typing ?: ts.hints, end = ts.hintEnd.takeIf { typing == null }, endMore = if (typing == null) ts.hintMore else emptyList(), onTap = ts.onHintTap.takeIf { typing == null })
             }
         }
         } } }
@@ -664,6 +667,33 @@ fun PopupTitle(title: String, subtitle: String? = null) {
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp)) {
         Text(title, style = JoeyTheme.type.popupTitle, color = JoeyTheme.colors.text, modifier = Modifier.semantics { heading() })
         if (subtitle != null) Text(subtitle, style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim)
+    }
+}
+
+/**
+ * A popup's title between two round arrows, for a popup that shows one of several things (Controller Pak, Player 1 to 4):
+ * [turn] gets -1 or 1. Touch only: a controller has its own buttons for it, and without a touchscreen there are no arrows.
+ */
+@Composable
+fun PopupTitleTurn(title: String, subtitle: String?, before: String, after: String, turn: (Int) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    if (!androidx.compose.runtime.remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(ctx) }) { PopupTitle(title, subtitle); return }
+    val c = JoeyTheme.colors
+    @Composable
+    fun arrow(sign: String, says: String, by: Int) = Box(Modifier.fingerAround(30.dp).focusProperties { canFocus = false }
+        .clickable(role = androidx.compose.ui.semantics.Role.Button) { turn(by) }
+        .semantics { contentDescription = says }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(30.dp).joeyFill(c.chip, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            Text(sign, style = JoeyTheme.type.heading, color = c.text, modifier = Modifier.clearAndSetSemantics { })
+        }
+    }
+    androidx.compose.foundation.layout.Row(Modifier.padding(start = JoeyTheme.spacing.rowPadH, end = JoeyTheme.spacing.rowPadH, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        arrow("‹", before, -1)
+        Column(Modifier.weight(1f, fill = false).padding(horizontal = 9.dp)) {
+            Text(title, style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.semantics { heading() })
+            if (subtitle != null) Text(subtitle, style = JoeyTheme.type.note, color = c.textDim)
+        }
+        arrow("›", after, 1)
     }
 }
 
