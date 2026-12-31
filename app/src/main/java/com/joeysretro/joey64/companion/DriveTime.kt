@@ -38,22 +38,26 @@ internal object DriveTime {
             fill(x,y,w-18,h-18,0x15121b)
             fill(x,y+4,w-30,h-38,0x070609)
         }
-        fun text(s:String,x:Float,y:Float,k:Float) {
+        fun text(s:String,x:Float,y:Float,k:Float,team:Bitmap?=null) {
+            val row=PageStrip(c,p)
+            if(team!=null) row.tile(team,-259f,100f,352f,88f)
             s.forEachIndexed { i,ch ->
                 if(ch!=' ') {
                     val key=if(ch==':') "colon" else ch.toString()
                     val image=art.getValue("@padded/"+key)
                     val inset=if(ch==':') 2.5f else 0f
-                    c.drawBitmap(image,null,box(x+((i-(s.length-1)*.5f)*8.7f+inset)*k,y,10*k,12*k),p)
+                    val start=if(team==null) 0f else 183f
+                    val cx=start+((i-(s.length-1)*.5f)*8.7f+inset)*k
+                    row.tile(image,cx-5*k,y-6*k,10*k,12*k)
                 }
             }
+            row.draw(x)
         }
         for(i in 0..1) {
             val x=324f+592*i
             panel(x,144f,556f,172f)
             val team=if(i==0) "away" else "home"
-            c.drawBitmap(art.getValue(team),null,box(x-83,144f,352f,88f),p)
-            text(values.getValue(team+"Score").toString(),x+183,150f,7.5f)
+            text(values.getValue(team+"Score").toString(),x,150f,7.5f,art.getValue(team))
         }
         panel(620f,461f,1148f,342f)
         val t=values.getValue("seconds")
