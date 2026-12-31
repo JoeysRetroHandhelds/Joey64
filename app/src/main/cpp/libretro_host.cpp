@@ -4339,11 +4339,11 @@ void runLoop() {
                 LOGI("state save %s at frame %u: %s (%zu bytes)", path.c_str(), ran, ok ? "written" : "FAILED", s.size());
             }
         }
-        // Dev (env N64_HASH_RAM=<n>): logs a hash of RDRAM every n frames after the state loads, to check that two
+        // Dev (env N64_HASH_RAM=<n>): logs a hash of RDRAM every n frames after the state loads (from the start without one), to check that two
         // builds emulate the same thing (benchmark runs are deterministic from a state).
         static const int hashEvery = getenv("N64_HASH_RAM") ? atoi(getenv("N64_HASH_RAM")) : 0;
         static int hashFrame = 0;
-        if (hashEvery > 0 && (stateWait == 0 || g_startLoaded) && ++hashFrame % hashEvery == 0) {
+        if (hashEvery > 0 && (stateWait <= 0 || g_startLoaded) && ++hashFrame % hashEvery == 0) {
             // Async parallel-RDP copies its drawing into RDRAM on a worker as the GPU finishes: without the settle the
             // hash raced it (RG353P 2026-11-21: 9 of 9 hashes raced, the RDRAM dumps of two runs identical).
             if (g_rdpSettle) g_rdpSettle();

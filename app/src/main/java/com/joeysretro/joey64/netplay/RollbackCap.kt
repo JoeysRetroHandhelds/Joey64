@@ -25,8 +25,12 @@ object RollbackCap {
     const val MIN_CPU_MHZ = 2200L
     const val MIN_ADRENO = 730
 
-    /** The window for a device with [totalMemMb], its fastest core's [maxCpuMhz] and the GPU [familyKey]. */
-    fun of(totalMemMb: Long, maxCpuMhz: Long, familyKey: String?): Int {
+    /**
+     * The window for a device with [totalMemMb], its fastest core's [maxCpuMhz] and the GPU [familyKey]. None with [ownFiles]
+     * (a 64DD disk, a Transfer Pak's Game Boy save): a state doesn't hold them, so what a wrongly guessed frame wrote stays.
+     */
+    fun of(totalMemMb: Long, maxCpuMhz: Long, familyKey: String?, ownFiles: Boolean = false): Int {
+        if (ownFiles) return 0
         if (totalMemMb in 1 until MIN_MEM_MB) return 0
         if (maxCpuMhz in 1 until MIN_CPU_MHZ) return 0
         val k = familyKey ?: return 0

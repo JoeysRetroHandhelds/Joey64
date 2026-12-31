@@ -17,7 +17,8 @@
     {
       "id": "NRI", "title": "The New Tetris",
       "settings": [
-        {"what": "synchronous parallel-RDP, also in fast-forward", "where": "kSyncRdpGames", "why": "async: halts on a 'secret cheat, power off' screen after ~10 s"}
+        {"what": "synchronous parallel-RDP, also in fast-forward", "where": "kSyncRdpGames", "why": "async: halts on a 'secret cheat, power off' screen after ~10 s"},
+        {"what": "CountPerOp 1", "where": "core mupen64plus.ini.h", "why": "the sound ran dry during play at the default 2: silent 1.5% of the first 2 minutes, now 0 (PC 2026-12-27; the same direction on the Flip at 1x)"}
       ],
       "fixed": [
         {"what": "ran at 121 fps on 120 Hz screens (audio did not pace it)", "fix": "speed cap when audio does not pace, app 0985fb0"}
@@ -225,9 +226,24 @@
     },
     {
       "id": "NSM", "crc": "A97AA1A91B749C63", "title": "SM64 Elise (hack)",
+      "notes": [
+        "The camera frustums with a negative far plane are patched here too (21, core fix_negative_far): seven minutes of random play at 1x on a Retroid Pocket 5, 60 fps, pictures normal, no freeze; its first area is nearly black without the patch as well (2026-12-27)"
+      ],
       "issues": [
         {"status": "fixed", "devices": "all", "what": "froze on its title part-way through the fade-in (same on parallel-RDP, GLideN64, HLE/LLE RSP, LLE audio, interpreter, CountPerOp 3): the counter timing. Fixed by CountPerOp 1 in the core ini (MD5 193C195A5C5B28ACD0D7346F050DEEA5; core aa9ca58 / sp-dynarec b27858f, core e33d0279 = app-spfix3)", "evidence": "duo-elise1..7 2026-11-09: title fades in fully and file select appears with default settings on app-spfix3"},
         {"status": "fixed", "devices": "Adreno 650-690 (Retroid Pocket 5)", "what": "coloured specks across the top of the picture before and on the file select at 1x (2026-11-22: \"Elise on the RP5 home screen had a ton of graphical issues\"): the TurnipZ driver, Auto's pick for the 650-690 from 2026-11-21 (also in DK64, GoldenEye, Conker); ARMSX2, Mr Purple T19 and the system driver draw it clean. Fixed by Auto taking ARMSX2 there (GpuRules.autoDriver / chain)", "evidence": "rp5elise 2026-11-22: TurnipZ specks, ARMSX2 / T19 / system none; armsx2c-rp5 short compat 21/21 at 1x, Elise's file select clean"}
+      ]
+    },
+    {
+      "id": "NSM", "crc": "F05DC1BBFAF9C6F6", "title": "SM64 Peach's Fury (hack)",
+      "notes": [
+        "The camera frustums with a negative far plane are patched here too (8, core fix_negative_far): seven minutes of random play at 1x on a Retroid Pocket 5, 60 fps, pictures normal, no freeze (2026-12-27)"
+      ]
+    },
+    {
+      "id": "NSM", "crc": "4246E6B0F112A468", "title": "Super Mario Land 64 (hack)",
+      "notes": [
+        "The camera frustums with a negative far plane are patched here too (13, core fix_negative_far): seven minutes of random play at 1x on a Retroid Pocket 5, 60 fps, pictures normal, no freeze (2026-12-27)"
       ]
     },
     {
@@ -574,7 +590,8 @@
         {"what": "parallel-RSP waits for the CPU to resume yielded tasks", "where": "rsp_core.c rsp_interrupt_event", "why": "Matches cxd4 task scheduling for this game while retaining parallel-RSP. Explicit cxd4 remains available."}
       ],
       "fixed": [
-        {"what": "black screen on parallel-RDP (parallel-RSP)", "fix": "cxd4 RSP for this game (2026-11-14)", "evidence": "Snapdragon 8 Gen 3 tester reports 2026-11-14 (Gauntlet Legends: 10 frames in 22-34 s, plays on GLideN64); Odin 2 Portal p2-gl / p2-boss: black on parallel-RSP, 60 fps on cxd4"}
+        {"what": "black screen on parallel-RDP (parallel-RSP)", "fix": "cxd4 RSP for this game (2026-11-14)", "evidence": "Snapdragon 8 Gen 3 tester reports 2026-11-14 (Gauntlet Legends: 10 frames in 22-34 s, plays on GLideN64); Odin 2 Portal p2-gl / p2-boss: black on parallel-RSP, 60 fps on cxd4"},
+        {"what": "run-ahead: sky and far buildings missing, at times or for good after the pause menu, on GPUs with smart sync", "fix": "core: run-ahead's take and put back also wait for a display list that isn't finished at the frame's end", "evidence": "RP5 1x and 2x 2026-12-27: game memory equal in 194 of 194 checks, the same paused frame right; also Banjo-Kazooie, The New Tetris, Donkey Kong 64, Stunt Racer 64"}
       ]
     },
     {
@@ -798,7 +815,8 @@
     {
       "id": "NSF", "crc": "AC9F7DA7A8C029D8", "title": "San Francisco Rush - Extreme Racing (USA) (En,Fr,De) (Rev 1)",
       "settings": [
-        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NSF: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 7.0 lines, and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0868 f0868_b9000.png); 2026-11-16 \"51, not menu-only\""}
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt (code NSF: every region, revision and hack)", "why": "junk in the border a TV hid, seen in play: the smallest border over the crop sheet's shots is 7.0 lines, and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop-joey.tsv, f0868 f0868_b9000.png); 2026-11-16"},
+        {"what": "CountPerOp 1", "where": "core mupen64plus.ini.h", "why": "the sound ran dry during play at the default 2: silent 0.8% of the first 2 minutes, now 0 (PC 2026-12-27; the same direction on the Flip at 1x)"}
       ]
     },
     {
@@ -1243,13 +1261,15 @@
     {
       "id": "NHL", "crc": "6DFDCDC34DE701C8", "title": "NHL Breakaway 98 (USA)",
       "settings": [
-        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NHLE: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Widest is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0678); 2026-11-22 \"Yes, all of them\""}
+        {"what": "Crop edges Widest (16 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NHLE: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Widest is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0678); 2026-11-22"},
+        {"what": "CountPerOp 1", "where": "core mupen64plus.ini.h", "why": "the sound ran dry during play at the default 2: silent 7.5% of the first 2 minutes, now 3.8% (PC 2026-12-27; the same direction on the Flip at 1x)"}
       ]
     },
     {
       "id": "NH9", "crc": "874621CB0031C127", "title": "NHL Breakaway 99 (Europe)",
       "settings": [
-        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NH9P: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0679); 2026-11-22 \"Yes, all of them\""}
+        {"what": "Crop edges Thin (4 lines) by default, while neither All games nor the game sets Crop edges", "where": "video/GameCrop.kt GAMES4 (code NH9P: this region's every revision and hack)", "why": "a border on both crop-pass shots (7 s and 30 s into the attract scene), and Thin is the largest size that cuts no picture (joey64-notes docs/crop/crop8-sum.tsv, f0679); 2026-11-22"},
+        {"what": "CountPerOp 1", "where": "core mupen64plus.ini.h", "why": "the sound ran dry during play at the default 2: silent 7.0% of the first 2 minutes, now 3.4% (PC 2026-12-27; the same direction on the Flip at 1x)"}
       ]
     },
     {
@@ -1731,6 +1751,30 @@
       "id": "", "md5": "5389958dfd395531ce2381f4ab39e798", "title": "Riqa (Europe) (Proto) (2000-02-14)",
       "issues": [
         {"status": "parked", "devices": "all", "what": "hangs on frame 1 (CPU loops, no VI frame). 16,258,640 bytes (a 16 MB build short by 507 KB: likely an incomplete dump), blank header; the same boot code as the three later Riqa protos, which run; a correct header checksum and padding to 16 MB change nothing", "evidence": "runs cfx-rc-o2p, cfx-rq-o2p, cfx-rp-o2p 2026-12-16"}
+      ]
+    },
+    {
+      "id": "NV8", "title": "Vigilante 8",
+      "issues": [
+        {"status": "open", "devices": "Adreno 740 (Odin 2 Portal, Thor)", "what": "too slow at 4x with the game's own Resolution on High: 43 to 60 fps, 640 dots wide and interlaced, so twice the work of Normal; Normal holds 60 at 4x, High holds 60 at 2x and dips to 58 once at 3x", "evidence": "Odin 2 Portal 2026-12-27, runs v82 to v84, limit on; report 2365 (Thor, 53 fps at 4x)"}
+      ]
+    },
+    {
+      "id": "NJD", "title": "Jet Force Gemini",
+      "issues": [
+        {"status": "open", "devices": "Mali-G52 (Flip)", "what": "the opening scene after a new game is short of full speed at 2x (56 to 57 fps at its end, 35 to 47 for a few seconds earlier in it): the graphics chip's limit; 1.5x and 1x reach 60", "evidence": "Flip 2026-12-27, runs g2fl and g3fl: blending, reuse and tile cover switches change nothing"}
+      ]
+    },
+    {
+      "id": "NWS", "title": "International Superstar Soccer '98",
+      "settings": [
+        {"what": "CountPerOp 1", "where": "core mupen64plus.ini.h", "why": "the sound ran dry during play at the default 2: silent 1.9% of the first 2 minutes, now 0 (PC 2026-12-27; the same direction on the Flip at 1x)"}
+      ]
+    },
+    {
+      "id": "NHG", "title": "F1 Pole Position 64 / Human Grand Prix",
+      "settings": [
+        {"what": "CountPerOp 1", "where": "core mupen64plus.ini.h", "why": "the sound ran dry during play at the default 2: silent 5.7% (USA) and 9.7% (Japan) of the first 2 minutes, now 2.9% and 5.5% (PC 2026-12-27; the same direction on the Flip at 1x)"}
       ]
     }
   ]

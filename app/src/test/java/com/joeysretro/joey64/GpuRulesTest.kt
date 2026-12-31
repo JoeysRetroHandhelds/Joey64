@@ -843,7 +843,20 @@ class GpuRulesTest {
         assertEquals(0, t("good").decide().level)
         assertEquals(0, t("other").decide().level)
         t("bad").begin(); t("bad").drew()
-        assertEquals(GpuTrial.Pick(2, "known good at level 2 (this game's own)", true, t("bad").decide().history), t("bad").decide())
+        assertEquals(GpuTrial.Pick(2, "known good at level 2 (this game's own)", true, t("bad").decide().history, gameOnly = true), t("bad").decide())
+    }
+
+    @Test fun aFasterDriverForAGamesOwnLevelStaysWithThatGame() {
+        val st = MapStore()
+        fun t(game: String) = GpuTrial(st, "1", "gpu", 4, game)
+        t("x").begin(); assertTrue(t("x").fail(GpuTrial.NO_PICTURE))
+        t("y").begin(); t("y").drew(); t("x").begin(); t("x").drew()
+        assertTrue(t("x").decide().gameOnly); assertFalse(t("y").decide().gameOnly)
+        t("x").keep(2)
+        assertEquals(2, t("x").decide().level); assertTrue(t("x").decide().good)
+        assertEquals(0, t("y").decide().level); assertTrue(t("y").decide().good)
+        t("y").keep(1)
+        assertEquals(1, t("y").decide().level); assertEquals(1, t("z").decide().level)
     }
 
     @Test fun aSecondGameFailingChecksTheDriverOff() {

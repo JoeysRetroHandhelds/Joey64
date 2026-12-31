@@ -326,6 +326,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val renderer = setupGpu()
         // The trial's driver can't work here: the game screen is starting again with the next one.
         if (trialRestarting) return
+        // Dev: --es restart_test <any>: starts again once as after a driver that doesn't load ("alone": without the library).
+        devString("restart_test")?.let { how ->
+            intent.removeExtra("restart_test"); JLog.i(TAG, "restart test $how")
+            trialRestarting = true; plannedRestart("trial", "load"); finish()
+            if (how == "alone") RestartActivity.restart(this, trialNextStart()) else trialRestart()
+            return
+        }
         parallel = renderer == "parallel"
         val tvWindow = hdrTv
         if (tvWindow != null) gameDisplay?.on?.let { moveHdr(true, tvWindow, it) }
@@ -951,12 +958,13 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             devString("opts") == null && GpuRules.gameRenderer(md5Now) == null) {
             val sp = GpuSpeed(trialStore(), install, trialKey, chain.value.size, startStep().packed).also { it.pid = { android.os.Process.myPid() } }
             val listLevel = GpuOrder.pick(GpuOrder.cached(this, trialGpuName), chain.value, level)
-            when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt, lastMemoryKillPid)) {
+            val skip = trialPick.history.map { it.first }.toSet() + GpuRules.speedSkip(systemFamily, chain.value)
+            when (val st = sp.start(md5Now, level, listLevel, lastMemoryKillAt, lastMemoryKillPid, skip, roomPlay)) {
                 is GpuSpeed.Start.Run -> speedTry = st.t
                 is GpuSpeed.Start.Gone -> speedGone = st
                 GpuSpeed.Start.None -> {}
             }
-            speed = sp; speedMd5 = md5Now; speedInstall = install
+            if (!roomPlay) { speed = sp; speedMd5 = md5Now; speedInstall = install }
         }
         val runLevel = speedTry?.level ?: level
         speedLevel = runLevel
@@ -1015,7 +1023,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 trialRestarting = true
                 plannedRestart("settings", if (why == GpuRules.LOAD) "load" else "unsupported")
                 finish()
-                RestartActivity.restart(this, trialNextStart())
+                trialRestart()
                 return "gliden64"
             }
             // It loads and has what parallel-RDP needs, but its swapchain may never come (RG477M,
@@ -1129,7 +1137,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // (GLideN64 picked loads no driver, so it says nothing about either; nor does a start past the chain's end.)
         // A picked renderer on the trial's stock driver reads as GLideN64 here, though Auto runs parallel-RDP there: kept as Auto left it.
         if (!glPicked && (rendererLevel == null || parallelForGpu)) prefs.putString("auto_renderer", if (parallelForGpu) "parallel" else "gliden64")
-        if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level)) {
+        // (A game on its own level, after a driver failed with it alone, says nothing about the others.)
+        if (devString("driver") == null && videoDriver == null && !glPicked && (rendererLevel == null || rendererLevel == level) && trialPick?.gameOnly != true) {
             prefs.putString("driver", when {
                 level > sharedLevel -> chain.value.getOrNull(sharedLevel)?.id
                 custom == null -> "system"
@@ -1201,7 +1210,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             else -> "unsupported"
         })
         finish()
-        RestartActivity.restart(this, trialNextStart())
+        trialRestart()
     }
 
     /**
@@ -1242,7 +1251,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             else -> "unsupported"
         })
         finish()
-        RestartActivity.restart(this, trialNextStart())
+        trialRestart()
     }
 
     /** At the start: pop-up 1 or 4 for a try's first start, or the word that the last try didn't start. */
@@ -1328,10 +1337,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         when (val v = sp.judge(md5, speedLevel, speedGood, NativeBridge.contentFps(), skip)) {
             is GpuSpeed.Verdict.Next -> JLog.i(TAG, "GPU speed: ${chainName(speedGood)} is slow in this game, ${chainName(v.level)} next start")
             is GpuSpeed.Verdict.Kept -> {
-                GpuTrial(trialStore(), speedInstall, trialKey, trialChain.size).keep(v.level)
+                GpuTrial(trialStore(), speedInstall, trialKey, trialChain.size, md5).keep(v.level)
                 speedGood = v.level; speedTry = null
                 JLog.i(TAG, "GPU speed: ${chainName(v.level)} kept, faster than ${chainName(v.from)}")
-                getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain.getOrNull(v.level)?.id).apply()
+                if (trialInfo?.gameOnly != true) getSharedPreferences("device", MODE_PRIVATE).edit().putString("driver", trialChain.getOrNull(v.level)?.id).apply()
                 if (popups) overlay?.show(InGamePopup("gpuspeed", InGamePopup.Kind.GpuOk, getString(R.string.ingame_gpu_faster_found), chainName(v.level),
                     getString(R.string.ingame_gpu_from_now_on)))
             }
@@ -1347,6 +1356,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** The same start again (the same game, state and extras), for the trial's next driver. */
+    /** Starts this game again in a new process, over the library when that is where it came from. */
+    private fun trialRestart() =
+        RestartActivity.restart(this, trialNextStart(), library = com.joeysretro.joey64.launcher.LauncherActivity.started)
+
     private fun trialNextStart(): Intent = Intent(intent).apply {
         component = intent.component
         removeExtra(EXTRA_PLAY_NOTE)
@@ -1488,7 +1501,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         plannedRestart("trial", why)
         if (owner === this) { NativeBridge.stop(); owner = null }
         finish()
-        RestartActivity.restart(this, trialNextStart())
+        trialRestart()
     }
 
     /** /sys/class/kgsl/kgsl-3d0/gpu_model ("Adreno740v2"), when this device lets the app read it. */
@@ -1644,7 +1657,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             trialRestarting = true
             plannedRestart("swapWatch", "swapchain")
             finish()
-            RestartActivity.restart(this@MainActivity, trialNextStart())
+            trialRestart()
         }
     }
 
@@ -4122,7 +4135,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
             val mem = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem shr 20
             val mhz = com.joeysretro.joey64.netplay.RollbackCap.maxCpuMhz()
-            val cap = com.joeysretro.joey64.netplay.RollbackCap.of(mem, mhz, gpuFamilyKey)
+            val cap = com.joeysretro.joey64.netplay.RollbackCap.of(mem, mhz, gpuFamilyKey,
+                ownFiles = ddCart != null || RomFiles.isDiskName(rom) || p.tpak?.any { it.first.isNotEmpty() } == true)
             android.system.Os.setenv("N64_NETPLAY_RB_CAP", cap.toString(), true)
             JLog.i(TAG, "netplay: this device can guess $cap inputs ahead for rollback ($mem MB, ${mhz} MHz, ${gpuFamilyKey ?: "GPU unknown"})")
         }
@@ -8081,6 +8095,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     // The screenshot hotkey without the chord (taking the stock preview pictures, 2026-11-12).
                     "screenshot" -> hotkeyScreenshot()
                     "nospace" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, 4 * mb, slotName(currentSlot()), devFree = mb)
+                    // Any hotkey by its name: --es what hotkey --es name TexPackToggle
+                    "hotkey" -> HotkeyAction.entries.firstOrNull { it.name == i.getStringExtra("name") }?.let { hotkey(it) }
                     "nospace-shot" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.Screenshot, 900 * 1024L, devFree = mb / 2)
                     "nospace-save" -> noSpace(com.joeysretro.joey64.saves.NoSpace.What.GameSave, 290 * 1024L, devFree = 100 * 1024L)
                     "resolution" -> stepUpscale(i.getIntExtra("step", 1))

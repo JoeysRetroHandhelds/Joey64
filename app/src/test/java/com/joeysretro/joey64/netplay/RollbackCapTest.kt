@@ -21,6 +21,10 @@ class RollbackCapTest {
         assertEquals(0, RollbackCap.of(8_000, 3_000, null))          // GPU not known
     }
 
+    @Test fun aDiskOrATransferPakUsesTheSharedDelay() {
+        assertEquals(0, RollbackCap.of(11_000, 4_320, "adreno830", ownFiles = true))
+    }
+
     @Test fun unreadableValuesDontBlock() {
         assertEquals(12, RollbackCap.of(0, 0, "adreno830"))
     }

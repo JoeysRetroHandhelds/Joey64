@@ -25,7 +25,12 @@ class RestartActivity : Activity() {
         if (latest(this).replaced(intent.action.takeIf { intent.getBooleanExtra(EXTRA_NOTED, false) })) { finish(); return }
         Process.killProcess(intent.getIntExtra(EXTRA_PID, -1))
         @Suppress("DEPRECATION")
-        intent.getParcelableExtra<Intent>(EXTRA_NEXT)?.let { startActivity(it) }
+        intent.getParcelableExtra<Intent>(EXTRA_NEXT)?.let {
+            if (!intent.getBooleanExtra(EXTRA_LIBRARY, false)) startActivity(it)
+            // The library first, under the game. CLEAR_TASK: what is left of the killed process's task goes.
+            else startActivities(arrayOf(Intent(this, com.joeysretro.joey64.launcher.LauncherActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), it))
+        }
         finish()
         Runtime.getRuntime().exit(0)
     }
@@ -34,6 +39,7 @@ class RestartActivity : Activity() {
         private const val EXTRA_NEXT = "com.joeysretro.joey64.RESTART_NEXT"
         /** The restart could write down that it is the newest: without that, an older note says nothing about it. */
         private const val EXTRA_NOTED = "com.joeysretro.joey64.RESTART_NOTED"
+        private const val EXTRA_LIBRARY = "com.joeysretro.joey64.RESTART_LIBRARY"
         private const val EXTRA_PID = "com.joeysretro.joey64.RESTART_PID"
 
         /** What a restart hands over isn't written again by this process. */
@@ -51,7 +57,11 @@ class RestartActivity : Activity() {
          */
         fun unpacking(c: Context) { if (!sent) latest(c).sent("game") }
 
-        fun restart(from: Context, next: Intent) {
+        /**
+         * [library]: the library is put under [next] anew. Android drops an activity whose process ends before its state was
+         * saved, which is the library's while the game screen over it only just came: Quit then showed the app behind.
+         */
+        fun restart(from: Context, next: Intent, library: Boolean = false) {
             next.getStringExtra(MainActivity.EXTRA_ROM_PATH)?.let(romCache::hand)
             // Its own action each time: Android only brings a task to the front that began with this same intent (a game that
             // was itself started through here with none open), and the next game never came.
@@ -61,6 +71,7 @@ class RestartActivity : Activity() {
                 action = id
                 putExtra(EXTRA_NEXT, next)
                 putExtra(EXTRA_NOTED, noted)
+                putExtra(EXTRA_LIBRARY, library)
                 putExtra(EXTRA_PID, Process.myPid())
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             })

@@ -133,14 +133,18 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
     /**
      * At a start of [md5] with the trial's good level [good]: a try for this game (or any game) runs; a try that began
      * and never drew died ([GpuTrial.STOPPED]); [listLevel] (the reports' list's pick, ahead of [good]) starts a try.
+     * [skip]: levels the trial already failed here, never tried, a waiting one neither. [inRoom]: a netplay room runs the
+     * good level, and a waiting try stays for the next play outside one.
      */
-    fun start(md5: String?, good: Int, listLevel: Int?, memoryKillAt: Long? = null, killedPid: Int? = null): Start {
+    fun start(md5: String?, good: Int, listLevel: Int?, memoryKillAt: Long? = null, killedPid: Int? = null,
+              skip: Set<Int> = emptySet(), inRoom: Boolean = false): Start {
+        if (inRoom) return Start.None
         // Earlier installs' and system drivers' records never apply again (the key changed): drop them. The same GPU's
         // other key stays, as in GpuTrial.decide.
         for (k in store.keys()) if (k.substringBefore('|') in RECORDS && !GpuTrial.sameRecords(k, install, systemGpu)) store.put(k, null)
         var s = read()
         s.now?.let { t ->
-            if (t.level == good || t.level >= levels) { s = s.copy(now = null); write(s) }
+            if (t.level == good || t.level >= levels || t.level in skip) { s = s.copy(now = null); write(s) }
             // Ended for low memory after the try began (GpuTrial.decide): not counted once; it starts over. A second in a
             // row at the same level counts.
             else if (t.begun && memoryKillAt != null && (store.get(beganKey)?.toLongOrNull() ?: Long.MAX_VALUE) <= memoryKillAt &&
@@ -158,7 +162,7 @@ class GpuSpeed(private val store: GpuTrial.Store, private val install: String, p
         s.note?.let { n -> write(s.copy(note = null)); return Start.Gone(n, "") }
         val t = s.now
         if (t != null && (t.md5 == ANY || t.md5 == md5)) return Start.Run(t)
-        if (t == null && listLevel != null && listLevel != good && listLevel in 0 until levels && listLevel !in s.tried) {
+        if (t == null && listLevel != null && listLevel != good && listLevel in 0 until levels && listLevel !in s.tried && listLevel !in skip) {
             val n = Try(ANY, listLevel, true)
             write(s.copy(now = n))
             return Start.Run(n)

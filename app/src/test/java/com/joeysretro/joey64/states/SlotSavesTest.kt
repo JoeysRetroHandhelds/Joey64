@@ -460,6 +460,20 @@ class SlotSavesTest {
         assertTrue(leftovers().isEmpty()); assertTrue(backups().isEmpty())
     }
 
+    /** A commit puts the PNG in place, then deletes the capture: a read that falls between the two still finds the picture. */
+    @Test fun aPictureReadWhileACommitFilesItIsThere() {
+        assertTrue(save(1, 7)); val st = s.staged(1)!!
+        val png = File(st.dir, "picture.png"); val raw = File(st.dir, "capture"); val bytes = st.capture()!!
+        val round = java.util.concurrent.CyclicBarrier(2); val rounds = 4000
+        val t = Thread { repeat(rounds) { n -> round.await(); for (i in 0 until n % 400) Thread.onSpinWait(); File(st.dir, "p").renameTo(png); raw.delete(); round.await() } }.apply { start() }
+        var missing = 0
+        repeat(rounds) {
+            png.delete(); if (!raw.exists()) raw.writeBytes(bytes); File(st.dir, "p").writeBytes(bytes)
+            round.await(); if (s.picture(st) == null) missing++; round.await()
+        }
+        t.join(); assertEquals(0, missing)
+    }
+
     // ---- names and pins ----
 
     private fun labelFile(slot: Int) = File(data, "states/labels/" + StateSlots.fileName(game, slot) + ".json")
