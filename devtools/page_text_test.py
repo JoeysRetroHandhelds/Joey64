@@ -37,7 +37,7 @@ def check(spec, code):
     keys = set(spec["fields"]) | set(computed)
     tables = spec.get("captions", [])
     for index, table in enumerate(tables):
-        if table.get("field") not in keys or "decoded" in table:
+        if ("partyNames" not in table and table.get("field") not in keys) or "decoded" in table:
             yield f"caption {index} invalid selector or embedded text"
         if any(name not in spec["fields"] for name in table.get("live", [])):
             yield f"caption {index} missing live source"
@@ -45,7 +45,13 @@ def check(spec, code):
             field = spec["fields"].get(name)
             if field and field[2] == field[3]:
                 yield f"caption {index} fixed live word"
-        for selector, entry in table["entries"].items():
+        # A table of names in the cartridge: where it starts, the size of a row, how many.
+        names = table.get("partyNames")
+        if names is not None:
+            if len(names) != 3 or not all(type(v) is int for v in names) or "kana" not in spec:
+                yield f"caption {index} expected a name table and its letters"
+            continue
+        for selector, entry in table.get("entries", {}).items():
             if not selector.isdecimal() or not isinstance(entry, list) or not all(type(n) is int for n in entry):
                 yield f"caption {index} expected an offset and length"
     moments = [row for moment in spec.get("moments", []) for row in moment["page"]]
