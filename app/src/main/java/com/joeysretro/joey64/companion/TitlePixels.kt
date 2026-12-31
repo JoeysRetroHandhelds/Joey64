@@ -165,11 +165,12 @@ internal class TitlePixels(val width: Int, val height: Int) {
         /** Glow inside and edge, the captions' shadow, edge and ink. */
         private val EMBLEM_TINT=intArrayOf(0xffffaa,0xff6400,0x640064,0x646432,0xc8c896)
 
-        /** Nine I4 tiles, repeating I8 noise, the RGBA32 emblem and two I8 captions. */
+        /** Nine I4 tiles, repeating I8 noise, the RGBA32 emblem and two I8 captions.
+         * A copy that shows the disk's mark keeps it in 48 x 16 IA8 at [disk]. */
         fun emblem(src:ByteBuffer, base:Int, mask:Int, noise:Int, upper:Int, lower:Int,
-                tint:IntArray=EMBLEM_TINT):TitlePixels {
+                tint:IntArray=EMBLEM_TINT, disk:Int=-1):TitlePixels {
             require(tint.size==5)
-            val out=TitlePixels(192,192)
+            val out=TitlePixels(if (disk<0) 192 else 216,192)
             fun byte(i:Int)=src.get(i).toInt() and 255
             fun over(x:Int,y:Int,r:Int,g:Int,b:Int,a:Int) {
                 val index=y*out.width+x
@@ -212,6 +213,12 @@ internal class TitlePixels(val width: Int, val height: Int) {
             }
             strip(upper,72,89,72)
             strip(lower,96,87,126)
+            if (disk>=0) for (y in 0 until 16) for (x in 0 until 48) {
+                val pair=byte(disk+48*y+x)
+                val white=pair ushr 4
+                fun mix(blue:Int)=blue+(255-blue)*white/15
+                over(168+x,105+y,mix(0x30),mix(0x24),mix(0x92),(pair and 15)*17)
+            }
             return out
         }
     }

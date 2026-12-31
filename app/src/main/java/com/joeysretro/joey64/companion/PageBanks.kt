@@ -251,6 +251,11 @@ internal object PageBanks {
                     require(a<=31)
                     Color.argb(a*255/31,255,255,255)
                 }
+                -65 -> {
+                    // White ink of an IA8 picture that keeps marks where nothing of it shows.
+                    val pair=src.get(start+n).toInt() and 255
+                    Color.argb((pair ushr 4)*(pair and 15)*17/15,255,255,255)
+                }
                 -64 -> {
                     // I8 tiles can store paired 32-bit words reversed on odd rows.
                     require(w%8==0)
@@ -1624,7 +1629,8 @@ internal object PageBanks {
             } catch (_:Exception) { }
             bank.optJSONArray("emblem")?.let {
                 val tint=bank.optJSONArray("emblemTint")?.let { t -> IntArray(t.length()) { i -> t.getString(i).toInt(16) } }
-                val image=if (tint==null) TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4))
+                val image=if (tint==null && it.length()==6) TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4),disk=it.getInt(5))
+                    else if (tint==null) TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4))
                     else TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4),tint)
                 result["logo"]=Bitmap.createBitmap(image.pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
             }
