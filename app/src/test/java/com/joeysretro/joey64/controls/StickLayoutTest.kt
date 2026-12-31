@@ -81,6 +81,33 @@ class StickLayoutTest {
         assertEquals(leftDirections[2], d.get(p))
     }
 
+    @Test fun twoReturnsTheSticksWhenADirectionChanges() {
+        val two = custom.selectLayout(StickLayout.Two)
+        assertFalse(two.withDirection(1, key).second.on)
+        assertFalse(Direction(2, true).set(two, key).second.on)
+        assertEquals(custom, two.selectLayout(StickLayout.Custom))
+    }
+
+    @Test fun movingADirectionInReverseAndChoosingAnotherInput() {
+        val c = Direction(2, true)
+        val taken = c.conflict(p, leftDirections[2])!!
+        assertEquals(Direction(2), taken)
+        val next = taken.set(c.set(p, leftDirections[2]), key)
+        assertEquals(key, next.split[2])
+        assertEquals(leftDirections[2], next.buttons[N64Button.CLeft])
+        assertEquals(StickLayout.Custom, next.layout())
+    }
+
+    @Test fun resetLayoutRestoresAllRowsButLeavesOtherChanges() {
+        val store = ControlsStore(tmp.newFolder())
+        store.saveAll(all.with(0, custom))
+        val editor = ControlsEditor(store, "Test") { p }
+        editor.set(0, custom.selectLayout(StickLayout.Shooter).copy(deadZone = 23))
+        editor.resetRow(0, "Layout")
+        assertEquals(custom.copy(deadZone = 23), store.forGame("Test").players[0])
+        assertEquals(setOf("DeadZone"), store.ownRows("Test")[0])
+    }
+
     @Test fun globalGameAndProfile() {
         val dir = tmp.newFolder()
         val store = ControlsStore(dir)

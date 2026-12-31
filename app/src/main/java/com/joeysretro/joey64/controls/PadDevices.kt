@@ -72,7 +72,7 @@ object PadDevices {
         var out = set
         for (i in 0..3) {
             val p = set.players[i]
-            if (p.device != DeviceChoice.BuiltIn || p.cHold != null || p.stick != StickSource.LeftStick) continue
+            if (p.device != DeviceChoice.BuiltIn || p.editingCustom || p.lastCustom != null || p.cHold != null || p.stick != StickSource.LeftStick) continue
             if (!N64Button.C.all { p.buttons[it] == PadInput.RIGHT_STICK[it] }) continue
             out = out.with(i, p.copy(stick = s.stick, cHold = s.cHold, buttons = p.buttons + N64Button.C.associateWith { s.buttons[it] }))
         }
@@ -184,7 +184,7 @@ object PadDevices {
             return if (keep == null) s else s.copy(deadZone = keep.deadZone, pak = keep.pak, feel = keep.feel)
         }
         val s = d?.let { layouts(it).firstOrNull() }?.let { AutoMap.fromLayout(choice, it, face) } ?: AutoMap.byPosition(choice, face)
-        return if (keep == null) s else s.copy(stick = keep.stick, deadZone = keep.deadZone, pak = keep.pak, feel = keep.feel)
+        return if (keep == null) s else s.copy(stick = keep.stick, split = keep.split, lastCustom = keep.lastCustom, editingCustom = keep.editingCustom, deadZone = keep.deadZone, pak = keep.pak, feel = keep.feel)
     }
 
     /**

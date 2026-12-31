@@ -88,8 +88,11 @@ fun PlayerSetup.selectLayout(choice: StickLayout): PlayerSetup {
 
 fun PlayerSetup.asCustom() = copy(editingCustom = true, lastCustom = null)
 
+/** Editing a physical direction gives both sticks back to this player. */
+fun PlayerSetup.editDirections() = asCustom().copy(second = second.copy(on = false))
+
 fun PlayerSetup.withDirection(index: Int, input: PadInput?): PlayerSetup =
-    copy(stick = StickSource.Split, split = directions.toMutableList().apply { this[index] = input }).asCustom()
+    copy(stick = StickSource.Split, split = directions.toMutableList().apply { this[index] = input }).editDirections()
 
 /** A direction in the editor. A pending exchange never writes either binding until both are known. */
 data class Direction(val index: Int, val cButton: Boolean = false, val slot: Int = 0) {
@@ -98,9 +101,9 @@ data class Direction(val index: Int, val cButton: Boolean = false, val slot: Int
 
     fun set(s: PlayerSetup, input: PadInput?): PlayerSetup = when {
         !cButton -> s.withDirection(index, input)
-        input == null -> s.withRemoved(button, slot).asCustom()
-        slot >= s.inputs(button).size -> s.withAdded(button, input).asCustom()
-        else -> s.withReplaced(button, slot, input).asCustom()
+        input == null -> s.withRemoved(button, slot).editDirections()
+        slot >= s.inputs(button).size -> s.withAdded(button, input).editDirections()
+        else -> s.withReplaced(button, slot, input).editDirections()
     }
 
     fun conflict(s: PlayerSetup, input: PadInput): Direction? {

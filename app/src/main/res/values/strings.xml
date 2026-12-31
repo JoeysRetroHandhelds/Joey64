@@ -5125,4 +5125,33 @@
     <string name="data_lost_value">Can\'t be reached</string>
     <string name="data_lost_state_kept">%1$s saved in Joey64</string>
     <string name="data_lost_state_kept_line">It\'s copied once your data folder is back.</string>
+    <string name="stick_layout">Stick layout</string>
+    <string name="stick_layout_key">S = N64 stick　 C = C button　 1 / 2 = controller number</string>
+    <string name="stick_layout_short_key">S = N64 stick　 C = C button</string>
+    <string name="stick_layout_standard">Standard</string>
+    <string name="stick_layout_swapped">Swapped sticks</string>
+    <string name="stick_layout_shooter">Shooter</string>
+    <string name="stick_layout_two">Two controllers</string>
+    <string name="stick_layout_custom">Custom</string>
+    <string name="stick_layout_standard_help">Left moves the stick. Right presses C.</string>
+    <string name="stick_layout_swapped_help">Left presses C. Right moves the stick.</string>
+    <string name="stick_layout_shooter_help">Left moves. Right looks. Normal game controls.</string>
+    <string name="stick_layout_standard_short">Left stick + right C buttons</string>
+    <string name="stick_layout_swapped_short">Left C buttons + right stick</string>
+    <string name="stick_layout_shooter_short">Left moves. Right looks.</string>
+    <string name="stick_layout_two_help">GoldenEye 007 · 2.2 Galore　 /　 Perfect Dark · 2.2</string>
+    <string name="stick_layout_custom_help">Edit your saved directions.</string>
+    <string name="stick_layout_busy">Needs port 2 free</string>
+    <string name="stick_layout_count">%1$d of %2$d</string>
+    <string name="stick_split_help">A stick stays analog. A button gives full tilt.</string>
+    <string name="stick_split_up">Stick up</string>
+    <string name="stick_split_down">Stick down</string>
+    <string name="stick_split_left">Stick left</string>
+    <string name="stick_split_right">Stick right</string>
+    <string name="stick_split_capture">Move a stick or press a button.</string>
+    <string name="stick_split_used">%1$s uses %2$s</string>
+    <string name="stick_split_ask">You picked %1$s for %2$s. Move %3$s too?</string>
+    <string name="stick_split_change">%1$s　 to　 %2$s</string>
+    <string name="stick_split_move">Move %1$s to %2$s</string>
+    <string name="stick_split_pick">Pick another input for %1$s</string>
 </resources>

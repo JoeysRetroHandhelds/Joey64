@@ -165,7 +165,7 @@ class PlayerInput(setup: PlayerSetup) {
      * zone and Stick feel (calibration is applied to the axes before). The D-pad gives full tilt.
      */
     fun stick(): Pair<Float, Float> = touchStick ?: when (setup.stick) {
-        StickSource.Split -> setup.feel.apply(tilt(3) - tilt(2), tilt(1) - tilt(0), setup.deadZone)
+        StickSource.Split -> setup.feel.apply(splitX, splitY, setup.deadZone)
         StickSource.LeftStick -> setup.feel.apply(axes[0], axes[1], setup.deadZone)
         StickSource.RightStick -> setup.feel.apply(axes[2], axes[3], setup.deadZone)
         // A pad whose triggers only click sends only their keys: full tilt while held.
@@ -174,6 +174,10 @@ class PlayerInput(setup: PlayerSetup) {
         StickSource.DPad -> if (dpadSwapped) 0f to 0f else dpad()
         StickSource.LeftStickDPad -> dpad().takeIf { !dpadSwapped && (it.first != 0f || it.second != 0f) } ?: setup.feel.apply(axes[0], axes[1], setup.deadZone)
     }
+
+    /** The preview uses the same signed halves, before applying Stick feel. */
+    internal val splitX get() = tilt(3) - tilt(2)
+    internal val splitY get() = tilt(1) - tilt(0)
 
     private fun tilt(i: Int): Float = when (val input = setup.split[i]) {
         null -> 0f

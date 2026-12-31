@@ -149,9 +149,15 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
 private fun StickPreview(setup: PlayerSetup, axes: FloatArray, modifier: Modifier) {
     val c = JoeyTheme.colors
     val right = setup.stick == StickSource.RightStick
-    val rx = if (right) axes[2] else axes[0]
+    val split = if (setup.stick == StickSource.Split) {
+        val input = androidx.compose.runtime.remember(setup) { com.joeysretro.joey64.controls.PlayerInput(setup) }
+        input.setAxes(axes[0], axes[1], axes[2], axes[3])
+        input.setTriggers(axes[4], axes[5])
+        input.splitX to input.splitY
+    } else null
+    val rx = split?.first ?: if (right) axes[2] else axes[0]
     // With the triggers on the stick, up and down are theirs: R2 up, L2 down.
-    val ry = if (right) axes[3] else if (setup.stick.usesTriggers) axes[4] - axes[5] else axes[1]
+    val ry = split?.second ?: if (right) axes[3] else if (setup.stick.usesTriggers) axes[4] - axes[5] else axes[1]
     val (ox, oy) = if (setup.stick == StickSource.DPad) 0f to 0f
         else if (setup.stick.usesTriggers) setup.feel.applyTriggers(axes[0], axes[1], axes[4], axes[5], setup.deadZone)
         else setup.feel.apply(rx, ry, setup.deadZone)

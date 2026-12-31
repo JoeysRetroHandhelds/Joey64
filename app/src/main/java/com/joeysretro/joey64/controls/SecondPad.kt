@@ -97,8 +97,8 @@ data class SecondPad(
 }
 
 /**
- * The players as they play: with Player 1's second controller on, port 1 and port 2 are both theirs, and whoever Controls has
- * as Player 2 sits this out. [alone] false (a netplay room, where port 2 is someone else's): as saved.
+ * Player 1 can borrow port 2 while it is free, outside netplay. An assigned controller or
+ * a Transfer Pak in use keeps its port. Saved player assignments stay unchanged.
  */
 fun ControlsSet.playing(alone: Boolean = true): ControlsSet {
     val s = players[0]
