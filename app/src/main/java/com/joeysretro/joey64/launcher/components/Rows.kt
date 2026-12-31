@@ -198,9 +198,10 @@ fun JoeyRow(
             // Experimental goes under a name it doesn't fit beside (a long value at a large text size): the badge is
             // measured before a weighted name, which left the name no room at all.
             // The gap is the row's, not the badge's: under the name, the badge starts where the name does.
-            if (experimental) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(marked(label, labelMatch), style = labelType, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                ExperimentalTag(gap = 0.dp)
+            // So does NEW, under a name that isn't cut.
+            if (experimental || isNew && !pin) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(marked(label, labelMatch), style = labelType, color = labelColor, maxLines = if (wrapLabel) Int.MAX_VALUE else if (isNew) 2 else 1, overflow = TextOverflow.Ellipsis)
+                if (experimental) ExperimentalTag(gap = 0.dp)
                 if (isNew) NewTag(enabled, gap = 0.dp)
                 if (dot) Box(Modifier.size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
             }

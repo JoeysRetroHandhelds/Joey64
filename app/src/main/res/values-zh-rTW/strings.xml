@@ -24,6 +24,7 @@
     <string name="hint_jump">跳轉</string>
     <string name="hint_games">遊戲</string>
     <string name="hint_pick">選擇</string>
+    <string name="hint_choose_image">選擇圖片</string>
     <string name="hint_choices">可選項</string>
     <string name="hint_cancel">取消</string>
     <string name="hint_reset_to_default">還原預設值</string>
@@ -3681,9 +3682,8 @@
     <!-- At the right of firstrun_own_art: what happens without it. -->
     <string name="firstrun_own_art_otherwise">否則由 Joey64 下載</string>
     <string name="firstrun_no_art">在 %1$s 中找不到與你的遊戲相符的封面，不會使用該資料夾。</string>
-    <plurals name="firstrun_use">
-        <item quantity="other">使用所選資料夾</item>
-    </plurals>
+    <string name="firstrun_use">使用所選資料夾</string>
+    <string name="firstrun_continue">繼續</string>
     <string name="datafolder_picked">已選資料夾</string>
     <string name="datafolder_preparing">正在準備資料夾</string>
     <string name="datafolder_loading">正在載入現有資料</string>

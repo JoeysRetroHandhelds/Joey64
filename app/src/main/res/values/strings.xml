@@ -31,6 +31,7 @@
     <string name="hint_jump">Jump</string>
     <string name="hint_games">Games</string>
     <string name="hint_pick">Pick</string>
+    <string name="hint_choose_image">Choose image</string>
     <string name="hint_choices">Choices</string>
     <string name="hint_cancel">Cancel</string>
     <string name="hint_reset_to_default">Reset to default</string>
@@ -4561,10 +4562,8 @@
     <!-- At the right of firstrun_own_art: what happens without it. -->
     <string name="firstrun_own_art_otherwise">Joey64 downloads it otherwise</string>
     <string name="firstrun_no_art">No box art for your games in %1$s, so it isn\'t used.</string>
-    <plurals name="firstrun_use">
-        <item quantity="one">Use this folder</item>
-        <item quantity="other">Use these folders</item>
-    </plurals>
+    <string name="firstrun_use">Use this folder</string>
+    <string name="firstrun_continue">Continue</string>
 
     <!-- First run: where Joey64 keeps your data (DataFolderStep.kt). -->
     <!-- A folder whose name can't be read. -->

@@ -200,7 +200,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> on(all[i]) }
     // The player's own box art folder: picking one shows what it has.
-    val artFolderName = s.artFolder?.let { f -> remember(f, OwnArt.state) { OwnArt.state?.takeIf { it.tree == f }?.let { it.folders.lastOrNull() ?: it.place } ?: folderName(context, words, f).first } } ?: stringResource(R.string.library_tab_none)
+    val artFolderName = s.artFolder?.let { f -> remember(f, OwnArt.state) { OwnArt.state?.takeIf { it.tree == f }?.let { com.joeysretro.joey64.launcher.boxart.OwnArtRules.label(it.folders) ?: it.place } ?: folderName(context, words, f).first } } ?: stringResource(R.string.library_tab_none)
     val artPicker = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri ->
         landing?.arm()
         uri ?: return@rememberFilePicker
@@ -331,7 +331,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             }
         }
         LibPopup.Art -> ArtFolderPopup(library, { close(); fromNoArt = false }, fromNoArt, onAnother = openArt) { popup = LibPopup.NoArt }
-        LibPopup.NoArt -> WithoutArtPopup(library) { fromNoArt = true; popup = LibPopup.Art }
+        LibPopup.NoArt -> WithoutArtPopup(library) { left -> fromNoArt = left; popup = LibPopup.Art }
         null -> {}
     }
 
@@ -422,10 +422,12 @@ private fun ArtFolderPopup(library: LibraryModel, onDismiss: () -> Unit, /** Bac
             }, style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.note, color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.text,
                 modifier = Modifier.padding(horizontal = com.joeysretro.joey64.launcher.theme.JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp))
             val open = at?.open != false
-            val without = open && at != null && at.games > have
+            // Games with a picture chosen for them alone don't count. Before that is read: the folder's own number.
+            val left by androidx.compose.runtime.produceState((at?.games ?: 0) - have, at) { value = library.withoutOwnArt().size }
+            val without = open && at != null && left > 0
             JoeyRow(stringResource(R.string.art_folder_again), Modifier.initialFocus(!landWithout || !without), detail = if (open) stringResource(R.string.art_folder_again_detail) else null,
                 value = if (looking) stringResource(R.string.library_tab_looking) else null) { if (!looking) tabWork.launch { library.lookAtOwnArt() } }
-            if (without) JoeyRow(stringResource(R.string.art_folder_without), Modifier.initialFocus(landWithout), value = stringResource(R.string.library_tab_value_more, "${(at?.games ?: 0) - have}"), sideways = true) { if (!looking) onWithout() }
+            if (without) JoeyRow(stringResource(R.string.art_folder_without), Modifier.initialFocus(landWithout), value = stringResource(R.string.library_tab_value_more, "$left"), sideways = true) { if (!looking) onWithout() }
             JoeyRow(stringResource(R.string.art_folder_another), value = "›", sideways = true) { if (!looking) onAnother() }
             JoeyRow(stringResource(R.string.art_folder_stop), detail = if (open) stringResource(R.string.art_folder_stop_detail) else null) {
                 onDismiss(); tabWork.launch { library.stopArtFolder() }
@@ -434,17 +436,31 @@ private fun ArtFolderPopup(library: LibraryModel, onDismiss: () -> Unit, /** Bac
     }
 }
 
-/** The games the box art folder has no picture for, each with the name its picture needs. */
+/** The games the box art folder has no picture for, each with the name its picture needs. A picks an image for that game. [onDismiss]: whether any are left. */
 @Composable
-private fun WithoutArtPopup(library: LibraryModel, onDismiss: () -> Unit) {
-    val list by androidx.compose.runtime.produceState<List<Pair<com.joeysretro.joey64.launcher.data.ShownFile, String>>?>(null) { value = library.withoutOwnArt() }
+private fun WithoutArtPopup(library: LibraryModel, onDismiss: (Boolean) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var list by remember { mutableStateOf<List<Pair<com.joeysretro.joey64.launcher.data.ShownFile, String>>?>(null) }
+    var at by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { list = library.withoutOwnArt() }
+    val pick = rememberFilePicker(ActivityResultContracts.OpenDocument()) { uri ->
+        val game = list?.getOrNull(at)?.first
+        if (uri != null && game != null) scope.launch {
+            if (!library.chooseImage(game, uri)) return@launch
+            val left = library.withoutOwnArt()
+            if (left.isEmpty()) onDismiss(false) else { at = at.coerceAtMost(left.lastIndex); list = left }
+        }
+    }
     val all = list ?: return
-    JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("B", stringResource(R.string.hint_back))), width = 470.dp) {
+    JoeyDialog(onDismiss = { onDismiss(true) }, hints = listOf(Hint("A", stringResource(R.string.hint_choose_image)), Hint("B", stringResource(R.string.hint_back))), width = 470.dp) {
+        // A game that got its image leaves the list: the next one is focused.
+        val landing = LocalFocusLanding.current
+        androidx.compose.runtime.LaunchedEffect(all) { landing?.arm() }
         Column {
             PopupTitle(stringResource(R.string.art_folder_without), stringResource(R.string.art_folder_without_note))
             androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 360.dp)) {
                 itemsIndexed(all, key = { _, g -> g.first.md5 }) { i, (g, name) ->
-                    JoeyRow(LibraryArrange.shortTitle(com.joeysretro.joey64.launcher.components.gameName(g.title)), Modifier.initialFocus(i == 0), detail = name) {}
+                    JoeyRow(LibraryArrange.shortTitle(com.joeysretro.joey64.launcher.components.gameName(g.title)), Modifier.initialFocus(i == at), detail = name, onFocused = { if (it) at = i }) { at = i; pick.launch(arrayOf("image/*")) }
                 }
             }
         }

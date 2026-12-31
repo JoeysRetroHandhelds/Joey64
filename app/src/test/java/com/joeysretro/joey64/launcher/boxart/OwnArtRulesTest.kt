@@ -101,6 +101,13 @@ class OwnArtRulesTest {
         assertEquals("covers/Hacks/A.png", match("ROMs/n64/A", "covers/Hacks/A.png"))
     }
 
+    @Test fun `a folder in downloaded_media is called ES-DE, another by its own name`() {
+        assertEquals("ES-DE", OwnArtRules.label(listOf("ES-DE", "downloaded_media", "n64", "covers")))
+        assertEquals("ES-DE", OwnArtRules.label(listOf("Frontends", "Downloaded_Media", "n64")))
+        assertEquals("My covers", OwnArtRules.label(listOf("Pictures", "My covers")))
+        assertEquals(null, OwnArtRules.label(emptyList()))
+    }
+
     @Test fun `any of a game's files can have the picture`() {
         val p = OwnArtRules.Pictures(listOf(OwnPicture(listOf("B.png"), 1, 1)))
         assertEquals("B.png", p.of(listOf(RomName(emptyList(), "A"), RomName(emptyList(), "B")), null)?.name)

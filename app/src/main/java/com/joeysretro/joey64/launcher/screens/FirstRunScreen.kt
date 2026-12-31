@@ -183,10 +183,10 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), initia
                         folder(a.place, a.folders, pluralStringResource(R.plurals.firstrun_games, a.games, a.games)) { art = null; landing?.arm() }
                     }
                 }
-                noArt?.let { SetupSmall(stringResource(R.string.firstrun_no_art, it)) }
+                noArt?.let { SetupSmall(stringResource(R.string.firstrun_no_art, it), bright = true) }
                 empty?.let { SetupSmall(stringResource(R.string.firstrun_not_added, it.folders.lastOrNull() ?: it.place)) }
                 ButtonRow(Modifier.padding(top = SetupButtonsTop)) {
-                    JoeyButton(pluralStringResource(R.plurals.firstrun_use, picked.size), primary = true, modifier = Modifier.initialFocus()) {
+                    JoeyButton(stringResource(if (picked.size > 1 || art != null) R.string.firstrun_continue else R.string.firstrun_use), primary = true, modifier = Modifier.initialFocus()) {
                         onUse(picked.map { it.tree }, art?.tree)
                     }
                 }

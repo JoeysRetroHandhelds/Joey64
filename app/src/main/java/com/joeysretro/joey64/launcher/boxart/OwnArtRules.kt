@@ -57,6 +57,9 @@ object OwnArtRules {
         return listOf(emptyList())
     }
 
+    /** The short name of the folder [folders] (from its storage down), null at the storage's top: every ES-DE player's is called covers. */
+    fun label(folders: List<String>): String? = if (folders.any { low(it) == MEDIA }) "ES-DE" else folders.lastOrNull()
+
     private fun covers(kinds: List<String>) = kinds.firstOrNull { low(it) == COVERS } ?: kinds.firstOrNull { low(it) == NAMED_COVERS }
 
     private fun dirs(at: List<String>, list: (List<String>) -> List<SpaceEntry>?) =

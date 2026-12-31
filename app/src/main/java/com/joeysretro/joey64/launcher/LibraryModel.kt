@@ -846,10 +846,18 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /** Change box art › Choose image: [image] (a picked document) becomes the game's cover. */
-    suspend fun chooseImage(game: LibraryGame, image: Uri): Boolean {
+    suspend fun chooseImage(game: LibraryGame, image: Uri): Boolean = chooseImage(game.id, game.md5, game.title, image)
+
+    /** As above, for a row of Games without a picture. */
+    suspend fun chooseImage(game: com.joeysretro.joey64.launcher.data.ShownFile, image: Uri): Boolean {
+        val id = withContext(Dispatchers.IO) { db.artOfGames(setOf(game.md5)).firstOrNull()?.gameId } ?: return false
+        return chooseImage(id, game.md5, game.title, image)
+    }
+
+    private suspend fun chooseImage(id: Long, md5: String, title: String, image: Uri): Boolean {
         val ok = withContext(Dispatchers.IO) {
-            try { boxArt.saveCustom(game.md5, image); db.chooseArt(game.id, com.joeysretro.joey64.launcher.data.ArtKind.Custom); true }
-            catch (e: Exception) { JLog.w(TAG, "can't use that image for ${game.title}" + "\n" + Log.getStackTraceString(e)); false }
+            try { boxArt.saveCustom(md5, image); db.chooseArt(id, com.joeysretro.joey64.launcher.data.ArtKind.Custom); true }
+            catch (e: Exception) { JLog.w(TAG, "can't use that image for $title" + "\n" + Log.getStackTraceString(e)); false }
         }
         if (ok) {
             // Picking another custom picture can leave the entire library row unchanged.

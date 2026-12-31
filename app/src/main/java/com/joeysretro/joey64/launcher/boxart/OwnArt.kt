@@ -196,10 +196,12 @@ object OwnArt {
         if (gone > 0) JLog.i(TAG, "own box art: $gone downloaded covers removed, the folder has those games")
     }
 
-    /** Games without a picture in the folder, by name, with the file name a picture needs. */
+    /** Games without a picture in the folder or one chosen for that game, by name, with the file name a picture needs. */
     suspend fun without(db: LibraryDb): List<Pair<ShownFile, String>> = withContext(Dispatchers.IO) {
         val have = state?.pictures.orEmpty()
-        db.filesByGame().filter { !it.hidden }.distinctBy { it.md5 }.filter { it.md5 !in have }
+        val left = db.filesByGame().filter { !it.hidden }.distinctBy { it.md5 }.filter { it.md5 !in have }
+        val chosen = db.artOfGames(left.map { it.md5 }.toSet()).filter { it.kind == ArtKind.Custom.db }.map { it.md5 }.toSet()
+        left.filter { it.md5 !in chosen }
             .sortedBy { it.title.lowercase() }.map { it to it.name.substringBeforeLast('.') + ".png" }
     }
 
