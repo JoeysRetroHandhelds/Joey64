@@ -110,7 +110,7 @@ internal object AlleyFight {
             },p)
         }
         slash(133f,85f,1040f,315f,0xffb62114.toInt())
-        slash(152f,99f,1040f,315f,0xff080712.toInt())
+        slash(134.65f,99f,1040f,315f,0xff080712.toInt())
         slash(139f,451f,1010f,88f,0xffe5c8a8.toInt())
         slash(146f,457f,995f,76f,0xff260e17.toInt())
         slash(153f,463f,981f*health/95f,64f,0xfff22c13.toInt())

@@ -31,7 +31,9 @@ internal object Speedway {
         c.drawRect(left,790f,right,1080f,p)
         p.color = Color.WHITE
         c.drawRect(left,806f,right,1064f,p)
-        c.drawBitmap(mark,Rect(0,200,238,mark.height),RectF(61f,818f,1179f,818f+(mark.height-200)*4.7f),p)
+        val word = Rect(0,200,238,mark.height)
+        val start = PageInk.start(mark,620f,1118f,word)
+        c.drawBitmap(mark,word,RectF(start,818f,start+1118f,818f+(mark.height-200)*4.7f),p)
     }
 
     fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
@@ -65,12 +67,14 @@ internal object Speedway {
             p.color = Color.WHITE
             fun text(s: String, y: Float, scale: Float) {
                 val letters = s.map { art.getValue("@padded/"+it) }
-                var x = center-(letters.sumOf { it.width-1 }-1)*scale/2
+                val row = PageStrip(c,p)
+                var x = 0f
                 for (letter in letters) {
                     val h = letter.height*scale/2
-                    c.drawBitmap(letter,null,RectF(x-scale,y-h,x+(letter.width-1)*scale,y+h),p)
+                    row.tile(letter,x,y-h,letter.width*scale,2*h)
                     x += (letter.width-1)*scale
                 }
+                row.draw(center)
             }
             text(values.getValue(key).toString(),884f,14f)
             text(label,1028f,10f)
