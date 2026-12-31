@@ -3451,6 +3451,48 @@
     <string name="saves_pak_restored">已還原</string>
     <string name="saves_pak_result">%1$s 的 GB 轉接卡副本 · %2$s</string>
     <string name="saves_pak_failed">請檢查資料夾後再試一次。</string>
+    <string name="pak_row">手把記憶卡</string>
+    <string name="pak_row_player">玩家 %1$d：%2$s，已用 %3$d/%4$d 頁</string>
+    <string name="pak_row_damaged">玩家 %1$d：無法讀取</string>
+    <string name="pak_help">此遊戲在每位玩家的手把記憶卡中儲存的記錄。可複製或刪除。</string>
+    <string name="pak_title">手把記憶卡 · 玩家 %1$d</string>
+    <string name="pak_used">已用 %1$d/%2$d 頁 · 剩餘 %3$d 頁</string>
+    <string name="pak_hint_note">複製或刪除</string>
+    <string name="pak_hint_player">玩家</string>
+    <string name="pak_copy_to">複製到…</string>
+    <string name="pak_copy_title">將 %1$s 複製到</string>
+    <string name="pak_free">剩餘 %1$d 頁</string>
+    <string name="pak_new">還沒有記憶卡 · 將新建一張</string>
+    <string name="pak_has_it">已有此記錄</string>
+    <string name="pak_full">已滿：16 筆記錄</string>
+    <string name="pak_unreadable">無法讀取</string>
+    <string name="pak_other_game">其他遊戲…</string>
+    <string name="pak_other_game_detail">例如同一遊戲的其他地區版本</string>
+    <string name="pak_delete_title">刪除 %1$s？</string>
+    <string name="pak_empty">沒有記錄。在遊戲中存檔到記憶卡時會建立。</string>
+    <string name="pak_empty_used">沒有記錄，但仍有頁面標記為已用。</string>
+    <string name="pak_damaged">無法讀取此記憶卡。</string>
+    <string name="pak_damaged_text">記錄清單已損毀。遊戲可能會提示修復。</string>
+    <string name="pak_damaged_older">較早的副本在存檔備份中。</string>
+    <string name="pak_backups">存檔備份</string>
+    <string name="pak_copied">已將 %1$s 複製到%2$s。</string>
+    <string name="pak_deleted">已刪除 %1$s。原來的記憶卡在存檔備份中。</string>
+    <string name="pak_said_has_it">未複製：該記憶卡已有 %1$s。</string>
+    <string name="pak_said_full">未複製：一張記憶卡最多 16 筆記錄，該卡已滿。</string>
+    <string name="pak_in_play">未做變更：有遊戲正在執行，請先退出。</string>
+    <string name="pak_failed">未做變更。請檢查資料夾後再試一次。</string>
+    <plurals name="pak_pages">
+        <item quantity="other">%1$d 頁</item>
+    </plurals>
+    <plurals name="pak_notes">
+        <item quantity="other">%1$d 筆記錄</item>
+    </plurals>
+    <plurals name="pak_short">
+        <item quantity="other">還差 %1$d 頁</item>
+    </plurals>
+    <plurals name="pak_delete_sub">
+        <item quantity="other">將釋放 %1$d 頁。現在的記憶卡會保留在存檔備份中。</item>
+    </plurals>
     <string name="saves_page_restore_count">"%1$d  ›"</string>
     <string name="saves_page_delete_save">刪除遊戲存檔</string>
     <string name="saves_page_states">即時存檔</string>

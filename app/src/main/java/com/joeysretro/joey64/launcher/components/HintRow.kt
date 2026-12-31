@@ -83,7 +83,7 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, end: String? = nul
             modifier = Modifier.fillMaxWidth().heightIn(min = s.hintRow).padding(horizontal = s.margin),
             content = {
                 for (hint in hints) {
-                    Row(if (onTap == null) Modifier else Modifier.pointerInput(hint.key) { detectTapGestures { onTap(hint.key) } },
+                    Row(if (onTap == null) Modifier else Modifier.heightIn(min = s.hintRow).pointerInput(hint.key) { detectTapGestures { onTap(hint.key) } },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (hint.key.isNotEmpty()) KeyBadge(keyName(hint.key)) // a hint with no key is a line of text ("Any button you press is used")
                         Text(hint.action, style = JoeyTheme.type.hint, color = c.bars.hintText, maxLines = 1, softWrap = false)

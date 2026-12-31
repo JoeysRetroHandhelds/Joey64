@@ -4333,6 +4333,52 @@
     <string name="saves_pak_restored">Restored</string>
     <string name="saves_pak_result">%1$s\'s Transfer Pak copy · %2$s</string>
     <string name="saves_pak_failed">Check the data folder and try again.</string>
+    <string name="pak_row">Controller Paks</string>
+    <string name="pak_row_player">Player %1$d: %2$s, %3$d of %4$d pages</string>
+    <string name="pak_row_damaged">Player %1$d: can\'t be read</string>
+    <string name="pak_help">The notes this game keeps on each player\'s Controller Pak. Copy or delete one.</string>
+    <string name="pak_title">Controller Pak · Player %1$d</string>
+    <string name="pak_used">%1$d of %2$d pages used · %3$d free</string>
+    <string name="pak_hint_note">Copy or delete</string>
+    <string name="pak_hint_player">Player</string>
+    <string name="pak_copy_to">Copy to…</string>
+    <string name="pak_copy_title">Copy %1$s to</string>
+    <string name="pak_free">%1$d free</string>
+    <string name="pak_new">No pak yet · a new one is made</string>
+    <string name="pak_has_it">Already has it</string>
+    <string name="pak_full">Full: 16 notes</string>
+    <string name="pak_unreadable">Can\'t be read</string>
+    <string name="pak_other_game">Another game…</string>
+    <string name="pak_other_game_detail">For example the same game from another region</string>
+    <string name="pak_delete_title">Delete %1$s?</string>
+    <string name="pak_empty">No notes. The game makes them when you save to the pak.</string>
+    <string name="pak_empty_used">No notes, but some pages are still marked as used.</string>
+    <string name="pak_damaged">This pak can\'t be read.</string>
+    <string name="pak_damaged_text">Its list of notes is damaged. The game may offer to repair it.</string>
+    <string name="pak_damaged_older">Older copies are in Save backups.</string>
+    <string name="pak_backups">Save backups</string>
+    <string name="pak_copied">%1$s copied to %2$s.</string>
+    <string name="pak_deleted">%1$s deleted. The pak as it was is in Save backups.</string>
+    <string name="pak_said_has_it">Not copied: that pak already has %1$s.</string>
+    <string name="pak_said_full">Not copied: a pak holds 16 notes, and that one has them.</string>
+    <string name="pak_in_play">Nothing changed: a game is running. Quit it first.</string>
+    <string name="pak_failed">Nothing changed. Check the data folder and try again.</string>
+    <plurals name="pak_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="pak_notes">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
+    <plurals name="pak_short">
+        <item quantity="one">%1$d page short</item>
+        <item quantity="other">%1$d pages short</item>
+    </plurals>
+    <plurals name="pak_delete_sub">
+        <item quantity="one">Frees %1$d page. The pak as it is now stays in Save backups.</item>
+        <item quantity="other">Frees %1$d pages. The pak as it is now stays in Save backups.</item>
+    </plurals>
     <string name="saves_page_restore_sub">Today\'s save is backed up first.</string>
     <!-- %1$s the game. -->
     <string name="saves_page_delete_save_title">Delete %1$s\'s save?</string>

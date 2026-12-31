@@ -149,10 +149,12 @@ fun JoeyDialog(
     wrap: Boolean = false,
     /** A single focused stepper handles L1/R1 itself, including repeats and release. */
     rowHandlesShoulders: Boolean = false,
+    /** A tap on a hint, by its key, for one that touch has no other way to (L/R). */
+    onHintTap: ((String) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val spec = PopupSpec(onDismiss, hints, dismissible, tapOutsideCloses, onOptions, interceptBack, onPadButton, onPadButtonUp, width,
-        fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, hintMore, bare, wrap, rowHandlesShoulders,
+        fullScreen, atTop, riseWithKeyboard, sidePanel, hintEnd, hintMore, bare, wrap, rowHandlesShoulders, onHintTap,
         JoeyTheme.colors, JoeyTheme.type, JoeyTheme.spacing, content)
     val entry = remember { PopupEntry(spec) }
     // Handed over while composing, not after: a popup whose contents follow its own state (Options turning into
@@ -194,7 +196,7 @@ internal class PopupSpec(
     val onDismiss: () -> Unit, val hints: List<Hint>, val dismissible: Boolean, val tapOutsideCloses: Boolean,
     val onOptions: (() -> Unit)?, val interceptBack: (() -> Boolean)?, val onPadButton: ((Int) -> Unit)?, val onPadButtonUp: ((Int) -> Unit)?,
     val width: Dp, val fullScreen: Boolean, val atTop: Boolean, val riseWithKeyboard: Boolean, val sidePanel: Boolean,
-    val hintEnd: String?, val hintMore: List<HintEnd>, val bare: Boolean, val wrap: Boolean, val rowHandlesShoulders: Boolean,
+    val hintEnd: String?, val hintMore: List<HintEnd>, val bare: Boolean, val wrap: Boolean, val rowHandlesShoulders: Boolean, val onHintTap: ((String) -> Unit)?,
     val colors: com.joeysretro.joey64.launcher.theme.JoeyColors, val type: com.joeysretro.joey64.launcher.theme.JoeyType,
     val spacing: com.joeysretro.joey64.launcher.theme.JoeySpacing, val content: @Composable () -> Unit,
 )
@@ -335,7 +337,7 @@ private fun PopupFrame(entries: List<PopupEntry>, inFront: Boolean = true) {
             }
             if (!bare) CompositionLocalProvider(LocalPageHints provides null) {
                 val typing = padKeyboardHints()
-                HintRow(typing ?: ts.hints, end = ts.hintEnd.takeIf { typing == null }, endMore = if (typing == null) ts.hintMore else emptyList())
+                HintRow(typing ?: ts.hints, end = ts.hintEnd.takeIf { typing == null }, endMore = if (typing == null) ts.hintMore else emptyList(), onTap = ts.onHintTap.takeIf { typing == null })
             }
         }
         } } }
