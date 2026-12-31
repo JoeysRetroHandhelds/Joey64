@@ -3459,6 +3459,8 @@
     <string name="pak_used">已用 %1$d/%2$d 页 · 剩余 %3$d 页</string>
     <string name="pak_hint_note">复制或删除</string>
     <string name="pak_hint_player">玩家</string>
+    <string name="pak_player_before">上一位玩家</string>
+    <string name="pak_player_after">下一位玩家</string>
     <string name="pak_copy_to">复制到…</string>
     <string name="pak_copy_title">将 %1$s 复制到</string>
     <string name="pak_free">剩余 %1$d 页</string>

@@ -4341,6 +4341,8 @@
     <string name="pak_used">%1$d of %2$d pages used · %3$d free</string>
     <string name="pak_hint_note">Copy or delete</string>
     <string name="pak_hint_player">Player</string>
+    <string name="pak_player_before">Previous player</string>
+    <string name="pak_player_after">Next player</string>
     <string name="pak_copy_to">Copy to…</string>
     <string name="pak_copy_title">Copy %1$s to</string>
     <string name="pak_free">%1$d free</string>

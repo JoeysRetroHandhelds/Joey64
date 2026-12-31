@@ -133,8 +133,11 @@ fun WorkLine(work: LibraryWork, modifier: Modifier = Modifier, onClick: () -> Un
 }
 
 /** The ring's place in the line, with a finger's 48 dp around it to press. */
-private fun Modifier.aroundRing() = layout { m, _ ->
-    val ring = RING.roundToPx()
+private fun Modifier.aroundRing() = fingerAround(RING)
+
+/** A place of [size] in the page for something small, with a finger's 48 dp around it to press. */
+internal fun Modifier.fingerAround(size: Dp) = layout { m, _ ->
+    val ring = size.roundToPx()
     val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(TOUCH.roundToPx(), TOUCH.roundToPx()))
     layout(ring, ring) { p.place((ring - p.width) / 2, (ring - p.height) / 2) }
 }

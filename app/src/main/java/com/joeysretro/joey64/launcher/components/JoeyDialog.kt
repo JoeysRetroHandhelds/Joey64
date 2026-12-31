@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -666,6 +667,33 @@ fun PopupTitle(title: String, subtitle: String? = null) {
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp)) {
         Text(title, style = JoeyTheme.type.popupTitle, color = JoeyTheme.colors.text, modifier = Modifier.semantics { heading() })
         if (subtitle != null) Text(subtitle, style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim)
+    }
+}
+
+/**
+ * A popup's title between two round arrows, for a popup that shows one of several things (Controller Pak, Player 1 to 4):
+ * [turn] gets -1 or 1. Touch only: a controller has its own buttons for it, and without a touchscreen there are no arrows.
+ */
+@Composable
+fun PopupTitleTurn(title: String, subtitle: String?, before: String, after: String, turn: (Int) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    if (!androidx.compose.runtime.remember { com.joeysretro.joey64.launcher.layout.Tv.hasTouch(ctx) }) { PopupTitle(title, subtitle); return }
+    val c = JoeyTheme.colors
+    @Composable
+    fun arrow(sign: String, says: String, by: Int) = Box(Modifier.fingerAround(30.dp).focusProperties { canFocus = false }
+        .clickable(role = androidx.compose.ui.semantics.Role.Button) { turn(by) }
+        .semantics { contentDescription = says }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(30.dp).joeyFill(c.chip, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            Text(sign, style = JoeyTheme.type.heading, color = c.text, modifier = Modifier.clearAndSetSemantics { })
+        }
+    }
+    androidx.compose.foundation.layout.Row(Modifier.padding(start = JoeyTheme.spacing.rowPadH, end = JoeyTheme.spacing.rowPadH, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        arrow("‹", before, -1)
+        Column(Modifier.weight(1f, fill = false).padding(horizontal = 9.dp)) {
+            Text(title, style = JoeyTheme.type.popupTitle, color = c.text, modifier = Modifier.semantics { heading() })
+            if (subtitle != null) Text(subtitle, style = JoeyTheme.type.note, color = c.textDim)
+        }
+        arrow("›", after, 1)
     }
 }
 

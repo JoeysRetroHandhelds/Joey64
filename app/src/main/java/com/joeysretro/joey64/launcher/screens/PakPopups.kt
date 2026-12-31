@@ -41,6 +41,7 @@ import com.joeysretro.joey64.launcher.components.JoeyRow
 import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.PopupNote
 import com.joeysretro.joey64.launcher.components.PopupTitle
+import com.joeysretro.joey64.launcher.components.PopupTitleTurn
 import com.joeysretro.joey64.launcher.components.ThinBar
 import com.joeysretro.joey64.launcher.components.gameName
 import com.joeysretro.joey64.launcher.components.initialFocus
@@ -152,7 +153,7 @@ internal fun PakFlow(g: SavesGame, manager: SaveManager, start: List<PakFile.Pak
                     if (k.action == KeyEvent.ACTION_DOWN && k.repeatCount == 0) turn(by)
                     true
                 }) {
-                    PopupTitle(w(R.string.pak_title, player + 1), gameTitle)
+                    PopupTitleTurn(w(R.string.pak_title, player + 1), gameTitle, w(R.string.pak_player_before), w(R.string.pak_player_after)) { turn(it) }
                     // A landing of its own for each pak: the popup's is used once, and the next pak then had nothing lit.
                     key(player, notes.size, pak == PakFile.Damaged) { CompositionLocalProvider(LocalFocusLanding provides remember { FocusLanding() }) {
                         if (pak == PakFile.Damaged) {
