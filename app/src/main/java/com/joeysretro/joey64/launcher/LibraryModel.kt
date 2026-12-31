@@ -16,6 +16,8 @@ import androidx.lifecycle.viewModelScope
 import android.net.ConnectivityManager
 import android.net.Network
 import com.joeysretro.joey64.launcher.boxart.BoxArt
+import com.joeysretro.joey64.launcher.boxart.Cover
+import com.joeysretro.joey64.launcher.boxart.Covers
 import com.joeysretro.joey64.launcher.boxart.coverStartAllowed
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.states.StateSlots
@@ -223,6 +225,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         // A bring-in (first run, a settings copy pulled from the data folder, Restore a backup's Settings part) replaced the
         // library lists (favourites, hidden, collections, play time, No box art): read them again, collections too
         // (settings audit 2026-12-10, L2: only the games were read, and only after a first-run bring-in).
+        viewModelScope.launch { Covers.switched.collect { if (it > 0) tidyCovers() } }
         viewModelScope.launch {
             com.joeysretro.joey64.saves.SettingsMirror.broughtIn.collect { n ->
                 if (n == 0) return@collect
@@ -729,6 +732,26 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         _artWaits.value = what == "art-waits"
     }
 
+    private var tidy: kotlinx.coroutines.Job? = null
+
+    /** Covers as they are in the data folder now, and those still in Joey64's own storage to it. Only while the library is up. */
+    private fun tidyCovers() {
+        val app = getApplication<Application>()
+        val before = tidy
+        tidy = viewModelScope.launch(Dispatchers.IO) {
+            before?.cancelAndJoin()
+            val store = Covers.store(app)
+            if (store.refresh()) com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
+            store.settle { isActive }
+            if (!Covers.lost(app)) return@launch
+            val names = store.names() ?: return@launch
+            val n = db.forgetLostArt { md5, custom -> (if (custom) Cover.custom(md5) else Cover.downloaded(md5)).name.let { it in names || store.has(it) } }
+            Covers.lostDone(app)
+            JLog.i(TAG, "box art: $n covers weren't in the new data folder, they're looked up again")
+            if (n > 0) { _all.value = db.libraryGames(); withContext(Dispatchers.Main) { fetchArt(newGames = false, automatic = false) } }
+        }
+    }
+
     fun debugResetArt() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { db.debugForgetArt() }
@@ -736,17 +759,17 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    /** [game]'s cover file, null when it shows none (a title tile). */
-    fun cover(game: LibraryGame): java.io.File? = when (game.art) {
-        com.joeysretro.joey64.launcher.data.ArtKind.Downloaded -> boxArt.file(game.md5)
-        com.joeysretro.joey64.launcher.data.ArtKind.Custom -> boxArt.customFile(game.md5)
+    /** [game]'s cover, null when it shows none (a title tile). */
+    fun cover(game: LibraryGame): Cover? = when (game.art) {
+        com.joeysretro.joey64.launcher.data.ArtKind.Downloaded -> Cover.downloaded(game.md5)
+        com.joeysretro.joey64.launcher.data.ArtKind.Custom -> Cover.custom(game.md5)
         else -> null
     }
 
     suspend fun details(game: LibraryGame): com.joeysretro.joey64.launcher.data.GameDetails? = withContext(Dispatchers.IO) { db.details(game.id) }
 
     /** The downloaded cover is still there, so Downloaded art can be chosen. */
-    fun hasDownloaded(game: LibraryGame) = boxArt.file(game.md5).exists()
+    fun hasDownloaded(game: LibraryGame) = boxArt.has(Cover.downloaded(game.md5))
 
     /** Change box art: Downloaded art or No box art. */
     suspend fun chooseArt(game: LibraryGame, kind: com.joeysretro.joey64.launcher.data.ArtKind) {
@@ -767,7 +790,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
         if (ok) {
             // Picking another custom picture can leave the entire library row unchanged.
-            com.joeysretro.joey64.launcher.boxart.CoverImages.replaced(boxArt.customFile(game.md5))
+            com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
             _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
         }
         return ok
@@ -791,6 +814,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
      * is hidden, and its id is returned. The play's real end and length are written on return ([resumed]).
      */
     fun hiddenBehindGame(): Long? {
+        tidy?.cancel()
         val p = plays
         if (!p.contains("game")) return null
         val up = p.getLong("uptime", 0)
@@ -1127,6 +1151,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** The launcher is in front again: a game it started has ended. Reports: today's goes now, if it hasn't. */
     fun resumed() {
         loadingCovered()
+        tidyCovers()
         val app = getApplication<Application>()
         viewModelScope.launch { com.joeysretro.joey64.reports.ReportSender.maybeSend(app) }
         // State requests: what players said Yes to goes now; a game just played may have something to ask.
@@ -1994,9 +2019,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** A game Netplay can't host: one known to take only 1 player (2026-11-10). */
     fun onePlayerOnly(game: LibraryGame) = playersOf(game) == 1
 
-    private val _roomCovers = MutableStateFlow<Map<String, java.io.File>>(emptyMap())
+    private val _roomCovers = MutableStateFlow<Map<String, Cover>>(emptyMap())
     /** Covers for rooms of games not in this library, by MD5 ([lookUpRoomCover]). */
-    val roomCovers: StateFlow<Map<String, java.io.File>> = _roomCovers
+    val roomCovers: StateFlow<Map<String, Cover>> = _roomCovers
     private val roomRequests = RoomCoverRequests(screenScraperOne)
 
     /**
@@ -2020,7 +2045,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 // As the box-art run: the room goes without a cover, the launcher stays up (code audit 3, p3 L9).
                 JLog.w(TAG, "room cover for $key" + "\n" + Log.getStackTraceString(e)); return@launch
             }
-            _roomCovers.update { it + (key to f) }
+            _roomCovers.update { it + (key to Cover("rooms/$key.jpg", f)) }
         }
     }
 

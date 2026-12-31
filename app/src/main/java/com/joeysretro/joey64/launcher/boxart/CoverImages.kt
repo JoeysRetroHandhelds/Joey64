@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher.boxart
 
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.runtime.Composable
@@ -7,13 +8,13 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
- * Decoded covers for the grid, kept in memory by file (an eighth of the app's heap; a 512 x 357
- * cover is ~730 KB), so scrolling back doesn't decode again.
+ * Decoded covers for the grid, kept in memory (an eighth of the app's heap), at about the size they're shown, so scrolling
+ * back doesn't read or decode again. A tile that scrolled away before its turn is never read.
  */
 object CoverImages {
     private val cache = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
@@ -21,21 +22,39 @@ object CoverImages {
     }
 
     private val keys = CoverKeys()
+    /** A few at a time: more only makes each wait longer on a card. */
+    private val readers = Dispatchers.IO.limitedParallelism(4)
 
-    fun cached(file: File): ImageBitmap? = cache.get(keys.key(file))
+    fun cached(cover: Cover, width: Int = 0): ImageBitmap? = cache.get(keys.key(cover.name, width))
 
-    fun replaced(file: File) {
-        keys.replaced(file)
-        changed()
+    fun replaced(name: String) = keys.replaced(name)
+
+    suspend fun load(context: Context, cover: Cover, width: Int = 0): ImageBitmap? {
+        // A decode started before a replacement must never populate the replacement's cache key.
+        val key = keys.key(cover.name, width)
+        cache.get(key)?.let { return it }
+        return withContext(readers) {
+            val bytes = if (cover.file != null) runCatching { cover.file.readBytes() }.getOrNull() else Covers.store(context).read(cover.name)
+            bytes?.let { decode(it, width) }?.asImageBitmap()?.also { cache.put(key, it) }
+        }
     }
 
-    suspend fun load(file: File): ImageBitmap? {
-        // A decode started before a replacement must never populate the replacement's cache key.
-        val key = keys.key(file)
-        cache.get(key)?.let { return it }
-        return withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(file.path)?.asImageBitmap()?.also { cache.put(key, it) }
+    private fun decode(bytes: ByteArray, width: Int): android.graphics.Bitmap? {
+        val o = BitmapFactory.Options()
+        if (width > 0) {
+            o.inJustDecodeBounds = true
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+            o.inJustDecodeBounds = false
+            o.inSampleSize = sample(o.outWidth, o.outHeight, width)
         }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+    }
+
+    /** The most a [w] x [h] picture can be halved and still fill a tile [width] wide (the tile's 1.45:1, cropped), give or take a tenth. */
+    internal fun sample(w: Int, h: Int, width: Int): Int {
+        var s = 1
+        while (w / (s * 2) >= width * .9f && h / (s * 2) >= width / 1.45f * .9f) s *= 2
+        return s
     }
 
     /**
@@ -48,15 +67,16 @@ object CoverImages {
     fun changed() { version.intValue++ }
 }
 
-/** [file]'s picture, null while it loads or when it can't be read. */
+/** [cover]'s picture, null while it loads or when it can't be read. [width]: the tile's, in pixels; 0 keeps it whole. */
 @Composable
-fun rememberCover(file: File?): State<ImageBitmap?> {
+fun rememberCover(cover: Cover?, width: Int = 0): State<ImageBitmap?> {
     val version = CoverImages.version.intValue
-    return produceState(file?.let { CoverImages.cached(it) }, file, version) {
+    val context = LocalContext.current.applicationContext
+    return produceState(cover?.let { CoverImages.cached(it, width) }, cover, width, version) {
         // A new key keeps the old picture until it's set: set it each time, so No box art (null)
         // or a new image doesn't leave the last cover up. A replaced file keeps the old picture until the new one is
         // decoded, so it doesn't blink.
-        if (file == null) { value = null; return@produceState }
-        value = CoverImages.cached(file) ?: CoverImages.load(file)
+        if (cover == null) { value = null; return@produceState }
+        value = CoverImages.cached(cover, width) ?: CoverImages.load(context, cover, width)
     }
 }

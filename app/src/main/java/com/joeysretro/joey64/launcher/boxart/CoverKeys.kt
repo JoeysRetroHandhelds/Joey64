@@ -1,15 +1,15 @@
 package com.joeysretro.joey64.launcher.boxart
 
-import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-/** A new pick can share both path and modification time with the previous picture. */
+/** A cover's key in memory: a replaced picture has the same name, so each replacement counts it up. */
 internal class CoverKeys {
     private val picks = ConcurrentHashMap<String, Long>()
 
-    fun key(file: File): String = file.path + "@" + file.lastModified() + "#" + (picks[file.path] ?: 0L)
+    /** [width]: decoded for a tile this wide; 0 whole. */
+    fun key(name: String, width: Int = 0): String = name + "#" + (picks[name] ?: 0L) + "@" + width
 
-    fun replaced(file: File) {
-        picks.merge(file.path, 1L) { old, increment -> old + increment }
+    fun replaced(name: String) {
+        picks.merge(name, 1L) { old, increment -> old + increment }
     }
 }

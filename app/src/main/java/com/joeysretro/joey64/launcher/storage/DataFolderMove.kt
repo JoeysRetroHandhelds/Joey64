@@ -149,8 +149,10 @@ object DataFolderMove {
             }
             // Nothing has left the old folder yet.
             if (stopped) return@withContext Outcome.Failed
-            // Internal box art belongs to the library and is mirrored separately.
-            val covers = if (!oldReadable || from.isInternal || target.isInternal) null
+            // Covers in Joey64's own storage go over by themselves afterwards, while the library is up ([Covers.switched]).
+            if (oldReadable && !from.isInternal) com.joeysretro.joey64.launcher.boxart.Covers.store(context).settle()
+            com.joeysretro.joey64.launcher.boxart.Covers.moving(true)
+            val covers = if (!oldReadable || from.isInternal) null
                 else DataMover.prepare(from.space, target.space, listOf(DataKind.BoxArt)) { progress(Phase.Transferring) }
             DataFolderRules.hideFromGallery(target.space, if (covers != null) DataFolders.KINDS + DataKind.BoxArt else DataFolders.KINDS)
             if (tree != null && !SaveFormats.mark(context, tree)) return@withContext Outcome.Failed
@@ -169,6 +171,8 @@ object DataFolderMove {
                 DataMover.settleSaves(from.space, target.space, it(), fromIsWorkingCopy = from.isInternal)
             }
             val art = covers?.invoke()
+            com.joeysretro.joey64.launcher.boxart.Covers.moving(false)
+            com.joeysretro.joey64.launcher.boxart.Covers.switched(context, lost = !oldReadable || art != null && (art.conflicts.isNotEmpty() || art.failed.isNotEmpty()))
             // The settings' copy follows (2026-11-07).
             com.joeysretro.joey64.saves.SettingsMirror.moved(context, old) { progress(Phase.Loading) }
             // GPU drivers the user added: the new folder's come in (a reinstall), this install's go out.
@@ -195,6 +199,7 @@ object DataFolderMove {
             JLog.e(TAG, "data folder: move failed: $e"); Outcome.Failed
         } finally {
             lease?.close()
+            com.joeysretro.joey64.launcher.boxart.Covers.moving(false)
             // After the first transfer the destination may hold the only copy of a save.
             // Before that, return only a newly acquired permission unused by any other role.
             if (!transferStarted) newGrant?.let { uri ->

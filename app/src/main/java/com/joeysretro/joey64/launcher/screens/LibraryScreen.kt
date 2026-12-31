@@ -40,7 +40,6 @@ import com.joeysretro.joey64.launcher.components.JoeyDialog
 import com.joeysretro.joey64.launcher.components.JoeyOption
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.PromptText
-import java.io.File
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -514,6 +513,8 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         // whole screen's height) are taller than the screen, so a grid that surely scrolls has the rail from the start.
         val conf = androidx.compose.ui.platform.LocalConfiguration.current
         val marginDp = JoeyTheme.spacing.margin.value
+        // What a cover is decoded for: a tile's width in the grid.
+        val tileWidth = with(androidx.compose.ui.platform.LocalDensity.current) { ((conf.screenWidthDp - 2 * marginDp - 16f * (cols - 1)) / cols).dp.roundToPx() }
         val surelyScrolls = remember(list.size, cols, conf.screenWidthDp, conf.screenHeightDp, marginDp) {
             val tileW = (conf.screenWidthDp - 2 * marginDp - 16f * (cols - 1)) / cols
             val rows = (list.size + cols - 1) / cols
@@ -650,7 +651,7 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
                 var hasFocus by remember { mutableStateOf(false) }
                 if (i == anchor && firstTile != null) androidx.compose.runtime.DisposableEffect(Unit) { anchorTiles++; onDispose { anchorTiles-- } }
                 LaunchedEffect(g.id) { if (hasFocus && focusedGame?.id != g.id) { focusedGame = g; focusedIndex = i; keep(g) } }
-                GameTile(g, model.cover(g), names, com.joeysretro.joey64.launcher.library.LibraryArrange.title(g, style, tidy), greyed = g.id in greyed,
+                GameTile(g, model.cover(g), tileWidth, names, com.joeysretro.joey64.launcher.library.LibraryArrange.title(g, style, tidy), greyed = g.id in greyed,
                     copyLine = copyLines[g.id],
                     modifier = Modifier.initialFocus(land && (if (landId != null) g.id == landId else firstFocus && i == 0))
                     .landFocus(move, g.id == moveTo)
@@ -690,13 +691,13 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
  * on a grey line under the name ([com.joeysretro.joey64.launcher.library.CopyLabels], mockup A, 2026-11-11).
  */
 @Composable
-private fun GameTile(game: LibraryGame, cover: File?, names: com.joeysretro.joey64.launcher.library.NamesMode, name: String,
+private fun GameTile(game: LibraryGame, cover: com.joeysretro.joey64.launcher.boxart.Cover?, width: Int, names: com.joeysretro.joey64.launcher.library.NamesMode, name: String,
                      greyed: Boolean = false, copyLine: String? = null, modifier: Modifier = Modifier, onFocus: (Boolean) -> Unit,
                      onOptions: () -> Unit, onClick: () -> Unit) {
     val c = JoeyTheme.colors
     val (source, focused) = rememberFocusState()
     LaunchedEffect(focused) { onFocus(focused) }
-    val picture by rememberCover(cover)
+    val picture by rememberCover(cover, width)
     val shape = RoundedCornerShape(4.dp)
     // Focus brings only the cover into view, and the name under it is taller than the row gap: the bottom row's
     // names were cut off by the hint row (2026-11-10). The whole tile comes into view instead.

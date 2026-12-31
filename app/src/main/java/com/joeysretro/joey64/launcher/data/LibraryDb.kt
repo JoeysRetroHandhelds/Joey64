@@ -489,7 +489,7 @@ class LibraryDb private constructor(context: Context) :
                 put("favorite", c.getInt(6) != 0); if (!c.isNull(7)) put("hidden_at", c.getLong(7))
                 if (!c.isNull(8)) put("picked_at", c.getLong(8))
                 // Box-art choices (2026-12-07): No box art travels here; a chosen picture
-                // travels as the data folder's boxart/custom/ copy (CoverMirror), so only the mark is needed.
+                // travels as the data folder's boxart/custom/ file (CoverStore), so only the mark is needed.
                 if (c.getString(9) == ArtKind.Hidden.db) put("art", ArtKind.Hidden.db)
                 if (!c.isNull(10)) put("finished_at", c.getLong(10)); if (!c.isNull(11)) put("own_name", c.getString(11))
             })
@@ -1001,6 +1001,15 @@ class LibraryDb private constructor(context: Context) :
                 chunk.toTypedArray(),
             ).use { c -> buildList { while (c.moveToNext()) add(ArtRow(c.getLong(0), c.getString(1), c.getString(2), c.getString(3))) } }
         }
+    }
+
+    /** Covers in no folder Joey64 can reach (the data folder was lost): those games are looked up again. [has]: by MD5 and chosen or not. */
+    fun forgetLostArt(has: (md5: String, custom: Boolean) -> Boolean): Int {
+        val gone = readableDatabase.rawQuery("SELECT a.game_id, g.md5, a.kind FROM box_art a JOIN games g ON g.id = a.game_id WHERE a.kind IN (?, ?)",
+            arrayOf(ArtKind.Downloaded.db, ArtKind.Custom.db)).use { c ->
+            buildList { while (c.moveToNext()) if (!has(c.getString(1), c.getString(2) == ArtKind.Custom.db)) add(c.getLong(0)) } }
+        writableDatabase.transaction { for (id in gone) delete("box_art", "game_id = ?", arrayOf(id.toString())) }
+        return gone.size
     }
 
     /** Debug builds only (SHOW boxart-reset): downloaded and not-found covers are looked up again; custom and hidden stay. */

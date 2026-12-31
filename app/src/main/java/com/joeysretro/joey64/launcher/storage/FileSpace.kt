@@ -32,6 +32,8 @@ interface FileSpace {
     fun entry(path: List<String>): SpaceEntry? =
         if (path.isEmpty()) null else list(path.dropLast(1)).firstOrNull { it.name == path.last() }
     fun openRead(path: List<String>): InputStream?
+    /** [openRead] without listing the folder first, where a file can be found by its path alone. */
+    fun openDirect(path: List<String>): InputStream? = openRead(path)
     /** Creates missing parent folders; replaces the file's contents. */
     fun openWrite(path: List<String>): OutputStream
     /** Renames a file in place (same folder). False if it couldn't. */
