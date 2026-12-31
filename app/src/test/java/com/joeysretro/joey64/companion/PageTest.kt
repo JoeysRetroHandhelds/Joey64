@@ -342,6 +342,16 @@ class PageTest {
         assertEquals(383, values(rules, 3, 5)?.get("maximum"))
     }
 
+    @Test fun aBagOpensTheNextSlotsOnlyWhileItIsHeld() {
+        val rules = spec(""","compute":{"s0":["plus","hp",0],"s1":["plus","cap",0],"bag":["holds","s",2,5]}""")
+        assertEquals(1, values(rules, 3, 5)?.get("bag"))
+        assertEquals(0, values(rules, 3, 6)?.get("bag"))
+        val row = (0..19).associate { "pack$it" to it + 1 }
+        assertEquals((1..10).toList(), BattleBook.items(row))
+        assertEquals((1..10).toList(), BattleBook.items(row + ("bag" to 0)))
+        assertEquals((1..20).toList(), BattleBook.items(row + ("bag" to 1)))
+    }
+
     private fun files(folder: String) = File("src/$folder/assets/companion").listFiles().orEmpty().toList()
     /** Every game's: those in the app, and those still being checked, which only a debug build has. */
     private val profiles = (files("main") + files("debug")).sortedBy { it.name }

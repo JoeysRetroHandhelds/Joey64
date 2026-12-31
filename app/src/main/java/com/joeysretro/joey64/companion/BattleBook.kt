@@ -20,7 +20,8 @@ internal object BattleBook {
         return List(count) { (power / 256f - it).coerceIn(0f, 1f) }
     }
 
-    fun items(row: Map<String, Int>) = (0..9).mapNotNull { row["pack$it"]?.takeIf { it != 0 } }
+    /** The slots in use; a bag that adds room (the page's own "bag") opens the next ten. */
+    fun items(row: Map<String, Int>) = (0..if (row["bag"] == 1) 19 else 9).mapNotNull { row["pack$it"]?.takeIf { it != 0 } }
 
     // Trim sprite borders once, without changing the ordinary book's tiles.
     fun prepare(art: MutableMap<String, Bitmap>) {
@@ -150,7 +151,10 @@ internal object BattleBook {
         text(v.getValue("points").toString(),187,895,57,134,left=true)
         icon("cash",354,895,56)
         text(v.getValue("coins").toString(),409,895,57,130,left=true)
-        items(v).forEachIndexed { j, id ->
+        val held = items(v)
+        // More than ten names don't fit the page, so the pictures stand in for them.
+        if (held.size > 10) held.forEachIndexed { j, id -> icon("item$id",742+j%4*118,305+j/4*138,80) }
+        else held.forEachIndexed { j, id ->
             val y = 289 + j*71
             if (j > 0) rect(686,y-34,1158,y-33,0xffe2bc82)
             icon("item$id",727,y,54)
