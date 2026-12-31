@@ -22,7 +22,7 @@ import java.io.File
  */
 internal class PortraitPage(
     private val activity: Activity,
-    rom: File,
+    rom: String,
     private val canShow: () -> Boolean,
     loadingState: () -> Boolean,
     hints: () -> Boolean,

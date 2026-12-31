@@ -91,8 +91,8 @@ internal object SaveFormats {
     fun needsGame(context: Context): Boolean = DataFolders.treeUri(context)?.let { setup(context, it) } != null
 
     /** A game about to start, in the library or not, before its save is looked for. [rom]: in any byte order. Blocks. */
-    fun started(context: Context, saveName: String, md5: String, rom: java.io.File) {
-        val h = rom.inputStream().use { com.joeysretro.joey64.launcher.library.RomReader.readHeader(it) } ?: return
+    fun started(context: Context, saveName: String, md5: String, rom: () -> java.io.InputStream) {
+        val h = rom().use { com.joeysretro.joey64.launcher.library.RomReader.readHeader(it) } ?: return
         known(context, listOf(RmgIndex.Game(saveName, md5, "%08X%08X".format(h.crc1.toInt(), h.crc2.toInt()), h.packName)))
     }
 

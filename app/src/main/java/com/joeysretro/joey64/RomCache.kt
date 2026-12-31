@@ -9,9 +9,33 @@ import java.io.File
  */
 internal class RomCache {
     private val handed = HashSet<String>()
+    private val used = HashSet<String>()
 
     /** [path] goes to the next process. */
-    @Synchronized fun hand(path: String) { handed += path }
+    @Synchronized fun hand(path: String) {
+        handed += path
+        dir(path)?.setLastModified(System.currentTimeMillis())   // for [tidyOld] in the next process
+    }
+
+    /** A game of this process plays [path] until [done]. */
+    @Synchronized fun use(path: String) { used += path }
+
+    /** The game that played [path] has ended: what was unpacked for it goes, but for what was handed over. */
+    @Synchronized fun done(path: String) {
+        used -= path
+        dir(path)?.takeIf { !kept(it) }?.deleteRecursively()
+    }
+
+    /**
+     * The library opens: what a play that Android ended or a version before left goes too, without waiting for the next game.
+     * Not what is under ten minutes old, which a process before this one may have handed to a game just starting.
+     */
+    @Synchronized fun tidyOld(dir: File, now: Long = System.currentTimeMillis()) {
+        dir.listFiles()?.forEach { if (OURS.matches(it.name) && !kept(it) && now - it.lastModified() > YOUNG_MS) it.deleteRecursively() }
+    }
+
+    /** The file or folder of ours that [path] is, or is in; null for any other file. */
+    private fun dir(path: String) = File(path).let { f -> listOfNotNull(f, f.parentFile).firstOrNull { OURS.matches(it.name) } }
 
     /** A new place in [dir]: [name]-<id>[ext]. */
     fun place(dir: File, name: String, ext: String = ""): File =
@@ -22,8 +46,11 @@ internal class RomCache {
         dir.listFiles()?.forEach { if (OURS.matches(it.name) && !kept(it)) it.deleteRecursively() }
     }
 
-    private fun kept(f: File) = handed.any { it == f.path || it.startsWith(f.path + File.separator) }
+    private fun kept(f: File) = (handed + used).any { it == f.path || it.startsWith(f.path + File.separator) }
 
     /** Without an ID: the one name of versions before. */
-    private companion object { val OURS = Regex("current(-[0-9a-f]+)?\\.rom|dd(-[0-9a-f]+)?") }
+    private companion object {
+        val OURS = Regex("current(-[0-9a-f]+)?\\.rom|dd(-[0-9a-f]+)?")
+        const val YOUNG_MS = 10 * 60_000L
+    }
 }

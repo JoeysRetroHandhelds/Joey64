@@ -61,6 +61,10 @@ object NativeBridge {
      */
     external fun loadGame(romPath: String, saveName: String, rg353p: Boolean): Boolean
 
+    /** [HeldRom]: [size] bytes for a ROM, which [loadGame] takes as "held:<id>"; null when there's no room. [romDrop] frees them. */
+    external fun romHold(id: Int, size: Int): java.nio.ByteBuffer?
+    external fun romDrop(id: Int)
+
     /**
      * Before loadGame: the cartridge to start with a 64DD disk (a romPath ending .ndd/.d64), "" for the disk alone.
      * F-Zero X Expansion Kit needs F-Zero X (Japan); other disks boot the 64DD IPL with no cartridge.

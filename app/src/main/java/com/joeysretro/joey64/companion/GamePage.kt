@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * screen has a use for it. A game has one when its cartridge is exactly the one a profile in assets/companion was made for.
  * Main thread, but for reading the cartridge and its pictures.
  */
-internal class GamePage(context: Context, private val rom: File, private val host: Host = Native,
+internal class GamePage(context: Context, private val rom: String, private val host: Host = Native,
                         private val loadingState: () -> Boolean = { false },
                         private val hints: () -> Boolean = { false },
                         private val changed: () -> Unit) {
@@ -89,7 +89,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             // The title may lie anywhere on the cartridge.
             val whole = sceneCatalog && (catalog.has("copies") && piece != null ||
                 catalog.has("logo") && catalog.optJSONObject("logo")?.has("resident") != true)
-            val keep = if (whole || size == null) rom.length() else size.toLong()
+            val keep = if (whole || size == null) com.joeysretro.joey64.HeldRom.length(rom) else size.toLong()
             val free = Runtime.getRuntime().run { maxMemory() - (totalMemory() - freeMemory()) }
             val room = "${free shr 20} MB of memory free, ${keep shr 20} MB to keep"
             if (!RomImage.fits(keep, free)) { JLog.w(TAG, "$code: no page, $room"); return }
@@ -398,7 +398,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
 
         /** Check the exact copy off the UI thread before reserving space for the first frame.
          * No artwork or cartridge is retained. The page worker still verifies the bytes it draws. */
-        fun supports(context: Context, rom: File, stop: () -> Boolean): Boolean {
+        fun supports(context: Context, rom: String, stop: () -> Boolean): Boolean {
             return try {
                 val code = RomImage.code(rom) ?: return false
                 val spec = context.assets.open("companion/$code.json").bufferedReader().use { JSONObject(it.readText()) }

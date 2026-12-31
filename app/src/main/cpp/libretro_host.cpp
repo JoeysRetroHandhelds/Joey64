@@ -55,6 +55,8 @@
 #include <mutex>
 #include <deque>
 #include <map>
+#include <memory>
+#include <new>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -5221,6 +5223,31 @@ JNIEXPORT void JNICALL JNI(setWithoutRunAhead)(JNIEnv* env, jobject, jobjectArra
     }
 }
 
+// A plain ROM read into memory by the app instead of copied to its cache (HeldRom.kt), by the app's number for it.
+static std::mutex g_heldRomsMutex;
+static std::map<int, std::shared_ptr<std::vector<uint8_t>>> g_heldRoms;
+static std::shared_ptr<std::vector<uint8_t>> heldRom(const char* path) {
+    if (strncmp(path, "held:", 5) != 0) return nullptr;
+    std::lock_guard<std::mutex> lk(g_heldRomsMutex);
+    auto it = g_heldRoms.find(atoi(path + 5));
+    return it == g_heldRoms.end() ? nullptr : it->second;
+}
+JNIEXPORT jobject JNICALL JNI(romHold)(JNIEnv* env, jobject, jint id, jint size) {
+    if (size <= 0) return nullptr;
+    std::shared_ptr<std::vector<uint8_t>> rom;
+    try { rom = std::make_shared<std::vector<uint8_t>>((size_t)size); }
+    catch (const std::bad_alloc&) { LOGE("no memory to hold a ROM of %d bytes", size); return nullptr; }
+    jobject bytes = env->NewDirectByteBuffer(rom->data(), size);
+    if (!bytes) return nullptr;
+    std::lock_guard<std::mutex> lk(g_heldRomsMutex);
+    g_heldRoms[id] = std::move(rom);
+    return bytes;
+}
+JNIEXPORT void JNICALL JNI(romDrop)(JNIEnv*, jobject, jint id) {
+    std::lock_guard<std::mutex> lk(g_heldRomsMutex);
+    g_heldRoms.erase(id);
+}
+
 JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstring saveName, jboolean rg353p) {
     rg353pPending = false;
     rg353pRead = rg353pInvalid = false;
@@ -5251,8 +5278,16 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // A 64DD disk: the core reads the disk (and the cartridge, if any) itself; buf holds the cartridge for the
     // per-game rules below, empty for a disk on its own.
     const bool disk = isDiskPath(p);
-    FILE* f = fopen(disk ? g_ddCart.c_str() : p, "rb");
+    const auto held = disk ? nullptr : heldRom(p);
+    FILE* f = held ? nullptr : fopen(disk ? g_ddCart.c_str() : p, "rb");
     std::vector<uint8_t> buf;
+    std::vector<std::pair<size_t, uint8_t>> cartUndo;
+    // The held ROM's bytes are used in place (a 64 MB game isn't in memory once more) and go back unchanged.
+    struct Lent {
+        std::vector<uint8_t>* from; std::vector<uint8_t>& buf; std::vector<std::pair<size_t, uint8_t>>& undo;
+        ~Lent() { if (from) { for (const auto& u : undo) buf[u.first] = u.second; from->swap(buf); } }
+    } lent{held.get(), buf, cartUndo};
+    if (held) buf.swap(*held);
     if (f) {
         // A failed ftell (-1) became a huge resize, and a short read left zeros counted as ROM.
         long n = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
@@ -5278,7 +5313,6 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
     // crashes, picture and sound stopped; one player's RG 406H twice, our RG477M 3 of 3 async, sync 0 of 2 at 59.5-60
     // fps, 2026-12-07 rw1/rw2i/sync1-2; Pikachuu Genki de Chuu shares the code). An explicit option override (--es opts) wins.
     static const char* const kSyncRdpGames[] = {"NPF", "NRI", "NRE", "NCU", "NYS", "NSL", "NBC", "NTQ", "NOM", "NKE", "NPG"};
-    std::vector<std::pair<size_t, uint8_t>> cartUndo;
     if (!disk) { const std::string gc = applyGameCode(buf, cartUndo); if (!gc.empty()) LOGI("%s", gc.c_str()); }
     std::string id = romGameId(buf);
     g_wideBase = id.compare(0, 3, "NPD") == 0 ? 0x7F000000u - 0x220000u : 0x80000000u; // Perfect Dark's code is mapped by the TLB
@@ -5415,7 +5449,7 @@ JNIEXPORT jboolean JNICALL JNI(loadGame)(JNIEnv* env, jobject, jstring rom, jstr
         if (!g_vulkan) g_egl.destroy();
         return JNI_FALSE;
     };
-    retro_game_info info{ p, buf.data(), buf.size(), nullptr };
+    retro_game_info info{ held ? nullptr : p, buf.data(), buf.size(), nullptr };
     bool ok;
     if (disk) {
         // The core looks for the IPL BIOS (the 64DD's boot ROM) in <system>/Mupen64plus: the disk's region's own
