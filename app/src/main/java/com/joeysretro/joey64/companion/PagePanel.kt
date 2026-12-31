@@ -467,6 +467,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         }
         val races=RaceRows(c,values,::draw,::text)
         val courseTable = spec.optJSONObject("courseTable")
+        val levelMaps = LevelPictures.maps(spec)
         val level = values["level"]?.toString()
         val mapped = courseTable != null && level != null && values["area"] == 1 && courseTable.getJSONObject("maps").has(level)
         val regions=spec.optJSONArray("overworld")
@@ -1585,6 +1586,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "terrain" -> {
                     val key=row.getString(4)
                     if (courseTable != null && (!mapped || courseTable.getJSONObject("maps").optString(requireNotNull(level)) != key)) continue
+                    // The level's map is still being drawn.
+                    if (key !in art && levelMaps?.containsValue(key)==true) continue
                     draw(key,x,y,h)
                     if (values[row.getString(5)]==row.getInt(6)) {
                         val pos=spec.getJSONObject("projection").getJSONArray(key)

@@ -7,7 +7,9 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 /** A page's pictures, its map and its profile with the game's own words in it. */
-internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitmap>, val map: MapLayer?) {
+internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitmap>, val map: MapLayer?,
+                           /** Level maps still to draw, by name. */
+                           val maps: Map<String, () -> Bitmap> = emptyMap()) {
     companion object {
         /** From the cartridge [rom], for a profile whose pictures are all there. */
         fun ofCartridge(profile: JSONObject, rom: ByteArray): PageArtwork {
@@ -15,9 +17,11 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             val source = ByteBuffer.wrap(rom)
             if (spec.has("stringBanks")) PackedArt(source).strings(spec)
             words(spec, "words", rom)
-            val pictures = PageBanks.decode(source, spec)
+            val maps = LevelPictures.maps(spec)?.let { mutableMapOf<String, () -> Bitmap>() }
+            val pictures = PageBanks.decode(source, spec, maps)
             if (spec.optBoolean("nightSea")) return PageArtwork(spec, pictures + NightSea.text(rom), null)
-            return PageArtwork(spec, pictures, spec.optJSONArray("lineMap")?.let { LineMap(source, it) })
+            return PageArtwork(spec, pictures, spec.optJSONArray("lineMap")?.let { LineMap(source, it) },
+                maps.orEmpty())
         }
 
         // A game can relocate the same HUD between rounds. Only accept a complete

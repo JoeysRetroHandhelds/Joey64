@@ -104,6 +104,29 @@ internal object PageBanks {
         return ByteBuffer.wrap(out)
     }
 
+    /** A bank of its own, still packed, so the cartridge it came from can go. */
+    internal fun packed(src:ByteBuffer,pos:Int):ByteBuffer {
+        require(src.getInt(pos)==0x4d494f30)
+        val len=src.getInt(pos+4)
+        require(len in 1..8388608)
+        val links=src.getInt(pos+8)
+        val raw=src.getInt(pos+12)
+        require(links>=16 && raw>=16)
+        var literals=0
+        var pairs=0
+        var p=0
+        var k=0
+        while (p<len) {
+            if ((src.get(pos+16+k/8).toInt() and (128 ushr (k%8)))!=0) { p++; literals++ }
+            else p+=((src.get(pos+links+2*pairs++).toInt() and 255) ushr 4)+3
+            k++
+        }
+        val end=maxOf(16+(k+7)/8,links+2*pairs,raw+literals)
+        val bytes=ByteArray(end)
+        src.duplicate().apply { position(pos) }.get(bytes)
+        return ByteBuffer.wrap(bytes)
+    }
+
     private fun yaz(src:ByteBuffer,pos:Int):ByteBuffer {
         require(src.getInt(pos)==0x59617a30)
         val n=src.getInt(pos+4)
@@ -1192,8 +1215,9 @@ internal object PageBanks {
         if (layout.optBoolean("cloudRider")) CloudFlight.title(c,art)
     }
 
-    fun decode(rom:ByteBuffer,profile:JSONObject):Map<String,Bitmap> {
-        val art=decodeBanks(rom,profile)
+    /** With [maps], the level maps are not drawn: each is put there to draw when its level is played. */
+    fun decode(rom:ByteBuffer,profile:JSONObject,maps:MutableMap<String,()->Bitmap>?=null):Map<String,Bitmap> {
+        val art=decodeBanks(rom,profile,maps)
         if (profile.optJSONObject("logo")?.optString("scene")=="grandTour")
             art["course"]=GrandTour.track(art)
         if (profile.optJSONObject("logo")?.optString("scene")=="runner")
@@ -1212,7 +1236,7 @@ internal object PageBanks {
         return art
     }
 
-    private fun decodeBanks(rom:ByteBuffer,profile:JSONObject):MutableMap<String,Bitmap> {
+    private fun decodeBanks(rom:ByteBuffer,profile:JSONObject,maps:MutableMap<String,()->Bitmap>?=null):MutableMap<String,Bitmap> {
         PageCaptions.prepare(rom, profile)
         val banks=profile.getJSONArray("banks")
         val result=mutableMapOf<String,Bitmap>()
@@ -1294,6 +1318,13 @@ internal object PageBanks {
                 continue
             }
             val start=bank.getString("offset").toInt(16)
+            val map=bank.optJSONArray("mesh")
+            if (maps!=null && map!=null) {
+                val level=packed(rom,start)
+                val materials=packed(rom,bank.getString("materials").toInt(16))
+                maps[map.getString(0)]={ PageMesh.draw(mio(level,0),map,mio(materials,0),bank.optJSONArray("parts")) }
+                continue
+            }
             // A few areas have two maps. Compare a differing word in the live
             // texture with both cartridge versions, keeping the words in memory.
             bank.optJSONObject("samples")?.let { samples ->

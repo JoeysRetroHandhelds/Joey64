@@ -11,21 +11,50 @@ import java.util.zip.Inflater
 internal class LevelPictures private constructor(
     private val worlds: Map<Int, Int>?,
     private val pictures: Map<Int, () -> Bitmap>,
-    val packedBytes: Int
+    val packedBytes: Int,
+    /** By level: the map's name on the page and how to draw it. */
+    private val maps: Map<Int, Pair<String, () -> Bitmap>> = emptyMap(),
+    private val cache: PageCache? = null
 ) {
-    fun key(row: Map<String, Int>): Int = if (worlds != null) worlds[row["map"]] ?: 0
-        else row["level"]?.takeIf { it in pictures || it == 16 } ?: 0
+    /** The same, with a play's level maps and its kept pictures. */
+    fun with(drawn: Map<Int, Pair<String, () -> Bitmap>>, kept: PageCache) =
+        LevelPictures(worlds, pictures, packedBytes, drawn, kept)
 
-    fun needsWorker(key: Int) = key in pictures
-    fun render(key: Int) = pictures.getValue(key)()
+    fun key(row: Map<String, Int>): Int = if (worlds != null) worlds[row["map"]] ?: 0
+        else row["level"]?.takeIf { it in pictures || it in maps || it == 16 } ?: 0
+
+    fun needsWorker(key: Int) = key in pictures || key in maps
+
+    /** What the page adds in level [key]: its background and its map. One that fails leaves the other. */
+    fun render(key: Int, art: Map<String, Bitmap>, failed: (Throwable) -> Unit): Map<String, Bitmap> {
+        val added = mutableMapOf<String, Bitmap>()
+        fun add(name: String, draw: () -> Bitmap) = try {
+            added[name] = cache?.picture("$key-${name.removePrefix("@")}", draw) ?: draw()
+        } catch (e: Exception) { failed(e) } catch (e: OutOfMemoryError) { failed(e) }
+        val picture = pictures[key]
+        if (picture != null) add(LEVEL, picture) else existing(key, art)?.let { added[LEVEL] = it }
+        maps[key]?.let { (name, draw) -> add(name, draw) }
+        return added
+    }
 
     fun existing(key: Int, art: Map<String, Bitmap>): Bitmap? = when {
         worlds != null && key == 1 -> art["mountain"]
-        worlds == null && key == 16 -> art["@title/castle"]
+        worlds == null && pictures.isNotEmpty() && key == 16 -> art["@title/castle"]
         else -> null
     }
 
     companion object {
+        const val LEVEL = "@level"
+
+        /** The name of each level's map, for a page that can draw them one at a time. */
+        fun maps(spec: JSONObject): Map<Int, String>? {
+            val names = spec.optJSONObject("courseTable")?.optJSONObject("maps") ?: return null
+            return names.keys().asSequence().associate { it.toInt() to names.getString(it) }
+        }
+
+        /** For a page without backgrounds, or whose backgrounds can't be made: its maps still can. */
+        fun mapsOnly() = LevelPictures(null, emptyMap(), 0)
+
         fun prepare(spec: JSONObject, bytes: ByteArray): LevelPictures? = when (spec.optString("levelBackdrop")) {
             "world" -> worlds(spec, ByteBuffer.wrap(bytes))
             "course" -> courses(bytes, spec.optJSONObject("levelBanks"))
