@@ -66,7 +66,14 @@ public final class Measure {
                 for (int i = 0; i < page.length(); i++) {
                     var widget = page.getJSONArray(i);
                     if (widget.getString(0).equals("word")) {
-                        widget.put(4, words.getString(widget.getString(4)));
+                        String name = widget.getString(4);
+                        if (spec.has("rosterOffsets")) {
+                            String field = spec.getJSONObject("residentWords").getString(name);
+                            String id = Integer.toString(new JSONObject(frame).getInt(field));
+                            widget.put(4,words.getString(id));
+                        } else {
+                            widget.put(4,words.getString(name));
+                        }
                         widget.put(0, "text");
                     }
                 }

@@ -83,13 +83,14 @@ internal object DirtOrder {
         fun word(text: String, x: Float, y: Float, height: Float) {
             val glyphs=text.map { art.getValue("@padded/"+it) }
             val gap=-height*.045f
-            val width=glyphs.sumOf { it.width.toDouble()/it.height }.toFloat()*height+gap*(glyphs.size-1)
-            var cursor=x-width/2
+            val strip=PageStrip(c,p)
+            var cursor=0f
             for (im in glyphs) {
                 val w=height*im.width/im.height
-                c.drawBitmap(im,null,RectF(cursor,y-height/2,cursor+w,y+height/2),p)
+                strip.tile(im,cursor,y-height/2,w,height)
                 cursor+=w+gap
             }
+            strip.draw(x)
         }
         // The permutation maps places to roster IDs. ID zero is the local rider.
         for (place in 0..9) {
@@ -100,8 +101,9 @@ internal object DirtOrder {
             bar(115f,1125f,y,43f,if (id==0) 0xff435d07.toInt() else 0xff09142c.toInt())
             bar(115f,313f,y,43f,if (id==0) 0xff728e0a.toInt() else 0xff203957.toInt())
             bar(290f,320f,y,43f,accent)
-            word((place+1).toString(),210f,y,67f)
-            word(names[id],710f,y,73f)
+            // At the row midline the sloping divider spans x=301..309.
+            word((place+1).toString(),213.5f,y,67f)
+            word(names[id],711.5f,y,73f)
         }
     }
 }
