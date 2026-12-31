@@ -17,6 +17,8 @@ public final class Measure {
         var spec = new JSONObject(profile);
         var shapes = new JSONObject(pictures);
         Canvas canvas = new Canvas();
+        // Full-bleed scenery extends past both sides of the narrow display.
+        if (shapes.remove("@viewport") != null) canvas.clipToPage();
         // The badge and lettering on this title are black foreground masks.
         canvas.blackForeground = frame.equals("title") &&
             spec.getJSONArray("page").getJSONArray(0).getString(0).equals("pitWall");

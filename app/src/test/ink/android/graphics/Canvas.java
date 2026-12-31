@@ -12,6 +12,7 @@ public final class Canvas {
     private final ArrayDeque<AffineTransform> stack = new ArrayDeque<>();
     private final ArrayDeque<double[]> clips = new ArrayDeque<>();
     private double[] clip = {Double.NEGATIVE_INFINITY,Double.POSITIVE_INFINITY};
+    public void clipToPage() { clip = new double[]{0,1240}; }
     private AffineTransform matrix = new AffineTransform();
     public final List<String> trace = new ArrayList<>();
     public boolean blackForeground;
