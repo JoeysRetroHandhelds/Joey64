@@ -1505,6 +1505,7 @@ internal object PageBanks {
                     val decoded=ByteArray(size)
                     var dest=0
                     for (offset in 0 until length step 2) {
+                "cupRun" -> ByteBuffer.wrap(CupPitch.runs(rom,start,bank.getInt("length"),bank.getInt("size")))
                         val token=rom.getShort(start+offset).toInt() and 65535
                         if (token>=32768) {
                             val back=(token and 32767) ushr 5

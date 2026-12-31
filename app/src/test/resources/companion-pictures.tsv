@@ -187,7 +187,7 @@ NJFE	["0","1","3","8","9","@padded/0","@padded/1","@padded/3","@padded/8","@padd
 NJFJ	["0","1","3","8","9","@padded/0","@padded/1","@padded/3","@padded/8","@padded/9","@padded/cell","@padded/pistol","cell","door","light","logo","pistol","plate","rib","tube","vent"]
 NJME	["@padded/0","@padded/1","@padded/3","@padded/5","@padded/8","@padded/health","@padded/jim","logo"]
 NJOE	["@decoder/quizArt","logo"]
-NJPE	["@padded/-","@padded/0","@padded/1","@padded/away","@padded/ball","@padded/blue","@padded/home","@padded/red"]
+NJPE	["@padded/-","@padded/0","@padded/1","@padded/ball","@padded/blue","@padded/flag0","@padded/flag1","@padded/flag10","@padded/flag11","@padded/flag12","@padded/flag13","@padded/flag14","@padded/flag15","@padded/flag16","@padded/flag17","@padded/flag18","@padded/flag19","@padded/flag2","@padded/flag20","@padded/flag21","@padded/flag22","@padded/flag23","@padded/flag24","@padded/flag25","@padded/flag26","@padded/flag27","@padded/flag28","@padded/flag29","@padded/flag3","@padded/flag30","@padded/flag31","@padded/flag32","@padded/flag33","@padded/flag34","@padded/flag35","@padded/flag36","@padded/flag37","@padded/flag38","@padded/flag39","@padded/flag4","@padded/flag40","@padded/flag41","@padded/flag5","@padded/flag6","@padded/flag7","@padded/flag8","@padded/flag9","@padded/red"]
 NJQE	["0","1","2","5","life","logo"]
 NK2E	["0","1","2","3","cash","lap","logo","rank3","slash","slot0","slot1","slot12","slot7","snow"]
 NK2P	["0","1","2","3","cash","lap","logo","rank3","slash","slot0","slot1","slot12","slot7","snow"]
