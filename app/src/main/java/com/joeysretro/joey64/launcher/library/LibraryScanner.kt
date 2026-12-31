@@ -54,8 +54,11 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val readMillis: Long,
     )
 
-    /** [onProgress] gets (files read so far, files to read) after each one. Cancellable between files. */
-    suspend fun scan(treeUris: List<Uri>, onProgress: (Int, Int) -> Unit = { _, _ -> }): Result = withContext(Dispatchers.IO) {
+    /**
+     * [onProgress] gets (files read so far, files to read) after each one. Cancellable between files. [everything]: the player
+     * asked, so files that failed before are tried again too ([UnreadFiles]).
+     */
+    suspend fun scan(treeUris: List<Uri>, everything: Boolean = false, onProgress: (Int, Int) -> Unit = { _, _ -> }): Result = withContext(Dispatchers.IO) {
         val t0 = SystemClock.uptimeMillis()
         val resolver = context.contentResolver
         val found = ArrayList<FoundRom>()
@@ -70,6 +73,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         val skips = RomFolders.Skips()
         val failedNames = java.util.Collections.synchronizedList(ArrayList<String>())
         val again = java.util.Collections.synchronizedList(ArrayList<FoundRom>())
+        val scanPrefs = context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
+        val build = com.joeysretro.joey64.BuildConfig.VERSION_CODE
+        val unread = UnreadFiles(if (scanPrefs.getInt(UNREAD_BUILD_KEY, 0) == build) scanPrefs.getStringSet(UNREAD_KEY, null).orEmpty() else emptySet())
         for (tree in treeUris) {
             coroutineContext.ensureActive()
             // Permission gone, the folder isn't there (card out) or a folder in it couldn't be listed: skipped, its games kept.
@@ -95,7 +101,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                 files = list()
                 coroutineContext.ensureActive()
             }
-            if (files == null) { skipped++; continue }
+            if (files == null) { skipped++; unread.away(tree.toString()); continue }
             skips.files += listSkips.files
             skips.dirs += listSkips.dirs
             // With opaque document IDs we cannot tell which missing rows belong to the
@@ -106,7 +112,6 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             for (f in files + listPatches) folderOf[f.uri.toString()] = tree.toString() + "/" + f.path.dropLast(1).joinToString("/")
         }
         // Once after the 2026-12-16 ZIP name fix: zips an older scan kept as not ROMs get another read (ZIP_REREAD_KEY).
-        val scanPrefs = context.getSharedPreferences(SCAN_PREFS, android.content.Context.MODE_PRIVATE)
         val rereadZips = !scanPrefs.getBoolean(ZIP_REREAD_KEY, false)
         val patchUris = patches.mapTo(HashSet()) { it.uri }
         val plan = ScanPlanner.plan(found, known.filter { it.uri !in patchUris }, scanned, keepUnder, rereadZips)
@@ -123,8 +128,11 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
 
         // The zips kept as not ROMs come after the rest: each is read whole only when its directory says java.util.zip
         // may have missed its ROM (ArchiveReader.javaZipMayHaveMissed, 0.2.13 audit M7)
-        val toRead = plan.toRead + plan.recheck
-        val firstRecheck = plan.toRead.size
+        unread.keepFound(found.mapTo(HashSet()) { it.uri }, scanned)
+        val first = if (everything) plan.toRead + plan.unchanged.filter(unread::failedBefore) else plan.toRead.filterNot(unread::settled)
+        if (first.size < plan.toRead.size) JLog.i(TAG, "${plan.toRead.size - first.size} file(s) that couldn't be read before left as they are")
+        val toRead = if (everything) first + plan.recheck.filterNot(unread::failedBefore) else first + plan.recheck
+        val firstRecheck = first.size
         val rechecked = AtomicInteger()
         val read = AtomicInteger(); val notRoms = AtomicInteger(); val failed = AtomicInteger(); val done = AtomicInteger()
         // Several files at a time: each is inflated and hashed whole, one core's work, and the
@@ -175,6 +183,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         val told = readQuick(f, meter)
                         if (told == null) { unknown += f; return@submit }
                         synchronized(db) { db.saveRead(f, told.info, ScanPlanner.titleOf(f.name), now, unchecked = if (told.fromZip) LibraryDb.Unchecked.Play else LibraryDb.Unchecked.Later) }
+                        unread.read(f)
                         quick.incrementAndGet(); read.incrementAndGet()
                         step(done.incrementAndGet())
                         return@submit
@@ -193,11 +202,12 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                     // A zip neither reader can read is kept as not a ROM under its size and date, so the next scans
                     // don't read it whole and count it failed again; a changed file is read again (0.2.13 audit M6).
                     // Other errors (a card pulled, a grant gone) leave it to be tried again.
-                    if (e is ArchiveReader.ZipUnreadable) synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }
+                    if (e is ArchiveReader.ZipUnreadable) { synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }; unread.failed(f, always = true) }
                     step(done.incrementAndGet())
                     return@submit
                 }
                 synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
+                unread.read(f)
                 if (info != null) read.incrementAndGet()
                 else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
                 step(done.incrementAndGet())
@@ -232,13 +242,16 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
                         failed.incrementAndGet()
                         failedNames += if (e is ArchiveReader.ZipUnreadable) "[zip: ${e.kind}] ${f.name}"
                             else com.joeysretro.joey64.reports.LibraryRecords.readFailTag(e) + f.name
-                        if (e is ArchiveReader.ZipUnreadable) synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }
+                        if (e is ArchiveReader.ZipUnreadable) { synchronized(db) { db.saveRead(f, null, ScanPlanner.titleOf(f.name), now) }; unread.failed(f, always = true) }
+                        // Not when its folder went away while reading: that says nothing about the file.
+                        else if (RomFolders.readableNow(context, android.net.Uri.parse(f.treeUri))) unread.failed(f) else unread.away(f.treeUri)
                         step(done.incrementAndGet())
                         continue
                     }
                     coroutineContext.ensureActive()
                     ok++
                     synchronized(db) { db.saveRead(f, info, ScanPlanner.titleOf(f.name), now) }
+                    unread.read(f)
                     if (info != null) read.incrementAndGet()
                     else if (!RomFolderRules.sharedExtension(f.name)) notRoms.incrementAndGet()
                     step(done.incrementAndGet())
@@ -255,6 +268,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             }
             throw e
         } finally {
+            scanPrefs.edit().putInt(UNREAD_BUILD_KEY, build).putStringSet(UNREAD_KEY, unread.save()).apply()
             window.close()
             pool.shutdown()
         }
@@ -643,6 +657,9 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
         /** The wait before the files whose read failed are read again (see scan). */
         const val RETRY_WAIT_MS = 2_000L
         const val SCAN_PREFS = "library_scan"
+        /** [UnreadFiles], and the build that wrote it: an update may read them. */
+        private const val UNREAD_KEY = "unread_files"
+        private const val UNREAD_BUILD_KEY = "unread_files_build"
         /** Set once a whole scan has read again the zips older scans kept as not ROMs (ScanPlanner.plan rereadNotRomZips). */
         const val ZIP_REREAD_KEY = "zips_reread_20261216"
         private const val ZIP_REREAD_TRIES_KEY = "zips_reread_20261216_tries"
