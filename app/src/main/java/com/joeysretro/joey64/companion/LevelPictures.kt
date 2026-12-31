@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.companion
 
 import android.graphics.*
+import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.util.zip.Inflater
@@ -27,7 +28,7 @@ internal class LevelPictures private constructor(
     companion object {
         fun prepare(spec: JSONObject, bytes: ByteArray): LevelPictures? = when (spec.optString("levelBackdrop")) {
             "world" -> worlds(spec, ByteBuffer.wrap(bytes))
-            "course" -> courses(bytes)
+            "course" -> courses(bytes, spec.optJSONObject("levelBanks"))
             else -> null
         }
 
@@ -91,7 +92,8 @@ internal class LevelPictures private constructor(
             return ByteBuffer.wrap(raw)
         }
 
-        private fun courses(bytes: ByteArray): LevelPictures {
+        /** [moved] names the same skies and rooms where another cartridge keeps them. */
+        private fun courses(bytes: ByteArray, moved: JSONObject?): LevelPictures {
             val banks = mutableMapOf<Int, ByteArray>()
             val renderers = mutableMapOf<Int, () -> Bitmap>()
             fun bank(start: Int, end: Int) = banks.getOrPut(start) { bytes.copyOfRange(start, end) }
@@ -99,27 +101,33 @@ internal class LevelPictures private constructor(
                 val data = bank(start, end)
                 renderers[id] = { panorama(PageBanks.mio(ByteBuffer.wrap(data), 0), top) }
             }
-            sky(9, 0x2ac6b0, 0x2b8f10, 39)
-            sky(24, 0x2e7880, 0x2f14e0, 10)
-            sky(12, 0x2c73d0, 0x2d0040, 1)
-            sky(5, 0x2b8f10, 0x2c73d0, 39)
-            sky(4, 0x2fb1b0, 0x301cd0, 16)
-            sky(22, 0x2d0040, 0x2d64f0, 39)
-            sky(8, 0x2f14e0, 0x2fb1b0, 39)
-            sky(23, 0x2ac6b0, 0x2b8f10, 39)
-            sky(10, 0x2b8f10, 0x2c73d0, 39)
-            sky(11, 0x2d64f0, 0x2e7880, 39)
-            sky(36, 0x2ac6b0, 0x2b8f10, 39)
-            sky(13, 0x2ac6b0, 0x2b8f10, 39)
-            sky(15, 0x2e7880, 0x2f14e0, 10)
-            sky(17, 0x301cd0, 0x30cec0, 32)
-            sky(19, 0x2d0040, 0x2d64f0, 24)
-            sky(21, 0x30cec0, 0x31e1d0, 10)
-            sky(30, 0x301cd0, 0x30cec0, 32)
-            sky(33, 0x2d0040, 0x2d64f0, 24)
-            sky(34, 0x30cec0, 0x31e1d0, 10)
+            if (moved != null) {
+                fun JSONArray.at(i: Int) = getString(i).toInt(16)
+                val skies = moved.getJSONObject("skies")
+                for (id in skies.keys()) skies.getJSONArray(id).let { sky(id.toInt(), it.at(0), it.at(1), it.getInt(2)) }
+            } else {
+                sky(9, 0x2ac6b0, 0x2b8f10, 39)
+                sky(24, 0x2e7880, 0x2f14e0, 10)
+                sky(12, 0x2c73d0, 0x2d0040, 1)
+                sky(5, 0x2b8f10, 0x2c73d0, 39)
+                sky(4, 0x2fb1b0, 0x301cd0, 16)
+                sky(22, 0x2d0040, 0x2d64f0, 39)
+                sky(8, 0x2f14e0, 0x2fb1b0, 39)
+                sky(23, 0x2ac6b0, 0x2b8f10, 39)
+                sky(10, 0x2b8f10, 0x2c73d0, 39)
+                sky(11, 0x2d64f0, 0x2e7880, 39)
+                sky(36, 0x2ac6b0, 0x2b8f10, 39)
+                sky(13, 0x2ac6b0, 0x2b8f10, 39)
+                sky(15, 0x2e7880, 0x2f14e0, 10)
+                sky(17, 0x301cd0, 0x30cec0, 32)
+                sky(19, 0x2d0040, 0x2d64f0, 24)
+                sky(21, 0x30cec0, 0x31e1d0, 10)
+                sky(30, 0x301cd0, 0x30cec0, 32)
+                sky(33, 0x2d0040, 0x2d64f0, 24)
+                sky(34, 0x30cec0, 0x31e1d0, 10)
+            }
 
-            fun room(id: Int, start: Int, end: Int, next: Int, material: Int, limit: Int, camera: CastleView.Camera) {
+            fun room(id: Int, start: Int, end: Int, next: Int, material: Int, limit: Int, camera: CastleView.Camera, newer: Boolean = false) {
                 val model = bank(start, end)
                 val texture = bank(material, limit)
                 // Ordered display list calls in the area script, excluding repeats.
@@ -133,9 +141,19 @@ internal class LevelPictures private constructor(
                 require(lists.size in 1..256)
                 renderers[id] = {
                     val pixels = CastleView.interior(PageBanks.mio(ByteBuffer.wrap(model), 0),
-                        PageBanks.mio(ByteBuffer.wrap(texture), 0), camera, lists)
+                        PageBanks.mio(ByteBuffer.wrap(texture), 0), camera, lists, newer)
                     Bitmap.createBitmap(pixels, CastleView.W, CastleView.H, Bitmap.Config.ARGB_8888)
                 }
+            }
+            if (moved != null) {
+                val rooms = moved.getJSONObject("rooms")
+                for (id in rooms.keys()) rooms.getJSONArray(id).let { room ->
+                    fun at(i: Int) = room.getString(i).toInt(16)
+                    val eye = room.getJSONArray(5).let { a -> FloatArray(5) { a.getDouble(it).toFloat() } }
+                    room(id.toInt(), at(0), at(1), at(2), at(3), at(4),
+                        CastleView.Camera(eye[0], eye[1], eye[2], eye[3], eye[4]), moved.optBoolean("newer"))
+                }
+                return LevelPictures(null, renderers, banks.values.sumOf { it.size })
             }
             room(6, 0x396340, 0x3cf0d0, 0x3d0dc0, 0x365980, 0x36f530,
                 CastleView.Camera(0f, 430f, 1900f, 0f, 0.07f))

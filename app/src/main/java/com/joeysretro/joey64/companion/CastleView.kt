@@ -21,6 +21,8 @@ internal object CastleView {
     private const val TOWER = 0xa290
     private const val OBJECTS = 0x114a0
     private const val TREE = 121
+    private const val LEFT_TREE = 0x2de28
+    private const val RIGHT_TREE = 0x2ee28
     private const val EYE_Y = 1800f
     private const val EYE_Z = 5400f
     private const val LENS = 850f
@@ -31,24 +33,33 @@ internal object CastleView {
     /** x to the right, y up, z away from the eye; texture place and light. */
     private class Vertex(val x: Float, val y: Float, val z: Float, val s: Float, val t: Float, val r: Float, val g: Float, val b: Float)
 
-    fun render(offsets: IntArray? = null, bank: (Int) -> ByteBuffer): IntArray {
+    /** Where another cartridge keeps the same scene. */
+    class Place(val lists: IntArray, val tower: Int, val objects: Int, val trees: IntArray, val newer: Boolean) {
+        init { require(lists.size == LISTS.size && trees.size == 2) }
+    }
+
+    private val ORIGINAL = Place(LISTS, TOWER, OBJECTS, intArrayOf(LEFT_TREE, RIGHT_TREE), false)
+
+    fun render(offsets: IntArray? = null, place: Place? = null, bank: (Int) -> ByteBuffer): IntArray {
         val source = offsets ?: intArrayOf(LEVEL, OUTSIDE, COMMON, ACTORS, SKY, WATER)
         require(source.size == 6)
         return View(mapOf(7 to bank(source[0]), 9 to bank(source[1]), 2 to bank(source[2]),
-            3 to bank(source[3])), bank(source[4]), source[5]).pixels
+            3 to bank(source[3])), bank(source[4]), source[5], place = place ?: ORIGINAL).pixels
     }
 
     data class Camera(val x: Float, val y: Float, val z: Float, val yaw: Float, val pitch: Float)
 
-    fun interior(level: ByteBuffer, materials: ByteBuffer, camera: Camera, lists: IntArray): IntArray =
-        View(mapOf(7 to level, 9 to materials), null, 0, camera, lists).pixels
+    fun interior(level: ByteBuffer, materials: ByteBuffer, camera: Camera, lists: IntArray, newer: Boolean = false): IntArray =
+        View(mapOf(7 to level, 9 to materials), null, 0, camera, lists, if (newer) Place(LISTS, TOWER, OBJECTS, ORIGINAL.trees, true) else ORIGINAL).pixels
 
     private class View(private val banks: Map<Int, ByteBuffer>, sky: ByteBuffer?, private val waterOffset: Int,
-                       private val camera: Camera? = null, lists: IntArray? = null) {
+                       private val camera: Camera? = null, lists: IntArray? = null,
+                       private val place: Place = ORIGINAL) {
         val pixels = IntArray(W * H)
         private val depth = FloatArray(W * H)
         private val level = banks.getValue(7)
         private val textures = HashMap<List<Int>, Texture>()
+        private val code = DrawCode(place.newer)
         private var cull = true
         private var blend = false
         private var budget = if (lists == null) 20000 else 250000
@@ -58,10 +69,10 @@ internal object CastleView {
                 for (list in lists) run(list, State(), 0f, 0f, 0)
             } else {
                 sky(requireNotNull(sky))
-                for (list in LISTS) {
-                    if (list == LISTS.last()) sea()
+                for (list in place.lists) {
+                    if (list == place.lists.last()) sea()
                     run(list, State(), 0f, 0f, 0)
-                    if (list == LISTS[0]) run(TOWER, State(), 2867f, -3924f, 0)
+                    if (list == place.lists[0]) run(place.tower, State(), 2867f, -3924f, 0)
                 }
                 trees()
             }
@@ -94,10 +105,10 @@ internal object CastleView {
                 pixels[y * W + x] = sample(t, (x + .5f) * n / W, (y + top + .5f) * n / W) or -0x1000000
         }
 
-        private class State {
+        private inner class State {
             var bank = 0; var at = 0; var format = 0; var w = 32; var h = 32; var u = 0; var v = 0
             var lit = true; var on = false; var cull = true
-            val vertices = arrayOfNulls<Vertex>(16)
+            val vertices = arrayOfNulls<Vertex>(code.slots)
         }
 
         private fun run(list: Int, s: State, up: Float, back: Float, deep: Int) {
@@ -118,13 +129,13 @@ internal object CastleView {
                     0xb6 -> { if (arg and 0x20000 != 0) s.lit = false; if (arg and 0x2000 != 0) s.cull = false }
                     0xb7 -> { if (arg and 0x20000 != 0) s.lit = true; if (arg and 0x2000 != 0) s.cull = true }
                     0xbb -> s.on = cmd and 1 != 0
-                    4 -> repeat((cmd and 65535) / 16) { i -> s.vertices[(cmd ushr 16 and 15) + i] = vertex(at + 16 * i, s.lit, up, back) }
-                    0xbf -> {
+                    4 -> repeat(code.count(cmd)) { i -> s.vertices[code.first(cmd) + i] = vertex(at + 16 * i, s.lit, up, back) }
+                    0xbf, 0xb1 -> code.faces(cmd, arg)?.let { corners ->
                         val t = if (s.on && s.bank in banks && (s.format == 0x10 || s.format == 0x70)) texture(s.bank, s.at, s.format, s.w, s.h, s.u, s.v) else null
                         cull = s.cull
                         blend = s.on && s.format != 0x10
-                        fun of(shift: Int) = requireNotNull(s.vertices[(arg ushr shift and 255) / 10])
-                        triangle(of(16), of(8), of(0), t)
+                        fun of(i: Int) = requireNotNull(s.vertices[corners[i]])
+                        for (i in corners.indices step 3) triangle(of(i), of(i + 1), of(i + 2), t)
                     }
                 }
             }
@@ -170,13 +181,13 @@ internal object CastleView {
         }
 
         private fun trees() {
-            require(level.getShort(OBJECTS).toInt() == 67)
+            require(level.getShort(place.objects).toInt() == 67)
             cull = false
             blend = false
-            val left = texture(3, 0x2de28, 0x10, 32, 64, 2, 2)
-            val right = texture(3, 0x2ee28, 0x10, 32, 64, 2, 2)
+            val left = texture(3, place.trees[0], 0x10, 32, 64, 2, 2)
+            val right = texture(3, place.trees[1], 0x10, 32, 64, 2, 2)
             for (i in 0 until 26) {
-                val p = OBJECTS + 14 + 8 * i
+                val p = place.objects + 14 + 8 * i
                 require(level.getShort(p).toInt() == TREE)
                 val x = level.getShort(p + 2).toFloat()
                 val y = level.getShort(p + 4).toFloat()

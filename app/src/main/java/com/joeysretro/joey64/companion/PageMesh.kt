@@ -14,6 +14,7 @@ internal object PageMesh {
     private data class V(val x:Float,val h:Float,val y:Float)
     fun draw(data:ByteBuffer,spec:JSONArray,bank:ByteBuffer,parts:JSONArray?=null):Bitmap {
         val N=spec.optInt(4,640)
+        val code=DrawCode(spec.optBoolean(6))
         require(N in 160..640)
         val start=spec.getString(1).toInt(16)
         data.position(start)
@@ -122,17 +123,15 @@ internal object PageMesh {
                     if(alpha>200*1024) tint=Color.rgb(red/1024,green/1024,blue/1024)
                 }
                 4 -> if(arg ushr 24==7) {
-                    val n=(cmd and 65535)/16
-                    batch=if(n in 3..16 && off+n*16<=start) List(n) {
+                    val n=code.count(cmd)
+                    batch=if(code.first(cmd)==0 && n in 3..code.slots && off+n*16<=start) List(n) {
                         val k=off+16*it
                         project(V(data.getShort(k).toFloat(),data.getShort(k+2).toFloat(),data.getShort(k+4).toFloat()))
                     } else emptyList()
                 }
-                191 -> if(tint!=0) {
-                    val a=(arg ushr 16 and 255)/10
-                    val b=(arg ushr 8 and 255)/10
-                    val c=(arg and 255)/10
-                    if(maxOf(a,b,c)<batch.size) face(batch[a],batch[b],batch[c],false,tint)
+                191,177 -> if(tint!=0) code.faces(cmd,arg)?.let { t ->
+                    for(i in t.indices step 3) if(maxOf(t[i],t[i+1],t[i+2])<batch.size)
+                        face(batch[t[i]],batch[t[i+1]],batch[t[i+2]],false,tint)
                 }
                 184 -> tint=0
             }
@@ -142,7 +141,7 @@ internal object PageMesh {
             val turn=Math.toRadians(part.getDouble(4))
             val co=cos(turn).toFloat()
             val si=sin(turn).toFloat()
-            PartFaces(data,bank) { x,y,z ->
+            PartFaces(data,bank,code) { x,y,z ->
                 project(V(x*co+z*si+part.getInt(1),y+part.getInt(2),z*co-x*si+part.getInt(3)))
             }.run(part.getString(0).toInt(16),0) { a,b,c,colour -> face(a,b,c,false,colour,part=true) }
         }
@@ -176,8 +175,8 @@ internal object PageMesh {
     }
 
     /** A display list's triangles with one colour each: the mean of its texture, or its light or vertex colour. */
-    private class PartFaces(val data:ByteBuffer,val bank:ByteBuffer,val place:(Float,Float,Float)->V) {
-        private val vertices=arrayOfNulls<Pair<V,Int>>(16)
+    private class PartFaces(val data:ByteBuffer,val bank:ByteBuffer,val code:DrawCode,val place:(Float,Float,Float)->V) {
+        private val vertices=arrayOfNulls<Pair<V,Int>>(code.slots)
         private var source:ByteBuffer?=null
         private var offset=0
         private var on=false
@@ -219,13 +218,13 @@ internal object PageMesh {
                     0xb6 -> if (arg and 0x20000!=0) lit=false
                     0xb7 -> if (arg and 0x20000!=0) lit=true
                     3 -> if (cmd ushr 16 and 255==0x86 && arg ushr 24==7) light=(data.getInt(off) ushr 8) or (255 shl 24)
-                    4 -> if (arg ushr 24==7) repeat((cmd and 65535)/16) {
+                    4 -> if (arg ushr 24==7) repeat(code.count(cmd)) {
                         val k=off+16*it
-                        vertices[(cmd ushr 16 and 15)+it]=place(data.getShort(k).toFloat(),data.getShort(k+2).toFloat(),
+                        vertices[code.first(cmd)+it]=place(data.getShort(k).toFloat(),data.getShort(k+2).toFloat(),
                             data.getShort(k+4).toFloat()) to data.getInt(k+12)
                     }
-                    0xbf -> {
-                        val t=intArrayOf(16,8,0).map { requireNotNull(vertices[(arg ushr it and 255)/10]) }
+                    0xbf,0xb1 -> for (corner in code.faces(cmd,arg)?.toList()?.chunked(3).orEmpty()) {
+                        val t=corner.map { requireNotNull(vertices[it]) }
                         val colour=if (on) mean() else if (lit) light else {
                             fun part(shift:Int)=t.sumOf { it.second ushr shift and 255 }/3
                             Color.rgb(part(24),part(16),part(8))
