@@ -85,13 +85,15 @@ fun AudioTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
     LaunchedEffect(target) {
         onControl { ctl -> if (ctl == Control.Search) onY() else false }
     }
-    val y = Hint("Y", if (target == null) stringResource(R.string.hint_reset_to_default) else stringResource(R.string.hint_use_global))
+    // Offered only when it would change something: the row isn't at its default, or the game has its own.
+    val changed = if (game) focused in own else a[focused] != AudioSettings.DEFAULTS[focused]
+    val y = if (!changed) null else Hint("Y", if (target == null) stringResource(R.string.hint_reset_to_default) else stringResource(R.string.hint_use_global))
     val hBack = stringResource(R.string.hint_back)
     val hChange = stringResource(R.string.hint_change)
     val hints = if (onFor) navHints(words, PageNav.FOR).orEmpty() else when {
         fixed(focused) -> listOf(Hint("B", hBack))
-        focused == AudioKey.Volume -> listOf(Hint("◀▶", hChange), y, Hint("B", hBack))
-        else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
+        focused == AudioKey.Volume -> listOfNotNull(Hint("◀▶", hChange), y, Hint("B", hBack))
+        else -> listOfNotNull(Hint("A", hChange), y, Hint("B", hBack))
     }
     // One list with the panel beside it (2026-11-11): the focused row's help and choices.
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()

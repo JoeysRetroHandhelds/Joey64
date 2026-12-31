@@ -106,20 +106,21 @@ internal fun VideoPanel(saveName: String, row: String, onChanged: (VideoKey?) ->
     val stepped = inner == null && (row == "col" && focused != "cb" || row == "shp" && focused == "strength")
     val f = focused
     // X puts the focused value back (Colour's four and the filters): this game's to Global's, Global's to the default.
-    fun reset() {
-        if (inner != null || f == null) return
-        val keys = when {
+    val resetKeys = if (inner != null || f == null) emptySet() else when {
             row == "col" -> listOfNotNull(if (f == "cb") VideoKey.ColourBlind else VideoKey.of(f))
             row == "filt" && f == "look" -> VideoKey.LOOK_KEYS
             row == "filt" -> FILTER_ROWS.filter { it.id == f }.map { it.key }
             else -> emptyList()
         }.toSet()
+    fun reset() {
+        val keys = resetKeys
         if (keys.isEmpty()) return
         if (allGames) store.saveAll(store.all() - keys) else store.saveGame(saveName, (store.game(saveName) ?: emptyMap()) - keys)
         version++
         onChanged(playedPick(keys.first(), allGames, own))
     }
-    val resets = inner == null && f != null && (row == "col" || row == "filt")
+    // Offered only when it would change something: the row isn't at its default, or the game has its own.
+    val resets = if (allGames) differs(v, resetKeys) else resetKeys.any { it in own }
     val hints = buildList {
         if (stepped) add(Hint("◀▶", stringResource(R.string.hint_change)))
         else add(Hint("A", stringResource(if (inner == null && (row == "filt" || row == "col")) R.string.hint_change else R.string.hint_pick)))

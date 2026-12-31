@@ -203,21 +203,22 @@ private fun ColumnScope.TNumberRow(label: String, key: String, value: Int, range
 
 /** The page's hints (screen 8): A Change, X Reset to default (a game: Use All games; it was Y until queue 39), Start Reset page, B Back. */
 @Composable
-internal fun touchPageHints(focused: String, game: Boolean, backLabel: String): List<Hint> {
+internal fun touchPageHints(focused: String, game: Boolean, changed: Boolean, backLabel: String): List<Hint> {
     val useGlobal = stringResource(R.string.hint_use_global)
     val change = stringResource(R.string.hint_change)
     val select = stringResource(R.string.hint_select)
     val resetPage = Hint("Start", stringResource(R.string.touch_hint_reset_page))
-    val y = Hint("X", if (game) useGlobal else stringResource(R.string.hint_reset_to_default))
+    // Offered only when it would change something.
+    val y = if (!changed) null else Hint("X", if (game) useGlobal else stringResource(R.string.hint_reset_to_default))
     return when (focused) {
         PageNav.FOR -> listOf(Hint("A", change), Hint("B", backLabel))
         "tChipEdit", "tabs" -> listOf(Hint("A", select), Hint("B", backLabel))
         TouchSettings.ROW_OPACITY, TouchSettings.ROW_SENS, TouchSettings.ROW_DEAD, TouchSettings.ROW_FULL ->
-            listOf(Hint("◀▶", change), y, resetPage, Hint("B", backLabel))
+            listOfNotNull(Hint("◀▶", change), y, resetPage, Hint("B", backLabel))
         "tResetLayouts" -> listOf(Hint("A", select), resetPage, Hint("B", backLabel))
-        TouchSettings.ROW_LANDSCAPE, TouchSettings.ROW_PORTRAIT -> listOf(Hint("A", stringResource(R.string.touch_hint_edit)), y, resetPage, Hint("B", backLabel))
-        "Tap", "Macros" -> listOfNotNull(Hint("A", change), if (game) Hint("X", useGlobal) else null, resetPage, Hint("B", backLabel))
-        else -> listOf(Hint("A", change), y, resetPage, Hint("B", backLabel))
+        TouchSettings.ROW_LANDSCAPE, TouchSettings.ROW_PORTRAIT -> listOfNotNull(Hint("A", stringResource(R.string.touch_hint_edit)), y, resetPage, Hint("B", backLabel))
+        "Tap", "Macros" -> listOfNotNull(Hint("A", change), if (game && changed) Hint("X", useGlobal) else null, resetPage, Hint("B", backLabel))
+        else -> listOfNotNull(Hint("A", change), y, resetPage, Hint("B", backLabel))
     }
 }
 

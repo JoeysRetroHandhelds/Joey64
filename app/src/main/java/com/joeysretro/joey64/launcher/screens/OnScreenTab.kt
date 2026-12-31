@@ -81,28 +81,37 @@ fun OnScreenTab(page: SettingsPage, onHints: (List<Hint>) -> Unit, onControl: ((
 
     fun set(next: OnScreen) { store.save(next); o = next }
     fun setRa(change: (RaOptions) -> RaOptions) = RaSettings.update(context, change)
-    fun reset(row: String) = when (row) {
-        "stats" -> set(o.copy(stats = d.stats))
-        "bg" -> set(o.copy(background = d.background))
-        "graph" -> set(o.copy(graph = d.graph))
-        "pos" -> set(o.copy(corner = d.corner))
-        "size" -> set(o.copy(size = d.size))
-        "what" -> set(o.copy(custom = d.custom))
-        "st" -> set(o.copy(popStates = d.popStates))
-        "sh" -> set(o.copy(popScreenshots = d.popScreenshots))
-        "rs" -> set(o.copy(popReset = d.popReset))
-        "hk" -> set(o.copy(popHotkeys = d.popHotkeys))
-        "sp" -> set(o.copy(popSpeed = d.popSpeed))
-        "pc" -> set(o.copy(popPads = d.popPads))
-        "su" -> set(o.copy(popStartup = d.popStartup))
-        "gd" -> set(o.copy(popGpu = d.popGpu))
-        "always" -> Unit
+    /** [row] put back, of the On screen settings and of RetroAchievements' own. */
+    fun screenReset(row: String) = when (row) {
+        "stats" -> o.copy(stats = d.stats)
+        "bg" -> o.copy(background = d.background)
+        "graph" -> o.copy(graph = d.graph)
+        "pos" -> o.copy(corner = d.corner)
+        "size" -> o.copy(size = d.size)
+        "what" -> o.copy(custom = d.custom)
+        "st" -> o.copy(popStates = d.popStates)
+        "sh" -> o.copy(popScreenshots = d.popScreenshots)
+        "rs" -> o.copy(popReset = d.popReset)
+        "hk" -> o.copy(popHotkeys = d.popHotkeys)
+        "sp" -> o.copy(popSpeed = d.popSpeed)
+        "pc" -> o.copy(popPads = d.popPads)
+        "su" -> o.copy(popStartup = d.popStartup)
+        "gd" -> o.copy(popGpu = d.popGpu)
+        else -> o
+    }
+    fun raReset(r: RaOptions, row: String) = when (row) {
         // Badges keep their spot: two things never show in one place.
-        "place" -> if (r.badgePlace != dr.popPlace) setRa { it.copy(popPlace = dr.popPlace) } else Unit
-        "theme" -> setTheme(com.joeysretro.joey64.launcher.settings.LauncherSettings().popupTheme)
-        "ach" -> setRa { it.copy(popUnlocks = dr.popUnlocks) }
-        "pr" -> setRa { it.copy(popProgress = dr.popProgress) }
-        else -> setRa { it.copy(popSummary = dr.popSummary) }
+        "place" -> if (r.badgePlace != dr.popPlace) r.copy(popPlace = dr.popPlace) else r
+        "ach" -> r.copy(popUnlocks = dr.popUnlocks)
+        "pr" -> r.copy(popProgress = dr.popProgress)
+        "gm" -> r.copy(popSummary = dr.popSummary)
+        else -> r
+    }
+    val defaultTheme = com.joeysretro.joey64.launcher.settings.LauncherSettings().popupTheme
+    fun reset(row: String) {
+        if (row == "theme") setTheme(defaultTheme)
+        if (screenReset(row) != o) set(screenReset(row))
+        if (raReset(r, row) != r) setRa { raReset(it, row) }
     }
     val custom = o.stats == StatsMode.Custom
 
@@ -111,14 +120,16 @@ fun OnScreenTab(page: SettingsPage, onHints: (List<Hint>) -> Unit, onControl: ((
     LaunchedEffect(Unit) {
         onControl { ctl -> if (ctl == Control.Search) onY() else false }
     }
-    val y = Hint("Y", stringResource(R.string.hint_reset_to_default))
+    // Offered only when it would change something: the row isn't at its default, or the game has its own.
+    val changed = screenReset(focused) != o || raReset(r, focused) != r || (focused == "theme" && look.popupTheme != defaultTheme)
+    val y = if (!changed) null else Hint("Y", stringResource(R.string.hint_reset_to_default))
     val hBack = stringResource(R.string.hint_back)
     val hChange = stringResource(R.string.hint_change)
     val hints = when {
         focused == "what" && !custom -> listOf(Hint("B", hBack))
         focused == "always" -> listOf(Hint("B", hBack))
-        focused in TOGGLES -> listOf(Hint("A", stringResource(R.string.hint_on_off)), y, Hint("B", hBack))
-        else -> listOf(Hint("A", hChange), y, Hint("B", hBack))
+        focused in TOGGLES -> listOfNotNull(Hint("A", stringResource(R.string.hint_on_off)), y, Hint("B", hBack))
+        else -> listOfNotNull(Hint("A", hChange), y, Hint("B", hBack))
     }
     // One list with the panel beside it (2026-11-11).
     val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()

@@ -558,6 +558,14 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     }
 
     // ---- hints ----
+    /** Whether X would change the touch page's [row]. */
+    fun touchChanged(row: String) = when (row) {
+        "Tap", "Macros" -> !rowAtDefault(editor, 0, row)
+        "tPresetLand", "tPresetPort" -> (row == "tPresetPort").let { vertical ->
+            if (target == null) touchNow.withPreset(vertical, touchBase.preset(vertical)) != touchNow
+            else (if (vertical) TouchSettings.ROW_PORTRAIT else TouchSettings.ROW_LANDSCAPE).let { it in touchOwn || touchNow.rowFrom(it, touchBase) != touchNow } }
+        else -> row in touchOwn || touchNow.rowFrom(row, touchBase) != touchNow
+    }
     val backLabel = stringResource(R.string.hint_back)
     val hChange = stringResource(R.string.hint_change)
     val hOpen = stringResource(R.string.hint_open)
@@ -566,7 +574,10 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     val hClear = stringResource(R.string.hint_clear)
     val resetLabel = if (target == null) hResetDefault else hUseGlobal
     // X's word on a row it can clear: Clear once the row has its default, else the reset (queue 39).
-    val xRow = Hint("X", if (!off && focused in CLEARABLE_ROWS && rowAtDefault(editor, player, focused)) hClear else resetLabel)
+    // The reset is offered only when it would change something.
+    val atDefault = rowAtDefault(editor, player, focused)
+    val xReset = if (atDefault) null else Hint("X", resetLabel)
+    val xRow = if (!off && focused in CLEARABLE_ROWS && atDefault) Hint("X", hClear) else xReset
     val xHotkey = when {
         focused == "hkFor" -> null
         focused == "hkButton" -> if (editor.hotkeys.button == KeyEvent.KEYCODE_BUTTON_SELECT) null else Hint("X", hResetDefault)
@@ -582,19 +593,19 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             hotkeysOpen -> listOfNotNull(Hint("A", if (focused == "hkFastForward" || focused == "hkQuit") hOpen else hChange), xHotkey,
                 Hint("B", backLabel))
             focused.startsWith("chip") -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", backLabel))
-            focused == "DeadZone" || (focused == "RumbleStrength" && !off) -> listOf(Hint("◀▶", hChange), Hint("X", resetLabel),
+            focused == "DeadZone" || (focused == "RumbleStrength" && !off) -> listOfNotNull(Hint("◀▶", hChange), xReset,
                 Hint("B", backLabel))
             taken2 && focused != "Pak" -> listOf(Hint("B", backLabel))
             focused == "Controller" -> listOf(Hint("A", hChange), Hint("B", backLabel))
             // Pak and Rumble on: nothing for X to clear (paks mockup screen 1's hints).
-            (focused == "Pak" && pakOpen(setup, tpakGroup, target)) || (focused == "RumbleOn" && !off) -> listOf(Hint("A", hChange),
-                Hint("X", resetLabel), Hint("B", backLabel))
-            focused == "StickFeel" && !off -> listOf(Hint("A", hOpen), Hint("X", resetLabel),
+            (focused == "Pak" && pakOpen(setup, tpakGroup, target)) || (focused == "RumbleOn" && !off) -> listOfNotNull(Hint("A", hChange),
+                xReset, Hint("B", backLabel))
+            focused == "StickFeel" && !off -> listOfNotNull(Hint("A", hOpen), xReset,
                 Hint("B", backLabel))
             off -> listOf(Hint("B", backLabel))
-            focused in EXTRA_ROWS -> listOfNotNull(Hint("A", hChange), if (target == null) null else Hint("X", hUseGlobal),
+            focused in EXTRA_ROWS -> listOfNotNull(Hint("A", hChange), if (target == null) null else xReset,
                 Hint("B", backLabel))
-            else -> listOf(Hint("A", hChange), xRow, Hint("B", backLabel))
+            else -> listOfNotNull(Hint("A", hChange), xRow, Hint("B", backLabel))
         }).let { if (hotkeysOpen || connectingOpen || off) it else withResetHint(words, it) }.let { withControlsSearch(words, it, onSearch != null) }
 
     val landing = LocalFocusLanding.current
@@ -644,7 +655,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                 onEdit = { touchEdit = it },
                 onPopup = { row -> popup = when (row) { "Tap" -> Popup.Tap; "Macros" -> Popup.Macros; "tResetLayouts" -> Popup.TouchResetLayouts
                     else -> Popup.TouchChoice(row) } },
-                onSet = { setTouch(it) }, hints = withControlsSearch(words, touchPageHints(focused, target != null, backLabel), onSearch != null), onHints = onHints, modifier = Modifier.weight(1f),
+                onSet = { setTouch(it) }, hints = withControlsSearch(words, touchPageHints(focused, target != null, touchChanged(focused), backLabel), onSearch != null), onHints = onHints, modifier = Modifier.weight(1f),
                 own = com.joeysretro.joey64.launcher.gamesettings.rememberOwnLine(target == null, version to touchVer, focused) { touch() })
         } else {
             if (trainGame && tab < ControlsPlace.TOUCH) TrainNote(com.joeysretro.joey64.controls.TrainController.available(shown))
