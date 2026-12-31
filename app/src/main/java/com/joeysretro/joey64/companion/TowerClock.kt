@@ -5,6 +5,9 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
 import android.graphics.RectF
 import org.json.JSONObject
 import kotlin.math.sqrt
@@ -84,6 +87,84 @@ internal object TowerClock {
         c.drawRect(edges.left.toFloat(),863f,edges.right.toFloat(),1080f,pen)
         for (x in Math.floorDiv(edges.left,78)*78 until edges.right step 78)
             c.drawBitmap(art.getValue("ring1"),null,RectF(x.toFloat(),855f,x+78f,874f),pen)
+    }
+
+    /** An appointment on the clock: the day, the mask of who it is about, the hour, the house and the room. The words are
+     * the four captions from [first] on. */
+    fun notice(c:Canvas,art:Map<String,Bitmap>,spec:JSONObject,values:Map<String,Int>,first:Int) {
+        val lines=(0..3).map { requireNotNull(PageCaptions.value(spec,first+it,values)) }
+        board(c,art)
+        line(c,art,lines[0],620f,124f,102f,900f,0xfffcedc2.toInt())
+        val pen=Paint(Paint.FILTER_BITMAP_FLAG)
+        val mask=art.getValue("item55")
+        c.drawCenteredImage(mask,null,286f,456f-195f,390f,390f,pen)
+        line(c,art,lines[1],808f,456f,198f,643f,0xffffdf62.toInt())
+        line(c,art,lines[2],620f,786f,98f,1066f,0xfffffcf2.toInt())
+        line(c,art,lines[3],620f,945f,94f,830f,0xff7df5ff.toInt())
+    }
+
+    /** The font has every letter in a cell of its own: set them by what is drawn in it, two dots apart. */
+    private fun line(c:Canvas,art:Map<String,Bitmap>,words:String,x:Float,y:Float,h:Float,limit:Float,color:Int) {
+        val boxes=words.map { ch -> if (ch==' ') null else inkOf(art.getValue(ch.toString())) }
+        val columns=boxes.sumOf { (it?.width() ?: 5)+2 }-2
+        val high=boxes.filterNotNull().let { all -> all.maxOf { it.bottom }-all.minOf { it.top } }
+        val top=boxes.filterNotNull().minOf { it.top }
+        val dot=minOf(h/high,limit/columns)
+        // Where the first and the last letter fade out counts for as much as is seen of it.
+        fun seen(ch:Char,column:Int):Float {
+            val image=art.getValue(ch.toString())
+            if (column !in 0 until image.width) return 0f
+            return (0 until image.height).maxOf { image.getPixel(column,it) ushr 24 }/255f
+        }
+        val first=requireNotNull(boxes.first())
+        val last=requireNotNull(boxes.last())
+        val lead=seen(words.first(),first.left)+seen(words.first(),first.left-1)-1
+        val tail=seen(words.last(),last.right-1)+seen(words.last(),last.right)-1
+        val pen=Paint(Paint.FILTER_BITMAP_FLAG)
+        for (shadow in listOf(true,false)) {
+            pen.colorFilter=PorterDuffColorFilter(if (shadow) 0xff0b0516.toInt() else color,PorterDuff.Mode.SRC_IN)
+            val down=if (shadow) 5f else 0f
+            var at=x-(columns-lead+tail)*dot/2
+            words.forEachIndexed { i,ch ->
+                boxes[i]?.let { box ->
+                    val up=y-high*dot/2+(box.top-top)*dot+down
+                    // With the faint dots around it, so nothing is cut where it fades out.
+                    val image=art.getValue(ch.toString())
+                    val l=minOf(1,box.left)
+                    val t=minOf(1,box.top)
+                    val r=minOf(1,image.width-box.right)
+                    val b=minOf(1,image.height-box.bottom)
+                    c.drawBitmap(image,Rect(box.left-l,box.top-t,box.right+r,box.bottom+b),
+                        RectF(at-l*dot,up-t*dot,at+(box.width()+r)*dot,up+(box.height()+b)*dot),pen)
+                }
+                at+=((boxes[i]?.width() ?: 5)+2)*dot
+            }
+        }
+    }
+
+    private fun inkOf(image:Bitmap):Rect {
+        val box=Rect()
+        for (y in 0 until image.height) for (x in 0 until image.width)
+            if (image.getPixel(x,y) ushr 24 > 96) box.union(x,y,x+1,y+1)
+        return box
+    }
+
+    /** The painted dial alone, dimmed on the tower's stone: something to write on. */
+    private fun board(c:Canvas,art:Map<String,Bitmap>) {
+        val pen=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val edges=c.clipBounds
+        for (y in 0 until 1080 step 224) for (x in -164+Math.floorDiv(edges.left+164,224)*224 until edges.right step 224)
+            c.drawBitmap(art.getValue("brick"),null,RectF(x.toFloat(),y.toFloat(),x+224f,y+224f),pen)
+        c.drawColor(0xa1000000.toInt())
+        c.save()
+        repeat(2) {
+            c.drawBitmap(art.getValue("lower"),null,RectF(50f,0f,620f,540f),pen)
+            c.drawBitmap(art.getValue("upper"),null,RectF(50f,540f,620f,1080f),pen)
+            c.scale(-1f,1f,620f,0f)
+        }
+        pen.color=0x94000000.toInt()
+        c.drawRect(50f,0f,1190f,1080f,pen)
+        c.restore()
     }
 
     private fun readings(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>,time:Int,

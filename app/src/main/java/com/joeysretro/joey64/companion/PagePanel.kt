@@ -816,6 +816,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "podRace" -> PodRace.draw(c,art,values)
                 "skyCircuit" -> SkyCircuit.draw(c,art,values)
                 "towerClock" -> TowerClock.draw(c,art,values,TowerClock.place(spec,values),::text)
+                "farmVoting" -> FarmCalendar.voting(c,art,spec,values)
+                "towerNotice" -> TowerClock.notice(c,art,spec,values,row.getInt(4))
                 "pubBoard" -> PubBoard.draw(c,art,values)
                 "cloudFlight" -> CloudFlight.draw(c,art,values)
                 "cloudShards" -> CloudFlight.shards(c,art,values)

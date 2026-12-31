@@ -2,11 +2,73 @@ package com.joeysretro.joey64.companion
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
+import org.json.JSONObject
 
 /** One sheet per farm day. Empty pegs preserve the order of the nine bag slots. */
 internal object FarmCalendar {
+    /** The festival letter's own words over the days it gives for the vote, today's standing out. */
+    fun voting(c: Canvas, art: Map<String, Bitmap>, spec: JSONObject, values: Map<String, Int>) {
+        val pen = Paint(Paint.FILTER_BITMAP_FLAG)
+        val field = art.getValue("field")
+        val h = maxOf(1080f, c.clipBounds.width() * field.height / field.width.toFloat())
+        c.drawCenteredImage(field, null, 620f, 540f - h/2, h * field.width / field.height, h, pen)
+        for ((i, y, size) in listOf(Triple(0, 185f, 110f), Triple(1, 430f, 145f), Triple(2, 630f, 82f)))
+            words(c, art, requireNotNull(PageCaptions.value(spec, i, values)), y, size)
+        val season = art.getValue("season1")
+        c.drawCenteredImage(season, null, 620f, 760f, 108f * season.width / season.height, 108f, pen)
+        for (i in 0..3) {
+            val day = 19 + i
+            val size = if (values["day"] == day) 138f else 90f
+            // Both digits of a day side by side, as on the calendar.
+            val row = PageStrip(c, pen)
+            var left = 0f
+            for (ch in day.toString()) {
+                val image = art.getValue(ch.toString())
+                val w = size * image.width / image.height
+                row.tile(image, left, 965f - size/2, w, size)
+                left += w + size/15
+            }
+            row.draw(620f + (i - 1.5f) * 225f)
+        }
+    }
+
+    private fun words(c: Canvas, art: Map<String, Bitmap>, text: String, y: Float, size: Float) {
+        val widths = text.map { if (it == ' ') 5 else art.getValue(it.toString()).width }
+        val columns = widths.sum() + text.length - 1
+        // A capital is ten dots high.
+        val dot = minOf(size / 10, 1140f / columns)
+        fun row(dx: Float, dy: Float, pen: Paint) {
+            var at = 620f - columns * dot / 2
+            text.forEachIndexed { i, ch ->
+                if (ch != ' ') {
+                    val image = art.getValue(ch.toString())
+                    // Every letter's cell ends at the same foot, three dots under the line.
+                    val foot = y + 8 * dot - (if (ch.isUpperCase()) CAPITAL_FOOT else 0) * dot
+                    c.drawBitmap(image, null, RectF(at + dx, foot + dy - image.height * dot, at + dx + image.width * dot, foot + dy), pen)
+                }
+                at += (widths[i] + 1) * dot
+            }
+        }
+        val edge = Paint()
+        edge.colorFilter = PorterDuffColorFilter(0xff43220b.toInt(), PorterDuff.Mode.SRC_IN)
+        for (i in 0 until 16) {
+            val angle = i * Math.PI / 8
+            row((9 * Math.cos(angle)).toFloat(), (9 * Math.sin(angle)).toFloat() + 3, edge)
+        }
+        // The font is grey for paper: lift it to the cream the season's own sign has.
+        val face = Paint()
+        face.colorFilter = ColorMatrixColorFilter(floatArrayOf(
+            1.35f, 0f, 0f, 0f, 0f, 0f, 1.42f, 0f, 0f, 0f, 0f, 0f, 1.43f, 0f, 0f, 0f, 0f, 0f, 1f, 0f))
+        row(0f, 0f, face)
+    }
+
+    private const val CAPITAL_FOOT = 3
+
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
         val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         fun box(l: Int, t: Int, r: Int, b: Int, color: Long, radius: Float = 0f) {
