@@ -91,7 +91,7 @@ class SettingsSearchTest {
         fun here(tv: Boolean = false, touch: Boolean = true, play: Boolean = false) = SettingsSearch.here(rows, hdr = true, on = true, tv = tv, touch = touch, play = play)
         // The whole Screens page and its own row, TV output seen once or not.
         assertEquals(rows.filter { it.labelRes == R.string.touch_row_page_size || it.page == SettingsPage.Screens || it.labelRes == SettingsPage.Screens.label }.toSet(), (rows - here(tv = true).toSet()).toSet())
-        assertEquals(8, (rows - here(tv = true).toSet()).size)
+        assertEquals(9, (rows - here(tv = true).toSet()).size)
         assertTrue((here() - here(touch = false).toSet()).let { gone -> gone.isNotEmpty() && gone.all { it.controls?.tab == ControlsPlace.TOUCH } })
         assertEquals(listOf(R.string.about_row_check), (here() - here(play = true).toSet()).map { it.labelRes })
         assertEquals(ControlsPlace.tabs(touch = true) - ControlsPlace.TOUCH, ControlsPlace.tabs(touch = false))
@@ -279,7 +279,8 @@ class SettingsSearchTest {
         assertEquals(listOf(R.string.touch_row_page_size), (enabled - single.toSet()).map { it.labelRes })
         assertTrue(single.any { it.labelRes == R.string.video_row_portrait_page })
         assertTrue(single.none { it.labelRes == R.string.video_row_companion })
+        assertTrue(single.any { it.labelRes == R.string.video_row_hints })
         // A build without a page from a game: no Companion screen.
-        assertEquals(listOf(R.string.video_row_companion, R.string.video_row_portrait_page, R.string.touch_row_page_size), (rows - SettingsSearch.here(rows, hdr = true, on = true, pages = false).toSet()).map { it.labelRes })
+        assertEquals(listOf(R.string.video_row_companion, R.string.video_row_portrait_page, R.string.video_row_hints, R.string.touch_row_page_size), (rows - SettingsSearch.here(rows, hdr = true, on = true, pages = false).toSet()).map { it.labelRes })
     }
 }

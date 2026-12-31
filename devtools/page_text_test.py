@@ -48,7 +48,8 @@ def check(spec, code):
         for selector, entry in table["entries"].items():
             if not selector.isdecimal() or not isinstance(entry, list) or not all(type(n) is int for n in entry):
                 yield f"caption {index} expected an offset and length"
-    for index, row in enumerate(spec["page"]):
+    moments = [row for moment in spec.get("moments", []) for row in moment["page"]]
+    for index, row in enumerate(spec["page"] + moments):
         if row[0] == "caption" and (type(row[4]) is not int or not 0 <= row[4] < len(tables)):
             yield f"page[{index}] missing caption table"
         if row[0] == "word":

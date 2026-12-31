@@ -4062,6 +4062,8 @@
     <string name="touch_page_scaled">縮小</string>
     <string name="touch_page_scaled_detail">將伴隨螢幕縮小至遊戲畫面與按鍵之間。</string>
     <string name="video_help_portrait_page">直向時，在遊戲畫面下方顯示遊戲資訊頁。可在觸控按鍵中選擇大小。無需手把。</string>
+    <string name="video_row_hints">提示</string>
+    <string name="video_help_hints">在伴隨螢幕上顯示提示，即使遊戲尚未顯示這些內容。例如，可查看《Diddy Kong Racing》中下一個紅色氣球會給你什麼。</string>
     <string name="video_row_swap">交換螢幕</string>
     <string name="video_help_swap">未連接電視時，遊戲顯示在第二個螢幕上。</string>
     <string name="video_help_swap_page">未連接電視時，遊戲顯示在第二個螢幕上，資訊頁顯示在主螢幕上。</string>

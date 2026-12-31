@@ -25,6 +25,7 @@ internal class PortraitPage(
     rom: File,
     private val canShow: () -> Boolean,
     loadingState: () -> Boolean,
+    hints: () -> Boolean,
     private val reserved: Boolean,
     private val touchSettings: () -> com.joeysretro.joey64.touch.TouchSettings?,
     private val place: (Boolean) -> Unit,
@@ -41,7 +42,7 @@ internal class PortraitPage(
     private var closed = false
     var placed = false
         private set
-    private val page = GamePage(activity, rom, loadingState = loadingState) { changed() }
+    private val page = GamePage(activity, rom, loadingState = loadingState, hints = hints) { changed() }
 
     private fun changed() {
         if (closed) return

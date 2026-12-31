@@ -271,7 +271,9 @@
       2,
       0,
       65535
-    ]
+    ],
+    "trotKnown": ["37c3a0", 2, 0, 1, ["mask", 1, 2, 1, 1]],
+    "trotUsed": ["37c3a4", 2, 0, 1, ["mask", 1, 2, 1, 1]]
   },
   "compute": {
     "found": [
@@ -339,7 +341,9 @@
         "green": "803",
         "orange": "806",
         "pink": "805",
-        "yellow": "802"
+        "yellow": "802",
+    "mole": "7f0",
+    "bird": "7f4"
       },
       "fonts": [
         [
@@ -925,7 +929,11 @@
         29920,
         91648
       ]
-    }
+    },
+    {"field": "map", "entries": {"2": [91, 10]}, "deflate": [6109862, 130, 148]},
+    {"field": "map", "entries": {"2": [47, 6]}, "deflate": [6046078, 122, 163]},
+    {"field": "map", "entries": {"2": [55, 14]}, "deflate": [6046078, 122, 163]},
+    {"field": "map", "entries": {"2": [70, 13]}, "deflate": [6046078, 122, 163]}
   ],
   "pauseWhen": [
     [
@@ -1844,7 +1852,19 @@
       ["banks/1/spiralOverlay", "8ea056", "8ee0fe"],
       ["captions/0/deflate/0", 16370406, 16382628],
       ["captions/0/deflate/1", 29920, 29901],
-      ["logo/banks/0/offset", "405ab6", "4010fe"]
+      ["logo/banks/0/offset", "405ab6", "4010fe"],
+    ["captions/1/deflate/0", 6109862, 6127398],
+    ["captions/1/deflate/1", 130, 123],
+    ["captions/1/deflate/2", 148, 142],
+    ["captions/1/entries/2/0", 91, 89],
+    ["captions/2/deflate/0", 6046078, 6063798],
+    ["captions/3/deflate/0", 6046078, 6063798],
+    ["captions/4/deflate/0", 6046078, 6063798],
+    ["fields/trotKnown/0", "37c3a0", "37b5a0"],
+    ["fields/trotUsed/0", "37c3a4", "37b5a4"]
     ]
-  }
+  },
+  "moments": [
+    {"when": [{"all": [["mode", 3], ["map", 2], ["trotKnown", 1], ["trotUsed", 0], ["dialog", 65535], ["transition", 0], ["pending", 0]]}], "bg": "bg", "art": ["bg", "mole", "bird"], "wash": ["#191309", 0.5], "page": [["caption", 620, 150, 118, 1, 4], ["icon", 335, 455, 330, "mole"], ["icon", 905, 455, 330, "bird"], ["caption", 620, 708, 92, 2, 4], ["caption", 620, 842, 72, 3, 3], ["caption", 620, 968, 88, 4, 4]]}
+  ]
 }

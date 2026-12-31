@@ -125,4 +125,35 @@ internal object BalloonCourse {
         sprite(art.getValue("fruit"), 1030f, fruitY-55f, 92f)
         digits(values.getValue("fruit").toString(), 1030f, fruitY+61f, 91f, -4f)
     }
+
+    /** What a second and a third red balloon turn the held one into. */
+    fun pickups(c: Canvas, art: Map<String, Bitmap>) {
+        coast(c, art)
+        val ink = Paint(Paint.FILTER_BITMAP_FLAG)
+        val pointer = art.getValue("pointer")
+        listOf("rocket", "homing", "volley").forEachIndexed { step, item ->
+            val x = 218f + step*384f
+            val high = 293f + step*45f
+            val bottom = 575f - step*43f
+            val side = 215f + step*25f
+            val boxTop = 668f - step*43f
+            val tail = art.getValue("redTail")
+            val tailHeight = boxTop + 12f - bottom + 38f
+            c.drawBitmap(tail, null, RectF(x-tailHeight*tail.width/tail.height/2, bottom-38f,
+                x+tailHeight*tail.width/tail.height/2, boxTop+12f), ink)
+            val balloon = art.getValue("red")
+            c.drawCenteredImage(balloon, null, x, bottom-high, high*balloon.width/balloon.height, high, ink)
+            val number = art.getValue((step+1).toString())
+            c.drawCenteredImage(number, null, x, bottom-high*.42f-54f, 108f*number.width/number.height, 108f, ink)
+            c.drawCenteredImage(art.getValue(item), null, x, boxTop, side, side, ink)
+            if (step < 2) {
+                val middle = x + 192f + 6f
+                val y = boxTop + side/2 - 18f
+                c.save()
+                c.rotate(90f, middle, y)
+                c.drawBitmap(pointer, null, RectF(middle-33f, y-65f, middle+33f, y+65f), ink)
+                c.restore()
+            }
+        }
+    }
 }

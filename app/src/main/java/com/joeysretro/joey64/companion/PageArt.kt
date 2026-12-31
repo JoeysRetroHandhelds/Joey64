@@ -68,7 +68,7 @@ internal class PageArt(private val rom: ByteBuffer, private val spec: JSONObject
         val art = mutableMapOf<String,Bitmap>()
         val sprites = spec.getJSONObject("sprites")
         for (name in sprites.keys()) {
-            if (name in setOf("face","health","note","egg","red","gold","jiggy","token"))
+            if (name in setOf("face","health","note","egg","red","gold","jiggy","token","mole","bird"))
                 art[name] = chunks(sprites.getString(name)).single()
         }
         val fonts = spec.getJSONArray("fonts")

@@ -226,7 +226,12 @@
       4,
       0,
       255
-    ]
+    ],
+    "mapWorld": ["d6b98", 4, 0, 5],
+    "mapStage": ["d6b9c", 4, 0, 4],
+    "mapCursor": ["e9fe0", 4, 0, 666],
+    "nextWorld": ["d6b90", 4, 0, 8],
+    "nextStage": ["d6b94", 4, 0, 8]
   },
   "compute": {
     "spare": [
@@ -738,5 +743,51 @@
       ]
     },
     "cloudRider": true
-  }
+  },
+  "moments": [{"when": [
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 0], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 2, 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 0], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 1], ["nextStage", 2, 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 0], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 2, 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 0], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 1], ["nextStage", 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 0], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 2, 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 0], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 1], ["nextStage", 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 1], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 1], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 2], ["nextStage", 2, 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 1], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 1], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 2], ["nextStage", 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 1], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 1], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 2], ["nextStage", 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 1], ["mapStage", 3], ["mapCursor", 4], ["nextWorld", 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 1], ["mapStage", 3], ["mapCursor", 4], ["nextWorld", 2], ["nextStage", 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 2], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 2], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 3], ["nextStage", 2, 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 2], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 2], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 3], ["nextStage", 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 2], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 2], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 3], ["nextStage", 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 2], ["mapStage", 3], ["mapCursor", 4], ["nextWorld", 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 2], ["mapStage", 3], ["mapCursor", 4], ["nextWorld", 3], ["nextStage", 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 3], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 3], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 4], ["nextStage", 2, 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 3], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 3], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 4], ["nextStage", 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 3], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 3], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 4], ["nextStage", 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 3], ["mapStage", 3], ["mapCursor", 4], ["nextWorld", 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 3], ["mapStage", 3], ["mapCursor", 4], ["nextWorld", 4], ["nextStage", 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 4], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 4], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 5], ["nextStage", 2, 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 4], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 4], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 5], ["nextStage", 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 4], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 4], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 5], ["nextStage", 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 4], ["mapStage", 3], ["mapCursor", 4], ["nextWorld", 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 4], ["mapStage", 3], ["mapCursor", 4], ["nextWorld", 5], ["nextStage", 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 5], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 5], ["mapStage", 0], ["mapCursor", 1], ["nextWorld", 6], ["nextStage", 2, 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 5], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 5], ["mapStage", 1], ["mapCursor", 2], ["nextWorld", 6], ["nextStage", 3, 4, 5, 6, 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 5], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 7, 8]]},
+    {"all": [["mode", 10], ["playing", 0], ["mapWorld", 5], ["mapStage", 2], ["mapCursor", 3], ["nextWorld", 6], ["nextStage", 4, 5, 6, 7, 8]]}
+  ], "bg": "sky", "art": ["sky", "rainbow", "cloudStar", "diamond", "1", "2", "3"], "wash": ["#000000", 0], "page": [["cloudShards", 0, 0, 1]]}]
 }

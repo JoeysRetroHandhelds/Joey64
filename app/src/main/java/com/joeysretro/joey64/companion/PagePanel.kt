@@ -367,14 +367,15 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         val s=minOf(width/1240f,height/1080f)
         // The custom cups reuse the same course number. The loaded course
         // header selects both the preview and its matching name.
-        val preview = if (title) null else data?.get("raceCard")?.let { art["track$it"] }
+        val moment = if (title) null else data?.let { PageRows.moment(spec,it) }
+        val preview = if (title) null else moment?.let { art[it.getString("bg")] } ?: data?.get("raceCard")?.let { art["track$it"] }
         (preview ?: background)?.let {
             val fill=maxOf(width.toFloat()/it.width,height.toFloat()/it.height)
             val x=(width-it.width*fill)/2
             val y=if (spec.optBoolean("alignTop")) 0f else (height-it.height*fill)/2
             c.drawBitmap(it,null,RectF(x,y,width-x,y+it.height*fill),ink)
         }
-        spec.optJSONArray("wash")?.let { wash ->
+        (moment ?: spec).optJSONArray("wash")?.let { wash ->
             val rgb=Color.parseColor(wash.getString(0)) and 0xffffff
             c.drawColor(rgb or ((255*wash.getDouble(1)).toInt() shl 24))
         } ?: c.drawColor(0xad191309.toInt())
@@ -493,7 +494,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     (entry.length()==5 || values[entry.getString(5)]==entry.getInt(6))
             }
         }
-        val expanded=if (regions!=null && region==null && PageRows.hasPlace(spec,values)) spec.getJSONObject("unmapped") else null
+        val expanded=if (regions!=null && region==null && moment==null && PageRows.hasPlace(spec,values)) spec.getJSONObject("unmapped") else null
         if (values["@versus"] == 1) {
             when (spec.getString("versus")) {
                 "challenge" -> PerfectFile.draw(c, art, values, spec)
@@ -800,8 +801,10 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "towerClock" -> TowerClock.draw(c,art,values,TowerClock.place(spec,values),::text)
                 "pubBoard" -> PubBoard.draw(c,art,values)
                 "cloudFlight" -> CloudFlight.draw(c,art,values)
+                "cloudShards" -> CloudFlight.shards(c,art,values)
                 "kongTree" -> KongTree.draw(c,art,values)
                 "balloonCourse" -> BalloonCourse.draw(c,art,values)
+                "balloonPickups" -> BalloonCourse.pickups(c,art)
                 "waveRace" -> WaveRace.draw(c,art,values)
                 "rebelBriefing" -> RebelBriefing.draw(c,art,values,spec)
                 "smashStage" -> SmashStage.draw(c,art,values)
@@ -1183,17 +1186,20 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 }
                 "caption" -> {
                     val name = PageCaptions.value(spec, row.getInt(4), values) ?: continue
-                    val content = if (row.length() > 6) row.getInt(6).toString() + " " + name else name
+                    val content = if (row.length() > 6 && !row.isNull(6)) row.getInt(6).toString() + " " + name else name
                     if (content.isBlank() || content.any { it != ' ' && !art.containsKey(it.toString()) }) continue
                     val gap = row.getInt(5)
-                    val size = if (spec.optString("levelBackdrop") == "world") {
+                    val size = if (moment == null && spec.optString("levelBackdrop") == "world") {
                         // The rightmost honeycomb ends at x=329. Leave 20 units clear on each side.
                         val span = content.sumOf { ch ->
                             if (ch == ' ') .55 else art.getValue(ch.toString()).run { width.toDouble()/height }
                         }
                         minOf(h, ((542 - gap*(content.length-1))/span).toFloat())
                     } else h
+                    // The game's own ink for this line, over its white letters.
+                    row.optString(7).takeIf { it.isNotEmpty() }?.let { ink.colorFilter = PorterDuffColorFilter(Color.parseColor(it), PorterDuff.Mode.MULTIPLY) }
                     text(content, x, y, size, gap)
+                    ink.colorFilter = null
                 }
                 "listName" -> {
                     val table=spec.getJSONArray("captions").getJSONObject(row.getInt(4))

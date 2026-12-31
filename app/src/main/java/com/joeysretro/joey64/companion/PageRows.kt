@@ -8,6 +8,22 @@ import org.json.JSONObject
 internal object PageRows {
     const val PAUSED = "@paused"
     const val TITLE = "@title"
+    /** Which of the profile's "moments" the reading is in, counted from 1. */
+    const val MOMENT = "@moment"
+
+    /** The profile's moment that [values] match in full, counted from 1, or 0. One marked "hint" tells what the game
+     * hasn't yet, and only counts with [hints]. */
+    fun moment(spec: JSONObject, values: Map<String, Int>, hints: Boolean): Int {
+        val moments = spec.optJSONArray("moments") ?: return 0
+        return (0 until moments.length()).firstOrNull { i ->
+            val moment = moments.getJSONObject(i)
+            (hints || !moment.optBoolean("hint")) && matches(moment, values, "when")
+        }?.plus(1) ?: 0
+    }
+
+    /** The profile's part for the moment in [values], which has its own page, pictures and sums. */
+    fun moment(spec: JSONObject, values: Map<String, Int>): JSONObject? =
+        values[MOMENT]?.let { spec.getJSONArray("moments").getJSONObject(it - 1) }
 
     /** Compare complete, validated readings. Only a single fixed widget may
      * ignore changes to fields it never displays, or the fraction of a second
@@ -16,7 +32,7 @@ internal object PageRows {
         if (old == next) return true
         if (old == null || next == null || old.size != next.size) return false
         val page = spec.optJSONArray("page") ?: return false
-        if (page.length() != 1 || spec.has("variants") || spec.has("placeWhen")) return false
+        if (page.length() != 1 || spec.has("variants") || spec.has("placeWhen") || spec.has("moments")) return false
         val widget = page.getJSONArray(0)
         if (widget.length() != 4) return false
         val skip = when (widget.getString(0)) {
@@ -95,8 +111,9 @@ internal object PageRows {
     }
 
     fun select(spec: JSONObject, values: Map<String, Int>): JSONArray {
-        val known=hasPlace(spec,values)
-        val common = spec.getJSONArray(if (known) "page" else "fallback")
+        val moment = moment(spec, values)
+        val known = moment == null && hasPlace(spec,values)
+        val common = moment?.getJSONArray("page") ?: spec.getJSONArray(if (known) "page" else "fallback")
         val extra = if (!known) null else spec.optJSONObject("variants")?.let { variants ->
             val key = values.getValue(variants.getString("field")).toString()
             val rows = variants.getJSONObject("rows")

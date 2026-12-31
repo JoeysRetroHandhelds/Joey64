@@ -143,6 +143,7 @@ object SettingsSearch {
             v(SettingsPage.Screens, R.string.video_row_tv, VideoKey.TvOutput),
             v(SettingsPage.Screens, R.string.video_row_companion, VideoKey.CompanionScreen),
             v(SettingsPage.Screens, R.string.video_row_portrait_page, VideoKey.PortraitPage),
+            v(SettingsPage.Screens, R.string.video_row_hints, VideoKey.Hints),
             v(SettingsPage.Screens, R.string.video_row_swap, VideoKey.SwapScreens),
             v(SettingsPage.Screens, R.string.video_row_orientation, VideoKey.Orientation),
             v(SettingsPage.Screens, R.string.video_row_cutout, VideoKey.Cutout),
@@ -328,7 +329,7 @@ object SettingsSearch {
             (it.labelRes !in HDR_ROWS || (hdr && (on || it.labelRes == R.string.video_row_hdr))) && (tvRow || it.labelRes != R.string.video_row_tv) &&
             (twoScreens || it.labelRes != R.string.video_row_swap) && (twoScreens && pages || it.labelRes != R.string.video_row_companion) &&
             (pageSize || it.labelRes != R.string.touch_row_page_size) &&
-            (!twoScreens && pages || it.labelRes != R.string.video_row_portrait_page) &&
+            (!twoScreens && pages || it.labelRes != R.string.video_row_portrait_page) && (pages || it.labelRes != R.string.video_row_hints) &&
             !(tv && (it.page == SettingsPage.Screens || it.labelRes == SettingsPage.Screens.label)) && (touch || it.controls?.tab != ControlsPlace.TOUCH) && !(play && it.labelRes == R.string.about_row_check) }
 
     /**

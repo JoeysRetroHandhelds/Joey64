@@ -6171,7 +6171,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (!canUsePortrait()) { stopPortrait(); return }
         if (portraitPage != null) return
         portraitPage = com.joeysretro.joey64.video.PortraitPage(this, File(startRom ?: return),
-            { canUsePortrait() }, { pageLoadingState }, portraitReserved, { touch?.let { touchSettings } }, ::placePortrait) {
+            { canUsePortrait() }, { pageLoadingState }, { video.on(com.joeysretro.joey64.video.VideoKey.Hints) }, portraitReserved, { touch?.let { touchSettings } }, ::placePortrait) {
             // Both panels share a window token. The page can finish loading after the buttons.
             touch?.takeIf { it.showing }?.raise()
             overlay?.raisePopups()
@@ -6257,7 +6257,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (gameDisplay?.pageWanted != true || gamePage != null || quitting || destroyed || !com.joeysretro.joey64.companion.GamePage.may(wanted = true,
                 playing = gameLoaded, room = roomPlay, hardcore = com.joeysretro.joey64.achievements.RaHardcore.on(), disk = RomFiles.isDiskName(rom))) return
         stopPortrait()
-        gamePage = com.joeysretro.joey64.companion.GamePage(this, File(rom), loadingState = { pageLoadingState }) { gameDisplay?.page = gamePage?.ready == true }
+        gamePage = com.joeysretro.joey64.companion.GamePage(this, File(rom), loadingState = { pageLoadingState },
+            hints = { video.on(com.joeysretro.joey64.video.VideoKey.Hints) }) { gameDisplay?.page = gamePage?.ready == true }
     }
     private fun endPage() {
         ownPageWanted = false; placeOwnPage()

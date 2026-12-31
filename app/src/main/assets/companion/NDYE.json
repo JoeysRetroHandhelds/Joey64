@@ -216,7 +216,10 @@
       1,
       0,
       1
-    ]
+    ],
+    "item": ["11aeec", 1, 0, 255, ["ptr", 0, 100, 370]],
+    "held": ["11aeec", 1, 0, 255, ["ptr", 0, 100, 371]],
+    "step": ["11aeec", 1, 0, 255, ["ptr", 0, 100, 372]]
   },
   "banks": [
     {
@@ -1452,7 +1455,11 @@
           1024
         ]
       ]
-    }
+    },
+    {"codec": "deflate", "offset": "2e8755", "length": 1761, "size": 3232, "images": [["rocket", "20", 40, 40, 1024]], "swizzle": [[32, 80, 40, 4]]},
+    {"codec": "deflate", "offset": "2e8e65", "length": 1989, "size": 3232, "images": [["homing", "20", 40, 40, 1024]], "swizzle": [[32, 80, 40, 4]]},
+    {"codec": "deflate", "offset": "2e9655", "length": 1672, "size": 3232, "images": [["volley", "20", 40, 40, 1024]], "swizzle": [[32, 80, 40, 4]]},
+    {"codec": "deflate", "offset": "2f6465", "length": 1829, "size": 4064, "images": [["pointer", "20", 32, 63, 1024]], "swizzle": [[32, 64, 63, 4]]}
   ],
   "combine": {
     "fruit": [
@@ -1916,7 +1923,17 @@
       ["banks/54/offset", "2b9285", "2bc895"],
       ["banks/55/offset", "2b97f5", "2bce05"],
       ["banks/56/offset", "2ba005", "2bd615"],
-      ["banks/57/offset", "2ba685", "2bdc95"]
+      ["banks/57/offset", "2ba685", "2bdc95"],
+    ["banks/58/offset", "2e8755", "2ebd65"],
+    ["banks/59/offset", "2e8e65", "2ec475"],
+    ["banks/60/offset", "2e9655", "2ecc65"],
+    ["banks/61/offset", "2f6465", "2f9a75"],
+    ["fields/item/0", "11aeec", "11b46c"],
+    ["fields/held/0", "11aeec", "11b46c"],
+    ["fields/step/0", "11aeec", "11b46c"]
     ]
-  }
+  },
+  "moments": [
+    {"when": [{"all": [["kind", 0], ["item", 1], ["held", 1, 10], ["step", 0]]}], "hint": true, "bg": "bg", "art": ["red", "redTail", "rocket", "homing", "volley", "pointer", "1", "2", "3", "water", "leaves", "tree"], "wash": ["#000000", 0], "page": [["balloonPickups", 0, 0, 1]]}
+  ]
 }

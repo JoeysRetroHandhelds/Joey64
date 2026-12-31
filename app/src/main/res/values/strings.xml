@@ -312,6 +312,8 @@
     <string name="video_help_portrait_page">Show the game page below the game in portrait. Choose the page size in Touch controls. No controller is needed.</string>
     <string name="video_row_companion">Companion screen</string>
     <string name="video_help_companion">A live page from the game on the second screen, without a TV or with Mirror.</string>
+    <string name="video_row_hints">Hints</string>
+    <string name="video_help_hints">Show hints on the companion screen, even if the game hasn\'t shown them yet. For example, see what you\'ll get from the next red balloon in Diddy Kong Racing.</string>
     <string name="video_row_swap">Swap screens</string>
     <string name="video_help_swap">The game on the second screen, without a TV.</string>
     <string name="video_help_swap_page">The game on the second screen and the page on the main one, without a TV.</string>

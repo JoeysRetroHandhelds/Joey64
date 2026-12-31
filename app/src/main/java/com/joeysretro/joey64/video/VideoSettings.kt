@@ -37,6 +37,8 @@ enum class VideoKey(val key: String, private val base: String) {
     /** The device's second screen shows a page from the game, without a TV or with Mirror. */
     CompanionScreen("companion_screen", "on"),
     PortraitPage("portrait_page", "off"),
+    /** The companion screen may show what the game itself hasn't yet. A game can have its own. */
+    Hints("companion_hints", "off"),
     /** The game on the device's second screen, without a TV. */
     SwapScreens("swap_screens", "off"),
     Cutout("cutout", "off"),
@@ -311,7 +313,7 @@ object VideoChoices {
         VideoKey.Orientation -> orientation
         VideoKey.OrientationUse -> orientationUse
         VideoKey.TvOutput -> tvOutput
-        VideoKey.CompanionScreen, VideoKey.PortraitPage, VideoKey.SwapScreens -> onOff
+        VideoKey.CompanionScreen, VideoKey.PortraitPage, VideoKey.Hints, VideoKey.SwapScreens -> onOff
         VideoKey.Sharpen -> sharpen
         VideoKey.Renderer -> renderer
         VideoKey.Driver -> driver
