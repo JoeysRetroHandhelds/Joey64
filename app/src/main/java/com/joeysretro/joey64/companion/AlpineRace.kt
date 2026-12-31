@@ -57,24 +57,27 @@ internal object AlpineRace {
 
     fun title(c:Canvas,image:Bitmap)=with(Slope(c)) {
         scene()
-        c.drawBitmap(image,null,RectF(12f,4f,1228f,916f),p)
+        val start=PageInk.start(image,620f,1216f)
+        c.drawBitmap(image,null,RectF(start,4f,start+1216f,916f),p)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>)=with(Slope(c)) {
         scene()
+        val row=PageStrip(c,p)
         fun stamp(name:String,x:Int,y:Int,unit:Int,width:Int,height:Int) {
             val left=x-unit
             val top=y-unit
             val im=art.getValue("@padded/"+name)
-            c.drawBitmap(im,null,RectF(left.toFloat(),top.toFloat(),
-                (left+(width+2)*unit).toFloat(),(top+(height+2)*unit).toFloat()),p)
+            row.tile(im,left.toFloat(),top.toFloat(),(width+2)*unit.toFloat(),(height+2)*unit.toFloat())
         }
         sign(148,104,944,369)
         val seconds=values.getValue("seconds")
         stamp("clock"+seconds/10,228,184,14,32,16)
         stamp("clock"+seconds%10,648,184,14,32,16)
+        row.draw(620f)
         sign(47,499,454,211)
         stamp("place"+values.getValue("rank"),106,552,7,48,16)
+        row.draw(274f)
         sign(504,499,689,211)
         val digits=values.getValue("speed").toString()
         var x=849-(digits.length*92+28+35*7)/2
@@ -83,5 +86,6 @@ internal object AlpineRace {
             x+=92
         }
         stamp("unit",x+28,577,7,48,8)
+        row.draw(848.5f)
     }
 }
