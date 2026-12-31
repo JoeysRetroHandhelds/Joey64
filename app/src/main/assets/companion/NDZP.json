@@ -669,30 +669,6 @@
       1,
       1
     ],
-    "owned": [
-      "11aa48",
-      2,
-      1,
-      1
-    ],
-    "ammo": [
-      "11aa4a",
-      2,
-      0,
-      999
-    ],
-    "spent": [
-      "11aa50",
-      2,
-      0,
-      14
-    ],
-    "capacity": [
-      "11aa52",
-      2,
-      14,
-      14
-    ],
     "kills": [
       "1a1cf8",
       2,
@@ -728,12 +704,186 @@
       2,
       0,
       99
+    ],
+    "held": [
+      "1182e8",
+      2,
+      0,
+      31
+    ],
+    "owned1": [
+      "11aa48",
+      2,
+      0,
+      3
+    ],
+    "ammo1": [
+      "11aa4a",
+      2,
+      0,
+      999
+    ],
+    "spent1": [
+      "11aa50",
+      2,
+      0,
+      28
+    ],
+    "clip1": [
+      "11aa52",
+      2,
+      14,
+      14
+    ],
+    "owned2": [
+      "11aa5c",
+      2,
+      0,
+      3
+    ],
+    "ammo2": [
+      "11aa5e",
+      2,
+      0,
+      999
+    ],
+    "spent2": [
+      "11aa64",
+      2,
+      0,
+      12
+    ],
+    "clip2": [
+      "11aa66",
+      2,
+      6,
+      6
     ]
   },
   "compute": {
+    "from3": [
+      "threshold",
+      "held",
+      3,
+      0,
+      1
+    ],
+    "from4": [
+      "threshold",
+      "held",
+      4,
+      0,
+      1
+    ],
+    "inHand": [
+      "subtract",
+      "from3",
+      "from4"
+    ],
+    "only": [
+      "threshold",
+      "owned1",
+      1,
+      1,
+      0
+    ],
+    "either": [
+      "add",
+      "inHand",
+      "only"
+    ],
+    "revolver": [
+      "threshold",
+      "either",
+      1,
+      0,
+      1
+    ],
+    "full1": [
+      "threshold",
+      "owned1",
+      3,
+      14,
+      28
+    ],
+    "full2": [
+      "threshold",
+      "owned2",
+      3,
+      6,
+      12
+    ],
+    "ownedA": [
+      "zeroWhen",
+      "owned1",
+      "revolver",
+      1
+    ],
+    "ownedB": [
+      "zeroWhen",
+      "owned2",
+      "revolver",
+      0
+    ],
+    "owned": [
+      "add",
+      "ownedA",
+      "ownedB"
+    ],
+    "ammoA": [
+      "zeroWhen",
+      "ammo1",
+      "revolver",
+      1
+    ],
+    "ammoB": [
+      "zeroWhen",
+      "ammo2",
+      "revolver",
+      0
+    ],
+    "ammo": [
+      "add",
+      "ammoA",
+      "ammoB"
+    ],
+    "spentA": [
+      "zeroWhen",
+      "spent1",
+      "revolver",
+      1
+    ],
+    "spentB": [
+      "zeroWhen",
+      "spent2",
+      "revolver",
+      0
+    ],
+    "spent": [
+      "add",
+      "spentA",
+      "spentB"
+    ],
+    "fullA": [
+      "zeroWhen",
+      "full1",
+      "revolver",
+      1
+    ],
+    "fullB": [
+      "zeroWhen",
+      "full2",
+      "revolver",
+      0
+    ],
+    "full": [
+      "add",
+      "fullA",
+      "fullB"
+    ],
     "room": [
       "subtract",
-      "capacity",
+      "full",
       "spent"
     ],
     "loaded": [
@@ -775,7 +925,27 @@
       142,
       46,
       "PISTOL",
-      9
+      9,
+      {
+        "when": "revolver",
+        "in": [
+          0
+        ]
+      }
+    ],
+    [
+      "text",
+      353,
+      142,
+      46,
+      "REVOLVER",
+      9,
+      {
+        "when": "revolver",
+        "in": [
+          1
+        ]
+      }
     ],
     [
       "text",
@@ -951,5 +1121,29 @@
       ],
       "artSha256": "def5307432f57ffa1de5f006e43d229bc019a757073ac56ed0cd653003b0c1d4"
     }
+  },
+  "ranges": [
+    [
+      "owned",
+      1,
+      3
+    ],
+    [
+      "room",
+      0,
+      28
+    ]
+  ],
+  "allowed": {
+    "owned1": [
+      0,
+      1,
+      3
+    ],
+    "owned2": [
+      0,
+      1,
+      3
+    ]
   }
 }

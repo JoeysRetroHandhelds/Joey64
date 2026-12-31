@@ -309,7 +309,7 @@ internal object PageBanks {
         return Bitmap.createBitmap(px,w,h,Bitmap.Config.ARGB_8888)
     }
 
-    private fun lzo(rom:ByteBuffer,start:Int,length:Int,size:Int):ByteBuffer {
+    internal fun lzo(rom:ByteBuffer,start:Int,length:Int,size:Int):ByteBuffer {
         require(length in 3..8388608 && size in 1..8388608 && start in 0..rom.limit()-length)
         val dst=ByteArray(size)
         var at=start
@@ -632,6 +632,19 @@ internal object PageBanks {
         }
         require(cursor==size)
         return ByteBuffer.wrap(out)
+    }
+
+    /** A plain deflate stream with no header of its own. */
+    internal fun inflate(src:ByteBuffer,start:Int,length:Int,size:Int):ByteBuffer {
+        require(start>=0 && length>0 && size in 1..1048576 && start<=src.limit()-length)
+        val packed=ByteArray(length) { src.get(start+it) }
+        val raw=ByteArray(size)
+        val stream=java.util.zip.Inflater(true)
+        try {
+            stream.setInput(packed)
+            require(stream.inflate(raw)==size && PageArt.ended(stream))
+        } finally { stream.end() }
+        return ByteBuffer.wrap(raw)
     }
 
     internal fun erz2(src:ByteBuffer,blocks:JSONArray)=readBlocks(src,blocks,false)
@@ -1147,6 +1160,7 @@ internal object PageBanks {
         if (layout.optString("scene")=="salvageGauge") return SalvageGauge.title(c,mark)
         if (layout.optString("scene")=="blackDogs") return BlackDogs.title(c,art,mark)
         if (layout.optString("scene")=="cupPitch") return CupPitch.title(c,mark)
+        if (layout.optString("scene")=="goalNet") return GoalNet.title(c,mark)
         if (layout.optString("scene")=="dirtOrder") return DirtOrder.title(c,mark)
         if (layout.optString("scene")=="bowlRack") return BowlRack.title(c,art,mark)
         if (layout.optString("scene")=="streetBlocks") return StreetBlocks.title(c,art,mark)
@@ -1365,6 +1379,11 @@ internal object PageBanks {
                 "blades" -> Blades.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "driveType" -> DriveTime.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "maddenType" -> MaddenDrive.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "stockPack" -> StockTrack.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "maddenFile" -> ByteBuffer.wrap(MaddenBank.unpack(rom,start,bank.getInt("length"),bank.getInt("size")))
+                "driveFile" -> DriveTime.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "maddenLetters" -> MaddenBank.lettering(rom,start,bank.getInt("packed"),bank.getInt("unpacked"),
+                    bank.getInt("skip"),bank.getInt("length"),bank.getInt("size"))
                 "stadiumBout" -> {
                     StadiumArt.load(rom,result)
                     continue
@@ -1495,6 +1514,13 @@ internal object PageBanks {
                 "cupPack" -> CupBoard.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "ring-lz" -> ring(rom,start,bank.getInt("length"),bank.getInt("size"),bank.optBoolean("tagged"),bank.optBoolean("wideRing"),bank.optBoolean("zeroRing"))
                 "yay" -> yay(rom,start)
+                "cupRun" -> {
+                    fun runs(part:JSONObject)=CupPitch.runs(rom,part.getString("offset").toInt(16),part.getInt("length"),part.getInt("size"),bank.optBoolean("longZeros"))
+                    val sheet=runs(bank)
+                    if (bank.has("screen")) CupPitch.screen(sheet,bank.getInt("screen"))
+                    else ByteBuffer.wrap(bank.optJSONObject("colours")?.let { sheet+runs(it) } ?: sheet)
+                }
+                "deflate" -> inflate(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "packed-i4" -> {
                     val length=bank.getInt("length")
                     val size=bank.getInt("size")

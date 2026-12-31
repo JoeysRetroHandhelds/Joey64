@@ -5,7 +5,7 @@
       "codec": "raw",
       "offset": "13597e0",
       "savePalette": [
-        "plum",
+        "golfer0",
         0
       ],
       "images": []
@@ -17,7 +17,7 @@
       "length": 698,
       "images": [
         [
-          "player",
+          "player1357706733",
           "0",
           32,
           24,
@@ -25,7 +25,345 @@
           "300"
         ]
       ],
-      "appendPalette": "plum"
+      "appendPalette": "golfer0"
+    },
+    {
+      "codec": "raw",
+      "offset": "1344a20",
+      "savePalette": [
+        "golfer1",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "1347250",
+      "size": 768,
+      "length": 572,
+      "images": [
+        [
+          "player1139335666",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer1"
+    },
+    {
+      "codec": "raw",
+      "offset": "1356e40",
+      "savePalette": [
+        "golfer2",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "13595b0",
+      "size": 768,
+      "length": 547,
+      "images": [
+        [
+          "player1357242851",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer2"
+    },
+    {
+      "codec": "raw",
+      "offset": "13423e0",
+      "savePalette": [
+        "golfer3",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "1344800",
+      "size": 768,
+      "length": 539,
+      "images": [
+        [
+          "player1122099961",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer3"
+    },
+    {
+      "codec": "raw",
+      "offset": "134f390",
+      "savePalette": [
+        "golfer4",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "13519a0",
+      "size": 768,
+      "length": 568,
+      "images": [
+        [
+          "player1291184615",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer4"
+    },
+    {
+      "codec": "raw",
+      "offset": "1361430",
+      "savePalette": [
+        "golfer5",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "1363a10",
+      "size": 768,
+      "length": 582,
+      "images": [
+        [
+          "player1508897768",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer5"
+    },
+    {
+      "codec": "raw",
+      "offset": "135c350",
+      "savePalette": [
+        "golfer6",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "135e7a0",
+      "size": 768,
+      "length": 502,
+      "images": [
+        [
+          "player1408233198",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer6"
+    },
+    {
+      "codec": "raw",
+      "offset": "135e9a0",
+      "savePalette": [
+        "golfer7",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "13611e0",
+      "size": 768,
+      "length": 588,
+      "images": [
+        [
+          "player1474425577",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer7"
+    },
+    {
+      "codec": "raw",
+      "offset": "1349df0",
+      "savePalette": [
+        "golfer8",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "134c3f0",
+      "size": 768,
+      "length": 517,
+      "images": [
+        [
+          "player1222767346",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer8"
+    },
+    {
+      "codec": "raw",
+      "offset": "1351be0",
+      "savePalette": [
+        "golfer9",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "13542a0",
+      "size": 768,
+      "length": 580,
+      "images": [
+        [
+          "player1306653417",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer9"
+    },
+    {
+      "codec": "raw",
+      "offset": "13544f0",
+      "savePalette": [
+        "golfer10",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "1356be0",
+      "size": 768,
+      "length": 598,
+      "images": [
+        [
+          "player1306652908",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer10"
+    },
+    {
+      "codec": "raw",
+      "offset": "1347490",
+      "savePalette": [
+        "golfer11",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "1349be0",
+      "size": 768,
+      "length": 526,
+      "images": [
+        [
+          "player1145765888",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer11"
+    },
+    {
+      "codec": "raw",
+      "offset": "134c600",
+      "savePalette": [
+        "golfer12",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "134f100",
+      "size": 768,
+      "length": 640,
+      "images": [
+        [
+          "player1123022835",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer12"
+    },
+    {
+      "codec": "raw",
+      "offset": "151f488",
+      "savePalette": [
+        "golfer13",
+        0
+      ],
+      "images": []
+    },
+    {
+      "codec": "golf-run",
+      "offset": "1521c78",
+      "size": 768,
+      "length": 622,
+      "images": [
+        [
+          "player1306916065",
+          "0",
+          32,
+          24,
+          4,
+          "300"
+        ]
+      ],
+      "appendPalette": "golfer13"
     },
     {
       "codec": "golf-run",
@@ -416,7 +754,7 @@
       "1b58f4",
       4,
       0,
-      5
+      7
     ],
     "players": [
       "1b58f8",
@@ -792,6 +1130,16 @@
       10,
       16,
       21
+    ],
+    "event": [
+      0,
+      5,
+      7
+    ],
+    "roundEvent": [
+      0,
+      5,
+      7
     ]
   },
   "page": [
@@ -839,11 +1187,6 @@
   },
   "ranges": [
     [
-      "event",
-      5,
-      5
-    ],
-    [
       "mode",
       6,
       6
@@ -852,11 +1195,6 @@
       "players",
       1,
       1
-    ],
-    [
-      "roundEvent",
-      5,
-      5
     ]
   ]
 }

@@ -57,21 +57,23 @@ internal object MudTrack {
             val h = im.height*scale/2
             c.drawBitmap(im,null,RectF(x-w,y-h,x+w,y+h),ink)
         }
-        // Grave Yard uses a 48 by 49 map. Preserve the original HUD projection
-        // in 18-unit texels before fitting the whole layer between the rails.
+        // The original HUD projection: each course has its own bounds, and the map covers them whole.
         c.save()
-        val track = image("track")
-        val half = track.width*9f*.86f
+        val track = image("track"+values.getValue("track"))
+        val across = track.width-2
+        val down = track.height-2
+        val scale = minOf(1000f/across,759f/down)
+        val half = track.width*scale/2
         c.translate(PageInk.start(track,620f,2*half)+half,475f)
+        stamp("track"+values.getValue("track"),0f,0f,scale)
         c.scale(.86f,.86f)
-        stamp("track",0f,0f,18f)
         fun field(key: String) = Float.fromBits(values.getValue(key))
-        for (i in 3 downTo 0) {
-            val x = field("x$i")*.54985f - 599.84f
-            val y = field("z$i")*.57568f - 564f
+        for (i in values.getValue("trucks")-1 downTo 0) {
+            val x = (((field("x$i")-field("left"))/field("wide")).coerceIn(0f,1f)-.5f)*across*scale/.86f
             // Leave room for the full rotated arrow even at the course boundary.
             val radius = if (i == 0) 67f else 31f
-            if (kotlin.math.abs(x) > 432f || kotlin.math.abs(y)+radius > 478f) continue
+            val y = ((((field("z$i")-field("top"))/field("deep")).coerceIn(0f,1f)-.5f)*down*scale/.86f)
+                .coerceIn(radius-478f,478f-radius)
             if (i == 0) {
                 c.save()
                 c.translate(x,y)

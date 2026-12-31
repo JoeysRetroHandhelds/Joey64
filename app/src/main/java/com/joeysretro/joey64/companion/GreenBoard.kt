@@ -73,11 +73,13 @@ internal object GreenBoard {
         p.color = 0xffc71928.toInt()
         c.drawPath(cloth,p)
         write((hole+1).toString(),259,144,110)
-        if (values["golfer"] == 1357706733) {
+        // The first four letters of the name the game holds pick the golfer's own picture.
+        val golfer = "player" + (values["golfer"]?.toUInt() ?: 0u)
+        if (golfer in art) {
             rect(451,39,296,237,0xff552c10,27)
             rect(458,46,282,221,0xffffd54b,22)
             rect(468,56,262,201,0xff225e50,18)
-            image("player",599,156,172f)
+            image(golfer,599,156,172f)
         }
         rect(786,61,393,200,0xff553519,24)
         rect(794,68,377,181,0xff12493b,18)

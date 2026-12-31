@@ -206,6 +206,7 @@ internal object PageRules {
             val second = fields?.getString(1) ?: "teamB"
             if (row[first] != teams.getInt(0) || row[second] != teams.getInt(1)) return false
         }
+        spec.optJSONArray("flagWords")?.let { if (CupPitch.swapped(it,row)==null) return false }
         val allowed=spec.optJSONObject("allowed")
         if (allowed!=null) for (key in allowed.keys()) {
             val list=allowed.getJSONArray(key)

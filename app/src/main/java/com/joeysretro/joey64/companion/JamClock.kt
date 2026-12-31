@@ -20,17 +20,6 @@ internal object JamClock {
                 pixels[a+swap]=tmp
             }
         }
-        if(swap==8) {
-            val border=IntArray((width+2)*(src.height+2))
-            for(y in 0 until src.height) for(x in 0 until width) {
-                val sample=pixels[y*w+x]
-                if(sample ushr 24!=0) {
-                    val opacity=minOf(255,(sample and 255)*2)
-                    border[(y+1)*(width+2)+1+x]=(opacity shl 24) or 0xffffff
-                }
-            }
-            return Bitmap.createBitmap(border,width+2,src.height+2,Bitmap.Config.ARGB_8888)
-        }
         if(width==584) {
             // The prompt is baked into the title. Extend the court texture from
             // the right and feather the boundary without changing the lettering.
@@ -65,19 +54,31 @@ internal object JamClock {
 
     private val cache=java.util.WeakHashMap<Bitmap,Bitmap>()
 
+    // The digits index a grey ramp; twice its level is how solid the ink is.
+    private fun ink(src:Bitmap,ramp:Bitmap):Bitmap {
+        val w=9
+        val levels=IntArray(16)
+        ramp.getPixels(levels,0,16,0,0,16,1)
+        val pixels=IntArray(16*src.height)
+        src.getPixels(pixels,0,16,0,0,16,src.height)
+        val border=IntArray(w*(src.height+2))
+        for(y in 0 until src.height) for(x in 0 until 7) {
+            val level=levels[(pixels[y*16+x] ushr 24)/17]
+            if(level ushr 24==0) continue
+            border[(y+1)*w+1+x]=(minOf(255,(level and 255)*2) shl 24) or 0xffffff
+        }
+        return Bitmap.createBitmap(border,w,src.height+2,Bitmap.Config.ARGB_8888)
+    }
+
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         val p=Paint(3)
-        fun asset(key:String,club:Boolean=false):Bitmap {
+        fun kept(key:String,make:(Bitmap)->Bitmap):Bitmap {
             val src=art.getValue(key)
-            return synchronized(cache) {
-                cache.getOrPut(src) {
-                    if(club) unpack(src,23,4,84) else unpack(src,12,8,7)
-                }
-            }
+            return synchronized(cache) { cache.getOrPut(src) { make(src) } }
         }
         val row=PageStrip(c,p)
         fun digit(n:Int,x:Float,y:Float,height:Float) {
-            val glyph=asset("digit$n")
+            val glyph=kept("digit$n") { ink(it,art.getValue("ramp")) }
             val half=height*9/24
             val h=height*glyph.height/24
             row.tile(glyph,x-half,y-h,2*half,2*h)
@@ -90,7 +91,12 @@ internal object JamClock {
             val x=310f+620*i
             p.color=if(i==0) 0xff851e30.toInt() else 0xff164881.toInt()
             c.drawRect(if(i==0) l else 620f,42f,if(i==0) 620f else r,692f,p)
-            row.tile(asset("club$i",true),0f,72f,376f,376f)
+            val club=kept("club${values.getValue(if(i==0) "teamA" else "teamB")}") {
+                val pixels=IntArray(it.width*it.height)
+                it.getPixels(pixels,0,it.width,0,0,it.width,it.height)
+                Bitmap.createBitmap(IntArray(84*84) { n -> pixels[n/84*it.width+n%84] },84,84,Bitmap.Config.ARGB_8888)
+            }
+            row.tile(club,0f,72f,376f,376f)
             row.draw(x)
             val score=values.getValue(if(i==0) "home" else "away").toString()
             for(j in score.indices) digit(score[j]-'0',x+(j-(score.length-1)*.5f)*142,570f,196f)
@@ -98,7 +104,7 @@ internal object JamClock {
         }
         p.color=0xffe59032.toInt()
         c.drawRect(l,692f,r,704f,p)
-        val clock=intArrayOf(0,values.getValue("minute")-48,10,
+        val clock=intArrayOf(values.getValue("tens")-48,values.getValue("minute")-48,10,
             values.getValue("sec")-48,values.getValue("unit")-48)
         for(i in clock.indices) digit(clock[i],if(i==2) 666f else 620+(i-2)*146f,888f,220f)
         row.draw(620f)

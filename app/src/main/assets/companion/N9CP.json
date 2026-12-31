@@ -2,22 +2,20 @@
   "sha256": "148a7acb816c844c99af9289237666b7a421d24c7722616ad38f401006864e55",
   "fields": {
     "lap": [
-      "22794a",
+      "17c7e8",
       2,
       0,
-      9
+      999,
+      [
+        "ptr",
+        490
+      ]
     ],
     "total": [
       "44b20",
       4,
-      9,
-      9
-    ],
-    "car": [
-      "17c7ea",
-      2,
-      30560,
-      30560
+      1,
+      999
     ],
     "race": [
       "44b28",
@@ -42,19 +40,14 @@
       4,
       0,
       2147483647
+    ],
+    "track": [
+      "44160",
+      4,
+      0,
+      17
     ]
   },
-  "chunks": [
-    [
-      2621280,
-      1520
-    ],
-    [
-      3250944,
-      4896
-    ]
-  ],
-  "artSha256": "aca0a6eae638c76d792c4529204df09ed7f3f8bc56737a8f5af4c0174837d779",
   "pauseWhen": [
     [
       "pause",
@@ -67,26 +60,327 @@
   ],
   "banks": [
     {
-      "codec": "raw",
-      "offset": "0",
-      "rallyInk": true,
+      "codec": "stockPack",
+      "offset": "88fb88",
+      "length": 408,
+      "size": 1520,
       "padGlyphs": true,
       "images": [
         [
-          "track",
+          "track0",
           "0",
           76,
           40,
           1
-        ],
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "88fee8",
+      "length": 380,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track1",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "8901e8",
+      "length": 380,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track2",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "8904e8",
+      "length": 414,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track3",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "890850",
+      "length": 418,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track4",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "890bd0",
+      "length": 471,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track5",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "890fc0",
+      "length": 338,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track6",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "891290",
+      "length": 391,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track7",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "8915e8",
+      "length": 450,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track8",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "891978",
+      "length": 412,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track9",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "891cf0",
+      "length": 417,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track10",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "892090",
+      "length": 388,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track11",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "8923f0",
+      "length": 414,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track12",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "892788",
+      "length": 439,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track13",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "892b10",
+      "length": 692,
+      "size": 2240,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track14",
+          "0",
+          112,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "893130",
+      "length": 446,
+      "size": 1600,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track15",
+          "0",
+          80,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "8934e8",
+      "length": 393,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track16",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "893848",
+      "length": 481,
+      "size": 1520,
+      "padGlyphs": true,
+      "images": [
+        [
+          "track17",
+          "0",
+          76,
+          40,
+          1
+        ]
+      ],
+      "rallyInk": true
+    },
+    {
+      "codec": "stockPack",
+      "offset": "87f8f8",
+      "length": 4152,
+      "size": 13056,
+      "padGlyphs": true,
+      "images": [
         [
           "font",
-          "5f0",
+          "0",
           204,
           48,
           1
         ]
-      ]
+      ],
+      "rallyInk": true
     }
   ],
   "page": [

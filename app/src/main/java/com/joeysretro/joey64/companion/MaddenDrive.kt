@@ -91,33 +91,39 @@ internal object MaddenDrive {
         }
         panel(66,110,1174,442)
         box(79,124,1161,428,0x111b31)
-        if ("packers" in art) {
+        // The visitors are on the left, as on the game's own scoreboard.
+        val teams = intArrayOf(values.getValue("teamB"),values.getValue("teamA"))
+        val plate = art.getValue("@padded/name"+teams[0])
+        if (plate.width > 100) {
             box(79,124,1161,428,0x060709)
             box(619,145,622,407,0x666d76)
-            sprite("green",350f,224f,2.0f)
-            sprite("denver",890f,224f,2.1f)
-            sprite("packers",350f,365f,2.7f)
-            sprite("broncos",890f,365f,2.7f)
-        } else if ("titans" in art) {
+            for (side in 0..1) {
+                val x = if (side == 0) 350f else 890f
+                sprite("helmet"+teams[side],x,224f,2.0f)
+                sprite("name"+teams[side],x,365f,2.7f)
+            }
+        } else if (plate.width > plate.height) {
             box(79,124,1161,428,0x073d90)
             box(86,131,1154,421,0x061636)
             box(617,160,623,392,0x475e85)
-            sprite("titans",352f,276f,4.8f)
-            sprite("rams",888f,276f,4.8f)
+            sprite("name"+teams[0],352f,276f,4.8f)
+            sprite("name"+teams[1],888f,276f,4.8f)
         } else {
-            box(90,134,440,144,0xd53636)
-            box(800,134,1150,144,0xf17830)
-            sprite("atl",211f,283f,2.4f)
+            for (side in 0..1) {
+                val left = if (side == 0) 90 else 800
+                box(left,134,left+350,144,MaddenBank.colour(art.getValue("@padded/name"+teams[side])))
+            }
+            sprite("helmet"+teams[0],211f,283f,2.4f)
             c.save()
             c.translate(1240f,0f)
             c.scale(-1f,1f)
-            sprite("den",211f,283f,2.4f)
+            sprite("helmet"+teams[1],211f,283f,2.4f)
             c.restore()
             for (side in 0..1) {
                 c.save()
                 c.translate(if (side == 0) 462f else 778f,276f)
                 c.rotate(90f)
-                sprite(if (side == 0) "falcons" else "broncos",0f,0f,2.4f)
+                sprite("name"+teams[side],0f,0f,2.4f)
                 c.restore()
             }
         }

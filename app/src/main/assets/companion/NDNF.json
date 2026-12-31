@@ -41,10 +41,11 @@
     "pistol": ["2a5f80", 2, 0, 200],
     "kills": ["2a605b", 1, 0, 255],
     "secrets": ["2a6056", 1, 0, 99],
-    "hidden": ["2a6055", 1, 13, 13],
+    "hidden": ["2a6055", 1, 0, 99],
     "saved": ["2a605e", 1, 0, 99],
-    "total": ["2a605d", 1, 1, 1]
+    "total": ["2a605d", 1, 0, 99]
   },
+  "ranges": [["left", 0, 99], ["remaining", 0, 99]],
   "compute": {"left": ["subtract", "hidden", "secrets"], "remaining": ["subtract", "total", "saved"]},
   "page": [
     ["shelterDoor", 0, 0, 1],

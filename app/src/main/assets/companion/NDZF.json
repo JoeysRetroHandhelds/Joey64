@@ -176,19 +176,44 @@
   ],
   "fields": {
     "active": ["12c166", 2, 1, 1],
-    "owned": ["11abc8", 2, 1, 1],
-    "ammo": ["11abca", 2, 0, 999],
-    "spent": ["11abd0", 2, 0, 14],
-    "capacity": ["11abd2", 2, 14, 14],
     "kills": ["1a1eb8", 2, 0, 999],
     "enemies": ["1a1eba", 2, 1, 999],
     "saved": ["1a1ebc", 2, 0, 99],
     "total": ["1a1ebe", 2, 0, 99],
     "secrets": ["1a1ec0", 2, 0, 99],
-    "hidden": ["1a1ec2", 2, 0, 99]
+    "hidden": ["1a1ec2", 2, 0, 99],
+    "held": ["118468", 2, 0, 31],
+    "owned1": ["11abc8", 2, 0, 3],
+    "ammo1": ["11abca", 2, 0, 999],
+    "spent1": ["11abd0", 2, 0, 28],
+    "clip1": ["11abd2", 2, 14, 14],
+    "owned2": ["11abdc", 2, 0, 3],
+    "ammo2": ["11abde", 2, 0, 999],
+    "spent2": ["11abe4", 2, 0, 12],
+    "clip2": ["11abe6", 2, 6, 6]
   },
   "compute": {
-    "room": ["subtract", "capacity", "spent"],
+    "from3": ["threshold", "held", 3, 0, 1],
+    "from4": ["threshold", "held", 4, 0, 1],
+    "inHand": ["subtract", "from3", "from4"],
+    "only": ["threshold", "owned1", 1, 1, 0],
+    "either": ["add", "inHand", "only"],
+    "revolver": ["threshold", "either", 1, 0, 1],
+    "full1": ["threshold", "owned1", 3, 14, 28],
+    "full2": ["threshold", "owned2", 3, 6, 12],
+    "ownedA": ["zeroWhen", "owned1", "revolver", 1],
+    "ownedB": ["zeroWhen", "owned2", "revolver", 0],
+    "owned": ["add", "ownedA", "ownedB"],
+    "ammoA": ["zeroWhen", "ammo1", "revolver", 1],
+    "ammoB": ["zeroWhen", "ammo2", "revolver", 0],
+    "ammo": ["add", "ammoA", "ammoB"],
+    "spentA": ["zeroWhen", "spent1", "revolver", 1],
+    "spentB": ["zeroWhen", "spent2", "revolver", 0],
+    "spent": ["add", "spentA", "spentB"],
+    "fullA": ["zeroWhen", "full1", "revolver", 1],
+    "fullB": ["zeroWhen", "full2", "revolver", 0],
+    "full": ["add", "fullA", "fullB"],
+    "room": ["subtract", "full", "spent"],
     "loaded": ["capAt", "room", "ammo"],
     "reserve": ["subtract", "ammo", "loaded"],
     "targets": ["subtract", "enemies", "kills"],
@@ -197,7 +222,8 @@
   },
   "page": [
     ["baseArmory", 0, 0, 1],
-    ["text", 353, 142, 46, "PISTOL", 9],
+    ["text", 353, 142, 46, "PISTOL", 9, {"when": "revolver", "in": [0]}],
+    ["text", 353, 142, 46, "REVOLVER", 9, {"when": "revolver", "in": [1]}],
     ["text", 353, 256, 124, "{loaded}", 12],
     ["text", 887, 142, 46, "RESERVE", 9],
     ["text", 887, 256, 124, "{reserve}", 12],
@@ -230,5 +256,13 @@
       ],
       "artSha256": "870c2019b5947af05be0ca91f7928e58bc14dd5786a5a780d4e9f28bc57c46fa"
     }
-  }
+  },
+  "allowed": {
+    "owned1": [0, 1, 3],
+    "owned2": [0, 1, 3]
+  },
+  "ranges": [
+    ["owned", 1, 3],
+    ["room", 0, 28]
+  ]
 }

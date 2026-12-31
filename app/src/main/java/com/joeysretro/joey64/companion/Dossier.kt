@@ -7,7 +7,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 
-/** The wrist terminal shows the verified suppressed pistol and its inventory count. */
+/** The wrist terminal shows the item in hand and, when the game counts it, how many are left. */
 internal object Dossier {
     fun title(c:Canvas, mark:Bitmap) {
         c.drawColor(0xff000000.toInt())
@@ -41,6 +41,12 @@ internal object Dossier {
                 rim(x-7,y-2,x+7,y+2,2,ink)
             }
         }
+        // The kinds the game itself never counts.
+        val kind = values.getValue("kind")
+        val ammo = values.getValue("ammo")
+        val counted = ammo in 1..32767 && kind !in setOf(0x19,0x26,0x36,0x34)
+        c.save()
+        if (!counted) c.translate(0f,136f)
         for (x in listOf(221,965)) for (i in 0..6) {
             val y = 311+i*30
             rim(x,y,x+54,y+6,3,0xff7190aa)
@@ -53,22 +59,28 @@ internal object Dossier {
             rim(a,y-4,a+67,y+4,2,blue)
             rim(x-4,b,x+4,b+67,2,blue)
         }
-        c.drawBitmap(art.getValue("pistol"),null,RectF(396f,278f,844f,530f),Paint(Paint.FILTER_BITMAP_FLAG))
+        val item = art.getValue("item${values.getValue("icon")}")
+        val fit = minOf(14f,448f/item.width,270f/item.height)
+        val left = PageInk.start(item,620f,item.width*fit)
+        val top = 404f-item.height*fit/2
+        c.drawBitmap(item,null,RectF(left,top,left+item.width*fit,top+item.height*fit),Paint(Paint.FILTER_BITMAP_FLAG))
+        c.restore()
+        if (!counted) return
         rim(195,680,1045,684,2,0xff4a6488)
         for (x in listOf(237,889)) for (j in 0..3) {
             val y = 761+j*25
             rim(x,y,x+114,y+12,5,ink)
             rim(x,y+10,x+114,y+12,1,0xff4d6476)
         }
-        val digits = values.getValue("ammo").toString().map { art.getValue(it.toString()) }
+        val digits = minOf(ammo,99).toString().map { art.getValue(it.toString()) }
         val scale = 26
         val gap = 34
         val row = PageStrip(c,p)
-        var left = 0f
+        var across = 0f
         for (digit in digits) {
             val width = digit.width*scale
-            row.tile(digit,left,726f,width.toFloat(),156f)
-            left += width+gap
+            row.tile(digit,across,726f,width.toFloat(),156f)
+            across += width+gap
         }
         row.draw(620f)
     }

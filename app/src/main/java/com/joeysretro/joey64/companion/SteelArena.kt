@@ -3,6 +3,7 @@ package com.joeysretro.joey64.companion
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 
 internal object SteelArena {
@@ -31,12 +32,30 @@ internal object SteelArena {
     private val digits = java.util.WeakHashMap<Bitmap,Bitmap>()
     private fun clean(src:Bitmap):Bitmap = synchronized(digits) {
         digits.getOrPut(src) {
-            val px = IntArray(18*18)
-            src.getPixels(px,0,18,0,0,18,18)
+            val w = src.width
+            val h = src.height
+            val px = IntArray(w*h)
+            src.getPixels(px,0,w,0,0,w,h)
             for (i in px.indices) if ((px[i] and 255)<40) px[i]=0
-            Bitmap.createBitmap(px,18,18,Bitmap.Config.ARGB_8888)
+            Bitmap.createBitmap(px,w,h,Bitmap.Config.ARGB_8888)
         }
     }
+
+    // Every name sits at its own place in an equal sheet.
+    private val lettering = java.util.WeakHashMap<Bitmap,Rect>()
+    internal fun letters(src:Bitmap):Rect = synchronized(lettering) {
+        lettering.getOrPut(src) {
+            val w = src.width
+            val px = IntArray(w*src.height)
+            src.getPixels(px,0,w,0,0,w,src.height)
+            val seen = px.indices.filter { px[it] ushr 24 > 0 }
+            require(seen.isNotEmpty())
+            Rect(seen.minOf { it%w },seen.first()/w,seen.maxOf { it%w }+1,seen.last()/w+1)
+        }
+    }
+
+    /** The game shows its endless sign for that time limit, and always in practice. */
+    fun endless(values:Map<String,Int>) = values.getValue("limit")==120 || values.getValue("mode")==4
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         c.drawColor(0xff100d1e.toInt())
@@ -53,7 +72,9 @@ internal object SteelArena {
         panel(319,59,921,384,0xff27223c)
         panel(328,68,912,375,0xff04040c)
         val time = values.getValue("time")
-        for (i in 0..1) {
+        if (endless(values)) {
+            c.drawBitmap(clean(art.getValue("@padded/endless")),null,RectF(356f,78f,900f,366f),p)
+        } else for (i in 0..1) {
             val x = 338f+i*276f
             val digit = if (i==0) time/10 else time%10
             c.drawBitmap(clean(art.getValue("@padded/"+digit)),null,RectF(x,78f,x+288,366f),p)
@@ -62,8 +83,10 @@ internal object SteelArena {
             panel(44,top,1196,top+262,accent)
             panel(52,top+8,1188,top+254,0xffb9b7c9)
             val name = art.getValue("@padded/"+key)
-            val half = name.width*5f
-            c.drawBitmap(name,null,RectF(620-half,top+12f,620+half,top+12f+10*name.height),p)
+            val part = letters(name)
+            val half = (part.right-part.left)*5f
+            val tall = (part.bottom-part.top)*5f
+            c.drawBitmap(name,part,RectF(620-half,top+97-tall,620+half,top+97+tall),p)
             panel(74,top+184,1166,top+242,0xff171123)
             // The HUD clips a 72-texel strip measured from the timer end.
             val width = (values.getValue(key)*72/250)*15f

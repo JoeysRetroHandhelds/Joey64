@@ -1125,9 +1125,9 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "hardwood" -> Hardwood.draw(c,art,values)
                 "salvageGauge" -> SalvageGauge.draw(c,art,values)
                 "blackDogs" -> BlackDogs.draw(c,art,values)
-                "cupPitch" -> CupPitch.draw(c,art,values)
+                "cupPitch" -> CupPitch.draw(c,art,values,spec.optJSONArray("flagWords"))
                 "dirtOrder" -> {
-                    DirtOrder.draw(c,art,values,List(10) { widgets.getJSONArray(it+1).getString(4) })
+                    DirtOrder.draw(c,art,values,spec.getJSONObject("riderNames"))
                     break
                 }
                 "coastRally" -> CoastRally.draw(c,art,values)

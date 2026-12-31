@@ -123,6 +123,16 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                 }
                 return PagePlan(names + roster.keys, rows + roster.values.flatten().toIntArray() + tail)
             }
+            if (widget == "mudTrack") {
+                // A race has one to four trucks. The slots after them hold no address.
+                val first = fields.getJSONArray("x0").getString(0).toInt(16)
+                val roster = linkedMapOf<String, List<Int>>()
+                for (slot in 1..3) for ((key,offset) in listOf("x$slot" to 10400,"z$slot" to 10408)) {
+                    roster[key] = listOf(first+340*slot, 4, -1000000, 1000000, 1,
+                        names.indexOf("trucks"), slot + 1, 0, 1, offset) + List(MAX_DEPTH - 1) { 0 }
+                }
+                return PagePlan(names + roster.keys, rows + roster.values.flatten().toIntArray() + tail)
+            }
             if (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0) == "balloonCourse") {
                 val count = names.indexOf("racers")
                 require(count >= 0)

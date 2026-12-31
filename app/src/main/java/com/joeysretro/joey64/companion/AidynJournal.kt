@@ -8,6 +8,7 @@ import java.nio.ByteBuffer
 import org.json.JSONArray
 
 internal object AidynJournal {
+    private const val KEY="40c827f317f340c915be2ccf12c2439e"
     // NRV2B with MSB-first control bytes. The title and scroll are complete streams.
     fun unpack(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
         require(length in 1..1048576 && size in 1..1048576 && start in 0..rom.limit()-length)
@@ -65,6 +66,26 @@ internal object AidynJournal {
                 written++
             }
         }
+    }
+
+    /** A list of names, each after its length and stirred with a key that starts over every time. */
+    fun names(list:ByteArray):ByteArray {
+        val start=IntArray(16) { KEY.substring(it*2,it*2+2).toInt(16) }
+        val out=java.io.ByteArrayOutputStream()
+        var pos=2
+        repeat((list[0].toInt() and 255)*256+(list[1].toInt() and 255)) {
+            val key=start.copyOf()
+            val length=list[pos++].toInt() and 255
+            for(i in 0 until length) {
+                val v=list[pos++].toInt() and 255
+                val next=(i+1) and 15
+                val last=(i+2) and 15
+                out.write((v xor key[last])+key[next]-key[i and 15])
+                key[next]=key[next] xor v
+                key[last]=key[last] xor i
+            }
+        }
+        return out.toByteArray()
     }
 
     fun title(c:Canvas,mark:Bitmap) {
