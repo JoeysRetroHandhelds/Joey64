@@ -197,11 +197,12 @@ fun JoeyRow(
             // The label, then its marks: Experimental, the yellow dot.
             // Experimental goes under a name it doesn't fit beside (a long value at a large text size): the badge is
             // measured before a weighted name, which left the name no room at all.
-            if (experimental) androidx.compose.foundation.layout.FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
+            // The gap is the row's, not the badge's: under the name, the badge starts where the name does.
+            if (experimental) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(marked(label, labelMatch), style = labelType, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                ExperimentalTag()
-                if (isNew) NewTag(enabled)
-                if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
+                ExperimentalTag(gap = 0.dp)
+                if (isNew) NewTag(enabled, gap = 0.dp)
+                if (dot) Box(Modifier.size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
             }
             else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(marked(label, labelMatch), style = labelType, color = labelColor,
@@ -544,19 +545,19 @@ fun ThinBar(fraction: Float, modifier: Modifier = Modifier, height: androidx.com
 
 /** The Experimental tag (2026-11-08, the WIP tag's look): [JoeyRow]'s `experimental`. */
 @Composable
-fun ExperimentalTag() = RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_experimental), JoeyTheme.colors.gold, JoeyTheme.colors.chip)
+fun ExperimentalTag(gap: androidx.compose.ui.unit.Dp = 8.dp) = RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_experimental), JoeyTheme.colors.gold, JoeyTheme.colors.chip, gap)
 
 /** The New tag: dark on gold, faded with a greyed row. */
 @Composable
-fun NewTag(enabled: Boolean = true) = Box(Modifier.graphicsLayer(alpha = if (enabled) 1f else 0.45f)) {
-    RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_new), JoeyTheme.colors.page, JoeyTheme.colors.gold)
+fun NewTag(enabled: Boolean = true, gap: androidx.compose.ui.unit.Dp = 8.dp) = Box(Modifier.graphicsLayer(alpha = if (enabled) 1f else 0.45f)) {
+    RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_new), JoeyTheme.colors.page, JoeyTheme.colors.gold, gap)
 }
 
 /** A small tag after an achievement's name (ach3.html): "Missable" in orange. */
 @Composable
-fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color) {
+fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color, gap: androidx.compose.ui.unit.Dp = 8.dp) {
     Row(
-        Modifier.padding(start = 8.dp).joeyFill(background, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+        Modifier.padding(start = gap).joeyFill(background, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = JoeyTheme.type.tag, color = color)
