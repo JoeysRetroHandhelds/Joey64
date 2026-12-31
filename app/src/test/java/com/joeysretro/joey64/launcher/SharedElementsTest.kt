@@ -417,6 +417,8 @@ class SharedElementsTest {
         "companion/VersusRadar.kt" to "a page from the game, drawn with its own pictures",
         "companion/VillageTalk.kt" to "a page from the game, drawn with its own pictures",
         "companion/CabDial.kt" to "a page from the game, drawn with its own pictures",
+        "companion/CourtRecords.kt" to "a page from the game, drawn with its own pictures",
+        "companion/LaceCounter.kt" to "a page from the game, drawn with its own pictures",
         "companion/CityTerrain.kt" to "a page from the game, drawn with its own pictures",
         "companion/PiecePreview.kt" to "a page from the game, drawn with its own pictures",
         "companion/PowerMonitor.kt" to "a page from the game, drawn with its own pictures",
