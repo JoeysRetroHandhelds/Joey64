@@ -1366,6 +1366,7 @@ internal object PageBanks {
                 "blades" -> Blades.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "driveType" -> DriveTime.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "maddenType" -> MaddenDrive.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "stockPack" -> StockTrack.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "maddenFile" -> ByteBuffer.wrap(MaddenBank.unpack(rom,start,bank.getInt("length"),bank.getInt("size")))
                 "driveFile" -> DriveTime.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "maddenLetters" -> MaddenBank.lettering(rom,start,bank.getInt("packed"),bank.getInt("unpacked"),
