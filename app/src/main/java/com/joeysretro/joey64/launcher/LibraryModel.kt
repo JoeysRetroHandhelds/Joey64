@@ -1252,7 +1252,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     val result = scanner.scan(folders, everything) { done, total ->
                         _reading.value = Progress(done, total, started)
                         // New games appear as they're read, a few at a time.
-                        if (done % 6 == 0 || done == total) _all.value = db.libraryGames()
+                        if (done > 0 && (done % 6 == 0 || done == total)) _all.value = db.libraryGames()
                     }
                     newGames = result.read > 0
                     readPrefs().edit().putStringSet(READ_FOLDERS, folders.mapTo(HashSet()) { it.toString() }).apply()
