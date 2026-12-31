@@ -687,6 +687,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
             val tileEnd by model.tileEnd.collectAsStateWithLifecycle()
             val libraryChip by model.chipFocused.collectAsStateWithLifecycle()
             val searchChip by model.searchChipFocused.collectAsStateWithLifecycle()
+            val workLine by model.workFocused.collectAsStateWithLifecycle()
             val letterRail by model.letterRailFocused.collectAsStateWithLifecycle()
             // The debug setup pages get the first run's row, not the library's under them.
             val setupShown by model.debugSetup.collectAsStateWithLifecycle()
@@ -715,6 +716,7 @@ private fun LauncherApp(model: LibraryModel, importModel: ImportModel, fzModel: 
                 // The filter chip (it showed the grid's Play and Options, Thor 2026-11-12).
                 libraryChip -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_change)), Hint("Y", hSearch, search = true))
                 searchChip -> listOf(Hint("A", hSearch))
+                workLine -> listOf(Hint("A", androidx.compose.ui.res.stringResource(R.string.game_options_details)))
                 letterRail != null -> listOf(Hint("▲▼", androidx.compose.ui.res.stringResource(letterRail!!)),
                     Hint("A", androidx.compose.ui.res.stringResource(R.string.hint_jump)),
                     Hint("◀", androidx.compose.ui.res.stringResource(R.string.hint_games)), Hint("B", backHint))

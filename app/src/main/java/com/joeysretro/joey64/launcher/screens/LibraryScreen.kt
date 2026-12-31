@@ -71,6 +71,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -212,6 +214,32 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     // on the second game, the one under the chip, because the remembered game had moved and there was no fallback.
     val gridTop = remember { FocusRequester() }
 
+    // Reading and box art follow each other closely: the line and its popup wait a second before they go, so the one
+    // becomes the other. Focus on it (or in its popup) goes to Search first.
+    val workNow = com.joeysretro.joey64.launcher.library.LibraryWork.of(reading, readingLong, art, when {
+        artOffline -> com.joeysretro.joey64.launcher.library.ArtPause.Offline
+        artPaused -> com.joeysretro.joey64.launcher.library.ArtPause.Busy
+        else -> null
+    })
+    var workKept by remember { mutableStateOf(workNow) }
+    val work = workNow ?: workKept
+    var workOpen by remember { mutableStateOf(false) }
+    var workFocused by remember { mutableStateOf(false) }
+    val searchChip = remember { FocusRequester() }
+    var chipsEnd by remember { mutableStateOf(0) }
+    var chipsTall by remember { mutableStateOf(0) }
+    androidx.compose.runtime.SideEffect { if (workNow != null) workKept = workNow }
+    LaunchedEffect(workNow == null) {
+        if (workNow != null || workKept == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(1_000)
+        if (workOpen || workFocused) {
+            workOpen = false
+            runCatching { searchChip.requestFocus() }
+        }
+        workKept = null
+    }
+    if (workOpen && work != null) com.joeysretro.joey64.launcher.components.WorkPopup(work) { workOpen = false }
+
     val c = JoeyTheme.colors
     val all = games ?: return
     Column(Modifier.fillMaxSize()) {
@@ -223,20 +251,15 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
             }
             return
         }
-        // New games appear as they're read; the bar says how far it has got.
-        reading?.takeIf { readingLong }?.let { r ->
-            Column(Modifier.padding(start = JoeyTheme.spacing.margin, top = 12.dp)) {
-                Text(stringResource(R.string.library_reading), style = JoeyTheme.type.note, color = c.textDim, modifier = Modifier.padding(bottom = 6.dp))
-                ProgressLine(r, width = 320.dp, centred = false)
-            }
-        }
         // The page can go (L1 / R1) with the chip focused: the hint row mustn't keep its hints then.
-        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.chipFocused.value = false; model.searchChipFocused.value = false } }
-        // The filter chip, and at the right end of its line (2026-11-07) covers downloading, the same
-        // progress line as reading, or why they paused.
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.chipFocused.value = false; model.searchChipFocused.value = false; model.workFocused.value = false } }
+        // The filter chip, and at the end of its line what the Library is busy with (2026-12-31, B): reading, box art
+        // or why it waits. The covers stay where they are when it comes and goes.
         // 6 dp under the chips is outside the grid, so covers scrolled up stop there instead of running into the chips
         // (2026-11-26, Odin 3 Portal); the grid keeps 8 dp (the focus ring), so the first row sits where it did.
-        com.joeysretro.joey64.launcher.components.WrapChips(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp, bottom = 3.dp)) {
+        Box(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, top = 12.dp, bottom = 3.dp)) {
+        com.joeysretro.joey64.launcher.components.WrapChips(Modifier.fillMaxWidth(), keep = if (work != null) com.joeysretro.joey64.launcher.components.WORK_ROOM else 0.dp,
+            onFirstEnd = { end, tall -> chipsEnd = end; chipsTall = tall }) {
             com.joeysretro.joey64.launcher.components.PageChip(viewLabel(view),
                 on = view != com.joeysretro.joey64.launcher.library.LibraryView.All,
                 onFocused = { model.chipFocused.value = it }) { showing = true }
@@ -247,24 +270,17 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
             // Search sits by the filter on every screen, not on the bar (2026-11-12; it was portrait's only, as
             // the bottom bar holds five), and Y opens it from anywhere on the Library. B on Search comes back here.
             com.joeysretro.joey64.launcher.components.PageChip(stringResource(R.string.library_search_chip),
-                modifier = Modifier.initialFocus(chipBack),
+                modifier = Modifier.initialFocus(chipBack).focusRequester(searchChip),
                 onFocused = { searchChipFocused = it; model.searchChipFocused.value = it }) { model.searchFromChip = true; onSearch() }
         }
-        // Box art progress, or why it paused, on its own line under the chips while it shows (5e option A, 2026-11-28):
-        // on the chip row it had no room on narrow screens (it started at the Search chip and the count wrapped). Right-aligned,
-        // one line; short of room, the time goes first, then the bar shortens; a paused note says the short reason.
-        val boxArt = art?.takeIf { reading == null && !artOffline }
-        val boxNote = when {
-            artOffline && reading == null -> stringResource(R.string.library_box_art_offline) to stringResource(R.string.library_box_art_offline_short)
-            artPaused && art == null && reading == null -> stringResource(R.string.library_box_art_busy) to stringResource(R.string.library_box_art_busy_short)
-            else -> null
+        work?.let { w ->
+            // Right from Search reaches it; Up from a cover goes to Search, as before.
+            com.joeysretro.joey64.launcher.components.WorkLine(w, Modifier.align(Alignment.TopEnd)
+                .workPlace(chipsEnd, chipsTall)
+                .onFocusChanged { workFocused = it.hasFocus; model.workFocused.value = it.hasFocus }
+                .focusProperties { onEnter = { if (requestedFocusDirection == androidx.compose.ui.focus.FocusDirection.Up) searchChip.requestFocus() } }
+                .focusGroup()) { workOpen = true }
         }
-        if (boxArt != null || boxNote != null) {
-            Box(Modifier.fillMaxWidth().padding(start = JoeyTheme.spacing.margin, end = JoeyTheme.spacing.margin, bottom = 4.dp).height(18.dp),
-                contentAlignment = Alignment.CenterEnd) {
-                if (boxArt != null) ProgressLine(boxArt, Modifier.fillMaxWidth(), width = 120.dp, label = stringResource(R.string.library_getting_box_art), fit = true)
-                else if (boxNote != null) FitNote(boxNote.first, boxNote.second)
-            }
         }
         val f = facts
         val hiddenGames by model.hidden.collectAsStateWithLifecycle()
@@ -896,12 +912,10 @@ private fun backgroundText(leftAt: Long): String {
         else stringResource(R.string.library_recovery_background_text_date, android.text.format.DateFormat.getMediumDateFormat(context).format(at), time)
 }
 
-/** One line of note text, right-aligned: [full] when it fits the width, else [short] (5e, the box art line). */
-@Composable
-private fun FitNote(full: String, short: String) {
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        val fits = measurer.measure(full, JoeyTheme.type.note).size.width <= constraints.maxWidth
-        Text(if (fits) full else short, style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim, maxLines = 1, softWrap = false)
-    }
+/** The work line's place: from [end], where the chips do, clear of the last one, to a little past the page's own end. */
+private fun Modifier.workPlace(end: Int, tall: Int): Modifier = layout { m, c ->
+    val past = com.joeysretro.joey64.launcher.components.WORK_PAST.roundToPx()
+    val room = (c.maxWidth + past - end - 12.dp.roundToPx()).coerceAtLeast(0)
+    val p = m.measure(androidx.compose.ui.unit.Constraints(maxWidth = room, minHeight = tall, maxHeight = tall))
+    layout(p.width, tall) { p.place(past, 0) }
 }

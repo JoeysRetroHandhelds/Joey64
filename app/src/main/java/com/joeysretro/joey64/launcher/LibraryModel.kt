@@ -286,6 +286,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     val chipFocused = MutableStateFlow(false)
     /** The Library's Search chip has focus: the hint row says A Search. */
     val searchChipFocused = MutableStateFlow(false)
+    /** The line that says what the Library is busy with has focus: A shows its details. */
+    val workFocused = MutableStateFlow(false)
     /** The rail beside the grid has focus (liblett / libletall mockups): its ▲▼ word's string ("Letter", "Month") for the hint row, else null. */
     val letterRailFocused = MutableStateFlow<Int?>(null)
 
