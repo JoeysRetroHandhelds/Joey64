@@ -57,11 +57,14 @@ internal object BlastIsland {
         p.color = 0xffed4011.toInt()
         c.drawCircle(cx,cy,17f,p)
         fun word(text: String, y: Float, h: Float) {
+            val strip = PageStrip(c,p)
             for ((i,ch) in text.withIndex()) {
                 val key = "@padded/"+ch
                 val im = art.getValue(key)
-                image(key,984f+(i-(text.length-1)*.5f)*h*.77f,y,h*im.width/im.height,h)
+                val width = h*im.width/im.height
+                strip.tile(im,i*h*.77f-width/2,y-h/2,width,h)
             }
+            strip.draw(984f)
         }
         val fuse=values.getValue("fuse")
         val top=if (fuse>0) 303f else 445f
