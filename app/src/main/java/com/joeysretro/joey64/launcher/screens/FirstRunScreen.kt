@@ -81,7 +81,7 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
             landing?.arm()
         }
     }
-    val choose = { picker.launch(RomFolders.initialPickerUri(context)) }
+    val choose = rememberOpenAtRoms(picker)
     // Back from the data folder step (2026-11-29): the folders already in use, as picked.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (initial.isEmpty()) return@LaunchedEffect
