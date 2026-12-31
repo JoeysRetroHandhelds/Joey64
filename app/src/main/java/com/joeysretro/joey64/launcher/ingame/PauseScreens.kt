@@ -525,10 +525,13 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
         LaunchedEffect(screen) { landing?.arm() }
         when (screen) {
             is PauseScreen.Menu -> Column {
-                if (hardcore == null) PopupTitle(com.joeysretro.joey64.launcher.components.gameName(title))
+                // A 64DD game has a row more, with a line under it: its name takes two lines at most, so Quit stays in view.
+                val disk = androidx.compose.runtime.remember(screen) { actions.diskNow }
+                val lines = if (disk == null) Int.MAX_VALUE else 2
+                if (hardcore == null) PopupTitle(com.joeysretro.joey64.launcher.components.gameName(title), maxLines = lines)
                 else Row(verticalAlignment = Alignment.Top) {
                     // The play's mode at the title's right (2026-11-04; part B mockup 2026-11-16, screens 2 and 6).
-                    Column(Modifier.weight(1f)) { PopupTitle(com.joeysretro.joey64.launcher.components.gameName(title)) }
+                    Column(Modifier.weight(1f)) { PopupTitle(com.joeysretro.joey64.launcher.components.gameName(title), maxLines = lines) }
                     Text(stringResource(if (hardcore) R.string.pause_tag_hardcore else R.string.pause_tag_casual), style = JoeyTheme.type.note,
                         color = if (hardcore) JoeyTheme.colors.gold else JoeyTheme.colors.textDim,
                         modifier = Modifier.padding(end = JoeyTheme.spacing.rowPadH, top = 6.dp))
@@ -555,9 +558,9 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
                     value = "›", enabled = false, lock = true) {}
                 else JoeyOption(loadState, Modifier.initialFocus(screen.from == MenuRow.Load), value = "›") { actions.openLoad() }
                 }
-                androidx.compose.runtime.remember(screen) { actions.diskNow }?.let { now ->
+                disk?.let { now ->
                     com.joeysretro.joey64.launcher.components.JoeyRow(stringResource(R.string.pause_change_disk), Modifier.initialFocus(screen.from == MenuRow.Disk),
-                        value = "›", detail = driveLine(now)) { actions.openDisks() }
+                        value = "›", detail = driveLine(now), detailMaxLines = 1) { actions.openDisks() }
                 }
                 PopupDivider()
                 JoeyOption(stringResource(R.string.pause_game_settings), Modifier.initialFocus(screen.from == MenuRow.GameSettings),
