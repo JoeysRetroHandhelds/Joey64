@@ -1205,6 +1205,20 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     }
                     ink.alpha=255
                 }
+                // A running count as the game prints it: its picture, then minutes and seconds in cells of one width.
+                "countdown" -> {
+                    val sec=values.getValue(row.getString(6))
+                    val cells=(sec/60).toString().padStart(2,'0')+":"+(sec%60).toString().padStart(2,'0')
+                    val cell=h/2
+                    // The digits leave a sixth of their cell clear at the right.
+                    val left=x-(h*17/16+cell*(cells.length-.17f))/2
+                    draw(row.getString(4),left+h/2,y,h)
+                    ink.colorFilter=PorterDuffColorFilter(Color.parseColor(row.getString(if (sec<10) 8 else 7)),PorterDuff.Mode.MULTIPLY)
+                    cells.forEachIndexed { i, ch ->
+                        draw(row.getString(5)+(if (ch==':') 10 else ch.digitToInt()),left+h*17/16+cell*(i+.5f),y,h)
+                    }
+                    ink.colorFilter=null
+                }
                 "caption" -> {
                     val name = PageCaptions.value(spec, row.getInt(4), values) ?: continue
                     val content = if (row.length() > 6 && !row.isNull(6)) row.getInt(6).toString() + " " + name else name

@@ -976,8 +976,8 @@
     {
       "codec": "yaz",
       "offset": "13344c0",
-      "images": [
-        [
+      "series": [["time", "3040", 11, 8, 16, 64, 128]], "images": [
+        ["clock", "2000", 16, 16, "ia8"], [
           "money",
           "1f00",
           16,
@@ -3524,7 +3524,13 @@
     ["captions/1/entries/53/0", 9527605, 9529001],
     ["captions/2/entries/53/0", 9484980, 9486376],
     ["fields/tripClock/0", "11b9a2", "11c052"],
-    ["fields/tripSeconds/0", "11b9a4", "11c054"]
+    ["fields/tripSeconds/0", "11b9a4", "11c054"],
+    ["captions/0/entries/48/0", 9516289, 9517685],
+    ["captions/1/entries/48/0", 9483983, 9485343],
+    ["captions/2/entries/48/0", 9483889, 9485249],
+    ["captions/0/entries/54/0", 9526594, 9527990],
+    ["captions/1/entries/54/0", 9484437, 9485833],
+    ["captions/2/entries/54/0", 9485114, 9486510]
     ],
     "fb87a0dac188f9292c679da7ac6f772acebe6f68e27293cfc281fc8636008db0": [
       ["instrumentOffsets/data", "a62840", "a62810"],
@@ -3671,11 +3677,13 @@
     ]
   },
   "captions": [
-    {"field": "slot22", "entries": {"53": [9527585, 10]}},
-    {"field": "slot22", "entries": {"53": [9527605, 19]}},
-    {"field": "slot22", "entries": {"53": [9484980, 12]}}
+    {"field": "slot22", "entries": {"48": [9516289, 16], "53": [9527585, 10], "54": [9526594, 20]}},
+    {"field": "slot22", "entries": {"48": [9483983, 11], "53": [9527605, 19], "54": [9484437, 8]}},
+    {"field": "slot22", "entries": {"48": [9483889, 12], "53": [9484980, 12], "54": [9485114, 9]}}
   ],
   "moments": [
-    {"when": [{"all": [["slot22", 53], ["tripClock", 2, 3, 4], ["tripSeconds", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180], ["mode", 0], ["transition", 0], ["scripted", 0]]}], "bg": "bg", "art": ["bg", "map6", "item53"], "wash": ["#031128", 0.35], "page": [["caption", 620, 145, 150, 0, 4, null, "#a0ffff"], ["icon", 350, 550, 560, "map6"], ["icon", 840, 485, 290, "item53"], ["caption", 840, 735, 72, 2, 5, null, "#ffffa0"], ["caption", 620, 945, 98, 1, 5]]}
+    {"when": [{"all": [["slot22", 53], ["tripClock", 2, 3, 4], ["tripSeconds", {"min": 1, "max": 180}], ["mode", 0], ["transition", 0], ["scripted", 0]]}], "bg": "bg", "art": ["bg", "map6", "item53", "clock", "time0", "time1", "time2", "time3", "time4", "time5", "time6", "time7", "time8", "time9", "time10"], "wash": ["#031128", 0.35], "page": [["caption", 620, 100, 122, 0, 4, null, "#a0ffff"], ["icon", 429, 322, 300, "map6"], ["icon", 812, 322, 230, "item53"], ["countdown", 620, 605, 200, "clock", "time", "tripSeconds", "#ffff00", "#ff3200"], ["caption", 620, 795, 76, 2, 5, null, "#ffffa0"], ["caption", 620, 955, 98, 1, 5]]},
+    {"when": [{"all": [["slot22", 54], ["tripClock", 2, 3, 4], ["tripSeconds", {"min": 1, "max": 240}], ["mode", 0], ["transition", 0], ["scripted", 0]]}], "bg": "bg", "art": ["bg", "map15", "item54", "clock", "time0", "time1", "time2", "time3", "time4", "time5", "time6", "time7", "time8", "time9", "time10"], "wash": ["#031128", 0.35], "page": [["caption", 620, 100, 88, 0, 4, null, "#a0ffff"], ["icon", 441, 322, 300, "map15"], ["icon", 761, 322, 230, "item54"], ["countdown", 620, 605, 200, "clock", "time", "tripSeconds", "#ffff00", "#ff3200"], ["caption", 620, 795, 76, 2, 5, null, "#ffffa0"], ["caption", 620, 955, 98, 1, 5]]},
+    {"when": [{"all": [["slot22", 48], ["tripClock", 2, 3, 4], ["tripSeconds", {"min": 1, "max": 180}], ["mode", 0], ["transition", 0], ["scripted", 0]]}], "bg": "bg", "art": ["bg", "map1", "item48", "clock", "time0", "time1", "time2", "time3", "time4", "time5", "time6", "time7", "time8", "time9", "time10"], "wash": ["#031128", 0.35], "page": [["caption", 620, 100, 122, 0, 4, null, "#a0ffff"], ["icon", 453, 322, 300, "map1"], ["icon", 876, 322, 230, "item48"], ["countdown", 620, 605, 200, "clock", "time", "tripSeconds", "#ffff00", "#ff3200"], ["caption", 620, 795, 76, 2, 5, null, "#ffffa0"], ["caption", 620, 955, 98, 1, 5]]}
   ]
 }
