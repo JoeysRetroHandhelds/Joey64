@@ -191,10 +191,10 @@ public final class Canvas {
     public void drawRect(float l, float t, float r, float b, Paint p) {
         String name = cellColors.get(p.color);
         if (name == null || p.alpha == 0 || r <= l || b <= t) return;
-        double[] corners = {l,t,r,b};
-        matrix.transform(corners,0,corners,0,2);
-        long left = Math.round(Math.min(corners[0],corners[2]));
-        long right = Math.round(Math.max(corners[0],corners[2]));
+        double[] corners = {l,t,r,t,l,b,r,b};
+        matrix.transform(corners,0,corners,0,4);
+        long left = Math.round(Math.min(Math.min(corners[0],corners[2]),Math.min(corners[4],corners[6])));
+        long right = Math.round(Math.max(Math.max(corners[0],corners[2]),Math.max(corners[4],corners[6])));
         if (right <= left) return;
         if (p != cellPaint || run != p.run) {
             cellPaint = p;
@@ -209,7 +209,11 @@ public final class Canvas {
         trace.set(cellIndex, name + " " + cellLeft + " " + cellRight);
     }
     public void drawRoundRect(float l, float t, float r, float b, float rx, float ry, Paint p) {}
-    public void drawCircle(float x, float y, float radius, Paint p) {}
+    public void drawCircle(float x, float y, float radius, Paint p) {
+        if (p.shader == null && "symbol".equals(cellColors.get(p.color))) {
+            drawRect(x-radius,y-radius,x+radius,y+radius,p);
+        }
+    }
     public void drawOval(float l, float t, float r, float b, Paint p) {}
     public void drawOval(RectF rect, Paint p) {}
     public void drawARGB(int a, int r, int g, int b) {}

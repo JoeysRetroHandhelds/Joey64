@@ -106,11 +106,8 @@ internal object ForestHelper {
         // LCD coordinates are relative to the 280 x 200 shell.
         fun line(s:String,x:Float,y:Float,scale:Float) {
             val chars=s.map { art.getValue(it.toString()) }
-            val width=chars.sumOf { it.width }+2*(s.length-1)
-            var left=x-width*scale/2
-            for (b in chars) {
-                picture(c,b,left+b.width*scale/2,y,scale)
-                left+=(b.width+2)*scale
+            PageInk().digitRow(chars,x,scale) { b,center ->
+                picture(c,b,center,y,scale)
             }
         }
         val left=328f
