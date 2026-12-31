@@ -40,7 +40,7 @@
   },
   "compute": {"accounted": ["add", "credits", "spent"], "kind": ["bits", "definition", 0, 255]},
   "allowed": {"accounted": [2000], "slot": [0, 43428, 43536], "definition": [0, 14668, 15356]},
-  "page": [["commandPost", 0, 0, 1], ["text", 792, 192, 158, "${credits}", 6]],
+  "page": [["commandPost", 0, 0, 1], ["text", 787, 192, 158, "${credits}", 6]],
   "blur": 0,
   "wash": ["#172127", 1.0],
   "logo": {

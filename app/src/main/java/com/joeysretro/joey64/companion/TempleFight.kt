@@ -166,7 +166,9 @@ internal object TempleFight {
     fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
         val p=Paint(3)
         backdrop(c,p)
-        c.drawBitmap(mark,Rect(500,400,628,528),RectF(421f,34f,833f,446f),p)
+        val portrait=Rect(500,400,628,528)
+        val start=PageInk.start(mark,620f,412f,portrait)
+        c.drawBitmap(mark,portrait,RectF(start,34f,start+412f,446f),p)
         c.drawBitmap(mark,Rect(300,400,428,528),RectF(90f,68f,392f,370f),p)
         if (mark.height==600) {
             c.drawBitmap(mark,Rect(0,0,1720,400),RectF(102f,462f,1138f,1000f),p)
