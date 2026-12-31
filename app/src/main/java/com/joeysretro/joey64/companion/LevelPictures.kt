@@ -14,13 +14,15 @@ internal class LevelPictures private constructor(
     val packedBytes: Int,
     /** By level: the map's name on the page and how to draw it. */
     private val maps: Map<Int, Pair<String, () -> Bitmap>> = emptyMap(),
-    private val cache: PageCache? = null
+    private val cache: PageCache? = null,
+    private val arenas: Boolean = false
 ) {
     /** The same, with a play's level maps and its kept pictures. */
     fun with(drawn: Map<Int, Pair<String, () -> Bitmap>>, kept: PageCache) =
-        LevelPictures(worlds, pictures, packedBytes, drawn, kept)
+        LevelPictures(worlds, pictures, packedBytes, drawn, kept, arenas)
 
-    fun key(row: Map<String, Int>): Int = if (worlds != null) worlds[row["map"]] ?: 0
+    fun key(row: Map<String, Int>): Int = if (arenas) row["stage"]?.takeIf { it in pictures } ?: -1
+        else if (worlds != null) worlds[row["map"]] ?: 0
         else row["level"]?.takeIf { it in pictures || it in maps || it == 16 } ?: 0
 
     fun needsWorker(key: Int) = key in pictures || key in maps
@@ -44,6 +46,7 @@ internal class LevelPictures private constructor(
     fun late(name: String, draw: () -> Bitmap): Bitmap = cache?.picture(name.substringAfterLast('/'), draw) ?: draw()
 
     private fun existing(key: Int, art: Map<String, Bitmap>): Bitmap? = when {
+        arenas -> null
         worlds != null && key == 1 -> art["mountain"]
         worlds == null && pictures.isNotEmpty() && key == 16 -> art[CASTLE]
         else -> null
@@ -65,7 +68,26 @@ internal class LevelPictures private constructor(
         fun prepare(spec: JSONObject, bytes: ByteArray): LevelPictures? = when (spec.optString("levelBackdrop")) {
             "world" -> worlds(spec, ByteBuffer.wrap(bytes))
             "course" -> courses(bytes, spec.optJSONObject("levelBanks"))
+            "arena" -> arenas(spec.getJSONObject("levelBanks"), bytes)
             else -> null
+        }
+
+        /** Each stage's own backdrop, "offset, packed size"; stages that share one name the same bank. */
+        private fun arenas(spec: JSONObject, bytes: ByteArray): LevelPictures {
+            val banks = mutableMapOf<Int, ByteArray>()
+            val renderers = mutableMapOf<Int, () -> Bitmap>()
+            for (stage in spec.keys()) {
+                val place = spec.getJSONArray(stage)
+                val start = place.getString(0).toInt(16)
+                val size = place.getInt(1)
+                val packed = banks.getOrPut(start) { bytes.copyOfRange(start, start + size) }
+                renderers[stage.toInt()] = {
+                    val plain = packed.size == SmashStage.STAGE_BYTES
+                    SmashStage.stage(if (plain) ByteBuffer.wrap(packed)
+                        else CartridgeBank.vpk(ByteBuffer.wrap(packed), 0, size, SmashStage.STAGE_BYTES))
+                }
+            }
+            return LevelPictures(null, renderers, banks.values.sumOf { it.size }, arenas = true)
         }
 
         private data class World(val id: Int, val primary: Int, val overlay: Int, val camera: SpiralMountain.Camera)

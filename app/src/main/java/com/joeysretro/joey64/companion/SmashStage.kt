@@ -18,10 +18,12 @@ internal object SmashStage {
         return output
     }
 
+    const val STAGE_BYTES = 158928
+
     /** 44 RGBA16 strips. The extra scanline in each full strip overlaps the next strip. */
     fun stage(decodedBank: ByteBuffer): Bitmap {
         val bank = decodedBank.duplicate().order(ByteOrder.BIG_ENDIAN)
-        require(bank.limit() == 158928)
+        require(bank.limit() == STAGE_BYTES)
         val pixels = IntArray(300*220)
         for (y in 0 until 220) {
             val row = y % 5
@@ -191,7 +193,7 @@ internal object SmashStage {
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
         val pen = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val stage = art["arena"+values.getValue("stage")]
+        val stage = art["@level"] ?: art["arena"+values.getValue("stage")]
         if (stage != null) {
             val width = maxOf(c.clipBounds.width().toFloat(), 1080f*stage.width/stage.height)
             val height = width*stage.height/stage.width
@@ -231,7 +233,10 @@ internal object SmashStage {
         if (active.isEmpty()) return
         val spacing = minOf(486f, 1210f/active.size)
         val width = spacing*.89f
-        val h = minOf(width*31/45, 256f)
+        // A cartridge with more fighters brings a square portrait for each of them.
+        val faces = "face0" in art
+        val h = if (faces) minOf(width*.94f, 256f) else minOf(width*31/45, 256f)
+        val plate = if (faces) h*1.06f else width
         val damage = active.associateWith { i ->
             if (values.getValue("id$i") == 12) emptyList()
             else values.getValue("damage$i").toString().map { "hit$it" } + "%"
@@ -245,15 +250,16 @@ internal object SmashStage {
         active.forEachIndexed { index, i ->
             val x = 620f + (index-(active.size-1)/2f)*spacing
             val id = values.getValue("id$i")
-            val dx = h*45f/62f
+            val dx = if (faces) h/2 else h*45f/62f
             pen.color = 0xee100a19.toInt()
-            c.drawOval(x-width/2, 564f-lift, x+width/2, 634f-lift, pen)
+            c.drawOval(x-plate/2, 564f-lift, x+plate/2, 634f-lift, pen)
             pen.color = colors[i]
-            c.drawOval(x-width/2, 547f-lift, x+width/2, 617f-lift, pen)
+            c.drawOval(x-plate/2, 547f-lift, x+plate/2, 617f-lift, pen)
             pen.color = 0xf10a0913.toInt()
             c.drawRect(x-dx, 501f-lift-h, x+dx, 580f-lift, pen)
-            label(if (id>12 || values.getValue("type$i")==0) "${i+1}P" else "CPU ${i+1}", x, 541f-lift-h, 43f, width)
-            when (id) {
+            label(if (!faces && id>12 || values.getValue("type$i")==0) "${i+1}P" else "CPU ${i+1}", x, 541f-lift-h, 43f, width)
+            if ("face$id" in art) picture("face$id", x, 580f-lift-h/2, h)
+            else when (id) {
                 in 0..11 -> picture("card$id", x, 580f-lift-h/2, h)
                 12 -> label("BOSS", x, 580f-lift-h/2, 55f, width)
                 else -> label("CPU", x, 580f-lift-h/2, 52f, width)
