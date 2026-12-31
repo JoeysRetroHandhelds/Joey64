@@ -46,7 +46,7 @@ internal object NitroRing {
             c.drawBitmap(art.getValue(clock[i].toString()),null,RectF(x,36f,x+176,212f),p)
             left += widths[keys[i]]*11 + 26
         }
-        c.drawBitmap(art.getValue("ref"),null,RectF(482f,490f,758f,766f),p)
+        c.drawCenteredImage(art.getValue("ref"),null,620f,490f,276f,276f,p)
         for (side in 0..1) {
             val y = 269f+521*side
             val plate = if (side==0) "player" else "cpu"

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 
 internal object TicketBooth {
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) =
@@ -42,7 +41,7 @@ internal object TicketBooth {
             val u = tile.width*scale/2
             val v = tile.height*scale/2
             p.color = -1
-            c.drawBitmap(tile,null,RectF(x-u,y-v,x+u,y+v),p)
+            c.drawCenteredImage(tile,null,x,y-v,u*2,v*2,p)
         }
         box(-360,0,1960,1080,0,ink)
         for (i in -20..20) {
@@ -100,12 +99,16 @@ internal object TicketBooth {
             val width = digits.sumOf { art.getValue(it.toString()).width }
             val gap = 9f
             val scale = minOf(3.5f,(272-gap*(digits.length-1))/width)
-            var left = x-(scale*width+gap*(digits.length-1))/2
+            val strip = PageStrip(c,p)
+            var left = 0f
             for (ch in digits) {
                 val b = art.getValue(ch.toString())
-                pic(b,left+b.width*scale/2,854f,scale)
+                val tile = pad(b)
+                val height = tile.height*scale
+                strip.tile(tile,left+(b.width-tile.width)*scale/2,854f-height/2,tile.width*scale,height)
                 left += b.width*scale+gap
             }
+            strip.draw(x.toFloat())
         }
     }
 }
