@@ -346,7 +346,10 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         c.drawColor(Color.BLACK)
         if (dark) return
         val s=minOf(width/1240f,height/1080f)
-        background?.let {
+        // The custom cups reuse the same course number. The loaded course
+        // header selects both the preview and its matching name.
+        val preview = if (title) null else data?.get("raceCard")?.let { art["track$it"] }
+        (preview ?: background)?.let {
             val fill=maxOf(width.toFloat()/it.width,height.toFloat()/it.height)
             val x=(width-it.width*fill)/2
             val y=if (spec.optBoolean("alignTop")) 0f else (height-it.height*fill)/2

@@ -871,7 +871,18 @@ internal object PageBanks {
             if(layout.optString("scene")=="harvestAtlas") return mapOf("logo" to HarvestAtlas.pack(layers))
             if(layout.optString("scene")=="villageTalk")
                 return mapOf("logo" to VillageTalk.logo(layers),"@title/grass" to layers.getValue("grass"))
-            val image=layers.getValue("logo")
+            val image=layers.getValue("logo").let { source ->
+                // The kart title uses black around the letters, even where
+                // the cartridge sets the alpha bit.
+                if (!layout.optBoolean("blackKey")) source else {
+                    val w=source.width
+                    val h=source.height
+                    val pixels=IntArray(w*h)
+                    source.getPixels(pixels,0,w,0,0,w,h)
+                    for (i in pixels.indices) if ((pixels[i] and 0xffffff)==0) pixels[i]=0
+                    Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
+                }
+            }
             // A full-screen picture the scene masks by position: its clear edges stay.
             if(layout.optString("scene") in setOf("runeArch","zone2000")) return mapOf("logo" to image)
             var left=image.width

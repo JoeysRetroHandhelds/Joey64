@@ -8,6 +8,31 @@ import org.junit.Test
 class EditionPageTest {
     private val assets = File("src/main/assets")
 
+    @Test fun kartTrackComesFromTheLoadedHeaderOfTheExactVersion() {
+        val page = JSONObject(assets.resolve("companion/NEDE.json").readText())
+        val alternate = page.getJSONObject("copies").keys().asSequence().single()
+        val other = requireNotNull(PageCopies.select(page,alternate))
+        assertEquals("7516b0",other.getJSONObject("fields").getJSONArray("raceCard").getString(0))
+        assertEquals("731f90",page.getJSONObject("fields").getJSONArray("raceCard").getString(0))
+        val names = PagePlan.of(page).names
+        val sample = JSONObject(File("src/test/resources/centers/NEDE.json").readText())
+        val row = sample.getJSONObject("frames").getJSONObject("live").getJSONObject("values")
+        val pictures = sample.getJSONObject("pictures").keys().asSequence().toSet()
+        fun read() = PageRules.values(page,names,IntArray(names.size) { row.getInt(names[it]) },pictures)
+        val tracks = page.getJSONObject("allowed").getJSONArray("raceCard")
+        assertEquals(16,tracks.length())
+        for (i in 0 until tracks.length()) {
+            val id = tracks.getInt(i)
+            row.put("raceCard",id)
+            assertEquals(id,read()?.get("raceCard"))
+            assertTrue("track$id" in pictures && "name$id" in pictures)
+        }
+        row.put("paused",1)
+        assertEquals(PageRules.HELD,read())
+        row.put("paused",0).put("raceCard",0)
+        assertNull(read())
+    }
+
     @Test fun courtRecordHasToMatchTheSelectedSlot() {
         val row = mapOf("recordTable" to 0x801ffbc0.toInt())
         for ((slot,word) in listOf(0 to 0x05464174,13 to 0x05464d61,14 to 0x05465461)) {
