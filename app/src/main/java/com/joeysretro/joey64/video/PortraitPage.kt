@@ -85,7 +85,7 @@ internal class PortraitPage(
     private fun layout(box: PortraitLayout.Box) {
         val lp = LayoutParams(box.width, box.height, LayoutParams.TYPE_APPLICATION_PANEL,
             LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCHABLE or
-                LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.OPAQUE).apply {
+                LayoutParams.FLAG_LAYOUT_NO_LIMITS or LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.OPAQUE).apply {
             token = decor.windowToken
             gravity = Gravity.TOP or Gravity.LEFT
             x = box.left

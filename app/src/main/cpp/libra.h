@@ -88,9 +88,9 @@ private:
 /** The OpenGL runtime on the GLES context (GLSL ES 300/310/320, picked from the context). */
 class LibraGl {
 public:
-    bool ready();
+    bool ready(bool page = false);
     /** Draws [srcTex] (srcW x srcH, GL rows: bottom first) into [outTex] (outW x outH). */
-    void frame(GLuint srcTex, int srcW, int srcH, GLuint outTex, int outW, int outH);
+    bool frame(GLuint srcTex, int srcW, int srcH, GLuint outTex, int outW, int outH);
     void destroy();
 private:
     void* chain_ = nullptr;

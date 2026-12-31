@@ -255,6 +255,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             }
             if (game) { w.setBackgroundDrawable(null); w.takeSurface(this) }
             else {
+                w.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
                 w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
                 pageView = host.pageOn(context)?.also { setContentView(it) }
             }

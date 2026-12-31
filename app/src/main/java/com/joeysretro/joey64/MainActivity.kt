@@ -2423,6 +2423,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         NativeBridge.setLook(n.ids, n.params, n.scale, n.sides, n.colourBlind, n.overlay, n.placeX, n.placeY, n.placeW)
         handLookImage(0, n.sidesImage, store)
         handLookImage(1, n.overlayImage, store)
+        if (setup.slang == null) com.joeysretro.joey64.companion.PageFilter.select(
+            if (n.ids.any { it != 0 }) setup else null)
         applySlang(setup.slang, setup.slangParams)
         NativeBridge.showAgain() // paused (the in-game Picture panel): the change shows now
         JLog.i(TAG, "picture: shader ${setup.label(com.joeysretro.joey64.launcher.text.ContextWords(this))}, scale ${setup.scale}, sides ${n.sides}, overlay ${n.overlay}%, colour-blind ${n.colourBlind}")
@@ -2503,11 +2505,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val slang = com.joeysretro.joey64.video.SlangStore(this)
         gameIo.execute {
             val err = slang.ensure(value)
+            val nativePage = err == null && slang.wantsNative(value)
             val file = slang.localFile(value)
             runOnUiThread {
                 if (destroyed || slangKey != key) return@runOnUiThread
                 if (err != null) { slangFailed(value, err); return@runOnUiThread }
                 NativeBridge.setSlang(file.path, names, values)
+                com.joeysretro.joey64.companion.PageFilter.select(
+                    com.joeysretro.joey64.video.ShaderSetup(emptyList(), slang = value, slangParams = params), nativePage)
                 NativeBridge.showAgain()
                 if (newPreset) checkSlang(value, file.path)
             }
@@ -2553,6 +2558,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun slangFailed(value: String, message: String) {
+        com.joeysretro.joey64.companion.PageFilter.select(null)
         JLog.e(TAG, "RetroArch preset $value didn't load: $message")
         com.joeysretro.joey64.video.SlangStore(this).fail(value, message)
         val name = com.joeysretro.joey64.video.Slang.name(value)

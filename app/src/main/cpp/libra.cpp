@@ -355,7 +355,7 @@ bool makeGlChain(const std::string& path, const std::vector<std::pair<std::strin
 }
 } // namespace
 
-bool LibraGl::ready() {
+bool LibraGl::ready(bool page) {
     auto& s = Libra::setting();
     uint32_t g = s.gen.load();
     if (g != gen_) {
@@ -386,25 +386,26 @@ bool LibraGl::ready() {
     libra_gl_filter_chain_t chain = nullptr;
     if (!makeGlChain(path, currentParams(), &chain, err)) {
         LOGE("librashader: gl chain for %s: %s", path.c_str(), err.c_str());
-        setStatus(path, err);
+        if (!page) setStatus(path, err);
         return false;
     }
     chain_ = chain;
     path_ = path;
     failed_ = false;
-    setStatus(path, "ok");
+    if (!page) setStatus(path, "ok");
     LOGI("librashader: gl chain ready for %s", path.c_str());
     return true;
 }
 
-void LibraGl::frame(GLuint srcTex, int srcW, int srcH, GLuint outTex, int outW, int outH) {
-    if (!chain_) return;
+bool LibraGl::frame(GLuint srcTex, int srcW, int srcH, GLuint outTex, int outW, int outH) {
+    if (!chain_) return false;
     libra_gl_filter_chain_t chain = static_cast<libra_gl_filter_chain_t>(chain_);
     libra_image_gl_t in{srcTex, GL_RGBA8, (uint32_t)srcW, (uint32_t)srcH};
     libra_image_gl_t to{outTex, GL_RGBA8, (uint32_t)outW, (uint32_t)outH};
     libra_error_t err = api()->libra_gl_filter_chain_frame(&chain, frames_++, in, to, nullptr, nullptr, nullptr);
-    static int fails = 0;
-    if (err) { std::string m = errText(err); if (fails++ % 600 == 0) LOGE("librashader: gl frame: %s", m.c_str()); }
+    static thread_local int fails = 0;
+    if (err) { std::string m = errText(err); if (fails++ % 600 == 0) LOGE("librashader: gl frame: %s", m.c_str()); return false; }
+    return true;
 }
 
 void LibraGl::destroy() {

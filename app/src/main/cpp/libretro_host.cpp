@@ -31,6 +31,7 @@
 #include <android/log.h>
 #include <cstdlib>
 #include <android/native_window_jni.h>
+#include <android/bitmap.h>
 #include <algorithm>
 #include <cmath>
 #include <atomic>
@@ -4945,6 +4946,32 @@ JNIEXPORT jint JNICALL JNI(hdrState)(JNIEnv*, jobject) { return Display::hdr().s
 // Settings › Video's Picture rows (display_opts.h, look.glsl): ids = up to four shaders in order (0 none),
 // params = 8 settings (0..255) per shader, then Shader scale, Sides, colour-blind help, the overlay's
 // opacity (0 = off) and Place the game (tenths of a percent; w 0 = centred). Any time.
+JNIEXPORT jlong JNICALL JNI(pageOpen)(JNIEnv* env, jobject, jobject surface) {
+    ANativeWindow* win = ANativeWindow_fromSurface(env, surface);
+    if (!win) return 0;
+    auto page = std::make_unique<EglContext>();
+    bool ok = page->init(true) && page->attachWindow(win);
+    ANativeWindow_release(win);
+    if (!ok) { page->destroy(); return 0; }
+    return reinterpret_cast<jlong>(page.release());
+}
+
+JNIEXPORT jboolean JNICALL JNI(pageDraw)(JNIEnv* env, jobject, jlong handle, jobject bitmap, jboolean preset) {
+    AndroidBitmapInfo info{};
+    void* px = nullptr;
+    if (!handle || AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+        info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
+        AndroidBitmap_lockPixels(env, bitmap, &px) != ANDROID_BITMAP_RESULT_SUCCESS) return false;
+    bool ok = reinterpret_cast<EglContext*>(handle)->pageFrame(px, info.stride, info.width, info.height, preset);
+    AndroidBitmap_unlockPixels(env, bitmap);
+    return ok;
+}
+
+JNIEXPORT void JNICALL JNI(pageClose)(JNIEnv*, jobject, jlong handle) {
+    auto* page = reinterpret_cast<EglContext*>(handle);
+    if (page) { page->destroy(); delete page; }
+}
+
 JNIEXPORT void JNICALL JNI(setLook)(JNIEnv* env, jobject, jintArray ids, jintArray params, jint scale, jint sides,
                                     jint colourBlind, jint overlay, jint placeX, jint placeY, jint placeW) {
     auto& o = Display::opts();
