@@ -147,7 +147,7 @@ internal object BalloonCourse {
             c.drawCenteredImage(number, null, x, bottom-high*.42f-54f, 108f*number.width/number.height, 108f, ink)
             c.drawCenteredImage(art.getValue(item), null, x, boxTop, side, side, ink)
             if (step < 2) {
-                val middle = x + 192f + 6f
+                val middle = x + 192f - 6f
                 val y = boxTop + side/2 - 18f
                 c.save()
                 c.rotate(90f, middle, y)

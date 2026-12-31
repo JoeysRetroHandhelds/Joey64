@@ -461,24 +461,27 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             text(num,left+digits,y,.72f*unit,-3)
         }
         val words=spec.optJSONObject("strings")
-        fun line(value:String,left:Float,y:Float,size:Float,limit:Float,color:Int=0xff221d17.toInt()) {
+        fun line(value:String,left:Float,y:Float,size:Float,limit:Float,color:Int=0xff221d17.toInt(),pixels:Boolean=false) {
             val widths=value.map { ch ->
                 if(ch==' ') .5f else art.getValue(ch.toString()).let { it.width.toFloat()/it.height }
             }
             val font=minOf(size,limit/(widths.sum()+.057f*widths.size))
             var cursor=left
             ink.colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN)
+            ink.isFilterBitmap=!pixels
             value.forEachIndexed { index,ch ->
                 val right=cursor+widths[index]*font
                 if(ch!=' ') {
                     val glyph=art.getValue(ch.toString())
                     val bounds=measuring
                     if (bounds!=null) bounds.add(glyph,cursor,right-cursor)
-                    else c.drawBitmap(glyph,null,RectF(cursor,y-font/2,right,y+font/2),ink)
+                    // Small letters drawn large keep their pixels, with their faint edges filled in.
+                    else repeat(if (pixels) 2 else 1) { c.drawBitmap(glyph,null,RectF(cursor,y-font/2,right,y+font/2),ink) }
                 }
                 cursor=right+font*.057f
             }
             ink.colorFilter=null
+            ink.isFilterBitmap=true
         }
         val races=RaceRows(c,values,::draw,::text)
         val courseTable = spec.optJSONObject("courseTable")
@@ -720,6 +723,15 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     if(row.length()>6) ink.colorFilter=PorterDuffColorFilter(Color.parseColor(row.getString(6)),PorterDuff.Mode.MULTIPLY)
                     c.drawBitmap(art.getValue(row.getString(4)),null,RectF(x-w/2,y-h/2,x+w/2,y+h/2),ink)
                     ink.colorFilter=null
+                }
+                // A line in its own colour: a word, one picked by a value, or a count of 60ths as a clock.
+                "inkLine" -> {
+                    val key=row.getString(4)
+                    val value=if (key=="clock") {
+                        val sec=values.getValue(row.getString(7))/60
+                        (sec/60).toString().padStart(2,'0')+":"+(sec%60).toString().padStart(2,'0')
+                    } else words!!.getString(if (row.length()>7) key+values.getValue(row.getString(7)) else key)
+                    centeredGroup(x) { offset -> line(value,offset,y,h,row.getInt(5).toFloat(),Color.parseColor(row.getString(6)),true) }
                 }
                 "line", "centerLine", "linePair", "iconLine" -> {
                     val key=row.getString(4)

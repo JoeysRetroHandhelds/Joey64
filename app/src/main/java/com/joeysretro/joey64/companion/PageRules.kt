@@ -59,6 +59,7 @@ internal object PageRules {
     /** The fields by name. While the instrument is played, the scene's own film sign doesn't count as one. */
     private fun reading(spec: JSONObject, names: List<String>, snapshot: IntArray): Map<String, Int> {
         val read = names.mapIndexed { i, key -> key to snapshot[i] }.toMap()
+        spec.optJSONObject("stageTargets")?.takeIf { "folder" in read }?.let { return read + StageTarget.of(it, read) }
         val second = spec.optString("instrument")=="town"
         if (!spec.has("instrument") || !InstrumentPage.active(second,read)) return read
         return read + (if (second) "hud" to 50 else "scripted" to 0) + ("@instrument" to 1)
