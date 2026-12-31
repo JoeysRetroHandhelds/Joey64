@@ -1,68 +1,29 @@
 {
   "sha256": "e1bc1ce2fe40c4ec803e6eb0bc762bcd0d9d9fb501e9c3c71fb249369506d454",
-  "chunks": [
-    [
-      4117552,
-      11648
-    ],
-    [
-      4042032,
-      512
-    ],
-    [
-      4076688,
-      11648
-    ],
-    [
-      4028688,
-      512
-    ],
-    [
-      4047472,
-      1792
-    ],
-    [
-      4043440,
-      32
-    ],
-    [
-      4045680,
-      1792
-    ],
-    [
-      4043376,
-      32
-    ],
-    [
-      3742988,
-      8960
-    ]
-  ],
-  "artSha256": "efdc63f123243659a6856810aadd13b75526252cd79a8d0aac3417afc4812083",
   "fields": {
-    "broncosId": [
+    "teamA": [
       "5a560",
       1,
-      3,
-      3
+      0,
+      29
     ],
-    "packersId": [
+    "teamB": [
       "5d020",
       1,
-      19,
-      19
+      0,
+      29
     ],
     "quarter": [
       "61490",
       4,
       1,
-      1
+      4
     ],
     "seconds": [
       "61494",
       4,
-      1,
-      300
+      0,
+      900
     ],
     "down": [
       "6149c",
@@ -91,47 +52,1028 @@
   ],
   "banks": [
     {
-      "codec": "raw",
-      "offset": "0",
+      "codec": "maddenFile",
+      "offset": "7482a2",
+      "length": 776,
+      "size": 1846,
       "padGlyphs": true,
       "images": [
         [
-          "green",
-          "0",
-          112,
-          104,
-          4,
-          "2d80"
-        ],
-        [
-          "denver",
-          "2f80",
-          112,
-          104,
-          4,
-          "5d00"
-        ],
-        [
-          "packers",
-          "5f00",
+          "name0",
+          "10",
           112,
           32,
           1,
-          "6600"
-        ],
-        [
-          "broncos",
-          "6620",
-          112,
-          32,
-          1,
-          "6d20"
+          "716"
         ]
       ]
     },
     {
-      "codec": "maddenType",
-      "offset": "6d40",
+      "codec": "maddenFile",
+      "offset": "78fc1a",
+      "length": 5800,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet0",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7485aa",
+      "length": 988,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name1",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7912c2",
+      "length": 5080,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet1",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "748986",
+      "length": 820,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name2",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "79269a",
+      "length": 3864,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet2",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "748cba",
+      "length": 1176,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name3",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7935b2",
+      "length": 3316,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet3",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "749152",
+      "length": 1268,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name4",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7942a6",
+      "length": 4300,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet4",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "749646",
+      "length": 1128,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name5",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "795372",
+      "length": 2620,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet5",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "749aae",
+      "length": 1024,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name6",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "795dae",
+      "length": 3496,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet6",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "749eae",
+      "length": 1028,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name7",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "796b56",
+      "length": 4072,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet7",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74a2b2",
+      "length": 984,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name8",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "797b3e",
+      "length": 3620,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet8",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74a68a",
+      "length": 1264,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name9",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "798962",
+      "length": 2848,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet9",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74ab7a",
+      "length": 1060,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name10",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "799482",
+      "length": 4852,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet10",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74af9e",
+      "length": 904,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name11",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "79a776",
+      "length": 3832,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet11",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74b326",
+      "length": 1048,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name12",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "79b66e",
+      "length": 2036,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet12",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74b73e",
+      "length": 1460,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name13",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "79be62",
+      "length": 4228,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet13",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74bcf2",
+      "length": 1168,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name14",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "79cee6",
+      "length": 2512,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet14",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74c182",
+      "length": 1084,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name15",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "79d8b6",
+      "length": 4028,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet15",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74c5be",
+      "length": 856,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name16",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "79e872",
+      "length": 4164,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet16",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74c916",
+      "length": 1152,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name17",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "79f8b6",
+      "length": 3220,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet17",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74cd96",
+      "length": 1096,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name18",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a054a",
+      "length": 4432,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet18",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74d1de",
+      "length": 1044,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name19",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a169a",
+      "length": 3772,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet19",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74d5f2",
+      "length": 1168,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name20",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a2556",
+      "length": 3836,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet20",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74da82",
+      "length": 988,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name21",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a3452",
+      "length": 3176,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet21",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74de5e",
+      "length": 704,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name22",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a40ba",
+      "length": 3824,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet22",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74e11e",
+      "length": 776,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name23",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a4faa",
+      "length": 3292,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet23",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74e426",
+      "length": 1096,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name24",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a5c86",
+      "length": 5240,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet24",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74e86e",
+      "length": 1000,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name25",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a70fe",
+      "length": 4800,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet25",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74ec56",
+      "length": 1212,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name26",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a83be",
+      "length": 3052,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet26",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74f112",
+      "length": 1128,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name27",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a8faa",
+      "length": 3248,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet27",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74f57a",
+      "length": 1008,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name28",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7a9c5a",
+      "length": 4576,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet28",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "74f96a",
+      "length": 1100,
+      "size": 1846,
+      "padGlyphs": true,
+      "images": [
+        [
+          "name29",
+          "10",
+          112,
+          32,
+          1,
+          "716"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenFile",
+      "offset": "7aae3a",
+      "length": 4316,
+      "size": 12182,
+      "padGlyphs": true,
+      "images": [
+        [
+          "helmet29",
+          "10",
+          112,
+          104,
+          4,
+          "2d96"
+        ]
+      ]
+    },
+    {
+      "codec": "maddenLetters",
+      "offset": "424d88",
       "length": 8960,
       "size": 8000,
       "images": [
@@ -421,7 +1363,10 @@
           ]
         ]
       ],
-      "padGlyphs": true
+      "padGlyphs": true,
+      "packed": 3612,
+      "unpacked": 9708,
+      "skip": 860
     }
   ],
   "page": [
@@ -473,13 +1418,346 @@
   ],
   "copies": {
     "1a886962d6e9b45c6e0e5b7320aff3bda4402fd8fe1e7792cfa0b5da9abb186e": [
-      ["fields/broncosId/0", "5a560", "5a578"],
-      ["fields/packersId/0", "5d020", "5d038"],
-      ["fields/quarter/0", "61490", "614a8"],
-      ["fields/seconds/0", "61494", "614ac"],
-      ["fields/down/0", "6149c", "614b4"],
-      ["fields/yards/0", "614a0", "614b8"],
-      ["fields/paused/0", "4ee5c", "4ee74"]
+      [
+        "banks/0/offset",
+        "7482a2",
+        "748322"
+      ],
+      [
+        "banks/1/offset",
+        "78fc1a",
+        "78fc9a"
+      ],
+      [
+        "banks/2/offset",
+        "7485aa",
+        "74862a"
+      ],
+      [
+        "banks/3/offset",
+        "7912c2",
+        "791342"
+      ],
+      [
+        "banks/4/offset",
+        "748986",
+        "748a06"
+      ],
+      [
+        "banks/5/offset",
+        "79269a",
+        "79271a"
+      ],
+      [
+        "banks/6/offset",
+        "748cba",
+        "748d3a"
+      ],
+      [
+        "banks/7/offset",
+        "7935b2",
+        "793632"
+      ],
+      [
+        "banks/8/offset",
+        "749152",
+        "7491d2"
+      ],
+      [
+        "banks/9/offset",
+        "7942a6",
+        "794326"
+      ],
+      [
+        "banks/10/offset",
+        "749646",
+        "7496c6"
+      ],
+      [
+        "banks/11/offset",
+        "795372",
+        "7953f2"
+      ],
+      [
+        "banks/12/offset",
+        "749aae",
+        "749b2e"
+      ],
+      [
+        "banks/13/offset",
+        "795dae",
+        "795e2e"
+      ],
+      [
+        "banks/14/offset",
+        "749eae",
+        "749f2e"
+      ],
+      [
+        "banks/15/offset",
+        "796b56",
+        "796bd6"
+      ],
+      [
+        "banks/16/offset",
+        "74a2b2",
+        "74a332"
+      ],
+      [
+        "banks/17/offset",
+        "797b3e",
+        "797bbe"
+      ],
+      [
+        "banks/18/offset",
+        "74a68a",
+        "74a70a"
+      ],
+      [
+        "banks/19/offset",
+        "798962",
+        "7989e2"
+      ],
+      [
+        "banks/20/offset",
+        "74ab7a",
+        "74abfa"
+      ],
+      [
+        "banks/21/offset",
+        "799482",
+        "799502"
+      ],
+      [
+        "banks/22/offset",
+        "74af9e",
+        "74b01e"
+      ],
+      [
+        "banks/23/offset",
+        "79a776",
+        "79a7f6"
+      ],
+      [
+        "banks/24/offset",
+        "74b326",
+        "74b3a6"
+      ],
+      [
+        "banks/25/offset",
+        "79b66e",
+        "79b6ee"
+      ],
+      [
+        "banks/26/offset",
+        "74b73e",
+        "74b7be"
+      ],
+      [
+        "banks/27/offset",
+        "79be62",
+        "79bee2"
+      ],
+      [
+        "banks/28/offset",
+        "74bcf2",
+        "74bd72"
+      ],
+      [
+        "banks/29/offset",
+        "79cee6",
+        "79cf66"
+      ],
+      [
+        "banks/30/offset",
+        "74c182",
+        "74c202"
+      ],
+      [
+        "banks/31/offset",
+        "79d8b6",
+        "79d936"
+      ],
+      [
+        "banks/32/offset",
+        "74c5be",
+        "74c63e"
+      ],
+      [
+        "banks/33/offset",
+        "79e872",
+        "79e8f2"
+      ],
+      [
+        "banks/34/offset",
+        "74c916",
+        "74c996"
+      ],
+      [
+        "banks/35/offset",
+        "79f8b6",
+        "79f936"
+      ],
+      [
+        "banks/36/offset",
+        "74cd96",
+        "74ce16"
+      ],
+      [
+        "banks/37/offset",
+        "7a054a",
+        "7a05ca"
+      ],
+      [
+        "banks/38/offset",
+        "74d1de",
+        "74d25e"
+      ],
+      [
+        "banks/39/offset",
+        "7a169a",
+        "7a171a"
+      ],
+      [
+        "banks/40/offset",
+        "74d5f2",
+        "74d672"
+      ],
+      [
+        "banks/41/offset",
+        "7a2556",
+        "7a25d6"
+      ],
+      [
+        "banks/42/offset",
+        "74da82",
+        "74db02"
+      ],
+      [
+        "banks/43/offset",
+        "7a3452",
+        "7a34d2"
+      ],
+      [
+        "banks/44/offset",
+        "74de5e",
+        "74dede"
+      ],
+      [
+        "banks/45/offset",
+        "7a40ba",
+        "7a413a"
+      ],
+      [
+        "banks/46/offset",
+        "74e11e",
+        "74e19e"
+      ],
+      [
+        "banks/47/offset",
+        "7a4faa",
+        "7a502a"
+      ],
+      [
+        "banks/48/offset",
+        "74e426",
+        "74e4a6"
+      ],
+      [
+        "banks/49/offset",
+        "7a5c86",
+        "7a5d06"
+      ],
+      [
+        "banks/50/offset",
+        "74e86e",
+        "74e8ee"
+      ],
+      [
+        "banks/51/offset",
+        "7a70fe",
+        "7a717e"
+      ],
+      [
+        "banks/52/offset",
+        "74ec56",
+        "74ecd6"
+      ],
+      [
+        "banks/53/offset",
+        "7a83be",
+        "7a843e"
+      ],
+      [
+        "banks/54/offset",
+        "74f112",
+        "74f192"
+      ],
+      [
+        "banks/55/offset",
+        "7a8faa",
+        "7a902a"
+      ],
+      [
+        "banks/56/offset",
+        "74f57a",
+        "74f5fa"
+      ],
+      [
+        "banks/57/offset",
+        "7a9c5a",
+        "7a9cda"
+      ],
+      [
+        "banks/58/offset",
+        "74f96a",
+        "74f9ea"
+      ],
+      [
+        "banks/59/offset",
+        "7aae3a",
+        "7aaeba"
+      ],
+      [
+        "banks/60/offset",
+        "424d88",
+        "424e08"
+      ],
+      [
+        "fields/teamA/0",
+        "5a560",
+        "5a578"
+      ],
+      [
+        "fields/teamB/0",
+        "5d020",
+        "5d038"
+      ],
+      [
+        "fields/quarter/0",
+        "61490",
+        "614a8"
+      ],
+      [
+        "fields/seconds/0",
+        "61494",
+        "614ac"
+      ],
+      [
+        "fields/down/0",
+        "6149c",
+        "614b4"
+      ],
+      [
+        "fields/yards/0",
+        "614a0",
+        "614b8"
+      ],
+      [
+        "fields/paused/0",
+        "4ee5c",
+        "4ee74"
+      ]
     ]
   }
 }
