@@ -434,7 +434,12 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             ink.colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN)
             value.forEachIndexed { index,ch ->
                 val right=cursor+widths[index]*font
-                if(ch!=' ') c.drawBitmap(art.getValue(ch.toString()),null,RectF(cursor,y-font/2,right,y+font/2),ink)
+                if(ch!=' ') {
+                    val glyph=art.getValue(ch.toString())
+                    val bounds=measuring
+                    if (bounds!=null) bounds.add(glyph,cursor,right-cursor)
+                    else c.drawBitmap(glyph,null,RectF(cursor,y-font/2,right,y+font/2),ink)
+                }
                 cursor=right+font*.057f
             }
             ink.colorFilter=null
@@ -676,7 +681,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     c.drawBitmap(art.getValue(row.getString(4)),null,RectF(x-w/2,y-h/2,x+w/2,y+h/2),ink)
                     ink.colorFilter=null
                 }
-                "line" -> {
+                "line", "centerLine", "linePair", "iconLine" -> {
                     val key=row.getString(4)
                     val value=when {
                         key=="clock" -> {
@@ -686,10 +691,31 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                             (sec/60).toString().padStart(2,'0')+":"+(sec%60).toString().padStart(2,'0')
                         }
                         key.startsWith("{") -> values.getValue(key.drop(1).dropLast(1)).toString()
+                        row.getString(0)=="linePair" -> words!!.getString(key)
                         row.length()>6 -> words!!.getString(key+values.getValue(row.getString(6)))
                         else -> words!!.getString(key)
                     }
-                    line(value,x,y,h,row.getInt(5).toFloat())
+                    val limit=row.getInt(5).toFloat()
+                    when(row.getString(0)) {
+                        "line" -> line(value,x,y,h,limit)
+                        "linePair" -> centeredGroup(x) { offset ->
+                            line(value,offset,y,h,limit)
+                            val next=row.getString(6)
+                            val label=if(next.startsWith("{")) values.getValue(next.drop(1).dropLast(1)).toString()
+                                else words!!.getString(next)
+                            line(label,offset+row.getInt(7),y,row.getInt(8).toFloat(),row.getInt(9).toFloat())
+                        }
+                        "iconLine" -> centeredGroup(x) { offset ->
+                            val icon=art.getValue(row.getString(6))
+                            val width=row.getInt(7).toFloat()
+                            val height=row.getInt(8).toFloat()
+                            val bounds=measuring
+                            if (bounds!=null) bounds.add(icon,offset,width)
+                            else c.drawBitmap(icon,null,RectF(offset,y-height/2,offset+width,y+height/2),ink)
+                            line(value,offset+width+row.getInt(9),y,h,limit)
+                        }
+                        else -> centeredGroup(x) { offset -> line(value,offset,y,h,limit) }
+                    }
                 }
                 "entries" -> {
                     val level=values.getValue(row.getString(8))

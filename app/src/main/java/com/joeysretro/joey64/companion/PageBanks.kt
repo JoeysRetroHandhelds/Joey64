@@ -932,8 +932,8 @@ internal object PageBanks {
             val top=maxOf(1080-299*scale,minOf(540f-163*scale,0f))
             c.drawColor(Color.BLACK)
             c.drawBitmap(art.getValue("barrel"),null,RectF(left,top,left+440*scale,top+299*scale),brush)
-            c.drawBitmap(art.getValue("figure"),null,RectF(left+205*scale,top+104*scale,left+323*scale,top+222*scale),brush)
-            c.drawBitmap(mark,44f,755f,brush)
+            c.drawCenteredImage(art.getValue("figure"),null,left+264*scale,top+104*scale,118*scale,118*scale,brush)
+            c.drawCenteredImage(mark,null,620f,755f,mark.width.toFloat(),mark.height.toFloat(),brush)
             return
         }
         fun cover(bg:Bitmap) {

@@ -189,21 +189,19 @@
     ["sheet", 266, 194, 179, "seal", 179, "#423528"],
     ["sheet", 890, 145, 65, "stampL", 190, "#a82522"],
     ["sheet", 1080, 145, 65, "stampR", 190, "#a82522"],
-    ["line", 393, 242, 36, "rank", 420, "difficulty"],
-    ["line", 861, 248, 48, "clock", 264, "ticks"],
+    ["centerLine", 574, 242, 36, "rank", 420, "difficulty"],
+    ["centerLine", 985, 248, 48, "clock", 264, "ticks"],
     ["line", 128, 364, 42, "title", 875],
     ["sheet", 620, 911, 157, "paper", 1172, "#edd3a5"],
-    ["line", 387, 151, 66, "area", 402, "stage"],
-    ["line", 482, 879, 32, "health", 143],
-    ["line", 495, 950, 48, "{life}", 126],
+    ["centerLine", 574, 151, 66, "area", 402, "stage"],
+    ["centerLine", 553, 879, 32, "health", 143],
+    ["centerLine", 553, 950, 48, "{life}", 126],
     ["sheet", 110, 907, 111, "mine", 111, {"when": "weapon", "in": [29]}],
-    ["line", 189, 877, 34, "bomb", 255, {"when": "weapon", "in": [29]}],
-    ["line", 187, 943, 36, "{count}", 70, {"when": "weapon", "in": [29]}],
-    ["line", 275, 946, 28, "trigger", 183, {"when": "weapon", "in": [29]}],
+    ["centerLine", 317, 877, 34, "bomb", 255, {"when": "weapon", "in": [29]}],
+    ["linePair", 317, 945, 36, "{count}", 70, "trigger", 88, 28, 183, {"when": "weapon", "in": [29]}],
     ["sheet", 733, 912, 66, "pistol", 180, {"when": "weapon", "in": [5, 29]}],
-    ["line", 842, 877, 34, "gun", 316, {"when": "weapon", "in": [5, 29]}],
-    ["sheet", 885, 943, 66, "round", 28, {"when": "weapon", "in": [5, 29]}],
-    ["line", 936, 944, 44, "{ammo}", 216, {"when": "weapon", "in": [5, 29]}]
+    ["centerLine", 1000, 877, 34, "gun", 316, {"when": "weapon", "in": [5, 29]}],
+    ["iconLine", 1000, 944, 44, "{ammo}", 216, "round", 28, 66, 37, {"when": "weapon", "in": [5, 29]}]
   ],
   "stringBanks": [
     [
@@ -324,10 +322,9 @@
     ["sheet", 266, 194, 179, "seal", 179, "#423528"],
     ["sheet", 890, 145, 65, "stampL", 190, "#a82522"],
     ["sheet", 1080, 145, 65, "stampR", 190, "#a82522"],
-    ["line", 335, 373, 58, "rank", 620, "difficulty"],
-    ["line", 414, 535, 76, "clock", 460, "ticks"],
-    ["line", 382, 761, 52, "health", 267],
-    ["line", 709, 761, 70, "{life}", 193]
+    ["centerLine", 620, 373, 58, "rank", 620, "difficulty"],
+    ["centerLine", 620, 535, 76, "clock", 460, "ticks"],
+    ["linePair", 620, 761, 52, "health", 267, "{life}", 286, 70, 193]
   ],
   "logo": {"scene": "barrelTitle"}
 }
