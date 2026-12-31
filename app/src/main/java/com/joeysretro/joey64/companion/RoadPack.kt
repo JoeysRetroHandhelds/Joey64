@@ -44,13 +44,15 @@ internal object RoadPack {
         fun label(s: String, mid: Float, y: Float, highlight: Boolean) {
             val gap = 6f
             fun width(ch: Char) = if (ch==' ') 18f else art.getValue(ch.toString()).width*3.2f
-            var x = mid-(s.sumOf { width(it).toDouble() }.toFloat()+gap*(s.length-1))/2
+            val strip = PageStrip(c,p)
+            var x = 0f
             p.colorFilter = PorterDuffColorFilter(if (highlight) 0xffffda42.toInt() else -1,PorterDuff.Mode.SRC_IN)
             for (ch in s) {
                 val w = width(ch)
-                if (ch!=' ') tile(ch.toString(),x,y-28,w,56f)
+                if (ch!=' ') strip.tile(art.getValue(ch.toString()),x,y-28,w,56f)
                 x += w+gap
             }
+            strip.draw(mid)
             p.colorFilter = null
         }
 

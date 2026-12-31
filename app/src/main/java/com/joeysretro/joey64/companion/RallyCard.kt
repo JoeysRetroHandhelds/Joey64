@@ -64,21 +64,27 @@ internal object RallyCard {
             return
         }
 
-        fun write(text:String,x:Int,y:Int,size:Int,space:Int) {
+        val strip=PageStrip(c,pixel)
+        fun write(text:String,x:Int,y:Int,size:Int,space:Int,positive:Boolean=false) {
             val chars=text.map { art.getValue(if(it=='"') "sec" else it.toString()) }
             val cells=text.mapIndexed { i,ch -> if(ch.isDigit()) 7 else chars[i].width }
-            var left=x-(cells.sum()*size+(chars.size-1)*space)/2f
+            var left=0f
+            if (positive) {
+                val sign=art.getValue("+")
+                strip.tile(sign,0f,y-sign.height*size/2f,sign.width*size.toFloat(),sign.height*size.toFloat())
+                left=sign.width*size+62f
+            }
             for ((i,b) in chars.withIndex()) {
                 val start=left+(cells[i]-b.width)*size/2f
-                val right=start+b.width*size
                 val h=b.height*size/2f
-                c.drawBitmap(b,null,RectF(start,y-h,right,y+h),pixel)
+                strip.tile(b,start,y-h,b.width*size.toFloat(),2*h)
                 left+=cells[i]*size+space
             }
+            strip.draw(x.toFloat())
         }
         rect(118,171,1004,118,10,0xff20364a)
-        rect(620,183,6,94,2,paper)
-        write("TIME",371,230,9,24)
+        rect(617,183,6,94,2,paper)
+        write("TIME",368,230,9,24)
         write(values.getValue("time").toString(),872,230,9,24)
 
         // The race stores the driver's initials in the high three bytes.
@@ -98,8 +104,7 @@ internal object RallyCard {
                 val width = initials.sumOf { art.getValue(it.toString()).width }
                 write(initials,384,y,8,if (width > 28) 12 else 22)
             }
-            write("+",587,y,6,0)
-            write(time,866,y,6,15)
+            write(time,828,y,6,15,positive=true)
         }
     }
 }

@@ -33,13 +33,13 @@ internal object Ringside {
             p.color=0xffbcbcbc.toInt()
             c.drawRect(l,y+4,r,y+10,p)
         }
-        fun piece(y:Int,w:Int,h:Int,x:Float,top:Float) {
-            c.drawBitmap(padded(mark,y,w,h),null,RectF(x-5,top-5,x+(w+1)*5,top+(h+1)*5),p)
+        fun piece(y:Int,w:Int,h:Int,top:Float) {
+            c.drawCenteredImage(padded(mark,y,w,h),null,620f,top-5,(w+2)*5f,(h+2)*5f,p)
         }
-        piece(0,168,63,200f,95f)
-        piece(63,228,68,50f,637f)
-        piece(131,228,77,50f,343f)
-        piece(208,84,40,410f,273f)
+        piece(0,168,63,95f)
+        piece(63,228,68,637f)
+        piece(131,228,77,343f)
+        piece(208,84,40,273f)
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String,Int>) {
@@ -63,22 +63,28 @@ internal object Ringside {
             box(211f,y,991f,378f,0xff11131c)
             box(38f,y,345f,346f,tint)
             box(50f,y+12,321f,322f,0xff292833)
-            c.drawBitmap(art.getValue(key),null,RectF(51f,y+13,371f,y+333),p)
+            p.alpha=255
+            c.drawCenteredImage(art.getValue(key),null,210.5f,y+13,320f,320f,p)
             for(j in 0..1) {
                 val top=y+105+78*j
                 val n=values.getValue(key+if(j==0) "HP" else "Energy")
-                box(418f,top,750f,62f,0xff828292)
-                box(422f,top+4,742f,54f,0xff04040c)
+                box(415f,top,750f,62f,0xff828292)
+                box(419f,top+4,742f,54f,0xff04040c)
                 val width=742f*n/100
-                box(422f,top+4,width,54f,if(j==0) 0xffea4018 else 0xff204bf5)
-                box(422f,top+4,width,10f,0x44ffffff)
+                box(419f,top+4,width,54f,if(j==0) 0xffea4018 else 0xff204bf5)
+                box(419f,top+4,width,10f,0x44ffffff)
             }
             val count=values.getValue(key+"Letters")
-            for(j in 0..5) {
-                val x=427f+124*j
+            val letters="RUMBLE".map { padded(art.getValue(it.toString())) }
+            val bounds=PageInk()
+            letters.forEachIndexed { j,b -> bounds.add(b,124f*j,126f) }
+            val start=bounds.shift(790f)
+            for(j in letters.indices) {
+                val x=start+124*j
                 p.alpha=if(j<count) 255 else 80
-                c.drawBitmap(padded(art.getValue("RUMBLE"[j].toString())),null,RectF(x-7,y+244,x+119,y+370),p)
+                c.drawBitmap(letters[j],null,RectF(x,y+244,x+126,y+370),p)
             }
+            p.alpha=255
         }
     }
 }
