@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: f33d97fa9b0d708c06e9a88ea650ae2ae92a6a4b 2026-12-30 09:44:36 -0600 Specialize native depth blending for frequent pass states on Mali-G52 and Adreno 610 and 613
+commit: b5281c1db20e72dfa326957758a3b75214ced106 2026-12-30 21:08:50 -0600 Keep the general blender for a slower five-state program on Adreno 613
 uncommitted: none
-built: 2026-12-30 16:49
-md5: 12ccbe9ff6321ab319d3829852beae4b
+built: 2026-12-30 21:47
+md5: bae92c1533d7febd49248b2744594f6e
