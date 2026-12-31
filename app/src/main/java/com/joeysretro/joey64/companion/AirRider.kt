@@ -155,11 +155,12 @@ internal object AirRider {
             c.drawPath(path,p)
             return path
         }
+        val row=PageStrip(c,pixel)
         fun sprite(key:String,x:Int,y:Int,m:Int) {
             val b=art.getValue(key)
             val w=b.width*m/2f
             val h=b.height*m/2f
-            c.drawBitmap(b,null,RectF(x-w,y-h,x+w,y+h),pixel)
+            row.tile(b,x-w,y-h,w*2,h*2)
         }
         val ink=0xff0c162d
         c.save()
@@ -187,9 +188,11 @@ internal object AirRider {
             left+=widths[i]+6
         }
         sprite("unit",left+85,-2,5)
+        row.draw(0f)
         poly(ink,-222,118,194,118,158,226,-256,226)
         sprite("t"+values.getValue("turboCount"),-163,172,5)
         sprite("turbo",-5,172,5)
+        row.draw((-222f+194f+158f-256f)/4)
         c.restore()
     }
 }

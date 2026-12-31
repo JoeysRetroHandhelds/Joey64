@@ -17,6 +17,7 @@ public final class Measure {
         var spec = new JSONObject(profile);
         var shapes = new JSONObject(pictures);
         Canvas canvas = new Canvas();
+        canvas.alongPanel = shapes.remove("@alongPanel") != null;
         // Full-bleed scenery extends past both sides of the narrow display.
         if (shapes.remove("@viewport") != null) canvas.clipToPage();
         // The badge and lettering on this title are black foreground masks.

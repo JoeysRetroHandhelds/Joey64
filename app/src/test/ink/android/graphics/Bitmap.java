@@ -11,9 +11,11 @@ public final class Bitmap {
     // The isolated test loader renders one frame at a time.
     private static java.util.Map<String,Bitmap> generated = java.util.Map.of();
     private static String source;
+    private static int variant;
 
     public static void beginFrame(java.util.Map<String,Bitmap> masks) {
         generated = masks;
+        variant = 0;
         source = null;
     }
 
@@ -23,6 +25,8 @@ public final class Bitmap {
         source = null;
         if (crop != null && crop.width == w && crop.height == h) return crop;
         String key = "@made/" + w + "x" + h;
+        // The same seven-segment source produces ten distinct lamp masks.
+        if (generated.containsKey(key + "/" + variant)) key += "/" + variant++;
         return java.util.Objects.requireNonNull(generated.get(key), key);
     }
 

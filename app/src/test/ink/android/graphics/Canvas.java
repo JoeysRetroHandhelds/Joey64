@@ -16,6 +16,7 @@ public final class Canvas {
     private AffineTransform matrix = new AffineTransform();
     public final List<String> trace = new ArrayList<>();
     public boolean blackForeground;
+    public boolean alongPanel;
 
     public int save() {
         stack.push(new AffineTransform(matrix));
@@ -74,6 +75,15 @@ public final class Canvas {
             !blackForeground && paint.filter instanceof PorterDuffColorFilter tint && tint.shadow)) return;
         if (src == null) src = new Rect(0,0,image.getWidth(),image.getHeight());
         if (src.width() <= 0 || src.height() <= 0 || dst.width() <= 0) return;
+        if (alongPanel && Math.abs(matrix.getShearX()) > 1e-9) {
+            // Measure a row along the tilted board's own horizontal axis.
+            // Retain page translation and scale while undoing just the tilt.
+            save();
+            rotate((float)-Math.toDegrees(Math.atan2(matrix.getShearY(),matrix.getScaleX())));
+            drawBitmap(image,src,dst,paint);
+            restore();
+            return;
+        }
         if (Math.abs(matrix.getShearX()) > 1e-9) {
             // Project each visible column of the tilted photograph, including
             // the translation from rotating around the paper's center.
