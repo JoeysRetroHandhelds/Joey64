@@ -920,6 +920,7 @@ internal object PageBanks {
     /** The background may bleed past the center. Keep the entire mark in the safe area. */
     fun drawTitle(c:Canvas,layout:JSONObject,art:Map<String,Bitmap>,mark:Bitmap) {
         if (layout.optString("scene")=="lace") return LaceCounter.title(c,art,mark)
+        if (layout.optString("scene")=="courtroom") return CourtRecords.title(c,art,mark)
         if (layout.optJSONObject("resident")?.optString("layout")=="tackleCard") return TackleCard.title(c,art,mark)
         if (layout.optString("scene")=="jinseiGame") return JinseiGame.title(c,art,mark)
         if (layout.optString("scene")=="cityTerrain") return CityTerrain.title(c,mark)
@@ -1822,6 +1823,7 @@ internal object PageBanks {
                 result["logo"]=Bitmap.createBitmap(image,1,1,318,238)
             }
             bank.optJSONArray("bikeWords")?.let { BikeConsole.words(data.duplicate(),it,result) }
+            bank.optJSONArray("records")?.let { CourtRecords.lines(rom,data,it,result) }
             bank.optJSONArray("tiles")?.let {
                 val n=it.getInt(0)
                 val w=it.getInt(1)

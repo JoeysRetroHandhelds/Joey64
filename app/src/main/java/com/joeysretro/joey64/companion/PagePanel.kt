@@ -1099,6 +1099,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "townsville" -> Townsville.draw(c,art,values)
                 "marshHud" -> MarshHud.draw(c,art,values)
                 "firstCourt" -> FirstCourt.draw(c,art,values)
+                "courtRecords" -> CourtRecords.draw(c,art,values.getValue("recordId"))
                 "laceCounter" -> {
                     LaceCounter.backdrop(c,art)
                     LaceCounter.digits(values)?.let { text("Lx"+it,x,y,h,0) }

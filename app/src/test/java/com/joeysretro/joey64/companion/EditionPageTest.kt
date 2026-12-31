@@ -8,6 +8,17 @@ import org.junit.Test
 class EditionPageTest {
     private val assets = File("src/main/assets")
 
+    @Test fun courtRecordHasToMatchTheSelectedSlot() {
+        val row = mapOf("recordTable" to 0x801ffbc0.toInt())
+        for ((slot,word) in listOf(0 to 0x05464174,13 to 0x05464d61,14 to 0x05465461)) {
+            val selected = row + ("recordId" to slot) + ("courtBuffer" to word)
+            assertTrue(CourtRecords.active(selected))
+            assertFalse(CourtRecords.active(selected + ("courtBuffer" to 0)))
+            assertFalse(CourtRecords.active(selected + ("recordId" to (slot+1))))
+            assertFalse(CourtRecords.active(selected - "recordTable"))
+        }
+    }
+
     @Test fun laceCounterRequiresAnIntactHudStrip() {
         val spec = JSONObject(assets.resolve("companion-editions/NSME/bf71715af07e4355f332ea6b4d4c41a431ec02694cda7463b177ac21eadea728.json").readText())
         val names = PagePlan.of(spec).names
