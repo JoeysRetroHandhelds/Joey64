@@ -40,8 +40,26 @@ public final class Bitmap {
     public int getWidth() { return width; }
     public int getHeight() { return height; }
     Bitmap lights;
+    // One horizontal projection for the two scoreboard inks. The tinted
+    // numbers use coverage alone, regular ones use premultiplied intensity.
+    private int[] peaks;
+    public void setPeaks(int[] columns) {
+        if (columns.length != width) throw new IllegalArgumentException(key);
+        peaks = columns;
+    }
+    private double level(int x, boolean tinted) {
+        if (x < 0 || x >= width) return 0;
+        return (peaks[x] >>> 8) * (tinted ? 1 : (peaks[x] & 255)/255.0);
+    }
+    boolean filtered(double x, boolean tinted) {
+        int i = (int)Math.floor(x);
+        double t = x-i;
+        return level(i,tinted)*(1-t)+level(i+1,tinted)*t >= 128;
+    }
+    boolean hasPeaks() { return peaks != null; }
 
     public int getPixel(int x, int y) {
+        if (peaks != null) return peaks[x] << 16;
         if (lights != null && lights.getPixel(x,y) != 0) return 0xffffff00;
         return pixels.get(y * width + x) ? -1 : 0;
     }

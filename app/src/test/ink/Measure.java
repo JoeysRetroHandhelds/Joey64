@@ -30,6 +30,8 @@ public final class Measure {
             for (var key : colors.keySet()) canvas.cellColors.put(colors.getInt(key),key);
             shapes.remove("@cells");
         }
+        var peaks = shapes.optJSONObject("@peaks");
+        shapes.remove("@peaks");
         var images = new HashMap<String, Bitmap>();
         for (var key : shapes.keySet()) {
             JSONArray a = shapes.getJSONArray(key);
@@ -40,6 +42,17 @@ public final class Measure {
                 b.fill(a.getInt(i),a.getInt(i+1),a.getInt(i+2),a.getInt(i+3));
             }
             images.put(key,b);
+        }
+        if (peaks != null) {
+            for (String key : peaks.keySet()) {
+                JSONArray columns = peaks.getJSONArray(key);
+                int[] a = new int[columns.length()];
+                for (int i=0; i<a.length; i++) a[i] = columns.getInt(i);
+                images.get(key).setPeaks(a);
+                int[] padded = new int[a.length+2];
+                System.arraycopy(a,0,padded,1,a.length);
+                images.get("@padded/"+key).setPeaks(padded);
+            }
         }
         Bitmap.beginFrame(images);
         if (images.containsKey("@lights")) images.get("board").setLights(images.get("@lights"));

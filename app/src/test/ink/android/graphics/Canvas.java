@@ -96,6 +96,9 @@ public final class Canvas {
                 last = column;
                 visible = image.visible(column, src.top, src.bottom);
             }
+            if (image.hasPeaks()) {
+                visible = image.filtered(src.left + u*src.width() - .5, paint.filter != null);
+            }
             if (visible) {
                 left = Math.min(left, x);
                 right = x + 1;
