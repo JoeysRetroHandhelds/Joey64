@@ -3,6 +3,8 @@ package com.joeysretro.joey64.companion
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import java.util.WeakHashMap
 import kotlin.math.roundToInt
@@ -118,5 +120,37 @@ internal object CloudFlight {
             image(c, hp, 465f + 120f*it, 117f, 94f)
         }
         ink.alpha = 255
+    }
+
+    /** The three shards of the stage picked on the level map, each on its star: found ones in their own colour. */
+    fun shards(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
+        val bounds = c.clipBounds
+        image(c, art.getValue("sky"), 620f, 540f, maxOf(1480f, bounds.width().toFloat()))
+        // The cartridge keeps the left half of the rainbow; the game mirrors it.
+        val half = 620f - bounds.left
+        for (side in 0..1) {
+            c.save()
+            if (side == 1) { c.translate(1240f, 0f); c.scale(-1f, 1f) }
+            image(c, art.getValue("rainbow"), 620f - half/2, 345f + half*.26f, half)
+            c.restore()
+        }
+        val found = values.getValue("shard${values.getValue("mapWorld")*4 + values.getValue("mapStage")}")
+        val star = cutout(art.getValue("cloudStar"), Layer.STAR)
+        val shard = cutout(art.getValue("diamond"), Layer.SYMBOL)
+        for (slot in 0..2) {
+            val x = 620f + (slot-1)*375f
+            val low = if (slot == 1) 0f else 145f
+            image(c, star, x, 634f+low, 360f)
+            if (found shr slot and 1 == 0) {
+                ink.colorFilter = PorterDuffColorFilter(0xff4c5470.toInt(), PorterDuff.Mode.SRC_IN)
+                ink.alpha = 150
+            }
+            image(c, shard, x, 392f+low, 300f)
+            ink.colorFilter = null
+            ink.alpha = 255
+            ink.colorFilter = PorterDuffColorFilter(0xff33316b.toInt(), PorterDuff.Mode.SRC_IN)
+            image(c, cutout(art.getValue((slot+1).toString()), Layer.DIGIT), x, 668f+low, 62f)
+            ink.colorFilter = null
+        }
     }
 }

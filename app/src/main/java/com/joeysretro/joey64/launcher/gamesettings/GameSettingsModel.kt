@@ -109,6 +109,7 @@ class GameSettingsModel(private val video: VideoStore, private val emu: EmuStore
         one(VideoKey.InterpTo, R.string.video_row_interp_to, "interpto")
         one(VideoKey.Integer, R.string.video_row_integer, "int")
         one(VideoKey.Orientation, R.string.video_row_orientation, "ori")
+        one(VideoKey.Hints, R.string.video_row_hints, "hints")
         one(VideoKey.Cutout, R.string.video_row_cutout, "cut")
         if (COLOUR.any { it in own }) out += GameChange(GamePart.Video, words.get(R.string.video_row_colour), colour(g), colour(all), "col")
         // The Picture rows (settings audit 2026-12-10: a game's own shader, sides or overlay wasn't listed, so the page

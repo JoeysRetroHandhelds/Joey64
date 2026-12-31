@@ -4,6 +4,15 @@ import android.graphics.*
 
 /** A carved puzzle surround with a picture from Banjo's house. */
 internal object TemplePuzzle {
+    /** The temple's bare stone, dimmed: something to spell on. */
+    fun wall(c: Canvas, stone: Bitmap) {
+        val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        val edges = c.clipBounds
+        for (i in Math.floorDiv(edges.left-428,384)..(edges.right-428)/384) for (j in 0..2)
+            c.drawBitmap(stone,null,RectF(428f+i*384,j*384f,812f+i*384,384f+j*384),p)
+        c.drawColor(0x8a000000.toInt())
+    }
+
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         fun ink(color: Int): Paint {

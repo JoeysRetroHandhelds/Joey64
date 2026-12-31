@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 internal class GamePage(context: Context, private val rom: File, private val host: Host = Native,
                         private val loadingState: () -> Boolean = { false },
+                        private val hints: () -> Boolean = { false },
                         private val changed: () -> Unit) {
     /** The host's side ([com.joeysretro.joey64.NativeBridge]). */
     interface Host {
@@ -298,9 +299,9 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             return
         }
         val art = artwork ?: return
-        val row = PageRules.values(spec, names, got, art.pictures.keys)
+        val row = PageRules.values(spec, names, got, art.pictures.keys, hints())
         val source = levels
-        if (source != null && row != null && !PageHold.retain(row)) {
+        if (source != null && row != null && PageRows.MOMENT !in row && !PageHold.retain(row)) {
             val title = row[PageRows.TITLE] == 1
             val allowed = background.allowTitle(title, time)
             if (title && !allowed) return

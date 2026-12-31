@@ -33,6 +33,8 @@ class PortraitLayoutTest {
     @Test fun offByDefaultAndGlobal() {
         assertEquals("off", VideoKey.PortraitPage.default)
         assertTrue(VideoKey.PortraitPage in VideoKey.ALL_GAMES)
+        assertEquals("off", VideoKey.Hints.default)
+        assertTrue(VideoKey.Hints !in VideoKey.ALL_GAMES)
         assertFalse(show(on = false))
         assertTrue(show())
     }

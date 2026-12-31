@@ -442,7 +442,9 @@
       2,
       0,
       19
-    ]
+    ],
+    "tripClock": ["11b9a2", 2, 0, 65535],
+    "tripSeconds": ["11b9a4", 2, 0, 65535]
   },
   "banks": [
     {
@@ -974,8 +976,8 @@
     {
       "codec": "yaz",
       "offset": "13344c0",
-      "images": [
-        [
+      "series": [["time", "3040", 11, 8, 16, 64, 128]], "images": [
+        ["clock", "2000", 16, 16, "ia8"], [
           "money",
           "1f00",
           16,
@@ -1237,21 +1239,45 @@
           "1100",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            9,
+            16
+          ]
         ],
         [
           "C",
           "1180",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            11,
+            16
+          ]
         ],
         [
           "D",
           "1200",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            11,
+            16
+          ]
         ],
         [
           "E",
@@ -1273,21 +1299,45 @@
           "1300",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            8,
+            16
+          ]
         ],
         [
           "G",
           "1380",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            11,
+            16
+          ]
         ],
         [
           "H",
           "1400",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            10,
+            16
+          ]
         ],
         [
           "I",
@@ -1309,21 +1359,45 @@
           "1500",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            7,
+            16
+          ]
         ],
         [
           "K",
           "1580",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            10,
+            16
+          ]
         ],
         [
           "L",
           "1600",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            8,
+            16
+          ]
         ],
         [
           "M",
@@ -1345,21 +1419,45 @@
           "1700",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            10,
+            16
+          ]
         ],
         [
           "O",
           "1780",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            12,
+            16
+          ]
         ],
         [
           "P",
           "1800",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            9,
+            16
+          ]
         ],
         [
           "Q",
@@ -1381,7 +1479,15 @@
           "1900",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            10,
+            16
+          ]
         ],
         [
           "S",
@@ -1433,35 +1539,75 @@
           "1b00",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            10,
+            16
+          ]
         ],
         [
           "W",
           "1b80",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            14,
+            16
+          ]
         ],
         [
           "X",
           "1c00",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            10,
+            16
+          ]
         ],
         [
           "Y",
           "1c80",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            9,
+            16
+          ]
         ],
         [
           "Z",
           "1d00",
           16,
           16,
-          32
+          32,
+          null,
+          null,
+          [
+            1,
+            0,
+            10,
+            16
+          ]
         ]
       ]
     },
@@ -3373,7 +3519,18 @@
       ["banks/66/offset", "13081e0", "1308bd0"],
       ["banks/67/offset", "1308a00", "13093f0"],
       ["banks/68/offset", "13092f0", "1309ce0"],
-      ["logo/banks/0/offset", "11cd140", "11cdb30"]
+      ["logo/banks/0/offset", "11cd140", "11cdb30"],
+    ["captions/0/entries/53/0", 9527585, 9528981],
+    ["captions/1/entries/53/0", 9527605, 9529001],
+    ["captions/2/entries/53/0", 9484980, 9486376],
+    ["fields/tripClock/0", "11b9a2", "11c052"],
+    ["fields/tripSeconds/0", "11b9a4", "11c054"],
+    ["captions/0/entries/48/0", 9516289, 9517685],
+    ["captions/1/entries/48/0", 9483983, 9485343],
+    ["captions/2/entries/48/0", 9483889, 9485249],
+    ["captions/0/entries/54/0", 9526594, 9527990],
+    ["captions/1/entries/54/0", 9484437, 9485833],
+    ["captions/2/entries/54/0", 9485114, 9486510]
     ],
     "fb87a0dac188f9292c679da7ac6f772acebe6f68e27293cfc281fc8636008db0": [
       ["instrumentOffsets/data", "a62840", "a62810"],
@@ -3514,7 +3671,19 @@
       ["banks/66/offset", "13081e0", "13085e0"],
       ["banks/67/offset", "1308a00", "1308e00"],
       ["banks/68/offset", "13092f0", "13096f0"],
-      ["logo/banks/0/offset", "11cd140", "11cd540"]
+      ["logo/banks/0/offset", "11cd140", "11cd540"],
+    ["fields/tripClock/0", "11b9a2", "11bb62"],
+    ["fields/tripSeconds/0", "11b9a4", "11bb64"]
     ]
-  }
+  },
+  "captions": [
+    {"field": "slot22", "entries": {"48": [9516289, 16], "53": [9527585, 10], "54": [9526594, 20]}},
+    {"field": "slot22", "entries": {"48": [9483983, 11], "53": [9527605, 19], "54": [9484437, 8]}},
+    {"field": "slot22", "entries": {"48": [9483889, 12], "53": [9484980, 12], "54": [9485114, 9]}}
+  ],
+  "moments": [
+    {"when": [{"all": [["slot22", 53], ["tripClock", 2, 3, 4], ["tripSeconds", {"min": 1, "max": 180}], ["mode", 0], ["transition", 0], ["scripted", 0]]}], "bg": "bg", "art": ["bg", "map6", "item53", "clock", "time0", "time1", "time2", "time3", "time4", "time5", "time6", "time7", "time8", "time9", "time10"], "wash": ["#031128", 0.35], "page": [["caption", 620, 100, 122, 0, 4, null, "#a0ffff"], ["icon", 429, 322, 300, "map6"], ["icon", 812, 322, 230, "item53"], ["countdown", 620, 605, 200, "clock", "time", "tripSeconds", "#ffff00", "#ff3200"], ["caption", 620, 795, 76, 2, 5, null, "#ffffa0"], ["caption", 620, 955, 98, 1, 5]]},
+    {"when": [{"all": [["slot22", 54], ["tripClock", 2, 3, 4], ["tripSeconds", {"min": 1, "max": 240}], ["mode", 0], ["transition", 0], ["scripted", 0]]}], "bg": "bg", "art": ["bg", "map15", "item54", "clock", "time0", "time1", "time2", "time3", "time4", "time5", "time6", "time7", "time8", "time9", "time10"], "wash": ["#031128", 0.35], "page": [["caption", 620, 100, 88, 0, 4, null, "#a0ffff"], ["icon", 441, 322, 300, "map15"], ["icon", 761, 322, 230, "item54"], ["countdown", 620, 605, 200, "clock", "time", "tripSeconds", "#ffff00", "#ff3200"], ["caption", 620, 795, 76, 2, 5, null, "#ffffa0"], ["caption", 620, 955, 98, 1, 5]]},
+    {"when": [{"all": [["slot22", 48], ["tripClock", 2, 3, 4], ["tripSeconds", {"min": 1, "max": 180}], ["mode", 0], ["transition", 0], ["scripted", 0]]}], "bg": "bg", "art": ["bg", "map1", "item48", "clock", "time0", "time1", "time2", "time3", "time4", "time5", "time6", "time7", "time8", "time9", "time10"], "wash": ["#031128", 0.35], "page": [["caption", 620, 100, 122, 0, 4, null, "#a0ffff"], ["icon", 453, 322, 300, "map1"], ["icon", 876, 322, 230, "item48"], ["countdown", 620, 605, 200, "clock", "time", "tripSeconds", "#ffff00", "#ff3200"], ["caption", 620, 795, 76, 2, 5, null, "#ffffa0"], ["caption", 620, 955, 98, 1, 5]]}
+  ]
 }

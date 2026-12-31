@@ -367,14 +367,15 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         val s=minOf(width/1240f,height/1080f)
         // The custom cups reuse the same course number. The loaded course
         // header selects both the preview and its matching name.
-        val preview = if (title) null else data?.get("raceCard")?.let { art["track$it"] }
+        val moment = if (title) null else data?.let { PageRows.moment(spec,it) }
+        val preview = if (title) null else moment?.let { art[it.getString("bg")] } ?: data?.get("raceCard")?.let { art["track$it"] }
         (preview ?: background)?.let {
             val fill=maxOf(width.toFloat()/it.width,height.toFloat()/it.height)
             val x=(width-it.width*fill)/2
             val y=if (spec.optBoolean("alignTop")) 0f else (height-it.height*fill)/2
             c.drawBitmap(it,null,RectF(x,y,width-x,y+it.height*fill),ink)
         }
-        spec.optJSONArray("wash")?.let { wash ->
+        (moment ?: spec).optJSONArray("wash")?.let { wash ->
             val rgb=Color.parseColor(wash.getString(0)) and 0xffffff
             c.drawColor(rgb or ((255*wash.getDouble(1)).toInt() shl 24))
         } ?: c.drawColor(0xad191309.toInt())
@@ -390,6 +391,11 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         c.translate((width-1240*s)/2,(height-1080*s)/2)
         c.scale(s,s)
         art["@level"]?.let { LevelPictures.draw(c, it, spec.has("courseTable") || spec.has("levelAreas"), ink) }
+        if (values[PageRows.MOMENT] != null && spec.has("tattles")) {
+            TattleCard.draw(c, art, spec, values)
+            c.restore()
+            return
+        }
         if (BattleBook.active(spec, values)) {
             BattleBook.draw(c, art, spec, values)
             c.restore()
@@ -460,24 +466,27 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             text(num,left+digits,y,.72f*unit,-3)
         }
         val words=spec.optJSONObject("strings")
-        fun line(value:String,left:Float,y:Float,size:Float,limit:Float,color:Int=0xff221d17.toInt()) {
+        fun line(value:String,left:Float,y:Float,size:Float,limit:Float,color:Int=0xff221d17.toInt(),pixels:Boolean=false) {
             val widths=value.map { ch ->
                 if(ch==' ') .5f else art.getValue(ch.toString()).let { it.width.toFloat()/it.height }
             }
             val font=minOf(size,limit/(widths.sum()+.057f*widths.size))
             var cursor=left
             ink.colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN)
+            ink.isFilterBitmap=!pixels
             value.forEachIndexed { index,ch ->
                 val right=cursor+widths[index]*font
                 if(ch!=' ') {
                     val glyph=art.getValue(ch.toString())
                     val bounds=measuring
                     if (bounds!=null) bounds.add(glyph,cursor,right-cursor)
-                    else c.drawBitmap(glyph,null,RectF(cursor,y-font/2,right,y+font/2),ink)
+                    // Small letters drawn large keep their pixels, with their faint edges filled in.
+                    else repeat(if (pixels) 2 else 1) { c.drawBitmap(glyph,null,RectF(cursor,y-font/2,right,y+font/2),ink) }
                 }
                 cursor=right+font*.057f
             }
             ink.colorFilter=null
+            ink.isFilterBitmap=true
         }
         val races=RaceRows(c,values,::draw,::text)
         val courseTable = spec.optJSONObject("courseTable")
@@ -493,7 +502,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     (entry.length()==5 || values[entry.getString(5)]==entry.getInt(6))
             }
         }
-        val expanded=if (regions!=null && region==null && PageRows.hasPlace(spec,values)) spec.getJSONObject("unmapped") else null
+        val expanded=if (regions!=null && region==null && moment==null && PageRows.hasPlace(spec,values)) spec.getJSONObject("unmapped") else null
         if (values["@versus"] == 1) {
             when (spec.getString("versus")) {
                 "challenge" -> PerfectFile.draw(c, art, values, spec)
@@ -720,6 +729,15 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     c.drawBitmap(art.getValue(row.getString(4)),null,RectF(x-w/2,y-h/2,x+w/2,y+h/2),ink)
                     ink.colorFilter=null
                 }
+                // A line in its own colour: a word, one picked by a value, or a count of 60ths as a clock.
+                "inkLine" -> {
+                    val key=row.getString(4)
+                    val value=if (key=="clock") {
+                        val sec=values.getValue(row.getString(7))/60
+                        (sec/60).toString().padStart(2,'0')+":"+(sec%60).toString().padStart(2,'0')
+                    } else words!!.getString(if (row.length()>7) key+values.getValue(row.getString(7)) else key)
+                    centeredGroup(x) { offset -> line(value,offset,y,h,row.getInt(5).toFloat(),Color.parseColor(row.getString(6)),true) }
+                }
                 "line", "centerLine", "linePair", "iconLine" -> {
                     val key=row.getString(4)
                     val value=when {
@@ -798,10 +816,14 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "podRace" -> PodRace.draw(c,art,values)
                 "skyCircuit" -> SkyCircuit.draw(c,art,values)
                 "towerClock" -> TowerClock.draw(c,art,values,TowerClock.place(spec,values),::text)
+                "farmVoting" -> FarmCalendar.voting(c,art,spec,values)
+                "towerNotice" -> TowerClock.notice(c,art,spec,values,row.getInt(4))
                 "pubBoard" -> PubBoard.draw(c,art,values)
                 "cloudFlight" -> CloudFlight.draw(c,art,values)
+                "cloudShards" -> CloudFlight.shards(c,art,values)
                 "kongTree" -> KongTree.draw(c,art,values)
                 "balloonCourse" -> BalloonCourse.draw(c,art,values)
+                "balloonPickups" -> BalloonCourse.pickups(c,art)
                 "waveRace" -> WaveRace.draw(c,art,values)
                 "rebelBriefing" -> RebelBriefing.draw(c,art,values,spec)
                 "smashStage" -> SmashStage.draw(c,art,values)
@@ -815,6 +837,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "dirtTrack" -> DirtTrack.draw(c,art,values)
                 "townScroll" -> TownScroll.draw(c,art,values)
                 "snapAlbum" -> SnapAlbum.draw(c,art,values)
+                "teamCard" -> TeamCard.draw(c,art,spec,values)
+                "templeWall" -> TemplePuzzle.wall(c,art.getValue("stone"))
                 "templePuzzle" -> TemplePuzzle.draw(c,art,values)
                 "worldCard" -> WorldCard.draw(c,art,values)
                 "partyTable" -> PartyTable.draw(c,art,values)
@@ -1181,19 +1205,36 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     }
                     ink.alpha=255
                 }
+                // A running count as the game prints it: its picture, then minutes and seconds in cells of one width.
+                "countdown" -> {
+                    val sec=values.getValue(row.getString(6))
+                    val cells=(sec/60).toString().padStart(2,'0')+":"+(sec%60).toString().padStart(2,'0')
+                    val cell=h/2
+                    // The digits leave a sixth of their cell clear at the right.
+                    val left=x-(h*17/16+cell*(cells.length-.17f))/2
+                    draw(row.getString(4),left+h/2,y,h)
+                    ink.colorFilter=PorterDuffColorFilter(Color.parseColor(row.getString(if (sec<10) 8 else 7)),PorterDuff.Mode.MULTIPLY)
+                    cells.forEachIndexed { i, ch ->
+                        draw(row.getString(5)+(if (ch==':') 10 else ch.digitToInt()),left+h*17/16+cell*(i+.5f),y,h)
+                    }
+                    ink.colorFilter=null
+                }
                 "caption" -> {
                     val name = PageCaptions.value(spec, row.getInt(4), values) ?: continue
-                    val content = if (row.length() > 6) row.getInt(6).toString() + " " + name else name
+                    val content = if (row.length() > 6 && !row.isNull(6)) row.getInt(6).toString() + " " + name else name
                     if (content.isBlank() || content.any { it != ' ' && !art.containsKey(it.toString()) }) continue
                     val gap = row.getInt(5)
-                    val size = if (spec.optString("levelBackdrop") == "world") {
+                    val size = if (moment == null && spec.optString("levelBackdrop") == "world") {
                         // The rightmost honeycomb ends at x=329. Leave 20 units clear on each side.
                         val span = content.sumOf { ch ->
                             if (ch == ' ') .55 else art.getValue(ch.toString()).run { width.toDouble()/height }
                         }
                         minOf(h, ((542 - gap*(content.length-1))/span).toFloat())
                     } else h
+                    // The game's own ink for this line, over its white letters.
+                    row.optString(7).takeIf { it.isNotEmpty() }?.let { ink.colorFilter = PorterDuffColorFilter(Color.parseColor(it), PorterDuff.Mode.MULTIPLY) }
                     text(content, x, y, size, gap)
+                    ink.colorFilter = null
                 }
                 "listName" -> {
                     val table=spec.getJSONArray("captions").getJSONObject(row.getInt(4))

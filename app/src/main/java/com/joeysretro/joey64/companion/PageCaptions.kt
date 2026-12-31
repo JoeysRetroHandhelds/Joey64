@@ -116,6 +116,20 @@ internal object PageCaptions {
         }
     }
 
+    // A byte of flags stands before every eight characters; zero says all eight are letters.
+    internal fun farmLetter(data: ByteBuffer, start: Int, length: Int): String {
+        require(length in 1..64 && start in 0..data.limit()-length)
+        return buildString {
+            for (i in start until start+length) when (val code = data.get(i).toInt() and 255) {
+                0 -> {}
+                in 172..197 -> append('A'+(code-172))
+                in 198..223 -> append('a'+(code-198))
+                249 -> append(' ')
+                else -> error("Unknown letter")
+            }
+        }
+    }
+
     fun prepare(source: ByteBuffer, spec: JSONObject) {
         val tables = spec.optJSONArray("captions") ?: return
         require(tables.length() in 1..16)
@@ -229,6 +243,10 @@ internal object PageCaptions {
                 }
                 if (table.optString("encoding") == "storyKana") {
                     decoded.put(id, storyGlyphs(data, start, length))
+                    continue
+                }
+                if (table.optString("encoding") == "farmLetter") {
+                    decoded.put(id, farmLetter(data, start, length))
                     continue
                 }
                 val wide = table.optString("encoding") == "wide32"

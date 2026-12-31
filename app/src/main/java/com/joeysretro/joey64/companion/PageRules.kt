@@ -28,13 +28,26 @@ internal object PageRules {
      * What [spec]'s page draws from [snapshot], the values of [names] in their order; null when they contradict each other or
      * the profile, or need a picture that isn't among [pictures]: then nothing is shown, never a part.
      */
-    fun values(spec: JSONObject, names: List<String>, snapshot: IntArray, pictures: Set<String>): Map<String, Int>? = try {
+    fun values(spec: JSONObject, names: List<String>, snapshot: IntArray, pictures: Set<String>,
+               hints: Boolean = false): Map<String, Int>? = try {
         val raw=reading(spec,names,snapshot)
         val mode = spec.optString("versus")
-        signal(spec,raw) ?: if (Versus.active(mode, raw)) Versus.page(mode, raw)
+        // A moment can come up in a menu, which would show the title, but never over a pause.
+        val moment = if (PageRows.paused(spec,raw)) 0 else PageRows.moment(spec,raw,hints)
+        if (moment > 0) moment(spec,raw + (PageRows.MOMENT to moment),pictures)
+        else signal(spec,raw) ?: if (Versus.active(mode, raw)) Versus.page(mode, raw)
         else if (PageRows.held(spec,raw)) null
         else computed(spec,raw).takeIf { agrees(spec, it, pictures) }
     } catch (_: Exception) { null } // a value outside what the rules know, seen for a moment between two scenes
+
+    /** A moment's page, or null while a picture or value it needs isn't there. */
+    private fun moment(spec: JSONObject, raw: Map<String, Int>, pictures: Set<String>): Map<String, Int>? {
+        val part = requireNotNull(PageRows.moment(spec,raw))
+        val art = part.optJSONArray("art")
+        if (art != null && (0 until art.length()).any { art.getString(it) !in pictures }) return null
+        val row = computed(part,raw)
+        return row.takeIf { consistent(part,it,PageRows.select(spec,it)) }
+    }
 
     /** What to show while the game is held: the last page, dimmed. */
     val HELD = mapOf(PageRows.PAUSED to 1)
@@ -46,6 +59,8 @@ internal object PageRules {
     /** The fields by name. While the instrument is played, the scene's own film sign doesn't count as one. */
     private fun reading(spec: JSONObject, names: List<String>, snapshot: IntArray): Map<String, Int> {
         val read = names.mapIndexed { i, key -> key to snapshot[i] }.toMap()
+        spec.optJSONObject("stageTargets")?.takeIf { "folder" in read }?.let { return read + StageTarget.of(it, read) }
+        if (spec.has("tattles") && "battleState" in read) return read + TattleCard.of(read, spec.optJSONObject("tattleBook"))
         val second = spec.optString("instrument")=="town"
         if (!spec.has("instrument") || !InstrumentPage.active(second,read)) return read
         return read + (if (second) "hud" to 50 else "scripted" to 0) + ("@instrument" to 1)

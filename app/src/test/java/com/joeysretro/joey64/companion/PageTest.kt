@@ -307,6 +307,7 @@ class PageTest {
         val values=keys.associateWith { fields.getJSONArray(it).getInt(2) }.toMutableMap()
         val slots=profile.getJSONObject("allowed").getJSONArray("active")
         fun page(pictures:Set<String>)=PageRules.values(profile,keys,keys.map { values.getValue(it) }.toIntArray(),pictures)
+        values["battle"]=profile.getJSONObject("allowed").getJSONArray("battle").getInt(0)
         for (size in 1..6) {
             values["party"]=size
             val portraits=(0 until size).map { "face$it" }.toSet()
