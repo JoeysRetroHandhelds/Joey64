@@ -56,6 +56,8 @@ internal fun NeedsVoicePopup(model: LibraryModel, start: (Intent) -> Unit) {
     val m = ask.model
     // Densha de Go! 64 (issue #18) has the same cards, said for the game instead of Pikachu.
     val pikachu = com.joeysretro.joey64.voice.SpeechModels.isPikachu(ask.game.headerId)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val limited = androidx.compose.runtime.remember(ask.phase) { com.joeysretro.joey64.launcher.BigDownloads.limited(context) }
     val title = stringResource(if (pikachu) R.string.voice_talk_pikachu else R.string.voice_talk_game)
     val hints = if (ask.phase == Phase.Downloading) listOf(Hint("A", stringResource(R.string.hint_cancel)), Hint("B", stringResource(R.string.hint_cancel)))
         else listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back)))
@@ -67,6 +69,7 @@ internal fun NeedsVoicePopup(model: LibraryModel, start: (Intent) -> Unit) {
                 Phase.Ask -> {
                     // The game's name: "Hey You, Pikachu!" (a title, as the box has it) or the library's.
                     PopupTitle(title, stringResource(R.string.voice_ask_text, if (pikachu) "Hey You, Pikachu!" else ask.game.shown, stringResource(m.withArticle), m.mb))
+                    if (limited) MobileDataLine(m.mb.toInt())
                     // Audit 0.2.12 app 4 (2026-12-01): no "remove it in the game's options ›
                     // Speech model" line (the row is built since 2026-12-06, spoff mockup; the card wasn't redrawn).
                     JoeyOption(stringResource(R.string.voice_download_and_play, m.mb), modifier = Modifier.initialFocus()) { model.voiceDownload(start) }

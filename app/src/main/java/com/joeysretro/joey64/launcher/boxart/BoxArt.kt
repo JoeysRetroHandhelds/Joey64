@@ -54,6 +54,8 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         data class Done(val found: Int, val none: Int, val failed: Int, val busy: Boolean = false) : Outcome
         /** No connection (or the server didn't answer): nothing changed, try again once online. */
         data object Offline : Outcome
+        /** The connection is limited and big downloads wait for Wi-Fi: the rest is for the next run. [found] came before. */
+        data class Waits(val found: Int) : Outcome
     }
 
     val dir: File get() = File(context.filesDir, "boxart")
@@ -109,13 +111,15 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
     /** Looks up and downloads the cover of every library game not looked up yet (or found with none over a week ago). [onCover] after each new one. */
     suspend fun fetch(maxWidth: Int = HIGH_WIDTH, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
                       /** True while a lookup got no answer and waits to try again (offline, most likely); false once one answers. */
-                      onNoAnswer: (Boolean) -> Unit = {}, onCover: () -> Unit = {}): Outcome = withContext(Dispatchers.IO) {
+                      onNoAnswer: (Boolean) -> Unit = {},
+                      /** Asked before each download: false leaves the rest for a run on Wi-Fi. The data folder's covers come either way. */
+                      may: () -> Boolean = { true }, onCover: () -> Unit = {}): Outcome = withContext(Dispatchers.IO) {
         // The data folder's covers first (a new install on the same folder), and every cover kept here goes there
         // after the run, however it ends ([CoverMirror]).
         val mirror = CoverMirror(context, dir)
         val back = fromDataFolder(mirror, onCover)
         try {
-            fetchHere(maxWidth, onProgress, onNoAnswer, onCover).let { o -> if (back > 0 && o is Outcome.Done) o.copy(found = o.found + back) else o }
+            fetchHere(maxWidth, onProgress, onNoAnswer, may, onCover).let { o -> if (back > 0 && o is Outcome.Done) o.copy(found = o.found + back) else o }
         } finally {
             runCatching { mirror.fill() }.onFailure { JLog.w(TAG, "covers: not copied to the data folder ($it)") }
         }
@@ -153,7 +157,7 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
     }
 
     private suspend fun fetchHere(maxWidth: Int, onProgress: (done: Int, total: Int) -> Unit,
-                                  onNoAnswer: (Boolean) -> Unit, onCover: () -> Unit): Outcome {
+                                  onNoAnswer: (Boolean) -> Unit, may: () -> Boolean, onCover: () -> Unit): Outcome {
         val t0 = SystemClock.elapsedRealtime()
         val now = System.currentTimeMillis()
         // A game found with no cover before this build was installed, that this build's fixes.tsv lists with a game,
@@ -161,7 +165,10 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         val listed = BoxArtFixes.get(context).filterValues { it is BoxArtFixes.Fix.Game }.keys
         val installed = try { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime } catch (e: Exception) { 0L }
         db.retryNone(listed, installed).takeIf { it > 0 }?.let { JLog.i(TAG, "box art: $it games without a cover are listed in fixes.tsv now, looking them up again") }
-        val ours = joeyCovers(now, onCover)
+        // On mobile data only when there is something to look up: a library with all its covers says nothing.
+        val waiting = { db.artToLookUp(now - RETRY_NONE_MS).isNotEmpty() }
+        if (!may()) return if (waiting()) Outcome.Waits(0) else CoverRun(0, 0).done()
+        val ours = joeyCovers(now, may, onCover)
         val todo = db.artToLookUp(now - RETRY_NONE_MS)
         val run = CoverRun(ours, todo.size)
         if (todo.isEmpty()) return run.done()
@@ -175,6 +182,10 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         dir.mkdirs()
         for ((i, g) in todo.withIndex()) {
             coroutineContext.ensureActive()
+            if (!may()) {
+                JLog.i(TAG, "box art: waits for Wi-Fi with ${todo.size - i} of ${todo.size} to look up")
+                return Outcome.Waits(run.done().found)
+            }
             onProgress(i, todo.size)
             // A slow answer or a dropped connection is retried after a wait (2026-11-07: one 30 s timeout
             // ended a 1,216-game run after 44 covers); only when it keeps failing is the network taken as gone.
@@ -222,7 +233,7 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
      * ScreenScraper's, and a changed picture replaces the one kept. A cover the user chose (Custom) or No box art
      * (Hidden) stays. Returns how many were downloaded.
      */
-    private fun joeyCovers(now: Long, onCover: () -> Unit): Int {
+    private fun joeyCovers(now: Long, may: () -> Boolean, onCover: () -> Unit): Int {
         val covers = JoeyCovers(context)
         val index = covers.index()
         var n = 0
@@ -231,6 +242,7 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
             val hash = index[row.md5] ?: continue
             val want = JoeyCovers.PREFIX + hash
             if (row.kind == ArtKind.Downloaded.db && JoeyCovers.current(row.cover, want, file(row.md5))) continue
+            if (!may()) break
             try {
                 dir.mkdirs()
                 keep(JoeyCovers.checked(covers.picture(row.md5), hash), file(row.md5))

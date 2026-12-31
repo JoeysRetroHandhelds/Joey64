@@ -25,7 +25,7 @@ class SettingsSearchTest {
 
     /** Every row there was before the seven tabs. */
     private val before = """
-        appearance_row_language appearance_row_keyboard appearance_row_theme appearance_row_colours appearance_row_popups video_row_resolution
+        appearance_row_language appearance_row_keyboard big_downloads_title appearance_row_theme appearance_row_colours appearance_row_popups video_row_resolution
         video_row_aspect video_row_crop video_row_widescreen video_row_60fps video_row_interp video_row_interp_to
         video_row_ls_file video_row_integer video_row_orientation video_row_tv video_row_companion video_row_swap video_row_cutout video_row_colour
         video_row_sharpening video_row_shader video_row_texture_packs video_row_sides video_row_overlay video_row_hdr
@@ -53,7 +53,7 @@ class SettingsSearchTest {
     """.trim().split(Regex("\\s+"))
 
     @Test fun everyRowThereWasIsStillThereAndFound() {
-        assertEquals(148, before.size)
+        assertEquals(149, before.size)
         for (key in before) {
             val row = rows.firstOrNull { name(it.labelRes) == key }
             assertTrue("$key is gone", row != null)

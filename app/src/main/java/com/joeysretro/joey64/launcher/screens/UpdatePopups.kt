@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -30,7 +31,7 @@ import com.joeysretro.joey64.launcher.update.UpdateModel.Prompt
 /**
  * The updater's popups over the library (2026-11-05, scratchpad build_update.py):
  *  - Update available (a testing build carries the "Testing build" tag): Update or Later
- *    (B is Later; a tap outside does nothing).
+ *    (B is Later; a tap outside does nothing). On a limited connection: Wait for another connection (B too), Update now or Later.
  *  - Updating Joey64: the download with Cancel.
  *  - Let Joey64 install its updates: Install unknown apps is off. Open Android settings or Not now (B is Not now).
  *  - Couldn't download the update: Try again or Later (B is Later).
@@ -43,19 +44,20 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
     // window and opened another, and the library showed through undimmed in between (saw it
     // flicker on Update; filmed on the Thor, 2026-11-06).
     val failed = prompt is Prompt.Failed
+    val limited = model.limited.collectAsStateWithLifecycle().value && prompt is Prompt.Available
     val hints = when (prompt) {
         is Prompt.Downloading -> listOf(Hint("A", stringResource(R.string.hint_cancel)))
         is Prompt.Failed -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_later)))
         is Prompt.NeedPermission -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_not_now)))
-        is Prompt.Available -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_later)))
+        is Prompt.Available -> listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(if (limited) R.string.hint_wait else R.string.hint_later)))
     }
     JoeyDialog(
-        onDismiss = { when (prompt) { is Prompt.Downloading -> Unit; is Prompt.NeedPermission -> model.notNow(); else -> model.later() } },
+        onDismiss = { when (prompt) { is Prompt.Downloading -> Unit; is Prompt.NeedPermission -> model.notNow(); else -> model.closed() } },
         dismissible = prompt !is Prompt.Downloading, tapOutsideCloses = failed, hints = hints, width = 440.dp,
     ) {
         // The window stays, so focus has to land again on each new step's first option.
         val landing = LocalFocusLanding.current
-        LaunchedEffect(prompt::class) { landing?.arm() }
+        LaunchedEffect(prompt::class, limited) { landing?.arm() }
         Column {
             when (prompt) {
                 is Prompt.Available -> {
@@ -68,7 +70,11 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
                             else stringResource(R.string.update_ready, r.version, installed)))
                     }
                     if (r.notes.isNotBlank()) PromptNotes(stringResource(R.string.update_whats_new, r.version), r.notes)
-                    JoeyOption(stringResource(R.string.update_update), modifier = Modifier.initialFocus()) { model.update() }
+                    if (limited) {
+                        MobileDataLine(Releases.megabytes(r.bytes).toInt())
+                        JoeyOption(stringResource(R.string.update_wait_wifi), modifier = Modifier.initialFocus()) { model.waitForWifi() }
+                        JoeyOption(stringResource(R.string.update_update_now)) { model.update() }
+                    } else JoeyOption(stringResource(R.string.update_update), modifier = Modifier.initialFocus()) { model.update() }
                     JoeyOption(stringResource(R.string.update_later)) { model.later() }
                 }
                 is Prompt.Downloading -> {
@@ -92,7 +98,7 @@ fun UpdatePopup(prompt: Prompt, model: UpdateModel) {
                 is Prompt.Failed -> {
                     PromptHeader(stringResource(R.string.update_failed_title))
                     val where = if (prompt.bytes > 0 && r.bytes > 0)
-                        stringResource(R.string.update_dropped, Releases.megabytes(prompt.bytes), Releases.megabytes(r.bytes))
+                        stringResource(if (prompt.wentLimited) R.string.update_wifi_went else R.string.update_dropped, Releases.megabytes(prompt.bytes), Releases.megabytes(r.bytes))
                     else stringResource(R.string.update_not_started)
                     PromptText(AnnotatedString(stringResource(R.string.update_failed_text, where, installed)))
                     JoeyOption(stringResource(R.string.update_try_again), modifier = Modifier.initialFocus()) { model.update() }

@@ -348,7 +348,7 @@ fun SettingsScreen(updates: UpdateModel, library: com.joeysretro.joey64.launcher
                     SettingsTab.General -> {
                         val d = com.joeysretro.joey64.launcher.settings.LauncherSettings()
                         val store = com.joeysretro.joey64.launcher.settings.SettingsStore(context)
-                        scope.launch { store.setTheme(d.theme); store.setConsoleColour(d.consoleColour); store.setPopupTheme(d.popupTheme); store.setKeyboard(d.keyboard) }
+                        scope.launch { store.setTheme(d.theme); store.setConsoleColour(d.consoleColour); store.setPopupTheme(d.popupTheme); store.setKeyboard(d.keyboard); store.setBigDownloads(d.bigDownloads) }
                         com.joeysretro.joey64.onscreen.OnScreenStore(context).save(com.joeysretro.joey64.onscreen.OnScreen())
                         resetPopups(context)
                         // Language back to Match system too (every row of the tab); it restarts the launcher's screen

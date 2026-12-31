@@ -97,6 +97,9 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     @Volatile private var artRetryAt = 0L
     /** The last cover fetch couldn't connect: the next network that comes up tries again, silently. */
     @Volatile private var waitingForNetwork = false
+    // Up here: the init block below collects into them.
+    private val _artWaits = MutableStateFlow(false)
+    @Volatile private var artChoice = BigDownloadsChoice.Wifi
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) {
             if (waitingForNetwork) viewModelScope.launch { fetchArt(newGames = false) }
@@ -199,6 +202,13 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                 before = now
             }
         }
+        // Off mobile data, or Big downloads set to any connection: the box art that waited goes on.
+        viewModelScope.launch {
+            combine(BigDownloads.limitedFlow(app), settings.settings.map { it.bigDownloads }.distinctUntilChanged()) { limited, choice -> artChoice = choice; BigDownloads.waits(choice, limited) }
+                .distinctUntilChanged().collect { waits ->
+                    if (!waits && _artWaits.value) { _artWaits.value = false; art?.join(); fetchArt(newGames = false) }
+                }
+        }
         // Download box art turned Off stops a run already going (settings audit 2026-12-10, D1: it ran on for minutes).
         viewModelScope.launch {
             settings.settings.map { it.downloadBoxArt }.distinctUntilChanged().collect { on ->
@@ -207,6 +217,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     art?.cancel(); artAgain = false
                     _artPaused.value = false; _artOffline.value = false
                 }
+                if (!on) _artWaits.value = false
             }
         }
         // A bring-in (first run, a settings copy pulled from the data folder, Restore a backup's Settings part) replaced the
@@ -611,13 +622,16 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             var got = 0
             val started = android.os.SystemClock.elapsedRealtime()
             _artPaused.value = false
+            _artWaits.value = false
+            artChoice = settings.settings.first().bigDownloads
             // No network at all: said at once, not after the first lookup's timeouts; an answer clears it.
             _artOffline.value = !hasNetwork()
             val outcome = try {
                 // One ScreenScraper request at a time (no user account): room covers wait for this run.
                 screenScraperOne.withLock { boxArt.fetch(maxWidth = if (settings.settings.first().boxArtLow) BoxArt.LOW_WIDTH else BoxArt.HIGH_WIDTH,
                     onProgress = { done, total -> _art.value = Progress(done, total, started) },
-                    onNoAnswer = { _artOffline.value = it }) {
+                    onNoAnswer = { _artOffline.value = it },
+                    may = { artMay() }) {
                 // Covers appear as they come, a few at a time.
                 if (++got % 4 == 0) { _all.value = db.libraryGames(); com.joeysretro.joey64.launcher.boxart.CoverImages.changed() }
             } }
@@ -634,10 +648,11 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             _artPaused.value = outcome is BoxArt.Outcome.Done && outcome.busy
             artRetryAt = if (_artPaused.value) android.os.SystemClock.elapsedRealtime() + ART_BUSY_WAIT_MS else 0L
             _artOffline.value = outcome is BoxArt.Outcome.Offline
+            _artWaits.value = outcome is BoxArt.Outcome.Waits
             _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
             if (got > 0) com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
             waitingForNetwork = outcome is BoxArt.Outcome.Offline
-            if (outcome !is BoxArt.Outcome.Offline && !_artPaused.value) fetchInfo()
+            if (outcome is BoxArt.Outcome.Done && !_artPaused.value) fetchInfo()
             if (outcome is BoxArt.Outcome.Offline) {
                 val prefs = getApplication<Application>().getSharedPreferences("box_art", android.content.Context.MODE_PRIVATE)
                 if (newGames || !prefs.getBoolean("offline_shown", false)) {
@@ -645,14 +660,21 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     _offline.value = true
                 }
             }
+            // Wi-Fi came back while the run was ending: nothing else would start it again.
+            if (outcome is BoxArt.Outcome.Waits && artMay()) {
+                val self = coroutineContext[Job]
+                viewModelScope.launch { self?.join(); fetchArt(newGames = false) }
+            }
             // Games added during the run: look them up now, unless ScreenScraper said stop (busy, quota) or there's no
             // network (the network callback tries again then).
-            if (artAgain && outcome !is BoxArt.Outcome.Offline && !_artPaused.value) {
+            if (artAgain && outcome is BoxArt.Outcome.Done && !_artPaused.value) {
                 val self = coroutineContext[Job]
                 viewModelScope.launch { self?.join(); fetchArt(newGames = true) }
             }
         }
     }
+
+    private fun artMay() = !BigDownloads.waits(artChoice, BigDownloads.limited(getApplication()))
 
     private var infoJob: Job? = null
 
@@ -694,6 +716,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
      * release pass 2026-11-12), while the run waits to try again and after it gives up, until a run gets an answer.
      */
     val artOffline: StateFlow<Boolean> = _artOffline
+    /** Covers left for Wi-Fi ([BigDownloads]): the library says so, and the run goes on by itself there. */
+    val artWaits: StateFlow<Boolean> get() = _artWaits
 
     /** Debug builds (SHOW boxart-reset): look every downloaded and not-found cover up again. */
     /** Debug builds only (SHOW art-line / art-busy / art-offline / art-off): the box art line with made-up state, nothing
@@ -702,6 +726,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         _art.value = if (what == "art-line") Progress(51, 1228, android.os.SystemClock.elapsedRealtime() - 68_000) else null
         _artPaused.value = what == "art-busy"
         _artOffline.value = what == "art-offline"
+        _artWaits.value = what == "art-waits"
     }
 
     fun debugResetArt() {
