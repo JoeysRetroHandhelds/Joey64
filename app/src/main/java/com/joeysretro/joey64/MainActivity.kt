@@ -4297,6 +4297,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 updateSafeArea()
             }
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
+            OldDrivers.tidyLater(this)   // players who start games from a frontend may never open the library
             fpsHandler.post(pictureWatch)
             RestartActivity.gameStarted(this)
             startPage()

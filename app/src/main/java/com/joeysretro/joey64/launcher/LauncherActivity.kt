@@ -283,6 +283,7 @@ class LauncherActivity : ComponentActivity() {
         com.joeysretro.joey64.states.GameStates.commitAllLater(this)
         // Unpacked games that earlier plays left in the cache.
         cacheDir.let { dir -> Thread({ com.joeysretro.joey64.RestartActivity.romCache.tidyOld(dir) }, "joey64-tidy").start() }
+        com.joeysretro.joey64.OldDrivers.tidyLater(this)
         // RetroAchievements: the kept account signs in now, so Settings shows it with its points.
         com.joeysretro.joey64.achievements.RaBridge.init(this)
         // Debug builds: adb shell am broadcast -a com.joeysretro.joey64.RA_FAKE --ez on true shows the
