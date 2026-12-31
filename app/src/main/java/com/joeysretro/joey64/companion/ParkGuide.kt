@@ -76,15 +76,15 @@ internal object ParkGuide {
             val height=min(89f,280f/(digits.sumOf { it.width.toDouble()/it.height }+.1*(digits.size-1)).toFloat())
             val widths=digits.map { height*it.width/it.height }
             val gap=height*.1f
-            // Five cartridge glyphs end in one transparent column.
-            val trailing=if (text.last() in "03457") height/digits.last().height else 0f
-            var left=x+57-(widths.sum()+gap*(digits.size-1)-trailing)/2
+            val row=PageStrip(c,pen)
+            var left=0f
             digits.forEachIndexed { i,b ->
                 val image=art["@padded/"+key+text[i]] ?: b
                 val pad=if(image===b) 0f else height/b.height
-                c.drawBitmap(image,null,RectF(left-pad,927-height/2-pad,left+widths[i]+pad,927+height/2+pad),pen)
+                row.tile(image,left-pad,927-height/2-pad,widths[i]+2*pad,height+2*pad)
                 left+=widths[i]+gap
             }
+            row.draw(x+57f)
         }
     }
 
