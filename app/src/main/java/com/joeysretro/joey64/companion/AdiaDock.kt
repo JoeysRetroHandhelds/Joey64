@@ -65,19 +65,21 @@ internal object AdiaDock {
         p.isFilterBitmap = false
         fun row(keys: List<String>,cx: Float,y: Float,scale: Float) {
             val tiles = keys.map { art.getValue(it) }
-            var x = cx-(tiles.sumOf { it.width } + tiles.size-1)*scale/2
+            val strip = PageStrip(c,p)
+            var x = 0f
             for (a in tiles) {
                 val h = a.height*scale/2
-                c.drawBitmap(a,null,RectF(x,y-h,x+a.width*scale,y+h),p)
+                strip.tile(a,x,y-h,a.width*scale,2*h)
                 x += (a.width+1)*scale
             }
+            strip.draw(cx)
         }
-        row(listOf("face"),431f,210f,8f)
-        row(listOf("health"),431f,540f,9f)
-        row("PISTOL".map { it.toString() },431f,811f,2.6f)
-        row("BULLETS".map { it.toString() },431f,918f,2.6f)
+        row(listOf("face"),422f,210f,8f)
+        row(listOf("health"),422f,540f,9f)
+        row("PISTOL".map { it.toString() },422f,811f,2.3f)
+        row("BULLETS".map { it.toString() },422f,918f,2.3f)
         for ((i,key) in listOf("lives","hp","bullets").withIndex()) {
-            row(values.getValue(key).toString().map { it.toString() },824f,210f+i*330,9.5f)
+            row(values.getValue(key).toString().map { it.toString() },818f,210f+i*330,9.5f)
         }
     }
 }
