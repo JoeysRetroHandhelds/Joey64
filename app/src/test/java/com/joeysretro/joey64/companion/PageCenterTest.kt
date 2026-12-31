@@ -21,9 +21,7 @@ class PageCenterTest {
             File(assets, folder).walk().filter { it.extension == "json" }.toList()
         }.associateBy { it.nameWithoutExtension }
         val measured = directory.walk().filter { it.extension == "json" }.map { it.nameWithoutExtension }.toSet()
-        val pending = directory.resolve("pending.txt").readLines().toSet()
-        assertEquals("Missing or obsolete centring fixtures", profiles.keys, measured + pending)
-        assertTrue("Remove measured pages from pending.txt", measured.intersect(pending).isEmpty())
+        assertEquals("Missing or obsolete centring fixtures", profiles.keys, measured)
     }
 
     @Test fun centersAt1240() {

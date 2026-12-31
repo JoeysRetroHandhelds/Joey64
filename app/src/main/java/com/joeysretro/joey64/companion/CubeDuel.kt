@@ -110,7 +110,7 @@ internal object CubeDuel {
             c.drawCircle(x[i],y[i],20f,p)
             p.color=color
             c.drawCircle(x[i],y[i],14f,p)
-            image("tag$i",flagX-48f,flagY-30f,96f,60f)
+            c.drawCenteredImage(art.getValue("tag$i"),null,flagX,flagY-30f,96f,60f,p)
         }
     }
 }
