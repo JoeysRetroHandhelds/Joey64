@@ -63,11 +63,13 @@ internal object Dossier {
         val digits = values.getValue("ammo").toString().map { art.getValue(it.toString()) }
         val scale = 26
         val gap = 34
-        var left = 620-(digits.sumOf { it.width }*scale+(digits.size-1)*gap)/2
+        val row = PageStrip(c,p)
+        var left = 0f
         for (digit in digits) {
-            val right = left+digit.width*scale
-            c.drawBitmap(digit,null,RectF(left.toFloat(),726f,right.toFloat(),882f),p)
-            left = right+gap
+            val width = digit.width*scale
+            row.tile(digit,left,726f,width.toFloat(),156f)
+            left += width+gap
         }
+        row.draw(620f)
     }
 }

@@ -29,7 +29,7 @@ internal object RescueSphere {
 
     fun title(c:Canvas,mark:Bitmap) {
         tunnel(c)
-        c.drawBitmap(mark,null,RectF(26f,135.2f,1214f,944.8f),Paint(Paint.FILTER_BITMAP_FLAG))
+        c.drawCenteredImage(mark,null,620f,135.2f,1188f,809.6f,Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
@@ -37,7 +37,8 @@ internal object RescueSphere {
         if (lives != values.getValue("lives")) return
         tunnel(c)
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
-        c.drawBitmap(art.getValue("@padded/rescue"),null,RectF(35f,0f,1241f,1080f),p)
+        c.drawCenteredImage(art.getValue("@padded/rescue"),null,620f,0f,1206f,1080f,p)
+        // The opening in the slanted gold ring sits left of the lettering.
         for (i in 0..2) {
             val x = 370f+i*210f
             val alive = i<lives
