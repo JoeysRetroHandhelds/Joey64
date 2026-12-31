@@ -18,21 +18,39 @@ internal object DuelSteel {
         ),null,Shader.TileMode.CLAMP)
         c.drawRect(c.clipBounds,p)
         p.shader=null
-        fun tile(key:String,x:Float,y:Float,scale:Float) {
+        fun tile(key:String,x:Float,y:Float,scale:Float,center:Boolean=false) {
             val image=art.getValue("@padded/"+key)
             val dx=scale*image.width/2
             val dy=scale*image.height/2
-            c.drawBitmap(image,null,RectF(x-dx,y-dy,x+dx,y+dy),p)
+            if (center) c.drawCenteredImage(image,null,x,y-dy,2*dx,2*dy,p)
+            else c.drawBitmap(image,null,RectF(x-dx,y-dy,x+dx,y+dy),p)
         }
-        tile(values.getValue("tens").toString(),492f,158f,7.5f)
-        tile(values.getValue("ones").toString(),748f,158f,7.5f)
+        val tens=values.getValue("tens").toString()
+        val ones=values.getValue("ones").toString()
+        val timer=PageInk()
+        for ((i,key) in listOf(tens,ones).withIndex()) {
+            val image=art.getValue("@padded/"+key)
+            timer.add(image,256f*i-3.75f*image.width,7.5f*image.width)
+        }
+        val first=timer.shift(620f)
+        tile(tens,first,158f,7.5f)
+        tile(ones,first+256f,158f,7.5f)
         repeat(2) { i ->
             val y=394f+391*i
-            tile(if(i==0) "N" else "M",620f,y,8f)
+            tile(if(i==0) "N" else "M",620f,y,8f,true)
             val health=values.getValue(if(i==0) "namira" else "mordos")
             c.save()
             c.translate(620f,y+168)
             if(i==0) c.scale(-1f,1f)
+            // Shift the complete weapon together with its fill clip.
+            val bounds=PageInk()
+            fun include(key:String,x:Float) {
+                val image=art.getValue("@padded/"+key)
+                bounds.add(image,x-4*image.width,8f*image.width)
+            }
+            include("blade",52f)
+            include("skull"+i,-494f)
+            c.translate(bounds.shift(0f),0f)
             p.colorFilter=empty
             tile("blade",52f,0f,8f)
             p.colorFilter=null
