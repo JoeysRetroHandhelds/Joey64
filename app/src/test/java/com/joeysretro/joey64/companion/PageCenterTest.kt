@@ -74,6 +74,7 @@ class PageCenterTest {
                         assertTrue("$code $name",checks.length()>0)
                         for (i in 0 until checks.length()) {
                             val check = checks.getJSONArray(i)
+                            assertTrue("$code $name check $i needs a visible tile", check.length() > 1)
                             val box = check.optJSONArray(0)
                             val target = if (box == null) check.getDouble(0) else
                                 (box.getDouble(0) + box.getDouble(1)) / 2

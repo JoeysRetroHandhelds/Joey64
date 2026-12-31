@@ -9,12 +9,12 @@ internal object BullCircuit {
 
     // Clear sampling border around the cartridge's tightly packed glyphs.
     private fun pad(src: Bitmap) = padded.getOrPut(src) {
-            val w = src.width+2
-            val h = src.height+2
-            val pixels = IntArray(w*h)
-            src.getPixels(pixels,w+1,w,0,0,w-2,h-2)
-            Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
-        }
+        val w = src.width+2
+        val h = src.height+2
+        val pixels = IntArray(w*h)
+        src.getPixels(pixels,w+1,w,0,0,w-2,h-2)
+        Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
+    }
 
     private fun stamp(c: Canvas, p: Paint, src: Bitmap, x: Float, y: Float, scale: Float) {
         val b = pad(src)
