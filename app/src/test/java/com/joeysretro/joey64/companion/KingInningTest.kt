@@ -7,7 +7,7 @@ import java.io.File
 
 class KingInningTest {
     @Test fun scoreAndHalfUseTheLiveInningRecord() {
-        val plan=PagePlan.of(JSONObject(File("src/debug/assets/companion/NPKJ.json").readText()))
+        val plan=PagePlan.of(JSONObject(File("src/main/assets/companion/NPKJ.json").readText()))
         assertEquals("kingInning",plan.title?.scene)
         for ((i,key) in listOf("inning","half","away","home").withIndex()) {
             val row=plan.names.indexOf(key)*PagePlan.STRIDE

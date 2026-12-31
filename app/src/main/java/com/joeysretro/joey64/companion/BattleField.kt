@@ -55,7 +55,8 @@ internal object BattleField {
 
     fun draw(
         c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>, spec: JSONObject,
-        image: (String,Float,Float,Float)->Unit, text: (String,Float,Float,Float,Int)->Unit
+        image: (String,Float,Float,Float)->Unit, text: (String,Float,Float,Float,Int)->Unit,
+        centered: (Float,(Float)->Unit)->Unit
     ) {
         background(c,art)
         val brush=Paint(Paint.ANTI_ALIAS_FLAG)
@@ -77,8 +78,10 @@ internal object BattleField {
                 // The two runs share a centre with the HP bar, including short names.
                 val width=art.getValue("0").width.toFloat()/art.getValue("0").height
                 fun halfRun(s:String,size:Float)=(s.length*(size*width-1)+1)/2
-                text(label,x-halfRun(level,38f)-15,line,46f,-1)
-                text(level,x+halfRun(label,46f)+15,line,38f,-1)
+                centered(x) { mid ->
+                    text(label,mid-halfRun(level,38f)-15,line,46f,-1)
+                    text(level,mid+halfRun(label,46f)+15,line,38f,-1)
+                }
             } else text(label,x,line,30f,-1)
             val cy=line+if (lead) 53f else 42f
             val half=if (lead) 202f else 88f

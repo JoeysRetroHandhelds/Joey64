@@ -13,10 +13,64 @@ internal class RaceRows(
 ) {
     private val ink=Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth=3f }
     private fun time(t:Int)="%02d'%02d\"%02d".format(java.util.Locale.ROOT,t/6000,t/100%60,t%100)
+
+    /** The lap caption and the three numbered split rows share the clock
+     * column. Keep the gap inside each pair when a time replaces a dash. */
+    fun drawGroups(rows: JSONArray, center: (Float,(Float)->Unit)->Unit): Set<JSONArray> {
+        val items=List(rows.length()) { rows.getJSONArray(it) }
+        val clock=items.firstOrNull { it.getString(0)=="clock" } ?: return emptySet()
+        val axis=clock.getDouble(1).toFloat()
+        val grouped=mutableSetOf<JSONArray>()
+        fun item(kind:String, key:String)=items.firstOrNull {
+            it.getString(0)==kind && it.optString(4)==key
+        }
+        fun stamp(row:JSONArray,key:String,shift:Float) {
+            draw(key,row.getDouble(1).toFloat()+shift,row.getDouble(2).toFloat(),row.getInt(3).toFloat())
+        }
+        val label=item("icon","lap")
+        val value=item("choice","lap")
+        if (label!=null && value!=null) {
+            center(axis) { dx ->
+                stamp(label,"lap",dx)
+                stamp(value,"lap"+v.getValue(value.getString(5)),dx)
+            }
+            grouped.add(label)
+            grouped.add(value)
+        }
+        val splits=items.firstOrNull { it.getString(0)=="splits" } ?: return grouped
+        val keys=splits.getJSONArray(4)
+        val ranks=List(keys.length()) { item("icon","pos$it") ?: return grouped }
+        val x=splits.getDouble(1).toFloat()
+        val h=splits.getInt(3).toFloat()
+        splitTimes(splits) { i,y,t ->
+            center(axis) { dx ->
+                stamp(ranks[i],"pos$i",dx)
+                splitValue(x+dx,y,h,t)
+            }
+        }
+        grouped.addAll(ranks)
+        grouped.add(splits)
+        return grouped
+    }
+
+    private fun splitTimes(row:JSONArray, emit:(Int,Float,Int)->Unit) {
+        val keys=row.getJSONArray(4)
+        var elapsed=v.getValue(row.getString(5))
+        for (i in 0 until keys.length()) {
+            val split=v.getValue(keys.getString(i))
+            val t=if(split>0) split else if(i==v.getValue(row.getString(6))) elapsed.coerceAtLeast(0) else 0
+            elapsed-=split
+            emit(i,row.getDouble(2).toFloat()+i*row.getInt(7),t)
+        }
+    }
+
+    private fun splitValue(x:Float,y:Float,h:Float,t:Int) {
+        if(t>0) text(time(t),x,y,h,1)
+        else repeat(3) { draw("'",x+45*(it-1),y+h*.32f,h) }
+    }
     fun render(row:JSONArray,x:Float,y:Float,h:Float) {
         fun value(i:Int)=v.getValue(row.getString(i))
         fun item(i:Int,j:Int)=v.getValue(row.getString(i)+j)
-        fun dash(yy:Float) { repeat(3) { draw("'",x+45*(it-1),yy+h*.32f,h) } }
         when(row.getString(0)) {
             "raceMap" -> {
                 val count=row.getInt(5)
@@ -57,17 +111,7 @@ internal class RaceRows(
                 }
             }
             "clock" -> text(time(value(4)),x,y,h,1)
-            "splits" -> {
-                val keys=row.getJSONArray(4)
-                var elapsed=value(5)
-                for (i in 0 until keys.length()) {
-                    val yy=y+i*row.getInt(7)
-                    val split=v.getValue(keys.getString(i))
-                    val t=if(split>0) split else if(i==value(6)) elapsed.coerceAtLeast(0) else 0
-                    elapsed-=split
-                    if(t>0) text(time(t),x,yy,h,1) else dash(yy)
-                }
-            }
+            "splits" -> splitTimes(row) { _,yy,t -> splitValue(x,yy,h,t) }
             "standings" -> repeat(row.getInt(4)) { i ->
                 val rank=item(5,i)
                 val yy=y+rank*row.getInt(9)

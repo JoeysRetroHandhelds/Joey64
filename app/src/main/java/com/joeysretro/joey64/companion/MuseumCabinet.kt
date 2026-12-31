@@ -55,14 +55,14 @@ internal object MuseumCabinet {
         c.drawBitmap(art.getValue("@padded/marquee"),null,RectF(235f,122f,1005f,342f),Paint(Paint.FILTER_BITMAP_FLAG))
         val pixels = Paint()
         fun line(text:String,cy:Int,scale:Int) {
-            val start = 620f - text.length*4*scale
+            val strip = PageStrip(c,pixels)
             for ((i,ch) in text.withIndex()) {
                 if (ch==' ') continue
-                val left = start+(8*i+.5f)*scale
+                val left = 8f*i*scale
                 val top = cy-3.5f*scale
-                c.drawBitmap(ink(art.getValue(ch.toString())),null,
-                    RectF(left,top,left+8*scale,top+8*scale),pixels)
+                strip.tile(ink(art.getValue(ch.toString())),left,top,8f*scale,8f*scale)
             }
+            strip.draw(620f)
         }
         line("1UP",431,14)
         line((score*10).toString().padStart(2,'0'),555,20)

@@ -25,14 +25,19 @@ internal object EvidenceCase {
             val b = art.getValue(key)
             val half = h * b.width / b.height / 2
             p.color = -1
-            c.drawBitmap(b,null,RectF(x-half,y-h/2,x+half,y+h/2),p)
+            c.drawCenteredImage(b,null,x,y-h/2,2*half,h,p)
         }
         fun digits(value: Int, x: Float, y: Float, h: Float) {
             val text = value.toString()
             val step = h * .94f
+            val digits = PageStrip(c,p)
+            p.color = -1
             text.forEachIndexed { i, ch ->
-                image(ch.toString(), x + (i - (text.length-1)*.5f)*step, y, h)
+                val b = art.getValue(ch.toString())
+                val width = h * b.width / b.height
+                digits.tile(b,i*step-width/2,y-h/2,width,h)
             }
+            digits.draw(x)
         }
         fun shell(y: Int, h: Int) {
             box(16,y+8,1208,h,0xff03060a,45)
@@ -62,16 +67,16 @@ internal object EvidenceCase {
         image("portrait"+values.getValue("hero"),194f,221f,280f)
         image("screen",620f,221f,252f)
         val hp = values.getValue("hp")
-        digits(hp,612f,169f,88f)
+        digits(hp,620f,169f,88f)
         val color = when {
             hp <= 50 -> 0xffef4837
             hp <= 100 -> 0xfff5ac31
             else -> 0xff46e781
         }
-        box(398,228,428,36,0xff020503,4)
+        box(406,228,428,36,0xff020503,4)
         val amount = (420*hp/200).coerceIn(0,420)
-        if (amount>0) box(402,232,amount,28,color)
-        for (i in 1..19) box(401+i*21,232,2,28,0xff020503)
+        if (amount>0) box(410,232,amount,28,color)
+        for (i in 1..19) box(409+i*21,232,2,28,0xff020503)
         box(922,110,244,222,0xff070a12,12)
         box(930,118,228,206,0xff08005a,8)
         image("case"+values.getValue("personal"),1044f,221f,168f)

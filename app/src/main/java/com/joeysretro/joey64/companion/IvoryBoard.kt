@@ -95,7 +95,7 @@ internal object IvoryBoard {
             c.drawCircle(x,y,51f,p)
             p.color=if (white) 0xffffefc5.toInt() else 0xff251613.toInt()
             c.drawCircle(x,y,47f,p)
-            c.drawBitmap(if (white) glyph.first else glyph.second,null,RectF(x-28,y-28,x+36,y+36),p)
+            c.drawCenteredImage(if (white) glyph.first else glyph.second,null,x,y-28,64f,64f,p)
         }
     }
 }

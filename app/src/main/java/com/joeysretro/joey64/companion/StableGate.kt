@@ -35,7 +35,7 @@ internal object StableGate {
     fun title(c: Canvas, image: Bitmap) {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         c.drawBitmap(image,Rect(0,0,320,240),RectF(-100f,0f,1340f,1080f),p)
-        c.drawBitmap(image,Rect(36,240,284,429),RectF(12f,42f,1228f,1002f),p)
+        c.drawCenteredImage(image,Rect(36,240,284,429),620f,42f,1216f,960f,p)
     }
 
     fun valid(row: Map<String,Int>): Boolean =
@@ -50,14 +50,13 @@ internal object StableGate {
         c.drawRoundRect(66f,134f,1174f,350f,20f,20f,p)
         c.drawBitmap(art.getValue("faces"),Rect(64,0,96,32),RectF(80f,140f,278f,338f),p)
         p.typeface = Typeface.DEFAULT_BOLD
-        p.textAlign = Paint.Align.CENTER
         p.textSize = 74f
         p.color = 0xff4c2422.toInt()
-        c.drawText("No. ${values.getValue("number")+1}",437f,262f,p)
+        c.drawCenteredText("No. ${values.getValue("number")+1}",437f,262f,p)
         val weight = values.getValue("weight")
         val delta = weight - values.getValue("previous")
         val diff = if (delta > 0) "+$delta" else delta.toString()
-        c.drawText("$weight ($diff)",880f,262f,p)
+        c.drawCenteredText("$weight ($diff)",880f,262f,p)
         c.drawBitmap(board,Rect(0,0,98,43),RectF(184f,382f,1056f,761f),p)
         c.drawBitmap(board,Rect(0,57,98,90),RectF(184f,761f,1056f,1052f),p)
         p.textSize = 72f
@@ -65,11 +64,11 @@ internal object StableGate {
             val turf = values.getValue("finish$i")
             val dirt = values.getValue("finish${i+4}")
             val x = 453f + 148f*i
-            c.drawText(turf.toString(),x,482f,p)
-            c.drawText(dirt.toString(),x,605f,p)
-            c.drawText((turf+dirt).toString(),x,730f,p)
+            c.drawCenteredText(turf.toString(),x,482f,p)
+            c.drawCenteredText(dirt.toString(),x,605f,p)
+            c.drawCenteredText((turf+dirt).toString(),x,730f,p)
         }
-        c.drawText(values.getValue("purse").toString(),638f,857f,p)
-        c.drawText(values.getValue("total").toString(),638f,982f,p)
+        c.drawCenteredText(values.getValue("purse").toString(),638f,857f,p)
+        c.drawCenteredText(values.getValue("total").toString(),638f,982f,p)
     }
 }

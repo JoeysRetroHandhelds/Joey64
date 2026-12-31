@@ -7,7 +7,7 @@ import java.io.File
 
 class SolidFlightTest {
     @Test fun scoreContinuesWithNoSpareShips() {
-        val spec=JSONObject(File("src/debug/assets/companion/CDZJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/CDZJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("solidFlight",plan.title?.scene)
         assertEquals(108,plan.title?.height)

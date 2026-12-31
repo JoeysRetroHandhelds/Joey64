@@ -21,7 +21,7 @@ internal object ParcelRoute {
         tile(6,32,917f,691f,151f,151f)
         tile(7,32,1002f,42f,204f,204f)
         c.drawColor(0x480d1009)
-        c.drawBitmap(image,Rect(0,0,128,96),RectF(50f,65f,1190f,920f),p)
+        c.drawCenteredImage(image,Rect(0,0,128,96),620f,65f,1140f,855f,p)
     }
 
     // The two display buffers alternate. A tutorial message moves the three

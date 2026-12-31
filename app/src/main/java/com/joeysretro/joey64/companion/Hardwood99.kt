@@ -45,17 +45,20 @@ internal object Hardwood99 {
             c.drawRect(x,y,x+w,y+h,p)
         }
         val digits=lamps(art.getValue("clock"))
+        val strip=PageStrip(c,p)
         fun digit(d:Int,x:Float,y:Float,s:Float) {
-            c.drawBitmap(digits[d],null,RectF(x-7*s,y-11.5f*s,x+7*s,y+11.5f*s),p)
+            strip.tile(digits[d],x-7*s,y-11.5f*s,14*s,23*s)
         }
         panel(250f,26f,740f,288f)
         digit(values.getValue("minute")-48,390f,170f,11f)
-        for(y in listOf(116f,224f)) {
-            p.color=digits[8].getPixel(6,1)
-            c.drawRect(511f,y-16,543f,y+16,p)
-        }
         digit(values.getValue("tens")-48,668f,170f,11f)
         digit(values.getValue("ones")-48,860f,170f,11f)
+        val shift=strip.shift(620f)
+        strip.draw(620f)
+        for(y in listOf(116f,224f)) {
+            p.color=digits[8].getPixel(6,1)
+            c.drawRect(511f+shift,y-16,543f+shift,y+16,p)
+        }
         for(i in 0..1) {
             val x=328f+i*584
             panel(x-262,361f,524f,676f)
@@ -65,8 +68,7 @@ internal object Hardwood99 {
             c.drawRect(x-262,361f,x+262,583f,p)
             fun letter(key:String,left:Int,width:Int,offset:Int) {
                 val l=x+offset*13f
-                c.drawBitmap(art.getValue(key),android.graphics.Rect(left,4,left+width,13),
-                    RectF(l,400f,l+width*13,544f),p)
+                strip.tile(art.getValue(key),l,400f,width*13f,144f,android.graphics.Rect(left,4,left+width,13))
             }
             if(i==0) {
                 letter("russell",11,10,-17)
@@ -77,9 +79,11 @@ internal object Hardwood99 {
                 letter("hornacek",0,10,-2)
                 letter("pippen",10,3,9)
             }
+            strip.draw(x)
             val n=values.getValue(if(i==0) "away" else "home")
             if(n>=10) digit(n/10,x-119,810f,17f)
             digit(n%10,if(n<10) x else x+119,810f,17f)
+            strip.draw(x)
         }
     }
 

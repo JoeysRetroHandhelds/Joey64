@@ -55,7 +55,7 @@ internal object QuizStage {
         ink.color=0xff510e20.toInt()
         for (i in -3..3) c.drawRect(370f+i*300,0f,378f+i*300,1080f,ink)
         val scale=minOf(4f,(c.clipBounds.width()-88f)/416)
-        c.drawBitmap(image,Rect(0,0,416,204),RectF(620-208*scale,540-102*scale,620+208*scale,540+102*scale),ink)
+        c.drawCenteredImage(image,Rect(0,0,416,204),620f,540-102*scale,416*scale,204*scale,ink)
     }
 
     fun draw(c:Canvas, art:Map<String,Bitmap>, values:Map<String,Int>) {
@@ -95,13 +95,15 @@ internal object QuizStage {
         }
         val units=score.sumOf { width(it)+2 }-2
         val scale=minOf(22f,930f/units)
-        var x=620f-scale*units/2
+        var x=0f
+        val strip=PageStrip(c,p)
         p.isFilterBitmap=true
         for (ch in score) {
             val glyph=art.getValue("@padded/"+ch)
             val y=614f-glyph.height*scale/2
-            c.drawBitmap(glyph,null,RectF(x-scale,y,x+(glyph.width-1)*scale,y+glyph.height*scale),p)
+            strip.tile(glyph,x,y,glyph.width*scale,glyph.height*scale)
             x+=(width(ch)+2)*scale
         }
+        strip.draw(620f)
     }
 }

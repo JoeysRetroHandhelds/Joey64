@@ -61,8 +61,9 @@ internal object StageMeter {
         arrow(3,1,1072f,607f)
         p.alpha=255
         judgement(v)?.let { i ->
-            val w=art.getValue("mark$i").width*4.5f
-            tile("mark$i",620f-w/2,548f,w,117f)
+            val mark=art.getValue("mark$i")
+            val w=mark.width*4.5f
+            tile("mark$i",PageInk.start(mark,620f,w),548f,w,117f)
         }
     }
 }

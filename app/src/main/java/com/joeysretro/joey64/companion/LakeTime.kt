@@ -46,7 +46,7 @@ internal object LakeTime {
 
     fun title(c:Canvas,image:Bitmap)=with(Dawn(c)) {
         sky()
-        c.drawBitmap(image,null,RectF(60f,128f,1180f,491f),p)
+        c.drawCenteredImage(image,null,620f,128f,1120f,363f,p)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>)=with(Dawn(c)) {
@@ -58,12 +58,12 @@ internal object LakeTime {
         block(98,604,1142,920,0x122345)
         val minutes=(Float.fromBits(values.getValue("progress"))*120).toInt()
         val time=(7+minutes/60).toString()+":"+(minutes%60).toString().padStart(2,'0')
+        val row=PageStrip(c,p)
         fun stamp(key:String,x:Int,y:Int,scale:Int) {
             val im=art.getValue("@padded/"+key)
             val l=x-scale
             val t=y-scale+if(scale==30 && im.height==9) 19 else 0
-            c.drawBitmap(im,null,RectF(l.toFloat(),t.toFloat(),
-                (l+scale*im.width).toFloat(),(t+scale*im.height).toFloat()),p)
+            row.tile(im,l.toFloat(),t.toFloat(),scale*im.width.toFloat(),scale*im.height.toFloat())
         }
         stamp(time[0].toString(),158,642,30)
         stamp("colon",366,672,30)
@@ -71,5 +71,6 @@ internal object LakeTime {
         stamp(time[3].toString(),664,642,30)
         stamp("a",874,770,14)
         stamp("m",970,770,14)
+        row.draw(620f)
     }
 }

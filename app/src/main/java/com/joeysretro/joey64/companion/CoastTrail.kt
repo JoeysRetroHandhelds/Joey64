@@ -50,8 +50,9 @@ internal object CoastTrail {
     fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
         val ink=sky(c,mark,Rect(0,48,384,240),72)
         val k=minOf(c.clipBounds.width()*.91f,1720f)/274
-        val box=RectF(620-137*k,232-24*k,620+137*k,232+24*k)
         val src=Rect(18,0,292,48)
+        val left=PageInk.start(mark,620f,274*k,src)
+        val box=RectF(left,232-24*k,left+274*k,232+24*k)
         ink.colorFilter=PorterDuffColorFilter(0xd009101c.toInt(),PorterDuff.Mode.SRC_IN)
         box.offset(3f,8f)
         c.drawBitmap(mark,src,box,ink)

@@ -105,29 +105,36 @@ internal object CupBoard {
             c.drawRect(x-228f,308f,x+228f,764f,paint)
             paint.color = 0xff302323.toInt()
             c.drawRect(x-218f,318f,x+218f,754f,paint)
-            c.drawBitmap(image,null,RectF(x-211f,325f,x+211f,747f),paint)
+            c.drawCenteredImage(image,null,x,325f,422f,422f,paint)
         }
         badge(295f,home)
         badge(945f,away)
-        c.drawBitmap(art.getValue("ball"),null,RectF(540f,456f,700f,616f),paint)
+        c.drawCenteredImage(art.getValue("ball"),null,620f,456f,160f,160f,paint)
 
         // FN07 stores proportional figures in three rows on the same intensity sheet.
         val digits = art.getValue("digits")
-        fun number(text: String, center: Float, y: Float, scale: Float) {
-            val width = text.sumOf { if (it==':') 14 else figures[it-'0'].width()+2 }
-            var x = center-width*scale/2
+        fun number(text: String, center: Float, y: Float, scale: Float, half: Boolean=false) {
+            val row = PageStrip(c,paint)
+            if (half) row.tile(art.getValue("letters"),0f,116f,120f,88f,Rect(176,9,191,20))
+            var x = if (half) 128f else 0f
+            var colon: Float? = null
             for (ch in text) {
                 if (ch==':') {
-                    paint.color = 0xffffffff.toInt()
-                    for (dy in listOf(-6f,6f)) c.drawCircle(x+7*scale,y+dy*scale,2.5f*scale,paint)
+                    colon = x+7*scale
                     x += 14*scale
                 } else {
                     val cell = figures[ch-'0']
                     val right = x+(cell.width()+1)*scale
-                    c.drawBitmap(digits,cell,RectF(x+scale,y-14*scale,right,y+14*scale),paint)
+                    row.tile(digits,x+scale,y-14*scale,cell.width()*scale,28*scale,cell)
                     x = right+scale
                 }
             }
+            colon?.let {
+                paint.color = 0xffffffff.toInt()
+                val cx = it+row.shift(center)
+                for (dy in listOf(-6f,6f)) c.drawCircle(cx,y+dy*scale,2.5f*scale,paint)
+            }
+            row.draw(center)
         }
         fun goals(side: String, center: Float) {
             val first = values.getValue(side+"First").toChar()
@@ -145,11 +152,10 @@ internal object CupBoard {
         val clock = "${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"
         paint.color = 0xe6302323.toInt()
         c.drawRect(210f,66f,1030f,254f,paint)
-        c.drawBitmap(art.getValue("letters"),Rect(176,9,191,20),RectF(254f,116f,374f,204f),paint)
-        number(values.getValue("half").toString(),420f,160f,3.2f)
+        number(values.getValue("half").toString(),350.5f,160f,3.2f,true)
         paint.color = 0xffebce83.toInt()
         c.drawRect(491f,103f,497f,217f,paint)
-        number(clock,760f,160f,if (clock.length>5) 2.7f else 3.3f)
+        number(clock,763.5f,160f,if (clock.length>5) 2.7f else 3.3f)
     }
 
     private val figures = arrayOf(

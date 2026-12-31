@@ -131,12 +131,14 @@ internal object Talisman {
         val digits=values.getValue("seconds").toString().map { art.getValue(it.toString()) }
         val size=11f
         val gap=32f
-        var x=620-(digits.sumOf { it.width-2 }*size+(digits.size-1)*gap)/2
+        val row=PageStrip(c,p)
+        var x=0f
         for(pic in digits) {
             val half=pic.height*7.8f
-            c.drawBitmap(pic,null,RectF(x-size,598-half,x+(pic.width-1)*size,598+half),p)
+            row.tile(pic,x,598-half,pic.width*size,2*half)
             x+=(pic.width-2)*size+gap
         }
+        row.draw(620f)
         fun blade(key:String,gem:String,left:Float,start:Float,ratio:Float,reverse:Boolean) {
             val scale=3.6f
             val edge=left+start*scale

@@ -140,14 +140,19 @@ internal object Sprint {
             tile("track",x,960,320,320)
         }
         tile("sign",44,142,1152,288)
-        fun clock(k:String,x:Int,y:Int,w:Int,h:Int) {
-            tile(k,8+9*x,720+9*y,9*w,9*h)
-        }
         tile("left",8,720,582,288)
         tile("right",6,720,1154,288)
-        clock("dot",53,12,16,8)
-        for((i,key) in listOf("tens","ones","tenths","hundredths").withIndex())
-            clock(values.getValue(key).toString(),18+i*16+(if(i>1)8 else 0),0,16,16)
+        // The seconds suffix is baked into the right half of the clock.
+        val center = 494f
+        val dot = art.getValue("dot")
+        val left = PageInk.start(dot,center,144f)
+        c.drawBitmap(dot,null,RectF(left,828f,left+144f,900f),p)
+        val digits = PageStrip(c,p)
+        for ((i,key) in listOf("tens","ones","tenths","hundredths").withIndex()) {
+            val glyph = art.getValue(values.getValue(key).toString())
+            digits.tile(glyph,i*144f+(if(i>1)72f else 0f),720f,144f,144f)
+        }
+        digits.draw(center)
     }
     fun title(c:Canvas,mark:Bitmap) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)

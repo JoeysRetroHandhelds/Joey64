@@ -114,7 +114,7 @@ internal object NightSea {
             val x = 1128 - i * 92
             if (i == visible.lastIndex) {
                 p.color = 0x503672bc
-                c.drawRect(x - 6f, 36f, x + 80f, 1044f, p)
+                c.drawRect(x - 8f, 36f, x + 78f, 1044f, p)
             }
             for ((j, key) in column.withIndex()) put(key, x, 54 + j * 70, 70, 70)
         }

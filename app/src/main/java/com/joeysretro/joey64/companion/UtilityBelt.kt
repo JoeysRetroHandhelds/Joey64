@@ -128,6 +128,6 @@ internal object UtilityBelt {
             }
         }
         p.color=-1
-        c.drawBitmap(mark,null,RectF(70f,276f,1192f,804f),p)
+        c.drawCenteredImage(mark,null,620f,276f,1122f,528f,p)
     }
 }

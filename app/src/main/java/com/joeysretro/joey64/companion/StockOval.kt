@@ -89,15 +89,17 @@ internal object StockOval {
             val glyphs=text.map { if (it==' ') null else art.getValue("@padded/"+it) }
             val width=glyphs.sumOf { it?.width ?: 5 }-2
             val s=minOf(20f,1080f/width)
-            var x=620-width*s/2-s
+            val strip=PageStrip(c,p)
+            var x=0f
             p.colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN)
             for (b in glyphs) {
                 if (b!=null) {
                     val h=b.height*s/2
-                    c.drawBitmap(b,null,RectF(x,y-h,x+b.width*s,y+h),p)
+                    strip.tile(b,x,y-h,b.width*s,2*h)
                 }
                 x+=(b?.width ?: 5)*s
             }
+            strip.draw(620f)
         }
         fun part(key:String,n:Int)=values.getValue(key).toString().padStart(n,'0')
         line("LAP TIME",413f,yellow)

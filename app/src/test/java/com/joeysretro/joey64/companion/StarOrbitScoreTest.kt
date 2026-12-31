@@ -7,7 +7,7 @@ import org.junit.Test
 
 class StarOrbitScoreTest {
     @Test fun winningThrowCountsOnceThroughReplay() {
-        val spec = JSONObject(File("src/debug/assets/companion/NFYJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NFYJ.json").readText())
         val plan = PagePlan.of(spec)
         for (side in 0..1) {
             val key = "score$side"

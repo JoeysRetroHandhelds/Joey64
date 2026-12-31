@@ -93,21 +93,27 @@ internal object SnowRun {
         p.color=0xff192c45.toInt()
         c.drawRoundRect(54f,119f,1186f,790f,64f,64f,p)
         val digits = speed.map { art.getValue("@padded/"+it) }
-        // The atlas is proportional. Centre the ink, keeping one clear pixel on each side.
-        val width = digits.sumOf { it.width-2 }*18f+(digits.size-1)*90f
-        var left = 620f-width/2+8f // compensate for the right-hand shadow
+        val reading = PageStrip(c,p)
+        // Metric readings reach three digits. Leave the same clear margin
+        // inside the panel at either end and preserve the glyph aspect ratio.
+        val span = digits.sumOf { it.width-2 } + 5*(digits.size-1)
+        val scale = minOf(18f,1060f/span)
+        var left = 0f
         for (glyph in digits) {
-            val right = left+(glyph.width-2)*18f
-            c.drawBitmap(glyph,null,RectF(left-18,147f,right+18,759f),p)
-            left=right+90
+            val height = glyph.height*scale
+            reading.tile(glyph,left-scale,453f-height/2,glyph.width*scale,height)
+            left += (glyph.width+3)*scale
         }
+        reading.draw(620f)
         p.color=0xff305478.toInt()
         c.drawRoundRect(300f,820f,940f,1010f,52f,52f,p)
-        var x=404f
+        val units = PageStrip(c,p)
+        var x=0f
         for (ch in if (metric) "kph" else "mph") {
             val glyph=art.getValue("@padded/"+ch)
-            c.drawBitmap(glyph,null,RectF(x,825f,x+glyph.width*10,1005f),p)
+            units.tile(glyph,x,825f,glyph.width*10f,180f)
             x+=glyph.width*10+6
         }
+        units.draw(620f)
     }
 }

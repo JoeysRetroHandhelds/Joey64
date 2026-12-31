@@ -52,6 +52,8 @@ internal object PageRules {
     }
 
     private fun signal(spec: JSONObject, raw: Map<String, Int>): Map<String, Int>? {
+        if ("laceIcon" in raw && LaceCounter.digits(raw)==null) return mapOf(PageRows.TITLE to 1)
+        if ("courtBuffer" in raw && !CourtRecords.active(raw)) return mapOf(PageRows.TITLE to 1)
         // During a knockdown the old digits survive the bout clock. Null would
         // retain them on the panel all the way through the round recap.
         val clockGone = "roundText2" in raw &&

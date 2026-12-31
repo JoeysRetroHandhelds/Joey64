@@ -9,7 +9,7 @@ internal object SumoEdit {
         for (y in 0..8) for (x in 0..9) {
             c.drawBitmap(image,Rect(0,88,32,112),RectF(x*128f,y*128f,x*128f+128,y*128f+128),p)
         }
-        c.drawBitmap(image,Rect(0,0,288,84),RectF(44f,372f,1196f,708f),p)
+        c.drawCenteredImage(image,Rect(0,0,288,84),620f,372f,1152f,336f,p)
     }
 
     // Each end of the meter grows away from the centre. Extract the quarter-pixel

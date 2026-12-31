@@ -173,15 +173,17 @@ internal object Ravine {
         path.close()
         c.save()
         c.clipPath(path)
-        image("arc",538f,86f,480f,480f)
+        image("arc",PageInk.start(art.getValue("arc"),778f,480f),86f,480f,480f)
         c.restore()
         c.restore()
         image("pct",200f,616f,840f,378f)
         val digits=level.toString()
+        val strip=PageStrip(c,p)
         for((i,d) in digits.withIndex()) {
             val x=(d-'0')*10
-            val left=588f+(i-digits.length*.5f)*142f
-            c.drawBitmap(sheet,Rect(x,64,x+10,80),RectF(left-17f,668f,left+159f,934f),p)
+            strip.tile(sheet,i*142f,668f,176f,266f,Rect(x,64,x+10,80))
         }
+        // Leave the painted percent sign at the right of the plate clear.
+        strip.draw(588f)
     }
 }

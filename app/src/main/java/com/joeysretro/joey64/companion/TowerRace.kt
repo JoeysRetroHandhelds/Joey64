@@ -31,8 +31,10 @@ internal object TowerRace {
             tile("portrait"+i,x,y,238f,238f)
             box(x,956f,286f,178f,54f,color)
             box(x,956f,268f,160f,45f,Color.BLACK)
-            tile("@padded/L",x-57,956f,128f,160f)
-            tile("@padded/n"+values.getValue("lap"+i),x+57,956f,128f,160f)
+            val lap = PageStrip(c,p)
+            lap.tile(art.getValue("@padded/L"),0f,876f,128f,160f)
+            lap.tile(art.getValue("@padded/n"+values.getValue("lap"+i)),114f,876f,128f,160f)
+            lap.draw(x)
         }
     }
 }

@@ -20,19 +20,21 @@ internal object FruitBook {
         fun picture(key: String, x: Float, y: Float, height: Float) {
             val tile = art.getValue(key)
             val w = height * tile.width / tile.height
-            c.drawBitmap(tile, null, RectF(x-w/2, y-height/2, x+w/2, y+height/2), paint)
+            c.drawCenteredImage(tile,null,x,y-height/2,w,height,paint)
         }
         fun label(text: String, x: Float, y: Float, height: Float, width: Float, rgb: Int) {
             fun aspect(ch: Char) = if (ch == ' ') .45f else art.getValue(ch.toString()).run { this.width.toFloat()/this.height }
             val units = text.fold(-.06f) { sum, ch -> sum + aspect(ch) + .06f }
             val size = minOf(height, width/units)
-            var left = x - size*units/2
+            val strip = PageStrip(c,paint)
+            var left = 0f
             paint.colorFilter = PorterDuffColorFilter(rgb or 0xff000000.toInt(), PorterDuff.Mode.SRC_IN)
             for (ch in text) {
                 val w = aspect(ch)*size
-                if (ch != ' ') picture(ch.toString(), left+w/2, y, size)
+                if (ch != ' ') strip.tile(art.getValue(ch.toString()),left,y-size/2,w,size)
                 left += w + size*.06f
             }
+            strip.draw(x)
             paint.colorFilter = null
         }
 

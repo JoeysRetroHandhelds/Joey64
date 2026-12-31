@@ -1297,20 +1297,20 @@
     ]
   ],
   "words": {
-    "destination0": "a3e04",
-    "destination1": "a3df4",
-    "destination2": "a3dfc",
-    "destination3": "a3e0c",
-    "destination4": "a3e58",
-    "destination5": "a3e1c",
-    "destination6": "a3e2c",
-    "destination7": "a3e50",
-    "destination8": "a3e34",
-    "destination9": "a3de8",
-    "destination10": "a3e48",
-    "destination11": "a3e14",
-    "destination12": "a3e24",
-    "destination13": "a3e3c"
+    "destination0": "a3d34",
+    "destination1": "a3d24",
+    "destination2": "a3d2c",
+    "destination3": "a3d3c",
+    "destination4": "a3d88",
+    "destination5": "a3d4c",
+    "destination6": "a3d5c",
+    "destination7": "a3d80",
+    "destination8": "a3d64",
+    "destination9": "a3d18",
+    "destination10": "a3d78",
+    "destination11": "a3d44",
+    "destination12": "a3d54",
+    "destination13": "a3d6c"
   },
   "logo": {
     "width": 768,
@@ -1437,7 +1437,21 @@
         "logo/banks/1/offset",
         "1107f0",
         "113e60"
-      ]
+      ],
+      ["words/destination0", "a3d34", "a3e04"],
+      ["words/destination1", "a3d24", "a3df4"],
+      ["words/destination2", "a3d2c", "a3dfc"],
+      ["words/destination3", "a3d3c", "a3e0c"],
+      ["words/destination4", "a3d88", "a3e58"],
+      ["words/destination5", "a3d4c", "a3e1c"],
+      ["words/destination6", "a3d5c", "a3e2c"],
+      ["words/destination7", "a3d80", "a3e50"],
+      ["words/destination8", "a3d64", "a3e34"],
+      ["words/destination9", "a3d18", "a3de8"],
+      ["words/destination10", "a3d78", "a3e48"],
+      ["words/destination11", "a3d44", "a3e14"],
+      ["words/destination12", "a3d54", "a3e24"],
+      ["words/destination13", "a3d6c", "a3e3c"]
     ]
   }
 }

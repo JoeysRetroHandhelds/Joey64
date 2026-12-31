@@ -7,7 +7,7 @@ import java.io.File
 
 class LegionLockTest {
     @Test fun arenaReticleRequiresAnExactFrameAndHoldsOnStart() {
-        val spec=JSONObject(File("src/debug/assets/companion/NLLJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NLLJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("legionLock",plan.title?.scene)
         val row=mutableMapOf("top" to 312,"base" to 384,"pause" to 0,"@resident" to 0)

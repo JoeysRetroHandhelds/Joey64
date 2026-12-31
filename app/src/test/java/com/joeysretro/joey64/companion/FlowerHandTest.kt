@@ -7,7 +7,7 @@ import java.io.File
 
 class FlowerHandTest {
     @Test fun onlyThePlayersRemainingCardsAreShownInOrder() {
-        val spec=JSONObject(File("src/debug/assets/companion/NHFJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NHFJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("flowerHand",plan.title?.scene)
         val slots=listOf(0,40,39,24,3,35,0,0)

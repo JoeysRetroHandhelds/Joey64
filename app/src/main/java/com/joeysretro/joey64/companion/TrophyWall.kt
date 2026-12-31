@@ -70,12 +70,8 @@ internal object TrophyWall {
         }
         fun number(key: String, center: Float, y: Float, scale: Float) {
             val digits = values.getValue(key).toString().map { art.getValue(it.toString()) }
-            val gap = scale*2
-            var x = center-(digits.sumOf { it.width }*scale+(digits.size-1)*gap)/2
-            for (b in digits) {
-                val width = b.width*scale
-                stamp(c,p,b,x+width/2,y,scale)
-                x += width+gap
+            PageInk().digitRow(digits,center,scale) { b,x ->
+                stamp(c,p,b,x,y,scale)
             }
         }
         plate(288f,54f,466f,330f,0f,0xbb8858)

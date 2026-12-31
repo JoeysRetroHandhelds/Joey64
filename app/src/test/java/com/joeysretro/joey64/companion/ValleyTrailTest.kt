@@ -7,7 +7,7 @@ import java.io.File
 
 class ValleyTrailTest {
     @Test fun bothTitleLayersFitAlongsideTheExploredFloor() {
-        val spec=JSONObject(File("src/debug/assets/companion/NSIJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NSIJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("valleyTrail",plan.title?.scene)
         assertEquals(16*PagePlan.STRIDE,plan.title!!.requests.size)

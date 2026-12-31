@@ -7,7 +7,7 @@ import java.io.File
 
 class BeatClockTest {
     @Test fun displayedTimeUsesTheCountdownThroughStoppages() {
-        val plan=PagePlan.of(JSONObject(File("src/debug/assets/companion/NJEJ.json").readText()))
+        val plan=PagePlan.of(JSONObject(File("src/main/assets/companion/NJEJ.json").readText()))
         assertEquals("beatClock",plan.title?.scene)
         val timer=plan.names.indexOf("ticks")*PagePlan.STRIDE
         assertEquals(0xf7b04,plan.rows[timer])

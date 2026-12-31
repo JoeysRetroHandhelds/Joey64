@@ -151,12 +151,12 @@ internal object HuntBook {
             }
             val w = tile.width*scale/2 * (320f/512f)
             val h = tile.height*scale/2
-            c.drawBitmap(tile, null, RectF(x-w, y-h, x+w, y+h), paint)
+            c.drawCenteredImage(tile, null, x, y-h, 2*w, 2*h, paint)
         }
         piece("baby"+active%4, 620f, 286f, 9f)
         when (board) {
-            0 -> piece("statue", 640f, 775f, 7.5f)
-            1 -> piece("chest", 646f, 764f, 10f)
+            0 -> piece("statue", 620f, 775f, 7.5f)
+            1 -> piece("chest", 620f, 764f, 10f)
             2 -> for (i in 0..2) piece("treat$i", 370f+250f*i, 764f, 10f)
         }
     }

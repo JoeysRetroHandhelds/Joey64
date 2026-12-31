@@ -57,7 +57,7 @@ internal object RaceGrid {
         }
         p.color=0xb0000928.toInt()
         c.drawRect(left,72f,right,508f,p)
-        c.drawBitmap(mark,Rect(0,0,148,41),RectF(42f,124f,1198f,444f),p)
+        c.drawCenteredImage(mark,Rect(0,0,148,41),620f,124f,1156f,320f,p)
         p.color=0xff313dc4.toInt()
         c.drawRect(c.clipBounds.left.toFloat(),508f,c.clipBounds.right.toFloat(),956f,p)
         for(i in 0..2) {

@@ -105,11 +105,21 @@ internal class Survey(source:ByteBuffer,layout:org.json.JSONArray):MapLayer {
                     (points[p+2]-x)*scale,(y-points[p+3])*scale,paint)
             }
         }
-        c.rotate(-180f*values.getValue("angle")/2147483648f)
+        // Keep the arrow's visible span on the map center at every heading.
+        // Project the tip and both rear corners before rotating the outline.
+        val degrees=-180f*values.getValue("angle")/2147483648f
+        val radians=Math.toRadians(degrees.toDouble())
+        val forward=kotlin.math.cos(radians).toFloat()
+        val side=24f*kotlin.math.abs(kotlin.math.sin(radians)).toFloat()
+        val tip=39f*forward
+        val rear=-27f*forward
+        c.translate(-(minOf(tip,rear-side)+maxOf(tip,rear+side))/2,0f)
+        c.rotate(degrees)
         paint.style=Paint.Style.FILL
         paint.color=0xfffff6d6.toInt()
         c.drawPath(marker,paint)
         paint.style=Paint.Style.STROKE
+        paint.strokeJoin=Paint.Join.ROUND
         paint.strokeWidth=5f
         paint.color=0xff3a1c11.toInt()
         c.drawPath(marker,paint)
@@ -354,11 +364,14 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         c.drawColor(Color.BLACK)
         if (dark) return
         val s=minOf(width/1240f,height/1080f)
-        background?.let {
+        // The custom cups reuse the same course number. The loaded course
+        // header selects both the preview and its matching name.
+        val preview = if (title) null else data?.get("raceCard")?.let { art["track$it"] }
+        (preview ?: background)?.let {
             val fill=maxOf(width.toFloat()/it.width,height.toFloat()/it.height)
             val x=(width-it.width*fill)/2
-            val y=(height-it.height*fill)/2
-            c.drawBitmap(it,null,RectF(x,y,width-x,height-y),ink)
+            val y=if (spec.optBoolean("alignTop")) 0f else (height-it.height*fill)/2
+            c.drawBitmap(it,null,RectF(x,y,width-x,y+it.height*fill),ink)
         }
         spec.optJSONArray("wash")?.let { wash ->
             val rgb=Color.parseColor(wash.getString(0)) and 0xffffff
@@ -385,10 +398,13 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             c.restore()
             return
         }
-        fun draw(key: String,x: Float,y: Float,h: Float) {
+        var measuring: PageInk? = null
+        fun picture(key: String,x: Float,y: Float,h: Float, glyph: Boolean) {
             val im=art.getValue(key)
             val w=h*im.width/im.height
-            val box=RectF(x-w/2,y-h/2,x+w/2,y+h/2)
+            val left=if (glyph) x-w/2 else PageInk.start(im,x,w)
+            measuring?.let { it.add(im,left,w); return }
+            val box=RectF(left,y-h/2,left+w,y+h/2)
             // Keep advances based on the source ink, including when an atlas
             // has no transparent gutter for bilinear filtering.
             val padded=if (key.length==1) art["@padded/"+key] else null
@@ -398,17 +414,35 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             box.offset(-2f,-5f)
             c.drawBitmap(padded ?: im,null,box,ink)
         }
-        fun drawText(content:String,x:Float,y:Float,h:Float,gap:Int,leftAligned:Boolean) {
+        fun draw(key:String,x:Float,y:Float,h:Float) = picture(key,x,y,h,false)
+        fun drawText(content:String,x:Float,y:Float,h:Float,gap:Int,leftAligned:Boolean,group:PageInk?=null,
+                     maxWidth:Float=Float.POSITIVE_INFINITY) {
             val widths=content.map { ch -> if(ch==' ') h*.55f else if(ch=='.' && art.getValue(".").height<(art["0"]?.height ?: 0)/2) h*.31f else art.getValue(ch.toString()).let { h*it.width/it.height } }
-            var left=if (leftAligned) x else x-(widths.sum()+gap*(content.length-1))/2
-            content.forEachIndexed { j,ch ->
-                val xx=left+widths[j]/2
-                if (ch.code==39 && art["@raisedApostrophe"]!==art["'"] &&
-                    art.getValue("'").height<art.getValue("0").height) draw(ch.toString(),xx,y-h*.32f,h*.33f)
-                else if (ch=='.' && art.getValue(".").height<(art["0"]?.height ?: 0)/2) draw(".",xx,y+h*.32f,h*.31f)
-                else if (ch!=' ') draw(ch.toString(),xx,y,h)
-                left+=widths[j]+gap
+            fun run(start:Float, bounds:PageInk?, scale:Float=1f) {
+                var left=start
+                content.forEachIndexed { j,ch ->
+                    val xx=left+widths[j]*scale/2
+                    if (ch!=' ') {
+                        val key=ch.toString()
+                        val im=art.getValue(key)
+                        val raised=ch.code==39 && art["@raisedApostrophe"]!==art["'"] && im.height<art.getValue("0").height
+                        val dot=ch=='.' && im.height<(art["0"]?.height ?: 0)/2
+                        val size=scale*when { raised -> h*.33f; dot -> h*.31f; else -> h }
+                        if (bounds!=null) {
+                            val width=size*im.width/im.height
+                            bounds.add(im,xx-width/2,width)
+                        } else picture(key,xx,when { raised -> y-h*scale*.32f; dot -> y+h*scale*.32f; else -> y },size,true)
+                    }
+                    left+=(widths[j]+gap)*scale
+                }
             }
+            if (leftAligned) {
+                run(x,group)
+                return
+            }
+            val bounds=PageInk().apply { run(0f,this) }
+            val scale=bounds.fit(maxWidth)
+            run(x+bounds.shift(0f)*scale,group,scale)
         }
         fun text(content:String,x:Float,y:Float,h:Float,gap:Int) = drawText(content,x,y,h,gap,false)
         val words=spec.optJSONObject("strings")
@@ -421,7 +455,12 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             ink.colorFilter=PorterDuffColorFilter(color,PorterDuff.Mode.SRC_IN)
             value.forEachIndexed { index,ch ->
                 val right=cursor+widths[index]*font
-                if(ch!=' ') c.drawBitmap(art.getValue(ch.toString()),null,RectF(cursor,y-font/2,right,y+font/2),ink)
+                if(ch!=' ') {
+                    val glyph=art.getValue(ch.toString())
+                    val bounds=measuring
+                    if (bounds!=null) bounds.add(glyph,cursor,right-cursor)
+                    else c.drawBitmap(glyph,null,RectF(cursor,y-font/2,right,y+font/2),ink)
+                }
                 cursor=right+font*.057f
             }
             ink.colorFilter=null
@@ -460,8 +499,19 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
             return
         }
         val widgets=PageRows.select(spec,values)
+        fun centeredGroup(center: Float, render: (Float) -> Unit) {
+            val bounds = PageInk()
+            measuring = bounds
+            render(0f)
+            measuring = null
+            render(bounds.shift(center))
+        }
+        val grouped=if (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)=="standings") {
+            races.drawGroups(widgets,::centeredGroup)
+        } else emptySet()
         for (i in 0 until widgets.length()) {
             val main = widgets.getJSONArray(i)
+            if (main in grouped) continue
             val row = if (courseTable != null && !mapped && main.getString(0) in listOf("counter", "redCoins"))
                 courseTable.getJSONObject(if (values["coinsShown"] == 0) "largePair" else "large")
                     .getJSONArray(if (main.getString(0) == "counter") main.getString(5) else "redCoins") else expanded?.optJSONArray(i.toString()) ?: main
@@ -602,7 +652,9 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                             if(i==0) disk(u,v,r*.18f,0xffb5382b.toInt())
                             else if(r>=24f) {
                                 disk(u,v,r*.61f,Color.WHITE)
-                                c.drawBitmap(art.getValue(i.toString()),null,rect(u,v,r*.42f,r*.42f),ink)
+                                val number=art.getValue(i.toString())
+                                val left=PageInk().apply { addDarkNumber(number,r*.84f) }.shift(u)
+                                c.drawBitmap(number,null,RectF(left,v-r*.42f,left+r*.84f,v+r*.42f),ink)
                             }
                         }
                         if(i!=0) ball(x+(if(i<=8) i-4.5f else i-12f)*139,y+(if(i<=8) -420 else 420),56f)
@@ -652,7 +704,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     c.drawBitmap(art.getValue(row.getString(4)),null,RectF(x-w/2,y-h/2,x+w/2,y+h/2),ink)
                     ink.colorFilter=null
                 }
-                "line" -> {
+                "line", "centerLine", "linePair", "iconLine" -> {
                     val key=row.getString(4)
                     val value=when {
                         key=="clock" -> {
@@ -662,10 +714,31 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                             (sec/60).toString().padStart(2,'0')+":"+(sec%60).toString().padStart(2,'0')
                         }
                         key.startsWith("{") -> values.getValue(key.drop(1).dropLast(1)).toString()
+                        row.getString(0)=="linePair" -> words!!.getString(key)
                         row.length()>6 -> words!!.getString(key+values.getValue(row.getString(6)))
                         else -> words!!.getString(key)
                     }
-                    line(value,x,y,h,row.getInt(5).toFloat())
+                    val limit=row.getInt(5).toFloat()
+                    when(row.getString(0)) {
+                        "line" -> line(value,x,y,h,limit)
+                        "linePair" -> centeredGroup(x) { offset ->
+                            line(value,offset,y,h,limit)
+                            val next=row.getString(6)
+                            val label=if(next.startsWith("{")) values.getValue(next.drop(1).dropLast(1)).toString()
+                                else words!!.getString(next)
+                            line(label,offset+row.getInt(7),y,row.getInt(8).toFloat(),row.getInt(9).toFloat())
+                        }
+                        "iconLine" -> centeredGroup(x) { offset ->
+                            val icon=art.getValue(row.getString(6))
+                            val width=row.getInt(7).toFloat()
+                            val height=row.getInt(8).toFloat()
+                            val bounds=measuring
+                            if (bounds!=null) bounds.add(icon,offset,width)
+                            else c.drawBitmap(icon,null,RectF(offset,y-height/2,offset+width,y+height/2),ink)
+                            line(value,offset+width+row.getInt(9),y,h,limit)
+                        }
+                        else -> centeredGroup(x) { offset -> line(value,offset,y,h,limit) }
+                    }
                 }
                 "entries" -> {
                     val level=values.getValue(row.getString(8))
@@ -703,7 +776,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "storybook" -> Storybook.draw(c)
                 "teamSheet" -> TeamSheet.draw(c,art,values,spec,::draw,::text)
                 "stadiumParty" -> StadiumParty.draw(c,art,values,spec)
-                "arena" -> BattleField.draw(c,art,values,spec,::draw,::text)
+                "arena" -> BattleField.draw(c,art,values,spec,::draw,::text,::centeredGroup)
                 "dashboard" -> RoadDashboard.draw(c,art,values)
                 "tennisBoard" -> TennisBoard.draw(c,art,values)
                 "podRace" -> PodRace.draw(c,art,values)
@@ -1047,6 +1120,11 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "townsville" -> Townsville.draw(c,art,values)
                 "marshHud" -> MarshHud.draw(c,art,values)
                 "firstCourt" -> FirstCourt.draw(c,art,values)
+                "courtRecords" -> CourtRecords.draw(c,art,values.getValue("recordId"))
+                "laceCounter" -> {
+                    LaceCounter.backdrop(c,art)
+                    LaceCounter.digits(values)?.let { text("Lx"+it,x,y,h,0) }
+                }
                 "snoCircuit" -> SnoCircuit.draw(c,art,values)
                 "maddenDrive" -> MaddenDrive.draw(c,art,values)
                 "jamBoard" -> JamBoard.draw(c,art,values)
@@ -1074,6 +1152,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "icon" -> draw(row.getString(4),x,y,h)
                 "fill" -> {
                     val n=row.optInt(6,-1).takeIf { it>=0 } ?: values.getValue(row.getString(6))
+                    val slots=if (row.optInt(6,-1)>=0) n else
+                        spec.getJSONObject("fields").getJSONArray(row.getString(6)).getInt(3)
                     val amount=values.getValue(row.getString(5))-row.optInt(8,0)
                     val icons=row.getJSONArray(4)
                     val extraTiers=(row.length()-9).coerceAtLeast(0)
@@ -1081,7 +1161,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                         ink.alpha=if (j<amount) 255 else 80
                         val tier=((amount-1-j).coerceAtLeast(0)/n).coerceAtMost(extraTiers)
                         val strip=if (tier==0) icons else row.getJSONArray(8+tier)
-                        draw(strip.getString(j%strip.length()),x+row.getInt(7)*(j-(n-1)/2f),y,h)
+                        draw(strip.getString(j%strip.length()),x+row.getInt(7)*(j-(slots-1)/2f),y,h)
                     }
                     ink.alpha=255
                 }
@@ -1147,15 +1227,22 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                         c.drawRoundRect(x-478f,cy-h*.74f,x+478f,cy+h*.74f,16f,16f,ink)
                         ink.color=Color.WHITE
                     }
-                    drawText(content,x,cy,h,row.getInt(5),row.optString(6)=="left")
+                    val limit=row.optJSONObject(6)?.optInt("maxWidth",Int.MAX_VALUE) ?: Int.MAX_VALUE
+                    drawText(content,x,cy,h,row.getInt(5),row.optString(6)=="left",maxWidth=limit.toFloat())
                 }
                 "counter" -> {
                     val num=values.getValue(row.getString(5)).toString()
                     val unit=minOf(h,row.getInt(6)/(1.9f+.72f*num.length))
-                    val left=x-unit*(1.9f+.72f*num.length)/2
-                    draw(row.getString(4),left+.5f*unit,y,unit)
+                    val icon=row.getString(4)
+                    val digits=unit*(1.9f+.36f*num.length)
+                    val bounds=PageInk()
+                    bounds.centered(art.getValue(icon),.5f*unit,unit)
+                    bounds.centered(art.getValue("times"),1.45f*unit,.55f*unit)
+                    drawText(num,digits,y,.72f*unit,-3,false,bounds)
+                    val left=bounds.shift(x)
+                    draw(icon,left+.5f*unit,y,unit)
                     draw("times",left+1.45f*unit,y,.55f*unit)
-                    text(num,left+unit*(1.9f+.36f*num.length),y,.72f*unit,-3)
+                    text(num,left+digits,y,.72f*unit,-3)
                 }
                 "fuel" -> {
                     val amount=Float.fromBits(values.getValue(row.getString(4)))
@@ -1353,7 +1440,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     val u=coord(1,"x")
                     val v=coord(2,"z")
                     if (u<0 || v<0 || u>=map.width || v>=map.height) continue
-                    val cx=x+(u-map.width/2f)*scale
+                    val cx=PageInk.start(map,x,map.width*scale)+u*scale
                     val cy=y+(v-map.height/2f)*scale
                     ink.color=0xff372008.toInt()
                     c.drawCircle(cx,cy,14.5f,ink)
@@ -1439,7 +1526,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     repeat(total) { i ->
                         val part=(values.getValue(row.getString(5))-step*i).coerceIn(0,step)
                         draw(row.getString(4)+((4*part+step-1)/step),
-                            x+(i%cols-(minOf(total,cols)-1)/2f)*row.getInt(9),y+i/cols*row.getInt(10),h)
+                            x+(i%cols-(cols-1)/2f)*row.getInt(9),y+i/cols*row.getInt(10),h)
                     }
                 }
                 "bits" -> {

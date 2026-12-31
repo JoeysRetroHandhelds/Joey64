@@ -7,7 +7,7 @@ import java.io.File
 
 class BellPocketTest {
     @Test fun onlyAlignedHeartDigitsOutsideThePauseAndDialogueScreens() {
-        val spec=JSONObject(File("src/debug/assets/companion/NDRJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NDRJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("bellPocket",plan.title?.scene)
         assertEquals(24*PagePlan.STRIDE,plan.title?.requests?.size)

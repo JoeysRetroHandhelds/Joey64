@@ -35,18 +35,19 @@ internal object SkiLift {
             c.drawPath(path,ink(rgb))
         }
 
-        fun sprite(key:String,x:Int,y:Int,h:Int) {
+        fun sprite(key:String,x:Int,y:Int,h:Int,strip:PageStrip?=null) {
             val src=art.getValue(key)
             val image=art["@padded/"+key] ?: src
             val scale=h*.5f/src.height
             val w2=image.width*scale
             val h2=image.height*scale
-            c.drawBitmap(image,null,RectF(x-w2,y-h2,x+w2,y+h2),ink(0xffffff))
+            if (strip == null) c.drawCenteredImage(image,null,x.toFloat(),y-h2,2*w2,2*h2,ink(0xffffff))
+            else strip.tile(image,x-w2,y-h2,2*w2,2*h2)
         }
 
-        fun digits(value:String,x:Int,y:Int) {
+        fun digits(value:String,x:Int,y:Int,strip:PageStrip) {
             val step=if ('/' in value) 56 else 54
-            value.forEachIndexed { i,ch -> sprite(ch.toString(),x+step*i-step*(value.length-1)/2,y,88) }
+            value.forEachIndexed { i,ch -> sprite(ch.toString(),x+step*i-step*(value.length-1)/2,y,88,strip) }
         }
 
         private fun spruce(x:Int,y:Int,s:Int) {
@@ -109,11 +110,15 @@ internal object SkiLift {
             poly(0xda3546,83,44,1157,44,1199,90,41,90)
             poly(0xceefff,83,24,1157,24,1198,65,42,65)
             poly(0xffffff,83,24,1157,24,1186,52,54,52)
-            sprite("lap",250,169,96)
-            digits("${v.getValue("lap")}/${v.getValue("laps")}",428,169)
+            val lap=PageStrip(c,ink(0xffffff))
+            sprite("lap",250,169,96,lap)
+            digits("${v.getValue("lap")}/${v.getValue("laps")}",428,169,lap)
+            lap.draw(342f)
             val gold=v.getValue("gold").toString()
-            digits(gold,850,169)
-            sprite("cash",919+27*gold.length,169,94)
+            val cash=PageStrip(c,ink(0xffffff))
+            digits(gold,850,169,cash)
+            sprite("cash",919+27*gold.length,169,94,cash)
+            cash.draw(898f)
         }
     }
 

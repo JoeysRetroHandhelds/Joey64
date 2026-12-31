@@ -47,7 +47,7 @@ internal object Blades {
     private fun stamp(c: Canvas, tile: Bitmap, x: Float, y: Float, scale: Float, paint: Paint) {
         val w = tile.width*scale/2
         val h = tile.height*scale/2
-        c.drawBitmap(tile,null,RectF(x-w,y-h,x+w,y+h),paint)
+        c.drawCenteredImage(tile,null,x,y-h,2*w,2*h,paint)
     }
 
     private fun scene(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap, play: Boolean, paint: Paint) {
@@ -95,13 +95,7 @@ internal object Blades {
         stamp(c,art.getValue("club"+home),962f,658f,6.25f,paint)
         val letters = art.getValue("letters")
         fun label(text: String, center: Float, y: Float, scale: Float) {
-            var x = center-(text.sumOf { glyphs.getValue(it).width()+1 }-1)*scale/2
-            for (ch in text) {
-                val r = glyphs.getValue(ch)
-                val width = r.width()*scale
-                c.drawBitmap(letters,r,RectF(x,y-4*scale,x+width,y+4*scale),paint)
-                x += width+scale
-            }
+            PageStrip(c,paint).atlas(text,letters,glyphs,center,y,scale,scale,scale)
         }
         label(values.getValue("awayScore").toString(),278f,949f,19f)
         label(values.getValue("homeScore").toString(),962f,949f,19f)

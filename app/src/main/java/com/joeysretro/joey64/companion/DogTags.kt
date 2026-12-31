@@ -45,7 +45,7 @@ internal object DogTags {
         p.color=-1
         val w=minOf(480f*mark.width/height,(c.clipBounds.right-c.clipBounds.left)/2f)
         val h=w*height/mark.width
-        c.drawBitmap(mark,Rect(0,0,mark.width,height),RectF(620-w,540-h,620+w,540+h),p)
+        c.drawCenteredImage(mark,Rect(0,0,mark.width,height),620f,540-h,2*w,2*h,p)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
@@ -86,9 +86,11 @@ internal object DogTags {
             }
         }
         p.color=-1
-        c.drawBitmap(art.getValue("gauge"),null,RectF(60f,895f,1180f,1055f),p)
+        val gauge = art.getValue("gauge")
+        val left = PageInk.start(gauge,620f,1120f)
+        c.drawBitmap(gauge,null,RectF(left,895f,left+1120,1055f),p)
         val fuel=values.getValue("fuel")
         p.color=0xffff4900.toInt()
-        c.drawRect(120f,935f,120f+9.6f*fuel,1015f,p)
+        c.drawRect(left+60,935f,left+60+9.6f*fuel,1015f,p)
     }
 }

@@ -96,7 +96,7 @@ internal object ExoticWheel {
             val ratio = 187f/maxOf(rank.width,rank.height)
             val x = rank.width*ratio/2
             val h = rank.height*ratio/2
-            c.drawBitmap(rank,null,RectF(-x,-h,x,h),p)
+            c.drawCenteredImage(rank,null,0f,-h,2*x,2*h,p)
         }
         c.restore()
         p.shader = null
@@ -107,7 +107,7 @@ internal object ExoticWheel {
     fun title(c: Canvas, art: Map<String,Bitmap>, mark: Bitmap) {
         val lower = art["@title/lower"] ?: art.getValue("lower")
         val p = wheel(c,552f,.69f,null)
-        c.drawBitmap(mark,null,RectF(354f,34f,886f,261f),p)
+        c.drawCenteredImage(mark,null,620f,34f,532f,227f,p)
         c.drawBitmap(lower,null,RectF(238f,844f,1002f,1035f),p)
     }
 

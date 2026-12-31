@@ -7,7 +7,7 @@ import org.junit.Test
 
 class MahjongMasterTest {
     @Test fun discardMovesOutOfTheHand() {
-        val spec = JSONObject(File("src/debug/assets/companion/NMMJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NMMJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("mahjongMaster",plan.title?.scene)
         val row = mutableMapOf("masterFaces" to 0x62d362d3, "rack" to 13, "river" to 0, "draw" to 0x97)

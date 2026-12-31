@@ -113,9 +113,15 @@ internal object TankScope {
             bolt(xBolt,939)
         }
         val digits = values.getValue("ammo").toString()
-        val width = 220+54+digits.length*99-27
-        val start = 620-width/2f
-        pic("shell",start+110,938f,11f)
-        digits.forEachIndexed { i, ch -> pic(ch.toString(),start+274+36+i*99,944f,12f) }
+        val row = PageStrip(c,p)
+        fun counter(key: String, cx: Float, cy: Float, scale: Float) {
+            val image = art.getValue(key)
+            val w = image.width*scale
+            val h = image.height*scale
+            row.tile(image,cx-w/2,cy-h/2,w,h)
+        }
+        counter("shell",110f,938f,11f)
+        digits.forEachIndexed { i, ch -> counter(ch.toString(),310f+i*99,944f,12f) }
+        row.draw(620f)
     }
 }

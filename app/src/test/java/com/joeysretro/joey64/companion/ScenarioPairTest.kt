@@ -7,7 +7,7 @@ import java.io.File
 
 class ScenarioPairTest {
     @Test fun movementOverlayUsesTheSameOriginAsTheBay() {
-        val spec=JSONObject(File("src/debug/assets/companion/NS4J.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NS4J.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("scenarioPair",plan.title?.scene)
         assertEquals(143,plan.names.count { it.startsWith("land") })

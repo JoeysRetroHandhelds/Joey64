@@ -51,7 +51,7 @@ internal object BrainCell {
         fun sprite(key: String, x: Float, y: Float, size: Float) {
             val im = art.getValue("@padded/"+key)
             val h = size*im.height/im.width
-            c.drawBitmap(im,null,RectF(x-size/2,y-h/2,x+size/2,y+h/2),p)
+            c.drawCenteredImage(im,null,x,y-h/2,size,h,p)
         }
         fun cell(x: Float, key: String, count: Int, health: Boolean) {
             p.shader = RadialGradient(x,428f,241f,
@@ -63,7 +63,17 @@ internal object BrainCell {
             sprite(key,x,428f,if (health) 350f else 307f)
             val digits = count.toString()
             val step = 100f
-            var at = x - digits.length*step/2
+            // Include the multiplication sign or percent sign in the row.
+            // Its edges are the rotated arms or the two dots respectively.
+            val extent = if (health) 38f else 35.34f
+            val sign = if (health) digits.length*step else 0f
+            val bounds = PageInk()
+            bounds.add(sign-extent,2*extent,PageInk.Edges(0f,1f))
+            digits.forEachIndexed { i,digit ->
+                val center = (i+if (health) 0 else 1)*step
+                bounds.add(art.getValue("@padded/"+digit),center-58,116f)
+            }
+            var at = bounds.shift(x)
             if (!health) {
                 p.color = 0xfffff300.toInt()
                 c.save()
@@ -75,7 +85,9 @@ internal object BrainCell {
                 at += step
             }
             for (digit in digits) {
-                sprite(digit.toString(),at,764f,116f)
+                val im = art.getValue("@padded/"+digit)
+                val h = 116f*im.height/im.width
+                c.drawBitmap(im,null,RectF(at-58,764f-h/2,at+58,764f+h/2),p)
                 at += step
             }
             if (health) {

@@ -7,7 +7,7 @@ import org.junit.Test
 
 class DetectiveClubTest {
     @Test fun fourPlayersKeepTheirOwnStatsAndNameTiles() {
-        val spec = JSONObject(File("src/debug/assets/companion/N64J.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/N64J.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("detectiveClub", plan.title?.scene)
         assertEquals(listOf(133,166,103,99),listOf(0xa5ed,0xa5dc,0xa5b9,0xa5b1).map(DetectiveClub::glyph))

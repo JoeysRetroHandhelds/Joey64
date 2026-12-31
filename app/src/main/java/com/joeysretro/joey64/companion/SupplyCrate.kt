@@ -40,14 +40,14 @@ internal object SupplyCrate {
             val w = im.width*scale/2
             val h = im.height*scale/2
             p.color = -1
-            c.drawBitmap(im,null,RectF(x-w,y-h,x+w,y+h),if (b.height<=24) pixel else p)
+            c.drawCenteredImage(im,null,x.toFloat(),y-h,w*2,h*2,if (b.height<=24) pixel else p)
         }
         if (mark!=null) {
             c.drawColor(0xff000000.toInt())
             c.drawBitmap(art.getValue("factory"),null,RectF(-340f,-180f,1580f,1260f),p)
             c.drawColor(0x85000000.toInt())
-            pic(art.getValue("crest"),644,540,1.28f)
-            pic(mark,616,365,1010f/mark.width)
+            pic(art.getValue("crest"),620,540,1.28f)
+            pic(mark,620,365,1010f/mark.width)
             return
         }
         c.drawColor(0xff15191a.toInt())
@@ -86,17 +86,20 @@ internal object SupplyCrate {
             val glyphs = s.map { art.getValue(if(it=='/') "slash" else it.toString()) }
             fun size(b: Bitmap) = if (b===art["slash"]) 9 else scale
             val gap = scale+4
-            var at = x-(glyphs.sumOf { it.width*size(it) }+gap*(s.length-1))/2
+            val strip = PageStrip(c,pixel)
+            var at = 0f
             for (b in glyphs) {
-                val width = b.width*size(b)
-                pic(b,at+width/2,y,size(b).toFloat())
-                at+=width+gap
+                val im = pad(b)
+                val s = size(b).toFloat()
+                strip.tile(im,at-s,y-im.height*s/2,im.width*s,im.height*s)
+                at+=b.width*s+gap
             }
+            strip.draw(x.toFloat())
         }
         for ((i,key) in listOf("hp","shells","armor").withIndex()) {
             val x = 242+i*378
             plate(x-176,120,352,439)
-            pic(art.getValue(key),x+(if(i==2) 0 else -5),if(i==1) 259 else if(i==2) 269 else 264,10f)
+            pic(art.getValue(key),x,if(i==1) 259 else if(i==2) 269 else 264,10f)
             box(x-135,390,270,3,1,0xff444d48)
             line(values.getValue(key).toString(),x,467,5)
         }

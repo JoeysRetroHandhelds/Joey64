@@ -37,11 +37,12 @@ internal object HomePlate {
         fun tile(key:String,x:Float,y:Float,w:Float,h:Float) {
             c.drawBitmap(art.getValue(key),null,RectF(x,y,x+w,y+h),p)
         }
+        val strip=PageStrip(c,p)
         fun glyph(key:String,x:Float,y:Float,s:Float) {
             val a=padded(art.getValue("glyph"+values.getValue(key)))
             val w=a.width*s/2
             val h=a.height*s/2
-            c.drawBitmap(a,null,RectF(x-w,y-h,x+w,y+h),p)
+            strip.tile(a,x-w,y-h,2*w,2*h)
         }
         for(i in -2..2) {
             tile("crowd",410f+i*420,0f,420f,515f)
@@ -59,17 +60,20 @@ internal object HomePlate {
         panel(347f,32f,546f,178f)
         for((i,key) in listOf("half","middle","last","inning").withIndex())
             glyph(key,435f+i*110+(if(i==3) 60 else 0),121f,7f)
+        strip.draw(620f)
         for((i,key) in listOf("away","home").withIndex()) {
             val x=75f+i*565
             panel(x,244f,525f,531f)
             c.drawBitmap(art.getValue(key+"Shirt"),android.graphics.Rect(0,0,64,46),RectF(x,244f,x+525,557f),p)
             glyph(key,x+262f,665f,10f)
+            strip.draw(x+262.5f)
         }
         for((i,key) in listOf("balls","strikes","outs").withIndex()) {
             val x=75f+i*370
             panel(x,820f,350f,210f)
             glyph(key+"Label",x+88,925f,8f)
             glyph(key,x+260,925f,8f)
+            strip.draw(x+175f)
         }
     }
 }

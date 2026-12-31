@@ -31,10 +31,13 @@ internal object DerbyDistance {
         tile(key+"Horse",83,80,1074,800)
         if (first) tile("tail",827,560,248,320)
         tile("paper",0,880,1240,200,Rect(24,4,148,22))
-        for (i in 0..9) {
-            if (i==4 || i==5) continue
-            val x=(v.getValue("$key$i")-0x9a10)*2
-            tile("digits",275+i*75,923,75,120,Rect(x,0,x+8,12))
+        for (start in listOf(0,6)) {
+            val distance=PageStrip(c,p)
+            for (i in start until start+4) {
+                val x=(v.getValue("$key$i")-0x9a10)*2
+                distance.tile(art.getValue("digits"),(i-start)*75f,923f,75f,120f,Rect(x,0,x+8,12))
+            }
+            distance.draw(425f+start*75)
         }
     }
 }

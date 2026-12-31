@@ -13,8 +13,8 @@ internal object CrayonDuel {
         }
         layer(Rect(160,124,288,164), RectF(36f,24f,548f,184f))
         layer(Rect(288,124,416,172), RectF(720f,414f,1232f,606f))
-        layer(Rect(0,124,160,196), RectF(0f,522f,1240f,1080f))
-        layer(Rect(0,0,464,124), RectF(17f,148f,1223f,470f))
+        c.drawCenteredImage(image,Rect(0,124,160,196),620f,522f,1240f,558f,p)
+        c.drawCenteredImage(image,Rect(0,0,464,124),620f,148f,1206f,322f,p)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
@@ -46,7 +46,7 @@ internal object CrayonDuel {
             val center=330f+580*side
             val id=v.getValue("fighter$side")
             fun stamp(key:String,w:Float,h:Float,y:Float,src:Rect?=null) {
-                c.drawBitmap(art.getValue(key),src,RectF(center-w/2,y,center+w/2,y+h),p)
+                c.drawCenteredImage(art.getValue(key),src,center,y,w,h,p)
             }
             stamp("tag$side",176f,88f,62f)
             // The portrait tiles are stored bottom row first.
@@ -58,10 +58,12 @@ internal object CrayonDuel {
             // The short left names are 32 pixels across, packed two rows per
             // line of the wide name slot. Keep their original row stride.
             if (side==0 && id!=9) {
+                val name=PageStrip(c,p)
                 for (i in 0..7) {
                     val x=i%2*32
-                    stamp("name0",384f,12f,665f+12*i,Rect(x,i/2,x+32,i/2+1))
+                    name.tile(art.getValue("name0"),0f,665f+12*i,384f,12f,Rect(x,i/2,x+32,i/2+1))
                 }
+                name.draw(center)
             } else {
                 val w=if (id==9) 40 else 32
                 val h=if (id==0) 8 else 9

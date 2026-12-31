@@ -871,7 +871,18 @@ internal object PageBanks {
             if(layout.optString("scene")=="harvestAtlas") return mapOf("logo" to HarvestAtlas.pack(layers))
             if(layout.optString("scene")=="villageTalk")
                 return mapOf("logo" to VillageTalk.logo(layers),"@title/grass" to layers.getValue("grass"))
-            val image=layers.getValue("logo")
+            val image=layers.getValue("logo").let { source ->
+                // The kart title uses black around the letters, even where
+                // the cartridge sets the alpha bit.
+                if (!layout.optBoolean("blackKey")) source else {
+                    val w=source.width
+                    val h=source.height
+                    val pixels=IntArray(w*h)
+                    source.getPixels(pixels,0,w,0,0,w,h)
+                    for (i in pixels.indices) if ((pixels[i] and 0xffffff)==0) pixels[i]=0
+                    Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
+                }
+            }
             // A full-screen picture the scene masks by position: its clear edges stay.
             if(layout.optString("scene") in setOf("runeArch","zone2000")) return mapOf("logo" to image)
             var left=image.width
@@ -900,6 +911,9 @@ internal object PageBanks {
             if (!layout.has("background") && !layout.has("scene")) return mapOf("logo" to mark)
             val scene=layout.optString("scene")
             val art=when {
+                // The logo's two text layers share names with the dial halves.
+                // They are already in the composed mark.
+                scene=="clock" -> layers - "upper" - "lower"
                 (scene=="dashboard" || scene=="targetScope") && profile.has("chunks") -> {
                     val block=profile.getJSONObject("cartridge")
                     val start=block.getInt("base")
@@ -916,6 +930,9 @@ internal object PageBanks {
 
     /** The background may bleed past the center. Keep the entire mark in the safe area. */
     fun drawTitle(c:Canvas,layout:JSONObject,art:Map<String,Bitmap>,mark:Bitmap) {
+        if (layout.optString("scene")=="lace") return LaceCounter.title(c,art,mark)
+        if (layout.optString("scene")=="courtroom") return CourtRecords.title(c,art,mark)
+        if (layout.optJSONObject("resident")?.optString("layout")=="tackleCard") return TackleCard.title(c,art,mark)
         if (layout.optString("scene")=="jinseiGame") return JinseiGame.title(c,art,mark)
         if (layout.optString("scene")=="cityTerrain") return CityTerrain.title(c,mark)
         if (layout.optString("scene")=="powerMonitor") return PowerMonitor.title(c,art,mark)
@@ -932,8 +949,8 @@ internal object PageBanks {
             val top=maxOf(1080-299*scale,minOf(540f-163*scale,0f))
             c.drawColor(Color.BLACK)
             c.drawBitmap(art.getValue("barrel"),null,RectF(left,top,left+440*scale,top+299*scale),brush)
-            c.drawBitmap(art.getValue("figure"),null,RectF(left+205*scale,top+104*scale,left+323*scale,top+222*scale),brush)
-            c.drawBitmap(mark,44f,755f,brush)
+            c.drawCenteredImage(art.getValue("figure"),null,left+264*scale,top+104*scale,118*scale,118*scale,brush)
+            c.drawCenteredImage(mark,null,620f,755f,mark.width.toFloat(),mark.height.toFloat(),brush)
             return
         }
         fun cover(bg:Bitmap) {
@@ -963,7 +980,7 @@ internal object PageBanks {
         }
         if (layout.optString("scene")=="commandDeck") {
             cover(art.getValue("orbit"))
-            c.drawBitmap(mark,null,RectF(-100f,0f,1340f,1080f),brush)
+            c.drawCenteredImage(mark,null,620f,0f,1440f,1080f,brush)
             return
         }
         if (layout.optString("scene")=="clancer") return Clancer.title(c,art,mark)
@@ -1170,7 +1187,8 @@ internal object PageBanks {
         val x=layout.optInt("x",620).toFloat().coerceIn(w,maxOf(w,1240f-w))
         val y=layout.optInt("y",540).toFloat().coerceIn(h,maxOf(h,1080f-h))
         if (layout.optBoolean("finishFlag")) FinishFlag.draw(c,x,y,2*w)
-        c.drawBitmap(mark,null,RectF(x-w,y-h,x+w,y+h),brush)
+        val left=PageInk.start(mark,x,2*w)
+        c.drawBitmap(mark,null,RectF(left,y-h,left+2*w,y+h),brush)
         if (layout.optBoolean("cloudRider")) CloudFlight.title(c,art)
     }
 
@@ -1178,6 +1196,10 @@ internal object PageBanks {
         val art=decodeBanks(rom,profile)
         if (profile.optJSONObject("logo")?.optString("scene")=="grandTour")
             art["course"]=GrandTour.track(art)
+        if (profile.optJSONObject("logo")?.optString("scene")=="runner")
+            art["coin"]=RunnerPage.coin(art.getValue("coin"))
+        if (profile.optJSONObject("logo")?.optString("scene")=="spiderDials")
+            SpiderDials.prepare(art)
         if (profile.has("instrument")) {
             // Optional layer. Never discard the ordinary page for a bad prompt or missing label.
             try {
@@ -1673,7 +1695,8 @@ internal object PageBanks {
                         }
                         im=output
                     }
-                    row.optJSONArray(6)?.let { tint ->
+                    val base=if(fmt==-8) bank.optJSONObject("ia8Bases")?.optJSONArray(row.optString(0)) else null
+                    row.optJSONArray(6)?.takeIf { base==null }?.let { tint ->
                         val rgb=Color.rgb(tint.getInt(0),tint.getInt(1),tint.getInt(2))
                         val output=Bitmap.createBitmap(im.width,im.height,Bitmap.Config.ARGB_8888)
                         val paint=android.graphics.Paint().apply {
@@ -1686,16 +1709,16 @@ internal object PageBanks {
                         im=Bitmap.createBitmap(im,box.getInt(0),box.getInt(1),box.getInt(2)-box.getInt(0),box.getInt(3)-box.getInt(1))
                     }
                     // IA8 supplies separate coverage and intensity. Interpolate
-                    // from the environment colour to white without changing alpha.
-                    bank.optJSONObject("ia8Bases")?.optJSONArray(row.optString(0))?.let { base ->
-                        require(fmt == -8)
+                    // from the environment colour to the image's own colour, or white, without changing alpha.
+                    if(base!=null) {
+                        val top=row.optJSONArray(6)
                         val px=IntArray(im.width*im.height)
                         im.getPixels(px,0,im.width,0,0,im.width,im.height)
                         for (i in px.indices) {
                             val intensity=Color.red(px[i])
                             fun component(c:Int):Int {
                                 val low=base.getInt(c)
-                                return low+(255-low)*intensity/255
+                                return low+((top?.getInt(c) ?: 255)-low)*intensity/255
                             }
                             px[i]=Color.argb(Color.alpha(px[i]),component(0),component(1),component(2))
                         }
@@ -1812,6 +1835,7 @@ internal object PageBanks {
                 result["logo"]=Bitmap.createBitmap(image,1,1,318,238)
             }
             bank.optJSONArray("bikeWords")?.let { BikeConsole.words(data.duplicate(),it,result) }
+            bank.optJSONArray("records")?.let { CourtRecords.lines(rom,data,it,result) }
             bank.optJSONArray("tiles")?.let {
                 val n=it.getInt(0)
                 val w=it.getInt(1)

@@ -7,7 +7,7 @@ import java.io.File
 
 class BassFileTest {
     @Test fun lakeClockFollowsTheFishingSession() {
-        val spec = JSONObject(File("src/debug/assets/companion/NVBJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NVBJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("bassFile", plan.title?.scene)
         fun row(name: String) = plan.names.indexOf(name) * PagePlan.STRIDE

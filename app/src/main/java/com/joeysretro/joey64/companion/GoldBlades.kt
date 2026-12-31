@@ -145,7 +145,9 @@ internal object GoldBlades {
     fun title(c: Canvas, art: Map<String,Bitmap>, mark: Bitmap) {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         backdrop(c,p)
-        c.drawBitmap(art.getValue("@title/emblem"),null,RectF(-20f,17f,1260f,937f),p)
+        val emblem = art.getValue("@title/emblem")
+        val left = PageInk.start(emblem,620f,1280f)
+        c.drawBitmap(emblem,null,RectF(left,17f,left+1280f,937f),p)
         val h = 564f*mark.height/mark.width
         c.drawBitmap(mark,null,RectF(56f,472-h,1184f,472+h),p)
     }
@@ -153,12 +155,13 @@ internal object GoldBlades {
     fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         backdrop(c,p)
+        val row = PageStrip(c,p)
         fun stamp(key: String, x: Float, y: Float, h: Float) {
             val a = art.getValue("pad$key")
             val scale = h/(a.height-2)
             val w = scale*a.width
             p.color = 0xffffffff.toInt()
-            c.drawBitmap(a,null,RectF(x-w/2,y-scale,x+w/2,y+h+scale),p)
+            row.tile(a,x-w/2,y-scale,w,h+2*scale)
         }
         val digits = listOf("tens","ones").map { values.getValue(it).toString() }
         val widths = digits.map { key ->
@@ -167,10 +170,12 @@ internal object GoldBlades {
         }
         stamp(digits[0],606f-widths[1]/2,32f,161f)
         stamp(digits[1],634f+widths[0]/2,32f,161f)
+        row.draw(620f)
         for (i in 0..1) {
             val side = if (i==0) "left" else "right"
             val y = 248f+i*385
             stamp("fighter"+values.getValue(side+"ID"),620f,y,93f)
+            row.draw(620f)
             c.save()
             if (i==1) c.scale(-1f,1f,620f,0f)
             fun blade(left: Float, top: Float, right: Float, bottom: Float, color: Long) {

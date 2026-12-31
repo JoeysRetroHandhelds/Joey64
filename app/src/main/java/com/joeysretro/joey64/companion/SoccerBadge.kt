@@ -48,7 +48,7 @@ internal object SoccerBadge {
                 p.color=0xff087969.toInt()
                 c.drawRect(x.toFloat(),890f,x+200f,1060f,p)
             }
-            tile("day$i",x+4,912,192,128)
+            c.drawCenteredImage(art.getValue("day$i"),null,x+100f,912f,192f,128f,p)
         }
     }
 }

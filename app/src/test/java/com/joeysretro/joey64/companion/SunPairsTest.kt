@@ -7,7 +7,7 @@ import java.io.File
 
 class SunPairsTest {
     @Test fun thePlayersReadDifferentPositionsInTheSameQueue() {
-        val spec=JSONObject(File("src/debug/assets/companion/NPYJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NPYJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("sunPairs",plan.title?.scene)
         assertEquals(232,plan.title?.height)

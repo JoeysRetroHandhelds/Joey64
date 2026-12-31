@@ -7,7 +7,7 @@ import java.io.File
 
 class CrystalCompassTest {
     @Test fun compassAndCrystalsWaitDuringDialogueAndCameraCuts() {
-        val spec=JSONObject(File("src/debug/assets/companion/ND2J.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/ND2J.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("crystalCompass",plan.title?.scene)
         assertEquals(0x2158e0,plan.title?.requests?.first())

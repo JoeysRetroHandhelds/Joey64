@@ -34,9 +34,8 @@ internal object BeetleDash {
         val pen = Paint(Paint.FILTER_BITMAP_FLAG)
         pen.color = Color.BLACK
         c.drawRect(bounds.left.toFloat(),0f,bounds.right.toFloat(),1080f,pen)
-        // The title reader trims 12 transparent columns per side on this cartridge.
-        val half = mark.width*scale/2
-        c.drawBitmap(frame(mark),null,RectF(620-half,540-120*scale,620+half,540+120*scale),pen)
+        // Scanline reordering can leave a clear column on just one edge.
+        c.drawCenteredImage(frame(mark),null,620f,540-120*scale,mark.width*scale,240*scale,pen)
     }
 
     private val enamel = LinearGradient(0f,0f,0f,1080f,0xff194389.toInt(),0xff050a1d.toInt(),Shader.TileMode.CLAMP)
@@ -77,12 +76,11 @@ internal object BeetleDash {
         pen.shader = face
         disc(456f,-1)
         pen.shader = null
-        pen.textAlign = Paint.Align.CENTER
         pen.typeface = Typeface.DEFAULT_BOLD
         fun label(s: String,x: Float,y: Float,size: Float,color: Int) {
             pen.textSize = size
             pen.color = color
-            c.drawText(s,x,y,pen)
+            c.drawCenteredText(s,x,y,pen)
         }
         for (i in 0..40) {
             val angle = -120f+i*6

@@ -8,14 +8,16 @@ internal object BullCircuit {
     private val padded = WeakHashMap<Bitmap, Bitmap>()
 
     // Clear sampling border around the cartridge's tightly packed glyphs.
+    private fun pad(src: Bitmap) = padded.getOrPut(src) {
+        val w = src.width+2
+        val h = src.height+2
+        val pixels = IntArray(w*h)
+        src.getPixels(pixels,w+1,w,0,0,w-2,h-2)
+        Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
+    }
+
     private fun stamp(c: Canvas, p: Paint, src: Bitmap, x: Float, y: Float, scale: Float) {
-        val b = padded.getOrPut(src) {
-            val w = src.width+2
-            val h = src.height+2
-            val pixels = IntArray(w*h)
-            src.getPixels(pixels,w+1,w,0,0,w-2,h-2)
-            Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
-        }
+        val b = pad(src)
         val w = b.width*scale/2
         val h = b.height*scale/2
         c.drawBitmap(b,null,RectF(x-w,y-h,x+w,y+h),p)
@@ -70,13 +72,14 @@ internal object BullCircuit {
         fun box(x: Float,y: Float,w: Float,h: Float,color: Int) =
             c.drawRect(x-w/2,y-h/2,x+w/2,y+h/2,paint(color))
         fun word(text: String,x: Float,y: Float,s: Float) {
-            val width = text.sumOf { art.getValue(it.toString()).width+1 }-1
-            var left = x-width*s/2
+            val strip = PageStrip(c,p)
+            var left = 0f
             for (ch in text) {
-                val b = art.getValue(ch.toString())
-                stamp(c,p,b,left+b.width*s/2,y,s)
-                left += (b.width+1)*s
+                val b = pad(art.getValue(ch.toString()))
+                strip.tile(b,left,y-b.height*s/2,b.width*s,b.height*s)
+                left += (b.width-1)*s
             }
+            strip.draw(x)
         }
 
         c.drawColor(0xff171925.toInt())

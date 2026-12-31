@@ -63,12 +63,13 @@ internal object SpyTV {
         if (mark!=null) {
             val light = Paint(Paint.FILTER_BITMAP_FLAG)
             val h = (407f*mark.height/mark.width).toInt()
-            c.drawBitmap(mark,null,android.graphics.RectF(124f,574f-h,938f,574f+h),light)
+            val left = PageInk.start(mark,531f,814f)
+            c.drawBitmap(mark,null,android.graphics.RectF(left,574f-h,left+814f,574f+h),light)
             // Fade the halo into the glass at the two hard texture edges.
             for (i in 0 until 16) {
                 light.color = ((255-i*255/16) shl 24) or 0x0e2638
                 for (y in intArrayOf(574-h+i,573+h-i)) {
-                    c.drawRect(124f,y.toFloat(),938f,y+1f,light)
+                    c.drawRect(left,y.toFloat(),left+814f,y+1f,light)
                 }
             }
             return

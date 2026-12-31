@@ -37,10 +37,10 @@ internal object DiamondCount {
         val p=Paint(Paint.ANTI_ALIAS_FLAG)
         val ink=Paint(Paint.FILTER_BITMAP_FLAG)
         fun glyph(ch:Char)=art.getValue("@padded/"+ch)
-        fun stamp(b:Bitmap,x:Float,y:Float,s:Float,height:Float) {
+        fun stamp(row:PageStrip,b:Bitmap,x:Float,y:Float,s:Float,height:Float) {
             val w=b.width*s/2
             val h=height*b.height/(b.height-2)/2
-            c.drawBitmap(b,null,RectF(x-w,y-h,x+w,y+h),ink)
+            row.tile(b,x-w,y-h,w*2,h*2)
         }
         for ((i,name) in listOf("BALLS","STRIKES","OUTS").withIndex()) {
             val y=240f+300*i
@@ -53,16 +53,19 @@ internal object DiamondCount {
             p.color=0xffc82e40.toInt()
             c.drawRect(90f,y-110,106f,y+110,p)
             val scale=12f
-            val span=name.sumOf { glyph(it).width-1 }-1
-            var x=476f-span*scale/2
+            val label=PageStrip(c,ink)
+            var x=0f
             ink.colorFilter=PorterDuffColorFilter(0xfff8f3e4.toInt(),PorterDuff.Mode.SRC_IN)
             for (ch in name) {
                 val b=glyph(ch)
-                stamp(b,x+(b.width-2)*scale/2,y,scale,120f)
+                stamp(label,b,x+(b.width-2)*scale/2,y,scale,120f)
                 x+=(b.width-1)*scale
             }
+            label.draw(476f)
             ink.colorFilter=PorterDuffColorFilter(0xffffcf46.toInt(),PorterDuff.Mode.SRC_IN)
-            stamp(glyph(values.getValue(name.lowercase()).toChar()),998f,y,13f,182f)
+            val digit=PageStrip(c,ink)
+            stamp(digit,glyph(values.getValue(name.lowercase()).toChar()),0f,y,13f,182f)
+            digit.draw(998f)
         }
     }
 }

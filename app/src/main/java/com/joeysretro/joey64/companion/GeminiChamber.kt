@@ -13,13 +13,19 @@ internal object GeminiChamber {
             p.color=color.toInt()
             c.drawRect(l.toFloat(),t.toFloat(),r.toFloat(),b.toFloat(),p)
         }
-        fun tile(key:String,x:Int,y:Int,w:Int,h:Int) {
+        fun tile(key:String,x:Int,y:Int,w:Int,h:Int,row:PageStrip?=null) {
             p.alpha=255
             val b=art.getValue(key)
             val padded=art["@padded/"+key]
             val dx=if (padded==null) 0f else w.toFloat()/b.width
             val dy=if (padded==null) 0f else h.toFloat()/b.height
-            c.drawBitmap(padded ?: b,null,RectF(x-dx,y-dy,x+w+dx,y+h+dy),p)
+            val image=padded ?: b
+            if (row!=null) row.tile(image,x-dx,y-dy,w+2*dx,h+2*dy)
+            else if (key=="cell" || key=="pistol") {
+                val width=w+2*dx
+                val start=PageInk.start(image,620f,width)
+                c.drawBitmap(image,null,RectF(start,y-dy,start+width,y+h+dy),p)
+            } else c.drawBitmap(image,null,RectF(x-dx,y-dy,x+w+dx,y+h+dy),p)
         }
         private fun beam(x:Int,y:Int,w:Int,h:Int) {
             rect(x-8,y-8,x+w+8,y+h+8,0xff0c172c)
@@ -85,7 +91,9 @@ internal object GeminiChamber {
         }
         fun count(n:Int,cx:Int) {
             val text=n.toString().padStart(3,'0')
-            for ((i,ch) in text.withIndex()) tile(ch.toString(),cx-162+i*112,724,100,100)
+            val row=PageStrip(c,p)
+            for ((i,ch) in text.withIndex()) tile(ch.toString(),i*112,724,100,100,row)
+            row.draw(cx.toFloat())
         }
     }
 

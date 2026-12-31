@@ -2,10 +2,33 @@ package com.joeysretro.joey64.companion
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 
 internal object SpiderDials {
+    // Undo the I4 word swap once. The next glyph starts below line ten.
+    fun prepare(art: MutableMap<String,Bitmap>) {
+        for (ch in "0123456789KM/HGEAR") {
+            val key=if(ch=='/') "slash" else ch.toString()
+            val glyph=art.getValue(key)
+            require(glyph.width==16 && glyph.height==16)
+            val width=when(ch) {
+                '1' -> 6
+                '2','4','A','E' -> 8
+                'M','/' -> 10
+                else -> 9
+            }
+            val pixels=IntArray(width*10) { i ->
+                val y=i/width
+                val x=(i%width+2) xor ((y and 1)*8)
+                if ((glyph.getPixel(x,y) ushr 24)>=90) -1 else 0
+            }
+            art[key]=Bitmap.createBitmap(pixels,width,10,Bitmap.Config.ARGB_8888)
+        }
+    }
+
     fun title(c:Canvas, mark:Bitmap) = tail(c,mark,emptyMap(),emptyMap())
     fun draw(c:Canvas, art:Map<String,Bitmap>, values:Map<String,Int>) =
         tail(c,null,art,values)
@@ -59,7 +82,7 @@ internal object SpiderDials {
         if(mark!=null) {
             box(87,401,1066,377,94,ink)
             val h=445f*mark.height/mark.width
-            c.drawBitmap(mark,null,RectF(175f,589-h,1065f,589+h),Paint(Paint.FILTER_BITMAP_FLAG))
+            c.drawCenteredImage(mark,null,620f,589-h,890f,2*h,Paint(Paint.FILTER_BITMAP_FLAG))
             return
         }
         for (x in listOf(179,1061)) {
@@ -79,28 +102,17 @@ internal object SpiderDials {
         val gear=values["gear"]
         val shown=gear!=null && gear in 1..6
         if(shown) box(713,461,4,258,2,0xff6e7981)
-        // I4 tiles swap the two words on each odd row. Read only the
-        // visible ten lines, dropping the faint edge of the next glyph.
         fun word(s:String,cx:Int,cy:Int,size:Int,color:Long) {
-            val pixels=IntArray(256)
-            val cell=12*size
+            p.color=Color.WHITE
+            p.colorFilter=PorterDuffColorFilter(color.toInt(),PorterDuff.Mode.SRC_IN)
+            val word=PageStrip(c,p)
             for((i,ch) in s.withIndex()) {
-                val glyph=art[if(ch=='/') "slash" else ch.toString()] ?: continue
-                if(glyph.width!=16 || glyph.height!=16) continue
-                glyph.getPixels(pixels,0,16,0,0,16,16)
-                val width=when(ch) {
-                    '1' -> 6
-                    '2','4','A','E' -> 8
-                    'M','/' -> 10
-                    else -> 9
-                }
-                val start=cx-cell*s.length/2+i*cell+(cell-width*size)/2
-                for(y in 0..9) for(x in 0 until width) {
-                    val index=(x+2) xor ((y and 1)*8)
-                    if((pixels[y*16+index] ushr 24)>=90)
-                        box(start+x*size,cy+(y-5)*size,size,size,0,color)
-                }
+                val glyph=art.getValue(if(ch=='/') "slash" else ch.toString())
+                val width=glyph.width*size.toFloat()
+                word.tile(glyph,12f*i*size-width/2,cy-5f*size,width,10f*size)
             }
+            word.draw(cx.toFloat())
+            p.colorFilter=null
         }
         val x=if(shown)512 else 620
         word(values.getValue("speed").toString().padStart(3,'0'),x,540,11,0xffffe891)

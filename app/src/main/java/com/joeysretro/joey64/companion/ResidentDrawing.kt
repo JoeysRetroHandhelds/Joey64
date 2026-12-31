@@ -162,7 +162,6 @@ internal object ResidentDrawing {
             "robotLab" -> RobotLab.title(c,image)
             "kingInning" -> KingInning.title(c,image)
             "soccerBadge" -> SoccerBadge.title(c,image)
-            "tackleCard" -> TackleCard.title(c,image)
             "mahjongMode" -> MahjongMode.title(c,image)
             "pachinkoClock" -> PachinkoClock.title(c,image)
             "hamsterVoice" -> HamsterVoice.title(c,image)
@@ -258,11 +257,14 @@ internal object ResidentDrawing {
                 val w = maxOf(1440f,width)
                 c.drawBitmap(image,Rect(0,0,320,240),center(w,w*.75f),ink)
                 val size = minOf(width*.86f,1080f*1.12f)
-                c.drawBitmap(image,Rect(0,240,264,338),center(size,size*98/264,1080f*.38f),ink)
+                val height = size*98/264
+                c.drawCenteredImage(image,Rect(0,240,264,338),620f,1080f*.38f-height/2,size,height,ink)
             }
             "jungle" -> {
                 val w = maxOf(width,1620f)
-                val x = 620f-width/2-(w-width)*.595f
+                // The lettering occupies columns 77..313 of the opaque forest.
+                // On wider displays keep both sides covered as the crop vanishes.
+                val x = 620f - minOf(w*195.5f/384f,w-width/2)
                 c.drawBitmap(image,null,RectF(x,0f,x+w,w*2/3),ink)
             }
             "islands" -> {

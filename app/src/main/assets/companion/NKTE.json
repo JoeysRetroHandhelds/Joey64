@@ -2232,7 +2232,7 @@
     ]
   ],
   "logo": {
-    "width": 973, "x": 622, "y": 320,
+    "width": 973, "x": 620, "y": 320,
     "finishFlag": true, "background": "titleRace",
     "banks": [
       {"codec": "tkmk", "offset": "8094c0", "length": 52736, "images": [["titleRace", "0", 320, 240, 1024]]},

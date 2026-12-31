@@ -53,28 +53,28 @@ internal object FrostBar {
         // The HUD layers its lives digit over the empty left half of the medal.
         fun tile(key:String,x:Int,y:Int) {
             val im = art.getValue(key)
-            val l = 80f+x*8
+            val l = 84f+x*8
             val t = 414f+y*18
             c.drawBitmap(im,null,RectF(l,t,l+im.width*8,t+im.height*18),p)
         }
         tile("medal",0,0)
         val count = art.getValue(values.getValue("counter").toString())
         val width = count.width*4.8f
-        c.drawBitmap(count,null,RectF(163f-width,470f,163f+width,626f),p)
+        c.drawCenteredImage(count,null,167f,470f,2*width,156f,p)
         tile("cap",31,3)
         for (i in 0..7) tile("rail",43+i*10,3)
         tile("end",123,3)
         val health = values.getValue("hp")
         val red = (255-256*health/200).coerceAtLeast(0)
         val tint = 0xff000000.toInt() or (red shl 16) or (health shl 8) or health
-        val end = 344f + (health/2)*8
+        val end = 348f + (health/2)*8
         p.color = tint
-        c.drawRect(344f,542f,end,562f,p)
+        c.drawRect(348f,542f,end,562f,p)
         p.shader = LinearGradient(0f,504f,0f,552f,0xff061620.toInt(),
             tint,Shader.TileMode.CLAMP)
-        c.drawRect(344f,504f,end,552f,p)
+        c.drawRect(348f,504f,end,552f,p)
         p.shader = LinearGradient(0f,552f,0f,576f,
             tint,0xff061620.toInt(),Shader.TileMode.CLAMP)
-        c.drawRect(344f,552f,end,576f,p)
+        c.drawRect(348f,552f,end,576f,p)
     }
 }

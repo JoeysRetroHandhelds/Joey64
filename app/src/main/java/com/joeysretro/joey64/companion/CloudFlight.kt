@@ -38,7 +38,7 @@ internal object CloudFlight {
 
     private fun image(c: Canvas, b: Bitmap, x: Float, y: Float, width: Float) {
         val h = width * b.height / b.width
-        c.drawBitmap(b, null, RectF(x - width/2, y - h/2, x + width/2, y + h/2), ink)
+        c.drawCenteredImage(b,null,x,y-h/2,width,h,ink)
     }
 
     fun background(c: Canvas, art: Map<String, Bitmap>) {
@@ -78,7 +78,7 @@ internal object CloudFlight {
 
     fun title(c: Canvas, art: Map<String, Bitmap>) {
         image(c, cutout(art.getValue("cloudStar"), Layer.STAR), 620f, 858f, 469f)
-        image(c, rider(c, art, 348f), 616f, 650f, 348f)
+        image(c, rider(c, art, 348f), 620f, 650f, 348f)
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
@@ -86,7 +86,7 @@ internal object CloudFlight {
         val star = cutout(art.getValue("cloudStar"), Layer.STAR)
         image(c, star, 805f, 725f, 824f)
         val rider = rider(c, art, 538f)
-        image(c, rider, 796f, 416f, 538f)
+        image(c, rider, 805f, 416f, 538f)
         image(c, rider, 118f, 119f, 149f)
         badge(c, art, values.getValue("left"), values.getValue("right"))
         val shard = cutout(art.getValue("diamond"), Layer.SYMBOL)

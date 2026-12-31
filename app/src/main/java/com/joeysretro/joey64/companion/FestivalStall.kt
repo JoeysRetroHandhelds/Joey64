@@ -8,7 +8,8 @@ internal object FestivalStall {
     private val padded = WeakHashMap<Bitmap, Bitmap>()
 
     // Clear sampling border around the cartridge's tightly packed glyphs.
-    private fun stamp(c: Canvas, p: Paint, src: Bitmap, x: Float, y: Float, scale: Float) {
+    private fun stamp(c: Canvas, p: Paint, src: Bitmap, x: Float, y: Float, scale: Float,
+                      row: PageStrip? = null) {
         val b = padded.getOrPut(src) {
             val w = src.width+2
             val h = src.height+2
@@ -18,7 +19,8 @@ internal object FestivalStall {
         }
         val w = b.width*scale/2
         val h = b.height*scale/2
-        c.drawBitmap(b,null,RectF(x-w,y-h,x+w,y+h),p)
+        if (row == null) c.drawCenteredImage(b,null,x,y-h,2*w,2*h,p)
+        else row.tile(b,x-w,y-h,2*w,2*h)
     }
 
     private fun cover(c: Canvas, p: Paint, image: Bitmap) {
@@ -45,9 +47,9 @@ internal object FestivalStall {
             c.drawRect(x-w/2,y-h/2,x+w/2,y+h/2,paint(rgb))
         fun oval(x: Float,y: Float,w: Float,h: Float,rgb: Int) =
             c.drawOval(x-w/2,y-h/2,x+w/2,y+h/2,paint(rgb))
-        fun icon(key: String,x: Float,y: Float,s: Float) =
-            stamp(c,paint(0xffffff),art.getValue(key),x,y,s)
-        fun total(key: String,x: Float,y: Float,count: Int) {
+        fun PageStrip.icon(key: String,x: Float,y: Float,s: Float) =
+            stamp(c,p,art.getValue(key),x,y,s,this)
+        fun PageStrip.total(key: String,x: Float,y: Float,count: Int) {
             val digits = values.getValue(key).toString().padStart(count,'0')
             digits.forEachIndexed { i,d ->
                 icon(d.toString(),x+120f*(i-(count-1)/2f),y,12f)
@@ -98,10 +100,16 @@ internal object FestivalStall {
         box(571f,755f,7f,326f,0xb06c31)
         for (x in listOf(71f,1169f)) for (y in listOf(570f,940f))
             c.drawCircle(x,y,15f,paint(0xffdf72))
-        icon("hero",190f,755f,11f)
-        icon("x",305f,755f,6f)
-        total("spares",440f,755f,2)
-        icon("coin",685f,755f,14f)
-        total("wallet",955f,755f,3)
+        with(PageStrip(c,paint(0xffffff))) {
+            icon("hero",190f,755f,11f)
+            icon("x",305f,755f,6f)
+            total("spares",440f,755f,2)
+            draw((83f+567.5f)/2)
+        }
+        with(PageStrip(c,paint(0xffffff))) {
+            icon("coin",685f,755f,14f)
+            total("wallet",955f,755f,3)
+            draw((574.5f+1157f)/2)
+        }
     }
 }

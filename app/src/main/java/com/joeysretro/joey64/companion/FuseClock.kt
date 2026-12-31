@@ -89,13 +89,13 @@ internal object FuseClock {
                 box(a-5,b-5,a+5,b+5,0x252535)
             }
         }
-        fun sprite(key:String,x:Int,y:Int,scale:Int) {
+        fun PageStrip.sprite(key:String,x:Int,y:Int,scale:Int) {
             val image=art["@padded/"+key] ?: art.getValue(key)
             val w=image.width*scale*.5f
             val h=image.height*scale*.5f
-            c.drawBitmap(image,null,RectF(x-w,y-h,x+w,y+h),brush)
+            tile(image,x-w,y-h,2*w,2*h)
         }
-        fun counter(key:String,x:Int,y:Int,n:Int) {
+        fun counter(key:String,x:Int,y:Int,n:Int) = with(PageStrip(c,brush)) {
             panel(x,y,536,296)
             if(n<10) {
                 sprite(key,x-104,y,12)
@@ -107,8 +107,9 @@ internal object FuseClock {
                 sprite("d"+n/10,x+74,y,10)
                 sprite("d"+n%10,x+165,y,10)
             }
+            draw(x.toFloat())
         }
-        fun play(v:Map<String,Int>) {
+        fun play(v:Map<String,Int>) = with(PageStrip(c,brush)) {
             field()
             panel(620,204,752,328)
             val ticks=v.getValue("clock")
@@ -122,6 +123,7 @@ internal object FuseClock {
             sprite(if(last) "sec" else "sep",548+shift,248,11)
             sprite("t"+right/10,675+shift,204,15)
             sprite("t"+right%10,810+shift,204,15)
+            draw(620f)
             counter("blast",330,560,v.getValue("blast"))
             counter("bomb",910,560,v.getValue("bomb"))
             counter("heart",330,900,v.getValue("heart"))
@@ -136,7 +138,7 @@ internal object FuseClock {
         with(Board(c,art)) {
             field()
             panel(620,540,1200,506)
-            c.drawBitmap(mark,null,RectF(80f,351f,1160f,729f),brush)
+            c.drawCenteredImage(mark,null,620f,351f,1080f,378f,brush)
         }
     }
 }

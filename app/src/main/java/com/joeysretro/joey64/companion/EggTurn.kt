@@ -23,13 +23,14 @@ internal object EggTurn {
             p.color=shell.getPixel(32,43)
             c.drawRect(-12.5f,-11.5f,12.5f,14.5f,p)
             val digits=v.getValue("piece$i").toString()
+            val row=PageStrip(c,p)
             digits.forEachIndexed { j,ch ->
                 val cell=26+ch.digitToInt()
                 val sx=cell%5*16
                 val sy=cell/5*16
-                val dx=11f*j-5.5f*digits.length
-                c.drawBitmap(art.getValue("number"),Rect(sx,sy,sx+16,sy+16),RectF(dx,-8f,dx+11f,11f),p)
+                row.tile(art.getValue("number"),11f*j,-8f,11f,19f,Rect(sx,sy,sx+16,sy+16))
             }
+            row.draw(0f)
             c.restore()
         }
         val turn=v.getValue("turn")

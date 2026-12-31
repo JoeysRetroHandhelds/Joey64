@@ -31,12 +31,13 @@ internal object SpiritRound {
             }
         }
         frame(124,32,460f,390f,10f)
+        val clock=PageStrip(c,p)
         for (i in 0..1) {
             val ptr=v.getValue(if(i==0) "tens" else "ones")
             val digit=(ptr-0x801e6220.toInt())/144
-            val x=502f+i*120f
-            c.drawBitmap(art.getValue("digit$digit"),Rect(0,0,10,12),RectF(x,479f,x+112f,611f),p)
+            clock.tile(art.getValue("digit$digit"),i*120f,479f,112f,132f,Rect(0,0,10,12))
         }
+        clock.draw(620f)
         val src=Rect(0,0,101,8)
         fun bar(label:String,key:String,y:Float,first:Boolean) {
             val x=62f

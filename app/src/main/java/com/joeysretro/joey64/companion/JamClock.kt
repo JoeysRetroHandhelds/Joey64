@@ -75,11 +75,12 @@ internal object JamClock {
                 }
             }
         }
+        val row=PageStrip(c,p)
         fun digit(n:Int,x:Float,y:Float,height:Float) {
             val glyph=asset("digit$n")
             val half=height*9/24
             val h=height*glyph.height/24
-            c.drawBitmap(glyph,null,RectF(x-half,y-h,x+half,y+h),p)
+            row.tile(glyph,x-half,y-h,2*half,2*h)
         }
         val l=c.clipBounds.left.toFloat()
         val r=c.clipBounds.right.toFloat()
@@ -89,14 +90,17 @@ internal object JamClock {
             val x=310f+620*i
             p.color=if(i==0) 0xff851e30.toInt() else 0xff164881.toInt()
             c.drawRect(if(i==0) l else 620f,42f,if(i==0) 620f else r,692f,p)
-            c.drawBitmap(asset("club$i",true),null,RectF(x-188,72f,x+188,448f),p)
+            row.tile(asset("club$i",true),0f,72f,376f,376f)
+            row.draw(x)
             val score=values.getValue(if(i==0) "home" else "away").toString()
             for(j in score.indices) digit(score[j]-'0',x+(j-(score.length-1)*.5f)*142,570f,196f)
+            row.draw(x)
         }
         p.color=0xffe59032.toInt()
         c.drawRect(l,692f,r,704f,p)
         val clock=intArrayOf(0,values.getValue("minute")-48,10,
             values.getValue("sec")-48,values.getValue("unit")-48)
         for(i in clock.indices) digit(clock[i],if(i==2) 666f else 620+(i-2)*146f,888f,220f)
+        row.draw(620f)
     }
 }

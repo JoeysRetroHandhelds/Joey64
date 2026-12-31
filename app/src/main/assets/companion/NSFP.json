@@ -115,7 +115,7 @@
     ],
     "combine": {"logo": [["left", 0, 0], ["right", 256, 0]]},
     "cover": true,
-    "anchorX": 0.84,
+    "anchorX": 0.934,
     "anchorY": 0.19
   }
 }

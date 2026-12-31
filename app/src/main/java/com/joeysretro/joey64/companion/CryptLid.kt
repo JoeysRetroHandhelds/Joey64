@@ -231,7 +231,7 @@ internal object CryptLid {
             c.drawRect(-340f,0f,1580f,1080f,p)
             p.alpha=255
             val dy=376f*mark.height/mark.width
-            c.drawBitmap(mark,null,RectF(244f,536-dy,996f,536+dy),p)
+            c.drawCenteredImage(mark,null,620f,536-dy,752f,2*dy,p)
         }
     }
 }

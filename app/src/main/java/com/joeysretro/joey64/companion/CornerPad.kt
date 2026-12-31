@@ -49,11 +49,11 @@ internal object CornerPad {
         ring(c,p)
         val time = values.getValue("minutes").toString().padStart(2,'0')+":"+
             values.getValue("seconds").toString().padStart(2,'0')
+        val clock = PageStrip(c,p)
         for ((i,ch) in time.withIndex()) {
-            val x = 620f+(i-2)*156
-            c.drawBitmap(art.getValue(if (ch==':') "padColon" else "pad$ch"),null,
-                RectF(x-84,456f,x+84,624f),p)
+            clock.tile(art.getValue(if (ch==':') "padColon" else "pad$ch"),156f*i,456f,168f,168f)
         }
+        clock.draw(620f)
         for (i in 0..1) {
             val key = if (i==0) "blue" else "red"
             val v = values.getValue(key)

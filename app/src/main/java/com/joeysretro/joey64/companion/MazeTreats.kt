@@ -93,10 +93,15 @@ internal object MazeTreats {
         base(c,p)
         fun sprite(key: String, x: Float, y: Float, side: Float) {
             val a = side/2
-            c.drawBitmap(art.getValue(key),null,RectF(x-a,y-a,x+a,y+a),p)
+            c.drawCenteredImage(art.getValue(key),null,x,y-a,side,side,p)
         }
         fun word(s: String, y: Float, size: Float) {
-            s.forEachIndexed { i, ch -> sprite(if (ch=='/') "slash" else ch.toString(),620f+(i-(s.length-1)*.5f)*size*.88f,y,size) }
+            val strip = PageStrip(c,p)
+            s.forEachIndexed { i, ch ->
+                val image = art.getValue(if (ch=='/') "slash" else ch.toString())
+                strip.tile(image,i*size*.88f,y-size/2,size,size)
+            }
+            strip.draw(620f)
         }
         sprite("cherries",218f,204f,204f)
         sprite("apple",1022f,204f,204f)
@@ -108,8 +113,9 @@ internal object MazeTreats {
         val dot = art.getValue("dot")
         p.color = 0xff393755.toInt()
         val dst = RectF(0f,0f,0f,0f)
-        val columns = maxOf(34, kotlin.math.ceil(kotlin.math.sqrt(total*34.0/12)).toInt())
-        val rows = (total+columns-1)/columns
+        // Reserve the same grid for every total up to 999.
+        val columns = 54
+        val rows = 19
         val dx = 1020f/columns
         val dy = 288f/maxOf(12,rows)
         val radius = minOf(10f,dy*10/24)

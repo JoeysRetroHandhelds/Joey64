@@ -77,10 +77,10 @@ internal object PitWall {
             p.colorFilter = color?.let { PorterDuffColorFilter(it.toInt(),PorterDuff.Mode.SRC_IN) }
             val u = s*b.width/2
             val v = s*b.height/2
-            c.drawBitmap(b,null,RectF(x-u,y-v,x+u,y+v),p)
+            c.drawCenteredImage(b,null,x,y-v,2*u,2*v,p)
         }
         layer(mask(art.getValue("halo")),620f,465f,5.3f)
-        layer(padded(art.getValue("badge"),true),651.8f,465f,5.3f,0xff000000)
+        layer(padded(art.getValue("badge"),true),620f,465f,5.3f,0xff000000)
         layer(mask(art.getValue("bar")),620f,737f,3.75f,0xffffffff)
         layer(mask(mark,true),620f,737f,3.75f,0xff000000)
     }

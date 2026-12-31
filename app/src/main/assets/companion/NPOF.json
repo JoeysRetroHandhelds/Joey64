@@ -193,7 +193,7 @@
         "crop": [0, 0, 320, 193]
       }
     ],
-    "anchorX": 0.59,
+    "anchorX": 0.572,
     "anchorY": 0
   },
   "allowed": {"mode": [32, 40]}

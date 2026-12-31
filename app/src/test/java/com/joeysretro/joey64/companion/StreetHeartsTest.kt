@@ -7,7 +7,7 @@ import java.io.File
 
 class StreetHeartsTest {
     @Test fun streetJumpRequiresTheHeartAndStopsDuringTextOrPause() {
-        val spec=JSONObject(File("src/debug/assets/companion/N3DJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/N3DJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("streetHearts",plan.title?.scene)
         val row=mutableMapOf("rise" to 160f.toBits(),"task" to 0x80120638.toInt(),

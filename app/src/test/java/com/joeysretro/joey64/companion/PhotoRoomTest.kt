@@ -7,7 +7,7 @@ import java.io.File
 
 class PhotoRoomTest {
     @Test fun skipTheWindowAndStopWhenEnteringOptions() {
-        val spec=JSONObject(File("src/debug/assets/companion/NMPJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NMPJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("photoRoom",plan.title?.scene)
         assertEquals(560,plan.title?.width)

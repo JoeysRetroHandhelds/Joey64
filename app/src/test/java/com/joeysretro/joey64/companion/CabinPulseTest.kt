@@ -7,7 +7,7 @@ import java.io.File
 
 class CabinPulseTest {
     @Test fun eachMonitorHasItsOwnCyclingPalette() {
-        val plan=PagePlan.of(JSONObject(File("src/debug/assets/companion/NJ2J.json").readText()))
+        val plan=PagePlan.of(JSONObject(File("src/main/assets/companion/NJ2J.json").readText()))
         assertEquals("cabinPulse",plan.title?.scene)
         for ((key,base) in listOf("hp" to 0x311680,"mp" to 0x311750)) {
             for (i in 1..31) {

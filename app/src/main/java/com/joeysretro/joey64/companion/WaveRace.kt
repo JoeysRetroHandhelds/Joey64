@@ -66,9 +66,13 @@ internal object WaveRace {
             badge(art.getValue("helm"+values.getValue("id$slot")),x,y-114,116f)
             c.restore()
             val score = values.getValue("total$slot").toString()
+            val strip = PageStrip(c,pen)
             score.forEachIndexed { i,digit ->
-                badge(art.getValue(digit.toString()),x+(i-(score.length-1)*.5f)*85,y-1,96f)
+                val image = art.getValue(digit.toString())
+                val width = 96f*image.width/image.height
+                strip.tile(image,i*85f-width/2,y-49,width,96f)
             }
+            strip.draw(x)
         }
     }
 }

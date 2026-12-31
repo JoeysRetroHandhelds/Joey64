@@ -71,8 +71,9 @@ internal object IceTime {
         if(title) return art
         for(i in 0..10) art[i.toString()]=bitmap(8,10) { x,y ->
             val pixel=if(y in 1..8) hud.getShort(hudShift+0xeb30+128*i+16*(y-1)+2*x).toInt() else 0
-            // Replace dim segments with the clock tile's opaque black.
-            if(pixel==0x2941) 1 else pixel
+            // The panel supplies the black backing. Only lit segments
+            // contribute to the width of a reading.
+            if(pixel==0x2941 || pixel==1) 0 else pixel
         }
         for(i in 1..3) art["period$i"]=bitmap(22,12) { x,y ->
             if(x in 1..20 && y in 1..10) hud.getShort(hudShift+0x6680+400*(i-1)+40*(y-1)+2*(x-1)).toInt()
@@ -83,6 +84,7 @@ internal object IceTime {
             val idx=(packed shr (4-4*(x%2))) and 15
             hud.getShort(panelShift+0x4c590+idx*2).toInt()
         }
+        art["colon"]=Bitmap.createBitmap(art.getValue("panel"),31,14,2,10)
         return art
     }
     private fun stands(c:Canvas,art:Map<String,Bitmap>,p:Paint) {
@@ -94,21 +96,27 @@ internal object IceTime {
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         stands(c,art,p)
-        c.drawBitmap(art.getValue("logo"),null,RectF(140f,0f,1100f,720f),p)
-        fun tile(key:String,x:Int,y:Int,w:Int,h:Int) {
-            val l=620f+14f*(x-32)
-            val t=700f+14f*y
-            c.drawBitmap(art.getValue(key),null,RectF(l,t,l+14*w,t+14*h),p)
-        }
-        tile("panel",0,0,64,26)
-        tile("period"+values.getValue("period"),24,0,22,12)
+        c.drawCenteredImage(art.getValue("logo"),null,620f,0f,960f,720f,p)
+        c.drawBitmap(art.getValue("panel"),null,RectF(172f,700f,1068f,1064f),p)
+        c.drawCenteredImage(art.getValue("period"+values.getValue("period")),null,620f,700f,308f,168f,p)
         val time=Float.fromBits(values.getValue("clock")).toInt()
-        val digits=intArrayOf(if(time>=600) time/600 else 10,if(time>=60) time/60%10 else 10,time/10%6,time%10)
-        for(i in digits.indices) tile(digits[i].toString(),15+8*i+(if(i>=2)2 else 0),14,8,10)
+        // Cover the fixed separator and put it back between the visible digits.
+        p.color=Color.BLACK
+        c.drawRect(382f,896f,858f,1036f,p)
+        val clock=PageStrip(c,p)
+        val reading=(time/60).toString()+":"+(time%60).toString().padStart(2,'0')
+        var x=0f
+        for(ch in reading) {
+            val tile=art.getValue(if(ch==':') "colon" else ch.toString())
+            val width=tile.width*14f
+            clock.tile(tile,x,896f,width,140f)
+            x+=width
+        }
+        clock.draw(620f)
     }
     fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         stands(c,art,p)
-        c.drawBitmap(mark,null,RectF(-44f,0f,1284f,996f),p)
+        c.drawCenteredImage(mark,null,620f,0f,1328f,996f,p)
     }
 }

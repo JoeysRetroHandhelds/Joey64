@@ -19,7 +19,7 @@ internal object TrumpChapter {
         plant(Rect(128,168,192,232),1050f,4f,174f)
         val bush=Rect(0,168,128,296)
         for (i in 0..4) plant(bush,i*290f-188,if (i==0 || i==4) 600f else 788f,510f)
-        c.drawBitmap(image,Rect(0,0,304,168),RectF(12f,169f,1228f,841f),p)
+        c.drawCenteredImage(image,Rect(0,0,304,168),620f,169f,1216f,672f,p)
     }
 
     // The table numbers seats counterclockwise from the bottom right in its own coordinates.
@@ -39,11 +39,15 @@ internal object TrumpChapter {
         item("tree3",20,46,220,220,true)
         item("tree3",1000,46,220,220,true)
         item("panel",166,40,908,228)
-        item("remaining",208,94,256,104)
-        item("time",776,94,256,104)
+        for ((key,x) in listOf("remaining" to 336f,"time" to 904f)) {
+            val label=art.getValue(key)
+            c.drawCenteredImage(label,null,x,94f,PageInk.widthForInk(label,224f),104f,p)
+        }
         val seconds=v.getValue("remainingTime")
-        item("digit${seconds/10}",444,52,196,196)
-        item("digit${seconds%10}",604,52,196,196)
+        val clock=PageStrip(c,p)
+        clock.tile(art.getValue("digit${seconds/10}"),0f,52f,196f,196f)
+        clock.tile(art.getValue("digit${seconds%10}"),160f,52f,196f,196f)
+        clock.draw(620f)
         for ((i,seat) in seats.withIndex()) {
             val x=24+i%2*608
             val y=300+i/2*388
@@ -53,11 +57,11 @@ internal object TrumpChapter {
             c.drawRect(x+14f,y+14f,x+570f,y+348f,p)
             item("face$seat",x+30,y+58,246,246,true)
             val points=v.getValue("points$seat")
-            val start=x+if (points<10) 308 else 268
-            if (points>=10) item("digit${points/10}",start,y+96,132,164)
-            val last=if (points<10) start else start+96
-            item("digit${points%10}",last,y+96,132,164)
-            item("point",last+102,y+146,100,104)
+            val score=PageStrip(c,p)
+            if (points>=10) score.tile(art.getValue("digit${points/10}"),-96f,y+96f,132f,164f)
+            score.tile(art.getValue("digit${points%10}"),0f,y+96f,132f,164f)
+            score.tile(art.getValue("point"),102f,y+146f,100f,104f)
+            score.draw(x+(276+570)/2f)
         }
     }
 }

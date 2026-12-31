@@ -96,14 +96,15 @@ internal object FifaTime {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         backdrop(c,art,p)
         val half=if(art.getValue("sky").height==78) 217f else 560f*mark.height/mark.width
-        c.drawBitmap(mark,null,RectF(60f,540-half,1180f,540+half),p)
+        c.drawCenteredImage(mark,null,620f,540-half,1120f,2*half,p)
     }
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         backdrop(c,art,p)
         val cup=art.getValue("sky").height==78
-        val logo=if(cup) RectF(60f,130f,1180f,564f) else RectF(124f,58f,1116f,650f)
-        c.drawBitmap(art.getValue("logo"),null,logo,p)
+        val logo=art.getValue("logo")
+        if(cup) c.drawCenteredImage(logo,null,620f,130f,1120f,434f,p)
+        else c.drawCenteredImage(logo,null,620f,58f,992f,592f,p)
         val time=values.getValue("time")
         val seconds=if(cup) {
             // The half clock stops in injury time. Subtracting the two running
@@ -118,12 +119,13 @@ internal object FifaTime {
         p.color=0xbc000000.toInt()
         c.drawRect(-340f,710f,1580f,1010f,p)
         p.alpha=255
-        var x=620f-units*scale/2
+        val strip=PageStrip(c,p)
+        var x=0f
         for(tile in row) {
-            val end=x+tile.width*scale
             val half=tile.height*scale*(if(cup) 0.8f else 0.5f)
-            c.drawBitmap(tile,null,RectF(x,860-half,end,860+half),p)
-            x=end
+            strip.tile(tile,x,860-half,tile.width*scale,2*half)
+            x+=tile.width*scale
         }
+        strip.draw(620f)
     }
 }

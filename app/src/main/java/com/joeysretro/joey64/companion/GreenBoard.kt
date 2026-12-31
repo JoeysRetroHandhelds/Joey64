@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.Shader
 
 /** Front and back nine. A blank cell means the hole has not yet been scored. */
@@ -25,19 +24,19 @@ internal object GreenBoard {
             val b = art.getValue(key)
             val half = h*b.width/b.height/2
             p.color = -1
-            c.drawBitmap(b,null,RectF(x-half,y-h/2,x+half,y+h/2),if (key.length == 1) pixel else p)
+            c.drawCenteredImage(b,null,x.toFloat(),y-h/2,half*2,h,p)
         }
+        val strip = PageStrip(c,pixel)
         fun write(text: String, x: Int, y: Int, h: Int) {
             val gap = if (text.first().isDigit()) h/6 else 6
-            fun width(ch: Char): Int {
-                val b = art.getValue(ch.toString())
-                return b.width*h/b.height
-            }
-            var left = x-(text.sumOf { width(it) } + gap*(text.length-1))/2
+            var left = 0f
             for (ch in text) {
-                image(ch.toString(),left+width(ch)/2,y,h.toFloat())
-                left += width(ch)+gap
+                val b = art.getValue(ch.toString())
+                val w = b.width*h.toFloat()/b.height
+                strip.tile(b,left,y-h/2f,w,h.toFloat())
+                left += w+gap
             }
+            strip.draw(x.toFloat())
         }
         val hole = values.getValue("hole")
         val hits = values.getValue("strokes")

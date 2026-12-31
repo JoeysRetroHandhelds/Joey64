@@ -119,7 +119,7 @@ internal object CarrierLaunch {
             val w=bitmap.width*scale/2
             val dy=bitmap.height*scale/2
             p.alpha=alpha
-            c.drawBitmap(bitmap,null,RectF(x-w,y-dy,x+w,y+dy),p)
+            c.drawCenteredImage(bitmap,null,x.toFloat(),y-dy,2*w,2*dy,p)
             p.alpha=255
         }
         fun runway() {

@@ -26,8 +26,8 @@ internal object HarvestAtlas {
         val w = maxOf(720f,c.clipBounds.width()/2f)
         val h = w*.75f
         c.drawBitmap(mark,Rect(0,0,320,240),RectF(620-w,540-h,620+w,540+h),p)
-        c.drawBitmap(mark,Rect(0,240,320,304),RectF(620-w,1080-.4f*w,620+w,1080f),p)
-        c.drawBitmap(mark,Rect(0,304,96,368),RectF(92f,48f,1148f,752f),p)
+        c.drawCenteredImage(mark,Rect(0,240,320,304),620f,1080-.4f*w,2*w,.4f*w,p)
+        c.drawCenteredImage(mark,Rect(0,304,96,368),620f,48f,1056f,704f,p)
     }
 
     fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) {

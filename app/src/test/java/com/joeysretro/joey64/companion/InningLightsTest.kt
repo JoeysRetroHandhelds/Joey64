@@ -11,7 +11,7 @@ class InningLightsTest {
     }
 
     private fun checkCount(code:String) {
-        val base=JSONObject(File("src/debug/assets/companion/$code.json").readText())
+        val base=JSONObject(File("src/main/assets/companion/$code.json").readText())
         val sums=listOf(base.getString("sha256"))+base.getJSONObject("copies").keys().asSequence().toList()
         assertEquals(if (code=="NJ5J" || code=="NP6J") 3 else 2,sums.size)
         for(sum in sums) {

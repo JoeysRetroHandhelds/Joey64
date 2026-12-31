@@ -64,7 +64,13 @@ internal object BoutClock {
         c.drawBitmap(art.getValue("badge"),null,RectF(400f,68f,840f,308f),p)
         fun word(text: String,x: Float,y: Float,s: Float) {
             val glyphs = text.map { art.getValue(it.toString()) }
-            var left = x-(glyphs.sumOf { it.width }+glyphs.size-1)*s/2
+            val bounds = PageInk()
+            var advance = 0f
+            for (glyph in glyphs) {
+                bounds.add(glyph,advance,glyph.width*s)
+                advance += (glyph.width+1)*s
+            }
+            var left = bounds.shift(x)
             for (a in glyphs) {
                 // The game's intensity font is a mask for the scoreboard ink.
                 for (j in 0 until a.height) for (i in 0 until a.width) {

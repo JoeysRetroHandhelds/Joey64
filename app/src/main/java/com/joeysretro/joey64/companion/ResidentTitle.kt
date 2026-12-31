@@ -218,7 +218,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "stageMeter" -> require(width == 320 && height == 240 && format == "RGBA16" && tiles.size == 2)
             "solidFlight" -> require(width == 240 && height == 108 && format == "CI8" && tiles.size == 15)
             "pandaDay" -> require(width == 320 && height == 376 && format == "CI4" && tiles.size == 2)
-            "legionLock" -> require(width == 320 && height == 128 && format == "RGBA16" && tiles.size == 20)
+            "legionLock" -> require(width == 320 && height == 160 && format == "RGBA16" && tiles.size == 22)
             "capsuleBank" -> require(width == 320 && height == 224 && format == "RGBA16" && tiles.size == 35)
             "kingCount" -> require(width == 304 && height == 160 && format == "CI8" && tiles.size == 45)
             "pitchClock" -> require(width == 320 && height == 416 && format == "CI8" && tiles.size == 9)
@@ -242,7 +242,7 @@ internal class ResidentTitle(layout: JSONObject) {
             "famistaCount" -> require(width == 256 && height == 160 && format == "CI4" && tiles.size == 7)
             "cabinPulse" -> require(width == 320 && height == 240 && format == "CI8" && tiles.size == 47)
             "scenarioPair" -> require(width == 512 && height == 216 && format == "CI8" && tiles.size == 2)
-            "baselineScore" -> require(width == 320 && height == 192 && format == "RGBA32" && tiles.size == 20)
+            "baselineScore" -> require(width == 320 && height == 192 && format == "RGBA32" && tiles.size in setOf(12, 20))
             "spiritRound" -> require(width == 640 && height == 240 && format == "CI8" && tiles.size == 2)
             "partyStacks" -> require(width == 320 && height == 424 && format == "CI8" && tiles.size == 6)
             "scroll" -> require(unit == 2 && (
@@ -367,7 +367,6 @@ internal class ResidentTitle(layout: JSONObject) {
         if (layers != null) return QuizStage.layers(raw,layers,IntArray(96){rgba16(bytes-192+it*2)})
         if (format=="CI4") {
             val pixels=IntArray(width*height)
-            if (scene=="tackleCard") pixels.fill(0xffffff7b.toInt())
             fun colorAt(index:Int,at:Int):Int {
                 if (scene!="valleyTrail" || index !in 1..4) return rgba16(at)
                 // The title halo and drifting clouds have IA16 palettes.
@@ -397,6 +396,10 @@ internal class ResidentTitle(layout: JSONObject) {
                     val color=colors[if (x%2==0) pair ushr 4 else pair and 15]
                     if (color ushr 24 != 0) pixels[(tile.y+y)*width+tile.x+x]=color
                 }
+            }
+            if (scene=="tackleCard") {
+                // Separate the yellow paper from the ink before measuring it.
+                for (i in pixels.indices) if (pixels[i]==0xffffff7b.toInt()) pixels[i]=0
             }
             return pixels
         }

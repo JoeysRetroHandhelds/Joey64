@@ -199,23 +199,32 @@ internal object CourseStars {
         val h = minOf(row.getInt(3).toFloat(), row.getInt(4) * CELL / stars.getDouble("longest").toFloat())
         val unit = h / CELL
         val collected = values.getValue("slot" + (course.getInt("course") - 1)) ushr (star - 1) and 1 == 1
-        var x = row.getInt(1) - width(name, art) * unit / 2
-        fun put(code: Int) {
-            val step = advance(code, art) * unit
-            if (code != SPACE) draw(key(code), x + step / 2, row.getInt(2).toFloat(), h)
-            x += step
+        fun run(start: Float, bounds: PageInk?) {
+            var x = start
+            fun put(code: Int) {
+                val step = advance(code, art) * unit
+                if (code != SPACE) {
+                    val center = x + step / 2
+                    if (bounds == null) draw(key(code), center, row.getInt(2).toFloat(), h)
+                    else bounds.centered(art.getValue(key(code)), center, h)
+                }
+                x += step
+            }
+            put(if (collected) COLLECTED else MISSING)
+            x += WORD_GAP * unit
+            for (i in 0 until name.length()) put(name.getInt(i))
         }
-        put(if (collected) COLLECTED else MISSING)
-        x += WORD_GAP * unit
-        for (i in 0 until name.length()) put(name.getInt(i))
+        val bounds = PageInk()
+        run(0f, bounds)
+        run(bounds.shift(row.getInt(1).toFloat()), null)
     }
 
-    /** One picture for each red coin collected, in the middle of the place for all eight. */
+    /** Keep the first of the eight coin slots fixed in both orientations. */
     fun coins(row: JSONArray, values: Map<String, Int>, draw: (String, Float, Float, Float) -> Unit) {
         val count = values.getValue("redCoins").coerceIn(0, 8)
         val step = row.getInt(4)
         for (i in 0 until count) {
-            val along = (i - (count - 1) / 2f) * step
+            val along = (i - 3.5f) * step
             val down = row.optBoolean(5)
             draw("redCoin", row.getInt(1) + if (down) 0f else along, row.getInt(2) + if (down) along else 0f, row.getInt(3).toFloat())
         }

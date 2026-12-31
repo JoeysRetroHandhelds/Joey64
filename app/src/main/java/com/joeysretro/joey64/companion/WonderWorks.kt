@@ -43,13 +43,9 @@ internal object WonderWorks {
             return p
         }
         fun label(word: String, x: Float, y: Float) {
-            val span = word.sumOf { art.getValue(it.toString()).width+2 }-2
-            var left = x-span*1.7f
-            for (ch in word) {
-                val letter = art.getValue(ch.toString())
-                p.setColorFilter(PorterDuffColorFilter(0xffffdf98.toInt(), PorterDuff.Mode.SRC_IN))
-                stamp(c,p,letter,left+letter.width*1.7f,y,3.4f)
-                left += (letter.width+2)*3.4f
+            p.setColorFilter(PorterDuffColorFilter(0xffffdf98.toInt(), PorterDuff.Mode.SRC_IN))
+            PageInk().digitRow(word.map { art.getValue(it.toString()) },x,3.4f) { letter,center ->
+                stamp(c,p,letter,center,y,3.4f)
             }
             p.setColorFilter(null)
         }

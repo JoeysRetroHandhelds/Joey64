@@ -81,10 +81,12 @@ internal object GoalNet {
             c.drawPath(shirt,p)
             p.shader = null
             val number = values.getValue(if (left) "blue" else "red").toString()
+            val row = PageStrip(c,p)
             for ((j,digit) in number.withIndex()) {
                 val mid = (2*j-number.lastIndex)*74f
-                c.drawBitmap(art.getValue(digit.toString()),null,RectF(mid-72f,641f,mid+72f,865f),p)
+                row.tile(art.getValue(digit.toString()),mid-72f,641f,144f,224f)
             }
+            row.draw(0f)
             c.restore()
         }
     }

@@ -7,7 +7,7 @@ import java.io.File
 
 class HallClockTest {
     @Test fun onlyReadsTheConfirmedMorningHours() {
-        val spec=JSONObject(File("src/debug/assets/companion/NHPJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NHPJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("hallClock",plan.title?.scene)
         fun limits(name:String):IntRange {

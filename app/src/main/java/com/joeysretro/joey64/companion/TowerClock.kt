@@ -12,8 +12,6 @@ import kotlin.math.sqrt
 /** Front view of the tower. The dial changes hourly, the outer ring every two minutes. */
 internal object TowerClock {
     private val pattern=intArrayOf(2,0,1,1,0,1,1,0,1,1,0,2)
-    // Twice the horizontal centre of visible ink in each 16-pixel cartridge glyph.
-    private val centres=intArrayOf(10,6,9,10,10,10,9,9,9,9)
 
     // Japanese cartridges use place images without a text table.
     fun place(spec:JSONObject,values:Map<String,Int>):String? =
@@ -47,16 +45,15 @@ internal object TowerClock {
             val plate=art[name]
             if (plate!=null) {
                 val width=plate.width*64f/plate.height
-                tile(name,620f-width/2,265f,width,64f)
-            } else if (place!=null) text(place,628f,297f,if (place.length>6) 36f else 62f,-5)
+                c.drawCenteredImage(plate,null,620f,233f,width,64f,pen)
+            } else if (place!=null) text(place,620f,297f,if (place.length>6) 36f else 62f,-5)
             val count=values.getValue("capacity")/16
-            val size=minOf(88f,380f/minOf(10,count))
+            val size=38f
             repeat(count) { i ->
                 val units=(values.getValue("health")-16*i).coerceIn(0,16)
-                val cols=minOf(10,count-i/10*10)
-                val x=620f+(i%10-(cols-1)/2f)*size
-                val y=401f+(i/10-(count-1)/10/2f)*size
-                tile("heart"+((units+3)/4),x,y,size,size)
+                val x=620f+(i%10-4.5f)*size
+                val y=401f+(i/10-.5f)*size
+                c.drawCenteredImage(art.getValue("heart"+((units+3)/4)),null,x,y-size/2,size,size,pen)
             }
             val limit=magicLimit(values)
             if (limit>0) {
@@ -72,12 +69,16 @@ internal object TowerClock {
                 if (fill>0) tile("magicFill",620f+(fill-width)/2,478f,fill,20f)
             }
             val amount=values.getValue("rupees").toString().padStart(2,'0')
-            val left=620f-amount.length*26f
-            tile("rupee",left,550f,68f,68f)
+            val group=PageInk()
+            val icon=art.getValue("rupee")
+            group.centered(icon,0f,68f)
+            amount.forEachIndexed { i,ch -> group.centered(art.getValue(ch.toString()),65f+i*52f,80f) }
+            val left=group.shift(620f)
+            c.drawCenteredImage(icon,null,left,516f,68f,68f,pen)
             amount.forEachIndexed { i,ch ->
-                text(ch.toString(),left+65f+i*52f+(16-centres[ch-'0'])*2.5f,550f,80f,0)
+                text(ch.toString(),left+65f+i*52f,550f,80f,0)
             }
-        } else readings(c,values,time,text)
+        } else readings(c,art,values,time,text)
         pen.color=0xaa0a050f.toInt()
         val edges=c.clipBounds
         c.drawRect(edges.left.toFloat(),863f,edges.right.toFloat(),1080f,pen)
@@ -85,21 +86,21 @@ internal object TowerClock {
             c.drawBitmap(art.getValue("ring1"),null,RectF(x.toFloat(),855f,x+78f,874f),pen)
     }
 
-    private fun readings(c:Canvas,values:Map<String,Int>,time:Int,
+    private fun readings(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>,time:Int,
                          text:(String,Float,Float,Float,Int)->Unit) {
         val minutes=time*1440/65536
         // Centre both labels in the space outside the 80-wide masks.
         val side=(620f-377f-40f)/2
-        val clock=1240f-side
-        fun digit(n:Int,x:Float,y:Float,h:Float) {
-            text(n.toString(),x+(16-centres[n])*h/32f,y,h,0)
+        text("DAY",side,364f,52f,-6)
+        text(values.getValue("day").toString(),side,460f,114f,0)
+        val digits=intArrayOf(minutes/600,minutes/60%10,minutes%60/10,minutes%10)
+        val offsets=floatArrayOf(-56f,-24f,24f,56f)
+        val group=PageInk()
+        digits.forEachIndexed { i,d ->
+            group.centered(art.getValue(d.toString()),offsets[i],44f)
         }
-        text("DAY",side+11f,364f,52f,-6)
-        digit(values.getValue("day"),side,460f,114f)
-        digit(minutes/600,clock-56,428f,44f)
-        digit(minutes/60%10,clock-24,428f,44f)
-        digit(minutes%60/10,clock+24,428f,44f)
-        digit(minutes%10,clock+56,428f,44f)
+        val clock=group.shift(1240f-side)
+        digits.forEachIndexed { i,d -> text(d.toString(),clock+offsets[i],428f,44f,0) }
         val pen=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         pen.color=-1
         c.drawCircle(clock,415f,3.5f,pen)

@@ -46,7 +46,7 @@ internal object CourseRacers {
         val displaced get() = cx != x || cy != y
     }
 
-    fun positions(v: Map<String, Int>, width: Int, height: Int, mirror: Boolean): List<Marker> {
+    fun positions(v: Map<String, Int>, width: Int, height: Int, mirror: Boolean, shift: Float = 0f): List<Marker> {
         if (v["kind"] != 0) return emptyList()
         val p = courses[v["course"]] ?: return emptyList()
         val scale = 690f / max(width, height)
@@ -58,7 +58,7 @@ internal object CourseRacers {
             val x = if (mirror) p.mx-u else p.x+u
             val y = row + if (mirror) p.my else p.y
             Marker(v.getValue("port$i"), v.getValue("character$i"),
-                422f + (x-width/2f)*scale, 432f + (y-height/2f)*scale)
+                422f + shift + (x-width/2f)*scale, 432f + (y-height/2f)*scale)
         }
     }
 
@@ -110,8 +110,9 @@ internal object CourseRacers {
     private val colors = intArrayOf(0xffa000, 0xffff00, 0x0080ff, 0xffffff, 0x00af00,
         0x00ff80, 0xff0000, 0xff80be, 0x808080, 0x0000ff)
 
-    fun draw(c: Canvas, art: Map<String, Bitmap>, v: Map<String, Int>, map: Bitmap, mirror: Boolean) {
-        val points = positions(v, map.width, map.height, mirror)
+    fun draw(c: Canvas, art: Map<String, Bitmap>, v: Map<String, Int>, map: Bitmap, mirror: Boolean, shift: Float) {
+        // Apply the map's shift before enforcing the marker placement limits.
+        val points = positions(v, map.width, map.height, mirror, shift)
         val multiplayer = points.count { it.port >= 0 } > 1
         val order = arrange(points).asReversed()
         val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)

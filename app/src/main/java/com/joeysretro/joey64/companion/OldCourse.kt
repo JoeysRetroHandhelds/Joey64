@@ -28,17 +28,16 @@ internal object OldCourse {
         for (i in 0..7) put("map$i",-52f+i%2*394,40f+i/2*250,394f,250f)
         put("player",790f,76f,284f,284f)
         fun line(label:String,y:Float,size:Float) {
-            val left=932f-label.length*size/2
+            val run=PageStrip(c,p)
             label.forEachIndexed { i,ch ->
                 val d="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".indexOf(ch)
                 if (d>=0) {
                     val x=d%8*6
                     val top=d/8*8
-                    src.set(x,top,x+6,top+8)
-                    dst.set(left+i*size,y,left+(i+1)*size,y+size*4/3)
-                    c.drawBitmap(art.getValue("type"),src,dst,p)
+                    run.tile(art.getValue("type"),i*size,y,size,size*4/3,Rect(x,top,x+6,top+8))
                 }
             }
+            run.draw(932f)
         }
         line(text(v.getValue("ordinal"),v.getValue("shot")),414f,64f)
         val distance=text(v.getValue("distance"),v.getValue("unit"),v.getValue("left"))

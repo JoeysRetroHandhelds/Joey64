@@ -6,14 +6,14 @@ internal object PartyStacks {
     fun title(c:Canvas,image:Bitmap) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         c.drawBitmap(image,Rect(0,0,320,240),RectF(0f,0f,1240f,1080f),p)
-        fun layer(u:Int,y:Int,w:Int,h:Int,x:Float,top:Float,scale:Float) {
-            c.drawBitmap(image,Rect(u,y,u+w,y+h),RectF(x,top,x+w*scale,top+h*scale),p)
+        fun layer(u:Int,y:Int,w:Int,h:Int,top:Float,scale:Float) {
+            c.drawCenteredImage(image,Rect(u,y,u+w,y+h),620f,top,w*scale,h*scale,p)
         }
-        layer(0,240,88,84,356f,134f,6f)
-        layer(88,240,104,100,308f,86f,6f)
-        layer(192,240,64,72,419f,166f,6f)
-        layer(0,340,256,40,48f,412f,4.75f)
-        layer(0,380,184,44,231f,681f,4.7f)
+        layer(0,240,88,84,134f,6f)
+        layer(88,240,104,100,86f,6f)
+        layer(192,240,64,72,166f,6f)
+        layer(0,340,256,40,412f,4.75f)
+        layer(0,380,184,44,681f,4.7f)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
@@ -24,17 +24,19 @@ internal object PartyStacks {
         }
         fun number(key:String,digits:String,cx:Float,y:Float,w:Float,h:Float) {
             val tile=if (key=="time") 8 else 16
+            val row=PageStrip(c,p)
             for ((i,ch) in digits.withIndex()) {
-                val x=cx+w*(i-digits.length*.5f)
-                if (ch=='.') c.drawBitmap(art.getValue("point"),Rect(0,0,4,8),RectF(x,y,x+w,y+h),p)
+                val x=w*i
+                if (ch=='.') row.tile(art.getValue("point"),x,y,w,h,Rect(0,0,4,8))
                 else {
                     val n=ch.digitToInt()
                     val margin=if (key=="time") 1 else 0
                     val sx=n%2*8
                     val sy=n/2*tile
-                    c.drawBitmap(art.getValue(key),Rect(sx+margin,sy,sx+8-margin,sy+tile),RectF(x,y,x+w,y+h),p)
+                    row.tile(art.getValue(key),x,y,w,h,Rect(sx+margin,sy,sx+8-margin,sy+tile))
                 }
             }
+            row.draw(cx)
         }
         // The timer glyphs are submitted two ticks behind the simulation.
         val ticks=(v.getValue("seconds")*60+v.getValue("ticks")-2).coerceAtLeast(0)

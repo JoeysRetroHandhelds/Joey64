@@ -21,22 +21,28 @@ internal object ParlorGauge {
         put("machine",0,0,1240,1080,294,240)
         fun counter(key:String,row:Int,y:Int) {
             put("panel",374,y,492,132,82,22)
-            put("type",752,y+18,96,96,16,16,row*16)
+            val display=PageStrip(c,p)
+            display.tile(art.getValue("type"),752f,y+18f,96f,96f,Rect(0,row*16,16,row*16+16))
             var n=values.getValue(key)
             for (i in 0..6) {
-                put("number",704-i*48,y+18,48,96,8,16,n%10*16)
+                val top=n%10*16
+                display.tile(art.getValue("number"),704f-i*48,y+18f,48f,96f,Rect(0,top,8,top+16))
                 n/=10
                 if (n==0) break
             }
+            display.draw(620f)
         }
         counter("balls",0,488)
         counter("spins",1,620)
-        put("gauge",368,758,504,84,72,12)
+        val gauge=art.getValue("gauge")
+        val src=Rect(0,0,72,12)
+        val x=PageInk.start(gauge,620f,504f,src)
+        c.drawBitmap(gauge,src,RectF(x,758f,x+504f,842f),p)
         val strength=values.getValue("strength")
         if (strength>0) for (line in 0..7) {
             val y=772f+line*7
             c.drawBitmap(art.getValue("fill"),Rect(line,0,line+1,1),
-                RectF(396f,y,396f+strength*7,y+7),p)
+                RectF(x+14f,y,x+14f+strength*7,y+7),p)
         }
     }
 }

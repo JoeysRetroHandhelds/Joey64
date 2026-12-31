@@ -87,7 +87,7 @@ internal object DesertTee {
             in 3..11 -> 81
             else -> 82
         }
-        tile(head,227f,161f,760f,578f)
+        c.drawCenteredImage(art.getValue("tile"+head),null,620f,161f,760f,578f,p)
         when(club) {
             0 -> row(86f,9f,134)
             1,2 -> row(86f,8f,digit(2*club+1),129)

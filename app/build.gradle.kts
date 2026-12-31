@@ -254,5 +254,10 @@ dependencies {
 }
 
 tasks.named("preBuild") { dependsOn(copyCoreVersion) }
+tasks.withType<Test>().configureEach {
+    inputs.dir("src/test/ink")
+    inputs.dir("src/main/assets/companion")
+    inputs.dir("src/main/assets/companion-editions")
+}
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach { dependsOn(checkCoreId) }
 afterEvaluate { listOf("preReleaseBuild", "prePlayBuild").forEach { tasks.named(it) { dependsOn(checkBundledFiles, checkReleaseLogin) } } }

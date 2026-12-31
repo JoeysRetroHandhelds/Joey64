@@ -48,17 +48,21 @@ internal object NinjaTiles {
             c.drawBitmap(art.getValue(key),Rect(sx,sy,sx+w,sy+h),
                 RectF(x.toFloat(),y.toFloat(),(x+size).toFloat(),y+size*h.toFloat()/w),paint)
         }
-        fun number(n:Int, x:Int, y:Int, w:Int) {
-            picture("glyphs",n/10*16,32,16,32,x,y,w)
-            picture("glyphs",n%10*16,32,16,32,x+w,y,w)
+        fun number(n:Int, center:Float, y:Int, w:Int) {
+            val run=PageStrip(c,paint)
+            for (i in 0..1) {
+                val x=(if (i==0) n/10 else n%10)*16
+                run.tile(art.getValue("glyphs"),i*w.toFloat(),y.toFloat(),w.toFloat(),2f*w,Rect(x,32,x+16,64))
+            }
+            run.draw(center)
         }
         c.drawColor(0xff000020.toInt())
         paint.color = 0xff000000.toInt()
         for (j in 0..12) for (i in -12..26) if ((i+j)%2 == 0)
             c.drawRect(i*90f,j*90f,i*90f+90,j*90f+90,paint)
         picture("glyphs",0,0,96,32,42,42,264)
-        number(values.getValue("stage"),320,40,46)
-        number(values.getValue("clock")/180,552,16,66)
+        number(values.getValue("stage"),366f,40,46)
+        number(values.getValue("clock")/180,620f,16,66)
         for (i in 0 until values.getValue("life")) picture("face",0,0,32,32,1100-112*i,38,96)
         for (i in 0..48) {
             val x = 32+i%7*122
@@ -73,7 +77,7 @@ internal object NinjaTiles {
                 12 -> picture("face",0,0,32,32,x+9,y+9,104)
             }
         }
-        picture("glyphs",0,64,192,32,916,395,296)
-        picture("target",0,0,96,96,916,468,296)
+        c.drawCenteredImage(art.getValue("glyphs"),Rect(0,64,192,96),1064f,395f,296f,296f/6,paint)
+        c.drawCenteredImage(art.getValue("target"),Rect(0,0,96,96),1064f,468f,296f,296f,paint)
     }
 }

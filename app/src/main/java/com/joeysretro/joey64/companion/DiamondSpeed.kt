@@ -47,7 +47,7 @@ internal object DiamondSpeed {
 
     fun title(c:Canvas,mark:Bitmap) {
         ballpark(c)
-        c.drawBitmap(mark,null,RectF(134f,162f,1106f,918f),Paint(Paint.FILTER_BITMAP_FLAG))
+        c.drawCenteredImage(mark,null,620f,162f,972f,756f,Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
@@ -58,17 +58,8 @@ internal object DiamondSpeed {
         if (speed.toInt() !in 10..120) return
         ballpark(c)
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
-        fun row(text:String,cy:Float,scale:Float) {
-            fun advance(ch:Char) = if (ch==' ') 6 else art.getValue(ch.toString()).width+2
-            var x = 620f-(text.sumOf { advance(it) }-2)*scale/2
-            for (ch in text) {
-                if (ch!=' ') {
-                    val im = art.getValue("@padded/"+ch)
-                    c.drawBitmap(im,null,RectF(x-scale,cy-6*scale,x+(im.width-1)*scale,cy+6*scale),p)
-                }
-                x += advance(ch)*scale
-            }
-        }
+        val strip = PageStrip(c,p)
+        fun row(text:String,cy:Float,scale:Float) = strip.paddedRow(art,text,620f,cy,scale)
         row("LAST PITCH",265f,9f)
         row(speed,540f,24f)
         row("MPH",824f,12f)

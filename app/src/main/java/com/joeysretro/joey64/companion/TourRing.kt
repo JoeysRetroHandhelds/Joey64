@@ -116,13 +116,15 @@ internal object TourRing {
         ring(c,art,null)
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         val digits = listOf("tenMinutes","minute","colon","tenSeconds","second")
+        val row = PageStrip(c,p)
         for ((i,key) in digits.withIndex()) {
             val digit = digit(allowed,key,values.getValue(key))
             val image = art.getValue(digit.toString())
             val x = 620f + (i-2)*205f
             val w = 7f*image.width
             val h = 10f*image.height
-            c.drawBitmap(image,null,RectF(x-w,540f-h,x+w,540f+h),p)
+            row.tile(image,x-w,540f-h,2*w,2*h)
         }
+        row.draw(620f)
     }
 }

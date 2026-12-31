@@ -7,7 +7,7 @@ import java.io.File
 
 class PandaDayTest {
     @Test fun statusBarsUseSeparatePlayerBytes() {
-        val spec=JSONObject(File("src/debug/assets/companion/NGLJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NGLJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("pandaDay",plan.title?.scene)
         assertEquals(376,plan.title?.height)

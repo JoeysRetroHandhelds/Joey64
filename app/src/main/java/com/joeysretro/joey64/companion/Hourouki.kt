@@ -38,17 +38,16 @@ internal object Hourouki {
         box(-720f,261f,2680f,7f,0f,gold)
         val wall = values.getValue("wall")
         p.typeface = Typeface.DEFAULT_BOLD
-        p.textAlign = Paint.Align.CENTER
         p.textSize = 154f
         p.color = 0xfffff3d5.toInt()
-        c.drawText(wall.toString(),165f,188f,p)
+        c.drawCenteredText(wall.toString(),165f,188f,p)
         for (i in 0 until 70) {
             val x = 308f + i % 35 * 25f
             val y = 60f + i / 35 * 76f
             box(x,y,21f,64f,5f,if (i < wall) gold else 0xff70442a.toInt())
         }
         for ((i,id) in hand.tiles.withIndex()) {
-            val x = 36f + i%7 * 169f
+            val x = 620f - 76f + (i%7 - 3)*169f
             val y = 342f + i/7 * 380f - if (i == hand.selected) 38f else 0f
             if (i == hand.selected) box(x-9,y-9,170f,342f,24f,gold)
             box(x,y,152f,324f,15f,0xffad6b2d.toInt())

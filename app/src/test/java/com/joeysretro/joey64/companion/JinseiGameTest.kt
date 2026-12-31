@@ -7,7 +7,7 @@ import org.junit.Test
 
 class JinseiGameTest {
     @Test fun namedSeatsShowTheirOwnChangesOnlyOnTheBoard() {
-        val spec = JSONObject(File("src/debug/assets/companion/NJGJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NJGJ.json").readText())
         val plan = PagePlan.of(spec)
         val row = mutableMapOf("board" to 0)
         for (i in 0..3) {

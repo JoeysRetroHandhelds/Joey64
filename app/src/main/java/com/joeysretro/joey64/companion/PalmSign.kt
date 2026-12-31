@@ -23,7 +23,7 @@ internal object PalmSign {
         fun sprite(key: String, x: Float, y: Float, h: Float) {
             val im = art.getValue(key)
             val w = h*im.width/im.height
-            c.drawBitmap(im,null,RectF(x-w/2,y-h/2,x+w/2,y+h/2),p)
+            c.drawCenteredImage(im,null,x,y-h/2,w,h,p)
         }
         // Each health orb occupies the upper-left 12 pixels of a 16-pixel tile.
         repeat(10) { i ->
@@ -31,15 +31,17 @@ internal object PalmSign {
             val x = 375f + 160f*cos(angle).toFloat()
             val y = 515f + 160f*sin(angle).toFloat()
             p.alpha = if (i < values.getValue("hp")) 255 else 65
-            sprite("@padded/orb",x+13f,y+13f,117f)
+            sprite("@padded/orb",x,y+13f,117f)
         }
         p.alpha = 255
         fun number(n: Int, x: Float, y: Float, h: Float) {
-            val digits = n.toString()
-            for ((i,ch) in digits.withIndex()) {
-                val dx = (i - (digits.length-1)*.5f)*h*.69f
-                sprite("@padded/$ch",x+dx,y,h)
+            val strip = PageStrip(c,p)
+            for ((i,ch) in n.toString().withIndex()) {
+                val tile = art.getValue("@padded/$ch")
+                val w = h*tile.width/tile.height
+                strip.tile(tile,i*h*.69f-w/2,y-h/2,w,h)
             }
+            strip.draw(x)
         }
         number(values.getValue("hp"),375f,520f,131f)
         for ((i,key) in listOf("coin","carrot").withIndex()) {

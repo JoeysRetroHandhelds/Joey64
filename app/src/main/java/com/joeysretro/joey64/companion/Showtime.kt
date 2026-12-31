@@ -87,17 +87,16 @@ internal object Showtime {
             val scale = minOf(315f/logo.height,680f/(logo.width*5/6))
             val w = logo.width*scale*5/12
             val h = logo.height*scale/2
-            c.drawBitmap(logo,null,RectF(405f-w,center-h,405f+w,center+h),paint)
+            c.drawCenteredImage(logo,null,405f,center-h,2*w,2*h,paint)
         }
         // The same odd-row word swap applies to the broadcast font as to the logos.
         fun text(value: String, x: Float, y: Float, size: Float) {
-            var cursor = x-value.sumOf { if (it==':') 4 else 9 }*size/2
+            val strip = PageStrip(c,paint)
+            var cursor = 0f
+            var colon: Float? = null
             for (ch in value) {
                 if (ch==':') {
-                    paint.color = 0xffffffff.toInt()
-                    for (dy in listOf(-1.5f,1.5f)) {
-                        c.drawCircle(cursor+2*size,y+dy*size,.7f*size,paint)
-                    }
+                    colon = cursor+2*size
                     cursor += 4*size
                     continue
                 }
@@ -108,9 +107,16 @@ internal object Showtime {
                     val pixels = IntArray(64) { i -> src[if (i/8%2==0) i else i xor 4] }
                     Bitmap.createBitmap(pixels,8,8,Bitmap.Config.ARGB_8888)
                 }
-                c.drawBitmap(letter,null,RectF(cursor+.5f*size,y-4*size,cursor+8.5f*size,y+4*size),paint)
+                strip.tile(letter,cursor+.5f*size,y-4*size,8*size,8*size)
                 cursor += 9*size
             }
+            colon?.let {
+                paint.color = 0xffffffff.toInt()
+                for (dy in listOf(-1.5f,1.5f)) {
+                    c.drawCircle(it+strip.shift(x),y+dy*size,.7f*size,paint)
+                }
+            }
+            strip.draw(x)
         }
         fun score(side: String, y: Float) {
             val total = values.getValue(side+"Score").toString()

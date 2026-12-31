@@ -40,8 +40,10 @@ internal object Ninth {
         val count=values.getValue("count")
         fun row(label:String,n:Int,y:Float) {
             val word=art.getValue(label)
-            c.drawBitmap(word,null,RectF(86f,y-148.5f,86f+9*word.width,y+148.5f),p)
-            c.drawBitmap(art.getValue(n.toString()),null,RectF(938f,y-172f,1154f,y+172f),p)
+            val line=PageStrip(c,p)
+            line.tile(word,86f,y-148.5f,9f*word.width,297f)
+            line.tile(art.getValue(n.toString()),938f,y-172f,216f,344f)
+            line.draw(620f)
         }
         row("ball",count and 15,190f)
         row("strike",count shr 4 and 3,540f)

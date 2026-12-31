@@ -91,7 +91,8 @@ internal object HiveOrder {
                 else -> 14
             }
             val gap=if(scale>6) 1 else 2
-            var x=620-(text.sumOf { width(it) }+gap*(text.length-1))*scale/2
+            val row = PageStrip(c,pixel)
+            var x=0
             for(ch in text) {
                 if(ch!=' ') {
                     val b=art.getValue(ch.toString())
@@ -100,10 +101,14 @@ internal object HiveOrder {
                         'B','N','.' -> 1
                         else -> if(ch.isDigit()) 1 else 0
                     }
-                    pic(b,x+(b.width-2*inset)*scale/2,if(ch=='.') y+5*scale else y,scale.toFloat())
+                    val image=pad(b)
+                    val cy=if(ch=='.') y+5*scale else y
+                    row.tile(image,x-(1+inset)*scale.toFloat(),cy-image.height*scale*.5f,
+                        image.width*scale.toFloat(),image.height*scale.toFloat())
                 }
                 x+=(width(ch)+gap)*scale
             }
+            row.draw(620f)
         }
         val rows=requireNotNull(widgets)
         panel(251,608,205,107)

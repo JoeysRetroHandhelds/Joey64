@@ -52,18 +52,19 @@ internal object GenePods {
         chamber(c,p)
         val w = minOf(800f,564f-c.clipBounds.left*.72f)
         val h = w*mark.height/mark.width
-        c.drawBitmap(mark,null,RectF(620f-w,540f-h,620f+w,540f+h),p)
+        c.drawCenteredImage(mark,null,620f,540f-h,2*w,2*h,p)
     }
 
     fun draw(c: Canvas,art: Map<String,Bitmap>,values: Map<String,Int>) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         chamber(c,p)
         p.isFilterBitmap = false
-        fun tile(key: String,x: Float,y: Float,scale: Float) {
+        fun tile(key: String,x: Float,y: Float,scale: Float,row: PageStrip?=null) {
             val a = art.getValue(key)
             val w = a.width*scale/2
             val h = a.height*scale/2
-            c.drawBitmap(a,null,RectF(x-w,y-h,x+w,y+h),p)
+            if (row==null) c.drawCenteredImage(a,null,x,y-h,2*w,2*h,p)
+            else row.tile(a,x-w,y-h,2*w,2*h)
         }
         for (i in 0..1) {
             val x = 300f+640*i
@@ -84,7 +85,9 @@ internal object GenePods {
                 val cap = values.getValue("$key${i}Max")
                 tile(listOf("hp","power","stamina")[j],x,y,10f)
                 val s = v.toString()
-                s.forEachIndexed { n,ch -> tile(ch.toString(),x+(n-(s.length-1)*.5f)*100,y+91,12f) }
+                val row=PageStrip(c,p)
+                s.forEachIndexed { n,ch -> tile(ch.toString(),100f*n,y+91,12f,row) }
+                row.draw(x)
                 for (k in 0..19) {
                     val l = x-179+18*k
                     p.color = 0xff323844.toInt()

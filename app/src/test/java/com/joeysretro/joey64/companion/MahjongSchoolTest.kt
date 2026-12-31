@@ -7,7 +7,7 @@ import org.junit.Test
 
 class MahjongSchoolTest {
     @Test fun drawMustBelongToTheVisibleRack() {
-        val spec = JSONObject(File("src/debug/assets/companion/NMJJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NMJJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("mahjongSchool",plan.title?.scene)
         val slot = plan.names.indexOf("draw") * PagePlan.STRIDE

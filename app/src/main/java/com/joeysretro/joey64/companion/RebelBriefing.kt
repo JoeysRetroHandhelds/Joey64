@@ -19,7 +19,7 @@ internal object RebelBriefing {
             val pic = art.getValue(key)
             val half = h*pic.width/pic.height/2
             pen.alpha = alpha
-            c.drawBitmap(pic, null, RectF(x-half, y-h/2, x+half, y+h/2), pen)
+            c.drawCenteredImage(pic,null,x,y-h/2,2*half,h,pen)
         }
         // The 8-pixel atlas cells include a variable right bearing.
         fun ink(ch: Char) = when (ch) {
@@ -33,19 +33,22 @@ internal object RebelBriefing {
         fun units(text: String) = text.sumOf { ink(it) } + (text.length-1)*1.7f
         fun label(text: String, x: Float, y: Float, maxHeight: Float, limit: Float) {
             if (text.isEmpty() || text.any { it != ' ' && it.toString() !in art }) return
+            val strip = PageStrip(c,pen)
             if (text.first().code in 0xe000..0xe387) {
                 val side = minOf(maxHeight, limit/text.length)
                 text.forEachIndexed { i, glyph ->
-                    image(glyph.toString(), x + (i + .5f - text.length/2f)*side, y, side)
+                    strip.tile(art.getValue(glyph.toString()),i*side,y-side/2,side,side)
                 }
+                strip.draw(x)
                 return
             }
             val scale = minOf(limit/units(text), maxHeight/12)
-            var left = x - units(text)*scale/2
+            var left = 0f
             for (ch in text) {
-                if (ch != ' ') image(ch.toString(), left+4*scale, y, scale*12)
+                if (ch != ' ') strip.tile(art.getValue(ch.toString()),left,y-6*scale,8*scale,12*scale)
                 left += (ink(ch)+1.7f)*scale
             }
+            strip.draw(x)
         }
         pen.shader = LinearGradient(0f, 0f, 0f, 950f, 0xff030712.toInt(), 0xff132534.toInt(), Shader.TileMode.CLAMP)
         c.drawRect(-340f, 0f, 1580f, 1080f, pen)
@@ -67,8 +70,8 @@ internal object RebelBriefing {
         PageCaptions.value(spec, 0, values)?.let { label(it, 620f, 62f, 66f, 1140f) }
 
         fun gauge(x: Float, key: String, value: String, count: Int) {
-            if (key == "wing") image(key, x-3.5f*156/64, 227f, 156f)
-            else image(key, x-4f*176/64, 227f+3.5f*176/64, 176f)
+            if (key == "wing") image(key, x, 227f, 156f)
+            else image(key, x, 227f+3.5f*176/64, 176f)
             label(count.toString(), x, 363f, 109f, 194f)
             label(value, x, 444f, 39f, 220f)
         }
@@ -77,7 +80,10 @@ internal object RebelBriefing {
 
         val goals = (0 until minOf(4, values.getValue("goals"))).mapNotNull { i ->
             if (values.getValue("hidden") and (1 shl i) != 0) return@mapNotNull null
-            val table = if (i == 2 && values.getValue("mission") == 18) 5 else 1+i
+            // The Japanese cartridge already carries this goal in table 3.
+            val live = i == 2 && values.getValue("mission") == 18 &&
+                spec.getJSONArray("captions").optJSONObject(5)?.has("live") == true
+            val table = if (live) 5 else 1+i
             PageCaptions.value(spec, table, values)
         }
         if (goals.isEmpty()) return

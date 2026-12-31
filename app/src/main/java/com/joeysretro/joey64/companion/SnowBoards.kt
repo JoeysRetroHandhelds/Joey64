@@ -15,7 +15,8 @@ internal object SnowBoards {
     }
 
     // Clear sampling border around the cartridge's tightly packed glyphs.
-    private fun stamp(c: Canvas, p: Paint, src: Bitmap, x: Float, y: Float, scale: Float) {
+    private fun stamp(c: Canvas, p: Paint, src: Bitmap, x: Float, y: Float, scale: Float,
+                      row: PageStrip? = null) {
         val b = padded.getOrPut(src) {
             val w = src.width+2
             val h = src.height+2
@@ -25,7 +26,11 @@ internal object SnowBoards {
         }
         val w = b.width*scale/2
         val h = b.height*scale/2
-        c.drawBitmap(b,null,RectF(x-w,y-h,x+w,y+h),p)
+        if (row != null) row.tile(b,x-w,y-h,2*w,2*h)
+        else {
+            val start = PageInk.start(b,x,2*w)
+            c.drawBitmap(b,null,RectF(start,y-h,start+2*w,y+h),p)
+        }
     }
 
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
@@ -72,9 +77,11 @@ internal object SnowBoards {
         board(874f,0x1645c9,0x50d7ff,7+values.getValue("item"))
         icon("rank"+values.getValue("order"),366f,246f,7f)
         icon("lap",874f,182f,5f)
-        icon(values.getValue("lap").toString(),800f,298f,7f)
-        icon("slash",874f,298f,7f)
-        icon("3",948f,298f,7f)
+        val row = PageStrip(c,p)
+        stamp(c,p,art.getValue(values.getValue("lap").toString()),800f,298f,7f,row)
+        stamp(c,p,art.getValue("slash"),874f,298f,7f,row)
+        stamp(c,p,art.getValue("3"),948f,298f,7f,row)
+        row.draw(874f)
         val shots = values.getValue("shots")
         if (shots>0) icon(shots.toString(),366f,770f,5f)
         val left = c.clipBounds.left.toFloat()
@@ -94,9 +101,9 @@ internal object SnowBoards {
         drift(832f,0x9ac6ff)
         drift(847f,0xfaffff)
         val gold = values.getValue("gold").toString()
-        val start = 620f-(gold.length*78+148)/2
-        icon("cash",start+56,964f,7f)
-        gold.forEachIndexed { i, digit -> icon(digit.toString(),start+187+i*78,964f,8f) }
+        stamp(c,p,art.getValue("cash"),56f,964f,7f,row)
+        gold.forEachIndexed { i, digit -> stamp(c,p,art.getValue(digit.toString()),187f+i*78,964f,8f,row) }
+        row.draw(620f)
     }
 }
 

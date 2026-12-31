@@ -160,21 +160,23 @@ internal object TempleFight {
     fun stadiumTitle(c:Canvas,mark:Bitmap) {
         val p=Paint(3)
         backdrop(c,p)
-        c.drawBitmap(mark,null,RectF(32f,246f,1208f,834f),p)
+        c.drawCenteredImage(mark,null,620f,246f,1176f,588f,p)
     }
 
     fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
         val p=Paint(3)
         backdrop(c,p)
-        c.drawBitmap(mark,Rect(500,400,628,528),RectF(421f,34f,833f,446f),p)
+        val portrait=Rect(500,400,628,528)
+        val start=PageInk.start(mark,620f,412f,portrait)
+        c.drawBitmap(mark,portrait,RectF(start,34f,start+412f,446f),p)
         c.drawBitmap(mark,Rect(300,400,428,528),RectF(90f,68f,392f,370f),p)
         if (mark.height==600) {
             c.drawBitmap(mark,Rect(0,0,1720,400),RectF(102f,462f,1138f,1000f),p)
             c.drawBitmap(mark,Rect(0,400,255,583),RectF(126f,601f,1114f,939f),p)
             return
         }
-        c.drawBitmap(mark,Rect(0,400,255,583),RectF(243f,422f,997f,1020f),p)
-        c.drawBitmap(mark,Rect(0,0,1720,400),RectF(46f,538f,1194f,875f),p)
+        c.drawCenteredImage(mark,Rect(0,400,255,583),620f,422f,754f,598f,p)
+        c.drawCenteredImage(mark,Rect(0,0,1720,400),620f,538f,1148f,337f,p)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
@@ -211,7 +213,7 @@ internal object TempleFight {
             c.drawBitmap(names,Rect(176,144,240,160),RectF(674f,662f,1164f,790f),p)
             return
         }
-        c.drawBitmap(names,Rect(184,128,232,144),RectF(76f,644f,566f,808f),p)
-        c.drawBitmap(names,Rect(179,160,227,176),RectF(674f,644f,1164f,808f),p)
+        c.drawCenteredImage(names,Rect(184,128,232,144),321f,644f,490f,164f,p)
+        c.drawCenteredImage(names,Rect(179,160,227,176),919f,644f,490f,164f,p)
     }
 }

@@ -50,30 +50,39 @@ internal object MetalRally {
         panel(28,70,1212,1010,0xffa3b3c0)
         panel(38,80,1202,1000,0xff090e1b)
         val countdown = values.getValue("countdown")
-        fun digit(value:Int,x:Int,y:Int,scale:Int) {
-            val l = x-12f*scale
-            val t = y-15.5f*scale
-            val image = art.getValue("@padded/"+value)
-            c.drawBitmap(if (scale>6 && countdown<10) red(image) else image,null,RectF(l,t,l+24*scale,t+31*scale),p)
+        fun timer(y:Int,scale:Int,step:Int) {
+            val strip = PageStrip(c,p)
+            for ((i,value) in listOf(countdown/10,countdown%10).withIndex()) {
+                val image = art.getValue("@padded/"+value)
+                strip.tile(if (countdown<10) red(image) else image,i*step.toFloat(),
+                    y-15.5f*scale,24f*scale,31f*scale)
+            }
+            strip.draw(620f)
         }
         // The total and lap clocks are indistinguishable until the first split.
         if (values["minute"]!=values["otherMinute"] || values["second"]!=values["otherSecond"] ||
             values["ms"]!=values["otherMs"]) {
-            digit(countdown/10,360,540,22)
-            digit(countdown%10,880,540,22)
+            timer(540,22,520)
             return
         }
         panel(38,555,1202,562,0xffb8102e)
-        digit(countdown/10,449,318,14)
-        digit(countdown%10,791,318,14)
-        c.drawBitmap(art.getValue("@padded/total"),null,RectF(243f,577f,987f,709f),p)
+        timer(318,14,342)
+        c.drawCenteredImage(art.getValue("@padded/total"),null,620f,577f,744f,132f,p)
         val s = values.getValue("second")
         val ms = values.getValue("ms")
         val digits = intArrayOf(values.getValue("minute"),s/10,s%10,ms/100,ms/10%10,ms%10)
         val centers = intArrayOf(180,386,542,748,904,1060)
-        for (i in digits.indices) digit(digits[i],centers[i],843,6)
-        panel(271,783,295,807,0xffb1dbe0)
-        panel(271,879,295,903,0xffb1dbe0)
-        panel(633,903,657,927,0xffb1dbe0)
+        val images = digits.map { art.getValue("@padded/"+it) }
+        val ink = PageInk()
+        for (i in images.indices) ink.add(images[i],centers[i]-72f,144f)
+        val dx = ink.shift(620f)
+        for (i in images.indices) {
+            val x = centers[i]+dx
+            c.drawBitmap(images[i],null,RectF(x-72,750f,x+72,936f),p)
+        }
+        p.color = 0xffb1dbe0.toInt()
+        c.drawRect(271+dx,783f,295+dx,807f,p)
+        c.drawRect(271+dx,879f,295+dx,903f,p)
+        c.drawRect(633+dx,903f,657+dx,927f,p)
     }
 }

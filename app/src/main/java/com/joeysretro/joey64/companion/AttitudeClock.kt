@@ -52,18 +52,19 @@ internal object AttitudeClock {
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         arena(c,false)
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
-        c.drawBitmap(art.getValue("stamp"),null,RectF(396f,166f,844f,502f),p)
+        c.drawCenteredImage(art.getValue("stamp"),null,620f,166f,448f,336f,p)
         val time = values.getValue("timerLeft")
         val text = (time/60).toString()+":"+(time%60).toString().padStart(2,'0')
-        val width = if (text.length==5) 936f else 720f
-        var x = 620f-width/2
+        val strip = PageStrip(c,p)
+        var x = 0f
         for (digit in text) {
             val colon = digit==':'
             val w = if (colon) 72f else 168f
             val h = if (colon) 91f else 143f
             val image = art.getValue("@padded/"+(if (colon) "colon" else digit.toString()))
-            c.drawBitmap(image,null,RectF(x-15f,671f-h,x+w+15f,723f+h),p)
+            strip.tile(image,x-15f,671f-h,w+30f,52f+2*h)
             x += w+48f
         }
+        strip.draw(620f)
     }
 }

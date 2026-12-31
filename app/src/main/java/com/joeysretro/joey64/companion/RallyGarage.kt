@@ -49,8 +49,8 @@ internal object RallyGarage {
         c.drawBitmap(mark,scene,RectF(620-145*scale,1080-236*scale,
             620+175*scale,1080+4*scale),p)
         val s=minOf(4.5f,(c.clipBounds.right-c.clipBounds.left)/320f)
-        c.drawBitmap(mark,android.graphics.Rect(0,240,mark.width,240+mark.width*9/40),
-            RectF(620-160*s,90f,620+160*s,90+72*s),p)
+        c.drawCenteredImage(mark,android.graphics.Rect(0,240,mark.width,240+mark.width*9/40),
+            620f,90f,320*s,72*s,p)
     }
 
     fun draw(c:Canvas, art:Map<String,Bitmap>, values:Map<String,Int>) {

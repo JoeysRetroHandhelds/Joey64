@@ -71,15 +71,16 @@ internal object CastleVault {
         }
         ink.alpha = 255
         ink.isFilterBitmap = false
-        val cols = kotlin.math.ceil(kotlin.math.sqrt(n.toDouble())).toInt()
+        // Only carried items occupy cells. Use the largest square that fits the arch.
+        val cols = (1..n).maxBy { minOf(784f/it,736f/((n+it-1)/it)) }
         val rows = (n+cols-1)/cols
-        val size = minOf(660f,784f/cols,736f/rows)
+        val size = minOf(784f/cols,736f/rows)
         for (i in 0 until n) {
             val count = minOf(cols,n-i/cols*cols)
             val x = 620f+(i%cols-(count-1)/2f)*size
             val y = 640f+(i/cols-(rows-1)/2f)*size
             fun tile(key: String, h: Float) {
-                c.drawBitmap(art.getValue(key),null,RectF(x-h,y-h,x+h,y+h),ink)
+                c.drawCenteredImage(art.getValue(key),null,x,y-h,2*h,2*h,ink)
             }
             tile("frame",size*.496f)
             val pad = size*.36f

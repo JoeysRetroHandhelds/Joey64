@@ -19,14 +19,30 @@ internal object MatchScores {
             c.drawBitmap(art.getValue(key), null, box, ink)
             ink.colorFilter = null
         }
-        fun line(text: String, x: Int, y: Int, height: Int, limit: Int, colour: Int = 0x352d2a) {
+        fun line(text: String, x: Int, y: Int, height: Int, limit: Int, colour: Int = 0x352d2a,
+                 pair: PageInk? = null, offset: Float = 0f) {
             fun width(ch: Char) = when (ch) {
                 ' ', '-' -> .5f
                 else -> art.getValue(ch.toString()).let { it.width.toFloat()/it.height }
             }
             val units = text.fold(0f) { total, ch -> total + width(ch) + .057f } - .057f
             val h = min(height.toFloat(), limit/units)
-            var cursor = x - units*h/2
+            val bounds = PageInk()
+            var advance = 0f
+            for (ch in text) {
+                val w = width(ch)*h
+                when (ch) {
+                    '-' -> bounds.add(advance,w,PageInk.Edges(0f,1f))
+                    ' ' -> Unit
+                    else -> bounds.add(art.getValue(ch.toString()),advance,w)
+                }
+                advance += w+h*.057f
+            }
+            var cursor = bounds.shift(x.toFloat()) + offset
+            if (pair != null) {
+                pair.include(bounds,cursor)
+                return
+            }
             ink.color = colour or (255 shl 24)
             ink.colorFilter = PorterDuffColorFilter(ink.color, PorterDuff.Mode.SRC_IN)
             for (ch in text) {
@@ -49,10 +65,15 @@ internal object MatchScores {
         paper("seal", 176, 102, 360, 286, 0x453327)
         paper("clipArt", 59, 28, 171, 252)
         line(words.getString("multiplayer"), 690, 169, 72, 625)
-        line(words.getString("time"), 556, 252, 43, 174)
         val seconds = row.getValue("ticks") / 60
         val clock = (seconds/60).toString().padStart(2, '0') + ":" + (seconds%60).toString().padStart(2, '0')
-        line(clock, 793, 252, 49, 265)
+        fun timer(pair: PageInk?, offset: Float) {
+            line(words.getString("time"), 556, 252, 43, 174, pair=pair, offset=offset)
+            line(clock, 793, 252, 49, 265, pair=pair, offset=offset)
+        }
+        val timerBounds = PageInk()
+        timer(timerBounds,0f)
+        timer(null,timerBounds.shift(690f))
         rect(68, 311, 1172, 314, 0x705b42)
         rect(68, 320, 1172, 322, 0x705b42)
         line(words.getString("scores"), 620, 378, 55, 650, 0x933a30)

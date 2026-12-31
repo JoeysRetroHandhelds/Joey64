@@ -80,14 +80,16 @@ internal object TennisBoard {
 
         // Keep the game's painted divider and captions. Omit the unverified sets column.
         val board = art.getValue("board")
+        val bands = PageStrip(c,ink)
         fun band(top: Int, bottom: Int, y: Float, end: Float) {
-            c.drawBitmap(board, Rect(0,top,99,bottom), RectF(8f,y,472f,end), ink)
-            c.drawBitmap(board, Rect(99,top,296,bottom), RectF(472f,y,1232f,end), ink)
+            bands.tile(board,8f,y,464f,end-y,Rect(0,top,99,bottom))
+            bands.tile(board,472f,y,760f,end-y,Rect(99,top,296,bottom))
         }
         band(0,28,134f,274f)
         band(28,58,274f,539f)
         band(58,96,539f,868f)
         band(96,107,868f,923f)
+        bands.draw(620f)
 
         // Re-space the two verified captions on a clean strip of the same felt.
         c.drawBitmap(board, Rect(104,32,270,48), RectF(473f,210f,1120f,280f), ink)
@@ -98,10 +100,12 @@ internal object TennisBoard {
         val faces = (0 until count).map { portrait(it,art,values) }
         if (faces.any { it == null }) return
         for (slot in faces.indices) {
-            val x = if (count == 2) 241f else if (slot < 2) 153f else 325f
+            val x = if (count == 2) 241f else if (slot < 2) 155f else 327f
             val y = if (slot % 2 == 0) 402f else 714f
             val w = if (count == 2) 136f else 78f
-            c.drawBitmap(faces[slot]!!, null, RectF(x-w,y-w*.75f,x+w,y+w*.75f), ink)
+            val portrait = faces[slot]!!
+            val start = PageInk.start(portrait,x,2*w)
+            c.drawBitmap(portrait, null, RectF(start,y-w*.75f,start+2*w,y+w*.75f), ink)
         }
     }
 }

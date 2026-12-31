@@ -7,7 +7,7 @@ import org.junit.Test
 
 class MonsterFieldTest {
     @Test fun weeklyPlanKeepsEmptyDaysAndRejectsUnknownFoods() {
-        val spec = JSONObject(File("src/debug/assets/companion/NOMJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NOMJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("monsterField",plan.title?.scene)
         val meals = intArrayOf(1,46,1,0,46,0,0)

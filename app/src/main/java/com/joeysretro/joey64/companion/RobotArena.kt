@@ -98,7 +98,10 @@ internal object RobotArena {
             val x = 620f+(i-4)*113
             p.color = if (i<lives) 0xff4fffea.toInt() else 0xff203e64.toInt()
             c.drawRect(x-39f,1011f,x+39f,1018f,p)
-            if (i<lives) c.drawBitmap(icon,null,RectF(x-45f,909f,x+45f,999f),p)
+            if (i<lives) {
+                val start = PageInk.start(icon,x,90f)
+                c.drawBitmap(icon,null,RectF(start,909f,start+90f,999f),p)
+            }
         }
     }
 }

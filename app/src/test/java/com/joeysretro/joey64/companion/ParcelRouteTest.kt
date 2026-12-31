@@ -7,7 +7,7 @@ import java.io.File
 
 class ParcelRouteTest {
     @Test fun beachArrowStopsDuringPauseAndRejectsOtherScenes() {
-        val spec=JSONObject(File("src/debug/assets/companion/NTXP.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NTXP.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("parcelRoute",plan.title?.scene)
         val row=mutableMapOf("scene" to 52,"active" to 1f.toBits(),"scale" to (-1.29f).toBits(),

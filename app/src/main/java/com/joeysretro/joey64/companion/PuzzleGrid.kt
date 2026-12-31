@@ -107,8 +107,8 @@ internal object PuzzleGrid {
             box(x,y+85,206f,110f,rim)
             box(x,y+85,194f,98f,0x081638)
             val digits = counts[kind].toString().padStart(2,'0')
-            digits.forEachIndexed { i,d ->
-                stamp(c,p,art.getValue(d.toString()),x+(i-.5f)*81,y+85,5f)
+            PageInk().digitRow(digits.map { art.getValue(it.toString()) },x,5f,81f) { b,cx ->
+                stamp(c,p,b,cx,y+85,5f)
             }
         }
     }

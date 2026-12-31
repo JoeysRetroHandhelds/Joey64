@@ -154,27 +154,27 @@ internal object PocketBoard {
             }
             val width = tiles.sumOf { (it?.width ?: 4)+1 }-1
             val scale = minOf(size,limit/width)
-            var x = center-width*scale/2
+            val strip = PageStrip(c,paint)
+            var x = 0f
             tiles.forEachIndexed { i, tile ->
                 if (tile!=null) {
-                    val cx = x+tile.width*scale/2
                     val dy = if (!field && text[i]==':') 2.3f*scale else 0f
                     fun draw(cy: Float) {
-                        val w = tile.width*scale/2
                         val h = tile.height*scale/2
-                        c.drawBitmap(tile,null,RectF(cx-w,cy-h,cx+w,cy+h),paint)
+                        strip.tile(tile,x,cy-h,tile.width*scale,2*h)
                     }
                     draw(y-dy)
                     if (dy>0) draw(y+dy)
                 }
                 x += ((tile?.width ?: 4)+1)*scale
             }
+            strip.draw(center)
         }
         fun club(image: Bitmap, x: Float, y: Float, maxW: Float, maxH: Float) {
             val scale = minOf(maxW/image.width,maxH/image.height)
             val w = scale*image.width/2
             val h = scale*image.height/2
-            c.drawBitmap(image,null,RectF(x-w,y-h,x+w,y+h),paint)
+            c.drawCenteredImage(image,null,x,y-h,2*w,2*h,paint)
         }
         val quarter = v.getValue("quarter")
         val seconds = v.getValue("seconds")

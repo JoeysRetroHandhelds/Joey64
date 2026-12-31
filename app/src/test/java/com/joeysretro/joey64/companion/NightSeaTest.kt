@@ -16,7 +16,7 @@ class NightSeaTest {
     }
 
     @Test fun verifyTheEntireSeaAndLettering() {
-        val spec = JSONObject(File("src/debug/assets/companion/NYKJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NYKJ.json").readText())
         val title = requireNotNull(PagePlan.of(spec).title)
         assertEquals("nightSea", title.scene)
         assertTrue(runCatching { title.pixels(ByteArray(496640)) }.isFailure)

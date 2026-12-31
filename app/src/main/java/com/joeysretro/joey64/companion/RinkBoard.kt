@@ -121,7 +121,8 @@ internal object RinkBoard {
             c.drawCircle(x,791f,170f,paint)
             paint.color = 0xffe2f0ea.toInt()
             c.drawCircle(x,791f,162f,paint)
-            c.drawBitmap(emblem,null,RectF(x-106f,685f,x+106f,897f),paint)
+            val start = PageInk.start(emblem,x,212f)
+            c.drawBitmap(emblem,null,RectF(start,685f,start+212f,897f),paint)
         }
         team(202f,left)
         team(1038f,right)
@@ -132,6 +133,7 @@ internal object RinkBoard {
     }
 
     fun clock(c: Canvas, art: Map<String, Bitmap>, period: Int, seconds: Int, paint: Paint) {
+        val row = PageStrip(c,paint)
         fun ink(key: String, x: Float, y: Float, scale: Float) {
             val tile = art.getValue(key)
             val image = scenes.getOrPut(tile) {
@@ -155,15 +157,17 @@ internal object RinkBoard {
             }
             val w = scale*image.width/6
             val h = scale*image.height/6
-            c.drawBitmap(image,null,RectF(x-w,y-h,x+w,y+h),paint)
+            row.tile(image,x-w,y-h,2*w,2*h)
         }
-        ink("period"+period,if (period == 0) 660f else 640f,687f,12f)
+        ink("period"+period,0f,687f,12f)
+        row.draw(620f)
         val minute = seconds/60
-        val center = if (minute < 10) 566f else 620f
-        if (minute >= 10) ink("lamp"+minute/10,center-184f,859f,13f)
-        ink("lamp"+minute%10,center-75f,859f,13f)
-        ink("lamp"+seconds/10%6,center+75f,859f,13f)
-        ink("lamp"+seconds%10,center+184f,859f,13f)
+        if (minute >= 10) ink("lamp"+minute/10,-184f,859f,13f)
+        ink("lamp"+minute%10,-75f,859f,13f)
+        ink("lamp"+seconds/10%6,75f,859f,13f)
+        ink("lamp"+seconds%10,184f,859f,13f)
+        val center = row.shift(620f)
+        row.draw(620f)
         paint.color = 0xffefba00.toInt()
         c.drawCircle(center,834f,9f,paint)
         c.drawCircle(center,884f,9f,paint)

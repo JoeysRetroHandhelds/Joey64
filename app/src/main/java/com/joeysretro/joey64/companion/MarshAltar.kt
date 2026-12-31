@@ -55,12 +55,14 @@ internal object MarshAltar {
         fun word(text: String,x: Float,y: Float,h: Float) {
             val tiles = text.map { art[it.toString()] ?: return }
             val gap = h*.115f
-            var left = x-(tiles.sumOf { (h*it.width/it.height).toDouble() }.toFloat()+gap*(tiles.size-1))/2
+            val row = PageStrip(c,p)
+            var left = 0f
             for (a in tiles) {
                 val w = h*a.width/a.height
-                c.drawBitmap(a,null,RectF(left,y-h/2,left+w,y+h/2),p)
+                row.tile(a,left,y-h/2,w,h)
                 left += w+gap
             }
+            row.draw(x)
         }
         val region = buildString {
             for (key in listOf("char60b05c","char60b060")) for (bit in 24 downTo 0 step 8) {
@@ -81,7 +83,7 @@ internal object MarshAltar {
             c.drawCircle(x,690f,105f,p)
             p.color = 0xffa89280.toInt()
             c.drawCircle(x,690f,97f,p)
-            c.drawBitmap(art.getValue(key),null,RectF(x-68,622f,x+68,758f),p)
+            c.drawCenteredImage(art.getValue(key),null,x,622f,136f,136f,p)
             word(values.getValue(key).toString(),x,895f,78f)
         }
     }

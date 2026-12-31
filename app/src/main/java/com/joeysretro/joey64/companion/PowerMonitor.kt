@@ -52,6 +52,8 @@ internal object PowerMonitor {
             image("external",302f,756f,636f,222f,Rect(32,12,64,24))
             return
         }
+        c.save()
+        c.translate(PageInk.start(art.getValue("panel"),620f,1120f)-60f,0f)
         image("panel",60f,655f,1120f,417f)
         image("internal",860f,663f,310f,100f,Rect(32,0,64,12))
         val xs=floatArrayOf(292f,442f,543f,650f,726f)
@@ -61,5 +63,6 @@ internal object PowerMonitor {
             for (s in 0..6) if (bits and (1 shl s)!=0)
                 image("digit$h/$s",xs[i],if(i<3) 683f else 753f,160f,if(i<3) 174f else 104f)
         }
+        c.restore()
     }
 }

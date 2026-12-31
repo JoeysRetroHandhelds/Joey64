@@ -51,18 +51,19 @@ internal object SteelClock {
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         stage(c)
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
-        c.drawBitmap(art.getValue("stamp"),null,RectF(340f,223f,900f,463f),p)
+        c.drawCenteredImage(art.getValue("stamp"),null,620f,223f,560f,240f,p)
         val time = values.getValue("timerLeft")
         val text = (time/60).toString()+":"+(time%60).toString().padStart(2,'0')
-        val width = if (text.length==5) 936f else 720f
-        var x = 620f-width/2
+        val strip=PageStrip(c,p)
+        var x = 0f
         for (digit in text) {
             val colon = digit==':'
             val w = if (colon) 72f else 168f
             val h = if (colon) 104f else 143f
             val image = art.getValue("@padded/"+(if (colon) "colon" else digit.toString()))
-            c.drawBitmap(image,null,RectF(x-15f,667f-h,x+w+15f,719f+h),p)
+            strip.tile(image,x,667f-h,w+30f,52f+2*h)
             x += w+48f
         }
+        strip.draw(620f)
     }
 }

@@ -10,7 +10,7 @@ internal object ZoolField {
     fun title(c: Canvas, image: Bitmap) {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         c.drawBitmap(image, Rect(0, 0, 320, 240), RectF(0f, 0f, 1240f, 1080f), p)
-        c.drawBitmap(image, Rect(320, 0, 576, 160), RectF(124f, 110f, 1116f, 730f), p)
+        c.drawCenteredImage(image, Rect(320,0,576,160),620f,110f,992f,620f,p)
     }
 
     // The text box moves to the other side of the cursor near the map edges.
@@ -43,6 +43,6 @@ internal object ZoolField {
         c.drawCircle(x, y, 86f, p)
         p.color = 0xff432014.toInt()
         c.drawCircle(x, y, 77f, p)
-        c.drawBitmap(art.getValue("hero"), null, RectF(x-88f, y-91f, x+88f, y+85f), p)
+        c.drawCenteredImage(art.getValue("hero"),null,x,y-91f,176f,176f,p)
     }
 }

@@ -76,7 +76,7 @@ internal object StarBowl {
             c.restore()
         }
         tile("trio",134f,30f,201f,201f)
-        c.drawBitmap(padded(art.getValue("player")),null,RectF(362f,30f,882f,230f),p)
+        c.drawCenteredImage(padded(art.getValue("player")),null,620f,30f,520f,200f,p)
 
         // Project the game's four quads and arrowhead directly from the lane floor.
         for(base in 0..16 step 4) {

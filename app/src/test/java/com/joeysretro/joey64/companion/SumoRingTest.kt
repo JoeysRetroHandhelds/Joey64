@@ -7,7 +7,7 @@ import java.io.File
 
 class SumoRingTest {
     @Test fun bothMetersFollowTheBout() {
-        val plan=PagePlan.of(JSONObject(File("src/debug/assets/companion/NOSJ.json").readText()))
+        val plan=PagePlan.of(JSONObject(File("src/main/assets/companion/NOSJ.json").readText()))
         assertEquals("sumoRing",plan.title?.scene)
         assertEquals(0x10cf68,plan.rows[plan.names.indexOf("strainLeft")*PagePlan.STRIDE])
         fun pair(a:Float,b:Float)=SumoRing.meters(mapOf("strainLeft" to a.toBits(),"strainRight" to b.toBits()))

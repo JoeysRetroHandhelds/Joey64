@@ -7,7 +7,7 @@ import org.junit.Test
 
 class PuzzlePairTest {
     @Test fun playerAndRivalScores() {
-        val spec = JSONObject(File("src/debug/assets/companion/NPZJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NPZJ.json").readText())
         val plan = PagePlan.of(spec)
         assertEquals("puzzlePair", plan.title?.scene)
         val base = 0x801f3200.toInt()

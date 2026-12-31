@@ -46,12 +46,14 @@ internal object FlightMap {
             box(cx,941f,386f,222f,35f,black)
             box(cx,938f,372f,208f,28f,steel)
             box(cx,938f,358f,194f,21f,black)
-            c.drawBitmap(art.getValue(key),null,RectF(cx-164,866f,cx-20,1010f),p)
+            val row=PageStrip(c,p)
+            row.tile(art.getValue(key),cx-164,866f,144f,144f)
             val digits=values.getValue(key).toString()
             digits.forEachIndexed { j,ch ->
                 val center=cx+81+(2*j+1-digits.length)*40
-                c.drawBitmap(art.getValue("@padded/"+ch),null,RectF(center-48,874f,center+48,1010f),p)
+                row.tile(art.getValue("@padded/"+ch),center-48,874f,96f,136f)
             }
+            row.draw(cx)
         }
     }
 }

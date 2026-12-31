@@ -36,10 +36,11 @@ internal object BalloonCourse {
         }
     }
 
-    private fun outline(c: Canvas, map: Bitmap, x: Float, y: Float, size: Float) {
+    private fun outline(c: Canvas, map: Bitmap, center: Float, y: Float, size: Float): Float {
         val scale = min(size / map.width, size / map.height)
         val w = map.width * scale / 2
         val h = map.height * scale / 2
+        val x = PageInk.start(map,center,2*w)+w
         val ink = Paint(Paint.FILTER_BITMAP_FLAG)
         fun stroke(color: Int, spread: Float, offset: Float) {
             ink.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
@@ -56,6 +57,7 @@ internal object BalloonCourse {
         stroke(0xff213f24.toInt(), 4f, 0f)
         ink.colorFilter = null
         c.drawBitmap(map, null, RectF(x-w, y-h, x+w, y+h), ink)
+        return x-center
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
@@ -64,27 +66,23 @@ internal object BalloonCourse {
         val ink = Paint(Paint.FILTER_BITMAP_FLAG)
         fun sprite(b: Bitmap, x: Float, y: Float, h: Float) {
             val half = h * b.width / (2 * b.height)
-            c.drawBitmap(b, null, RectF(x-half, y-h/2, x+half, y+h/2), ink)
+            c.drawCenteredImage(b,null,x,y-h/2,2*half,h,ink)
         }
 
-        // Transparent columns before and after the ink in each 16-pixel HUD digit.
-        fun left(ch: Char) = when (ch) {
-            '1' -> 3
-            '6', '7', '9' -> 2
-            else -> 1
-        }
-        fun right(ch: Char) = if (ch == '1' || ch == '5') 3 else 2
         fun digits(text: String, x: Float, y: Float, h: Float, gap: Float = 0f) {
-            val step = h + gap
-            val correction = (right(text.last()) - left(text.first())) * h / 32
-            val start = x + correction - (text.length - 1) * step / 2
-            text.forEachIndexed { i, ch -> sprite(art.getValue(ch.toString()), start + i*step, y, h) }
+            val strip = PageStrip(c,ink)
+            text.forEachIndexed { i, ch ->
+                val tile = art.getValue(ch.toString())
+                val w = h*tile.width/tile.height
+                strip.tile(tile,i*(h+gap)-w/2,y-h/2,w,h)
+            }
+            strip.draw(x)
         }
 
         if (values.getValue("kind") == 5) {
             if (course != null) outline(c, course, 620f, 336f, 840f)
             val y = if (values.getValue("course") == 0) 823f else 513f
-            sprite(art.getValue("balloon"), 628.5f, y, 407f)
+            sprite(art.getValue("balloon"), 620f, y, 407f)
             digits(values.getValue("balloons").toString(), 620f, y-8.5f, 144f)
             return
         }
@@ -95,36 +93,36 @@ internal object BalloonCourse {
                 c.translate(844f, 0f)
                 c.scale(-1f, 1f)
             }
-            outline(c, course, 422f, 432f, 690f)
+            val shift = outline(c, course, 422f, 432f, 690f)
             c.restore()
-            CourseRacers.draw(c, art, values, course, mirror)
+            CourseRacers.draw(c, art, values, course, mirror, if (mirror) -shift else shift)
         }
 
-        // The painted bodies span columns 1..40 in the 44-pixel sprites.
         val solo = values.getValue("racers") == 1
         fun balloon(key: String, x: Float, y: Float) {
             if (solo && key == "leaf") sprite(art.getValue("leafTail"), x, y+222f, 154f)
-            sprite(art.getValue(key), x+330f/46, y, 330f)
+            sprite(art.getValue(key), x, y, 330f)
         }
         if (!solo) {
             balloon("red", 1028f, 183f)
-            // PLACE occupies columns [1,92) in the five adjacent glyphs.
+            val label = PageStrip(c,ink)
             val scale = 51f / 28
-            var x = 1028f - 46.5f * scale
+            var x = 0f
             for (ch in "PLACE") {
                 val b = art.getValue(ch.toString())
-                sprite(b, x + b.width*scale/2, 115f, 51f)
+                label.tile(b,x,89.5f,b.width*scale,51f)
                 x += b.width * scale
             }
+            label.draw(1028f)
             digits(values.getValue("highlight").toString(), 1028f, 217f, 133f)
         }
         val lapY = if (solo) 281f else 538f
         balloon("blue", 952f, lapY)
-        sprite(art.getValue("lap"), 952f+2.5f*63/12, lapY-49f+63f/24, 63f)
+        sprite(art.getValue("lap"), 952f, lapY-49f+63f/24, 63f)
         digits("${values.getValue("current")}/${values.getValue("limit")}", 952f, lapY+49f, 66f, -4f)
         val fruitY = if (solo) 719f else 891f
         balloon("leaf", 1030f, fruitY)
-        sprite(art.getValue("fruit"), 1030f+92f/52, fruitY-55f, 92f)
+        sprite(art.getValue("fruit"), 1030f, fruitY-55f, 92f)
         digits(values.getValue("fruit").toString(), 1030f, fruitY+61f, 91f, -4f)
     }
 }

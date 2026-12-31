@@ -7,7 +7,7 @@ import org.junit.Test
 
 class NorthIslandTest {
     @Test fun villageAndMenuStayWithinChart() {
-        val spec=JSONObject(File("src/debug/assets/companion/NUMJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NUMJ.json").readText())
         val plan=PagePlan.of(spec)
         assertEquals("northIsland",plan.title?.scene)
         for ((east,south) in listOf(1856 to 1628,2204 to 1792,1784 to 1792,2736 to 1792)) {

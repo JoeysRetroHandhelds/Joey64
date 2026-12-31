@@ -42,7 +42,8 @@ internal object FamistaCount {
         put("row7",364f,256f,512f,120f,Rect(0,0,64,15))
         fun team(key:String,x:Float) {
             put(key,x,110f,308f,308f)
-            put("n"+v.getValue(key),x+16f,466f,280f,316f,Rect(0,0,12,12))
+            c.drawCenteredImage(art.getValue("n"+v.getValue(key)),Rect(0,0,12,12),
+                x+154f,466f,280f,316f,p)
         }
         team("away",36f)
         team("home",896f)

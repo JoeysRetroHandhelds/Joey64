@@ -7,7 +7,7 @@ import java.io.File
 
 class SumoEditTest {
     @Test fun bothMetersFollowTheBout() {
-        val plan=PagePlan.of(JSONObject(File("src/debug/assets/companion/NO2J.json").readText()))
+        val plan=PagePlan.of(JSONObject(File("src/main/assets/companion/NO2J.json").readText()))
         assertEquals("sumoEdit",plan.title?.scene)
         assertEquals(0xed7c4,plan.rows[plan.names.indexOf("pushLeft")*PagePlan.STRIDE])
         fun pair(a:Int,b:Long)=SumoEdit.meters(mapOf("pushLeft" to a,"pushRight" to b.toInt()))

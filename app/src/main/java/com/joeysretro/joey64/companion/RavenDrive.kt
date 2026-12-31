@@ -44,14 +44,14 @@ internal object RavenDrive {
         }
         fun line(text:String,x:Int,y:Int,scale:Int) {
             val step = (if (text=="DOWN") 14 else 12)*scale
-            val start = x - step*(text.length-1)/2
+            val row = PageStrip(c,p)
             for ((i,ch) in text.withIndex()) {
                 if (ch==' ') continue
                 val key = if (ch==':') "colon" else ch.toString()
                 val bitmap = art.getValue("@padded/"+key)
-                val cx = start+i*step.toFloat()
-                c.drawBitmap(bitmap,null,RectF(cx-8*scale,y-10f*scale,cx+8*scale,y+10f*scale),p)
+                row.tile(bitmap,i*step.toFloat(),y-10f*scale,16f*scale,20f*scale)
             }
+            row.draw(x.toFloat())
         }
         strip(32,77,1176,926,0xff091429)
         strip(42,87,1156,906,0xffd8b05c)

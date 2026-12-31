@@ -72,19 +72,22 @@ internal object MaddenDrive {
 
     fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) = with(Board(c)) {
         stadium()
-        fun sprite(name: String, x: Float, y: Float, scale: Float) {
+        fun sprite(name: String, x: Float, y: Float, scale: Float, strip: PageStrip? = null) {
             val im = art.getValue("@padded/"+name)
             val w = im.width * scale / 2
             val h = im.height * scale / 2
-            c.drawBitmap(im,null,RectF(x-w,y-h,x+w,y+h),paint)
+            if (strip == null) c.drawCenteredImage(im,null,x,y-h,2*w,2*h,paint)
+            else strip.tile(im,x-w,y-h,2*w,2*h)
         }
         fun word(s: String, x: Float, y: Float, scale: Float) {
             val step = scale * (if (s.contains(':')) 10 else 12)
-            var left = x - step * (s.length-1) / 2
+            val strip = PageStrip(c,paint)
+            var left = 0f
             for (ch in s) {
-                if (ch != ' ') sprite(if (ch == ':') "colon" else ch.toString(),left,y,scale)
+                if (ch != ' ') sprite(if (ch == ':') "colon" else ch.toString(),left,y,scale,strip)
                 left += step
             }
+            strip.draw(x)
         }
         panel(66,110,1174,442)
         box(79,124,1161,428,0x111b31)
@@ -93,8 +96,8 @@ internal object MaddenDrive {
             box(619,145,622,407,0x666d76)
             sprite("green",350f,224f,2.0f)
             sprite("denver",890f,224f,2.1f)
-            sprite("packers",362f,365f,2.7f)
-            sprite("broncos",902f,365f,2.7f)
+            sprite("packers",350f,365f,2.7f)
+            sprite("broncos",890f,365f,2.7f)
         } else if ("titans" in art) {
             box(79,124,1161,428,0x073d90)
             box(86,131,1154,421,0x061636)
@@ -114,7 +117,7 @@ internal object MaddenDrive {
                 c.save()
                 c.translate(if (side == 0) 462f else 778f,276f)
                 c.rotate(90f)
-                sprite(if (side == 0) "falcons" else "broncos",0f,-5f,2.4f)
+                sprite(if (side == 0) "falcons" else "broncos",0f,0f,2.4f)
                 c.restore()
             }
         }

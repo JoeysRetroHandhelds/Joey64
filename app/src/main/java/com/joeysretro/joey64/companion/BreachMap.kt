@@ -35,7 +35,8 @@ internal object BreachMap {
         val w = minOf(784f,570f-c.clipBounds.left*.64f)
         val h = w*mark.height/mark.width
         p.alpha = 255
-        c.drawBitmap(mark,null,RectF(620f-w,540f-h,620f+w,540f+h),p)
+        val start = PageInk.start(mark,620f,2*w)
+        c.drawBitmap(mark,null,RectF(start,540f-h,start+2*w,540f+h),p)
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
@@ -63,12 +64,14 @@ internal object BreachMap {
         }
         fun label(s: String,cx: Float,cy: Float,scale: Float) {
             val glyphs = s.map { art.getValue(it.toString()) }
-            var x = cx-(glyphs.sumOf { it.width }+glyphs.size-1)*scale/2
+            val strip = PageStrip(c,p)
+            var x = 0f
             for (a in glyphs) {
                 val w = a.width*scale
-                c.drawBitmap(a,null,RectF(x,cy-3.5f*scale,x+w,cy+3.5f*scale),p)
+                strip.tile(a,x,cy-3.5f*scale,w,7f*scale)
                 x += w+scale
             }
+            strip.draw(cx)
         }
         box(628f,65f,1192f,229f,0xff102c45)
         box(628f,229f,1192f,236f,0xff65d1d9)
@@ -77,8 +80,11 @@ internal object BreachMap {
             box(628f,y-106,1192f,y+106,0xff060d18)
             box(628f,y-106,641f,y+106,0xffb66a33)
             box(1179f,y-106,1192f,y+106,0xffb66a33)
-            if (i==0) c.drawBitmap(art.getValue("gem"),null,RectF(684f,y-80,844f,y+80),p)
-            else label(if (i==1) "HP" else "BOW",764f,y,13f)
+            if (i==0) {
+                val gem = art.getValue("gem")
+                val start = PageInk.start(gem,764f,160f)
+                c.drawBitmap(gem,null,RectF(start,y-80,start+160f,y+80),p)
+            } else label(if (i==1) "HP" else "BOW",764f,y,13f)
             label(values.getValue(key).toString(),1026f,y,18f)
         }
     }

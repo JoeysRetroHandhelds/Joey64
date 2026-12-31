@@ -20,7 +20,8 @@ class CourseStarsTest {
 
     @Test fun oneCoinForEachCollectedUpToEight() {
         assertTrue(coins(0).isEmpty())
-        assertEquals(listOf(620f to 912f), coins(1))
+        assertEquals(listOf(375f to 912f), coins(1))
+        for (count in 1..8) assertEquals(coins(8).take(count),coins(count))
         assertEquals(8, coins(8).size)
         assertEquals(8, coins(200).size)
         assertEquals(1240f, coins(8).first().first + coins(8).last().first)

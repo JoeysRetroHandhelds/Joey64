@@ -102,21 +102,25 @@ internal object InningLights {
         box(484f,107f,724f,846f,54f,0xff092551.toInt())
         box(495f,118f,702f,824f,46f,0xff378fea.toInt())
         box(505f,128f,682f,804f,38f,0xff093f99.toInt())
-        tile("away",544f,178f,118f,118f)
-        tile("one",685f,178f,118f,118f)
-        tile(if(values.getValue("half")==0) "top" else "bottom",793f,178f,236f,118f)
-        tile("home",1044f,178f,118f,118f)
+        val header=PageStrip(c,p)
+        header.tile(art.getValue("away"),544f,178f,118f,118f)
+        header.tile(art.getValue("one"),685f,178f,118f,118f)
+        header.tile(art.getValue(if(values.getValue("half")==0) "top" else "bottom"),793f,178f,236f,118f)
+        header.tile(art.getValue("home"),1044f,178f,118f,118f)
+        header.draw(846f)
         val keys=arrayOf("strikes","balls","outs")
         val lamps=arrayOf("strike","ball","out")
         for(row in keys.indices) {
             val y=342f+row*189f
             box(537f,y,619f,164f,32f,0xff062456.toInt())
-            tile("labels",576f,y+19f,98f,126f,Rect(0,5+8*row,7,14+8*row))
+            // All three native rows start on the same lamp column.
+            c.drawCenteredImage(art.getValue("labels"),Rect(0,5+8*row,7,14+8*row),619f,y+19f,98f,126f,p)
             val lit=values.getValue(keys[row])
-            for(i in 0 until (if(row==1) 3 else 2)) {
+            val count=if(row==1) 3 else 2
+            for(i in 0 until count) {
                 val key=if (i<lit) lamps[row] else if (dome) "labels" else "off"
                 val crop=if (key=="labels") Rect(8,6,15,13) else Rect(0,0,7,7)
-                tile(key,728f+i*139f,y+20f,124f,124f,crop)
+                c.drawCenteredImage(art.getValue(key),crop,784f+i*139f,y+20f,124f,124f,p)
             }
         }
     }

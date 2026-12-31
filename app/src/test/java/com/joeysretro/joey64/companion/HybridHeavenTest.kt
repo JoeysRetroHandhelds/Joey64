@@ -7,7 +7,7 @@ import java.io.File
 
 class HybridHeavenTest {
     @Test fun creatureBattleReadsBothFightersAndKeepsTheOriginalPictures() {
-        val spec = JSONObject(File("src/debug/assets/companion/NHYJ.json").readText())
+        val spec = JSONObject(File("src/main/assets/companion/NHYJ.json").readText())
         val original = JSONObject(File("src/main/assets/companion/NHVE.json").readText())
         val plan = PagePlan.of(spec)
         fun row(name: String) = plan.names.indexOf(name) * PagePlan.STRIDE

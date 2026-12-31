@@ -11,9 +11,9 @@ internal object MahjongMaster {
             c.drawBitmap(image,Rect(0,192,320,312),RectF(x,608f,x+1240,1080f),p)
         }
         c.drawBitmap(image,Rect(0,0,224,192),RectF(217f,-4f,1023f,634f),p)
-        c.drawBitmap(image,Rect(224,0,416,192),RectF(274f,-4f,966f,634f),p)
-        c.drawBitmap(image,Rect(416,32,488,44),RectF(302f,413f,562f,455f),p)
-        c.drawBitmap(image,Rect(416,0,536,32),RectF(210f,455f,651f,570f),p)
+        c.drawCenteredImage(image,Rect(224,0,416,192),620f,-4f,692f,638f,p)
+        c.drawCenteredImage(image,Rect(416,32,488,44),431f,413f,260f,42f,p)
+        c.drawCenteredImage(image,Rect(416,0,536,32),431f,455f,441f,115f,p)
     }
 
     data class Hand(val tiles: List<Int>, val discards: List<Int>)
@@ -60,12 +60,12 @@ internal object MahjongMaster {
             tile(hand.tiles.last(),60f,44f,242f)
         }
         for ((i,id) in hand.discards.withIndex()) {
-            val x = 394f + i%8*100f
+            val x = 776f + (i%8-3.5f)*100f - 43f
             val y = 20f + i/8*140f
             tile(id,x,y,86f)
         }
         for ((i,id) in hand.tiles.withIndex()) {
-            val x = 36f + i%7*169f
+            val x = 620f - 76f + (i%7-3)*169f
             val y = 514f + i/7*277f
             if (i == 13) panel(x-9,y-9,170f,249f,14f,0xffffc556.toInt())
             tile(id,x,y,152f)

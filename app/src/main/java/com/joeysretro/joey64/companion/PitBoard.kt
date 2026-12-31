@@ -52,7 +52,8 @@ internal object PitBoard {
                 c.drawRect(u-11,y-23,u+11,y+23,p)
             }
         }
-        fun word(text: String, x: Float, y: Float, h: Float) {
+        val strip = PageStrip(c,p)
+        fun layout(text: String, x: Float, y: Float, h: Float) {
             fun glyph(ch: Char) = art.getValue("@padded/"+ch)
             fun width(ch: Char) = if (ch == ' ') h*.4f else glyph(ch).run { (width-2)*h/height }
             val gap = h*.07f
@@ -63,19 +64,25 @@ internal object PitBoard {
                 val w = width(ch)
                 if (ch != ' ') {
                     val pad = h/glyph(ch).height
-                    c.drawBitmap(glyph(ch),null,RectF(u-pad,y-h/2,u+w+pad,y+h/2),p)
+                    strip.tile(glyph(ch),u-pad,y-h/2,w+2*pad,h)
                 }
                 u += w+gap
             }
+        }
+        fun word(text: String, x: Float, y: Float, h: Float) {
+            layout(text,x,y,h)
+            strip.draw(x)
         }
         fun time(key: String, label: String, y: Float) {
             val seconds = Float.fromBits(values.getValue(key)).toInt()
             plate(620f,y,1094f,293f)
             word(label,620f,y-84f,72f)
-            word((seconds/60).toString().padStart(2,'0'),462f,y+48f,169f)
-            word((seconds%60).toString().padStart(2,'0'),778f,y+48f,169f)
+            layout((seconds/60).toString().padStart(2,'0'),462f,y+48f,169f)
+            layout((seconds%60).toString().padStart(2,'0'),778f,y+48f,169f)
+            val colon = 620f+strip.shift(620f)
+            strip.draw(620f)
             p.color = gold
-            for (v in listOf(26f,70f)) c.drawCircle(620f,y+v,10f,p)
+            for (v in listOf(26f,70f)) c.drawCircle(colon,y+v,10f,p)
         }
         time("elapsed","TOTAL TIME",199f)
         time("record","TOTAL RECORD",540f)

@@ -7,7 +7,7 @@ import org.junit.Test
 
 class RiverVillageTest {
     @Test fun houseToBridgeAcrossRevisions() {
-        val base = JSONObject(File("src/debug/assets/companion/NUTJ.json").readText())
+        val base = JSONObject(File("src/main/assets/companion/NUTJ.json").readText())
         val revision = PageCopies.select(base,base.getJSONObject("copies").keys().next())!!
         for ((spec, address) in listOf(base to "14fae4", revision to "14fad4")) {
             val plan = PagePlan.of(spec)

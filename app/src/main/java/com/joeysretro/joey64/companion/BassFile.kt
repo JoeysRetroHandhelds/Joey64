@@ -34,11 +34,11 @@ internal object BassFile {
         c.drawRoundRect(90f, 102f, 1150f, 435f, 58f, 58f, brush)
         val seconds = v.getValue("seconds")
         val time = clock(seconds)
-        val x = 194f
-
+        val digits = PageStrip(c,brush)
         time.forEachIndexed { i, ch ->
-            tile("digit$ch", x+i*180f, if (ch == ':') 110f else 142f, 248f, 248f)
+            digits.tile(art.getValue("digit$ch"), i*180f, if (ch == ':') 110f else 142f, 248f, 248f)
         }
-        tile("lure", 240f, 477f, 760f, 608f)
+        digits.draw(620f)
+        c.drawCenteredImage(art.getValue("lure"),null,620f,477f,760f,608f,brush)
     }
 }

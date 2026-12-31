@@ -7,7 +7,7 @@ import java.io.File
 
 class HamsterVoiceTest {
     @Test fun cageTracksBothDepthOrders() {
-        val spec=JSONObject(File("src/debug/assets/companion/NHSJ.json").readText())
+        val spec=JSONObject(File("src/main/assets/companion/NHSJ.json").readText())
         assertEquals("hamsterVoice",PagePlan.of(spec).title?.scene)
         val back=mapOf("order" to 0x2e18,"middleId" to 0x2078,"lastId" to 0xa758,"lastBank" to 0x8037)
         val front=mapOf("order" to 0x26c8,"lastId" to 0x2e18,"middleId" to 0x45c8,"middleBank" to 0x8036)

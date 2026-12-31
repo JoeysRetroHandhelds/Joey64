@@ -27,12 +27,15 @@ internal object CrystalCompass {
             c.restore()
         }
         c.restore()
-        c.drawBitmap(image,Rect(0,160,344,278),RectF(44f,75f,1196f,469f),p)
+        c.drawCenteredImage(image,Rect(0,160,344,278),620f,75f,1152f,394f,p)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,v:Map<String,Int>) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
-        c.drawColor(0xff112e22.toInt())
+        // One uninterrupted clearing, including the bank above the grass.
+        val width=maxOf(1240f,c.clipBounds.width().toFloat())
+        c.drawBitmap(art.getValue("grove"),Rect(0,2,64,64),
+            RectF(620f-width/2,0f,620f+width/2,width*1080/1240),p)
         c.drawBitmap(art.getValue("dial"),null,RectF(44f,44f,1196f,716f),p)
         c.drawBitmap(art.getValue("star"),null,RectF(764f,212f,1052f,500f),p)
         c.save()
@@ -40,12 +43,14 @@ internal object CrystalCompass {
         c.rotate(v.getValue("heading").toFloat())
         c.drawBitmap(art.getValue("hand"),null,RectF(-48f,-144f,48f,144f),p)
         c.restore()
-        c.drawBitmap(art.getValue("gem"),null,RectF(157f,727f,445f,1015f),p)
+        val line=PageStrip(c,p)
+        line.tile(art.getValue("gem"),0f,751f,288f,288f)
         // The counter is always three places, even before the first pickup.
         v.getValue("crystals").toString().padStart(3,'0').forEachIndexed { i,ch ->
             val y=ch.digitToInt()*16
-            val x=459f+i*208f
-            c.drawBitmap(art.getValue("digits"),Rect(0,y,16,y+16),RectF(x,767f,x+208f,975f),p)
+            val x=302f+i*208f
+            line.tile(art.getValue("digits"),x,791f,208f,208f,Rect(0,y,16,y+16))
         }
+        line.draw(620f)
     }
 }

@@ -6,8 +6,40 @@ import android.graphics.Paint
 import android.graphics.RectF
 
 import java.nio.ByteBuffer
+import java.util.WeakHashMap
 
 internal object FieldCase {
+    internal data class Marker(val x: Float, val y: Float) {
+        private fun clear(other: Marker, gap: Float): Boolean {
+            val dx = x-other.x
+            val dy = y-other.y
+            return dx*dx+dy*dy >= gap*gap
+        }
+
+        fun label(player: Marker, other: Marker, first: Marker? = null): Marker {
+            // Keep both numbers visible even when the objectives share a location.
+            for (dy in intArrayOf(-56,56,-156,156,-256,256)) {
+                if (y+dy !in 48f..848f) continue
+                for (dx in intArrayOf(-72,72)) {
+                    val tag = Marker(x+dx,y+dy)
+                    if (tag.clear(player,72f) && tag.clear(other,60f) &&
+                        (first == null || tag.clear(first,88f))) return tag
+                }
+            }
+            return Marker(x-72,(y-56).coerceIn(48f,848f))
+        }
+    }
+
+    private val glyphs = WeakHashMap<Bitmap,PageInk.Edges?>()
+
+    private fun ink(glyph: Bitmap) = synchronized(glyphs) {
+        glyphs.getOrPut(glyph) {
+            PageInk.measure(glyph.width,glyph.height) { u,v ->
+                if (glyph.getPixel(u,v) ushr 24 >= 112) -1 else 0
+            }
+        }
+    }
+
     // Wrapper art is LZARI. Both distributions run in reverse symbol order.
     fun decode(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
         require(size in 1..262144 && length in 7..262144 && start in 0..rom.limit()-length)
@@ -134,7 +166,17 @@ internal object FieldCase {
         c.drawBitmap(art.getValue("map"),null,RectF(206f,38f,1034f,866f),p)
         fun line(s: String, x: Float, y: Float, scale: Float, color: Long) {
             val widths = s.map { if (it==' ') 4 else art.getValue(it.toString()).width }
-            var left = x-widths.sum()*scale/2
+            val bounds = PageInk()
+            var advance = 0f
+            for ((index,ch) in s.withIndex()) {
+                if (ch!=' ') {
+                    val glyph = art.getValue(ch.toString())
+                    ink(glyph)?.let { bounds.add(advance,glyph.width*scale,it) }
+                }
+                advance += widths[index]*scale
+            }
+            // The cells below overlap by 0.3 to prevent hairline gaps.
+            var left = bounds.shift(x)-.15f
             for ((index,ch) in s.withIndex()) {
                 if (ch!=' ') {
                     val glyph = art.getValue(ch.toString())
@@ -157,6 +199,17 @@ internal object FieldCase {
         }
         val playerX = 401.5f+values.getValue("px")*23/24f
         val playerY = 854.5f+values.getValue("pz")*23/24f
+        val player = Marker(playerX,playerY)
+        val objectives = List(2) { i ->
+            Marker(401.5f+values.getValue("mx$i")*23/24f,854.5f+values.getValue("mz$i")*23/24f)
+        }
+        val first = objectives[0].label(player,objectives[1])
+        val labels = listOf(first,objectives[1].label(player,objectives[0],first))
+        p.color = 0xff11170d.toInt()
+        p.strokeWidth = 9f
+        for ((i,tag) in labels.withIndex()) {
+            c.drawLine(tag.x,tag.y,objectives[i].x,objectives[i].y,p)
+        }
         for (i in 0..1) {
             val status = values.getValue("status$i")
             val color = when (status) {
@@ -164,19 +217,11 @@ internal object FieldCase {
                 1 -> 0xff98df87
                 else -> 0xffff8769
             }
-            val x = 401.5f+values.getValue("mx$i")*23/24f
-            val y = 854.5f+values.getValue("mz$i")*23/24f
-            // Offset the numbered tags to keep the helipad and road visible.
-            val dx = playerX-(x-72)
-            val dy = playerY-(y-56)
-            val tagY = if (dx*dx+dy*dy<72*72) y+88 else y-56
-            p.color = 0xff11170d.toInt()
-            p.strokeWidth = 9f
-            c.drawLine(x-72,tagY,x,y,p)
-            pin(x,y,10f,color)
-            pin(x-72,tagY,35f,color)
+            val tag = labels[i]
+            pin(objectives[i].x,objectives[i].y,10f,color)
+            pin(tag.x,tag.y,35f,color)
             val number = (i+1).toString()
-            line(number,x-72-(if (i==0) 4 else 0),tagY-29,6.5f,0xff171811)
+            line(number,tag.x,tag.y-29,6.5f,0xff171811)
             val center = 327f+i*586
             box(center,897f,574f,171f,0xff18200e)
             box(center,903f,562f,159f,0xff333d23)

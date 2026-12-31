@@ -7,7 +7,7 @@ import java.io.File
 
 class OldCourseTest {
     @Test fun shotAndRemainingDistanceKeepTheGamesUnits() {
-        val plan=PagePlan.of(JSONObject(File("src/debug/assets/companion/NSTJ.json").readText()))
+        val plan=PagePlan.of(JSONObject(File("src/main/assets/companion/NSTJ.json").readText()))
         assertEquals("oldCourse",plan.title?.scene)
         assertEquals(0x11c324,plan.rows[plan.names.indexOf("ordinal")*PagePlan.STRIDE])
         assertEquals(0x11c338,plan.rows[plan.names.indexOf("distance")*PagePlan.STRIDE])

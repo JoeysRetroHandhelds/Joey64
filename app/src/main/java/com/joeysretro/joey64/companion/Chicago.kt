@@ -59,7 +59,7 @@ internal object Chicago {
         c.drawBitmap(art.getValue("wall"),null,RectF(-340f,-564f,1580f,1644f),p)
         c.drawBitmap(art.getValue("street"),null,RectF(620-w/2,top,620+w/2,top+w*0.75f),p)
         val half=w*0.42f
-        c.drawBitmap(mark,null,RectF(620-half,top+46f,620+half,top+46f+2*half*mark.height/mark.width),p)
+        c.drawCenteredImage(mark,null,620f,top+46f,2*half,2*half*mark.height/mark.width,p)
     }
     fun title(c:Canvas,art:Map<String,Bitmap>,mark:Bitmap) {
         street(c,art,mark,Paint(Paint.FILTER_BITMAP_FLAG),48f,1312f)
@@ -67,8 +67,10 @@ internal object Chicago {
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
         street(c,art,art.getValue("logo"),p,12f,1040f)
-        c.drawBitmap(art.getValue("player"),null,RectF(382f,784f,642f,1044f),p)
+        val row=PageStrip(c,p)
+        row.tile(art.getValue("player"),382f,784f,260f,260f)
         val digit=art.getValue(values.getValue("lives").toString())
-        c.drawBitmap(digit,null,RectF(638f,834f,830f,1026f),p)
+        row.tile(digit,638f,834f,192f,192f)
+        row.draw(620f)
     }
 }

@@ -18,9 +18,12 @@ internal object SkyCircuit {
         }
         fun digits(str: String, x: Float, y: Float, h: Float) {
             val step = h*.75f
+            val strip = PageStrip(c,pen)
+            pen.alpha = 255
             str.forEachIndexed { i, ch ->
-                image(ch.toString(), x+(i-(str.length-1)*.5f)*step, y, h, step)
+                strip.tile(art.getValue(ch.toString()),i*step,y-h/2,step,h)
             }
+            strip.draw(x)
         }
         fun value(key: String) = values.getValue(key)
         fun pilot(rank: Int, x: Float, y: Float, size: Float) {
@@ -70,7 +73,9 @@ internal object SkyCircuit {
             val h = if (gp) 532f else 738f
             val cy = 524f
             val key = "track$map"
-            for (dy in 12 downTo 0 step 4) image(key,cx,cy+dy,h,w)
+            // Move the projected drivers with the course, including its transparent margins.
+            val origin = PageInk.start(art.getValue(key),cx,w)+w/2
+            for (dy in 12 downTo 0 step 4) image(key,origin,cy+dy,h,w)
             val n = if (practice) 1 else count
             for (pass in 0..2) for (i in 0 until n) {
                 val player = practice || value("id$i")==0
@@ -79,7 +84,7 @@ internal object SkyCircuit {
                 val u = coordinate(if (practice) "selfX" else "x",i)
                 val v = coordinate(if (practice) "selfZ" else "z",i)
                 if (u !in -16000f..16000f || v !in -16000f..16000f) continue
-                val x = cx+w*u/32000
+                val x = origin+w*u/32000
                 val y = cy+h*v/32000
                 val r = if (player) 22f else if (i==0) 16f else 9f
                 pen.color = Color.BLACK

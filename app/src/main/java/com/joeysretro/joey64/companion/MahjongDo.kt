@@ -61,7 +61,6 @@ internal object MahjongDo {
         box(-720f,0f,2680f,478f,0f,0xff09284c.toInt())
         box(-720f,475f,2680f,7f,0f,0xffd6aa4c.toInt())
         p.typeface = Typeface.DEFAULT_BOLD
-        p.textAlign = Paint.Align.CENTER
         p.textSize = 69f
         for (i in 0..3) {
             val x = 29f + i*300f
@@ -69,10 +68,10 @@ internal object MahjongDo {
             box(x+6,54f,270f,365f,16f,0xff10203b.toInt())
             c.drawBitmap(art.getValue("seat$i"),null,RectF(x+9,61f,x+273,325f),p)
             p.color = 0xffffe299.toInt()
-            c.drawText((values.getValue("score$i") * 100).toString(),x+141,398f,p)
+            c.drawCenteredText((values.getValue("score$i") * 100).toString(),x+141,398f,p)
         }
         for ((i,id) in tiles.withIndex()) {
-            val x = 35f + i%7 * 169f
+            val x = 620f - 76f + (i%7-3)*169f
             val y = 537f + i/7 * 259f
             if (i == 13) box(x-8,y-8,168f,245f,21f,0xffefbc54.toInt())
             box(x,y,152f,229f,14f,0xffa87e40.toInt())

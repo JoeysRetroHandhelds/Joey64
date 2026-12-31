@@ -46,7 +46,7 @@ internal object SnapAlbum {
         }
         fun box(x: Int, y: Int, w: Int, h: Int, rgb: Int) =
             c.drawRect(x.toFloat(), y.toFloat(), (x+w).toFloat(), (y+h).toFloat(), ink(rgb))
-        fun image(key: String, x: Float, y: Float, width: Float, height: Float? = null) {
+        fun image(key: String, x: Float, y: Float, width: Float, height: Float? = null, strip: PageStrip? = null) {
             val source = art.getValue(key)
             val tile = when {
                 key == "gate" || key == "vehicle" -> cutout(source, false)
@@ -56,7 +56,8 @@ internal object SnapAlbum {
             val h = height ?: (width*source.height/source.width)
             val padX = if (key.length == 1) width/source.width else 0f
             val padY = if (key.length == 1) h/source.height else 0f
-            c.drawBitmap(tile, null, RectF(x-padX,y-padY,x+width+padX,y+h+padY), paint)
+            if (strip != null) strip.tile(tile,x-padX,y-padY,width+2*padX,h+2*padY)
+            else c.drawBitmap(tile, null, RectF(x-padX,y-padY,x+width+padX,y+h+padY), paint)
         }
         fun printLine(text: String, x: Float, y: Float, width: Float, height: Float, rgb: Int) {
             fun aspect(ch: Char) = when (ch) {
@@ -66,13 +67,15 @@ internal object SnapAlbum {
             }
             val units = text.fold(-.09f) { total, ch -> total + aspect(ch) + .09f }
             val h = minOf(width/units, height)
-            var left = x-h*units/2
+            val strip = PageStrip(c,paint)
+            var left = 0f
             paint.colorFilter = PorterDuffColorFilter(rgb or 0xff000000.toInt(), PorterDuff.Mode.SRC_IN)
             for (ch in text) {
                 val w = h*aspect(ch)
-                if (ch != ' ') image(ch.toString(), left, y-h/2, w, h)
+                if (ch != ' ') image(ch.toString(), left, y-h/2, w, h, strip)
                 left += w + h*.09f
             }
+            strip.draw(x)
             paint.colorFilter = null
         }
         val course = values.getValue("level")

@@ -30,13 +30,15 @@ internal object StadiumBout {
         }
         digit("tens",428f)
         digit("ones",620f)
+        val rounds=PageStrip(c,p)
         for(i in 0..3) {
-            picture("round${values["win$i"]}",412f+104*i,344f,104f,104f)
+            rounds.tile(art.getValue("round${values["win$i"]}"),104f*i,344f,104f,104f)
         }
+        rounds.draw(620f)
         for(side in 0..1) {
             val key=name(values,if(side==0) "A" else "B")
             val width=art.getValue(key).width*6.25f
-            picture(key,213f+814*side-width/2,514f,width,100f)
+            c.drawCenteredImage(art.getValue(key),null,213f+814*side,514f,width,100f,p)
             c.save()
             if(side==1) {
                 c.translate(1240f,0f)

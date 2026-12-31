@@ -31,7 +31,7 @@ internal object Breakaway {
     private fun image(c: Canvas, paint: Paint, tile: Bitmap, x: Float, y: Float, scale: Float) {
         val w = tile.width*scale/4
         val h = tile.height*scale/2
-        c.drawBitmap(tile,null,RectF(x-w,y-h,x+w,y+h),paint)
+        c.drawCenteredImage(tile,null,x,y-h,2*w,2*h,paint)
     }
 
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
@@ -128,7 +128,7 @@ internal object Breakaway {
             image(c,paint,badge,620f,238f,3.2f)
             // The team picker projects 64x32 textures onto wider badges than the title sampling ratio.
             fun crest(tile: Bitmap, x: Float) {
-                c.drawBitmap(tile,null,RectF(x-189f,540f,x+189f,808f),paint)
+                c.drawCenteredImage(tile,null,x,540f,378f,268f,paint)
             }
             crest(left,272f)
             crest(right,968f)
@@ -177,10 +177,11 @@ internal object Breakaway {
         val y = if (classic) 940f else 912f
         fun goals(score: Int, x: Float) {
             val number = score.toString()
+            val row = PageStrip(c,paint)
             number.forEachIndexed { i, ch ->
-                val cx = x+(i-(number.length-1)*.5f)*134f
-                c.drawBitmap(art.getValue("numbers"),figures[ch-'0'],RectF(cx-56f,y-84f,cx+56f,y+84f),paint)
+                row.tile(art.getValue("numbers"),i*134f,y-84f,112f,168f,figures[ch-'0'])
             }
+            row.draw(x)
         }
         goals(values.getValue("awayScore"),if (classic) 272f else 267f)
         goals(values.getValue("homeScore"),if (classic) 968f else 973f)
@@ -196,15 +197,7 @@ internal object Breakaway {
             Bitmap.createBitmap(pixels,sheet.width,sheet.height,Bitmap.Config.ARGB_8888)
         }
         fun label(text: String, cy: Float, size: Float) {
-            val width = text.sumOf { type.getValue(it).width()+3 }
-            var x = 620f-(width-3)*size/4
-            for (ch in text) {
-                val src = type.getValue(ch)
-                val w = src.width()*size/2
-                val h = src.height()*size/2
-                c.drawBitmap(lettering,src,RectF(x,cy-h,x+w,cy+h),paint)
-                x += w+1.5f*size
-            }
+            PageStrip(c,paint).atlas(text,lettering,type,620f,cy,size/2,size,1.5f*size)
         }
         val period = when (values.getValue("period")) {
             1 -> "1ST"

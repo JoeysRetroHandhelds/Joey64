@@ -11,7 +11,7 @@ internal object IceCup {
     private fun stamp(c: Canvas, image: Bitmap, x: Float, y: Float, s: Float, paint: Paint) {
         val w = image.width*s/2
         val h = image.height*s/2
-        c.drawBitmap(image,null,RectF(x-w,y-h,x+w,y+h),paint)
+        c.drawCenteredImage(image,null,x,y-h,2*w,2*h,paint)
     }
 
     private fun field(c: Canvas, tile: Bitmap, paint: Paint) {
@@ -93,14 +93,7 @@ internal object IceCup {
             Bitmap.createBitmap(pixels,128,94,Bitmap.Config.ARGB_8888)
         }
         fun label(text: String, cx: Float, cy: Float, scale: Float) {
-            var x = cx-(text.sumOf { glyphs.getValue(it).width()+1 }-1)*scale/2
-            for (ch in text) {
-                val r = glyphs.getValue(ch)
-                val width = r.width()*scale
-                val height = r.height()*scale
-                c.drawBitmap(ink,r,RectF(x,cy-height/2,x+width,cy+height/2),paint)
-                x += width+scale
-            }
+            PageStrip(c,paint).atlas(text,ink,glyphs,cx,cy,scale,scale,scale)
         }
         label(values.getValue("awayScore").toString(),304f,900f,13f)
         label(values.getValue("homeScore").toString(),936f,900f,13f)

@@ -96,7 +96,7 @@ internal object BaseArmory {
             c.drawBitmap(mark,wall,box,p)
             c.restore()
         }
-        c.drawBitmap(mark,android.graphics.Rect(0,240,320,288),RectF(-20f,780f,1260f,972f),p)
+        c.drawCenteredImage(mark,android.graphics.Rect(0,240,320,288),620f,780f,1280f,192f,p)
         val paths=synchronized(shapes) { shapes.getValue(mark) }
         val colors=intArrayOf(0xff251908.toInt(),0xffa56a0c.toInt(),0xffedac25.toInt(),
             0xff292629.toInt(),0xff765324.toInt(),0xffffbd19.toInt())
@@ -126,7 +126,7 @@ internal object BaseArmory {
         }
         box(616f,88f,8f,350f,0xff29554d)
         for (j in 0..13) {
-            box(151f+j*30,347f,22f,39f,if (j<values.getValue("loaded")) 0xffffca2e else 0xff373931)
+            box(147f+j*30,347f,22f,39f,if (j<values.getValue("loaded")) 0xffffca2e else 0xff373931)
         }
         for (j in 0..3) box(111f,433f+169*j,1018f,6f,0xff29554d)
     }
