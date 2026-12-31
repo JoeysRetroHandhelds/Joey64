@@ -1053,6 +1053,9 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
                         else setTouch(touchNow.withPreset(vertical, preset))
                     }
             }
+            TouchSettings.ROW_COLOURS -> ChoicePopup(words.get(R.string.touch_row_colours), words.get(R.string.touch_colours_sub),
+                com.joeysretro.joey64.touch.TouchColours.entries.map { Choice(words.get(it.label), it.detail?.let { d -> words.get(d) }, it == touchNow.colours) }, close) { i ->
+                setTouch(touchNow.copy(colours = com.joeysretro.joey64.touch.TouchColours.entries[i])); close() }
             TouchSettings.ROW_PAGE -> ChoicePopup(words.get(R.string.touch_row_page_size), null,
                 pageSizes.map { Choice(words.get(it.label), words.get(it.detail), it == displayedSize, detailMaxLines = Int.MAX_VALUE) }, close) { i ->
                 setTouch(touchNow.copy(pageSize = pageSizes[i]))
@@ -1109,7 +1112,7 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
     // The layout editor (mockup screens 3-6), over the paused game or, in the launcher, a screenshot.
     touchEdit?.let { portrait ->
         val p1 = editor.shown.players[0]
-        TouchEditor(portrait, touchNow, touchBase, touchNow.opacity, p1.macros, inGame,
+        TouchEditor(portrait, touchNow, touchBase, touchNow.opacity, touchNow.colours, p1.macros, inGame,
             macrosPopup = { onClose -> MacrosPopup(0, editor.shown.players[0].macros, editor.hotkeysFor(editor.shown.players[0].device),
                 { m -> setMacros(0, editor.shown.players[0], m) }, onClose,
                 com.joeysretro.joey64.Controllers.xboxLetters(PadDevices.deviceFor(editor.shown.players[0].device))) }) { edited, reset ->

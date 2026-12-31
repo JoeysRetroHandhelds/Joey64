@@ -48,27 +48,19 @@ class TouchDraw(private val context: Context) {
     private val rect = RectF()
     private val path = Path()
 
-    private class Look(val rgb: Int, val strokeA: Float, val fillA: Float, val textRgb: Int, val font: Float, val spacing: Float = 0f)
+    private var colours = TouchColours.N64
 
-    private fun look(k: TouchKind): Look = when (k) {
-        TouchKind.A -> Look(0x4678F0, .95f, .28f, WHITE, 22f)
-        TouchKind.B -> Look(0x2EAA5A, .95f, .28f, WHITE, 19f)
-        TouchKind.C -> Look(0xF9D036, .95f, .20f, 0xF9D036, 12f)
-        TouchKind.Start -> Look(0xE24840, .9f, .22f, WHITE, 11f, 1f)
-        TouchKind.Macro -> Look(0x9FC4FF, .9f, .18f, 0xCFE0FF, 11f, .5f)
-        TouchKind.SaveState, TouchKind.LoadState -> Look(0xF0F3FA, .42f, .10f, WHITE, 11f, 1f)
-        TouchKind.Action -> Look(0xF0F3FA, .42f, .10f, WHITE, 12f, .2f)
-        else -> Look(0xF0F3FA, .42f, .10f, WHITE, 14f, .5f)
-    }
+    private fun look(c: TouchControl) = TouchLook.of(c.kind, colours, c.colour)
 
     private fun argb(rgb: Int, a: Float) = ((a.coerceIn(0f, 1f) * 255).toInt() shl 24) or (rgb and 0xFFFFFF)
 
     /**
-     * Draws [list] on a [w] x [h] screen. [opacity] is the page's; [marks] non-null in the editor; [hiddenToo]
+     * Draws [list] on a [w] x [h] screen. [opacity] and [colours] are the page's; [marks] non-null in the editor; [hiddenToo]
      * draws hidden controls faintly (the editor only).
      */
-    fun draw(canvas: Canvas, list: List<TouchControl>, w: Float, h: Float, portrait: Boolean, opacity: Int,
+    fun draw(canvas: Canvas, list: List<TouchControl>, w: Float, h: Float, portrait: Boolean, opacity: Int, colours: TouchColours,
              state: TouchDrawState = TouchDrawState(), marks: TouchEditMarks? = null) {
+        this.colours = colours
         val u = TouchLayouts.unit(w, h, portrait)
         if (marks?.grid == true) drawGrid(canvas, w, h, u)
         list.forEachIndexed { i, c ->
@@ -117,22 +109,22 @@ class TouchDraw(private val context: Context) {
 
     private fun drawOne(canvas: Canvas, p: Placed, u: Float, m: Float, on: Boolean, state: TouchDrawState, i: Int) {
         val c = p.c
-        val lk = look(c.kind)
+        val lk = look(c)
         if (c.face == TouchShows.Icon || c.kind == TouchKind.Action) { drawAction(canvas, p, lk, u, m, on, state); return }
         when (c.shape) {
-            TouchShape.Stick -> drawStick(canvas, p, u, m, state.knobs[i])
+            TouchShape.Stick -> drawStick(canvas, p, lk, u, m, state.knobs[i])
             TouchShape.Diamond -> for ((b, xy) in TouchLayouts.cCentres(p)) {
                 val r = TouchLayouts.cRadius(p)
                 face(canvas, xy.first, xy.second, r * 2, r * 2, true, lk, m, u, b in state.buttons)
                 arrow(canvas, xy.first, xy.second, r * 0.42f, b, argb(lk.textRgb, min(1f, m)))
             }
-            TouchShape.Cross -> drawCross(canvas, p, u, m, state.buttons)
+            TouchShape.Cross -> drawCross(canvas, p, lk, u, m, state.buttons)
             TouchShape.Circle -> {
                 face(canvas, p.cx, p.cy, p.w, p.h, true, lk, m, u, on)
                 when (c.kind) {
-                    TouchKind.Menu -> menuIcon(canvas, p, u, m)
-                    TouchKind.FastForward -> ffIcon(canvas, p, m)
-                    TouchKind.Screenshot -> cameraIcon(canvas, p, u, m)
+                    TouchKind.Menu -> menuIcon(canvas, p, lk, u, m)
+                    TouchKind.FastForward -> ffIcon(canvas, p, lk, m)
+                    TouchKind.Screenshot -> cameraIcon(canvas, p, lk, u, m)
                     else -> label(canvas, p, c.kind.button?.label ?: "", lk, u, m)
                 }
             }
@@ -149,14 +141,14 @@ class TouchDraw(private val context: Context) {
     }
 
     /** An action's button: its icon or its name; yellow while the action is on, filling up while one that waits a second is pressed. */
-    private fun drawAction(canvas: Canvas, p: Placed, lk: Look, u: Float, m: Float, held: Boolean, state: TouchDrawState) {
+    private fun drawAction(canvas: Canvas, p: Placed, lk: TouchLook, u: Float, m: Float, held: Boolean, state: TouchDrawState) {
         val a = p.c.hotkey ?: return
         val icon = p.c.face == TouchShows.Icon
         val lit = a in state.on
         val full = state.fill[a]
         face(canvas, p.cx, p.cy, p.w, p.h, icon, if (lit) ON else lk, m, u, held && full == null && !lit)
         fun top(color: Int) { if (icon) icon(canvas, a, p, color) else label(canvas, p, words.get(a.label), lk, u, m, color) }
-        top(if (lit) argb(NAVY, 1f) else argb(WHITE, min(1f, m * 1.4f)))
+        top(if (lit) argb(NAVY, 1f) else argb(lk.textRgb, min(1f, m * 1.4f)))
         if (full == null || full <= 0f) return
         // The part already filled: yellow with the icon or name dark on it, from the bottom up, or from the left for a name.
         val l = p.cx - p.w / 2; val t = p.cy - p.h / 2
@@ -180,37 +172,40 @@ class TouchDraw(private val context: Context) {
     }
 
     /** A button's body: the see-through fill and its rim; held, brighter with a glow (mockup screen 1's A). */
-    private fun face(canvas: Canvas, cx: Float, cy: Float, w: Float, h: Float, round: Boolean, lk: Look, m: Float, u: Float, on: Boolean, corner: Float? = null) {
+    private fun face(canvas: Canvas, cx: Float, cy: Float, w: Float, h: Float, round: Boolean, lk: TouchLook, m: Float, u: Float, on: Boolean, corner: Float? = null) {
         rect.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
         val rr = corner ?: if (round) min(w, h) / 2 else h / 2
         if (on) {
-            fill.color = argb(lk.rgb, 0.35f * min(1f, m * 1.4f))
+            fill.color = argb(lk.rgb, (if (lk.solid) 0.7f else 0.35f) * min(1f, m * 1.4f))
             canvas.drawRoundRect(rect.left - 6 * u, rect.top - 6 * u, rect.right + 6 * u, rect.bottom + 6 * u, rr + 6 * u, rr + 6 * u, fill)
         }
-        fill.color = argb(lk.rgb, (if (on) 0.6f else lk.fillA) * m)
+        fill.color = argb(lk.rgb, (if (on && !lk.solid) 0.6f else lk.fillA) * m)
         canvas.drawRoundRect(rect, rr, rr, fill)
         stroke.strokeWidth = 2 * u
         stroke.color = argb(lk.rgb, lk.strokeA * m)
         canvas.drawRoundRect(rect, rr, rr, stroke)
     }
 
-    private fun label(canvas: Canvas, p: Placed, s: String, lk: Look, u: Float, m: Float, color: Int? = null) {
+    private fun label(canvas: Canvas, p: Placed, s: String, lk: TouchLook, u: Float, m: Float, color: Int? = null) {
         text.textSize = lk.font * u
         text.letterSpacing = if (lk.font > 0) lk.spacing / lk.font else 0f
         // Fit long macro names inside the pill.
         val room = p.w - 12 * u
         if (text.measureText(s) > room && s.isNotEmpty()) text.textSize *= room / text.measureText(s)
         text.color = color ?: argb(lk.textRgb, min(1f, m * 1.4f))
-        if (color == null || color and 0xFFFFFF != NAVY) text.setShadowLayer(2 * u, 0f, u, argb(0, 0.6f * min(1f, m)))
+        if (text.color and 0xFFFFFF != NAVY) text.setShadowLayer(2 * u, 0f, u, argb(0, 0.6f * min(1f, m)))
         val fm = text.fontMetrics
         canvas.drawText(s, p.cx, p.cy - (fm.ascent + fm.descent) / 2, text)
         text.clearShadowLayer()
     }
 
-    private fun drawStick(canvas: Canvas, p: Placed, u: Float, m: Float, knob: Pair<Float, Float>?) {
+    private fun drawStick(canvas: Canvas, p: Placed, lk: TouchLook, u: Float, m: Float, knob: Pair<Float, Float>?) {
+        // Solid: the base in the colour, the gate and the knob in the letters' colour. A colour other than white is drawn a bit stronger.
+        val k = if (lk.solid || lk.rgb == TouchColour.White.rgb) m else m * 1.4f
+        val on = if (lk.solid) lk.textRgb else lk.rgb
         val r = p.w / 2
-        fill.color = argb(0xF0F3FA, .07f * m); canvas.drawCircle(p.cx, p.cy, r, fill)
-        stroke.strokeWidth = 2 * u; stroke.color = argb(0xF0F3FA, .30f * m); canvas.drawCircle(p.cx, p.cy, r, stroke)
+        fill.color = argb(lk.rgb, (if (lk.solid) 1f else .07f) * k); canvas.drawCircle(p.cx, p.cy, r, fill)
+        stroke.strokeWidth = 2 * u; stroke.color = argb(lk.rgb, (if (lk.solid) 1f else .30f) * k); canvas.drawCircle(p.cx, p.cy, r, stroke)
         // The octagon gate, 12 units in from the rim.
         val gr = r - 12 * u
         path.reset()
@@ -220,16 +215,15 @@ class TouchDraw(private val context: Context) {
             if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         path.close()
-        stroke.strokeWidth = 1.5f * u; stroke.color = argb(0xF0F3FA, .28f * m); canvas.drawPath(path, stroke)
+        stroke.strokeWidth = 1.5f * u; stroke.color = argb(on, .28f * k); canvas.drawPath(path, stroke)
         val kr = 30 * u
         val (kx, ky) = knob ?: (0f to 0f)
-        fill.color = argb(0xF0F3FA, .30f * m); canvas.drawCircle(p.cx + kx, p.cy + ky, kr, fill)
-        stroke.strokeWidth = 2 * u; stroke.color = argb(0xF0F3FA, .6f * m); canvas.drawCircle(p.cx + kx, p.cy + ky, kr - u, stroke)
+        fill.color = argb(on, (if (lk.solid) 1f else .30f) * k); canvas.drawCircle(p.cx + kx, p.cy + ky, kr, fill)
+        stroke.strokeWidth = 2 * u; stroke.color = argb(on, (if (lk.solid) 1f else .6f) * k); canvas.drawCircle(p.cx + kx, p.cy + ky, kr - u, stroke)
     }
 
     /** A plus-shaped D-pad: the arm held lights. */
-    private fun drawCross(canvas: Canvas, p: Placed, u: Float, m: Float, held: Set<N64Button>) {
-        val lk = look(TouchKind.L)
+    private fun drawCross(canvas: Canvas, p: Placed, lk: TouchLook, u: Float, m: Float, held: Set<N64Button>) {
         val a = p.w / 3
         val arms = listOf(N64Button.DUp to (p.cx to p.cy - a), N64Button.DDown to (p.cx to p.cy + a),
             N64Button.DLeft to (p.cx - a to p.cy), N64Button.DRight to (p.cx + a to p.cy))
@@ -237,7 +231,7 @@ class TouchDraw(private val context: Context) {
         fill.color = argb(lk.rgb, lk.fillA * m); canvas.drawRect(rect, fill)
         for ((b, xy) in arms) {
             face(canvas, xy.first, xy.second, a, a, false, lk, m, u, b in held, corner = a * 0.22f)
-            arrow(canvas, xy.first, xy.second, a * 0.2f, b, argb(WHITE, min(1f, m * 1.4f)))
+            arrow(canvas, xy.first, xy.second, a * 0.2f, b, argb(lk.textRgb, min(1f, m * 1.4f)))
         }
     }
 
@@ -253,25 +247,25 @@ class TouchDraw(private val context: Context) {
         fill.color = color; canvas.drawPath(path, fill)
     }
 
-    private fun menuIcon(canvas: Canvas, p: Placed, u: Float, m: Float) {
-        stroke.strokeWidth = 1.65f * u; stroke.color = argb(WHITE, min(1f, m * 1.4f)); stroke.strokeCap = Paint.Cap.ROUND
+    private fun menuIcon(canvas: Canvas, p: Placed, lk: TouchLook, u: Float, m: Float) {
+        stroke.strokeWidth = 1.65f * u; stroke.color = argb(lk.textRgb, min(1f, m * 1.4f)); stroke.strokeCap = Paint.Cap.ROUND
         val hw = 6f * u
         for (dy in listOf(-3.75f, 0f, 3.75f)) canvas.drawLine(p.cx - hw, p.cy + dy * u, p.cx + hw, p.cy + dy * u, stroke)
         stroke.strokeCap = Paint.Cap.BUTT
     }
 
-    private fun ffIcon(canvas: Canvas, p: Placed, m: Float) {
+    private fun ffIcon(canvas: Canvas, p: Placed, lk: TouchLook, m: Float) {
         val s = p.r * 0.32f
-        fill.color = argb(WHITE, min(1f, m * 1.4f))
+        fill.color = argb(lk.textRgb, min(1f, m * 1.4f))
         for (off in listOf(-s * 0.9f, s * 0.9f)) {
             path.reset(); path.moveTo(p.cx + off - s, p.cy - s); path.lineTo(p.cx + off + s * 0.8f, p.cy); path.lineTo(p.cx + off - s, p.cy + s); path.close()
             canvas.drawPath(path, fill)
         }
     }
 
-    private fun cameraIcon(canvas: Canvas, p: Placed, u: Float, m: Float) {
+    private fun cameraIcon(canvas: Canvas, p: Placed, lk: TouchLook, u: Float, m: Float) {
         val s = p.r * 0.5f
-        stroke.strokeWidth = 1.6f * u; stroke.color = argb(WHITE, min(1f, m * 1.4f))
+        stroke.strokeWidth = 1.6f * u; stroke.color = argb(lk.textRgb, min(1f, m * 1.4f))
         canvas.drawRoundRect(p.cx - s, p.cy - s * 0.65f, p.cx + s, p.cy + s * 0.75f, 2 * u, 2 * u, stroke)
         canvas.drawCircle(p.cx, p.cy + s * 0.05f, s * 0.38f, stroke)
         canvas.drawLine(p.cx - s * 0.35f, p.cy - s * 0.65f, p.cx - s * 0.15f, p.cy - s * 0.9f, stroke)
@@ -280,11 +274,10 @@ class TouchDraw(private val context: Context) {
     }
 
     companion object {
-        private const val WHITE = 0xF2F4FA
         private const val YELLOW = 0xF9D036
-        private const val NAVY = 0x0B1128
+        private const val NAVY = TouchLook.NAVY
         /** A button whose action is on. */
-        private val ON = Look(YELLOW, 1f, .92f, NAVY, 12f, .2f)
+        private val ON = TouchLook(YELLOW, 1f, .92f, NAVY, 12f, .2f)
 
         /** The icon of an action's button: the pop-ups' own where they have one. */
         val HotkeyAction.touchIcon: Int? get() = when (this) {

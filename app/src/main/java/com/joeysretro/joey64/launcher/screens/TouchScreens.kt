@@ -25,6 +25,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -79,6 +84,8 @@ import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.controls.HotkeyAction
 import com.joeysretro.joey64.touch.Placed
 import com.joeysretro.joey64.touch.TouchActions
+import com.joeysretro.joey64.touch.TouchColour
+import com.joeysretro.joey64.touch.TouchColours
 import com.joeysretro.joey64.touch.TouchControl
 import com.joeysretro.joey64.touch.TouchDraw
 import com.joeysretro.joey64.touch.TouchDraw.Companion.touchIcon
@@ -126,6 +133,7 @@ internal fun TouchControlsPage(
     val now = when (focused) {
         TouchSettings.ROW_PAGE -> stringResource(displayedSize.label)
         TouchSettings.ROW_SHOW -> stringResource(t.show.label); TouchSettings.ROW_HIDE -> TouchSettings.hideLabel(words, t.hideAfter)
+        TouchSettings.ROW_COLOURS -> stringResource(t.colours.label)
         TouchSettings.ROW_STICK -> stringResource(t.stick.label); TouchSettings.ROW_OPACITY -> "${t.opacity}%"; TouchSettings.ROW_SENS -> "${t.sensitivity}%"
         TouchSettings.ROW_DEAD -> "${t.deadZone}%"; TouchSettings.ROW_FULL -> "${t.fullAt}%"; else -> null
     }
@@ -139,6 +147,7 @@ internal fun TouchControlsPage(
             SectionLabel(stringResource(R.string.touch_section_showing))
             TRow(stringResource(R.string.touch_row_show), TouchSettings.ROW_SHOW, stringResource(t.show.label) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_SHOW) }
             TNumberRow(stringResource(R.string.touch_row_opacity), TouchSettings.ROW_OPACITY, t.opacity, TouchSettings.OPACITY_RANGE, focused, changed, onFocused) { onSet(t.copy(opacity = it)) }
+            TRow(stringResource(R.string.touch_row_colours), TouchSettings.ROW_COLOURS, stringResource(t.colours.label) + "  ›", focused, changed, onFocused, isNew = true) { onPopup(TouchSettings.ROW_COLOURS) }
             TRow(stringResource(R.string.touch_row_haptics), TouchSettings.ROW_HAPTICS, if (t.haptics) on else off, focused, changed, onFocused) { onSet(t.copy(haptics = !t.haptics)) }
             TRow(stringResource(R.string.touch_row_hide), TouchSettings.ROW_HIDE, TouchSettings.hideLabel(words, t.hideAfter) + "  ›", focused, changed, onFocused) { onPopup(TouchSettings.ROW_HIDE) }
             SectionLabel(stringResource(R.string.touch_section_layouts))
@@ -169,6 +178,7 @@ internal fun TouchControlsPage(
 private fun touchRowHelp(words: Words, row: String): Pair<String, String> = when (row) {
     TouchSettings.ROW_SHOW -> R.string.touch_row_show to R.string.touch_help_show
     TouchSettings.ROW_OPACITY -> R.string.touch_row_opacity to R.string.touch_help_opacity
+    TouchSettings.ROW_COLOURS -> R.string.touch_row_colours to R.string.touch_help_colours
     TouchSettings.ROW_HAPTICS -> R.string.touch_row_haptics to R.string.touch_help_haptics
     TouchSettings.ROW_HIDE -> R.string.touch_row_hide to R.string.touch_help_hide
     "tPresetLand" -> R.string.touch_preset_land to R.string.touch_preset_help
@@ -190,9 +200,9 @@ private fun touchRowHelp(words: Words, row: String): Pair<String, String> = when
 }.let { (t, h) -> words.get(t) to (h?.let { words.get(it) } ?: "") }
 
 @Composable
-private fun ColumnScope.TRow(label: String, key: String, value: String?, focused: String, changed: Set<String>, onFocused: (String) -> Unit, onClick: () -> Unit) {
+private fun ColumnScope.TRow(label: String, key: String, value: String?, focused: String, changed: Set<String>, onFocused: (String) -> Unit, isNew: Boolean = false, onClick: () -> Unit) {
     JoeyRow(label, Modifier.initialFocus(focused == key), value = value, sideways = true, dot = key in changed,
-        wrapLabel = key == TouchSettings.ROW_PAGE,
+        wrapLabel = key == TouchSettings.ROW_PAGE, isNew = isNew,
         onFocused = { if (it) onFocused(key) }, onClick = onClick)
 }
 
@@ -236,6 +246,7 @@ internal fun TouchEditor(
     start: TouchSettings,
     resetTo: TouchSettings,
     opacity: Int,
+    colours: TouchColours,
     macros: List<Macro>,
     inGame: Boolean,
     macrosPopup: @Composable (onClose: () -> Unit) -> Unit,
@@ -339,7 +350,7 @@ internal fun TouchEditor(
                         }
                     }
                 }) {
-                    drawIntoCanvas { draw.draw(it.nativeCanvas, list, size.width, size.height, portrait, opacity, marks = TouchEditMarks(selected, grid)) }
+                    drawIntoCanvas { draw.draw(it.nativeCanvas, list, size.width, size.height, portrait, opacity, colours, marks = TouchEditMarks(selected, grid)) }
                 }
             }
 
@@ -363,16 +374,19 @@ internal fun TouchEditor(
 
             // The sheet for the picked control; above the bar's line when the control is low in the middle.
             val sel = selected.takeIf { it in list.indices }
+            var sheetHeight by remember { mutableIntStateOf(0) }
             if (sel != null) {
                 val p = placed(sel)
                 // Up under the bar only when the sheet would cover the picked control.
                 val half = minOf(with(density) { 460.dp.toPx() }, ww) / 2
-                val low = p.cy + p.h / 2 + oy > wh - with(density) { 190.dp.toPx() } && kotlin.math.abs(p.cx + ox - ww / 2) < half + p.w / 2
+                val low = p.cy + p.h / 2 + oy > wh - maxOf(sheetHeight + with(density) { 14.dp.toPx() }, with(density) { 190.dp.toPx() }) && kotlin.math.abs(p.cx + ox - ww / 2) < half + p.w / 2
                 Box(Modifier.align(if (low) Alignment.TopCenter else Alignment.BottomCenter).padding(top = if (low) with(density) { barHeight.toDp() } + 16.dp else 0.dp, bottom = 14.dp)) {
-                    ControlSheet(list[sel], opacity,
+                    ControlSheet(list[sel], opacity, colours, Modifier.onSizeChanged { sheetHeight = it.height },
                         onShows = { set(sel, list[sel].showing(it, words.get(list[sel].hotkey?.label ?: list[sel].kind.label))) },
                         onSize = { set(sel, list[sel].copy(size = it)) },
                         onOpacity = { set(sel, list[sel].copy(opacity = it)) },
+                        // The colour the set gives it is none of its own: it goes along when the set changes.
+                        onColour = { set(sel, list[sel].copy(colour = it.takeIf { c -> c != colours.of(list[sel].kind) })) },
                         onHide = { set(sel, list[sel].copy(hidden = !list[sel].hidden)) },
                         onSameSize = { val s = list[sel].size; stored = list.map { it.copy(size = s) } })
                 }
@@ -414,11 +428,11 @@ private fun BarButton(text: String, primary: Boolean = false, on: Boolean = fals
     }
 }
 
-/** The picked control's sheet (screen 3): Shows for a button with an icon, Size, Opacity, Hide, Same size for all. */
+/** The picked control's sheet (screen 3): Shows for a button with an icon, Size, Opacity, Colour, Hide, Same size for all. */
 @Composable
-private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onShows: (TouchShows) -> Unit, onSize: (Int) -> Unit, onOpacity: (Int) -> Unit, onHide: () -> Unit, onSameSize: () -> Unit) {
+private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, colours: TouchColours, modifier: Modifier, onShows: (TouchShows) -> Unit, onSize: (Int) -> Unit, onOpacity: (Int) -> Unit, onColour: (TouchColour) -> Unit, onHide: () -> Unit, onSameSize: () -> Unit) {
     val c = JoeyTheme.colors
-    Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().background(c.surface, RoundedCornerShape(12.dp))
+    Column(modifier.widthIn(max = 460.dp).fillMaxWidth().background(c.surface, RoundedCornerShape(12.dp))
         .border(1.5.dp, c.border, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(ctl.title(rememberWords()), style = JoeyTheme.type.popupTitle, color = c.text)
@@ -431,6 +445,7 @@ private fun ControlSheet(ctl: TouchControl, pageOpacity: Int, onShows: (TouchSho
         }
         SheetSlider(stringResource(R.string.touch_sheet_size), ctl.size, TouchLayouts.SIZE_MIN, TouchLayouts.SIZE_MAX, onSize)
         SheetSlider(stringResource(R.string.touch_sheet_opacity), ctl.opacity ?: pageOpacity, 10, 100, onOpacity)
+        SheetColours(ctl.colour ?: colours.of(ctl.kind), onColour)
         Row(Modifier.padding(start = 70.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BarButton(stringResource(if (ctl.hidden) R.string.touch_sheet_show else R.string.touch_sheet_hide), onClick = onHide)
             BarButton(stringResource(R.string.touch_sheet_same_size), onClick = onSameSize)
@@ -448,6 +463,34 @@ private fun SheetChoice(label: String, value: String, onOther: () -> Unit) {
         Text(label, style = JoeyTheme.type.rowValue, color = c.textSecondary, modifier = Modifier.width(70.dp))
         Box(Modifier.coverSelection(focused, corner = 6.dp).pressable(source) { other() }.padding(horizontal = 10.dp, vertical = 5.dp)) {
             Text(value, style = JoeyTheme.type.rowValue, color = c.text)
+        }
+    }
+}
+
+/** Colour in the sheet: ◀ ▶ step through the colours when it has focus, A takes the next, a tap picks one. */
+@Composable
+private fun SheetColours(now: TouchColour, onPick: (TouchColour) -> Unit) {
+    val c = JoeyTheme.colors
+    val words = rememberWords()
+    val (source, focused) = rememberFocusState()
+    val all = TouchColour.entries
+    val pick by rememberUpdatedState(onPick)
+    Column(Modifier.padding(top = 6.dp).fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.touch_sheet_colour), style = JoeyTheme.type.rowValue, color = c.textSecondary)
+            Spacer(Modifier.width(8.dp))
+            com.joeysretro.joey64.launcher.components.NewTag(gap = 0.dp)
+            Spacer(Modifier.weight(1f))
+            Text(words.get(now.label), style = JoeyTheme.type.rowValue, color = c.text)
+        }
+        Row(Modifier.padding(start = 6.dp, end = 6.dp, top = 8.dp).fillMaxWidth().coverSelection(focused, corner = 6.dp).numberKeys(now.ordinal, all.indices) { pick(all[it]) }
+            .pressable(source) { pick(all[(now.ordinal + 1) % all.size]) }) {
+            // One stop for the D-pad, the row; a tap picks its colour.
+            for (col in all) Box(Modifier.weight(1f).height(38.dp).focusProperties { canFocus = false }.clickable(interactionSource = null, indication = null) { pick(col) }
+                .semantics { contentDescription = words.get(col.label); this.selected = col == now }, contentAlignment = Alignment.Center) {
+                if (col == now) Box(Modifier.size(28.dp).border(2.dp, c.value, CircleShape))
+                Box(Modifier.size(20.dp).background(Color(col.argb), CircleShape).border(1.dp, c.textDim, CircleShape))
+            }
         }
     }
 }

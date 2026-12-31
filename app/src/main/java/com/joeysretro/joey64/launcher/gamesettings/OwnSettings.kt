@@ -116,6 +116,7 @@ class OwnSettings(private val video: VideoStore, private val emu: EmuStore, priv
     private fun touchValue(t: TouchSettings, row: String): String = when (row) {
         TouchSettings.ROW_PAGE -> words.get(t.pageSize.label)
         TouchSettings.ROW_SHOW -> words.get(t.show.label); TouchSettings.ROW_OPACITY -> pct(t.opacity)
+        TouchSettings.ROW_COLOURS -> words.get(t.colours.label)
         TouchSettings.ROW_HAPTICS -> onOff(t.haptics); TouchSettings.ROW_HIDE -> TouchSettings.hideLabel(words, t.hideAfter)
         TouchSettings.ROW_STICK -> words.get(t.stick.label); TouchSettings.ROW_SENS -> pct(t.sensitivity)
         TouchSettings.ROW_DEAD -> pct(t.deadZone); TouchSettings.ROW_FULL -> pct(t.fullAt); TouchSettings.ROW_SLIDE -> onOff(t.slide)
