@@ -23,6 +23,18 @@ class LevelSwitchTest {
         assertEquals(listOf(7, 4, 7), loads)
     }
 
+    @Test fun aLatePictureJoinsOnlyTheLevelOnScreen() {
+        val state = LevelSwitch<String>()
+        state.revise { _, _ -> fail("nothing asked for yet"); "" }
+        state.select(16) {}
+        state.revise { _, _ -> fail("not drawn yet"); "" }
+        state.complete(16, "map")
+        state.revise { key, value -> "$value, castle $key" }
+        assertEquals("map, castle 16", state.select(16) {})
+        assertNull(state.select(9) {})
+        state.revise { _, _ -> fail("another level's"); "" }
+    }
+
     @Test fun loadDuringRenderDropsTheOldResult() {
         val state = LevelSwitch<String>()
         state.select(2) {}

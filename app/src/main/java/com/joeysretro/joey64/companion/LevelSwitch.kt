@@ -42,6 +42,12 @@ internal class LevelSwitch<T> {
         return current
     }
 
+    /** The level's pictures got another one since. */
+    fun revise(with: (Int, T) -> T) {
+        val key = requested ?: return
+        current = current?.let { with(key, it) }
+    }
+
     fun complete(key: Int, value: T) {
         check(running == key)
         running = null
