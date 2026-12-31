@@ -8,7 +8,8 @@ internal object TongueTrail {
     private val padded = WeakHashMap<Bitmap, Bitmap>()
 
     // Clear sampling border around the cartridge's tightly packed glyphs.
-    private fun stamp(c: Canvas, p: Paint, src: Bitmap, x: Float, y: Float, scale: Float) {
+    private fun stamp(c: Canvas, p: Paint, src: Bitmap, x: Float, y: Float, scale: Float,
+                      row: PageStrip? = null) {
         val b = padded.getOrPut(src) {
             val w = src.width+2
             val h = src.height+2
@@ -18,7 +19,11 @@ internal object TongueTrail {
         }
         val w = b.width*scale/2
         val h = b.height*scale/2
-        c.drawBitmap(b,null,RectF(x-w,y-h,x+w,y+h),p)
+        if (row!=null) row.tile(b,x-w,y-h,2*w,2*h)
+        else {
+            val start = PageInk.start(b,x,2*w)
+            c.drawBitmap(b,null,RectF(start,y-h,start+2*w,y+h),p)
+        }
     }
 
     // Continue the yellow radial wash outside the painting. Fade the cast
@@ -68,14 +73,19 @@ internal object TongueTrail {
             p.alpha = 255
         }
         fun word(text: String,x: Float,y: Float,s: Float) {
-            val width = text.sumOf { art.getValue(it.toString()).width+3 }-3
-            var left = x-width*s/2
+            val row = PageStrip(c,p)
+            var left = 0f
             for (ch in text) {
+                if (ch==' ') {
+                    left += 10*s
+                    continue
+                }
                 val key = ch.toString()
                 val w = art.getValue(key).width
-                icon(key,left+w*s/2,y,s)
+                stamp(c,p,art.getValue(key),left+w*s/2,y,s,row)
                 left += (w+3)*s
             }
+            row.draw(x)
         }
 
         c.drawColor(0xff092936.toInt())
@@ -118,9 +128,8 @@ internal object TongueTrail {
         word("TIME",365f,118f,4.3f)
         word(clock,365f,292f,6.35f)
         icon("crown",939f,177f,3.4f)
-        word(values.getValue("crowns").toString().padStart(2,'0'),950f,318f,5.3f)
-        word("ROOM",573f,567f,3.7f)
-        word("1",765f,567f,3.7f)
+        word(values.getValue("crowns").toString().padStart(2,'0'),939f,318f,5.3f)
+        word("ROOM 1",620f,567f,3.7f)
         for (i in 0..1) {
             val x = 450f+340*i
             val found = values.getValue(if (i==0) "left" else "right") == 1
