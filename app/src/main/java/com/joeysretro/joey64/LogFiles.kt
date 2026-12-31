@@ -196,7 +196,13 @@ object LogFiles {
         JLog.i(TAG, "power: thermal status ${pm.currentThermalStatus}, power save ${pm.isPowerSaveMode}, sustained mode supported ${pm.isSustainedPerformanceModeSupported}")
         @Suppress("DEPRECATION") val display = (ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
         JLog.i(TAG, "display: ${display.mode.physicalWidth}x${display.mode.physicalHeight} at ${display.mode.refreshRate} Hz, modes " +
-            display.supportedModes.joinToString { "%.0f".format(it.refreshRate) })
+            display.supportedModes.joinToString { "%.0f".format(it.refreshRate) } + animations(ctx))
+    }
+
+    /** Android's animation speed, when it isn't the usual 1 (0 = "Remove animations"). */
+    private fun animations(ctx: Context): String {
+        val scale = android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        return if (scale == 1f) "" else ", animations at ${scale}x"
     }
 
     private fun logIntent(intent: Intent?) {

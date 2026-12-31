@@ -4,9 +4,6 @@ import com.joeysretro.joey64.launcher.components.PopupRows
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -1999,20 +1996,27 @@ private fun AutoMapConfirm(player: Int, name: String, dev: android.view.InputDev
     }
 }
 
-/** The 5 s bar: runs down, then [onTimeout]. */
+/** The 5 s bar: runs down, then [onTimeout]. By the clock, not an animation: Android's "Remove animations" ends those at once. */
 @Composable
 internal fun TimeBar(onTimeout: () -> Unit) {
     val c = JoeyTheme.colors
-    val left = remember { Animatable(1f) }
+    var left by remember { mutableStateOf(1f) }
     val timeout by rememberUpdatedState(onTimeout)
     LaunchedEffect(Unit) {
-        left.animateTo(0f, tween(5_000, easing = LinearEasing))
+        val start = android.os.SystemClock.uptimeMillis()
+        while (left > 0f) {
+            androidx.compose.runtime.withFrameNanos { }
+            left = timeLeft(android.os.SystemClock.uptimeMillis() - start)
+        }
         timeout()
     }
     Box(Modifier.fillMaxWidth().height(4.dp).background(c.separator, RoundedCornerShape(2.dp))) {
-        Box(Modifier.fillMaxWidth(left.value).fillMaxHeight().background(c.gold, RoundedCornerShape(2.dp)))
+        Box(Modifier.fillMaxWidth(left).fillMaxHeight().background(c.gold, RoundedCornerShape(2.dp)))
     }
 }
+
+/** What is left of the 5 s bar after [ms], 1 to 0. */
+internal fun timeLeft(ms: Long): Float = (1f - ms / 5_000f).coerceIn(0f, 1f)
 
 @Composable
 internal fun PressBody(title: String, line: String, note: String) {
