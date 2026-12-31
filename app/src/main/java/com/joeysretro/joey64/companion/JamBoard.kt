@@ -71,12 +71,14 @@ internal object JamBoard {
             val letters = word.map { art.getValue("@padded/"+if (it==':') "colon" else it.toString()) }
             val width = letters.sumOf { it.width }-2
             val scale = minOf(requested, (if (cy == 284) 1060 else 482) / width)
-            var x = cx - width*scale/2f
+            val row = PageStrip(c,filter)
+            var x = 0f
             for (glyph in letters) {
                 val y = cy-glyph.height*scale/2f
-                c.drawBitmap(glyph,null,RectF(x-scale,y,x+(glyph.width-1)*scale,y+glyph.height*scale),filter)
+                row.tile(glyph,x,y,glyph.width*scale.toFloat(),glyph.height*scale.toFloat())
                 x += glyph.width*scale
             }
+            row.draw(cx.toFloat())
         }
         panel(28,96,1184,888,52,0xff111a30)
         panel(39,107,1162,866,44,0xff9bb8ce)

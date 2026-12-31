@@ -65,11 +65,11 @@ internal object TonicFizz {
         fun numeral(value: Int,x: Float,y: Float,h: Float,pair: Boolean=false) {
             val digits = value.toString().padStart(if (pair) 2 else 1,'0')
             p.color = Color.WHITE
+            val row = PageStrip(c,p)
             for ((i,ch) in digits.withIndex()) {
-                val cx = x+(i-(digits.length-1)*.5f)*h*.87f
-                c.drawBitmap(art.getValue(ch.toString()),null,
-                    RectF(cx-h/2,y-h/2,cx+h/2,y+h/2),p)
+                row.tile(art.getValue(ch.toString()),i*h*.87f,y-h/2,h,h)
             }
+            row.draw(x)
         }
         fun disk(x: Float,y: Float,r: Float) {
             p.color = ink
@@ -83,15 +83,27 @@ internal object TonicFizz {
             disk(x,285f,164f)
             val w = if (key=="life") 71f else 132f
             p.color = Color.WHITE
-            c.drawBitmap(art.getValue(key),null,RectF(x-w,153f,x+w,417f),p)
+            val icon = art.getValue(key)
+            val start = PageInk.start(icon,x,2*w)
+            c.drawBitmap(icon,null,RectF(start,153f,start+2*w,417f),p)
         }
         numeral(values.getValue("lives"),372f,520f,123f)
         val found = values.getValue("swirls")
-        val shift = if (found<10) -42f else 0f
-        numeral(found,752f,520f,95f)
+        val fraction = PageStrip(c,p)
+        var offset = 0f
+        fun append(value: Int) {
+            for (digit in value.toString()) {
+                fraction.tile(art.getValue(digit.toString()),offset,473f,95f,95f)
+                offset += 82.65f
+            }
+        }
+        append(found)
+        val slash = offset + 39f
+        offset += 67f
+        append(values.getValue("total"))
+        fraction.draw(868f)
         c.save()
-        c.translate(shift,0f)
-        numeral(values.getValue("total"),984f,520f,95f)
+        c.translate(fraction.shift(868f)+slash-869f,0f)
         p.color = lime
         c.drawPath(Path().apply {
             moveTo(840f,561f)

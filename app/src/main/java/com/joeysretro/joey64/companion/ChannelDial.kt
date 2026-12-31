@@ -71,18 +71,18 @@ internal object ChannelDial {
         val p = cabinet(c,0xff0c1029.toInt())
         fun count(key: String, center: Float, y: Float, scale: Float, face: Boolean = false) {
             val digits = values.getValue(key).toString().map { art.getValue("@padded/"+it) }
-            val width = (digits.sumOf { it.width-2 }+digits.size-1)*scale
-            var x = center-width/2
+            val row = PageStrip(c,p)
+            var x = 0f
             p.color = Color.WHITE
             if (face) {
-                x += 97f
-                c.drawBitmap(art.getValue("life"),null,RectF(x-194,y-67.5f,x-44,y+67.5f),p)
+                row.tile(art.getValue("life"),-194f,y-67.5f,150f,135f)
             }
             for (b in digits) {
                 val h = b.height*scale/2
-                c.drawBitmap(b,null,RectF(x-scale,y-h,x+(b.width-1)*scale,y+h),p)
+                row.tile(b,x-scale,y-h,b.width*scale,2*h)
                 x += (b.width-1)*scale
             }
+            row.draw(center)
         }
         count("lives",620f,313f,11f,true)
         p.color = 0xff453d78.toInt()

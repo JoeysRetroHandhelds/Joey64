@@ -202,5 +202,6 @@ public final class Canvas {
     public void drawRoundRect(float l, float t, float r, float b, float rx, float ry, Paint p) {}
     public void drawCircle(float x, float y, float radius, Paint p) {}
     public void drawOval(float l, float t, float r, float b, Paint p) {}
+    public void drawOval(RectF rect, Paint p) {}
     public void drawARGB(int a, int r, int g, int b) {}
 }

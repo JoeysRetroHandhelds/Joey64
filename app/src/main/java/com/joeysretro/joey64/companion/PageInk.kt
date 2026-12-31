@@ -33,8 +33,10 @@ internal class PageStrip(private val canvas: Canvas, private val paint: Paint) {
         tiles.add(Tile(image, src, RectF(x, y, x + w, y + h)))
     }
 
+    fun shift(center: Float) = bounds.shift(center)
+
     fun draw(center: Float) {
-        val shift = bounds.shift(center)
+        val shift = shift(center)
         for ((image, src, box) in tiles) {
             box.offset(shift, 0f)
             canvas.drawBitmap(image, src, box, paint)

@@ -40,20 +40,30 @@ internal object StockTrack {
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>)=with(Panel(c)) {
         board(76,928)
-        c.drawBitmap(art.getValue("@padded/track"),null,RectF(210f,85f,1030f,547f),p)
+        val track=art.getValue("@padded/track")
+        val left=PageInk.start(track,620f,820f)
+        c.drawBitmap(track,null,RectF(left,85f,left+820f,547f),p)
         box(44,563,1152,6,0xb28423)
         box(44,569,1152,3,0xffe49b)
         val font=art.getValue("@padded/font")
         // The race HUD stores three rows of italic type. Each source
         // rectangle includes the transparent gutter around that glyph.
         fun stamp(x:Int,y:Int,u:Int,v:Int,w:Int,scale:Int) {
-            val dx=w*scale*0.5f
+            val src=Rect(u,v,u+w,v+12)
+            val width=w*scale.toFloat()
+            val start=PageInk.start(font,x.toFloat(),width,src)
             val dy=6f*scale
-            repeat(2){c.drawBitmap(font,Rect(u,v,u+w,v+12),RectF(x-dx,y-dy,x+dx,y+dy),p)}
+            repeat(2){c.drawBitmap(font,src,RectF(start,y-dy,start+width,y+dy),p)}
         }
-        stamp(449,324,108,34,9,16)
-        stamp(620,324,164,18,13,16)
-        stamp(799,324,164,34,10,16)
+        val label=PageStrip(c,p)
+        fun letter(x:Float,u:Int,v:Int,w:Int) {
+            val src=Rect(u,v,u+w,v+12)
+            repeat(2){label.tile(font,x,228f,16f*w,192f,src)}
+        }
+        letter(0f,108,34,9)
+        letter(139f,164,18,13)
+        letter(342f,164,34,10)
+        label.draw(620f)
         fun number(x:Int,n:Int) {
             when(n) {
                 0 -> stamp(x,780,156,2,10,30)
