@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,6 +55,7 @@ val WORK_ROOM = 28.dp
 /** How far the ring reaches into the page's margin. */
 val WORK_PAST = 8.dp
 private val RING = 22.dp
+private val TOUCH = 48.dp
 private val PAD = 10.dp
 /** The line stops short of [WORK_PAST]: focused it grows 3 % and gets its outline, all inside the screen. */
 private val SHORT = 6.dp
@@ -112,12 +114,15 @@ fun WorkLine(work: LibraryWork, modifier: Modifier = Modifier, onClick: () -> Un
         val form = WorkForm.fitting(room, widths)
         val said = label + (counts[WorkForm.Count]?.let { ", $it" } ?: "")
         val shape = if (form == WorkForm.Ring) CircleShape else RoundedCornerShape(7.dp)
-        val press = Modifier.coverSelection(focused, corner = if (form == WorkForm.Ring) RING / 2 else 7.dp)
+        val look = Modifier.coverSelection(focused, corner = if (form == WorkForm.Ring) RING / 2 else 7.dp)
             .then(if (focused) Modifier.background(c.buttonPrimary, shape) else Modifier)
-            .pressable(source, onClick = onClick)
+        val press = Modifier.pressable(source, onClick = onClick)
             .semantics { role = Role.Button; if (form == WorkForm.Ring || form == WorkForm.BarOnly) contentDescription = said }
-        if (form == WorkForm.Ring) Ring(if (work is LibraryWork.Running) shown else null, fill, if (focused) track else if (work is LibraryWork.Running) c.textFaint.copy(alpha = if (c.isDark) .25f else .4f) else c.textFaint, ink, press.size(RING))
-        else Row(Modifier.padding(end = SHORT).then(press).fillMaxHeight().padding(horizontal = PAD), verticalAlignment = Alignment.CenterVertically) {
+        if (form == WorkForm.Ring) Box(Modifier.aroundRing().then(press), contentAlignment = Alignment.Center) {
+            Ring(if (work is LibraryWork.Running) shown else null, fill,
+                if (focused) track else if (work is LibraryWork.Running) c.textFaint.copy(alpha = if (c.isDark) .25f else .4f) else c.textFaint, ink, look.size(RING))
+        }
+        else Row(Modifier.padding(end = SHORT).then(look).then(press).fillMaxHeight().padding(horizontal = PAD), verticalAlignment = Alignment.CenterVertically) {
             if (form != WorkForm.BarOnly) Text(label, style = note, color = ink, maxLines = 1, softWrap = false)
             if (work is LibraryWork.Running) {
                 Bar(shown, track, fill, 6.dp, Modifier.padding(start = if (form == WorkForm.BarOnly) 0.dp else 12.dp, end = if (form == WorkForm.BarOnly) 10.dp else 12.dp).width(barWidth(form)))
@@ -125,6 +130,13 @@ fun WorkLine(work: LibraryWork, modifier: Modifier = Modifier, onClick: () -> Un
             }
         }
     }
+}
+
+/** The ring's place in the line, with a finger's 48 dp around it to press. */
+private fun Modifier.aroundRing() = layout { m, _ ->
+    val ring = RING.roundToPx()
+    val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(TOUCH.roundToPx(), TOUCH.roundToPx()))
+    layout(ring, ring) { p.place((ring - p.width) / 2, (ring - p.height) / 2) }
 }
 
 private fun barWidth(form: WorkForm): Dp = when (form) { WorkForm.ShortBar -> 60.dp; WorkForm.BarOnly -> 40.dp; else -> 120.dp }
