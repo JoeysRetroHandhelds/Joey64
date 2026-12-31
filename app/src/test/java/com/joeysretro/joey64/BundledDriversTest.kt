@@ -23,7 +23,7 @@ class BundledDriversTest {
         assertNotNull(BundledDrivers.shownName(json, "libvulkan_freedreno.so"))
         assertEquals("Joey64 Turnip 013", BundledDrivers.shownName(json, "joey64/libvulkan_freedreno.so"))
         assertEquals("Joey64 Turnip 009", BundledDrivers.shownName(json, "joey64-009/libvulkan_freedreno.so"))
-        assertEquals("malisx2 0.8.1 (Joey64 build 2)", BundledDrivers.shownName(json, GpuRules.Driver.MALISX2.asset!!))
+        assertEquals("malisx2 0.8.1 (Joey64 build 3)", BundledDrivers.shownName(json, GpuRules.Driver.MALISX2.asset!!))
         assertNull(BundledDrivers.shownName(json, "faux123/libvulkan_freedreno.so"))
     }
 

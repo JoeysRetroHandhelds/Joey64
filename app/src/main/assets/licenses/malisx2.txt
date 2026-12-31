@@ -1,4 +1,4 @@
-malisx2 (libvulkan_malisx2.so "malisx2 0.8.1 (Joey64 build 2)", our build of github.com/bmdhacks/malisx2 (v0.8.1, 62af14b8) with changes of ours: it offers no subgroup arithmetic, hands compute shaders their buffer addresses directly on Bifrost GPUs, sends larger compute tasks, and its shader compilers need fewer instructions): a Vulkan driver for Mali GPUs built on Mesa; its Mesa parts (github.com/bmdhacks/armsx2-turnip, branch malisx2, d0364bdf) are under Mesa's licences (mesa.txt).
+malisx2 (libvulkan_malisx2.so "malisx2 0.8.1 (Joey64 build 3)", our build of github.com/bmdhacks/malisx2 (v0.8.1, 62af14b8) with changes of ours: it offers no subgroup arithmetic, hands compute shaders their buffer addresses directly on Bifrost GPUs, sends larger compute tasks, and its shader compilers need fewer instructions, with one Bifrost branch fault repaired): a Vulkan driver for Mali GPUs built on Mesa; its Mesa parts (github.com/bmdhacks/armsx2-turnip, branch malisx2, d0364bdf) are under Mesa's licences (mesa.txt).
 
 MIT License
 

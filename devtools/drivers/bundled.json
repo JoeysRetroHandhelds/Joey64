@@ -31,16 +31,16 @@
       "bundled": "2026-12-30"
     },
     {
-      "name": "malisx2, our build (bmdhacks/malisx2 v0.8.1, 62af14b8, plus 3 commits)",
+      "name": "malisx2, our build (bmdhacks/malisx2 v0.8.1, 62af14b8, plus 4 commits)",
       "file": "malisx2/libvulkan_malisx2.so",
       "used_on": "Mali-G615 at 1x; Mali step-down after the system driver",
       "repo": "bmdhacks/malisx2",
       "match": "",
-      "release": "malisx2 v0.8.1, build 2: v0.8.1 (62af14b8, Mesa d0364bdf) without subgroup arithmetic (build 1, e109085a), plus buffer addresses in the dispatch's uniforms on v7, larger compute tasks up to v10, and cheaper buffer addresses, integer work, pairing and spills in the Bifrost and Kraid compilers (local commits 45fbc30 and, in Mesa, bfa75cb); the v11 GPUs run as in build 1. Without a limit against build 1, same pictures: G57 at 2x +34 and +39%, G52 at 1x +24 to +48% on three devices, G615 at 1x level",
-      "shown": "malisx2 0.8.1 (Joey64 build 2)",
+      "release": "malisx2 v0.8.1, build 3: v0.8.1 (62af14b8, Mesa d0364bdf) without subgroup arithmetic (build 1, e109085a), plus buffer addresses in the dispatch's uniforms on v7, larger compute tasks up to v10, and cheaper buffer addresses, integer work, pairing and spills in the Bifrost and Kraid compilers (local commits 45fbc30 and, in Mesa, bfa75cb), and split lanes joining again after a jump with one way on in the Bifrost compiler (local Mesa commit f1f61eb; Yoshi's Story drew wrong on the G52 with build 2); the v11 GPUs run as in build 1. Without a limit against build 1, same pictures: G57 at 2x +34 and +39%, G52 at 1x +24 to +48% on three devices, G615 at 1x level",
+      "shown": "malisx2 0.8.1 (Joey64 build 3)",
       "tag": "v0.8.1",
-      "md5": "8d1d1ff6993a6272c80bbe9961d9f291",
-      "bundled": "2026-12-27"
+      "md5": "18494e6fa07e08c10261a0ed8de7783b",
+      "bundled": "2026-12-31"
     }
   ],
   "watch_only": []
