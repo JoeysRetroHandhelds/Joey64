@@ -9,8 +9,14 @@ package com.joeysretro.joey64
 object GpuRules {
     enum class Vendor { ADRENO, MALI, OTHER }
 
-    /** model: the Adreno's number (740) or the Mali-G number (615), 0 when not known; source: where it came from, for the log. */
-    data class Family(val vendor: Vendor, val model: Int, val name: String, val source: String = "") {
+    /** [Family.rk3568]: [soc] is Build.SOC_MODEL (null before Android 12), [vk13] what the phone's own driver reports. */
+    fun rk3568(soc: String?, vk13: Boolean) = vk13 && soc.equals("RK3568", ignoreCase = true)
+
+    /**
+     * model: the Adreno's number (740) or the Mali-G number (615), 0 when not known; source: where it came from, for the log;
+     * rk3568: Android names the chip RK3568 and its own driver reports Vulkan 1.3 or later ([rk3568]; false when it wasn't asked).
+     */
+    data class Family(val vendor: Vendor, val model: Int, val name: String, val source: String = "", val rk3568: Boolean = false) {
         override fun toString() = when (vendor) {
             Vendor.ADRENO -> if (model > 0) "Adreno $model (from the $source)" else "Adreno, model not known"
             Vendor.MALI -> if (model > 0) "Mali-G$model" else "Mali"
@@ -274,6 +280,10 @@ object GpuRules {
         // 3x +27 to +35%, 4x +27 to +43%. 1x stays with malisx2, 4 to 75% faster there.
         f.vendor == Vendor.MALI && f.model == 615 && upscale > 1 -> Pick(Driver.SYSTEM, "Mali-G615 above 1x: system driver (fastest measured)")
         f.vendor == Vendor.MALI && f.model == 615 -> Pick(Driver.MALISX2, "Mali-G615: malisx2 (fastest measured)")
+        // The RG DS (RK3568, Arm g25p0, 2026-12-31), 23 games at 1x uncapped, malisx2 0.8.1 against its own driver:
+        // median +28% at stock clocks, faster in all; +33% in powersave, faster in 22 (Yoshi's Story 26.5 to 23.8); same pictures.
+        // Other G52s keep their own driver: it is ahead on the RG353P (median 4%) and the Flip.
+        f.vendor == Vendor.MALI && f.model == 52 && f.rk3568 && upscale == 1 -> Pick(Driver.MALISX2, "Mali-G52 on the RK3568: malisx2 (fastest measured)")
         // 8x on Adreno 8xx (Odin 3, Adreno 830; 2026-11-09): Turnip draws nothing with a 256 or
         // 512 MB upscaled RDRAM buffer although it reports 2047 MB (odin3-t8-*); Qualcomm's driver draws 8x (up8-odin3-sysdrv,
         // odin3-8xsysprdp-compat). Only a8xx: a6xx/a7xx report 128 MB, so 8x is capped to 4x there on any driver.
@@ -342,10 +352,10 @@ object GpuRules {
     /**
      * Chain levels the speed check never tries on [f] (2026-11-30): malisx2 on a Mali with a
      * model number under 600 (G52/G57 class), where it isn't faster than stock (the G52's 1.10 to 1.24x, 2026-12-27) and a try froze 5 s once
-     * per game. It stays in [chain] as the trial's fallback when the system driver fails.
+     * per game. It stays in [chain] as the trial's fallback when the system driver fails. Not where it is Auto's first.
      */
     fun speedSkip(f: Family, chain: List<Driver>): Set<Int> =
-        if (f.vendor == Vendor.MALI && f.model in 1 until 600) chain.indices.filter { chain[it] == Driver.MALISX2 }.toSet() else emptySet()
+        if (f.vendor == Vendor.MALI && f.model in 1 until 600) chain.indices.filter { it > 0 && chain[it] == Driver.MALISX2 }.toSet() else emptySet()
 
     /**
      * GPUs we run ourselves (2026-11-15 night: where we have the device to test on, we choose its best

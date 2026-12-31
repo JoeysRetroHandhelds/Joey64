@@ -862,6 +862,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private class VkGpu(val vendor: Int, val major: Int, val minor: Int, val storage16: Int, val name: String, val driver: String = "",
                         /** maxStorageBufferRange in MB (0: not known). */ val storageRangeMb: Int = 0) {
         val vulkan11 get() = major > 1 || (major == 1 && minor >= 1)
+        val vulkan13 get() = major > 1 || (major == 1 && minor >= 3)
         val canParallel get() = vulkan11 && storage16 >= 0
         val adreno get() = vendor == 0x5143
         val mali get() = vendor == 0x13B5
@@ -881,6 +882,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val system = parseGpu(probed)
         val kgsl = kgslModel()
         val systemFamily = GpuRules.family(system?.vendor ?: 0, system?.name.orEmpty(), kgsl)
+            .copy(rk3568 = GpuRules.rk3568(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null, system?.vulkan13 == true))
         // For Settings › Video › Resolution's note (the launcher doesn't open Vulkan).
         if (systemFamily.vendor != GpuRules.Vendor.OTHER) com.joeysretro.joey64.video.ResNote.remember(this, GpuRules.familyKey(systemFamily))
         gpuFamilyKey = if (systemFamily.vendor != GpuRules.Vendor.OTHER) GpuRules.familyKey(systemFamily) else null
@@ -1082,7 +1084,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // For Settings' Resolution: how far this driver goes. Auto's own pick only when no game rule or failed pick stood in for it.
         if (dev == null && devString("driver") == null)
             com.joeysretro.joey64.video.ResTop.remember(this, if (custom == null) GpuRules.Driver.SYSTEM.id else userDriver?.value ?: stepDriver.id, gpuFamily, storageRangeMb,
-                upscale.takeIf { videoDriver == null && gameDrv == null })
+                upscale.takeIf { videoDriver == null && gameDrv == null }, systemFamily.rk3568)
         // A step this driver can't draw plays at a lower one (capUpscaling): the speed check goes by that one, until the first
         // picture says what it was drawn at (speedSample).
         speed?.drawnAt(cappedStep(startStep()).packed)
