@@ -117,7 +117,14 @@ internal object OwnAreas {
         val areas = spec.getJSONObject("areas")
         for (id in areas.keys()) {
             val area = areas.getJSONObject(id)
-            val data = block(area.at("rom"), area.getInt("size"))
+            val own = block(area.at("rom"), area.getInt("size"))
+            // What the place draws from the game's segment 7 goes behind its own block.
+            val more = area.optJSONArray("more")?.let { val from = it.getString(0).toInt(16); block(from, it.getString(1).toInt(16) - from) }
+            val start = if (more == null) 0 else area.getInt("size")
+            val data = {
+                val first = own()
+                if (more == null) first else more().let { ByteBuffer.allocate(first.limit() + it.limit()).put(first).put(it).apply { rewind() } }
+            }
             val lists = area.getJSONArray("lists")
             val view = area.getJSONArray("view")
             val low = area.optDouble("low", -1e9).toFloat()
@@ -125,12 +132,12 @@ internal object OwnAreas {
             val box = box(view)
             // A sheet of cloud over the whole place would be all that's seen from above.
             val without = area.optJSONArray("without")?.let { a -> (0 until a.length()).map { a.getString(it).toInt(16) }.toSet() }
-            val ground = { if (without == null) OwnGround(data()) else OwnGround(data()) { it in without } }
+            val ground = { if (without == null) OwnGround(data(), more = start) else OwnGround(data(), more = start) { it in without } }
             grounds[id.toInt()] = { ground().above(lists, view, box.first, box.second, low) }
             val sky = area.optJSONArray("sky")
             behind[id.toInt()] = if (sky != null) {
-                val start = sky.getString(0).toInt(16)
-                val picture = block(start, sky.getString(1).toInt(16) - start)
+                val from = sky.getString(0).toInt(16)
+                val picture = block(from, sky.getString(1).toInt(16) - from)
                 ({ LevelPictures.panorama(picture(), sky.getInt(2)) })
             } else {
                 // An area without a sky stands on its own colours: so few pixels that
@@ -152,6 +159,13 @@ internal object OwnAreas {
         require(across > 0 && down > 0)
         val scale = minOf(WIDTH / across, HEIGHT / down)
         return maxOf(16, (across * scale).toInt()) to maxOf(16, (down * scale).toInt())
+    }
+
+    /** The game moves 12 pixels from digit to digit. Digits thinner than their 16 pixel cell stand as close here. */
+    fun closeUp(art: MutableMap<String, Bitmap>) {
+        val digits = ('0'..'9').map { art[it.toString()]?.takeIf { d -> d.width == 16 } ?: return }
+        val thin = digits.all { d -> listOf(0, 13, 14, 15).all { x -> (0 until d.height).all { y -> d.getPixel(x, y) ushr 24 == 0 } } }
+        if (thin) digits.forEachIndexed { n, d -> art["$n"] = Bitmap.createBitmap(d, 1, 0, 12, d.height) }
     }
 
     private fun deflate(rom: ByteArray, start: Int, size: Int): ByteArray {
