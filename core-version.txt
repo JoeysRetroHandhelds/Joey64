@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: a628a9a5cfdae6038f7bf7ad3e725390f071eeda 2026-12-30 23:54:46 -0600 RSP HLE: the simple resampler counts its position in bytes, the pole filter's sum wraps at 32
+commit: a97ea1f48abd453a3ee0d22c298742cb17059e37 2026-12-31 07:31:58 -0600 Sign-extend combiner inputs where they can leave the range, at 1x on Mali-G52 and Adreno 610 
 uncommitted: none
-built: 2026-12-31 04:33
-md5: 498d68ba6b04ccfd7fa96ec13d4a60ea
+built: 2026-12-31 07:33
+md5: dc15176967bbde7ddcb74c1272ee329b
