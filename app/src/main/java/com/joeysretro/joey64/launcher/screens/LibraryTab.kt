@@ -175,6 +175,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             }
         }
     }
+    val openPicker = rememberOpenAtRoms(picker)
 
     fun set(block: suspend SettingsStore.() -> Unit) { scope.launch { store.block() } }
     @Composable
@@ -307,7 +308,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
                 }
                 PopupDivider()
                 JoeyRow(stringResource(R.string.library_tab_add_folder), detail = stringResource(R.string.library_tab_add_folder_detail), value = addStatus ?: stringResource(R.string.library_tab_value_opens), sideways = true) {
-                    if (addStatus != words.get(R.string.library_tab_looking)) picker.launch(RomFolders.initialPickerUri(context))
+                    if (addStatus != words.get(R.string.library_tab_looking)) openPicker()
                 }
             }
         }

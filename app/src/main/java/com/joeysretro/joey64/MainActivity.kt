@@ -1842,27 +1842,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * orange pop-up and the game plays with its own textures. A minute in, the frame is kept as the pack's picture
      * for Settings (2026-11-15), once.
      */
-    private fun setUpTexPack(rom: String) {
+    private fun setUpTexPack(look: TexLook?) {
         texPack = null
-        val name = romPackName(rom) ?: return
-        val store = com.joeysretro.joey64.video.TexPackStore(this)
-        store.finishConversions()
-        try { store.adoptKept() } catch (e: Exception) { JLog.w(TAG, "texture packs: reading the data folder's textures/: $e") }
-        val index = store.index() ?: return
-        val choice = video[com.joeysretro.joey64.video.VideoKey.TexPack]
-        // A pack picked for this game that's gone (its folder removed, or moved on the SD card) falls back to Auto; with no
-        // other pack for the game, the orange pop-up says so (Duo 2026-11-16: it started without a word).
-        val gone = choice.startsWith(com.joeysretro.joey64.video.TexPacks.PICK) &&
-            index.none { it.id == choice.removePrefix(com.joeysretro.joey64.video.TexPacks.PICK) }
-        if (gone) JLog.w(TAG, "texture packs: the pack picked for $name isn't in your packs any more, using Auto's")
-        val pick = com.joeysretro.joey64.video.TexPacks.pick(index, name, choice, store::playable) ?: run {
-            if (gone) {
+        look ?: return
+        val pick = look.pick; val store = look.store; val name = look.name; val ready = look.ready
+        if (pick == null || ready == null) {
+            if (look.gone) {
                 val p = texPackNote(getString(R.string.ingame_texpack_not_found), getString(R.string.ingame_texpack_removed))
                 overlay?.show(p) ?: earlyPops.add(p)
             }
             return
         }
-        val ready = store.prepare(pick, name)
         val p = when (ready) {
             is com.joeysretro.joey64.video.TexPackStore.Ready -> {
                 android.system.Os.setenv("N64_RDP_TEXPACK", ready.dir.path, true)
@@ -1886,6 +1876,27 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             is com.joeysretro.joey64.video.TexPackStore.NotReady -> texPackNote(pick, ready, store)
         }
         overlay?.show(p) ?: earlyPops.add(p)
+    }
+
+    /** What [lookForTexPack] found: [gone], the pack picked for this game isn't there any more. */
+    private class TexLook(val store: com.joeysretro.joey64.video.TexPackStore, val name: String, val gone: Boolean,
+                          val pick: com.joeysretro.joey64.video.TexPack?, val ready: com.joeysretro.joey64.video.TexPackStore.Prep?)
+
+    /** On [gameIo]: [setUpTexPack]'s reading. The pack and the data folder's list of packs can be on a card or with another app. */
+    private fun lookForTexPack(rom: String): TexLook? {
+        val name = romPackName(rom) ?: return null
+        val store = com.joeysretro.joey64.video.TexPackStore(this)
+        store.finishConversions()
+        try { store.adoptKept() } catch (e: Exception) { JLog.w(TAG, "texture packs: reading the data folder's textures/: $e") }
+        val index = store.index() ?: return null
+        val choice = video[com.joeysretro.joey64.video.VideoKey.TexPack]
+        // A pack picked for this game that's gone (its folder removed, or moved on the SD card) falls back to Auto; with no
+        // other pack for the game, the orange pop-up says so (Duo 2026-11-16: it started without a word).
+        val gone = choice.startsWith(com.joeysretro.joey64.video.TexPacks.PICK) &&
+            index.none { it.id == choice.removePrefix(com.joeysretro.joey64.video.TexPacks.PICK) }
+        if (gone) JLog.w(TAG, "texture packs: the pack picked for $name isn't in your packs any more, using Auto's")
+        val pick = com.joeysretro.joey64.video.TexPacks.pick(index, name, choice, store::playable) ?: return TexLook(store, name, gone, null, null)
+        return TexLook(store, name, gone, pick, store.prepare(pick, name))
     }
 
     private fun texPackNote(title: String, line: String) =
@@ -2994,7 +3005,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** What [prepareGame] got ready off the main thread: the ROM, its save name, a 64DD disk's cartridge, Settings › Saves. */
     private class Prepared(val rom: String, val saveName: String, val ddCart: String?, val savesOpts: com.joeysretro.joey64.saves.SavesOptions,
                            val extras: com.joeysretro.joey64.video.ExtrasOn, val tpak: List<Pair<String, String>>? = null, val md5: String? = null,
-                           val cheats: List<String> = emptyList(), val portraitCopy: Boolean = false)
+                           val cheats: List<String> = emptyList(), val portraitCopy: Boolean = false, val texLook: TexLook? = null)
     /** [prepareGame] stopped because a 64DD disk's cartridge didn't unpack. */
     @Volatile private var cartFailed = false
     /** [prepareGame] is running on [gameIo]. */
@@ -3046,8 +3057,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         reportGameState(loading = true)
         val checkPortrait = portraitEnabled && window.decorView.height >= window.decorView.width &&
             gameDisplay?.hasOtherScreen == false && !roomPlay
+        sound.ask()
         gameIo.execute {
             val p = try { prepareGame(checkPortrait) } catch (e: Exception) { JLog.e(TAG, "can't get the game ready: $e"); null }
+            if (p != null && !sound.ready(com.joeysretro.joey64.audio.SoundOutputs.WAIT_MS)) JLog.w(TAG, "audio: Android hasn't listed the sound outputs yet, starting without")
             runOnUiThread {
                 preparing = false
                 if (destroyed || startRead.cancelled) return@runOnUiThread
@@ -3428,8 +3441,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         try { keepHeldGame(saveName, md5, if (disk) ddCart ?: "" else rom) } catch (e: Exception) { JLog.w(TAG, "held picture: can't keep the game's keys: $e") }
         lsLoaded = !devInterp && parallel && !roomPlay && lsRunsHere && videoAtStart[com.joeysretro.joey64.video.VideoKey.Interp] == Interpolation.LS &&
             com.joeysretro.joey64.video.LosslessFile(this).load()
+        val texLook = if (!parallel || devString("env")?.contains("N64_RDP_TEXPACK=") == true) null
+            else try { lookForTexPack(if (disk) ddCart ?: "" else rom) } catch (e: Exception) { JLog.w(TAG, "texture packs: $e"); null }
         return Prepared(rom, saveName, ddCart, opts, extras, if (disk) null else transferPak(saveName), md5, cheats,
-            checkPortrait && !disk && com.joeysretro.joey64.companion.GamePage.supports(this, File(rom)) { startRead.cancelled })
+            checkPortrait && !disk && com.joeysretro.joey64.companion.GamePage.supports(this, File(rom)) { startRead.cancelled }, texLook)
     }
 
     /**
@@ -4127,7 +4142,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (devString("env")?.contains("N64_RDP_TEXPACK=") != true) {
             android.system.Os.unsetenv("N64_RDP_TEXPACK")
             if (devString("env")?.contains("N64_RDP_TEXPACK_WARM=") != true) android.system.Os.unsetenv("N64_RDP_TEXPACK_WARM")
-            if (parallel) setUpTexPack(if (RomFiles.isDiskName(rom)) ddCart ?: "" else rom)
+            if (parallel) setUpTexPack(p.texLook)
         }
         NativeBridge.setWithoutRunAhead(emptyArray())
         if (!devInterp) startInterpolation(code)
@@ -4187,7 +4202,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (android.system.Os.getenv("N64_NETPLAY") != null || android.system.Os.getenv("N64_NETPLAY_SERVE") != null)
                 fpsHandler.postDelayed(netWatch, NET_POLL_MS)
             getSystemService(android.hardware.input.InputManager::class.java)?.registerInputDeviceListener(padListener, fpsHandler)
-            getSystemService(android.media.AudioManager::class.java)?.registerAudioDeviceCallback(soundDevices, fpsHandler)
+            sound.watch()
             fpsHandler.post { connectAtStart() }
             reportGameState(loading = false)
         } else {
@@ -5708,7 +5723,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             val name = st.screenshot()
             runOnUiThread {
                 if (name != null) pop("screenshot", InGamePopup.Kind.Screenshot, getString(R.string.ingame_screenshot_label), getString(R.string.ingame_screenshot_saved), getString(R.string.ingame_screenshot_folder))
-                else if (!noSpace(com.joeysretro.joey64.saves.NoSpace.What.Screenshot, st.failedNeed)) pop("screenshot", InGamePopup.Kind.Problem, getString(R.string.ingame_screenshot_label), getString(R.string.ingame_screenshot_not_saved), getString(R.string.ingame_log_details))
+                else noSpace(com.joeysretro.joey64.saves.NoSpace.What.Screenshot, st.failedNeed) { pop("screenshot", InGamePopup.Kind.Problem, getString(R.string.ingame_screenshot_label), getString(R.string.ingame_screenshot_not_saved), getString(R.string.ingame_log_details)) }
             }
         }
     }
@@ -5758,10 +5773,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val earlyPops = ArrayList<InGamePopup>()
 
     private fun popSaved(slot: Int, ok: Boolean, twoLines: Boolean = false, need: Long = states?.failedNeed ?: 0, line: String? = null) {
-        if (!ok && noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, need, slotName(slot))) return
         // Increment save state automatically: two lines, without the game's name (slotinc mockup 2026-12-14).
         if (ok) pop("state", InGamePopup.Kind.Saved, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_saved, slotName(slot)), line ?: if (twoLines) "" else overlay?.title ?: "")
-        else pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_not_saved, slotName(slot)), getString(R.string.ingame_log_details))
+        else noSpace(com.joeysretro.joey64.saves.NoSpace.What.State, need, slotName(slot)) {
+            pop("state", InGamePopup.Kind.Problem, getString(R.string.ingame_save_state_label), getString(R.string.ingame_state_not_saved, slotName(slot)), getString(R.string.ingame_log_details))
+        }
     }
 
     /** Saved, and waiting in Joey64: the data folder can't be reached. */
@@ -7045,17 +7061,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** Of [leftOut], the players whose port this unplugged (only those are plugged back in). */
     private val unplugged = HashSet<Int>()
 
-    /** A headset or speaker connected or gone: a paused game's stream doesn't notice until it starts again. */
-    private val soundDevices = object : android.media.AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>) = changed(added)
-        override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>) = changed(removed)
-        private fun changed(devices: Array<out android.media.AudioDeviceInfo>) {
-            if (!devices.any { it.isSink }) return
-            tellSpeakers()
-            tellOutputs()
-            NativeBridge.audioDevicesChanged()
-        }
-    }
+    private val sound by lazy { com.joeysretro.joey64.audio.SoundOutputs(this) }
 
     private val padListener = object : android.hardware.input.InputManager.InputDeviceListener {
         // Settled first, as on the launcher: AYN's short-lived copy of a pad is gone before this runs (2026-11-26).
@@ -7334,20 +7340,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * A state, a screenshot or the game's own save that couldn't be written ([need] bytes) on a full disk: the popup over
      * the paused game says so. False (nothing shown) when there's room, so the failure was something else.
      */
-    private fun noSpace(what: com.joeysretro.joey64.saves.NoSpace.What, need: Long, slot: String? = null, devFree: Long? = null): Boolean {
-        if (need <= 0 || overlay == null || quitting || destroyed) return false
+    private fun noSpace(what: com.joeysretro.joey64.saves.NoSpace.What, need: Long, slot: String? = null, devFree: Long? = null, otherwise: () -> Unit = {}) {
+        fun out() = overlay == null || quitting || destroyed
+        if (need <= 0 || out()) { otherwise(); return }
         // The game's own save is written to Joey64's own files first (a picked data folder gets a copy).
         val tree = if (what == com.joeysretro.joey64.saves.NoSpace.What.GameSave) null
             else com.joeysretro.joey64.launcher.storage.DataFolders.current(this).treeUri
-        val place = com.joeysretro.joey64.saves.NoSpace.placeOf(this, tree)
-        val free = devFree ?: place.free
-        if (free == null || !com.joeysretro.joey64.saves.NoSpace.isFull(free, need)) return false
-        JLog.e(TAG, "not enough space: ${what.name} needs $need bytes, ${place.kind} storage has $free free")
-        requeueNewPad()
-        if (!menuOpen) openMenu(force = true)
-        (overlay?.screen as? com.joeysretro.joey64.launcher.ingame.PauseScreen.Restart)?.let { restartBehind = it }
-        overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NoSpace(com.joeysretro.joey64.saves.NoSpace.text(com.joeysretro.joey64.launcher.text.ContextWords(this), what, slot, place.name, place.kind, free, need))
-        return true
+        uiScope.launch {
+            // The folder's storage can be slow to answer, the more so when a write to it just failed.
+            val place = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.joeysretro.joey64.saves.NoSpace.placeOf(this@MainActivity, tree) }
+            val free = devFree ?: place.free
+            if (free == null || !com.joeysretro.joey64.saves.NoSpace.isFull(free, need) || out()) { otherwise(); return@launch }
+            JLog.e(TAG, "not enough space: ${what.name} needs $need bytes, ${place.kind} storage has $free free")
+            requeueNewPad()
+            if (!menuOpen) openMenu(force = true)
+            (overlay?.screen as? com.joeysretro.joey64.launcher.ingame.PauseScreen.Restart)?.let { restartBehind = it }
+            overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.NoSpace(com.joeysretro.joey64.saves.NoSpace.text(com.joeysretro.joey64.launcher.text.ContextWords(this@MainActivity), what, slot, place.name, place.kind, free, need))
+        }
     }
 
     /** The restart question the popup above took the place of, not answered yet: it comes back when the popup is closed. */
@@ -7360,7 +7369,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (destroyed) return
             val failed = NativeBridge.saveRamFailed()
             if (failed == 0L) saveRamWarned = false
-            else if (!saveRamWarned && !menuOpen) saveRamWarned = noSpace(com.joeysretro.joey64.saves.NoSpace.What.GameSave, failed)
+            else if (!saveRamWarned && !menuOpen) {
+                saveRamWarned = true
+                noSpace(com.joeysretro.joey64.saves.NoSpace.What.GameSave, failed) { saveRamWarned = false }
+            }
             fpsHandler.postDelayed(this, SAVE_RAM_POLL_MS)
         }
     }
@@ -7663,29 +7675,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val a = com.joeysretro.joey64.audio.AudioStore(this).forGame(saveName)
         audioAtStart = a
         muted = a.on(com.joeysretro.joey64.audio.AudioKey.Mute)
-        tellSpeakers()
-        tellOutputs()
         audioApps = a.on(com.joeysretro.joey64.audio.AudioKey.Apps)
         NativeBridge.setAudio(a.volume, a.on(com.joeysretro.joey64.audio.AudioKey.Mute), a.on(com.joeysretro.joey64.audio.AudioKey.Mono), a.ffMode, a.on(com.joeysretro.joey64.audio.AudioKey.KeepPitch), a.latencyMode)
         JLog.i(TAG, "audio settings: volume ${a.volume}, ff sound ${a.ffMode}, latency ${a.latencyMode}, play alongside other apps $audioApps")
         requestAudioFocus()
-    }
-
-    /** Which outputs are the built-in speaker: only there does the host queue less sound on Android's ordinary mixer path. */
-    private fun tellSpeakers() {
-        val ids = runCatching {
-            getSystemService(android.media.AudioManager::class.java).getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
-                .filter { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }.map { it.id }
-        }.getOrDefault(emptyList())
-        NativeBridge.setSpeakers(ids.getOrElse(0) { 0 }, ids.getOrElse(1) { 0 })
-    }
-
-    /** Every sound output's id and kind (speaker, wired, Bluetooth, USB), so a report can say which kind played; no names. */
-    private fun tellOutputs() {
-        val outs = runCatching {
-            getSystemService(android.media.AudioManager::class.java).getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).toList()
-        }.getOrDefault(emptyList())
-        NativeBridge.setOutputs(outs.map { it.id }.toIntArray(), outs.map { com.joeysretro.joey64.reports.SoundOut.of(it.type).code }.toIntArray())
     }
 
     // Play alongside other apps Off (the default): the game takes audio focus while it runs, so other apps'
@@ -7694,20 +7687,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var focusRequest: android.media.AudioFocusRequest? = null
     private fun requestAudioFocus() {
         if (audioApps || focusRequest != null) return
-        val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
         val req = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             .setOnAudioFocusChangeListener { JLog.i(TAG, "audio focus change $it") }
             .build()
-        val r = am.requestAudioFocus(req)
         focusRequest = req
-        JLog.i(TAG, "audio focus requested: $r")
+        sound.run("focus") { JLog.i(TAG, "audio focus requested: ${it.requestAudioFocus(req)}") }
     }
     private fun abandonAudioFocus() {
         val req = focusRequest ?: return
-        (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).abandonAudioFocusRequest(req)
         focusRequest = null
+        sound.run("focus") { it.abandonAudioFocusRequest(req) }
     }
 
     /** A file:// game in no granted folder (set on [gameIo] by [resolveRom]). */
@@ -7972,7 +7963,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         fpsHandler.removeCallbacks(saveRamWatch)
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(padListener)
-        getSystemService(android.media.AudioManager::class.java)?.unregisterAudioDeviceCallback(soundDevices)
+        sound.unwatch()
         uiScope.cancel()
         debugStick?.let { unregisterReceiver(it) }
         debugButtons?.let { unregisterReceiver(it) }

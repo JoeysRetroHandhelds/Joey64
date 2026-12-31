@@ -107,6 +107,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
     }
     val canPick = LocalActivityResultRegistryOwner.current != null
     val picker = if (canPick) rememberGbFolderPicker { scanned++ } else null
+    val openGames = rememberOpenAtRoms(picker) { gamesPickerStart(romFolders) }
     val current = if (games) setup.gbGame else setup.gbSave
     val game = setup.gbGame
     // Only the Game Boy games this game takes, and only their saves (2026-11-17).
@@ -142,7 +143,7 @@ internal fun GameBoyListPopup(games: Boolean, setup: PlayerSetup,
             else if (none && picker != null) JoeyRow(if (games) words.get(R.string.tpak_choose_gb_folder) else words.get(R.string.tpak_choose_saves_folder), Modifier.initialFocus(true),
                 detail = if (games) words.get(R.string.tpak_choose_gb_folder_detail)
                     else words.get(R.string.tpak_choose_saves_folder_detail)) {
-                picker.launch(if (games) gamesPickerStart(context, romFolders) else SAVES_START)
+                if (games) openGames() else picker.launch(SAVES_START)
             }
             for (f in list.orEmpty()) {
                 val on = f.uri == current?.uri
@@ -184,6 +185,7 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
     }
     val canPick = LocalActivityResultRegistryOwner.current != null
     val picker = if (canPick) rememberGbFolderPicker(reconnect) { reconnect = null; scanned++ } else null
+    val openGames = rememberOpenAtRoms(picker) { gamesPickerStart(romFolders) }
     removing?.let { tree ->
         val name = placeLabel(context, words, tree)
         JoeyDialog(onDismiss = { removing = null }, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_close))), width = 470.dp) {
@@ -195,7 +197,7 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
                     JoeyRow(words.get(R.string.problem_lost_choose_again)) {
                         reconnect = tree
                         removing = null
-                        picker.launch(gamesPickerStart(context, romFolders))
+                        openGames()
                     }
                 }
                 JoeyRow(words.get(R.string.tpak_keep_it), Modifier.initialFocus(true)) { removing = null }
@@ -220,7 +222,7 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
             folders?.forEachIndexed { i, tree ->
                 JoeyRow(placeLabel(context, words, tree), Modifier.initialFocus(i == 0), detail = placeDetail(words, places[tree])) { removing = tree }
             }
-            if (picker != null) JoeyRow(words.get(R.string.tpak_add_folder), Modifier.initialFocus(folders?.isEmpty() == true)) { reconnect = null; picker.launch(gamesPickerStart(context, romFolders)) }
+            if (picker != null) JoeyRow(words.get(R.string.tpak_add_folder), Modifier.initialFocus(folders?.isEmpty() == true)) { reconnect = null; openGames() }
         }
     }
 }
@@ -228,11 +230,11 @@ internal fun GameBoyFoldersPopup(onDismiss: () -> Unit) {
 /** RetroArch's saves folder on internal storage, where it keeps them by default: where Choose your saves folder opens. */
 private val SAVES_START: Uri = DocumentsContract.buildDocumentUri(RomFolders.EXTERNAL_STORAGE, "primary:RetroArch/saves")
 
-/** Where Choose your Game Boy folder opens: the folder above the first ROM folder (ROMs, beside n64), else the ROM picker's start. */
-private fun gamesPickerStart(context: Context, romFolders: List<String>): Uri {
+/** Where Choose your Game Boy folder opens: the folder above the first ROM folder (ROMs, beside n64); null: the ROM picker's start. */
+private fun gamesPickerStart(romFolders: List<String>): Uri? {
     val docId = romFolders.firstOrNull()?.let { try { DocumentsContract.getTreeDocumentId(it.toUri()) } catch (e: Exception) { null } }
     if (docId != null && docId.contains('/')) return DocumentsContract.buildDocumentUri(RomFolders.EXTERNAL_STORAGE, docId.substringBeforeLast('/'))
-    return RomFolders.initialPickerUri(context)
+    return null
 }
 
 /** Android's folder picker for a Game Boy folder: read only, the grant kept, the folder added to the list. */

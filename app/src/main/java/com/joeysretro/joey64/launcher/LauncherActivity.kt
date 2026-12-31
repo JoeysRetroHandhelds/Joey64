@@ -196,6 +196,7 @@ class LauncherActivity : ComponentActivity() {
         InputTrace.mark("resume")
         val app = applicationContext
         Thread {
+            try { com.joeysretro.joey64.launcher.storage.FolderNames.warm(app) } catch (e: Exception) { com.joeysretro.joey64.JLog.w("Joey64Folders", "storage names: $e") }
             com.joeysretro.joey64.video.TexConvert.playing(app, null)
             // A picked pack can remain playable by URI while the converter
             // copies it. Do not change the index during a data-folder move.

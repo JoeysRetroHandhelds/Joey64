@@ -8,6 +8,9 @@ import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import java.io.File
 import androidx.core.net.toUri
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 
 /** A ROM found in a picked folder. [uri] is its document URI, opened through the folder's permission. */
@@ -106,11 +109,26 @@ object RomFolders {
      * Where the picker opens: the `ROMs` folder that has the games ([RomFolderRules.startVolume]),
      * on internal storage or a card, so in an ES-DE layout it's one tap (plan). Given as
      * EXTRA_INITIAL_URI (ActivityResultContracts.OpenDocumentTree's input); without a `ROMs`
-     * folder, the top of internal storage ([RomFolderRules.startFolder]). Reads a few folders: call it off the
-     * main thread where possible (a card can be slow to wake).
+     * folder, the top of internal storage ([RomFolderRules.startFolder]). Reads a few folders and can wait for a card:
+     * never on the main thread ([start]).
      */
     fun initialPickerUri(context: Context): Uri =
         DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE, RomFolderRules.startFolder(looks(context)))
+
+    /** The last start looked for in this process ([StartLook]). */
+    @Volatile private var startLook: StartLook<Uri>? = null
+    private fun startLook(context: Context): StartLook<Uri> = startLook ?: synchronized(this) {
+        startLook ?: context.applicationContext.let { app ->
+            StartLook(CoroutineScope(SupervisorJob() + Dispatchers.IO), DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE, RomFolderRules.startFolder(emptyList()))) { initialPickerUri(app) }
+        }.also { startLook = it }
+    }
+
+    /** Looks for [initialPickerUri] in the background, ahead of a press that opens the picker there. */
+    fun lookForStart(context: Context) = startLook(context).refresh()
+
+    /** [initialPickerUri] looked for again (a card may be in since [lookForStart]), or as found before; the top of internal storage when a card takes over [START_WAIT_MS]. */
+    suspend fun start(context: Context): Uri = startLook(context).run { refresh(); get(START_WAIT_MS) }
+    private const val START_WAIT_MS = 300L
 
     /** Every mounted volume's `ROMs`, internal storage first (getExternalFilesDirs' order). */
     fun looks(context: Context): List<RomsLook> {
