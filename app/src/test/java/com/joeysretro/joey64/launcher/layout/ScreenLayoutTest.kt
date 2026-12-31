@@ -72,6 +72,10 @@ class ScreenLayoutTest {
         assertEquals(ScreenShape.Square, l.shape)
         assertTrue(l.singleColumnSettings)
         assertEquals(3, l.descriptionLines)
+        assertEquals(9, ScreenLayout.of(320f, 533f).helpLines(1f))
+        assertEquals(6, ScreenLayout.of(320f, 533f).helpLines(1.5f))
+        assertEquals(3, ScreenLayout.of(427f, 160f).helpLines(1f))
+        assertEquals(2, ScreenLayout.of(832f, 468f).helpLines(1f))
         assertEquals(3, l.boxArtColumns)
         assertEquals(2, ScreenLayout.of(832f, 468f).descriptionLines)
     }

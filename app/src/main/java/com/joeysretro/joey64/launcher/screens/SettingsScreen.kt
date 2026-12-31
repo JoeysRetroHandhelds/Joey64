@@ -441,9 +441,10 @@ internal fun SettingsTabs(
     }
     val scope = rememberCoroutineScope()
     val activeChallenge = stringResource(R.string.settings_tabs_active_challenge)
-    LaunchedEffect(on) { if (on in labels.indices) show(on) }
     // More tabs than fit: an arrow in the page's margin on each side that has more. A tap moves the row along.
     val scroll = rememberScrollState()
+    // Again when the row's room changes (the screen turned, another text size).
+    LaunchedEffect(on, scroll.viewportSize, scroll.maxValue) { if (on in labels.indices) show(on) }
     @Composable
     fun BoxScope.arrow(back: Boolean) {
         if (if (back) !scroll.canScrollBackward else !scroll.canScrollForward) return

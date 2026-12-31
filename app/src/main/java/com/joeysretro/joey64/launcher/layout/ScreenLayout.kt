@@ -59,6 +59,10 @@ data class ScreenLayout(
     /** Lines the description under a page's rows may take before it ends in "...": one column has room for a third. */
     val descriptionLines: Int get() = if (singleColumnSettings) 3 else 2
 
+    /** The most lines a help text may take at [fontScale]: in one column all it needs, up to a third of the page's height. */
+    fun helpLines(fontScale: Float): Int =
+        if (singleColumnSettings) maxOf(descriptionLines, (heightDp / 3 / (HELP_LINE_DP * fontScale)).toInt()) else descriptionLines
+
     companion object {
         /** Width / height at or above this is Wide: 16:10 (1.6) counts as wide, 3:2 (1.5) doesn't. */
         const val WIDE_FROM = 1.55f
@@ -71,6 +75,8 @@ data class ScreenLayout(
          * 600 left 640-wide 4:3 screens (RG477M, RG476H, RP Nova at 2x) cutting names off ("Black frame ins...").
          */
         const val TWO_COLUMNS_FROM_DP = 700f
+        /** A help line's height at the normal text size. */
+        const val HELP_LINE_DP = 18f
         /** The narrowest a cover in the library grid gets before a column goes (dp). */
         const val MIN_TILE_DP = 128f
         /** The grid's side margins (18 each) and the gap between covers, as LibraryScreen draws them. */

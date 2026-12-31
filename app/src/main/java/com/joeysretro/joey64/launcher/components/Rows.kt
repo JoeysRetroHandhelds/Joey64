@@ -165,7 +165,8 @@ fun JoeyRow(
             .fillMaxWidth()
             .then(if (sideways) Modifier else Modifier.focusProperties { left = FocusRequester.Cancel; right = FocusRequester.Cancel })
             .focusRequester(self)
-            .then(if (panel != null && panel.tappedRow === self) Modifier.landFocus(panel.rowLanding) else Modifier)
+            // Always in the chain: added at the first tap, it made [pressable] anew, and the element just noted was gone.
+            .landFocus(panel?.rowLanding, panel != null && panel.tappedRow === self)
             .then(if (lit) Modifier.background(c.accent.copy(alpha = 0.22f), shape) else Modifier)
             .rowSet(set == true, focused, shape)
             .rowSelection(focused, shape, set == true)
@@ -196,11 +197,12 @@ fun JoeyRow(
             // The label, then its marks: Experimental, the yellow dot.
             // Experimental goes under a name it doesn't fit beside (a long value at a large text size): the badge is
             // measured before a weighted name, which left the name no room at all.
-            if (experimental) androidx.compose.foundation.layout.FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
+            // The gap is the row's, not the badge's: under the name, the badge starts where the name does.
+            if (experimental) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(marked(label, labelMatch), style = labelType, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                ExperimentalTag()
-                if (isNew) NewTag(enabled)
-                if (dot) Box(Modifier.padding(start = 8.dp).size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
+                ExperimentalTag(gap = 0.dp)
+                if (isNew) NewTag(enabled, gap = 0.dp)
+                if (dot) Box(Modifier.size(6.dp).background(c.gold, androidx.compose.foundation.shape.CircleShape))
             }
             else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(marked(label, labelMatch), style = labelType, color = labelColor,
@@ -387,12 +389,25 @@ fun InfoRow(
     }
 }
 
+/** [one] when it fits the width without being cut, else [two]; as tall as [two] either way, so nothing moves as it changes. */
+@Composable
+fun FirstThatFits(one: @Composable () -> Unit, two: @Composable () -> Unit) =
+    androidx.compose.ui.layout.Layout(contents = listOf(one, two)) { (a, b), c ->
+        val free = androidx.compose.ui.unit.Constraints.Infinity
+        val fits = !c.hasBoundedWidth || a.all { it.maxIntrinsicWidth(free) <= c.maxWidth }
+        val p = (if (fits) a else b).map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+        val w = p.maxOfOrNull { it.width } ?: 0
+        val h = maxOf(p.maxOfOrNull { it.height } ?: 0, if (fits) b.maxOfOrNull { it.maxIntrinsicHeight(c.maxWidth) } ?: 0 else 0)
+        layout(w, h) { p.forEach { it.placeRelative(0, h - it.height) } }
+    }
+
 /** The line under a page's rows that says what the focused one does: "**Check for updates** · Also checked when ...". */
 @Composable
 fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, /** More lines than the layout's, for a long help text. */ lines: Int? = null,
                     /** Said before [text], in the value colour (a game with its own setting). */ lead: String? = null) {
     val c = JoeyTheme.colors
-    val most = lines ?: com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.descriptionLines
+    val most = lines ?: com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current
+        .helpLines(androidx.compose.ui.platform.LocalDensity.current.fontScale)
     // More than fits (a long help, a large text size, Chinese): it moves up a line at a time once there was time to read it.
     val scroll = androidx.compose.foundation.rememberScrollState()
     var step by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -411,7 +426,7 @@ fun DescriptionLine(title: String, text: String, modifier: Modifier = Modifier, 
         androidx.compose.ui.text.buildAnnotatedString {
             withStyle(androidx.compose.ui.text.SpanStyle(color = c.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(title) }
             if (lead != null) { append(" · "); withStyle(androidx.compose.ui.text.SpanStyle(color = c.value)) { append(lead) } }
-            if (text.isNotEmpty()) append(" · $text")
+            if (text.isNotEmpty()) append(if (title.isEmpty() && lead == null) text else " · $text")
         },
         style = JoeyTheme.type.small, color = c.textDim,
         onTextLayout = { t ->
@@ -530,19 +545,19 @@ fun ThinBar(fraction: Float, modifier: Modifier = Modifier, height: androidx.com
 
 /** The Experimental tag (2026-11-08, the WIP tag's look): [JoeyRow]'s `experimental`. */
 @Composable
-fun ExperimentalTag() = RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_experimental), JoeyTheme.colors.gold, JoeyTheme.colors.chip)
+fun ExperimentalTag(gap: androidx.compose.ui.unit.Dp = 8.dp) = RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_experimental), JoeyTheme.colors.gold, JoeyTheme.colors.chip, gap)
 
 /** The New tag: dark on gold, faded with a greyed row. */
 @Composable
-fun NewTag(enabled: Boolean = true) = Box(Modifier.graphicsLayer(alpha = if (enabled) 1f else 0.45f)) {
-    RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_new), JoeyTheme.colors.page, JoeyTheme.colors.gold)
+fun NewTag(enabled: Boolean = true, gap: androidx.compose.ui.unit.Dp = 8.dp) = Box(Modifier.graphicsLayer(alpha = if (enabled) 1f else 0.45f)) {
+    RowTag(androidx.compose.ui.res.stringResource(com.joeysretro.joey64.R.string.row_new), JoeyTheme.colors.page, JoeyTheme.colors.gold, gap)
 }
 
 /** A small tag after an achievement's name (ach3.html): "Missable" in orange. */
 @Composable
-fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color) {
+fun RowTag(text: String, color: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color, gap: androidx.compose.ui.unit.Dp = 8.dp) {
     Row(
-        Modifier.padding(start = 8.dp).joeyFill(background, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+        Modifier.padding(start = gap).joeyFill(background, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = JoeyTheme.type.tag, color = color)

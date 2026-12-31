@@ -19,7 +19,7 @@ enum class KeyboardChoice(@StringRes val label: Int, @StringRes val detail: Int)
 
 /**
  * The keys of Joey64's own keyboard, which one is lit, and Shift and Symbols (keyboard drawing 2026-12-26). Every row is
- * [COLUMNS] wide. Knows nothing of the field: a press comes back as the [Key] it was on, and what was typed as [char].
+ * [COLUMNS] wide, but for the last two when [packed]. Knows nothing of the field: a press comes back as the [Key] it was on, and what was typed as [char].
  */
 class KeyboardModel(/** GameShark codes: capitals only, Done in Clear's place and New line in Done's. */ val code: Boolean = false,
                     /** A name: its first letter is a capital. */ private val capital: Boolean = false, empty: Boolean = true) {
@@ -37,11 +37,29 @@ class KeyboardModel(/** GameShark codes: capitals only, Done in Clear's place an
         private set
     private var shiftAt = Long.MIN_VALUE
     // The column the lit key was reached in, so Up from Space goes back to the letter Down came from.
-    private var want = 9
+    private var want = 9f
 
     val capitals get() = code || shift != Shift.Off
 
-    val rows: List<List<Key>> get() = if (symbols) symbolRows else letterRows
+    /**
+     * The widths of the last row's five keys when its words don't fit as drawn (a narrow screen, a large text size):
+     * Android's keyboard moves down between Space and Clear, and the row above is letters only. Null: they fit.
+     */
+    var packed by mutableStateOf<List<Int>?>(null)
+        private set
+
+    fun pack(widths: List<Int>?) {
+        if (widths == packed) return
+        packed = widths
+        col = col.coerceAtMost(rows[row].lastIndex)
+        want = start(row, col) + span(row, col) / 2
+    }
+
+    val rows: List<List<Key>> get() = (if (symbols) symbolRows else letterRows).let { all ->
+        val w = packed ?: return@let all
+        val last = all[4]
+        all.take(3) + listOf(all[3].dropLast(1), listOf(last[0], last[1], last[2], all[3].last(), last[3]).mapIndexed { i, k -> k.copy(span = w[i]) })
+    }
     private val letterRows = build(LETTERS)
     private val symbolRows = build(SYMBOLS)
     val lit: Key get() = rows[row][col]
@@ -55,7 +73,11 @@ class KeyboardModel(/** GameShark codes: capitals only, Done in Clear's place an
         }
     } + listOf(listOf(Key(Kind.Shift, 4), Key(Kind.Symbols, 4), Key(Kind.Space, 12), Key(if (code) Kind.Done else Kind.Clear, 4)))
 
-    private fun start(r: Int, c: Int) = rows[r].take(c).sumOf { it.span }
+    /** What [row]'s spans add up to: it is stretched over the keyboard's width. */
+    fun units(row: List<Key>) = row.sumOf { it.span }
+
+    private fun start(r: Int, c: Int) = rows[r].let { it.take(c).sumOf { k -> k.span } * COLUMNS / units(it).toFloat() }
+    private fun span(r: Int, c: Int) = rows[r].let { it[c].span * COLUMNS / units(it).toFloat() }
 
     /** One step of the D-pad. A fresh press goes round at an edge; a held one ([held]) stops there. */
     fun move(dx: Int, dy: Int, held: Boolean) {
@@ -64,18 +86,18 @@ class KeyboardModel(/** GameShark codes: capitals only, Done in Clear's place an
             val to = col + dx
             if (to !in 0 until n && held) return
             col = (to + n) % n
-            want = start(row, col) + lit.span / 2
+            want = start(row, col) + span(row, col) / 2
         }
         if (dy != 0) {
             val to = row + dy
             if (to !in rows.indices && held) return
             row = (to + rows.size) % rows.size
-            col = rows[row].indices.first { want < start(row, it) + rows[row][it].span }
+            col = rows[row].indices.firstOrNull { want < start(row, it) + span(row, it) } ?: rows[row].lastIndex
         }
     }
 
     /** A finger's key: lit too, so the D-pad goes on from there. */
-    fun light(r: Int, c: Int) { row = r; col = c; want = start(r, c) + lit.span / 2 }
+    fun light(r: Int, c: Int) { row = r; col = c; want = start(r, c) + span(r, c) / 2 }
 
     fun toggleSymbols() { symbols = !symbols }
 

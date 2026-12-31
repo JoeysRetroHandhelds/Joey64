@@ -50,6 +50,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -138,17 +139,27 @@ private fun SignedOut(onHints: (List<Hint>) -> Unit, modifier: Modifier, onSignI
     val c = JoeyTheme.colors
     val signedOutHints = listOf(Hint("A", stringResource(R.string.hint_sign_in))) + tabHints()
     LaunchedEffect(Unit) { onHints(signedOutHints) }
-    Column(modifier.fillMaxSize().padding(horizontal = 40.dp).padding(bottom = 30.dp),
+    // Sign in always has its full height. Short of room the trophy goes first, then the text scrolls.
+    val text = rememberScrollState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var room by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    var trophy by remember(room, density) { mutableStateOf(true) }
+    LaunchedEffect(room, density, text.maxValue) { if (text.maxValue in 1 until Int.MAX_VALUE) trophy = false }
+    Column(modifier.fillMaxSize().onSizeChanged { room = it }.padding(horizontal = 40.dp).padding(bottom = if (trophy) 30.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(56.dp).joeyFill(c.chip, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_trophy), contentDescription = null, tint = c.gold, modifier = Modifier.size(30.dp))
+        if (trophy) {
+            Box(Modifier.size(56.dp).joeyFill(c.chip, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_trophy), contentDescription = null, tint = c.gold, modifier = Modifier.size(30.dp))
+            }
+            Spacer(Modifier.height(14.dp))
         }
-        Spacer(Modifier.height(14.dp))
-        Text(stringResource(R.string.ra_sign_in_title), style = JoeyTheme.type.heading, color = c.text)
-        Text(stringResource(R.string.ra_signed_out_text),
-            style = JoeyTheme.type.body, color = c.textDim, textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 520.dp).padding(top = 7.dp))
-        Spacer(Modifier.height(20.dp))
+        Column(Modifier.weight(1f, fill = false).verticalScroll(text), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.ra_sign_in_title), style = JoeyTheme.type.heading, color = c.text, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.ra_signed_out_text),
+                style = JoeyTheme.type.body, color = c.textDim, textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 520.dp).padding(top = 7.dp))
+        }
+        Spacer(Modifier.height(if (trophy) 20.dp else 12.dp))
         JoeyButton(stringResource(R.string.ra_sign_in), primary = true, modifier = Modifier.initialFocus(), onClick = onSignIn)
     }
 }

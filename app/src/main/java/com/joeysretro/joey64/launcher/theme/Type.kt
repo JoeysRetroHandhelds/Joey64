@@ -111,3 +111,7 @@ val DefaultType = JoeyType(
 )
 
 val LocalJoeyType = staticCompositionLocalOf { DefaultType }
+
+/** This style for a word [width] wide in [room]: itself when it fits, else smaller, down to seven tenths (a key's word at a large text size). */
+fun TextStyle.fitted(width: androidx.compose.ui.unit.Dp, room: androidx.compose.ui.unit.Dp): TextStyle =
+    if (width <= room) this else copy(fontSize = fontSize * (room / width).coerceAtLeast(0.7f))

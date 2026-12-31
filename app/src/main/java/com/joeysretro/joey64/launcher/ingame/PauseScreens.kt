@@ -595,13 +595,22 @@ private fun SlotGrid(picker: PauseScreen.Picker, now: Long, onFocus: (Int) -> Un
                 val part = @Composable { text: androidx.compose.ui.text.AnnotatedString, m: Modifier ->
                     Text(text, m, style = JoeyTheme.type.small, color = c.textDim, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
-                part(buildAnnotatedString {
+                val name = buildAnnotatedString {
                     withStyle(SpanStyle(color = c.text, fontWeight = FontWeight.Bold)) { append(sel.name) }
                     if (sel.label.name.isNotEmpty()) append(" · " + sel.label.name)
-                }, Modifier.weight(1f, fill = false))
+                }
                 // Auto and pinned ones, dimmed when saving: says why (greyed items take focus, 2026-11-12).
-                part(buildAnnotatedString { append(" · " + if (picker.save && sel.label.pinned) unpin else if (picker.save && com.joeysretro.joey64.states.StateSlots.isAuto(sel.slot)) madeOnQuit
-                    else (sel.savedAt?.let { SlotDates.label(words, it, now) } ?: empty)) }, Modifier)
+                val state = if (picker.save && sel.label.pinned) unpin else if (picker.save && com.joeysretro.joey64.states.StateSlots.isAuto(sel.slot)) madeOnQuit
+                    else (sel.savedAt?.let { SlotDates.label(words, it, now) } ?: empty)
+                val oneLine = @Composable { Row {
+                    part(name, Modifier.weight(1f, fill = false))
+                    part(androidx.compose.ui.text.AnnotatedString(" · $state"), Modifier)
+                } }
+                // On a narrow screen a name and state that don't fit on one line get one each.
+                if (com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.widthDp >= 520f) oneLine()
+                else com.joeysretro.joey64.launcher.components.FirstThatFits(oneLine) {
+                    Column(horizontalAlignment = Alignment.End) { part(name, Modifier); part(androidx.compose.ui.text.AnnotatedString(state), Modifier) }
+                }
             }
         }
         // Slots past 10 (Increment save state automatically, 2026-12-14) can be many: the grid scrolls, focus brings its row in.
@@ -666,22 +675,30 @@ private fun SlotCell(s: SlotView, off: Boolean, now: Long, initial: Boolean, onF
         if (s.picture != null) {
             Image(s.picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             // The name over the picture, on a dark fade (light text in both themes: it sits on the game's picture).
+            // One that takes more lines than one is in the middle, with the whole picture dimmed behind it.
+            val room = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current
+            var wraps by remember(s.title, room, androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.runtime.mutableStateOf(false) }
+            val fade = DarkColors.surface.copy(alpha = 0.92f)
             Box(
-                Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, DarkColors.surface.copy(alpha = 0.92f))))
-                    .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 4.dp),
+                (if (wraps) Modifier.fillMaxSize().background(DarkColors.surface.copy(alpha = 0.7f)).padding(horizontal = 6.dp)
+                else Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, fade)))
+                    .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 4.dp)),
+                contentAlignment = if (wraps) Alignment.Center else Alignment.TopStart,
             ) {
-                Text(s.title, style = JoeyTheme.type.thumbLabel, color = if (focused) c.accent else DarkColors.text, maxLines = 1,
+                Text(s.title, onTextLayout = { if (it.lineCount > 1) wraps = true },
+                    textAlign = if (wraps) androidx.compose.ui.text.style.TextAlign.Center else null, style = JoeyTheme.type.thumbLabel, color = if (focused) c.accent else DarkColors.text, maxLines = 3,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         } else {
+            // A name that takes three lines has the cell to itself.
+            var tall by remember(s.title) { androidx.compose.runtime.mutableStateOf(false) }
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(s.title, style = JoeyTheme.type.thumbLabel, color = if (focused && c.isDark) c.accent else c.text,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                Text(s.title, onTextLayout = { tall = it.lineCount > 2 }, style = JoeyTheme.type.thumbLabel, color = if (focused && c.isDark) c.accent else c.text,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 4.dp))
                 Spacer(Modifier.size(2.dp))
                 // A state with no picture beside it (one RetroArch saved without): its date in place of "Empty".
-                Text(s.savedAt?.let { SlotDates.label(words, it, now) } ?: stringResource(R.string.pause_slot_empty), style = JoeyTheme.type.label, color = c.textDim,
+                if (!tall) Text(s.savedAt?.let { SlotDates.label(words, it, now) } ?: stringResource(R.string.pause_slot_empty), style = JoeyTheme.type.label, color = c.textDim,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
             }
