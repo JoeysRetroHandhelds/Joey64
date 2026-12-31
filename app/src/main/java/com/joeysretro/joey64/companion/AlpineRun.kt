@@ -41,7 +41,7 @@ internal object AlpineRun {
             val w = im.width*scale/2
             val h = im.height*scale/2
             p.color = -1
-            c.drawBitmap(im,null,RectF(x-w,y-h,x+w,y+h),p)
+            c.drawCenteredImage(im,null,x.toFloat(),y-h,2*w,2*h,p)
         }
         fun triangle(x: Int,y: Int,u: Int,v: Int,a: Int,b: Int,color: Long) {
             val path = Path()
@@ -129,13 +129,18 @@ internal object AlpineRun {
         track(325,values.getValue("first"),0xffe53b28)
         track(915,values.getValue("second"),0xff1764cc)
         fun plank(x: Int,y: Int,s: String,scale: Float) {
-            pic(art.getValue("board"),x+7,y+7,scale)
+            pic(art.getValue("board"),x,y+7,scale)
             fun width(ch: Char)=if(ch==' ') 10 else art.getValue(ch.toString()).width
-            var start=x-(s.sumOf { width(it) }+3*(s.length-1))
+            val strip = PageStrip(c,p)
+            var start=0f
             for (ch in s) {
-                if (ch!=' ') pic(art.getValue(ch.toString()),start+width(ch),y,2f)
+                if (ch!=' ') {
+                    val tile = pad(art.getValue(ch.toString()))
+                    strip.tile(tile,start,y.toFloat()-tile.height,2f*tile.width,2f*tile.height)
+                }
                 start+=2*(width(ch)+3)
             }
+            strip.draw(x.toFloat())
         }
         plank(325,82,"YOU ${values.getValue("first")} OF 100",3f)
         plank(915,82,"CPU ${values.getValue("second")} OF 100",3f)
