@@ -15,8 +15,8 @@ internal object ResTop {
     /** What a driver said: its GPU and maxStorageBufferRange in MB. */
     data class Gpu(val vendor: GpuRules.Vendor, val model: Int, val rangeMb: Int)
 
-    /** [autoId]: the driver Auto last ran, at a Resolution of [autoWhole]; [gpus]: by driver id ("system", a bundled one's, "user:<key>"); [vk13]: as [GpuRules.Family.vk13]. */
-    data class Kept(val autoId: String? = null, val autoWhole: Int = 1, val gpus: Map<String, Gpu> = emptyMap(), val vk13: Boolean = false)
+    /** [autoId]: the driver Auto last ran, at a Resolution of [autoWhole]; [gpus]: by driver id ("system", a bundled one's, "user:<key>"); [rk3568]: as [GpuRules.Family.rk3568]. */
+    data class Kept(val autoId: String? = null, val autoWhole: Int = 1, val gpus: Map<String, Gpu> = emptyMap(), val rk3568: Boolean = false)
 
     /** The driver the running game plays with, as its start took it: [custom] for any but the system's, [driver] null for one of the user's. */
     data class Running(val family: GpuRules.Family, val custom: Boolean, val driver: GpuRules.Driver?, val rangeMb: Int)
@@ -33,7 +33,7 @@ internal object ResTop {
     /** The driver Settings' [pick] runs [step] with. A driver picked in Settings that failed here runs as "auto". */
     fun driverFor(kept: Kept, pick: String, step: ResStep): String? {
         val seen = kept.gpus.values.firstOrNull() ?: return null
-        fun auto(whole: Int) = GpuRules.autoDriver(GpuRules.Family(seen.vendor, seen.model, "", vk13 = kept.vk13), whole).value
+        fun auto(whole: Int) = GpuRules.autoDriver(GpuRules.Family(seen.vendor, seen.model, "", rk3568 = kept.rk3568), whole).value
         return when (pick) {
             // Auto's own driver goes by the step; one that Auto moved to on this device stays for every step.
             "auto", "" -> kept.autoId?.takeIf { it != auto(kept.autoWhole).id } ?: auto(step.whole).id
@@ -140,11 +140,11 @@ internal object ResTop {
     fun read(context: Context): Kept = parse(try { file(context).readText() } catch (_: java.io.IOException) { "" })
 
     /** [id]: the driver in use; [autoWhole]: the Resolution Auto picked it for, null when Settings or a game's rule did. Another process may read it: written whole. */
-    fun remember(context: Context, id: String, family: GpuRules.Family, rangeMb: Int, autoWhole: Int?, vk13: Boolean) {
+    fun remember(context: Context, id: String, family: GpuRules.Family, rangeMb: Int, autoWhole: Int?, rk3568: Boolean) {
         if (rangeMb <= 0 || family.vendor == GpuRules.Vendor.OTHER) return
         val old = read(context)
         val new = old.copy(autoId = if (autoWhole != null) id else old.autoId, autoWhole = autoWhole ?: old.autoWhole,
-            gpus = old.gpus + (id to Gpu(family.vendor, family.model, rangeMb)), vk13 = vk13)
+            gpus = old.gpus + (id to Gpu(family.vendor, family.model, rangeMb)), rk3568 = rk3568)
         if (new == old) return
         val f = file(context)
         try {
@@ -154,8 +154,8 @@ internal object ResTop {
         } catch (_: java.io.IOException) {}
     }
 
-    /** "auto|<whole>|<id>", "vk13" where the phone's own driver has it, then "<vendor>|<model>|<MB>|<id>" a driver. */
-    fun write(k: Kept): String = (listOfNotNull(k.autoId?.let { "auto|${k.autoWhole}|$it" }, "vk13".takeIf { k.vk13 }) +
+    /** "auto|<whole>|<id>", "rk3568" on that chip, then "<vendor>|<model>|<MB>|<id>" a driver. */
+    fun write(k: Kept): String = (listOfNotNull(k.autoId?.let { "auto|${k.autoWhole}|$it" }, "rk3568".takeIf { k.rk3568 }) +
         k.gpus.map { (id, g) -> "${g.vendor.name}|${g.model}|${g.rangeMb}|$id" }).joinToString("\n")
 
     fun parse(text: String): Kept {
@@ -164,7 +164,7 @@ internal object ResTop {
             if (line.startsWith("auto|")) {
                 val p = line.split('|', limit = 3).takeIf { it.size == 3 && it[2].isNotEmpty() } ?: continue
                 kept = kept.copy(autoId = p[2], autoWhole = p[1].toIntOrNull() ?: continue)
-            } else if (line == "vk13") kept = kept.copy(vk13 = true)
+            } else if (line == "rk3568") kept = kept.copy(rk3568 = true)
             else {
                 val p = line.split('|', limit = 4).takeIf { it.size == 4 && it[3].isNotEmpty() } ?: continue
                 val vendor = GpuRules.Vendor.entries.firstOrNull { it.name == p[0] } ?: continue

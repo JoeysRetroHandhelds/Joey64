@@ -874,7 +874,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         var probed = NativeBridge.probeVulkan(false)
         val system = parseGpu(probed)
         val kgsl = kgslModel()
-        val systemFamily = GpuRules.family(system?.vendor ?: 0, system?.name.orEmpty(), kgsl).copy(vk13 = system?.vulkan13 == true)
+        val systemFamily = GpuRules.family(system?.vendor ?: 0, system?.name.orEmpty(), kgsl)
+            .copy(rk3568 = GpuRules.rk3568(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null, system?.vulkan13 == true))
         // For Settings › Video › Resolution's note (the launcher doesn't open Vulkan).
         if (systemFamily.vendor != GpuRules.Vendor.OTHER) com.joeysretro.joey64.video.ResNote.remember(this, GpuRules.familyKey(systemFamily))
         gpuFamilyKey = if (systemFamily.vendor != GpuRules.Vendor.OTHER) GpuRules.familyKey(systemFamily) else null
@@ -1075,7 +1076,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // For Settings' Resolution: how far this driver goes. Auto's own pick only when no game rule or failed pick stood in for it.
         if (dev == null && devString("driver") == null)
             com.joeysretro.joey64.video.ResTop.remember(this, if (custom == null) GpuRules.Driver.SYSTEM.id else userDriver?.value ?: stepDriver.id, gpuFamily, storageRangeMb,
-                upscale.takeIf { videoDriver == null && gameDrv == null }, systemFamily.vk13)
+                upscale.takeIf { videoDriver == null && gameDrv == null }, systemFamily.rk3568)
         // A step this driver can't draw plays at a lower one (capUpscaling): the speed check goes by that one, until the first
         // picture says what it was drawn at (speedSample).
         speed?.drawnAt(cappedStep(startStep()).packed)

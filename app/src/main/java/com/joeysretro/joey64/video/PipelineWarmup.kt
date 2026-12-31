@@ -1064,7 +1064,8 @@ open class PipelineWarmupService : Service() {
         val kgsl = try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
         var probed = NativeBridge.probeVulkan(false)
         val system = parse(probed) ?: return none("no Vulkan")
-        val systemFamily = GpuRules.family(system.vendor, system.name, kgsl).copy(vk13 = system.vulkan13)
+        val systemFamily = GpuRules.family(system.vendor, system.name, kgsl)
+            .copy(rk3568 = GpuRules.rk3568(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null, system.vulkan13))
         // Written whole (temp file + rename): the game screen may read it in another process meanwhile.
         PipelineWarmup.noteFamilyIn(PipelineWarmup.familyFile(ctx), GpuRules.familyKey(systemFamily))
         val cpuLse = CpuFeatures.lse()
@@ -1103,7 +1104,7 @@ open class PipelineWarmupService : Service() {
         InterpGpu.remember(ctx, pickedDriver, probed, NativeBridge.computeGroupLimit(custom != null))
         val gpu = custom ?: system
         val family = GpuRules.family(gpu.vendor, gpu.name, kgsl)
-        ResTop.remember(ctx, if (custom == null) GpuRules.Driver.SYSTEM.id else driver.id, family, gpu.rangeMb, upscale.takeIf { !second && pickId == null }, systemFamily.vk13)
+        ResTop.remember(ctx, if (custom == null) GpuRules.Driver.SYSTEM.id else driver.id, family, gpu.rangeMb, upscale.takeIf { !second && pickId == null }, systemFamily.rk3568)
         val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (_: Exception) { null }
         val renderer = GpuRules.autoRenderer(system.vk11, system.parallel, custom != null, family, GpuRules.littleCoresOnly(cpuinfo), upscale)
         if (renderer.value != "parallel" && pickedRenderer != "parallel") return none("GLideN64 on this GPU")
