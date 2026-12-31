@@ -38,7 +38,7 @@ internal class LevelPictures private constructor(
         } catch (e: Exception) { failed(e) } catch (e: OutOfMemoryError) { failed(e) }
         pictures[key]?.let { add(LEVEL, it) }
         grounds?.get(key)?.let { add(OwnAreas.GROUND, it) }
-        maps[key]?.let { (name, draw) -> add(name, draw) }
+        maps[key]?.let { (name, draw) -> add(name) { MapLight.lifted(draw()) } }
         return added
     }
 
