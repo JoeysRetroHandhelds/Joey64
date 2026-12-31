@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: d8f9d7013df2e36ad40015c60fa6926901bfa85f 2026-12-31 14:02:25 -0600 Merge the jump lookups in generated code and wide register stores
+commit: 40a912f5900e05a8156e4a0f3ddf4966056360d8 2026-12-31 14:08:01 -0600 Merge the fixed depth programs in upscaled passes, by GPU
 uncommitted: none
-built: 2026-12-31 14:03
-md5: e9ccd80584a4275d668aa0c8dfe473b3
+built: 2026-12-31 14:08
+md5: 5d26426ef2366fbe55dfd75f5faef8b8
