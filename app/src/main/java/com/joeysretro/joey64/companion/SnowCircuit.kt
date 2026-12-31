@@ -99,7 +99,7 @@ internal object SnowCircuit {
         box(-340f,0f,1920f,1080f,0x35030d25)
         flags(c,p)
         p.color=-1
-        c.drawBitmap(mark,Rect(0,0,256,90),RectF(12f,326f,1228f,753.5f),p)
+        c.drawCenteredImage(mark,Rect(0,0,256,90),620f,326f,1216f,427.5f,p)
     }
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String,Int>) {

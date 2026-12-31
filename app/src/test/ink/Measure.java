@@ -36,6 +36,8 @@ public final class Measure {
         var peaks = shapes.optJSONObject("@peaks");
         shapes.remove("@peaks");
         var images = new HashMap<String, Bitmap>();
+        var courses = shapes.optJSONArray("@route");
+        shapes.remove("@route");
         for (var key : shapes.keySet()) {
             JSONArray a = shapes.getJSONArray(key);
             int w = a.getInt(0), h = a.getInt(1);
@@ -60,6 +62,13 @@ public final class Measure {
             }
         }
         Bitmap.beginFrame(images);
+        if (courses != null) {
+            // Three connected points with unequal spacing exercise route fitting.
+            var data = java.nio.ByteBuffer.allocate(20);
+            data.asShortBuffer().put(new short[]{3, -20,0,60, 30,0,70, 100,0,50});
+            var road = com.joeysretro.joey64.companion.RushNeon.INSTANCE.route(data,0);
+            for (int i=0; i<courses.length(); i++) images.put("road"+courses.getInt(i),road);
+        }
         if (images.containsKey("@lights")) images.get("board").setLights(images.get("@lights"));
         if (images.containsKey("@raisedApostrophe")) images.putIfAbsent("'",images.get("@raisedApostrophe"));
         if (frame.equals("title")) {

@@ -111,13 +111,14 @@ internal object RushNeon {
             p.color=ink.toInt()
             c.drawRect(x,y,x+w,y+h,p)
         }
-        fun pic(key:String,x:Float,y:Float,h:Float) {
+        fun pic(key:String,x:Float,y:Float,h:Float,row:PageStrip?=null) {
             val b=art.getValue(key)
             val dx=h*b.width/b.height/2
             p.alpha=255
             val padded=art["@padded/"+key]
             val pad=if (padded==null) 0f else h/b.height
-            c.drawBitmap(padded ?: b,null,RectF(x-dx-pad,y-h/2-pad,x+dx+pad,y+h/2+pad),p)
+            if (row==null) c.drawCenteredImage(padded ?: b,null,x,y-h/2-pad,2*(dx+pad),h+2*pad,p)
+            else row.tile(padded ?: b,x-dx-pad,y-h/2-pad,2*(dx+pad),h+2*pad)
         }
         fun wall() {
             rect(-342f,0f,1924f,1080f,0xff000012)
@@ -169,9 +170,11 @@ internal object RushNeon {
                 lamp(x,y,10f,0xff32324c)
                 lamp(x,y,5f,0xffaeb9c0)
             }
-            pic("place"+values.getValue("rank0"),500f,138f,102f)
-            pic("slash",620f,138f,91f)
-            pic("total",740f,138f,91f)
+            val row=PageStrip(c,p)
+            pic("place"+values.getValue("rank0"),500f,138f,102f,row)
+            pic("slash",620f,138f,91f,row)
+            pic("total",740f,138f,91f,row)
+            row.draw(620f)
             p.style=Paint.Style.STROKE
             p.strokeCap=Paint.Cap.ROUND
             fun lane(w:Float,color:Long) {

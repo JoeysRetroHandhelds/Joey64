@@ -89,14 +89,16 @@ internal object CatClub {
         val p=Paint(3)
         for(i in -3..8) for(j in 0..6)
             c.drawBitmap(mark,Rect(0,650,64,714),RectF(180f*i,180f*j,180f*i+180,180f*j+180),p)
-        c.drawBitmap(mark,Rect(0,0,1120,646),RectF(18f,176f,1222f,914f),p)
-        c.drawBitmap(mark,Rect(64,654,128,709),RectF(699f,201f,1130f,527f),p)
+        val strip=PageStrip(c,p)
+        strip.tile(mark,18f,176f,1204f,738f,Rect(0,0,1120,646))
+        strip.tile(mark,699f,201f,431f,326f,Rect(64,654,128,709))
+        strip.draw(620f)
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         val p=Paint(3)
         fun tile(key:String,x:Float,y:Float,w:Float,h:Float) {
-            c.drawBitmap(art.getValue(key),null,RectF(x-w/2,y-h/2,x+w/2,y+h/2),p)
+            c.drawCenteredImage(art.getValue(key),null,x,y-h/2,w,h,p)
         }
         for(i in -4..4) for(j in 0..3) tile("wood",620f+256*i,135f+j*270,256f,270f)
         // Lounge floor spans eight cells. Its central six are the checked carpet.
