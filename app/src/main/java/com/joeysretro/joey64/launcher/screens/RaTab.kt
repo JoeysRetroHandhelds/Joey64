@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.text.Words
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -715,9 +716,9 @@ private fun SoundPicker(current: UnlockSoundChoice, volume: Int, onDismiss: () -
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
     var opened by remember { mutableStateOf(false) }
-    val files = androidx.activity.compose.rememberLauncherForActivityResult(
+    val files = rememberFilePicker(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) return@rememberFilePicker
         scope.launch {
             val err = withContext(Dispatchers.IO) { UnlockSound.importOwn(context, uri) }
             problem = err

@@ -10,7 +10,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.KeyEvent
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -62,6 +61,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.components.ButtonRow
 import com.joeysretro.joey64.launcher.components.ControllerTextField
@@ -785,7 +785,7 @@ private fun rememberImagePicker(ctx: PictureCtx, onPicked: (String) -> Unit) = r
     val scope = rememberCoroutineScope()
     val picked by rememberUpdatedState(onPicked)
     val store = ctx.store
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    rememberFilePicker(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         // The copy reads the whole pick: off the main thread (code audit 3, M20).
         if (uri != null) scope.launch { withContext(Dispatchers.IO) { PictureImages.copyIn(context, uri, store) }?.let { picked(it) } }
     }

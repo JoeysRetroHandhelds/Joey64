@@ -5,7 +5,6 @@ import androidx.compose.ui.res.pluralStringResource
 import com.joeysretro.joey64.R
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.layout.LocalScreenLayout
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import androidx.compose.runtime.Composable
@@ -67,8 +67,8 @@ fun FirstRunScreen(model: LibraryModel, initial: List<Uri> = emptyList(), onUse:
     var empty by remember { mutableStateOf<FolderLook?>(null) }
     var looking by remember { mutableStateOf(false) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri == null) { landing?.arm(); return@rememberLauncherForActivityResult }
+    val picker = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) { landing?.arm(); return@rememberFilePicker }
         looking = true
         scope.launch {
             val look = try { model.look(uri) } catch (e: Exception) { FolderLook(uri, 0, "", emptyList()) }

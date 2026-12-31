@@ -1,11 +1,11 @@
 package com.joeysretro.joey64.launcher.screens
 
 import androidx.compose.ui.res.stringResource
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.text.Words
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,7 +75,7 @@ fun FzImportScreen(model: FzImportModel, dataFolder: String?, firstRun: Boolean,
                    debugOnly: Boolean = false, pickAtOnce: Boolean = false, onDone: () -> Unit) {
     val step by model.step.collectAsStateWithLifecycle()
     val landing = LocalFocusLanding.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val picker = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) landing?.arm() else model.look(uri, dataFolder)
     }
     val choose = { if (debugOnly) onDone() else picker.launch(model.pickerUri()) }

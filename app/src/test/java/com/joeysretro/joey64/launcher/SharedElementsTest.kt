@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.launcher
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -435,6 +436,20 @@ class SharedElementsTest {
             (found - overlaysOutside.keys).isEmpty())
         assertTrue("in overlaysOutside but draws nothing of its own now: ${overlaysOutside.keys - found}",
             (overlaysOutside.keys - found).isEmpty())
+    }
+
+    @Test fun everyPickerSaysWhenFilesIsMissing() {
+        // A plain launch closes the app when Android's Files app is off or missing: pickers go through rememberFilePicker.
+        val app = File("src/main/java/com/joeysretro/joey64")
+        val plain = Regex("""(rememberLauncherForActivityResult|registerForActivityResult)\s*\(\s*([\w.]+)""")
+        val bad = app.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "FilePicker.kt" }.flatMap { f ->
+            plain.findAll(f.readText()).map { it.groupValues[2] }.filter { !it.contains("RequestPermission") && !it.contains("RequestMultiplePermissions") }.map { "${f.name}: $it" }
+        }.toList()
+        assertTrue("open pickers with rememberFilePicker: $bad", bad.isEmpty())
+        // The game screen's own two, which catch it themselves.
+        val byHand = app.walkTopDown().filter { it.isFile && Regex("""ACTION_(OPEN_DOCUMENT|CREATE_DOCUMENT|GET_CONTENT|PICK)\b|ACTION_OPEN_DOCUMENT_TREE""").containsMatchIn(it.readText()) }
+            .map { it.relativeTo(app).invariantSeparatorsPath }.toSet()
+        assertEquals(setOf("MainActivity.kt", "video/PlayerFile.kt"), byHand)
     }
 
     @Test fun onePopupWindow() {

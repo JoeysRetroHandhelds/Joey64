@@ -1,8 +1,8 @@
 package com.joeysretro.joey64.launcher.screens
 
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.settings.lastSettings
 import com.joeysretro.joey64.launcher.components.TwoColumns
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -146,9 +146,9 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
         }
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val picker = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri ->
         landing?.arm()
-        uri ?: return@rememberLauncherForActivityResult
+        uri ?: return@rememberFilePicker
         if (uri.toString() in s.romFolders) {
             // A folder on the list whose permission Android dropped (an uninstall and restore, RG477M
             // 2026-12-01: it was refused): picking it again is how the player gives it back, so take the
@@ -158,7 +158,7 @@ fun LibraryTab(library: LibraryModel, onHints: (List<Hint>) -> Unit, modifier: M
             library.checkFolders(all)
             library.refresh(all)
             addStatus = words.get(R.string.library_tab_add_already)
-            return@rememberLauncherForActivityResult
+            return@rememberFilePicker
         }
         addStatus = words.get(R.string.library_tab_looking)
         tabWork.launch {

@@ -4195,4 +4195,7 @@
     <string name="stick_split_change">%1$s　 改为　 %2$s</string>
     <string name="stick_split_move">把 %1$s 改为 %2$s</string>
     <string name="stick_split_pick">为 %1$s 选择其他输入</string>
+    <string name="picker_missing_title">无法打开文件夹选择器</string>
+    <string name="picker_missing_text">Joey64 使用 Android 的“文件”应用来选择文件夹，但此设备上该应用已停用或缺失。请在 Android 设置中启用它，然后重试。</string>
+    <string name="picker_missing_settings">打开设置</string>
 </resources>

@@ -5154,4 +5154,7 @@
     <string name="stick_split_change">%1$s　 to　 %2$s</string>
     <string name="stick_split_move">Move %1$s to %2$s</string>
     <string name="stick_split_pick">Pick another input for %1$s</string>
+    <string name="picker_missing_title">Can\'t open the folder picker</string>
+    <string name="picker_missing_text">Joey64 uses Android\'s Files app to choose folders, and it\'s turned off or missing on this device. Turn it on in Android\'s settings, then try again.</string>
+    <string name="picker_missing_settings">Open settings</string>
 </resources>

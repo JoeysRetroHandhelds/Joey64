@@ -2,7 +2,6 @@ package com.joeysretro.joey64
 
 import androidx.compose.foundation.layout.padding
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -101,12 +100,8 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
      */
     val results = object : ActivityResultRegistry() {
         override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
-            try {
-                activity.startActivityForResult(contract.createIntent(activity, input), requestCode, options?.toBundle())
-            } catch (e: ActivityNotFoundException) {
-                JLog.e("Joey64", "no app to pick with: $e")
-                dispatchResult(requestCode, Activity.RESULT_CANCELED, null)
-            }
+            // No app to pick with throws: FilePicker tells the player and cancels the pick.
+            activity.startActivityForResult(contract.createIntent(activity, input), requestCode, options?.toBundle())
         }
     }
     private val resultsOwner = object : ActivityResultRegistryOwner {

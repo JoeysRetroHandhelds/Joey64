@@ -4,7 +4,6 @@ import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextAlign
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import androidx.compose.foundation.layout.padding
 import com.joeysretro.joey64.JLog
@@ -78,11 +78,11 @@ fun DataFolderStep(debugOnly: Boolean = false, current: String? = null, onBack: 
         landing?.arm()
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri == null) { landing?.arm(); return@rememberLauncherForActivityResult }
+    val picker = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri == null) { landing?.arm(); return@rememberFilePicker }
         if (debugOnly) {
             using = try { FolderNames.of(context, uri) } catch (e: Exception) { FolderName(pickedName, emptyList()) }
-            failed = false; landing?.arm(); return@rememberLauncherForActivityResult
+            failed = false; landing?.arm(); return@rememberFilePicker
         }
         DataFolderMove.start(context, uri.toString())
     }

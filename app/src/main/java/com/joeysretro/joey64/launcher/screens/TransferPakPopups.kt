@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.LocalActivityResultRegistryOwner
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -35,6 +34,8 @@ import com.joeysretro.joey64.launcher.components.PopupDivider
 import com.joeysretro.joey64.launcher.components.PopupNote
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
+import com.joeysretro.joey64.launcher.components.FilePicker
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.settings.SettingsStore
 import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.FolderNames
@@ -236,13 +237,13 @@ private fun gamesPickerStart(context: Context, romFolders: List<String>): Uri {
 
 /** Android's folder picker for a Game Boy folder: read only, the grant kept, the folder added to the list. */
 @Composable
-private fun rememberGbFolderPicker(previous: String? = null, onAdded: () -> Unit): androidx.activity.compose.ManagedActivityResultLauncher<Uri?, Uri?> {
+private fun rememberGbFolderPicker(previous: String? = null, onAdded: () -> Unit): FilePicker<Uri?> {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val landing = LocalFocusLanding.current
-    return rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    return rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri ->
         landing?.arm()
-        uri ?: return@rememberLauncherForActivityResult
+        uri ?: return@rememberFilePicker
         scope.launch {
             val hadGrant = try {
                 context.contentResolver.persistedUriPermissions.any { it.uri == uri }
@@ -317,13 +318,13 @@ private fun andList(words: Words, items: List<String>): String =
 private fun ChooseFileRow(games: Boolean, onPicked: (GameBoyFiles.Found) -> Unit) {
     val context = LocalContext.current
     var wrong by remember { mutableStateOf<String?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val name = GameBoyFiles.nameOf(context, uri) ?: return@rememberLauncherForActivityResult
+    val picker = rememberFilePicker(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberFilePicker
+        val name = GameBoyFiles.nameOf(context, uri) ?: return@rememberFilePicker
         if (if (games) !GameBoyFiles.isGame(name) else !GameBoyFiles.isSave(name)) {
             JLog.w("Joey64GameBoy", "picked $name: not a Game Boy ${if (games) "game" else "save"}")
             wrong = name
-            return@rememberLauncherForActivityResult
+            return@rememberFilePicker
         }
         wrong = null
         try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }

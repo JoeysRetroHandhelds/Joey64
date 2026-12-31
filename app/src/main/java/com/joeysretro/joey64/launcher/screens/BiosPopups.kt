@@ -2,7 +2,6 @@ package com.joeysretro.joey64.launcher.screens
 
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -13,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.joeysretro.joey64.launcher.LibraryModel
 import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.text.Words
 import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.launcher.components.Hint
@@ -29,7 +29,7 @@ import com.joeysretro.joey64.launcher.storage.BiosImport
 internal fun rememberBiosPicker(initialTree: String? = null, onPicked: (Uri?) -> Unit): () -> Unit {
     // A BIOS import copies files. Keep the retry hint in this screen only, without retaining a grant.
     val last = androidx.compose.runtime.remember(initialTree) { androidx.compose.runtime.mutableStateOf(initialTree) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val launcher = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) last.value = uri.toString()
         onPicked(uri)
     }

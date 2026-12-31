@@ -3,7 +3,6 @@ package com.joeysretro.joey64.launcher.screens
 import androidx.lifecycle.repeatOnLifecycle
 import com.joeysretro.joey64.launcher.components.TwoColumns
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.R
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import androidx.compose.ui.res.pluralStringResource
@@ -154,9 +154,9 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         }
     }
 
-    val createZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    val createZip = rememberFilePicker(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         landing?.arm()
-        uri ?: return@rememberLauncherForActivityResult
+        uri ?: return@rememberFilePicker
         show("backup", words.get(R.string.saves_backing_up_busy), busy = true)
         scope.launch {
             val n = withContext(Dispatchers.IO) {
@@ -170,17 +170,17 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             show("backup", if (n == null) words.get(R.string.saves_backup_failed) else words.plural(R.plurals.saves_backup_saved, n, n))
         }
     }
-    val openZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val openZip = rememberFilePicker(ActivityResultContracts.OpenDocument()) { uri ->
         landing?.arm()
-        uri ?: return@rememberLauncherForActivityResult
+        uri ?: return@rememberFilePicker
         scope.launch {
             val info = withContext(Dispatchers.IO) { try { context.contentResolver.openInputStream(uri)?.use { AppBackup.info(it) } } catch (e: Exception) { null } }
             if (info == null) show("restore", words.get(R.string.saves_not_a_backup)) else { restoring = uri to info; popup = "restore" }
         }
     }
-    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+    val pickFolder = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { tree ->
         landing?.arm()
-        tree ?: return@rememberLauncherForActivityResult
+        tree ?: return@rememberFilePicker
         DataFolderMove.start(context, tree.toString())
     }
 

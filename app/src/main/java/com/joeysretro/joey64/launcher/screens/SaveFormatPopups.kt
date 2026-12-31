@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +29,7 @@ import com.joeysretro.joey64.launcher.components.LocalFocusLanding
 import com.joeysretro.joey64.launcher.components.PopupDivider
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.initialFocus
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.storage.FolderNames
 import com.joeysretro.joey64.launcher.storage.SaveFormat
 import com.joeysretro.joey64.launcher.storage.SaveFormatWork
@@ -135,11 +135,11 @@ internal fun SaveCopyFlow(only: String?, onSay: (String?, Boolean) -> Unit, onCl
         onSay(if (found == null) words.get(R.string.save_copy_failed) else if (found.isEmpty()) words.get(R.string.save_copy_no_saves) else null, false)
         if (found.isNullOrEmpty()) onClose()
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree: Uri? ->
+    val pick = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { tree: Uri? ->
         landing?.arm()
         val f = format
         if (tree != null) rememberPicked(context, PickedFolder.SaveCopy, tree)
-        if (tree == null || f == null) { onClose(); return@rememberLauncherForActivityResult }
+        if (tree == null || f == null) { onClose(); return@rememberFilePicker }
         onSay(words.get(R.string.save_format_looking), true)
         scope.launch {
             val p = try {

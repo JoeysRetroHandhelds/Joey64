@@ -5,7 +5,6 @@ import androidx.compose.ui.res.stringResource
 import com.joeysretro.joey64.R
 import android.net.Uri
 import android.view.KeyEvent
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -49,6 +48,7 @@ import com.joeysretro.joey64.launcher.components.NumberRow
 import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.SectionLabel
 import com.joeysretro.joey64.launcher.components.initialFocus
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.video.ShaderSetup
 import com.joeysretro.joey64.video.Slang
@@ -105,7 +105,7 @@ private fun rows(store: SlangStore, index: List<String>?, recent: List<String>, 
 internal fun rememberSlangFolderPicker(store: SlangStore, onPicked: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+    val picker = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
                 val old = store.folder()?.uri

@@ -2,10 +2,10 @@ package com.joeysretro.joey64.launcher.screens
 
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.text.rememberWords
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -69,7 +69,7 @@ fun ImportScreen(model: ImportModel, dataFolder: String?, debugOnly: Boolean = f
     val step by model.step.collectAsStateWithLifecycle()
     val words = rememberWords()
     val landing = LocalFocusLanding.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val picker = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) landing?.arm() else model.look(uri, dataFolder)
     }
     // The SHOW broadcast's copy (debug builds): looks only, so choosing a folder just closes it.

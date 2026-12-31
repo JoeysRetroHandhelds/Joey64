@@ -1,7 +1,6 @@
 package com.joeysretro.joey64.launcher.screens
 
 import com.joeysretro.joey64.launcher.components.joeyFill
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +49,7 @@ import com.joeysretro.joey64.launcher.components.PopupTitle
 import com.joeysretro.joey64.launcher.components.coverSelection
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.components.pressable
+import com.joeysretro.joey64.launcher.components.rememberFilePicker
 import com.joeysretro.joey64.launcher.components.rememberFocusState
 import com.joeysretro.joey64.launcher.data.ArtKind
 import com.joeysretro.joey64.launcher.data.GameDetails
@@ -380,7 +380,7 @@ private fun DetailRow(label: String, value: String, code: Boolean = false) {
 private fun BoxArtPopup(game: LibraryGame, d: GameDetails?, model: LibraryModel, onDone: (Boolean) -> Unit) {
     val c = JoeyTheme.colors
     val scope = rememberCoroutineScope()
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val pick = rememberFilePicker(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { onDone(model.chooseImage(game, uri)) }
     }
     val inUse = d?.art

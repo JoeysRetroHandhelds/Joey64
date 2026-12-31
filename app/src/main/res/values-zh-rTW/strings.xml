@@ -4195,4 +4195,7 @@
     <string name="stick_split_change">%1$s　 改為　 %2$s</string>
     <string name="stick_split_move">把 %1$s 改為 %2$s</string>
     <string name="stick_split_pick">為 %1$s 選擇其他輸入</string>
+    <string name="picker_missing_title">無法開啟資料夾選擇器</string>
+    <string name="picker_missing_text">Joey64 使用 Android 的「檔案」應用程式來選擇資料夾，但此裝置上該應用程式已停用或遺失。請在 Android 設定中啟用它，然後再試一次。</string>
+    <string name="picker_missing_settings">開啟設定</string>
 </resources>

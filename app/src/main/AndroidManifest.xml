@@ -13,6 +13,9 @@
     <!-- RAOfflineProxy's status provider (achievements/RaProxyStatus.kt): whether it runs, and on which port -->
     <queries>
         <package android:name="com.raofflineproxy" />
+        <!-- Android's Files app, for its page in Android's settings when it's turned off (FilePicker.kt) -->
+        <package android:name="com.google.android.documentsui" />
+        <package android:name="com.android.documentsui" />
     </queries>
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- the Voice Recognition Unit (Hey You, Pikachu!): asked for only when such a game starts -->
