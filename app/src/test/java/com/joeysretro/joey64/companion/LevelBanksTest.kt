@@ -9,9 +9,10 @@ import java.io.File
 
 /** A cartridge that keeps the skies and rooms elsewhere names every one of them. */
 class LevelBanksTest {
-    private val editions = File("src/main/assets/companion-editions").walk()
+    private val keepers = File("src/main/assets/companion-editions").walk()
         .filter { it.extension == "json" }.map { JSONObject(it.readText()) }
         .filter { it.has("levelBanks") }.toList()
+    private val editions = keepers.filter { it.optString("levelBackdrop") != "arena" }
 
     private fun JSONArray.at(i: Int) = getString(i).toInt(16)
 
@@ -33,6 +34,20 @@ class LevelBanksTest {
                 assertEquals(id, 6, it.length())
                 assertTrue(id, it.at(0) < it.at(1) && it.at(1) < it.at(2) && it.at(3) < it.at(4))
                 assertEquals(id, 5, it.getJSONArray(5).length())
+            }
+        }
+    }
+
+    @Test fun everyArenaIsAWholeBank() {
+        val arenas = keepers.filter { it.optString("levelBackdrop") == "arena" }
+        assertTrue(arenas.isNotEmpty())
+        for (edition in arenas) {
+            val banks = edition.getJSONObject("levelBanks")
+            // The eight stages of the first game are always there.
+            assertTrue(banks.keys().asSequence().toSet().containsAll((0..8).map { it.toString() }))
+            for (id in banks.keys()) banks.getJSONArray(id).let {
+                assertEquals(id, 2, it.length())
+                assertTrue(id, it.at(0) > 0 && it.getInt(1) in 10..SmashStage.STAGE_BYTES)
             }
         }
     }
