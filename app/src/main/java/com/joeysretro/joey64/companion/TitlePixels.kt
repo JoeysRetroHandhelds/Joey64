@@ -113,28 +113,45 @@ internal class TitlePixels(val width: Int, val height: Int) {
                 if (abs(det)<1e-6) continue
                 val xs=ceil(minOf(ax,bx,cx)).toInt()..maxOf(ax,bx,cx).toInt()
                 val ys=ceil(minOf(ay,by,cy)).toInt()..maxOf(ay,by,cy).toInt()
-                remaining -= xs.count()*ys.count()
+                if (xs.isEmpty() || ys.isEmpty()) continue
+                remaining -= (xs.last-xs.first+1L)*(ys.last-ys.first+1L)
                 require(remaining>=0)
-                for (y in ys) for (x in xs) {
-                    val i=y*out.width+x
-                    val u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/det
-                    val v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/det
-                    val w=1-u-v
-                    if (minOf(u,v,w) < -1e-6) continue
-                    val z=(a.z*u+b.z*v+c.z*w).toFloat()
-                    if (z<=depth[i]) continue
-                    depth[i]=z
-                    val color=if (tex==null) 0xffff else {
-                        val tx=((a.u*u+b.u*v+c.u*w)/32).toInt().mod(tex.w)
-                        val ty=((a.v*u+b.v*v+c.v*w)/32).toInt() and 31
-                        if (tex.palette<0) src.getShort(tex.at+2*(ty*32+tx)).toInt()
-                        else src.getShort(tex.palette+2*(src.get(tex.at+ty*tex.w+tx).toInt() and 255)).toInt()
+                for (y in ys) {
+                    // The row's part inside the triangle, two pixels more on each side for rounding.
+                    var from=xs.first.toDouble()
+                    var to=xs.last.toDouble()
+                    fun edge(step:Double,start:Double) { // start + step * x >= 0
+                        if (abs(step)<1e-12) return
+                        val x=-start/step
+                        if (step>0) from=max(from,x-2) else to=min(to,x+2)
                     }
-                    fun channel(s:Int,t:Int):Int {
-                        val value=((a.rgb ushr s) and 255)*u+((b.rgb ushr s) and 255)*v+((c.rgb ushr s) and 255)*w
-                        return (value*((color ushr t) and 31)/31).roundToInt()
+                    val uStep=(by-cy)/det; val uStart=((cx-bx)*(y-cy)-(by-cy)*cx)/det
+                    val vStep=(cy-ay)/det; val vStart=((ax-cx)*(y-cy)-(cy-ay)*cx)/det
+                    edge(uStep,uStart+1e-6)
+                    edge(vStep,vStart+1e-6)
+                    edge(-uStep-vStep,1-uStart-vStart+1e-6)
+                    for (x in floor(from).toInt()..ceil(to).toInt()) {
+                        if (x !in xs) continue
+                        val i=y*out.width+x
+                        val u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/det
+                        val v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/det
+                        val w=1-u-v
+                        if (minOf(u,v,w) < -1e-6) continue
+                        val z=(a.z*u+b.z*v+c.z*w).toFloat()
+                        if (z<=depth[i]) continue
+                        depth[i]=z
+                        val color=if (tex==null) 0xffff else {
+                            val tx=((a.u*u+b.u*v+c.u*w)/32).toInt().mod(tex.w)
+                            val ty=((a.v*u+b.v*v+c.v*w)/32).toInt() and 31
+                            if (tex.palette<0) src.getShort(tex.at+2*(ty*32+tx)).toInt()
+                            else src.getShort(tex.palette+2*(src.get(tex.at+ty*tex.w+tx).toInt() and 255)).toInt()
+                        }
+                        fun channel(s:Int,t:Int):Int {
+                            val value=((a.rgb ushr s) and 255)*u+((b.rgb ushr s) and 255)*v+((c.rgb ushr s) and 255)*w
+                            return (value*((color ushr t) and 31)/31).roundToInt()
+                        }
+                        out.pixels[i]=0xff000000.toInt() or (channel(16,11) shl 16) or (channel(8,6) shl 8) or channel(0,1)
                     }
-                    out.pixels[i]=0xff000000.toInt() or (channel(16,11) shl 16) or (channel(8,6) shl 8) or channel(0,1)
                 }
             }
             return out

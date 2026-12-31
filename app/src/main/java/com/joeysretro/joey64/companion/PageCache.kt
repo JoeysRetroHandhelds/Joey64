@@ -34,3 +34,8 @@ internal class PageCache(root: File, stamp: String, private val cartridge: Strin
         }
     }
 }
+
+/** What one page's start leaves for later: pictures still to draw, by name, and where drawn ones are kept. */
+internal class PageWork(val cache: PageCache) {
+    val later = mutableMapOf<String, () -> Bitmap>()
+}

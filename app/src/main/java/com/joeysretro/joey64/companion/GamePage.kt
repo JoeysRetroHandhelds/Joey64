@@ -112,7 +112,8 @@ internal class GamePage(context: Context, private val rom: File, private val hos
             val scores = if (spec.optString("versus") == "scores") ScorePlans(soloPlan) else null
             val plan = scores?.scores ?: soloPlan
             val matches = if (spec.has("matchChunkOffsets")) MatchPlans(spec, plan) else null
-            val art = if (scenes) null else PageArtwork.ofCartridge(spec, bytes)
+            val cache = PageCache(app.cacheDir, installed(), sum)
+            val art = if (scenes) null else PageArtwork.ofCartridge(spec, bytes, cache)
             val backgrounds = try {
                 art?.let { LevelPictures.prepare(it.spec, bytes) }
             } catch (e: Exception) {
@@ -125,7 +126,7 @@ internal class GamePage(context: Context, private val rom: File, private val hos
                 }.toMap()
             }.orEmpty()
             val levelArt = (backgrounds ?: if (levelMaps.isEmpty()) null else LevelPictures.mapsOnly())
-                ?.with(levelMaps, PageCache(app.cacheDir, installed(), sum))
+                ?.with(levelMaps, cache)
             val first = art?.pictures ?: if (whole || (fromCartridge && spec.optJSONObject("logo")?.has("resident") != true)) PageBanks.titlePictures(ByteBuffer.wrap(read), spec) else emptyMap()
             ui.post {
                 if (closed) return@post

@@ -867,7 +867,7 @@ internal object PageBanks {
     /** The logo is optional. A missing layer must not disable gameplay. */
     fun logo(rom:ByteBuffer, profile:JSONObject):Bitmap? = titlePictures(rom,profile)["logo"]
 
-    fun titlePictures(rom:ByteBuffer,profile:JSONObject,later:MutableMap<String,()->Bitmap>?=null):Map<String,Bitmap> {
+    fun titlePictures(rom:ByteBuffer,profile:JSONObject,work:PageWork?=null):Map<String,Bitmap> {
         val layout=profile.optJSONObject("logo") ?: return emptyMap()
         if (layout.has("resident")) return emptyMap()
         return try {
@@ -883,9 +883,9 @@ internal object PageBanks {
                 val figure=Bitmap.createBitmap(BarrelTitle.figure(rom),512,512,Bitmap.Config.ARGB_8888)
                 return mapOf("@title/barrel" to bg,"@title/figure" to figure,"logo" to mark)
             }
-            val slow=if (later==null) null else mutableMapOf<String,()->Bitmap>()
-            val layers=decodeBanks(rom.duplicate(),layout,slow)
-            slow?.forEach { (name,draw) -> later?.put("@title/"+name,draw) }
+            val title=work?.let { PageWork(it.cache) }
+            val layers=decodeBanks(rom.duplicate(),layout,title)
+            title?.later?.forEach { (name,draw) -> work.later["@title/"+name]=draw }
             if (layout.optString("scene")=="jinseiGame")
                 return layers.mapKeys { "@title/"+it.key } + ("logo" to JinseiGame.logo(rom))
             if(layout.optString("scene")=="nightGame") return NightGame.pack(layers)
@@ -1217,9 +1217,9 @@ internal object PageBanks {
         if (layout.optBoolean("cloudRider")) CloudFlight.title(c,art)
     }
 
-    /** With [maps], the level maps and the title's castle are not drawn: each is put there under its name to draw later. */
-    fun decode(rom:ByteBuffer,profile:JSONObject,maps:MutableMap<String,()->Bitmap>?=null):Map<String,Bitmap> {
-        val art=decodeBanks(rom,profile,maps)
+    /** With [work], the level maps and the title's castle are not drawn: each waits there under its name. */
+    fun decode(rom:ByteBuffer,profile:JSONObject,work:PageWork?=null):Map<String,Bitmap> {
+        val art=decodeBanks(rom,profile,work)
         if (profile.optJSONObject("logo")?.optString("scene")=="grandTour")
             art["course"]=GrandTour.track(art)
         if (profile.optJSONObject("logo")?.optString("scene")=="runner")
@@ -1234,11 +1234,11 @@ internal object PageBanks {
             } catch (_:Exception) { }
         }
         if (profile.has("podRace")) PodRace.decode(rom.duplicate(),profile,art)
-        if (!profile.has("chunks") && profile.optJSONObject("logo")?.has("resident")!=true) art.putAll(titlePictures(rom,profile,maps))
+        if (!profile.has("chunks") && profile.optJSONObject("logo")?.has("resident")!=true) art.putAll(titlePictures(rom,profile,work))
         return art
     }
 
-    private fun decodeBanks(rom:ByteBuffer,profile:JSONObject,maps:MutableMap<String,()->Bitmap>?=null):MutableMap<String,Bitmap> {
+    private fun decodeBanks(rom:ByteBuffer,profile:JSONObject,work:PageWork?=null):MutableMap<String,Bitmap> {
         PageCaptions.prepare(rom, profile)
         val banks=profile.getJSONArray("banks")
         val result=mutableMapOf<String,Bitmap>()
@@ -1321,10 +1321,10 @@ internal object PageBanks {
             }
             val start=bank.getString("offset").toInt(16)
             val map=bank.optJSONArray("mesh")
-            if (maps!=null && map!=null) {
+            if (work!=null && map!=null) {
                 val level=packed(rom,start)
                 val materials=packed(rom,bank.getString("materials").toInt(16))
-                maps[map.getString(0)]={ PageMesh.draw(mio(level,0),map,mio(materials,0),bank.optJSONArray("parts")) }
+                work.later[map.getString(0)]={ PageMesh.draw(mio(level,0),map,mio(materials,0),bank.optJSONArray("parts")) }
                 continue
             }
             // A few areas have two maps. Compare a differing word in the live
@@ -1595,8 +1595,11 @@ internal object PageBanks {
             if(bank.optBoolean("carrierModel")) result["logo"]=CarrierLaunch.model(data.duplicate().order(data.order()))
             if(bank.optBoolean("goldModel")) result["emblem"]=GoldBlades.emblem(data.duplicate().order(data.order()))
             bank.optJSONArray("titleModel")?.let {
-                val image=TitlePixels.model(data,it.getInt(0),it.optBoolean(1))
-                result["logo"]=Bitmap.createBitmap(image.pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
+                val draw={
+                    val image=TitlePixels.model(data,it.getInt(0),it.optBoolean(1))
+                    Bitmap.createBitmap(image.pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
+                }
+                result["logo"]=work?.cache?.picture("logo",draw) ?: draw()
             }
             // Without the scene the logo still stands on the page's background.
             if (bank.optBoolean("castle")) try {
@@ -1609,10 +1612,10 @@ internal object PageBanks {
                 }
                 fun draw(bank:(Int)->ByteBuffer)=
                     Bitmap.createBitmap(CastleView.render(sources,place,bank),CastleView.W,CastleView.H,Bitmap.Config.ARGB_8888)
-                if (maps==null) result["castle"]=draw { mio(rom,it) }
+                if (work==null) result["castle"]=draw { mio(rom,it) }
                 else {
                     val kept=CastleView.banks(sources).associateWith { packed(rom,it) }
-                    maps["castle"]={ draw { mio(kept.getValue(it),0) } }
+                    work.later["castle"]={ draw { mio(kept.getValue(it),0) } }
                 }
             } catch (_:Exception) { }
             bank.optJSONArray("emblem")?.let {

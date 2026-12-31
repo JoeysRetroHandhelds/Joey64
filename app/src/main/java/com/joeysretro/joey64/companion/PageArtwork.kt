@@ -12,16 +12,16 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                            val maps: Map<String, () -> Bitmap> = emptyMap()) {
     companion object {
         /** From the cartridge [rom], for a profile whose pictures are all there. */
-        fun ofCartridge(profile: JSONObject, rom: ByteArray): PageArtwork {
+        fun ofCartridge(profile: JSONObject, rom: ByteArray, cache: PageCache? = null): PageArtwork {
             val spec = JSONObject(profile.toString())
             val source = ByteBuffer.wrap(rom)
             if (spec.has("stringBanks")) PackedArt(source).strings(spec)
             words(spec, "words", rom)
-            val maps = LevelPictures.maps(spec)?.let { mutableMapOf<String, () -> Bitmap>() }
-            val pictures = PageBanks.decode(source, spec, maps)
+            val work = cache?.takeIf { LevelPictures.maps(spec) != null }?.let { PageWork(it) }
+            val pictures = PageBanks.decode(source, spec, work)
             if (spec.optBoolean("nightSea")) return PageArtwork(spec, pictures + NightSea.text(rom), null)
             return PageArtwork(spec, pictures, spec.optJSONArray("lineMap")?.let { LineMap(source, it) },
-                maps.orEmpty())
+                work?.later.orEmpty())
         }
 
         // A game can relocate the same HUD between rounds. Only accept a complete
