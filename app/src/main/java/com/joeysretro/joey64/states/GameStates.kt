@@ -132,7 +132,7 @@ class GameStates(
     fun undoLoad(): Int? {
         val u = undoLoad ?: return null
         if (com.joeysretro.joey64.achievements.RaHardcore.on()) { JLog.w(TAG, "undo load: refused, Hardcore"); return null }
-        val ok = NativeBridge.loadState(u.mem, u.achv, u.vru, u.wide, u.cheats, false, TIMEOUT_MS)
+        val ok = give(u.mem, u.achv, u.vru, u.wide, u.cheats, false)
         if (!ok) { JLog.e(TAG, "undo load: FAILED"); return null }
         undoLoad = null
         recoveryHold.undone(u.hold)
@@ -673,7 +673,7 @@ class GameStates(
         if (bytes == null && staged == null) return false.also { JLog.e(TAG, "no $name") }
         val before = if (undoable) NativeBridge.saveState(TIMEOUT_MS)?.let { UndoLoad(slot, it, NativeBridge.stateProgress(), NativeBridge.stateVru(), NativeBridge.stateWide(), NativeBridge.stateCheats(), recoveryHold.now()) } else null
         val ok = staged?.let { p ->
-            NativeBridge.loadState(p.mem, p.achv, p.vru, p.wide, p.cheats, atStart, TIMEOUT_MS).also {
+            give(p.mem, p.achv, p.vru, p.wide, p.cheats, atStart).also {
                 loadUnseen = !it && NativeBridge.loadUnseen()
                 if (it) JLog.i(TAG, "load $name (staged): done (${p.mem.size} bytes)") else JLog.e(TAG, "load $name (staged): FAILED")
             }
@@ -683,10 +683,27 @@ class GameStates(
         return ok
     }
 
+    /** The running 64DD game's drive; null for every other game. */
+    @Volatile var drive: com.joeysretro.joey64.disks.DiskDrive? = null
+    /** The last load failed because its disk isn't in the library: the disk's name, "" when that isn't known. Null: not that. */
+    @Volatile var missingDisk: String? = null; private set
+
+    /** The state itself to the core, with the disk it was made with in the drive first. */
+    private fun give(mem: ByteArray, achv: ByteArray?, vru: ByteArray?, wide: ByteArray?, cheats: ByteArray?, atStart: Boolean): Boolean {
+        missingDisk = null
+        val d = drive ?: return NativeBridge.loadState(mem, achv, vru, wide, cheats, null, null, atStart, TIMEOUT_MS)
+        return when (val need = d.forState(NativeBridge.stateDiskId(mem))) {
+            is com.joeysretro.joey64.disks.DiskDrive.Need.Missing -> false.also { missingDisk = need.title }
+            is com.joeysretro.joey64.disks.DiskDrive.Need.Put ->
+                NativeBridge.loadState(mem, achv, vru, wide, cheats, need.disk?.path.orEmpty(), d.now?.path.orEmpty(), atStart, TIMEOUT_MS).also { if (it) d.isIn(need.disk) }
+            com.joeysretro.joey64.disks.DiskDrive.Need.Nothing -> NativeBridge.loadState(mem, achv, vru, wide, cheats, null, null, atStart, TIMEOUT_MS)
+        }
+    }
+
     private fun loadBytes(name: String, bytes: ByteArray, atStart: Boolean): Boolean {
         val parts = StateFormat.read(bytes) ?: return false.also { JLog.e(TAG, "$name isn't a state Joey64 can read (${bytes.size} bytes)") }
         val data = parts.mem
-        val ok = NativeBridge.loadState(data, parts.achv, parts.vru, parts.wide, parts.cheats, atStart, TIMEOUT_MS)
+        val ok = give(data, parts.achv, parts.vru, parts.wide, parts.cheats, atStart)
         loadUnseen = !ok && NativeBridge.loadUnseen()
         val achv = parts.achv?.let { ", achievements ${it.size} bytes" } ?: ""
         if (ok) JLog.i(TAG, "load $name: done (${data.size} bytes$achv)") else JLog.e(TAG, "load $name: FAILED (${data.size} bytes)")

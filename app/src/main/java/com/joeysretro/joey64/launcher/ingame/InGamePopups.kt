@@ -73,6 +73,8 @@ data class InGamePopup(
         FastForward,
         /** Controls extras' Tap to hold: a button held by a tap (mockup 2026-11-08). */
         Held,
+        /** A 64DD disk went into the drive, or came out (disk-swap mockup 2026-12-27). */
+        Disk,
         /** Offline unlocks: RAOfflineProxy picked and not running (mockup 2026-11-08). */
         AchievementsOff,
         /** The Turbo hotkey and Undo load / save state (mockups 2026-11-08). */

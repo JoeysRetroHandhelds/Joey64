@@ -1213,6 +1213,13 @@ bool environment(unsigned cmd, void* data) {
 
 // Automatic widescreen (N64_WIDE): 0 off, 1 the picture shown is a 4:3 one, 2 a wide one (null on a core without it).
 int (*g_wideShape)() = nullptr;
+// The 64DD's drive (core main.c): change the disk while the game runs, and the disk a state was made with.
+int (*g_ddChange)(const char*, const char*) = nullptr;
+int (*g_ddStatus)() = nullptr;
+int (*g_ddPutNow)(const char*, const char*) = nullptr;
+int (*g_ddDiskId)(char*) = nullptr;
+int (*g_ddStateId)(const void*, size_t, char*) = nullptr;
+std::atomic<bool> g_ddChanging{false}; // a change was asked for: rewind starts over once it's through
 void (*g_wideShapeSet)(int) = nullptr; // after a state load: the shape saved with it
 // The words of game memory that cheats changed and what the game had there (core cheat.c), so a cheat turned off is
 // undone. The core's state doesn't hold that table: it goes with each state and comes back at the load, or a cheat
@@ -2213,6 +2220,8 @@ struct StateRequest {
     std::vector<uint8_t> wide;   // automatic widescreen: the shape of the picture on screen with it (Joey64's "WIDE" block, one byte: g_wideShape's 1 or 2; empty with it off)
     std::vector<uint8_t> vru;    // the VRU game's word list with it (Joey64's "VRU " block; empty for other games)
     std::vector<uint8_t> cheats; // what the game had where cheats changed its memory (Joey64's "CHTO" block; empty when they changed nothing)
+    bool putDisk = false;        // a 64DD state made with another disk in: [disk] goes in first ("": none), [diskWas] back when it doesn't load
+    std::string disk, diskWas;
     SaveWait wait;               // a save between two words that belong together (wide_words.h)
     std::chrono::steady_clock::time_point asked = std::chrono::steady_clock::now();
     bool done = false, ok = false;
@@ -2573,7 +2582,12 @@ bool serveStateRequest(bool ready, bool failEarly) {
         // data cut short (core libretro.c); the core logs why.
         auto load = [&] {
             companion::jumped();
-            if (!core.unserialize(r->data.data(), r->data.size())) return false;
+            if (r->putDisk && !(g_ddPutNow && g_ddPutNow(r->diskWas.c_str(), r->disk.c_str()))) return false;
+            if (!core.unserialize(r->data.data(), r->data.size())) {
+                if (r->putDisk) g_ddPutNow(r->disk.c_str(), r->diskWas.c_str());
+                return false;
+            }
+            r->putDisk = false;
             if (r->wide.size() == 1 && g_wideShapeSet) g_wideShapeSet(r->wide[0]);
             if (!r->vru.empty()) vruStateLoaded(r->vru.data(), r->vru.size());
             giveCheatOriginals(r->cheats, PlayerLoad);
@@ -4251,6 +4265,8 @@ void runLoop() {
         }
         if (Cheevos::waitingForRam())
             Cheevos::ramReady(static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM)), core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM));
+        // Its moments are of the game with the other disk in.
+        if (g_ddChanging && g_ddStatus() != 1) { g_ddChanging = false; g_rewind.clear(); }
         if (!rewinding) {
             Cheevos::doFrame();
             if (Cheevos::takeReset()) {
@@ -4768,6 +4784,12 @@ JNIEXPORT jboolean JNICALL JNI(loadCore)(JNIEnv* env, jobject, jstring path, jst
 #endif
     g_wideDown = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_wide_down"));
     g_wideShape = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_wide_shape"));
+    g_ddChange = reinterpret_cast<int (*)(const char*, const char*)>(dlsym(core.handle, "joey64_dd_change"));
+    g_ddStatus = reinterpret_cast<int (*)()>(dlsym(core.handle, "joey64_dd_status"));
+    g_ddPutNow = reinterpret_cast<int (*)(const char*, const char*)>(dlsym(core.handle, "joey64_dd_put_now"));
+    g_ddDiskId = reinterpret_cast<int (*)(char*)>(dlsym(core.handle, "joey64_dd_disk_id"));
+    g_ddStateId = reinterpret_cast<int (*)(const void*, size_t, char*)>(dlsym(core.handle, "joey64_dd_state_id"));
+    g_ddChanging = false;
     g_wideShapeSet = reinterpret_cast<void (*)(int)>(dlsym(core.handle, "joey64_wide_shape_set"));
     g_codeChanged = reinterpret_cast<void (*)(uint32_t, unsigned)>(dlsym(core.handle, "joey64_code_changed"));
     g_cheatOriginals = reinterpret_cast<size_t (*)(void*, size_t)>(dlsym(core.handle, "joey64_cheat_originals"));
@@ -6203,7 +6225,13 @@ JNIEXPORT jbyteArray JNICALL JNI(stateCheats)(JNIEnv* env, jobject) {
     return out;
 }
 
-JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jbyteArray wide, jbyteArray cheats, jboolean start, jint timeoutMs) {
+// A disk's 4 characters as text: a disk that isn't a finished game's can have any bytes there.
+static const char* printableId(char* id) {
+    for (int i = 0; i < 4; ++i) if (id[i] < 0x20 || id[i] > 0x7e) id[i] = '?';
+    return id;
+}
+
+JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data, jbyteArray achv, jbyteArray vru, jbyteArray wide, jbyteArray cheats, jstring disk, jstring diskWas, jboolean start, jint timeoutMs) {
     g_loadUnseen = false;
     if (g_netplay) { LOGI("netplay: state load refused"); return JNI_FALSE; }
     StateRequest req;
@@ -6231,9 +6259,44 @@ JNIEXPORT jboolean JNICALL JNI(loadState)(JNIEnv* env, jobject, jbyteArray data,
         req.cheats.resize((size_t)a);
         env->GetByteArrayRegion(cheats, 0, a, reinterpret_cast<jbyte*>(req.cheats.data()));
     }
+    if (disk) {
+        auto text = [&](jstring s) { std::string out; if (s) { const char* c = env->GetStringUTFChars(s, nullptr); out = c; env->ReleaseStringUTFChars(s, c); } return out; };
+        req.putDisk = true;
+        req.disk = text(disk);
+        req.diskWas = text(diskWas);
+    }
     const bool served = runStateRequest(req, timeoutMs);
     g_loadUnseen = !req.seen;
     return served && req.ok ? JNI_TRUE : JNI_FALSE;
+}
+
+// The 64DD's drive: [path] in ("": the disk out), [now]: what's in it. False: no 64DD game, or a change is under way.
+JNIEXPORT jboolean JNICALL JNI(changeDisk)(JNIEnv* env, jobject, jstring now, jstring path) {
+    if (!g_running || !g_ddChange || !g_ddStatus) return JNI_FALSE;
+    const char* n = env->GetStringUTFChars(now, nullptr);
+    const char* p = env->GetStringUTFChars(path, nullptr);
+    const bool ok = g_ddChange(n, p) != 0;
+    if (ok) g_ddChanging = true;
+    env->ReleaseStringUTFChars(path, p);
+    env->ReleaseStringUTFChars(now, n);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jint JNICALL JNI(diskStatus)(JNIEnv*, jobject) { return g_running && g_ddStatus ? g_ddStatus() : 0; }
+
+JNIEXPORT jstring JNICALL JNI(diskId)(JNIEnv* env, jobject) {
+    char id[5];
+    return g_running && g_ddDiskId && g_ddDiskId(id) ? env->NewStringUTF(printableId(id)) : nullptr;
+}
+
+JNIEXPORT jstring JNICALL JNI(stateDiskId)(JNIEnv* env, jobject, jbyteArray data) {
+    if (!g_ddStateId) return nullptr;
+    char id[5];
+    const jsize n = env->GetArrayLength(data);
+    void* p = env->GetPrimitiveArrayCritical(data, nullptr);
+    const bool known = p && g_ddStateId(p, (size_t)n, id) != 0;
+    if (p) env->ReleasePrimitiveArrayCritical(data, p, JNI_ABORT);
+    return known ? env->NewStringUTF(printableId(id)) : nullptr;
 }
 
 JNIEXPORT jboolean JNICALL JNI(loadUnseen)(JNIEnv*, jobject) { return g_loadUnseen ? JNI_TRUE : JNI_FALSE; }
