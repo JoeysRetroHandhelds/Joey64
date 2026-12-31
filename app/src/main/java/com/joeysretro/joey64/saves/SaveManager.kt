@@ -127,6 +127,7 @@ class SaveManager(private val context: Context, val saveName: String) {
         val change = change(save.name)
         if (!change.keep { backUpNow() != null }) { JLog.e(TAG, "${save.name} not deleted: it couldn't be backed up first"); return false }
         val ok = change.delete { dropWorkingCopy(save.name) }
+        if (ok) com.joeysretro.joey64.launcher.storage.RetroArchSaves.deleted(context, save.name)
         JLog.i(TAG, "deleted ${save.name}: $ok")
         return ok
     }

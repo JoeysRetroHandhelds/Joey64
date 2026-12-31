@@ -134,9 +134,14 @@ object SrmSync {
     /** The save RAM keeps its old key (the save name). */
     private fun key(name: String) = if (name.endsWith(".srm")) name.removeSuffix(".srm") else name
 
-    /** Before the game loads. */
+    /** Before the game loads. Saves shared with RetroArch: its copy, when that one is newer, comes in through the data folder's. */
     @Synchronized
     fun pull(context: Context, saveName: String) {
+        pullFolder(context, saveName)
+        if (RetroArchSaves.beforeGame(context, saveName)) pullFolder(context, saveName)
+    }
+
+    private fun pullFolder(context: Context, saveName: String) {
         val folder = DataFolders.current(context)
         if (folder.isInternal || saveName.isEmpty()) return
         val st = stamps(context)
@@ -162,9 +167,14 @@ object SrmSync {
         for (n in syncNames(context, saveName)) pullFile(folder.space, workDir(context), n, st)
     }
 
-    /** Puts the game's working copies in the picked folder when they changed since the last time. */
+    /** Puts the game's working copies in the picked folder when they changed since the last time, and in RetroArch's. */
     @Synchronized
     fun push(context: Context, saveName: String) {
+        pushFolder(context, saveName)
+        RetroArchSaves.afterSave(context, saveName)
+    }
+
+    private fun pushFolder(context: Context, saveName: String) {
         val folder = DataFolders.current(context)
         if (folder.isInternal || saveName.isEmpty()) return
         val st = stamps(context)

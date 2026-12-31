@@ -806,6 +806,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
             // A crash can flush SRAM even with recovery states disabled. Check working copies on IO
             // before deciding whether there is a recovery card to show.
             try { com.joeysretro.joey64.launcher.storage.SrmSync.pushAll(app).also { waits = !it } } catch (e: Exception) { waits = true; JLog.e(TAG, "recovery: can't push the saves: $e") }
+            // Shared with RetroArch: what was played there since comes in, once this play's own saves are out.
+            com.joeysretro.joey64.launcher.storage.RetroArchShare.check(app)
             // Quit saves the data folder couldn't take: it may be back while this process lived on.
             GameStates.commitAllLater(app)
             val lost = dataLostNow()

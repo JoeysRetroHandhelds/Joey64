@@ -184,7 +184,17 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
         DataFolderMove.start(context, tree.toString())
     }
 
-    LaunchedEffect(busy) { onBusy(busy) }
+    // Game saves: Joey64 alone, or shared with RetroArch.
+    val share by com.joeysretro.joey64.launcher.storage.RetroArchShare.state.collectAsState()
+    val shared = remember(share) { com.joeysretro.joey64.launcher.storage.RetroArchSaves.where(context) }
+    val pickRetroArch = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        landing?.arm()
+        tree ?: return@rememberFilePicker
+        com.joeysretro.joey64.launcher.storage.RetroArchShare.pick(context, tree.toString())
+    }
+    GameSavesAsk(share)
+
+    LaunchedEffect(busy || share.busy) { onBusy(busy || share.busy) }
     // Storage (mockup 2026-12-26): counted once focus gets to its row, never for opening the tab.
     val use by com.joeysretro.joey64.saves.StorageUse.use.collectAsState()
     val useBefore = remember { com.joeysretro.joey64.saves.StorageUse.lastTotal(context) }
@@ -196,6 +206,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     // One list with the panel beside it (2026-11-11).
     val panel = remember(nav.page) { com.joeysretro.joey64.launcher.components.ListPanelState() }
     val (title, text) = describe(words, focused, o).let { d -> folderNote?.takeIf { focused == "folder" }?.let { d.first to it } ?: d }
+        .let { d -> shared?.takeIf { focused == "gamesaves" }?.let { d.first to words.get(R.string.game_saves_help_retroarch, it) } ?: d }
     fun <T> pick(all: List<T>, cur: T, label: (T) -> String, detail: (T) -> String?, set: (T) -> Unit) =
         com.joeysretro.joey64.launcher.components.PanelInfo(title, text,
             all.map { com.joeysretro.joey64.launcher.components.PanelChoice(label(it), detail(it), it == cur) }) { i -> set(all[i]) }
@@ -253,6 +264,8 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                     PageRow(SettingsPage.ImportExport, nav, focused) { focused = it }
                     SectionLabel(stringResource(R.string.settings_section_kept))
                     row("folder", stringResource(R.string.saves_row_data_folder), more(if (folderLost) stringResource(R.string.data_lost_value) else folderLabel(context, words, folderTree))) { popup = "folder" }
+                    JoeyRow(stringResource(R.string.saves_row_game_saves), Modifier.initialFocus(focused == "gamesaves"), value = gameSavesValue(words, share, shared != null),
+                        sideways = true, onFocused = { if (it) focused = "gamesaves" }) { if (!busy && !share.busy) popup = "gamesaves" }
                     JoeyRow(stringResource(R.string.storage_title), Modifier.initialFocus(focused == "storage"), value = useTotal?.let { more(it) } ?: opens,
                         sideways = true, isNew = true, onFocused = { if (it) focused = "storage" }) { if (!busy) onStorage() }
                 }
@@ -342,6 +355,11 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             }
         }
         "change" -> change?.let { (to, plan) -> ChangeFormatPopup(to, plan, close) { popup = null; SaveFormats.change(context, to) } }
+        "gamesaves" -> GameSavesPopup(shared != null, close) { retroArch ->
+            popup = null
+            if (retroArch) pickRetroArch.launch(com.joeysretro.joey64.launcher.storage.RetroArchSaves.treeUri(context)?.let { pickerStart(it) } ?: android.provider.DocumentsContract.buildDocumentUri(com.joeysretro.joey64.launcher.storage.RomFolders.EXTERNAL_STORAGE, com.joeysretro.joey64.launcher.storage.RomFolderRules.PRIMARY + ":RetroArch"))
+            else if (shared != null) com.joeysretro.joey64.launcher.storage.RetroArchShare.leave(context)
+        }
         "folder" -> FolderPopup(folderTree == null, close) { pick ->
             popup = null
             if (pick) pickFolder.launch(pickerStart(folderTree))
@@ -351,6 +369,19 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
 }
 
 private const val TAG = "Joey64SavesTab"
+
+/** The Game saves row: which app's folder, or what the last pick came to. */
+private fun gameSavesValue(words: Words, s: com.joeysretro.joey64.launcher.storage.RetroArchShare.State, shared: Boolean): String {
+    if (s.busy) return words.get(R.string.save_copy_copying)
+    if (s.failed > 0) return words.get(R.string.save_copy_failed)
+    return when (s.said) {
+        com.joeysretro.joey64.launcher.storage.RetroArchShare.Said.NotRetroArch -> words.get(R.string.game_saves_not_retroarch)
+        com.joeysretro.joey64.launcher.storage.RetroArchShare.Said.InPlay -> words.get(R.string.saves_move_in_play)
+        com.joeysretro.joey64.launcher.storage.RetroArchShare.Said.Failed -> words.get(R.string.save_copy_failed)
+        com.joeysretro.joey64.launcher.storage.RetroArchShare.Said.Unreachable -> words.get(R.string.data_lost_value)
+        null -> words.get(R.string.saves_value_more, words.get(if (shared) R.string.game_saves_retroarch else R.string.game_saves_joey64))
+    }
+}
 
 /** A panel with [said] under its lines; with no panel (a narrow screen) it goes with the help. */
 private fun saidPanel(title: String, help: String, lines: List<Pair<String, String>>, said: List<String>, wide: Boolean) =
@@ -431,6 +462,7 @@ private fun describe(words: Words, row: String, o: SavesOptions): Pair<String, S
     "copy" -> words.get(R.string.save_copy_row) to words.get(R.string.save_copy_help)
     "format" -> words.get(R.string.save_format_row) to words.get(R.string.save_format_help)
     "folder" -> words.get(R.string.saves_row_data_folder) to words.get(R.string.saves_data_folder_help)
+    "gamesaves" -> words.get(R.string.saves_row_game_saves) to words.get(R.string.game_saves_help)
     "timed" -> words.get(R.string.saves_row_timed) to words.get(R.string.saves_timed_help)
     else -> words.get(R.string.saves_row_recovery) to words.get(R.string.saves_recovery_help)
 }

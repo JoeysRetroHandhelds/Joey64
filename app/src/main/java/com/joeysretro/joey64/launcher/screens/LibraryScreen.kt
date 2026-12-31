@@ -178,6 +178,9 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
                 if (go) onFzAgain()
             }
     }
+    // Saves shared with RetroArch that both apps changed since the last look; never over another question.
+    val share = com.joeysretro.joey64.launcher.storage.RetroArchShare.state.collectAsStateWithLifecycle().value
+    if (askState == null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value && fzAgainAt == null) GameSavesAsk(share)
     NeedsBiosPopup(model) { context.startActivity(it) }
     NeedsCartPopup(model) { context.startActivity(it) }
     NeedsVoicePopup(model) { context.startActivity(it) }

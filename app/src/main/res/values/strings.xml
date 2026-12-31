@@ -5154,6 +5154,16 @@
     <string name="stick_split_change">%1$s　 to　 %2$s</string>
     <string name="stick_split_move">Move %1$s to %2$s</string>
     <string name="stick_split_pick">Pick another input for %1$s</string>
+    <string name="saves_row_game_saves">Game saves</string>
+    <string name="game_saves_joey64">Joey64</string>
+    <string name="game_saves_retroarch">RetroArch</string>
+    <string name="game_saves_help">Choose where games save progress. Save states stay in Joey64.</string>
+    <string name="game_saves_help_retroarch">Saves go to %1$s. Save states stay in Joey64.</string>
+    <string name="game_saves_note">Use the same game saves in both apps.\nSave states stay in Joey64.</string>
+    <string name="game_saves_choose">Choose which saves to use</string>
+    <string name="game_saves_choose_note">The other copy of each save is kept as a backup</string>
+    <string name="game_saves_use">Use selected saves</string>
+    <string name="game_saves_not_retroarch">Not a RetroArch folder</string>
     <string name="picker_missing_title">Can\'t open the folder picker</string>
     <string name="picker_missing_text">Joey64 uses Android\'s Files app to choose folders, and it\'s turned off or missing on this device. Turn it on in Android\'s settings, then try again.</string>
     <string name="picker_missing_settings">Open settings</string>
