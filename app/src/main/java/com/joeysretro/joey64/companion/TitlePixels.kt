@@ -10,16 +10,41 @@ internal class TitlePixels(val width: Int, val height: Int) {
 
     companion object {
         private data class Vertex(val x:Int, val y:Int, val z:Int, val u:Int, val v:Int, val rgb:Int)
-        private data class Face(val a:Vertex, val b:Vertex, val c:Vertex, val texture:Int)
+        /** A 32x32 RGBA16 picture at [at], or one of palette numbers [w] wide when it has a [palette]. */
+        private data class Texture(val at:Int, val palette:Int=-1, val w:Int=32)
+        private data class Face(val a:Vertex, val b:Vertex, val c:Vertex, val texture:Texture?)
 
-        /** Front view of an unlit segmented display list with 32x32 RGBA16 textures. */
-        fun model(src: ByteBuffer, start: Int): TitlePixels {
-            val vertices = arrayOfNulls<Vertex>(16)
+        /** Front view of a segmented display list with 32x32 RGBA16 textures. The [newer] kind may also have parts lit by
+         * one lamp and textures with a palette. */
+        fun model(src: ByteBuffer, start: Int, newer: Boolean = false): TitlePixels {
+            val code = DrawCode(newer)
+            val vertices = arrayOfNulls<Vertex>(code.slots)
             val faces = ArrayList<Face>()
             var texture = -1
+            var numbered = false
+            var palette = -1
+            var wide = 32
+            var lamp = -1
+            var ambient = -1
             var textured = false
             var lighting = false
             var budget = 8192
+            /** The colour of a lit corner, whose colour bytes are the way it faces. */
+            fun shade(p: Int): Int {
+                require(lamp >= 0 && ambient >= 0)
+                var dot = 0.0
+                var facing = 0.0
+                var aim = 0.0
+                for (i in 0..2) {
+                    val n = src.get(p + 12 + i).toDouble()
+                    val l = src.get(lamp + 8 + i).toDouble()
+                    dot += n * l; facing += n * n; aim += l * l
+                }
+                val light = max(0.0, dot / max(1.0, sqrt(facing * aim)))
+                fun channel(i: Int) = min(255.0, (src.get(ambient + i).toInt() and 255) +
+                    light * (src.get(lamp + i).toInt() and 255)).toInt()
+                return (channel(0) shl 16) or (channel(1) shl 8) or channel(2)
+            }
             fun run(address: Int, depth: Int) {
                 require(depth <= 8)
                 var pos = address
@@ -37,25 +62,37 @@ internal class TitlePixels(val width: Int, val height: Int) {
                             if (cmd and 0xff0000 != 0) return
                         }
                         4 -> {
-                            val first = (cmd ushr 16) and 15
-                            for (i in 0..((cmd ushr 20) and 15)) {
+                            val first = code.first(cmd)
+                            for (i in 0 until code.count(cmd)) {
                                 val p = offset + i*16
                                 fun word(j:Int) = src.getShort(p+j).toInt()
-                                vertices[first+i] = Vertex(word(0),word(2),word(4),word(8),word(10),src.getInt(p+12) ushr 8)
+                                vertices[first+i] = Vertex(word(0),word(2),word(4),word(8),word(10),
+                                    if (newer && lighting) shade(p) else src.getInt(p+12) ushr 8)
                             }
                         }
-                        0xfd -> texture = offset
+                        0xfd -> { texture = offset; numbered = (cmd ushr 21 and 7) == 2 }
+                        0xf0 -> { require(newer); palette = texture }
+                        0xf2 -> wide = (arg ushr 12 and 0xfff)/4 + 1
+                        3 -> {
+                            require(newer)
+                            when (cmd ushr 16 and 255) { 0x86 -> lamp = offset; 0x88 -> ambient = offset }
+                        }
+                        0xb9,0xba,0xbc,0xf8 -> require(newer)
                         0xbb -> textured = cmd and 1 != 0
                         0xb7 -> if (arg and 0x20000 != 0) lighting = true
                         0xb6 -> if (arg and 0x20000 != 0) lighting = false
-                        0xbf -> {
-                            require(!lighting)
-                            fun v(shift:Int) = requireNotNull(vertices[((arg ushr shift) and 255)/10])
-                            val face = Face(v(16),v(8),v(0),if (textured) texture else -1)
-                            // The black geometry is a separate backdrop.
-                            if ((face.a.rgb or face.b.rgb or face.c.rgb) != 0) faces.add(face)
+                        0xbf,0xb1 -> {
+                            require(newer || !lighting)
+                            val corners = requireNotNull(code.faces(cmd,arg))
+                            val picture = if (!textured) null else if (numbered) Texture(texture,palette,wide) else Texture(texture)
+                            for (i in corners.indices step 3) {
+                                fun v(j:Int) = requireNotNull(vertices[corners[i+j]])
+                                val face = Face(v(0),v(1),v(2),picture)
+                                // The black geometry is a separate backdrop.
+                                if ((face.a.rgb or face.b.rgb or face.c.rgb) != 0) faces.add(face)
+                            }
                         }
-                        0xe6,0xe7,0xe8,0xf2,0xf3,0xf5,0xfc -> Unit
+                        0xe6,0xe7,0xe8,0xf3,0xf5,0xfc -> Unit
                         else -> error("Unsupported display command")
                     }
                 }
@@ -67,7 +104,7 @@ internal class TitlePixels(val width: Int, val height: Int) {
             val scale = 1879.0/(points.maxOf { it.x }-left)
             val out = TitlePixels(1880, ceil((top-points.minOf { it.y })*scale).toInt()+1)
             val depth = FloatArray(out.pixels.size) { Float.NEGATIVE_INFINITY }
-            var remaining = 24000000L
+            var remaining = if (newer) 80000000L else 24000000L
             for ((a,b,c,tex) in faces) {
                 val ax=(a.x-left)*scale; val ay=(top-a.y)*scale
                 val bx=(b.x-left)*scale; val by=(top-b.y)*scale
@@ -87,10 +124,11 @@ internal class TitlePixels(val width: Int, val height: Int) {
                     val z=(a.z*u+b.z*v+c.z*w).toFloat()
                     if (z<=depth[i]) continue
                     depth[i]=z
-                    val color=if (tex<0) 0xffff else {
-                        val tx=((a.u*u+b.u*v+c.u*w)/32).toInt() and 31
+                    val color=if (tex==null) 0xffff else {
+                        val tx=((a.u*u+b.u*v+c.u*w)/32).toInt().mod(tex.w)
                         val ty=((a.v*u+b.v*v+c.v*w)/32).toInt() and 31
-                        src.getShort(tex+2*(ty*32+tx)).toInt()
+                        if (tex.palette<0) src.getShort(tex.at+2*(ty*32+tx)).toInt()
+                        else src.getShort(tex.palette+2*(src.get(tex.at+ty*tex.w+tx).toInt() and 255)).toInt()
                     }
                     fun channel(s:Int,t:Int):Int {
                         val value=((a.rgb ushr s) and 255)*u+((b.rgb ushr s) and 255)*v+((c.rgb ushr s) and 255)*w

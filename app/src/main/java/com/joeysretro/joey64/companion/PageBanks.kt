@@ -1562,7 +1562,7 @@ internal object PageBanks {
             if(bank.optBoolean("carrierModel")) result["logo"]=CarrierLaunch.model(data.duplicate().order(data.order()))
             if(bank.optBoolean("goldModel")) result["emblem"]=GoldBlades.emblem(data.duplicate().order(data.order()))
             bank.optJSONArray("titleModel")?.let {
-                val image=TitlePixels.model(data,it.getInt(0))
+                val image=TitlePixels.model(data,it.getInt(0),it.optBoolean(1))
                 result["logo"]=Bitmap.createBitmap(image.pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
             }
             // Without the scene the logo still stands on the page's background.
@@ -1570,7 +1570,11 @@ internal object PageBanks {
                 val sources = bank.optJSONArray("castleBanks")?.let { a ->
                     IntArray(a.length()) { a.getString(it).toInt(16) }
                 }
-                result["castle"]=Bitmap.createBitmap(CastleView.render(sources) { mio(rom,it) },CastleView.W,CastleView.H,Bitmap.Config.ARGB_8888)
+                val place = bank.optJSONObject("castlePlace")?.let { p ->
+                    fun all(key: String) = p.getJSONArray(key).let { a -> IntArray(a.length()) { a.getString(it).toInt(16) } }
+                    CastleView.Place(all("lists"),p.getString("tower").toInt(16),p.getString("objects").toInt(16),all("trees"),p.optBoolean("newer"))
+                }
+                result["castle"]=Bitmap.createBitmap(CastleView.render(sources,place) { mio(rom,it) },CastleView.W,CastleView.H,Bitmap.Config.ARGB_8888)
             } catch (_:Exception) { }
             bank.optJSONArray("emblem")?.let {
                 val image=TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4))

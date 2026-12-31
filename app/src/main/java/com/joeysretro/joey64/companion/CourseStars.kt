@@ -143,7 +143,8 @@ internal object CourseStars {
             val offset = i * bits
             val byte = data.get(start + offset / 8).toInt()
             val value = byte ushr (8 - bits - offset % 8)
-            if (pal) (value and 1) * 15 else value and 15
+            // The lowest of four bits is the opacity, the others are brightness.
+            (value and 1) * 15
         }
     }
 
