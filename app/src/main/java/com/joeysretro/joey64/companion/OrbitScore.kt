@@ -3,6 +3,17 @@ package com.joeysretro.joey64.companion
 import android.graphics.*
 
 internal object OrbitScore {
+    private val segments = java.util.WeakHashMap<Bitmap,PageInk.Edges?>()
+
+    // The unlit part of a digit is opaque too. Measure the red channel that
+    // drives the lamp filter, at half of its full intensity of 148.
+    private fun litEdges(digit:Bitmap) = synchronized(segments) {
+        segments.getOrPut(digit) {
+            PageInk.measure(digit.width,digit.height) { x,y ->
+                if (((digit.getPixel(x,y) ushr 16) and 255) >= 74) -1 else 0
+            }
+        }
+    }
     private val horizon=ColorMatrixColorFilter(ColorMatrix().apply { setScale(1.85f,1.85f,1.85f,1f) })
     // Only lit segments have red. Recover their mint color after bilinear filtering.
     private val lit=ColorMatrixColorFilter(floatArrayOf(
@@ -63,14 +74,20 @@ internal object OrbitScore {
         c.drawRect(9f,23f,117f,39f,p)
         c.drawCircle(136f,17f,16f,p)
         c.drawBitmap(art.getValue("panel"),0f,0f,p)
-        val score=values.getValue("score").toString()
+        val score=values.getValue("score").toString().map { art.getValue("@padded/"+it) }
+        val bounds=PageInk()
+        score.forEachIndexed { i,digit ->
+            litEdges(digit)?.let { bounds.add(i*9f,digit.width.toFloat(),it) }
+        }
+        // Centers of the two openings at the midlines of the digits.
+        val left=bounds.shift(73f)
         p.colorFilter=lit
-        score.forEachIndexed { i,ch ->
-            c.drawBitmap(art.getValue("@padded/"+ch),67.5f+(2*i+1-score.length)*4.5f,6f,p)
+        score.forEachIndexed { i,digit ->
+            c.drawBitmap(digit,left+i*9f,6f,p)
         }
         p.colorFilter=null
         val digit=art.getValue("@padded/spare"+values.getValue("spares"))
-        c.drawBitmap(digit,136f-digit.width/2f,12f,p)
+        c.drawBitmap(digit,PageInk.start(digit,137.5f,digit.width.toFloat()),12f,p)
         c.restore()
     }
 }
