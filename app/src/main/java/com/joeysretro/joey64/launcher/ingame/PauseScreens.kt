@@ -123,7 +123,7 @@ sealed interface PauseScreen {
      * box art when Joey64 has it.
      */
     data class PickStart(val gameTitle: String, val states: List<com.joeysretro.joey64.states.GameStates.SlotFile>,
-                         val cover: java.io.File? = null) : PauseScreen
+                         val cover: com.joeysretro.joey64.launcher.boxart.Cover? = null) : PauseScreen
     /**
      * Netplay (mockup 2026-11-10, screen 1): [player]'s pause menu has the game stopped for everyone. No buttons;
      * it goes by itself when they're back. B opens this player's own menu.

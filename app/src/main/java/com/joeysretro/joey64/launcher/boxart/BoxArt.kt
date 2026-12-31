@@ -39,7 +39,7 @@ object BoxArtTable {
 
 /**
  * Box art (plan, Phase 2; ScreenScraper since 2026-11-07, libretro-thumbnails before):
- * covers from [ScreenScraper], downloaded once and kept in `files/boxart/<md5>.jpg`. One request at
+ * covers from [ScreenScraper], downloaded once and kept in the data folder ([CoverStore]). One request at
  * a time (its limit without a user account). Each game is looked up by its ROM's MD5; when the game
  * found doesn't fit the name (most hacks hash to the original game), by name, so a hack with a cover
  * of its own gets it, else the original game's cover. A game in [BoxArtFixes] gets the cover that
@@ -58,28 +58,19 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         data class Waits(val found: Int) : Outcome
     }
 
+    /** Joey64's own storage: rooms' covers, and every cover while no data folder is picked. */
     val dir: File get() = File(context.filesDir, "boxart")
 
-    fun file(md5: String) = File(dir, "$md5.jpg")
+    private val store get() = Covers.store(context)
 
-    /** A picture the user chose (Details, Change box art), kept apart so Downloaded art can come back. */
-    fun customFile(md5: String) = File(File(dir, "custom"), "$md5.jpg")
-
-    /** Removes [md5]'s chosen picture, here and in the data folder's boxart/custom/. */
-    fun dropCustom(md5: String) {
-        val f = customFile(md5)
-        if (f.exists() && !f.delete()) JLog.w(TAG, "can't remove ${f.name}")
-        CoverMirror(context, dir).drop(md5, custom = true)
-    }
+    /** Removes [md5]'s chosen picture. */
+    fun dropCustom(md5: String) = store.drop(Cover.custom(md5).name)
 
     /** The picture chosen for a game whose MD5 was [from] is [to]'s. */
-    fun moveCustom(from: String, to: String) {
-        val old = customFile(from)
-        if (!old.isFile) return
-        val new = customFile(to)
-        if (new.isFile || !old.renameTo(new)) return
-        CoverMirror(context, dir).run { put(new, custom = true); drop(from, custom = true) }
-    }
+    fun moveCustom(from: String, to: String) = store.move(Cover.custom(from).name, Cover.custom(to).name)
+
+    /** [cover] is there (no folder access: safe while drawing). */
+    fun has(cover: Cover) = store.has(cover.name)
 
     /**
      * Keeps the picked image [uri] as [md5]'s own cover: decoded at most [CUSTOM_WIDTH] wide (a
@@ -95,17 +86,9 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
             ?: throw IOException("not an image")
         val bmp = if (decoded.width > CUSTOM_WIDTH) Bitmap.createScaledBitmap(decoded, CUSTOM_WIDTH, customHeight(decoded.width, decoded.height), true)
             .also { decoded.recycle() } else decoded
-        val to = customFile(md5)
-        to.parentFile?.mkdirs()
-        val part = File(to.parentFile, to.name + ".part")
-        try {
-            part.outputStream().use { if (!bmp.compress(Bitmap.CompressFormat.JPEG, 90, it)) throw IOException("can't encode") }
-            if (!part.renameTo(to)) throw IOException("can't rename ${part.name}")
-        } finally {
-            bmp.recycle()
-            part.delete()
-        }
-        CoverMirror(context, dir).put(to, custom = true)
+        val out = java.io.ByteArrayOutputStream()
+        try { if (!bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)) throw IOException("can't encode") } finally { bmp.recycle() }
+        if (!store.put(Cover.custom(md5).name, out.toByteArray())) throw IOException("can't keep the picture")
     }
 
     /** Looks up and downloads the cover of every library game not looked up yet (or found with none over a week ago). [onCover] after each new one. */
@@ -114,46 +97,41 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
                       onNoAnswer: (Boolean) -> Unit = {},
                       /** Asked before each download: false leaves the rest for a run on Wi-Fi. The data folder's covers come either way. */
                       may: () -> Boolean = { true }, onCover: () -> Unit = {}): Outcome = withContext(Dispatchers.IO) {
-        // The data folder's covers first (a new install on the same folder), and every cover kept here goes there
-        // after the run, however it ends ([CoverMirror]).
-        val mirror = CoverMirror(context, dir)
-        val back = fromDataFolder(mirror, onCover)
-        try {
-            fetchHere(maxWidth, onProgress, onNoAnswer, may, onCover).let { o -> if (back > 0 && o is Outcome.Done) o.copy(found = o.found + back) else o }
-        } finally {
-            runCatching { mirror.fill() }.onFailure { JLog.w(TAG, "covers: not copied to the data folder ($it)") }
-        }
+        // Every look is at the data folder's covers as they are now. One that can't be read (its card is out): nothing is
+        // known to be missing, so nothing is looked up.
+        val names = store.names()
+        if (names == null) { JLog.w(TAG, "box art: the data folder can't be read, not now"); return@withContext Outcome.Done(0, 0, 0) }
+        store.refresh()
+        val back = fromDataFolder(names, onCover)
+        fetchHere(maxWidth, onProgress, onNoAnswer, may, onCover).let { o -> if (back > 0 && o is Outcome.Done) o.copy(found = o.found + back) else o }
     }
 
     /**
-     * Covers of games not looked up yet that the data folder has: a chosen picture comes back as the game's own (Custom),
-     * a downloaded one as Downloaded ("datafolder"), without asking ScreenScraper. Returns how many.
+     * Games not looked up yet whose cover is in the data folder already (a new install, or another device on the same
+     * folder): a chosen picture is the game's own (Custom), a downloaded one Downloaded ("datafolder"), without asking
+     * ScreenScraper. Returns how many.
      */
-    private fun fromDataFolder(mirror: CoverMirror, onCover: () -> Unit): Int {
-        if (!mirror.on) return 0
+    private fun fromDataFolder(names: Set<String>, onCover: () -> Unit): Int {
+        if (!store.inFolder) return 0
         val now = System.currentTimeMillis()
         var n = 0
         for (g in db.artToLookUp(now - RETRY_NONE_MS)) {
-            try {
-                val custom = mirror.read(g.md5, custom = true)
-                if (custom != null) {
-                    customFile(g.md5).parentFile?.mkdirs()
-                    keep(custom, customFile(g.md5))
-                    db.chooseArt(g.gameId, ArtKind.Custom)
-                } else {
-                    val got = mirror.read(g.md5, custom = false) ?: continue
-                    dir.mkdirs()
-                    keep(got, file(g.md5))
-                    db.setLookedUpArt(g.gameId, ArtKind.Downloaded.db, "datafolder", now)
-                }
-                n++
-                onCover()
-            } catch (e: IOException) {
-                JLog.w(TAG, "cover for ${g.md5} from the data folder: $e (looked up as usual)")
-            }
+            val custom = Cover.custom(g.md5).name; val got = Cover.downloaded(g.md5).name
+            if (custom in names && isPicture(custom)) db.chooseArt(g.gameId, ArtKind.Custom)
+            else if (got in names && isPicture(got)) db.setLookedUpArt(g.gameId, ArtKind.Downloaded.db, "datafolder", now)
+            else continue
+            n++
+            onCover()
         }
         if (n > 0) JLog.i(TAG, "box art: $n covers from the data folder")
         return n
+    }
+
+    private fun isPicture(name: String): Boolean {
+        val bytes = store.read(name) ?: return false
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        return o.outWidth > 0 && o.outHeight > 0
     }
 
     private suspend fun fetchHere(maxWidth: Int, onProgress: (done: Int, total: Int) -> Unit,
@@ -241,11 +219,12 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
             if (row.kind == ArtKind.Custom.db || row.kind == ArtKind.Hidden.db) continue
             val hash = index[row.md5] ?: continue
             val want = JoeyCovers.PREFIX + hash
-            if (row.kind == ArtKind.Downloaded.db && JoeyCovers.current(row.cover, want, file(row.md5))) continue
+            val name = Cover.downloaded(row.md5).name
+            // One the user deleted from the data folder stays away.
+            if (row.kind == ArtKind.Downloaded.db && (row.cover == want && store.has(name) || store.deleted(name))) continue
             if (!may()) break
             try {
-                dir.mkdirs()
-                keep(JoeyCovers.checked(covers.picture(row.md5), hash), file(row.md5))
+                keep(JoeyCovers.checked(covers.picture(row.md5), hash), name)
                 db.setLookedUpArt(row.gameId, ArtKind.Downloaded.db, want, now)
                 JLog.i(TAG, "cover for ${row.md5}: Joey64's own")
                 n++
@@ -383,7 +362,7 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         // A known game with its cover's region: straight to the cover, no lookup. Not there (NOMEDIA, or
         // anything that isn't an image): the lookups below, as for any game.
         if (fix is BoxArtFixes.Fix.Game && fix.region != null) {
-            val got = try { download(ScreenScraper.coverUrl(base, fix.id, fix.region, maxWidth), file(g.md5)); true }
+            val got = try { download(ScreenScraper.coverUrl(base, fix.id, fix.region, maxWidth), Cover.downloaded(g.md5).name); true }
                 catch (e: NotAnImage) { JLog.w(TAG, "box art: ${g.fileName}: the listed cover isn't there, looking it up"); false }
             if (got) {
                 db.setLookedUpArt(g.gameId, ArtKind.Downloaded.db, "screenscraper:${fix.id}:${fix.region}", now)
@@ -405,7 +384,7 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         // up again in a week). It was Failed, with no row, so the game was looked up again on every run and never got
         // one (box-art audit 2026-11-22).
         val cover = if (game == null || pick == null) null else (listOf(pick) + game.covers.filter { it != pick }).firstOrNull { c ->
-            try { download(ScreenScraper.mediaUrl(c.second, maxWidth), file(g.md5)); true }
+            try { download(ScreenScraper.mediaUrl(c.second, maxWidth), Cover.downloaded(g.md5).name); true }
             catch (e: NotAnImage) { JLog.w(TAG, "box art: ${g.fileName}: ${game.name}'s ${c.first} cover isn't a picture"); false }
         }
         if (game == null || cover == null) {
@@ -426,11 +405,27 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
     }
     }
 
-    /** Downloads [url] and keeps it as a JPEG, written whole or not at all. */
+    /** Downloads [url] and keeps it as a JPEG, written whole or not at all: a room's file, or a library cover by name. */
     private fun download(url: String, to: File) = keep(ScreenScraper.get(url, "cover"), to)
+    private fun download(url: String, name: String) = keep(ScreenScraper.get(url, "cover"), name)
+
+    private fun keep(bytes: ByteArray, name: String) {
+        if (!store.put(name, jpeg(bytes))) throw IOException("can't keep $name")
+    }
 
     /** Keeps the picture [bytes] as a JPEG at [to], written whole or not at all. */
     private fun keep(bytes: ByteArray, to: File) {
+        val jpeg = jpeg(bytes)
+        val part = File(to.parentFile, to.name + ".part")
+        try {
+            part.writeBytes(jpeg)
+            if (!part.renameTo(to)) throw IOException("can't rename ${part.name}")
+        } finally {
+            part.delete()
+        }
+    }
+
+    private fun jpeg(bytes: ByteArray): ByteArray {
         // Its size first: a picture many times a cover's size is read at a fraction of it, so it can't take all the
         // memory there is (that ends the launcher; code audit 3, p3 L9). Covers come 640 wide or less.
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -440,14 +435,9 @@ class BoxArt(private val context: Context, private val db: LibraryDb) {
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > KEEP_MAX_SIDE) sample *= 2
         val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: throw NotAnImage(bytes.size)
-        val part = File(to.parentFile, to.name + ".part")
-        try {
-            part.outputStream().use { if (!bmp.compress(Bitmap.CompressFormat.JPEG, 90, it)) throw IOException("can't encode") }
-            if (!part.renameTo(to)) throw IOException("can't rename ${part.name}")
-        } finally {
-            bmp.recycle()
-            part.delete()
-        }
+        val out = java.io.ByteArrayOutputStream()
+        try { if (!bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)) throw IOException("can't encode") } finally { bmp.recycle() }
+        return out.toByteArray()
     }
 
     /** Debug builds read a stand-in API address from `files/dev_boxart_base` (a feed on the PC, for testing offline and failures). */

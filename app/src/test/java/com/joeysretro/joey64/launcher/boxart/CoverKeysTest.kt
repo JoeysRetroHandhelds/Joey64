@@ -1,32 +1,28 @@
 package com.joeysretro.joey64.launcher.boxart
 
-import java.io.File
 import org.junit.Assert.*
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 class CoverKeysTest {
-    @get:Rule val tmp = TemporaryFolder()
-
-    @Test fun repeatedPicksChangeOnlyTheSelectedTileEvenWithIdenticalTimestamps() {
+    @Test fun repeatedPicksChangeOnlyTheSelectedTile() {
         val keys = CoverKeys()
-        val chosen = tmp.newFile("custom.jpg")
-        val other = tmp.newFile("downloaded.jpg")
-        val unchanged = keys.key(other)
-        val seen = mutableSetOf(keys.key(chosen))
+        val unchanged = keys.key("a.jpg")
+        val seen = mutableSetOf(keys.key("custom/a.jpg"))
         repeat(3) {
-            keys.replaced(File(chosen.path))
-            assertTrue(seen.add(keys.key(chosen)))
-            assertEquals(unchanged, keys.key(other))
+            keys.replaced("custom/a.jpg")
+            assertTrue(seen.add(keys.key("custom/a.jpg")))
+            assertEquals(unchanged, keys.key("a.jpg"))
         }
+        assertNotEquals(keys.key("a.jpg", 300), keys.key("a.jpg"))
     }
 
-    @Test fun fileDateStillInvalidatesDownloads() {
-        val keys = CoverKeys()
-        val file = tmp.newFile("cover.jpg")
-        val old = keys.key(file)
-        assertTrue(file.setLastModified(file.lastModified() - 60000))
-        assertNotEquals(old, keys.key(file))
+    @Test fun aCoverIsHalvedOnlyWhileItFillsTheTile() {
+        assertEquals(2, CoverImages.sample(640, 448, 300))
+        assertEquals(1, CoverImages.sample(640, 448, 420))
+        assertEquals(4, CoverImages.sample(640, 448, 150))
+        // A tall one fills the tile's width, a very flat one its height.
+        assertEquals(1, CoverImages.sample(320, 448, 300))
+        assertEquals(1, CoverImages.sample(1024, 200, 300))
+        assertEquals(1, CoverImages.sample(0, 0, 300))
     }
 }

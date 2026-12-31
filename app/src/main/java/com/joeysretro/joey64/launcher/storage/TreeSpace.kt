@@ -322,6 +322,12 @@ class TreeSpace(
         return resolver.openInputStream(documentUri(child.docId))
     }
 
+    override fun openDirect(path: List<String>): InputStream? {
+        if (treeUri.authority != "com.android.externalstorage.documents") return openRead(path)
+        val id = (if (rootDocId.endsWith(":")) rootDocId else "$rootDocId/") + path.joinToString("/")
+        return try { resolver.openInputStream(documentUri(id)) } catch (e: java.io.FileNotFoundException) { null }
+    }
+
     override fun openWrite(path: List<String>): OutputStream {
         val id = fileIdForWrite(path) ?: throw java.io.IOException("can't create ${path.joinToString("/")}")
         // "wt": plain "w" doesn't truncate on some providers (Android 10), which left old bytes

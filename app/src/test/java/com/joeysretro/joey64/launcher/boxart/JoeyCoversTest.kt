@@ -8,18 +8,6 @@ import java.io.File
 class JoeyCoversTest {
     @get:org.junit.Rule val tmp = org.junit.rules.TemporaryFolder()
 
-    @Test fun databaseMarkerCannotStandInForMissingOrEmptyCover() {
-        val file = File(tmp.root,"cover.jpg")
-        val marker = "joey64:fixture"
-        assertEquals(false, JoeyCovers.current(marker,marker,file))
-        file.writeBytes(byteArrayOf())
-        assertEquals(false, JoeyCovers.current(marker,marker,file))
-        file.writeText("present")
-        assertEquals(true, JoeyCovers.current(marker,marker,file))
-        assertEquals(false, JoeyCovers.current("older",marker,file))
-        assertEquals(false, JoeyCovers.current(marker,marker,tmp.root))
-    }
-
     @Test fun stalePictureCannotReceiveTheNewIndexMarker() {
         val picture = "fixture".toByteArray()
         val expected = "4cf9d4f0069fc18fb3fcc0a50dceb852"
