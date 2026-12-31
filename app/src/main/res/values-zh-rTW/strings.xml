@@ -4167,8 +4167,8 @@
     <string name="data_lost_state_kept">%1$s已儲存在 Joey64 中</string>
     <string name="data_lost_state_kept_line">資料資料夾恢復後就會複製過去。</string>
     <string name="stick_layout">搖桿配置</string>
-    <string name="stick_layout_key">S = N64 搖桿　 C = C 鍵　 1 / 2 = 手把編號</string>
-    <string name="stick_layout_short_key">S = N64 搖桿　 C = C 鍵</string>
+    <string name="stick_layout_key">S = N64 搖桿，C = C 鍵，1 / 2 = 手把編號</string>
+    <string name="stick_layout_short_key">S = N64 搖桿，C = C 鍵</string>
     <string name="stick_layout_standard">標準</string>
     <string name="stick_layout_swapped">交換搖桿</string>
     <string name="stick_layout_shooter">射擊</string>

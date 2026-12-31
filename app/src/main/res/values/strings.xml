@@ -5126,8 +5126,8 @@
     <string name="data_lost_state_kept">%1$s saved in Joey64</string>
     <string name="data_lost_state_kept_line">It\'s copied once your data folder is back.</string>
     <string name="stick_layout">Stick layout</string>
-    <string name="stick_layout_key">S = N64 stick　 C = C button　 1 / 2 = controller number</string>
-    <string name="stick_layout_short_key">S = N64 stick　 C = C button</string>
+    <string name="stick_layout_key">S = N64 stick, C = C button, 1 / 2 = controller number</string>
+    <string name="stick_layout_short_key">S = N64 stick, C = C button</string>
     <string name="stick_layout_standard">Standard</string>
     <string name="stick_layout_swapped">Swapped sticks</string>
     <string name="stick_layout_shooter">Shooter</string>
