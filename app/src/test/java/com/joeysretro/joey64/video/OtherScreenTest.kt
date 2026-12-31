@@ -17,7 +17,7 @@ class OtherScreenTest {
         assertEquals(emptyMap<Int, ScreenRole>(), plan(on, second = second))
         assertEquals(mapOf(tv to ScreenRole.Game), plan(on, tv, second))
         assertEquals(emptyMap<Int, ScreenRole>(), plan(ScreenWants(OtherScreen.MIRROR), tv = tv))
-        assertEquals(on, ScreenWants.of(VideoSettings.resolve(emptyMap(), null)))
+        assertEquals(on.copy(companion = true), ScreenWants.of(VideoSettings.resolve(emptyMap(), null)))
     }
 
     @Test fun aTvAndTheSecondScreenWorkAtTheSameTime() {
@@ -183,8 +183,27 @@ class OtherScreenTest {
         assertEquals(listOf("TV only", "TV + Game info", "Mirror"), tv.map { it.label(w) })
         assertEquals(listOf("info"), tv.filter { it.experimental }.map { it.value })
         assertEquals("tv", VideoKey.TvOutput.default)
-        assertEquals("off", VideoKey.CompanionScreen.default)
+        assertEquals("on", VideoKey.CompanionScreen.default)
+        assertEquals("off", VideoKey.PortraitPage.default)
         assertEquals("off", VideoKey.SwapScreens.default)
+    }
+
+    @Test fun companionDefaultsToOnButHonoursAnExplicitOffFromAnOlderVersion() {
+        val key = VideoKey.CompanionScreen
+        val previous = VideoSettings.toJson(mapOf(key to "off", VideoKey.PortraitPage to "off"))
+        assertEquals("off", previous.getString("companion_screen"))
+        val saved = VideoSettings.fromJson(previous)
+        fun wants(values: Map<VideoKey, String>) = ScreenWants.of(VideoSettings.resolve(values, null))
+        assertFalse(wants(saved).companion)
+        assertTrue(plan(wants(saved), second = second).isEmpty())
+        val fresh = wants(emptyMap())
+        assertEquals(fresh, wants(saved - key))
+        assertEquals(mapOf(second to ScreenRole.Page), plan(fresh, second = second))
+        assertTrue(plan(fresh, second = second, page = false).isEmpty())
+        assertEquals(mapOf(tv to ScreenRole.Game), plan(fresh, tv, second))
+        val swap = wants(mapOf(VideoKey.SwapScreens to "on"))
+        assertEquals(mapOf(second to ScreenRole.Game), plan(swap, second = second))
+        assertTrue(OtherScreen.pageHere(swap, null, second))
     }
 
     @Test fun aPageIsOnlyWantedWhereItCanShow() {

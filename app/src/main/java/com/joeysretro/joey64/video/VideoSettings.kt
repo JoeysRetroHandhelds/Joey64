@@ -35,7 +35,7 @@ enum class VideoKey(val key: String, private val base: String) {
     /** What a connected TV shows while a game plays: tv, info or mirror ([com.joeysretro.joey64.video.OtherScreen]). All games only, as the two below. */
     TvOutput("tv_output", "tv"),
     /** The device's second screen shows a page from the game, without a TV or with Mirror. */
-    CompanionScreen("companion_screen", "off"),
+    CompanionScreen("companion_screen", "on"),
     PortraitPage("portrait_page", "off"),
     /** The game on the device's second screen, without a TV. */
     SwapScreens("swap_screens", "off"),
