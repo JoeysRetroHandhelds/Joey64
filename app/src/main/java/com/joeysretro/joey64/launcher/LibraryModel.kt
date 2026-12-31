@@ -286,6 +286,8 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     val chipFocused = MutableStateFlow(false)
     /** The Library's Search chip has focus: the hint row says A Search. */
     val searchChipFocused = MutableStateFlow(false)
+    /** The line that says what the Library is busy with has focus: A shows its details. */
+    val workFocused = MutableStateFlow(false)
     /** The rail beside the grid has focus (liblett / libletall mockups): its ▲▼ word's string ("Letter", "Month") for the hint row, else null. */
     val letterRailFocused = MutableStateFlow<Int?>(null)
 
@@ -1250,7 +1252,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
                     val result = scanner.scan(folders, everything) { done, total ->
                         _reading.value = Progress(done, total, started)
                         // New games appear as they're read, a few at a time.
-                        if (done % 6 == 0 || done == total) _all.value = db.libraryGames()
+                        if (done > 0 && (done % 6 == 0 || done == total)) _all.value = db.libraryGames()
                     }
                     newGames = result.read > 0
                     readPrefs().edit().putStringSet(READ_FOLDERS, folders.mapTo(HashSet()) { it.toString() }).apply()

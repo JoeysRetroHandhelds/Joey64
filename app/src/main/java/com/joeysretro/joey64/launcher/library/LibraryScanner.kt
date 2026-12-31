@@ -55,7 +55,7 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
     )
 
     /**
-     * [onProgress] gets (files read so far, files to read) after each one. Cancellable between files. [everything]: the player
+     * [onProgress] gets (files read so far, files to read) as reading starts and after each one. Cancellable between files. [everything]: the player
      * asked, so files that failed before are tried again too ([UnreadFiles]).
      */
     suspend fun scan(treeUris: List<Uri>, everything: Boolean = false, onProgress: (Int, Int) -> Unit = { _, _ -> }): Result = withContext(Dispatchers.IO) {
@@ -154,6 +154,8 @@ class LibraryScanner(private val context: Context, private val db: LibraryDb) {
             treeUris.size, skipped, found.size, db.gameCount(), notRoms.get(), failed.get(),
             com.joeysretro.joey64.reports.LibraryRecords.ScanTime(outcome, read.get(), done.get(), toRead.size,
                 SystemClock.uptimeMillis() - t1 - (GameInFront.millis() - played1), sevenZ, error))
+        // From the start, not from the first file's end: one big file on a slow card was read with nothing said (2026-12-31).
+        if (toRead.isNotEmpty()) onProgress(0, toRead.size)
         fun step(n: Int) {
             if (job?.isActive == false) return
             onProgress(n, toRead.size)

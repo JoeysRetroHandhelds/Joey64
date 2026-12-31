@@ -85,6 +85,9 @@
     <string name="library_box_art_offline_short">封面下载已暂停 · 无网络</string>
     <string name="library_box_art_busy">ScreenScraper 繁忙，封面下载已暂停。稍后会自动重试。</string>
     <string name="library_box_art_busy_short">封面下载已暂停 · ScreenScraper 繁忙</string>
+    <string name="library_box_art_paused">封面下载已暂停</string>
+    <string name="library_box_art_offline_why">无网络。网络恢复后会自动重试。</string>
+    <string name="library_box_art_busy_why">ScreenScraper 繁忙。稍后会自动重试。</string>
     <string name="library_getting_box_art">正在下载封面</string>
     <string name="library_empty_view">这里还没有游戏</string>
     <string name="library_tile_name_copy">%1$s %2$s</string>

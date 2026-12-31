@@ -42,13 +42,18 @@ data class Progress(
 
     /** "37 of 211 · about 20 s left", "… about 2 min left", "… about 2 h left" (from 90 min), "37 of 211". */
     fun text(words: Words, now: Long): String {
-        val left = secondsLeft(now) ?: return count(words)
-        val eta = when {
+        val eta = left(words, now) ?: return count(words)
+        return words.get(R.string.progress_with_eta, count(words), eta)
+    }
+
+    /** "about 20 s left", or null until there's enough to go on. */
+    fun left(words: Words, now: Long): String? {
+        val left = secondsLeft(now) ?: return null
+        return when {
             left < 5 -> words.get(R.string.progress_few_seconds)
             left < 60 -> ((left + 4) / 5 * 5).toInt().let { words.plural(R.plurals.progress_seconds_left, it, it) }
             left < 90 * 60 -> ((left + 30) / 60).toInt().let { words.plural(R.plurals.progress_minutes_left, it, it) }
             else -> ((left + 1800) / 3600).toInt().let { words.plural(R.plurals.progress_hours_left, it, it) }
         }
-        return words.get(R.string.progress_with_eta, count(words), eta)
     }
 }

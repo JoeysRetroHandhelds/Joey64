@@ -99,6 +99,9 @@
     <string name="library_box_art_offline_short">Box art paused · No internet</string>
     <string name="library_box_art_busy">Box art paused · ScreenScraper is busy. Joey64 will try again later.</string>
     <string name="library_box_art_busy_short">Box art paused · ScreenScraper is busy</string>
+    <string name="library_box_art_paused">Box art paused</string>
+    <string name="library_box_art_offline_why">No internet. Joey64 will try again when it\'s back.</string>
+    <string name="library_box_art_busy_why">ScreenScraper is busy. Joey64 will try again later.</string>
     <string name="library_getting_box_art">Getting box art</string>
     <string name="library_empty_view">No games here yet</string>
     <!-- TalkBack: a tile's game name and which copy it is. -->

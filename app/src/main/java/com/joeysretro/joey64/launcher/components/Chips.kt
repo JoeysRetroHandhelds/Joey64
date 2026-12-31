@@ -41,7 +41,7 @@ fun PageChip(text: String, modifier: Modifier = Modifier, /** One of several, an
             .joeyFill(if (blue) c.buttonPrimary else c.chip, shape)
             .pressable(source, onClick = onClick)
             .semantics { if (on != null) { role = Role.RadioButton; selected = on } }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .chipPadding().padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
@@ -49,19 +49,39 @@ fun PageChip(text: String, modifier: Modifier = Modifier, /** One of several, an
     }
 }
 
+/** A chip's 12 dp at each side of its words; given less width, that shrinks to [CHIP_LEAST] before the words are cut. */
+private fun Modifier.chipPadding(): Modifier = layout { m, c ->
+    val pad = 12.dp.roundToPx() * 2
+    val least = CHIP_LEAST.roundToPx() * 2
+    val p = m.measure(c.copy(minWidth = (c.minWidth - pad).coerceAtLeast(0), maxWidth = if (c.hasBoundedWidth) (c.maxWidth - least).coerceAtLeast(0) else c.maxWidth))
+    val w = (p.width + pad).coerceIn(c.minWidth, maxOf(c.minWidth, c.maxWidth))
+    layout(w, p.height) { p.place((w - p.width) / 2, 0) }
+}
+
+private val CHIP_LEAST = 6.dp
+
 /**
  * A page's chips on one line. Without room for all of them, the longest goes on a line of its own under the rest, the
- * line's whole width, until the rest fit: no chip is cut short or scrolled away.
+ * line's whole width, until the rest fit: no chip is cut short or scrolled away. [keep] is room kept free after the first
+ * line: its chips get less padding for it, and never another line, so nothing under them moves. [onFirstEnd] gets where
+ * the first line ends and how tall it is.
  */
 @Composable
-fun WrapChips(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable () -> Unit) =
+fun WrapChips(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp = 8.dp, keep: androidx.compose.ui.unit.Dp = 0.dp,
+             onFirstEnd: ((Int, Int) -> Unit)? = null, content: @Composable () -> Unit) =
     androidx.compose.ui.layout.Layout(content, modifier) { chips, c ->
         val g = gap.roundToPx()
-        val lines = chipLines(chips.map { it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) }, c.maxWidth, g)
-        val placed = lines.map { line -> line.map { i ->
+        val widths = chips.map { it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) }
+        val lines = chipLines(widths, c.maxWidth, g)
+        val first = lines.first().map { widths[it] }
+        val over = if (c.hasBoundedWidth && keep > 0.dp) first.sum() + g * (first.size - 1) + keep.roundToPx() - c.maxWidth else 0
+        val trim = if (over > 0) com.joeysretro.joey64.launcher.library.trimmed(first, over, (12.dp - CHIP_LEAST).roundToPx() * 2) else null
+        val placed = lines.mapIndexed { n, line -> line.mapIndexed { at, i ->
+            if (n == 0 && trim != null) chips[i].measure(androidx.compose.ui.unit.Constraints(maxWidth = trim[at].coerceAtLeast(0))) else
             chips[i].measure(androidx.compose.ui.unit.Constraints(minWidth = if (lines.size > 1 && line.size == 1) c.maxWidth else 0, maxWidth = c.maxWidth))
         } }
         val heights = placed.map { l -> l.maxOfOrNull { it.height } ?: 0 }
+        onFirstEnd?.invoke(placed.first().sumOf { it.width } + g * (placed.first().size - 1), heights.first())
         val width = placed.maxOfOrNull { l -> l.sumOf { it.width } + g * (l.size - 1) } ?: 0
         layout(width.coerceIn(c.minWidth, maxOf(c.minWidth, c.maxWidth)), heights.sum() + g * (lines.size - 1)) {
             var y = 0
