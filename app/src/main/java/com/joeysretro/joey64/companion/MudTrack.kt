@@ -60,7 +60,9 @@ internal object MudTrack {
         // Grave Yard uses a 48 by 49 map. Preserve the original HUD projection
         // in 18-unit texels before fitting the whole layer between the rails.
         c.save()
-        c.translate(620f,475f)
+        val track = image("track")
+        val half = track.width*9f*.86f
+        c.translate(PageInk.start(track,620f,2*half)+half,475f)
         c.scale(.86f,.86f)
         stamp("track",0f,0f,18f)
         fun field(key: String) = Float.fromBits(values.getValue(key))
@@ -87,6 +89,11 @@ internal object MudTrack {
             "3RD" -> intArrayOf(502,612,727)
             else -> intArrayOf(503,609,721)
         }
-        for (i in place.indices) stamp(place[i].toString(),centers[i].toFloat(),959f,10f)
+        val row = PageStrip(c,ink)
+        for (i in place.indices) {
+            val glyph = image(place[i].toString())
+            row.tile(glyph,centers[i]-5f*glyph.width,959f-5f*glyph.height,10f*glyph.width,10f*glyph.height)
+        }
+        row.draw(620f)
     }
 }

@@ -91,7 +91,8 @@ internal object OverdriveTracker {
         wings(c,p,771f)
         p.color = Color.WHITE
         val h = 528f*mark.height/mark.width
-        c.drawBitmap(mark,null,RectF(92f,540f-h,1148f,540f+h),p)
+        val start = PageInk.start(mark,620f,1056f)
+        c.drawBitmap(mark,null,RectF(start,540f-h,start+1056f,540f+h),p)
     }
 
     fun draw(c: Canvas,art: Map<String,Bitmap>,values: Map<String,Int>) {
@@ -105,10 +106,12 @@ internal object OverdriveTracker {
             if (i in -5..5) c.drawRect(50f,366f+i*52,1190f,368f+i*52,p)
         }
         p.color = Color.WHITE
-        c.drawBitmap(art.getValue("route"),null,RectF(132f,119f,1172f,647f),p)
+        val route = art.getValue("route")
+        val start = PageInk.start(route,620f,1040f)
+        c.drawBitmap(route,null,RectF(start,119f,start+1040f,647f),p)
 
         // Scale the original four 64x32 tiles together, preserving the start-line offset.
-        val xs = FloatArray(12) { 657.33f + Float.fromBits(values.getValue("x$it"))*.035f*8/9 }
+        val xs = FloatArray(12) { start+525.33f + Float.fromBits(values.getValue("x$it"))*.035f*8/9 }
         val ys = FloatArray(12) { 125.22f + Float.fromBits(values.getValue("z$it"))*.035f*8/9 }
         val px = xs.copyOf()
         val py = ys.copyOf()
