@@ -435,6 +435,26 @@ class GpuRulesTest {
         }
     }
 
+    /** malisx2 first at 1x on a G52 whose own driver reports Vulkan 1.3; nothing else follows that. */
+    @Test fun maliG52WithVulkan13() {
+        val sys = GpuRules.Driver.SYSTEM; val ours = GpuRules.Driver.MALISX2
+        for (n in listOf("Mali-G52", "Mali-G52 MC2")) {
+            val old = GpuRules.family(arm, n, null); val new = old.copy(vk13 = true)
+            for (x in 1..8) assertEquals("$n ${x}x", listOf(sys, ours), GpuRules.chain(old, 34, x).value)
+            assertEquals(listOf(ours, sys), GpuRules.chain(new, 34, 1).value)
+            for (x in 2..8) assertEquals("$n ${x}x", listOf(sys, ours), GpuRules.chain(new, 34, x).value)
+            // 1x and the steps above keep their trial levels apart
+            assertEquals(n, GpuRules.trialKey(n, new, 1)); assertEquals("$n@system", GpuRules.trialKey(n, new, 2))
+            assertEquals(emptySet<Int>(), GpuRules.speedSkip(new, GpuRules.chain(new, 34, 1).value))
+            assertEquals(setOf(1), GpuRules.speedSkip(new, GpuRules.chain(new, 34, 2).value))
+        }
+        for ((v, n) in listOf(arm to "Mali-G57 MC2", arm to "Mali-G615 MC6", arm to "Mali-G31 MP2", arm to "Mali", adreno to "Adreno (TM) 613",
+                adreno to "Adreno (TM) 740", adreno to "Adreno (TM) 830")) for (x in 1..8) {
+            val f = GpuRules.family(v, n, null)
+            assertEquals("$n ${x}x", GpuRules.chain(f, 34, x), GpuRules.chain(f.copy(vk13 = true), 34, x))
+        }
+    }
+
     /** A level is a place in the chain: a resolution with another first driver keeps its levels apart. */
     @Test fun adreno750OneDriverAcrossSteps() {
         val name = "Adreno (TM) 750"
