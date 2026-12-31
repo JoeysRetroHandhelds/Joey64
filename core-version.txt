@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: a97ea1f48abd453a3ee0d22c298742cb17059e37 2026-12-31 07:31:58 -0600 Sign-extend combiner inputs where they can leave the range, at 1x on Mali-G52 and Adreno 610 
+commit: 48c9c5fcda21201c3f290e8d5e44ca967dd62086 2026-12-31 07:45:49 -0600 Join the GE8300 8x4 raster and depth groups with their alpha test and pipeline wait
 uncommitted: none
-built: 2026-12-31 07:33
-md5: dc15176967bbde7ddcb74c1272ee329b
+built: 2026-12-31 07:48
+md5: 4617bd52a507f9d21db3ab632f9a6dc5
