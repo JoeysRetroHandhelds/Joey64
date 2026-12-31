@@ -238,7 +238,8 @@ fun GamePopups(game: LibraryGame, popup: GamePopup, model: LibraryModel, onPopup
                     if (counts != null || !countsRead) JoeyOption(stringResource(R.string.game_options_saves), modifier = at("saves").then(at("screenshots")),
                         value = (counts?.let { "${savesLabel(it)}  ›" } ?: "›")) {
                         model.openSaves(game) { onPopup(null) }; model.openedFromOptions(game.id, "saves") }
-                    com.joeysretro.joey64.launcher.components.PopupDivider()
+                    // One line, not two, when none of the rows above it is there.
+                    if (gameSettings != null || !settingsRead || signedIn || counts != null || !countsRead) com.joeysretro.joey64.launcher.components.PopupDivider()
                     JoeyOption(stringResource(R.string.game_options_add_to_collection), modifier = Modifier.initialFocus(from == GamePopup.Collections), value = "›") {
                         from = GamePopup.Collections; onPopup(GamePopup.Collections)
                     }
