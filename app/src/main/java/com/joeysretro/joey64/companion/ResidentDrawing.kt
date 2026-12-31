@@ -258,7 +258,8 @@ internal object ResidentDrawing {
                 val w = maxOf(1440f,width)
                 c.drawBitmap(image,Rect(0,0,320,240),center(w,w*.75f),ink)
                 val size = minOf(width*.86f,1080f*1.12f)
-                c.drawBitmap(image,Rect(0,240,264,338),center(size,size*98/264,1080f*.38f),ink)
+                val height = size*98/264
+                c.drawCenteredImage(image,Rect(0,240,264,338),620f,1080f*.38f-height/2,size,height,ink)
             }
             "jungle" -> {
                 val w = maxOf(width,1620f)

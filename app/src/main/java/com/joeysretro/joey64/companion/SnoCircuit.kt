@@ -100,6 +100,6 @@ internal object SnoCircuit {
         val scale = minOf(570f/map.height,1020f/(map.width*ratio))
         val w = map.width*ratio*scale/2
         val h = map.height*scale/2
-        c.drawBitmap(map,null,RectF(620f-w,756f-h,620f+w,756f+h),paint)
+        c.drawCenteredImage(map,null,620f,756f-h,2*w,2*h,paint)
     }
 }

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 
 internal object DeskRace {
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) =
@@ -41,7 +40,7 @@ internal object DeskRace {
             val w = im.width*scale/2
             val h = im.height*scale/2
             p.color = -1
-            c.drawBitmap(im,null,RectF(x-w,y-h,x+w,y+h),if (b.height==8) pixel else p)
+            c.drawCenteredImage(im,null,x.toFloat(),y-h,2*w,2*h,if (b.height==8) pixel else p)
         }
         fun car(x: Int,y: Int,id: Int) {
             val paint = when(id) {
@@ -90,7 +89,8 @@ internal object DeskRace {
             c.drawPath(Path().apply {
                 moveTo(272f,135f); lineTo(272f,207f); lineTo(175f,171f); close()
             },p)
-            pic(mark,670,465,10.4f)
+            // Writing area between the ruled margin and the right edge of the paper.
+            pic(mark,672,465,10.4f)
             car(363,825,0)
             car(670,825,3)
             car(977,825,4)
@@ -105,7 +105,7 @@ internal object DeskRace {
             box(621,y-68,530,133,10,ink)
             box(655,y-76,67,19,3,0xffeab54d)
             box(1050,y-76,67,19,3,0xffeab54d)
-            pic(art.getValue("name$id"),891,y,10f)
+            pic(art.getValue("name$id"),886,y,10f)
         }
     }
 }
