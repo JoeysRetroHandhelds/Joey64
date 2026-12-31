@@ -86,7 +86,8 @@ object PadCapture {
 }
 
 /**
- * Inside a popup: the sticks' axes (X, Y, Z, RZ) and L2 / R2's depths as they move, for Stick feel's preview. Stick moves
+ * Inside a popup: the sticks' axes (X, Y, Z, RZ; by each controller's reach, as in a game) and L2 / R2's depths as they move,
+ * for Stick feel's preview. Stick moves
  * stay in the popup (they no longer move focus); a hat D-pad still does.
  */
 @Composable
@@ -97,13 +98,17 @@ fun StickWatch(onAxes: (FloatArray) -> Unit) {
     DisposableEffect(view) {
         val window = com.joeysretro.joey64.launcher.components.popupKeys(view, layers)
         val original = window?.callback
+        val reach = view.context.getSharedPreferences("sticks", android.content.Context.MODE_PRIVATE)
+        val cals = HashMap<Int, com.joeysretro.joey64.Controllers.StickCal>()
         if (window != null && original != null) {
             window.callback = object : Window.Callback by original {
                 override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
                     if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return original.dispatchGenericMotionEvent(event)
                     PadCapture.note(event)
-                    current.value(floatArrayOf(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y),
-                        event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ),
+                    val cal = cals.getOrPut(event.deviceId) { com.joeysretro.joey64.Controllers.stickCal(event.device, reach) }
+                    val (lx, ly) = cal.apply(0, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
+                    val (rx, ry) = cal.apply(1, event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ))
+                    current.value(floatArrayOf(lx, ly, rx, ry,
                         maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE)),
                         maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))))
                     val hat = event.getAxisValue(MotionEvent.AXIS_HAT_X) != 0f || event.getAxisValue(MotionEvent.AXIS_HAT_Y) != 0f

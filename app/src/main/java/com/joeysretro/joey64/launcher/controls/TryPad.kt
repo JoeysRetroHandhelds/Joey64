@@ -108,7 +108,7 @@ private class TryPads(private val context: Context, private val player: Int, pri
             else PadTry.playerOf(set, PadDevices.isBuiltIn(dev)) { PadDevices.matches(it, dev) }
         val name = if (dev == null) "" else if (!PadDevices.isPad(dev)) dev.name ?: "" else
             when (val d = PadDevices.choiceFor(dev, store.padNames())) { is DeviceChoice.Pad -> d.name; else -> "" }
-        Pad(whose == player, whose, name, Controllers.StickCal(dev?.let { PadIds.of(it) } ?: "unknown", Controllers.profile(dev).stickReach, reach),
+        Pad(whose == player, whose, name, Controllers.stickCal(dev, reach),
             PadTry(player, set, store.hotkeysFor(PadDevices.hotkeysId(dev))))
     }
 

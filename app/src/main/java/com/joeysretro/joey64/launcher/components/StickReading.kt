@@ -15,11 +15,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.R
+import com.joeysretro.joey64.controls.StickFeel
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** The N64 stick as the game gets it, live: X and Y from -1.00 to 1.00 (1 = full tilt), up positive. */
+/** The N64 stick as the game gets it, live: X and Y, 1 = full tilt (Range and the octagon gate go up to 1.50), up positive. */
 @Composable
 fun StickReading(x: Float, y: Float, modifier: Modifier = Modifier) {
     val c = JoeyTheme.colors
@@ -41,6 +42,6 @@ fun StickReading(x: Float, y: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** Two decimals, -1.00 to 1.00, never "-0.00". */
+/** Two decimals, within [StickFeel.MAX], never "-0.00". */
 internal fun stickNumber(v: Float): String =
-    String.format(Locale.ROOT, "%.2f", (v.coerceIn(-1f, 1f) * 100).roundToInt() / 100.0)
+    String.format(Locale.ROOT, "%.2f", (v.coerceIn(-StickFeel.MAX, StickFeel.MAX) * 100).roundToInt() / 100.0)

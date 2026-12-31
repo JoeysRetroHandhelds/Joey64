@@ -143,23 +143,30 @@ fun StickFeelPopup(player: Int, setup: PlayerSetup, changed: Set<String>, allGam
     }
 }
 
+/** The player's stick and what the game gets for it ([PlayerInput.stick], as in a game). */
+internal class StickAt(val stick: Pair<Float, Float>, val game: Pair<Float, Float>)
+
+/** [axes]: X, Y, Z, RZ by the controller's reach, L2, R2 ([StickWatch]). */
+internal fun stickPreview(setup: PlayerSetup, axes: FloatArray): StickAt {
+    val input = com.joeysretro.joey64.controls.PlayerInput(setup)
+    input.setAxes(axes[0], axes[1], axes[2], axes[3])
+    input.setTriggers(axes[4], axes[5])
+    return StickAt(when {
+        setup.stick == StickSource.Split -> input.splitX to input.splitY
+        setup.stick == StickSource.RightStick -> axes[2] to axes[3]
+        // With the triggers on the stick, up and down are theirs: R2 up, L2 down.
+        setup.stick.usesTriggers -> axes[0] to axes[4] - axes[5]
+        else -> axes[0] to axes[1]
+    }, input.stick())
+}
+
 /** The preview (screen 2): the stick's reach (round or the N64's gate), the dead zone, your stick (ring) and what the game gets (dot). */
 @Composable
 private fun StickPreview(setup: PlayerSetup, axes: FloatArray, modifier: Modifier) {
     val c = JoeyTheme.colors
-    val right = setup.stick == StickSource.RightStick
-    val split = if (setup.stick == StickSource.Split) {
-        val input = androidx.compose.runtime.remember(setup) { com.joeysretro.joey64.controls.PlayerInput(setup) }
-        input.setAxes(axes[0], axes[1], axes[2], axes[3])
-        input.setTriggers(axes[4], axes[5])
-        input.splitX to input.splitY
-    } else null
-    val rx = split?.first ?: if (right) axes[2] else axes[0]
-    // With the triggers on the stick, up and down are theirs: R2 up, L2 down.
-    val ry = split?.second ?: if (right) axes[3] else if (setup.stick.usesTriggers) axes[4] - axes[5] else axes[1]
-    val (ox, oy) = if (setup.stick == StickSource.DPad) 0f to 0f
-        else if (setup.stick.usesTriggers) setup.feel.applyTriggers(axes[0], axes[1], axes[4], axes[5], setup.deadZone)
-        else setup.feel.apply(rx, ry, setup.deadZone)
+    val at = stickPreview(setup, axes)
+    val (rx, ry) = at.stick
+    val (ox, oy) = at.game
     Column(modifier.joeyFill(c.page, RoundedCornerShape(10.dp)).border(1.dp, c.separator, RoundedCornerShape(10.dp)).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(if (setup.stick == StickSource.DPad) R.string.stickfeel_preview_dpad else R.string.stickfeel_preview_try),
