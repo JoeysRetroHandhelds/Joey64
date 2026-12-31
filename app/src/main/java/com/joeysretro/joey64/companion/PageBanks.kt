@@ -963,7 +963,7 @@ internal object PageBanks {
         }
         if (layout.optString("scene")=="commandDeck") {
             cover(art.getValue("orbit"))
-            c.drawBitmap(mark,null,RectF(-100f,0f,1340f,1080f),brush)
+            c.drawCenteredImage(mark,null,620f,0f,1440f,1080f,brush)
             return
         }
         if (layout.optString("scene")=="clancer") return Clancer.title(c,art,mark)

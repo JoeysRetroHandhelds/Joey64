@@ -27,10 +27,14 @@ public class Paint {
     public float getStrokeWidth() { return strokeWidth; }
     public void setAlpha(int value) { alpha = value; }
     public ColorFilter setColorFilter(ColorFilter value) { return filter = value; }
-    public Typeface setTypeface(Typeface typeface) { return typeface; }
+    private Typeface family;
+    public Typeface setTypeface(Typeface typeface) { return family = typeface; }
+    public void setShadowLayer(float radius, float x, float y, int color) {}
+    public void clearShadowLayer() {}
     public void setTextSize(float value) { textSize = value; }
     java.awt.Font font() {
-        return new java.awt.Font("SansSerif", java.awt.Font.BOLD, Math.round(textSize));
+        String name = family == Typeface.MONOSPACE ? "Monospaced" : "SansSerif";
+        return new java.awt.Font(name, java.awt.Font.BOLD, Math.round(textSize));
     }
     public void getTextBounds(String text, int start, int end, Rect out) {
         var context = new java.awt.font.FontRenderContext(null, true, false);

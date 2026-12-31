@@ -631,7 +631,9 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                             if(i==0) disk(u,v,r*.18f,0xffb5382b.toInt())
                             else if(r>=24f) {
                                 disk(u,v,r*.61f,Color.WHITE)
-                                c.drawBitmap(art.getValue(i.toString()),null,rect(u,v,r*.42f,r*.42f),ink)
+                                val number=art.getValue(i.toString())
+                                val left=PageInk().apply { addDarkNumber(number,r*.84f) }.shift(u)
+                                c.drawBitmap(number,null,RectF(left,v-r*.42f,left+r*.84f,v+r*.42f),ink)
                             }
                         }
                         if(i!=0) ball(x+(if(i<=8) i-4.5f else i-12f)*139,y+(if(i<=8) -420 else 420),56f)

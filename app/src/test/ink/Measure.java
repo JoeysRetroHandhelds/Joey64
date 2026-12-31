@@ -37,6 +37,8 @@ public final class Measure {
             JSONArray a = shapes.getJSONArray(key);
             int w = a.getInt(0), h = a.getInt(1);
             Bitmap b = new Bitmap(key, w, h);
+            b.darkInk = spec.getJSONArray("page").getJSONArray(0).getString(0).equals("poolRoom")
+                && key.matches("[0-9]+");
             if (a.length() == 2) b.fill(0,0,w,h);
             for (int i = 2; i < a.length(); i += 4) {
                 b.fill(a.getInt(i),a.getInt(i+1),a.getInt(i+2),a.getInt(i+3));
@@ -120,6 +122,13 @@ public final class Measure {
                 map = new LineMap(data,layout);
             }
             panel.present(values,images,map,null);
+            // A full opaque mask tracks the projected radar plane independently
+            // of the moving blips or selected palette.
+            if (images.containsKey("@plane")) {
+                var field = PagePanel.class.getDeclaredField("minimap");
+                field.setAccessible(true);
+                field.set(panel,images.get("@plane"));
+            }
             var draw = PagePanel.class.getDeclaredMethod("drawPage",Canvas.class);
             draw.setAccessible(true);
             draw.invoke(panel,canvas);

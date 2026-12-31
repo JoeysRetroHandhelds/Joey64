@@ -74,6 +74,21 @@ internal class PageInk {
         edges(image, src)?.let { add(x, width, it) }
     }
 
+    /** Billiard numbers are printed on opaque white squares inside white discs. */
+    fun addDarkNumber(image: Bitmap, width: Float) {
+        val number = synchronized(cache) {
+            val slices = cache.getOrPut(image) { mutableMapOf() }
+            if (-2L !in slices) {
+                slices[-2L] = measure(image.width,image.height) { x,y ->
+                    val pixel = image.getPixel(x,y)
+                    if ((pixel and 255) < 128) pixel else 0
+                }
+            }
+            slices[-2L]
+        }
+        if (number != null) add(0f,width,number)
+    }
+
     /** After a counterclockwise quarter turn, source rows run left to right. */
     fun addQuarterTurn(image: Bitmap, x: Float, width: Float) {
         val rows = synchronized(cache) {

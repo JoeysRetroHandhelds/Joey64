@@ -2,6 +2,8 @@ package android.graphics;
 
 /** Clipping outlines and decorative strokes don't contribute label ink. */
 public class Path {
+    public enum FillType { EVEN_ODD }
+    public void setFillType(FillType type) {}
     public enum Direction { CW, CCW }
     float minX = Float.POSITIVE_INFINITY, maxX = Float.NEGATIVE_INFINITY;
     public void rewind() { reset(); }
