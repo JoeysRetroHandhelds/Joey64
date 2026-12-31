@@ -50,6 +50,7 @@ class SharedElementsTest {
         "video/PictureImages.kt" to "draws the Joey64 frame picture, not UI",
         "video/Hdr.kt" to "the colour filter that dims those windows over an HDR game, not UI",
         "video/HdrPreview.kt" to "the calibration's built-in picture, not UI",
+        "companion/OwnAreas.kt" to "a level map from the game, drawn with its own pictures",
         "companion/PackedArt.kt" to "the page from the game, drawn with its own pictures",
         "companion/PageArt.kt" to "the page from the game, drawn with its own pictures",
         "companion/PageBanks.kt" to "the page from the game, drawn with its own pictures",

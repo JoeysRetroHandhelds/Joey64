@@ -60,7 +60,7 @@ class PageCenterTest {
                     val anchors = mutableMapOf<String,Map<String,List<List<String>>>>()
                     for (name in frames.keys().asSequence()) {
                         val frame = frames.getJSONObject(name)
-                        val masks = sample.getJSONObject(if (name=="title") "title" else "pictures")
+                        val masks = frame.optJSONObject("pictures") ?: sample.getJSONObject(if (name=="title") "title" else "pictures")
                         val values = if (name=="title") name else frame.getJSONObject("values").toString()
                         val result = try {
                             draw.invoke(null,layout,masks.toString(),values) as List<*>
