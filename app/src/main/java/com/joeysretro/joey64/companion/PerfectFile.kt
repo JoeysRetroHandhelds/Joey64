@@ -137,7 +137,8 @@ internal object PerfectFile {
         fun text(s: String, x: Float, y: Float, h: Float, limit: Float, rgb: Long, centered: Boolean = false) {
             val units = units(s)
             val height = min(h, limit/units)
-            var left = if (centered) x-units*height/2 else x
+            val strip = if (centered) PageStrip(c,pen) else null
+            var left = if (centered) 0f else x
             pen.alpha = 255
             pen.colorFilter = PorterDuffColorFilter(rgb.toInt(), PorterDuff.Mode.SRC_IN)
             for (ch in s) {
@@ -150,10 +151,12 @@ internal object PerfectFile {
                         '\'' -> y-height/2
                         else -> y-dy/2
                     }
-                    c.drawBitmap(pic, null, RectF(left, top, left+w, top+dy), pen)
+                    if (strip != null) strip.tile(pic,left,top,w,dy)
+                    else c.drawBitmap(pic, null, RectF(left, top, left+w, top+dy), pen)
                 }
                 left += w+.08f*height
             }
+            strip?.draw(x)
             pen.colorFilter = null
         }
         val white = 0xfff3fbff
@@ -216,8 +219,10 @@ internal object PerfectFile {
             text(spare.toString(), 1020f, 993f, 86f, 318f, white, true)
             val count = min(capacity, 30)
             val width = 498f/count
+            // Center the visible magazine between the two number fields.
+            val start = (308f+861f-(count*width-5f))/2
             for (i in 0 until count) {
-                bar(326f+i*width, 953f, width-5f, 70f, if (i*capacity < count*clip) 0xff69e38b else 0xff243955)
+                bar(start+i*width, 953f, width-5f, 70f, if (i*capacity < count*clip) 0xff69e38b else 0xff243955)
             }
         } else {
             val complete = goals.count { values.getValue("status$it") == 1 }
