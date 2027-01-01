@@ -4810,6 +4810,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         session?.pressure(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+            com.joeysretro.joey64.launcher.boxart.CoverImages.releaseCachedCovers()
     }
 
     private inline fun <T> stateAction(name: String, block: () -> T): T {

@@ -28,6 +28,10 @@ object CoverImages {
 
     fun cached(cover: Cover, width: Int = 0): ImageBitmap? = cache.get(keys.key(cover.name, width))
 
+    // The launcher shares the game's process. When both are hidden, let go of
+    // offscreen covers. Visible tiles can still hold their own bitmap references.
+    fun releaseCachedCovers() = cache.evictAll()
+
     fun replaced(name: String) = keys.replaced(name)
 
     suspend fun load(context: Context, cover: Cover, width: Int = 0): ImageBitmap? {
