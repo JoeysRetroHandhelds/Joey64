@@ -109,12 +109,15 @@ internal object AlleyFight {
                 close()
             },p)
         }
-        slash(133f,85f,1040f,315f,0xffb62114.toInt())
-        slash(134.65f,99f,1040f,315f,0xff080712.toInt())
-        slash(139f,451f,1010f,88f,0xffe5c8a8.toInt())
-        slash(146f,457f,995f,76f,0xff260e17.toInt())
-        slash(153f,463f,981f*health/95f,64f,0xfff22c13.toInt())
-        for (i in 1..9) slash(151f+i*98f,462f,5f,66f,0xff260e17.toInt())
+        // The lower edge is shifted left. Centre the whole silhouette, and
+        // keep the start of the health bar fixed as the player takes damage.
+        fun start(w:Float,h:Float)=620f-w/2+h*.11f
+        slash(start(1040f,315f),85f,1040f,315f,0xffb62114.toInt())
+        slash(start(1040f,315f),99f,1040f,315f,0xff080712.toInt())
+        slash(start(1010f,88f),451f,1010f,88f,0xffe5c8a8.toInt())
+        slash(start(995f,76f),457f,995f,76f,0xff260e17.toInt())
+        slash(start(981f,64f),463f,981f*health/95f,64f,0xfff22c13.toInt())
+        for (i in 1..9) slash(start(981f,66f)+i*98.1f-2.5f,462f,5f,66f,0xff260e17.toInt())
         repeat(lives-1) { i ->
             val x = 620f+(i-(lives-2)*.5f)*132f
             p.color = 0xff080712.toInt()
