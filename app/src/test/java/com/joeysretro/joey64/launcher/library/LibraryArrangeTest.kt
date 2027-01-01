@@ -309,4 +309,17 @@ class LibraryArrangeTest {
         assertNull(OwnNames.clean("   ")); assertNull(OwnNames.clean(null))
         assertEquals(OwnNames.MAX, OwnNames.clean("x".repeat(300))!!.length)
     }
+
+    @Test fun focusGoesToTheNearestGameLeft() {
+        val before = listOf("a", "b", "c", "d", "e")
+        fun near(gone: String, now: List<String>) = LibraryArrange.nearestLeft(before, now, gone)
+        assertEquals(1, near("b", listOf("a", "c", "d", "e")))           // the one after it takes its place
+        assertEquals(3, near("e", listOf("a", "b", "c", "d")))           // the last one: the one before
+        assertEquals(1, near("b", listOf("a", "e")))                     // several went with it
+        assertEquals(0, near("d", listOf("c")))
+        assertEquals(0, near("b", listOf("c", "a", "d", "e")))           // sorted again in the same change
+        assertEquals(1, near("a", listOf("new", "b", "c")))              // new ones don't count, only where the old one is now
+        assertEquals(-1, near("a", emptyList()))
+        assertEquals(-1, near("x", listOf("a")))
+    }
 }

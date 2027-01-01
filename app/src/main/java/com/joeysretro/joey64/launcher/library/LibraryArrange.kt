@@ -306,6 +306,19 @@ object LibraryArrange {
         return tidy + title.substring(cut)
     }
 
+    /**
+     * Where focus goes when [gone] left a list: the place in [now] of the first one after it in [before] that is still
+     * there, else of the last one before it; -1 when none is.
+     */
+    fun <T> nearestLeft(before: List<T>, now: List<T>, gone: T): Int {
+        val at = before.indexOf(gone)
+        if (at < 0) return -1
+        val places = HashMap<T, Int>().apply { now.forEachIndexed { i, t -> putIfAbsent(t, i) } }
+        for (i in at + 1 until before.size) places[before[i]]?.let { return it }
+        for (i in at - 1 downTo 0) places[before[i]]?.let { return it }
+        return -1
+    }
+
     /** Covers across: the screen's own count ([base], as before) with Small one more, Large one fewer, never under 2. */
     fun columns(base: Int, size: CoverSize) = (base + size.delta).coerceAtLeast(2)
 
