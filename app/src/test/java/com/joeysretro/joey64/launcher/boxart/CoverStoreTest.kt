@@ -70,6 +70,33 @@ class CoverStoreTest {
         assertEquals("jpgB", card.text("broken.jpg")); assertEquals("jpgC", card.text("custom/c.jpg"))
     }
 
+    @Test fun theLaterWholeCustomPictureWinsInEitherPlace() {
+        for (name in listOf("custom/a.jpg", "custom/b.jpg", "custom/c.jpg", "d.jpg")) {
+            own.put(name, if (name == "custom/c.jpg") "broken" else "jpgLocal")
+            card.put(name, "jpgFolder")
+            val older = if (name == "custom/b.jpg") own else card
+            assertTrue(File(older, "boxart/$name").setLastModified(1_600_000_000_000L))
+        }
+        assertEquals(0, store().settle())
+        assertEquals("jpgLocal", card.text("custom/a.jpg"))
+        assertEquals("jpgFolder", card.text("custom/b.jpg"))
+        assertEquals("jpgFolder", card.text("custom/c.jpg"))
+        assertEquals("jpgFolder", card.text("d.jpg"))
+        assertTrue(covers(own).isEmpty())
+    }
+
+    @Test fun twoCustomPicturesOfTheSameAgeBothStay() {
+        for (i in 1..8) for (dir in listOf(own, card)) {
+            dir.put("custom/$i.jpg", "jpg" + dir.name)
+            assertTrue(File(dir, "boxart/custom/$i.jpg").setLastModified(1_600_000_000_000L))
+        }
+        var visited = 0
+        assertEquals(8, store().settle { visited++; true })
+        assertEquals(8, visited)
+        assertEquals("jpgown", own.text("custom/1.jpg"))
+        assertEquals("jpgcard", card.text("custom/1.jpg"))
+    }
+
     @Test fun aCopyThatReadsBackWrongKeepsTheOneHere() {
         own.put("a.jpg", "jpgA")
         val real = DirSpace(card)

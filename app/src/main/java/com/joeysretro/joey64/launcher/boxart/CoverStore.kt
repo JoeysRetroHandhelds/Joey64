@@ -23,7 +23,7 @@ data class Cover(val name: String, val file: File? = null, val own: OwnPicture? 
  * Every cover once (2026-12-31): in the picked data [folder]'s boxart/, or in Joey64's own storage ([own]) while none is
  * picked. The folder is the truth: a file replaced there shows, a deleted one is gone. In [own] only what the folder doesn't
  * have yet: a new cover it couldn't take (boxart/new/, goes over the folder's), and covers from before (boxart/ itself, the
- * folder's wins). One leaves [own] only when the folder's copy is there and [decodes] ([settle]).
+ * folder's wins except for a later custom picture here). One leaves [own] only when the folder's copy is there and [decodes] ([settle]).
  * [mayWrite]: false while the data folder is being changed; [onChanged]: a cover's picture isn't what it was.
  */
 internal class CoverStore(private val own: FileSpace, private val folder: FileSpace?, private val decodes: (ByteArray) -> Boolean,
@@ -125,21 +125,35 @@ internal class CoverStore(private val own: FileSpace, private val folder: FileSp
             if (!goOn() || !mayWrite()) break
             // A folder that stops answering, or is full: the rest another time.
             if (failed >= GIVE_UP) break
-            if (synchronized(lock) { if (new) send(name) else hand(name, folder) }) done++ else failed++
+            when (synchronized(lock) { if (new) send(name) else hand(name, folder) }) {
+                true -> done++
+                false -> failed++
+                null -> Unit // Two undated pictures can stay without blocking other games.
+            }
         }
         JLog.i(TAG, "covers: $done now only in the data folder, ${todo.size - done} still here")
         return todo.size - done
     }
 
     /** A cover from before: only its copy in the folder stays, which is made or mended from this one first. */
-    private fun hand(name: String, folder: FileSpace): Boolean {
+    private fun hand(name: String, folder: FileSpace): Boolean? {
         val mine = own.bytes(at(name)) ?: return true
-        if (folder.bytes(at(name))?.let(decodes) != true) {
-            if (!decodes(mine)) return false
+        val there = folder.bytes(at(name))
+        val whole = there != null && decodes(there)
+        val later = if (whole && name.startsWith("${Cover.CUSTOM}/") && !mine.contentEquals(there) && decodes(mine)) {
+            // With no reliable order, leave both pictures in place.
+            val here = own.entry(at(name))?.modified ?: return null
+            val away = folder.entry(at(name))?.modified ?: return null
+            if (here <= 0 || away <= 0 || here == away) return null
+            here > away
+        } else false
+        if (!whole || later) {
+            if (!later && !decodes(mine)) return false
             hide(folder)
             val copied = try { FileCopy.replaceChecked(own, at(name), folder, at(name)) } catch (e: Exception) { false }
             if (!copied || folder.bytes(at(name))?.let(decodes) != true) return false
         }
+        if (later) onChanged(name)
         listed?.putIfAbsent(name, OURS)
         return own.delete(at(name))
     }

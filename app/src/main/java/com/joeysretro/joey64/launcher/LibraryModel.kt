@@ -844,7 +844,6 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         OwnArt.use(getApplication(), game.md5, own = true)
         withContext(Dispatchers.IO) { db.forgetArt(game.id); boxArt.dropCustom(game.md5) }
         com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
-        OwnArt.tidy(getApplication(), db)
         _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
         return true
     }

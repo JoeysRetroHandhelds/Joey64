@@ -20,7 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -110,7 +109,7 @@ object OwnArt {
     fun back(context: Context) = state?.let { !it.open && space(context, it.tree).readable() } == true
 
     /**
-     * Looks through the folder and matches it to the library, then removes downloaded covers of games it has a picture for.
+     * Looks through the folder and matches it to the library, leaving existing covers in place for when the folder goes.
      * A folder that can't be read, or only in part, changes no match. True when covers may look different.
      */
     suspend fun look(context: Context, db: LibraryDb): Boolean = withContext(Dispatchers.IO) {
@@ -141,7 +140,6 @@ object OwnArt {
                 looked = true
                 write(context, now)
                 JLog.i(TAG, "own box art: ${seen.second.size} pictures, ${now.pictures.size} of ${games.size} games have one")
-                retire(context, db)
                 now.pictures != before.pictures || !before.open
             } finally { looking = false }
         }
@@ -187,29 +185,6 @@ object OwnArt {
     private fun nameOf(f: ShownFile): RomName {
         val id = try { DocumentsContract.getDocumentId(f.uri.toUri()) } catch (e: Exception) { "" }
         return RomName(id.substringAfter(':').split('/').dropLast(1), f.name.substringBeforeLast('.'))
-    }
-
-    /** After a game went back to its picture here: its downloaded cover goes. */
-    suspend fun tidy(context: Context, db: LibraryDb) = withContext(Dispatchers.IO) { one.withLock { retire(context, db) } }
-
-    /** Downloaded covers of games whose picture here decodes go, so none is kept twice; they're looked up again if the folder goes. */
-    private suspend fun retire(context: Context, db: LibraryDb) {
-        val store = Covers.store(context)
-        val there = store.names() ?: return
-        val s = state ?: return
-        val twice = s.pictures.filterKeys { covers(it) && Cover.downloaded(it).name in there }
-        var gone = 0
-        for (row in db.artOfGames(twice.keys)) {
-            kotlin.coroutines.coroutineContext.ensureActive()
-            if (row.kind == ArtKind.Custom.db || row.kind == ArtKind.Hidden.db) continue
-            if (state?.tree != s.tree) return
-            val bytes = bytes(context, twice.getValue(row.md5)) ?: continue
-            if (!Covers.whole(bytes)) continue
-            store.drop(Cover.downloaded(row.md5).name)
-            db.forgetArt(row.gameId)
-            gone++
-        }
-        if (gone > 0) JLog.i(TAG, "own box art: $gone downloaded covers removed, the folder has those games")
     }
 
     /** Games without a picture in the folder or one chosen for that game, by name, with the file name a picture needs. */
