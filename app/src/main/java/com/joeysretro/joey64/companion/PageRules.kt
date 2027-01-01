@@ -191,6 +191,13 @@ internal object PageRules {
     }
 
     private fun agrees(spec: JSONObject, row: Map<String, Int>, pictures: Set<String>): Boolean {
+        spec.optJSONArray("ticketAreas")?.let { areas ->
+            // A demo can visit a playable scene. The area also selects the
+            // ticket bitfield, so reject a partial change of scene.
+            if (row["screenMode"]!=0) return false
+            val scenes=areas.getJSONArray(row.getValue("area"))
+            if ((0 until scenes.length()).none { scenes.getInt(it)==row["scene"] }) return false
+        }
         if (spec.has("fieldMaps") && FieldCase.picture(row) !in pictures) return false
         if (spec.has("festivalScenes")) {
             if (!FestivalStall.matches(spec.getJSONArray("festivalResources"),row)) return false
