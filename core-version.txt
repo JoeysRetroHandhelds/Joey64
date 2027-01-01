@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 5f1f0a70a40d428b3aa87cea95ae24f1be0f5099 2027-01-01 03:41:47 -0600 arMLEt: derived graphics microcodes never make the emulation thread wait
+commit: 95ee16f1279e44365e12537893554f2ee383d7dd 2027-01-01 04:00:42 -0600 Use available replay points across one- and two-VI picture transitions
 uncommitted: none
-built: 2027-01-01 03:45
-md5: 9cc63204442b33352b45d4f7b27def7d
+built: 2027-01-01 04:01
+md5: c40e529e893c411443c8df9d775c4863
