@@ -22,7 +22,7 @@ constexpr size_t limit = 320;
 constexpr int maxDepth = 5;            // as PagePlan.MAX_DEPTH
 constexpr int stride = 9 + maxDepth;   // as PagePlan.STRIDE
 constexpr int memory = 0x800000;
-// One 64 x 64 indexed map plus 256 RGBX entries, copied in the same frame as the values.
+// Indexed pixels and 256 RGBX entries, copied in the same frame as the values.
 constexpr size_t planeBytes = 4096, paletteBytes = 1024;
 // The game's own small pictures (letters, icons, a map), copied once a scene.
 constexpr size_t artLimit = 96 * 1024;
@@ -139,6 +139,17 @@ static bool check(Plan& p, size_t rows) {
             f[5] >= int(r) || f[5] < -1 || f[8] < 0 || f[8] > maxDepth) return false;
     }
     p.count = rows - p.ranges - p.titleRanges;
+    if (p.planeField >= 0) {
+        const int* f = p.fields.data() + p.planeField * stride;
+        // One-based field numbers for the two dimension words and the world-to-map scale.
+        if (f[10] || f[11] || f[12]) {
+            if (f[6] < 16 || f[6] > f[7] || f[10] == f[11]) return false;
+            for (int k : {10, 11}) {
+                if (f[k] <= 0 || size_t(f[k]) > p.count || p.fields[(f[k]-1)*stride+1] != 4) return false;
+            }
+            if (f[12] <= 0 || size_t(f[12]) > p.count || p.fields[(f[12]-1)*stride+1] != 2) return false;
+        }
+    }
     return p.count > 0 && (p.titleField < 0 || p.titleRanges);
 }
 
@@ -352,10 +363,25 @@ static void sample(unsigned frameEpoch, const uint8_t* mem, size_t bytes, unsign
     const unsigned before = waits();
     bool valid = read(mem, values);
     uint32_t source = 0;
-    if (valid && plan.planeField >= 0) { // only the two places the profile names, never where the game's pointer happens to go
-        const int* plane = plan.fields.data() + plan.planeField * stride;
+    size_t pixels = planeBytes;
+    const int* plane = plan.planeField < 0 ? nullptr : plan.fields.data() + plan.planeField * stride;
+    if (valid && plane) {
         source = uint32_t(values[plan.planeField]) - 0x80000000u;
-        valid = source == uint32_t(plane[6]) || source == uint32_t(plane[7]);
+        if (!plane[10]) {
+            valid = source == uint32_t(plane[6]) || source == uint32_t(plane[7]);
+        } else {
+            const uint32_t dims = values[plane[10]-1], width = dims >> 16, height = dims & 65535;
+            const uint32_t scale = values[plane[12]-1];
+            const auto side = [](uint32_t n) { return n == 64 || n == 96 || n == 128 || n == 192; };
+            pixels = width * height;
+            uint32_t header[4];
+            valid = dims == uint32_t(values[plane[11]-1]) && width <= 64 && height <= 64 &&
+                (scale == 1 || scale == 2 || scale == 4) && side(width*scale) && side(height*scale) &&
+                (scale == 1 || width > 32 || height > 32) &&
+                source >= uint32_t(plane[6]) && source <= uint32_t(plane[7]) && source % 16 == 0 &&
+                pixels <= memory - source && fetch(header, mem + source - 16, sizeof(header)) &&
+                header[0] == pixels && header[1] == 0xbabeface && header[2] == header[1] && header[3] == header[1];
+        }
     }
     if (waits() != before) { waited("reading it made the game wait for the GPU"); return; }
     std::unique_lock<std::mutex> guard(lock, std::try_to_lock);
@@ -394,9 +420,13 @@ static void sample(unsigned frameEpoch, const uint8_t* mem, size_t bytes, unsign
             at += length;
         }
     }
-    if (valid && plan.planeField >= 0) {
-        valid = fetch(indexed.data(), mem + source, planeBytes) &&
-            fetch(indexed.data() + planeBytes / 4, mem + plan.fields[plan.planeField * stride + 9], paletteBytes);
+    if (valid && plane && (!plane[10] || good)) {
+        // Publish the camera together with its pixels, four times a second on variable maps.
+        if (plane[10] && ready && published[plan.planeField] == values[plan.planeField] &&
+            published[plane[10]-1] == values[plane[10]-1] && start - stamp < std::chrono::milliseconds(250)) return;
+        if (pixels < planeBytes) std::memset(indexed.data() + pixels / 4, 0, planeBytes - pixels);
+        valid = fetch(indexed.data(), mem + source, pixels) &&
+            fetch(indexed.data() + planeBytes / 4, mem + plane[9], paletteBytes);
         if (!valid) { ready = false; good = 0; }
     }
     if (waits() != before) { ready = false; guard.unlock(); waited("reading its pictures made the game wait for the GPU"); return; }

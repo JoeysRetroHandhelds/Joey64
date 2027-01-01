@@ -243,6 +243,49 @@ int main() {
     check(!art, "no stale title on exit");
     art.reset(companion::pictureCopy(&env,13,shown(13,2)));
     check(shown(13)==22 && shown(13,1)==0 && art && art->size()==4 && art->front()==77, "gameplay range alone on exit");
+    // A fixed plane still accepts only its two original addresses and publishes
+    // exactly 4096 bytes followed by 1024 palette bytes on every frame.
+    auto fixed = row({0x400,4,0,-1,4,-1,0x2000,0x4000,0,0x8000});
+    check(offer(14,fixed), "fixed plane accepted");
+    companion::show(14,true);
+    for (int address : {0x2000,0x4000}) {
+        word(0x400, int(0x80000000u + address));
+        for (int i=0; i<4096; ++i) ram[address+i] = uint8_t(i*37+address/256);
+        for (int i=0; i<1024; ++i) ram[0x8000+i] = uint8_t(i*5);
+        frame(); frame();
+        std::unique_ptr<std::vector<jint>> v(companion::copy(&env,14));
+        check(v && v->size()==1283 && !std::memcmp(v->data()+2,ram.data()+address,4096) &&
+            !std::memcmp(v->data()+1026,ram.data()+0x8000,1024), "fixed pixels and palette unchanged");
+    }
+    word(0x400,int(0x80003000u)); frame(); frame();
+    check(shown(14)==-1, "fixed plane rejects intervening address");
+
+    auto variable = fixed;
+    variable[10]=2; variable[11]=3; variable[12]=4;
+    auto dims = value(0x404,0,0x400040);
+    auto other = value(0x408,0,0x400040);
+    auto scale = row({0x40c,2,1,4,0,-1});
+    check(!offer(15,plan({variable,dims,other})), "missing scale field rejected");
+    check(offer(15,plan({variable,dims,other,scale})), "variable plane accepted");
+    companion::show(15,true);
+    word(0x404,0x300040); word(0x408,0x300040); word(0x40c,2<<16);
+    word(0x2ff0,3072);
+    for (int a=0x2ff4; a<0x3000; a+=4) word(a,int(0xbabefaceu));
+    word(0x3000,42); word(0x3bfc,73); word(0x3c00,99);
+    frame(); frame();
+    check(shown(15,5)==42 && shown(15,772)==73 && shown(15,773)==0, "only the allocated pixels are copied");
+    word(0x3000,41); frame();
+    check(shown(15,5)==42, "variable plane rate limited");
+    companion::stamp -= std::chrono::milliseconds(251);
+    frame(); check(shown(15,5)==41, "next variable sample");
+    word(0x408,0x400030); frame(); frame();
+    check(shown(15)==-1, "inconsistent dimensions rejected");
+    word(0x408,0x300040); word(0x2ff0,4096); frame(); frame();
+    check(shown(15)==-1, "wrong allocation size rejected");
+    word(0x2ff0,3072); word(0x40c,3<<16); frame(); frame();
+    check(shown(15)==-1, "unknown scale rejected");
+    word(0x40c,2<<16); word(0x400,int(0x80003004u)); frame(); frame();
+    check(shown(15)==-1, "misaligned variable plane rejected");
     std::printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
