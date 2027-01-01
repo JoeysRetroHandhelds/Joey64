@@ -64,4 +64,23 @@ class PipelineWarmupDoneTest {
         assertEquals(setup("system"), PipelineWarmup.keptKey(setup("system"), false, "joey64"))
         assertEquals(setup("tested"), PipelineWarmup.keptKey(setup("-"), true, "joey64"))
     }
+
+    @Test fun oneGamesPartIsDoneWhileTheLibraryWaits() {
+        val key = "1|auto|auto|1|tested|sys|stamp1|-"; val later = key.replace("stamp1", "stamp2")
+        val a = "a".repeat(16) + "=1"; val b = "b".repeat(16) + "=1"; val uuid = "c".repeat(32)
+        val line = "$key $uuid $a"
+        fun done(k: String, t: String, there: Boolean = true) = PipelineWarmup.gameDoneLine(line, k, t) { there }
+        assertTrue(done(key, a))
+        assertTrue("a game added to the library since", done(later, a))
+        assertTrue("the shared list is in every run", done(key, PipelineRecords.COMMON))
+        assertFalse(done(key, b))
+        assertFalse("its list was recorded again", done(key, "a".repeat(16) + "=2"))
+        assertFalse("the cache file went", done(key, a, there = false))
+        assertFalse("another resolution", done(key.replace("|auto|1|", "|auto|2|"), a))
+        assertFalse("the full run's own line is no game's", PipelineWarmup.gameDoneLine("$key $uuid 0 1200 what", key, a) { true })
+        val two = PipelineWarmup.withGameDone(listOf(line), "$key $uuid $b")
+        assertEquals(listOf("$key $uuid $b", line), two)
+        assertEquals("the same start again keeps one line", listOf("$later $uuid $a", two[0]), PipelineWarmup.withGameDone(two, "$later $uuid $a"))
+        assertEquals(64, (1..99).fold(emptyList<String>()) { l, i -> PipelineWarmup.withGameDone(l, "$key $uuid g$i") }.size)
+    }
 }

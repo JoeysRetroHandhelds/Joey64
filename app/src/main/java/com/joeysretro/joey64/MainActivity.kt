@@ -256,19 +256,26 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         warmKey = com.joeysretro.joey64.video.PipelineWarmup.key(this)
         warmWait = com.joeysretro.joey64.video.PipelineWarmup.handoff(this, warmSameSetup(), ruleDriver, ownSetup(pack = false), warmKey) { old, stopping -> warmReplace(old, stopping, ruleDriver) }
         warmHandedOff = true
+        // The library's run has every game's lists in it: this start needs only its own ([warmNarrow]). A start from another
+        // app says no header: what this game's last play kept of it, else the unpacked ROM's ([warmGate]).
+        warmTarget = (launcherString(EXTRA_HEADER_KEY) ?: com.joeysretro.joey64.video.HeldShape.Game.of(heldGames.getString(earlySaveName() ?: "", null))?.headerKey)
+            ?.let { com.joeysretro.joey64.video.PipelineRecords.target(this, com.joeysretro.joey64.video.PipelineRecords.gameKey(it)) }
+        if (warmTarget != null) warmNarrow()
         // A start that didn't come through the library (a frontend, a shortcut) never had the library's kick: when the main
         // warm-up hasn't run for this build and driver, nothing is warming and it builds for this start's setup, it is
         // started here and waited for as a running one is (warmKickGate). N64_WARM_KICK=0 in --es env: not started.
-        if (warmWait == null && warmSecondFor == null && warmStale == null && devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } != true && warmSameSetup() &&
+        if (warmWait == null && warmSecondFor == null && warmStale == null && !warmOwnDone && devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } != true && warmSameSetup() &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this) == null &&
             com.joeysretro.joey64.video.PipelineWarmup.running(this, second = true) == null &&
-            (if (ruleDriver == null) !com.joeysretro.joey64.video.PipelineWarmup.done(this) else {
+            (if (ruleDriver == null) !warmDone() else {
                 // A rule game: its driver's warm-up is the one this start can use (the main one runs at the next library kick).
                 com.joeysretro.joey64.video.PipelineWarmup.noteRuleGame(this, launcherString(EXTRA_MD5))
                 !com.joeysretro.joey64.video.PipelineWarmup.done(this, com.joeysretro.joey64.video.PipelineWarmup.secondKey(this), second = true)
             })) {
             if (ruleDriver == null) {
-                com.joeysretro.joey64.video.PipelineWarmup.kick(applicationContext, null)
+                if (warmTarget != null || com.joeysretro.joey64.video.PipelineRecords.readWanted(this).isEmpty())
+                    com.joeysretro.joey64.video.PipelineWarmup.kick(applicationContext, target = warmTarget)
+                else warmTargetLate = true // which lists are this game's is known once it's unpacked
                 warmKickAt = android.os.SystemClock.elapsedRealtime()
             } else {
                 com.joeysretro.joey64.video.PipelineWarmup.kickSecond(applicationContext)
@@ -3898,8 +3905,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (warmKickRetries == 1) {
                     // The knock gets its time however late this first look came.
                     warmRefusedMs = maxOf(warmRefusedMs, ms + w.KICK_RETRY_MS); warmLateMs = maxOf(warmLateMs, warmRefusedMs)
-                    w.knock(this, second) { !destroyed && !isFinishing && warmWait == null && if (second) warmSecondFor != null else warmKickAt != 0L }
-                } else if (second) w.kickSecond(applicationContext) else w.kick(applicationContext, null)
+                    w.knock(this, second, warmTarget) { !destroyed && !isFinishing && warmWait == null && if (second) warmSecondFor != null else warmKickAt != 0L }
+                } else if (second) w.kickSecond(applicationContext) else w.kick(applicationContext, target = warmTarget)
                 return false
             }
             com.joeysretro.joey64.video.PipelineWarmup.KickStep.REFUSED -> {
@@ -3934,6 +3941,43 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         else { warmStale = old; warmStaleAt = android.os.SystemClock.elapsedRealtime() }
     }
 
+    /** What this start needs of the warm-up (PipelineRecords.target); null: not known yet, or nothing to choose from. */
+    private var warmTarget: String? = null
+    /** The kick waits for [warmTarget], which the unpacked ROM says ([warmKickGate]). */
+    private var warmTargetLate = false
+    /** [warmNarrow] has decided, and its read of whether this start's own part is there. */
+    private var warmNarrowed = false
+    private var warmOwnThere: Boolean? = null
+    /** This start's own part was built before: it waits for no run of the library's. */
+    private var warmOwnDone = false
+
+    private fun warmDone() = com.joeysretro.joey64.video.PipelineWarmup.done(this) ||
+        warmTarget?.let { com.joeysretro.joey64.video.PipelineWarmup.gameDone(this, it) } == true
+
+    /** [warmWait] is the library's run with other games' lists in it: load at once, have this start's own built in its place, or wait on. */
+    private fun warmNarrow() {
+        val r = warmWait ?: return; val target = warmTarget ?: return
+        if (warmNarrowed || warmReplaced || warmAskAt != 0L || devString("env")?.split(',')?.any { it.trim() == "N64_WARM_KICK=0" } == true) return
+        val w = com.joeysretro.joey64.video.PipelineWarmup
+        val there = warmOwnThere ?: w.gameDone(this, target).also { warmOwnThere = it }
+        val what = w.narrow(r, target, there, System.currentTimeMillis())
+        if (what == com.joeysretro.joey64.video.PipelineWarmup.Narrow.LOOK_AGAIN) return
+        warmNarrowed = true
+        if (what == com.joeysretro.joey64.video.PipelineWarmup.Narrow.WAIT) return
+        JLog.i(TAG, "launch handoff: the library's warm-up has ${r.lists} games' lists (${r.built} of ${r.queued} built); ${if (what == com.joeysretro.joey64.video.PipelineWarmup.Narrow.LOAD) "this game's own are there, loading" else "only this game's are built first"}")
+        val stopping = w.stopAtCheckpoint(this, r)
+        warmWait = null; warmWaitFrom = 0L
+        if (what == com.joeysretro.joey64.video.PipelineWarmup.Narrow.LOAD) { warmOwnDone = true; warmCardDown() } else warmReplace(r, stopping, null)
+    }
+
+    /** A start that didn't say its game's header: its lists are looked up once the ROM is there. */
+    private fun warmTargetNow(p: Prepared) {
+        if (warmTarget != null) return
+        val rom = if (RomFiles.isDiskName(p.rom)) p.ddCart ?: "" else p.rom
+        val h = romHeader(rom, "its shader list")?.let { com.joeysretro.joey64.cheats.CheatLogic.keyOf(it) }
+        warmTarget = com.joeysretro.joey64.video.PipelineRecords.target(this, com.joeysretro.joey64.video.PipelineRecords.gameKey(h))
+    }
+
     /** Waits for [warmStale]'s process to go (a warm-up asked for before that would be taken as the same one), then starts this start's own. */
     private fun warmStaleGate(p: Prepared): Boolean {
         val old = warmStale ?: return false
@@ -3953,9 +3997,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return false
         }
         warmStale = null
-        if (w.done(this)) { warmCardDown(); JLog.i(TAG, "launch handoff: the warm-up for the setup before ended after $waited ms, this one's is done; loading"); return false }
+        if (warmDone()) { warmCardDown(); JLog.i(TAG, "launch handoff: the warm-up for the setup before ended after $waited ms, this one's is done; loading"); return false }
         JLog.i(TAG, "launch handoff: the warm-up for the setup before ended after $waited ms; started this one's")
-        w.kick(applicationContext, null)
+        w.kick(applicationContext, target = warmTarget)
         warmKickAt = now
         warmKicked(second = false)
         return false
@@ -3963,9 +4007,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** The warm-up this start kicked (onCreate), until its progress line shows ([WARM2_START_MS] at most): then waited for. */
     private fun warmKickGate(p: Prepared): Boolean {
+        if (warmWait != null || warmStale != null || warmKickAt != 0L) warmTargetNow(p)
+        if (warmWait != null) warmNarrow()
         if (warmStaleGate(p)) return true
         if (warmKickAt == 0L || warmWait != null) return false
         val now = android.os.SystemClock.elapsedRealtime()
+        if (warmTargetLate) {
+            warmTargetLate = false
+            if (warmDone()) { warmKickAt = 0L; return false }
+            com.joeysretro.joey64.video.PipelineWarmup.kick(applicationContext, target = warmTarget)
+            warmKickAt = now
+        }
         com.joeysretro.joey64.video.PipelineWarmup.running(this)?.takeIf { it.own == null }?.let { r ->
             if (!com.joeysretro.joey64.video.PipelineWarmup.sameSetup(r.key, warmKey)) {
                 if (warmReplaced) return@let // once a start: this one gets its time to go below, then the game loads
@@ -3977,10 +4029,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             JLog.i(TAG, "launch handoff: the kicked warm-up is running after ${now - warmKickAt} ms (${r.driver} ${r.scale}x, ${r.built} of ${r.queued}); waiting for it")
             warmKickAt = 0L; warmWait = r
-            return false
+            warmNarrow()
+            return warmStaleGate(p)
         }
-        if (com.joeysretro.joey64.video.PipelineWarmup.done(this) || kickFailed(now - warmKickAt, second = false)) {
-            JLog.w(TAG, "launch handoff: the kicked warm-up ${if (com.joeysretro.joey64.video.PipelineWarmup.done(this)) "ended before it was seen" else "didn't start"} in ${now - warmKickAt} ms; loading")
+        if (warmDone() || kickFailed(now - warmKickAt, second = false)) {
+            JLog.w(TAG, "launch handoff: the kicked warm-up ${if (warmDone()) "ended before it was seen" else "didn't start"} in ${now - warmKickAt} ms; loading")
             warmKickAt = 0L
             return false
         }
@@ -8575,6 +8628,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         const val EXTRA_MD5 = "com.joeysretro.joey64.MD5"
         /** The library's header game code ("NALE"): a game's default Crop edges known before the held picture goes up. */
         const val EXTRA_GAME_CODE = "com.joeysretro.joey64.GAME_CODE"
+        /** The library's "CRC1-CRC2-CC": the game's own shader list is known before the ROM is unpacked (PipelineRecords). */
+        const val EXTRA_HEADER_KEY = "com.joeysretro.joey64.HEADER_KEY"
         /**
          * Joey64's own restarts and switches (switchGame, Restart now): the ROM's MD5 as it was hashed off the main thread
          * for the start before, so the next start's Auto renderer needn't hash it in onCreate (code audit 3, M18). Unlike
@@ -8611,7 +8666,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         private val NETPLAY_ENV = listOf("N64_NETPLAY", "N64_NETPLAY_SERVE", "N64_NETPLAY_NAME", "N64_NETPLAY_KEYS", "N64_NETPLAY_KEY", "N64_NETPLAY_RB_CAP")
         /** Extras only Joey64's own starts may carry ([fromJoey64]); a start from another app has them dropped. */
         private val LAUNCHER_EXTRAS = listOf(EXTRA_ROM_PATH, EXTRA_SAVE_NAME, EXTRA_LOAD_STATE, EXTRA_SOURCE_URI, EXTRA_SOURCE_NAME,
-            EXTRA_TITLE, EXTRA_OWN_NAME, EXTRA_MD5, EXTRA_GAME_CODE, EXTRA_KNOWN_MD5, EXTRA_ENDS_AT_PICTURE, EXTRA_DD_CART, EXTRA_NETPLAY_HOST, EXTRA_NETPLAY_JOIN, EXTRA_NETPLAY_NAME,
+            EXTRA_TITLE, EXTRA_OWN_NAME, EXTRA_MD5, EXTRA_GAME_CODE, EXTRA_HEADER_KEY, EXTRA_KNOWN_MD5, EXTRA_ENDS_AT_PICTURE, EXTRA_DD_CART, EXTRA_NETPLAY_HOST, EXTRA_NETPLAY_JOIN, EXTRA_NETPLAY_NAME,
             EXTRA_NETPLAY_KEYS, EXTRA_NETPLAY_KEY, EXTRA_PLAY_NOTE, EXTRA_CASUAL_STATE, EXTRA_WAS_HARDCORE, EXTRA_HARDCORE_PLAY, EXTRA_OUTSIDE_START,
             com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_IS_DISK, com.joeysretro.joey64.launcher.library.GameLauncher.EXTRA_NEEDS_CART)
         const val STATE_AUTO = "auto"

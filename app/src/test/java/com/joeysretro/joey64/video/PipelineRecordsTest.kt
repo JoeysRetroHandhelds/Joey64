@@ -69,4 +69,26 @@ class PipelineRecordsTest {
     @Test fun md5IsLowerHex() {
         assertEquals("d41d8cd98f00b204e9800998ecf8427e", PipelineRecords.md5(ByteArray(0)))
     }
+
+    @Test fun theLastPlayedGamesComeFirst() {
+        val idx = listOf("a", "b", "c", "d").associate { it.repeat(16) to mapOf("s1-system-mali57-1x" to "0".repeat(32)) }
+        fun h(c: String) = "${c.repeat(8)}-${c.repeat(8)}-45"
+        val keys = listOf(h("d"), h("b"), h("a"), h("c"), h("e"))
+        val got = PipelineRecords.wanted(idx, keys, listOf(h("c"), h("e"), null, h("b"), h("c")))
+        assertEquals(listOf("c", "b", "a", "d").map { it.repeat(16) }, got)
+        // Playing another game first is no reason to build again.
+        assertEquals(PipelineRecords.stampOf(idx, PipelineRecords.wanted(idx, keys)), PipelineRecords.stampOf(idx, got))
+        // A game played but no longer in the library isn't wanted.
+        assertEquals(listOf("a".repeat(16)), PipelineRecords.wanted(idx, listOf(h("a")), listOf(h("b"))))
+    }
+
+    @Test fun aStartsTarget() {
+        val k = "a".repeat(16); val idx = mapOf(k to mapOf("s1-system-mali57-1x" to "0".repeat(32)))
+        val t = PipelineRecords.target(idx, listOf(k), k)
+        assertEquals(k, PipelineRecords.gameOf(t))
+        assertNotEquals(t, PipelineRecords.target(mapOf(k to mapOf("s1-system-mali57-1x" to "1".repeat(32))), listOf(k), k))
+        for (none in listOf(PipelineRecords.target(idx, listOf(k), null), PipelineRecords.target(idx, emptyList(), k), PipelineRecords.target(emptyMap(), listOf(k), k))) {
+            assertEquals(PipelineRecords.COMMON, none); assertNull(PipelineRecords.gameOf(none))
+        }
+    }
 }

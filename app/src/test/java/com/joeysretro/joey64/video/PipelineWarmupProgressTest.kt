@@ -61,4 +61,27 @@ class PipelineWarmupProgressTest {
         val r = PipelineWarmup.parseProgress("42 5000 89 89 malisx2 2 1000 89 300", 5000)!!
         assertNull(PipelineWarmup.farFromDone(r, 5000, 1000))
     }
+
+    private val game = "a".repeat(16) + "=01234567"
+    private fun run(lists: Int, built: Int = 10, queued: Int = 900, window: Int = 5) =
+        PipelineWarmup.parseProgress("42 2000 $built $queued malisx2 1 500 $window 300 - key $lists", 2000)!!
+
+    @Test fun aStartTakesItsOwnPartOfTheLibrarysRun() {
+        fun n(r: PipelineWarmup.Running, t: String = game, own: Boolean = false) = PipelineWarmup.narrow(r, t, own, 2000)
+        assertEquals(40, run(40).lists)
+        assertEquals(0, PipelineWarmup.parseProgress("42 2000 1 9 malisx2 1 500 0 300 - key", 2000)!!.lists)
+        assertEquals(PipelineWarmup.Narrow.OWN, n(run(40)))
+        assertEquals(PipelineWarmup.Narrow.LOAD, n(run(40), own = true))
+        // Only the shared list and at most this game's: nothing to leave out.
+        assertEquals(PipelineWarmup.Narrow.WAIT, n(run(0), own = true))
+        assertEquals(PipelineWarmup.Narrow.WAIT, n(run(1)))
+        assertEquals(PipelineWarmup.Narrow.OWN, n(run(1), PipelineRecords.COMMON))
+        // Nearly through: 20 left at 50 in 300 ms.
+        assertEquals(PipelineWarmup.Narrow.WAIT, n(run(40, 880, 900, 830)))
+        assertEquals(PipelineWarmup.Narrow.WAIT, n(run(40, 900, 900, 900)))
+        // Its class isn't known yet.
+        assertEquals(PipelineWarmup.Narrow.LOOK_AGAIN, n(run(-1)))
+        assertEquals(PipelineWarmup.Narrow.LOAD, n(run(-1), own = true))
+        assertEquals(PipelineWarmup.Narrow.WAIT, n(run(40).copy(second = true)))
+    }
 }

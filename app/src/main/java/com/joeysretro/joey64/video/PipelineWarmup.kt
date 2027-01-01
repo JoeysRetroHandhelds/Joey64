@@ -336,6 +336,8 @@ object PipelineWarmup {
     /** A warm-up has written its first progress line by then. */
     const val OWN_SHOWS_MS = 10_000L
     const val EXTRA_OWN = "own"
+    /** The run is for one game's start ([PipelineRecords.target]): the shared list and that game's own, no other game's. */
+    const val EXTRA_GAME = "game"
     /** The library asked for it, not a game start: not beside a game ([GameMark]). */
     const val EXTRA_LIBRARY = "library"
 
@@ -410,6 +412,28 @@ object PipelineWarmup {
         return p[1] == "none" || cacheThere(p[1])
     }
 
+    /**
+     * Starts whose own part is built while the library's other lists still wait: "<kept key> <uuid> <target>"
+     * ([PipelineRecords.target]), the newest first. A run a game start asked for builds the shared list and that game's
+     * own only ([EXTRA_GAME]) and keeps its line here; [doneFile] stays as it was, so the next library kick builds the rest.
+     */
+    fun gameDoneFile(ctx: Context) = File(dir(ctx), "game-done.txt")
+    private const val GAMES_KEPT = 64
+    fun gameDone(ctx: Context, target: String, key: String = key(ctx)): Boolean {
+        val lines = try { gameDoneFile(ctx).readLines() } catch (_: Exception) { return false }
+        return lines.any { gameDoneLine(it, key, target) { u -> File(cacheFolder(ctx), "parallel-rdp-pipeline-cache-$u.bin").isFile } }
+    }
+    /** The library's own stamp may differ: [target] has this game's. Any game's line has the shared list built too. */
+    fun gameDoneLine(line: String, key: String, target: String, cacheThere: (String) -> Boolean): Boolean {
+        val p = line.trim().split(' ')
+        return p.size == 3 && sameKey(unstamped(p[0]), unstamped(key)) && (p[2] == target || target == PipelineRecords.COMMON) && cacheThere(p[1])
+    }
+    fun withGameDone(kept: List<String>, line: String): List<String> {
+        val n = line.split(' ')
+        return (listOf(line) + kept.filter { val p = it.split(' '); p.size == 3 && (p[2] != n[2] || unstamped(p[0]) != unstamped(n[0])) }).take(GAMES_KEPT)
+    }
+    private fun unstamped(key: String) = key.split('|').toMutableList().also { if (it.size > STAMP) it[STAMP] = "" }.joinToString("|")
+
     /** True when [line] is a failed run for [key]: the next failure for it is the retry ([doneLine]). */
     fun failedBefore(line: String?, key: String): Boolean {
         val p = line?.trim()?.split(' ') ?: return false
@@ -443,6 +467,7 @@ object PipelineWarmup {
     /** [key]'s renderer, driver and resolution, and its failed picks. */
     private val PICKS = listOf(1, 2, 3)
     private const val FAILED = 7
+    private const val STAMP = 6
 
     /**
      * [key]'s field of the driver Auto last ran ([NOT_RUN] before the first game), what a run on a tested GPU writes
@@ -480,8 +505,9 @@ object PipelineWarmup {
     /**
      * From the library's box-art and achievements step: starts the warm-up unless it ran for this setup. [md5s]: the
      * library's games, whose rule games ([ruleGamesFile]) the second-driver warm-up is for; null keeps the last list.
+     * [target]: a game start's kick, for its own part only ([EXTRA_GAME]).
      */
-    fun kick(ctx: Context, md5s: Collection<String>? = null) {
+    fun kick(ctx: Context, md5s: Collection<String>? = null, target: String? = null) {
         if (com.joeysretro.joey64.BuildConfig.DEBUG && File(ctx.filesDir, "dev_no_warmup").exists()) return
         val app = ctx.applicationContext
         if (md5s != null) {
@@ -492,7 +518,7 @@ object PipelineWarmup {
         try {
             if (done(app)) kickSecond(app)
             // Never two warm-ups at once: a second one still running finishes first (the next kick starts this one).
-            else if (running(app, second = true) == null) start(app, PipelineWarmupService::class.java)
+            else if (running(app, second = true) == null) start(app, PipelineWarmupService::class.java, target = target)
         } catch (e: Exception) { JLog.w(TAG, "pipeline warm-up not started: $e") }
     }
 
@@ -551,13 +577,13 @@ object PipelineWarmup {
      * the start still waits for the warm-up; one that has gone on to load the game gets none beside it. Asked, and the
      * service started, on the main thread, where the start gives up or ends: nothing comes between the two.
      */
-    fun knock(ctx: Context, second: Boolean, waiting: () -> Boolean) {
+    fun knock(ctx: Context, second: Boolean, target: String? = null, waiting: () -> Boolean) {
         val app = ctx.applicationContext
         Thread({
             val door = try { app.contentResolver.acquireUnstableContentProviderClient("${app.packageName}.warm${if (second) "2" else ""}") }
             catch (e: Exception) { JLog.w(TAG, "pipeline warm-up: its provider didn't start: $e"); null }
             Handler(Looper.getMainLooper()).post {
-                if (waiting()) { if (second) kickSecond(app) else kick(app) }
+                if (waiting()) { if (second) kickSecond(app) else kick(app, target = target) }
                 door?.close()
             }
         }, "j64-warm-knock").start()
@@ -605,14 +631,14 @@ object PipelineWarmup {
      * Every start of a warm-up's service goes through here. [own]: the own setup it builds instead of Global's; [library]: [EXTRA_LIBRARY].
      * False: not asked for, Clear is taking the prepared graphics away; the next kick finds them gone and makes them again.
      */
-    private fun start(app: Context, service: Class<*>, own: String? = null, library: Boolean = false): Boolean {
+    private fun start(app: Context, service: Class<*>, own: String? = null, library: Boolean = false, target: String? = null): Boolean {
         synchronized(starts) {
             if (com.joeysretro.joey64.saves.StorageUse.clearing) return false
             asking++
         }
         var asked = false
         try {
-            app.startService(Intent(app, service).apply { if (own != null) putExtra(EXTRA_OWN, own); if (library) putExtra(EXTRA_LIBRARY, true) })
+            app.startService(Intent(app, service).apply { if (own != null) putExtra(EXTRA_OWN, own); if (library) putExtra(EXTRA_LIBRARY, true); if (target != null) putExtra(EXTRA_GAME, target) })
             asked = true
         } finally {
             synchronized(starts) { asking--; if (asked) startedAt = android.os.SystemClock.elapsedRealtime() }
@@ -659,7 +685,7 @@ object PipelineWarmup {
 
     /**
      * Launch handoff (2026-12-19, CX-1219-024): the running warm-up's progress, written by [PipelineWarmupService] every
-     * [PROGRESS_MS] as "<pid> <wall ms> <built> <queued> <driver> <scale> <start> <window built> <window ms> <own|-> <key>" and removed when it ends. A game start whose
+     * [PROGRESS_MS] as "<pid> <wall ms> <built> <queued> <driver> <scale> <start> <window built> <window ms> <own|-> <key> <game lists>" and removed when it ends. A game start whose
      * renderer, driver and resolution are Global's waits for it ([handoff]) instead of killing it: its builds, done and
      * in flight, reach the cache file the game then loads, with one writer at a time.
      */
@@ -693,11 +719,12 @@ object PipelineWarmup {
     /**
      * [startAt]: the warm-up's own start (wall ms); [windowBuilt] built [windowMs] ago, from the warm-up's own samples,
      * so a game start judges its pace at once instead of measuring it (0 / 0 from an older line). [key]: the setup it
-     * builds for ([keptKey] once it knows its driver), for [sameSetup].
+     * builds for ([keptKey] once it knows its driver), for [sameSetup]. [lists]: the games it has lists of, 0 in a run
+     * for one game's start, -1 until it knows its class.
      */
     data class Running(val pid: Int, val built: Int, val queued: Int, val driver: String, val scale: Int,
                        val startAt: Long = 0, val windowBuilt: Int = 0, val windowMs: Long = 0, val second: Boolean = false,
-                       val own: Own? = null, val key: String? = null)
+                       val own: Own? = null, val key: String? = null, val lists: Int = 0)
 
     /** The pace window the warm-up publishes, and the warm-up time past which no build in it means far from done. */
     const val WINDOW_MS = 300L
@@ -723,6 +750,24 @@ object PipelineWarmup {
         return null
     }
 
+    /** What a game start that would wait for [r], the library's run for its setup, does instead for its [target]. */
+    enum class Narrow { WAIT, LOOK_AGAIN, LOAD, OWN }
+    /** How long a library's run may still take with other games' lists in it before the start has its own part built in its place. */
+    const val NARROW_MS = 1_500L
+    /**
+     * The library's run builds every game's lists: a start needs the shared one and its own. Those already there
+     * ([ownDone]): load at once. Else its own part is built in the run's place, unless that one is nearly through or has
+     * no other game's lists. [r] stops at its checkpoint either way and the next library kick carries on from it.
+     */
+    fun narrow(r: Running, target: String, ownDone: Boolean, now: Long): Narrow = when {
+        r.second || r.own != null -> Narrow.WAIT
+        r.lists < 0 -> if (ownDone) Narrow.LOAD else Narrow.LOOK_AGAIN
+        r.lists <= (if (PipelineRecords.gameOf(target) != null) 1 else 0) -> Narrow.WAIT
+        ownDone -> Narrow.LOAD
+        r.queued > 0 && (r.built >= r.queued || r.windowMs >= WINDOW_MS * 2 / 3 && farFromDone(r, now, NARROW_MS) == null && r.built > r.windowBuilt) -> Narrow.WAIT
+        else -> Narrow.OWN
+    }
+
     /** [progressFile]'s line, when its process is alive and the line is fresh. */
     fun running(ctx: Context, now: Long = System.currentTimeMillis(), second: Boolean = false): Running? {
         val line = try { progressFile(ctx, second).readText().trim() } catch (_: Exception) { return null }
@@ -738,7 +783,7 @@ object PipelineWarmup {
         if (now - at > STALE_MS || at - now > STALE_MS) return null
         return Running(pid, p[2].toIntOrNull() ?: 0, p[3].toIntOrNull() ?: 0, p[4], p[5].toIntOrNull() ?: 0,
             p.getOrNull(6)?.toLongOrNull() ?: 0, p.getOrNull(7)?.toIntOrNull() ?: 0, p.getOrNull(8)?.toLongOrNull() ?: 0,
-            own = Own.of(p.getOrNull(9)), key = p.getOrNull(10))
+            own = Own.of(p.getOrNull(9)), key = p.getOrNull(10), lists = p.getOrNull(11)?.toIntOrNull() ?: 0)
     }
 
     /**
@@ -904,6 +949,12 @@ open class PipelineWarmupService : Service() {
     /** The setup this run builds for when it isn't Global's ([PipelineWarmup.Own]). */
     @Volatile private var own: PipelineWarmup.Own? = null
 
+    /** The start this run is for alone ([PipelineWarmup.EXTRA_GAME]), and how many other games' lists it left for the library's next kick. */
+    @Volatile private var target: String? = null
+    private var othersLeft = 0
+    /** For the progress line ([PipelineWarmup.Running.lists]). */
+    @Volatile private var gameLists = 0
+
     /** A game start waits for this warm-up (MainActivity.warmBoost binds while its card is up): build at normal priority. */
     @Volatile private var boosted = false
 
@@ -951,6 +1002,7 @@ open class PipelineWarmupService : Service() {
         }
         synchronized(this) {
             if (worker == null) own = PipelineWarmup.Own.of(intent?.getStringExtra(PipelineWarmup.EXTRA_OWN))
+            if (worker == null) target = intent?.getStringExtra(PipelineWarmup.EXTRA_GAME).takeIf { own == null && !second }
             if (worker == null) worker = Thread({ runOnce() }, "j64-warm").apply { start() }
         }
         return START_NOT_STICKY
@@ -978,6 +1030,7 @@ open class PipelineWarmupService : Service() {
         val picked = PipelineWarmup.picked(ctx); val games = if (second) PipelineWarmup.ruleGames(ctx) else emptyList()
         val key = if (second) PipelineWarmup.secondKey(ctx, picked, games) else PipelineWarmup.key(ctx, picked, own)
         lineKey = key
+        if (own == null && !second && target == null) gameLists = -1
         // A stop request left by an earlier game start isn't this run's.
         try { PipelineWarmup.stopFile(ctx, second).delete() } catch (_: Exception) {}
         // The progress line for a game start that waits (PipelineWarmup.running), until the result is written.
@@ -1011,7 +1064,7 @@ open class PipelineWarmupService : Service() {
                     samples.addLast(nowMs to built)
                     while (samples.size > 1 && nowMs - samples[1].first >= PipelineWarmup.WINDOW_MS) samples.removeFirst()
                     val (wAt, wBuilt) = samples.first()
-                    tmp.writeText("$pid $nowMs $built ${(v ushr 32) and 0x7fffffffL} $warmDriver $warmScale $startAt $wBuilt ${nowMs - wAt} ${own ?: "-"} $lineKey\n")
+                    tmp.writeText("$pid $nowMs $built ${(v ushr 32) and 0x7fffffffL} $warmDriver $warmScale $startAt $wBuilt ${nowMs - wAt} ${own ?: "-"} $lineKey $gameLists\n")
                     tmp.renameTo(file)
                     Thread.sleep(PipelineWarmup.PROGRESS_MS)
                 }
@@ -1024,7 +1077,12 @@ open class PipelineWarmupService : Service() {
         // line (the next library kick runs it again and builds the rest; the cache it reads keeps what is there).
         if (result.rc == PipelineWarmup.RC_STOPPED) JLog.i(TAG, "pipeline warm-up: stopped early for a game, built pipelines saved; the next kick finishes it")
         else if (listsLeft && result.rc >= 0) JLog.i(TAG, "pipeline warm-up: built without every list; the next kick gets the rest")
-        else try {
+        else if (othersLeft > 0 && result.rc >= 0 && result.uuid != null) {
+            val line = "${PipelineWarmup.keptKey(key, result.tested, result.mainDriver)} ${result.uuid} $target"
+            val file = PipelineWarmup.gameDoneFile(ctx)
+            PipelineWarmup.writeWhole(file, PipelineWarmup.withGameDone(try { file.readLines() } catch (_: Exception) { emptyList() }, line).joinToString("\n", postfix = "\n"))
+            JLog.i(TAG, "pipeline warm-up: this start's own part is built; $othersLeft other games' lists wait for the next library kick")
+        } else try {
             val file = PipelineWarmup.doneFile(ctx, second)
             val kept = PipelineWarmup.keptKey(key, result.tested, result.mainDriver)
             val again = result.rc < 0 && if (own != null) PipelineWarmup.ownDoneLines(ctx).any { PipelineWarmup.failedBefore(it, kept) }
@@ -1132,17 +1190,18 @@ open class PipelineWarmupService : Service() {
         // games are fetched here, where the driver, GPU and scale are known; a failed fetch warms with what is kept.
         val active = GpuRules.effectiveUpscale(step, family, custom != null, driver, gpu.rangeMb)
         val cls = PipelineRecords.gpuClass(driver.id, family, active)
-        val fetch = Thread({ try { if (own?.pack != true) PipelineRecords.fetchFor(ctx, cls) } catch (e: Exception) { JLog.w(TAG, "pipeline records: $e") } }, "j64-lists").apply { isDaemon = true; start() }
+        val fetch = Thread({ try { if (own?.pack != true) PipelineRecords.fetchFor(ctx, cls, target) } catch (e: Exception) { JLog.w(TAG, "pipeline records: $e") } }, "j64-lists").apply { isDaemon = true; start() }
         listsLeft = !PipelineWarmup.listsWait({ fetch.join(50); fetch.isAlive }, { boosted }, android.os.SystemClock::elapsedRealtime)
         if (listsLeft) JLog.i(TAG, "pipeline records: still downloading after ${PipelineWarmup.LISTS_GAME_MS} ms of a game start's wait; going on without the rest")
         // (the lists name the stock rasterizer's variants, which a pack's play never draws with)
-        val lists = if (own?.pack == true) emptyList() else PipelineRecords.listsFor(ctx, cls)
+        val lists = if (own?.pack == true) emptyList() else PipelineRecords.listsFor(ctx, cls, target)
+        if (target != null) othersLeft = PipelineRecords.others(ctx, cls, target!!) else gameLists = if (own == null && !second) lists.size else 0
         val listPath = (listOfNotNull(common) + lists.map { it.absolutePath }).joinToString(":").ifEmpty { null }
         warmDriver = driver.id; warmScale = active.packed
         // Debug: N64_WARM_HELPERS=<n> in files/dev_warm_env sets the helper count (thread-count sweep, shader-prep idea 4).
         val devHelpers = if (com.joeysretro.joey64.BuildConfig.DEBUG) android.system.Os.getenv("N64_WARM_HELPERS")?.toIntOrNull() else null
         val helpers = devHelpers?.coerceIn(0, 7) ?: (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(0, 3)
-        JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.name}, ${active.label}, requested=${step.label} rangeMB=${gpu.rangeMb}, list ${if (common != null) list.length() / 88 else 0}, ${lists.size} game lists ($cls, ${lists.sumOf { it.length() }} bytes), $helpers helpers")
+        JLog.i(TAG, "pipeline warm-up: ${driver.id} on ${gpu.name}, ${active.label}, requested=${step.label} rangeMB=${gpu.rangeMb}, list ${if (common != null) list.length() / 88 else 0}, ${lists.size} game lists${if (target != null) " for this start alone, $othersLeft left" else ""} ($cls, ${lists.sumOf { it.length() }} bytes), $helpers helpers")
         // force: a cache file already there (games played, or a warm-up at another resolution) is read and added to, not
         // left as it is: a resolution change after a warm-up found the file there and built nothing (Codex review 12-17).
         val out = NativeBridge.warmPipelines(core.absolutePath, PipelineWarmup.cacheFolder(ctx).absolutePath, listPath, active.packed, helpers, true)

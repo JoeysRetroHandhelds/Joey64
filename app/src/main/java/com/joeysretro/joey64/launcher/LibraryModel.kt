@@ -606,10 +606,11 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         // The pipeline records' index first (joey64-data's pipelines/), noting the library's games it has lists for: the
         // warm-up fetches its own class's lists of them and compiles them too.
         val headerKeys = _all.value.orEmpty().map { it.headerKey }
+        val played = _all.value.orEmpty().filter { it.lastPlayedAt != null }.sortedByDescending { it.lastPlayedAt }.map { it.headerKey }
         // And the games with a per-game driver rule, for the second-driver warm-up (none in most libraries).
         val md5s = _all.value?.map { it.md5 }
         viewModelScope.launch(Dispatchers.IO) {
-            try { com.joeysretro.joey64.video.PipelineRecords.prefetch(getApplication(), headerKeys) } catch (e: Exception) { JLog.w("Joey64Warm", "pipeline records: $e") }
+            try { com.joeysretro.joey64.video.PipelineRecords.prefetch(getApplication(), headerKeys, played) } catch (e: Exception) { JLog.w("Joey64Warm", "pipeline records: $e") }
             com.joeysretro.joey64.video.PipelineWarmup.kick(getApplication(), md5s)
         }
         // Settings can suspend. A different scan or network callback can start a job meanwhile.

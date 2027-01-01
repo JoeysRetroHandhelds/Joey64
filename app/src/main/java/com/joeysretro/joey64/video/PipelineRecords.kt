@@ -44,7 +44,7 @@ object PipelineRecords {
 
     fun dir(ctx: Context) = File(PipelineWarmup.dir(ctx), "games")
     fun indexFile(ctx: Context) = File(dir(ctx), INDEX)
-    /** The library's games that have lists in the index, one key a line, sorted (the launcher writes, :warm reads). */
+    /** The library's games that have lists in the index, one key a line, the last played first, then sorted (the launcher writes, :warm reads). */
     fun wantedFile(ctx: Context) = File(dir(ctx), "wanted.txt")
 
     /** The header key "CRC1-CRC2-CC" as the core's list name: 16 lower-case hex digits. */
@@ -79,18 +79,23 @@ object PipelineRecords {
         }
     } catch (_: Exception) { emptyMap() }
 
-    /** The library's games ([headerKeys]) that [index] has lists for, sorted. */
-    fun wanted(index: Map<String, Map<String, String>>, headerKeys: Collection<String?>): List<String> =
-        headerKeys.mapNotNull { gameKey(it) }.filter { it in index }.distinct().sorted()
+    /**
+     * The library's games ([headerKeys]) that [index] has lists for: [played]'s in its order (the last played first), then
+     * the rest sorted. The warm-up builds them in this order, so one a start cuts short has the likeliest games' done.
+     */
+    fun wanted(index: Map<String, Map<String, String>>, headerKeys: Collection<String?>, played: List<String?> = emptyList()): List<String> {
+        val all = headerKeys.mapNotNull { gameKey(it) }.filter { it in index }.toSortedSet()
+        return (played.mapNotNull { gameKey(it) }.filter { it in all } + all).distinct()
+    }
 
     /**
      * What the warm-up's key holds of the records: the wanted games and their lists' md5s, hashed. A new game with lists,
-     * or a list recorded again, warms again; a scan that adds a game without lists doesn't.
+     * or a list recorded again, warms again; a scan that adds a game without lists doesn't, nor does their order.
      */
     fun stampOf(index: Map<String, Map<String, String>>, wanted: List<String>): String {
         if (wanted.isEmpty()) return "0"
         val h = MessageDigest.getInstance("MD5")
-        for (k in wanted) { h.update(k.toByteArray()); index[k]?.toSortedMap()?.forEach { (c, m) -> h.update("$c=$m;".toByteArray()) } }
+        for (k in wanted.sorted()) { h.update(k.toByteArray()); index[k]?.toSortedMap()?.forEach { (c, m) -> h.update("$c=$m;".toByteArray()) } }
         return h.digest().joinToString("") { "%02x".format(it) }.take(8)
     }
 
@@ -100,6 +105,17 @@ object PipelineRecords {
 
     /** For [PipelineWarmup.key]. */
     fun stamp(ctx: Context): String = stampOf(index(ctx), readWanted(ctx))
+
+    /**
+     * What a game's start needs of the warm-up, for [PipelineWarmup.gameDone]: its [key] and its lists' stamp, or [COMMON]
+     * for a game without lists here (the shared list is all there is for it).
+     */
+    fun target(index: Map<String, Map<String, String>>, wanted: List<String>, key: String?): String =
+        if (key != null && key in wanted && key in index) "$key=${stampOf(index, listOf(key))}" else COMMON
+    fun target(ctx: Context, key: String?): String = target(index(ctx), readWanted(ctx), key)
+    /** [target]'s game, null for [COMMON]. */
+    fun gameOf(target: String): String? = target.substringBefore('=').takeIf { KEY.matches(it) }
+    const val COMMON = "common"
 
     /** The feed: debug builds may name their own (files/dev_pipes_base, a server on the PC); else joey64-data's release. */
     private fun base(ctx: Context): String {
@@ -112,9 +128,9 @@ object PipelineRecords {
 
     /**
      * The import step (the launcher, off the main thread): the index when it is due a look, then [wantedFile] for the
-     * library's games. Returns how many of them have lists. A failed look keeps the last index.
+     * library's games ([played]: those played, the last one first). Returns how many of them have lists. A failed look keeps the last index.
      */
-    fun prefetch(ctx: Context, headerKeys: Collection<String?>): Int {
+    fun prefetch(ctx: Context, headerKeys: Collection<String?>, played: List<String?> = emptyList()): Int {
         val kept = indexFile(ctx)
         if (DataFeed.due(kept)) try {
             when (val got = DataFeed.get(base(ctx) + INDEX, kept, MAX_INDEX, "The pipeline index")) {
@@ -129,7 +145,7 @@ object PipelineRecords {
             // No index on the feed: no lists (and none kept from an index that went).
             if (kept.exists()) { kept.delete(); DataFeed.forget(kept) }
         } catch (e: Exception) { JLog.w(TAG, "pipeline records: no index: $e") }
-        val wanted = wanted(index(ctx), headerKeys)
+        val wanted = wanted(index(ctx), headerKeys, played)
         val text = wanted.joinToString("\n", postfix = if (wanted.isEmpty()) "" else "\n")
         val f = wantedFile(ctx)
         if (readWanted(ctx) != wanted || (wanted.isEmpty() && f.exists())) {
@@ -139,13 +155,13 @@ object PipelineRecords {
     }
 
     /**
-     * In the warm-up's process: the wanted games' lists of [cls] that aren't kept yet, or whose md5 isn't the index's.
-     * Returns how many came. A failure leaves that game's list out (the warm-up runs without it).
+     * In the warm-up's process: the wanted games' lists of [cls] that aren't kept yet, or whose md5 isn't the index's;
+     * with [target] only that start's. Returns how many came. A failure leaves that game's list out (the warm-up runs without it).
      */
-    fun fetchFor(ctx: Context, cls: String): Int {
+    fun fetchFor(ctx: Context, cls: String, target: String? = null): Int {
         if (!CLASS.matches(cls)) return 0
         val index = index(ctx)
-        val keys = readWanted(ctx)
+        val keys = readWanted(ctx).filter { target == null || it == gameOf(target) }
         if (keys.isEmpty()) return 0
         val base = base(ctx)
         var got = 0; var failed = 0
@@ -166,10 +182,16 @@ object PipelineRecords {
         return got
     }
 
-    /** The kept lists of [cls] for the wanted games whose md5 is the index's, for the core (after the shared list). */
-    fun listsFor(ctx: Context, cls: String): List<File> {
+    /** How many of the wanted games have a list of [cls] in the index, but for [target]'s. */
+    fun others(ctx: Context, cls: String, target: String): Int {
         val index = index(ctx)
-        return readWanted(ctx).mapNotNull { k ->
+        return readWanted(ctx).count { it != gameOf(target) && index[it]?.containsKey(cls) == true }
+    }
+
+    /** The kept lists of [cls] for the wanted games whose md5 is the index's, for the core (after the shared list); with [target] only that start's. */
+    fun listsFor(ctx: Context, cls: String, target: String? = null): List<File> {
+        val index = index(ctx)
+        return readWanted(ctx).filter { target == null || it == gameOf(target) }.mapNotNull { k ->
             val want = index[k]?.get(cls) ?: return@mapNotNull null
             File(dir(ctx), "$cls/$k.bin").takeIf { it.isFile && it.length() <= MAX_LIST && md5(it.readBytes()) == want }
         }
