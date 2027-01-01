@@ -26,9 +26,9 @@ be used with a gamepad (touch and TV remotes work too).
 | Updates | Through Google Play | In the app (Settings › General › About), or with Obtainium |
 | GPU drivers | Included, best one picked for your device | Included, best one picked for your device |
 
-**The best GPU drivers are built in.** Both versions include the Vulkan drivers that ran fastest in our tests, and Joey64 picks the right one for your device by itself, or keeps the device's own driver where that works best. Most players never need to add one. If you like to experiment with other drivers, the GitHub version also lets you add your own.
+**The best GPU drivers are built in.** Both versions include the Vulkan drivers that ran fastest in my tests, and Joey64 picks the right one for your device by itself, or keeps the device's own driver where that works best. Most players never need to add one. If you like to experiment with other drivers, the GitHub version also lets you add your own.
 
-**[What's new in 0.3.0](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.3.0)** · Faster games on most devices, automatic widescreen in more than 240 games, new menus, a proper picture on a TV, and three experimental features: frame interpolation, HDR, and pages for your games on a second screen.
+**[What's new in 0.3.1](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.3.1)** · Fixes for crashes, washed-out HDR and sound that kept dropping, and second screen pages for 318 games, now with European and Japanese versions. [0.3.0](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.3.0) brought faster games on most devices, automatic widescreen in more than 240 games, new menus and a proper picture on a TV.
 
 ## Video guide
 
@@ -59,9 +59,9 @@ A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://yo
 ## What's special
 
 - **It sets itself up for your device.** Joey64 looks at the GPU and its driver and picks the renderer
-  (parallel-RDP on Vulkan, or GLideN64), the driver (Joey64 bundles four Vulkan drivers, two of them Turnip
-  builds, and uses the one that measured fastest on that GPU, or the system driver where that is best) and the
-  tuning that measured best on that kind of chip. On a GPU we haven't tested, a driver that won't start a game
+  (parallel-RDP on Vulkan, or GLideN64), the driver (Joey64 bundles five Vulkan drivers, three Turnip builds for Adreno
+  and two for Mali, and uses the one that measured fastest on that GPU, or the system driver where that is best) and the
+  tuning that measured best on that kind of chip. On a GPU I haven't tested, a driver that won't start a game
   is set aside and the next one is tried by itself, and Auto keeps looking for a faster one while you play.
   There is nothing to configure before the first game, and every choice can still be changed.
 - **Fixes for each game, built in.** A game that needs a setting, a cheat-style patch or a different renderer
@@ -71,7 +71,7 @@ A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://yo
   uses an exclusive low-latency stream where the device allows it, and the audio buffer grows only when a device
   needs it. Frame pacing's Auto picks by the screen: on 100 Hz and faster screens "Steady, less lag", where each frame is
   timed to the screen, so motion is even without building up lag; on slower screens "Lowest lag", with each frame timed to the screen's refresh while the game keeps up. On screens up to 2% off 60 Hz (a 61 Hz panel), the game and its sound follow the screen's rate, as RetroArch does. Run-ahead (1-4 frames, off
-  unless you turn it on) takes off more.
+  unless you turn it on) takes off more, and its second method, Preemptive frames, costs less while you aren't changing buttons.
 - **Faster parallel-RDP.** Joey64 skips refreshes that would show the same picture again, and uses a "smart
   sync" that waits for the GPU only when the game reads back what it drew. Games that need exact framebuffer
   reads (Pokémon Snap's photos, Resident Evil 2) keep them without paying for full synchronous mode everywhere.
@@ -88,7 +88,7 @@ A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://yo
   you (NAT-PMP or UPnP). When every device in the room is fast enough, the room uses rollback: your inputs show
   after one frame and the game corrects itself when a late input arrives; otherwise input delay adjusts to the
   connection while you play. No relay server sits in the middle. It supports up to 4 players, and checks that
-  everyone has the same ROM. Cheats and widescreen and 60 fps codes are off in a room, for everyone.
+  everyone has the same ROM and the same Joey64 version. The host can remove a player. Cheats and widescreen and 60 fps codes are off in a room, for everyone.
 - **Works with RetroArch.** Joey64 reads and writes RetroArch's Mupen64Plus-Next saves and save states as they
   are, imports a RetroArch setup on first run, and uses your RetroArch shader presets (.slangp, through
   librashader) and overlay packs straight from their folders. Saves and states from M64Plus FZ can be imported
@@ -108,7 +108,7 @@ A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://yo
   crash, the game's own save is written to disk before the app closes. Saves are backed up automatically, and
   your saves, states and settings can live in any folder you pick, for example one you sync.
 - **One app for every screen.** Layouts adapt to 16:9, 4:3, portrait and small second screens (the AYN Thor's
-  bottom screen). Android TV is supported, with a TV-safe layout and remote-friendly controls.
+  bottom screen). Android TV is supported, with a TV-safe layout, remote-friendly controls and a keyboard made for controllers and remotes.
 
 ## Features
 
@@ -146,25 +146,24 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
 - GPU driver: Auto, any of the bundled drivers, or a Vulkan driver you add yourself, on Adreno or Mali (a driver
   .zip with its meta.json, as other emulators use; not in the Google Play build).
   The driver previously listed as ARMSX2 is now **Joey64 Turnip**. I started with [bmdhacks' ARMSX2 Turnip](https://github.com/bmdhacks/armsx2-turnip) and adapted it so parallel-RDP can read the emulated N64's memory directly on supported Adreno devices. Your driver selection carries over.
-- Resolution: native by default, upscaling from 1.5x up to 4x or 8x where the GPU allows it. Steps your device can't draw are greyed out. On devices where the higher
-  sizes run slow, the setting says so. Snapdragon 865 devices keep the previous upscaling method.
+- Resolution: native by default, or 1.5x to 9x where the GPU allows it. Steps your device can't draw are greyed out. On devices where the higher
+  sizes run slow, the setting says so.
   On the Odin 3 and Odin 3 Portal, heavier games can still slow down at 8x.
 - Texture packs (on parallel-RDP): GLideN64 .hts and .htc packs and PNG packs, from a folder or a pack file, also
   inside a .zip or .7z. Joey64 copies each one into its own storage once (converting PNG and .htc packs in the
   background) and matches it to its game, including packs made with GLideN64's strong checksum and packs dumped with Rice Video. They work on GPUs
-  without 8-bit storage too (Adreno 650, Adreno 613).
+  without 8-bit storage too (Adreno 650, Adreno 613). You can change the pack, or turn it on and off, while you play.
 - Picture shape: Auto, 4:3, 16:9, stretch, integer scaling (Fit, Fill or Smart).
 - Automatic widescreen (experimental, off by default) in more than 240 games, and in 15 Smash Remix builds: shows more at the sides instead of stretching the picture.
   The HUD (lives, timers, maps) stays centered for now, where it sits in 4:3. Moving it out to the edges of the screen is a goal for a later version.
   Games with their own 16:9 mode get the 16:9 picture for it. Widescreen codes for other games are in Cheats.
 - Frame interpolation (experimental, off by default): extra pictures between the game's own for smoother motion at 60 or 120, with Joey64's own or Lossless Scaling and your own Lossless.dll.
-- HDR (experimental, off by default) on screens that support it, with a short calibration.
-- Game stats show active HDR, frame interpolation at 60 or 120 and black frame insertion when enabled.
-- Companion screen (experimental, off by default): on a handheld with two screens, the second screen shows a page for the game you're playing, such as a map, your lives or the score. It covers 318 games, including European and Japanese versions, and a few have pages for multiplayer. If something on a page is wrong, please tell me on Discord or in a GitHub issue.
+- HDR (experimental, off by default) on screens that support it, with a short calibration and a button or hotkey to turn it on and off while you play.
+- Companion screen (experimental, off by default): on a handheld with two screens, the second screen shows a page for the game you're playing, such as a map, your lives or the score. It covers 318 games, including European and Japanese versions, and a few show the level you're in or have pages for multiplayer. [See the games with pictures](https://joeysretrohandhelds.github.io/joey64-data/second-screen/). If something on a page is wrong, please tell me on Discord or in a GitHub issue.
 - Companion screen in portrait (experimental, off by default): hold your phone or tablet upright, and the page sits below the game. The touch buttons appear on top of it, and you don't need a controller.
 - TV output: the game fills the TV, with the library and pause menu on it too, or the TV mirrors the device. Swap screens puts the game on the other screen of a handheld with two screens.
 - 60 fps: switch it on and each game that has a code for it gets one, or pick a game's version yourself.
-- Crop, or zoom the whole picture bigger or smaller, and trim the game's own black border (one border for the whole play, for the games we have measured).
+- Crop, or zoom the whole picture bigger or smaller, and trim the game's own black border (one border for the whole play, for the games I have measured).
 - Look: Auto (the N64's filters at native, sharp when upscaled), the N64's filters (VI anti-aliasing, dither
   filter, bilinear) or sharp presets, deinterlacing,
   supersampling.
@@ -194,11 +193,11 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
   chosen automatically for each game (games that only use the Controller Pak never get a Rumble Pak), and
   changed from the game's options or the pause menu. The Bio Sensor (Tetris 64) and the N64 Mouse (Mario
   Artist Paint Studio) are plugged in by themselves for the games that use them.
-- Touch controls with a D-pad and a layout editor (move, resize, add another D-pad, fast-forward, save or load state, screenshot
-  and macro buttons). They hide when a controller is used and come back on a touch.
+- Touch controls with a D-pad and a layout editor (move, resize, add another D-pad, macro buttons
+  and a button for any hotkey action). They hide when a controller is used and come back on a touch.
 - Hotkeys (a hotkey button plus another button, or any button on its own): save and load state, change slot,
-  fast-forward, rewind, slow motion, screenshot, volume, mute, resolution, pause, frame advance, reset, turbo on or
-  off, HDR for the current session, next shader, performance overlay, the GameShark button, undo load or save state, quit.
+  fast-forward, rewind, slow motion, screenshot, volume, mute, resolution, pause, frame advance, reset, turbo, HDR,
+  shaders, texture pack on or off, performance overlay, achievements, the GameShark button, undo load or save state, quit.
 - A controller that disconnects pauses the game until it comes back (or another player takes over).
 
 ### Playing
@@ -208,13 +207,13 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
   advance.
 - Cheats: GameShark lists downloaded for each game, with notes, and a GameShark button for codes that need one.
 - RetroAchievements: sign in, unlock pop-ups and sounds, progress, subsets as tabs, and a page for each achievement with its comments. Games marked
-  Offline ready start with their achievements without a connection. Unlocks made offline are sent later, or through RAOfflineProxy. Softcore only for now.
+  Offline ready start with their achievements without a connection. Unlocks made offline are sent later, or through RAOfflineProxy. Unlocks count as Casual (softcore) until RetroAchievements approves Joey64 for Hardcore.
   To hide the startup warning, turn off **Settings › RetroAchievements › Notifications and sound › Unknown emulator warning**.
 - Emulation settings per game: CPU overclock, CPU core, Expansion Pak, save type, limit fast-forward when hot, run-ahead, frame skip
   (when behind or every other frame, for devices that can't quite keep up).
 - Audio settings: volume up to 200%, latency, mono, fast-forward sound (with Keep pitch), playing alongside music from other apps.
 - On-screen stats: frame rate, speed, a frame-time graph, CPU, GPU, battery, temperature, RAM, driver and
-  renderer, in a corner or down the side of the picture. Simple shows FPS, VPS and speed. You can choose an extra small font and a dimmed or AMOLED black background.
+  renderer, and whether HDR, frame interpolation or black frame insertion is on, in a corner or down the side of the picture. Simple shows FPS, VPS and speed. You can choose an extra small font and a dimmed or AMOLED black background.
 - Turn pop-ups for states, screenshots and hotkeys on or off individually.
 
 ### Settings and data
@@ -226,20 +225,21 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
 - Data folder: saves, states, screenshots, the cheats you turned on, save backups, BIOS files, box art, texture
   packs, the GPU drivers you added and a copy of your settings, in Joey64's own storage or any folder you pick,
   moved over for you. A new install that picks the same folder brings your settings, library lists and covers back.
+- Save format: keep in-game saves the way RetroArch does (.srm), or the way RMG and simple64 do, so another emulator can open them.
 - Save backups on every start or daily, and a full Joey64 backup (everything, saves only or settings only) to a
   .zip you can restore.
 - First run: ROM folder, where saves go, import from RetroArch or M64Plus FZ, RetroAchievements sign-in.
 - Updates: the app checks this repo's releases and installs a new version when you say so (the Google Play build
   updates through Play).
 - Optional, off unless you turn it on: anonymous reports (sessions per GPU and driver, the device's board and hardware names, crashes, missing covers),
-  shown under a Report ID you can copy to ask for your reports to be deleted, and an occasional request to send a save state for a game we're working on. Settings › General › About › Share logs
+  shown under a Report ID you can copy to ask for your reports to be deleted, and an occasional request to send a save state for a game I'm working on. Settings › General › About › Share logs
   makes a zip of recent session logs to send with a bug report.
 
 ## Devices
 
 Android 10 or newer, 64-bit ARM (arm64-v8a).
 
-**Compatibility is currently known only for the devices we've tested:**
+**These are the devices I test on:**
 
 | Device | Chip / GPU |
 |---|---|
@@ -248,22 +248,26 @@ Android 10 or newer, 64-bit ARM (arm64-v8a).
 | AYN Odin 3 | Snapdragon 8 Elite, Adreno 830 |
 | AYN Odin 3 Portal | Snapdragon 8 Elite, Adreno 830 |
 | Retroid Pocket Duo | Adreno 722 |
+| Retroid Pocket Duo Lite | Adreno 610 |
 | Retroid Pocket Flip | Unisoc T618, Mali-G52 |
 | Retroid Pocket 5 | Snapdragon 865, Adreno 650 |
+| MANGMI AIR X Pro | Snapdragon 865, Adreno 650 |
+| Anbernic RG DDS | Qualcomm SG6275P, Adreno 22 |
 | Anbernic RG477M | Dimensity 8300, Mali-G615 |
 | Anbernic RG 476H | Unisoc T820, Mali-G57 |
 | Anbernic RG 55G1 | Qualcomm SG4250P, Adreno 613 |
+| Anbernic RG 47G1 | Qualcomm SG4250P, Adreno 613 |
 | Anbernic RG353P | Rockchip RK3566, Mali-G52 |
 | KONKR Pocket Block | MediaTek MT8786, Mali-G52 |
 
-Joey64 may install and run on other Android devices, but nothing has been checked on them yet, and the
-per-device choices (driver, renderer, tuning) have only been measured on these. Reports from other devices
-help: Settings › General › About › Send reports, or Share logs with an issue here.
+Joey64 runs on many other Android devices too. The choices it makes for each device (driver, renderer, tuning) are measured on the
+ones above, and reports from players show how it does on the rest. You can help: Settings › General › About › Send reports, or Share logs
+with an issue here.
 
 ## Game compatibility
 
 **[Game compatibility list](https://joeysretrohandhelds.github.io/joey64-data/compat/)**: how each game runs in
-Joey64 (Runs, Starts, Broken or Not checked yet), from our test runs on the devices above. It's updated after each
+Joey64 (Runs, Starts, Broken or Not checked yet), from my test runs on the devices above. It's updated after each
 full run of the library. A game that runs wrong for you: open an issue with the "Game doesn't run right" form.
 
 ## Starting games from a frontend

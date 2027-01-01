@@ -2,6 +2,9 @@ name: Bug report
 description: Something in Joey64 doesn't work as it should (a crash, a black screen, a wrong picture, sound, controls, the library, settings).
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: GLideN64 isn't supported. If the problem is in a game, try it with parallel-RDP first.
   - type: input
     id: device
     attributes:
