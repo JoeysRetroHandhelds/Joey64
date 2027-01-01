@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
+import android.view.InputDevice
 import android.view.SurfaceHolder
 import android.view.WindowManager
 import com.joeysretro.joey64.JLog
@@ -274,6 +275,16 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
                 w.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
                     android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             }
+        }
+
+        override fun onWindowFocusChanged(hasFocus: Boolean) {
+            super.onWindowFocusChanged(hasFocus)
+            if (!hasFocus || !givesKeys || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+            // Android batches moves at the focused window, before this page forwards them.
+            // Reapply the game's joystick request to this decor each time focus returns.
+            val decor = window?.decorView ?: return
+            decor.requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_NONE)
+            decor.requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK)
         }
 
         /** The controller plays the game, whichever screen was touched last. */
