@@ -73,7 +73,12 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                     // Each candidate includes the live course ID. Bind the decoded
                     // map to that ID even if gameplay advances during decoding.
                     if (!courses.has(hash)) return@repeat
-                    spec.put("decodedCourse", courses.getInt(hash))
+                    if (spec.optBoolean("neonMap")) {
+                        // Mirrored races have the same lap length but a different map.
+                        val course = courses.getJSONArray(hash)
+                        spec.put("decodedCourse",course.getInt(0))
+                        spec.put("decodedMirror",course.getInt(1))
+                    } else spec.put("decodedCourse", courses.getInt(hash))
                     // Equal-sized snapshots may contain different length closed loops.
                     spec.optJSONObject("coursePoints")?.let { counts ->
                         spec.getJSONArray("route").put(1, counts.getInt(hash))

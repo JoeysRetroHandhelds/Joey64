@@ -56,6 +56,11 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                 tail[STRIDE * i] = part.getInt(0)
                 tail[STRIDE * i + 2] = part.getInt(1)
                 tail[STRIDE * i + 3] = part.optInt(2, 0)
+                part.optJSONArray(3)?.let { path ->
+                    require(path.length() in 1..MAX_DEPTH && part.getInt(2) == 0)
+                    tail[STRIDE*i+8] = path.length()
+                    for (j in 0 until path.length()) tail[STRIDE*i+9+j] = path.getInt(j)
+                }
             }
             if (spec.optBoolean("fixedRosterArt")) {
                 val n = spec.getJSONObject("residentWords").length()

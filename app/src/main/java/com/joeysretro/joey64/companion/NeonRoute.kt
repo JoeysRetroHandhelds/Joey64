@@ -7,15 +7,32 @@ import android.graphics.Rect
 import android.graphics.RectF
 
 internal object NeonRoute {
-    // Offsets in the game's 64-pixel map, measured against the HUD car centres.
-    private class Track(val units: Float, val x: Float, val z: Float, val crop: Rect) {
-        val scale = 633.6f / (crop.bottom-crop.top)
+    // The HUD fits the two world extents into a 56-pixel square with integer
+    // margins. Only the horizontal axis reverses on a mirrored course.
+    internal class Track(row: Map<String,Int>) {
+        private val x = row.getValue("minX")
+        private val z = row.getValue("minZ")
+        private val dx = row.getValue("maxX")-x
+        private val dz = row.getValue("maxZ")-z
+        private val mirror = row.getValue("mirror") == 1
+        init { require(dx > 0 && dz > 0) }
+        private val width = 56*dx/maxOf(dx,dz)
+        private val height = 56*dz/maxOf(dx,dz)
+        fun column(px: Float): Float {
+            val distance = (px-x)*width/dx
+            return (64-width)/2 + if (mirror) distance else width-1-distance
+        }
+        fun line(pz: Float) = (64-height)/2 + (pz-z)*height/dz
+        val margin = ((56-height)/8*4).coerceAtMost(12)
     }
-    private val tracks = mapOf(
-        1179172046 to Track(80f,532f/15,-66f/15,Rect(0,6,64,54)),
-        1183728011 to Track(109.25f,9.55f,40.94f,Rect(0,4,64,60)),
-        1183529962 to Track(97.9f,18.3f,1.35f,Rect(0,0,64,64))
-    )
+
+    fun valid(row: Map<String,Int>): Boolean {
+        val track = Track(row)
+        return (0..5).all {
+            track.column(Float.fromBits(row.getValue("x$it"))) in 0f..64f &&
+                track.line(Float.fromBits(row.getValue("z$it"))) in track.margin.toFloat()..(64f-track.margin)
+        }
+    }
 
     fun title(c: Canvas, mark: Bitmap) {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -57,13 +74,15 @@ internal object NeonRoute {
         box(49f,41f,1142f,998f,navy)
         for (i in 1..15) box(50+i*71f,42f,2f,737f,0xff122047.toInt())
         for (i in 1..10) box(50f,42+i*70f,1140f,2f,0xff122047.toInt())
-        val track = tracks.getValue(values.getValue("courseID"))
-        val half = 32*track.scale
+        val track = Track(values)
+        val crop = Rect(0,track.margin,64,64-track.margin)
+        val scale = 633.6f / (crop.bottom-crop.top)
+        val half = 32*scale
         val course = art.getValue("course")
-        val origin = PageInk.start(course,620f,2*half,track.crop)+half
-        c.drawBitmap(course,track.crop,RectF(origin-half,83.2f,origin+half,716.8f),p)
-        val ax = FloatArray(6) { origin+(track.x-Float.fromBits(values.getValue("x$it"))/track.units)*track.scale }
-        val ay = FloatArray(6) { 400+(track.z+Float.fromBits(values.getValue("z$it"))/track.units)*track.scale }
+        val left = PageInk.start(course,620f,2*half,crop)
+        c.drawBitmap(course,crop,RectF(left,83.2f,left+2*half,716.8f),p)
+        val ax = FloatArray(6) { left+track.column(Float.fromBits(values.getValue("x$it")))*scale }
+        val ay = FloatArray(6) { 400+(track.line(Float.fromBits(values.getValue("z$it")))-32)*scale }
         val xs = ax.copyOf()
         val ys = ay.copyOf()
         // Keep the player fixed. Give clustered rivals short leaders to the exact locations.
