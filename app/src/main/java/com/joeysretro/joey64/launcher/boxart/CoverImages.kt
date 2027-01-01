@@ -11,6 +11,17 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.InputStream
+
+internal inline fun <T> coverOrNull(read: () -> T?): T? = try {
+    read()
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+} catch (_: OutOfMemoryError) {
+    null
+}
 
 /**
  * Decoded covers for the grid, kept in memory (an eighth of the app's heap), at about the size they're shown, so scrolling
@@ -22,7 +33,7 @@ object CoverImages {
     }
 
     private val keys = CoverKeys()
-    private const val OWN_WIDTH = 1024
+    private const val DETAIL_WIDTH = 1024
     /** A few at a time: more only makes each wait longer on a card. */
     private val readers = Dispatchers.IO.limitedParallelism(4)
 
@@ -39,30 +50,38 @@ object CoverImages {
         val key = keys.key(cover.name, width)
         cache.get(key)?.let { return it }
         return withContext(readers) {
-            val bytes = if (cover.file != null) runCatching { cover.file.readBytes() }.getOrNull()
-                else if (cover.own != null) OwnArt.bytes(context, cover.own) else Covers.store(context).read(cover.name)
-            // The player's own pictures can be any size: never read whole.
-            val picture = bytes?.let { decode(it, if (cover.own != null && width == 0) OWN_WIDTH else width) }?.asImageBitmap()?.also { cache.put(key, it) }
-            if (picture == null && cover.own != null) OwnArt.failed(context, cover.name.split('/')[1], cover.own)
-            picture
+            coverOrNull {
+                val target = width.takeIf { it > 0 } ?: DETAIL_WIDTH
+                val bitmap = when {
+                    cover.file != null -> decode(target) { cover.file.inputStream() }
+                    cover.own != null -> decode(target) { OwnArt.open(context, cover.own) }
+                    else -> Covers.store(context).read(cover.name)?.let { bytes -> decode(target) { bytes.inputStream() } }
+                }
+                // A temporary allocation failure must not remove the folder match.
+                if (bitmap == null && cover.own != null) OwnArt.failed(context, cover.name.split('/')[1], cover.own)
+                bitmap?.asImageBitmap()?.also { cache.put(key, it) }
+            }
         }
     }
 
-    private fun decode(bytes: ByteArray, width: Int): android.graphics.Bitmap? {
+    // A document stream need not support reset. Reopen after reading just the dimensions.
+    private inline fun decode(width: Int, open: () -> InputStream?): android.graphics.Bitmap? {
         val o = BitmapFactory.Options()
-        if (width > 0) {
-            o.inJustDecodeBounds = true
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-            o.inJustDecodeBounds = false
-            o.inSampleSize = sample(o.outWidth, o.outHeight, width)
-        }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        o.inJustDecodeBounds = true
+        open()?.use { BitmapFactory.decodeStream(it, null, o) }
+        if (o.outWidth <= 0 || o.outHeight <= 0) return null
+        o.inJustDecodeBounds = false
+        o.inSampleSize = sample(o.outWidth, o.outHeight, width)
+        return open()?.use { BitmapFactory.decodeStream(it, null, o) }
     }
 
     /** The most a [w] x [h] picture can be halved and still fill a tile [width] wide (the tile's 1.45:1, cropped), give or take a tenth. */
     internal fun sample(w: Int, h: Int, width: Int): Int {
+        if (width <= 0) return 1
         var s = 1
         while (w / (s * 2) >= width * .9f && h / (s * 2) >= width / 1.45f * .9f) s *= 2
+        // One short edge can otherwise force a very long panorama to decode at full size.
+        while (w.toLong() / s * (h / s) > 4L * width * width) s *= 2
         return s
     }
 
@@ -76,7 +95,7 @@ object CoverImages {
     fun changed() { version.intValue++ }
 }
 
-/** [cover]'s picture, null while it loads or when it can't be read. [width]: the tile's, in pixels; 0 keeps it whole. */
+/** [cover]'s picture, null while it loads or when it can't be read. [width]: the tile's in pixels, 0 for the detail view. */
 @Composable
 fun rememberCover(cover: Cover?, width: Int = 0): State<ImageBitmap?> {
     val version = CoverImages.version.intValue

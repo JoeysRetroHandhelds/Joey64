@@ -29,7 +29,9 @@ internal object Covers {
     }
 
     internal fun whole(bytes: ByteArray): Boolean {
-        val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 4 }) ?: return false
+        val b = coverOrNull {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 4 })
+        } ?: return false
         b.recycle()
         return true
     }

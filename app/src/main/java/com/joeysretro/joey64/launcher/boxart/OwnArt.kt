@@ -71,11 +71,18 @@ object OwnArt {
     @Synchronized private fun space(context: Context, tree: String): TreeSpace =
         space?.takeIf { it.treeUri.toString() == tree } ?: TreeSpace(context.applicationContext.contentResolver, tree.toUri()).also { space = it }
 
-    /** The picture's file, null when it can't be read now. */
-    fun bytes(context: Context, picture: OwnPicture): ByteArray? {
+    internal fun open(context: Context, picture: OwnPicture): java.io.InputStream? {
         val tree = state?.tree ?: return null
         if (picture.size > MAX_BYTES) return null
-        return try { space(context, tree).openDirect(picture.path)?.use { it.readBytes() }?.takeIf { it.isNotEmpty() } } catch (e: Exception) { null }
+        return try { space(context, tree).openDirect(picture.path) } catch (_: Exception) { null }
+    }
+
+    private fun readable(context: Context, picture: OwnPicture) = coverOrNull {
+        open(context, picture)?.use { it.read() >= 0 }
+    } == true
+
+    private fun bytes(context: Context, picture: OwnPicture) = coverOrNull {
+        open(context, picture)?.use { it.readBytes() }?.takeIf { it.isNotEmpty() }
     }
 
     /** [md5]'s picture didn't read: the folder can't be opened, or this file is gone or no picture (left out until the next look). */
@@ -108,9 +115,9 @@ object OwnArt {
                 at.invalidateAfterSync()
                 val seen = see(at, before.tree)
                 // Some storages list a folder as empty that isn't: then what was there still opens.
-                val lost = seen != null && seen.second.isEmpty() && before.pictures.values.firstOrNull()?.let { bytes(context, it) } != null
+                val lost = seen != null && seen.second.isEmpty() && before.pictures.values.firstOrNull()?.let { readable(context, it) } == true
                 if (seen == null || lost) {
-                    val open = lost || at.readable() && before.pictures.isNotEmpty() && before.pictures.values.first().let { bytes(context, it) } != null
+                    val open = lost || at.readable() && before.pictures.values.firstOrNull()?.let { readable(context, it) } == true
                     change(before.tree) { it.copy(open = open) }
                     JLog.w(TAG, "own box art: the folder couldn't be listed, nothing changes")
                     return@withLock before.open != open
@@ -150,9 +157,11 @@ object OwnArt {
     private suspend fun whole(at: TreeSpace, pictures: Set<OwnPicture>): Set<OwnPicture> = coroutineScope {
         val few = Dispatchers.IO.limitedParallelism(4)
         pictures.map { p -> async(few) {
-            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            try { if (p.size <= MAX_BYTES) at.openDirect(p.path)?.use { BitmapFactory.decodeStream(it, null, o) } } catch (e: Exception) { }
-            p.takeIf { o.outWidth > 0 && o.outHeight > 0 }
+            coverOrNull {
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                if (p.size <= MAX_BYTES) at.openDirect(p.path)?.use { BitmapFactory.decodeStream(it, null, o) }
+                p.takeIf { o.outWidth > 0 && o.outHeight > 0 }
+            }
         } }.awaitAll().filterNotNull().toSet()
     }
 

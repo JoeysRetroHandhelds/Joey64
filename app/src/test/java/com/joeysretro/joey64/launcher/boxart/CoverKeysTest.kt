@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CoverKeysTest {
+    @Test fun allocationFailureWhileReadingOrDecodingLeavesTheNextCoverUsable() {
+        fun load(read: () -> Int, decode: (Int) -> Int) = coverOrNull { decode(read()) }
+        assertNull(load({ throw OutOfMemoryError() }, { fail(); it }))
+        assertNull(load({ 123 }, { throw OutOfMemoryError() }))
+        assertEquals(123, load({ 123 }, { it }))
+        assertEquals(32, CoverImages.sample(12000, 9000, 300))
+        assertEquals(8, CoverImages.sample(48000, 300, 300))
+    }
+
     @Test fun repeatedPicksChangeOnlyTheSelectedTile() {
         val keys = CoverKeys()
         val unchanged = keys.key("a.jpg")
