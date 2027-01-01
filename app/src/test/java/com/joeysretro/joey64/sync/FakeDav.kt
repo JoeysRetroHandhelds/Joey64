@@ -18,6 +18,8 @@ internal class FakeDav(private val user: String = "sam", var password: String = 
     var onlyLocks = false
     /** Answers a request for one file with this. */
     var sayAt: (String, String) -> Int? = { _, _ -> null }
+    /** Where the request at hand moves its file to. */
+    @Volatile var to = ""
     /** Its program and what it calls its sign-in, in every refusal. */
     @Volatile var realm = "nas"
     val url get() = "$scheme://$at:$port/dav/"
@@ -32,6 +34,7 @@ internal class FakeDav(private val user: String = "sam", var password: String = 
         fun r(c: Int) = Triple(c, ByteArray(0), "")
         if (h["authorization"] != "Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray())) return Triple(401, ByteArray(0), "WWW-Authenticate: Basic realm=\"$realm\"\r\nServer: dav/1.2\r\n")
         say[m]?.let { return r(it) }
+        to = h["destination"]?.let { path(it) }.orEmpty()
         sayAt(m, p)?.let { return r(it) }
         if (noPart != 0 && (if (m == "MOVE") path(h["destination"]!!) else p).let { it.endsWith(".part") || it.endsWith(".filepart") } && m in setOf("PUT", "MOVE")) return r(noPart)
         if (onlyLocks && "if" in h) return r(412)

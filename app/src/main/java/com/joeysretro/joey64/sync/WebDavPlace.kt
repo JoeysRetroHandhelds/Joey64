@@ -65,8 +65,9 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
         return calls.run(what, request, when (what) { "GET" -> ServerCalls.Size.Down; "PUT" -> ServerCalls.Size.Up; else -> ServerCalls.Size.Short }, whole, { it.cert = if (it.untrusted) home.shown else null }) { r ->
             if (!open) when (r.code) {
                 401 -> { denied = true; throw PlaceDenied("$what: 401") }
-                // Said about one file, the others are still to be had.
-                403, 423, 500 -> if (what == "GET") throw PlaceBroken("GET: ${r.code}") else if (r.code != 423) throw PlaceOffline("$what: ${r.code}")
+                // Said about one file, the others are still to be had. Everything goes up under one name of this device's own, so
+                // a PUT that is refused says it about all of them.
+                403, 423, 500 -> if (what == "GET" || what == "MOVE" || what == "DELETE") throw PlaceBroken("$what: ${r.code}") else if (r.code != 423) throw PlaceOffline("$what: ${r.code}")
                 407, 408, 429, in 501..506, in 508..599 -> if (!(what == "MOVE" && r.code == 502)) throw PlaceOffline("$what: ${r.code}")
             }
             use(r)

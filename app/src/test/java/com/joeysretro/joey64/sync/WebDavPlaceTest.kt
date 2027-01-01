@@ -135,6 +135,22 @@ class WebDavPlaceTest {
         }
     }
 
+    @Test fun aFileThatCantBeReplacedHoldsUpNoOther() {
+        for (c in listOf(403, 423, 500)) {
+            dav.sayAt = { _, _ -> null }; dav.files.clear(); val a = Dev("a$c")
+            File(a.root, "saves/A first.srm").let { it.parentFile!!.mkdirs(); it.writeBytes(v(5)) }; a.save(1); a.games().let { it.pass(it.allSaves()) }
+            File(a.root, "saves/A first.srm").let { it.parentFile!!.mkdirs(); it.writeBytes(v(6)) }; a.save(2)
+            dav.sayAt = { m, _ -> if (m == "MOVE" && "A first" in dav.to) c else null }
+            val r = a.games().let { it.pass(it.allSaves()) }
+            assertEquals("$c", 1, r.failed); assertFalse(r.offline); assertEquals(1, r.sent)
+            assertArrayEquals(v(2), dav.files[there]); assertArrayEquals(v(5), dav.files["/dav/Joey64/saves/A first.srm"])
+            dav.sayAt = { _, _ -> null }; assertEquals(1, a.games().let { it.pass(it.allSaves()) }.sent); assertArrayEquals(v(6), dav.files["/dav/Joey64/saves/A first.srm"])
+        }
+        // One that refuses whatever goes up is asked for the note and the first save, and that was it.
+        dav.files.clear(); val b = Dev("bbbb"); File(b.root, "saves/A first.srm").let { it.parentFile!!.mkdirs(); it.writeBytes(v(7)) }; b.save(3); dav.sayAt = { m, _ -> if (m == "PUT") 403 else null }; dav.log.clear()
+        assertTrue(b.games().let { it.pass(it.allSaves()) }.offline); assertTrue(dav.log.toString(), dav.log.count { it.startsWith("PUT") } <= 2)
+    }
+
     @Test fun aSignInTriedDuringAPassLeavesItsFileAlone() {
         place().put(path, file(v(1)), got(v(1)), null)
         var tried = false

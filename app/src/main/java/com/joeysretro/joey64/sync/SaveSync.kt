@@ -65,8 +65,11 @@ internal class SaveSync(
             val lines = b?.let { g -> others.mapNotNull { it.saves[key(path)] }.filter { it.sha == g.sha }.map { it.past } }.orEmpty()
             val move = SyncRules.decide(side(a), side(b), page.known()).let {
                 // It replaced this device's save without having had it (two devices sent at once): that is a choice too. A
-                // line of full length has lost its start, so it says nothing.
-                if (it == SyncRules.Move.Fetch && a != null && lines.isNotEmpty() && lines.none { l -> a.sha in l || l.size >= SyncBook.PAST }) SyncRules.Move.Ask
+                // line of full length has lost its start, so it says nothing, unless this device had the place's save before its
+                // own: then the place went back, and its notes with it.
+                if (it == SyncRules.Move.Fetch && a != null && b != null && lines.isNotEmpty() && lines.none { l -> a.sha in l || l.size >= SyncBook.PAST && !(asksOld && b.sha in page.past) }) SyncRules.Move.Ask
+                // Nobody says whose the place's save is, and a note that can't be read might: the player tells. A state's is kept.
+                else if (it == SyncRules.Move.Fetch && asksOld && !linesDo && a != null && lines.isEmpty() && notes?.unread == true) SyncRules.Move.Ask
                 else if (it == SyncRules.Move.Fetch && asksOld && a != null && b != null && b.sha in page.past && lines.isEmpty()) SyncRules.Move.Ask else it
             }
             // The program that keeps the folder the same had to choose, and this device's save lost: it is the clash copy.
