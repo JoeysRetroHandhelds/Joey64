@@ -1513,7 +1513,10 @@ internal object PageBanks {
                 "cupTiles" -> CupPitch.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "dirtPack" -> DirtOrder.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "cupPack" -> CupBoard.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
-                "ring-lz" -> ring(rom,start,bank.getInt("length"),bank.getInt("size"),bank.optBoolean("tagged"),bank.optBoolean("wideRing"),bank.optBoolean("zeroRing"))
+                "ring-lz" -> ring(rom,start,bank.getInt("length"),bank.getInt("size"),bank.optBoolean("tagged"),bank.optBoolean("wideRing"),bank.optBoolean("zeroRing")).let { outer ->
+                    // A picture can be packed once more inside its packed level: offset, length, size.
+                    bank.optJSONArray("inside")?.let { ring(outer,it.getInt(0),it.getInt(1),it.getInt(2),false,true,bank.optBoolean("zeroRing")) } ?: outer
+                }
                 "yay" -> yay(rom,start)
                 "cupRun" -> {
                     fun runs(part:JSONObject)=CupPitch.runs(rom,part.getString("offset").toInt(16),part.getInt("length"),part.getInt("size"),bank.optBoolean("longZeros"))

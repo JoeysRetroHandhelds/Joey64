@@ -6,29 +6,48 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MatchPlansTest {
-    @Test fun eachVerifiedFighterNameCanBeDrawn() {
-        val spec = JSONObject(File("src/main/assets/companion/NBFE.json").readText())
-        val images = spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images")
-        val crops = (0 until images.length()).map { images.getJSONArray(it) }
-            .associate { it.getString(0) to it.getJSONArray(7) }
-        val names = mapOf(0 to "PSYCLOWN", 4 to "PURGE", 5 to "DELTA", 6 to "BULLZEYE", 7 to "SABOTAGE")
-        val art = spec.getJSONObject("matchArt")
-        for (hash in art.keys()) {
-            val pair = art.getJSONArray(hash)
-            for (side in 0..1) {
-                val name = names.getValue(pair.getInt(side))
-                for (letter in name) {
-                    val crop = crops.getValue(letter.toString())
-                    val start = (letter - 'A') * 12
-                    assertEquals(start, crop.getInt(0))
-                    assertTrue(crop.getInt(2) in (start + 1)..(start + 12))
+    @Test fun everyFighterCanMeetEveryOther() {
+        for (code in listOf("NBFE","NBFP")) {
+            val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
+            assertFalse(spec.has("chunks"))
+            val images = spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images")
+            val letters = (0 until images.length()).map { images.getJSONArray(it).getString(0) }.toSet()
+            val names = listOf("psyclown","ssapo","zipperhead","minatek","purge","delta","bullzeye","sabotage","zipperhead")
+            val rom = java.nio.ByteBuffer.allocate(0xa0000)
+            val entries = spec.getJSONArray("captions").getJSONObject(0).getJSONObject("entries")
+            // The unnamed rest of the table keeps one letter, so a shifted row can't pass.
+            for (id in 0..13) entries.getJSONArray(id.toString()).let { at ->
+                val name = names.getOrElse(id) { "a".repeat(at.getInt(1)) }
+                assertEquals(name.length, at.getInt(1))
+                for (k in name.indices) rom.put(at.getInt(0)+k, name[k].code.toByte())
+            }
+            PageCaptions.prepare(rom, spec)
+            val fields = spec.getJSONObject("fields").keys().asSequence().toList()
+            fun page(vararg set: Pair<String,Int>): Map<String,Int>? {
+                val live = mapOf("inMatch" to 1,"clock" to 42,"fighter0HP" to 25600,"fighter0Shield" to 0,
+                    "fighter1HP" to 0,"fighter1Shield" to 25600) + set
+                return PageRules.values(spec, fields, fields.map { live.getValue(it) }.toIntArray(), emptySet())
+            }
+            for (left in names.indices) for (right in names.indices) {
+                val values = requireNotNull(page("fighter0ID" to left,"fighter1ID" to right))
+                for ((side,id) in listOf(left,right).withIndex()) {
+                    val name = requireNotNull(PageCaptions.value(spec,side,values))
+                    assertEquals(names[id].uppercase(), name)
+                    assertTrue(name.all { it.toString() in letters })
                 }
             }
+            assertNotNull(page("fighter0ID" to 6,"fighter1ID" to 3,"clock" to 0))
+            // The host drops a reading outside its field's range: an unknown fighter, or the menus,
+            // which keep the last fight's clock and fighters.
+            val ranges = spec.getJSONObject("fields")
+            for (side in 0..1) assertEquals(13, ranges.getJSONArray("fighter${side}ID").getInt(3))
+            assertEquals(1, ranges.getJSONArray("inMatch").getInt(2))
+            assertEquals(1, ranges.getJSONArray("inMatch").getInt(3))
         }
     }
 
     @Test fun eachFightNeedsItsOwnBankAndAFreshReading() {
-        val spec = JSONObject(File("src/main/assets/companion/NBFE.json").readText())
+        val spec = JSONObject(File("src/test/resources/match-plans.json").readText())
         val first = PagePlan.of(spec)
         val matches = MatchPlans(spec, first)
         val input = IntArray(first.names.size)
