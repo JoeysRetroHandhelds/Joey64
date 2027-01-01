@@ -18,8 +18,9 @@ class BreachMapTest {
             assertEquals(1, plan.rows[i + 8])
             return base + plan.rows[i + 9]
         }
-        assertEquals(0x2d6820, address("digit", 0x19a9e4, 0x2d67a0))
-        assertEquals(0x2d66c0, address("digit", 0x19a9e4, 0x2d6640))
+        val digit = plan.names.indexOf("digit") * PagePlan.STRIDE // the HUD's picture list, its first sheet, the small font
+        assertEquals(listOf(0x1b8064, 3, 0, 0, 0x1220),
+            listOf(plan.rows[digit]) + (8..11).map { plan.rows[digit + it] })
         row.putAll(mapOf("area" to 825110830, "room" to 12579, "digit" to 40848,
             "hpRaw" to 25600, "arrows" to 20))
         for ((base, hp) in listOf(0x68f470 to 0x68fb58, 0x690350 to 0x690a38)) {
