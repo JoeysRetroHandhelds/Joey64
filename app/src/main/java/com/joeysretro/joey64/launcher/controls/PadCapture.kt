@@ -85,6 +85,9 @@ object PadCapture {
     val STICK_AXES = listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ)
 }
 
+/** Android device numbers are local to this connection. A different pad can release an axis pick. */
+data class CaptureSource(val kind: String, val deviceId: Int, val lastDeviceId: Int = deviceId)
+
 /**
  * Inside a popup: the sticks' axes (X, Y, Z, RZ; by each controller's reach, as in a game) and L2 / R2's depths as they move,
  * for Stick feel's preview. Stick moves
@@ -128,7 +131,7 @@ fun StickWatch(onAxes: (FloatArray) -> Unit) {
  * Sticks and triggers go through [AxisPicker], so the popup stays until the picked one is let go.
  */
 @Composable
-fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput, KeyEvent?) -> Unit) {
+fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput, CaptureSource) -> Unit) {
     val view = LocalView.current
     val current = rememberUpdatedState(onInput)
     val layers = com.joeysretro.joey64.launcher.components.LocalPopupLayers.current
@@ -136,10 +139,13 @@ fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput,
         val window = com.joeysretro.joey64.launcher.components.popupKeys(view, layers)
         val original = window?.callback
         val picker = PadCapture.picker(keysOnly)
+        var firstDevice = -1
+        var lastDevice = -1
+        fun axis(input: PadInput) = current.value(input, CaptureSource("axis", firstDevice, lastDevice))
         // A stick held still sends no events: time moves the pick on (window, release wait).
         val ticker = object : Runnable {
             override fun run() {
-                picker.tick(android.os.SystemClock.uptimeMillis())?.let { current.value(it, null) }
+                picker.tick(android.os.SystemClock.uptimeMillis())?.let { axis(it) }
                 if (picker.waiting) view.postDelayed(this, 25)
             }
         }
@@ -147,16 +153,18 @@ fun CaptureInput(active: Boolean, keysOnly: Boolean = false, onInput: (PadInput,
             window.callback = object : Window.Callback by original {
                 override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                     if (PadCapture.swallowRelease(event)) return true
-                    PadCapture.keyInput(event)?.let { current.value(it, event); return true }
+                    PadCapture.keyInput(event)?.let { current.value(it, CaptureSource("key", event.deviceId)); return true }
                     return if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
                         original.dispatchKeyEvent(event) else true
                 }
                 override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
                     if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return true
-                    PadCapture.hatInput(event)?.let { current.value(it, null); return true }
+                    PadCapture.hatInput(event)?.let { current.value(it, CaptureSource("hat", event.deviceId)); return true }
                     val wasWaiting = picker.waiting
                     PadCapture.note(event)
-                    PadCapture.feed(picker, event)?.let { current.value(it, null) }
+                    if (!wasWaiting) firstDevice = event.deviceId
+                    lastDevice = event.deviceId
+                    PadCapture.feed(picker, event)?.let { axis(it) }
                     if (picker.waiting && !wasWaiting) view.postDelayed(ticker, 25)
                     return true
                 }

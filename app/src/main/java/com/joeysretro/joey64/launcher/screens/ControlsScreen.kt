@@ -97,6 +97,7 @@ import com.joeysretro.joey64.launcher.components.TabChip
 import com.joeysretro.joey64.launcher.components.initialFocus
 import com.joeysretro.joey64.launcher.components.joeyFill
 import com.joeysretro.joey64.launcher.controls.CaptureInput
+import com.joeysretro.joey64.launcher.controls.CaptureSource
 import com.joeysretro.joey64.launcher.controls.Control
 import com.joeysretro.joey64.launcher.controls.ControlBus
 import com.joeysretro.joey64.launcher.data.LibraryDb
@@ -2047,7 +2048,22 @@ private fun OnePressPopup(name: String, onResult: (Int?) -> Unit) {
 @Composable
 private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEditor, face: AutoMap.FaceCodes?, cn: Map<PadInput, N64Button>?, xbox: Boolean, onResult: (PadInput?, Int?) -> Unit) {
     var done by remember { mutableStateOf(false) }
-    fun finish(input: PadInput?, code: Int?) { if (!done) { done = true; onResult(input, code) } }
+    val opened = remember { android.os.SystemClock.uptimeMillis() }
+    fun finish(input: PadInput?, code: Int?, source: CaptureSource? = null) {
+        if (done) return
+        done = true
+        val elapsed = android.os.SystemClock.uptimeMillis() - opened
+        // Only transient device numbers. Do not record the button, keyboard text or saved device ids.
+        val selected = if (target is Target.Hotkey || target == Target.HotkeyButton) editor.hotkeysOf
+            else ControlsStore.idOf(setup.device)
+        val ids = if (selected == null) "none" else runCatching {
+            PadDevices.pads().filter { PadDevices.hotkeysId(it) == selected }.joinToString(",") { it.id.toString() }.ifEmpty { "offline" }
+        }.getOrDefault("unknown")
+        val from = if (source == null) "no input" else source.kind + " " + source.deviceId +
+            (if (source.lastDeviceId != source.deviceId) " to " + source.lastDeviceId else "")
+        JLog.i(TAG, "remap: $from, selected $ids, after $elapsed ms")
+        onResult(input, code)
+    }
     var refused by remember { mutableStateOf(false) }
     // L2 or R2 for a button while they move the stick: it couldn't press anything.
     var stickHas by remember { mutableStateOf<Int?>(null) }
@@ -2087,12 +2103,12 @@ private fun RemapPopup(target: Target, setup: PlayerSetup, editor: ControlsEdito
         }
     }
     JoeyDialog(onDismiss = { finish(null, null) }, hints = listOf(Hint("", t(R.string.controls_any_button_used_b))), dismissible = false, width = 380.dp) {
-        CaptureInput(active = !done, keysOnly = target !is Target.Button && target !is Target.Tilt) { input, _ ->
+        CaptureInput(active = !done, keysOnly = target !is Target.Button && target !is Target.Tilt) { input, source ->
             val code = (input as? PadInput.Key)?.code
             // A hotkey on the hotkey button's own key can't be pressed ("L3 + L3"): that press isn't taken.
             if (target is Target.Hotkey && code != null && code == h.button) refused = true
             else if ((target is Target.Button || target == Target.CHold) && setup.stick.usesTriggers && input in PadInput.TRIGGERS) stickHas = code
-            else finish(input, code)
+            else finish(input, code, source)
         }
         Column(Modifier.padding(horizontal = 8.dp)) {
             PressBody(title, line, note)
