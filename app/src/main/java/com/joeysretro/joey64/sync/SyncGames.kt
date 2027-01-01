@@ -237,7 +237,6 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                         if (!e.choose(l, mine)) { r.failed++; return }
                         picture(path, sendOnly)
                         if (mine) r.sent++ else r.got++
-                        return
                     }
                     SyncRules.Move.Fetch -> {
                         if (sendOnly) return

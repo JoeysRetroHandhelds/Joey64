@@ -166,7 +166,7 @@ class SyncGamesTest {
             all(a)
             // While a game is up nothing comes in, and nothing goes over it either.
             b.games().let { g -> g.pass(g.allStates(), sendOnly = true) }; assertArrayEquals(state(4), b.read(p))
-            val r = all(b); assertEquals(1, r.got); assertEquals(0, r.sent); all(a)
+            val r = all(b); assertEquals(1, r.got); assertEquals(0, r.sent); assertEquals(0, r.failed); assertEquals(0, b.games().unsent(states = true)); all(a)
             for (d in listOf(a, b)) { assertArrayEquals(state(3), d.read(p)); assertArrayEquals(byteArrayOf(3), d.read("$p.png")) }
             val k = ReplacedStates.list(b.data.list(listOf("backups")), game).single()
             assertArrayEquals(state(4), b.read("backups/${k.file}")); assertArrayEquals(byteArrayOf(4), ReplacedStates.picture(b.data, k))
@@ -174,6 +174,12 @@ class SyncGamesTest {
             // From there on it's as ever.
             b.write(p, state(5)); all(b); all(a); assertArrayEquals(state(5), a.read(p))
         }
+    }
+
+    /** A service shows in a build that has its key, and nowhere else. */
+    @Test fun noServiceWithoutItsKey() {
+        val keys = com.joeysretro.joey64.BuildConfig.run { listOf(ONEDRIVE_ID, DROPBOX_KEY, GOOGLE_ID).count { it.isNotEmpty() } }
+        if (keys == 0) assertTrue(OnlineService.all().isEmpty()) else assertTrue(OnlineService.all().size <= keys)
     }
 
     @Test fun whatWasDeletedStaysGone() {
