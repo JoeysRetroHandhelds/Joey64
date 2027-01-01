@@ -52,12 +52,13 @@ internal object PageRows {
     // The profile supplies up to three aligned words per null-terminated name.
     fun liveWord(values: Map<String, Int>, key: String): String? {
         val name = StringBuilder()
-        for (i in 0..2) {
+        for (i in 0..4) {
             val word = values["${key}_$i"] ?: return null
             for (shift in 24 downTo 0 step 8) {
                 val code = word ushr shift and 255
                 if (code == 0) return name.toString().trimEnd().takeIf { it.isNotEmpty() }
-                if (code !in 32..126) return null
+                // A letter with an accent, as in Latin-1, needs a picture of its own like any other.
+                if (code !in 32..126 && code !in 161..255) return null
                 name.append(code.toChar().uppercaseChar())
             }
         }

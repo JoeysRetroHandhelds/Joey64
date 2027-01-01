@@ -5,9 +5,34 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Rect
+import java.nio.ByteBuffer
 
 @Suppress("UNUSED_PARAMETER")
 internal object WormCrates {
+    /** The letters of a font file, one byte a pixel, then its 256 colours as the game rounds them. */
+    fun font(rom: ByteBuffer, start: Int, colours: Int): ByteArray {
+        require(rom.getInt(start)==0x464e541a && colours in 0..rom.limit()-768)
+        fun short(at: Int)=(rom.get(at).toInt() and 255) or ((rom.get(at+1).toInt() and 255) shl 8)
+        val table=start+512
+        val count=short(table-2)
+        require(count in 1..255)
+        val size=(0 until count).maxOf { i ->
+            val at=table+12*i
+            short(at+8)+short(at+4)*short(at+6)
+        }
+        val out=ByteArray(size+512)
+        rom.duplicate().apply { position(table+12*count) }.get(out,0,size)
+        for (i in 1..255) {
+            val (r,g,b)=(0..2).map { minOf(31,((rom.get(colours+3*i+it).toInt() and 255)+4)/8) }
+            val color=(r shl 11) or (g shl 6) or (b shl 1) or 1
+            out[size+2*i]=(color shr 8).toByte()
+            out[size+2*i+1]=color.toByte()
+        }
+        // The first one is the black around each letter.
+        out[size+1]=1
+        return out
+    }
+
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
         val p = Paint(0).apply { isFilterBitmap = true }
         val left = c.clipBounds.left.toFloat()

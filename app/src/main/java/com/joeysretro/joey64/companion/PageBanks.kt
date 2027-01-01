@@ -1421,6 +1421,7 @@ internal object PageBanks {
                 "crayonBox" -> CrayonBox.load(rom,bank)
                 "edl" -> WorldEdl.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "swd" -> PackedDirt.decode(rom,start,bank)
+                "wormFont" -> ByteBuffer.wrap(WormCrates.font(rom,start,bank.getString("colours").toInt(16)))
                 "temple" -> ByteBuffer.wrap(TempleTitle.unpack(rom,start,bank.getInt("length"),bank.getInt("size")))
                 "smsr" -> Smsr.decode(rom,start,bank.getInt("size"))
                 "tkmk" -> KartPicture.decode(rom,start,bank.getInt("length"))
