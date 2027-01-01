@@ -43,6 +43,12 @@ internal abstract class FakeOnline(val kind: OnlineService.Kind) : FakeServer() 
     override fun act(m: String, target: String, h: Map<String, String>, body: ByteArray): Triple<Int, ByteArray, String> {
         val p = target.substringBefore('?')
         say.entries.firstOrNull { "$m ${name(target)}".startsWith(it.key) }?.value?.let { return r(it.first, it.second) }
+        // The page a player signs in on: one link that says yes.
+        if (p == "/sign" && m == "GET") {
+            val u = "http://127.0.0.1:$port$target".toHttpUrl(); opened = u
+            val way = u.queryParameter("redirect_uri")?.let { "$it?state=${u.queryParameter("state")}&code=good" }
+            return r(200, "<body style='font:60px sans-serif'>" + if (way == null) "Your code: good" else "<a href='$way'>Allow</a>", "Content-Type: text/html\r\n")
+        }
         if (p == "/sign" || p == "/token") {
             val f = query("?" + String(body)); asked += f
             if (p == "/sign") return r(200, JSONObject().put("device_code", "dev-1").put("user_code", "K7QF2MNP").put("verification_uri", "https://www.example.com/link").put("expires_in", 900).put("interval", 5).toString())

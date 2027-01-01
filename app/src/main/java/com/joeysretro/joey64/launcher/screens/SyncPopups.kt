@@ -297,7 +297,7 @@ private fun CodeSignIn(service: OnlineService, back: () -> Unit, done: () -> Uni
                         Text(a.page.removePrefix("https://").removePrefix("www.").trimEnd('/'), style = JoeyTheme.type.rowBold, color = JoeyTheme.colors.text)
                         Text(w(R.string.sync_code_code), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(top = 6.dp))
                         // Letter by letter for who has it read to them.
-                        Text(a.code, style = JoeyTheme.type.roomCode, color = JoeyTheme.colors.accentText, modifier = Modifier.semantics { contentDescription = a.code.toList().joinToString(" ") })
+                        Text(a.code, style = JoeyTheme.type.roomCode, color = JoeyTheme.colors.value, modifier = Modifier.semantics { contentDescription = a.code.toList().joinToString(" ") })
                         Text(w(R.string.sync_code_waiting, a.lasts / 60), style = JoeyTheme.type.note, color = JoeyTheme.colors.textSecondary, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
@@ -361,14 +361,15 @@ private fun PageSignIn(service: OnlineService, back: () -> Unit, done: () -> Uni
     } else {
         val page = remember { link.page(comesBack = false).toString() }
         val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.widthDp < 400f
+        var typing by remember { mutableStateOf(true) }
         val field = @Composable { m: Modifier ->
             Column(m) {
                 FieldLabel(w(R.string.sync_code_code))
-                if (busy) StaticField(code) else ControllerTextField(code, { code = it; lost = false }, placeholder = "", modifier = Modifier.initialFocus(), onSubmit = { turnIn(code, comesBack = false) }, doneWord = R.string.sync_dav_connect)
+                if (busy) StaticField(code) else ControllerTextField(code, { code = it; lost = false }, placeholder = "", modifier = Modifier.initialFocus().onFocusChanged { typing = it.hasFocus }, onSubmit = { turnIn(code, comesBack = false) }, doneWord = R.string.sync_dav_connect)
                 if (busy || lost) Problem(w(if (lost) R.string.sync_dav_lost else R.string.sync_dav_connecting), fault = false)
             }
         }
-        JoeyDialog(onDismiss = { paste = false }, hints = listOf(select, Hint("B", w(R.string.hint_back))), width = 470.dp, riseWithKeyboard = true) {
+        JoeyDialog(onDismiss = { paste = false }, hints = listOf(if (typing && !busy) Hint("A", w(R.string.hint_type)) else select, Hint("B", w(R.string.hint_back))), width = 470.dp, riseWithKeyboard = true) {
             Column {
                 PopupTitle(w(R.string.sync_page_paste), w(R.string.sync_page_paste_line, PASTE_HOST))
                 val place = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 8.dp)

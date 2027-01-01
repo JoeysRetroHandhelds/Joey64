@@ -9,7 +9,7 @@ class SignInReturnActivity : Activity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         LinkSignIn.came.value = intent?.dataString?.take(4096)
-        packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
         finish()
     }
 }
