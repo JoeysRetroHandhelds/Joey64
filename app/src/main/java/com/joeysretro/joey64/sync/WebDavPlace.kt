@@ -33,10 +33,16 @@ import java.util.concurrent.TimeUnit
  * the server can tell. [quick]: a game start waits, so a server that doesn't answer is given up on sooner, and one that
  * answers slowly once its requests took [limit] ms together.
  *
+ * [home]: what was agreed for a server in the home network. Without https, the first request has no sign-in and its answer
+ * has to be the one that server gave before.
+ *
  * Nothing logged here names the server or the account: log lines go along with reports.
  */
-internal class WebDavPlace(private val address: HttpUrl, private val auth: String, private val part: String, private val tmp: File, private val quick: Boolean = false, limit: Long = START_MS) : SyncPlace {
-    private val client = (if (quick) QUICK else CLIENT).newBuilder().dns(object : Dns { override fun lookup(hostname: String) = lookUp(hostname) }).build()
+internal class WebDavPlace(private val address: HttpUrl, private val auth: String, private val part: String, private val tmp: File, private val quick: Boolean = false, limit: Long = START_MS,
+                           internal val home: HomeServer = HomeServer()) : SyncPlace {
+    private val client by lazy { home.client(if (quick) QUICK else CLIENT, address, object : Dns { override fun lookup(hostname: String) = lookUp(hostname) }) }
+    /** Nothing goes without https until the server was seen to be the one the player agreed to. */
+    private var known = here(address) || address.isHttps
     private val root = if (segments(address).lastOrNull().equals(OWN, ignoreCase = true)) emptyList() else listOf(OWN)
     private val made = HashSet<List<String>>()
     private var seen = false
@@ -73,9 +79,13 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
     }.build()
 
     /** One request. No answer, and anything that only says the server isn't well, is no connection; [use] sees the rest. */
-    private fun <T> ask(what: String, url: HttpUrl, body: RequestBody? = null, headers: Map<String, String> = emptyMap(), whole: Boolean = false, use: (Response) -> T): T {
+    private fun <T> ask(what: String, url: HttpUrl, body: RequestBody? = null, headers: Map<String, String> = emptyMap(), whole: Boolean = false, open: Boolean = false, use: (Response) -> T): T {
         if (stopped) throw PlaceOffline("$what: stopped")
-        val request = Request.Builder().url(url).method(what, body).header("Authorization", auth).header("User-Agent", "Joey64")
+        if (!known && !open) {
+            if (home.plain == null || unsigned() != home.plain) throw PlaceOffline("$what: another server")
+            known = true
+        }
+        val request = Request.Builder().url(url).method(what, body).apply { if (!open) header("Authorization", auth) }.header("User-Agent", "Joey64")
             // Packed on the way, a file's length and mark aren't its own.
             .header("Accept-Encoding", "identity").apply { headers.forEach { (k, v) -> header(k, v) } }.build()
         val c = client.newCall(request).also { call = it }
@@ -93,7 +103,7 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
                 late?.cancel(false)
                 // [whole]: a save that is coming in is the newer one, it may finish. Anything else can come later.
                 late = if (counted && !whole) cut(left - spent()) else null
-                when (r.code) {
+                if (!open) when (r.code) {
                     401 -> { denied = true; throw PlaceDenied("$what: 401") }
                     403, 407, 408, 429, in 500..506, in 508..599 -> if (!(what == "MOVE" && r.code == 502)) throw PlaceOffline("$what: ${r.code}")
                 }
@@ -101,11 +111,14 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
             }
         } catch (e: PlaceOffline) { throw e } catch (e: PlaceBroken) { throw e } catch (e: NoRoom) { throw PlaceBroken("no space on this device") }
         // The kind alone: its message can name the server.
-        catch (e: IOException) { if (counted) stopped = true /* A start waits once, not for each thing it would ask. */; throw PlaceOffline("$what: ${e.javaClass.simpleName}").also { it.untrusted = e is javax.net.ssl.SSLException } }
+        catch (e: IOException) { if (counted) stopped = true /* A start waits once, not for each thing it would ask. */; throw PlaceOffline("$what: ${e.javaClass.simpleName}").also { it.untrusted = e is javax.net.ssl.SSLException; it.cert = if (it.untrusted) home.shown else null } }
         finally { late?.cancel(false); if (counted) left -= spent() }
     }
 
     private class NoRoom : IOException()
+
+    /** What the server answers to someone without a sign-in. */
+    private fun unsigned(): String = ask("PROPFIND", slash(address), FIND.toRequestBody("application/xml; charset=utf-8".toMediaType()), mapOf("Depth" to "0"), open = true) { HomeServer.mark(it.code, it.header("WWW-Authenticate"), it.header("Server")) }
 
     private fun find(url: HttpUrl, depth: Int): List<Entry>? = ask("PROPFIND", url, FIND.toRequestBody("application/xml; charset=utf-8".toMediaType()), mapOf("Depth" to "$depth")) { r ->
         when (r.code) {
@@ -233,7 +246,7 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
         }
     }
 
-    enum class Answer { Fine, NoAddress, NotSecure, Untrusted, Unreachable, NotThere, Denied, CantWrite }
+    enum class Answer { Fine, NoAddress, NotSecure, AskPlain, Untrusted, AskCert, Unreachable, NotThere, Denied, CantWrite }
 
     /** Everything a save needs, tried once with a file of this device's own. */
     private fun tried(): Answer {
@@ -241,7 +254,7 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
             if (find(slash(address), 0) == null) return Answer.NotThere
             seen = true
         } catch (e: PlaceDenied) { return Answer.Denied } catch (e: PlaceOffline) {
-            return if (e.untrusted) Answer.Untrusted else if (e.message?.startsWith("PROPFIND: ") == true && e.message!!.removePrefix("PROPFIND: ").toIntOrNull().let { it != null && it < 500 }) Answer.NotThere else Answer.Unreachable
+            return if (e.untrusted) { if (e.cert != null) Answer.AskCert else Answer.Untrusted } else if (e.message?.startsWith("PROPFIND: ") == true && e.message!!.removePrefix("PROPFIND: ").toIntOrNull().let { it != null && it < 500 }) Answer.NotThere else Answer.Unreachable
         }
         return try {
             val bytes = "Joey64".toByteArray(); val sha = FolderPlace.hex(MessageDigest.getInstance("SHA-256").digest(bytes))
@@ -288,18 +301,33 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
         fun address(typed: String): HttpUrl? = typed.trim().let { if ("://" in it) it else "https://$it" }.toHttpUrlOrNull()
             ?.newBuilder()?.username("")?.password("")?.query(null)?.fragment(null)?.build()
 
-        /** Only this device itself is spoken to without encryption: the password is in every request. */
-        fun secure(u: HttpUrl) = u.isHttps || u.host == "127.0.0.1" || u.host == "localhost"
+        /** This device itself: spoken to without encryption and without a question. */
+        fun here(u: HttpUrl) = u.host == "127.0.0.1" || u.host == "localhost"
 
-        /** Tries what was typed. The address that works, which is Nextcloud's own when only its front page was given. */
-        fun tryOut(typed: String, user: String, password: String, part: String, tmp: File): Pair<Answer, HttpUrl?> {
-            val u = address(typed) ?: return Answer.NoAddress to null
-            if (!secure(u)) return Answer.NotSecure to null
-            val first = WebDavPlace(u, auth(user, password), part, tmp).tried()
-            if (first != Answer.NotThere || segments(u).isNotEmpty()) return first to u
+        /** How trying a sign-in went. [at]: the address that works. [home]: what to keep for it. [cert]: what [Answer.AskCert] asks about. */
+        class Tried(val answer: Answer, val at: HttpUrl? = null, val home: HomeServer = HomeServer(), val cert: ServerCert? = null)
+
+        /**
+         * Tries what was typed. The address that works, which is Nextcloud's own when only its front page was given. [plain]: the
+         * player agreed to go without https at this address. [cert]: the certificate of the server's own they trust.
+         */
+        fun tryOut(typed: String, user: String, password: String, part: String, tmp: File, plain: Boolean = false, cert: String? = null, inHome: (java.net.InetAddress) -> Boolean = HomeServer::inHome): Tried {
+            val u = address(typed) ?: return Tried(Answer.NoAddress)
+            var home = HomeServer(cert = cert, home = inHome)
+            fun place(at: HttpUrl) = WebDavPlace(at, auth(user, password), part, tmp, home = home)
+            if (!u.isHttps && !here(u)) {
+                val there = try { HomeServer.number(u)?.let { listOf(it) } ?: place(u).lookUp(u.host) } catch (e: IOException) { return Tried(Answer.Unreachable) }
+                if (there.none(inHome)) return Tried(Answer.NotSecure)
+                if (!plain) return Tried(Answer.AskPlain, u)
+                home = HomeServer(plain = try { place(u).unsigned() } catch (e: PlaceOffline) { return Tried(Answer.Unreachable) }, home = inHome)
+            }
+            fun tried(answer: Answer, at: HttpUrl) = Tried(answer, at, home, home.shown)
+            val first = place(u).tried()
+            if (first != Answer.NotThere || segments(u).isNotEmpty()) return tried(first, u)
             val own = u.newBuilder().addPathSegments("remote.php/dav/files").addPathSegment(user).build()
-            val second = WebDavPlace(own, auth(user, password), part, tmp).tried()
-            return if (second == Answer.NotThere) first to u else second to own
+            if (home.plain != null) home = HomeServer(plain = try { place(own).unsigned() } catch (e: PlaceOffline) { return tried(first, u) }, home = inHome)
+            val second = place(own).tried()
+            return if (second == Answer.NotThere) tried(first, u) else tried(second, own)
         }
 
         /** The files of a listing. One that isn't whole or isn't one is no listing. */

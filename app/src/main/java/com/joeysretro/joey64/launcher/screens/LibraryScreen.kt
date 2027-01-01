@@ -185,6 +185,8 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
     val syncNow = com.joeysretro.joey64.sync.SyncCenter.now.collectAsStateWithLifecycle().value
     var syncAsk by remember(syncNow.denied) { mutableStateOf(com.joeysretro.joey64.sync.SyncCenter.tellDenied(context)) }
     if (syncAsk && askState == null && fzAgainAt == null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value) SyncSignInPopup { syncAsk = false }
+    var certAsk by remember(syncNow.changed) { mutableStateOf(com.joeysretro.joey64.sync.SyncCenter.tellChanged(context)) }
+    if (certAsk && !syncAsk && askState == null && fzAgainAt == null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value) SyncCertPopup { certAsk = false }
     // Saves shared with RetroArch that both apps changed since the last look; never over another question.
     val share = com.joeysretro.joey64.launcher.storage.RetroArchShare.state.collectAsStateWithLifecycle().value
     if (askState == null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value && fzAgainAt == null) GameSavesAsk(share)

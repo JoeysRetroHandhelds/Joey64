@@ -12,7 +12,7 @@ import java.util.Base64
 import java.util.TreeMap
 
 /** A small WebDAV server in memory that can go wrong at any request. Paths are decoded, without a slash at the end. */
-internal class FakeDav(private val user: String = "sam", var password: String = "app pass") : Closeable {
+internal class FakeDav(private val user: String = "sam", var password: String = "app pass", private val at: String = "127.0.0.1", tls: javax.net.ssl.SSLContext? = null) : Closeable {
     enum class Cut { Before, After, HalfBody, HalfAnswer }
     val files = TreeMap<String, ByteArray>(); val folders = sortedSetOf("/dav")
     private val marks = HashMap<String, Int>(); private var mark = 0
@@ -26,8 +26,14 @@ internal class FakeDav(private val user: String = "sam", var password: String = 
     @Volatile var hangs = false
     var before: (String, String) -> Unit = { _, _ -> }
     val log = ArrayList<String>()
-    private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
-    val url get() = "http://127.0.0.1:${server.localPort}/dav/"
+    /** Its program and what it calls its sign-in, in every refusal. */
+    @Volatile var realm = "nas"
+    /** The sign-ins that came in, by how each request had one. */
+    val signed = java.util.Collections.synchronizedList(ArrayList<Boolean>()); val hosts = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val server: ServerSocket = (tls?.serverSocketFactory ?: javax.net.ServerSocketFactory.getDefault()).createServerSocket(0, 50, InetAddress.getByName(at))
+    private val kind = if (tls == null) "http" else "https"
+    val port get() = server.localPort
+    val url get() = "$kind://$at:${server.localPort}/dav/"
     private val thread = Thread { while (!server.isClosed) try { val s = server.accept(); Thread { s.use { try { serve(it) } catch (_: Exception) { } } }.start() } catch (_: Exception) { } }.apply { isDaemon = true; start() }
     fun back() { gone = false; cutAt = -1; count = 0 }
     override fun close() { server.close() }
@@ -43,6 +49,7 @@ internal class FakeDav(private val user: String = "sam", var password: String = 
             val n = synchronized(this) { if (gone) return; count++ }
             val here = n == cutAt
             if (here) { gone = true; if (cut == Cut.Before) return }
+            signed += "authorization" in h; h["host"]?.let { hosts += it }
             val length = h["content-length"]?.toInt() ?: 0
             if (here && cut == Cut.HalfBody) { i.readNBytes(length / 2); return }
             val body = i.readNBytes(length)
@@ -64,7 +71,7 @@ internal class FakeDav(private val user: String = "sam", var password: String = 
 
     private fun act(m: String, p: String, h: Map<String, String>, body: ByteArray): Triple<Int, ByteArray, String> {
         fun r(c: Int) = Triple(c, ByteArray(0), "")
-        if (h["authorization"] != "Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray())) return r(401)
+        if (h["authorization"] != "Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray())) return Triple(401, ByteArray(0), "WWW-Authenticate: Basic realm=\"$realm\"\r\nServer: dav/1.2\r\n")
         say[m]?.let { return r(it) }
         val parent = p.substringBeforeLast('/')
         when (m) {

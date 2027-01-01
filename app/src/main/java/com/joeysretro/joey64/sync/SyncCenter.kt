@@ -31,7 +31,7 @@ object SyncCenter {
     private const val STATES_MS = 8_000L
 
     /** What the Settings popup and the Saves page show. [busy]: a pass is running. [unsent]: null while it isn't known. */
-    data class Now(val busy: Boolean = false, val unsent: Int? = null, val lastAt: Long = 0L, val reached: Boolean = true, val turn: Int = 0, val denied: Boolean = false)
+    data class Now(val busy: Boolean = false, val unsent: Int? = null, val lastAt: Long = 0L, val reached: Boolean = true, val turn: Int = 0, val denied: Boolean = false, val changed: Boolean = false)
     private val _now = MutableStateFlow(Now())
     val now: StateFlow<Now> = _now
 
@@ -75,13 +75,15 @@ object SyncCenter {
     private fun part(context: Context) = device(context).second + ".part"
 
     /** Tries a sign-in without keeping it. Blocks. */
-    internal fun tryDav(context: Context, address: String, user: String, password: String) = WebDavPlace.tryOut(address, user.trim(), password, part(context), tmp(context))
+    internal fun tryDav(context: Context, address: String, user: String, password: String, plain: Boolean = false, cert: String? = null) =
+        WebDavPlace.tryOut(address, user.trim(), password, part(context), tmp(context), plain, cert)
 
     /** Uses the WebDAV folder at [address] from now on. The password is kept sealed by this device's key store, here and nowhere else. */
-    internal fun useDav(context: Context, address: String, user: String, password: String) {
+    internal fun useDav(context: Context, address: String, user: String, password: String, home: HomeServer = HomeServer()) {
         val sealed = com.joeysretro.joey64.launcher.settings.KeystoreBox.seal(password.toByteArray(Charsets.UTF_8))
         val before = place(context)
-        prefs(context).edit().putString("dav_address", address).putString("dav_user", user.trim()).putString("dav_sealed", sealed).remove("denied").remove("denied_asked").commit()
+        prefs(context).edit().putString("dav_address", address).putString("dav_user", user.trim()).putString("dav_sealed", sealed)
+            .putString("dav_plain", home.plain).putString("dav_cert", home.cert).same().remove("denied").remove("denied_asked").commit()
         if (place(context) != before) prefs(context).edit().putLong("lastAt", 0L).commit()
         _now.value = Now(turn = _now.value.turn + 1)
         JLog.i(TAG, "WebDAV is used from now on")
@@ -92,13 +94,35 @@ object SyncCenter {
     /** The sign-in ended and the player hasn't been told over the library yet. */
     fun tellDenied(context: Context) = denied(context) && !prefs(context).getBoolean("denied_asked", false)
     fun toldDenied(context: Context) { prefs(context).edit().putBoolean("denied_asked", true).apply() }
+
+    /** The certificate the server shows now, when it isn't the one the player trusts any more. */
+    internal fun changed(context: Context): ServerCert? = prefs(context).let { p -> p.getString("dav_new", null)?.let { ServerCert(it, p.getString("dav_new_name", null).orEmpty(), p.getLong("dav_new_until", 0L)) } }
+    internal fun trusted(context: Context): String? = prefs(context).getString("dav_cert", null)
+    fun tellChanged(context: Context) = changed(context) != null && !prefs(context).getBoolean("dav_new_told", false)
+    fun toldChanged(context: Context) { prefs(context).edit().putBoolean("dav_new_told", true).apply() }
+    /** Trusts [cert] from now on, in the other one's place. */
+    internal fun trust(context: Context, cert: ServerCert) {
+        prefs(context).edit().putString("dav_cert", cert.sha).same().commit()
+        _now.value = Now(turn = _now.value.turn + 1)
+        JLog.i(TAG, "the server's new certificate is trusted")
+        sendAndGet(context)
+    }
+    private fun android.content.SharedPreferences.Editor.same() = apply { for (k in listOf("dav_new", "dav_new_name", "dav_new_until", "dav_new_told")) remove(k) }
+    /** Notes a certificate that isn't the trusted one, once for each. */
+    private fun noteCert(context: Context, home: HomeServer?) {
+        val c = home?.shown?.takeIf { home.cert != null && home.cert == prefs(context).getString("dav_cert", null) } ?: return
+        if (changed(context)?.sha == c.sha) return
+        prefs(context).edit().same().putString("dav_new", c.sha).putString("dav_new_name", c.name).putLong("dav_new_until", c.until).commit()
+        JLog.w(TAG, "WebDAV: the server has another certificate")
+    }
+
     fun states(context: Context) = prefs(context).getBoolean("states", true)
     fun setStates(context: Context, on: Boolean) { prefs(context).edit().putBoolean("states", on).apply() }
 
     /** Off. A pass that runs stops at its next file ([left]), so the screen never waits for one. Nothing is deleted on either side. What both sides last had is kept, for when the same place is picked again. */
     fun stop(context: Context) { prefs(context).edit().forget().commit(); running?.stop(); _now.value = Now(turn = _now.value.turn + 1); JLog.i(TAG, "off") }
 
-    private fun android.content.SharedPreferences.Editor.forget() = apply { for (k in listOf("dav_address", "dav_user", "dav_sealed", "denied", "denied_asked")) remove(k) }
+    private fun android.content.SharedPreferences.Editor.forget() = apply { for (k in listOf("dav_address", "dav_user", "dav_sealed", "dav_plain", "dav_cert", "denied", "denied_asked")) remove(k) }.same()
 
     /** Whether the place a pass began with is no longer the one that is set up. */
     private fun left(context: Context, was: String?) = place(context) != was
@@ -141,7 +165,7 @@ object SyncCenter {
             if (password == null) { refused(context); return null }
             val url = WebDavPlace.address(d.address) ?: return null
             val (name, id) = device(context)
-            val there = WebDavPlace(url, WebDavPlace.auth(d.user, String(password, Charsets.UTF_8)), part(context), tmp(context), quick, limit).also { running = it }
+            val there = WebDavPlace(url, WebDavPlace.auth(d.user, String(password, Charsets.UTF_8)), part(context), tmp(context), quick, limit, HomeServer(prefs(context).getString("dav_plain", null), prefs(context).getString("dav_cert", null))).also { running = it }
             return SyncGames(DataFolders.current(context).space, there, book(context, place(context)!!), tmp(context), DeviceNotes(there, tmp(context), name, id, hold = 5_000L))
         }
         return null
@@ -311,7 +335,8 @@ object SyncCenter {
     private fun done(context: Context, g: SyncGames, r: SyncGames.Result, all: Boolean) {
         val unsent = try { g.unsent(states(context)) } catch (e: Exception) { null }
         if (r.whole && (all || unsent == 0)) prefs(context).edit().putLong("lastAt", System.currentTimeMillis()).apply()
-        _now.value = Now(_now.value.busy, unsent, lastAt(context), !r.offline, _now.value.turn + 1, denied(context))
+        if (r.offline) noteCert(context, running?.home) else if (changed(context) != null) prefs(context).edit().same().commit()
+        _now.value = Now(_now.value.busy, unsent, lastAt(context), !r.offline, _now.value.turn + 1, denied(context), changed(context) != null)
         if (dav(context) != null && running?.denied == true) refused(context) else if (r.offline && dav(context) != null) whenOnline(context.applicationContext)
     }
 

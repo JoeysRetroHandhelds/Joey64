@@ -91,10 +91,10 @@ class WebDavPlaceTest {
 
     @Test fun aWrongPasswordIsToldApart() {
         try { place(password = "old").fetch(path, tmp.newFile()); fail() } catch (e: PlaceDenied) { assertFalse(e.toString().contains("127.0.0.1")) }
-        fun t(typed: String, pw: String = "app pass") = WebDavPlace.tryOut(typed, "sam", pw, "aaaa.part", tmp.newFolder()).first
+        fun t(typed: String, pw: String = "app pass") = WebDavPlace.tryOut(typed, "sam", pw, "aaaa.part", tmp.newFolder()).answer
         assertEquals(WebDavPlace.Answer.Fine, t(dav.url)); assertTrue(dav.files.isEmpty())
         assertEquals(WebDavPlace.Answer.Denied, t(dav.url, "x")); assertEquals(WebDavPlace.Answer.NotThere, t(dav.url + "nope"))
-        assertEquals(WebDavPlace.Answer.NotSecure, t("http://192.168.1.20/dav")); assertEquals(WebDavPlace.Answer.NoAddress, t("https://"))
+        assertEquals(WebDavPlace.Answer.NotSecure, t("http://203.0.113.5/dav")); assertEquals(WebDavPlace.Answer.NoAddress, t("https://"))
         dav.say["PUT"] = 403; assertEquals(WebDavPlace.Answer.CantWrite, t(dav.url)); dav.say.clear()
         dav.say["MOVE"] = 405; assertEquals(WebDavPlace.Answer.CantWrite, t(dav.url)); dav.say.clear()
         dav.say["PROPFIND"] = 405; assertEquals(WebDavPlace.Answer.NotThere, t(dav.url)); dav.say.clear()

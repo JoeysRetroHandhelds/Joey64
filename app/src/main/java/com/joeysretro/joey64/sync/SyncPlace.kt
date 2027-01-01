@@ -12,6 +12,8 @@ import java.security.MessageDigest
 internal open class PlaceOffline(why: String) : IOException(why) {
     /** The server isn't who it says it is, as far as this device can tell. */
     var untrusted = false
+    /** The certificate it showed, when it is one in the home network. */
+    var cert: ServerCert? = null
 }
 /** The place answers, but doesn't let Joey64 in any more. */
 internal class PlaceDenied(why: String) : PlaceOffline(why)

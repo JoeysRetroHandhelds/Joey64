@@ -51,6 +51,7 @@ import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.sync.SaveVersion
+import com.joeysretro.joey64.sync.ServerCert
 import com.joeysretro.joey64.sync.SyncAsk
 import com.joeysretro.joey64.sync.SyncCenter
 import com.joeysretro.joey64.sync.WebDavPlace
@@ -118,6 +119,31 @@ private fun Problem(text: String, below: Boolean = false, fault: Boolean = true)
     // Said by a screen reader when it comes up, wherever it is at.
     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.fillMaxWidth().padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = if (below) 6.dp else 0.dp, bottom = if (below) 0.dp else 6.dp))
 
+/** The certificate a question is about, as the server's own page can show it. */
+@Composable
+private fun CertLine(line: Int, cert: ServerCert) {
+    val words = rememberWords()
+    val until = remember(cert) { java.time.Instant.ofEpochMilli(cert.until).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "yMMM"))) }
+    Text(words.get(line, cert.short, cert.name.ifEmpty { "–" }, until), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp))
+}
+
+/** The server in the home network has another certificate than the one that is trusted (home NAS 3). */
+@Composable
+private fun CertChanged(later: () -> Unit, trusted: () -> Unit) {
+    val context = LocalContext.current
+    val words = rememberWords()
+    val cert = remember { SyncCenter.changed(context) }
+    if (cert == null) { LaunchedEffect(Unit) { later() }; return }
+    JoeyDialog(onDismiss = later, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_back))), width = 470.dp) {
+        Column {
+            PopupTitle(words.get(R.string.sync_cert_changed), words.get(R.string.sync_cert_changed_text, remember { SyncCenter.dav(context)?.host.orEmpty() }))
+            CertLine(R.string.sync_cert_now, cert)
+            JoeyRow(words.get(R.string.sync_not_now), Modifier.initialFocus(), detail = words.get(R.string.sync_cert_stay)) { later() }
+            JoeyRow(words.get(R.string.sync_cert_trust_new)) { SyncCenter.trust(context, cert); trusted() }
+        }
+    }
+}
+
 /** WebDAV's address and sign-in (places 5). The sign-in is tried with a file of Joey64's own before it is kept. */
 @Composable
 private fun DavForm(back: () -> Unit, done: () -> Unit) {
@@ -132,6 +158,10 @@ private fun DavForm(back: () -> Unit, done: () -> Unit) {
     var focus by remember { mutableStateOf("address") }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<Int?>(null) }
+    /** What the server asks the player about first (home NAS 1 and 2), and what they agreed to, for this address only. */
+    var ask by remember { mutableStateOf<WebDavPlace.Companion.Tried?>(null) }
+    var plainAt by remember { mutableStateOf<String?>(null) }
+    var certAt by remember { mutableStateOf(had?.let { h -> SyncCenter.trusted(context)?.let { h.address to it } }) }
     val scope = rememberCoroutineScope()
     val atPassword = remember { FocusRequester() }
     val atAddress = remember { FocusRequester() }
@@ -146,13 +176,15 @@ private fun DavForm(back: () -> Unit, done: () -> Unit) {
         busy = true; problem = null
         // Leaving the popup ends this before anything is kept.
         scope.launch {
-            val (answer, at) = withContext(Dispatchers.IO) { SyncCenter.tryDav(context, address, user, password) }
+            val tried = withContext(Dispatchers.IO) { SyncCenter.tryDav(context, address, user, password, plainAt == address, certAt?.takeIf { it.first == address }?.second) }
+            val answer = tried.answer; val at = tried.at
             if (answer == WebDavPlace.Answer.Fine && at != null) {
-                withContext(Dispatchers.IO) { SyncCenter.useDav(context, at.toString(), user, password) }
+                withContext(Dispatchers.IO) { SyncCenter.useDav(context, at.toString(), user, password, tried.home) }
                 done()
                 return@launch
             }
             busy = false
+            if (answer == WebDavPlace.Answer.AskPlain || answer == WebDavPlace.Answer.AskCert && tried.cert != null) { ask = tried; return@launch }
             if (answer == WebDavPlace.Answer.Denied) password = ""
             problem = when (answer) {
                 WebDavPlace.Answer.NoAddress -> R.string.sync_dav_no_address
@@ -166,6 +198,25 @@ private fun DavForm(back: () -> Unit, done: () -> Unit) {
         }
     }
     val b = Hint("B", w(R.string.hint_back))
+    ask?.let { q ->
+        val host = q.at?.host.orEmpty(); val cert = q.cert
+        fun go() { ask = null; if (cert != null) certAt = address to cert.sha else plainAt = address; connect() }
+        JoeyDialog(onDismiss = { ask = null }, hints = listOf(Hint("A", w(R.string.hint_select)), b), width = 470.dp) {
+            Column {
+                if (cert != null) {
+                    PopupTitle(w(R.string.sync_cert_own), w(R.string.sync_cert_own_text, host))
+                    CertLine(R.string.sync_cert_line, cert)
+                    JoeyRow(w(R.string.sync_go_back), Modifier.initialFocus()) { ask = null }
+                    JoeyRow(w(R.string.sync_cert_trust)) { go() }
+                } else {
+                    PopupTitle(w(R.string.sync_plain), w(R.string.sync_plain_text, host))
+                    JoeyRow(w(R.string.sync_go_back), Modifier.initialFocus(), detail = w(R.string.sync_plain_back)) { ask = null }
+                    JoeyRow(w(R.string.sync_plain_go), detail = w(R.string.sync_plain_go_line)) { go() }
+                }
+            }
+        }
+        return
+    }
     JoeyDialog(onDismiss = back, width = 470.dp, riseWithKeyboard = true, hints = when {
         busy -> listOf(b)
         keyboardUp -> listOf(Hint("⏎", w(if (focus == "password") R.string.sync_dav_connect else R.string.hint_next)), b)
@@ -210,6 +261,13 @@ fun SyncSignInPopup(close: () -> Unit) {
     }
 }
 
+/** Once over the library, after the server in the home network came up with another certificate. */
+@Composable
+fun SyncCertPopup(close: () -> Unit) {
+    val context = LocalContext.current
+    CertChanged(later = { SyncCenter.toldChanged(context); close() }, trusted = close)
+}
+
 private fun mobileWord(m: SyncCenter.Mobile) = when (m) {
     SyncCenter.Mobile.All -> R.string.sync_mobile_all
     SyncCenter.Mobile.Saves -> R.string.sync_mobile_saves
@@ -231,6 +289,7 @@ fun SyncFlow(close: () -> Unit) {
     val hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_back)))
     val dav = remember(step, now.turn) { SyncCenter.dav(context) }
     val denied = remember(step, now.turn) { SyncCenter.denied(context) }
+    val changed = remember(step, now.turn) { !denied && SyncCenter.changed(context) != null }
     when (step) {
         "places" -> JoeyDialog(onDismiss = { if (on) { row = "other"; step = "on" } else close() }, hints = hints, width = 470.dp) {
             Column {
@@ -239,6 +298,7 @@ fun SyncFlow(close: () -> Unit) {
             }
         }
         "dav" -> DavForm(back = { step = if (on && denied) "on" else "places" }, done = { on = true; row = "now"; step = "on" })
+        "cert" -> CertChanged(later = { SyncCenter.toldChanged(context); row = "now"; step = "on" }, trusted = { row = "now"; step = "on" })
         "mobile" -> JoeyDialog(onDismiss = { row = "mobile"; step = "on" }, hints = hints, width = 470.dp) {
             Column {
                 PopupTitle(w(R.string.sync_mobile), w(R.string.sync_mobile_text))
@@ -261,11 +321,12 @@ fun SyncFlow(close: () -> Unit) {
                 val left = now.unsent?.takeIf { it > 0 }
                 PopupTitle(w(R.string.sync_title), w(R.string.sync_place_dav) + " · ${dav?.user.orEmpty()}@${dav?.host.orEmpty()}\n" + w(R.string.sync_folder_line, dav?.folders.orEmpty().joinToString(" › ")))
                 if (denied) Problem(w(R.string.sync_again_text, dav?.host.orEmpty()))
+                else if (changed) Problem(w(R.string.sync_cert_changed_text, dav?.host.orEmpty()))
                 else if (!now.reached && !now.busy) Problem(left?.let { words.plural(R.plurals.sync_dav_lost_unsent, it, it) } ?: w(R.string.sync_dav_lost), fault = false)
                 // One row for all three, so focus stays on it when a sign-in ends under it.
-                JoeyRow(w(if (denied) R.string.sync_sign_in else if (now.reached) R.string.sync_now else R.string.sync_try_again), Modifier.initialFocus(row == "now"), value = if (denied) "›" else null,
-                    detail = if (denied) lastLine else if (now.busy) w(R.string.sync_busy) else listOfNotNull(when { !now.reached -> null; now.unsent == 0 -> w(R.string.sync_all_sent); left != null -> words.plural(R.plurals.sync_unsent, left, left); else -> null }, lastLine)
-                        .joinToString(" ").ifEmpty { null }) { if (denied) step = "dav" else if (!now.busy) SyncCenter.sendAndGet(context) }
+                JoeyRow(w(if (denied) R.string.sync_sign_in else if (changed) R.string.sync_cert_trust_new else if (now.reached) R.string.sync_now else R.string.sync_try_again), Modifier.initialFocus(row == "now"), value = if (denied || changed) "›" else null,
+                    detail = if (denied || changed) lastLine else if (now.busy) w(R.string.sync_busy) else listOfNotNull(when { !now.reached -> null; now.unsent == 0 -> w(R.string.sync_all_sent); left != null -> words.plural(R.plurals.sync_unsent, left, left); else -> null }, lastLine)
+                        .joinToString(" ").ifEmpty { null }) { if (denied) step = "dav" else if (changed) step = "cert" else if (!now.busy) SyncCenter.sendAndGet(context) }
                 JoeyRow(w(R.string.saves_page_states), value = w(if (states) R.string.common_on else R.string.common_off)) { states = !states; SyncCenter.setStates(context, states) }
                 JoeyRow(w(R.string.sync_mobile), Modifier.initialFocus(row == "mobile"), value = w(mobileWord(mobile)) + " ›") { step = "mobile" }
                 PopupDivider()
