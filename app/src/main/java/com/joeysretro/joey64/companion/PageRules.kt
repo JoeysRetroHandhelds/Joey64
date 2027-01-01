@@ -81,6 +81,7 @@ internal object PageRules {
     }
 
     private fun computed(spec: JSONObject, read: Map<String, Int>): Map<String, Int> = read.toMutableMap().apply {
+        if (spec.optBoolean("indexedSize")) require(CommandDeck.camera(read))
         spec.optJSONObject("watchTable")?.let { GadgetWatch.select(it, this) }
         spec.optJSONObject("groveRooms")?.let { LumGrove.select(it, this) }
         if (spec.optBoolean("dungeonPlayers")) DungeonPlayers.select(this)

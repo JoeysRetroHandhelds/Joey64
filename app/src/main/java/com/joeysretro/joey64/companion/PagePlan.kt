@@ -28,8 +28,10 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                 val plane=spec.optJSONArray("indexedMap")
                 if (plane!=null && plane.getString(0)==name) {
                     require(row.length()==4 && row.getInt(1)==4)
+                    fun field(key: String): Int = if (!spec.optBoolean("indexedSize")) 0
+                        else names.indexOf(key).also { require(it >= 0) } + 1
                     return@flatMap listOf(row.getString(0).toInt(16),4,row.getLong(2).toInt(),row.getLong(3).toInt(),
-                        4,-1,plane.getInt(1),plane.getInt(2),0,plane.getInt(3),0,0,0,0)
+                        4,-1,plane.getInt(1),plane.getInt(2),0,plane.getInt(3),field("size"),field("dimensions"),field("radarScale"),0)
                 }
                 val path = row.optJSONArray(4)
                 if(path?.optString(0)=="mask") {

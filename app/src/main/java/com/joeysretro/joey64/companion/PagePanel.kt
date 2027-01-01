@@ -303,13 +303,17 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 IntArray(8) { live.getValue(prefix+it) }
             }
             if (palette!=null && palette.indices.any { data?.get(prefix+it)!=palette[it] }) changed=true
-            changed=changed || last==null || last.size!=plane.size || (first until plane.lastIndex).any { plane[it]!=last[it] }
+            val dimensions=if (spec.optBoolean("indexedSize")) live.getValue("dimensions") else 0
+            changed=changed || last==null || last.size!=plane.size || (dimensions!=0 && data?.get("dimensions")!=dimensions) ||
+                (first until plane.lastIndex).any { plane[it]!=last[it] }
             if (changed) {
                 val rows=spec.optInt("indexedRows16",0)
-                val height=if (rows in 1..64) rows else 64
+                val width=if (dimensions!=0) dimensions ushr 16 else 64
+                val height=if (dimensions!=0) dimensions and 65535 else if (rows in 1..64) rows else 64
+                require(width in 1..64 && height in 1..64)
                 val packed=spec.optBoolean("indexedCI4")
                 require(!packed || rows!=0)
-                val colors=IntArray(64*height) { i ->
+                val colors=IntArray(width*height) { i ->
                     val index=if(packed) (plane[first+i/8] ushr (28-4*(i%8))) and 15
                         else (plane[first+i/4] ushr (24-8*(i%4))) and 255
                     if (rows==0) (plane[first+1024+index] ushr 8) or 0xff000000.toInt()
@@ -323,8 +327,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                         Color.argb((rgba and 1)*255,channel(11),channel(6),channel(1))
                     }
                 }
-                val bitmap=minimap?.takeIf { it.height==height } ?: Bitmap.createBitmap(64,height,Bitmap.Config.ARGB_8888)
-                bitmap.setPixels(colors,0,64,0,0,64,height)
+                val bitmap=minimap?.takeIf { it.width==width && it.height==height } ?: Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+                bitmap.setPixels(colors,0,width,0,0,width,height)
                 minimap=bitmap
                 lastPlane=plane
             }
@@ -579,15 +583,18 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                         if(turn.isNotEmpty()) c.restore()
                         continue
                     }
-                    val unit=h/64f
-                    val box=RectF(x-h/2,y-h/2,x+h/2,y+h/2)
+                    val unit=h/maxOf(tile.width,tile.height)
+                    val halfWidth=tile.width*unit/2
+                    val halfHeight=tile.height*unit/2
+                    val box=RectF(x-halfWidth,y-halfHeight,x+halfWidth,y+halfHeight)
                     c.drawBitmap(tile,null,box,mapInk)
-                    val left=box.left+values.getValue("cameraX")*unit
-                    val top=box.top+values.getValue("cameraY")*unit
-                    viewport.strokeWidth=unit*.24f
+                    val step=unit/(values["radarScale"] ?: 1)
+                    val left=box.left+values.getValue("cameraX")*step
+                    val top=box.top+values.getValue("cameraY")*step
+                    viewport.strokeWidth=maxOf(2f,unit*.24f)
                     c.drawRect(maxOf(left,box.left),maxOf(top,box.top),
-                        minOf(box.right,left+row.getInt(4)*unit),
-                        minOf(box.bottom,top+row.getInt(5)*unit),viewport)
+                        minOf(box.right,left+row.getInt(4)*step),
+                        minOf(box.bottom,top+row.getInt(5)*step),viewport)
                 }
                 "carriedItems" -> if (row.optString(4)=="castleVault") CastleVault.draw(c,art,values) else {
                     val n=values.getValue("carried")

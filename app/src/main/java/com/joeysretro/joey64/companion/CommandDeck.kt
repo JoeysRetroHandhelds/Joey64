@@ -12,6 +12,20 @@ import java.nio.ByteBuffer
 
 /** The mission terminal, with a close view of the camera beside the complete radar. */
 internal object CommandDeck {
+    // The radar fits in 64 pixels per side. Camera coordinates are in world tiles.
+    fun camera(row: Map<String,Int>): Boolean {
+        val size = row.getValue("dimensions")
+        val scale = row.getValue("radarScale")
+        val w = size ushr 16
+        val h = size and 65535
+        fun side(n: Int) = n == 64 || n == 96 || n == 128 || n == 192
+        return size == row["size"] && w <= 64 && h <= 64 &&
+            (scale == 1 || scale == 2 || scale == 4) && (scale == 1 || maxOf(w,h) > 32) &&
+            side(w*scale) && side(h*scale) &&
+            row.getValue("cameraX") in -1..w*scale-19 &&
+            row.getValue("cameraY") in -1..h*scale-14
+    }
+
     fun load(rom:ByteBuffer,bank:JSONObject,profile:JSONObject,art:MutableMap<String,Bitmap>) {
         fun resource(ref:JSONArray):ByteBuffer {
             val start=ref.getString(0).toInt(16)
@@ -86,14 +100,19 @@ internal object CommandDeck {
         c.drawBitmap(art.getValue("bezel"),null,RectF(68f,34f,1196f,1048f),p)
         val x=v.getValue("cameraX")
         val y=v.getValue("cameraY")
-        val crop=Rect(maxOf(0,x),maxOf(0,y),minOf(64,x+20),minOf(64,y+15))
+        val scale=v["radarScale"] ?: 1
+        val crop=Rect(maxOf(0,x/scale),maxOf(0,y/scale),
+            minOf(map.width,(x+19+scale)/scale),minOf(map.height,(y+14+scale)/scale))
         val view=RectF(27f,410f,291f,608f)
         p.color=0xff040e12.toInt()
         c.drawRect(view,p)
         p.isFilterBitmap=false
-        val projected=RectF(27f+(crop.left-x)*13.2f,410f+(crop.top-y)*13.2f,
-            27f+(crop.right-x)*13.2f,410f+(crop.bottom-y)*13.2f)
+        val projected=RectF(27f+(crop.left*scale-x)*13.2f,410f+(crop.top*scale-y)*13.2f,
+            27f+(crop.right*scale-x)*13.2f,410f+(crop.bottom*scale-y)*13.2f)
+        c.save()
+        c.clipRect(view.left,view.top,view.right,view.bottom)
         c.drawBitmap(map,crop,projected,p)
+        c.restore()
         p.style=Paint.Style.STROKE
         p.strokeWidth=4f
         p.color=0xffa6e7c7.toInt()

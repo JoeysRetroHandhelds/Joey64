@@ -227,7 +227,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
             if (closed || panel == null) return
             try { poll() } catch (e: Exception) { fail("$e"); return
             } catch (e: OutOfMemoryError) { fail("$e"); return }
-            ui.postDelayed(this, EVERY_MS)
+            ui.postDelayed(this, if (profile?.optBoolean("indexedSize") == true) 250L else EVERY_MS)
         }
     }
 
