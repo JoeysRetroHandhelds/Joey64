@@ -71,6 +71,7 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
         /** A screen has a use for a page from the game that plays; [page] says when there is one. Not [on]: no screen has any more. */
         fun pageAsked(on: Boolean)
         fun otherScreensChanged() {}
+        fun pageTouched(time: Long) {}
         /** The page for a window on another screen, null when it can't be made; [pageOff]: that window is going. */
         fun pageOn(context: Context): android.view.View?
         fun pageOff(v: android.view.View)
@@ -89,6 +90,11 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
     private val shown = LinkedHashMap<Int, Screen>()
     /** The display the game was last shown on in this stretch in front: gone without [want] changing, it was lost. */
     private var gameOn = -1
+
+    /** A controller cancellation can arrive through either window. */
+    var keyFromPage = false
+        private set
+    fun pageTakesKeys() = shown.values.any { it.takesKeys() }
     /** Displays whose window went away before it was up: not tried again until the displays change. */
     private val refused = HashSet<Int>()
 
@@ -287,9 +293,19 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             decor.requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_JOYSTICK)
         }
 
+        fun takesKeys() = givesKeys && isShowing && window?.decorView?.hasWindowFocus() == true
+
+        override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+            if (givesKeys && event.actionMasked == android.view.MotionEvent.ACTION_DOWN) host.pageTouched(event.eventTime)
+            return super.dispatchTouchEvent(event)
+        }
+
         /** The controller plays the game, whichever screen was touched last. */
-        override fun dispatchKeyEvent(event: android.view.KeyEvent) =
-            if (givesKeys) playing()?.dispatchKeyEvent(event) ?: false else super.dispatchKeyEvent(event)
+        override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+            if (!givesKeys) return super.dispatchKeyEvent(event)
+            keyFromPage = true
+            return try { playing()?.dispatchKeyEvent(event) ?: false } finally { keyFromPage = false }
+        }
         override fun dispatchGenericMotionEvent(event: android.view.MotionEvent) =
             if (givesKeys && event.isFromSource(android.view.InputDevice.SOURCE_CLASS_JOYSTICK)) playing()?.dispatchGenericMotionEvent(event) ?: false
             else super.dispatchGenericMotionEvent(event)

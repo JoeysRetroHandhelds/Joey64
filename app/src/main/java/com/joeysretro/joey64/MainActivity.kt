@@ -5253,6 +5253,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val lidTouch = com.joeysretro.joey64.controls.LidTouch()
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            pageKeyUps.touch(false, ev.eventTime)
             lastPress = Press.Touch; playedBy(com.joeysretro.joey64.video.OtherScreen.OWN)
             // The menu is on a TV, which can't be touched: a finger here asks for it here (the controller may be gone).
             if (overlay?.farOpen != null && onTv()) { overlay?.bringHere(); return true }
@@ -6665,6 +6666,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         override fun veiled(on: Boolean) { overlay?.veil(on); stats?.veil(on) }
         override fun modeFor(d: android.view.Display) = topRefreshMode(d)?.modeId ?: 0
+        override fun pageTouched(time: Long) = pageKeyUps.touch(true, time)
         override fun otherScreensChanged() {
             if (portraitPage != null) stopPortrait()
             if (portraitEnabled) window.decorView.post { syncPortrait() }
@@ -7511,6 +7513,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun padGone(id: Int) {
+        pageKeyUps.unplug(id)
         goingPad = id
         try { padWent(id) } finally { goingPad = null }
         // After its card, which is where its player looks: from now on it isn't what was pressed last.
@@ -7853,7 +7856,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         showHeld()
     }
 
+    private val pageKeyHandler = Handler(Looper.getMainLooper())
+    private val pageKeyUps = com.joeysretro.joey64.controls.PageKeyUps(
+        post = { delay, action -> pageKeyHandler.postDelayed({ action() }, delay) },
+        release = { p, code -> inputsOf(p).forEach { it.key(code, false) }; pushAll(p) }
+    )
+
     private fun releaseAll() {
+        pageKeyUps.reset()
         train.release()
         setRumbling(0)
         stopMacros()
@@ -7862,6 +7872,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** The game goes off screen: a button or stick let go meanwhile isn't seen here. Tap to hold's buttons stay. */
     private fun letGoPads() {
+        pageKeyUps.reset()
         train.release()
         stopMacros()
         for (p in 0..3) { players[p].releasePad(); push(p); NativeBridge.forgetTaps(p, 0xffff) }
@@ -8039,6 +8050,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // 00c63a3b54, 2026-11-21). A release always goes through.
         val axisTrigger = (code == KeyEvent.KEYCODE_BUTTON_L2 && analogTriggers[event.deviceId]?.and(1) == 1) ||
             (code == KeyEvent.KEYCODE_BUTTON_R2 && analogTriggers[event.deviceId]?.and(2) == 2)
+        if (event.action == KeyEvent.ACTION_UP && event.isCanceled && inGame && resumed && !menuOpen &&
+            !quitting && !axisTrigger && hasWindowFocus() && gameDisplay?.pageTakesKeys() == true) {
+            pageKeyUps.cancel(event.deviceId, code, p, gameDisplay?.keyFromPage == true, event.eventTime)
+            return true
+        }
+        pageKeyUps.key(event.deviceId, code)
         when (event.action) {
             KeyEvent.ACTION_DOWN -> if (!axisTrigger) inputsOf(p).forEach { it.key(code, true) }
             KeyEvent.ACTION_UP -> inputsOf(p).forEach { it.key(code, false) }
