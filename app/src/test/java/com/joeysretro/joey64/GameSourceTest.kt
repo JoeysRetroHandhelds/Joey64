@@ -12,11 +12,20 @@ class GameSourceTest {
         assertEquals("My Game (USA)", GameStates.saveNameOf(name!!))
     }
 
-    @Test fun noGuessFromAnOpaqueIdOrAPath() {
+    @Test fun missingMetadataKeepsTheExistingSaveName() {
         for (name in listOf(null, "", "   ")) {
-            assertNull(GameSource.nameOf(name, "01234") { error("unexpected lookup") })
-            assertNull(GameSource.nameOf(name, "games/file.z64") { error("unexpected lookup") })
+            assertEquals("01234", GameSource.nameOf(name, "01234") { error("unexpected lookup") })
+            val file = GameSource.nameOf(name, "primary:games/dir/file.z64") { error("unexpected lookup") }
+            assertEquals("file.z64", file)
+            assertEquals("file", GameStates.saveNameOf(file!!))
         }
+        assertNull(GameSource.nameOf(null, null) { null })
+    }
+
+    @Test fun failedQueriesStillAllowOpeningTheDocument() {
+        val name = GameSource.providerName { throw SecurityException("metadata unavailable") }
+        assertEquals("existing.z64", GameSource.nameOf(name, "dir/existing.z64") { null })
+        assertEquals("named.ips", GameSource.nameOf("named.ips", "folder/file.ips") { error("database unavailable") })
     }
 
     @Test fun aPatchKeepsItsLibraryNameEvenWithAnOpaqueId() {
@@ -28,10 +37,10 @@ class GameSourceTest {
         }
     }
 
-    @Test fun aPatchIdCanFindAnAssignedNameButCannotReplaceIt() {
+    @Test fun aPatchKeepsTheLibraryNameOrFallsBackToItsOwnName() {
         assertEquals("library.ips", GameSource.nameOf("Game", "dir/change.ips") { "library.ips" })
         assertEquals("Game", GameSource.nameOf("Game", "dir/change.ips") { null })
-        assertNull(GameSource.nameOf(null, "dir/change.ips") { null })
+        assertEquals("change.ips", GameSource.nameOf(null, "dir/change.ips") { null })
     }
 
     @Test fun anEarlierStartCannotNameTheNextOne() {

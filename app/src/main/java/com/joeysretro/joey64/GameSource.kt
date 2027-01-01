@@ -10,7 +10,7 @@ import com.joeysretro.joey64.launcher.data.LibraryDb
 import com.joeysretro.joey64.launcher.storage.FileLaunch
 import com.joeysretro.joey64.patch.RomPatch
 
-/** One answer for one launch. In particular a document ID is not a save name. */
+/** One answer for one launch, including the filename fallback used by existing saves. */
 internal data class GameSource(val name: String, val bytes: Long, val document: Uri?) {
     companion object {
         // Leave room for slow storage. A provider can ignore cancellation or block in query itself.
@@ -19,16 +19,16 @@ internal data class GameSource(val name: String, val bytes: Long, val document: 
         private fun read(context: Context, uri: Uri, signal: CancellationSignal): GameSource? {
             val resolver = context.contentResolver
             val file = uri.scheme == "file"
-            val document = if (file) FileLaunch.documentFor(
+            val document = if (file) runCatching { FileLaunch.documentFor(
                 resolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }, uri.path.orEmpty()
-            ) else null
+            ) }.getOrNull() else null
             var size = 0L
-            val shown = if (file) uri.lastPathSegment else {
+            val shown = if (file) null else providerName {
                 resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
                     null, null, null, signal)?.use { c ->
                     if (!c.moveToFirst()) return@use null
                     val index = c.getColumnIndex(OpenableColumns.SIZE)
-                    if (index >= 0 && !c.isNull(index)) size = c.getLong(index)
+                    if (index >= 0) size = runCatching { c.getLong(index) }.getOrDefault(0L)
                     c.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let(c::getString)
                 }
             }
@@ -39,13 +39,19 @@ internal data class GameSource(val name: String, val bytes: Long, val document: 
             return GameSource(name, size, document)
         }
 
-        // A patch launched by a frontend may have a library-assigned name.
-        // The document ID can hint at its type but cannot supply its name.
+        // Some providers allow opening the file but not reading its metadata.
+        // A timeout ends the lookup separately and never reaches this fallback.
+        internal fun providerName(query: () -> String?): String? =
+            try { query() } catch (_: Exception) { null }
+
+        // Keep the same final path part as older versions, even for opaque IDs.
+        // A patch launched by a frontend may also have a library-assigned name.
         internal fun nameOf(shown: String?, segment: String?, libraryName: () -> String?): String? {
+            val part = segment?.substringAfterLast('/')
             val patch = RomPatch.kindOf(shown.orEmpty()) != null ||
-                RomPatch.kindOf(segment.orEmpty().substringAfterLast('/')) != null
-            val assigned = if (patch) libraryName() else null
-            return (assigned ?: shown)?.takeIf { it.isNotBlank() }
+                RomPatch.kindOf(part.orEmpty()) != null
+            val assigned = if (patch) try { libraryName() } catch (_: Exception) { null } else null
+            return assigned ?: shown?.takeIf { it.isNotBlank() } ?: part
         }
     }
 
