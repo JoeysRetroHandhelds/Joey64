@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 224fb2cfe607b9497c797189330d65c9b7d7b3b2 2027-01-01 09:19:04 -0600 Vectorize linear and GE envelope steps with saturating NEON arithmetic
+commit: c0d61bf095e70e19677f9c8cc775c90fafb336c2 2027-01-01 10:07:19 -0600 Pack replacement image shading at 1x on Adreno 613 with Turnip
 uncommitted: none
-built: 2027-01-01 09:20
-md5: 37661e33393ca9ead78c917e6fedba62
+built: 2027-01-01 10:13
+md5: 060a99d51d082b98e9869028d5dd9c47
