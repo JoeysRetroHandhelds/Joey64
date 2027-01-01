@@ -72,8 +72,28 @@ private fun help(k: Kind) = when (k) {
 internal fun storageLines(parts: List<Pair<String, Long>>, words: Words): List<Pair<String, String>> {
     val top = if (parts.size <= 4) parts else parts.take(3)
     val rest = parts.drop(top.size)
-    return top.map { it.first to storageSize(it.second) } +
-        if (rest.isEmpty()) emptyList() else listOf(words.plural(R.plurals.storage_more_games, rest.size, rest.size) to storageSize(rest.sumOf { it.second }))
+    val rows = if (rest.isEmpty()) top else top +
+        (words.plural(R.plurals.storage_more_games, rest.size, rest.size) to rest.sumOf { it.second })
+    // The total drops the fractional MB only once. Give those whole MB to the largest
+    // remainders, keeping the order and never showing a nonempty game as zero.
+    val total = rows.sumOf { it.second }
+    val mb = 1L shl 20
+    val sizes = rows.map { (it.second / mb).coerceAtLeast(if (it.second > 0) 1L else 0L) }.toMutableList()
+    if (total < 1L shl 30) {
+        var remaining = total / mb - sizes.sum()
+        val order = rows.indices.sortedByDescending { rows[it].second % mb }
+        for (i in order) {
+            if (remaining <= 0) break
+            if (rows[i].second >= mb) { sizes[i]++; remaining-- }
+        }
+        for (i in order.asReversed()) {
+            if (remaining >= 0) break
+            val take = minOf(-remaining, (sizes[i] - 1).coerceAtLeast(0))
+            sizes[i] -= take
+            remaining += take
+        }
+    }
+    return rows.mapIndexed { i, (name, bytes) -> name to storageSize(if (total < 1L shl 30) sizes[i] * mb else bytes) }
 }
 
 /**
@@ -116,6 +136,7 @@ fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks:
     val order = remember(use?.done) { use?.let { u -> Kind.entries.sortedByDescending { if (it == Kind.Other) -1L else u.sizes[it] ?: 0L } } ?: Kind.entries }
     val at = focused ?: order.first()
     val panel = rememberListPanel()
+    var details by remember { mutableStateOf<Kind?>(null) }
     val title = words.get(label(at))
     val refusal = when (refused) {
         StorageUse.Clear.InPlay -> words.get(R.string.saves_move_in_play)
@@ -126,6 +147,7 @@ fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks:
         at == Kind.Shaders && refusal != null && !panel.isWide -> refusal
         else -> words.get(help(at))
     }
+    fun canRead(k: Kind) = !panel.isWide && k != Kind.TexturePacks && k != Kind.Shaders && !use?.parts?.get(k).isNullOrEmpty()
     val size = use?.sizes?.get(Kind.Shaders) ?: 0L
     val info = when {
         at != Kind.Shaders -> PanelInfo(title, text, lines = storageLines(use?.parts?.get(at).orEmpty(), words))
@@ -137,7 +159,7 @@ fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks:
     val hints = when (at) {
         Kind.TexturePacks -> listOf(Hint("A", stringResource(R.string.hint_open)), back)
         Kind.Shaders -> if (info.choices.isNotEmpty()) listOf(Hint("A", stringResource(R.string.hint_select)), back) else listOf(back)
-        else -> listOf(back)
+        else -> if (canRead(at)) listOf(Hint("A", stringResource(R.string.hint_open)), back) else listOf(back)
     }
     Column(Modifier.fillMaxSize().padding(horizontal = JoeyTheme.spacing.margin).padding(top = 2.dp, bottom = 8.dp)) {
         SettingsTabs(SettingsTab.entries.map { stringResource(it.label) }, SettingsTab.Saves.ordinal, onFocused = { onTabs = it }, onTabFocused = { focusedTab = it }) { onTab(SettingsTab.entries[it]) }
@@ -147,13 +169,19 @@ fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks:
             for (k in order) androidx.compose.runtime.key(k) {
                 val bytes = use?.sizes?.get(k)
                 val value = if (bytes == null) "" else storageSize(bytes)
-                JoeyRow(words.get(label(k)), Modifier.initialFocus(k == at), value = if (k == Kind.TexturePacks) words.get(R.string.saves_value_more, value).trim() else value,
+                JoeyRow(words.get(label(k)), Modifier.initialFocus(k == at), value = if (k == Kind.TexturePacks) words.get(R.string.saves_value_more, value).trim() else if (canRead(k)) "$value  ▾" else value,
                     sideways = true, choices = k == Kind.Shaders && size > 0, onFocused = { if (it) { focused = k; if (k != Kind.Shaders) { refused = null } } }) {
                     if (k == Kind.TexturePacks) onTexturePacks()
+                    else if (canRead(k)) details = k
                     else if (k == Kind.Shaders && info.pickable && !panel.enter()) asking = true
                 }
             }
         }
+    }
+    details?.let { k ->
+        val lines = storageLines(use?.parts?.get(k).orEmpty(), words)
+        if (lines.isNotEmpty()) ReadListPopup(words.get(label(k)), lines) { details = null }
+        else LaunchedEffect(k) { details = null }
     }
     if (asking) JoeyDialog(onDismiss = { asking = false }, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back))), width = 460.dp) {
         Column {
