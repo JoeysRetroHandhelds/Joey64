@@ -101,7 +101,6 @@ internal object PageRules {
             this["tens"] = read.getValue("tens$slot")
             this["ones"] = read.getValue("ones$slot")
         }
-        spec.optJSONObject("duelSlots")?.let { StoneGate.health(it, this) }
         // Solo and multiplayer share the same fixed slots. Only occupied slots have ranks.
         spec.optJSONObject("raceOrder")?.let { order ->
             val count=read.getValue(order.getString("count"))

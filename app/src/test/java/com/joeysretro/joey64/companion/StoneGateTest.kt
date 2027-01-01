@@ -1,53 +1,47 @@
 package com.joeysretro.joey64.companion
 
 import java.io.File
+import java.nio.ByteBuffer
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
 class StoneGateTest {
-    @Test fun clockPaletteDoesNotReadRoundState() {
-        val spec = JSONObject(File("src/main/assets/companion/NWAE.json").readText())
-        val chunks = spec.getJSONArray("chunks")
-        // Digits use indices through 52. The game writes the next round's
-        // state at byte 396 of the nominal 512-byte palette.
-        val roundWord = 0x32ec40 + 396
-        var size = 0
-        for (i in 0 until chunks.length()) {
-            val chunk = chunks.getJSONArray(i)
-            val address = chunk.getInt(0)
-            val length = chunk.getInt(1)
-            assertFalse(roundWord in address until address + length)
-            if (address == 0x32ec40) {
-                assertTrue(length >= 53 * 2)
-                size += length
+    @Test fun everyFighterHasANameAndBothBarsAreTheGamesOwn() {
+        for (code in listOf("NWAE", "NWAP")) {
+            val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
+            val images = spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images")
+            val keys = (0 until images.length()).map { images.getJSONArray(it).getString(0) }
+            val fields = spec.getJSONObject("fields")
+            for (side in listOf("duelA", "duelB")) {
+                val range = fields.getJSONArray(side)
+                for (id in range.getInt(2)..range.getInt(3)) assertTrue("name$id" in keys)
+            }
+            for (digit in 0..9) assertTrue("$digit" in keys)
+            // The bar's width only counts while that slot draws the green bar.
+            for (side in listOf("A", "B")) {
+                assertEquals(116, fields.getJSONArray("bar$side").getInt(3))
+                val green = fields.getJSONArray("green$side")
+                assertEquals(0x800ea640.toInt(), green.getInt(2))
+                assertEquals(0x800ea640.toInt(), green.getInt(3))
+                assertEquals(fields.getJSONArray("bar$side").getString(0).toInt(16) + 8, green.getString(0).toInt(16))
             }
         }
-        assertEquals(512, size)
     }
 
-    @Test fun onlySelectedActorsSupplyHealth() {
-        val spec = JSONObject(File("src/main/assets/companion/NWAE.json").readText())
-        val fields = spec.getJSONObject("fields")
-        val names = fields.keys().asSequence().toList()
-        val values = names.associateWith { 0 }.toMutableMap()
-        fun page() = PageRules.values(spec, names, names.map { values.getValue(it) }.toIntArray(), emptySet())
-        for ((id, opponent, hp) in listOf(Triple(0,2,3455),Triple(1,8,3724),Triple(8,5,3520),Triple(5,0,4096))) {
-            val base = fields.getJSONArray("hpA$id").getString(0).toInt(16) - 0x1a0
-            assertEquals(base + 0x460, fields.getJSONArray("hpB$id").getString(0).toInt(16))
-            values["duelA"] = id
-            values["duelB"] = opponent
-            values["base$id"] = Int.MIN_VALUE + base
-            values["next$id"] = Int.MIN_VALUE + base + 0x2c0
-            values["hpA$id"] = hp
-            values["hpB$id"] = 4096
-            assertEquals(hp, page()?.get("healthA"))
-            assertEquals(4096, page()?.get("healthB"))
-            values["hpB$id"] = 4097
-            assertNull(page())
-            values["hpB$id"] = 0
-            values["next$id"] = 0
-            assertNull(page())
-        }
+    @Test fun aPictureKeepsOnlyTheAskedPixels() {
+        // Two clear, colour 5 twice, colour 9 once, colour 7 four times.
+        val coded = byteArrayOf(2, 0x45, 0x89.toByte(), 0xc4.toByte(), 7)
+        val rom = ByteBuffer.wrap(coded + ByteArray(600) { 3 })
+        fun bank(skip: Int, size: Int) = JSONObject(
+            "{\"pictures\":[[\"0\",5,5,$skip,$size]],\"palettes\":[\"5\"]}")
+        val never = { _: Int, _: Int, _: Int -> error("not packed") }
+        val whole = StoneGate.decode(rom, bank(0, 9), never).array()
+        assertEquals(16 + 512, whole.size)
+        assertEquals(listOf(0, 0, 5, 5, 9, 7, 7, 7, 7, 0), whole.take(10).map { it.toInt() })
+        assertTrue(whole.drop(16).all { it.toInt() == 3 })
+        val part = StoneGate.decode(rom, bank(3, 4), never).array()
+        assertEquals(listOf(5, 9, 7, 7), part.take(4).map { it.toInt() })
+        assertThrows(java.nio.BufferUnderflowException::class.java) { StoneGate.decode(rom, bank(0, 10), never) }
     }
 }

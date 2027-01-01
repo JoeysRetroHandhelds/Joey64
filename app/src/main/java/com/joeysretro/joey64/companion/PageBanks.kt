@@ -1488,6 +1488,7 @@ internal object PageBanks {
                 "goemon-pic" -> FestivalArt.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "clayRuns" -> ClayMold.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "clayLzw" -> ClayMold.lzw(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "stoneRuns" -> StoneGate.decode(rom,bank) { at,length,size -> rnc1(rom,at,length,size) }
                 "ringTextures" -> RingTextures.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "puzzle-bff" -> PuzzleBff.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "crypt-lz" -> CryptLid.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))

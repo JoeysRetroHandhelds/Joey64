@@ -1,22 +1,60 @@
 package com.joeysretro.joey64.companion
 
 import android.graphics.*
+import java.nio.ByteBuffer
 import org.json.JSONObject
 
 internal object StoneGate {
-    // Addresses vary by matchup. Only use an observed pair when both live
-    // actor pointers agree with the fixed health reads in the plan.
-    fun health(slots: JSONObject, row: MutableMap<String,Int>) {
-        val id = row.getValue("duelA")
-        val match = slots.getJSONArray(id.toString())
-        require(row["duelB"] == match.getInt(0))
-        val base = Int.MIN_VALUE + match.getInt(1)
-        require(row["base$id"] == base && row["next$id"] == base + 0x2c0)
-        for (side in listOf("A","B")) {
-            val hp = row.getValue("hp$side$id")
-            require(hp in 0..4096)
-            row["health$side"] = hp
+    /** Each picture is run-length coded, and most are RNC packed around that.
+     * A row is offset, stored bytes, bytes once unpacked, pixels to skip, pixels to keep.
+     * The pictures come out one after the other on 8-byte bounds, then the palettes. */
+    fun decode(rom: ByteBuffer, bank: JSONObject, unpack: (Int, Int, Int) -> ByteBuffer): ByteBuffer {
+        val pictures = bank.getJSONArray("pictures")
+        val palettes = bank.getJSONArray("palettes")
+        require(pictures.length() in 1..64 && palettes.length() in 1..16)
+        val rows = List(pictures.length()) { pictures.getJSONArray(it) }
+        val sizes = rows.map { row -> row.getInt(4).also { require(it in 1..65536) } }
+        val out = ByteArray(sizes.sumOf { (it + 7) and -8 } + 512 * palettes.length())
+        var at = 0
+        rows.forEachIndexed { i, row ->
+            val start = row.getString(0).toInt(16)
+            val length = row.getInt(1)
+            val size = row.getInt(2)
+            require(start >= 0 && length in 1..rom.limit() - start && size >= length - 18)
+            val packed = if (size == length) rom.duplicate().apply { position(start); limit(start + length) }.slice()
+                else unpack(start, length, size)
+            pixels(packed, row.getInt(3), sizes[i]).copyInto(out, at)
+            at += (sizes[i] + 7) and -8
         }
+        for (i in 0 until palettes.length()) {
+            rom.duplicate().apply { position(palettes.getString(i).toInt(16)) }.get(out, at, 512)
+            at += 512
+        }
+        return ByteBuffer.wrap(out)
+    }
+
+    /** The top two bits say what the low six are: clear pixels, one colour twice,
+     * one colour once, or a count for the colour in the next byte. */
+    private fun pixels(src: ByteBuffer, skip: Int, size: Int): ByteArray {
+        require(skip >= 0)
+        val out = ByteArray(size)
+        val end = skip + size
+        var n = 0
+        while (n < end) {
+            val token = src.get().toInt() and 255
+            val low = token and 63
+            val count: Int
+            val colour: Byte
+            when (token shr 6) {
+                0 -> { count = low; colour = 0 }
+                1 -> { count = 2; colour = low.toByte() }
+                2 -> { count = 1; colour = low.toByte() }
+                else -> { count = low; colour = src.get() }
+            }
+            for (k in maxOf(n, skip) until minOf(n + count, end)) out[k - skip] = colour
+            n += count
+        }
+        return out
     }
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
@@ -40,15 +78,15 @@ internal object StoneGate {
         repeat(2) { i ->
             val y=403f+382*i
             val side = if (i == 0) "A" else "B"
-            tile("fighter" + values.getValue("duel$side"),620f,y,11f)
-            val health=values.getValue("health$side")
+            tile("name" + values.getValue("duel$side"),620f,y,11f)
+            val bar=values.getValue("bar$side")
             c.save()
             c.translate(620f,y+160)
             if(i==0) c.scale(-1f,1f)
             tile("green",0f,0f,9.5f)
-            if (health<4096) {
+            if (bar<116) {
                 c.save()
-                c.clipRect(-513f+1026f*health/4096,-68f,558f,68f)
+                c.clipRect(-513f+1026f*bar/116,-68f,558f,68f)
                 tile("lost",0f,0f,9.5f)
                 c.restore()
             }
