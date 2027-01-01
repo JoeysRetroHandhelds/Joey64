@@ -29,7 +29,9 @@ class IronGateTest {
         fun page() = PageRules.values(spec, names, names.map { raw.getValue(it) }.toIntArray(), pictures)
         raw["leftEdge"] = 65455
         raw["rightEdge"] = 6
-        for ((left,right) in listOf(11 to 0, 1 to 0, 13 to 0, 6 to 0, 0 to 0, 1 to 3)) {
+        for (fighter in 0..17) {
+            val left = fighter
+            val right = 17 - fighter
             raw["p1"] = left
             raw["selected"] = left
             raw["p2"] = right
@@ -38,13 +40,12 @@ class IronGateTest {
             assertEquals(100, row["leftBar"])
             assertEquals(175, row["rightBar"])
             assertTrue("name$left" in pictures && "name$right" in pictures)
-            raw["selected"] = 2
+            raw["selected"] = (left + 1) % 18
             assertNull(page())
             raw["selected"] = left
-            raw["opponent"] = 2
+            raw["opponent"] = (right + 1) % 18
             assertNull(page())
         }
-        raw["p2"] = 2
-        assertNull(page())
+        for (side in listOf("p1", "p2", "selected", "opponent")) assertEquals(17, fields.getJSONArray(side).getInt(3))
     }
 }
