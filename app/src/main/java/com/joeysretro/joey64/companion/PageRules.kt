@@ -306,7 +306,7 @@ internal object PageRules {
                 "cupBoard" -> if (!CupBoard.matches(row, pictures)) return false
                 "fairway" -> if (row["sections"]==13 && WaialaeBoard.hole(row) !in pictures) return false
                 "villageTalk" -> if (VillageTalk.message(row)==null) return false
-                "templeFight" -> if ("lifeA" in row && !StadiumBout.matches(row,pictures)) return false
+                "templeFight" -> if (if ("lifeA" in row) !StadiumBout.matches(row,pictures) else !TempleFight.matches(row,pictures)) return false
                 "hardwood" -> if (!Hardwood.active(row)) return false
                 // GP II updates the field before the position on the player's HUD.
                 "gridGantry" -> if ("hudRank" in row && row["hudRank"] != row["rank${row["driver"]}"]) return false

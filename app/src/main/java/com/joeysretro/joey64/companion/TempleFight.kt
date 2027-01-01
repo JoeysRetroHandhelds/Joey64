@@ -196,24 +196,30 @@ internal object TempleFight {
             }
         }
         panel(280f,112f,680f,406f)
-        fun digit(key:String,x:Float) {
-            val n=values.getValue(key)-52
-            val u=176+n%5*16
-            val v=n/5*16
-            c.drawBitmap(art.getValue("clock"),Rect(u,v,u+16,v+16),RectF(x,168f,x+294f,462f),p)
+        fun digit(key:String,side:Int) {
+            val image=art.getValue("digit${values[key]}")
+            val width=294f*image.width/image.height
+            val x=620f-width*(1-side)
+            c.drawBitmap(image,null,RectF(x,168f,x+width,462f),p)
         }
-        digit("tens",326f)
-        digit("ones",620f)
+        digit("tens",0)
+        digit("ones",1)
 
         panel(36f,608f,570f,236f)
         panel(634f,608f,570f,236f)
-        val names=art.getValue("names")
-        if (names.height==160) {
-            c.drawBitmap(names,Rect(176,128,240,144),RectF(76f,662f,566f,790f),p)
-            c.drawBitmap(names,Rect(176,144,240,160),RectF(674f,662f,1164f,790f),p)
-            return
+        for((side,x) in listOf("A" to 321f,"B" to 919f)) {
+            val name=art.getValue("name${values["fighter$side"]}")
+            val scale=minOf(490f/name.width,164f/name.height)
+            c.drawCenteredImage(name,null,x,726f-name.height*scale/2,name.width*scale,name.height*scale,p)
         }
-        c.drawCenteredImage(names,Rect(184,128,232,144),321f,644f,490f,164f,p)
-        c.drawCenteredImage(names,Rect(179,160,227,176),919f,644f,490f,164f,p)
+    }
+
+    /** The two ways to fight have their own fighters and their own clock. Both keep the
+     * clock in the same place of the screen's plan, so its digits say which one is on. */
+    fun matches(v:Map<String,Int>,pictures:Set<String>):Boolean {
+        val digits=if(v.getValue("fighterA")<9) 16..25 else 52..61
+        return v.getValue("tens") in digits && v.getValue("ones") in digits &&
+            (v.getValue("fighterA")<9)==(v.getValue("fighterB")<9) &&
+            "name${v["fighterA"]}" in pictures && "name${v["fighterB"]}" in pictures
     }
 }
