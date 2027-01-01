@@ -21,8 +21,8 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                     require(++n <= fields.length())
                 }
             }
-            val names = fields.keys().asSequence().toList().sortedWith(compareBy({ depth(it) }, { when (it) { "mode" -> 0; "map" -> 1; else -> 2 } }))
-            val rows = names.flatMap { name ->
+            var names = fields.keys().asSequence().toList().sortedWith(compareBy({ depth(it) }, { when (it) { "mode" -> 0; "map" -> 1; else -> 2 } }))
+            var rows = names.flatMap { name ->
                 val row = fields.getJSONArray(name)
                 if (spec.has("indexedRows16")) require(spec.getInt("indexedRows16") in 1..64)
                 val plane=spec.optJSONArray("indexedMap")
@@ -81,6 +81,12 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                         require(spec.getJSONObject("residentWords").getString("model$i") == "id$i")
                     }
                 }
+            }
+            // A resident title follows all gameplay fields, including optional objectives.
+            if (spec.has("orderLanguages")) {
+                val orders=FieldCase.orders(fields,names.indexOf("objectives"),spec.getInt("orderLanguages"))
+                names=names+orders.keys
+                rows=rows+orders.values.flatten().toIntArray()
             }
             // Bad optional title metadata must leave the existing gameplay plan alone.
             val layout = spec.optJSONObject("logo")?.optJSONObject("resident")
@@ -156,10 +162,6 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                         names.indexOf("trucks"), slot + 1, 0, 1, offset) + List(MAX_DEPTH - 1) { 0 }
                 }
                 return PagePlan(names + roster.keys, rows + roster.values.flatten().toIntArray() + tail)
-            }
-            if (spec.has("fieldMaps")) {
-                val orders=FieldCase.orders(fields,names.indexOf("objectives"),spec.getInt("orderLanguages"))
-                return PagePlan(names + orders.keys, rows + orders.values.flatten().toIntArray() + tail)
             }
             if (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0) == "balloonCourse") {
                 val count = names.indexOf("racers")

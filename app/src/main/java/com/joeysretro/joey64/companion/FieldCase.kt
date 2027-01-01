@@ -17,15 +17,19 @@ internal object FieldCase {
         require(count>=0 && languages in listOf(1,3))
         val base=fields.getJSONArray("mission").getString(0).toInt(16)
         val rows=linkedMapOf<String,List<Int>>()
-        for (i in 0..3) {
+        val limit=fields.getJSONArray("objectives").getInt(3)/languages
+        require(limit in 1..6)
+        for (i in 0 until limit) {
             fun add(key:String, offset:Int, low:Int, high:Int, mode:Int=0) {
                 rows[key]=listOf(base,4,low,high,mode,count,(i+1)*languages,0,1,
                     52*i*languages+offset,0,0,0,0)
             }
             add("status$i",0,0,2)
             for (j in 0..7) add("order$i.$j",4+j*4,0,-1)
-            add("mx$i",40,-12000,12000,1)
-            add("mz$i",48,-12000,12000,1)
+            if (fields.has("mapPtr")) {
+                add("mx$i",40,-12000,12000,1)
+                add("mz$i",48,-12000,12000,1)
+            }
         }
         return rows
     }
@@ -56,13 +60,18 @@ internal object FieldCase {
             result[key+"Y"]=(38+11.5f*v.coerceIn(0f,72f)).roundToInt()
         }
         place("player","x","z")
-        val visible=(0 until count).sortedBy { raw.getValue("status$it")!=0 }.take(2)
-        result["shown"]=visible.size
-        for ((slot,i) in visible.withIndex()) {
-            result["slot$slot"]=i
+        selectOrders(result,count)
+        for (slot in 0 until result.getValue("shown")) {
+            val i=result.getValue("slot$slot")
             place("pin$slot","mx$i","mz$i")
         }
         return result
+    }
+
+    fun selectOrders(result:MutableMap<String,Int>, count:Int) {
+        val visible=(0 until count).sortedBy { result.getValue("status$it")!=0 }.take(2)
+        result["shown"]=visible.size
+        for ((slot,i) in visible.withIndex()) result["slot$slot"]=i
     }
 
     internal fun caption(values:Map<String,Int>, i:Int):String = buildString {

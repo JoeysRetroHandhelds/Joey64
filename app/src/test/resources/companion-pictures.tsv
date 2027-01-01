@@ -9,7 +9,7 @@ N2ME	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@
 N2PE	["@padded/0","@padded/4","@padded/9","@padded/head0","@padded/head6","@padded/name0","@padded/name6","logo","sky0","sky1","sky2","sky3"]
 N2PP	["@padded/0","@padded/4","@padded/9","@padded/head0","@padded/head6","@padded/name0","@padded/name6","logo","sky0","sky1","sky2","sky3"]
 N2VE	["@padded/0","@padded/1","@padded/4","@padded/carrot","@padded/coin","@padded/orb","board","logo"]
-N32E	["1","2","@padded/1","@padded/2","@padded/A","@padded/B","@padded/C","@padded/D","@padded/E","@padded/H","@padded/I","@padded/L","@padded/M","@padded/N","@padded/O","@padded/P","@padded/R","@padded/S","@padded/T","@padded/U","@padded/V","A","B","C","D","E","H","I","L","M","N","O","P","R","S","T","U","V"]
+N32E	["'",".","1","2","3","4","5","@padded/'","@padded/.","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/A","@padded/B","@padded/C","@padded/D","@padded/E","@padded/F","@padded/G","@padded/H","@padded/I","@padded/K","@padded/L","@padded/M","@padded/N","@padded/O","@padded/P","@padded/Q","@padded/R","@padded/S","@padded/T","@padded/U","@padded/V","@padded/W","@padded/X","@padded/Y","@padded/Z","A","B","C","D","E","F","G","H","I","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"]
 N3HE	["@decoder/sprintArt"]
 N3PE	["club11_2036428364","club17_1885430860","ink0","ink1","inkO","inkP","inkS","inkT","inkU","logo","park"]
 N3TE	["0","1","2","3","5","7",":","B","C","D","E","F","G","H","I","K","M","N","O","P","R","S","T","U","Y","b","e","f"]

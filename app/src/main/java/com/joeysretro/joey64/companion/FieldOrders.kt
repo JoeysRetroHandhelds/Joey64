@@ -3,8 +3,15 @@ package com.joeysretro.joey64.companion
 import android.graphics.*
 import org.json.JSONObject
 
-/** The two objectives occupy the same map location, so keep their separate orders visible. */
+/** Keep the original objective numbers as the next unfinished orders move into view. */
 internal object FieldOrders {
+    fun select(spec:JSONObject,raw:Map<String,Int>):Map<String,Int> {
+        require(raw.getValue("actor")==raw.getValue("player")+148)
+        val count=spec.getJSONArray("orderCounts").getInt(raw.getValue("stage"))
+        require(count==raw.getValue("objectives"))
+        return raw.toMutableMap().apply { FieldCase.selectOrders(this,count) }
+    }
+
     private fun ground(c:Canvas) {
         c.drawColor(0xff253e26.toInt())
         val ink=Paint()
@@ -75,8 +82,8 @@ internal object FieldOrders {
         plate(620f,191f,854f,206f,black)
         plate(620f,186f,836f,188f,khaki)
         plate(620f,186f,818f,170f,0xff273119.toInt())
-        label(PageCaptions.value(spec,4,values).orEmpty(),620f,207f,145f,596f,gold)
-        for (x in listOf(283f,957f)) for (i in 0..2) {
+        label(PageCaptions.value(spec,1,values).orEmpty(),620f,207f,145f,596f,gold)
+        for (x in listOf(270f,970f)) for (i in 0..2) {
             val y=143f+i*32
             p.color=gold
             val path=Path()
@@ -85,9 +92,12 @@ internal object FieldOrders {
             path.close()
             c.drawPath(path,p)
         }
-        for (i in 0..1) {
+        for (i in 0 until values.getValue("shown")) {
             val y=480f+350*i
-            val status=values.getValue("status"+i)
+            val slot=values.getValue("slot$i")
+            val status=values.getValue("status$slot")
+            val order=FieldCase.caption(values,slot)
+            if (order.isBlank() || order.any { it!=' ' && it.toString() !in art }) continue
             val accent=when (status) {
                 0 -> gold
                 1 -> 0xff92e973.toInt()
@@ -98,10 +108,20 @@ internal object FieldOrders {
             plate(620f,y,1140f,300f,khaki)
             plate(620f,y,1124f,284f,0xff1c251a.toInt())
             plate(158f,y,134f,216f,accent)
-            label((i+1).toString(),158f,y+19,142f,92f,black)
-            label(PageCaptions.value(spec,i,values).orEmpty(),704f,y-49,91f,858f,Color.WHITE)
+            label((slot+1).toString(),158f,y+19,142f,92f,black)
+            fun units(s:String)=s.sumOf { if (it==' ') 6 else art.getValue(it.toString()).width+1 }-1
+            val split=if (units(order)*5<=858) null else order.indices.filter { order[it]==' ' }
+                .minByOrNull { maxOf(units(order.take(it)),units(order.drop(it+1))) }
+            if (split==null) label(order,704f,y-49,91f,858f,Color.WHITE)
+            else {
+                val first=order.take(split)
+                val last=order.drop(split+1)
+                val size=minOf(54f,858f*11/maxOf(units(first),units(last)))
+                label(first,704f,y-90,size,858f,Color.WHITE)
+                label(last,704f,y-28,size,858f,Color.WHITE)
+            }
             plate(704f,y+5,860f,4f,0xff758158.toInt())
-            label(PageCaptions.value(spec,i+2,values).orEmpty(),704f,y+87,81f,814f,accent)
+            label(PageCaptions.value(spec,0,mapOf("status" to status)).orEmpty(),704f,y+87,81f,814f,accent)
         }
     }
 }

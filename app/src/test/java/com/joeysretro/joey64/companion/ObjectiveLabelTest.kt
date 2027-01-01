@@ -9,6 +9,34 @@ import org.junit.Test
 import kotlin.math.hypot
 
 class ObjectiveLabelTest {
+    @Test fun ordersKeepTheirNumbersThroughTrainingCampaignAndSplitScreen() {
+        val spec=JSONObject(File("src/main/assets/companion/N32E.json").readText())
+        val plan=PagePlan.of(spec)
+        val counts=spec.getJSONArray("orderCounts")
+        assertEquals(26,counts.length())
+        assertEquals(5,counts.getInt(0))
+        assertEquals(43,(0 until counts.length()).sumOf { counts.getInt(it) })
+        assertTrue("order4.7" in plan.names && "mx0" !in plan.names)
+        assertEquals("@resident",plan.names.last())
+        for (stage in 0 until counts.length()) {
+            val n=counts.getInt(stage)
+            assertEquals(stage>=18,n==0)
+            val raw=mutableMapOf("stage" to stage,"objectives" to n,
+                "player" to 0x80100000.toInt(),"actor" to 0x80100094.toInt())
+            repeat(n) { raw["status$it"]=0 }
+            repeat(n+1) { done ->
+                val row=FieldOrders.select(spec,raw)
+                assertEquals(minOf(2,n),row["shown"])
+                if (done<n) {
+                    assertEquals(done,row["slot0"])
+                    raw["status$done"]=1
+                }
+            }
+            assertTrue(runCatching { FieldOrders.select(spec,raw+("objectives" to n+1)) }.isFailure)
+            assertTrue(runCatching { FieldOrders.select(spec,raw+("actor" to 0)) }.isFailure)
+        }
+    }
+
     @Test fun ordersFollowTheMissionAllocationAndSkipTranslations() {
         for (code in listOf("NAME","NAMP")) {
             val spec=JSONObject(File("src/main/assets/companion/$code.json").readText())
