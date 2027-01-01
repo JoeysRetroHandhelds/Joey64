@@ -61,12 +61,12 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         else @Suppress("DEPRECATION") (activity.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator)
     } catch (e: Exception) { null }
 
-    // Calling the vibrator service here can take milliseconds. Let the touch
-    // handler send the buttons to the game before requesting feedback.
+    // The vibrator service can block for milliseconds. Send the buttons first,
+    // then request the tick without blocking the next finger or waiting for a redraw.
+    private var pendingTicks = 0
+    private var feedback: Handler? = null
     private val tick = Runnable {
-        if (active && added && settings.haptics) {
-            try { vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) } catch (e: Exception) {}
-        }
+        try { vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) } catch (e: Exception) {}
     }
 
     private val input = TouchInput(object : TouchInput.Listener {
@@ -78,7 +78,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
             if (TouchActions.held(c.action)) hold(c, false) else host.onTouchCancelled(c)
         }
         override fun onPress() {
-            if (settings.haptics) handler.post(tick)
+            if (settings.haptics && vibrator != null) pendingTicks++
         }
     })
 
@@ -258,9 +258,18 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
 
     private fun send() {
         val bits = input.buttonBits(); val stick = input.stick()
-        if (bits == lastBits && stick == lastStick) return
-        lastBits = bits; lastStick = stick
-        host.onTouchInput(bits, stick)
+        if (bits != lastBits || stick != lastStick) {
+            lastBits = bits; lastStick = stick
+            host.onTouchInput(bits, stick)
+        }
+        val count = pendingTicks
+        pendingTicks = 0
+        if (count == 0 || !active || !added || !settings.haptics) return
+        val queue = feedback ?: android.os.HandlerThread("Touch feedback").let {
+            it.start()
+            Handler(it.looper).also { h -> feedback = h }
+        }
+        repeat(count) { queue.post(tick) }
     }
 
     /**
@@ -295,7 +304,8 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
             catch (e: Exception) { JLog.e(TAG, "touch controls: can't add their window: $e") }
         } else {
             handler.removeCallbacks(fadeOut)
-            handler.removeCallbacks(tick)
+            feedback?.looper?.quit()
+            feedback = null
             try { activity.windowManager.removeView(view) } catch (e: Exception) {}
             added = false
         }
