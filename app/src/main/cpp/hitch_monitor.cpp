@@ -14,6 +14,7 @@
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/ucontext.h>
+#include <sys/uio.h>
 #include <time.h>
 #include <unistd.h>
 #include <algorithm>
@@ -334,7 +335,36 @@ void where(uint64_t pc, char* out, size_t n) {
         base = base ? base + 1 : di.dli_fname;
         if (di.dli_sname) snprintf(out, n, "%s %s+0x%llx", base, di.dli_sname, (unsigned long long)(pc - (uint64_t)di.dli_saddr));
         else snprintf(out, n, "%s+0x%llx", base, (unsigned long long)(pc - (uint64_t)di.dli_fbase));
-    } else snprintf(out, n, "dynarec code");
+    } else snprintf(out, n, "unknown code");
+}
+
+// Match the arm64 crash trace. A saved return address can carry high bits and
+// points one instruction past the call. A lookup miss alone says nothing about JIT code.
+uint64_t callSite(uint64_t lr) {
+    const uint64_t next = lr & 0x0000ffffffffffffull;
+    return next >= 4 && !(next & 3) ? next - 4 : 0;
+}
+
+// At most once per hang, on the watchdog thread. A clock sample can be inside
+// a wrapper, so include its callers. Never dereference a sampled frame pointer.
+void logClockCallers(uint64_t fp, const char* caller) {
+#if defined(__aarch64__)
+    std::string trace(caller);
+    for (int i = 0; i < 5 && fp && !(fp & 15); ++i) {
+        uint64_t frame[2] = {};
+        iovec to{frame, sizeof frame}, from{reinterpret_cast<void*>(fp), sizeof frame};
+        if (process_vm_readv(getpid(), &to, 1, &from, 1, 0) != (ssize_t)sizeof frame) break;
+        const uint64_t site = callSite(frame[1]);
+        if (!site) break;
+        char name[80];
+        where(site, name, sizeof name);
+        trace += " <- ";
+        trace += name;
+        if (frame[0] <= fp) break;
+        fp = frame[0];
+    }
+    LOGI("HANG clock callers: %s", trace.c_str());
+#endif
 }
 
 const char* syscallName(long nr) {
@@ -358,7 +388,7 @@ bool readFile(const char* path, char* buf, size_t n) {
     return k > 0;
 }
 
-void sampleOnce(uint64_t id) {
+void sampleOnce(uint64_t id, bool traceClock, uint64_t& clockId) {
     char path[64], stat[512], key[128];
     snprintf(path, sizeof path, "/proc/self/task/%d/stat", g_tid);
     if (!readFile(path, stat, sizeof stat)) return;
@@ -378,11 +408,15 @@ void sampleOnce(uint64_t id) {
         if (!got) { snprintf(key, sizeof key, "[%s] running", act); addSeen(id, key, false); return; }
         char a[64], b[64];
         where(g_sigPc, a, sizeof a);
-        where(g_sigLr, b, sizeof b);
+        where(callSite(g_sigLr), b, sizeof b);
+        if (traceClock && strstr(a, "clock_gettime")) {
+            clockId = id;
+            logClockCallers(g_sigRegs[29], b);
+        }
         if (!strcmp(a, b)) snprintf(key, sizeof key, "[%s] running in %s", act, a);
         else snprintf(key, sizeof key, "[%s] running in %s from %s", act, a, b);
         addSeen(id, key, false);
-        if (!strcmp(a, "dynarec code")) {
+        if (!strcmp(a, "unknown code")) {
             std::lock_guard<std::mutex> lk(g_sm);
             const uint64_t pc = g_sigPc;
             if (!g_jitLo || pc < g_jitLo) g_jitLo = pc;
@@ -473,7 +507,7 @@ void logLongest() {
 
 void watchdog() {
     pthread_setname_np(pthread_self(), "joey64.hitch");
-    uint64_t hangId = ~0ull;
+    uint64_t hangId = ~0ull, clockId = ~0ull;
     int64_t hangLogAt = 0;
     for (;;) {
         logLongest();
@@ -492,7 +526,7 @@ void watchdog() {
             std::this_thread::sleep_for(std::chrono::microseconds((long long)std::clamp((at - el) * 1000.0, 1000.0, 10000.0)));
             continue;
         }
-        sampleOnce(id);
+        sampleOnce(id, !warm && el >= g_hangMs && id != clockId && !g_winSkip.load(std::memory_order_acquire), clockId);
         if (warm) {
             // Logged every 5 s while it lasts, with where the samples were; the window is still a warm one.
             if (el >= kWarmHangMs && id == g_winId.load(std::memory_order_acquire) && g_winWarm.load(std::memory_order_acquire)) {
