@@ -5,6 +5,34 @@ import org.json.JSONObject
 
 /** Mission briefing, with the ammunition value the HUD actually displays. */
 internal object IceVisor {
+    // Rooms share the hundreds digit of the area within a campaign. Check
+    // the HUD's mission independently so a load cannot mix two briefings.
+    fun select(missions:JSONObject,row:MutableMap<String,Int>) {
+        val entry=missions.getJSONArray((row.getValue("area")/100).toString())
+        require(entry.getInt(0)==row.getValue("stage"))
+        val slots=1 until entry.length()
+        val open=slots.filter { row.getValue("flag"+entry.getInt(it))!=2 }
+        val shown=(open+slots.filterNot { it in open }).take(2).sorted()
+        row["shown"]=shown.size
+        shown.forEachIndexed { i,slot ->
+            row["slot$i"]=slot-1
+            row["goal$i"]=entry.getInt(slot)
+        }
+    }
+
+    /** Break long compounds only at their own hyphen. Keep the lettering at full height. */
+    fun lines(body:String):List<String> {
+        if (body.length<=20) return listOf(body)
+        val cuts=body.indices.filter { body[it]==' ' || body[it]=='-' }
+        fun parts(at:Int)=body.take(at+1).trimEnd() to body.drop(at+1)
+        val pairs=cuts.map(::parts)
+        val pair=pairs.minBy { maxOf(it.first.length,it.second.length) }
+        if (maxOf(pair.first.length,pair.second.length)<=20) return pair.toList()
+        return pairs.filter { it.first.length<=20 }.map { (first,rest) ->
+            listOf(first)+lines(rest)
+        }.minWith(compareBy({ it.size },{ group -> group.maxOf { it.length } }))
+    }
+
     private val cyan=0xff56f7f2.toInt()
     private val gold=0xffffdb58.toInt()
     private val teal=0xff125462.toInt()
@@ -71,23 +99,25 @@ internal object IceVisor {
         strip(40,134,0xff032530.toInt())
         strip(40,6,cyan)
         strip(168,6,cyan)
-        label(caption(0),108,65,1070,Color.WHITE)
-        for (i in 0..1) {
-            val y=207+314*i
+        label(caption(0),108,65,1105,Color.WHITE)
+        val count=values.getValue("shown")
+        for (i in 0 until count) {
+            val y=if (count==1) 364 else 207+314*i
             strip(y,286,0xff032530.toInt())
             strip(y,86,teal)
             strip(y,286,cyan,52,60)
             strip(y,286,cyan,1180,1188)
             label(caption(1+2*i),y+43,51,1050,cyan)
-            val body=caption(2+2*i)
-            val split=body.indices.filter { body[it]==' ' }.minBy { kotlin.math.abs(it-body.length/2) }
-            label(body.substring(0,split),y+150,51,1064,Color.WHITE)
-            label(body.substring(split+1),y+220,51,1064,Color.WHITE)
+            val rows=lines(caption(2+2*i))
+            val halfStep=if (rows.size==3) 31 else 35
+            rows.forEachIndexed { j,line ->
+                label(line,y+185+(2*j+1-rows.size)*halfStep,51,1064,Color.WHITE)
+            }
         }
         strip(842,194,0xff031824.toInt())
         val ammo=values.getValue("ammo")
         val color=if (ammo<=3) 0xffff7056.toInt() else gold
-        label(caption(5)+" "+ammo,915,97,920,color)
+        label(caption(5)+" "+ammo,915,97,1067,color)
         for (i in 0 until 20) {
             val x=104+52*i
             strip(987,28,if(i<ammo) color else teal,x,x+44)
