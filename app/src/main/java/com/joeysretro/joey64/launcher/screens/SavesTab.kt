@@ -263,6 +263,8 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                     PageRow(SettingsPage.Backup, nav, focused) { focused = it }
                     PageRow(SettingsPage.ImportExport, nav, focused) { focused = it }
                     SectionLabel(stringResource(R.string.settings_section_kept))
+                    JoeyRow(stringResource(R.string.sync_title), Modifier.initialFocus(focused == "sync"), value = more(remember(popup) { syncValue(context, words) }),
+                        sideways = true, isNew = true, onFocused = { if (it) focused = "sync" }) { if (!busy) popup = "sync" }
                     row("folder", stringResource(R.string.saves_row_data_folder), more(if (folderLost) stringResource(R.string.data_lost_value) else folderLabel(context, words, folderTree))) { popup = "folder" }
                     JoeyRow(stringResource(R.string.saves_row_game_saves), Modifier.initialFocus(focused == "gamesaves"), value = gameSavesValue(words, share, shared != null),
                         sideways = true, onFocused = { if (it) focused = "gamesaves" }) { if (!busy && !share.busy) popup = "gamesaves" }
@@ -360,6 +362,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
             if (retroArch) pickRetroArch.launch(com.joeysretro.joey64.launcher.storage.RetroArchSaves.treeUri(context)?.let { pickerStart(it) } ?: android.provider.DocumentsContract.buildDocumentUri(com.joeysretro.joey64.launcher.storage.RomFolders.EXTERNAL_STORAGE, com.joeysretro.joey64.launcher.storage.RomFolderRules.PRIMARY + ":RetroArch"))
             else if (shared != null) com.joeysretro.joey64.launcher.storage.RetroArchShare.leave(context)
         }
+        "sync" -> SyncFlow(close)
         "folder" -> FolderPopup(folderTree == null, close) { pick ->
             popup = null
             if (pick) pickFolder.launch(pickerStart(folderTree))
@@ -461,6 +464,7 @@ private fun describe(words: Words, row: String, o: SavesOptions): Pair<String, S
     "fzimport" -> words.get(R.string.saves_row_import_fz) to words.get(R.string.saves_import_fz_help)
     "copy" -> words.get(R.string.save_copy_row) to words.get(R.string.save_copy_help)
     "format" -> words.get(R.string.save_format_row) to words.get(R.string.save_format_help)
+    "sync" -> words.get(R.string.sync_title) to words.get(R.string.sync_help)
     "folder" -> words.get(R.string.saves_row_data_folder) to words.get(R.string.saves_data_folder_help)
     "gamesaves" -> words.get(R.string.saves_row_game_saves) to words.get(R.string.game_saves_help)
     "timed" -> words.get(R.string.saves_row_timed) to words.get(R.string.saves_timed_help)

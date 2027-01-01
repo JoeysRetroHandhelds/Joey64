@@ -129,6 +129,8 @@ sealed interface PauseScreen {
      * the library's "Pick where to start" (E4) over the game screen before the game starts. [cover] is the game's
      * box art when Joey64 has it.
      */
+    /** One of Save sync's questions before the game starts (sync/SyncCenter). */
+    class SyncQuestion(val game: String, val ask: com.joeysretro.joey64.sync.SyncAsk) : PauseScreen
     data class PickStart(val gameTitle: String, val states: List<com.joeysretro.joey64.states.GameStates.SlotFile>,
                          val cover: com.joeysretro.joey64.launcher.boxart.Cover? = null) : PauseScreen
     /**
@@ -248,6 +250,8 @@ interface PauseActions {
     fun pickStartAnswered(slot: Int?, always: Boolean) {}
     /** [PauseScreen.Recover]'s answer: true = Continue, false = Delete it, null = Not now (B too). */
     fun recoverAnswered(carryOn: Boolean?) {}
+    /** [PauseScreen.SyncQuestion]'s answer. */
+    fun syncAnswered(answer: com.joeysretro.joey64.sync.SyncAsk.Answer) {}
     fun resume()
     fun openSave()
     /** Whether Save state opens the slots; false when it saves to the next one at once. */
@@ -387,6 +391,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
         return
     }
     if (screen is PauseScreen.Disconnected) { DisconnectedPopup(screen, actions); return }
+    if (screen is PauseScreen.SyncQuestion) { androidx.compose.runtime.key(screen) { com.joeysretro.joey64.launcher.screens.SyncQuestionPopup(screen.game, screen.ask) { actions.syncAnswered(it) } }; return }
     if (screen is PauseScreen.NewPad) {
         androidx.compose.runtime.key(screen.card) {
             com.joeysretro.joey64.launcher.screens.NewControllerCard(screen.card, { actions.newPadSettings(it) }) { actions.newPadPick(it) }
@@ -618,7 +623,7 @@ fun PausePopup(screen: PauseScreen, title: String, saveSlotName: String, now: Lo
             }
             is PauseScreen.Disks, is PauseScreen.DiskMissing, is PauseScreen.Paks, is PauseScreen.Cheats, is PauseScreen.Achievements, is PauseScreen.GameSettings, PauseScreen.SignIn, is PauseScreen.Report,
             is PauseScreen.Disconnected, is PauseScreen.NewPad, is PauseScreen.NoSpace, PauseScreen.NotRestarted, PauseScreen.OwnWide, is PauseScreen.NetPaused, is PauseScreen.NetOutOfStep, is PauseScreen.NetLeft,
-            is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.Recover, is PauseScreen.Preparing, is PauseScreen.Loading -> {}
+            is PauseScreen.GpuTry, is PauseScreen.GpuNone, PauseScreen.HardcoreOn, is PauseScreen.PickStart, is PauseScreen.SyncQuestion, is PauseScreen.Recover, is PauseScreen.Preparing, is PauseScreen.Loading -> {}
         }
     }
     val cell = picker?.slots?.firstOrNull { it.slot == optionsOf && it.savedAt != null }

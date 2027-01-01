@@ -4,6 +4,9 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 
+/** One version of a save, for the question. [device]: null for this one, "" when it isn't known. */
+data class SaveVersion(val device: String?, val at: Long, val sha: String)
+
 /**
  * Keeps one file (a save, or a save state) the same here ([mine]) and at a shared place ([theirs]) by [SyncRules]. No save is
  * ever lost: a save another one takes the place of is in the backups first, read back there ([keep] throws when it can't be);
@@ -20,19 +23,19 @@ internal class SaveSync(
     private val notes: DeviceNotes?,
     /** Puts [File], which holds a version of the save at this path, in the backups and reads it back. Throws when it isn't there. */
     private val keep: (path: List<String>, file: File, got: Got) -> Unit,
+    /** Save states: one that another device played on from isn't kept as well, as a slot saved over on one device isn't. */
+    private val linesDo: Boolean = false,
     /** Only for showing when both were last the same. */
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     enum class Why { Mine, Theirs, Offline }
 
-    /** One version of the save, for the question. [device]: null for this one, "" when it isn't known. */
-    data class Version(val device: String?, val at: Long, val sha: String)
-
     /** What a look found. Holds copies of both sides until it's closed. */
     inner class Look internal constructor(val path: List<String>, internal val a: Got?, internal val b: Got?, internal val fa: File, internal val fb: File,
-                                          val move: SyncRules.Move, val why: Why?, val other: Version?, val coming: Version?,
+                                          val move: SyncRules.Move, val why: Why?, val other: SaveVersion?, val coming: SaveVersion?,
                                           internal val clash: List<String>? = null, internal val line: List<String> = emptyList(), internal val reason: String? = null) : Closeable {
-        val own: Version? get() = a?.let { Version(null, it.at, it.sha) }
+        val isClash get() = clash != null
+        val own: SaveVersion? get() = a?.let { SaveVersion(null, it.at, it.sha) }
         override fun close() { fa.delete(); fb.delete() }
         override fun toString() = "${path.last()}: $move${why?.let { " ($it: $reason)" } ?: ""}${if (clash != null) ", clash copy" else ""}${if (coming != null) ", a newer one is on its way" else ""}"
     }
@@ -44,13 +47,15 @@ internal class SaveSync(
     fun look(path: List<String>): Look {
         val fa = temp(); val fb = temp()
         try {
-            val a = try { mine.fetch(path, fa) } catch (e: IOException) { return stay(path, fa, fb, null, Why.Mine, e) }
+            val page = book.page(key(path))
+            // One that came from another device has the time it was saved there, not the one it arrived.
+            val a = try { mine.fetch(path, fa)?.let { if (it.sha == page.base && page.saved > 0) it.copy(at = page.saved) else it } } catch (e: IOException) { return stay(path, fa, fb, null, Why.Mine, e) }
             val b: Got?; val others: List<DeviceNote>
             try {
-                b = theirs.fetch(path, fb)
+                val got = theirs.fetch(path, fb)
                 others = notes?.others().orEmpty()
+                b = got?.copy(at = version(got, path, others).at)
             } catch (e: PlaceOffline) { return stay(path, fa, fb, a, Why.Offline, e) } catch (e: IOException) { return stay(path, fa, fb, a, Why.Theirs, e) }
-            val page = book.page(key(path))
             // What the devices that have the place's save say came before it.
             val lines = b?.let { g -> others.mapNotNull { it.saves[key(path)] }.filter { it.sha == g.sha }.map { it.past } }.orEmpty()
             val move = SyncRules.decide(side(a), side(b), page.known()).let {
@@ -58,6 +63,9 @@ internal class SaveSync(
                 // line of full length has lost its start, so it says nothing.
                 if (it == SyncRules.Move.Fetch && a != null && lines.isNotEmpty() && lines.none { l -> a.sha in l || l.size >= SyncBook.PAST }) SyncRules.Move.Ask else it
             }
+            // The program that keeps the folder the same had to choose, and this device's save lost: it is the clash copy.
+            val lost = move == SyncRules.Move.Fetch && a != null && clashes(path).any { n -> temp().let { f -> try { theirs.fetch(path.dropLast(1) + n, f)?.sha == a.sha } catch (e: IOException) { false } finally { f.delete() } } }
+            if (lost) return Look(path, a, b, fa, fb, SyncRules.Move.Ask, null, b?.let { version(it, path, others) }, null, line = lines.flatten())
             if (move == SyncRules.Move.Ask) return Look(path, a, b, fa, fb, move, null, b?.let { version(it, path, others) }, null, line = lines.flatten())
             val clash = clash(path, a, b, page, others)
             if (clash != null) return Look(path, a, clash.second, fa, clash.third, SyncRules.Move.Ask, null, version(clash.second, path, others), null, clash.first).also { if (clash.third != fb) fb.delete() }
@@ -69,9 +77,13 @@ internal class SaveSync(
         Look(path, a, null, fa, fb, SyncRules.Move.Stay, why, null, null, reason = e.message)
     private fun side(g: Got?) = if (g == null) SyncRules.Side.None else SyncRules.Side.Has(g.sha)
 
-    private fun version(g: Got, path: List<String>, others: List<DeviceNote>): Version {
+    private fun version(g: Got, path: List<String>, others: List<DeviceNote>): SaveVersion {
+        others.firstOrNull { it.saves[key(path)]?.past.orEmpty().contains(g.sha) }?.let { old ->
+            // One it had and has gone on from: whose it is, at the file's own time.
+            if (others.none { it.saves[key(path)]?.sha == g.sha }) return SaveVersion(old.device, g.at, g.sha)
+        }
         val by = others.firstOrNull { it.saves[key(path)]?.sha == g.sha }
-        return Version(by?.device ?: "", by?.saves?.get(key(path))?.at ?: g.at, g.sha)
+        return SaveVersion(by?.device ?: "", by?.saves?.get(key(path))?.at ?: g.at, g.sha)
     }
 
     /**
@@ -81,10 +93,8 @@ internal class SaveSync(
     private fun clash(path: List<String>, a: Got?, b: Got?, page: SyncBook.Page, others: List<DeviceNote>): Triple<List<String>, Got, File>? {
         // First the two sides: with one still to go over, the next look sees to it.
         if (a == null || b == null || a.sha != b.sha) return null
-        val names = try { theirs.names(path.dropLast(1)) } catch (e: IOException) { return null }
         val known = page.past.toSet() + others.flatMap { it.saves[key(path)]?.past.orEmpty() } + setOfNotNull(a.sha, page.base)
-        for (n in names) {
-            if (SyncRules.clashOf(n) != path.last()) continue
+        for (n in clashes(path)) {
             val f = temp()
             val got = try { theirs.fetch(path.dropLast(1) + n, f) } catch (e: IOException) { null }
             if (got != null && got.sha !in known) return Triple(path.dropLast(1) + n, got, f)
@@ -93,12 +103,25 @@ internal class SaveSync(
         return null
     }
 
+    private fun clashes(path: List<String>): List<String> =
+        try { theirs.names(path.dropLast(1)).filter { SyncRules.clashOf(it) == path.last() } } catch (e: IOException) { emptyList() }
+
+    /** What both sides' files are marked with now; null when one of them isn't there or can't be told. */
+    fun marks(path: List<String>, a: Map<String, String>, b: Map<String, String>): String? =
+        a[path.last()]?.let { x -> b[path.last()]?.let { y -> "$x|$y" } }
+
+    /** Whether [marks] are the ones both sides had when they were last read and the same: nothing to do, without reading either. */
+    fun still(path: List<String>, marks: String?): Boolean = book.page(key(path)).let { marks != null && it.marks == marks && it.base != null && it.sent.isEmpty() && it.deleted == null }
+
+    /** Both sides were the same with [marks] taken before they were read. */
+    fun mark(path: List<String>, marks: String?) { val k = key(path); val p = book.page(k); if (marks != null && p.base != null && p.marks != marks) book.write(k, p.copy(marks = marks)) }
+
     /** Another device's note names a save that neither side has, nor ever had in this save's line. */
-    private fun coming(path: List<String>, a: Got?, b: Got?, page: SyncBook.Page, others: List<DeviceNote>): Version? {
+    private fun coming(path: List<String>, a: Got?, b: Got?, page: SyncBook.Page, others: List<DeviceNote>): SaveVersion? {
         val lines = others.associateWith { it.saves[key(path)] }
         val known = page.past.toSet() + page.sent + setOfNotNull(a?.sha, b?.sha, page.base, page.deleted, page.passed) + lines.values.flatMap { it?.past.orEmpty() }
         return lines.entries.filter { it.value != null && it.value!!.sha !in known }.maxByOrNull { it.value!!.at }
-            ?.let { Version(it.key.device, it.value!!.at, it.value!!.sha) }
+            ?.let { SaveVersion(it.key.device, it.value!!.at, it.value!!.sha) }
     }
 
     /** The player won't wait for [look]'s coming save: it isn't asked about again. When it comes, both are there to choose from. */
@@ -161,7 +184,7 @@ internal class SaveSync(
 
     private fun fetch(look: Look): Boolean {
         val b = look.b!!
-        if (look.a != null) keep(look.path, look.fa, look.a)
+        if (look.a != null && !(linesDo && look.a.sha in look.line)) keep(look.path, look.fa, look.a)
         if (!mine.put(look.path, look.fb, b, look.a)) return false
         same(key(look.path), b, *look.line.toTypedArray(), look.a?.sha)
         tell(look.path, b)
@@ -170,7 +193,7 @@ internal class SaveSync(
 
     private fun same(k: String, now: Got, vararg before: String?) {
         val page = book.page(k)
-        book.write(k, page.before(now.sha, page.base, *before).let { it.copy(base = now.sha, at = now(), sent = emptySet(), deleted = null, passed = null) })
+        book.write(k, page.before(now.sha, page.base, *before).let { it.copy(base = now.sha, at = now(), saved = now.at, sent = emptySet(), deleted = null, passed = null, marks = null) })
     }
 
     /** This device's note says it has [now]. It goes before the save: another device then knows one is on its way. */

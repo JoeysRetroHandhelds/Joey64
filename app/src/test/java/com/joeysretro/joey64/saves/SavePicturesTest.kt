@@ -45,4 +45,15 @@ class SavePicturesTest {
         save("Mario.srm", 3); assertEquals(listOf("Mario.srm"), s.changed())
         File(tmp.root, "saves/Mario.ndd.disk_save").writeBytes(ByteArray(10)); assertEquals(2, s.changed().size)
     }
+
+    @Test fun theyMoveWithTheDataFolderAndGoInABackup() {
+        save("Mario.srm", 1); SavePictures.keep(space, "Mario.srm", byteArrayOf(5))
+        val files = AppBackup.savePictures(space); assertEquals(1, files.size)
+        assertTrue(AppBackup.isSavePicture(listOf("data") + files[0].first))
+        val to = tmp.newFolder("to"); val from = tmp.newFolder("from")
+        File(tmp.root, "saves").copyRecursively(File(from, "saves"))
+        com.joeysretro.joey64.launcher.storage.DataMover.move(DirSpace(from), DirSpace(to)) { }
+        assertArrayEquals(byteArrayOf(5), SavePictures.find(DirSpace(to), "Mario.srm"))
+        assertTrue(File(from, "saves/pictures").list().orEmpty().none { it.endsWith(".jpg") })
+    }
 }

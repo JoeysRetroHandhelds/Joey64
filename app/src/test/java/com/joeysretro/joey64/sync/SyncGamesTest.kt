@@ -1,0 +1,176 @@
+package com.joeysretro.joey64.sync
+
+import com.joeysretro.joey64.launcher.storage.DirSpace
+import com.joeysretro.joey64.launcher.storage.SubSpace
+import com.joeysretro.joey64.saves.SavePictures
+import com.joeysretro.joey64.states.ReplacedStates
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.Random
+
+class SyncGamesTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val game = "Super Mario 64 (USA)"
+    private val srm = "$game.srm"
+    private fun v(n: Int) = ByteArray(296960).also { b -> Random(n.toLong()).nextBytes(b) }
+    private fun sha(b: ByteArray) = FolderPlace.hex(java.security.MessageDigest.getInstance("SHA-256").digest(b))
+    private fun state(n: Int): ByteArray = com.joeysretro.joey64.states.StateFormat.wrap("M64+SAVE".toByteArray() + v(n).copyOf(5000))
+
+    private inner class Dev(val name: String, val root: File, val shared: File) {
+        val data = DirSpace(root); val book = File(tmp.newFolder(), "b.json")
+        var offline = false; var broken = false
+        val there get() = FolderPlace(SubSpace(DirSpace(shared), listOf("Joey64"))) { true }
+        val asked = ArrayList<SyncAsk>()
+        fun games(): SyncGames {
+            val p = there
+            val place = object : SyncPlace by p { override fun fetch(path: List<String>, to: File): Got? =
+                if (offline) throw PlaceOffline("no") else if (broken) throw PlaceBroken("no") else p.fetch(path, to) }
+            val t = File(tmp.root, "t-$name")
+            return SyncGames(data, place, SyncBook(book), t, DeviceNotes(place, t, name, name.take(4)))
+        }
+        fun write(p: String, b: ByteArray) = File(root, p).let { it.parentFile!!.mkdirs(); it.writeBytes(b) }
+        fun read(p: String) = File(root, p).takeIf { it.isFile }?.readBytes()
+        fun save(n: Int, picture: Boolean = true) { write("saves/$srm", v(n)); if (picture) SavePictures.keep(data, srm, byteArrayOf(9, n.toByte())) }
+        fun start(vararg answers: SyncAsk.Answer): Pair<Boolean, SyncGames.Result> {
+            val r = SyncGames.Result(); val left = answers.toMutableList(); asked.clear()
+            return games().atStart(srm, { q, _ -> asked += q; left.removeAt(0) }, r) to r
+        }
+        val now get() = read("saves/$srm")
+        fun kept() = File(root, "backups").list().orEmpty().filter { it.endsWith(" kept.srm") }
+    }
+    private fun two(): Pair<Dev, Dev> { val s = tmp.newFolder(); return Dev("Odin 2 Portal", tmp.newFolder(), s) to Dev("Pocket 5", tmp.newFolder(), s) }
+
+    @Test fun theQuestionHasBothPicturesAndTheDevicesName() {
+        val (a, b) = two()
+        a.save(1); a.start(); b.start()
+        assertArrayEquals(v(1), b.now); assertArrayEquals(byteArrayOf(9, 1), SavePictures.find(b.data, srm)); assertTrue(b.asked.isEmpty())
+        a.save(2); b.save(3); a.start()
+        assertTrue(b.start(SyncAsk.Answer.Other).first)
+        val q = b.asked.single() as SyncAsk.Two
+        assertEquals("Odin 2 Portal", q.other.device)
+        assertArrayEquals(byteArrayOf(9, 3), q.picture); assertArrayEquals(byteArrayOf(9, 2), q.otherPicture)
+        assertArrayEquals(v(2), b.now); assertArrayEquals(byteArrayOf(9, 2), SavePictures.find(b.data, srm))
+        // The one that wasn't picked is in the backups, and its picture is still the one it has when it's put back.
+        assertTrue(b.kept().any { b.read("backups/$it").contentEquals(v(3)) })
+        assertArrayEquals(byteArrayOf(9, 3), SavePictures.of(b.data, srm, sha(v(3))))
+    }
+
+    @Test fun backLeavesEverythingAsItWas() {
+        val (a, b) = two()
+        a.save(1); a.start(); b.save(2)
+        assertFalse(b.start(SyncAsk.Answer.Back).first)
+        assertArrayEquals(v(2), b.now); assertArrayEquals(v(1), File(a.shared, "Joey64/saves/$srm").readBytes()); assertTrue(b.kept().isEmpty())
+        // Without a picture the question has none.
+        assertTrue(b.start(SyncAsk.Answer.Own).first)
+    }
+
+    @Test fun noConnectionAsksNothingAndAnErrorAsks() {
+        val (a, _) = two()
+        a.save(1); a.start(); a.save(2); a.offline = true
+        val (on, r) = a.start(); assertTrue(on); assertTrue(r.offline); assertTrue(a.asked.isEmpty()); assertArrayEquals(v(2), a.now)
+        a.offline = false; a.broken = true
+        assertTrue(a.start(SyncAsk.Answer.Again, SyncAsk.Answer.Own).first); assertEquals(2, a.asked.size); assertTrue(a.asked.all { it is SyncAsk.Unread })
+        assertArrayEquals(v(2), a.now)
+        a.broken = false; a.start(); assertArrayEquals(v(2), File(a.shared, "Joey64/saves/$srm").readBytes())
+    }
+
+    @Test fun aSaveOnItsWayEndsTheWaitByItself() {
+        val (a, b) = two()
+        a.save(1); a.start(); b.start(); a.save(2); a.start()
+        val f = File(a.shared, "Joey64/saves/$srm"); f.writeBytes(v(1))
+        var q: SyncAsk? = null
+        assertTrue(b.games().atStart(srm, { ask, changed -> q = ask; assertFalse(changed()); f.writeBytes(v(2)); assertTrue(changed()); SyncAsk.Answer.Again }, SyncGames.Result()))
+        assertTrue(q is SyncAsk.Coming); assertArrayEquals(v(2), b.now)
+    }
+
+    @Test fun aPassDoesEverythingButTheChoices() {
+        val (a, b) = two()
+        a.save(1); a.write("saves/Banjo.srm", v(5)); a.write("saves/transferpak/Red.srm", v(6).copyOf(32768)); a.write("states/$game.state.auto", state(1)); a.write("states/$game.state.auto.png", byteArrayOf(1))
+        b.save(2); b.write("saves/Zelda.srm", v(7))
+        fun all(d: Dev) = d.games().let { g -> g.pass(g.allSaves()).also { r -> g.pass(g.allStates(), r) } }
+        assertTrue(a.games().unsent(true) == 4)
+        val r = all(a); assertEquals(4, r.sent); assertTrue(r.whole); assertEquals(0, a.games().unsent(true))
+        val s = all(b); assertEquals(1, s.asks); assertEquals(1, s.sent); assertEquals(3, s.got)
+        assertArrayEquals(v(2), b.now); assertArrayEquals(v(5), b.read("saves/Banjo.srm")); assertEquals(32768, b.read("saves/transferpak/Red.srm")!!.size)
+        assertArrayEquals(state(1), b.read("states/$game.state.auto")); assertArrayEquals(byteArrayOf(1), b.read("states/$game.state.auto.png"))
+        // The one still to choose counts as not sent.
+        assertEquals(1, b.games().unsent(true)); assertNull(b.games().sentAt(listOf("saves", srm))); assertNotNull(a.games().sentAt(listOf("saves", srm)))
+        // Nothing changed: no file is read again.
+        b.broken = true; b.games().let { g -> assertEquals(1, g.pass(g.allSaves()).failed) }
+    }
+
+    @Test fun twoStatesKeepBothWithoutAQuestion() {
+        val (a, b) = two()
+        val p = "states/$game.state2"
+        fun all(d: Dev) = d.games().let { g -> g.pass(g.allStates()) }
+        a.write(p, state(1)); all(a); all(b)
+        // Played on from it: nothing extra is kept.
+        a.write(p, state(2)); all(a); all(b)
+        assertArrayEquals(state(2), b.read(p)); assertEquals(0, ReplacedStates.list(b.data.list(listOf("backups")), game).size)
+        a.write(p, state(3)); a.write("$p.png", byteArrayOf(3)); all(a)
+        b.write(p, state(4)); b.write("$p.png", byteArrayOf(4)); val r = all(b)
+        assertEquals(0, r.asks); assertArrayEquals(state(4), b.read(p))
+        val k = ReplacedStates.list(b.data.list(listOf("backups")), game).single()
+        assertEquals(3, k.slot); assertArrayEquals(state(3), b.read("backups/${k.file}")); assertArrayEquals(byteArrayOf(3), ReplacedStates.picture(b.data, k))
+        all(a); assertArrayEquals(state(4), a.read(p)); assertArrayEquals(byteArrayOf(4), a.read("$p.png"))
+    }
+
+    @Test fun nothingComesInDuringPlay() {
+        val (a, b) = two()
+        a.save(1); a.start(); b.start(); a.save(2); a.start()
+        b.games().let { g -> g.pass(g.allSaves(), sendOnly = true) }
+        assertArrayEquals(v(1), b.now)
+    }
+
+    /** The data folder is itself kept the same by another program; [SrmSync]'s working copy is this device's save. */
+    @Test fun aSharedDataFolderAsksOnlyWhenBothChanged() {
+        val work = tmp.newFolder(); val data = tmp.newFolder(); val book = File(tmp.newFolder(), "b.json")
+        fun put(d: File, n: String, b: ByteArray) = File(d, "saves/$n").let { it.parentFile!!.mkdirs(); it.writeBytes(b) }
+        fun ask(base: Int?, vararg a: SyncAsk.Answer): List<SyncAsk> {
+            val seen = ArrayList<SyncAsk>(); val left = a.toMutableList()
+            SyncGames(DirSpace(data), FolderPlace(DirSpace(data)) { true }, SyncBook(book), tmp.newFolder(), null, mine = FolderPlace(DirSpace(work)) { true })
+                .onlyAsk(srm, base?.let { sha(v(it)) }, { q, _ -> seen += q; left.removeAt(0) })
+            return seen
+        }
+        put(work, srm, v(1)); put(data, srm, v(1)); assertTrue(ask(1).isEmpty())
+        // Only the folder's changed, or nothing is known of before: the data folder's own rules.
+        put(data, srm, v(2)); assertTrue(ask(1).isEmpty()); assertTrue(ask(null).isEmpty()); assertArrayEquals(v(1), File(work, "saves/$srm").readBytes())
+        // That program put this device's aside.
+        val clash = "$game.sync-conflict-20261231-101112-ABCDEFG.srm"
+        put(data, clash, v(1))
+        assertEquals("", (ask(1, SyncAsk.Answer.Own).single() as SyncAsk.Two).other.device)
+        assertArrayEquals(v(1), File(data, "saves/$srm").readBytes()); assertTrue(ask(1).isEmpty())
+        assertTrue(File(data, "backups").list()!!.any { it.endsWith(" kept.srm") && File(data, "backups/$it").readBytes().contentEquals(v(2)) })
+        // Both changed.
+        put(work, srm, v(4)); put(data, srm, v(5))
+        assertEquals(1, ask(1, SyncAsk.Answer.Other).size); assertArrayEquals(v(5), File(work, "saves/$srm").readBytes())
+    }
+
+    /** A tree that answers null for a folder below an empty or missing one, as Android's folders do. */
+    @Test fun aMissingFolderIsEmptyAndAGoneOneIsOffline() {
+        val root = tmp.newFolder(); var up = true
+        val d = DirSpace(root)
+        val space = object : com.joeysretro.joey64.launcher.storage.FileSpace by d {
+            override fun listKnown(dir: List<String>) = if (!up || dir.isNotEmpty() && !File(root, dir.joinToString("/")).exists()) null else d.listKnown(dir)
+            override fun knownAbsent(dir: List<String>, names: Collection<String>) = up && File(root, dir.joinToString("/")).let { it.isDirectory && names.none { n -> File(it, n).exists() } }
+        }
+        val p = FolderPlace(space) { up }
+        assertTrue(p.names(listOf("saves", "transferpak")).isEmpty())
+        File(root, "saves").mkdirs(); assertTrue(p.names(listOf("saves", "transferpak")).isEmpty())
+        assertNull(p.fetch(listOf("saves", "transferpak", "Red.srm"), File(tmp.root, "x")))
+        up = false
+        try { p.names(listOf("saves")); fail() } catch (e: PlaceOffline) { }
+        try { p.fetch(listOf("saves", srm), File(tmp.root, "x")); fail() } catch (e: PlaceOffline) { }
+    }
+
+    @Test fun aSaveThatCameKeepsTheTimeItWasMade() {
+        val (a, b) = two()
+        a.save(1); File(a.root, "saves/$srm").setLastModified(1_700_000_000_000); a.start(); b.start()
+        assertTrue(File(b.root, "saves/$srm").lastModified() > 1_790_000_000_000 || File(b.root, "saves/$srm").lastModified() == 1_700_000_000_000)
+        b.games().saves.look(listOf("saves", srm)).use { assertEquals(1_700_000_000_000, it.own!!.at) }
+        b.save(2); b.games().saves.look(listOf("saves", srm)).use { assertNotEquals(1_700_000_000_000, it.own!!.at) }
+    }
+}

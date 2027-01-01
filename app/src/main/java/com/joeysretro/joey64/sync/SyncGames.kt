@@ -1,0 +1,242 @@
+package com.joeysretro.joey64.sync
+
+import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.controls.GameBoyFiles
+import com.joeysretro.joey64.launcher.library.ImportStateBackup
+import com.joeysretro.joey64.launcher.storage.DataKind
+import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.launcher.storage.raw
+import com.joeysretro.joey64.saves.SaveBackups
+import com.joeysretro.joey64.saves.SavePictures
+import com.joeysretro.joey64.states.StateSlots
+import java.io.File
+import java.io.IOException
+
+/** What a game start asks the player, and what they can answer. */
+sealed interface SyncAsk {
+    /** This device's save; null when it has none. */
+    val own: SaveVersion?
+    val picture: ByteArray?
+    class Two(override val own: SaveVersion?, override val picture: ByteArray?, val other: SaveVersion, val otherPicture: ByteArray?) : SyncAsk
+    class Coming(override val own: SaveVersion?, override val picture: ByteArray?, val other: SaveVersion) : SyncAsk
+    class Unread(override val own: SaveVersion?, override val picture: ByteArray?) : SyncAsk
+
+    enum class Answer { Own, Other, Again, Back }
+    /** Blocks until it's answered. [changed] is asked every few seconds: true ends the question by itself, as [Answer.Again]. */
+    fun interface Asker { fun ask(q: SyncAsk, changed: () -> Boolean): Answer }
+}
+
+/**
+ * The saves and save states of games, between the data folder [space] and a [place], by [SaveSync]. What to do with each is
+ * decided there; here is which files there are, in which order, and their pictures. Blocks.
+ */
+internal class SyncGames(private val space: FileSpace, private val place: SyncPlace, private val book: SyncBook, private val tmp: File,
+                         private val notes: DeviceNotes?, mine: SyncPlace? = null, private val now: () -> Long = System::currentTimeMillis) {
+    private val own: SyncPlace = mine ?: FolderPlace(space) { alive(space) }
+    internal val saves = SaveSync(own, place, book, tmp, notes, ::keep, now = now)
+    private val states = SaveSync(own, place, book, tmp, notes, ::keep, linesDo = true, now = now)
+    private fun engine(path: List<String>) = if (path[0] == STATES[0]) states else saves
+
+    private fun keep(path: List<String>, file: File, got: Got) {
+        if (path[0] != STATES[0]) { SaveBackups.keepSynced(space, path.drop(1).joinToString("/"), file); return }
+        if (!ImportStateBackup.keepFile(space, path.last(), file, got.sum, statePicture(path))) throw IOException("${path.last()} can't be kept")
+    }
+    /** The picture of the version that is kept: the place's while this device's own goes on, and only ever a picture. */
+    private var keptFrom: SyncPlace = place
+    private fun statePicture(path: List<String>): ByteArray? = bytes(keptFrom, path.dropLast(1) + "${path.last()}.png")
+
+    private fun bytes(from: SyncPlace, path: List<String>): ByteArray? {
+        val f = File.createTempFile("pic-", ".tmp", tmp.apply { mkdirs() })
+        return try { from.fetch(path, f)?.let { f.readBytes() } } catch (e: IOException) { null } finally { f.delete() }
+    }
+
+    /** What came of a pass over files. */
+    class Result {
+        var sent = 0; var got = 0; var asks = 0; var failed = 0; var offline = false
+        val whole get() = failed == 0 && !offline
+        override fun toString() = "$sent sent, $got got, $asks to choose, $failed failed${if (offline) ", no connection" else ""}"
+    }
+
+    /** At a game's start, for its save [file] ("<name>.srm", "transferpak/<name>.srm", a disk save). False: back to the library. */
+    fun atStart(file: String, asker: SyncAsk.Asker, r: Result): Boolean {
+        val path = listOf(DataKind.Saves.dir) + file.split('/')
+        // Each round changes something or ends; a place that changes under every look isn't followed for ever.
+        repeat(20) {
+            val before = marks(path)
+            val look = saves.look(path)
+            look.use { l ->
+                if (l.move != SyncRules.Move.Nothing || l.coming != null) JLog.i(TAG, "$l")
+                fun picture() = l.own?.let { SavePictures.of(space, file, it.sha) }
+                when (l.move) {
+                    SyncRules.Move.Stay -> when (l.why) {
+                        SaveSync.Why.Offline -> { r.offline = true; return true }
+                        SaveSync.Why.Theirs -> when (asker.ask(SyncAsk.Unread(l.own, picture())) { false }) {
+                            SyncAsk.Answer.Back -> return false
+                            SyncAsk.Answer.Again -> return@use
+                            else -> { r.failed++; return true }
+                        }
+                        else -> { r.failed++; return true }
+                    }
+                    SyncRules.Move.Ask -> {
+                        val q = SyncAsk.Two(l.own, picture(), l.other!!, l.other.let { bytes(place, SavePictures.DIR + SavePictures.name(file, it.sha)) })
+                        when (val a = asker.ask(q) { false }) {
+                            SyncAsk.Answer.Back -> return false
+                            SyncAsk.Answer.Again -> return@use
+                            else -> { val done = saves.choose(l, a == SyncAsk.Answer.Own); JLog.i(TAG, "$file: ${if (a == SyncAsk.Answer.Own) "this device's" else "the other"} save picked${if (done) "" else ", it changed meanwhile"}") }
+                        }
+                    }
+                    SyncRules.Move.Nothing -> {
+                        saves.mark(path, before)
+                        if (l.coming == null) { pictures(file, r); return true }
+                        when (asker.ask(SyncAsk.Coming(l.own, picture(), l.coming)) { try { saves.look(path).use { it.move != SyncRules.Move.Nothing || it.coming == null } } catch (e: IOException) { false } }) {
+                            SyncAsk.Answer.Back -> return false
+                            SyncAsk.Answer.Again -> return@use
+                            else -> { saves.pass(l); return true }
+                        }
+                    }
+                    else -> if (saves.settle(l)) count(l.move, r)
+                }
+            }
+        }
+        r.failed++
+        return true
+    }
+
+    /**
+     * Only the choices: two saves that both changed since they were [base], or a clash copy. Everything else is left as it is.
+     * False: back to the library.
+     */
+    fun onlyAsk(file: String, base: String?, asker: SyncAsk.Asker): Boolean {
+        val path = listOf(DataKind.Saves.dir) + file.split('/')
+        repeat(20) {
+            book.page(path.joinToString("/")).let { if (base != null && it.base != base) book.write(path.joinToString("/"), it.after(it.base).copy(base = base, sent = emptySet(), deleted = null)) }
+            saves.look(path).use { l ->
+                // With nothing known of when they were the same, two that differ are for the data folder's own rules.
+                if (l.move != SyncRules.Move.Ask || base == null && !l.isClash) return true
+                JLog.i(TAG, "data folder: $l")
+                val q = SyncAsk.Two(l.own, l.own?.let { SavePictures.of(space, file, it.sha) }, l.other!!, SavePictures.of(space, file, l.other.sha))
+                when (val a = asker.ask(q) { false }) {
+                    SyncAsk.Answer.Back -> return false
+                    SyncAsk.Answer.Again -> return@use
+                    else -> if (saves.choose(l, a == SyncAsk.Answer.Own)) return true
+                }
+            }
+        }
+        return true
+    }
+
+    private fun count(m: SyncRules.Move, r: Result) { if (m == SyncRules.Move.Fetch) r.got++ else if (m != SyncRules.Move.Note && m != SyncRules.Move.Nothing) r.sent++ }
+
+    /**
+     * Each of [paths] as far as it goes without a question; [sendOnly]: nothing comes in. One that fails doesn't hold up the
+     * others; without a connection none is tried. [stop] is asked before each.
+     */
+    fun pass(paths: List<List<String>>, r: Result = Result(), sendOnly: Boolean = false, stop: () -> Boolean = { false }): Result {
+        var a: Pair<List<String>, Pair<Map<String, String>, Map<String, String>>>? = null
+        for (path in paths) {
+            if (r.offline || stop()) return r
+            val dir = path.dropLast(1); val e = engine(path)
+            try {
+                if (a?.first != dir) a = dir to (own.marks(dir) to place.marks(dir))
+                val marks = e.marks(path, a!!.second.first, a!!.second.second)
+                if (e.still(path, marks)) continue
+                one(path, r, sendOnly)
+            } catch (x: PlaceOffline) { r.offline = true } catch (x: IOException) { r.failed++; JLog.w(TAG, "${path.last()}: $x") }
+        }
+        return r
+    }
+
+    private fun one(path: List<String>, r: Result, sendOnly: Boolean) {
+        val e = engine(path); val state = path[0] == STATES[0]
+        repeat(6) {
+            val before = marks(path)
+            e.look(path).use { l ->
+                if (l.move != SyncRules.Move.Nothing) JLog.i(TAG, "$l")
+                when (l.move) {
+                    SyncRules.Move.Nothing -> { e.mark(path, before); if (!state) pictures(path.drop(1).joinToString("/"), r); return }
+                    SyncRules.Move.Stay -> { if (l.why == SaveSync.Why.Offline) r.offline = true else r.failed++; return }
+                    // A save waits for the player, at the game's start. A state doesn't: this device's stays in its slot and the other is in its replaced ones.
+                    SyncRules.Move.Ask -> { if (!state) { r.asks++; return }; keptFrom = place; if (!e.choose(l, true)) return; picture(own, place, path); r.sent++ }
+                    SyncRules.Move.Fetch -> {
+                        if (sendOnly) return
+                        keptFrom = own
+                        if (!e.settle(l)) return@use
+                        if (state) picture(place, own, path)
+                        r.got++
+                    }
+                    else -> { keptFrom = place; if (e.settle(l)) { count(l.move, r); if (state && l.move != SyncRules.Move.Note) picture(own, place, path) } }
+                }
+            }
+        }
+    }
+
+    private fun marks(path: List<String>): String? = try { path.dropLast(1).let { d -> saves.marks(path, own.marks(d), place.marks(d)) } } catch (e: IOException) { null }
+
+    /** A state's picture goes along with it; one that can't is only a picture, and a wrong one goes. */
+    private fun picture(from: SyncPlace, to: SyncPlace, state: List<String>) {
+        val path = state.dropLast(1) + "${state.last()}.png"
+        val f = temp(); val g = temp()
+        try {
+            val new = from.fetch(path, f); val old = to.fetch(path, g)
+            if (new == null) { if (old != null) to.remove(path, old) } else if (new.sha != old?.sha) to.put(path, f, new, old)
+        } catch (e: IOException) { JLog.w(TAG, "${path.last()}: $e") } finally { f.delete(); g.delete() }
+    }
+    private fun temp() = File.createTempFile("pic-", ".tmp", tmp.apply { mkdirs() })
+
+    /** The picture of the save both sides now have, on the side that lacks it. The place keeps those of a save's last few versions. */
+    private fun pictures(file: String, r: Result) {
+        if (file.contains('/')) return
+        val page = book.page("${DataKind.Saves.dir}/$file"); val sha = page.base ?: return
+        val name = SavePictures.name(file, sha); val path = SavePictures.DIR + name
+        try {
+            val there = place.names(SavePictures.DIR).toSet()
+            val here = SavePictures.of(space, file, sha)
+            if (name in there && here == null) bytes(place, path)?.let { SavePictures.put(space, name, it) }
+            if (name !in there && here != null) {
+                val f = temp()
+                try {
+                    f.writeBytes(here)
+                    place.put(path, f, Got(FolderPlace.hex(java.security.MessageDigest.getInstance("SHA-256").digest(here)), com.joeysretro.joey64.launcher.storage.SaveCheck.Sum.of(here), 0L), null)
+                } finally { f.delete() }
+                for (old in page.past.dropLast(SavePictures.MOST - 1).map { SavePictures.name(file, it) }.filter { it in there }) {
+                    val g = temp()
+                    try { place.fetch(SavePictures.DIR + old, g)?.let { place.remove(SavePictures.DIR + old, it) } } finally { g.delete() }
+                }
+            }
+        } catch (e: PlaceOffline) { r.offline = true } catch (e: IOException) { JLog.w(TAG, "$name: $e") }
+    }
+
+    /** Every in-game save either side has, by path. */
+    fun allSaves(): List<List<String>> = TRANSFER.let { t ->
+        both(SAVES) { SaveBackups.isSaveFile(it) } + both(t) { it.endsWith(".srm") }
+    }
+    /** Every save state either side has; only [saveName]'s when given. */
+    fun allStates(saveName: String? = null): List<List<String>> = both(STATES) { n ->
+        if (saveName != null) slotOf(saveName, n) else n.lastIndexOf(".state").let { it > 0 && slotOf(n.substring(0, it), n) }
+    }
+    private fun slotOf(saveName: String, n: String) = StateSlots.slotOf(saveName, n) != null || n.startsWith("$saveName.state.auto") && n.removePrefix("$saveName.state.auto").let { it.isEmpty() || it.toIntOrNull() in 2..StateSlots.AUTO_MAX }
+
+    private fun both(dir: List<String>, ok: (String) -> Boolean) =
+        (own.names(dir) + place.names(dir)).distinct().filter { ok(it) && SyncRules.clashOf(it) == null }.sorted().map { dir + it }
+
+    /** How many files here the place doesn't have yet, as far as is known without reading them. */
+    fun unsent(states: Boolean): Int = (listOf(SAVES to { n: String -> SaveBackups.isSaveFile(n) }, TRANSFER to { n: String -> n.endsWith(".srm") }) +
+        if (states) listOf(STATES to { n: String -> n.lastIndexOf(".state").let { it > 0 && slotOf(n.substring(0, it), n) } }) else emptyList()).sumOf { (dir, ok) ->
+        try { own.marks(dir).count { (n, m) -> ok(n) && SyncRules.clashOf(n) == null && !sent(dir + n, m) } } catch (e: IOException) { 0 }
+    }
+    private fun sent(path: List<String>, mark: String) = book.page(path.joinToString("/")).let { it.base != null && it.sent.isEmpty() && it.marks?.substringBefore('|') == mark }
+
+    /** When [path] was last the same at the place; null while what's here isn't there yet. */
+    fun sentAt(path: List<String>): Long? = try { own.marks(path.dropLast(1))[path.last()]?.let { m -> if (sent(path, m)) book.page(path.joinToString("/")).at else null } } catch (e: IOException) { null }
+
+    fun deleted(path: List<String>) = engine(path).deleted(path)
+
+    companion object {
+        /** Whether [space] can be read at all: a picked folder whose card is out lists as an empty one. */
+        fun alive(space: FileSpace) = (space.raw() as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.readable() != false
+        private const val TAG = "Joey64Sync"
+        val SAVES = listOf(DataKind.Saves.dir)
+        val TRANSFER = listOf(DataKind.Saves.dir, GameBoyFiles.COPY_DIR)
+        val STATES = listOf(DataKind.States.dir)
+    }
+}

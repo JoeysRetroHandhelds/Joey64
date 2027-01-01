@@ -76,6 +76,8 @@ private class SavesData(
     val pictures: Map<Int, ImageBitmap>,
     /** The in-game save's, by the save file's name. */
     val savePictures: Map<String, ImageBitmap>,
+    /** Save sync is on and there's a save: when it was last the same at the place (null: not sent yet). */
+    val synced: Boolean, val sentAt: Long?,
     val backups: List<SaveManager.Backup>,
     val kept: List<com.joeysretro.joey64.saves.TransferBackups.Copy>,
     val replaced: List<ReplacedStates.Kept>,
@@ -173,15 +175,19 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
             SavesData(saves, states,
                 states.mapNotNull { st -> st.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePreview(p)?.asImageBitmap()?.let { st.slot to it } } }.toMap(),
                 saves.mapNotNull { sv -> manager.savePicture(sv)?.let { p -> com.joeysretro.joey64.states.GameStates.decodePicture(p)?.asImageBitmap()?.let { sv.name to it } } }.toMap(),
+                saves.isNotEmpty() && com.joeysretro.joey64.sync.SyncCenter.on(context), saves.firstOrNull()?.let { com.joeysretro.joey64.sync.SyncCenter.sentAt(context, it.name) },
                 manager.backups(), manager.keptCopies(), manager.replaced(),
                 // A running game could write to a pak at the same moment.
                 if (com.joeysretro.joey64.MainActivity.gameRunning) null else manager.paks()?.takeIf(::paksUsed))
         }
     }
+    // Save sync moved something, or tried to: its row and the save read again.
+    val sync by com.joeysretro.joey64.sync.SyncCenter.now.collectAsState()
+    LaunchedEffect(sync.turn) { if (sync.turn > 0) version++ }
     BackHandler { onClose() }
     fun w(id: Int, vararg args: Any) = words.get(id, *args)
     // Keyed on the words: the hints follow a language change.
-    LaunchedEffect(words) { onHints(listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_back)))) }
+    LaunchedEffect(words, focused) { onHints(listOf(Hint("A", w(if (focused == "sync") R.string.sync_send_now else R.string.hint_select)), Hint("B", w(R.string.hint_back)))) }
     // After each read (a delete or restore changes the rows): the focused row may be gone, so land on the page again, not the rail.
     LaunchedEffect(data) { if (data != null) landing?.arm() }
     fun changed() { popup = null; version++ }
@@ -229,7 +235,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         val count = d.backups.size + d.kept.size
         val hasBackups = count > 0
         // A deleted state's row went: focus goes back to the first row.
-        val keys = listOfNotNull("bu", "copy", "pak".takeIf { d.paks != null }, "rs", "del") + d.states.map { "s:${it.slot}" } + d.replaced.map { "r:${it.file}" }
+        val keys = listOfNotNull("sync".takeIf { d.synced }, "bu", "copy", "pak".takeIf { d.paks != null }, "rs", "del") + d.states.map { "s:${it.slot}" } + d.replaced.map { "r:${it.file}" }
         val at = if (focused in keys) focused else keys.first()
         // The right panel's picture is no taller than leaves room for its lines (Odin 2 Portal 1920x1080: the
         // Last backup line was cut off at the bottom, and the panel has nothing to focus to scroll to it). What the
@@ -248,6 +254,9 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         val pictureMaxW = ((maxHeight - above - besidePicture - 2.dp) * 4f / 3f).coerceAtLeast(80.dp)
         TwoColumns(Modifier.fillMaxSize(), left = { Column(Modifier.onSizeChanged { leftH = it.height }) {
             SectionLabel(w(R.string.saves_page_in_game_save))
+            if (d.synced) JoeyRow(w(R.string.sync_row_folder), Modifier.initialFocus(at == "sync"), isNew = true,
+                value = if (sync.busy) w(R.string.sync_busy) else d.sentAt?.let { SlotDates.withTime(words, it, now) } ?: w(R.string.sync_not_sent),
+                onFocused = { if (it) focused = "sync" }) { if (!sync.busy) com.joeysretro.joey64.sync.SyncCenter.sendAndGet(context) }
             JoeyRow(w(R.string.saves_page_back_up_now), Modifier.initialFocus(at == "bu"), enabled = hasSave,
                 onFocused = { if (it) focused = "bu" }) {
                 if (hasSave && !working) {
@@ -330,6 +339,11 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                     d.backups.firstOrNull()?.let {
                         Text(w(R.string.saves_page_last_backup, SlotDates.withTime(words, it.at, now)), style = JoeyTheme.type.note, color = c.textSecondary)
                     }
+                    if (at == "sync" && d.sentAt == null && !sync.busy) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(w(R.string.sync_not_sent), style = JoeyTheme.type.rowBold, color = c.text)
+                        Text(w(R.string.sync_not_sent_line), style = JoeyTheme.type.note, color = c.textSecondary)
+                    }
                 }
             }
             }
@@ -338,6 +352,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         Spacer(Modifier.height(6.dp))
         val n = d.backups.size
         val (title, text) = when (at) {
+            "sync" -> w(R.string.sync_row_folder) to w(if (d.sentAt != null) R.string.sync_sent_line else R.string.sync_not_sent_line)
             "bu" -> w(R.string.saves_page_back_up_now) to w(if (hasSave) R.string.saves_page_back_up_help else R.string.saves_page_back_up_help_none, name)
             "copy" -> w(R.string.save_copy_row) to w(R.string.save_copy_help_game, name)
             "pak" -> w(R.string.pak_row) to w(R.string.pak_help)
@@ -429,7 +444,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 PopupTitle(w(R.string.saves_page_delete_save_title, name), w(R.string.saves_page_delete_save_sub))
                 JoeyOption(w(R.string.saves_page_keep_it), Modifier.initialFocus()) { popup = null }
                 JoeyOption(w(R.string.saves_page_delete)) {
-                    work("Couldn't delete the save", R.string.saves_page_cant_delete_save, R.string.saves_page_still_there) { d?.saves.orEmpty().map { manager.delete(it) }.all { it } }
+                    work("Couldn't delete the save", R.string.saves_page_cant_delete_save, R.string.saves_page_still_there) { d?.saves.orEmpty().map { com.joeysretro.joey64.sync.SyncCenter.deleted(context, it.name); manager.delete(it) }.all { it } }
                 }
             }
         }

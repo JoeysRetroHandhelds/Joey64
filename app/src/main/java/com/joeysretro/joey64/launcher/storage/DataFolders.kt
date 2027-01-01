@@ -88,6 +88,8 @@ object SrmSync {
         override fun text(key: String): String? = p.getString(key, null)
         override fun putText(key: String, value: String?) { p.edit().putString(key, value).commit() }
     }
+    /** The digest of [name]'s copies when the working copy and the picked folder's were last the same, or null. */
+    internal fun inStep(context: Context, name: String): String? = stamps(context).let { st -> if (st.get(key(name)) < 0) null else st.text("${key(name)}|sha") }
     internal fun workDir(context: Context) = File(context.filesDir, DataKind.Saves.dir)
 
     /**
@@ -100,7 +102,7 @@ object SrmSync {
      * page): named after the Game Boy game picked in the game's controls (GameBoyFiles.saveFileFor, 2026-12-12), and the
      * old N64-named copies (always: one that only the folder has, or that comes back from a device on 0.2.15, comes in and moves).
      */
-    private fun syncNames(context: Context, saveName: String): List<String> {
+    internal fun syncNames(context: Context, saveName: String): List<String> {
         val gb = com.joeysretro.joey64.controls.GameBoyFiles
         // The old N64-named copies always: one that arrives after this device's move (another device on 0.2.15, a restored
         // backup) comes in and moves at the start (GameBoyFiles.saveCopy); a missing one costs a lookup.

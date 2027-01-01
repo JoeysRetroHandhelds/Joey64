@@ -1227,7 +1227,7 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
         viewModelScope.launch { com.joeysretro.joey64.reports.ReportSender.maybeSend(app) }
         // State requests: what players said Yes to goes now; a game just played may have something to ask.
         val playedMd5 = plays.getString("md5", null)
-        viewModelScope.launch(Dispatchers.IO) { com.joeysretro.joey64.launcher.storage.SaveFormats.run { look(app); carryOn(app) } }
+        viewModelScope.launch(Dispatchers.IO) { com.joeysretro.joey64.launcher.storage.SaveFormats.run { look(app); carryOn(app) }; com.joeysretro.joey64.sync.SyncCenter.resumed(app) }
         viewModelScope.launch(Dispatchers.IO) {
             // Problems sent from the pause menu without a connection.
             com.joeysretro.joey64.reports.ProblemReports.sendWaiting(app)

@@ -44,6 +44,17 @@ object SlotDates {
             Day.Earlier -> fmt("MMM d, yyyy", savedAt, zone, locale)
         }
 
+    /** The same inside a sentence: "today at 9:12 pm", "on Nov 2 at 7:05 pm". */
+    fun inText(words: Words, savedAt: Long, now: Long, zone: TimeZone = TimeZone.getDefault(), locale: Locale = Locale.US): String {
+        if (savedAt <= 0L) return "—"
+        val time = time(savedAt, zone, locale)
+        return when (day(savedAt, now, zone, locale)) {
+            Day.Today -> words.get(R.string.sync_day_today, time)
+            Day.Yesterday -> words.get(R.string.sync_day_yesterday, time)
+            else -> words.get(R.string.sync_day_other, label(words, savedAt, now, zone, locale), time)
+        }
+    }
+
     /**
      * The same with the time always there, as the Saves page writes it (mockup 2026-11-08):
      * "Today, 9:12 pm", "Yesterday, 8:40 pm", "Nov 2, 7:05 pm". Two backups of one day stay told apart.

@@ -5290,4 +5290,62 @@
     <string name="picker_missing_title">Can\'t open the folder picker</string>
     <string name="picker_missing_text">Joey64 uses Android\'s Files app to choose folders, and it\'s turned off or missing on this device. Turn it on in Android\'s settings, then try again.</string>
     <string name="picker_missing_settings">Open settings</string>
+    <!-- Save sync: the same saves on several devices, through a place the player picks. -->
+    <string name="sync_title">Save sync</string>
+    <string name="sync_help">Go on with a game on another device. Your in-game saves and save states go to a place you pick, and every device with Joey64 can use it.\nIf two devices both have a new save, you choose. The other one is kept.</string>
+    <string name="sync_where">Where should your saves be kept in sync? Pick the same place on each device.</string>
+    <string name="sync_place_folder">A folder</string>
+    <string name="sync_place_folder_line">For example one that Syncthing keeps the same on your devices</string>
+    <string name="sync_is_data_folder">That\'s your data folder, or inside it. Pick another one.</string>
+    <string name="sync_folder_line">Folder: %1$s</string>
+    <string name="sync_now">Send and get now</string>
+    <string name="sync_busy">Sending and getting…</string>
+    <string name="sync_all_sent">Everything is sent.</string>
+    <string name="sync_last_time">Last time: %1$s</string>
+    <string name="sync_another_place">Use another place</string>
+    <string name="sync_stop">Stop syncing</string>
+    <string name="sync_stop_title">Stop syncing?</string>
+    <string name="sync_stop_text">This device stops syncing. Your saves stay on this device and in the folder.</string>
+    <string name="sync_keep_on">Keep syncing</string>
+    <string name="sync_folder_lost">The folder can\'t be reached. You can play as always.</string>
+    <string name="sync_try_again">Try again</string>
+    <string name="sync_back_to_library">Back to library</string>
+    <string name="sync_two_title">This game has two saves</string>
+    <string name="sync_two_text">%1$s was played on two devices. Pick the save to go on with.</string>
+    <string name="sync_two_note">Pictures show where you stopped. The other save is kept under Restore a backup.</string>
+    <string name="sync_two_note_plain">The other save is kept under Restore a backup.</string>
+    <string name="sync_this_device">This device</string>
+    <string name="sync_another_device">Another device</string>
+    <string name="sync_coming_title">A newer save is on its way</string>
+    <string name="sync_coming_text">%1$s saved %2$s %3$s. That save isn\'t here yet.</string>
+    <string name="sync_wait">Wait for it</string>
+    <string name="sync_waiting">Waiting…</string>
+    <string name="sync_wait_line">The game starts by itself when it\'s here</string>
+    <string name="sync_play_anyway">Play anyway</string>
+    <string name="sync_play_anyway_line">With this device\'s save, %1$s.</string>
+    <string name="sync_play_anyway_later">You may have to choose between two saves later.</string>
+    <string name="sync_unread_title">The synced save can\'t be read</string>
+    <string name="sync_unread_text">Nothing was replaced. This device\'s own save is still here.</string>
+    <string name="sync_unread_text_none">Nothing was replaced.</string>
+    <string name="sync_play_own">Play with this device\'s save</string>
+    <string name="sync_row_folder">Synced with your folder</string>
+    <string name="sync_not_sent">Not sent yet</string>
+    <string name="sync_not_sent_line">It\'s sent when Joey64 is open and can reach the folder.</string>
+    <string name="sync_send_now">Send now</string>
+    <string name="sync_sent_line">This save is in your folder too.</string>
+    <string name="sync_day_today">today at %1$s</string>
+    <string name="sync_day_yesterday">yesterday at %1$s</string>
+    <string name="sync_day_other">on %1$s at %2$s</string>
+    <plurals name="sync_unsent">
+        <item quantity="one">%1$d save isn\'t sent yet.</item>
+        <item quantity="other">%1$d saves aren\'t sent yet.</item>
+    </plurals>
+    <plurals name="sync_stop_unsent">
+        <item quantity="one">%1$d save hasn\'t been sent yet. It stays on this device.</item>
+        <item quantity="other">%1$d saves haven\'t been sent yet. They stay on this device.</item>
+    </plurals>
+    <plurals name="sync_folder_lost_unsent">
+        <item quantity="one">The folder can\'t be reached. You can play as always; %1$d save is sent when it can be reached again.</item>
+        <item quantity="other">The folder can\'t be reached. You can play as always; %1$d saves are sent when it can be reached again.</item>
+    </plurals>
 </resources>

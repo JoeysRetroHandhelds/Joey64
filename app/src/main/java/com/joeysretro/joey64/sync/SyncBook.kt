@@ -13,9 +13,12 @@ internal class SyncBook(private val file: File, private val step: () -> Unit = {
     /**
      * [base]: what both sides held when last the same, [at] when that was. [sent]: [SyncRules.Known.sent]. [past]: what came
      * before in this save's line, or was kept in the backups, newest last. [passed]: another device's save that wasn't waited for.
+     * [marks]: both sides' marks ([SyncPlace.marks]) when they were read and found the same.
      */
     data class Page(val base: String? = null, val at: Long = 0L, val sent: Set<String> = emptySet(), val deleted: String? = null,
-                    val past: List<String> = emptyList(), val passed: String? = null) {
+                    val past: List<String> = emptyList(), val passed: String? = null, val marks: String? = null,
+                    /** When that save was made, on whichever device. */
+                    val saved: Long = 0L) {
         fun known() = SyncRules.Known(base, sent, deleted)
         fun after(vararg shas: String?): Page = before(null, *shas)
         /** [shas] came before [now], which never counts as its own past. */
@@ -47,7 +50,7 @@ internal class SyncBook(private val file: File, private val step: () -> Unit = {
                 val p = o.getJSONObject(k)
                 fun list(n: String) = p.optJSONArray(n)?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
                 fun text(n: String) = p.optString(n).ifEmpty { null }
-                Page(text("base"), p.optLong("at"), list("sent").toSet(), text("deleted"), list("past"), text("passed"))
+                Page(text("base"), p.optLong("at"), list("sent").toSet(), text("deleted"), list("past"), text("passed"), text("marks"), p.optLong("saved"))
             }
         } catch (_: Exception) { }
         return HashMap()
@@ -56,7 +59,7 @@ internal class SyncBook(private val file: File, private val step: () -> Unit = {
     private fun store(all: Map<String, Page>) {
         val files = JSONObject()
         for ((k, p) in all) files.put(k, JSONObject().put("base", p.base.orEmpty()).put("at", p.at).put("sent", JSONArray(p.sent.toList()))
-            .put("deleted", p.deleted.orEmpty()).put("past", JSONArray(p.past)).put("passed", p.passed.orEmpty()))
+            .put("deleted", p.deleted.orEmpty()).put("past", JSONArray(p.past)).put("passed", p.passed.orEmpty()).put("marks", p.marks.orEmpty()).put("saved", p.saved))
         step()
         file.parentFile?.mkdirs()
         val next = File(file.path + ".new")

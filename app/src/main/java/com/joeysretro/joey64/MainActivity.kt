@@ -3182,6 +3182,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             runOnUiThread {
                 preparing = false
                 if (destroyed || startRead.cancelled) return@runOnUiThread
+                if (p == null && backToLibrary) { reportGameState(loading = false); finish(); return@runOnUiThread }
                 if (p == null && fileNeedsFolder != null) { askFileFolder(fileNeedsFolder!!); return@runOnUiThread }
                 if (p == null) { reportGameState(loading = false); notStarted(cart = cartFailed, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable); return@runOnUiThread }
                 prepared = p
@@ -3481,6 +3482,32 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         getString(R.string.ingame_hardcore_off_restart))
 
     /** On [gameIo]: everything before loadGame that reads or writes files. Null: no ROM. */
+    /** Back in one of Save sync's questions: this start ends without a word. */
+    @Volatile private var backToLibrary = false
+    private val syncAnswer = java.util.concurrent.ArrayBlockingQueue<com.joeysretro.joey64.sync.SyncAsk.Answer>(1)
+
+    /** Puts a question of Save sync's up before the game starts and waits for its answer, on the file thread ([prepareGame]). */
+    private val syncAsker = com.joeysretro.joey64.sync.SyncAsk.Asker { q, changed ->
+        syncAnswer.clear()
+        runOnUiThread {
+            if (destroyed) return@runOnUiThread
+            (overlay ?: newOverlay().also { overlay = it }).screen =
+                com.joeysretro.joey64.launcher.ingame.PauseScreen.SyncQuestion(startTitle() ?: earlySaveName() ?: "", q)
+            session?.choosing(true, android.os.SystemClock.elapsedRealtime())
+        }
+        var a: com.joeysretro.joey64.sync.SyncAsk.Answer? = null
+        while (a == null) {
+            a = syncAnswer.poll(3, java.util.concurrent.TimeUnit.SECONDS)
+                ?: if (destroyed || isFinishing || startRead.cancelled) com.joeysretro.joey64.sync.SyncAsk.Answer.Back
+                else if (changed()) com.joeysretro.joey64.sync.SyncAsk.Answer.Again else null
+        }
+        runOnUiThread {
+            if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.SyncQuestion) overlay?.screen = null
+            session?.choosing(false, android.os.SystemClock.elapsedRealtime())
+        }
+        a
+    }
+
     private fun prepareGame(checkPortrait: Boolean): Prepared? {
         // RetroAchievements Hardcore for this play, before the widescreen / 60 fps codes and cheats are picked: a start
         // from a state (Continue, a slot, carrying on after a crash) or in a netplay room plays in Casual.
@@ -3515,7 +3542,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             hashed = knownMd5()?.takeUnless { TrainController.matches(it) } ?: romMd5(rom)
             hashed?.let { com.joeysretro.joey64.launcher.storage.SaveFormats.started(this, saveName, it) { HeldRom.open(rom) } }
         } catch (e: Exception) { JLog.e(TAG, "saves: can't read the ROM's name: $e") }
-        com.joeysretro.joey64.launcher.storage.SrmSync.pull(this, saveName)
+        if (!com.joeysretro.joey64.sync.SyncCenter.atStart(this, saveName, if (roomPlay) null else syncAsker)) { backToLibrary = true; return null }
         if (saveName.isNotEmpty()) savesAtStart = com.joeysretro.joey64.saves.SavePictures.Start(File(filesDir, "saves"),
             com.joeysretro.joey64.launcher.storage.SrmSync.names(saveName))
         com.joeysretro.joey64.saves.SaveBackups.maybeBackUp(com.joeysretro.joey64.launcher.storage.DataFolders.current(this).space,
@@ -4691,10 +4718,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return true
     }
 
+    private var syncSentAt = 0L
     private val srmTick = object : Runnable {
         override fun run() {
             val st = states ?: return
             pushSaves(this@MainActivity, st.saveName)
+            val t = android.os.SystemClock.elapsedRealtime()
+            if (!roomPlay && t - syncSentAt >= com.joeysretro.joey64.sync.SyncCenter.SEND_MS) {
+                if (syncSentAt > 0) com.joeysretro.joey64.sync.SyncCenter.duringPlay(this@MainActivity, st.saveName)
+                syncSentAt = t
+            }
             stateHandler.postDelayed(this, SRM_PUSH_MS)
         }
     }
@@ -5207,6 +5240,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private val pauseActions = object : com.joeysretro.joey64.launcher.ingame.PauseActions {
         override fun pickStartAnswered(slot: Int?, always: Boolean) = outsidePicked(slot, always)
+        override fun syncAnswered(answer: com.joeysretro.joey64.sync.SyncAsk.Answer) { syncAnswer.offer(answer) }
         override fun recoverAnswered(carryOn: Boolean?) = this@MainActivity.recoverAnswered(carryOn)
         override fun resume() = resumeOrAsk()
         override val savePicks: Boolean get() = !savesOpts.increment
@@ -6597,6 +6631,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 JLog.i(TAG, "late close: the core is done after ${android.os.SystemClock.uptimeMillis() - from} ms, its save goes to the data folder")
                 if (save != null) pushSaves(app, save, disks)
                 keepLastPicture(app)
+                com.joeysretro.joey64.sync.SyncCenter.afterPlay(app, save.orEmpty())
             },
             closed = {
                 JLog.i(TAG, "late close: done after ${android.os.SystemClock.uptimeMillis() - from} ms")
@@ -6698,7 +6733,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             // RestartActivity can kill this process before onDestroy's asynchronous push runs.
             if (!late) closing?.let { save ->
-                try { pushSaves(this, save); keepLastPicture(this) }
+                try { pushSaves(this, save); keepLastPicture(this); com.joeysretro.joey64.sync.SyncCenter.afterPlay(this, save) }
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
             if (startRead.cancelled) { runOnUiThread { lateClose.release() }; return@execute }
@@ -8058,7 +8093,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (stateAction("recovery") { st.saveRecovery(GameStates.Recovery.BACKGROUND) }) JLog.i(TAG, "recovery state: written on going to the background")
             recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
         }
-        stateHandler.post { takeLastPicture(1000); pushSaves(this, st.saveName); if (!quitting) keepLastPicture(this) }
+        stateHandler.post { takeLastPicture(1000); pushSaves(this, st.saveName); if (!quitting) { keepLastPicture(this); if (!roomPlay) com.joeysretro.joey64.sync.SyncCenter.duringPlay(this, st.saveName) } }
     }
     override fun onResume() {
         super.onResume()
@@ -8222,7 +8257,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
         // A core that hasn't stopped yet writes them later: closeLate has the push then.
-        if (!late) startSave?.let { save -> val app = applicationContext; val disks = drive?.saveNames.orEmpty(); gameIo.execute { pushSaves(app, save, disks); keepLastPicture(app) } }
+        if (!late) startSave?.let { save -> val app = applicationContext; val disks = drive?.saveNames.orEmpty(); gameIo.execute { pushSaves(app, save, disks); keepLastPicture(app); com.joeysretro.joey64.sync.SyncCenter.afterPlay(app, save) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.endRecovery() }
         if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null

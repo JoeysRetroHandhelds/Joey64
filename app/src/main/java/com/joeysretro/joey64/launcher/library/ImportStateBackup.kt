@@ -18,6 +18,26 @@ internal object ImportStateBackup {
         return keptAlready(space, name) || keepNew(space, name)
     }
 
+    /** [from], a version of the state [name] that Save sync puts another one in place of, kept as [keep] keeps one. False when it can't be. */
+    @Synchronized
+    fun keepFile(space: FileSpace, name: String, from: java.io.File, sum: com.joeysretro.joey64.launcher.storage.SaveCheck.Sum, picture: ByteArray? = null): Boolean = try {
+        val backups = listOf(DataKind.Backups.dir)
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HHmmss", java.util.Locale.US).format(java.util.Date())
+        if (!space.exists(backups + DataKind.NO_MEDIA)) space.openWrite(backups + DataKind.NO_MEDIA).close()
+        space.invalidateListing(backups)
+        // The same one again, from a try that was cut off after this: one copy is enough.
+        val had = space.list(backups).any { it.name.startsWith(PREFIX) && it.name.endsWith(" $name") && it.size == sum.length && sumOf(space, backups + it.name) == sum }
+        had || run {
+            var target = "$PREFIX$stamp $name"; var n = 2
+            while (space.exists(backups + target)) { check(n <= 1000); target = "$PREFIX$stamp (${n++}) $name" }
+            if (picture != null) FileCopy.createChecked(picture.inputStream(), space, backups + "$target.png", picture.size.toLong())
+            from.inputStream().use { FileCopy.createChecked(it, space, backups + target, sum.length) } &&
+                sumOf(space, backups + target) == sum
+        }
+    } catch (e: Exception) { false }
+
+    private fun sumOf(space: FileSpace, path: List<String>) = space.openRead(path)?.use { com.joeysretro.joey64.launcher.storage.SaveCheck.sum(it) }
+
     private fun keepNew(space: FileSpace, name: String): Boolean = try {
         val states = listOf(DataKind.States.dir)
         val originals = space.list(states).filter { it.name == name || it.name == "$name.png" }

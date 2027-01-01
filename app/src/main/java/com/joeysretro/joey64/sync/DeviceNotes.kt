@@ -38,12 +38,19 @@ internal data class DeviceNote(val device: String, val id: String, val saves: Ma
 }
 
 /** The notes at a [place], read once for a look. One that can't be read says nothing: it never holds a save up. */
-internal class DeviceNotes(private val place: SyncPlace, private val tmp: File, private val device: String, private val id: String) {
+internal class DeviceNotes(private val place: SyncPlace, private val tmp: File, private val device: String, private val id: String,
+                           /** Notes read this short a while ago (ms) count as read now: a pass over many saves reads them once. */
+                           private val hold: Long = 0L) {
+    private var seen: Pair<Long, List<DeviceNote>>? = null
+
     private val own = DeviceNote.DIR + DeviceNote.fileName(device, id)
     private fun file() = File.createTempFile("note-", ".tmp", tmp.apply { mkdirs() })
 
     /** The other devices' notes. */
-    fun others(): List<DeviceNote> = try {
+    fun others(): List<DeviceNote> = seen?.takeIf { hold > 0 && System.nanoTime() / 1_000_000 - it.first < hold }?.second
+        ?: readOthers().also { seen = System.nanoTime() / 1_000_000 to it }
+
+    private fun readOthers(): List<DeviceNote> = try {
         place.names(DeviceNote.DIR).filter { it.endsWith(".json") && it != own.last() && SyncRules.clashOf(it) == null }.take(MOST).mapNotNull { read(DeviceNote.DIR + it)?.second }
             .filter { it.id != id }
     } catch (e: PlaceOffline) { throw e } catch (_: Exception) { emptyList() }
