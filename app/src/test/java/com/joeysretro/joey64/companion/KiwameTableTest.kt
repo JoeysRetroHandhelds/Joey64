@@ -31,4 +31,27 @@ class KiwameTableTest {
         assertEquals(listOf(28,36,0,8,14,22,42,46,48,-1),
             listOf(1,9,17,25,33,41,49,53,55,0).map(KiwameTable::face))
     }
+
+    @Test fun anyKnownOpponentsInAnySeat() {
+        fun sum(b:ByteArray)=java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+        val people=(1..3).map { n -> ByteArray(8) { (n*16+it).toByte() } }
+        val head=byteArrayOf(1,2,3,4)
+        val tail=byteArrayOf(5,6,7,8)
+        val spec=JSONObject("""{"artParts":[[4,8],[16,8]]}""").put("artSha256",sum(head+tail+tail))
+            .put("artKnown",org.json.JSONArray(people.take(2).map(::sum)))
+        fun seated(a:ByteArray,b:ByteArray)=head+a+tail+b+tail
+        for (a in people.take(2)) for (b in people.take(2)) {
+            val snapshot=seated(a,b)
+            assertSame(snapshot,PageArtwork.verifiedBank(spec,snapshot))
+        }
+        for (bad in listOf(seated(people[0],people[2]),seated(people[0],people[1]).also { it[12]=0 },
+            seated(people[0],people[1]).also { it[24]=0 }))
+            assertThrows(IllegalStateException::class.java) { PageArtwork.verifiedBank(spec,bad) }
+    }
+
+    @Test fun threeSeatsAreCheckedOnTheirOwn() {
+        val spec=JSONObject(File("src/main/assets/companion/NKMJ.json").readText())
+        assertEquals("[[56864,13312],[70176,13312],[83488,13312]]",spec.getJSONArray("artParts").toString())
+        assertEquals(80,spec.getJSONArray("artKnown").length())
+    }
 }

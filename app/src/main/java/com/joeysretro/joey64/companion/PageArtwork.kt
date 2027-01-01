@@ -64,11 +64,34 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             val variants = spec.optJSONObject("artVariants")
             if (variants != null) require(courses == null && matches == null)
             val digest = MessageDigest.getInstance("SHA-256")
+            fun MessageDigest.text() = digest().joinToString("") { "%02x".format(it) }
+            // Pictures the game loads side by side, in any combination. Each must be
+            // one the cartridge has; everything between them keeps the one checksum.
+            spec.optJSONArray("artParts")?.let { parts ->
+                require(count == 1 && shared == 0 && courses == null && matches == null && variants == null)
+                val names = spec.getJSONArray("artKnown")
+                val known = (0 until names.length()).mapTo(HashSet()) { names.getString(it) }
+                val part = MessageDigest.getInstance("SHA-256")
+                var at = 0
+                for (i in 0 until parts.length()) {
+                    val row = parts.getJSONArray(i)
+                    val from = row.getInt(0)
+                    val size = row.getInt(1)
+                    require(from in at..snapshot.size && size > 0 && size % 4 == 0 && from % 4 == 0 && size <= snapshot.size - from)
+                    digest.update(snapshot, at, from - at)
+                    part.update(snapshot, from, size)
+                    check(part.text() in known) { "unknown picture $i" }
+                    at = from + size
+                }
+                digest.update(snapshot, at, snapshot.size - at)
+                check(digest.text() == expected) { "unknown texture bank" }
+                return snapshot
+            }
             repeat(count) { i ->
                 val start = i * length
                 digest.update(snapshot, start, length)
                 if (shared > 0) digest.update(snapshot, end, shared)
-                val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                val hash = digest.text()
                 if (courses != null) {
                     // Each candidate includes the live course ID. Bind the decoded
                     // map to that ID even if gameplay advances during decoding.
