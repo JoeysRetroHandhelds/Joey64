@@ -122,5 +122,34 @@ int main() {
     { FramegenFill f; unsigned r = 0, g = 0; int from = 0, n = 0; unsigned was = 0; const int waits[] = {10, 60, 120, 240, 480, 480};
       for (int i = 0; n < 6; i++) { live(f, r, g, 1, [](bool) { return Q{2, 1}; }); if (f.down != was) { if (f.down) from = i; else { const int s = (i - from) / 30; assert(s >= waits[n] - 1 && s <= waits[n] + 6); n++; } was = f.down; } assert(!f.off && i < 200000); } }
     for (auto why : {FramegenFill::Behind, FramegenFill::Waits}) { FramegenFill f; unsigned r = 0, g = 0; f.to60(why); live(f, r, g, 9000, [](bool) { return Q{2, 1}; }); assert(f.down == why && !f.tries120); }
+    // A 60 fps game resumes moving after a static window. It must sustain the recovery.
+    for (bool code : {false, true}) for (int tail : {0, 1, 59, 60, 79, 80, 90, 120}) for (bool sustained : {false, true}) {
+        FramegenFill f; unsigned r = 0, g = 0; f.only120 = code; f.two = true;
+        play(f, r, g, 300, 2, [](int) { return Q{1, 1}; });
+        play(f, r, g, 300, 2, [](int) { return Q{1, 0}; });
+        play(f, r, g, 300, 2, [tail](int i) { return Q{1, unsigned(i >= 300 - tail)}; });
+        if (!code) { assert(f.down == FramegenFill::Unfilled); continue; }
+        if (tail < 60) { assert(f.off); continue; }
+        assert(!f.off && f.bad == 1);
+        play(f, r, g, 300, 2, [sustained](int) { return Q{1, unsigned(sustained)}; });
+        assert(f.off == !sustained);
+    }
+    // A weak window with some output is not an empty one. Recovery must be recent.
+    for (bool empty : {false, true}) for (bool recent : {false, true}) {
+        FramegenFill f; unsigned r = 0, g = 0; f.only120 = f.two = true;
+        play(f, r, g, 300, 2, [](int) { return Q{1, 1}; });
+        play(f, r, g, 300, 2, [empty](int i) { return Q{1, unsigned(!empty && i == 1)}; });
+        play(f, r, g, 300, 2, [recent](int i) { return Q{1, unsigned(recent ? i >= 200 : i < 100)}; });
+        assert(f.off == !(empty && recent));
+    }
+    // When a game picture lasts two VIs, there are three spare refreshes per picture.
+    for (int made : {89, 90}) {
+        FramegenFill f; unsigned r = 0, g = 0; f.only120 = f.two = true;
+        play(f, r, g, 300, 2, [](int) { return Q{1, 1}; });
+        play(f, r, g, 300, 2, [](int) { return Q{1, 0}; });
+        play(f, r, g, 90, 2, [](int) { return Q{2, 0}; });
+        play(f, r, g, 60, 2, [made](int i) { return Q{2, 1u + unsigned(i < made - 60)}; });
+        assert(f.off == (made < 90));
+    }
     puts("ok");
 }

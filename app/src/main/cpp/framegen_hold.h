@@ -57,6 +57,8 @@ struct FramegenFill {
     unsigned firstWait = 3600;
     bool off = false;
     unsigned up = 0, lastReal = 0, lastMade = 0, seen = 0, slots = 0, spare = 0, made = 0, bad = 0, wait = 0, tries = 0;
+    bool dry = false;
+    unsigned tailSpare = 0, tailMade = 0;
     uint32_t slow = 0;
     bool behind = false, atSpeed = false;       // off because the game fell behind; the last stretch while off ran at full speed
     unsigned frames = 0, late = 0, behinds = 0, gaps = 0;
@@ -120,14 +122,25 @@ struct FramegenFill {
         // generated picture arrives in the second, judge one full window after it.
         // No output at all still times out as before. Speed checks are independent.
         if (gen && generated == gen && bad) bad = 0;
+        if (only120 && two && slots >= 180 * perRefresh) {
+            tailSpare += n > pics ? n - pics : 0;
+            tailMade += gen;
+        }
         slots += n;
         spare += n > pics ? n - pics : 0;
         made += gen;
         if (slots < 300 * perRefresh) return false;
         if (spare * 10 >= slots) {                  // fewer than a tenth to fill: a game at the screen's rate, nothing to judge
-            if (made * 2 < spare) { ++bad; good = 0; }
-            else { bad = tries = 0; ++good; }
+            if (made * 2 < spare) {
+                // A static stretch can end partway through the second window. If the last
+                // two seconds filled at least half the gaps, judge one full window
+                // of moving pictures before stopping. Two empty windows still stop as usual.
+                if (!(only120 && two && dry && tailMade >= 60 && tailMade * 2 >= tailSpare)) ++bad;
+                good = 0;
+            } else { bad = tries = 0; ++good; }
         }
+        dry = made == 0;
+        tailSpare = tailMade = 0;
         slots = spare = made = 0;
         if (down == Unfilled && good >= 2 && !wait120) {
             down = None;
@@ -151,6 +164,14 @@ struct FramegenFill {
         return true;
     }
     // Paused, fast-forward, slow motion: what was seen so far does not count.
-    void skip(unsigned real, unsigned generated) { up = slots = spare = made = frames = late = gaps = 0; last = 0; lastReal = real; lastMade = generated; }
-    void clear() { slots = spare = made = bad = seen = frames = late = gaps = 0; slow = 0; last = 0; }
+    void skip(unsigned real, unsigned generated) {
+        dry = false;
+        tailSpare = tailMade = up = slots = spare = made = frames = late = gaps = 0;
+        last = 0; lastReal = real; lastMade = generated;
+    }
+    void clear() {
+        dry = false;
+        tailSpare = tailMade = slots = spare = made = bad = seen = frames = late = gaps = 0;
+        slow = 0; last = 0;
+    }
 };
