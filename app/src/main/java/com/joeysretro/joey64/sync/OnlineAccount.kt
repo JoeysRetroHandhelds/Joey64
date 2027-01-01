@@ -1,0 +1,129 @@
+package com.joeysretro.joey64.sync
+
+import com.joeysretro.joey64.BuildConfig
+import okhttp3.FormBody
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.IOException
+import java.util.Base64
+
+/**
+ * A service Joey64 is registered with. [id] and [secret] come from the build (local.properties, never in the source): a build
+ * without them doesn't offer the service. [secret]: only where the service asks an installed app for one; it protects nothing.
+ * [sign]: where a sign-in is asked for. [token]: where it is turned into a key for requests. [api], [files]: where those go.
+ */
+internal class OnlineService(val kind: Kind, val id: String, val secret: String?, val scope: String, val sign: HttpUrl, val token: HttpUrl, val api: HttpUrl, val files: HttpUrl = api) {
+    /** [key]: what it is called in the settings, so it stays. */
+    enum class Kind(val key: String, val title: String, val folders: List<String>) { OneDrive("onedrive", "OneDrive", listOf("Apps", "Joey64")) }
+
+    companion object {
+        fun of(kind: Kind): OnlineService = when (kind) {
+            // Accounts of persons: a company's or school's has no folder of an app's own.
+            Kind.OneDrive -> "https://login.microsoftonline.com/consumers/oauth2/v2.0/".let { at ->
+                OnlineService(kind, BuildConfig.ONEDRIVE_ID, null, "Files.ReadWrite.AppFolder offline_access openid email", "${at}devicecode".toHttpUrl(), "${at}token".toHttpUrl(), "https://graph.microsoft.com/v1.0/".toHttpUrl())
+            }
+        }
+        /** [kind] with everything at one address of this device's own, for tests. */
+        fun at(kind: Kind, base: HttpUrl): OnlineService {
+            val s = of(kind)
+            fun u(p: String) = base.resolve(p)!!
+            return OnlineService(kind, "joey64-test", s.secret?.let { "test" }, s.scope, u("sign"), u("token"), u("api/"), u("files/"))
+        }
+        /** The services this build can sign in to. */
+        fun all(): List<OnlineService> = Kind.entries.map(::of).filter { it.id.isNotEmpty() && it.secret != "" }
+    }
+}
+
+/** An answer's words; one that isn't what it should be is as good as none. */
+internal fun words(what: String, b: ByteArray): JSONObject = try { JSONObject(String(b, Charsets.UTF_8)) } catch (e: JSONException) { throw PlaceOffline("$what: not an answer") }
+/** [key]'s text, or null: org.json gives "" or "null" for one that isn't there. */
+internal fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).ifEmpty { null }
+
+/**
+ * A sign-in that is kept: the long-lived key ([refresh]) gets a new short-lived one when that runs out. A service can give a
+ * new long-lived one with it, which is kept ([keep]) before anything else is done with it.
+ */
+internal class OnlineAccount(val service: OnlineService, private var refresh: String, private val now: () -> Long = System::currentTimeMillis, private val keep: (String) -> Unit) {
+    private var key: String? = null
+    private var until = 0L
+
+    @Synchronized fun key(calls: ServerCalls): String {
+        key?.let { if (now() < until) return it }
+        val asked = now()
+        val a = ask(service, calls, "refresh", service.token, mapOf("grant_type" to "refresh_token", "refresh_token" to refresh, "client_id" to service.id, "client_secret" to service.secret))
+        val new = a.text("access_token")
+        if (new == null) {
+            // Only what says that this sign-in is over ends it; a service that isn't well, or a registration that isn't, doesn't.
+            if (a.text("error") in OVER) throw PlaceDenied("refresh: ${a.text("error")}")
+            throw PlaceOffline("refresh: ${a.text("error")?.filter { it.isLetterOrDigit() || it == '_' }?.take(40)}")
+        }
+        a.text("refresh_token")?.takeIf { it != refresh }?.let { keep(it); refresh = it }
+        until = asked + (a.optLong("expires_in", 600L) - 120L).coerceAtLeast(30L) * 1000
+        key = new
+        return new
+    }
+
+    /** [old] wasn't taken. */
+    @Synchronized fun drop(old: String) { if (key == old) key = null }
+
+    companion object {
+        private val OVER = setOf("invalid_grant", "interaction_required", "consent_required", "login_required")
+
+        /** One question to a service's sign-in, whose answer has words for a refusal too. */
+        fun ask(s: OnlineService, calls: ServerCalls, what: String, at: HttpUrl, form: Map<String, String?>): JSONObject {
+            val body = FormBody.Builder(Charsets.UTF_8).apply { form.forEach { (k, v) -> if (v != null) add(k, v) } }.build()
+            return calls.run(what, Request.Builder().url(at).post(body).header("User-Agent", "Joey64").header("Accept", "application/json").build()) { r ->
+                if (r.code !in 200..299 && r.code !in listOf(400, 401, 403, 428)) throw PlaceOffline("$what: ${r.code}")
+                words(what, ServerCalls.text(r))
+            }
+        }
+    }
+}
+
+/** What signing in gave: the key to keep, and who it is. [who] tells one account from another, [name] is for showing and can be empty. */
+internal class SignedIn(val refresh: String, val who: String, val name: String)
+
+/** Signing in with a short code on another device: the player opens [page] there and types [code]. Each call blocks. */
+internal class DeviceSignIn private constructor(private val service: OnlineService, val page: String, val code: String, private val device: String, private val calls: ServerCalls, private var every: Long, val lasts: Long, private val until: Long, private val now: () -> Long) {
+    enum class Step { Waiting, Signed, Late, Refused }
+    var signed: SignedIn? = null; private set
+    /** How long to wait before the next [look], in ms. */
+    val wait get() = every * 1000
+
+    /** Whether the player has signed in by now. No answer is a reason to look again, not an end. */
+    fun look(): Step {
+        if (now() >= until) return Step.Late
+        val a = try { OnlineAccount.ask(service, calls, "sign-in", service.token, mapOf("grant_type" to "urn:ietf:params:oauth:grant-type:device_code", "device_code" to device, "client_id" to service.id, "client_secret" to service.secret)) }
+            catch (e: PlaceOffline) { return Step.Waiting }
+        val key = a.text("access_token"); val refresh = a.text("refresh_token")
+        if (key != null && refresh != null) { signed = SignedIn(refresh, who(a), name(a)); return Step.Signed }
+        return when (a.text("error")) {
+            "authorization_pending" -> Step.Waiting
+            "slow_down" -> { every += 5; Step.Waiting }
+            "authorization_declined", "access_denied" -> Step.Refused
+            else -> Step.Late
+        }
+    }
+
+    fun stop() = calls.stop()
+
+    companion object {
+        fun start(service: OnlineService, calls: ServerCalls = ServerCalls(), now: () -> Long = System::currentTimeMillis): DeviceSignIn {
+            val asked = now()
+            val a = OnlineAccount.ask(service, calls, "sign-in", service.sign, mapOf("client_id" to service.id, "scope" to service.scope))
+            val page = a.text("verification_uri") ?: a.text("verification_url"); val code = a.text("user_code"); val device = a.text("device_code")
+            // The player is sent there, and the browser opened on it.
+            if (page == null || code == null || device == null || !page.startsWith("https://")) throw PlaceOffline("sign-in: no code")
+            val lasts = a.optLong("expires_in", 900L).coerceIn(60L, 3600L)
+            return DeviceSignIn(service, page, code, device, calls, a.optLong("interval", 5L).coerceIn(1L, 60L), lasts, asked + lasts * 1000, now)
+        }
+
+        /** What the service says of the account beside the keys. It came straight from the service, so its seal isn't looked at. */
+        private fun said(a: JSONObject): JSONObject? = try { a.text("id_token")?.split('.')?.getOrNull(1)?.let { JSONObject(String(Base64.getUrlDecoder().decode(it), Charsets.UTF_8)) } } catch (e: Exception) { null }
+        private fun who(a: JSONObject) = said(a)?.text("sub").orEmpty()
+        private fun name(a: JSONObject) = said(a)?.let { it.text("email") ?: it.text("preferred_username") }.orEmpty()
+    }
+}

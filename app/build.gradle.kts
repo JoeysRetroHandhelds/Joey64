@@ -153,6 +153,9 @@ android {
         buildConfigField("boolean", "GIT_DIRTY", "$gitDirty")
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
         buildConfigField("String", "SS_DEV_ID", "\"${ssScramble(localProperties.getProperty("screenscraper.devId", ""))}\"")
+        // Save sync's online services: what each gave Joey64's registration, from local.properties. A build without them doesn't
+        // offer the service.
+        buildConfigField("String", "ONEDRIVE_ID", "\"${localProperties.getProperty("onedrive.clientId", "").trim()}\"")
         buildConfigField("String", "SS_DEV_PASSWORD", "\"${ssScramble(localProperties.getProperty("screenscraper.devPassword", ""))}\"")
         // Settings › Appearance › Language's list (2026-12-07): every values-xx folder whose lang.xml says it is a
         // translation, as a language tag ("values-zh-rCN" -> "zh-CN", "values-b+sr+Latn" -> "sr-Latn").

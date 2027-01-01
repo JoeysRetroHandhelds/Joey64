@@ -5372,6 +5372,14 @@
     <string name="sync_cert_stay">Your saves stay on this device</string>
     <string name="sync_cert_trust_new">Trust the new one</string>
     <string name="sync_dav_lost">No connection. You can play as always.</string>
+    <string name="sync_code_title">Sign in to %1$s</string>
+    <string name="sync_code_text">On your phone or PC, open this page and type the code.</string>
+    <string name="sync_code_page">Page</string>
+    <string name="sync_code_code">Code</string>
+    <string name="sync_code_waiting">Waiting for you to sign in. The code works for %1$d minutes.</string>
+    <string name="sync_browser">Use this device\'s browser</string>
+    <string name="sync_out_text_in">This device stops syncing. Your saves stay on this device and in %1$s.</string>
+    <string name="sync_sent_in">This save is in %1$s too.</string>
     <string name="sync_mobile">On mobile data</string>
     <string name="sync_mobile_text">Save states and 64DD disk saves are bigger.</string>
     <string name="sync_mobile_all">Everything</string>

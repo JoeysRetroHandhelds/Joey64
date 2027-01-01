@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.sync
 
 import android.content.Context
+import com.joeysretro.joey64.BuildConfig
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
@@ -11,6 +12,7 @@ import com.joeysretro.joey64.launcher.storage.SrmSync
 import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -60,15 +62,30 @@ object SyncCenter {
     }
     internal fun dav(context: Context): Dav? = prefs(context).let { p -> p.getString("dav_address", null)?.let { Dav(it, p.getString("dav_user", null).orEmpty()) } }
 
+    /** An online service that is signed in to, without its key. [who] tells one account from another, [name] is for showing. */
+    internal class Online(val service: OnlineService, val who: String, val name: String)
+    /** The services this build can sign in to. A debug build can have all of them at a stand-in on the PC (`files/dev_online_base`). */
+    internal fun services(context: Context): List<OnlineService> {
+        if (BuildConfig.DEBUG) try { File(context.filesDir, "dev_online_base").readText().trim().ifEmpty { null }?.let { at -> return OnlineService.Kind.entries.map { OnlineService.at(it, at.toHttpUrl()) } } } catch (_: java.io.IOException) { }
+        return OnlineService.all()
+    }
+    /** Null too for a service this build isn't registered with. */
+    internal fun online(context: Context): Online? = prefs(context).let { p -> val key = p.getString("online", null); if (key == null) null else services(context).firstOrNull { it.kind.key == key }?.let { Online(it, p.getString("online_who", null).orEmpty(), p.getString("online_name", null).orEmpty()) } }
+
+    /** The place that is set up, as it is shown: what kind it is ([kind]; null: WebDAV), whose, and what it is called in a sentence. */
+    internal class Spot(val kind: OnlineService.Kind?, val account: String, val name: String, val folders: List<String>)
+    internal fun spot(context: Context): Spot? = dav(context)?.let { Spot(null, "${it.user}@${it.host}", it.host, it.folders) }
+        ?: online(context)?.let { Spot(it.service.kind, it.name, it.service.kind.title, it.service.kind.folders) }
+
     /** What tells one place from another: what both sides last had is kept for each. Null when Save sync is off. */
-    private fun place(context: Context): String? = dav(context)?.let { "dav ${it.address} ${it.user}" }
+    private fun place(context: Context): String? = dav(context)?.let { "dav ${it.address} ${it.user}" } ?: online(context)?.let { "${it.service.kind.key} ${it.who}" }
     fun on(context: Context) = place(context) != null
 
-    /** What goes over mobile data (WebDAV): small saves only unless the player says otherwise. */
+    /** What goes over mobile data: small saves only unless the player says otherwise. */
     enum class Mobile { All, Saves, None }
     fun mobile(context: Context): Mobile = Mobile.entries.firstOrNull { it.name == prefs(context).getString("mobile", null) } ?: Mobile.Saves
     fun setMobile(context: Context, m: Mobile) { prefs(context).edit().putString("mobile", m.name).apply() }
-    private fun goes(context: Context): Mobile = if (dav(context) != null && com.joeysretro.joey64.launcher.BigDownloads.limited(context)) mobile(context) else Mobile.All
+    private fun goes(context: Context): Mobile = if (on(context) && com.joeysretro.joey64.launcher.BigDownloads.limited(context)) mobile(context) else Mobile.All
     /** A 64DD disk's save is the whole disk. */
     private fun goes(m: Mobile, file: String) = m == Mobile.All || m == Mobile.Saves && !file.endsWith(".disk_save")
 
@@ -80,14 +97,36 @@ object SyncCenter {
 
     /** Uses the WebDAV folder at [address] from now on. The password is kept sealed by this device's key store, here and nowhere else. */
     internal fun useDav(context: Context, address: String, user: String, password: String, home: HomeServer = HomeServer()) {
-        val sealed = com.joeysretro.joey64.launcher.settings.KeystoreBox.seal(password.toByteArray(Charsets.UTF_8))
+        val sealed = seal(password)
         val before = place(context)
-        prefs(context).edit().putString("dav_address", address).putString("dav_user", user.trim()).putString("dav_sealed", sealed)
-            .putString("dav_plain", home.plain).putString("dav_cert", home.cert).same().remove("denied").remove("denied_asked").commit()
+        prefs(context).edit().forget().putString("dav_address", address).putString("dav_user", user.trim()).putString("dav_sealed", sealed)
+            .putString("dav_plain", home.plain).putString("dav_cert", home.cert).commit()
+        used(context, before, "WebDAV")
+    }
+
+    private fun used(context: Context, before: String?, what: String) {
+        account = null
         if (place(context) != before) prefs(context).edit().putLong("lastAt", 0L).commit()
         _now.value = Now(turn = _now.value.turn + 1)
-        JLog.i(TAG, "WebDAV is used from now on")
+        JLog.i(TAG, "$what is used from now on")
         sendAndGet(context)
+    }
+
+    /** Uses [service] from now on, with what the player's sign-in gave. Its key is kept as [useDav]'s password is. */
+    internal fun useOnline(context: Context, service: OnlineService, signed: SignedIn) {
+        val sealed = seal(signed.refresh); val before = place(context)
+        // An account that isn't named is one of its own each time: nothing another one had is taken for its own.
+        prefs(context).edit().forget().putString("online", service.kind.key).putString("online_who", signed.who.ifEmpty { java.util.UUID.randomUUID().toString() }).putString("online_name", signed.name).putString("online_sealed", sealed).commit()
+        used(context, before, service.kind.title)
+    }
+    private fun seal(s: String) = com.joeysretro.joey64.launcher.settings.KeystoreBox.seal(s.toByteArray(Charsets.UTF_8))
+    private fun opened(context: Context, name: String) = prefs(context).getString(name, null)?.let { com.joeysretro.joey64.launcher.settings.KeystoreBox.open(it) }?.let { String(it, Charsets.UTF_8) }
+
+    /** The signed-in account with the key it has now, which lasts for more than one pass. */
+    @Volatile private var account: OnlineAccount? = null
+    private fun account(context: Context, o: Online): OnlineAccount? = account ?: opened(context, "online_sealed")?.let { refresh ->
+        val of = place(context)
+        OnlineAccount(o.service, refresh) { new -> val sealed = seal(new); if (place(context) == of) prefs(context).edit().putString("online_sealed", sealed).commit() }.also { account = it }
     }
 
     fun denied(context: Context) = prefs(context).getBoolean("denied", false)
@@ -120,15 +159,15 @@ object SyncCenter {
     fun setStates(context: Context, on: Boolean) { prefs(context).edit().putBoolean("states", on).apply() }
 
     /** Off. A pass that runs stops at its next file ([left]), so the screen never waits for one. Nothing is deleted on either side. What both sides last had is kept, for when the same place is picked again. */
-    fun stop(context: Context) { prefs(context).edit().forget().commit(); running?.stop(); _now.value = Now(turn = _now.value.turn + 1); JLog.i(TAG, "off") }
+    fun stop(context: Context) { prefs(context).edit().forget().commit(); account = null; running?.stop(); _now.value = Now(turn = _now.value.turn + 1); JLog.i(TAG, "off") }
 
-    private fun android.content.SharedPreferences.Editor.forget() = apply { for (k in listOf("dav_address", "dav_user", "dav_sealed", "dav_plain", "dav_cert", "denied", "denied_asked")) remove(k) }.same()
+    private fun android.content.SharedPreferences.Editor.forget() = apply { for (k in listOf("dav_address", "dav_user", "dav_sealed", "dav_plain", "dav_cert", "online", "online_who", "online_name", "online_sealed", "denied", "denied_asked")) remove(k) }.same()
 
     /** Whether the place a pass began with is no longer the one that is set up. */
     private fun left(context: Context, was: String?) = place(context) != was
 
     /** The server a pass is talking to. */
-    @Volatile private var running: WebDavPlace? = null
+    @Volatile private var running: ServerPlace? = null
 
     /** This device's name for the others, and its id. */
     private fun device(context: Context): Pair<String, String> {
@@ -157,23 +196,25 @@ object SyncCenter {
     private fun book(context: Context, of: String) = SyncBook(File(File(context.filesDir, DIR), FolderPlace.hex(java.security.MessageDigest.getInstance("SHA-256").digest(of.toByteArray())).take(16) + ".json"))
 
     /** The games' side for the place that's set up; null when none is. */
-    private fun games(context: Context, quick: Boolean = false, limit: Long = WebDavPlace.START_MS): SyncGames? {
-        dav(context)?.let { d ->
-            // Asking again with a password that was refused can lock the account: only a new sign-in goes on.
-            if (denied(context)) return null
-            val password = prefs(context).getString("dav_sealed", null)?.let { com.joeysretro.joey64.launcher.settings.KeystoreBox.open(it) }
-            if (password == null) { refused(context); return null }
-            val url = WebDavPlace.address(d.address) ?: return null
-            val (name, id) = device(context)
-            val there = WebDavPlace(url, WebDavPlace.auth(d.user, String(password, Charsets.UTF_8)), part(context), tmp(context), quick, limit, HomeServer(prefs(context).getString("dav_plain", null), prefs(context).getString("dav_cert", null))).also { running = it }
-            return SyncGames(DataFolders.current(context).space, there, book(context, place(context)!!), tmp(context), DeviceNotes(there, tmp(context), name, id, hold = 5_000L))
-        }
-        return null
+    private fun games(context: Context, quick: Boolean = false, limit: Long = ServerCalls.START_MS): SyncGames? {
+        // Asking again with a sign-in that was refused can lock the account: only a new one goes on.
+        if (!on(context) || denied(context)) return null
+        val (name, id) = device(context)
+        val there: ServerPlace = dav(context)?.let { d ->
+            val password = opened(context, "dav_sealed") ?: run { refused(context); return null }
+            WebDavPlace(WebDavPlace.address(d.address) ?: return null, WebDavPlace.auth(d.user, password), part(context), tmp(context), quick, limit, HomeServer(prefs(context).getString("dav_plain", null), prefs(context).getString("dav_cert", null)))
+        } ?: online(context)?.let { o -> online(o.service, account(context, o) ?: run { refused(context); return null }, ServerCalls(quick, limit), context) } ?: return null
+        running = there
+        return SyncGames(DataFolders.current(context).space, there, book(context, place(context) ?: return null), tmp(context), DeviceNotes(there, tmp(context), name, id, hold = 5_000L))
+    }
+
+    private fun online(service: OnlineService, account: OnlineAccount, calls: ServerCalls, context: Context): OnlinePlace = when (service.kind) {
+        OnlineService.Kind.OneDrive -> OneDrivePlace(service, account, calls, tmp(context))
     }
 
     private fun refused(context: Context) {
         prefs(context).edit().putBoolean("denied", true).commit()
-        JLog.w(TAG, "WebDAV: the sign-in isn't taken any more")
+        JLog.w(TAG, "the sign-in isn't taken any more")
         _now.value = _now.value.copy(reached = false, denied = true, turn = _now.value.turn + 1)
     }
 
@@ -196,7 +237,7 @@ object SyncCenter {
                 try { if (!folder(context)?.atStart(SrmSync.syncNames(context, saveName), isShared(context), asker).let { it != false }) return false } catch (e: Exception) { JLog.w(TAG, "the data folder's two saves can't be compared: $e") }
                 SrmSync.pull(context, saveName)
                 try { folder(context)?.tell(SrmSync.allInStep(context), say = false) } catch (e: Exception) { JLog.w(TAG, "$e") }
-                val g = games(context, quick = true, limit = (WebDavPlace.START_MS - waited).coerceAtLeast(500L)) ?: return true
+                val g = games(context, quick = true, limit = (ServerCalls.START_MS - waited).coerceAtLeast(500L)) ?: return true
                 val server = running
                 val online = SyncAsk.Asker { q, changed -> if (server == null) asker.ask(q, changed) else server.question { asker.ask(q, changed) } }
                 val goes = goes(context); val began = android.os.SystemClock.elapsedRealtime()
@@ -205,7 +246,7 @@ object SyncCenter {
                     if (states(context) && !r.offline && goes == Mobile.All) {
                         commitStates(context)
                         // Over a slow connection the game doesn't wait for the rest: it comes when the library is in front.
-                        g.pass(g.allStates(saveName), r, stop = { dav(context) != null && android.os.SystemClock.elapsedRealtime() - began > STATES_MS })
+                        g.pass(g.allStates(saveName), r, stop = { android.os.SystemClock.elapsedRealtime() - began > STATES_MS })
                     }
                 } catch (e: PlaceOffline) { r.offline = true } catch (e: Exception) { r.failed++; JLog.w(TAG, "$saveName: $e") }
                 JLog.i(TAG, "at the start: $r")
@@ -335,9 +376,9 @@ object SyncCenter {
     private fun done(context: Context, g: SyncGames, r: SyncGames.Result, all: Boolean) {
         val unsent = try { g.unsent(states(context)) } catch (e: Exception) { null }
         if (r.whole && (all || unsent == 0)) prefs(context).edit().putLong("lastAt", System.currentTimeMillis()).apply()
-        if (r.offline) noteCert(context, running?.home) else if (changed(context) != null) prefs(context).edit().same().commit()
+        if (r.offline) noteCert(context, (running as? WebDavPlace)?.home) else if (changed(context) != null) prefs(context).edit().same().commit()
         _now.value = Now(_now.value.busy, unsent, lastAt(context), !r.offline, _now.value.turn + 1, denied(context), changed(context) != null)
-        if (dav(context) != null && running?.denied == true) refused(context) else if (r.offline && dav(context) != null) whenOnline(context.applicationContext)
+        if (on(context) && running?.denied == true) refused(context) else if (r.offline && on(context)) whenOnline(context.applicationContext)
     }
 
     private var waiting: android.net.ConnectivityManager.NetworkCallback? = null

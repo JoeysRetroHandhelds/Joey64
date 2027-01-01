@@ -104,7 +104,7 @@ class WebDavPlaceTest {
 
     /** The connection goes at every single request there is, in each way it can, and comes back. No save of either device is gone, and both end up with the last. */
     @Test fun cutOffAtEveryRequest() {
-        for (plain in listOf(false, true)) for (cut in FakeDav.Cut.entries) {
+        for (plain in listOf(false, true)) for (cut in FakeServer.Cut.entries) {
             var at = 0
             while (true) {
                 dav.files.clear(); dav.folders.retainAll { it == "/dav" }; dav.back(); dav.plain = plain

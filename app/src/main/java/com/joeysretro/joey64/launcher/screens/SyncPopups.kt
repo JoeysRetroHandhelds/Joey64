@@ -3,16 +3,20 @@ package com.joeysretro.joey64.launcher.screens
 import android.content.Context
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,7 +34,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -50,12 +56,15 @@ import com.joeysretro.joey64.launcher.text.Words
 import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.states.GameStates
+import com.joeysretro.joey64.sync.DeviceSignIn
+import com.joeysretro.joey64.sync.OnlineService
 import com.joeysretro.joey64.sync.SaveVersion
 import com.joeysretro.joey64.sync.ServerCert
 import com.joeysretro.joey64.sync.SyncAsk
 import com.joeysretro.joey64.sync.SyncCenter
 import com.joeysretro.joey64.sync.WebDavPlace
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -112,7 +121,10 @@ fun SyncQuestionPopup(game: String, ask: SyncAsk, answer: (SyncAsk.Answer) -> Un
 
 /** Settings › Saves › Save sync's value. */
 internal fun syncValue(context: Context, words: Words): String =
-    words.get(if (!SyncCenter.on(context)) R.string.common_off else R.string.sync_place_dav)
+    SyncCenter.spot(context)?.title(words) ?: words.get(R.string.common_off)
+
+/** What kind of place it is, as the list of places has it. */
+internal fun SyncCenter.Spot.title(words: Words) = kind?.title ?: words.get(R.string.sync_place_dav)
 
 @Composable
 private fun Problem(text: String, below: Boolean = false, fault: Boolean = true) = Text(text, style = JoeyTheme.type.note, color = if (fault) JoeyTheme.colors.error else JoeyTheme.colors.textSecondary,
@@ -243,15 +255,92 @@ private fun DavForm(back: () -> Unit, done: () -> Unit) {
     }
 }
 
+/** Signing in on another device with a short code (places 3): the page and the code come from the service, the square opens the page. */
+@Composable
+private fun CodeSignIn(service: OnlineService, back: () -> Unit, done: () -> Unit) {
+    val context = LocalContext.current
+    val words = rememberWords()
+    fun w(id: Int, vararg a: Any) = words.get(id, *a)
+    var ask by remember { mutableStateOf<DeviceSignIn?>(null) }
+    var lost by remember { mutableStateOf(false) }
+    var again by remember { mutableStateOf(0) }
+    // Most of the time goes by on the other device.
+    val view = LocalView.current
+    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    LaunchedEffect(again) {
+        lost = false
+        while (true) {
+            val a = withContext(Dispatchers.IO) { try { DeviceSignIn.start(service) } catch (_: java.io.IOException) { null } }
+            if (a == null) { ask = null; lost = true; return@LaunchedEffect }
+            ask = a
+            var step = DeviceSignIn.Step.Waiting
+            try { while (step == DeviceSignIn.Step.Waiting) { delay(a.wait); step = withContext(Dispatchers.IO) { a.look() } } } finally { a.stop() }
+            when (step) {
+                DeviceSignIn.Step.Signed -> { withContext(Dispatchers.IO) { SyncCenter.useOnline(context, service, a.signed!!) }; done(); return@LaunchedEffect }
+                DeviceSignIn.Step.Refused -> { back(); return@LaunchedEffect }
+                // The code's time is up: the next one takes its place.
+                else -> { }
+            }
+        }
+    }
+    val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.widthDp < 400f
+    JoeyDialog(onDismiss = back, hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_cancel))), width = 470.dp) {
+        Column {
+            PopupTitle(w(R.string.sync_code_title, service.kind.title), w(R.string.sync_code_text))
+            val a = ask
+            if (a == null) Problem(w(if (lost) R.string.sync_dav_lost else R.string.sync_dav_connecting), fault = false)
+            else {
+                val code = @Composable {
+                    Column {
+                        Text(w(R.string.sync_code_page), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim)
+                        Text(a.page.removePrefix("https://").removePrefix("www.").trimEnd('/'), style = JoeyTheme.type.rowBold, color = JoeyTheme.colors.text)
+                        Text(w(R.string.sync_code_code), style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(top = 6.dp))
+                        // Letter by letter for who has it read to them.
+                        Text(a.code, style = JoeyTheme.type.roomCode, color = JoeyTheme.colors.accentText, modifier = Modifier.semantics { contentDescription = a.code.toList().joinToString(" ") })
+                        Text(w(R.string.sync_code_waiting, a.lasts / 60), style = JoeyTheme.type.note, color = JoeyTheme.colors.textSecondary, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+                val place = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 8.dp)
+                if (narrow) Column(place, verticalArrangement = Arrangement.spacedBy(8.dp)) { Qr(a.page); code() }
+                else Row(place, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Qr(a.page); code() }
+            }
+            JoeyRow(w(if (lost) R.string.sync_try_again else R.string.sync_browser), Modifier.initialFocus(), enabled = lost || a != null) {
+                if (lost) again++ else a?.let { browse(context, it.page) }
+            }
+        }
+    }
+}
+
+/** False when this device has no browser. */
+private fun browse(context: Context, url: String): Boolean = try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addCategory(android.content.Intent.CATEGORY_BROWSABLE)); true }
+    catch (e: android.content.ActivityNotFoundException) { com.joeysretro.joey64.JLog.i("Joey64Sync", "no browser here"); false }
+
+/** The page as a square for a phone's camera: dark on white in every theme, or not every phone reads it. */
+@Composable
+private fun Qr(text: String) {
+    val qr = remember(text) { com.joeysretro.joey64.launcher.components.QrCode.of(text) } ?: return
+    androidx.compose.foundation.Canvas(Modifier.size(124.dp).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(8.dp))) {
+        // Whole pixels, so its lines stay sharp; four squares around it stay white.
+        val one = kotlin.math.floor(size.minDimension / (qr.size + 8)); val from = kotlin.math.floor((size.minDimension - one * qr.size) / 2)
+        for (y in 0 until qr.size) for (x in 0 until qr.size) if (qr.at(x, y)) drawRect(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.geometry.Offset(from + x * one, from + y * one), androidx.compose.ui.geometry.Size(one, one))
+    }
+}
+
+/** An online service's own way of signing in. */
+@Composable
+private fun OnlineSignIn(service: OnlineService, back: () -> Unit, done: () -> Unit) = CodeSignIn(service, back, done)
+
 /** Once over the library, after the server stopped taking the sign-in (places 9). */
 @Composable
 fun SyncSignInPopup(close: () -> Unit) {
     val context = LocalContext.current
     val words = rememberWords()
     var form by remember { mutableStateOf(false) }
-    val host = remember { SyncCenter.dav(context)?.host.orEmpty() }
+    val host = remember { SyncCenter.spot(context)?.name.orEmpty() }
+    val online = remember { SyncCenter.online(context)?.service }
     fun told() { SyncCenter.toldDenied(context); close() }
-    if (form) DavForm(back = ::told, done = ::told)
+    if (form && online != null) OnlineSignIn(online, back = ::told, done = ::told)
+    else if (form) DavForm(back = ::told, done = ::told)
     else JoeyDialog(onDismiss = ::told, hints = listOf(Hint("A", words.get(R.string.hint_select)), Hint("B", words.get(R.string.hint_back))), width = 470.dp) {
         Column {
             PopupTitle(words.get(R.string.sync_again_title, host), words.get(R.string.sync_again_text, host))
@@ -287,7 +376,8 @@ fun SyncFlow(close: () -> Unit) {
     var mobile by remember { mutableStateOf(SyncCenter.mobile(context)) }
     val now by SyncCenter.now.collectAsState()
     val hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_back)))
-    val dav = remember(step, now.turn) { SyncCenter.dav(context) }
+    val spot = remember(step, now.turn) { SyncCenter.spot(context) }
+    val services = remember { SyncCenter.services(context) }
     val denied = remember(step, now.turn) { SyncCenter.denied(context) }
     val changed = remember(step, now.turn) { !denied && SyncCenter.changed(context) != null }
     when (step) {
@@ -295,6 +385,7 @@ fun SyncFlow(close: () -> Unit) {
             Column {
                 PopupTitle(w(R.string.sync_title), w(R.string.sync_where))
                 JoeyRow(w(R.string.sync_place_dav), Modifier.initialFocus(), value = "›", detail = w(R.string.sync_place_dav_line), detailMaxLines = 3) { step = "dav" }
+                for (s in services) JoeyRow(s.kind.title, value = "›") { step = s.kind.key }
             }
         }
         "dav" -> DavForm(back = { step = if (on && denied) "on" else "places" }, done = { on = true; row = "now"; step = "on" })
@@ -309,24 +400,25 @@ fun SyncFlow(close: () -> Unit) {
         }
         "stop" -> JoeyDialog(onDismiss = { row = "stop"; step = "on" }, hints = hints, width = 470.dp) {
             Column {
-                PopupTitle(w(R.string.sync_out_title, dav?.host.orEmpty()), w(R.string.sync_out_text, dav?.host.orEmpty()))
+                PopupTitle(w(R.string.sync_out_title, spot?.name.orEmpty()), w(if (spot?.kind != null) R.string.sync_out_text_in else R.string.sync_out_text, spot?.name.orEmpty()))
                 JoeyRow(w(R.string.sync_stay), Modifier.initialFocus()) { row = "stop"; step = "on" }
                 JoeyRow(w(R.string.sync_out), detail = now.unsent?.takeIf { it > 0 }?.let { words.plural(R.plurals.sync_stop_unsent, it, it) }) { SyncCenter.stop(context); close() }
             }
         }
+        in services.map { it.kind.key } -> OnlineSignIn(services.first { it.kind.key == step }, back = { step = if (on && denied) "on" else "places" }, done = { on = true; row = "now"; step = "on" })
         else -> JoeyDialog(onDismiss = close, hints = hints, width = 470.dp) {
             Column {
                 val last = now.lastAt.takeIf { it > 0 } ?: SyncCenter.lastAt(context)
                 val lastLine = if (last > 0) w(R.string.sync_last_time, SlotDates.withTime(words, last, System.currentTimeMillis())) else null
                 val left = now.unsent?.takeIf { it > 0 }
-                PopupTitle(w(R.string.sync_title), w(R.string.sync_place_dav) + " · ${dav?.user.orEmpty()}@${dav?.host.orEmpty()}\n" + w(R.string.sync_folder_line, dav?.folders.orEmpty().joinToString(" › ")))
-                if (denied) Problem(w(R.string.sync_again_text, dav?.host.orEmpty()))
-                else if (changed) Problem(w(R.string.sync_cert_changed_text, dav?.host.orEmpty()))
+                PopupTitle(w(R.string.sync_title), listOfNotNull(spot?.title(words), spot?.account?.ifEmpty { null }).joinToString(" · ") + "\n" + w(R.string.sync_folder_line, spot?.folders.orEmpty().joinToString(" › ")))
+                if (denied) Problem(w(R.string.sync_again_text, spot?.name.orEmpty()))
+                else if (changed) Problem(w(R.string.sync_cert_changed_text, spot?.name.orEmpty()))
                 else if (!now.reached && !now.busy) Problem(left?.let { words.plural(R.plurals.sync_dav_lost_unsent, it, it) } ?: w(R.string.sync_dav_lost), fault = false)
                 // One row for all three, so focus stays on it when a sign-in ends under it.
                 JoeyRow(w(if (denied) R.string.sync_sign_in else if (changed) R.string.sync_cert_trust_new else if (now.reached) R.string.sync_now else R.string.sync_try_again), Modifier.initialFocus(row == "now"), value = if (denied || changed) "›" else null,
                     detail = if (denied || changed) lastLine else if (now.busy) w(R.string.sync_busy) else listOfNotNull(when { !now.reached -> null; now.unsent == 0 -> w(R.string.sync_all_sent); left != null -> words.plural(R.plurals.sync_unsent, left, left); else -> null }, lastLine)
-                        .joinToString(" ").ifEmpty { null }) { if (denied) step = "dav" else if (changed) step = "cert" else if (!now.busy) SyncCenter.sendAndGet(context) }
+                        .joinToString(" ").ifEmpty { null }) { if (denied) step = spot?.kind?.key ?: "dav" else if (changed) step = "cert" else if (!now.busy) SyncCenter.sendAndGet(context) }
                 JoeyRow(w(R.string.saves_page_states), value = w(if (states) R.string.common_on else R.string.common_off)) { states = !states; SyncCenter.setStates(context, states) }
                 JoeyRow(w(R.string.sync_mobile), Modifier.initialFocus(row == "mobile"), value = w(mobileWord(mobile)) + " ›") { step = "mobile" }
                 PopupDivider()

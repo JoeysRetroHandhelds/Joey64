@@ -4404,6 +4404,14 @@
     <string name="sync_cert_stay">你的存档会保留在此设备上</string>
     <string name="sync_cert_trust_new">信任新证书</string>
     <string name="sync_dav_lost">没有连接。你可以照常游玩。</string>
+    <string name="sync_code_title">登录 %1$s</string>
+    <string name="sync_code_text">在手机或电脑上打开此网页并输入代码。</string>
+    <string name="sync_code_page">网页</string>
+    <string name="sync_code_code">代码</string>
+    <string name="sync_code_waiting">正在等待你登录。代码在 %1$d 分钟内有效。</string>
+    <string name="sync_browser">使用此设备的浏览器</string>
+    <string name="sync_out_text_in">此设备将停止同步。你的存档会保留在此设备和 %1$s 中。</string>
+    <string name="sync_sent_in">此存档也在 %1$s 中。</string>
     <string name="sync_mobile">使用移动数据时</string>
     <string name="sync_mobile_text">即时存档和 64DD 磁盘存档更大。</string>
     <string name="sync_mobile_all">全部</string>
