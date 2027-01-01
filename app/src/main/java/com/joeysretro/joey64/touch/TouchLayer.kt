@@ -61,6 +61,14 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
         else @Suppress("DEPRECATION") (activity.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator)
     } catch (e: Exception) { null }
 
+    // Calling the vibrator service here can take milliseconds. Let the touch
+    // handler send the buttons to the game before requesting feedback.
+    private val tick = Runnable {
+        if (active && added && settings.haptics) {
+            try { vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) } catch (e: Exception) {}
+        }
+    }
+
     private val input = TouchInput(object : TouchInput.Listener {
         override fun follows(a: HotkeyAction?) = host.touchFollows(a)
         override fun onAction(c: TouchControl, down: Boolean) {
@@ -70,8 +78,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
             if (TouchActions.held(c.action)) hold(c, false) else host.onTouchCancelled(c)
         }
         override fun onPress() {
-            if (!settings.haptics) return
-            try { vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)) } catch (e: Exception) {}
+            if (settings.haptics) handler.post(tick)
         }
     })
 
@@ -288,6 +295,7 @@ class TouchLayer(private val activity: Activity, private val host: Host) {
             catch (e: Exception) { JLog.e(TAG, "touch controls: can't add their window: $e") }
         } else {
             handler.removeCallbacks(fadeOut)
+            handler.removeCallbacks(tick)
             try { activity.windowManager.removeView(view) } catch (e: Exception) {}
             added = false
         }
