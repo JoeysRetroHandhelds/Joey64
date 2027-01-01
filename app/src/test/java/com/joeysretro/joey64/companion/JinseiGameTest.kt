@@ -22,6 +22,9 @@ class JinseiGameTest {
         fun read() = PageRules.values(spec,plan.names,plan.names.map(row::getValue).toIntArray(),emptySet())
         assertNull(read())
         row["board"] = 1
+        row["cash0"] = -2500
+        assertEquals(-2500,requireNotNull(read())["cash0"])
+        row["cash0"] = 1000
         assertEquals(2,JinseiGame.players(requireNotNull(read())))
         row["intellect0"] = 7
         row["morals0"] = 9
