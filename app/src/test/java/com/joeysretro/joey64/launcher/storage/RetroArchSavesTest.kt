@@ -32,6 +32,23 @@ class RetroArchSavesTest {
         link = RetroArchSaves.Link(joey, retro, home, notes, tmp.newFolder("temp"))
     }
 
+    @Test fun sweepOnlyOurEarlierPartUnderTheRetroArchTree() {
+        val old = theirs("$name.1a2b3c4d.joey64-part").put(byteArrayOf(1))
+        val other = theirs("$name.11223344.joey64-part").put(byteArrayOf(2))
+        val current = theirs("$name.aabbccdd.joey64-part").put(byteArrayOf(3))
+        val game = theirs().put(save(4))
+        val path = home + old.name
+        PartNotes.open(tmp.newFile("parts.txt").apply { writeText(path.joinToString("/")) })
+        PartNotes.begin(home + current.name)
+        assertEquals(1, com.joeysretro.joey64.sync.SyncCenter.sweepParts(joey, null, retro))
+        assertFalse(old.exists())
+        assertFalse(path in PartNotes.left())
+        assertTrue(other.exists())
+        assertTrue(current.exists())
+        assertArrayEquals(save(4), game.readBytes())
+        PartNotes.end(home + current.name)
+    }
+
     private fun save(seed: Int) = ByteArray(RetroArchImport.N64_SRM_SIZE.toInt()) { (it * 31 + seed).toByte() }
     private fun mine(n: String = name) = File(joey.root, "saves/$n")
     private fun theirs(n: String = name) = File(retro.root, "saves/Mupen64Plus-Next/$n")

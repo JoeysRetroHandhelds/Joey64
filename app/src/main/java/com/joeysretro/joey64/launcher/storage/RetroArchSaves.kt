@@ -161,6 +161,9 @@ object RetroArchSaves {
 
     /** RetroArch's folder, or null while games save only in Joey64. */
     fun treeUri(context: Context): String? = prefs(context).getString(TREE, null)
+    // PartNotes records paths from the tree root, including any sorted save subfolders.
+    internal fun space(context: Context): FileSpace? = treeUri(context)?.let { TreeSpace(context.contentResolver, it.toUri()) }
+
     /** "RetroArch/saves/Mupen64Plus-Next": where the saves go, for the row's help. */
     fun where(context: Context): String? = treeUri(context)?.let { tree ->
         (listOf(android.provider.DocumentsContract.getTreeDocumentId(tree.toUri()).substringAfter(':')) + home(context)).filter { it.isNotEmpty() }.joinToString("/")

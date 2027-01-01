@@ -8,6 +8,7 @@ import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.DirSpace
 import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.PartNotes
+import com.joeysretro.joey64.launcher.storage.RetroArchSaves
 import com.joeysretro.joey64.launcher.storage.SrmSync
 import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -188,11 +189,16 @@ object SyncCenter {
             synchronized(lock) {
                 if (playing != null) return
                 val data = DataFolders.current(context)
-                val n = PartNotes.sweep(listOfNotNull(DirSpace(context.filesDir), data.space.takeIf { !data.isInternal }), all = SyncGames.alive(data.space))
+                val n = sweepParts(DirSpace(context.filesDir), data.space.takeIf { !data.isInternal }, RetroArchSaves.space(context))
                 if (n > 0) JLog.i(TAG, "$n unfinished files of an earlier run removed")
             }
         } catch (e: Exception) { JLog.w(TAG, "unfinished files: $e") }
     }
+    internal fun sweepParts(local: FileSpace, data: FileSpace?, retro: FileSpace?): Int {
+        val spaces = listOfNotNull(local, data, retro)
+        return PartNotes.sweep(spaces, all = spaces.all { SyncGames.alive(it) })
+    }
+
     private fun book(context: Context, of: String) = SyncBook(File(File(context.filesDir, DIR), FolderPlace.hex(java.security.MessageDigest.getInstance("SHA-256").digest(of.toByteArray())).take(16) + ".json"))
 
     /** The games' side for the place that's set up; null when none is. */
