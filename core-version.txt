@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 4b042fef07d6724984795058dcaca9b947b3395b 2027-01-01 05:43:53 -0600 Avoid waiting on busy replay memory for a spare refresh
+commit: e11de0f820debb9d097b185f6b33c4bf16a5dacb 2027-01-01 07:44:29 -0600 Wait for each shader a changed resolution needs, not for their number
 uncommitted: none
-built: 2027-01-01 05:45
-md5: a359692d3ae978adfb7e79e04c8e832d
+built: 2027-01-01 07:46
+md5: 675d98d59abbc52ad4c765e2fa3fc929
