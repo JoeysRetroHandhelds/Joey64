@@ -539,7 +539,7 @@ private fun AboutTab(updates: UpdateModel, onHints: (List<Hint>) -> Unit, modifi
         else -> listOf(back)
     }
     val (aboutTitle, aboutText) = when (focused) {
-        "ver" -> stringResource(R.string.about_version) to ""
+        "ver" -> stringResource(R.string.about_version) to "Joey64 ${updates.installed} (${updates.installedCode})"
         "core" -> stringResource(R.string.about_core) to stringResource(R.string.about_core_text, info.coreDetail)
         "rdr" -> stringResource(R.string.about_renderer) to stringResource(R.string.about_renderer_text)
         "dev" -> stringResource(R.string.about_device) to info.deviceDetail
