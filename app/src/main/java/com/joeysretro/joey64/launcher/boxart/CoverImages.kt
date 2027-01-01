@@ -64,6 +64,14 @@ object CoverImages {
         }
     }
 
+    // Check the actual file before replacing a chosen picture. A cached tile can
+    // outlive its storage card, so decode a small copy without touching the cache.
+    internal fun canDecode(open: () -> InputStream?): Boolean {
+        val probe = decode(64, open) ?: return false
+        probe.recycle()
+        return true
+    }
+
     // A document stream need not support reset. Reopen after reading just the dimensions.
     private inline fun decode(width: Int, open: () -> InputStream?): android.graphics.Bitmap? {
         val o = BitmapFactory.Options()

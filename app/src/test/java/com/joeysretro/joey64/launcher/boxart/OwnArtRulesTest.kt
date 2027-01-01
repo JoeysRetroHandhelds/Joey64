@@ -7,6 +7,17 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class OwnArtRulesTest {
+    @Test fun removingTheCardAfterAScanKeepsTheChosenPicture() {
+        val picture = OwnPicture(listOf("a.png"), 123, 1)
+        val folder = OwnArt.State("tree", "card", emptyList(), mapOf("a" to picture))
+        assertEquals(true, folder.canChoose("a") { it == picture })
+        assertEquals(false, folder.canChoose("a") { false })
+        assertEquals(false, folder.canChoose("a") { throw java.io.FileNotFoundException() })
+        assertEquals(false, folder.canChoose("a") { throw SecurityException() })
+        assertEquals(false, folder.copy(open = false).canChoose("a") { throw AssertionError() })
+        assertEquals(picture, folder.available("a"))
+    }
+
     @Test fun folderCountTracksVisibleGamesEvenBeforeAnotherFolderScan() {
         val pictures = (1..102).associate { it.toString() to OwnPicture(listOf("$it.png"), 123, 1) }
         val folder = OwnArt.State("tree", "card", emptyList(), pictures, games = 100)

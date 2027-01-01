@@ -839,8 +839,14 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** Box art, From your folder: its picture again, in place of a chosen one, a downloaded one or none. */
     suspend fun chooseOwnArt(game: LibraryGame): Boolean {
-        // The folder may have gone away since the choice was drawn.
-        if (OwnArt.state?.available(game.md5) == null) return false
+        // The last scan and the cached tile can both predate removal of the card.
+        val folder = OwnArt.state ?: return false
+        val readable = withContext(Dispatchers.IO) {
+            folder.canChoose(game.md5) { picture ->
+                com.joeysretro.joey64.launcher.boxart.CoverImages.canDecode { OwnArt.open(getApplication(), picture) }
+            }
+        }
+        if (!readable || OwnArt.state !== folder) return false
         OwnArt.use(getApplication(), game.md5, own = true)
         withContext(Dispatchers.IO) { db.forgetArt(game.id); boxArt.dropCustom(game.md5) }
         com.joeysretro.joey64.launcher.boxart.CoverImages.changed()

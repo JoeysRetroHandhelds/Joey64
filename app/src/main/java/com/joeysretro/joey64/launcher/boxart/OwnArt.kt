@@ -40,6 +40,11 @@ object OwnArt {
         /** Keep matches while the card is out, but don't offer to replace a chosen cover with one. */
         fun available(md5: String) = if (open) pictures[md5] else null
 
+        internal fun canChoose(md5: String, probe: (OwnPicture) -> Boolean): Boolean {
+            val picture = available(md5) ?: return false
+            return coverOrNull { probe(picture) } == true
+        }
+
         /** Matches also include hidden games and games on another card. Count only the current library. */
         fun matched(visible: List<com.joeysretro.joey64.launcher.data.LibraryGame>) =
             visible.count { it.md5 in pictures }
