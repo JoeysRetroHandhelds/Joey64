@@ -57,8 +57,9 @@ internal object PageRules {
     val HELD = mapOf(PageRows.PAUSED to 1)
 
     /** Explicit title or pause, even when artwork is unavailable. Other readings keep the last scene bright while waiting. */
-    fun signal(spec: JSONObject, names: List<String>, snapshot: IntArray): Map<String, Int>? =
+    fun signal(spec: JSONObject, names: List<String>, snapshot: IntArray): Map<String, Int>? = try {
         signal(spec, reading(spec, names, snapshot))
+    } catch (_: Exception) { null } // as in values(): the next reading may be right again
 
     /** The fields by name. While the instrument is played, the scene's own film sign doesn't count as one. */
     private fun reading(spec: JSONObject, names: List<String>, snapshot: IntArray): Map<String, Int> {

@@ -30,6 +30,7 @@ class SpyTVTest {
                 for (bad in listOf("previous" to 27,"demo" to 1,"remote0" to 255)) {
                     val values = plan.names.map { (raw+bad).getValue(it) }.toIntArray()
                     assertNull(PageRules.values(spec,plan.names,values,emptySet()))
+                    assertNull(PageRules.signal(spec,plan.names,values))
                 }
             }
         }
