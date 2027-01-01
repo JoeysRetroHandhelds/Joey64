@@ -239,9 +239,27 @@ int main() {
     check(!offer(12,plan({value(0x100),texture})), "no stride with texture pointer");
     texture[3] = 0; texture[8] = companion::maxDepth + 1;
     check(!offer(12,plan({value(0x100),texture})), "texture depth limit");
+    auto pairs = row({0x200,0,24,16,7,1,0,0,2,24,0});
+    word(0x100,2); word(0x318,0x80001000u);
+    check(offer(12,plan({value(0x100),pairs})), "counted coordinate pairs");
+    companion::show(12,true); frame(); frame(); frame();
+    at = unsigned(shown(12,1)); art.reset(companion::pictureCopy(&env,12,at));
+    check(art && art->size()==24 && art->front()==99 && (*art)[15]==23 && (*art)[16]==0 && !art->back(),
+          "strided pairs with zero padding");
+    for (int count : {0,4,2}) {
+        word(0x100,count);
+        if (count==2) word(0x318,0x807ffff0u);
+        companion::again(12,at); frame();
+        art.reset(companion::pictureCopy(&env,12,at));
+        check(!art, "empty, oversized or truncated array");
+    }
+    pairs[5]=2;
+    check(!offer(12,plan({value(0x100),pairs})), "missing count field");
+    pairs[5]=1; pairs[3]=0;
+    check(!offer(12,plan({value(0x100),pairs})), "missing pair stride");
     // Pictures behind a pointer: wherever the game loaded them, and none for a pointer that leads out of its memory.
     const auto moved = [](int at, int length, int offset) { return row({at, 0, length, 0, 0, 0, 0, 0, 1, offset}); };
-    word(0x200, int(0x80003000u)); for (int i = 0; i < 16; ++i) { ram[0x3008 + i] = uint8_t(40 + i); ram[0x5008 + i] = uint8_t(80 + i); }
+    word(0x100, 5); word(0x200, int(0x80003000u)); for (int i = 0; i < 16; ++i) { ram[0x3008 + i] = uint8_t(40 + i); ram[0x5008 + i] = uint8_t(80 + i); }
     check(offer(14, plan({value(0x100), moved(0x200, 16, 8)})), "pictures behind a pointer");
     companion::show(14, true); frame(); frame(); frame();
     art.reset(companion::pictureCopy(&env, 14, unsigned(shown(14, 1))));

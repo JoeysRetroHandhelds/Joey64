@@ -102,7 +102,11 @@ static bool check(Plan& p, size_t rows) {
         const int width = f[1];
         if (!width) {
             const int length = f[2], step = f[3];
-            if (f[8] && (f[8] < 0 || f[8] > maxDepth || step || f[4])) return false;
+            if (f[4] == 7) {
+                // A movable array of coordinate pairs, bounded by a live count.
+                if (step <= 0 || f[8] < 1 || f[8] > maxDepth || f[5] <= 0 ||
+                    size_t(f[5]) > r - p.ranges || f[5] - 1 == p.titleField) return false;
+            } else if (f[8] && (f[8] < 0 || f[8] > maxDepth || step || f[4])) return false;
             if (f[4] == 5) {
                 if (p.titleField < 0 || step || length <= 0 || length % 4 || f[0] < 0 || f[0] % 4 ||
                     length > int(titleLimit - p.titleBytes) || f[0] > memory - length || ++p.titleRanges > 96) return false;
@@ -112,7 +116,7 @@ static bool check(Plan& p, size_t rows) {
             if (p.titleRanges) return false;
             if (length <= 0 || length % 4 || f[0] < 0 || f[0] % 4 || length > int(artLimit - p.artBytes) ||
                 f[0] > memory - (f[8] ? 4 : length) || ++p.ranges > 48) return false;
-            if (f[8] < 0 || f[8] > maxDepth || (f[8] && (step || f[4] || f[5]))) return false;
+            if (f[8] < 0 || f[8] > maxDepth || (f[8] && f[4] != 7 && (step || f[4] || f[5]))) return false;
             if (step && (step < 8 || step > 256 || step % 4 || length % 8 || f[0] + int64_t(length / 8 - 1) * step > memory - 8)) return false;
             p.artBytes += length;
             continue;
@@ -460,7 +464,16 @@ static void sample(unsigned frameEpoch, const uint8_t* mem, size_t bytes, unsign
         for (size_t i = first; takeArt && i < end; ++i) {
             const int* row = plan.fields.data() + stride * i;
             const size_t length = row[2];
-            if (row[8]) {
+            if (row[4] == 7) {
+                const int count = values[row[5] - 1];
+                int64_t addr = row[0];
+                takeArt = count > 0 && count <= row[2] / 8 && follow(mem, row, addr) &&
+                    addr >= 0 && !(addr % 4) && addr + int64_t(count - 1) * row[3] <= memory - 8;
+                for (int j = 0; takeArt && j < count; ++j)
+                    takeArt = fetch(artwork.data() + at + 8 * j, mem + addr + j * row[3], 8);
+                // A shorter course must not retain bytes from the previous one.
+                if (takeArt) std::memset(artwork.data() + at + count * 8, 0, length - count * 8);
+            } else if (row[8]) {
                 int64_t addr = row[0];
                 takeArt = follow(mem, row, addr) && addr >= 0 && addr <= memory - row[2] && !(addr % 4)
                     && fetch(artwork.data() + at, mem + addr, length);
