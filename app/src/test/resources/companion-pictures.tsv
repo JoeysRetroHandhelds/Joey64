@@ -216,7 +216,7 @@ NM8E	["0","1","bg","board","games0","games2","indices0","indices1","indices10","
 NM8J	["0","1","bg","board","games0","games2","indices0","indices1","indices10","indices11","indices12","indices13","indices14","indices15","indices2","indices3","indices4","indices5","indices6","indices7","indices8","indices9","logo","points0","points1","points3","portrait0","portrait1","portrait10","portrait2","portrait4","portrait7"]
 NMBE	["@padded/count","@padded/letters"]
 NMDE	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/4","@padded/5","@padded/6","@padded/7","@padded/D","@padded/G","@padded/N","@padded/O","@padded/T","@padded/W","@padded/colon","@padded/helmet13","@padded/helmet3","@padded/name13","@padded/name3"]
-NMEE	["@padded/0","@padded/2","@padded/4","@padded/5","@padded/6","@padded/7","@padded/M","@padded/N","@padded/blade","@padded/skull0","@padded/skull1"]
+NMEE	["@padded/0","@padded/2","@padded/4","@padded/5","@padded/6","@padded/7","@padded/name0","@padded/name1","@padded/name10","@padded/name11","@padded/name12","@padded/name13","@padded/name14","@padded/name15","@padded/name16","@padded/name17","@padded/name2","@padded/name3","@padded/name4","@padded/name5","@padded/name6","@padded/name7","@padded/name8","@padded/name9","@padded/blade","@padded/skull0","@padded/skull1"]
 NMFE	["0","1","2","3","4","5","6","7","8","9","A","E","H","I","L","O","P","R","S","T","logo","player1357706733","slate"]
 NMGD	["@padded/1","@padded/2","@padded/5","@padded/A","@padded/E","@padded/G","@padded/O","@padded/P","@padded/R","@padded/S"]
 NMGE	["@padded/1","@padded/2","@padded/5","@padded/A","@padded/E","@padded/G","@padded/O","@padded/P","@padded/R","@padded/S"]

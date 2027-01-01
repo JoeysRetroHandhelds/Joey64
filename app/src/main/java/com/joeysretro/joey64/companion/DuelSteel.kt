@@ -37,7 +37,7 @@ internal object DuelSteel {
         tile(ones,first+256f,158f,7.5f)
         repeat(2) { i ->
             val y=394f+391*i
-            tile(if(i==0) "N" else "M",620f,y,8f,true)
+            tile("name"+values.getValue(if(i==0) "left" else "right"),620f,y,8f,true)
             val health=values.getValue(if(i==0) "namira" else "mordos")
             c.save()
             c.translate(620f,y+168)

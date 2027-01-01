@@ -1,43 +1,37 @@
 package com.joeysretro.joey64.companion
 
 import java.io.File
-import java.security.MessageDigest
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
 class DuelSteelTest {
-    @Test fun namesAndBothDigitsMustAgreeWithTheSelectedFight() {
-        for ((tag, width) in listOf(12674 to 75, 34432 to 116, 42624 to 119, 33418 to 76)) {
-            val spec = JSONObject(File("src/main/assets/companion/NMEE.json").readText())
-            val art = spec.getJSONObject("matchArt")
-            val pair = art.keys().asSequence().map { art.getJSONArray(it) }.single { it.getInt(0) == tag }
-            val bytes = byteArrayOf(4, 3, 2, 1)
-            val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            art.put(hash, pair)
-            spec.put("artSharedTail", 0)
-            assertArrayEquals(bytes, PageArtwork.verifiedBank(spec, ByteArray(12) + bytes))
-            val left = spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images").getJSONArray(0)
-            assertEquals(width, left.getJSONArray(7).getInt(2))
+    @Test fun everyFighterHasANamePlateAndBothDigitsMustAgree() {
+        for ((code, base) in listOf("NMEE" to 0x80203c7c.toInt(), "NMEP" to 0x80203d3c.toInt())) {
+            val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
             val names = PagePlan.of(spec).names
+            val banks = spec.getJSONArray("banks")
+            assertEquals((0..17).map { "name$it" }, (0..17).map {
+                banks.getJSONObject(it).getJSONArray("images").getJSONArray(0).getString(0)
+            })
             val values = names.associateWith { 0 }.toMutableMap()
-            val name = spec.getJSONArray("matchFields").getString(0)
-            values[name] = tag
-            values["mordosTag"] = 41617
             fun page() = PageRules.values(spec, names, names.map { values.getValue(it) }.toIntArray(), emptySet())
             fun clock(slot: String) {
                 values["tens$slot"] = 4
                 values["ones$slot"] = 3
-                values["tens${slot}Tile"] = 0x80203cfc.toInt()
-                values["ones${slot}Tile"] = 0x80203cdc.toInt()
+                values["tens${slot}Tile"] = base + 4 * 32
+                values["ones${slot}Tile"] = base + 3 * 32
             }
             assertNull(page())
             clock("Alt")
-            assertEquals(4, page()?.get("tens"))
-            assertEquals(3, page()?.get("ones"))
-            values[name] = 0
-            assertNull(page())
-            values[name] = tag
+            for (fighter in 0..17) {
+                values["left"] = fighter
+                values["right"] = 17 - fighter
+                assertEquals(fighter, page()?.get("left"))
+                assertEquals(17 - fighter, page()?.get("right"))
+                assertEquals(4, page()?.get("tens"))
+                assertEquals(3, page()?.get("ones"))
+            }
             clock("")
             assertNull(page())
             values["onesAltTile"] = 0

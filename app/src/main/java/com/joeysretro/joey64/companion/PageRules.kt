@@ -87,10 +87,10 @@ internal object PageRules {
             if (getValue("world") == 1 && getValue("level") == spec.getInt("harvestTerrain") &&
                 x in -22784f..6400f && z in -22784f..6400f) this["@terrain"] = 1
         }
-        if (spec.has("duelNames")) {
+        if (spec.has("duelDigitBase")) {
             // Mace can place both timer objects one slot later. The glyph pointer in
             // each object must identify exactly the digit that object claims to show.
-            val digitBase = spec.optLong("duelDigitBase", 0x80203c7cL).toInt()
+            val digitBase = spec.getLong("duelDigitBase").toInt()
             val slot = listOf("", "Alt").single { suffix ->
                 fun digit(key: String, max: Int): Boolean {
                     val n = read.getValue(key + suffix)

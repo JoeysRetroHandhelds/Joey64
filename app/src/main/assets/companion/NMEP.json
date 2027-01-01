@@ -2,36 +2,23 @@
   "sha256": "73762463297ce7b9c82d8d8630b0d523d93ce9753630357dcda9341443ba26d0",
   "banks": [
     {
-      "codec": "raw",
-      "offset": "0",
+      "codec": "deflate",
+      "offset": "427480",
+      "length": 17475,
+      "size": 83872,
       "images": [
         [
-          "N",
-          "0",
+          "name0",
+          "650",
           128,
           16,
           4,
-          "800",
+          "e50",
           null,
           [
+            6,
             0,
-            0,
-            75,
-            16
-          ]
-        ],
-        [
-          "M",
-          "a00",
-          128,
-          16,
-          4,
-          "1200",
-          null,
-          [
-            0,
-            0,
-            128,
+            114,
             16
           ]
         ]
@@ -41,12 +28,454 @@
       "goldInk": true
     },
     {
-      "codec": "raw",
-      "offset": "0",
+      "codec": "deflate",
+      "offset": "2dad00",
+      "length": 31657,
+      "size": 103744,
+      "images": [
+        [
+          "name1",
+          "6100",
+          128,
+          16,
+          4,
+          "6900",
+          null,
+          [
+            6,
+            0,
+            116,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "228dc0",
+      "length": 18420,
+      "size": 63232,
+      "images": [
+        [
+          "name2",
+          "820",
+          128,
+          16,
+          4,
+          "1020",
+          null,
+          [
+            6,
+            0,
+            74,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "63bda0",
+      "length": 13873,
+      "size": 41248,
+      "images": [
+        [
+          "name3",
+          "520",
+          128,
+          16,
+          4,
+          "d20",
+          null,
+          [
+            6,
+            0,
+            82,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "356da0",
+      "length": 34957,
+      "size": 87056,
+      "images": [
+        [
+          "name4",
+          "1db0",
+          128,
+          16,
+          4,
+          "25b0",
+          null,
+          [
+            5,
+            0,
+            54,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "1c3910",
+      "length": 7274,
+      "size": 18112,
+      "images": [
+        [
+          "name5",
+          "570",
+          128,
+          16,
+          4,
+          "d70",
+          null,
+          [
+            5,
+            0,
+            94,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "71a790",
+      "length": 16479,
+      "size": 40704,
+      "images": [
+        [
+          "name6",
+          "7800",
+          128,
+          16,
+          4,
+          "8000",
+          null,
+          [
+            5,
+            0,
+            70,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "58e5a0",
+      "length": 17942,
+      "size": 58176,
+      "images": [
+        [
+          "name7",
+          "19d0",
+          128,
+          16,
+          4,
+          "21d0",
+          null,
+          [
+            6,
+            0,
+            122,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "5c8090",
+      "length": 36670,
+      "size": 78480,
+      "images": [
+        [
+          "name8",
+          "1690",
+          128,
+          16,
+          4,
+          "1e90",
+          null,
+          [
+            5,
+            0,
+            94,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "4bc560",
+      "length": 21975,
+      "size": 34944,
+      "images": [
+        [
+          "name9",
+          "2570",
+          128,
+          16,
+          4,
+          "2d70",
+          null,
+          [
+            6,
+            0,
+            72,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "781a00",
+      "length": 21498,
+      "size": 46592,
+      "images": [
+        [
+          "name10",
+          "2a00",
+          128,
+          16,
+          4,
+          "3200",
+          null,
+          [
+            5,
+            0,
+            81,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "276020",
+      "length": 49931,
+      "size": 129280,
+      "images": [
+        [
+          "name11",
+          "1260",
+          128,
+          16,
+          4,
+          "1a60",
+          null,
+          [
+            5,
+            0,
+            92,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "6e5890",
+      "length": 14575,
+      "size": 58688,
+      "images": [
+        [
+          "name12",
+          "bc40",
+          128,
+          16,
+          4,
+          "c440",
+          null,
+          [
+            6,
+            0,
+            62,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "4ec990",
+      "length": 42861,
+      "size": 100544,
+      "images": [
+        [
+          "name13",
+          "99b0",
+          128,
+          16,
+          4,
+          "a1b0",
+          null,
+          [
+            6,
+            0,
+            105,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "6bbbb0",
+      "length": 32796,
+      "size": 113264,
+      "images": [
+        [
+          "name14",
+          "c1c8",
+          128,
+          16,
+          4,
+          "c9c8",
+          null,
+          [
+            11,
+            0,
+            58,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "7ecf90",
+      "length": 32109,
+      "size": 75120,
+      "images": [
+        [
+          "name15",
+          "eb90",
+          128,
+          16,
+          4,
+          "f390",
+          null,
+          [
+            6,
+            0,
+            72,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "405980",
+      "length": 5829,
+      "size": 20592,
+      "images": [
+        [
+          "name16",
+          "770",
+          128,
+          16,
+          4,
+          "f70",
+          null,
+          [
+            5,
+            0,
+            39,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true,
+      "goldInk": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "5c8090",
+      "length": 36670,
+      "size": 78480,
+      "images": [
+        [
+          "name17",
+          "2090",
+          128,
+          16,
+          4,
+          "2890",
+          null,
+          [
+            1,
+            0,
+            119,
+            16
+          ]
+        ]
+      ],
+      "flipY": true,
+      "padGlyphs": true
+    },
+    {
+      "codec": "deflate",
+      "offset": "755d30",
+      "length": 92721,
+      "size": 277696,
       "images": [
         [
           "0",
-          "1400",
+          "1870",
           32,
           32,
           "ia8",
@@ -59,7 +488,7 @@
         ],
         [
           "1",
-          "1800",
+          "1c70",
           32,
           32,
           "ia8",
@@ -72,7 +501,7 @@
         ],
         [
           "2",
-          "1c00",
+          "2070",
           32,
           32,
           "ia8",
@@ -85,7 +514,7 @@
         ],
         [
           "3",
-          "2000",
+          "2470",
           32,
           32,
           "ia8",
@@ -98,7 +527,7 @@
         ],
         [
           "4",
-          "2400",
+          "2870",
           32,
           32,
           "ia8",
@@ -111,7 +540,7 @@
         ],
         [
           "5",
-          "2800",
+          "2c70",
           32,
           32,
           "ia8",
@@ -124,7 +553,7 @@
         ],
         [
           "6",
-          "2c00",
+          "3070",
           32,
           32,
           "ia8",
@@ -137,7 +566,7 @@
         ],
         [
           "7",
-          "3000",
+          "3470",
           32,
           32,
           "ia8",
@@ -150,7 +579,7 @@
         ],
         [
           "8",
-          "3400",
+          "3870",
           32,
           32,
           "ia8",
@@ -163,7 +592,7 @@
         ],
         [
           "9",
-          "3800",
+          "3c70",
           32,
           32,
           "ia8",
@@ -231,32 +660,34 @@
       "padGlyphs": true
     },
     {
-      "codec": "raw",
-      "offset": "0",
+      "codec": "deflate",
+      "offset": "755d30",
+      "length": 92721,
+      "size": 277696,
       "images": [
         [
           "blade",
-          "3c00",
+          "33ed0",
           128,
           16,
           4,
-          "4400"
+          "346d0"
         ],
         [
           "skull0",
-          "4600",
+          "3be60",
           20,
           20,
           4,
-          "4790"
+          "3bff0"
         ],
         [
           "skull1",
-          "4990",
+          "3c1f0",
           20,
           20,
           4,
-          "4b20"
+          "3c380"
         ]
       ],
       "flipY": true,
@@ -264,12 +695,6 @@
     }
   ],
   "fields": {
-    "mordosTag": [
-      "2d5e94",
-      2,
-      41617,
-      41617
-    ],
     "namira": [
       "8b284",
       4,
@@ -293,30 +718,6 @@
       4,
       0,
       4294967295
-    ],
-    "namiraTag": [
-      "33bcf4",
-      2,
-      0,
-      65535
-    ],
-    "executionerTag": [
-      "337854",
-      2,
-      0,
-      65535
-    ],
-    "lordTag": [
-      "340d04",
-      2,
-      0,
-      65535
-    ],
-    "ragnarTag": [
-      "33dea4",
-      2,
-      0,
-      65535
     ],
     "tensTile": [
       "15262c",
@@ -353,6 +754,18 @@
       4,
       0,
       4294967295
+    ],
+    "left": [
+      "13c6c8",
+      4,
+      0,
+      17
+    ],
+    "right": [
+      "13c6c4",
+      4,
+      0,
+      17
     ]
   },
   "page": [
@@ -368,101 +781,6 @@
     "#221924",
     1.0
   ],
-  "chunks": [
-    [
-      3390704,
-      2048
-    ],
-    [
-      3392752,
-      512
-    ],
-    [
-      3373136,
-      2048
-    ],
-    [
-      3375184,
-      512
-    ],
-    [
-      3411200,
-      2048
-    ],
-    [
-      3413248,
-      512
-    ],
-    [
-      3399328,
-      2048
-    ],
-    [
-      3401376,
-      512
-    ],
-    [
-      2973328,
-      2048
-    ],
-    [
-      2975376,
-      512
-    ],
-    [
-      2118064,
-      1024
-    ],
-    [
-      2119088,
-      1024
-    ],
-    [
-      2120112,
-      1024
-    ],
-    [
-      2121136,
-      1024
-    ],
-    [
-      2122160,
-      1024
-    ],
-    [
-      2123184,
-      1024
-    ],
-    [
-      2124208,
-      1024
-    ],
-    [
-      2125232,
-      1024
-    ],
-    [
-      2126256,
-      1024
-    ],
-    [
-      2127280,
-      1024
-    ],
-    [
-      2324496,
-      2560
-    ],
-    [
-      2357152,
-      912
-    ],
-    [
-      2358064,
-      912
-    ]
-  ],
-  "artSha256": "9e9b0b1fde781227b18c08f70e2cf0fc2d79efa3ca270dd70d5625965e8bc889",
   "logo": {
     "resident": {
       "layout": "duelSteel",
@@ -514,43 +832,5 @@
       }
     ]
   ],
-  "duelNames": {
-    "12674": [
-      "namiraTag",
-      75
-    ],
-    "34432": [
-      "executionerTag",
-      116
-    ],
-    "42624": [
-      "lordTag",
-      119
-    ],
-    "33418": [
-      "ragnarTag",
-      76
-    ]
-  },
-  "matchArt": {
-    "9e9b0b1fde781227b18c08f70e2cf0fc2d79efa3ca270dd70d5625965e8bc889": [
-      12674,
-      41617
-    ],
-    "be7a99e00ab2e277bc4c29e9ecf93e2a82078b1975b0a515037c099c0a832df9": [
-      34432,
-      41617
-    ],
-    "ef620a57fef98e93b9bd319c68dbc229ef26abf98ac0cd015092b568fb80503f": [
-      42624,
-      41617
-    ],
-    "494cc14329b8bd086d59bb27ffc37d0595bf713ae400f782cd9e5f30d0ea6950": [
-      33418,
-      41617
-    ]
-  },
-  "artCopies": 4,
-  "artSharedTail": 17184,
   "duelDigitBase": 2149596476
 }
