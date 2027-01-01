@@ -784,7 +784,7 @@ internal object PageBanks {
         val n=byte(0)
         val w=byte(5)
         val h=byte(6)
-        require(n in 1..6 && (data.getInt(0) and 0xffffff)==0 && w in 1..8 && h in 1..8)
+        require(n in 1..6 && byte(1) + w*8 <= 48 && byte(3) + h*8 <= 32 && w > 0 && h > 0)
         val stride=3+130*w*h
         require(data.limit()==5+n*stride && colors.length()==9)
         val palette=IntArray(9) { Color.parseColor(colors.getString(it)) }
@@ -809,8 +809,7 @@ internal object PageBanks {
                 }
             }
         }
-        val small=Bitmap.createBitmap(pixels,w*8,h*8,Bitmap.Config.ARGB_8888)
-        return Bitmap.createScaledBitmap(small,w*64,h*64,false)
+        return Bitmap.createBitmap(pixels,w*8,h*8,Bitmap.Config.ARGB_8888)
     }
 
     // Read takeoff, gates and landing from the course, in world coordinates.
@@ -1248,6 +1247,17 @@ internal object PageBanks {
     /** With [work], the level maps and the title's castle are not drawn: each waits there under its name. */
     fun decode(rom:ByteBuffer,profile:JSONObject,work:PageWork?=null):Map<String,Bitmap> {
         val art=decodeBanks(rom,profile,work)
+        profile.optJSONArray("roomBanks")?.let { banks ->
+            val colors = profile.getJSONArray("cellMap")
+            for (i in 0 until banks.length()) {
+                val entry = banks.getJSONArray(i)
+                val at = entry.getString(0).toInt(16)
+                val data = ring(rom, at, entry.getInt(1), rom.getInt(at), false, false, false)
+                val name = BombBase.cartridge(data)
+                require(name !in art)
+                art[name] = cellMap(data, colors)
+            }
+        }
         if (profile.optJSONObject("logo")?.optString("scene")=="grandTour")
             art["course"]=GrandTour.track(art)
         if (profile.optJSONObject("logo")?.optString("scene")=="runner")
@@ -1706,7 +1716,6 @@ internal object PageBanks {
             }
             if (bank.has("dirtPath")) DirtTrack.route(data,bank.getInt("dirtPath"),result)
             bank.optJSONArray("waypoints")?.let { result["course"]=waypoints(data,it) }
-            bank.optJSONArray("cellMap")?.let { result["room"]=cellMap(data,it) }
             bank.optJSONArray("atlas")?.let { sheet ->
                 val base=sheet.getInt(0)
                 val pitch=sheet.getInt(1)

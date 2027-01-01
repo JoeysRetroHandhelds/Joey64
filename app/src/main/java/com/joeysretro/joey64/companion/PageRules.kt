@@ -190,6 +190,13 @@ internal object PageRules {
         if ("studField" in row && !DerbyDistance.matches(row)) return false
         if ("shogiHead" in row && ShogiPosition.pieces(row)==null) return false
         when (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)) {
+            "bombBase" -> {
+                val room = BombBase.room(row)
+                if (room !in pictures) return false
+                if (room.startsWith("small/") &&
+                    (Float.fromBits(row.getValue("px")) !in 1550f..3150f ||
+                     Float.fromBits(row.getValue("pz")) !in 750f..2350f)) return false
+            }
             "mahjongDo" -> if (MahjongDo.hand(row) == null) return false
             "jinseiGame" -> if (!JinseiGame.valid(row)) return false
             "stableGate" -> if (!StableGate.valid(row)) return false

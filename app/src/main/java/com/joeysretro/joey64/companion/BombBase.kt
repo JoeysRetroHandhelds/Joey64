@@ -4,9 +4,57 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import java.nio.ByteBuffer
 
-/** Adventure counters and the first Green Garden room, one square per 100 game units. */
+/** Adventure counters and the current room, one square per 100 game units. */
 internal object BombBase {
+    // Packed rooms have a five-byte header, then 24 blocks per layer. In memory
+    // the dimensions are expanded and each layer header gains one padding byte.
+    private const val packed = 3123
+    private const val live = 3124
+    private val probes = intArrayOf(361, 1159, 825, 1559, packed + 319)
+
+    fun fields(base: Int): Map<String, Int> = buildMap {
+        put("roomHeader", base + 12)
+        for (i in 0 until 6) put("layer$i", base + 16 + i * live)
+        for ((i, offset) in probes.withIndex()) {
+            put("cell$i", base + 18 + offset / packed * live + offset % packed)
+        }
+    }
+
+    // Some rooms have the same layer types. Distinguish those by their cells.
+    // Only read layers present in this room, as old layers outlive a transition.
+    private fun key(count: Int, type: Int, layer: (Int) -> Int, cell: (Int) -> Int): String {
+        require(count in 1..6)
+        return buildString {
+            append("room/").append(type)
+            repeat(count) { append('/').append(layer(it)) }
+            append(':')
+            for (i in probes.indices) if (probes[i] / packed < count) append('/').append(cell(i))
+        }
+    }
+
+    fun cartridge(data: ByteBuffer): String {
+        fun byte(i: Int) = data.get(i).toInt() and 255
+        if (byte(5) == 2 && byte(6) == 2) {
+            require(byte(0) == 3 && byte(1) == 16 && byte(2) == 0 && byte(3) == 8)
+            return "small/${byte(4)}/${byte(7)}"
+        }
+        require(byte(5) == 6 && byte(6) == 4)
+        return key(byte(0), byte(4), { byte(7 + it * packed) }, { byte(8 + probes[it]) })
+    }
+
+    fun room(values: Map<String, Int>): String {
+        val header = values.getValue("roomHeader")
+        if (header and 0xffffff == 0x202) {
+            require(values.getValue("mapSize") == 0x03100008)
+            return "small/${header ushr 24}/${values.getValue("layer0")}"
+        }
+        require(header and 0xffffff == 0x604 && values.getValue("mapSize") and 0xffffff == 0)
+        return key(values.getValue("mapSize") ushr 24, header ushr 24,
+            { values.getValue("layer$it") }, { values.getValue("cell$it") })
+    }
+
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
         val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val edges = c.clipBounds
@@ -30,38 +78,44 @@ internal object BombBase {
             row += 38f + row*.086f
         }
 
-        // Only Green Garden has a verified room grid and player position.
-        val garden = values.getValue("world") == 0
-        if (garden) {
+        val room = art.getValue(room(values))
+        run {
             rect(65f,29f,1110f,807f,0xff151833,42f)
             rect(73f,38f,1094f,778f,0xff687bbd,32f)
             rect(80f,45f,1080f,758f,0xff1b2147,24f)
-            val room = art.getValue("room")
             // Preserve the ROM collision grid. A bevel marks changes in elevation.
-            val pixels = IntArray(32*384)
-            for (z in 0 until 32) room.getPixels(pixels,z*384,384,0,8*z+4,384,1)
-            fun cell(x: Int, z: Int) = pixels[z*384 + 8*x+4]
-            for (z in 0 until 32) {
+            val cols = room.width
+            val rows = room.height
+            val step = minOf(1056f / cols, 704f / rows)
+            val leftEdge = 620f - step * cols / 2
+            val pixels = IntArray(cols * rows)
+            room.getPixels(pixels,0,cols,0,0,cols,rows)
+            fun cell(x: Int, z: Int) = pixels[z * cols + x]
+            for (z in 0 until rows) {
                 var x = 0
-                while (x < 48) {
+                while (x < cols) {
                     val color = cell(x,z)
                     val start = x++
-                    while (x < 48 && cell(x,z) == color) x++
-                    val l = 92f + start*22
-                    val top = 72f + z*22
-                    val w = (x-start)*22f
-                    rect(l,top,w+1.5f,23.5f,color.toLong())
-                    rect(l,top,2f,22f,0x42ffffff)
-                    rect(l+w-3f,top,3f,22f,0x55001324)
+                    while (x < cols && cell(x,z) == color) x++
+                    val l = leftEdge + start*step
+                    val top = 72f + z*step
+                    val w = (x-start)*step
+                    rect(l,top,w+1.5f,step+1.5f,color.toLong())
+                    rect(l,top,2f,step,0x42ffffff)
+                    rect(l+w-3f,top,3f,step,0x55001324)
                     for (column in start until x) {
-                        val u = 92f+column*22
-                        if (z==0 || cell(column,z-1)!=color) rect(u,top,22f,3f,0x59ffffff)
-                        if (z==31 || cell(column,z+1)!=color) rect(u,top+17,22f,5f,0x66091b2c)
+                        val u = leftEdge+column*step
+                        if (z==0 || cell(column,z-1)!=color) rect(u,top,step,3f,0x59ffffff)
+                        if (z==rows-1 || cell(column,z+1)!=color) rect(u,top+step-5,step,5f,0x66091b2c)
                     }
                 }
             }
-            val x = 620f + (Float.fromBits(values.getValue("px"))-2350f)*.22f
-            val y = 424f + (Float.fromBits(values.getValue("pz"))-1550f)*.22f
+            // The map header places the first cell in world coordinates.
+            val header = values.getValue("mapSize")
+            val originX = (header ushr 16) and 255
+            val originZ = header and 255
+            val x = leftEdge + ((Float.fromBits(values.getValue("px")) + 50f) / 100f - originX) * step
+            val y = 72f + ((Float.fromBits(values.getValue("pz")) + 50f) / 100f - originZ) * step
             ink.color = 0xff11112d.toInt()
             c.drawCircle(x,y,42f,ink)
             ink.color = 0xfffadc52.toInt()
@@ -69,7 +123,7 @@ internal object BombBase {
             icon("face",x,y,58f)
         }
 
-        val top = if (garden) 848f else 442f
+        val top = 848f
         // Timer uses the same eight digits as the live HUD.
         rect(59f,top,1122f,196f,0xff111532,64f)
         rect(71f,top+11f,1098f,171f,0xff465bac,53f)

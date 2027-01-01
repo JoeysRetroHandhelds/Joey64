@@ -270,33 +270,55 @@ class PageTest {
         }
     }
 
-    @Test fun adventureCountersRequireTheMatchingFirstRoomAndTarget() {
-        val spec = JSONObject(File("src/main/assets/companion/NBME.json").readText())
-        val fields = spec.getJSONObject("fields")
-        val keys = fields.keys().asSequence().toList()
-        val row = keys.associateWith { 0 }.toMutableMap()
-        fun page() = PageRules.values(spec, keys, keys.map { row.getValue(it) }.toIntArray(), setOf("room"))
-        row["play"] = 1
-        row["timer"] = 538
-        row["lives"] = 2
-        for (world in 0..3) {
-            row["world"] = world
-            val size = (if (world < 2) 6 else 5) shl 24
-            row["mapSize"] = size
-            for (target in 12000..15000 step 1000) {
-                row["target"] = target
-                if (target == 12000 + world * 1000) assertEquals(538, page()?.get("timer"))
-                else assertNull(page())
+    @Test fun adventureMapsFollowTheLoadedGridAcrossRooms() {
+        for (code in listOf("NBME", "NBMP", "NBMJ")) {
+            val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
+            val plan = PagePlan.of(spec)
+            val keys = plan.names
+            val row = keys.associateWith { 0 }.toMutableMap()
+            val packed = java.nio.ByteBuffer.allocate(5 + 3123 * 6)
+            packed.put(5, 6).put(6, 4)
+            row["roomHeader"] = 0x604
+            row["play"] = 1
+            row["timer"] = 538
+            row["lives"] = 2
+            for (world in 0..5) {
+                row["world"] = world
+                row["stage"] = world % 4
+                row["roomId"] = world + 1
+                row["mapSize"] = (world + 1) shl 24
+                packed.put(0, (world + 1).toByte())
+                val pictures = setOf(BombBase.cartridge(packed))
+                fun page() = PageRules.values(spec, keys, keys.map { row.getValue(it) }.toIntArray(), pictures)
+                assertEquals(538, page()?.get("timer"))
+                row["cell0"] = 1
+                assertNull(page())
+                row["cell0"] = 0
+                row["layer$world"] = 2
+                assertNull(page())
+                row["layer$world"] = 0
+                row["play"] = 0
+                assertNull(page())
+                row["play"] = 1
+                row["pause"] = 1
+                assertEquals(PageRules.HELD, page())
+                row["pause"] = 0
             }
-            row["target"] = 12000 + world * 1000
-            row["pause"] = 1
-            assertEquals(PageRules.HELD, page())
-            row["pause"] = 0
-            row["roomId"] = 1
+        }
+    }
+
+    @Test fun compactRoomChecksBothCoordinates() {
+        val spec = JSONObject(File("src/main/assets/companion/NBME.json").readText())
+        val keys = PagePlan.of(spec).names
+        val row = keys.associateWith { 0 }.toMutableMap()
+        row.putAll(mapOf("roomHeader" to 0x202, "mapSize" to 0x03100008, "play" to 1, "timer" to 100))
+        fun page() = PageRules.values(spec, keys, keys.map { row.getValue(it) }.toIntArray(), setOf("small/0/0"))
+        row["pz"] = 750f.toBits()
+        for ((axis, edge) in listOf("px" to 3150f, "pz" to 2350f)) {
+            row[axis] = (edge + 1f).toBits()
             assertNull(page())
-            row["roomId"] = 0
-            row["mapSize"] = size xor (3 shl 24)
-            assertNull(page())
+            row[axis] = edge.toBits()
+            assertNotNull(page())
         }
     }
 

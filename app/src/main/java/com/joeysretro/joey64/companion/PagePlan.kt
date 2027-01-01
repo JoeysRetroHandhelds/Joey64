@@ -93,6 +93,14 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                 return PagePlan(names + extra.keys, rows + extra.values.flatten().toIntArray() + tail)
             }
             val widget = spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)
+            if (widget == "bombBase") {
+                val base = fields.getJSONArray("mapSize").getString(0).toInt(16)
+                val cells = BombBase.fields(base)
+                val extra = cells.map { (name, at) ->
+                    listOf(at, if (name == "roomHeader") 4 else 1, 0, -1, 0, -1, 0, 0, 0) + List(MAX_DEPTH) { 0 }
+                }
+                return PagePlan(names + cells.keys, rows + extra.flatten().toIntArray() + tail)
+            }
             if (widget == "podRace" || widget == "aeroScope") {
                 val roster = linkedMapOf<String, List<Int>>()
                 fun address(key: String) = fields.getJSONArray(key).getString(0).toInt(16)
