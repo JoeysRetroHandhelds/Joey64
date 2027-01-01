@@ -250,6 +250,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val trusted = next.component?.packageName == packageName && next.component?.className == GAME_START
         if (next.data == null && !(trusted && hasRom(next))) return
         val fresh = Intent(this, MainActivity::class.java).setAction(next.action).setDataAndType(next.data, next.type)
+        GameSource.forwardRead(next.flags, next.clipData) { read, clip ->
+            fresh.addFlags(read)
+            fresh.clipData = clip
+        }
         if (trusted) {
             fresh.component = next.component
             fresh.putExtras(next)

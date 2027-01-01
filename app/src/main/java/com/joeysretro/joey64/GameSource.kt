@@ -1,6 +1,7 @@
 package com.joeysretro.joey64
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.Handler
@@ -15,6 +16,13 @@ internal data class GameSource(val name: String, val bytes: Long, val document: 
     companion object {
         // Leave room for slow storage. A provider can ignore cancellation or block in query itself.
         const val TIMEOUT_MS = 45_000L
+
+        // Give the replacement activity its own temporary read grant. The
+        // previous screen may finish before the ROM has been copied.
+        internal fun <T> forwardRead(flags: Int, clip: T?, grant: (Int, T?) -> Unit) {
+            val read = flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+            if (read != 0) grant(read, clip)
+        }
 
         private fun read(context: Context, uri: Uri, signal: CancellationSignal): GameSource? {
             val resolver = context.contentResolver

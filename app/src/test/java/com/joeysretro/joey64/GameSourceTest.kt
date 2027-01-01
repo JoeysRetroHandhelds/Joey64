@@ -1,11 +1,24 @@
 package com.joeysretro.joey64
 
+import android.content.Intent
 import com.joeysretro.joey64.states.GameStates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GameSourceTest {
+    @Test fun replacementGetsItsOwnReadGrantForDataAndClippedUrisOnly() {
+        val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        val other = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        val clips = listOf("content://test/second", "content://test/cart")
+        val grants = mutableListOf<Pair<Int, List<String>?>>()
+        GameSource.forwardRead(other, clips) { _, _ -> error("no read grant to pass on") }
+        GameSource.forwardRead(other or read, clips) { f, c -> grants += f to c }
+        GameSource.forwardRead<List<String>>(read, null) { f, c -> grants += f to c }
+        assertEquals(listOf(read to clips, read to null), grants)
+    }
+
     @Test fun onlyTheProviderNamesAnOrdinaryGame() {
         val name = GameSource.nameOf("My Game (USA).z64", "primary:folder/wrong.z64") { error("unexpected lookup") }
         assertEquals("My Game (USA).z64", name)
