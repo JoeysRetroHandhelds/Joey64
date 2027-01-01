@@ -183,6 +183,7 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                 else -> PageBanks.decode(source,spec) + PageBanks.decode(
                     ByteBuffer.wrap(extra),spec.getJSONObject("cartridge"))
             }
+            if (spec.has("watchTable")) GadgetWatch.lettering(spec, decoded)
             if (spec.optBoolean("clubLedger"))
                 return PageArtwork(spec, ClubLedger.prepare(source,decoded), decodedRoute)
             if (spec.optBoolean("wireRun"))

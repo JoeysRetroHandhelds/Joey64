@@ -111,6 +111,7 @@ internal object PageRows {
     }
 
     fun select(spec: JSONObject, values: Map<String, Int>): JSONArray {
+        if ("briefing" in values && spec.has("watchTable")) return GadgetWatch.rows(spec, values)
         val moment = moment(spec, values)
         val known = moment == null && hasPlace(spec,values)
         val common = moment?.getJSONArray("page") ?: spec.getJSONArray(if (known) "page" else "fallback")
