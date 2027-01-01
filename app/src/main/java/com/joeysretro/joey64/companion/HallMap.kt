@@ -21,13 +21,17 @@ internal object HallMap {
             fun expand(n:Int)=((word shr n) and 31)*255/31
             return 0xff000000.toInt() or (expand(11) shl 16) or (expand(6) shl 8) or expand(1)
         }
-        val scene=IntArray(320*240)
-        for(y in 0..239) for(x in 0..319) {
-            val ink=if(y in 6..57 && x in 88..231) at(x-88,y-6+240) else 255
-            scene[320*y+x]=if(ink==255) rgb(at(x,y),292) else rgb(ink,294)
-        }
+        val scene=picture({ x,y -> rgb(at(x,y),292) }, { x,y -> at(x,y+240) }, { rgb(it,294) })
         return Bitmap.createBitmap(scene,320,240,Bitmap.Config.ARGB_8888)
     }
+
+    inline fun picture(arch: (Int,Int)->Int, letters: (Int,Int)->Int, color: (Int)->Int) =
+        IntArray(320*240) { i ->
+            val x = i%320
+            val y = i/320
+            val ink = if (y in 6..57 && x in 88..231) letters(x-88,y-6) else 255
+            if (ink==255) arch(x,y) else color(ink)
+        }
 
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
         val p=Paint(1)

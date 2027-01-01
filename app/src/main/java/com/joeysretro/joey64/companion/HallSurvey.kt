@@ -12,6 +12,7 @@ internal class HallSurvey(private val spec: JSONObject, rom: ByteArray, private 
     class Level(val vertices: Int, val endpoints: IntArray, val walls: BooleanArray)
     private val levels = mutableMapOf<Int,Level>()
     private val tiles = ByteArray(8192)
+    val title: IntArray
     var current: Level? = null
         private set
     private var lastRead = 0L
@@ -22,7 +23,7 @@ internal class HallSurvey(private val spec: JSONObject, rom: ByteArray, private 
         require(source.getInt(base)==0x49574144)
         val count = source.getInt(base+4)
         val directory = base+source.getInt(base+8)
-        require(count in 295..8192 && directory in base..rom.size-count*16)
+        require(count in 3654..8192 && directory in base..rom.size-count*16)
         fun offset(i: Int): Int {
             require(i in 0 until count)
             return (base+source.getInt(directory+16*i)).also { require(it in base..rom.size-5) }
@@ -35,6 +36,21 @@ internal class HallSurvey(private val spec: JSONObject, rom: ByteArray, private 
             packed.limit(start+size)
             return Lzhuf.decode(packed,start+4,length,mapStream=true).order(ByteOrder.LITTLE_ENDIAN)
         }
+        // A load can skip the title completely. Use the original two palettes
+        // until the game's brightness-adjusted version is available.
+        val arch = unpack(3070,16+328*240)
+        val letters = unpack(3653,16+144*52)
+        fun palette(index: Int): IntArray {
+            val colors = unpack(index,768)
+            fun component(): Int = ((colors.get().toInt() and 255) ushr 3)*255/31
+            return IntArray(256) {
+                (255 shl 24) or (component() shl 16) or (component() shl 8) or component()
+            }
+        }
+        val sky = palette(3071)
+        val ink = palette(3066)
+        title = HallMap.picture({ x,y -> sky[arch.get(16+y*328+x).toInt() and 255] },
+            { x,y -> letters.get(16+y*144+x).toInt() and 255 }, { ink[it] })
         val seal = unpack(294,16+128*128)
         for (i in 0 until 4096) tiles[i] = seal.get(16+(i/64)*256+(i%64)*2)
         unpack(60,16+4096).apply { position(16) }.get(tiles,4096,4096)

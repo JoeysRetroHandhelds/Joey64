@@ -133,7 +133,12 @@ internal class GamePage(context: Context, private val rom: String, private val h
             }.orEmpty()
             val levelArt = (backgrounds ?: if (levelMaps.isEmpty()) null else LevelPictures.mapsOnly())
                 ?.with(levelMaps, cache)
-            val first = art?.pictures ?: if (halls==null && (whole || (fromCartridge && spec.optJSONObject("logo")?.has("resident") != true))) PageBanks.titlePictures(ByteBuffer.wrap(read), spec) else emptyMap()
+            val first = art?.pictures ?: when {
+                halls != null -> mapOf("@hallTitle" to Bitmap.createBitmap(halls.title,320,240,Bitmap.Config.ARGB_8888))
+                whole || (fromCartridge && spec.optJSONObject("logo")?.has("resident") != true) ->
+                    PageBanks.titlePictures(ByteBuffer.wrap(read), spec)
+                else -> emptyMap()
+            }
             ui.post {
                 if (closed) return@post
                 levels = levelArt
