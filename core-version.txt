@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 50e21fae68032aa8d49e61b74d5fc590bb5daa0f 2027-01-01 10:45:23 -0600 Keep presenting at the selected scale during prolonged page allocation failure
+commit: 854106df02432dafccf0555d9af53e27234bc36f 2027-01-01 11:12:02 -0600 Publish the 64DD disk ID atomically across swaps and shutdown
 uncommitted: none
-built: 2027-01-01 10:46
-md5: 40e7473916cd90dc552d452a233056d4
+built: 2027-01-01 11:13
+md5: 23b605656cbfa27a97972e285c85dc8d
