@@ -276,7 +276,7 @@ fun ControllerTextField(
             androidx.compose.material3.Icon(
                 androidx.compose.ui.res.painterResource(if (showPassword) com.joeysretro.joey64.R.drawable.ic_eye_off else com.joeysretro.joey64.R.drawable.ic_eye),
                 contentDescription = androidx.compose.ui.res.stringResource(if (showPassword) com.joeysretro.joey64.R.string.field_hide_password else com.joeysretro.joey64.R.string.field_show_password),
-                tint = if (lit) c.accent else c.textDim,
+                tint = rowTextColor(c, lit, if (lit) c.accent else c.textDim),
                 modifier = Modifier.padding(start = 8.dp).size(18.dp)
                     .clickable(interactionSource = null, indication = null) { onToggleShow() },
             )
