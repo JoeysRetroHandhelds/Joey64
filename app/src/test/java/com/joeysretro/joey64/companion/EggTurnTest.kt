@@ -20,4 +20,12 @@ class EggTurnTest {
         row["text"]=1
         assertEquals(PageRules.HELD,read())
     }
+
+    @Test fun anyPlayerMayHaveAnyEgg() {
+        val spec = org.json.JSONObject(java.io.File("src/main/assets/companion/NTWJ.json").readText())
+        val parts = spec.getJSONArray("artParts")
+        assertEquals(4, parts.length())
+        for (i in 0..3) assertEquals("[${2048 + 32 * i},32]", parts.getJSONArray(i).toString())
+        assertEquals(5, spec.getJSONArray("artKnown").length())
+    }
 }
