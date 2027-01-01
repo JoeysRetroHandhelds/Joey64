@@ -454,10 +454,24 @@ internal fun SettingsTabs(
                 .clickable(remember { MutableInteractionSource() }, null) { scope.launch { scroll.animateScrollBy(scroll.viewportSize * if (back) -0.6f else 0.6f) } }
                 .padding(vertical = 2.dp))
     }
-    // The tabs stop short of an arrow, so it reads on its own.
+    // Between swipes show whole tabs. Leave room for the focus outline in the gaps.
     val cut = Modifier.drawWithContent {
         val room = 10.dp.toPx(); val short = 3.dp.toPx()
-        clipRect(left = if (scroll.canScrollBackward) short else -room, right = size.width + if (scroll.canScrollForward) -short else room,
+        var left = if (scroll.canScrollBackward) short else -room
+        var right = size.width + if (scroll.canScrollForward) -short else room
+        if (!scroll.isScrollInProgress && sizes.all { it > 0 }) {
+            val gap = 12.dp.roundToPx()
+            var x = -scroll.value
+            for (width in sizes) {
+                val end = x + width
+                if (width < size.width - 2 * spare) {
+                    if (x < 0 && end > 0) left = end + gap / 2f
+                    if (x < size.width && end > size.width) right = x - gap / 2f
+                }
+                x = end + gap
+            }
+        }
+        clipRect(left = left, right = right,
             top = -room, bottom = size.height + room) { this@drawWithContent.drawContent() }
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
