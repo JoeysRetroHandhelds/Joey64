@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: e11de0f820debb9d097b185f6b33c4bf16a5dacb 2027-01-01 07:44:29 -0600 Wait for each shader a changed resolution needs, not for their number
+commit: 8eeb1da88b0805a452ad75bfe23e0af6bc0bdc6f 2027-01-01 08:38:58 -0600 Use typed setup and texture reads with 16-bit coverage on selected Adreno scales
 uncommitted: none
-built: 2027-01-01 07:46
-md5: 675d98d59abbc52ad4c765e2fa3fc929
+built: 2027-01-01 08:41
+md5: 73150dd7a019b7a96c2096bc4e6f09e4
