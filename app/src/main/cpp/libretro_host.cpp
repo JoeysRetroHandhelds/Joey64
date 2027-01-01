@@ -715,7 +715,6 @@ std::string g_dumpPath;
 
 // Per N64 port (Controls, Phase 4: up to four players).
 constexpr int kPorts = 4;
-std::atomic<int> g_buttons[kPorts] = {};
 TapEdges g_tapEdges[kPorts]; // presses not yet seen by a poll, so sub-frame taps still register
 int g_polledButtons[kPorts] = {};       // emulation thread only
 std::atomic<int> g_analog[kPorts][2][2] = {};
@@ -1341,8 +1340,6 @@ void traceFrame(double audioWaitMs) {
 int g_minPressPolls = 2;
 bool g_tapAgain = true;
 TapHold g_tapHold[kPorts];
-// Presses taken back (a closing lid's touch, LidTouch): bits whose tap hold ends at the next poll.
-std::atomic<int> g_tapForget[kPorts] = {};
 // Late input: the core polls at vertical blank, at the end of retro_run, but the game reads the
 // controller during the next retro_run, after the audio and vsync waits. So the buttons are sampled
 // at the game's first read after each poll instead (sticks are always read live). Retroid Flip,
@@ -1451,9 +1448,7 @@ bool cpuBusy() {
 
 void sampleButtons() {
     for (int p = 0; p < kPorts; ++p) {
-        const int taps = g_tapEdges[p].taps.exchange(0), bounced = g_tapEdges[p].bounced.exchange(0);
-        const int forget = g_tapForget[p].exchange(0);
-        const int down = g_buttons[p].load();
+        const auto [taps, forget, down, bounced] = g_tapEdges[p].take();
         const int shown = g_tapHold[p].poll(taps, forget, down, bounced, g_minPressPolls, g_tapAgain);
         g_polledButtons[p] = shown | (p == 0 ? g_probeMask : 0);
         // Turbo: pressed for the first half of each beat, let go for the second (10 a second: 3 polls each).
@@ -6349,8 +6344,7 @@ static int64_t tapClockMs() {
 
 JNIEXPORT void JNICALL JNI(setButtons)(JNIEnv*, jobject, jint port, jint mask) {
     if (port < 0 || port >= kPorts) return;
-    const int was = g_buttons[port].exchange(mask), down = mask & ~was;
-    g_tapEdges[port].change(was, mask, tapClockMs());
+    const int down = g_tapEdges[port].change(mask, tapClockMs());
     if (down) freeze::presses.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -6358,8 +6352,7 @@ JNIEXPORT void JNICALL JNI(setButtons)(JNIEnv*, jobject, jint port, jint mask) {
 // Keep ordinary short-tap handling only for A/B/X/Start/Select.
 JNIEXPORT void JNICALL JNI(setTrainButtons)(JNIEnv*, jobject, jint mask) {
     constexpr int momentary = 0x200f;
-    const int was = g_buttons[2].exchange(mask);
-    g_tapEdges[2].change(was & momentary, mask & momentary, tapClockMs());
+    g_tapEdges[2].change(mask, tapClockMs(), momentary);
 }
 
 // Plays a macro on [port] from its next poll: each step's RetroPad bits and stick for its frames.
@@ -6401,8 +6394,7 @@ JNIEXPORT void JNICALL JNI(setTurboOn)(JNIEnv*, jobject, jboolean on) { g_turboO
 // A press taken back (LidTouch): a poll that hasn't seen it never will, and one that has holds it no longer.
 JNIEXPORT void JNICALL JNI(forgetTaps)(JNIEnv*, jobject, jint port, jint mask) {
     if (port < 0 || port >= kPorts) return;
-    g_tapEdges[port].taps.fetch_and(~mask);
-    g_tapForget[port] |= mask;
+    g_tapEdges[port].forget(mask);
 }
 JNIEXPORT void JNICALL JNI(setDevEnv)(JNIEnv* env, jobject, jstring kvs) {
     const char* s = env->GetStringUTFChars(kvs, nullptr);

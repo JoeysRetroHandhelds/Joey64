@@ -25,9 +25,9 @@ struct Run { std::vector<bool> shown; int presses = 0; };
 static Run play(const std::vector<Ev>& ev, double period, double phase, int minPress, bool again, bool old) {
     TapHold h; TapEdges e; Old o; Run r; size_t k = 0; int b = 0; bool was = false;
     for (double t = phase; t < ev.back().t + 12 * period; t += period) {
-        for (; k < ev.size() && ev[k].t <= t; ++k) { int m = ev[k].down ? 1 : 0; e.change(b, m, (int64_t)(1000 + ev[k].t)); b = m; }
-        int taps = e.taps.exchange(0), bo = e.bounced.exchange(0);
-        bool s = old ? o.poll(taps & 1, false, b & 1, minPress) : h.poll(taps, 0, b, bo, minPress, again) & 1;
+        for (; k < ev.size() && ev[k].t <= t; ++k) { int m = ev[k].down ? 1 : 0; e.change(m, (int64_t)(1000 + ev[k].t)); b = m; }
+        const auto [taps, forget, level, bo] = e.take();
+        bool s = old ? o.poll(taps & 1, false, b & 1, minPress) : h.poll(taps, forget, level, bo, minPress, again) & 1;
         r.shown.push_back(s); r.presses += s && !was; was = s;
     }
     return r;
@@ -36,6 +36,31 @@ static double rnd(double a, double b) { return a + (b - a) * rand() / RAND_MAX; 
 
 int main() {
     srand(1);
+    {
+        TapHold h;
+        TapEdges e;
+        auto poll = [&]() {
+            auto s = e.take();
+            return h.poll(s.taps, s.forget, s.down, s.bounced, 2, true);
+        };
+        CHECK(poll() == 0);
+        CHECK(e.change(3, 100) == 3);
+        for (int i = 0; i < 5; ++i) CHECK(poll() == 3);
+        e.change(0, 200);
+        CHECK(poll() == 0);
+        e.change(3, 240);
+        e.change(0, 245);
+        e.forget(2);
+        CHECK(poll() == 1);
+        e.forget(1);
+        CHECK(poll() == 0);
+        // Lever levels follow the latest detent while momentary buttons keep their hold.
+        e.change(0x11, 300, 0x200f);
+        CHECK(poll() == 0x11);
+        e.change(0x20, 301, 0x200f);
+        CHECK(poll() == 0x21);
+        CHECK(poll() == 0x20);
+    }
     // Single presses, and presses far enough apart: exactly as before, any length, any poll rate.
     for (int i = 0; i < 200000; ++i) {
         double period = rnd(14, 60), t = 0; int mp = 1 + rand() % 4; std::vector<Ev> ev;

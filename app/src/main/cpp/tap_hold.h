@@ -11,7 +11,7 @@
 // poll or so later than it was made; a single press is shown exactly as before. A release shorter than kBounceMs is the
 // switch bouncing, not a second press.
 #pragma once
-#include <atomic>
+#include <mutex>
 #include <cstdint>
 
 struct TapHold {
@@ -42,25 +42,41 @@ private:
 
 // The UI side of one port: presses and their releases as they come, taken by the emulation thread at its next poll.
 struct TapEdges {
-    std::atomic<int> taps{0}, bounced{0};
-    // [mask]: the buttons down from now on, [was]: before; [nowMs]: any clock that only goes forward.
-    void change(int was, int mask, int64_t nowMs) {
-        const int down = mask & ~was, up = was & ~mask;
-        int quick = 0;
+    // Publish a button level and its edge together. Seeing the level one poll before
+    // its edge would make a single held button look like a second press.
+    int change(int mask, int64_t nowMs, int momentary = 0xffff) {
+        std::lock_guard<std::mutex> lock(mutex);
+        const int down = mask & ~level & momentary, up = level & ~mask & momentary;
+        level = mask;
         for (int i = 0; i < 16; ++i) {
             const int b = 1 << i;
-            if (up & b) upAt[i].store(nowMs, std::memory_order_relaxed);
-            if ((down & b) && nowMs - upAt[i].load(std::memory_order_relaxed) < TapHold::kBounceMs) quick |= b;
+            if (up & b) upAt[i] = nowMs;
+            if (!(down & b)) continue;
+            if (nowMs - upAt[i] >= TapHold::kBounceMs) bounced &= ~b;
+            else if (!(taps & b)) bounced |= b;
         }
-        if (!down) return;
-        // A press after a real release since the last poll counts as one, whatever bounced before or after it.
-        const int real = down & ~quick, seen = taps.load();
-        bounced |= quick & ~seen;
-        bounced &= ~real;
         taps |= down;
+        return down;
+    }
+
+    void forget(int mask) {
+        std::lock_guard<std::mutex> lock(mutex);
+        taps &= ~mask;
+        bounced &= ~mask;
+        forgotten |= mask;
+    }
+
+    struct Sample { int taps, forget, down, bounced; };
+    Sample take() {
+        std::lock_guard<std::mutex> lock(mutex);
+        Sample result{taps, forgotten, level, bounced};
+        taps = forgotten = bounced = 0;
+        return result;
     }
 
 private:
-    std::atomic<int64_t> upAt[16] = {{-1000}, {-1000}, {-1000}, {-1000}, {-1000}, {-1000}, {-1000}, {-1000},
-                                     {-1000}, {-1000}, {-1000}, {-1000}, {-1000}, {-1000}, {-1000}, {-1000}};
+    std::mutex mutex;
+    int level = 0, taps = 0, forgotten = 0, bounced = 0;
+    int64_t upAt[16] = {-1000, -1000, -1000, -1000, -1000, -1000, -1000, -1000,
+                        -1000, -1000, -1000, -1000, -1000, -1000, -1000, -1000};
 };
