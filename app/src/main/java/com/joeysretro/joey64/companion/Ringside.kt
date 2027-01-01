@@ -56,6 +56,7 @@ internal object Ringside {
             val key=if(secondRound) {
                 if(i==0) "thunder" else "samchay"
             } else if(i==0) "rivera" else "brown"
+            val portrait=if(secondRound) key else "boxer"+values.getValue(if(i==0) "leftBoxer" else "rightBoxer")
             val tint=if(i==0) 0xffc61915 else 0xff153ec4
             val y=226f+i*428
             for(j in 0..2) {
@@ -66,7 +67,7 @@ internal object Ringside {
             box(38f,y,345f,346f,tint)
             box(50f,y+12,321f,322f,if(secondRound) 0xff080910 else 0xff292833)
             p.alpha=255
-            c.drawCenteredImage(art.getValue(key),null,210.5f,y+13,if(secondRound) 223f else 320f,320f,p)
+            c.drawCenteredImage(art.getValue(portrait),null,210.5f,y+13,if(secondRound) 223f else 320f,320f,p)
             for(j in 0..1) {
                 val top=y+105+78*j
                 val n=values.getValue(key+if(j==0) "HP" else "Energy")
