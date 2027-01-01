@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: b80ebd8f3474064b2a50ab01e7cd9625817fb3de 2027-01-01 03:23:04 -0600 Decline speculative states when saves or voice input cannot be rewound
+commit: 5f1f0a70a40d428b3aa87cea95ae24f1be0f5099 2027-01-01 03:41:47 -0600 arMLEt: derived graphics microcodes never make the emulation thread wait
 uncommitted: none
-built: 2027-01-01 03:26
-md5: 4cef2dff466f80adfb9cb3e87af89bc2
+built: 2027-01-01 03:45
+md5: 9cc63204442b33352b45d4f7b27def7d
