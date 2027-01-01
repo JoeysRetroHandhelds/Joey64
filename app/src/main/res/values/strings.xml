@@ -4485,6 +4485,7 @@
         <item quantity="other">%1$d more games</item>
     </plurals>
     <string name="storage_preparing">Joey64 is preparing graphics. Try again when it\'s done.</string>
+    <string name="storage_count_incomplete">Couldn\'t count everything.</string>
     <string name="storage_clear">Clear</string>
     <string name="storage_clear_detail">Games may stutter a little until it\'s made again</string>
     <string name="storage_clear_title">Clear prepared shaders?</string>

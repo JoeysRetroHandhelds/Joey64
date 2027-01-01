@@ -145,6 +145,7 @@ fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks:
     }
     val text = when {
         at == Kind.Shaders && refusal != null && !panel.isWide -> refusal
+        use?.incomplete == true -> words.get(R.string.storage_count_incomplete)
         else -> words.get(help(at))
     }
     fun canRead(k: Kind) = !panel.isWide && k != Kind.TexturePacks && k != Kind.Shaders && !use?.parts?.get(k).isNullOrEmpty()

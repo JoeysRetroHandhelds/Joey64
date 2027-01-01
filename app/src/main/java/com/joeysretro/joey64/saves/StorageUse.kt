@@ -35,7 +35,7 @@ object StorageUse {
     enum class Kind { TexturePacks, States, Screenshots, BoxArt, Shaders, Badges, Backups, Saves, Other }
 
     /** [sizes] so far; [done] once everything is counted. [parts]: a kind's biggest games or packs, the biggest first. */
-    data class Use(val sizes: Map<Kind, Long>, val parts: Map<Kind, List<Pair<String, Long>>>, val free: Long, val done: Boolean) {
+    data class Use(val sizes: Map<Kind, Long>, val parts: Map<Kind, List<Pair<String, Long>>>, val free: Long, val done: Boolean, val incomplete: Boolean = false) {
         val total get() = sizes.values.sum()
     }
 
@@ -57,11 +57,12 @@ object StorageUse {
         val app = context.applicationContext
         job = scope.launch {
             val began = System.currentTimeMillis()
+            val tally = Tally()
+            var titles = emptyMap<String, String>()
             try {
                 val before = _use.value?.takeIf { it.done }
-                val tally = Tally()
-                val names = names(app)
-                fun out(done: Boolean) = Use(tally.sizes(), tally.parts(names), app.filesDir.usableSpace, done)
+                titles = names(app)
+                fun out(done: Boolean) = Use(tally.sizes(), tally.parts(titles), app.filesDir.usableSpace, done)
                 own(app).forEach { root -> walk(root) { path, size -> if (!isActive) throw InterruptedException(); tally.add(path, size) } }
                 packs(app, tally)
                 if (before == null) _use.value = out(false)
@@ -75,7 +76,10 @@ object StorageUse {
                 prefs(app).edit().putLong("total", whole.total).apply()
                 JLog.i(TAG, "counted ${tally.files} files, ${whole.total shr 20} MB, in ${System.currentTimeMillis() - began} ms: " + whole.sizes.entries.joinToString { "${it.key} ${it.value shr 10} KB" })
             } catch (e: InterruptedException) { throw kotlinx.coroutines.CancellationException("stopped") }
-            catch (e: Exception) { JLog.w(TAG, "count stopped: $e"); _use.value = _use.value?.copy(done = true) }
+            catch (e: Exception) {
+                JLog.w(TAG, "count stopped: $e")
+                _use.value = tally.interrupted(titles, _use.value?.free ?: 0L)
+            }
         }
     }
 
@@ -135,6 +139,9 @@ object StorageUse {
         }
 
         fun name(kind: Kind, name: String, size: Long) { named.getOrPut(kind) { HashMap() }.merge(name, size, Long::plus) }
+
+        fun interrupted(titles: Map<String, String>, free: Long) =
+            Use(sizes().filterValues { it > 0L }, parts(titles), free, done = false, incomplete = true)
 
         fun sizes(): Map<Kind, Long> = Kind.entries.associateWith { sums[it.ordinal] }
         fun parts(names: Map<String, String>): Map<Kind, List<Pair<String, Long>>> {

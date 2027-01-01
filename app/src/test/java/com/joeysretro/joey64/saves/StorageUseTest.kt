@@ -11,6 +11,20 @@ import org.junit.Test
 class StorageUseTest {
     private fun p(path: String) = path.split('/')
 
+    @Test fun interruptedCountsKeepOnlyKnownSizes() {
+        val tally = StorageUse.Tally()
+        val empty = tally.interrupted(emptyMap(), 0)
+        assertTrue(empty.incomplete)
+        assertTrue(empty.sizes.isEmpty())
+        tally.add(p("files/states/A.state"), 5)
+        val partial = tally.interrupted(mapOf("A" to "Example"), 100)
+        assertFalse(partial.done)
+        assertTrue(partial.incomplete)
+        assertEquals(5L, partial.total)
+        assertNull(partial.sizes[Kind.Shaders])
+        assertEquals(listOf("Example" to 5L), partial.parts[Kind.States])
+    }
+
     @Test fun everyFileIsOneKind() {
         for ((path, kind) in listOf(
             "files/states/A.state" to Kind.States, "files/states/labels/A.state.json" to Kind.States, "files/slotsave/A/3/state" to Kind.States,
