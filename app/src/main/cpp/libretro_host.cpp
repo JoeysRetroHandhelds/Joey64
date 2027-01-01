@@ -77,6 +77,7 @@
 #include "sound_join.h"
 #include "speed_hold.h"
 #include "tap_hold.h"
+#include "replay_frames.h"
 #include "quiet_run.h"
 #include "wide_words.h"
 
@@ -4037,19 +4038,20 @@ void runLoop() {
                     auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
                     size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
                     if (loaded && sram && rbRing[best].sram.size() == sramSize) memcpy(sram, rbRing[best].sram.data(), sramSize);
-                    rbRestoreFn(rbRing[best].np);
+                    if (loaded) rbRestoreFn(rbRing[best].np);
                     auto l1 = clk::now();
                     rbs.loadMs += std::chrono::duration<double, std::milli>(l1 - l0).count();
                     rbReplayingFn(1);
                     g_raReplay = g_raMute = g_raHide = true;
-                    for (uint32_t f = from; (int32_t)(f - rbFrame) < 0; ++f) {
+                    const bool replayed = loaded && replayFrames(from, rbFrame, [&](uint32_t f) {
                         if (f != from) rbTake(f);
                         double m2 = runOne(false);
                         if (m2 > 0) extra += m2;
-                    }
+                        return m2;
+                    });
                     g_raReplay = g_raMute = g_raHide = false; // g_raFresh stays: the shown frame below shows what they drew
                     rbReplayingFn(0);
-                    saveIsBack(g_running && !(g_vulkan && g_vk.lost()));
+                    saveIsBack(replayed && g_running && !g_coreShutDown && !gpuLost());
                     const int depth = (int)(rbFrame - from);
                     ++rbs.rollbacks; rbs.replayed += depth; rbs.deepest = std::max(rbs.deepest, depth);
                     extra += std::chrono::duration<double, std::milli>(l1 - l0).count();
@@ -4140,18 +4142,22 @@ void runLoop() {
                     if (loaded && sram && preRing[best].sram.size() == sramSize) memcpy(sram, preRing[best].sram.data(), sramSize);
                     const double loadMs = std::chrono::duration<double, std::milli>(clk::now() - l0).count();
                     auto a0 = clk::now();
+                    bool replayed = false;
                     if (loaded) {
-                        ranFrom = from;
                         g_raReplay = g_raMute = g_raHide = true;
-                        for (uint32_t f = from; f != preFrame; ++f) {
+                        replayed = replayFrames(from, preFrame, [&](uint32_t f) {
                             if (f != from) preTake(f);
-                            runOne(false);
-                            ++prs.again;
-                        }
+                            const double ms = runOne(false);
+                            if (ms >= 0) ++prs.again;
+                            return ms;
+                        });
+                        if (replayed) ranFrom = from;
                         g_raReplay = g_raMute = g_raHide = false; // g_raFresh stays: the frame below shows what they drew
                     }
-                    saveIsBack(g_running && !(g_vulkan && g_vk.lost()));
-                    g_rumbleAhead.done(from, giveRumble);
+                    const bool complete = replayed && g_running && !g_coreShutDown && !gpuLost();
+                    saveIsBack(complete);
+                    if (complete) g_rumbleAhead.done(from, giveRumble);
+                    else g_rumbleAhead.drop();
                     const double againMs = std::chrono::duration<double, std::milli>(clk::now() - a0).count();
                     prs.loadMs += loadMs; prs.againMs += againMs; extra = loadMs + againMs;
                     ++prs.back;
