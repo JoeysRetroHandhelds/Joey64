@@ -37,7 +37,10 @@ import java.io.IOException
 object OwnArt {
     /** [folders]: where the pictures were found, from the storage [place] down. [open]: the folder could be read last time. */
     data class State(val tree: String, val place: String, val folders: List<String>, val pictures: Map<String, OwnPicture> = emptyMap(),
-                     val games: Int = 0, val open: Boolean = true)
+                     val games: Int = 0, val open: Boolean = true) {
+        /** Keep matches while the card is out, but don't offer to replace a chosen cover with one. */
+        fun available(md5: String) = if (open) pictures[md5] else null
+    }
 
     /** What a folder picked during setup has, before there is a library. */
     data class Look(val tree: Uri, val place: String, val folders: List<String>, val games: Int)

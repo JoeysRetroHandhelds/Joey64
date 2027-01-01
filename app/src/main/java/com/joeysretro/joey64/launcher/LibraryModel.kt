@@ -838,12 +838,15 @@ class LibraryModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /** Box art, From your folder: its picture again, in place of a chosen one, a downloaded one or none. */
-    suspend fun chooseOwnArt(game: LibraryGame) {
+    suspend fun chooseOwnArt(game: LibraryGame): Boolean {
+        // The folder may have gone away since the choice was drawn.
+        if (OwnArt.state?.available(game.md5) == null) return false
         OwnArt.use(getApplication(), game.md5, own = true)
         withContext(Dispatchers.IO) { db.forgetArt(game.id); boxArt.dropCustom(game.md5) }
         com.joeysretro.joey64.launcher.boxart.CoverImages.changed()
         OwnArt.tidy(getApplication(), db)
         _all.value = withContext(Dispatchers.IO) { db.libraryGames() }
+        return true
     }
 
     /** Change box art › Choose image: [image] (a picked document) becomes the game's cover. */

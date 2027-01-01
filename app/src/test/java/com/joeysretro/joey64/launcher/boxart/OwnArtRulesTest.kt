@@ -7,6 +7,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class OwnArtRulesTest {
+    @Test fun closedFolderKeepsItsMatchButCannotReplaceAChosenCover() {
+        val picture = OwnPicture(listOf("a.png"), 123, 1)
+        val folder = OwnArt.State("tree", "card", emptyList(), mapOf("a" to picture))
+        assertEquals(picture, folder.available("a"))
+        assertNull(folder.available("b"))
+        val closed = folder.copy(open = false)
+        assertNull(closed.available("a"))
+        assertEquals(picture, closed.pictures["a"])
+    }
+
     /** A folder tree from its files' paths; a path that ends in "/" is an empty folder. */
     private class Tree(vararg paths: String, val broken: String? = null) {
         val files = paths.map { it.split('/') }
