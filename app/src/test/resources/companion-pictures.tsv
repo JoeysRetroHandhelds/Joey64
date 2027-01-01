@@ -245,7 +245,7 @@ NMXE	["/","0","1","2","3","4","5","6","8",":","=","A","E","H","L","M","P","T","l
 NMYE	["325","cap","end","medal","rail"]
 NN2E	["@padded/0","@padded/1","@padded/2","@padded/3","@padded/5","@padded/7","@padded/9","@padded/A","@padded/E","@padded/I","@padded/L","@padded/M","@padded/P","@padded/T","@padded/t","crowd","line","pave","tower"]
 NN6E	["1","2","face0","face1","face2","logo","v0","v1","v2"]
-NNAE	["2","4","6","A","C","D","E","F","G","H","I","L","M","N","O","P","R","S","T","U","Y","flash","theed"]
+NNAE	["!","'","-","0","1","2","3","4","5","6","7","8","9","A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","chart1","chart10","chart11","chart12","chart13","chart14","chart15","chart16","chart17","chart18","chart19","chart2","chart3","chart4","chart5","chart6","chart7","chart8","chart9","flash"]
 NNBE	["@decoder/firstCourtArt","logo"]
 NNCE	["@padded/skull","logo"]
 NNLE	["@decoder/hoopsArt","logo"]

@@ -161,7 +161,7 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
         /** From the running game's [snapshot] and [extra], a part of the cartridge. */
         fun ofScene(profile: JSONObject, snapshot: ByteArray, extra: ByteArray?): PageArtwork {
             val spec = JSONObject(profile.toString())
-            val compact = verifiedBank(spec, snapshot)
+            val compact = verifiedBank(spec, if (spec.optBoolean("briefings")) NabooRack.copies(snapshot) else snapshot)
             val bytes = spec.optJSONObject("artAssembly")?.let { assemble(compact, it) } ?: compact
             for(i in bytes.indices step 4) {
                 val a=bytes[i]
@@ -194,6 +194,7 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
                 }
             }
             words(spec,"residentWords",bytes)
+            if (spec.optBoolean("briefings")) NabooRack.prepare(spec,bytes)
             val source=ByteBuffer.wrap(bytes)
             if (spec.has("speedwayTransform")) SpeedwaySign.prepare(spec,source)
             val decodedRoute=spec.optJSONArray("lineMap")?.let { LineMap(source,it) }
