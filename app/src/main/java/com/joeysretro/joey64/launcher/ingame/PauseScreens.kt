@@ -73,7 +73,10 @@ sealed interface PauseScreen {
         const val RUNNING_BOARD = -1
     }
     /** The menu; [from] is the row focus goes back to (the one that opened the picker). */
-    data class Menu(val from: MenuRow = MenuRow.Resume) : PauseScreen
+    data class Menu(val from: MenuRow = MenuRow.Resume) : PauseScreen {
+        /** A fresh menu can have the same focus as the one that asked for the disk list. */
+        internal fun stillShowing(current: PauseScreen?) = current === this
+    }
     /**
      * The slot picker, for Save state ([save]) or Load state, over [slots] (Auto first, then Slots 1-10). [undo]: the undo
      * row's value under the slots (undomenu2 mockup 2026-11-23), null with nothing to undo (no row).

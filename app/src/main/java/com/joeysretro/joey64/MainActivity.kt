@@ -5412,10 +5412,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         override val diskNow: String? get() = drive?.let { it.now?.title ?: "" }
         override fun openDisks() {
             val d = drive ?: return
+            val menu = overlay?.screen as? com.joeysretro.joey64.launcher.ingame.PauseScreen.Menu ?: return
             // The library's disks are looked at the first time: a moment, off the main thread.
             stateHandler.post {
                 val rows = d.rows().map { r -> com.joeysretro.joey64.launcher.ingame.DiskRow(r.disk?.title, r.mark) { overlay?.screen = null; resumeOrAsk(); changeDisk(r.disk) } }
-                runOnUiThread { if (menuOpen && drive === d) overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Disks(d.now?.title, rows) }
+                runOnUiThread {
+                    if (menuOpen && drive === d && menu.stillShowing(overlay?.screen)) {
+                        overlay?.screen = com.joeysretro.joey64.launcher.ingame.PauseScreen.Disks(d.now?.title, rows)
+                    }
+                }
             }
         }
         override fun closePaks() {
