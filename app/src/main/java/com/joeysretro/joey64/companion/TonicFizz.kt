@@ -7,6 +7,10 @@ internal object TonicFizz {
     private const val ink = 0xff1a092a.toInt()
     private const val lime = 0xffbaec43.toInt()
 
+    /** The level running by the first four letters of its own name, in the order of the game's totals. */
+    private val levels = listOf("tota","sud0","cave","caro","nort","leca","cock","pyra","marm")
+        .map { it.fold(0) { word,ch -> word*256+ch.code } }
+
     private fun soda(c: Canvas,p: Paint) {
         p.shader = LinearGradient(0f,0f,0f,1080f,0xfffdce32.toInt(),0xfff74828.toInt(),Shader.TileMode.CLAMP)
         c.drawRect(-340f,0f,1580f,1080f,p)
@@ -79,6 +83,11 @@ internal object TonicFizz {
             p.color = purple
             c.drawCircle(x,y,r-21f,p)
         }
+        val level = levels.indexOf(values.getValue("level"))
+        // Only the slope is raced against a clock; the other levels have the two counters in the middle.
+        val race = level==0 && values.getValue("target")==95000
+        c.save()
+        if (!race) c.scale(1.1f,1.1f,620f,-1572f)
         for ((x,key) in listOf(372f to "life",868f to "swirl")) {
             disk(x,285f,164f)
             val w = if (key=="life") 71f else 132f
@@ -88,7 +97,7 @@ internal object TonicFizz {
             c.drawBitmap(icon,null,RectF(start,153f,start+2*w,417f),p)
         }
         numeral(values.getValue("lives"),372f,520f,123f)
-        val found = values.getValue("swirls")
+        val found = values.getValue("swirls$level")
         val fraction = PageStrip(c,p)
         var offset = 0f
         fun append(value: Int) {
@@ -100,10 +109,11 @@ internal object TonicFizz {
         append(found)
         val slash = offset + 39f
         offset += 67f
-        append(values.getValue("total"))
+        append(20)
+        val shift = fraction.shift(868f) // before the row is drawn: drawing empties it
         fraction.draw(868f)
         c.save()
-        c.translate(fraction.shift(868f)+slash-869f,0f)
+        c.translate(shift+slash-869f,0f)
         p.color = lime
         c.drawPath(Path().apply {
             moveTo(840f,561f)
@@ -114,6 +124,8 @@ internal object TonicFizz {
         },p)
 
         c.restore()
+        c.restore()
+        if (!race) return
 
         fun clock(y: Float,t: Int) {
             p.color = ink
