@@ -123,7 +123,7 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                         asker.ask(SyncAsk.Coming(l.own, picture(), l.coming)) { again(path) { it.move != SyncRules.Move.Nothing && !it.unread || it.move == SyncRules.Move.Nothing && it.coming == null } }
                             .also { if (it != SyncAsk.Answer.Back && it != SyncAsk.Answer.Again) saves.pass(l) }
                     // With nothing known of when they were the same, two that differ are for the data folder's own rules.
-                    l.move != SyncRules.Move.Ask || base == null && !l.isClash -> return true
+                    l.move != SyncRules.Move.Ask || base == null && book.page(k).base == null && !l.isClash -> return true
                     else -> asker.ask(SyncAsk.Two(l.own, picture(), l.other!!, SavePictures.of(space, file, l.other.sha))) { false }
                 }
                 when {

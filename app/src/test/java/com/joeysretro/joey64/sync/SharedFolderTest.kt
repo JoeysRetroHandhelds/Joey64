@@ -122,6 +122,20 @@ class SharedFolderTest {
         }
     }
 
+    /** A play that ended before its save was in the folder, then another device's save there: the launcher's look finds both changed first. */
+    @Test fun aSaveThatNeverReachedTheFolderIsAskedAbout() {
+        for (own in listOf(true, false)) for (looks in 0..2) {
+            val fa = tmp.newFolder(); val fb = tmp.newFolder(); val a = Dev("A", fa); val b = Dev("B", fb)
+            a.start(); a.play(1); carry(fa, fb); b.start(); b.tell(); carry(fb, fa); a.tell()
+            File(a.work, srm).let { it.writeBytes(v(2)); it.setLastModified(1_700_000_500_000L) }
+            b.play(3); carry(fb, fa)
+            repeat(looks) { a.push() }
+            assertTrue(a.start(if (own) SyncAsk.Answer.Own else SyncAsk.Answer.Other)); assertTrue("$own $looks", a.asked.single() is SyncAsk.Two)
+            assertArrayEquals(v(if (own) 2 else 3), a.now); has(a, 2); has(a, 3)
+            assertTrue(a.start()); a.push(); a.tell(); carry(fa, fb); assertTrue(b.start()); assertArrayEquals(v(if (own) 2 else 3), b.now)
+        }
+    }
+
     @Test fun aFolderWithSavesIsJoinedWithoutReplacingAny() {
         for (answer in listOf(SyncAsk.Answer.Own, SyncAsk.Answer.Other)) for (picked in listOf(false, true)) {
             val f = tmp.newFolder(); val a = Dev("A", f); a.start(); a.play(7); a.tell()

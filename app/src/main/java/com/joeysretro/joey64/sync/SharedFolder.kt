@@ -47,7 +47,8 @@ internal class SharedFolder(private val space: FileSpace, files: FileSpace, priv
             val clash = there.any { SyncRules.clashOf(it) == path.last() }
             val news = devices.any { d -> d.saves[k]?.sha?.let { it != base && it != page.base && it !in page.past && it != page.passed } == true }
             // A 64DD disk's save is 64 MB: it's read for a question only when there can be one.
-            val changed = base != null && (shared || !name.endsWith(".disk_save")) && steps.changed(name)
+            // Known once and not in step now: the data folder's rules found both changed while nothing was played.
+            val changed = if (base == null) page.base != null else (shared || !name.endsWith(".disk_save")) && steps.changed(name)
             if (!clash && !news && !changed) continue
             if (!(if (shared) asking else quiet).onlyAsk(name, base, asker, shared)) return false
         }
