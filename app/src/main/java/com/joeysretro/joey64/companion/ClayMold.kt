@@ -34,6 +34,62 @@ internal object ClayMold {
         error("Unterminated clay texture")
     }
 
+    /** Type 0x60 packets: LZW with its codes low bit first, from 9 bits up. 256 ends, 257 makes the codes a bit longer, 258 starts the table over. */
+    fun lzw(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
+        require(size in 1..1048576 && length in 14..1048576 && start in 0..rom.limit()-length)
+        require(rom.getInt(start)==0x6000000c && rom.getInt(start+4)==length && rom.getInt(start+8)==size)
+        val dst = ByteArray(size)
+        val from = IntArray(1 shl 15)
+        val long = IntArray(1 shl 15)
+        var n = 0
+        var bit = 0L
+        val bits = (length-12)*8L
+        fun code(width: Int): Int {
+            require(bit+width<=bits)
+            var v = 0
+            for (i in 0 until width) {
+                v = v or ((rom.get(start+12+(bit shr 3).toInt()).toInt() shr (bit and 7).toInt() and 1) shl i)
+                bit++
+            }
+            return v
+        }
+        while (true) {
+            var width = 9
+            var next = 259
+            var last = -1
+            while (true) {
+                val k = code(width)
+                if (k==256) {
+                    require(n==size && bits-bit<32)
+                    return ByteBuffer.wrap(dst)
+                }
+                if (k==258) break
+                if (k==257) {
+                    require(++width<=15)
+                    continue
+                }
+                val at = n
+                if (k<256) {
+                    require(n<size)
+                    dst[n++] = k.toByte()
+                } else {
+                    // Each entry is the string before it and one byte more, so it lies whole in what is unpacked already.
+                    require(last>=0 && k<=next && k<from.size)
+                    val src = if (k==next) last else from[k]
+                    val count = if (k==next) at-last+1 else long[k]
+                    require(count<=size-n)
+                    for (i in 0 until count) dst[n++] = dst[src+i]
+                }
+                if (last>=0) {
+                    require(next<from.size)
+                    from[next] = last
+                    long[next++] = at-last+1
+                }
+                last = at
+            }
+        }
+    }
+
     private fun table(c: Canvas, p: Paint) {
         val edges = c.clipBounds
         p.color = 0xff153445.toInt()
@@ -105,9 +161,13 @@ internal object ClayMold {
             portraitFrame(140f,shadow)
             portraitFrame(130f,light)
             portraitFrame(119f,0xff000000.toInt())
-            val padded=art["@padded/"+key]
-            val halfWidth=if (padded==null) 108f else 108f*padded.width/padded.height
-            c.drawBitmap(padded ?: art.getValue(key),null,RectF(278-halfWidth,y-108,278+halfWidth,y+108),p)
+            val face="face"+values.getValue(key+"ID")
+            val padded=art["@padded/"+face]
+            // A picture wider than it is high fills the frame sideways.
+            val longest=if (padded==null) 1 else maxOf(padded.width,padded.height)
+            val halfWidth=if (padded==null) 108f else 108f*padded.width/longest
+            val halfHeight=if (padded==null) 108f else 108f*padded.height/longest
+            c.drawBitmap(padded ?: art.getValue(face),null,RectF(278-halfWidth,y-halfHeight,278+halfWidth,y+halfHeight),p)
             fun meter(x: Float, top: Float, w: Float, h: Float, field: String, max: Int, color: Int) {
                 roll(x-7,top-7,w+14,h+14,light)
                 roll(x-7,top-10,w+14,h+14,shadow)

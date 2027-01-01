@@ -2,16 +2,18 @@
   "sha256": "9ccebc317b7ee892be3bdc0d1c8ae46687995908ed51ebd58d6855e5e25abd7f",
   "banks": [
     {
-      "codec": "raw",
-      "offset": "0",
+      "codec": "clayRuns",
+      "offset": "f5a04c",
+      "length": 22601,
+      "size": 44932,
       "images": [
         [
-          "sideA",
-          "0",
+          "face0",
+          "224",
           56,
           55,
           4,
-          "c08",
+          "24",
           null,
           [
             0,
@@ -19,20 +21,365 @@
             54,
             55
           ]
-        ],
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f5f8ac",
+      "length": 16642,
+      "size": 31988,
+      "images": [
         [
-          "sideB",
-          "e08",
+          "face1",
+          "224",
           48,
-          63,
+          53,
           4,
-          "19d8",
+          "24",
+          null,
+          [
+            1,
+            0,
+            42,
+            53
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f639bc",
+      "length": 12523,
+      "size": 36516,
+      "images": [
+        [
+          "face2",
+          "224",
+          48,
+          65,
+          4,
+          "24",
           null,
           [
             0,
             0,
             47,
-            63
+            65
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f66abc",
+      "length": 18760,
+      "size": 41204,
+      "images": [
+        [
+          "face3",
+          "224",
+          72,
+          47,
+          4,
+          "24",
+          null,
+          [
+            1,
+            0,
+            67,
+            47
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f7990c",
+      "length": 18302,
+      "size": 34572,
+      "images": [
+        [
+          "face4",
+          "224",
+          56,
+          49,
+          4,
+          "24",
+          null,
+          [
+            0,
+            0,
+            53,
+            49
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f6b41c",
+      "length": 14970,
+      "size": 40172,
+      "images": [
+        [
+          "face5",
+          "224",
+          64,
+          56,
+          4,
+          "24",
+          null,
+          [
+            0,
+            0,
+            56,
+            56
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f6eeac",
+      "length": 11763,
+      "size": 19892,
+      "images": [
+        [
+          "face6",
+          "224",
+          32,
+          57,
+          4,
+          "24",
+          null,
+          [
+            1,
+            1,
+            28,
+            56
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f71cac",
+      "length": 16402,
+      "size": 34396,
+      "images": [
+        [
+          "face8",
+          "224",
+          56,
+          58,
+          4,
+          "24",
+          null,
+          [
+            3,
+            1,
+            49,
+            57
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f75ccc",
+      "length": 15400,
+      "size": 43740,
+      "images": [
+        [
+          "face9",
+          "224",
+          64,
+          49,
+          4,
+          "24",
+          null,
+          [
+            0,
+            1,
+            60,
+            48
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f7e09c",
+      "length": 14375,
+      "size": 38020,
+      "images": [
+        [
+          "face10",
+          "224",
+          64,
+          54,
+          4,
+          "24",
+          null,
+          [
+            0,
+            0,
+            57,
+            54
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f818dc",
+      "length": 19700,
+      "size": 47220,
+      "images": [
+        [
+          "face11",
+          "224",
+          72,
+          63,
+          4,
+          "24",
+          null,
+          [
+            0,
+            1,
+            65,
+            62
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f865dc",
+      "length": 16221,
+      "size": 36420,
+      "images": [
+        [
+          "face12",
+          "224",
+          64,
+          52,
+          4,
+          "24",
+          null,
+          [
+            0,
+            0,
+            57,
+            52
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f8a54c",
+      "length": 17775,
+      "size": 36772,
+      "images": [
+        [
+          "face13",
+          "224",
+          56,
+          59,
+          4,
+          "24",
+          null,
+          [
+            1,
+            0,
+            50,
+            58
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f8eacc",
+      "length": 12717,
+      "size": 32180,
+      "images": [
+        [
+          "face14",
+          "224",
+          48,
+          48,
+          4,
+          "24",
+          null,
+          [
+            0,
+            1,
+            40,
+            46
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f91c8c",
+      "length": 16496,
+      "size": 37996,
+      "images": [
+        [
+          "face15",
+          "224",
+          48,
+          63,
+          4,
+          "24",
+          null,
+          [
+            0,
+            1,
+            47,
+            61
+          ]
+        ]
+      ],
+      "padGlyphs": true
+    },
+    {
+      "codec": "clayRuns",
+      "offset": "f95d0c",
+      "length": 23200,
+      "size": 52924,
+      "images": [
+        [
+          "face16",
+          "224",
+          72,
+          63,
+          4,
+          "24",
+          null,
+          [
+            1,
+            1,
+            64,
+            62
           ]
         ]
       ],
@@ -41,16 +388,16 @@
   ],
   "fields": {
     "sideAID": [
-      "194170",
+      "dca88",
       4,
       0,
-      0
+      16
     ],
     "sideBID": [
-      "197660",
+      "dca90",
       4,
       0,
-      0
+      16
     ],
     "loaded": [
       "e0ca0",
@@ -150,34 +497,6 @@
     "#17182b",
     1.0
   ],
-  "chunks": [
-    [
-      3255648,
-      3080
-    ],
-    [
-      3255136,
-      512
-    ],
-    [
-      3252080,
-      3024
-    ],
-    [
-      3251568,
-      512
-    ]
-  ],
-  "artSha256": "e5ee01749e1ce6a6bf2b66f5dd290988cc2c66da0e4c4037d3565842511ba160",
-  "cartridgeChecks": {
-    "sideAID": "caff5",
-    "sideBID": "c5fbc"
-  },
-  "cartridge": {
-    "base": 810940,
-    "size": 20541,
-    "banks": []
-  },
   "logo": {
     "resident": {
       "layout": "claySlate",
@@ -246,5 +565,43 @@
       ],
       "artSha256": "87678351c451ccfc1a91d2be1971bf3c154996fe60a03df0504a9bbad8bec9cd"
     }
+  },
+  "allowed": {
+    "sideAID": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+    ],
+    "sideBID": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+    ]
   }
 }
