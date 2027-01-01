@@ -572,10 +572,24 @@ fun GamesGrid(list: List<LibraryGame>, model: LibraryModel, onSearch: () -> Unit
         }
         // The list changed under the focused game (Recently played puts the game just played first, off screen; found on
         // the Odin 3 Portal 2026-11-11 with nothing lit): its row is scrolled back in and it keeps focus.
+        // The focused game left the list (its file is gone, hidden, out of this view): its tile went and focus fell to the top
+        // bar. The nearest game still here takes it.
+        var tilesBefore by remember { mutableStateOf(emptyList<Pair<Long, String>>()) }
         LaunchedEffect(list) {
+            val before = tilesBefore
+            tilesBefore = list.map { it.id to keys.getValue(it.id) }
             val g = currentFocused ?: return@LaunchedEffect
             val index = listNow.indexOfFirst { it.id == g.id }
-            if (index < 0 || wholeOnScreen(index)) return@LaunchedEffect
+            if (index < 0) {
+                val key = before.firstOrNull { it.first == g.id }?.second ?: return@LaunchedEffect
+                // The same tile with another copy of the game: it kept its focus.
+                if (tilesBefore.any { it.second == key }) return@LaunchedEffect
+                val next = com.joeysretro.joey64.launcher.library.LibraryArrange.nearestLeft(before.map { it.second }, tilesBefore.map { it.second }, key)
+                focusedGame = null; focusedIndex = -1
+                if (next >= 0) goTo(next, up = true)
+                return@LaunchedEffect
+            }
+            if (wholeOnScreen(index)) return@LaunchedEffect
             showRow(index)
             goTo(index, up = true)
         }
