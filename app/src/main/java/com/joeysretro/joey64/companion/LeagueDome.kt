@@ -90,32 +90,40 @@ internal object LeagueDome {
 
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG)
-        fun put(key:String,u:Int,v:Int,w:Int,h:Int,x:Int,y:Int,dw:Int,dh:Int) {
-            c.drawBitmap(art.getValue(key),Rect(u,v,u+w,v+h),
-                RectF(x.toFloat(),y.toFloat(),(x+dw).toFloat(),(y+dh).toFloat()),p)
-        }
-        for (i in 0..3) put("crowd",0,0,64,64,i*310,0,310,310)
+        fun put(key:String,x:Float,y:Float,w:Float,h:Float) =
+            c.drawBitmap(art.getValue(key),null,RectF(x,y,x+w,y+h),p)
+        for (i in 0..3) put("crowd",i*310f,0f,310f,310f)
+        // A team's batter wears its home shirt; an all-star batter wears their own club's away shirt.
+        val turn=values.getValue("turn")
+        val team=values.getValue("team$turn")
+        val club=if (team in 12..13) values.getValue("club") else team
+        val shirt=if (team in 12..13) club+20 else club
         // Keep the entire chest lettering clear of the scoreboard below it.
         p.isFilterBitmap=false
-        put("shirt",0,3,8,4,244,24,752,232)
-        put("shirt",0,8,39,9,269,59,702,162)
+        put("cloth$shirt",244f,24f,752f,232f)
+        val text=art.getValue("text$shirt")
+        val zoom=minOf(18f,702f/text.width,208f/text.height)
+        put("text$shirt",620f-text.width*zoom/2,140f-text.height*zoom/2,text.width*zoom,text.height*zoom)
         p.isFilterBitmap=true
-        put("board",0,0,64,57,0,290,1240,790)
-        val count=values.getValue("pitch")
+        put("board",0f,290f,1240f,790f)
+        val count=values.getValue(if (turn==0) "one" else "two")
         val limit=values.getValue("limit")
         val line=PageStrip(c,p)
         val number=count.toString()
-        for ((i,ch) in number.withIndex()) {
-            val y=(ch-'0')*16
-            line.tile(art.getValue("digits"),i*94f,350f,100f,120f,Rect(0,y,10,y+12))
-        }
-        line.tile(art.getValue("label"),number.length*94f+2,344f,160f,160f,Rect(46,0,62,16))
+        for ((i,ch) in number.withIndex()) line.tile(art.getValue("digit$ch"),i*94f,350f,100f,120f,Rect(0,0,10,12))
+        line.tile(art.getValue("label"),number.length*94f+2,344f,160f,160f,Rect(0,0,16,16))
         line.draw(620f)
-        val columns=minOf(limit,10)
-        val first=PageInk.start(art.getValue("helmet"),620f-(columns-1)*52,87f,Rect(10,46,22,58))
+        val mark=art.getValue("mark$club")
+        val columns=if (limit>50) 20 else 10
+        val cell=if (limit>50) 60f else 104f
+        val row=if (limit>20) 101f else 180f
+        val size=if (limit>50) 50f else 87f
+        val scale=size/maxOf(mark.width,mark.height)
+        val first=816f-(limit/columns-1)*row/2
         for (i in 0 until limit) {
             p.alpha=if (i<count) 255 else 55
-            put("helmet",10,46,12,12,kotlin.math.round(first).toInt()+i%10*104,567+i/10*180,87,87)
+            put("mark$club",620f+(i%columns-(columns-1)/2f)*cell-mark.width*scale/2,
+                first+i/columns*row-mark.height*scale/2,mark.width*scale,mark.height*scale)
         }
     }
 }
