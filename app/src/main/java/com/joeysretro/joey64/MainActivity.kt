@@ -7651,9 +7651,12 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         stickCals[id]?.let { padDeviceId = id; return it }
         padDeviceId = id
         val profile = Controllers.profile(dev)
-        JLog.i(TAG, "Pad: ${dev?.name} (" + "%04x:%04x".format(dev?.vendorId ?: 0, dev?.productId ?: 0) + "), profile ${profile.name}" +
-            (profile.toggle?.let { ", layout toggle " + (if (Controllers.toggleXbox(profile)) "Xbox" else "Nintendo") + " (${it.first})" } ?: "") +
-            Controllers.padDetails(dev))
+        // Read the live layout here. The settings scan is only for the log and can take a whole input frame.
+        val layout = profile.toggle?.let { ", layout toggle " + (if (Controllers.toggleXbox(profile)) "Xbox" else "Nintendo") + " (${it.first})" }.orEmpty()
+        gameIo.execute {
+            JLog.i(TAG, "Pad: ${dev?.name} (" + "%04x:%04x".format(dev?.vendorId ?: 0, dev?.productId ?: 0) + "), profile ${profile.name}" +
+                layout + Controllers.padDetails(dev))
+        }
         return Controllers.stickCal(dev, stickPrefs).also { stickCals[id] = it }
     }
 
