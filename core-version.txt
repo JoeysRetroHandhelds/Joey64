@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 551d746a7cb1930f285f39c424bf20f2a478c146 2027-01-01 13:23:52 -0600 Move recognized HUD groups to the sides of a widescreen frame when enabled
+commit: 9a5930883ec2aea39d5b97577c324122416af70a 2027-01-01 14:55:47 -0600 Move both Mario camera arrows with the Sides camera group
 uncommitted: none
-built: 2027-01-01 13:25
-md5: f26d950d76391e94609197df5f93909a
+built: 2027-01-01 14:57
+md5: e5e81c0d79fa025f84c3cb3490ef2ae5
