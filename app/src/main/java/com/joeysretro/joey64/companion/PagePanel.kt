@@ -555,6 +555,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "redCoins" -> CourseStars.coins(row,values,::draw)
                 "commandDeck" -> CommandDeck.draw(c,art,values,spec,requireNotNull(minimap))
                 "rescueScope" -> RescueScope.draw(c,art,values)
+                "rescueArrow" -> RescueScope.arrow(c,art,values.getValue("direction"),row,mapInk)
                 "indexedMap" -> {
                     val tile=requireNotNull(minimap)
                     if (spec.has("indexedRows16")) {

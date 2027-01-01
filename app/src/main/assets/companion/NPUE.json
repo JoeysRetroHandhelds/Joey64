@@ -16,6 +16,153 @@
           "8"
         ]
       ]
+    },
+    {
+      "codec": "rescueLz",
+      "offset": "b5a464",
+      "length": 83,
+      "size": 520,
+      "images": [],
+      "savePalette": [
+        "scope",
+        8
+      ]
+    },
+    {
+      "codec": "rescueLz",
+      "offset": "b5a4b8",
+      "length": 125,
+      "size": 328,
+      "appendPalette": "scope",
+      "images": [
+        [
+          "arrow0",
+          "10",
+          24,
+          13,
+          4,
+          "148"
+        ]
+      ]
+    },
+    {
+      "codec": "rescueLz",
+      "offset": "b5a536",
+      "length": 100,
+      "size": 224,
+      "appendPalette": "scope",
+      "images": [
+        [
+          "arrow1",
+          "10",
+          16,
+          13,
+          4,
+          "e0"
+        ]
+      ]
+    },
+    {
+      "codec": "rescueLz",
+      "offset": "b5a59a",
+      "length": 101,
+      "size": 320,
+      "appendPalette": "scope",
+      "images": [
+        [
+          "arrow2",
+          "10",
+          16,
+          19,
+          4,
+          "140"
+        ]
+      ]
+    },
+    {
+      "codec": "rescueLz",
+      "offset": "b5a600",
+      "length": 103,
+      "size": 224,
+      "appendPalette": "scope",
+      "images": [
+        [
+          "arrow3",
+          "10",
+          16,
+          13,
+          4,
+          "e0"
+        ]
+      ]
+    },
+    {
+      "codec": "rescueLz",
+      "offset": "b5a668",
+      "length": 127,
+      "size": 328,
+      "appendPalette": "scope",
+      "images": [
+        [
+          "arrow4",
+          "10",
+          24,
+          13,
+          4,
+          "148"
+        ]
+      ]
+    },
+    {
+      "codec": "rescueLz",
+      "offset": "b5a6e8",
+      "length": 89,
+      "size": 224,
+      "appendPalette": "scope",
+      "images": [
+        [
+          "arrow5",
+          "10",
+          16,
+          13,
+          4,
+          "e0"
+        ]
+      ]
+    },
+    {
+      "codec": "rescueLz",
+      "offset": "b5a742",
+      "length": 115,
+      "size": 320,
+      "appendPalette": "scope",
+      "images": [
+        [
+          "arrow6",
+          "10",
+          16,
+          19,
+          4,
+          "140"
+        ]
+      ]
+    },
+    {
+      "codec": "rescueLz",
+      "offset": "b5a7b6",
+      "length": 112,
+      "size": 224,
+      "appendPalette": "scope",
+      "images": [
+        [
+          "arrow7",
+          "10",
+          16,
+          13,
+          4,
+          "e0"
+        ]
+      ]
     }
   ],
   "fields": {
@@ -54,6 +201,18 @@
       4,
       0,
       1
+    ],
+    "radarMode": [
+      "8065c",
+      2,
+      5,
+      10
+    ],
+    "direction": [
+      "80308",
+      1,
+      0,
+      7
     ]
   },
   "indexedMap": [
@@ -75,6 +234,46 @@
       662,
       547,
       826
+    ],
+    [
+      "rescueArrow",
+      88,
+      36,
+      14,
+      [
+        [
+          28,
+          1
+        ],
+        [
+          50,
+          11
+        ],
+        [
+          61,
+          28
+        ],
+        [
+          50,
+          50
+        ],
+        [
+          28,
+          60
+        ],
+        [
+          12,
+          50
+        ],
+        [
+          2,
+          28
+        ],
+        [
+          12,
+          11
+        ]
+      ]
     ]
   ],
   "blur": 0,
@@ -108,6 +307,12 @@
           ]
         ]
       }
+    ]
+  },
+  "allowed": {
+    "radarMode": [
+      5,
+      10
     ]
   }
 }

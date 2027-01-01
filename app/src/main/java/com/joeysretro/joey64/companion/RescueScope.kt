@@ -7,7 +7,7 @@ import kotlin.math.*
 internal object RescueScope {
     // The two CI8 screens put their palette on opposite sides of the image.
     fun unpack(rom: ByteBuffer, start: Int, length: Int, size: Int): ByteBuffer {
-        require(size==307736 && length in 1..524288 && start in 0..rom.limit()-length)
+        require((size==307736 || size in 1..520) && length in 1..524288 && start in 0..rom.limit()-length)
         val src=rom.duplicate().apply { position(start); limit(start+length) }
         val out=ByteArray(size)
         var pos=0
@@ -46,11 +46,22 @@ internal object RescueScope {
         }
         require(!src.hasRemaining())
         // Make the black matte of the title transparent over the menu sky.
-        if (start==0x7120ec) {
+        if (size==307736 && start==0x7120ec) {
             require(out[0x4b024].toInt()==0 && out[0x4b025].toInt()==1)
             out[0x4b025]=0
         }
         return ByteBuffer.wrap(out)
+    }
+
+    // The HUD positions a separate CI8 tile relative to the scope, with transparent
+    // padding to an eight-byte stride. Keep the same pixel pitch as the live plane.
+    fun arrow(c: Canvas, art: Map<String,Bitmap>, direction: Int, row: org.json.JSONArray, paint: Paint) {
+        val tile=art.getValue("arrow$direction")
+        val offset=row.getJSONArray(4).getJSONArray(direction)
+        val step=row.getInt(3).toFloat()
+        val x=row.getInt(1)+offset.getInt(0)*step
+        val y=row.getInt(2)+offset.getInt(1)*step
+        c.drawBitmap(tile,null,RectF(x,y,x+tile.width*step,y+tile.height*step),paint)
     }
 
     private fun sky(c: Canvas, art: Map<String,Bitmap>): Paint {
