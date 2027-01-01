@@ -166,11 +166,16 @@ internal class TitlePixels(val width: Int, val height: Int) {
         private val EMBLEM_TINT=intArrayOf(0xffffaa,0xff6400,0x640064,0x646432,0xc8c896)
 
         /** Nine I4 tiles, repeating I8 noise, the RGBA32 emblem and two I8 captions.
-         * A copy that shows the disk's mark keeps it in 48 x 16 IA8 at [disk]. */
+         * A copy that shows the disk's mark keeps it in 48 x 16 IA8 at [disk].
+         * [mark] is a copy's own RGBA32 picture (offset, width, height, left, top) and [line]
+         * its 128 x 16 I8 line, lit by the same noise between the two colours of [lineTint]. */
         fun emblem(src:ByteBuffer, base:Int, mask:Int, noise:Int, upper:Int, lower:Int,
-                tint:IntArray=EMBLEM_TINT, disk:Int=-1):TitlePixels {
-            require(tint.size==5)
-            val out=TitlePixels(if (disk<0) 192 else 216,192)
+                tint:IntArray=EMBLEM_TINT, disk:Int=-1, mark:IntArray?=null, line:Int=-1,
+                lineTint:IntArray=tint):TitlePixels {
+            require(tint.size==5 && lineTint.size>=2)
+            require(mark==null || mark.size==5 && mark[1] in 1..128 && mark[2] in 1..64 &&
+                mark[3] in 0..191 && mark[4] in 0..192-mark[2])
+            val out=TitlePixels(maxOf(if (disk<0) 192 else 216,if (mark==null) 0 else mark[3]+mark[1]),192)
             fun byte(i:Int)=src.get(i).toInt() and 255
             fun over(x:Int,y:Int,r:Int,g:Int,b:Int,a:Int) {
                 val index=y*out.width+x
@@ -181,19 +186,19 @@ internal class TitlePixels(val width: Int, val height: Int) {
                 fun channel(value:Int,shift:Int)=((value*a+((old ushr shift) and 255)*back)/alpha) shl shift
                 out.pixels[index]=(alpha shl 24) or channel(r,16) or channel(g,8) or channel(b,0)
             }
+            // The game's sum: a channel's own mix, then the outer colour to the inner one.
+            fun glow(two:IntArray,shift:Int,intensity:Int,pattern:Int):Int {
+                val inner=(two[0] ushr shift) and 255
+                val outer=(two[1] ushr shift) and 255
+                return outer+(inner-outer)*(intensity+(pattern-inner)/2).coerceIn(0,255)/255
+            }
             for (y in 0 until 192) for (x in 0 until 192) {
                 val block=(y/64)*3+x/64
                 val pair=byte(mask+block*2048+(y%64)*32+(x%64)/2)
                 val intensity=(if (x%2==0) pair ushr 4 else pair and 15)*17
                 val pattern=byte(noise+(y%64)/2*32+(x%64)/2)
                 val alpha=(intensity+(pattern-255)/2).coerceIn(0,255)
-                // The game's sum: a channel's own mix, then the outer colour to the inner one.
-                fun glow(shift:Int):Int {
-                    val inner=(tint[0] ushr shift) and 255
-                    val outer=(tint[1] ushr shift) and 255
-                    return outer+(inner-outer)*(intensity+(pattern-inner)/2).coerceIn(0,255)/255
-                }
-                over(x,y,glow(16),glow(8),glow(0),alpha)
+                over(x,y,glow(tint,16,intensity,pattern),glow(tint,8,intensity,pattern),glow(tint,0,intensity,pattern),alpha)
             }
             for (y in 0 until 160) for (x in 0 until 160) {
                 val p=base+4*(160*y+x)
@@ -213,6 +218,15 @@ internal class TitlePixels(val width: Int, val height: Int) {
             }
             strip(upper,72,89,72)
             strip(lower,96,87,126)
+            if (mark!=null) for (y in 0 until mark[2]) for (x in 0 until mark[1]) {
+                val p=mark[0]+4*(mark[1]*y+x)
+                over(mark[3]+x,mark[4]+y,byte(p),byte(p+1),byte(p+2),byte(p+3))
+            }
+            if (line>=0) for (y in 0 until 16) for (x in 0 until 128) {
+                val ink=byte(line+128*y+x)
+                val pattern=byte(noise+y/2*32+x/4)
+                over(42+x,144+y,glow(lineTint,16,ink,pattern),glow(lineTint,8,ink,pattern),glow(lineTint,0,ink,pattern),ink)
+            }
             if (disk>=0) for (y in 0 until 16) for (x in 0 until 48) {
                 val pair=byte(disk+48*y+x)
                 val white=pair ushr 4

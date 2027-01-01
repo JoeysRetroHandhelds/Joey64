@@ -1700,10 +1700,15 @@ internal object PageBanks {
                 }
             } catch (_:Exception) { }
             bank.optJSONArray("emblem")?.let {
-                val tint=bank.optJSONArray("emblemTint")?.let { t -> IntArray(t.length()) { i -> t.getString(i).toInt(16) } }
+                fun colours(key:String)=bank.optJSONArray(key)?.let { t -> IntArray(t.length()) { i -> t.getString(i).toInt(16) } }
+                val tint=colours("emblemTint")
+                // 0 says that this copy has no such part; its own changes put the place in.
+                val mark=bank.optJSONArray("emblemMark")?.let { m -> IntArray(m.length()) { i -> m.getInt(i) } }?.takeIf { m -> m[0]>0 }
+                val line=bank.optInt("emblemLine",0).takeIf { at -> at>0 } ?: -1
                 val image=if (tint==null && it.length()==6) TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4),disk=it.getInt(5))
                     else if (tint==null) TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4))
-                    else TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4),tint)
+                    else TitlePixels.emblem(data,it.getInt(0),it.getInt(1),it.getInt(2),it.getInt(3),it.getInt(4),tint,
+                        mark=mark,line=line,lineTint=colours("emblemLineTint") ?: tint)
                 result["logo"]=Bitmap.createBitmap(image.pixels,image.width,image.height,Bitmap.Config.ARGB_8888)
             }
             bank.optJSONArray("lineMap")?.let { result["plan"]=lineMap(data,it) }
