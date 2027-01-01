@@ -131,6 +131,19 @@ object FileCopy {
         return if (was == null) putNew(space, part, path, readBack = true) else swapIn(space, part, path, was)
     }
 
+    /**
+     * For Save sync: the file [from], which holds [what], as a new file at [path] ([was] null; never over one there), or in
+     * place of the file there while that still holds [was]. False with the one there as it was.
+     */
+    internal fun putFile(space: FileSpace, path: List<String>, from: java.io.File, what: SaveCheck.Sum, was: SaveCheck.Sum?): Boolean {
+        val own = sibling(path, ".${java.util.UUID.randomUUID().toString().take(8)}$PART_SUFFIX")
+        val part = from.inputStream().use { writePartFrom(it, space, path, what.length, own) } ?: return false
+        if (part.sum != what) { space.delete(part.path); return false }
+        space.invalidateListing(path.dropLast(1))
+        if (space.exists(path) != (was != null)) { space.delete(part.path); return false }
+        return if (was == null) putNew(space, part, path, readBack = true) else swapIn(space, part, path, was)
+    }
+
     /** For [WholeFile]: removes the file at [path] while it still holds [was]. */
     internal fun deleteStill(space: FileSpace, path: List<String>, was: SaveCheck.Sum): Boolean = synchronized(swapLock) {
         val old = sibling(path, OLD_SUFFIX)

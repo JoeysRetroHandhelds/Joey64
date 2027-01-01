@@ -85,6 +85,14 @@ object SaveBackups {
     }
 
     /**
+     * A version of `saves/[file]`, [from], that Save sync puts another one in place of: kept under a name of its own kind
+     * ("... kept.srm"), so Copies to keep never counts or removes it. The last [KEPT] of a game stay. Throws when it can't be kept.
+     */
+    fun keepSynced(space: FileSpace, file: String, from: java.io.File, now: Long = System.currentTimeMillis()): String? =
+        aside(space, file, now, from, kept = true)
+    const val KEPT = 10
+
+    /**
      * A never-pulled working copy [from] kept in [space]'s backups, taking the place of [replace] (the backup it was kept
      * in before, written first and then removed), so a play that pushes every 30 s leaves one backup with its newest copy
      * (code audit 4, B-H1). The backup that holds it now: the new one, [replace] when nothing new was needed (the bytes
@@ -103,7 +111,7 @@ object SaveBackups {
     }
 
     /** [file]'s save (or [from], a working copy in files/saves) as a new backup; its name, or null when the newest is the same. */
-    private fun aside(space: FileSpace, file: String, now: Long, from: java.io.File?, taken: Set<String> = emptySet()): String? {
+    private fun aside(space: FileSpace, file: String, now: Long, from: java.io.File?, taken: Set<String> = emptySet(), kept: Boolean = false): String? {
         val ending = SAVE_ENDINGS.first { file.endsWith(it) }
         // A Transfer Pak copy ("transferpak/<game>.srm") as "<game> (Transfer Pak) <stamp>.srm": a Game Boy name can be an N64
         // game's (Perfect Dark (USA)), and that game's Restore a backup, keep-N and Daily read "<its name> <stamp>".
@@ -115,9 +123,11 @@ object SaveBackups {
             if (from != null) from.inputStream()
             else space.openRead(SrmSync.savePath(file)) ?: throw java.io.IOException("save unavailable")
         }
+        val mark = if (kept) BackupRules.KEPT else ""
+        val most = if (kept) KEPT else Int.MAX_VALUE
         return when (ending) {
-            ".srm", ".gb.sav" -> backUpPlain(space, saveName, file, ending, BackupWhen.OnStart, Int.MAX_VALUE, now, read, from, taken)
-            else -> backUpDisk(space, saveName, file, BackupWhen.OnStart, Int.MAX_VALUE, now, read, from = from, taken = taken)
+            ".srm", ".gb.sav" -> backUpPlain(space, saveName, file, mark + ending, BackupWhen.OnStart, most, now, read, from, taken)
+            else -> backUpDisk(space, saveName, file, BackupWhen.OnStart, most, now, read, from = from, taken = taken, mark = mark)
         }
     }
 
@@ -135,10 +145,10 @@ object SaveBackups {
 
     /** [file] is "<save name>.ndd.disk_save" (or .d64): zipped into "<save name> <stamp>.ndd.disk_save.zip". Throws when it can't be. */
     private fun backUpDisk(space: FileSpace, saveName: String, file: String, mode: BackupWhen, keep: Int, now: Long,
-                           read: () -> InputStream? = { openSave(space, file) }, verifyDisk: Boolean = true, from: java.io.File? = null, taken: Set<String> = emptySet()): String? {
+                           read: () -> InputStream? = { openSave(space, file) }, verifyDisk: Boolean = true, from: java.io.File? = null, taken: Set<String> = emptySet(), mark: String = ""): String? {
         val sum = read()?.use { DiskZip.sum(it) } ?: return null
         val whole = checkRead(space, file, from, SaveCheck.Sum(sum.second, sum.first))
-        val ext = file.removePrefix(saveName) + ".zip"
+        val ext = mark + file.removePrefix(saveName) + ".zip"
         val mine = BackupRules.backupsOf(saveName, backupNames(space), ext)
         val newest = mine.lastOrNull()
         // Keep the header-only fast path for routine launches. Delete, Restore and
@@ -282,6 +292,9 @@ object DiskZip {
 
 /** The naming and keeping rules, apart from files (SaveBackupsTest). [ext] is ".srm" or a disk save's ".ndd.disk_save.zip". */
 object BackupRules {
+    /** Before the ending of a backup Save sync kept ([SaveBackups.keepSynced]): a list of its own. */
+    const val KEPT = " kept"
+
     private fun stampFormat() = SimpleDateFormat("yyyy-MM-dd HHmm", Locale.US)
     private val STAMP = Regex("""\d{4}-\d{2}-\d{2} \d{4}(-\d+)?""")
 

@@ -38,7 +38,7 @@ internal object TransferBackups {
     fun list(picks: List<Pick>, entries: List<SpaceEntry>): List<Copy> {
         val files = entries.filterNot { it.isDir }.groupBy { it.name }.filterValues { it.size == 1 }
         return picks.distinct().groupBy { it.path }.values.mapNotNull { it.singleOrNull() }.flatMap { pick ->
-            BackupRules.backupsOf(pick.base, files.keys.toList()).asReversed().map { name ->
+            listOf(".srm", BackupRules.KEPT + ".srm").flatMap { BackupRules.backupsOf(pick.base, files.keys.toList(), it).asReversed() }.map { name ->
                 val entry = files.getValue(name).single()
                 Copy(pick, name, BackupRules.stampOf(pick.base, name), entry.size, entry.modified)
             }

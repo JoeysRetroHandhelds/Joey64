@@ -208,9 +208,9 @@ class SaveManager(private val context: Context, val saveName: String) {
             return SrmSync.names(saveName).flatMap { save ->
                 val ext = backupExt(saveName, save)
                 // Preserve numeric suffix order within a minute when the stable sort merges save types.
-                BackupRules.backupsOf(saveName, names, ext).asReversed().map {
-                    Backup(it, save, BackupRules.stampOf(saveName, it, ext), sizes[it] ?: 0L)
-                }
+                listOf(ext, BackupRules.KEPT + ext).flatMap { e -> BackupRules.backupsOf(saveName, names, e).asReversed().map {
+                    Backup(it, save, BackupRules.stampOf(saveName, it, e), sizes[it] ?: 0L)
+                } }
             }.sortedByDescending { it.at }
         }
 
