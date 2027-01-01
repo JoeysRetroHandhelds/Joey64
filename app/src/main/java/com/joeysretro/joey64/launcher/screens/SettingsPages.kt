@@ -96,7 +96,11 @@ fun navRow(focused: String) = focused == PageNav.FOR || SettingsPage.ofKey(focus
 
 /** The panel of the Settings for row, and of a page's row: its help and the [rows] inside with their values. */
 fun navPanel(words: Words, nav: PageNav, focused: String, rows: (SettingsPage) -> List<Pair<String, String>>): PanelInfo? {
-    if (focused == PageNav.FOR) return nav.forGame?.panel ?: PanelInfo(words.get(R.string.settings_for), words.get(CHIP_HELP))
+    if (focused == PageNav.FOR) {
+        val scope = nav.forGame
+        return scope?.panel ?: PanelInfo(words.get(R.string.settings_for),
+            if (scope?.game == true) words.get(R.string.game_settings_for_game_help, scope.value) else words.get(CHIP_HELP))
+    }
     val page = SettingsPage.ofKey(focused) ?: return null
     return PanelInfo(words.get(page.label), words.get(page.help), lines = rows(page))
 }

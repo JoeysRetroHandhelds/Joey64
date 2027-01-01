@@ -55,6 +55,15 @@ class PageResetTest {
         assertEquals("Reset page", h[1].action)
     }
 
+    @Test fun settingsHelpFollowsTheSelectedScope() {
+        fun help(game: Boolean): String {
+            val nav = PageNav(null, null, ForGame(if (game) "Example" else "Global", game) {}) {}
+            return navPanel(TestWords, nav, PageNav.FOR) { emptyList() }!!.help
+        }
+        assertEquals(TestWords.get(R.string.settings_chip_help), help(false))
+        assertEquals(TestWords.get(R.string.game_settings_for_game_help, "Example"), help(true))
+    }
+
     @Test fun theArrowOnlyWhereSomethingOpens() {
         assertEquals("Dark", RowArrow.of("Dark  ›", false))
         assertEquals("Dark", RowArrow.of("Dark  ▾", false))
