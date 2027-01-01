@@ -53,22 +53,11 @@ internal object CrayonDuel {
             c.save()
             c.translate(0f,802f)
             c.scale(1f,-1f)
-            stamp("face$side",480f,432f,185f)
+            val face=art.getValue("face$id")
+            stamp("face$id",12f*face.width,12f*face.height,185f)
             c.restore()
-            // The short left names are 32 pixels across, packed two rows per
-            // line of the wide name slot. Keep their original row stride.
-            if (side==0 && id!=9) {
-                val name=PageStrip(c,p)
-                for (i in 0..7) {
-                    val x=i%2*32
-                    name.tile(art.getValue("name0"),0f,665f+12*i,384f,12f,Rect(x,i/2,x+32,i/2+1))
-                }
-                name.draw(center)
-            } else {
-                val w=if (id==9) 40 else 32
-                val h=if (id==0) 8 else 9
-                stamp("name$side",12f*w,12f*h,665f,Rect(0,0,w,h))
-            }
+            val name=art.getValue("name$id")
+            stamp("name$id",12f*name.width,12f*name.height,665f)
             stamp("frame",480f,80f,857f,Rect(9,1,69,9))
             // Each colour covers half the life counter, draining towards the portrait side.
             val hp=v.getValue("life$side")

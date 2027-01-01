@@ -1418,6 +1418,7 @@ internal object PageBanks {
                     continue
                 }
                 "treasure" -> TreasureArt.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "crayonBox" -> CrayonBox.load(rom,bank)
                 "edl" -> WorldEdl.decode(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "swd" -> PackedDirt.decode(rom,start,bank)
                 "smsr" -> Smsr.decode(rom,start,bank.getInt("size"))
