@@ -28,7 +28,7 @@ be used with a gamepad (touch and TV remotes work too).
 
 **The best GPU drivers are built in.** Both versions include the Vulkan drivers that ran fastest in my tests, and Joey64 picks the right one for your device by itself, or keeps the device's own driver where that works best. Most players never need to add one. If you like to experiment with other drivers, the GitHub version also lets you add your own.
 
-**[What's new in 0.3.1](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.3.1)** · Fixes for crashes, washed-out HDR and sound that kept dropping, and second screen pages for 318 games, now with European and Japanese versions. [0.3.0](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.3.0) brought faster games on most devices, automatic widescreen in more than 240 games, new menus and a proper picture on a TV.
+**[What's new in 0.4.0](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.4.0)** · The second screen is on by default and covers 389 games, game saves can be shared with RetroArch, your own box art, disk changes in 64DD games, and many fixes. [0.3.1](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.3.1) fixed crashes, washed-out HDR and sound that kept dropping. [0.3.0](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.3.0) brought faster games on most devices, automatic widescreen in more than 240 games, new menus and a proper picture on a TV.
 
 ## Video guide
 
@@ -59,8 +59,8 @@ A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://yo
 ## What's special
 
 - **It sets itself up for your device.** Joey64 looks at the GPU and its driver and picks the renderer
-  (parallel-RDP on Vulkan, or GLideN64), the driver (Joey64 bundles five Vulkan drivers, three Turnip builds for Adreno
-  and two for Mali, and uses the one that measured fastest on that GPU, or the system driver where that is best) and the
+  (parallel-RDP on Vulkan, or GLideN64), the driver (Joey64 bundles three Vulkan drivers, two Turnip builds for Adreno
+  and one for Mali, and uses the one that measured fastest on that GPU, or the system driver where that is best) and the
   tuning that measured best on that kind of chip. On a GPU I haven't tested, a driver that won't start a game
   is set aside and the next one is tried by itself, and Auto keeps looking for a faster one while you play.
   There is nothing to configure before the first game, and every choice can still be changed.
@@ -92,13 +92,14 @@ A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://yo
 - **Works with RetroArch.** Joey64 reads and writes RetroArch's Mupen64Plus-Next saves and save states as they
   are, imports a RetroArch setup on first run, and uses your RetroArch shader presets (.slangp, through
   librashader) and overlay packs straight from their folders. Saves and states from M64Plus FZ can be imported
-  too, from either of its game data folder layouts.
+  too, from either of its game data folder layouts. Pick RetroArch's save folder in Settings › Saves and both apps use the same
+  in-game saves; save states stay separate.
 - **Transfer Pak for every player.** Each player can have their own Game Boy game and save (Pokémon Stadium 1
   and 2), read from your Game Boy folders, including RetroArch's Gambatte or mGBA saves. A player with no
   controller can still get a Transfer Pak, so one player can trade between two Game Boy games. Joey64 keeps its
   copy of each Game Boy save in `saves/transferpak/` under the Game Boy game's own name, as RetroArch names it.
 - **64DD.** Disk games run with your own IPL BIOS, alone or with their cartridge (F-Zero X Expansion Kit,
-  Dezaemon DD), with disk saves.
+  Dezaemon DD), with disk saves. Games with more than one disk have Change disk in the in-game menu.
 - **Talk to Pikachu.** Hey You, Pikachu! hears you through your device's microphone: hold Z and speak. The
   first time you play it, Joey64 downloads a 41 MB English speech model; after that it works offline, and what
   you say never leaves your device. Densha de Go! 64 and Pikachu Genki de Chuu get a 50 MB Japanese model the
@@ -116,7 +117,7 @@ A walkthrough of the app and how to set it up: [youtu.be/C5irosIq14s](https://yo
 - Box-art grid of your ROM folders: .z64, .n64, .v64, plain or in .zip or .7z, plus 64DD .ndd and .d64 disks.
   The library notices new games by itself, or only when you ask.
 - Box art from ScreenScraper, matched by the ROM's MD5. Covers ScreenScraper doesn't have come from Joey64's own
-  set. You can pick your own picture or hide a cover.
+  set. You can pick your own picture, hide a cover, or use a folder with your own box art, such as the covers ES-DE made.
 - One tile per game: regional copies, revisions and betas fold together (USA, Europe, Japan and others), and
   the game's options pick which version plays. A short grey line tells apart copies that share a name.
   When you're signed in to RetroAchievements, Joey64 prefers a copy with achievements and marks it in gold under Versions.
@@ -155,11 +156,11 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
   without 8-bit storage too (Adreno 650, Adreno 613). You can change the pack, or turn it on and off, while you play.
 - Picture shape: Auto, 4:3, 16:9, stretch, integer scaling (Fit, Fill or Smart).
 - Automatic widescreen (experimental, off by default) in more than 240 games, and in 15 Smash Remix builds: shows more at the sides instead of stretching the picture.
-  The HUD (lives, timers, maps) stays centered for now, where it sits in 4:3. Moving it out to the edges of the screen is a goal for a later version.
+  The HUD (lives, timers, maps) stays centered, where it sits in 4:3. In eight US games you can move it to the sides of the screen with HUD position: Super Mario 64, Mario Kart 64, Ocarina of Time, GoldenEye, Banjo-Kazooie, Diddy Kong Racing, AeroGauge and Super Smash Bros. More games are a goal for later versions.
   Games with their own 16:9 mode get the 16:9 picture for it. Widescreen codes for other games are in Cheats.
 - Frame interpolation (experimental, off by default): extra pictures between the game's own for smoother motion at 60 or 120, with Joey64's own or Lossless Scaling and your own Lossless.dll.
 - HDR (experimental, off by default) on screens that support it, with a short calibration and a button or hotkey to turn it on and off while you play.
-- Companion screen (experimental, off by default): on a handheld with two screens, the second screen shows a page for the game you're playing, such as a map, your lives or the score. It covers 318 games, including European and Japanese versions, and a few show the level you're in or have pages for multiplayer. [See the games with pictures](https://joeysretrohandhelds.github.io/joey64-data/second-screen/). If something on a page is wrong, please tell me on Discord or in a GitHub issue.
+- Companion screen (experimental, on by default): on a handheld with two screens, the second screen shows a page for the game you're playing, such as a map, your lives or the score. It covers 389 games, including European and Japanese versions, and follows the level, track or match you're in. It can cover another app on that screen; turn it off under Settings › Video › Screens. [See the games with pictures](https://joeysretrohandhelds.github.io/joey64-data/second-screen/). If something on a page is wrong, please tell me on Discord or in a GitHub issue.
 - Companion screen in portrait (experimental, off by default): hold your phone or tablet upright, and the page sits below the game. The touch buttons appear on top of it, and you don't need a controller.
 - TV output: the game fills the TV, with the library and pause menu on it too, or the TV mirrors the device. Swap screens puts the game on the other screen of a handheld with two screens.
 - 60 fps: switch it on and each game that has a code for it gets one, or pick a game's version yourself.
@@ -228,6 +229,7 @@ Pick the folder in Settings › Library › 64DD BIOS. Any file name works, plai
 - Save format: keep in-game saves the way RetroArch does (.srm), or the way RMG and simple64 do, so another emulator can open them.
 - Save backups on every start or daily, and a full Joey64 backup (everything, saves only or settings only) to a
   .zip you can restore.
+- Save sync (experimental, off until you sign in): keeps saves and save states the same on all your devices through your own WebDAV server. I've only tried it with a test server so far, so back up your saves first.
 - First run: ROM folder, where saves go, import from RetroArch or M64Plus FZ, RetroAchievements sign-in.
 - Updates: the app checks this repo's releases and installs a new version when you say so (the Google Play build
   updates through Play).
