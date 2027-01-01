@@ -548,9 +548,12 @@ object GpuRules {
      */
     const val TILES_AT = "all"
 
-    /** [list] with both off: for a start after a driver that stopped or drew nothing ([GpuTrial.Pick.fellInPlay]). */
+    /**
+     * [list] with both off, and the present thread: for a start after a driver that stopped or drew nothing
+     * ([GpuTrial.Pick.fellInPlay]). All three are on with every driver of a GPU, so they can be what made one fail.
+     */
     fun withoutTiles(list: List<Setting>): List<Setting> = list.map {
-        if (it.key == "N64_RDP_LEAN_AT" || it.key == "N64_RDP_TILE_COVER_AT") it.copy(value = "0", rule = "off: an earlier driver stopped or drew nothing here") else it
+        if (it.key == "N64_RDP_LEAN_AT" || it.key == "N64_RDP_TILE_COVER_AT" || it.key == "N64_PRESENT_LATER") it.copy(value = "0", rule = "off: an earlier driver stopped or drew nothing here") else it
     }
 
     /** The core's N64_RDP_SIMPLE_BLEND_AT, or null where it isn't used. */
