@@ -224,6 +224,21 @@ int main() {
     check(art && (*art)[63] == 63, "then the scene's, read carefully");
     companion::clear(); frame(); frame();
     art.reset(companion::pictureCopy(&env, 12, at)); check(!art, "not for a scene that is over");
+    auto texture = row({0x200,0,64,0,0,0,0,0,2,24,-16});
+    word(0x200,0x80000300u); word(0x318,0x80001010u);
+    check(offer(12,plan({value(0x100),texture})), "relocatable texture");
+    companion::show(12,true); frame(); frame(); frame();
+    at = unsigned(shown(12,1)); art.reset(companion::pictureCopy(&env,12,at));
+    check(art && (*art)[0] == 99 && (*art)[63] == 63, "texture follows two offsets");
+    for (uint32_t ptr : {0u,0x80000008u,0x807ffff0u,0x80001011u}) {
+        word(0x318,ptr); companion::again(12,at); frame();
+        art.reset(companion::pictureCopy(&env,12,at));
+        check(!art, "missing, unaligned or truncated texture");
+    }
+    texture[3] = 8;
+    check(!offer(12,plan({value(0x100),texture})), "no stride with texture pointer");
+    texture[3] = 0; texture[8] = companion::maxDepth + 1;
+    check(!offer(12,plan({value(0x100),texture})), "texture depth limit");
     auto flag = row({0x400,4,17,0,5,-1,0x404,23});
     auto tiles = row({0x800,0,131072,0,5});
     auto scene = row({0x200,0,4});

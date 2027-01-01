@@ -30,7 +30,8 @@ constexpr size_t artLimit = 96 * 1024;
 constexpr size_t titleLimit = 528 * 1024;
 
 // What to read: rows of address, width, least, most, kind, index row, index base, index step, depth, offsets. Rows of width 0
-// at the end are ranges of picture bytes: address, 0, length, step.
+// at the end are ranges of picture bytes: address, 0, length, step. Contiguous
+// ranges may use the same depth and offsets as a value when a texture moves.
 struct Plan {
     std::array<int, limit * stride> fields{};
     size_t count = 0, ranges = 0, artBytes = 0;
@@ -100,6 +101,7 @@ static bool check(Plan& p, size_t rows) {
         const int width = f[1];
         if (!width) {
             const int length = f[2], step = f[3];
+            if (f[8] && (f[8] < 0 || f[8] > maxDepth || step || f[4])) return false;
             if (f[4] == 5) {
                 if (p.titleField < 0 || step || length <= 0 || length % 4 || f[0] < 0 || f[0] % 4 ||
                     length > int(titleLimit - p.titleBytes) || f[0] > memory - length || ++p.titleRanges > 96) return false;
@@ -292,6 +294,17 @@ static bool fetch(void* out, const void* from, size_t n) {
     return true;
 }
 
+static bool follow(const uint8_t* mem, const int* row, int64_t& addr) {
+    for (int k = 0; k < row[8]; ++k) {
+        if (addr < 0 || addr > memory - 4 || addr % 4) return false;
+        uint32_t ptr;
+        if (!fetch(&ptr, mem + addr, 4)) return false;
+        if (ptr < 0x80000000u || ptr >= 0x80800000u) return false;
+        addr = int64_t(ptr - 0x80000000u) + row[9 + k];
+    }
+    return true;
+}
+
 static bool read(const uint8_t* mem, std::array<int, limit>& values) {
     if (plan.titleField >= 0) {
         const int* f = plan.fields.data() + plan.titleField * stride;
@@ -313,13 +326,7 @@ static bool read(const uint8_t* mem, std::array<int, limit>& values) {
             continue;
         }
         if (f[5] >= 0) addr += (int64_t(values[f[5]]) - f[6]) * f[7];
-        for (int k = 0; k < f[8]; ++k) {
-            if (addr < 0 || addr > memory - 4 || addr % 4) return false;
-            uint32_t ptr;
-            if (!fetch(&ptr, mem + addr, 4)) return false;
-            if (ptr < 0x80000000u || ptr >= 0x80800000u) return false;
-            addr = int64_t(ptr - 0x80000000u) + f[9 + k];
-        }
+        if (f[8] && !follow(mem, f, addr)) return false;
         if (addr < 0 || addr > memory - f[1] || addr % f[1]) return false;
         int& n = values[i];
         if (f[4] == 3) { // one flag of each of a row of structures, packed
@@ -414,7 +421,11 @@ static void sample(unsigned frameEpoch, const uint8_t* mem, size_t bytes, unsign
         for (size_t i = first; takeArt && i < end; ++i) {
             const int* row = plan.fields.data() + stride * i;
             const size_t length = row[2];
-            if (row[3]) {
+            if (row[8]) {
+                int64_t addr = row[0];
+                takeArt = follow(mem, row, addr) && addr >= 0 && addr <= memory - row[2] && !(addr % 4)
+                    && fetch(artwork.data() + at, mem + addr, length);
+            } else if (row[3]) {
                 for (size_t j = 0; takeArt && j < length / 8; ++j) takeArt = fetch(artwork.data() + at + 8 * j, mem + row[0] + j * row[3], 8);
             } else takeArt = fetch(artwork.data() + at, mem + row[0], length);
             at += length;
