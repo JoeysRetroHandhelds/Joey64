@@ -65,9 +65,11 @@ internal object RallyGarage {
         box(12f,30f,1216f,1020f,0xff070809)
         box(12f,30f,1216f,9f,0xffcd241e)
         box(12f,1041f,1216f,9f,0xffcd241e)
-        fun meter(cx:Float,y:Float,w:Float,key:String,cap:Int) {
+        fun meter(cx:Float,y:Float,w:Float,key:String,limit:String) {
             box(cx-w/2,y,w,20f,0xff393f45)
-            val amount=values.getValue(key)
+            // Each car has its own: the game keeps them in the order of its parts.
+            val cap=values.getValue(limit)
+            val amount=values.getValue(key).coerceAtMost(cap)
             val color=when {
                 amount*4<cap -> 0xffec352a
                 amount*4<cap*3 -> 0xffedab34
@@ -75,8 +77,8 @@ internal object RallyGarage {
             }
             if (amount>0) box(cx-w/2,y,w*amount/cap,20f,color)
         }
-        meter(309f,230f,496f,"engine0",15150)
-        meter(931f,230f,496f,"transmission0",12000)
+        meter(309f,230f,496f,"engine0","cap0")
+        meter(931f,230f,496f,"transmission0","cap1")
         box(32f,280f,1176f,5f,0xff777c80)
         for (i in 0..3) {
             val y=474f+164*i
@@ -85,9 +87,9 @@ internal object RallyGarage {
             }
             p.color=0xff0b0c0e.toInt()
             c.drawCircle(95f,y,51f,p)
-            meter(345f,y+47,268f,"tires$i",4900)
-            meter(700f,y+47,268f,"suspension$i",3000)
-            meter(1055f,y+47,268f,"brakes$i",5200)
+            meter(345f,y+47,268f,"tires$i","cap3")
+            meter(700f,y+47,268f,"suspension$i","cap2")
+            meter(1055f,y+47,268f,"brakes$i","cap8")
         }
     }
 }
