@@ -2,8 +2,43 @@ package com.joeysretro.joey64.companion
 
 import android.graphics.*
 import org.json.JSONArray
+import java.nio.ByteBuffer
 
 internal object InningLights {
+    /** Packed size first, itself included; then copies, literals and runs. */
+    fun unpack(rom:ByteBuffer, start:Int, length:Int, size:Int):ByteBuffer {
+        require(size in 1..1048576 && length>4 && start>=0 && length<=rom.limit()-start && rom.getInt(start)==length)
+        val out=ByteArray(size)
+        var at=start+4
+        var to=0
+        fun next():Int {
+            require(at<start+length)
+            return rom.get(at++).toInt() and 255
+        }
+        fun run(value:Int, count:Int) {
+            require(count<=size-to)
+            out.fill(value.toByte(),to,to+count)
+            to+=count
+        }
+        while (at<start+length) {
+            val op=next()
+            when {
+                op<0x80 -> {
+                    val back=(op and 3 shl 8) or next()
+                    val count=(op ushr 2)+2
+                    require(back in 1..to && count<=size-to)
+                    repeat(count) { out[to]=out[to-back]; to++ }
+                }
+                op<0xa0 -> repeat(op and 31) { run(next(),1) }
+                op<0xe0 -> run(next(),(op and 31)+2)
+                op<0xff -> run(0,(op and 31)+2)
+                else -> run(0,next()+2)
+            }
+        }
+        require(to==size)
+        return ByteBuffer.wrap(out)
+    }
+
     // Some editions repeat a CI4 gradient behind the CI8 title layers.
     fun pixels(raw:ByteArray, tiles:JSONArray, colors:IntArray, gradient:Boolean, dome:Boolean):IntArray {
         val out=IntArray(320*264)
@@ -57,6 +92,10 @@ internal object InningLights {
             c.drawRoundRect(x,y,x+w,y+h,r,r,p)
         }
         val dome="roof" in art
+        // The side at bat wears its own uniform: a team's home one, or the one it travels in.
+        val batting=values["home"]?.let { home ->
+            if (values.getValue("half")==0) "."+(values.getValue("away")+13) else ".$home"
+        }.orEmpty()
         if (dome) {
             for (i in -4..10) {
                 val x=i*200f
@@ -91,22 +130,27 @@ internal object InningLights {
             c.restore()
         } else {
             tile("shadow",12f,886f,448f,112f)
-            tile("shoe",187f,781f,224f,112f)
-            tile("sole",138f,851f,224f,112f)
-            tile("body",110f,627f,350f,210f)
-            tile("cap",110f,137f,350f,140f)
-            tile("left",40f,277f,210f,350f)
-            tile("right",250f,277f,210f,350f)
+            tile("shoe$batting",187f,781f,224f,112f)
+            tile("sole$batting",138f,851f,224f,112f)
+            tile("body$batting",110f,627f,350f,210f)
+            tile("cap$batting",110f,137f,350f,140f)
+            tile("left$batting",40f,277f,210f,350f)
+            tile("right$batting",250f,277f,210f,350f)
         }
 
         box(484f,107f,724f,846f,54f,0xff092551.toInt())
         box(495f,118f,702f,824f,46f,0xff378fea.toInt())
         box(505f,128f,682f,804f,38f,0xff093f99.toInt())
         val header=PageStrip(c,p)
-        header.tile(art.getValue("away"),544f,178f,118f,118f)
-        header.tile(art.getValue("one"),685f,178f,118f,118f)
-        header.tile(art.getValue(if(values.getValue("half")==0) "top" else "bottom"),793f,178f,236f,118f)
-        header.tile(art.getValue("home"),1044f,178f,118f,118f)
+        fun side(key:String)=art.getValue(values[key]?.let { "team$it" } ?: key)
+        val inning=if ("one" in art) 1 else values.getValue("inning")
+        // Two digits sit in the middle of a tile twice as wide.
+        val extra=if (inning>9) 22f else 0f
+        header.tile(side("away"),544f,178f,118f,118f)
+        header.tile(art["one"] ?: art.getValue("inning$inning"),685f,178f,118f+extra,118f,
+            if (extra>0f) Rect(6,0,25,16) else null)
+        header.tile(art.getValue(if(values.getValue("half")==0) "top" else "bottom"),793f+extra,178f,236f,118f)
+        header.tile(side("home"),1044f+extra,178f,118f,118f)
         header.draw(846f)
         val keys=arrayOf("strikes","balls","outs")
         val lamps=arrayOf("strike","ball","out")
