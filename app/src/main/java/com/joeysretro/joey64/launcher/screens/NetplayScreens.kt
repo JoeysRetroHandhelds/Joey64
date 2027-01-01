@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -296,14 +297,13 @@ private fun RoomCard(model: LibraryModel, game: LibraryGame?, md5: String, gameT
     val roomCovers = model.roomCovers.collectAsStateWithLifecycle().value
     if (game == null) LaunchedEffect(md5) { model.lookUpRoomCover(md5, gameTitle) }
     val cover by rememberCover(if (game != null) model.cover(game) else roomCovers[md5.lowercase()])
-    Column(Modifier.width(150.dp)) {
-        Box(modifier.fillMaxWidth().aspectRatio(1.45f).coverSelection(focused).joeyFill(c.chip, RoundedCornerShape(4.dp))
-            .clip(RoundedCornerShape(4.dp)).pressable(source, onClick = onClick)
-            // TalkBack reads the card as the room it joins (code audit 4, E2-M3).
-            .semantics {
-                contentDescription = listOfNotNull(title, shortGame(gameTitle), if (lock) words.get(R.string.netplay_who_private) else null, line, ping?.takeIf { !grey }?.let { pingText(words, it) }).joinToString(spokenSep)
-                if (game == null) stateDescription = notYours
-            }, contentAlignment = Alignment.Center) {
+    // One target and one spoken description for the cover and all its captions.
+    Column(modifier.width(150.dp).pressable(source, onClick = onClick).clearAndSetSemantics {
+        contentDescription = listOfNotNull(title, shortGame(gameTitle), if (lock) words.get(R.string.netplay_who_private) else null, line, ping?.takeIf { !grey }?.let { pingText(words, it) }).joinToString(spokenSep)
+        if (game == null) stateDescription = notYours
+    }) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1.45f).coverSelection(focused).joeyFill(c.chip, RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
             val pic = cover
             if (pic != null) androidx.compose.foundation.Image(pic, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                 colorFilter = if (grey) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
@@ -475,10 +475,9 @@ private fun PickTile(model: LibraryModel, game: LibraryGame, modifier: Modifier,
     val (source, focused) = rememberFocusState()
     val cover by rememberCover(model.cover(game))
     val spoken = shortGame(com.joeysretro.joey64.launcher.components.gameName(game.shown))
-    Column(modifier) {
+    Column(modifier.pressable(source, onClick = onClick).clearAndSetSemantics { contentDescription = spoken }) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.45f).coverSelection(focused).joeyFill(c.chip, RoundedCornerShape(4.dp))
-            .clip(RoundedCornerShape(4.dp)).pressable(source, onClick = onClick)
-            .semantics { contentDescription = spoken }, // TalkBack names the game (code audit 4, E2-M3)
+            .clip(RoundedCornerShape(4.dp)),
             contentAlignment = Alignment.Center) {
             val pic = cover
             if (pic != null) androidx.compose.foundation.Image(pic, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
