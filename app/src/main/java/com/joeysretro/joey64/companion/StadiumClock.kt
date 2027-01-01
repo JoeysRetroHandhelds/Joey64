@@ -143,7 +143,8 @@ internal object StadiumClock {
         for ((i,key) in listOf("home","away").withIndex()) {
             val x=345+i*550
             board(x-231,146,x+231,476)
-            c.drawBitmap(art.getValue("@padded/"+key),null,RectF(x-231f,143f,x+231f,479f),p)
+            val flag=values[key+"Team"]?.let { "flag$it" } ?: key
+            c.drawBitmap(art.getValue("@padded/"+flag),null,RectF(x-231f,143f,x+231f,479f),p)
         }
         board(140,548,1100,948)
         val seconds=values.getValue("seconds")
