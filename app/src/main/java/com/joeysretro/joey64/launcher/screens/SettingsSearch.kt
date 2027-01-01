@@ -48,6 +48,7 @@ class SearchRow(
     val was: List<String> = emptyList(),
     /** Where in Controls it is; null: in Settings. */
     val controls: ControlsPlace? = null,
+    val experimental: Boolean = false,
 )
 
 /** A result: the row, and where the words matched (in the label, or in [choice]). */
@@ -179,7 +180,7 @@ object SettingsSearch {
             r(SettingsTab.Saves, null, R.string.saves_row_auto_state, onOff),
             r(SettingsTab.Saves, null, R.string.saves_row_continue, com.joeysretro.joey64.saves.ContinueOnPlay.entries.map { t(it.label) }),
             r(SettingsTab.Saves, null, R.string.saves_row_continue_from, com.joeysretro.joey64.saves.ContinueFrom.entries.map { t(it.label) }),
-            r(SettingsTab.Saves, null, R.string.sync_title),
+            SearchRow(SettingsTab.Saves, null, R.string.sync_title, t(R.string.sync_title), "", experimental = true),
             r(SettingsTab.Saves, null, R.string.saves_row_data_folder),
             r(SettingsTab.Saves, null, R.string.saves_row_game_saves, listOf(t(R.string.game_saves_joey64), t(R.string.game_saves_retroarch))),
             r(SettingsTab.Saves, null, R.string.storage_title),

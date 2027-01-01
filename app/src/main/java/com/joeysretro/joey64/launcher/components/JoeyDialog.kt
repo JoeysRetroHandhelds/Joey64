@@ -664,10 +664,15 @@ fun androidx.compose.foundation.layout.ColumnScope.PopupRows(content: @Composabl
 
 /** A popup's title and the grey line under it. */
 @Composable
-fun PopupTitle(title: String, subtitle: String? = null, maxLines: Int = Int.MAX_VALUE) {
+fun PopupTitle(title: String, subtitle: String? = null, maxLines: Int = Int.MAX_VALUE, experimental: Boolean = false) {
     Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp)) {
-        Text(title, style = JoeyTheme.type.popupTitle, color = JoeyTheme.colors.text, maxLines = maxLines,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+        val name = @Composable {
+            Text(title, style = JoeyTheme.type.popupTitle, color = JoeyTheme.colors.text, maxLines = maxLines,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+        }
+        if (experimental) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            name(); ExperimentalTag(gap = 0.dp)
+        } else name()
         if (subtitle != null) Text(subtitle, style = JoeyTheme.type.note, color = JoeyTheme.colors.textDim)
     }
 }

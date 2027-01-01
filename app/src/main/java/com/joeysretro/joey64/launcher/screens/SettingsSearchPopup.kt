@@ -108,7 +108,7 @@ fun SettingsSearchPopup(onDismiss: () -> Unit, gameSave: String? = null, otherTa
                     JoeyRow(h.row.label,
                         (if (i == 0) Modifier.focusRequester(firstResult).focusProperties { up = field } else Modifier),
                         value = SettingsSearch.value(h.row, values.first, values.second, values.third),
-                        detail = detail, labelMatch = h.labelMatch, detailMatch = detailMatch,
+                        detail = detail, labelMatch = h.labelMatch, detailMatch = detailMatch, experimental = h.row.experimental,
                         onFocused = { if (it) onResult = true }) { onPick(h.row) }
                 }
             }

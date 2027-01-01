@@ -443,7 +443,7 @@ fun SyncFlow(close: () -> Unit) {
     when (step) {
         "places" -> JoeyDialog(onDismiss = { if (on) { row = "other"; step = "on" } else close() }, hints = hints, width = 470.dp) {
             Column {
-                PopupTitle(w(R.string.sync_title), w(R.string.sync_where))
+                PopupTitle(w(R.string.sync_title), w(R.string.sync_where), experimental = true)
                 JoeyRow(w(R.string.sync_place_dav), Modifier.initialFocus(), value = "›", detail = w(R.string.sync_place_dav_line), detailMaxLines = 3) { step = "dav" }
                 for (s in services) JoeyRow(s.kind.title, value = "›") { step = s.kind.key }
             }
@@ -471,7 +471,7 @@ fun SyncFlow(close: () -> Unit) {
                 val last = now.lastAt.takeIf { it > 0 } ?: SyncCenter.lastAt(context)
                 val lastLine = if (last > 0) w(R.string.sync_last_time, SlotDates.withTime(words, last, System.currentTimeMillis())) else null
                 val left = now.unsent?.takeIf { it > 0 }
-                PopupTitle(w(R.string.sync_title), listOfNotNull(spot?.title(words), spot?.account?.ifEmpty { null }).joinToString(" · ") + "\n" + w(R.string.sync_folder_line, spot?.folders.orEmpty().joinToString(" › ")))
+                PopupTitle(w(R.string.sync_title), listOfNotNull(spot?.title(words), spot?.account?.ifEmpty { null }).joinToString(" · ") + "\n" + w(R.string.sync_folder_line, spot?.folders.orEmpty().joinToString(" › ")), experimental = true)
                 if (denied) Problem(w(R.string.sync_again_text, spot?.name.orEmpty()))
                 else if (changed) Problem(w(R.string.sync_cert_changed_text, spot?.name.orEmpty()))
                 else if (!now.reached && !now.busy) Problem(left?.let { words.plural(R.plurals.sync_dav_lost_unsent, it, it) } ?: w(R.string.sync_dav_lost), fault = false)

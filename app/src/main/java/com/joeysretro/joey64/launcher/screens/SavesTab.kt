@@ -265,7 +265,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                     PageRow(SettingsPage.ImportExport, nav, focused) { focused = it }
                     SectionLabel(stringResource(R.string.settings_section_kept))
                     JoeyRow(stringResource(R.string.sync_title), Modifier.initialFocus(focused == "sync"), value = more(remember(popup, syncNow) { syncValue(context, words) }),
-                        sideways = true, isNew = true, onFocused = { if (it) focused = "sync" }) { if (!busy) popup = "sync" }
+                        sideways = true, experimental = true, isNew = true, onFocused = { if (it) focused = "sync" }) { if (!busy) popup = "sync" }
                     row("folder", stringResource(R.string.saves_row_data_folder), more(if (folderLost) stringResource(R.string.data_lost_value) else folderLabel(context, words, folderTree))) { popup = "folder" }
                     JoeyRow(stringResource(R.string.saves_row_game_saves), Modifier.initialFocus(focused == "gamesaves"), value = gameSavesValue(words, share, shared != null),
                         sideways = true, onFocused = { if (it) focused = "gamesaves" }) { if (!busy && !share.busy) popup = "gamesaves" }
