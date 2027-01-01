@@ -4,6 +4,7 @@
     {
       "codec": "raw",
       "offset": "30b450",
+      "flipY": true,
       "padGlyphs": true,
       "images": [
         [
