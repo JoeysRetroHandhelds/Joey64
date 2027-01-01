@@ -3486,11 +3486,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** On [gameIo]: everything before loadGame that reads or writes files. Null: no ROM. */
     /** Back in one of Save sync's questions: this start ends without a word. */
     @Volatile private var backToLibrary = false
+    /** Until when a question that replaced another by itself takes no pick, and whether the next one does that. */
+    @Volatile private var syncAnswersFrom = 0L
+    private var syncTurnedOver = false
     private val syncAnswer = java.util.concurrent.ArrayBlockingQueue<com.joeysretro.joey64.sync.SyncAsk.Answer>(1)
 
     /** Puts a question of Save sync's up before the game starts and waits for its answer, on the file thread ([prepareGame]). */
     private val syncAsker = com.joeysretro.joey64.sync.SyncAsk.Asker { q, changed ->
         syncAnswer.clear()
+        // One that took another's place by itself may come up under a press meant for that one.
+        syncAnswersFrom = if (syncTurnedOver) android.os.SystemClock.elapsedRealtime() + SYNC_PRESS_MS else 0L
+        syncTurnedOver = false
         runOnUiThread {
             if (destroyed) return@runOnUiThread
             (overlay ?: newOverlay().also { overlay = it }).screen =
@@ -3501,7 +3507,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         while (a == null) {
             a = syncAnswer.poll(3, java.util.concurrent.TimeUnit.SECONDS)
                 ?: if (destroyed || isFinishing || startRead.cancelled) com.joeysretro.joey64.sync.SyncAsk.Answer.Back
-                else if (changed()) com.joeysretro.joey64.sync.SyncAsk.Answer.Again else null
+                else if (changed()) { syncTurnedOver = true; com.joeysretro.joey64.sync.SyncAsk.Answer.Again } else null
         }
         runOnUiThread {
             if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.SyncQuestion) overlay?.screen = null
@@ -5244,7 +5250,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private val pauseActions = object : com.joeysretro.joey64.launcher.ingame.PauseActions {
         override fun pickStartAnswered(slot: Int?, always: Boolean) = outsidePicked(slot, always)
-        override fun syncAnswered(answer: com.joeysretro.joey64.sync.SyncAsk.Answer) { syncAnswer.offer(answer) }
+        override fun syncAnswered(answer: com.joeysretro.joey64.sync.SyncAsk.Answer) {
+            if (answer == com.joeysretro.joey64.sync.SyncAsk.Answer.Back || android.os.SystemClock.elapsedRealtime() >= syncAnswersFrom) syncAnswer.offer(answer)
+        }
         override fun recoverAnswered(carryOn: Boolean?) = this@MainActivity.recoverAnswered(carryOn)
         override fun resume() = resumeOrAsk()
         override val savePicks: Boolean get() = !savesOpts.increment
@@ -8438,6 +8446,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     companion object {
         private val rg353pRenderer = Rg353pRenderer()
         private const val MIC_POLL_MS = 250L
+        private const val SYNC_PRESS_MS = 800L
         private const val REQUEST_MIC = 6401 // the Voice Recognition Unit's microphone (askMicForVoice)
         /** The environment keys Settings set at the last game start (not --es env's), cleared at the next one. */
         private val settingsEnvKeys = HashSet<String>()
