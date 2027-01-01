@@ -5,6 +5,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PageRowsTest {
+    @Test fun groveRoomsUseBothWordsAndOnlyShowAvailableCounters() {
+        val table = JSONObject("""{"first":0,"stages":[1,2,0]}""")
+        val rom = ByteArray(192)
+        "RoomA".toByteArray().copyInto(rom)
+        "RoomB".toByteArray().copyInto(rom,64)
+        LumGrove.prepare(table,rom)
+        val row = mutableMapOf("zone" to 0x726f6f6d, "section" to 0x6200cccc,
+            "lumMax" to 50, "remaining" to 23, "cageMax" to 0, "cages" to 0)
+        LumGrove.select(table,row)
+        assertEquals(2,row["stage"])
+        assertEquals(1,row["counters"])
+        row["lumMax"] = 0
+        assertThrows(IllegalArgumentException::class.java) { LumGrove.select(table,row) }
+        row["remaining"] = 0
+        row["section"] = 0x41000000
+        LumGrove.select(table,row)
+        assertEquals(1,row["stage"])
+        assertEquals(0,row["counters"])
+        row["cageMax"] = 3
+        LumGrove.select(table,row)
+        assertEquals(2,row["counters"])
+        row["cages"] = 4
+        assertThrows(IllegalArgumentException::class.java) { LumGrove.select(table,row) }
+    }
+
     @Test fun onlyInvisibleChangesOnFixedPagesMaySkipDrawing() {
         fun profile(code: String) = JSONObject(java.io.File("src/main/assets/companion/$code.json").readText())
         val mission = profile("N32E")

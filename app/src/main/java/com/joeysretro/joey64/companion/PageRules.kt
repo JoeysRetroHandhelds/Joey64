@@ -8,6 +8,7 @@ internal object PageRules {
     /** Resolve exact memory checks once from the verified ROM, before building the host plan. */
     fun cartridgeChecks(spec:JSONObject, bytes:ByteArray) {
         if (spec.has("watchTable")) GadgetWatch.prepare(spec, bytes)
+        spec.optJSONObject("groveRooms")?.let { LumGrove.prepare(it,bytes) }
         val checks=spec.optJSONObject("cartridgeChecks") ?: return
         val fields=spec.getJSONObject("fields")
         val base=if (spec.has("chunks")) spec.getJSONObject("cartridge").getInt("base") else 0
@@ -81,6 +82,7 @@ internal object PageRules {
 
     private fun computed(spec: JSONObject, read: Map<String, Int>): Map<String, Int> = read.toMutableMap().apply {
         spec.optJSONObject("watchTable")?.let { GadgetWatch.select(it, this) }
+        spec.optJSONObject("groveRooms")?.let { LumGrove.select(it, this) }
         if (spec.optBoolean("dungeonPlayers")) DungeonPlayers.select(this)
         if (spec.has("harvestTerrain")) {
             val x = Float.fromBits(getValue("px"))

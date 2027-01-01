@@ -6,8 +6,44 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import kotlin.math.abs
+import java.nio.ByteBuffer
+import org.json.JSONObject
 
 internal object LumGrove {
+    // The live name is two words. Short names can leave old bytes after the terminator.
+    private fun key(first: Int, second: Int) = buildString {
+        for (word in intArrayOf(first, second)) for (shift in 24 downTo 0 step 8) {
+            val code = word ushr shift and 255
+            if (code == 0) return@buildString
+            append(code.toChar().lowercaseChar())
+        }
+    }
+
+    fun prepare(table: JSONObject, bytes: ByteArray) {
+        val rom = ByteBuffer.wrap(bytes)
+        val start = table.getInt("first")
+        val stages = table.getJSONArray("stages")
+        val rooms = JSONObject()
+        for (i in 0 until stages.length()) {
+            val stage = stages.getInt(i)
+            if (stage == 0) continue
+            val offset = start + 64*i
+            val name = key(rom.getInt(offset), rom.getInt(offset+4))
+            require(name.isNotEmpty() && !rooms.has(name))
+            rooms.put(name, stage)
+        }
+        table.put("rooms", rooms)
+    }
+
+    fun select(table: JSONObject, row: MutableMap<String, Int>) {
+        val room = key(row.getValue("zone"), row.getValue("section"))
+        row["stage"] = table.getJSONObject("rooms").getInt(room)
+        val lums = row.getValue("lumMax")
+        val cages = row.getValue("cageMax")
+        require(row.getValue("remaining") in 0..lums && row.getValue("cages") in 0..cages)
+        row["counters"] = (if (lums > 0) 1 else 0) + (if (cages > 0) 2 else 0)
+    }
+
     fun title(c: Canvas, mark: Bitmap) = grove(c,emptyMap(),emptyMap(),mark)
 
     fun draw(c: Canvas, art: Map<String,Bitmap>, values: Map<String,Int>) = grove(c,art,values,null)
@@ -74,10 +110,12 @@ internal object LumGrove {
             c.drawCenteredImage(letters,null,620f,264f,1104f,552f,ink)
             return
         }
-        // Five pendants correspond to the five yellow Lums in the Woods.
-        for (i in 0..4) {
-            val x = 620f+(i-2)*199
-            val y = 475f-abs(i-2)*43
+        // Each pendant shows one of the first five collected Lums.
+        val lights = minOf(5,values.getValue("lumMax"))
+        for (i in 0 until lights) {
+            val position = i-(lights-1)*.5f
+            val x = 620f+position*199
+            val y = 475f-abs(position)*43
             stem(x,183f,x,y-75,8f,0xff55904a)
             leaf(x,197f,46f,42f,0xff58a534)
             leaf(x,219f,-41f,37f,0xff287e43)
@@ -94,10 +132,13 @@ internal object LumGrove {
         for (i in 0..2) {
             val h = 71f-i*6
             ink.color = longArrayOf(0xff142128,0xffb36a36,0xff482733)[i].toInt()
-            c.drawRoundRect(620-8*h,118-h,620+8*h,118+h,43f,43f,ink)
+            val half = h+481f
+            c.drawRoundRect(620-half,118-h,620+half,118+h,38f,38f,ink)
         }
         for (i in 0..1) {
-            val x = 365f+i*510
+            val counters = values.getValue("counters")
+            if ((counters and (1 shl i)) == 0) continue
+            val x = if (counters == 3) 365f+i*510 else 620f
             for (y in intArrayOf(807,928)) {
                 val top = y-58f
                 ink.color = 0xff341c29.toInt()
@@ -106,7 +147,7 @@ internal object LumGrove {
                 c.drawRoundRect(x-241,top+5,x+241,top+116,18f,18f,ink)
                 ink.color = 0xff522832.toInt()
                 c.drawRoundRect(x-237,top+13,x+237,top+116,16f,16f,ink)
-                for (side in intArrayOf(-1,1)) disc(x+side*212,y+5f,8f,0xffd99753)
+                for (side in intArrayOf(-1,1)) disc(x+side*229,y-39f,6f,0xffd99753)
             }
         }
     }
