@@ -220,6 +220,10 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
         }
 
         fun words(spec: JSONObject, key: String, archive: ByteArray) {
+            if (key == "words" && spec.has("channelOffsets")) {
+                SpyTV.prepare(spec,archive)
+                return
+            }
             spec.optJSONObject(key)?.let { words ->
                 // Build this table once, after checking the whole resident bank. PagePanel
                 // resolves each label from the same snapshot as its rank, even on rewind.

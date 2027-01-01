@@ -3,8 +3,84 @@ package com.joeysretro.joey64.companion
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal object SpyTV {
+    // The last remote in each level has a bit in a shared word.
+    fun collection(raw: Map<String,Int>): Map<String,Int> {
+        val scene = raw.getValue("scene")
+        require(scene in 0..26 && raw.getValue("demo")==0 && raw.getValue("previous")!=27)
+        val total = raw.getValue("remoteLimit")+1
+        val extra = (raw.getValue("special") ushr scene) and 1
+        val remotes = Integer.bitCount(raw.getValue("remote0"))+extra
+        require(total in 1..4 && remotes<=total)
+        return raw + mapOf("remoteMax" to total, "remotes" to remotes,
+            "paws" to Integer.bitCount(raw.getValue("paw0")), "coins" to Integer.bitCount(raw.getValue("coin0")))
+    }
+
+    fun prepare(spec: JSONObject, rom: ByteArray) {
+        val offsets = spec.getJSONArray("channelOffsets")
+        val labels = JSONArray()
+        require(offsets.length()==27)
+        for (i in 0 until offsets.length()) {
+            val start = offsets.getInt(i)
+            require(start in rom.indices)
+            val end = (start until minOf(rom.size,start+64)).first { rom[it].toInt()==0 }
+            val label = String(rom,start,end-start,Charsets.US_ASCII)
+            require(label.isNotBlank() && label.all { it in 'a'..'z' || it in " CFKHJ3!?'-," })
+            labels.put(label)
+        }
+        spec.getJSONArray("page").getJSONArray(1).put(0,"channelName").put(4,labels)
+    }
+
+    fun heading(c: Canvas, art: Map<String,Bitmap>, label: String) {
+        // The localized font uses capital codes for accented letters.
+        fun glyph(ch: Char) = when (ch) {
+            'F' -> "A"
+            'C','H','J' -> "E"
+            'K' -> "I"
+            '3' -> "three"
+            else -> ch.uppercaseChar().toString()
+        }
+        fun advance(ch: Char) = if (ch==' ') 5 else art.getValue(glyph(ch)).width
+        fun width(s: String) = s.sumOf(::advance)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        fun line(s: String, y: Float, height: Float) {
+            val scale = minOf(height/14f,780f/width(s))
+            val strip = PageStrip(c,paint)
+            var x = 0f
+            for (ch in s) {
+                val w = advance(ch)*scale
+                if (ch!=' ') {
+                    val image = art.getValue(glyph(ch))
+                    strip.tile(image,x,y-7*scale,w,image.height*scale)
+                    val mark = when (ch) {
+                        'F','J' -> "grave"
+                        'C' -> "acute"
+                        'K' -> "dots"
+                        'H' -> "hat"
+                        else -> null
+                    }
+                    if (mark!=null) {
+                        val accent = art.getValue(mark)
+                        strip.tile(accent,x+(w-accent.width*scale)/2,y-(5+accent.height)*scale,
+                            accent.width*scale,accent.height*scale)
+                    }
+                }
+                x += w
+            }
+            strip.draw(531f)
+        }
+        val split = label.indices.filter { label[it]==' ' && label.substring(it+1)!in listOf("!","?") }
+            .minByOrNull { maxOf(width(label.take(it)),width(label.drop(it+1))) }
+        if (width(label)*66<=780*14 || split==null) line(label,272f,66f)
+        else {
+            line(label.take(split),249f,52f)
+            line(label.drop(split+1),305f,52f)
+        }
+    }
+
     fun title(c: Canvas, mark: Bitmap) = panel(c,emptyMap(),emptyMap(),mark)
 
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) = panel(c,art,values,null)
@@ -82,7 +158,7 @@ internal object SpyTV {
                 box(x-21,y+4,42,12,4,if (i<values.getValue(key)) green else steel)
             }
         }
-        lamps(482,2,"remotes")
+        lamps(482,values.getValue("remoteMax"),"remotes")
         lamps(680,10,"paws")
         lamps(878,3,"coins")
     }

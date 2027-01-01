@@ -896,6 +896,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "toyTrack" -> ToyTrack.draw(c,art,values)
                 "deskRace" -> DeskRace.draw(c,art,values)
                 "spyTV" -> SpyTV.draw(c,art,values)
+                "channelName" -> SpyTV.heading(c,art,row.getJSONArray(4).getString(values.getValue("scene")))
                 "vertRamp" -> VertRamp.draw(c)
                 "canopyBridge" -> CanopyBridge.draw(c,art,values)
                 "splitGate" -> SplitGate.draw(c,art,values)

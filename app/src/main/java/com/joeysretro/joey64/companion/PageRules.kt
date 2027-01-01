@@ -64,6 +64,7 @@ internal object PageRules {
     private fun reading(spec: JSONObject, names: List<String>, snapshot: IntArray): Map<String, Int> {
         val read = names.mapIndexed { i, key -> key to snapshot[i] }.toMap()
         if (spec.has("fieldMaps")) return FieldCase.project(spec,read)
+        if (spec.has("channelOffsets")) return SpyTV.collection(read)
         if (spec.has("orderCounts")) return FieldOrders.select(spec,read)
         spec.optJSONObject("stageTargets")?.takeIf { "folder" in read }?.let { return read + StageTarget.of(it, read) }
         if (spec.has("tattles") && "battleState" in read) return read + TattleCard.of(read, spec.optJSONObject("tattleBook"))
