@@ -124,6 +124,7 @@ internal object PageRules {
                 }
             }
         }
+        spec.optJSONObject("campaignIndex")?.let { CampaignChart.locate(it, this) }
         val ops = spec.optJSONObject("compute") ?: JSONObject()
         // JSON object iteration order differs between Android and desktop readers.
         // Evaluate a dependency only once, rejecting cycles and excessive nesting.

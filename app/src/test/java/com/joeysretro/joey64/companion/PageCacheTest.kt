@@ -52,7 +52,11 @@ class PageCacheTest {
             val drawn = (0 until banks.length()).mapNotNull { banks.getJSONObject(it).optJSONArray("mesh")?.getString(0) }
             val maps = LevelPictures.maps(spec) ?: continue
             pages++
-            assertEquals(file.name, drawn.toSet(), maps.values.toSet())
+            if (spec.has("campaign")) {
+                assertEquals(file.name, (0 until 41).toSet(), maps.keys)
+                assertEquals(file.name, 41, maps.values.toSet().size)
+                assertEquals("terrain", maps[34])
+            } else assertEquals(file.name, drawn.toSet(), maps.values.toSet())
         }
         assertTrue("$pages", pages >= 3)
     }

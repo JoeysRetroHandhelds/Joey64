@@ -35,6 +35,7 @@ class PagePictureTest {
             for (field in listOf("key", "smashStage", "crateModel")) (bank.opt(field) as? String)?.let { add(it) }
             bank.optJSONObject("sprites")?.let { addAll(it.keys().asSequence().toSet()) }
         }
+        if (spec.has("campaign")) repeat(CampaignChart.COUNT) { add(CampaignChart.terrain(it)) }
         spec.optJSONObject("combine")?.let { addAll(it.keys().asSequence().toSet()) }
         spec.optJSONObject("cartridge")?.let { addAll(names(it)) }
         spec.optJSONObject("logo")?.let { title ->

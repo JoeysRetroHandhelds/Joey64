@@ -1277,6 +1277,7 @@ internal object PageBanks {
             } catch (_:Exception) { }
         }
         if (profile.has("podRace")) PodRace.decode(rom.duplicate(),profile,art)
+        if (profile.has("campaign")) CampaignChart.prepare(rom, profile, art, work)
         if (!profile.has("chunks") && profile.optJSONObject("logo")?.has("resident")!=true) art.putAll(titlePictures(rom,profile,work))
         return art
     }

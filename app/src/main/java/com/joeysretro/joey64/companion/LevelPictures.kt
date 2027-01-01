@@ -62,6 +62,7 @@ internal class LevelPictures private constructor(
 
         /** The name of each level's map, for a page that can draw them one at a time. */
         fun maps(spec: JSONObject): Map<Int, String>? {
+            if (spec.has("campaign")) return (0 until CampaignChart.COUNT).associateWith(CampaignChart::terrain)
             val names = spec.optJSONObject("courseTable")?.optJSONObject("maps") ?: return null
             return names.keys().asSequence().associate { it.toInt() to names.getString(it) }
         }
