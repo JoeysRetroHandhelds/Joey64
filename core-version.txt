@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: e88cb2a22fcc4c3560479c7203b1025035113809 2027-01-01 04:16:16 -0600 Reserve renderer state before accepting a speculative save
+commit: a4094423b4dd9d9964330b3d0ba09eb0f300904c 2027-01-01 05:09:52 -0600 Keep drawing game frames while the interpolation renderer changes scale
 uncommitted: none
-built: 2027-01-01 04:17
-md5: d71d061d715c647d48fa98d93b393b5e
+built: 2027-01-01 05:11
+md5: 6a5e22ea0567d1e7306c07c522df498a
