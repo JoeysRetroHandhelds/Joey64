@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 73eb4fb5337c5de0fb9983fbb48e2cd7e1557116 2027-01-01 02:08:45 -0600 Retry paged upscaling allocations and retain the previous picture on failure
+commit: b80ebd8f3474064b2a50ab01e7cd9625817fb3de 2027-01-01 03:23:04 -0600 Decline speculative states when saves or voice input cannot be rewound
 uncommitted: none
-built: 2027-01-01 02:10
-md5: 42cfd3ffb958cb6f95ae5426d1106707
+built: 2027-01-01 03:26
+md5: 4cef2dff466f80adfb9cb3e87af89bc2
