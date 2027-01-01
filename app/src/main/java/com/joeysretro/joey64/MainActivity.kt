@@ -21,7 +21,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -168,16 +167,17 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             return
         }
         val firstLaunch = rg353pRenderer.fresh(savedInstanceState != null)
+        // Overlap the provider process starting with the normal activity setup.
+        // Its callback runs on the main looper, after onCreate returns.
+        val restored = savedInstanceState != null
+        val fetching = !gameLoaded && owner == null && intent?.data != null && launcherString(EXTRA_ROM_PATH) == null
+        if (fetching) withSource { readStart(firstLaunch, restored) }
         LogFiles.start(this, intent)
         Controllers.init(this)
         // The pause menu's Game settings lists only this GPU family's drivers too (VideoChoices.driversFor).
         com.joeysretro.joey64.video.VideoChoices.gpuFamily = com.joeysretro.joey64.video.VideoChoices.familyOf(this)
         // GammaOS Nano still holds the screens: nothing drawn here would show (2026-12-06).
         if (GammaOsNano.holdsScreens()) { JLog.w(TAG, GammaOsNano.WHY); finish(); return }
-        if (savedInstanceState != null && closedUnderLibrary()) {
-            JLog.i(TAG, "closed in the background: back to the library, which asks about the state from then")
-            finish(); return
-        }
         if (gameLoaded && hasRom(intent)) {
             switching = true
             lateClose.claim() // before the wait: a stuck core's own end doesn't take the process from this start
@@ -190,7 +190,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 if (old.folderPickedInSwitch != null) old.finishActivity(REQ_FILE_FOLDER)
                 old.finish()
             }
-            afterLauncherSaved { if (!isDestroyed && !isFinishing) switchGame() else lateClose.release() }
+            afterLauncherSaved {
+                if (isDestroyed || isFinishing) lateClose.release()
+                else withSource { switchGame() }
+            }
             return
         }
         if (savedInstanceState == null && fromJoey64) endsAtPicture.take(try { intent?.getStringArrayExtra(EXTRA_ENDS_AT_PICTURE) } catch (e: RuntimeException) { null })
@@ -210,24 +213,109 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             }
             notStartedYet = this
         }
+        // Render straight into the activity's window, like RetroArch's NativeActivity, not a SurfaceView:
+        // Qualcomm's frame pacing library (libpenguin, vendor.perf.framepacing) hooks SurfaceView layers of
+        // games and runs a 120 Hz vsync loop in our process (Duo: ~17 ms of CPU a second). The window's
+        // views no longer draw, so the FPS counter is its own panel window (showFpsCounter).
+        window.takeSurface(this)
+        if (!fetching) withSource { readStart(firstLaunch, restored) }
+    }
+
+    private fun readStart(firstLaunch: Boolean, restored: Boolean) {
+        val app = applicationContext
+        val name = earlySaveName()
+        gameIo.execute {
+            if (startRead.cancelled) return@execute
+            val closed = restored && closedUnderLibrary()
+            val files = if (closed) null else try { StartFiles(app, name) }
+            catch (e: Exception) { JLog.e(TAG, "start settings: $e"); null }
+            runOnUiThread {
+                if (isFinishing || isDestroyed || startRead.cancelled) return@runOnUiThread
+                when {
+                    closed -> {
+                        JLog.i(TAG, "closed in the background: back to the library, which asks about the state from then")
+                        finish()
+                    }
+                    files == null -> notStarted(cart = false, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
+                    else -> createGame(firstLaunch, files)
+                }
+            }
+        }
+    }
+
+    // A start owns its metadata. A second VIEW normally gets a new activity.
+    // A frontend may also request SINGLE_TOP while the first lookup is outstanding.
+    override fun onNewIntent(next: Intent) {
+        super.onNewIntent(next)
+        val trusted = next.component?.packageName == packageName && next.component?.className == GAME_START
+        if (next.data == null && !(trusted && hasRom(next))) return
+        val fresh = Intent(this, MainActivity::class.java).setAction(next.action).setDataAndType(next.data, next.type)
+        if (trusted) {
+            fresh.component = next.component
+            fresh.putExtras(next)
+        }
+        startActivity(fresh)
+    }
+
+    private var source: GameSource? = null
+    private var lookup: GameSource.Lookup? = null
+    private var gameReady = false
+    private val waitingForSource = Runnable {
+        if (lookup != null && !isDestroyed && !isFinishing && overlay?.screen == null) {
+            (overlay ?: newOverlay().also { overlay = it }).screen =
+                com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading(launcherString(EXTRA_TITLE).orEmpty(), null)
+        }
+    }
+
+    private fun withSource(ready: () -> Unit) {
+        fun proceed() {
+            startName = resolveStartName()
+            ready()
+        }
+        val uri = intent?.data
+        if (uri == null || launcherString(EXTRA_ROM_PATH) != null) {
+            proceed()
+            return
+        }
+        val handover = switching
+        val request = GameSource.Lookup { result ->
+            fpsHandler.removeCallbacks(waitingForSource)
+            lookup = null
+            if (isFinishing || isDestroyed || startRead.cancelled) {
+                if (handover) lateClose.release()
+                return@Lookup
+            }
+            if (result == null) {
+                if (handover) lateClose.release()
+                notStarted(cart = false, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
+                return@Lookup
+            }
+            source = result
+            if (overlay?.screen is com.joeysretro.joey64.launcher.ingame.PauseScreen.Loading) overlay?.screen = null
+            proceed()
+        }
+        lookup = request
+        fpsHandler.postDelayed(waitingForSource, GameRead.SHOW_AFTER_MS)
+        request.start(applicationContext, uri)
+    }
+
+    private var globalAtStart = com.joeysretro.joey64.video.VideoSettings.DEFAULTS
+    private var touchAtStart: com.joeysretro.joey64.touch.TouchSettings? = null
+
+    private fun createGame(firstLaunch: Boolean, files: StartFiles) {
+        globalAtStart = files.global
+        touchAtStart = files.touch
         // Quit saves a process ended before they were in the data folder (switchGame) go in now, behind the game.
         GameStates.commitAllLater(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Dev check (2026-11-05 recheck): whether this device offers sustained performance mode (checked before only on the Flip and Portal)
         JLog.w(TAG, "sustained performance mode supported: " +
             (getSystemService(POWER_SERVICE) as android.os.PowerManager).isSustainedPerformanceModeSupported)
-        // Settings › Emulation for this game (before Video: it moves an older Video file's Thermal fallback over).
-        emuAtStart = com.joeysretro.joey64.emulation.EmuStore(this).forGame(earlySaveName())
-        // Settings › Video for this game (All games, then its own rows), read before anything starts.
-        video = com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName())
+        emuAtStart = files.emulation
+        video = files.video
         videoAtStart = video
-        applyWindowVideo()
+        applyWindowVideo(files.orientation)
         startHdr()
-        // Render straight into the activity's window, like RetroArch's NativeActivity, not a SurfaceView:
-        // Qualcomm's frame pacing library (libpenguin, vendor.perf.framepacing) hooks SurfaceView layers of
-        // games and runs a 120 Hz vsync loop in our process (Duo: ~17 ms of CPU a second). The window's
-        // views no longer draw, so the FPS counter is its own panel window (showFpsCounter).
-        window.takeSurface(this)
         startOtherScreen()
         // Fill the camera cutout Off: the cutout's insets as they come (a fold, a turn) go to the host (updateSafeArea).
         window.decorView.setOnApplyWindowInsetsListener { v, insets ->
@@ -288,11 +376,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         warmAfterUpdate = firstStartSinceUpdate()
         if (warmWait != null) JLog.i(TAG, "launch handoff: the pipeline ${if (warmWait!!.second) "second-driver " else ""}warm-up is running (${warmWait!!.driver} ${warmWait!!.scale}x, ${warmWait!!.built} of ${warmWait!!.queued}): the game loads when it ends; card text: ${if (warmAfterUpdate) "update" else "import"}")
         // The bundled core (devtools/bundle-core.sh); older test builds still carry it under upstream's file names.
-        val coreFile = listOf("libjoey64_libretro_android.so", "libmupen64plus_next_libretro_android.so", "mupen64plus_next_libretro_android.so")
-            .map { File(applicationInfo.nativeLibraryDir, it) }
-            .firstOrNull { it.exists() } ?: File(applicationInfo.nativeLibraryDir, "libjoey64_libretro_android.so")
-        val sys = File(filesDir, "system").apply { mkdirs() }
-        val saves = File(filesDir, "saves").apply { mkdirs() }
+        val coreFile = files.core
+        val sys = files.system
+        val saves = files.saves
 
         // Netplay (Play together, 2026-11-10): the room's extras, as the environment the host and core read. A game screen
         // runs in the launcher's process, and the host sets N64_NETPLAY itself when it opens a room, so a game without the
@@ -321,7 +407,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         applyGpuSettings(GpuRules.beforeDriver(Build.MODEL))
         // Frame pacing (Settings › Video), Thermal fallback and Run-ahead (Settings › Emulation) are read by the host
         // from the environment; --es env wins.
-        val audioLow = com.joeysretro.joey64.audio.AudioStore(this).forGame(earlySaveName()).latencyMode == 1
+        val audioLow = files.audioLow
         for ((k, v) in com.joeysretro.joey64.video.VideoApply.of(video, true, audioLow = audioLow).env +com.joeysretro.joey64.emulation.EmuApply.of(emuAtStart, true, room = roomPlay).env)
             if (android.system.Os.getenv(k) == null) {
                 android.system.Os.setenv(k, v, true)
@@ -330,7 +416,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // Driver and renderer by GPU (setupGpu), or Settings › Video's choice. Override with: am start ... --es renderer parallel|gliden64
         beginEvidence(knownMd5())
         session?.action("driver")
-        val renderer = setupGpu()
+        val renderer = setupGpu(files)
         // The trial's driver can't work here: the game screen is starting again with the next one.
         if (trialRestarting) return
         // Dev: --es restart_test <any>: starts again once as after a driver that doesn't load ("alone": without the library).
@@ -345,14 +431,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (tvWindow != null) gameDisplay?.on?.let { moveHdr(true, tvWindow, it) }
         else applyHdr() // the drawing is parallel-RDP's only
         NativeBridge.setRenderer(renderer == "parallel")
-        onScreen = onScreenStore.read()
+        onScreen = files.onScreen
         overlay?.onScreen = onScreen
         // Settings > About shows the renderer the last game started with (the launcher can't probe Vulkan itself).
         getSharedPreferences("device", MODE_PRIVATE).edit().putString("renderer", renderer).apply()
         // The switches that differ by GPU (early acquire, single-threaded commands, lazy RDP worker, compile thread,
         // smoother timing, parallel-RDP synchronous): one table, GpuRules.settings, with the reasons. --es env/opts win.
         // joey64-data's switches.json can change a switch here for this GPU without a release (GpuSwitches).
-        val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }
+        val cpuinfo = files.cpuInfo
         applyGpuSettings(GpuSwitches.apply(GpuRules.settings(gpuFamily, GpuRules.littleCoresOnly(cpuinfo),
             GammaOsNano.prop("ro.board.platform"), com.joeysretro.joey64.video.VideoKey.refreshRate, startStep().whole,
             GpuRules.equalCores(cpuinfo), bundledDriverInUse == GpuRules.Driver.MALISX2)
@@ -415,7 +501,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         session?.action("core")
         if (!NativeBridge.loadCore(coreFile.absolutePath, sys.absolutePath, saves.absolutePath)) {
             session?.note("reason", "load")
-            JLog.e(TAG, "Core failed to load: $coreFile"); finish()
+            JLog.e(TAG, "Core failed to load: $coreFile"); finish(); return
+        }
+        // The window can attach while its provider is still working. Use only
+        // the live holder and its latest size, after the core is ready.
+        gameReady = true
+        if (window.decorView.isAttachedToWindow && stats == null) makeStats()
+        if (resumed) resumeGame()
+        if (gameDisplay?.on == null) ownHolder?.let { holder ->
+            surfaceIs(holder)
+            if (ownW > 0 && ownH > 0) surfaceSize(holder, ownW, ownH)
         }
     }
 
@@ -470,7 +565,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         requestUnbufferedJoystick()
-        if (stats != null || destroyed) return
+        if (!gameReady || stats != null || destroyed) return
         makeStats()
     }
 
@@ -884,10 +979,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** Picks and installs the Vulkan driver; returns the renderer, "parallel" or "gliden64". */
-    private fun setupGpu(): String {
+    private fun setupGpu(files: StartFiles): String {
         var probed = NativeBridge.probeVulkan(false)
         val system = parseGpu(probed)
-        val kgsl = kgslModel()
+        val kgsl = files.gpuModel
         val systemFamily = GpuRules.family(system?.vendor ?: 0, system?.name.orEmpty(), kgsl)
             .copy(rk3568 = GpuRules.rk3568(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null, system?.vulkan13 == true))
         // For Settings › Video › Resolution's note (the launcher doesn't open Vulkan).
@@ -1109,7 +1204,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         session?.put("driver", if (userDriver == null) statsDriver else "User driver")
         if (custom == null) driverEvidence("system", null)
         userDriverNow = userDriver?.takeIf { custom != null }
-        val cpuinfo = try { File("/proc/cpuinfo").readText() } catch (e: Exception) { null }
+        val cpuinfo = files.cpuInfo
         val rendererPick = GpuRules.autoRenderer(gpu != null && gpu.vulkan11, gpu != null && gpu.canParallel, custom != null, gpuFamily,
             GpuRules.littleCoresOnly(cpuinfo), upscale, tryStock = trialPick != null && level < chain.value.size)
         // Past the chain's last driver the trial runs GLideN64 on the system driver.
@@ -1517,9 +1612,6 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         finish()
         trialRestart()
     }
-
-    /** /sys/class/kgsl/kgsl-3d0/gpu_model ("Adreno740v2"), when this device lets the app read it. */
-    private fun kgslModel(): String? = try { File("/sys/class/kgsl/kgsl-3d0/gpu_model").readText().trim().takeIf { it.isNotEmpty() } } catch (_: Exception) { null }
 
     private fun trialStore() = object : GpuTrial.Store {
         val prefs = getSharedPreferences("gpu_trial", MODE_PRIVATE)
@@ -2106,7 +2198,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** Fill the camera cutout (the window reaches behind it only when asked; it matters for Stretch) and Screen orientation. */
-    private fun applyWindowVideo() {
+    private fun applyWindowVideo(orientation: Int? = null) {
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = displayCutoutMode(video.on(com.joeysretro.joey64.video.VideoKey.Cutout))
             // Ask for the screen's fastest mode at its current size while the game screen is up (Fractal 0f0cc53b77,
@@ -2120,8 +2212,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
         updateSafeArea()
         // Which way: the game's own, else All games' unless Use it for is The library only (orient mockup 2026-12-07).
-        val store = com.joeysretro.joey64.video.VideoStore(this)
-        requestedOrientation = com.joeysretro.joey64.video.ScreenTurn.game(store.all(), earlySaveName()?.takeIf { it.isNotEmpty() }?.let { store.game(it) })
+        requestedOrientation = orientation ?: run {
+            val store = com.joeysretro.joey64.video.VideoStore(this)
+            com.joeysretro.joey64.video.ScreenTurn.game(store.all(), earlySaveName()?.takeIf { it.isNotEmpty() }?.let { store.game(it) })
+        }
     }
 
     /**
@@ -2294,7 +2388,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             removeExtra("rom")
             intent.data?.let { d ->
                 if (!hasExtra(EXTRA_SOURCE_URI)) putExtra(EXTRA_SOURCE_URI, d.toString())
-                if (!hasExtra(EXTRA_SOURCE_NAME)) displayName(d)?.let { putExtra(EXTRA_SOURCE_NAME, it) }
+                if (!hasExtra(EXTRA_SOURCE_NAME)) source?.name?.let { putExtra(EXTRA_SOURCE_NAME, it) }
             }
             putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
             gameMd5?.let { putExtra(EXTRA_KNOWN_MD5, it) } ?: removeExtra(EXTRA_KNOWN_MD5)
@@ -2357,7 +2451,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     removeExtra("rom")
                     intent.data?.let { d ->
                         if (!hasExtra(EXTRA_SOURCE_URI)) putExtra(EXTRA_SOURCE_URI, d.toString())
-                        if (!hasExtra(EXTRA_SOURCE_NAME)) displayName(d)?.let { putExtra(EXTRA_SOURCE_NAME, it) }
+                        if (!hasExtra(EXTRA_SOURCE_NAME)) source?.name?.let { putExtra(EXTRA_SOURCE_NAME, it) }
                     }
                     romExtras(this)
                     putExtra(EXTRA_SAVE_NAME, startSave ?: st.saveName)
@@ -2411,10 +2505,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     /** The save name the launcher gave, or the one the ROM's file name makes, before the ROM is read (null: the dev path). */
-    private fun earlySaveName(): String? {
+    private var startName: String? = null
+    private fun earlySaveName(): String? = startName
+
+    private fun resolveStartName(): String? {
         val i = intent ?: return null
         launcherString(EXTRA_SAVE_NAME)?.takeIf { it.isNotEmpty() }?.let { return cleanSaveName(it) }
-        val file = launcherString(EXTRA_SOURCE_NAME) ?: (if (devBuild) i.getStringExtra("rom") else null) ?: i.data?.let { displayName(it) } ?: return null
+        val file = launcherString(EXTRA_SOURCE_NAME) ?: (if (devBuild) i.getStringExtra("rom") else null)
+            ?: source?.name ?: return null
         return saveName(file)
     }
 
@@ -2716,7 +2814,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val s = hdrScreen ?: return
         if (gameDisplay?.on != null && hdrTv == null) return
         val p = com.joeysretro.joey64.video.HdrStore(this).of(s)
-        val saved = com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName()).on(com.joeysretro.joey64.video.VideoKey.Hdr)
+        val settings = if (started) com.joeysretro.joey64.video.VideoStore(this).forGame(earlySaveName()) else videoAtStart
+        val saved = settings.on(com.joeysretro.joey64.video.VideoKey.Hdr)
         if (hdrForPlay == saved) hdrForPlay = null
         showHdr(parallel && (hdrForPlay ?: saved), com.joeysretro.joey64.video.Hdr.white(s, p, com.joeysretro.joey64.video.Hdr.gameSetting(this)),
             com.joeysretro.joey64.video.Hdr.peak(s, p), 0)
@@ -2896,14 +2995,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 val path = given.path.orEmpty()
                 ownExternalFile(path)?.let { Uri.fromFile(it) }
                     ?.also { JLog.i(TAG, "ROM file path in Joey64's own Android/data folder: read directly") }
-                    ?: grantedDocument(given)
+                    ?: (source?.document ?: grantedDocument(given))
                     ?.also { JLog.i(TAG, "ROM file path read through a granted folder") }
                     ?: run {
                         JLog.w(TAG, "ROM file path in no granted folder: asking for its folder")
                         fileNeedsFolder = path; return null
                     }
             }
-            val shown = displayName(uri)
+            val shown = source?.name ?: return null
             val save0 = launcherString(EXTRA_SAVE_NAME)?.let(::cleanSaveName)?.takeIf { it.isNotEmpty() }
                 ?: com.joeysretro.joey64.launcher.library.startFileName(launcherString(EXTRA_LOAD_STATE), launcherString(EXTRA_SOURCE_NAME), shown)?.let(::saveName)
             if (save0 != null && !RomFiles.isDiskName(shown)) (unpackedByLibrary(uri) ?: heldRom(uri, shown, forNext))?.let { return it to save0 }
@@ -3084,34 +3183,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         JLog.i(TAG, "cheats: ${lines.size} on, keys ${cheatKeys.joinToString()}")
     }
 
-    // A file that was moved or deleted since the library listed it makes the provider throw from query
-    // (IllegalArgumentException "Failed to determine if ...: FileNotFoundException", report 97: three crashes at start,
-    // Thor 0.2.7): fall back to the link's own name, and the ROM copy then fails the start the normal way.
-    private fun displayName(uri: Uri): String? = shownName(uri).let { patchRow(uri, it)?.name ?: it }
-
     /** The document a file:// URI is under a granted folder; null for any other URI, or in no granted folder. */
     private fun grantedDocument(uri: Uri): Uri? =
         if (uri.scheme != "file") null
         else com.joeysretro.joey64.launcher.storage.FileLaunch.documentFor(
             contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }, uri.path.orEmpty())
-
-    private fun shownName(uri: Uri): String? =
-        runCatching {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-        }.onFailure { JLog.w(TAG, "display name: ${it.javaClass.simpleName}: ${it.message?.take(120)}") }.getOrNull()
-            ?: uri.lastPathSegment?.substringAfterLast('/')
-
-    /**
-     * The library's row of the patch [uri], shown as [shown]: a frontend or a recent game hands over the file itself, and the
-     * save, the states and the game's settings go by the name the library gave it (PatchNames). A provider's document ID
-     * needn't end in the file's name, so the shown name counts too.
-     */
-    private fun patchRow(uri: Uri, shown: String?) = try {
-        if (listOf(shown.orEmpty(), uri.lastPathSegment.orEmpty().substringAfterLast('/')).none { com.joeysretro.joey64.patch.RomPatch.kindOf(it) != null }) null
-        else com.joeysretro.joey64.launcher.data.LibraryDb.get(this).fileRow((grantedDocument(uri) ?: uri).toString())
-    } catch (e: Exception) { JLog.w(TAG, "patch: $e"); null }
 
     /** Where this start unpacks its ROM: a file of its own ([RomCache]). Set as [resolveRom] begins. */
     private var romCache = File("")
@@ -3126,7 +3202,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun copyToCache(uri: Uri, name: String?): String? =
         try {
             val cart = launcherString(EXTRA_DD_CART)?.let { GameRead.sizeOf(contentResolver, Uri.parse(it)) } ?: 0L
-            startRead.begin(GameRead.sizeOf(contentResolver, uri).let { if (it > 0) it + cart else 0L }, timed = !GameRead.is7z(name))
+            startRead.begin((source?.bytes ?: 0L).let { if (it > 0) it + cart else 0L }, timed = !GameRead.is7z(name))
             if (com.joeysretro.joey64.patch.RomPatch.kindOf(name.orEmpty()) != null)
                 "".takeIf { com.joeysretro.joey64.patch.RomPatches(this).make(uri.toString(), name!!, romCache,
                     com.joeysretro.joey64.launcher.data.LibraryDb.get(this).gameOfFile(uri.toString())?.md5, startRead) }
@@ -3154,7 +3230,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun surfaceCreated(holder: SurfaceHolder) {
         if (!mine) return
         ownHolder = holder
-        if (gameDisplay?.on == null) surfaceIs(holder)
+        if (gameReady && gameDisplay?.on == null) surfaceIs(holder)
     }
 
     /** The game draws to [holder] from here on. */
@@ -3180,7 +3256,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The touch controls' room in portrait before the held picture is placed: set only when they came up, the held
         // picture went up centred and the game then drew near the top (2026-12-07, Fold 8 cover screen).
         if (com.joeysretro.joey64.launcher.layout.Tv.hasTouch(this))
-            NativeBridge.setPortraitTop(portraitTopFor(com.joeysretro.joey64.touch.TouchStore(this).forGame(earlySaveName())))
+            NativeBridge.setPortraitTop(portraitTopFor(touchAtStart ?: com.joeysretro.joey64.touch.TouchStore(this).forGame(earlySaveName())))
         showHeldPicture()
         // The file work before a game loads (unpacking the ROM, the 64DD BIOS, a picked data folder's saves, the
         // save backups: a 64DD disk save is 64.9 MB) runs off the main thread (code audit 2, finding 1).
@@ -3696,8 +3772,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (devString("opts")?.contains(UPSCALE_KEY) == true) return false
         val md5 = launcherString(EXTRA_MD5)
         if (md5 != null && GpuRules.gameRenderer(md5) != null) return false
-        val store = com.joeysretro.joey64.video.VideoStore(this)
-        val game = store.forGame(earlySaveName()); val global = store.forGame(null)
+        val game = videoAtStart
+        val global = globalAtStart
         return listOf(com.joeysretro.joey64.video.VideoKey.Renderer, com.joeysretro.joey64.video.VideoKey.Driver,
             com.joeysretro.joey64.video.VideoKey.Resolution).all { game[it] == global[it] } && startStep() == global.step // not for a shader that takes the source size
     }
@@ -3760,7 +3836,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * when no rule applies or the family isn't known yet (then the main warm-up is this start's, as before).
      */
     private fun warmRuleDriver(): String? {
-        val global = com.joeysretro.joey64.video.VideoStore(this).forGame(null)
+        val global = globalAtStart
         if (global[com.joeysretro.joey64.video.VideoKey.Driver] !in setOf("auto", "") ||
             global[com.joeysretro.joey64.video.VideoKey.Renderer] !in setOf("auto", "")) return null
         // The last game start's GPU family, else (the first start after an install) the warm-up's own
@@ -4394,6 +4470,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 updateSafeArea()
             }
             NativeBridge.start(); started = true; owner = this; gameLoaded = true
+            touchAtStart = null
             OldDrivers.tidyLater(this)   // players who start games from a frontend may never open the library
             fpsHandler.post(pictureWatch)
             RestartActivity.gameStarted(this)
@@ -4454,7 +4531,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** A game that didn't start, for reports (StartFailRecords, 2026-11-30): its ID, why, and the file's format. */
     private fun keepStartFail(why: com.joeysretro.joey64.launcher.GameStartFailed.Why) {
-        val file = launcherString(EXTRA_SOURCE_NAME) ?: intent?.data?.let { try { displayName(it) } catch (e: Exception) { null } }
+        val file = launcherString(EXTRA_SOURCE_NAME) ?: source?.name
         com.joeysretro.joey64.reports.StartFailRecords.keep(this, knownMd5() ?: gameMd5, why.name.lowercase(), file)
     }
 
@@ -4698,7 +4775,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private val nameRead by lazy {
         val from = if (launcherString(EXTRA_TITLE) == null) intent?.data else null
         java.util.concurrent.FutureTask<String?> {
-            try { from?.let { displayName(it) }?.let { com.joeysretro.joey64.launcher.data.LibraryDb.get(this).ownNameOf(it) } }
+            try { from?.let { source?.name }?.let { com.joeysretro.joey64.launcher.data.LibraryDb.get(this).ownNameOf(it) } }
             catch (e: Exception) { JLog.w(TAG, "own name: $e"); null }
         }.also { if (from == null) it.run() else kotlin.concurrent.thread(name = "own-name") {
             it.run()
@@ -4710,7 +4787,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun recentEntry(saveName: String, title: String?): RecentlyPlayed.Entry? {
         val i = intent ?: return null
         val uri = launcherString(EXTRA_SOURCE_URI) ?: i.data?.toString() ?: return null
-        val file = launcherString(EXTRA_SOURCE_NAME) ?: i.data?.let { displayName(it) } ?: saveName
+        val file = launcherString(EXTRA_SOURCE_NAME) ?: source?.name ?: saveName
         val path = try { RecentlyPlayed.pathOf(Uri.parse(uri)) } catch (e: Exception) { "" }
         return RecentlyPlayed.Entry(title ?: saveName, file, uri, path, saveName, System.currentTimeMillis())
     }
@@ -6355,6 +6432,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
         if (!mine) return
         ownW = w; ownH = h
+        if (!gameReady) return
         if (started && touch != null && !portraitAtTop) NativeBridge.setPortraitTop(portraitTopFor(touchSettings))
         // The panel follows the native edge. Repeated size events must not restart its artwork.
         if (portraitEnabled) window.decorView.post { syncPortrait() }
@@ -6412,6 +6490,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         stopPortrait()
         ownHolder = null
+        if (!gameReady) { ownW = 0; ownH = 0; return }
         if (gameDisplay?.on == null) surfaceGone()
     }
 
@@ -6850,7 +6929,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                     // The URI isn't carried over (the ROM is), so recently played gets the source as extras.
                     intent.data?.let { d ->
                         if (!hasExtra(EXTRA_SOURCE_URI)) putExtra(EXTRA_SOURCE_URI, d.toString())
-                        if (!hasExtra(EXTRA_SOURCE_NAME)) displayName(d)?.let { putExtra(EXTRA_SOURCE_NAME, it) }
+                        if (!hasExtra(EXTRA_SOURCE_NAME)) source?.name?.let { putExtra(EXTRA_SOURCE_NAME, it) }
                     }
                     handRom(this, rom)   // held only when the next process may read it: no copy here
                     putExtra(EXTRA_SAVE_NAME, saveName)
@@ -7099,7 +7178,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The touch controls take no room from the picture while it is on another screen. */
     private fun placeForTouch() {
         if (com.joeysretro.joey64.launcher.layout.Tv.hasTouch(this))
-            NativeBridge.setPortraitTop(portraitTopFor(com.joeysretro.joey64.touch.TouchStore(this).forGame(earlySaveName())))
+            NativeBridge.setPortraitTop(portraitTopFor(touchAtStart ?: com.joeysretro.joey64.touch.TouchStore(this).forGame(earlySaveName())))
     }
 
     /** The touch controls for this game (All games, or its own): at the start ([fresh]), or after a change in the pause menu. */
@@ -8081,25 +8160,34 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val tree = data?.data?.takeIf { resultCode == RESULT_OK }
         if (tree != null) {
             val launch = com.joeysretro.joey64.launcher.storage.FileLaunch
-            val retained = launch.retainRead(launch.documentFor(listOf(tree), path) != null,
-                held = { contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission } },
-                take = { contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) })
-            if (retained) {
-                folderPickedInSwitch?.let { goOn ->
-                    JLog.i(TAG, "ROM folder granted: going on with the new game")
-                    folderPickedInSwitch = null; fileNeedsFolder = null
-                    fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
-                    goOn(); return
-                }
-                JLog.i(TAG, "ROM folder granted: starting the game again")
-                sessionEnd = "next"; endSession()
-                finish()
-                // Explicit, so the file:// data never counts as leaving the app (FileUriExposedException).
-                RestartActivity.restart(this, android.content.Intent(intent).setClass(this, MainActivity::class.java).also { keepOutsideAnswer(it) })
-                return
+            gameIo.execute {
+                val retained = launch.retainRead(launch.documentFor(listOf(tree), path) != null,
+                    held = { contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission } },
+                    take = { contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) })
+                runOnUiThread { if (!isFinishing && !isDestroyed) finishFolderPick(retained) }
             }
-            JLog.w(TAG, "the picked folder does not cover the ROM or its read permission was not retained")
-        } else JLog.w(TAG, "no folder picked for the ROM")
+        } else {
+            JLog.w(TAG, "no folder picked for the ROM")
+            finishFolderPick(false)
+        }
+    }
+
+    private fun finishFolderPick(retained: Boolean) {
+        if (retained) {
+            folderPickedInSwitch?.let { goOn ->
+                JLog.i(TAG, "ROM folder granted: going on with the new game")
+                folderPickedInSwitch = null; fileNeedsFolder = null
+                fpsHandler.postDelayed(loadingTick, GameRead.SHOW_AFTER_MS)
+                goOn(); return
+            }
+            JLog.i(TAG, "ROM folder granted: starting the game again")
+            sessionEnd = "next"; endSession()
+            finish()
+            // Explicit, so the file:// data never counts as leaving the app (FileUriExposedException).
+            RestartActivity.restart(this, android.content.Intent(intent).setClass(this, MainActivity::class.java).also { keepOutsideAnswer(it) })
+            return
+        }
+        JLog.w(TAG, "the picked folder does not cover the ROM or its read permission was not retained")
         reportGameState(loading = false)
         notStarted(cart = false, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
     }
@@ -8144,6 +8232,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onPause()
         com.joeysretro.joey64.launcher.library.GameInFront.set(false)
         if (!mine) return
+        if (!gameReady) { resumed = false; return }
         netWifiLockSet(false)
         batteryWatch.stop()
         session?.note("lifecycle", "paused")
@@ -8196,6 +8285,11 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onResume()
         com.joeysretro.joey64.launcher.library.GameInFront.set(true)
         if (!mine) return
+        if (!gameReady) { resumed = true; return }
+        resumeGame()
+    }
+
+    private fun resumeGame() {
         // Quitting: the game stands still until its quit save is taken, which can wait behind another save.
         if (!menuOpen && !hotkeyPaused && !quitting) NativeBridge.pause(false)
         if (started) { reportGameState(loading = false); requestAudioFocus() }
@@ -8284,11 +8378,16 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     override fun onDestroy() {
+        fpsHandler.removeCallbacks(waitingForSource)
+        lookup?.cancel()
+
         stopPortrait()
         endPage()
         gameAway(false)
         if (folderPickedInSwitch != null) { folderPickedInSwitch = null; lateClose.release() }
         val hadTurn = switchTurn.end(this)
+        if (hadTurn && lookup != null) lateClose.release()
+        lookup = null
         // Closed before its picture, with no newer start to take them on: the games closed for it keep their places.
         if (isFinishing && !(owner === this && endClosedOnes()) && !handedOver && (hadTurn || !switching) && (owner == null || owner === this)) endsAtPicture.drop()
         startRead.cancel() // a start left while its file is read: the next one doesn't wait for the rest of it
