@@ -239,6 +239,25 @@ int main() {
     check(!offer(12,plan({value(0x100),texture})), "no stride with texture pointer");
     texture[3] = 0; texture[8] = companion::maxDepth + 1;
     check(!offer(12,plan({value(0x100),texture})), "texture depth limit");
+    // Pictures behind a pointer: wherever the game loaded them, and none for a pointer that leads out of its memory.
+    const auto moved = [](int at, int length, int offset) { return row({at, 0, length, 0, 0, 0, 0, 0, 1, offset}); };
+    word(0x200, int(0x80003000u)); for (int i = 0; i < 16; ++i) { ram[0x3008 + i] = uint8_t(40 + i); ram[0x5008 + i] = uint8_t(80 + i); }
+    check(offer(14, plan({value(0x100), moved(0x200, 16, 8)})), "pictures behind a pointer");
+    companion::show(14, true); frame(); frame(); frame();
+    art.reset(companion::pictureCopy(&env, 14, unsigned(shown(14, 1))));
+    check(art && art->size() == 16 && (*art)[0] == 40 && (*art)[15] == 55, "pictures: where the pointer leads");
+    word(0x200, int(0x80005000u)); companion::again(14, unsigned(shown(14, 1))); frame();
+    art.reset(companion::pictureCopy(&env, 14, unsigned(shown(14, 1))));
+    check(art && (*art)[0] == 80, "pictures: moved with the pointer");
+    for (unsigned bad : {0u, 0x12345678u, 0x80800000u, 0x807ffff8u, 0x80003002u}) {
+        word(0x200, int(bad)); companion::again(14, unsigned(shown(14, 1))); frame(); frame();
+        art.reset(companion::pictureCopy(&env, 14, unsigned(shown(14, 1))));
+        check(!art && shown(14) == 5, "pictures: none behind a bad pointer");
+    }
+    check(offer(14, plan({value(0x100), moved(companion::memory - 4, 64, 0)})), "a pointer at the end");
+    check(!offer(14, plan({value(0x100), moved(companion::memory, 64, 0)})), "a pointer past the end");
+    check(!offer(14, plan({value(0x100), row({0x200, 0, 64, 16, 0, 0, 0, 0, 1, 8})})), "no pointer with a step");
+    check(!offer(14, plan({value(0x100), row({0x200, 0, 64, 0, 0, 0, 0, 0, companion::maxDepth + 1})})), "no endless pointers");
     auto flag = row({0x400,4,17,0,5,-1,0x404,23});
     auto tiles = row({0x800,0,131072,0,5});
     auto scene = row({0x200,0,4});

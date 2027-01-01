@@ -31,7 +31,8 @@ constexpr size_t titleLimit = 528 * 1024;
 
 // What to read: rows of address, width, least, most, kind, index row, index base, index step, depth, offsets. Rows of width 0
 // at the end are ranges of picture bytes: address, 0, length, step. Contiguous
-// ranges may use the same depth and offsets as a value when a texture moves.
+// ranges may use the same depth and offsets as a value when a texture moves:
+// the picture's checksum says whether they are the right ones.
 struct Plan {
     std::array<int, limit * stride> fields{};
     size_t count = 0, ranges = 0, artBytes = 0;
@@ -110,7 +111,8 @@ static bool check(Plan& p, size_t rows) {
             }
             if (p.titleRanges) return false;
             if (length <= 0 || length % 4 || f[0] < 0 || f[0] % 4 || length > int(artLimit - p.artBytes) ||
-                f[0] > memory - length || ++p.ranges > 48) return false;
+                f[0] > memory - (f[8] ? 4 : length) || ++p.ranges > 48) return false;
+            if (f[8] < 0 || f[8] > maxDepth || (f[8] && (step || f[4] || f[5]))) return false;
             if (step && (step < 8 || step > 256 || step % 4 || length % 8 || f[0] + int64_t(length / 8 - 1) * step > memory - 8)) return false;
             p.artBytes += length;
             continue;
