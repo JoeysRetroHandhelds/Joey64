@@ -99,6 +99,21 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Where Dropbox's sign-in page comes back to. Only in a build that is registered there. -->
+        <activity
+            android:name=".sync.SignInReturnActivity"
+            android:enabled="${dropboxOn}"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="db-${dropboxKey}" android:host="2" android:path="/token" />
+            </intent-filter>
+        </activity>
         <!-- Zipped ROMs unpacked to cache/launch/ reach MainActivity as content:// URIs; downloaded updates (cache/updates/) reach Android's installer -->
         <provider
             android:name="androidx.core.content.FileProvider"

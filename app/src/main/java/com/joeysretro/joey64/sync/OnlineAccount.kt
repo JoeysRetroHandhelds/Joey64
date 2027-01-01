@@ -4,10 +4,14 @@ import com.joeysretro.joey64.BuildConfig
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.Base64
 
 /**
@@ -17,7 +21,7 @@ import java.util.Base64
  */
 internal class OnlineService(val kind: Kind, val id: String, val secret: String?, val scope: String, val sign: HttpUrl, val token: HttpUrl, val api: HttpUrl, val files: HttpUrl = api) {
     /** [key]: what it is called in the settings, so it stays. */
-    enum class Kind(val key: String, val title: String, val folders: List<String>) { OneDrive("onedrive", "OneDrive", listOf("Apps", "Joey64")) }
+    enum class Kind(val key: String, val title: String, val folders: List<String>) { OneDrive("onedrive", "OneDrive", listOf("Apps", "Joey64")), Dropbox("dropbox", "Dropbox", listOf("Apps", "Joey64")) }
 
     companion object {
         fun of(kind: Kind): OnlineService = when (kind) {
@@ -25,6 +29,8 @@ internal class OnlineService(val kind: Kind, val id: String, val secret: String?
             Kind.OneDrive -> "https://login.microsoftonline.com/consumers/oauth2/v2.0/".let { at ->
                 OnlineService(kind, BuildConfig.ONEDRIVE_ID, null, "Files.ReadWrite.AppFolder offline_access openid email", "${at}devicecode".toHttpUrl(), "${at}token".toHttpUrl(), "https://graph.microsoft.com/v1.0/".toHttpUrl())
             }
+            // What it may do is set where Joey64 is registered: its own folder, and whose account it is.
+            Kind.Dropbox -> OnlineService(kind, BuildConfig.DROPBOX_KEY, null, "", "https://www.dropbox.com/oauth2/authorize".toHttpUrl(), "https://api.dropboxapi.com/oauth2/token".toHttpUrl(), "https://api.dropboxapi.com/2/".toHttpUrl(), "https://content.dropboxapi.com/2/".toHttpUrl())
         }
         /** [kind] with everything at one address of this device's own, for tests. */
         fun at(kind: Kind, base: HttpUrl): OnlineService {
@@ -125,5 +131,46 @@ internal class DeviceSignIn private constructor(private val service: OnlineServi
         private fun said(a: JSONObject): JSONObject? = try { a.text("id_token")?.split('.')?.getOrNull(1)?.let { JSONObject(String(Base64.getUrlDecoder().decode(it), Charsets.UTF_8)) } } catch (e: Exception) { null }
         private fun who(a: JSONObject) = said(a)?.text("sub").orEmpty()
         private fun name(a: JSONObject) = said(a)?.let { it.text("email") ?: it.text("preferred_username") }.orEmpty()
+    }
+}
+
+/**
+ * Signing in on the service's own page, for one that has no short code. The page either comes back to Joey64 ([back]) or shows
+ * a long code to paste. [verifier] never leaves this device before the code is turned in, so the code alone is worth nothing
+ * to another app that sees it.
+ */
+internal class LinkSignIn(private val service: OnlineService, val verifier: String = random(), val state: String = random()) {
+    /** Where the service's page sends the player afterwards. It has to be in the registration just like this. */
+    val back get() = back(service)
+
+    fun page(comesBack: Boolean): HttpUrl = service.sign.newBuilder().addQueryParameter("client_id", service.id).addQueryParameter("response_type", "code").addQueryParameter("code_challenge_method", "S256")
+        .addQueryParameter("code_challenge", Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))).addQueryParameter("token_access_type", "offline")
+        .apply { if (comesBack) { addQueryParameter("redirect_uri", back); addQueryParameter("state", state) } }.build()
+
+    /** The code in the address the page sent the player to, or null when it isn't an answer to this sign-in. */
+    fun code(address: String): String? {
+        if (!address.startsWith("$back?")) return null
+        val q = ("http://x/?" + address.substringAfter('?')).toHttpUrlOrNull() ?: return null
+        return q.queryParameter("code")?.takeIf { q.queryParameter("state") == state }
+    }
+
+    /** Turns [code] in. Null: the service doesn't take it. Blocks. */
+    fun turnIn(code: String, comesBack: Boolean, calls: ServerCalls = ServerCalls()): SignedIn? {
+        val a = OnlineAccount.ask(service, calls, "sign-in", service.token, mapOf("grant_type" to "authorization_code", "code" to code.trim(), "code_verifier" to verifier, "client_id" to service.id, "redirect_uri" to back.takeIf { comesBack }))
+        val key = a.text("access_token"); val refresh = a.text("refresh_token")
+        if (key == null || refresh == null) { if (a.text("error") == "invalid_grant" || a.text("error") == "invalid_request") return null; throw PlaceOffline("sign-in: no key") }
+        return SignedIn(refresh, a.text("account_id").orEmpty(), name(key, calls))
+    }
+
+    /** Only for showing whose account it is, so it can stay empty. */
+    private fun name(key: String, calls: ServerCalls): String = try {
+        calls.run("account", Request.Builder().url(service.api.resolve("users/get_current_account")!!).post("null".toRequestBody("application/json".toMediaType())).header("User-Agent", "Joey64").header("Authorization", "Bearer $key").build()) { r -> if (r.code == 200) words("account", ServerCalls.text(r)).text("email").orEmpty() else "" }
+    } catch (e: IOException) { "" }
+
+    companion object {
+        /** The address a service's page came back with, until the sign-in that waits for it has looked at it. */
+        val came = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+        fun back(s: OnlineService) = "db-${s.id}://2/token"
+        private fun random() = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }.let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
     }
 }

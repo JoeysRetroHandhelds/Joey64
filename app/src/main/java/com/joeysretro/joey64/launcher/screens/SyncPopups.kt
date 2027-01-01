@@ -57,6 +57,7 @@ import com.joeysretro.joey64.launcher.text.rememberWords
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.states.GameStates
 import com.joeysretro.joey64.sync.DeviceSignIn
+import com.joeysretro.joey64.sync.LinkSignIn
 import com.joeysretro.joey64.sync.OnlineService
 import com.joeysretro.joey64.sync.SaveVersion
 import com.joeysretro.joey64.sync.ServerCert
@@ -326,9 +327,67 @@ private fun Qr(text: String) {
     }
 }
 
+/** Signing in on the service's own page (places 2), which comes back to Joey64 or shows a code to paste. */
+@Composable
+private fun PageSignIn(service: OnlineService, back: () -> Unit, done: () -> Unit) {
+    val context = LocalContext.current
+    val words = rememberWords()
+    fun w(id: Int, vararg a: Any) = words.get(id, *a)
+    val scope = rememberCoroutineScope()
+    val link = remember { LinkSignIn(service) }
+    var paste by remember { mutableStateOf(false) }
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var lost by remember { mutableStateOf(false) }
+    fun turnIn(c: String, comesBack: Boolean) {
+        if (busy || c.isBlank()) return
+        busy = true; lost = false
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { try { Result.success(link.turnIn(c, comesBack)?.also { SyncCenter.useOnline(context, service, it) }) } catch (e: java.io.IOException) { Result.failure(e) } }
+            busy = false
+            // One that isn't taken can't be used again.
+            if (r.getOrNull() != null) done() else if (r.isSuccess) code = "" else lost = true
+        }
+    }
+    LaunchedEffect(Unit) { LinkSignIn.came.value = null; LinkSignIn.came.collect { a -> if (a != null) { LinkSignIn.came.value = null; link.code(a)?.let { turnIn(it, comesBack = true) } } } }
+    val select = Hint("A", w(R.string.hint_select))
+    if (!paste) JoeyDialog(onDismiss = back, hints = listOf(select, Hint("B", w(R.string.hint_cancel))), width = 470.dp) {
+        Column {
+            PopupTitle(w(R.string.sync_code_title, service.kind.title), w(R.string.sync_page_text, service.kind.title))
+            if (busy || lost) Problem(w(if (lost) R.string.sync_dav_lost else R.string.sync_dav_connecting), fault = false)
+            JoeyRow(w(R.string.sync_browser), Modifier.initialFocus(), detail = w(R.string.sync_page_back), enabled = !busy) { lost = false; browse(context, link.page(comesBack = true).toString()) }
+            JoeyRow(w(R.string.sync_page_paste), detail = w(R.string.sync_page_paste_line, PASTE_HOST), value = "›", enabled = !busy) { lost = false; paste = true }
+        }
+    } else {
+        val page = remember { link.page(comesBack = false).toString() }
+        val narrow = com.joeysretro.joey64.launcher.layout.LocalScreenLayout.current.widthDp < 400f
+        val field = @Composable { m: Modifier ->
+            Column(m) {
+                FieldLabel(w(R.string.sync_code_code))
+                if (busy) StaticField(code) else ControllerTextField(code, { code = it; lost = false }, placeholder = "", modifier = Modifier.initialFocus(), onSubmit = { turnIn(code, comesBack = false) }, doneWord = R.string.sync_dav_connect)
+                if (busy || lost) Problem(w(if (lost) R.string.sync_dav_lost else R.string.sync_dav_connecting), fault = false)
+            }
+        }
+        JoeyDialog(onDismiss = { paste = false }, hints = listOf(select, Hint("B", w(R.string.hint_back))), width = 470.dp, riseWithKeyboard = true) {
+            Column {
+                PopupTitle(w(R.string.sync_page_paste), w(R.string.sync_page_paste_line, PASTE_HOST))
+                val place = Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH).padding(bottom = 8.dp)
+                if (narrow) Column(place, verticalArrangement = Arrangement.spacedBy(8.dp)) { Qr(page); field(Modifier) }
+                else Row(place, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Qr(page); field(Modifier.weight(1f)) }
+                JoeyRow(w(R.string.sync_dav_connect), enabled = !busy) { turnIn(code, comesBack = false) }
+                JoeyRow(w(R.string.sync_browser), enabled = !busy) { browse(context, page) }
+            }
+        }
+    }
+}
+private const val PASTE_HOST = "dropbox.com"
+
 /** An online service's own way of signing in. */
 @Composable
-private fun OnlineSignIn(service: OnlineService, back: () -> Unit, done: () -> Unit) = CodeSignIn(service, back, done)
+private fun OnlineSignIn(service: OnlineService, back: () -> Unit, done: () -> Unit) = when (service.kind) {
+    OnlineService.Kind.Dropbox -> PageSignIn(service, back, done)
+    else -> CodeSignIn(service, back, done)
+}
 
 /** Once over the library, after the server stopped taking the sign-in (places 9). */
 @Composable

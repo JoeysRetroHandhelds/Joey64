@@ -156,6 +156,11 @@ android {
         // Save sync's online services: what each gave Joey64's registration, from local.properties. A build without them doesn't
         // offer the service.
         buildConfigField("String", "ONEDRIVE_ID", "\"${localProperties.getProperty("onedrive.clientId", "").trim()}\"")
+        val dropboxKey = localProperties.getProperty("dropbox.appKey", "").trim()
+        buildConfigField("String", "DROPBOX_KEY", "\"$dropboxKey\"")
+        // Its sign-in page comes back to an address made of that key. Debug builds without one take the tests' own.
+        manifestPlaceholders["dropboxKey"] = dropboxKey.ifEmpty { "joey64-test" }
+        manifestPlaceholders["dropboxOn"] = dropboxKey.isNotEmpty().toString()
         buildConfigField("String", "SS_DEV_PASSWORD", "\"${ssScramble(localProperties.getProperty("screenscraper.devPassword", ""))}\"")
         // Settings › Appearance › Language's list (2026-12-07): every values-xx folder whose lang.xml says it is a
         // translation, as a language tag ("values-zh-rCN" -> "zh-CN", "values-b+sr+Latn" -> "sr-Latn").
@@ -201,6 +206,7 @@ android {
             buildConfigField("boolean", "PLAY", "true")
         }
         debug {
+            manifestPlaceholders["dropboxOn"] = "true"
             buildConfigField("boolean", "GAME_PAGES", "${hasPages("main") || hasPages("debug")}")
             // Languages (issue #10): debug builds carry the en-XA / ar-XB pseudo-locales, so text still in Kotlin
             // shows up as plain English beside the accented strings.xml text, and long/RTL layouts can be checked.

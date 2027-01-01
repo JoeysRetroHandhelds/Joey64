@@ -210,6 +210,7 @@ object SyncCenter {
 
     private fun online(service: OnlineService, account: OnlineAccount, calls: ServerCalls, context: Context): OnlinePlace = when (service.kind) {
         OnlineService.Kind.OneDrive -> OneDrivePlace(service, account, calls, tmp(context))
+        OnlineService.Kind.Dropbox -> DropboxPlace(service, account, calls, tmp(context))
     }
 
     private fun refused(context: Context) {

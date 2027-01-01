@@ -18,6 +18,8 @@ internal abstract class FakeOnline(val kind: OnlineService.Kind) : FakeServer() 
     var refused = false
     /** Times the player's sign-in is still waited for, and what it ends with. */
     var pending = 0; var ends: String? = null
+    /** The page the player opened. */
+    var opened: okhttp3.HttpUrl? = null
     val asked = ArrayList<Map<String, String>>()
     /** Answers every request with this path's start and method, as "GET /api/x", with a code and a body. */
     val say = LinkedHashMap<String, Pair<Int, String>>()
@@ -29,6 +31,8 @@ internal abstract class FakeOnline(val kind: OnlineService.Kind) : FakeServer() 
     abstract fun clear()
     /** The request whose answer makes a file that goes up be there. */
     abstract val sends: String
+    /** The request that brings a file's contents. */
+    abstract val gets: String
     abstract fun place(account: OnlineAccount, calls: ServerCalls, tmp: File): OnlinePlace
 
     protected fun r(c: Int, body: String = "", more: String = "") = Triple(c, body.toByteArray(), more)
@@ -50,6 +54,12 @@ internal abstract class FakeOnline(val kind: OnlineService.Kind) : FakeServer() 
                 if (refused || f["refresh_token"] != refresh) return err(400, "invalid_grant")
                 key = "key-${++n}"; if (turns) refresh = "refresh-$n"
                 return r(200, keys().apply { if (turns) put("refresh_token", refresh) }.toString())
+            }
+            if (f["grant_type"] == "authorization_code") {
+                val sum = Base64.getUrlEncoder().withoutPadding().encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(f["code_verifier"]!!.toByteArray()))
+                // As the page was asked: the same proof, the same way back.
+                if (f["code"] != "good" || sum != opened?.queryParameter("code_challenge") || f["redirect_uri"] != opened?.queryParameter("redirect_uri")) return err(400, "invalid_grant")
+                return r(200, JSONObject().put("access_token", key).put("expires_in", 14400).put("refresh_token", refresh).put("account_id", "dbid:1").toString())
             }
             if (pending-- > 0) return err(400, "authorization_pending")
             ends?.let { return err(400, it) }
@@ -74,7 +84,7 @@ internal class FakeGraph : FakeOnline(OnlineService.Kind.OneDrive) {
     override fun files() = items.values.filter { it.bytes != null }.associate { it.path to it.bytes!! }
     override fun set(path: String, b: ByteArray) { if ('/' in path) folder(path.substringBeforeLast('/')); put(path, b) }
     override fun clear() { items.clear(); ups.clear() }
-    override val sends = "PUT"
+    override val sends = "PUT /up/"; override val gets = "GET /down/"
     override fun place(account: OnlineAccount, calls: ServerCalls, tmp: File) = OneDrivePlace(service, account, calls, tmp)
     private fun folder(p: String) { if ('/' in p) folder(p.substringBeforeLast('/')); items.getOrPut(p.lowercase()) { Item("F${++n}", p, null, ++mark) } }
     private fun put(p: String, b: ByteArray): Item { val i = items[p.lowercase()]; return if (i != null) i.also { it.bytes = b; it.tag = ++mark } else Item("I${++n}", p, b, ++mark).also { items[p.lowercase()] = it } }

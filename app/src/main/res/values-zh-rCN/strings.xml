@@ -4412,6 +4412,10 @@
     <string name="sync_browser">使用此设备的浏览器</string>
     <string name="sync_out_text_in">此设备将停止同步。你的存档会保留在此设备和 %1$s 中。</string>
     <string name="sync_sent_in">此存档也在 %1$s 中。</string>
+    <string name="sync_page_text">%1$s 没有短代码。请在此设备上登录，或粘贴它显示的长代码。</string>
+    <string name="sync_page_back">会自动返回 Joey64</string>
+    <string name="sync_page_paste">粘贴代码</string>
+    <string name="sync_page_paste_line">在 %1$s 登录后显示</string>
     <string name="sync_mobile">使用移动数据时</string>
     <string name="sync_mobile_text">即时存档和 64DD 磁盘存档更大。</string>
     <string name="sync_mobile_all">全部</string>

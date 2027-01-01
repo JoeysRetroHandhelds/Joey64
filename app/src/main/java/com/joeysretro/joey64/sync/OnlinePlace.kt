@@ -86,8 +86,8 @@ internal abstract class OnlinePlace(protected val service: OnlineService, privat
     }
     protected fun holds(path: List<String>, e: Entry, what: Got) = e.size == what.sum.length && temp { f -> load(path, e, f) }?.first == what.sha
 
-    /** Whether [e], which was just written at [path], is [what]: read back, or a longer one by what the service says of it. */
-    protected fun arrived(path: List<String>, e: Entry?, what: Got) = e != null && (if (what.sum.length <= SMALL) holds(path, e, what) else e.size == what.sum.length && (e.sha == null || e.sha.equals(what.sha, ignoreCase = true)))
+    /** Whether [e], which was just written at [path], is [what]: read back, or a longer one by what the service says of it. [sum]: its sum as the service makes it. */
+    protected fun arrived(path: List<String>, e: Entry?, what: Got, sum: String = what.sha) = e != null && (if (what.sum.length <= SMALL) holds(path, e, what) else e.size == what.sum.length && (e.sha == null || e.sha.equals(sum, ignoreCase = true)))
 
     companion object {
         const val TAG = "Joey64Sync"

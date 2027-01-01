@@ -4412,6 +4412,10 @@
     <string name="sync_browser">使用此裝置的瀏覽器</string>
     <string name="sync_out_text_in">此裝置將停止同步。你的存檔會保留在此裝置和 %1$s 中。</string>
     <string name="sync_sent_in">此存檔也在 %1$s 中。</string>
+    <string name="sync_page_text">%1$s 沒有短代碼。請在此裝置上登入，或貼上它顯示的長代碼。</string>
+    <string name="sync_page_back">會自動返回 Joey64</string>
+    <string name="sync_page_paste">貼上代碼</string>
+    <string name="sync_page_paste_line">在 %1$s 登入後顯示</string>
     <string name="sync_mobile">使用行動數據時</string>
     <string name="sync_mobile_text">即時存檔和 64DD 磁碟存檔較大。</string>
     <string name="sync_mobile_all">全部</string>

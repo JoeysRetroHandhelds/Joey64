@@ -5380,6 +5380,10 @@
     <string name="sync_browser">Use this device\'s browser</string>
     <string name="sync_out_text_in">This device stops syncing. Your saves stay on this device and in %1$s.</string>
     <string name="sync_sent_in">This save is in %1$s too.</string>
+    <string name="sync_page_text">%1$s has no short code. Sign in on this device, or paste the long one it shows you.</string>
+    <string name="sync_page_back">Comes back to Joey64 by itself</string>
+    <string name="sync_page_paste">Paste a code</string>
+    <string name="sync_page_paste_line">Shown after signing in on %1$s</string>
     <string name="sync_mobile">On mobile data</string>
     <string name="sync_mobile_text">Save states and 64DD disk saves are bigger.</string>
     <string name="sync_mobile_all">Everything</string>

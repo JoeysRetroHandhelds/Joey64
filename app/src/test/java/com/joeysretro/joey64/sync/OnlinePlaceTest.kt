@@ -42,7 +42,7 @@ internal abstract class OnlinePlaceTest<F : FakeOnline>(protected val s: F) {
         a.save(1); assertEquals(1, a.start().sent); assertArrayEquals(v(1), s.files()[there])
         assertEquals(1, b.start().got); assertArrayEquals(v(1), b.now)
         // Nothing changed: a pass lists and moves no save again.
-        b.sent(); s.log.clear(); b.sent(); assertTrue(s.log.toString(), s.log.none { it.contains(".srm") || it.startsWith(s.sends + " /up") || it.startsWith("GET /down") })
+        b.sent(); s.log.clear(); b.sent(); assertTrue(s.log.toString(), s.log.none { it.contains(".srm") || it.startsWith(s.sends) || it.startsWith(s.gets) })
     }
 
     @Test fun onlyWhatWasThereIsReplaced() {
@@ -61,9 +61,9 @@ internal abstract class OnlinePlaceTest<F : FakeOnline>(protected val s: F) {
     @Test fun anotherDevicesSaveInBetweenStays() {
         place().put(path, file(v(1)), got(v(1)), null)
         // After the look and before the bytes are there; then with nothing there before.
-        s.before = { m, p -> if (m == s.sends && p.startsWith("/up")) { s.before = { _, _ -> }; s.set(there, v(9)) } }
+        s.before = { m, p -> if ("$m $p".startsWith(s.sends)) { s.before = { _, _ -> }; s.set(there, v(9)) } }
         assertFalse(place().put(path, file(v(2)), got(v(2)), got(v(1)))); assertArrayEquals(v(9), s.files()[there])
-        s.clear(); s.before = { m, p -> if (m == s.sends && p.startsWith("/up")) { s.before = { _, _ -> }; s.set(there, v(9)) } }
+        s.clear(); s.before = { m, p -> if ("$m $p".startsWith(s.sends)) { s.before = { _, _ -> }; s.set(there, v(9)) } }
         assertFalse(place().put(path, file(v(2)), got(v(2)), null)); assertArrayEquals(v(9), s.files()[there])
     }
 
@@ -177,4 +177,54 @@ class DeviceSignInTest {
 
     /** A build without the ids offers none. */
     @Test fun hiddenUntilThereAreIds() { for (k in OnlineService.Kind.entries) if (OnlineService.of(k).id.isEmpty()) assertTrue(OnlineService.all().none { it.kind == k }) }
+}
+
+internal class DropboxPlaceTest : OnlinePlaceTest<FakeDropbox>(FakeDropbox()) {
+    @Test fun whatTheServiceSaysIsNeverTakenForNoSave() {
+        place().put(path, file(v(1)), got(v(1)), null)
+        for (c in listOf(403, 404, 409, 429, 500, 503, 301, 204)) { s.say["POST /api/files/"] = c to "{}"; offline("$c") { place().fetch(path, tmp.newFile()) }; offline("$c") { place().names(listOf("saves")) } }
+        val no = 409 to "{\"error\":{\".tag\":\"path\",\"path\":{\".tag\":\"not_found\"}}}"
+        // Not found in its own words, while its folder can't be read either.
+        s.say.clear(); s.say["POST /api/files/"] = no
+        offline { place().fetch(path, tmp.newFile()) }; offline { place().names(listOf("saves")) }; offline { place().put(path, file(v(2)), got(v(2)), null) }
+        // There a moment ago, but its contents are gone.
+        s.say.clear(); s.say["POST /files/files/download"] = no; broken { place().fetch(path, tmp.newFile()) }
+        s.say.clear(); assertArrayEquals(v(1), s.files()[there])
+    }
+
+    @Test fun aListInManyPages() {
+        for (i in 1..7) s.set("saves/$i.srm", v(i, 2048)); s.page = 3; assertEquals((1..7).map { "$it.srm" }, place().names(listOf("saves")).sorted())
+        s.say["POST /api/files/list_folder/continue"] = 409 to "{\"error\":{\".tag\":\"reset\"}}"; offline { place().names(listOf("saves")) }
+    }
+
+    @Test fun aFullOneChangesNothing() { place().put(path, file(v(1)), got(v(1)), null); s.room = 1000; broken { place().put(path, file(v(2)), got(v(2)), got(v(1))) }; assertArrayEquals(v(1), s.files()[there]) }
+
+    @Test fun anotherSpellingIsAnotherGame() { s.set("saves/GAME.srm", v(1)); broken { place().fetch(listOf("saves", "Game.srm"), tmp.newFile()) }; broken { place().put(listOf("saves", "Game.srm"), file(v(2)), got(v(2)), null) }; assertArrayEquals(v(1), s.files()["saves/GAME.srm"]) }
+
+    /** As in Dropbox's own description of its sum: pieces of 4 MiB. */
+    @Test fun itsSum() { val one = java.security.MessageDigest.getInstance("SHA-256").digest(ByteArray(0)); assertEquals(FolderPlace.hex(one), DropboxPlace.hash(file(ByteArray(0)))) }
+}
+
+class LinkSignInTest {
+    private val s = FakeDropbox()
+    @After fun end() = s.close()
+
+    @Test fun thePageComesBack() {
+        val l = LinkSignIn(s.service); val p = l.page(comesBack = true); s.opened = p
+        assertEquals("db-joey64-test://2/token", l.back); assertEquals(l.back, p.queryParameter("redirect_uri")); assertEquals("offline", p.queryParameter("token_access_type")); assertFalse(p.toString().contains(l.verifier))
+        val good = "${l.back}?state=${l.state}&code=good"
+        assertEquals("good", l.code(good))
+        // Another sign-in's, a refusal, another address.
+        for (bad in listOf("${l.back}?code=good", "${l.back}?state=x&code=good", "${l.back}?state=${l.state}&error=access_denied", "https://2/token?state=${l.state}&code=good", "", l.back)) assertNull(bad, l.code(bad))
+        assertEquals(listOf("refresh-0", "dbid:1", "sam@example.com"), l.turnIn("good", comesBack = true)!!.let { listOf(it.refresh, it.who, it.name) })
+        // Seen by another app, the code alone is worth nothing.
+        assertNull(LinkSignIn(s.service).turnIn("good", comesBack = true))
+    }
+
+    @Test fun aCodeThatIsPasted() {
+        val l = LinkSignIn(s.service); s.opened = l.page(comesBack = false); assertNull(s.opened!!.queryParameter("redirect_uri"))
+        assertNotNull("fits a square", com.joeysretro.joey64.launcher.components.QrCode.of(LinkSignIn(OnlineService.of(OnlineService.Kind.Dropbox).let { OnlineService(it.kind, "abcdefghij12345", null, "", it.sign, it.token, it.api, it.files) }).page(comesBack = false).toString()))
+        assertNull(l.turnIn("other", comesBack = false)); assertEquals("refresh-0", l.turnIn(" good\n", comesBack = false)!!.refresh)
+        s.say["POST /token"] = 503 to ""; try { l.turnIn("good", comesBack = false); fail() } catch (_: PlaceOffline) { }
+    }
 }
