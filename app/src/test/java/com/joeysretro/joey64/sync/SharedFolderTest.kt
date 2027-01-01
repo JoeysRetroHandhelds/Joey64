@@ -105,6 +105,18 @@ class SharedFolderTest {
         carry(fa, fb); assertTrue(b.start()); assertArrayEquals(v(3), b.now)
     }
 
+    /** An older save of the other device has arrived, its newest hasn't. */
+    @Test fun theNewestIsWaitedForWhenAnOlderOneIsHere() {
+        val fa = tmp.newFolder(); val fb = tmp.newFolder(); val a = Dev("A", fa); val b = Dev("B", fb)
+        a.start(); a.play(1); carry(fa, fb); b.start(); b.tell(); carry(fb, fa); a.tell(); a.play(2); carry(fa, fb); a.play(3)
+        carry(File(fa, "devices"), File(fb, "devices"))
+        assertFalse(b.start(SyncAsk.Answer.Back)); assertTrue(b.asked.single() is SyncAsk.Coming); assertArrayEquals(v(1), b.now)
+        assertTrue(b.start(SyncAsk.Answer.Own)); assertTrue(b.asked.single() is SyncAsk.Coming); assertArrayEquals(v(2), b.now)
+        // Said once, and the newest comes in by itself when nothing was played here.
+        assertTrue(b.start()); assertTrue(b.asked.isEmpty())
+        carry(fa, fb); assertTrue(b.start()); assertTrue(b.asked.isEmpty()); assertArrayEquals(v(3), b.now)
+    }
+
     @Test fun bothPlayedOfflineAsksOnceAndKeepsBoth() {
         for (own in listOf(true, false)) {
             val fa = tmp.newFolder(); val fb = tmp.newFolder(); val a = Dev("A", fa); val b = Dev("B", fb)

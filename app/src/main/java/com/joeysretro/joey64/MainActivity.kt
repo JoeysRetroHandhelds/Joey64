@@ -2046,6 +2046,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The ROM and save name the game started with, for Restart now. */
     private var startRom: String? = null
     private var startSave: String? = null
+    /** [SyncCenter][com.joeysretro.joey64.sync.SyncCenter]'s turn of this screen's start, for one that ends before there's a game. */
+    @Volatile private var syncTurn = 0
     /** Start-only rows the restart question was already asked about (key to value), so it's asked once per change. */
     private val restartAsked = HashMap<String, String>()
 
@@ -3542,7 +3544,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             hashed = knownMd5()?.takeUnless { TrainController.matches(it) } ?: romMd5(rom)
             hashed?.let { com.joeysretro.joey64.launcher.storage.SaveFormats.started(this, saveName, it) { HeldRom.open(rom) } }
         } catch (e: Exception) { JLog.e(TAG, "saves: can't read the ROM's name: $e") }
-        if (!com.joeysretro.joey64.sync.SyncCenter.atStart(this, saveName, if (roomPlay) null else syncAsker)) { backToLibrary = true; return null }
+        val goesOn = com.joeysretro.joey64.sync.SyncCenter.atStart(this, saveName, if (roomPlay) null else syncAsker)
+        syncTurn = com.joeysretro.joey64.sync.SyncCenter.turn
+        if (!goesOn) { backToLibrary = true; com.joeysretro.joey64.sync.SyncCenter.notPlayed(applicationContext, syncTurn); return null }
         if (saveName.isNotEmpty()) savesAtStart = com.joeysretro.joey64.saves.SavePictures.Start(File(filesDir, "saves"),
             com.joeysretro.joey64.launcher.storage.SrmSync.names(saveName))
         com.joeysretro.joey64.saves.SaveBackups.maybeBackUp(com.joeysretro.joey64.launcher.storage.DataFolders.current(this).space,
@@ -8258,6 +8262,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
         // A core that hasn't stopped yet writes them later: closeLate has the push then.
         if (!late) startSave?.let { save -> val app = applicationContext; val disks = drive?.saveNames.orEmpty(); gameIo.execute { pushSaves(app, save, disks); keepLastPicture(app); com.joeysretro.joey64.sync.SyncCenter.afterPlay(app, save) } }
+        // Never got as far as a game. On [gameIo], so a start still being prepared has its turn by then.
+        if (startSave == null) applicationContext.let { app -> gameIo.execute { if (syncTurn != 0) com.joeysretro.joey64.sync.SyncCenter.notPlayed(app, syncTurn) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.endRecovery() }
         if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null

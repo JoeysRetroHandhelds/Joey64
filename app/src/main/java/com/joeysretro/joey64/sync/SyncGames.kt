@@ -119,9 +119,11 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                 if (l.move != SyncRules.Move.Nothing || l.coming != null) JLog.i(TAG, "data folder: $l")
                 val answer = when {
                     shared && l.unread -> asker.ask(SyncAsk.Unread(l.own, picture())) { again(path) { !it.unread } }
-                    shared && l.coming != null && l.move == SyncRules.Move.Nothing ->
-                        asker.ask(SyncAsk.Coming(l.own, picture(), l.coming)) { again(path) { it.move != SyncRules.Move.Nothing && !it.unread || it.move == SyncRules.Move.Nothing && it.coming == null } }
+                    // Also when one that isn't the newest has arrived: that is what Play anyway starts with.
+                    shared && l.coming != null && (l.move == SyncRules.Move.Nothing || l.move == SyncRules.Move.Fetch) -> (if (l.move == SyncRules.Move.Fetch) l.there else l.own).let { starts ->
+                        asker.ask(SyncAsk.Coming(starts, starts?.let { SavePictures.of(space, file, it.sha) }, l.coming)) { again(path) { !it.unread && (it.coming == null || it.move == SyncRules.Move.Ask) } }
                             .also { if (it != SyncAsk.Answer.Back && it != SyncAsk.Answer.Again) saves.pass(l) }
+                    }
                     // With nothing known of when they were the same, two that differ are for the data folder's own rules.
                     l.move != SyncRules.Move.Ask || base == null && book.page(k).base == null && !l.isClash -> return true
                     else -> asker.ask(SyncAsk.Two(l.own, picture(), l.other!!, SavePictures.of(space, file, l.other.sha))) { false }

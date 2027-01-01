@@ -5353,7 +5353,7 @@
     <string name="sync_dav_untrusted">This device doesn\'t trust the server\'s certificate.</string>
     <string name="sync_dav_unreachable">The server can\'t be reached. Check the address and your connection.</string>
     <string name="sync_dav_not_there">There\'s no WebDAV folder at this address.</string>
-    <string name="sync_dav_empty">Fill this in first.</string>
+    <string name="sync_dav_empty">Fill in every field.</string>
     <string name="sync_dav_denied">Wrong username or app password</string>
     <string name="sync_dav_cant_write">Joey64 can\'t keep files there. The folder may be read-only or full.</string>
     <string name="sync_dav_lost">No connection. You can play as always.</string>

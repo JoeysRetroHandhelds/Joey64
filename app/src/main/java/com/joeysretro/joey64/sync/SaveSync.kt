@@ -38,6 +38,7 @@ internal class SaveSync(
         /** The place's file is there but isn't whole: still being copied, or damaged. */
         val unread get() = move == SyncRules.Move.Stay && why == Why.Theirs
         val own: SaveVersion? get() = a?.let { SaveVersion(null, it.at, it.sha) }
+        internal val there: SaveVersion? get() = b?.let { SaveVersion(null, it.at, it.sha) }
         override fun close() { fa.delete(); fb.delete() }
         override fun toString() = "${path.last()}: $move${why?.let { " ($it: $reason)" } ?: ""}${if (clash != null) ", clash copy" else ""}${if (coming != null) ", a newer one is on its way" else ""}"
     }

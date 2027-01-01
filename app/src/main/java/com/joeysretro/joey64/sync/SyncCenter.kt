@@ -39,6 +39,8 @@ object SyncCenter {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "joey64-sync").apply { priority = Thread.MIN_PRIORITY } }
     /** The game that is up, from before its save is read until its last write is in the data folder. */
     @Volatile private var playing: String? = null
+    /** Which start [playing] is from: the end of one before it, which can come later, leaves it alone. */
+    @Volatile internal var turn = 0; private set
     /** A game start is waiting: a pass stops after the file it is at. */
     @Volatile private var hurry = false
     @Volatile private var lookedAt = 0L
@@ -157,7 +159,7 @@ object SyncCenter {
      * comes in (a netplay room).
      */
     internal fun atStart(context: Context, saveName: String, asker: SyncAsk.Asker?): Boolean {
-        playing = saveName; hurry = true; openParts(context)
+        turn++; playing = saveName; hurry = true; openParts(context)
         // A pass stops at its next file; one that is at a long file, or waits for its server, is cut off.
         running?.let { r -> Thread { Thread.sleep(HURRY_MS); if (hurry) r.stop() }.start() }
         try {
@@ -229,7 +231,16 @@ object SyncCenter {
     private fun commitStates(context: Context) { GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS); GameStates.commitAllNow(context) }
 
     /** The game's last write is in the data folder: it goes, and other games' saves may come again. */
-    fun afterPlay(context: Context, saveName: String) { send(context, saveName) { if (playing == saveName) { playing = null; if (missed) { missed = false; resumed(context.applicationContext) } } } }
+    fun afterPlay(context: Context, saveName: String) { val from = turn; send(context, saveName) { if (playing == saveName) over(context, from) } }
+
+    /** The start of that [turn] ended before there was a game: back to the library, a file that can't be read. Nothing to send, and saves may come again. */
+    fun notPlayed(context: Context, from: Int) { worker.execute { over(context, from) } }
+
+    private fun over(context: Context, from: Int) {
+        if (turn != from) return
+        playing = null
+        if (missed) { missed = false; resumed(context.applicationContext) }
+    }
 
     /** While a game is up: what it saved goes; nothing comes in. */
     fun duringPlay(context: Context, saveName: String) = send(context, saveName) { }
