@@ -1110,6 +1110,7 @@
     <string name="emulation_cpu_core_help">设置模拟 N64 CPU 的方式。自动模式适合绝大多数游戏。</string>
     <string name="emulation_expansion_pak_help">提供额外的 4 MB 内存。关闭后可能提升少数游戏的速度。</string>
     <string name="emulation_thermal_help">设备发热时降低快进速度。需要 Android 11 或更高版本。所有游戏共用此设置。</string>
+    <string name="emulation_run_ahead_unavailable">此游戏不支持预运行。全局设置保持不变。</string>
     <string name="emulation_run_ahead_help">在后台预先运行游戏帧，让按键反馈更早出现在屏幕上。预运行的帧数越多，对设备性能的要求越高。超过游戏本身的延迟可能导致画面跳动。联机房间中关闭。</string>
     <string name="emulation_run_ahead_method_help">两种方式都需要设备有富余性能。只选择方式不会开启预运行。</string>
     <string name="emulation_frame_skip_help">游戏无法全速运行时跳过部分画面的绘制，以保持游戏和声音的速度。画面会变得不那么流畅。仅在 parallel-RDP 中有效。</string>

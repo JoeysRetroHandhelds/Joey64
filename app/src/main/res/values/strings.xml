@@ -1374,6 +1374,7 @@
     <string name="emulation_cpu_core_help">How the N64\'s CPU is run. Auto is right for almost every game.</string>
     <string name="emulation_expansion_pak_help">The extra 4 MB of memory. Off can help speed in a few games.</string>
     <string name="emulation_thermal_help">Lowers the fast-forward speed as the device gets hot. Needs Android 11 or later. The same for every game.</string>
+    <string name="emulation_run_ahead_unavailable">Run-ahead doesn\'t work with this game. Your Global setting stays as it is.</string>
     <string name="emulation_run_ahead_help">Runs the game ahead in the background, so a press shows on screen sooner. Each frame is run once more for every frame ahead, so it needs a fast device. More frames than the game\'s own delay can make it skip. Off in netplay rooms.</string>
     <string name="emulation_run_ahead_method_help">Both methods need spare processing time. Selecting a method alone leaves run-ahead off.</string>
     <string name="emulation_frame_skip_help">When the game can\'t keep full speed, leaves some pictures undrawn so the game and its sound stay at the right speed. The picture moves less smoothly. Works on parallel-RDP only.</string>

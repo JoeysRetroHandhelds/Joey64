@@ -47,6 +47,8 @@ import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private data class GameOptions(val code: String? = null, val save: SaveTypes.Pick? = null, val runAhead: Boolean = true)
+
 /**
  * Settings › Emulation (mockup, 2026-11-08: scratchpad build_emu.py). Left, Console: the
  * Expansion Pak, set for one game only (greyed on All games, and for a game that needs it). Right,
@@ -89,18 +91,23 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     fun setSound(k: AudioKey, value: String?) { sounds.saveAll(if (value == null) sounds.all() - k else sounds.all() + (k to value)); version++ }
     val game = target != null
     // The game's header code, for Auto's pick and the Expansion Pak's needs list, and what Save type's Automatic gives it.
-    val looked by produceState<Pair<String?, SaveTypes.Pick?>>(null to null, target) {
-        val t = target ?: return@produceState
-        value = withContext(Dispatchers.IO) {
-            try {
-                val g = LibraryDb.get(context).gameWithFile(t, GameStates::saveNameOf)
-                g?.headerId to g?.let { SaveTypes.load(context).pick(it.md5, it.headerKey, it.headerId, it.revision) }
+    val looked by key(target) {
+        produceState(GameOptions()) {
+            val t = target ?: return@produceState
+            value = withContext(Dispatchers.IO) {
+                try {
+                    val g = LibraryDb.get(context).gameWithFile(t, GameStates::saveNameOf)
+                    val save = g?.let { SaveTypes.load(context).pick(it.md5, it.headerKey, it.headerId, it.revision) }
+                    GameOptions(g?.headerId, save, runAheadAvailable(context, t, g))
+                } catch (x: Exception) {
+                    JLog.e("Joey64Emu", "can't look up $t: $x")
+                    GameOptions()
+                }
             }
-            catch (x: Exception) { JLog.e("Joey64Emu", "can't look up $t: $x"); null to null }
         }
     }
-    val code = looked.first
-    val savePick = looked.second
+    val code = looked.code
+    val savePick = looked.save
     // Automatic's line (savetype mockup): the type and where it comes from.
     val saveAutoLine = savePick?.let { p ->
         val type = EmuChoices.saveTypeLabel(words, p.type)
@@ -131,7 +138,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     // Hardcore", as Video's 60 fps row (mockup hardcore-overclock, Settings row A, 2026-11-17).
     val hardcore = remember { com.joeysretro.joey64.achievements.RaHardcore.on() || com.joeysretro.joey64.achievements.RaHardcore.wanted(context) }
     fun fixed(k: EmuKey) = (k == EmuKey.ExpansionPak && (!game || needsPak)) || (k == EmuKey.Thermal && game) || (k == EmuKey.SaveType && !game) ||
-        k.fixedByHardcore(hardcore)
+        (k == EmuKey.RunAhead && !looked.runAhead) || k.fixedByHardcore(hardcore)
     // No dot on a greyed row: a game that needs the pak keeps it on whatever its file says.
     fun dot(k: EmuKey) = game && k in own && !fixed(k)
     fun autoGives(k: EmuKey): String? = when (k) {
@@ -199,6 +206,7 @@ fun EmulationTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((C
     val info = if (navRow(focused)) navPanel(words, nav, focused, ::inside)!! else if (fk != null) {
         val help = when {
             fk == EmuKey.ExpansionPak && !game -> words.get(R.string.emulation_pak_all_help)
+            fk == EmuKey.RunAhead && !looked.runAhead -> words.get(R.string.emulation_run_ahead_unavailable)
             fk == EmuKey.ExpansionPak && needsPak -> words.get(R.string.emulation_pak_needed_help)
             fk == EmuKey.SaveType && !game -> words.get(R.string.emulation_save_all_help)
             fk == EmuKey.SaveType -> describe(words, fk)
@@ -420,3 +428,9 @@ private fun EmuChoicePopup(k: EmuKey, current: String, autoGives: String?, note:
         }
     }
 }
+
+/** Both the saved setting and the interpolation warning follow the same game restrictions. */
+internal fun runAheadAvailable(context: android.content.Context, target: String, g: com.joeysretro.joey64.launcher.data.LibraryGame?): Boolean =
+    com.joeysretro.joey64.video.Interpolation.runAheadRuns(disk = g != null && g.headerId == null && g.headerKey == null, gameCode = g?.headerId,
+        gameBoyGame = com.joeysretro.joey64.controls.TransferPakDb.let { it.takesPak(it.loadPakGames(context), g?.md5) } &&
+            com.joeysretro.joey64.controls.GameBoyFiles.anyGoesIn(context, com.joeysretro.joey64.controls.ControlsStore(context).forGame(target).players))

@@ -393,9 +393,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         value = target == null || withContext(Dispatchers.IO) {
             try {
                 val g = com.joeysretro.joey64.launcher.data.LibraryDb.get(context).gameWithFile(target, com.joeysretro.joey64.states.GameStates::saveNameOf)
-                com.joeysretro.joey64.video.Interpolation.runAheadRuns(disk = g != null && g.headerId == null && g.headerKey == null, gameCode = g?.headerId,
-                    gameBoyGame = com.joeysretro.joey64.controls.TransferPakDb.let { it.takesPak(it.loadPakGames(context), g?.md5) } &&
-                        com.joeysretro.joey64.controls.GameBoyFiles.anyGoesIn(context, com.joeysretro.joey64.controls.ControlsStore(context).forGame(target).players))
+                runAheadAvailable(context, target, g)
             } catch (e: Exception) { true }
         }
     }
