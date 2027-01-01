@@ -237,7 +237,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                         finish()
                     }
                     files == null -> notStarted(cart = false, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
-                    else -> createGame(firstLaunch, files)
+                    else -> startTurn.whenResumed(resumed) {
+                        if (!isFinishing && !isDestroyed && !startRead.cancelled) createGame(firstLaunch, files)
+                    }
                 }
             }
         }
@@ -4268,6 +4270,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private fun launchGame(p: Prepared) {
         prepared = null
         if (!startTurn.free(started)) { JLog.i(TAG, "a second start of the same game ignored"); return }
+        // A ROM read, shader preparation or a picker can outlive onPause too.
+        if (!resumed) {
+            startTurn.whenResumed(false) {
+                if (!isFinishing && !destroyed && !startRead.cancelled) {
+                    if (surfaceUp) launchGame(p) else prepared = p
+                }
+            }
+            return
+        }
         if (!lsAsked && devBuild && !isFinishing &&
             devString("env")?.split(',')?.any { it.trim() == "N64_FRAMEGEN=ls" } == true) {
             lsAsked = true
@@ -8289,8 +8300,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         super.onResume()
         com.joeysretro.joey64.launcher.library.GameInFront.set(true)
         if (!mine) return
-        if (!gameReady) { resumed = true; return }
-        resumeGame()
+        if (gameReady) resumeGame() else resumed = true
+        startTurn.resume()
     }
 
     private fun resumeGame() {

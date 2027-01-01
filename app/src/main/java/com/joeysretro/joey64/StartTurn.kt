@@ -9,6 +9,18 @@ internal class StartTurn {
     /** A wait is under way: its own later run goes on with the start. */
     var waiting = false
         private set
+    private var onReturn: (() -> Unit)? = null
+
+    /** A surface can remain attached while the screen is in the background. */
+    fun whenResumed(resumed: Boolean, run: () -> Unit) {
+        if (resumed) run() else onReturn = later(run)
+    }
+
+    fun resume() {
+        val next = onReturn ?: return
+        onReturn = null
+        next()
+    }
 
     /** [run], to be called when the wait's next look is due (each wait calls it once). */
     fun later(run: () -> Unit): () -> Unit {
