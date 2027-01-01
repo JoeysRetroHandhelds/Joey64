@@ -79,6 +79,7 @@
 #include "tap_hold.h"
 #include "replay_frames.h"
 #include "quiet_run.h"
+#include "rollback_history.h"
 #include "wide_words.h"
 
 // In a netplay room every player's game must take the same inputs at the same input count, so anything that
@@ -3980,21 +3981,15 @@ void runLoop() {
                 // rollback (rb13): an input heard while waiting that shows a guess wrong is undone from the state the
                 // wait kept; done after it, that state was dropped first ("too deep", then a desync).
                 const size_t R = rbRing.size();
-                auto coversNeed = [&](const uint32_t* need) {
-                    for (const RbSlot& s : rbRing) {
-                        if (&s == &rbRing[rbFrame % R] || !s.ok || rbFrame - s.frame >= R) continue; // (the one going)
-                        bool before = true;
-                        for (int p = 0; p < 4; ++p) if ((int32_t)(s.np[p] - need[p]) > 0) before = false;
-                        if (before) return true;
-                    }
-                    return false;
+                auto canAdvance = [&](const uint32_t* need) {
+                    return rollback::canAdvance(rbRing, rbFrame, need, rbMarkFn);
                 };
                 uint32_t need[4];
                 rbNeedFn(need);
-                if (rbFrame >= R && !coversNeed(need)) {
+                if (rbFrame >= R && !canAdvance(need)) {
                     int waited = 0;
                     bool quiet = false;
-                    while (!coversNeed(need)) {
+                    while (!canAdvance(need)) {
                         if (!rbPumpFn(2)) { quiet = true; break; } // the room went quiet: the core's own wait says so next
                         waited += 2;
                         rbNeedFn(need);
@@ -4069,16 +4064,7 @@ void runLoop() {
             }
             auto k0 = clk::now();
             rbTake(rbFrame);
-            {
-                // the core guesses only inputs a kept state is from before: the oldest one's counts
-                int oldest = -1;
-                for (size_t i = 0; i < rbRing.size(); ++i) {
-                    const RbSlot& s = rbRing[i];
-                    if (!s.ok || rbFrame - s.frame >= rbRing.size()) continue;
-                    if (oldest < 0 || (int32_t)(s.frame - rbRing[oldest].frame) < 0) oldest = (int)i;
-                }
-                if (oldest >= 0) rbFloorFn(rbRing[oldest].np);
-            }
+            rbFloorFn(rollback::floorCounts(rbRing, rbFrame));
             auto k1 = clk::now();
             rbs.takeMs += std::chrono::duration<double, std::milli>(k1 - k0).count();
             g_rbAudioNow.clear();
