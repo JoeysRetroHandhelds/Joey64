@@ -57,7 +57,8 @@ class PageResetTest {
 
     @Test fun theArrowOnlyWhereSomethingOpens() {
         assertEquals("Dark", RowArrow.of("Dark  ›", false))
-        assertEquals("Dark  ›", RowArrow.of("Dark", true))
-        assertEquals("Dark  ›", RowArrow.of("Dark  ›", true))
+        assertEquals("Dark", RowArrow.of("Dark  ▾", false))
+        assertEquals("Dark  ▾", RowArrow.of("Dark", true))
+        assertEquals("Dark  ▾", RowArrow.of("Dark  ›", true))
     }
 }

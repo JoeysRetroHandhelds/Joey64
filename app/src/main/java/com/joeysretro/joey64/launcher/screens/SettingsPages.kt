@@ -76,7 +76,7 @@ fun ForGameRow(nav: PageNav, at: String, onFocused: (String) -> Unit) {
     val g = nav.forGame ?: return
     if (nav.page != null) return
     val panel = com.joeysretro.joey64.launcher.components.LocalListPanel.current
-    JoeyRow(stringResource(R.string.settings_for), Modifier.initialFocus(at == PageNav.FOR), value = "${g.value}  ›", sideways = true,
+    JoeyRow(stringResource(R.string.settings_for), Modifier.initialFocus(at == PageNav.FOR), value = "${g.value}  ▾", sideways = true,
         choices = g.panel != null, onFocused = { if (it) onFocused(PageNav.FOR) }) { if (g.panel == null || panel?.enter() != true) g.open() }
 }
 
@@ -109,7 +109,7 @@ fun navHints(words: Words, focused: String): List<Hint>? = when {
 }
 
 /** A row's value as the panel lists it: without the arrow of a row that opens something. */
-internal fun plainValue(value: String?) = value.orEmpty().removeSuffix("›").trim()
+internal fun plainValue(value: String?) = value.orEmpty().removeSuffix("›").removeSuffix("▾").trim()
 
 /**
  * A page's name over its rows, a small grey heading as the ones between rows. The tab row stays above it with the page's

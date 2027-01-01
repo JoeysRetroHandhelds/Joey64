@@ -614,7 +614,7 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
         run {
             @Composable
             fun row(id: String, label: String, k: VideoKey, experimental: Boolean = false) =
-                JoeyRow(label, land(id), value = VideoChoices.label(words, k, v[k]).let { if (k == VideoKey.Resolution && !slangNative) com.joeysretro.joey64.video.ResTop.value(words, resTop, v[k], it) else it } + if (id in panelRows) "  ›" else "", sideways = true, choices = id !in panelRows,
+                JoeyRow(label, land(id), value = VideoChoices.label(words, k, v[k]).let { if (k == VideoKey.Resolution && !slangNative) com.joeysretro.joey64.video.ResTop.value(words, resTop, v[k], it) else it } + if (id in panelRows) "  ▾" else "", sideways = true, choices = id !in panelRows,
                     dot = dot(k), experimental = experimental, onFocused = { if (it) focused = id }) { if (id in panelRows) onVideoPanel(id) else if (!panel.enter()) popup = VPopup.Choice(k, row = id) }
             @Composable
             fun extra(id: String, k: ExtraKind) {
@@ -631,12 +631,12 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                     row("asp", stringResource(R.string.video_row_aspect), VideoKey.Aspect)
                     extra("ws", ExtraKind.Widescreen)
                     val slangFailed = remember(v) { if (slangOn) com.joeysretro.joey64.video.SlangStore(context).failures().keys else emptySet() }
-                    JoeyRow(stringResource(R.string.video_row_shader), land("sh"), value = com.joeysretro.joey64.video.Picture.rowLabel(words, v, slangFailed) + "  ›", sideways = true,
+                    JoeyRow(stringResource(R.string.video_row_shader), land("sh"), value = com.joeysretro.joey64.video.Picture.rowLabel(words, v, slangFailed) + "  ▾", sideways = true,
                         dot = dot(*SHADER_KEYS.toTypedArray()), onFocused = { if (it) focused = "sh" }) {
                         if (onPicturePanel != null) onPicturePanel("sh") else popup = VPopup.Picture(PicPage.Shader)
                     }
                     JoeyRow(stringResource(if (target == null) R.string.video_row_texture_packs else R.string.texpack_title_one), land("tex"),
-                        value = texRowValue(words, tex, v[VideoKey.TexPack], target != null) + "  ›", sideways = true, dot = dot(VideoKey.TexPack),
+                        value = texRowValue(words, tex, v[VideoKey.TexPack], target != null) + "  ▾", sideways = true, dot = dot(VideoKey.TexPack),
                         experimental = true, choices = onPicturePanel == null && target != null, onFocused = { if (it) focused = "tex" }) {
                         if (onPicturePanel != null) onPicturePanel("tex") else if (target == null) texAll = true else if (!panel.enter()) texPopup = true
                     }
@@ -659,32 +659,32 @@ fun VideoTab(target: String?, onHints: (List<Hint>) -> Unit, onControl: (((Contr
                         choices = true, onFocused = { if (it) focused = "bfi" }) { if (!panel.enter()) popup = VPopup.Choice(VideoKey.Bfi, row = "bfi") }
                 }
                 SettingsPage.Size -> {
-                    JoeyRow(stringResource(R.string.video_row_crop), land("crop"), value = com.joeysretro.joey64.video.GameCrop.label(words, gameCode, v) + "  ›", sideways = true,
+                    JoeyRow(stringResource(R.string.video_row_crop), land("crop"), value = com.joeysretro.joey64.video.GameCrop.label(words, gameCode, v) + "  ▾", sideways = true,
                         dot = dot(VideoKey.Crop, VideoKey.Trim, VideoKey.CropHow, VideoKey.Zoom), onFocused = { if (it) focused = "crop" }) {
                         if (onPicturePanel != null) onPicturePanel("crop") else popup = VPopup.Crop
                     }
                     row("int", stringResource(R.string.video_row_integer), VideoKey.Integer)
-                    JoeyRow(stringResource(R.string.video_row_sides), land("sd"), value = com.joeysretro.joey64.video.Picture.sidesLabel(words, v, widescreenOn) + "  ›",
+                    JoeyRow(stringResource(R.string.video_row_sides), land("sd"), value = com.joeysretro.joey64.video.Picture.sidesLabel(words, v, widescreenOn) + "  ▾",
                         sideways = true, dot = dot(*SIDES_KEYS.toTypedArray()), onFocused = { if (it) focused = "sd" }) {
                         if (onPicturePanel != null) onPicturePanel("sd") else popup = VPopup.Picture(PicPage.Sides)
                     }
-                    JoeyRow(stringResource(R.string.video_row_overlay), land("ov"), value = com.joeysretro.joey64.video.Picture.overlayLabel(words, v) + "  ›", sideways = true,
+                    JoeyRow(stringResource(R.string.video_row_overlay), land("ov"), value = com.joeysretro.joey64.video.Picture.overlayLabel(words, v) + "  ▾", sideways = true,
                         dot = dot(*OVERLAY_KEYS.toTypedArray()), onFocused = { if (it) focused = "ov" }) {
                         if (onPicturePanel != null) onPicturePanel("ov") else popup = VPopup.Picture(PicPage.Overlay)
                     }
                 }
                 SettingsPage.Colour -> {
-                    JoeyRow(stringResource(R.string.video_row_colour), land("col"), value = "$colourValue  ›", sideways = true, dot = dot(*COLOUR_ROW_KEYS.toTypedArray()),
+                    JoeyRow(stringResource(R.string.video_row_colour), land("col"), value = "$colourValue  ▾", sideways = true, dot = dot(*COLOUR_ROW_KEYS.toTypedArray()),
                         onFocused = { if (it) focused = "col" }) { if ("col" in panelRows) onVideoPanel("col") else popup = VPopup.Colour }
                     // RetroArch preset mockup, screen 4: Sharpening is off while a RetroArch preset is used.
-                    JoeyRow(stringResource(R.string.video_row_sharpening), land("shp"), value = if (slangOn) sharpValue else "$sharpValue  ›",
+                    JoeyRow(stringResource(R.string.video_row_sharpening), land("shp"), value = if (slangOn) sharpValue else "$sharpValue  ▾",
                         enabled = !slangOn, sideways = true, dot = dot(VideoKey.Sharpen, VideoKey.SharpenStrength),
                         onFocused = { if (it) focused = "shp" }) { if ("shp" in panelRows) onVideoPanel("shp") else popup = VPopup.Sharpen }
-                    JoeyRow(stringResource(R.string.video_row_filters), land("filt"), value = "${v.lookLabel(words)}  ›", sideways = true,
+                    JoeyRow(stringResource(R.string.video_row_filters), land("filt"), value = "${v.lookLabel(words)}  ▾", sideways = true,
                         dot = dot(*FILTER_KEYS.toTypedArray()), onFocused = { if (it) focused = "filt" }) { if ("filt" in panelRows) onVideoPanel("filt") else popup = VPopup.Filters("look") }
                     if (hdrScreen != null) {
                         val hdrOn = v.on(VideoKey.Hdr)
-                        JoeyRow(stringResource(R.string.video_row_hdr), land("hdr"), value = VideoChoices.label(words, VideoKey.Hdr, v[VideoKey.Hdr]) + if ("hdr" in panelRows) "  ›" else "",
+                        JoeyRow(stringResource(R.string.video_row_hdr), land("hdr"), value = VideoChoices.label(words, VideoKey.Hdr, v[VideoKey.Hdr]) + if ("hdr" in panelRows) "  ▾" else "",
                             sideways = true, choices = "hdr" !in panelRows, dot = dot(VideoKey.Hdr), experimental = true, isNew = true,
                             detail = if (hdrOn && hdrPick.failed) stringResource(R.string.video_hdr_failed) else null,
                             onFocused = { if (it) focused = "hdr" }) { if ("hdr" in panelRows) onVideoPanel("hdr") else if (!panel.enter()) popup = VPopup.Choice(VideoKey.Hdr, row = "hdr") }
@@ -1100,7 +1100,7 @@ private fun ColourPopup(context: Context, v: VideoSettings, onDismiss: () -> Uni
                             focused = row == k, first = i == 0, decimals = placesOf(k), onFocused = { if (it) row = k }) { onSet(k, it.toString()) }
                     }
                     com.joeysretro.joey64.launcher.components.PopupDivider()
-                    JoeyRow(stringResource(R.string.video_colour_blind), value = cbChoices[cb].label(words) + "  ›", sideways = true,
+                    JoeyRow(stringResource(R.string.video_colour_blind), value = cbChoices[cb].label(words) + "  ▾", sideways = true,
                         onFocused = { if (it) row = VideoKey.ColourBlind }) { blind = true }
                 }
             }

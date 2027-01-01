@@ -108,7 +108,7 @@ fun JoeyRow(
     /** A bar between the label and [detail] (which it needs), 0 to 1: how far what the row runs is. */
     progress: Float? = null,
     /**
-     * A goes into the panel's choices beside the list, or opens them as a pop-up where there's no panel. [value] has its ›
+     * A goes into the panel's choices beside the list, or opens them as a pop-up where there's no panel. [value] has its ▾
      * only there: the arrow says that something opens over the page or in its place.
      */
     choices: Boolean = false,
@@ -232,7 +232,7 @@ fun JoeyRow(
         val shown = if (choices && panel != null) RowArrow.of(value.orEmpty(), !panel.isWide && enabled) else value
         val larger = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1f
         // The arrow stays with the value's last word on a second line.
-        if (shown != null) Text(if (larger) shown.replace("  ›", "\u00A0\u00A0›") else shown, style = JoeyTheme.type.rowValue, color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (set == true) rowSetColor(c, focused) else rowValueColor(c, focused),
+        if (shown != null) Text(if (larger) shown.replace("  ▾", "\u00A0\u00A0▾").replace("  ›", "\u00A0\u00A0›") else shown, style = JoeyTheme.type.rowValue, color = if (!enabled) rowTextColor(c, focused, c.textDim) else if (set == true) rowSetColor(c, focused) else rowValueColor(c, focused),
             modifier = (if (experimental) Modifier.leaveRoomFor(label) else Modifier).widthIn(max = 220.dp),
             // At a larger text size a value that no longer fits goes on a second line.
             maxLines = if (larger) 2 else 1, textAlign = androidx.compose.ui.text.style.TextAlign.End, overflow = TextOverflow.Ellipsis)
@@ -266,8 +266,8 @@ private fun Modifier.leaveRoomFor(name: String): Modifier {
 private val MIN_VALUE = 48.dp
 
 internal object RowArrow {
-    /** [value] with the › of a row that [opens] something, or without it. */
-    fun of(value: String, opens: Boolean): String = value.removeSuffix("›").trimEnd().let { if (opens) "$it  ›" else it }
+    /** [value] with the ▾ of a row that [opens] a popup, or without it. */
+    fun of(value: String, opens: Boolean): String = value.removeSuffix("›").removeSuffix("▾").trimEnd().let { if (opens) "$it  ▾" else it }
 }
 
 internal object RowRoom {
