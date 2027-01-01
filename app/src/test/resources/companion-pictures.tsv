@@ -425,7 +425,7 @@ NW4P	["0","1","2","3","4","5","6","7","8","9",":","@padded/0","@padded/1","@padd
 NW8E	["club1","club15","club22","club5","edge","green","lamp0","lamp2","lamp4","lamp5","logo","period0","period2","signature"]
 NWAE	["3","8","9","@padded/3","@padded/8","@padded/9","@padded/green","@padded/lost","@padded/name0","@padded/name1","@padded/name10","@padded/name11","@padded/name2","@padded/name3","@padded/name4","@padded/name5","@padded/name6","@padded/name7","@padded/name8","@padded/name9","@padded/rim","arch"]
 NWAP	["3","8","9","@padded/3","@padded/8","@padded/9","@padded/green","@padded/lost","@padded/name0","@padded/name1","@padded/name10","@padded/name11","@padded/name2","@padded/name3","@padded/name4","@padded/name5","@padded/name6","@padded/name7","@padded/name8","@padded/name9","@padded/rim","arch"]
-NWBE	["@padded/L","@padded/n16608","@padded/n16640","portrait0","portrait1","portrait2","portrait3"]
+NWBE	["@padded/L","@padded/ball0","@padded/ball1","@padded/ball10","@padded/ball11","@padded/ball12","@padded/ball13","@padded/ball14","@padded/ball15","@padded/ball16","@padded/ball2","@padded/ball3","@padded/ball4","@padded/ball5","@padded/ball6","@padded/ball7","@padded/ball8","@padded/ball9","@padded/frame0","@padded/frame1","@padded/frame2","@padded/frame3","@padded/n1","@padded/n2","@padded/n3","@padded/n4","@padded/n5","@padded/n6","@padded/n7","@padded/n8","@padded/n9"]
 NWCJ	["gauge","ground","terrain"]
 NWDE	["life","logo","pistol","reserve","round"]
 NWDJ	["life","logo","pistol","reserve","round"]

@@ -5,6 +5,9 @@ import android.graphics.*
 internal object TowerRace {
     fun title(c:Canvas,image:Bitmap) = WidePlate.draw(c,image)
 
+    /** A racer who is done has a marker and the place in the lap's byte; the game goes on showing the last lap. */
+    fun lap(value:Int,laps:Int) = minOf(if(value>=16) laps else value,laps)
+
     fun draw(c:Canvas,art:Map<String,Bitmap>,values:Map<String,Int>) {
         val p=Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         val shade=0xff081120.toInt()
@@ -28,13 +31,16 @@ internal object TowerRace {
             for(j in -6..6) box(x,438f+j*48,if(j%3==0) 130f else 70f,7f,3f,steel)
             val y=438f+(values.getValue("y"+i)-110)*4.2f
             box(x,y,234f,210f,27f,Color.BLACK)
-            tile("portrait"+i,x,y,238f,238f)
+            tile("@padded/frame"+i,x,y,238f,238f)
+            tile("@padded/ball"+values.getValue("who"+i),x,y,238f,238f)
             box(x,956f,286f,178f,54f,color)
             box(x,956f,268f,160f,45f,Color.BLACK)
-            val lap = PageStrip(c,p)
-            lap.tile(art.getValue("@padded/L"),0f,876f,128f,160f)
-            lap.tile(art.getValue("@padded/n"+values.getValue("lap"+i)),114f,876f,128f,160f)
-            lap.draw(x)
+            val strip = PageStrip(c,p)
+            val letter=art.getValue("@padded/L")
+            val number=art.getValue("@padded/n"+lap(values.getValue("lap"+i),values.getValue("laps")))
+            strip.tile(letter,0f,876f,letter.width*16f,160f)
+            strip.tile(number,letter.width*16f-14f,876f,number.width*16f,160f)
+            strip.draw(x)
         }
     }
 }
