@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 95ee16f1279e44365e12537893554f2ee383d7dd 2027-01-01 04:00:42 -0600 Use available replay points across one- and two-VI picture transitions
+commit: e88cb2a22fcc4c3560479c7203b1025035113809 2027-01-01 04:16:16 -0600 Reserve renderer state before accepting a speculative save
 uncommitted: none
-built: 2027-01-01 04:01
-md5: c40e529e893c411443c8df9d775c4863
+built: 2027-01-01 04:17
+md5: d71d061d715c647d48fa98d93b393b5e
