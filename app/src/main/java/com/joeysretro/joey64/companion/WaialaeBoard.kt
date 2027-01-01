@@ -214,8 +214,8 @@ internal object WaialaeBoard {
         photo(c,art.getValue("palms"),p)
         val key = hole(values)
         val source = art.getValue("club")
-        val club = marks.getOrPut(source) {
-            if(values["sections"]==13) return@getOrPut source
+        // Never the source as its own value: a weak map holds its values, so the picture would stay for good.
+        val club = if(values["sections"]==13) source else marks.getOrPut(source) {
             val pixels = IntArray(234*111)
             source.getPixels(pixels,235,234,0,0,232,109)
             Bitmap.createBitmap(pixels,234,111,Bitmap.Config.ARGB_8888)
