@@ -320,6 +320,37 @@ int main() {
     check(shown(15)==-1, "unknown scale rejected");
     word(0x40c,2<<16); word(0x400,int(0x80003004u)); frame(); frame();
     check(shown(15)==-1, "misaligned variable plane rejected");
+    auto cells = row({0x400,4,int(0x80000000u),int(0x807fffffu),6,-1,1,16,0,4,8<<16,(8<<16)|4,12<<16,0});
+    auto count = value(0x404,1,300);
+    auto bad = cells;
+    bad[6]=2;
+    check(!offer(16,plan({count,bad})), "board count has to come first");
+    bad = cells; bad[10]=16<<16;
+    check(!offer(16,plan({count,bad})), "board link outside record");
+    bad = cells; bad[11]++;
+    check(!offer(16,plan({count,bad})), "unaligned board attribute");
+    check(!offer(16,plan({count,cells,fixed})), "one plane only");
+    check(offer(16,plan({count,cells})), "board accepted");
+    companion::show(16,true);
+    word(0x400,int(0x80001200u)); word(0x404,2);
+    word(0x1200,11); word(0x1204,12); word(0x1208,int(0x80001500u)); word(0x120c,0);
+    word(0x1210,21); word(0x1218,0); word(0x121c,0);
+    word(0x1500,35); word(0x1504,36);
+    frame(); frame();
+    check(shown(16,3)==11 && shown(16,4)==12 && shown(16,5)==35 && shown(16,6)==36 &&
+          shown(16,7)==0 && shown(16,9)==21, "board holds positions, empty cells and linked attributes");
+    word(0x1208,0); frame();
+    check(shown(16,5)==35, "board rate limited");
+    companion::stamp -= std::chrono::milliseconds(101);
+    frame(); check(shown(16,5)==0, "cleared occupant");
+    word(0x404,1); frame();
+    check(shown(16,9)==0, "shorter board clears its tail immediately");
+    word(0x404,214); frame(); frame();
+    check(shown(16)==-1, "oversized board rejected");
+    word(0x404,1); word(0x1208,int(0x807ffffcu)); frame(); frame();
+    check(shown(16)==-1, "linked attributes may not cross the end of memory");
+    word(0x400,int(0x807ffffcu)); frame(); frame();
+    check(shown(16)==-1, "board span bounded");
     std::printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

@@ -126,6 +126,16 @@ static bool check(Plan& p, size_t rows) {
             p.titleField = int(r);
             continue;
         }
+        if (f[4] == 6) {
+            // A sparse board has a coordinate word and five attributes per occupied cell.
+            if (p.planeField >= 0 || width != 4 || f[5] != -1 || f[8] ||
+                f[6] <= 0 || size_t(f[6]) > r || f[7] < 4 || f[7] > 4096 || f[7] % 4) return false;
+            for (int k = 9; k < stride; ++k) {
+                const int link = uint32_t(f[k]) >> 16, offset = f[k] & 65535;
+                if (link % 4 || link >= f[7] || offset % 4 || (!link && offset >= f[7])) return false;
+            }
+            p.planeField = int(r);
+        }
         if (f[4] == 4) {
             if (p.planeField >= 0 || width != 4 || f[5] != -1 || f[8]) return false;
             for (int k : {6, 7, 9}) {
@@ -146,7 +156,7 @@ static bool check(Plan& p, size_t rows) {
     if (p.planeField >= 0) {
         const int* f = p.fields.data() + p.planeField * stride;
         // One-based field numbers for the two dimension words and the world-to-map scale.
-        if (f[10] || f[11] || f[12]) {
+        if (f[4] == 4 && (f[10] || f[11] || f[12])) {
             if (f[6] < 16 || f[6] > f[7] || f[10] == f[11]) return false;
             for (int k : {10, 11}) {
                 if (f[k] <= 0 || size_t(f[k]) > p.count || p.fields[(f[k]-1)*stride+1] != 4) return false;
@@ -355,6 +365,31 @@ static bool read(const uint8_t* mem, std::array<int, limit>& values) {
     return true;
 }
 
+// Sample the board and its optional occupants together. Each selector is a
+// byte offset, optionally relative to the pointer at its high half's offset.
+static bool board(const uint8_t* mem, const int* f, uint32_t source, int count) {
+    constexpr size_t columns = stride - 8;
+    if (count <= 0 || size_t(count) > indexed.size() / columns || source % 4 ||
+        source > memory || uint64_t(count) * f[7] > memory - source) return false;
+    indexed.fill(0);
+    for (int i = 0; i < count; ++i, source += f[7]) {
+        uint32_t last = 0, ptr = 0;
+        for (int k = 8; k < stride; ++k) {
+            const uint32_t link = uint32_t(f[k]) >> 16, offset = f[k] & 65535;
+            uint32_t base = source;
+            if (link) {
+                if (link != last && !fetch(&ptr, mem + source + link, 4)) return false;
+                last = link;
+                if (!ptr) continue;
+                base = ptr - 0x80000000u;
+                if (base % 4 || base > memory - 4 - offset) return false;
+            }
+            if (!fetch(&indexed[i*columns + k-8], mem + base + offset, 4)) return false;
+        }
+    }
+    return true;
+}
+
 // A read made the game wait for the GPU: once, and the page's memory is read carefully from then on. Again: no page.
 static void waited(const char* what) {
     if (careful) { giveUp(what); return; }
@@ -376,7 +411,9 @@ static void sample(unsigned frameEpoch, const uint8_t* mem, size_t bytes, unsign
     const int* plane = plan.planeField < 0 ? nullptr : plan.fields.data() + plan.planeField * stride;
     if (valid && plane) {
         source = uint32_t(values[plan.planeField]) - 0x80000000u;
-        if (!plane[10]) {
+        if (plane[4] == 6) {
+            valid = source < memory && source % 4 == 0;
+        } else if (!plane[10]) {
             valid = source == uint32_t(plane[6]) || source == uint32_t(plane[7]);
         } else {
             const uint32_t dims = values[plane[10]-1], width = dims >> 16, height = dims & 65535;
@@ -433,7 +470,13 @@ static void sample(unsigned frameEpoch, const uint8_t* mem, size_t bytes, unsign
             at += length;
         }
     }
-    if (valid && plane && (!plane[10] || good)) {
+    if (valid && plane && plane[4] == 6) {
+        const int n = plane[6] - 1;
+        if (ready && published[plan.planeField] == values[plan.planeField] && published[n] == values[n] &&
+            start - stamp < std::chrono::milliseconds(100)) return;
+        valid = board(mem, plane, source, values[n]);
+        if (!valid) { ready = false; good = 0; }
+    } else if (valid && plane && (!plane[10] || good)) {
         // Publish the camera together with its pixels, four times a second on variable maps.
         if (plane[10] && ready && published[plan.planeField] == values[plan.planeField] &&
             published[plane[10]-1] == values[plane[10]-1] && start - stamp < std::chrono::milliseconds(250)) return;
