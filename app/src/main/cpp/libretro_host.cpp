@@ -4030,10 +4030,12 @@ void runLoop() {
                     const uint32_t from = rbRing[best].frame;
                     auto l0 = clk::now();
                     saveGoesBack();
+                    rumbleWaits();
                     g_rbState = true;
                     const bool loaded = core.unserialize(rbRing[best].st.data(), rbRing[best].st.size());
                     if (!loaded) companion::giveUp("a state that did not load");
                     g_rbState = false;
+                    g_rumbleAhead.stateBack();
                     if (!loaded) LOGE("netplay rollback: the state from frame %u didn't load", rbRing[best].frame);
                     auto* sram = static_cast<uint8_t*>(core.get_memory_data(RETRO_MEMORY_SAVE_RAM));
                     size_t sramSize = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
@@ -4051,7 +4053,10 @@ void runLoop() {
                     });
                     g_raReplay = g_raMute = g_raHide = false; // g_raFresh stays: the shown frame below shows what they drew
                     rbReplayingFn(0);
-                    saveIsBack(replayed && g_running && !g_coreShutDown && !gpuLost());
+                    const bool complete = replayed && g_running && !g_coreShutDown && !gpuLost();
+                    saveIsBack(complete);
+                    if (complete) g_rumbleAhead.done(from, giveRumble);
+                    else g_rumbleAhead.drop();
                     const int depth = (int)(rbFrame - from);
                     ++rbs.rollbacks; rbs.replayed += depth; rbs.deepest = std::max(rbs.deepest, depth);
                     extra += std::chrono::duration<double, std::milli>(l1 - l0).count();
@@ -4073,6 +4078,7 @@ void runLoop() {
             rbs.takeMs += std::chrono::duration<double, std::milli>(k1 - k0).count();
             g_rbAudioNow.clear();
             g_rbKeepAudio = rbHoldFn != nullptr;
+            g_rumbleAhead.frame(rbFrame);
             double ms = runOne(show);
             g_rbKeepAudio = false;
             if (!g_rbAudioNow.empty()) g_rbLastAudio.swap(g_rbAudioNow);

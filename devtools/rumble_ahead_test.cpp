@@ -82,6 +82,33 @@ int main() {
         Host h; h.ahead.frame(1); h.both(true); h.both(false); h.told.clear();
         h.ahead.frame(300); h.ahead.begin(h.motor); h.both(true); h.both(false); h.ahead.stay([&](int p, int m, uint16_t s) { h.set(p, m, s); });
         check(h.told.size() == 2, "a pulse in extra frames that stay is felt, whatever was felt before"); }
+    {
+        Host h;
+        auto give = [&](int p, int m, uint16_t s) { h.set(p, m, s); };
+        h.ahead.frame(12);
+        h.both(true);
+        h.both(false);
+        h.told.clear();
+        h.ahead.begin(h.motor);
+        h.ahead.stateBack();
+        h.both(true);
+        h.both(false);
+        check(h.told.empty(), "replayed pulse waits");
+        h.ahead.done(10, give);
+        check(h.told.empty(), "rollback does not repeat a pulse already felt");
+        h.ahead.begin(h.motor);
+        h.ahead.stateBack();
+        h.both(true);
+        h.ahead.drop();
+        check(h.told.empty() && !h.ahead.waits(), "refused rollback discards pending rumble");
+        h.ahead.frame(15);
+        h.ahead.begin(h.motor);
+        h.ahead.stateBack();
+        h.both(true);
+        h.both(false);
+        h.ahead.done(13, give);
+        check(h.told.size() == 2, "newly predicted pulse is given once");
+    }
     printf("%d checks, %d failed\n", checks, bad);
     return bad != 0;
 }
