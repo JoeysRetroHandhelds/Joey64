@@ -7,6 +7,28 @@ import java.io.File
 import kotlin.math.hypot
 
 class RivalMarkersTest {
+    @Test fun sixCourseSpritesPerRegion() {
+        for ((code, base) in mapOf("NAGE" to 11320, "NAGJ" to 10212, "NAGP" to 17608)) {
+            val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
+            val plan = PagePlan.of(spec)
+            val pointer = plan.names.indexOf(if (code == "NAGP") "coursePtr" else "course")
+            val images = spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images")
+            val keys = (0 until images.length()).map { images.getJSONArray(it).getString(0) }.toSet()
+            val raw = IntArray(plan.names.size) { plan.rows[it * PagePlan.STRIDE + 2] }
+            for (delta in 0..72) {
+                raw[pointer] = base + delta
+                val row = PageRules.values(spec, plan.names, raw, keys)
+                if (delta % 12 != 0 || delta == 72) {
+                    assertNull("$code +$delta", row)
+                    continue
+                }
+                val course = (if (code == "NAGJ") 10212 else 11320) + delta
+                assertEquals("$code +$delta", course, row?.get("course"))
+                for (prefix in listOf("map", "label", "view")) assertTrue("$code $prefix$course", "$prefix$course" in keys)
+            }
+        }
+    }
+
     @Test fun regionalListsAndPointerLimits() {
         val counts = mapOf("NEPE" to 0x1aa00c, "NEPJ" to 0x1ad27c, "NEPP" to 0x1b2cac,
             "NAGE" to 0x13fc91, "NAGJ" to 0x13cd11, "NAGP" to 0x13eff1)
