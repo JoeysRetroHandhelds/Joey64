@@ -266,8 +266,8 @@ object GpuRules {
         // 0.8.1 from source since 2026-12-26, with subgroup arithmetic not offered: level with 0.6.1 at 1x over 4 games, +1 to
         // +4% at 2x, same pictures; as released it was 11 to 30% slower above 1x, where the core then picked its subgroup shaders.
         // Build 2 since 2026-12-27: level on the G615; without a limit against build 1, same pictures, the G57 at 2x +34 and +39%
-        // and the G52 at 1x +24 to +48% on three devices. The phone's own driver is still 1.10 to 1.24x faster on the G52 and
-        // level to 1.05x on the G57, so it stays first there.
+        // and the G52 at 1x +24 to +48% on three devices. The phone's own driver is still 1.10 to 1.24x faster on the G52,
+        // so it stays first there.
         // 4x on the Adreno 722 too since Turnip 010 (2026-12-24): +12.4% over 22 games uncapped against Qualcomm's driver,
         // which was the faster there against 009 (2026-12-09).
         f.vendor == Vendor.ADRENO && f.model == 722 -> Pick(Driver.JOEY64, "Adreno 722: Joey64 Turnip (fastest measured)")
@@ -280,6 +280,17 @@ object GpuRules {
         // 3x +27 to +35%, 4x +27 to +43%. 1x stays with malisx2, 4 to 75% faster there.
         f.vendor == Vendor.MALI && f.model == 615 && upscale > 1 -> Pick(Driver.SYSTEM, "Mali-G615 above 1x: system driver (fastest measured)")
         f.vendor == Vendor.MALI && f.model == 615 -> Pick(Driver.MALISX2, "Mali-G615: malisx2 (fastest measured)")
+        // The G57 (RG 476H, 2026-12-31 and 2027-01-01), uncapped, malisx2 0.8.1 build 3 against the phone's own driver, same
+        // pictures: 1x median +33% over 23 games, faster in all; 2x +10%, faster in 18, slower in 3; 3x +2% over 7. At 4x it is
+        // behind (-3% over 23, slower in 9, faster in 4), so the phone's own driver from there on. 3.5x counts as 4x (ResStep.whole).
+        // Measured on one chip only (four cores, Arm r40p0). The G57 isn't in [tested], so its first picture is judged on every
+        // install: a black one, or a start that ends before it, moves on to the phone's driver (checked on the RG 476H, both forced). Known from a two-core G57 on
+        // Arm r38p1 (app 0.3.0): the phone's driver ended and malisx2 build 2 stayed black, so the cause may not be the driver.
+        // malisx2 uses the core count only to size thread memory and to split compute work, and the kernel interface only to
+        // pick a job layout, which it checks at the start. The picture test reads the core's own picture, not the window: a
+        // window that stays black with a good picture behind it isn't noticed (malisx2 asks for uncompressed window buffers).
+        f.vendor == Vendor.MALI && f.model == 57 && upscale > 3 -> Pick(Driver.SYSTEM, "Mali-G57 from 4x: system driver (fastest measured)")
+        f.vendor == Vendor.MALI && f.model == 57 -> Pick(Driver.MALISX2, "Mali-G57: malisx2 (fastest measured)")
         // The RG DS (RK3568, Arm g25p0, 2026-12-31), 23 games at 1x uncapped, malisx2 0.8.1 against its own driver:
         // median +28% at stock clocks, faster in all; +33% in powersave, faster in 22 (Yoshi's Story 26.5 to 23.8); same pictures.
         // Other G52s keep their own driver: it is ahead on the RG353P (median 4%) and the Flip.
@@ -303,7 +314,7 @@ object GpuRules {
         f.vendor == Vendor.ADRENO && f.model in 700..799 -> Pick(Driver.JOEY64, "Adreno 7xx: Joey64 Turnip 015")
         f.vendor == Vendor.ADRENO && f.model == 0 -> Pick(Driver.JOEY64, "Adreno, model not known: Joey64 Turnip 015")
         f.vendor == Vendor.ADRENO -> Pick(Driver.SYSTEM, "Adreno outside 6xx-8xx: system driver")
-        // The phone's own driver on the other Malis: on the G52 1.10 to 1.24x malisx2 build 2, on the G57 up to 1.05x (2026-12-27).
+        // The phone's own driver on the other Malis: on the G52 1.10 to 1.24x malisx2 build 2 (2026-12-27).
         f.vendor == Vendor.MALI -> Pick(Driver.SYSTEM, "Mali: system driver")
         else -> Pick(Driver.SYSTEM, "other GPU: system driver")
     }

@@ -964,7 +964,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     // Until M3's profile DB:
     //  - Adreno 6xx-8xx: bundled Turnip. The stock Adreno 740 driver (676.53) fails to compile a
     //    parallel-RDP shader; Turnip renders it at 60 fps.
-    //  - Mali: the system driver, but malisx2 (bundled, our build) on the Mali-G615 at 1x; elsewhere malisx2 is what
+    //  - Mali: the system driver, but malisx2 (bundled, our build) on the Mali-G57 up to 3x and the Mali-G615 at 1x; elsewhere malisx2 is what
     //    Auto steps down to, and a pick in Settings (GpuRules.autoDriver has the numbers).
     //  - parallel-RDP when the driver in use is known good (a custom one, or stock Mali), else GLideN64.
     // A driver dropped into <external files>/drivers/ (or files/drivers/) overrides the choice.

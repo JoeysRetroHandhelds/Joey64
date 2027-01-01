@@ -440,6 +440,55 @@ class GpuRulesTest {
         }
     }
 
+    /** malisx2 first up to 3x on the G57 and the phone's own driver from 4x, whatever its core count; an install that ran the phone's own driver moves to it. */
+    @Test fun maliG57() {
+        val sys = GpuRules.Driver.SYSTEM; val ours = GpuRules.Driver.MALISX2
+        for (n in listOf("Mali-G57", "Mali-G57 MC2", "Mali-G57 MC4")) for (x in 1..9) {
+            val f = GpuRules.family(arm, n, null)
+            val c = GpuRules.chain(f, 34, x).value
+            assertEquals("$n ${x}x", if (x <= 3) listOf(ours, sys) else listOf(sys, ours), c)
+            assertTrue("its first picture is judged", !GpuRules.tested(f))
+            // Moved on to the phone's driver here: an update keeps that.
+            assertEquals(sys, GpuRules.carryOver(sys, "malisx2", f))
+            // Each side of 4x keeps its own trial levels; a slow game at 4x doesn't try malisx2.
+            assertEquals(if (x <= 3) n else "$n@system", GpuRules.trialKey(n, f, x))
+            assertEquals(if (x <= 3) emptySet() else setOf(1), GpuRules.speedSkip(f, c))
+            assertEquals(null, GpuRules.carryOver(GpuRules.autoRan("system"), "system", f))
+        }
+        val g57 = GpuRules.family(arm, "Mali-G57", null)
+        for ((step, d) in listOf("1" to ours, "1.5" to ours, "2" to ours, "2.5" to ours, "3" to ours, "3.5" to sys, "4" to sys, "5" to sys))
+            assertEquals("${step}x", d, GpuRules.autoDriver(g57, com.joeysretro.joey64.video.ResStep.of(step)!!.whole).value)
+        for (n in listOf("Mali-G52 MC2", "Mali-G68 MC4", "Mali-G77 MC9")) for (x in 1..8)
+            assertEquals("$n ${x}x", sys, GpuRules.autoDriver(GpuRules.family(arm, n, null), x).value)
+    }
+
+    /** A black or dead first start with malisx2 goes on to the phone's driver by itself, and where both fail to GLideN64. */
+    @Test fun maliG57MovesOnByItself() {
+        val n = "Mali-G57 MC2"
+        val c = GpuRules.chain(GpuRules.family(arm, n, null), 36).value
+        for (black in listOf(true, false)) {
+            val st = MapStore()
+            fun t(game: String) = GpuTrial(st, "1", n, c.size, game)
+            fun fails(game: String) { t(game).begin(); if (black) assertTrue(t(game).fail(GpuTrial.NO_PICTURE)) } // else it ends there
+            assertEquals(GpuRules.Driver.MALISX2, c[t("aa").decide().level])
+            fails("aa")
+            assertEquals("the same game", GpuRules.Driver.SYSTEM, c[t("aa").decide().level])
+            assertEquals("another game still tries it once", GpuRules.Driver.MALISX2, c[t("bb").decide().level])
+            fails("bb")
+            assertEquals(GpuRules.Driver.SYSTEM, c[t("bb").decide().level])
+            assertEquals("every game after two", GpuRules.Driver.SYSTEM, c[t("cc").decide().level])
+            fails("cc")
+            assertEquals("both failed: GLideN64", c.size, t("cc").decide().level)
+        }
+        // A failure at 1x to 3x leaves 4x as it was, and from 4x a failed phone's driver goes on to malisx2.
+        val f = GpuRules.family(arm, n, null); val st = MapStore(); val high = GpuRules.chain(f, 36, 4).value
+        GpuTrial(st, "1", GpuRules.trialKey(n, f, 2), c.size, "aa").apply { decide(); begin(); fail(GpuTrial.NO_PICTURE) }
+        fun at4(game: String) = GpuTrial(st, "1", GpuRules.trialKey(n, f, 4), high.size, game)
+        assertEquals(GpuRules.Driver.SYSTEM, high[at4("aa").decide().level])
+        at4("aa").apply { begin(); fail(GpuTrial.NO_PICTURE) }
+        assertEquals(GpuRules.Driver.MALISX2, high[at4("aa").decide().level])
+    }
+
     /** malisx2 first at 1x on the RK3568's G52 with a Vulkan 1.3 driver; nothing else follows that. */
     @Test fun maliG52OnRk3568() {
         assertTrue(GpuRules.rk3568("RK3568", true)); assertTrue(!GpuRules.rk3568("RK3568", false))
@@ -503,7 +552,8 @@ class GpuRulesTest {
         assertEquals("Mali-G615 MC2", GpuRules.trialKey("Mali-G615 MC2", g615, 1))
         assertEquals("Mali-G615 MC2@system", GpuRules.trialKey("Mali-G615 MC2", g615, 2))
         assertEquals("Mali-G615 MC2@system", GpuRules.trialKey("Mali-G615 MC2", g615, 4))
-        for (x in 1..8) assertEquals("Mali-G57", GpuRules.trialKey("Mali-G57", GpuRules.family(arm, "Mali-G57", null), x))
+        for (x in 1..3) assertEquals("Mali-G57", GpuRules.trialKey("Mali-G57", GpuRules.family(arm, "Mali-G57", null), x))
+        for (x in 4..8) assertEquals("Mali-G57@system", GpuRules.trialKey("Mali-G57", GpuRules.family(arm, "Mali-G57", null), x))
     }
 
     @Test fun subgroupsOffAbove1x() {
