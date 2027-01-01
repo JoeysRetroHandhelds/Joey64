@@ -295,9 +295,14 @@ class GameDisplay(private val activity: Activity, private val host: Host) {
             else super.dispatchGenericMotionEvent(event)
 
         /** Our top window that takes keys, but for this one: the game's, or the pause menu or pop-up over it. */
-        private fun playing(): android.view.View? = android.view.inspector.WindowInspector.getGlobalWindowViews().lastOrNull {
-            it !== window?.decorView && it.isShown && it.windowVisibility == android.view.View.VISIBLE &&
-                (it.layoutParams as? WindowManager.LayoutParams)?.let { p -> p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0 } == true
+        private fun playing(): android.view.View? {
+            // The activity already owns the game decor. A menu or dialog takes
+            // its focus, so look up the current top window only in that case.
+            activity.window.peekDecorView()?.let { if (it.hasWindowFocus() && it.isShown) return it }
+            return android.view.inspector.WindowInspector.getGlobalWindowViews().lastOrNull {
+                it !== window?.decorView && it.isShown && it.windowVisibility == android.view.View.VISIBLE &&
+                    (it.layoutParams as? WindowManager.LayoutParams)?.let { p -> p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0 } == true
+            }
         }
 
         override fun onAttachedToWindow() {

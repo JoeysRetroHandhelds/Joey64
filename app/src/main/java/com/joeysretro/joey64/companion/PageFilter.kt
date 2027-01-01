@@ -2,6 +2,7 @@ package com.joeysretro.joey64.companion
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Picture
 import android.graphics.SurfaceTexture
 import android.os.Handler
 import android.os.HandlerThread
@@ -13,7 +14,7 @@ import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.NativeBridge
 import com.joeysretro.joey64.video.ShaderSetup
 
-/** The UI owns the page model. Only a finished bitmap ever crosses to the EGL worker.
+/** The UI owns the page model. Only recorded drawing commands cross to the EGL worker.
  * One in flight, newest state wins. No timer or work while the picture stands still. */
 internal class PageFilter(private val panel: FrameLayout, private val paint: (Canvas) -> Unit) {
     companion object {
@@ -137,8 +138,11 @@ internal class PageFilter(private val panel: FrameLayout, private val paint: (Ca
                         JLog.i("Joey64Page", "shader input ${it.width}x${it.height} to ${w}x$h")
                     }
             } catch (_: OutOfMemoryError) { stop(); return }
-            val canvas = Canvas(bitmap)
-            bitmap.eraseColor(android.graphics.Color.BLACK)
+            // Keep the mutable page model and the view on the UI thread. Recording
+            // snapshots the drawing operations without rasterizing a full screen
+            // of filtered bitmaps on the thread that also delivers pad input.
+            val picture = Picture()
+            val canvas = picture.beginRecording(bitmap.width, bitmap.height)
             canvas.translate(bitmap.width * .5f, bitmap.height * .5f)
             val inset = when {
                 setup.slang != null -> .90f
@@ -148,11 +152,17 @@ internal class PageFilter(private val panel: FrameLayout, private val paint: (Ca
             canvas.scale(bitmap.width * inset / w, -bitmap.height * inset / h)
             canvas.translate(-w * .5f, -h * .5f)
             paint(canvas)
+            picture.endRecording()
             dirty = false
             busy = true
             session.queue.post {
                 val handle = session.handle
-                val ok = handle != 0L && NativeBridge.pageDraw(handle, bitmap, setup.slang != null)
+                val ok = try {
+                    bitmap.eraseColor(android.graphics.Color.BLACK)
+                    picture.draw(Canvas(bitmap))
+                    handle != 0L && NativeBridge.pageDraw(handle, bitmap, setup.slang != null)
+                } catch (_: OutOfMemoryError) { false }
+                catch (_: RuntimeException) { false }
                 main.post {
                     if (worker === session && layer === this) {
                         busy = false
