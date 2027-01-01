@@ -8,6 +8,7 @@ import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.raw
 import com.joeysretro.joey64.saves.SaveBackups
 import com.joeysretro.joey64.saves.SavePictures
+import com.joeysretro.joey64.states.StateLabels
 import com.joeysretro.joey64.states.StateSlots
 import java.io.File
 import java.io.IOException
@@ -35,7 +36,9 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                          /** The player picked between two saves of the file at this path. */
                          private val onChoice: (path: String, shas: Set<String>) -> Unit = { _, _ -> },
                          /** What the player deleted at the place called [of]. */
-                         private val deletes: Deletes? = null, private val of: String = "") {
+                         private val deletes: Deletes? = null, private val of: String = "",
+                         /** How many auto save states a game keeps here: older ones neither come nor go. */
+                         private val autos: Int = StateSlots.AUTO_MAX) {
     private val own: SyncPlace = mine ?: FolderPlace(space) { alive(space) }
     internal val saves = SaveSync(own, place, book, tmp, notes, ::keep, asksOld = mine == null, now = now)
     private val states = SaveSync(own, place, book, tmp, notes, ::keep, linesDo = true, asksOld = mine == null, now = now)
@@ -201,18 +204,38 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
      */
     fun pass(paths: List<List<String>>, r: Result = Result(), sendOnly: Boolean = false, stop: () -> Boolean = { false }): Result {
         var a: Pair<List<String>, Pair<Map<String, String>, Map<String, String>>>? = null
+        if (paths.any { it[0] == STATES[0] }) try { meet() } catch (x: PlaceOffline) { r.offline = true; return r } catch (x: IOException) { r.failed++; JLog.w(TAG, "$x"); return r }
         for (path in paths) {
             if (r.offline || stop()) return r
             val dir = path.dropLast(1); val e = engine(path)
             try {
                 if (a?.first != dir) a = dir to (own.marks(dir) to place.marks(dir))
                 val marks = e.marks(path, a!!.second.first, a!!.second.second)
-                if (e.still(path, marks)) continue
+                if (e.still(path, marks) || path[0] == STATES[0] && pinned(path, marks)) continue
                 one(path, r, sendOnly)
             } catch (x: PlaceOffline) { r.offline = true } catch (x: IOException) { r.failed++; JLog.w(TAG, "${path.last()}: $x") }
         }
         return r
     }
+
+    /** The states that were here when this place was first met, as they were then: what the book has under [STATES] itself. */
+    private fun meet() {
+        val k = STATES[0]
+        if (book.page(k) != SyncBook.Page()) return
+        book.write(k, SyncBook.Page(at = now().coerceAtLeast(1), sent = own.marks(STATES).filterKeys { book.page("$k/$it").base == null }.map { (n, m) -> "$n|$m" }.toSet()))
+    }
+    /** Whether [state] is from before this place was first met. One saved since is this device's own, whatever the place has. */
+    private fun metNow(state: List<String>) = book.page(state.joinToString("/")).base == null && own.marks(STATES)[state.last()]?.let { "${state.last()}|$it" in book.page(STATES[0]).sent } == true
+
+    /** The name and pin of the state in this slot here; null without one. */
+    private fun label(state: List<String>): StateLabels.Label? {
+        val (save, slot) = StateLabels.slotIn(state.last()) ?: return null
+        val size = space.entry(state)?.size ?: return StateLabels.UNKNOWN
+        space.invalidateListing(StateLabels.DIR)
+        return StateLabels.read(space, save, slot, size)
+    }
+    /** With [marks] the place's state didn't come in because this device's is pinned, and it still is: neither is read again. */
+    private fun pinned(state: List<String>, marks: String?) = marks != null && book.page(state.joinToString("/")).passed == PINNED + marks && label(state)?.pinned == true
 
     private fun one(path: List<String>, r: Result, sendOnly: Boolean) {
         val e = engine(path); val state = path[0] == STATES[0]
@@ -227,23 +250,31 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                     SyncRules.Move.Nothing -> { if (state && !picture(path, sendOnly)) return; e.mark(path, before); if (!state) pictures(path.drop(1).joinToString("/"), r); return }
                     SyncRules.Move.Stay -> { if (l.why == SaveSync.Why.Offline) r.offline = true else r.failed++; return }
                     // A save waits for the player, at the game's start. A state doesn't: this device's stays in its slot and the
-                    // other is in its replaced ones. The two never met (a first sign-in): the place's stays, as other devices have it.
+                    // other is in its replaced ones. Both from before the two met (a first sign-in): the place's stays, as other devices
+                    // have it, unless this device's is pinned.
                     SyncRules.Move.Ask -> {
                         if (!state) { r.asks++; return }
-                        val mine = l.isClash || book.page(path.joinToString("/")).base != null
+                        var mine = l.isClash || !metNow(path)
                         if (!mine && sendOnly) return
+                        if (!mine) label(path)?.let { if (it.unknown) { r.failed++; return }; mine = it.pinned }
                         keptFrom = if (mine) place else own
                         goes(path, if (mine) SyncBook.SEND else SyncBook.GET)
                         if (!e.choose(l, mine)) { r.failed++; return }
+                        if (!mine) StateLabels.replaced(space, path.last())
                         picture(path, sendOnly)
                         if (mine) r.sent++ else r.got++
                     }
                     SyncRules.Move.Fetch -> {
                         if (sendOnly) return
+                        // Nothing replaces a pinned state: it stays in its slot here, the place's stays there.
+                        val label = if (state && l.own != null) label(path) else null
+                        if (label?.unknown == true) { r.failed++; return }
+                        if (label?.pinned == true) { if (before != null) path.joinToString("/").let { k -> book.write(k, book.page(k).copy(passed = PINNED + before)) }; return }
                         keptFrom = own
                         if (state) goes(path, SyncBook.GET)
                         if (!e.settle(l)) return@use
-                        if (state) picture(path, sendOnly)
+                        // A name belongs to the state it was given to.
+                        if (state) { StateLabels.replaced(space, path.last()); picture(path, sendOnly) }
                         r.got++
                     }
                     else -> {
@@ -313,8 +344,9 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
     }
     /** Every save state either side has; only [saveName]'s when given. */
     fun allStates(saveName: String? = null): List<List<String>> = both(STATES) { n ->
-        if (saveName != null) slotOf(saveName, n) else n.lastIndexOf(".state").let { it > 0 && slotOf(n.substring(0, it), n) }
+        (if (saveName != null) slotOf(saveName, n) else n.lastIndexOf(".state").let { it > 0 && slotOf(n.substring(0, it), n) }) && keeps(n)
     }
+    private fun keeps(n: String) = (n.substringAfterLast(".state.auto", "").toIntOrNull() ?: 1) <= autos
     private fun slotOf(saveName: String, n: String) = StateSlots.slotOf(saveName, n) != null || n.startsWith("$saveName.state.auto") && n.removePrefix("$saveName.state.auto").let { it.isEmpty() || it.toIntOrNull() in 2..StateSlots.AUTO_MAX }
 
     private fun both(dir: List<String>, ok: (String) -> Boolean) =
@@ -322,7 +354,7 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
 
     /** How many files here the place doesn't have yet, as far as is known without reading them. */
     fun unsent(states: Boolean): Int = (listOf(SAVES to { n: String -> SaveBackups.isSaveFile(n) }, TRANSFER to { n: String -> n.endsWith(".srm") }) +
-        if (states) listOf(STATES to { n: String -> n.lastIndexOf(".state").let { it > 0 && slotOf(n.substring(0, it), n) } }) else emptyList()).sumOf { (dir, ok) ->
+        if (states) listOf(STATES to { n: String -> n.lastIndexOf(".state").let { it > 0 && slotOf(n.substring(0, it), n) } && keeps(n) }) else emptyList()).sumOf { (dir, ok) ->
         try { own.marks(dir).count { (n, m) -> ok(n) && SyncRules.clashOf(n) == null && !sent(dir + n, m) } } catch (e: IOException) { 0 }
     }
     private fun sent(path: List<String>, mark: String) = book.page(path.joinToString("/")).let { it.base != null && it.sent.isEmpty() && it.marks?.substringBefore('|') == mark }
@@ -336,6 +368,7 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
         /** Whether [space] can be read at all: a picked folder whose card is out lists as an empty one. */
         fun alive(space: FileSpace) = (space.raw() as? com.joeysretro.joey64.launcher.storage.TreeSpace)?.readable() != false
         private const val TAG = "Joey64Sync"
+        private const val PINNED = "pinned:"
         val SAVES = listOf(DataKind.Saves.dir)
         val TRANSFER = listOf(DataKind.Saves.dir, GameBoyFiles.COPY_DIR)
         val STATES = listOf(DataKind.States.dir)

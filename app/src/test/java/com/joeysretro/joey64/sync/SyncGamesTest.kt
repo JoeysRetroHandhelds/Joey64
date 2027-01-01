@@ -4,6 +4,8 @@ import com.joeysretro.joey64.launcher.storage.DirSpace
 import com.joeysretro.joey64.launcher.storage.SubSpace
 import com.joeysretro.joey64.saves.SavePictures
 import com.joeysretro.joey64.states.ReplacedStates
+import com.joeysretro.joey64.states.StateLabels
+import com.joeysretro.joey64.states.StateSlots
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -26,12 +28,16 @@ class SyncGamesTest {
         val there get() = FolderPlace(SubSpace(DirSpace(shared), listOf("Joey64"))) { true }
         val asked = ArrayList<SyncAsk>()
         var onFetch: (List<String>) -> Unit = { }
+        var autos = com.joeysretro.joey64.states.StateSlots.AUTO_MAX
+        fun states(sendOnly: Boolean = false) = games().let { g -> g.pass(g.allStates(), sendOnly = sendOnly) }
+        fun label(slot: Int, name: String, pinned: Boolean) = assertTrue(StateLabels.write(data, game, slot, File(root, "states/" + StateSlots.fileName(game, slot)).length(), StateLabels.Label(name, pinned)))
+        fun labelOf(slot: Int) = StateLabels.read(data, game, slot, 0)
         fun games(): SyncGames {
             val p = there
             val place = object : SyncPlace by p { override fun fetch(path: List<String>, to: File): Got? = also { onFetch(path) }.let {
                 if (offline) throw PlaceOffline("no") else if (broken) throw PlaceBroken("no") else p.fetch(path, to) } }
             val t = File(tmp.root, "t-$name")
-            return SyncGames(data, place, SyncBook(book), t, DeviceNotes(place, t, name, name.take(4)), deletes = deletes, of = "here")
+            return SyncGames(data, place, SyncBook(book), t, DeviceNotes(place, t, name, name.take(4)), deletes = deletes, of = "here", autos = autos)
         }
         fun write(p: String, b: ByteArray) = File(root, p).let { it.parentFile!!.mkdirs(); it.writeBytes(b) }
         fun read(p: String) = File(root, p).takeIf { it.isFile }?.readBytes()
@@ -176,6 +182,47 @@ class SyncGamesTest {
         }
     }
 
+    /** After the first meeting a state saved into a slot the place has too is this device's own, also one saved before it could be settled. */
+    @Test fun aStateSavedSinceTheFirstSignInStays() {
+        val (a, b) = two(); val p = "states/$game.state2"; val q = "states/$game.state4"
+        b.write("states/$game.state", state(1)); b.states()
+        a.write(p, state(3)); a.states(); b.write(p, state(4)); assertEquals(1, b.states().sent)
+        assertArrayEquals(state(4), b.read(p)); a.states(); assertArrayEquals(state(4), a.read(p))
+        assertArrayEquals(state(3), ReplacedStates.list(b.data.list(listOf("backups")), game).single().let { b.read("backups/${it.file}") })
+        // The first pass got no further than what was here; the slot was saved over since.
+        val c = Dev("Flip", tmp.newFolder(), a.shared); c.write(p, state(5)); c.write(q, state(6)); a.write(q, state(7)); a.states()
+        c.broken = true; assertTrue(c.states().failed > 0); c.broken = false
+        c.write(p, state(8).copyOf(4000)); File(c.root, p).setLastModified(1_700_000_000_000L)
+        c.states(); assertArrayEquals(state(8).copyOf(4000), c.read(p)); assertArrayEquals(state(7), c.read(q))
+    }
+
+    @Test fun olderAutoStatesThanAreKeptHereStayThere() {
+        val (a, b) = two(); b.autos = 2
+        for (n in listOf("", "2", "3", "10")) a.write("states/$game.state.auto$n", state(20 + (n.toIntOrNull() ?: 1)))
+        a.states(); assertEquals(2, b.states().got)
+        assertNotNull(b.read("states/$game.state.auto")); assertNotNull(b.read("states/$game.state.auto2")); assertNull(b.read("states/$game.state.auto3")); assertNull(b.read("states/$game.state.auto10"))
+        b.write("states/$game.state.auto3", state(9)); assertEquals(0, b.games().unsent(true)); assertEquals(0, b.states().sent)
+    }
+
+    @Test fun aNameGoesWithItsStateAndAPinnedOneStays() {
+        val (a, b) = two(); val p = "states/$game.state2"
+        a.write(p, state(1)); a.states(); b.states(); b.label(3, "Before Bowser", false)
+        a.write(p, state(2)); a.states(); assertEquals(1, b.states().got); assertArrayEquals(state(2), b.read(p)); assertNull(b.labelOf(3))
+        b.label(3, "Mine", true); a.write(p, state(3)); a.states()
+        b.states().let { assertEquals(0, it.got + it.sent + it.failed) }
+        assertArrayEquals(state(2), b.read(p)); assertEquals("Mine", b.labelOf(3)!!.name); assertArrayEquals(state(3), File(b.shared, "Joey64/$p").readBytes())
+        // Not read again while it's pinned; without the pin it comes, and with it the next one there is looked at.
+        var n = 0; b.onFetch = { if (it.last() == "$game.state2") n++ }; b.states(); assertEquals(0, n)
+        a.states(); assertArrayEquals(state(3), a.read(p))
+        b.label(3, "Mine", false); assertEquals(1, b.states().got); assertArrayEquals(state(3), b.read(p)); assertNull(b.labelOf(3))
+        // A label that can't be told replaces nothing.
+        File(b.root, "states/labels").let { it.mkdirs(); File(it, "$game.state2.json").writeText("{") }; a.write(p, state(4)); a.states()
+        assertEquals(1, b.states().failed); assertArrayEquals(state(3), b.read(p))
+        // At a first sign-in the pinned one is this device's choice.
+        val c = Dev("Flip", tmp.newFolder(), a.shared); c.write(p, state(5)); c.label(3, "", true); assertEquals(1, c.states().sent)
+        assertArrayEquals(state(5), c.read(p)); assertTrue(c.labelOf(3)!!.pinned)
+    }
+
     /** A service shows in a build that has its key, and nowhere else. */
     @Test fun noServiceWithoutItsKey() {
         val keys = listOf(com.joeysretro.joey64.BuildConfig.ONEDRIVE_ID, com.joeysretro.joey64.BuildConfig.DROPBOX_KEY, com.joeysretro.joey64.BuildConfig.GOOGLE_ID).count { it.isNotEmpty() }
@@ -207,8 +254,20 @@ class SyncGamesTest {
         a.save(1); a.start(); a.save(2); a.start(); assertArrayEquals(v(2), there.readBytes())
         there.writeBytes(v(1))
         a.start(SyncAsk.Answer.Own); assertEquals(1, a.asked.size); assertArrayEquals(v(2), a.now); assertArrayEquals(v(2), there.readBytes())
+        // Its notes went back with it, and the line there is too long to have this device's.
+        fun line(sha: String, past: List<String>) = File(a.shared, "Joey64/devices/Old-old1.json").writeBytes(DeviceNote("Old", "old1", mapOf("saves/$srm" to DeviceNote.Saved(sha, 5L, past))).json())
+        there.writeBytes(v(1)); line(sha(v(1)), List(SyncBook.PAST) { "x$it" }); a.start(SyncAsk.Answer.Own); assertEquals(1, a.asked.size); assertArrayEquals(v(2), a.now)
+        File(a.shared, "Joey64/devices/Old-old1.json").delete()
         // Another device that went back to it says so: it comes as any save does.
         b.start(); b.save(1); b.start(); a.start(); assertTrue(a.asked.isEmpty()); assertArrayEquals(v(1), a.now)
+    }
+
+    /** A note that can't be read may say that the place's save never had this device's. */
+    @Test fun aNoteThatCantBeReadIsNotNone() {
+        val (a, b) = two(); a.save(1); a.start(); b.start(); b.save(2); b.start()
+        val note = File(a.shared, "Joey64/devices").listFiles()!!.single { "Pocket" in it.name }; val whole = note.readBytes()
+        note.writeBytes(whole.copyOf(20)); assertFalse(a.start(SyncAsk.Answer.Back).first); assertEquals(1, a.asked.size); assertArrayEquals(v(1), a.now)
+        note.writeBytes(whole); a.start(); assertTrue(a.asked.isEmpty()); assertArrayEquals(v(2), a.now)
     }
 
     @Test fun nothingComesInDuringPlay() {

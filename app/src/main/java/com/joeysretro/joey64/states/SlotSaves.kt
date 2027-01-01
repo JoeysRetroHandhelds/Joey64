@@ -42,6 +42,8 @@ internal class SlotSaves(
     private val names: () -> List<String>? = { IncrementTarget.names(space) },
     /** An incremented save got another number, before anything can read it: from, to, and whether it is the last one made. */
     private val moved: (from: Int, to: Int, last: Boolean) -> Unit = { _, _, _ -> },
+    /** Deletes the state at a path, so that Save sync knows it was meant to go. */
+    private val deleting: (List<String>, () -> Boolean) -> Boolean = { _, delete -> delete() },
 ) {
     /** One game's, for the whole process: the game screen's and the commit thread's [SlotSaves] both use it. */
     class Shared {
@@ -477,7 +479,7 @@ internal class SlotSaves(
             } else {
                 if (!u.read) return null
                 val state = u.state
-                if (state == null) { space.delete(path(name)); space.delete(path(thumb)) }
+                if (state == null) { deleting(path(name)) { space.delete(path(name)) && !space.exists(path(name)) }; space.delete(path(thumb)) }
                 else {
                     writePart(name, state); place(name, state)
                     val picture = u.picture

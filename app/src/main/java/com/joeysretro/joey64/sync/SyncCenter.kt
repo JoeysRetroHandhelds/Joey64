@@ -214,7 +214,7 @@ object SyncCenter {
         } ?: online(context)?.let { o -> online(o.service, account(context, o) ?: run { refused(context); return null }, ServerCalls(quick, limit), context) } ?: return null
         if (talks) running = there
         val of = place(context) ?: return null
-        return SyncGames(DataFolders.current(context).space, there, book(context, of), tmp(context), DeviceNotes(there, tmp(context), name, id, hold = 5_000L), deletes = deletes(context), of = of)
+        return SyncGames(DataFolders.current(context).space, there, book(context, of), tmp(context), DeviceNotes(there, tmp(context), name, id, hold = 5_000L), deletes = deletes(context), of = of, autos = com.joeysretro.joey64.saves.SavesStore(context).read().quitSaves)
     }
 
     private fun online(service: OnlineService, account: OnlineAccount, calls: ServerCalls, context: Context): OnlinePlace = when (service.kind) {

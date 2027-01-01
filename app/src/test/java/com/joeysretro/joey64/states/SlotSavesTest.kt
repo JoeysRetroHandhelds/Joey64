@@ -145,6 +145,14 @@ class SlotSavesTest {
         save(4, 3); s.commitAll(); assertEquals(4 to null, s.undo()); assertNull(inFolder(4))
     }
 
+    /** Undo back to an empty slot deletes a state that may have been sent: whoever has copies is told. */
+    @Test fun undoIntoAnEmptySlotTellsWhatItDeletes() {
+        val told = ArrayList<List<String>>()
+        s = SlotSaves(folder, game, dir, view, shared, { c, _ -> c }, deleting = { p, delete -> told += p; delete() })
+        save(4, 3); s.commitAll(); assertEquals(4 to null, s.undo()); assertNull(inFolder(4))
+        assertEquals(listOf(listOf("states", StateSlots.fileName(game, 4))), told)
+    }
+
     @Test fun undoOfAQuickSecondSaveGivesTheFirst() {
         save(1, 1); s.commitAll()
         for (committed in listOf(false, true)) {

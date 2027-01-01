@@ -49,6 +49,7 @@ class GameStates(
     /** Saves by hand on their way to the data folder: until they're there, they are their slots ([SlotSaves]). */
     private val slots = SlotSaves(space, saveName, File(File(context.filesDir, SlotSaves.DIR), saveName), viewLock(saveName), shared,
         { capture, trim -> FramePicture.encodePng(capture, PICTURE_MAX_WIDTH, trim) }, stopping = { stopping || left() }, letGo = ::letGo,
+        deleting = { p, delete -> com.joeysretro.joey64.sync.SyncCenter.deleting(appContext, p, delete) },
         moved = { from, to, last ->
             // The slot in use goes with it here, before a load could read the other save that has the number.
             val prefs = appContext.getSharedPreferences(SLOT_PREFS, Context.MODE_PRIVATE)
