@@ -125,14 +125,14 @@ fun OnScreenTab(page: SettingsPage, onHints: (List<Hint>) -> Unit, onControl: ((
     val y = if (!changed) null else Hint("Y", stringResource(R.string.hint_reset_to_default))
     val hBack = stringResource(R.string.hint_back)
     val hChange = stringResource(R.string.hint_change)
+    val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val hints = when {
         focused == "what" && !custom -> listOf(Hint("B", hBack))
-        focused == "always" -> listOf(Hint("B", hBack))
+        focused == "always" -> if (panel.isWide) listOf(Hint("B", hBack)) else listOf(Hint("A", stringResource(R.string.hint_open)), Hint("B", hBack))
         focused in TOGGLES -> listOfNotNull(Hint("A", stringResource(R.string.hint_on_off)), y, Hint("B", hBack))
         else -> listOfNotNull(Hint("A", hChange), y, Hint("B", hBack))
     }
     // One list with the panel beside it (2026-11-11).
-    val panel = com.joeysretro.joey64.launcher.components.rememberListPanel()
     val (title, text) = describe(words, focused)
     val help = if (focused == "what" && !custom) stringResource(R.string.onscreen_lines_custom_only_help) else text
     val on = stringResource(R.string.common_on)
@@ -190,12 +190,13 @@ fun OnScreenTab(page: SettingsPage, onHints: (List<Hint>) -> Unit, onControl: ((
             toggle("pr", stringResource(R.string.onscreen_row_ach_progress), r.popProgress) { setRa { it.copy(popProgress = !it.popProgress) } }
             toggle("gm", stringResource(R.string.onscreen_row_start_banner), r.popSummary) { setRa { it.copy(popSummary = !it.popSummary) } }
             val always = com.joeysretro.joey64.onscreen.PopSwitch.always.size
-            JoeyRow(stringResource(R.string.onscreen_row_always), value = pluralStringResource(R.plurals.onscreen_kinds, always, always), sideways = true,
-                onFocused = { if (it) focused = "always" }) { }
+            JoeyRow(stringResource(R.string.onscreen_row_always), value = pluralStringResource(R.plurals.onscreen_kinds, always, always) + if (panel.isWide) "" else "  ▾", sideways = true,
+                onFocused = { if (it) focused = "always" }) { if (!panel.isWide) popup = "always" }
         }
     }
 
     when (popup) {
+        "always" -> ReadListPopup(stringResource(R.string.onscreen_row_always), covers(words, "always").first) { popup = null }
         "place" -> PlacePicker(stringResource(R.string.ra_row_popup_place), stringResource(R.string.ra_popup_place_subtitle), r.popPlace, taken = r.badgePlace, takenBy = stringResource(R.string.ra_taken_by_badges),
             onDismiss = { popup = null }) { spot -> setRa { it.copy(popPlace = spot) }; popup = null }
         "theme" -> ChoiceList(stringResource(R.string.appearance_row_popups), PopupTheme.entries.map { Triple(words.get(it.label), null, it == look.popupTheme) }, { popup = null }, sub = describe(words, "theme").second) {
@@ -284,7 +285,7 @@ private fun covers(words: Words, row: String): Pair<List<Pair<String, String>>, 
         w(R.string.onscreen_cover_held, R.string.onscreen_cover_held_eg), w(R.string.onscreen_cover_netplay, R.string.onscreen_cover_netplay_eg),
         w(R.string.onscreen_cover_hardcore, R.string.onscreen_cover_hardcore_eg), w(R.string.onscreen_cover_achievements, R.string.onscreen_cover_achievements_eg),
         w(R.string.onscreen_cover_driver_pack, R.string.onscreen_cover_driver_pack_eg), w(R.string.onscreen_cover_microphone, R.string.onscreen_cover_microphone_eg),
-        w(R.string.video_row_interp, R.string.onscreen_cover_interp_eg), 
+        w(R.string.video_row_interp, R.string.onscreen_cover_interp_eg), w(R.string.pause_change_disk, R.string.disk_is_out),
         if (com.joeysretro.joey64.reports.ProblemReports.OFFERED) w(R.string.pause_report, R.string.onscreen_cover_report_eg) else null) to null
     else -> emptyList<Pair<String, String>>() to null
     }
