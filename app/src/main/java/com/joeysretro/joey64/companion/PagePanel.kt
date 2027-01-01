@@ -106,7 +106,8 @@ internal class Survey(source:ByteBuffer,level:HallSurvey.Level):MapLayer {
 }
 
 // The route is immutable for this verified bank. Only car indices change each sample.
-internal class Course(source:ByteBuffer, layout:org.json.JSONArray, widget:org.json.JSONArray):MapLayer {
+internal class Course @JvmOverloads constructor(source:ByteBuffer, layout:org.json.JSONArray, widget:org.json.JSONArray,
+                      branches:Set<Int> = emptySet()):MapLayer {
     private val line=Path()
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     private val points:Array<PointF>
@@ -136,7 +137,7 @@ internal class Course(source:ByteBuffer, layout:org.json.JSONArray, widget:org.j
         points.forEachIndexed { i,p ->
             p.x=widget.getInt(1)+(p.x-left-width*.5f)*scale
             p.y=widget.getInt(2)+(p.y-top-height*.5f)*scale*vertical
-            if(i==0) line.moveTo(p.x,p.y) else if(loop==null) line.lineTo(p.x,p.y)
+            if(i==0 || i in branches) line.moveTo(p.x,p.y) else if(loop==null) line.lineTo(p.x,p.y)
         }
         // Closed, positive-Y-up splines store incoming and outgoing handles per node.
         loop?.let { offsets ->
@@ -159,6 +160,9 @@ internal class Course(source:ByteBuffer, layout:org.json.JSONArray, widget:org.j
         }
     }
     override fun draw(c:Canvas,row:org.json.JSONArray,values:Map<String,Int>) {
+        drawCars(c,row,values,row.getInt(6))
+    }
+    fun drawCars(c:Canvas,row:org.json.JSONArray,values:Map<String,Int>,count:Int) {
         paint.style=Paint.Style.STROKE
         paint.strokeJoin=Paint.Join.ROUND
         paint.strokeCap=Paint.Cap.ROUND
@@ -169,7 +173,7 @@ internal class Course(source:ByteBuffer, layout:org.json.JSONArray, widget:org.j
         paint.color=0xffd8eeff.toInt()
         c.drawPath(line,paint)
         paint.style=Paint.Style.FILL
-        for(i in row.getInt(6)-1 downTo 0) {
+        for(i in count-1 downTo 0) {
             val p=if (row.length()>7) {
                 val x=Float.fromBits(values.getValue(row.getString(5)+i))
                 val y=Float.fromBits(values.getValue(row.getString(7)+i))

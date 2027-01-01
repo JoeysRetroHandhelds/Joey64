@@ -206,6 +206,7 @@ internal object PageRules {
             if (FestivalStall.portrait(row.getValue("hero")) !in pictures) return false
         }
         if (spec.has("courseArt") && row["courseID"] != spec.getInt("decodedCourse")) return false
+        if (spec.has("rallyFiles") && !RallyRoad.matches(spec,row)) return false
         if (spec.optBoolean("neonMap") &&
             (row["mirror"] != spec.getInt("decodedMirror") || !NeonRoute.valid(row))) return false
         if ("wrestler" in row && (row["wrestler"] != row["bout"] || row["bout"] != row["slot"])) return false

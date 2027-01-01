@@ -40,6 +40,7 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             }
             val work = cache?.takeIf { LevelPictures.maps(spec) != null }?.let { PageWork(it) }
             val pictures = PageBanks.decode(source, spec, work)
+            if (spec.has("rallyFiles")) return PageArtwork(spec,pictures,RallyRoutes(spec,source))
             if (spec.optBoolean("nightSea")) return PageArtwork(spec, pictures + NightSea.text(rom), null)
             return PageArtwork(spec, pictures, spec.optJSONArray("lineMap")?.let { LineMap(source, it) },
                 work?.later.orEmpty())
