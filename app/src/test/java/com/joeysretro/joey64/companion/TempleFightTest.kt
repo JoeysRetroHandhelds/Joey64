@@ -14,7 +14,8 @@ class TempleFightTest {
         }.toSet()
     }
 
-    private fun row(tens:Int,ones:Int,a:Int,b:Int)=mapOf("tens" to tens,"ones" to ones,"fighterA" to a,"fighterB" to b)
+    private fun row(tens:Int,ones:Int,smallA:Int,smallB:Int,wideA:Int,wideB:Int)=mapOf("tens" to tens,"ones" to ones,
+        "smallA" to smallA,"smallB" to smallB,"wideA" to wideA,"wideB" to wideB)
 
     @Test fun bothWaysToFightHaveTheirPictures() {
         for(code in listOf("NFDE","NFDP","NHKJ")) {
@@ -24,17 +25,18 @@ class TempleFightTest {
         }
     }
 
-    @Test fun theClockAndBothFightersBelongTogether() {
+    @Test fun theClockAndBothNamesBelongTogether() {
         val art=pictures("NFDE")
-        assertTrue(TempleFight.matches(row(21,25,2,4),art))
-        assertTrue(TempleFight.matches(row(57,61,11,12),art))
-        // The plan is loaded before its clock is.
-        assertFalse(TempleFight.matches(row(0,0,9,12),art))
-        // Fighters of one way with the other's clock, or one of each.
-        assertFalse(TempleFight.matches(row(21,25,9,12),art))
-        assertFalse(TempleFight.matches(row(57,61,2,4),art))
-        assertFalse(TempleFight.matches(row(57,61,9,4),art))
-        // No name of its own.
-        assertFalse(TempleFight.matches(row(57,61,9,15),art))
+        assertTrue(TempleFight.matches(row(21,25,193,249,155,153),art))
+        assertTrue(TempleFight.matches(row(57,61,187,186,65535,65535),art))
+        // A name of three pictures ends where the others do.
+        assertTrue(TempleFight.matches(row(57,61,179,162,65535,65535),art))
+        // The plan is loaded before its clock and names are.
+        assertFalse(TempleFight.matches(row(0,0,97,114,0,0),art))
+        assertFalse(TempleFight.matches(row(57,61,97,114,0,0),art))
+        // One way's names with the other's clock.
+        assertFalse(TempleFight.matches(row(21,25,187,186,65535,65535),art))
+        assertFalse(TempleFight.matches(row(57,61,193,249,155,153),art))
+        assertFalse(TempleFight.matches(row(21,57,187,186,155,153),art))
     }
 }

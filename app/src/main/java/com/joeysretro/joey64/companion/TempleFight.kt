@@ -208,18 +208,32 @@ internal object TempleFight {
         panel(36f,608f,570f,236f)
         panel(634f,608f,570f,236f)
         for((side,x) in listOf("A" to 321f,"B" to 919f)) {
-            val name=art.getValue("name${values["fighter$side"]}")
+            val name=art.getValue(name(values,side)!!)
             val scale=minOf(490f/name.width,164f/name.height)
             c.drawCenteredImage(name,null,x,726f-name.height*scale/2,name.width*scale,name.height*scale,p)
         }
     }
 
-    /** The two ways to fight have their own fighters and their own clock. Both keep the
-     * clock in the same place of the screen's plan, so its digits say which one is on. */
-    fun matches(v:Map<String,Int>,pictures:Set<String>):Boolean {
-        val digits=if(v.getValue("fighterA")<9) 16..25 else 52..61
-        return v.getValue("tens") in digits && v.getValue("ones") in digits &&
-            (v.getValue("fighterA")<9)==(v.getValue("fighterB")<9) &&
-            "name${v["fighterA"]}" in pictures && "name${v["fighterB"]}" in pictures
+    // Each name's first picture in the screen's plan, and how many it has.
+    private val wide=listOf(124 to 3,147 to 4,155 to 4,135 to 5,151 to 3,131 to 4,128 to 3,140 to 4,171 to 5)
+    private val small=mapOf(9 to (179 to 4),10 to (163 to 4),11 to (187 to 4),12 to (183 to 4),13 to (192 to 4),
+        14 to (160 to 3),16 to (167 to 4),17 to (171 to 4),18 to (175 to 4),19 to (196 to 4))
+
+    /** The two ways to fight have their own names and their own clock. Both keep the clock
+     * in the same place of the plan, so its digits say which one is on. The left name starts
+     * at its edge and the right one ends at it. The fighters' own numbers go at time-out,
+     * while the names are still up. */
+    private fun name(v:Map<String,Int>,side:String):String? {
+        fun Pair<Int,Int>.edge()=if(side=="A") first else first+second-1
+        val digits=listOf(v.getValue("tens"),v.getValue("ones"))
+        val n=when {
+            digits.all { it in 16..25 } -> wide.indexOfFirst { it.edge()==v["wide$side"] }
+            digits.all { it in 52..61 } -> small.entries.find { it.value.edge()==v["small$side"] }?.key ?: -1
+            else -> -1
+        }
+        return if(n<0) null else "name$n"
     }
+
+    fun matches(v:Map<String,Int>,pictures:Set<String>)=
+        name(v,"A") in pictures && name(v,"B") in pictures
 }
