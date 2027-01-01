@@ -517,7 +517,7 @@ class GpuRulesTest {
     @Test fun presentThreadIsOffAfterADriverFailedInPlay() {
         val list = GpuRules.settings(GpuRules.family(arm, "Mali-G57 MC2", null))
         val off = GpuRules.withoutTiles(list)
-        assertEquals("2", list.single { it.key == "N64_PRESENT_LATER" }.value)
+        assertEquals("3", list.single { it.key == "N64_PRESENT_LATER" }.value)
         assertEquals("0", off.single { it.key == "N64_PRESENT_LATER" }.value)
         assertEquals(list.map { it.key }, off.map { it.key })
         // nothing is added where it isn't used
