@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 854106df02432dafccf0555d9af53e27234bc36f 2027-01-01 11:12:02 -0600 Publish the 64DD disk ID atomically across swaps and shutdown
+commit: 551d746a7cb1930f285f39c424bf20f2a478c146 2027-01-01 13:23:52 -0600 Move recognized HUD groups to the sides of a widescreen frame when enabled
 uncommitted: none
-built: 2027-01-01 11:13
-md5: 23b605656cbfa27a97972e285c85dc8d
+built: 2027-01-01 13:25
+md5: f26d950d76391e94609197df5f93909a
