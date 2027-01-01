@@ -5,6 +5,9 @@ import com.joeysretro.joey64.launcher.storage.FileSpace
 import java.io.File
 
 internal class SaveChange(private val space: FileSpace, private val working: File?, private val name: String) {
+    // Even when the folder has no save, the game can still have a local copy.
+    fun keepForPak(hasSave: Boolean): Boolean = keep { !hasSave || SaveBackups.keepAside(space, name) }
+
     fun keep(backUpNow: () -> Boolean): Boolean {
         if (!backUpNow()) return false
         // A push can fail or preserve a conflict under backups/. Retention

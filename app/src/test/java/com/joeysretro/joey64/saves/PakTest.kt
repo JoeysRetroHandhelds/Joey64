@@ -102,7 +102,7 @@ class PakTest {
         val f = game("G", 0 to with(note("A", 5), note("B", 2)))
         val space = DirSpace(tmp.root)
         val before = f.readBytes()
-        val keep = { SaveBackups.keepAside(space, "G.srm") }
+        val keep = SaveChange(space, null, "G.srm")::keepForPak
         val b = (PakChange.paks(space, "G")[0] as PakFile.Good).notes[1]
         assertEquals(PakChange.Done.Ok, PakChange.copy(space, "G", 0, b, "G", 2, keep))
         assertEquals(PakChange.Done.Same, PakChange.copy(space, "G", 0, b, "G", 2, keep))
@@ -122,11 +122,24 @@ class PakTest {
         assertEquals(PakChange.Done.Failed, PakChange.delete(space, "G", 0, b, keep))
     }
 
+    @Test fun missingFolderSaveStillNeedsTheWorkingCopyBackedUp() {
+        game("G", 1 to with(note("A", 5)))
+        val working = game("Local", 0 to with(note("B", 2)))
+        val progress = working.readBytes()
+        val space = DirSpace(tmp.root)
+        val a = (PakChange.paks(space, "G")[1] as PakFile.Good).notes[0]
+        val change = SaveChange(space, working, "H.srm")
+        assertEquals(PakChange.Done.Failed, PakChange.copy(space, "G", 1, a, "H", 1) { false })
+        assertEquals(PakChange.Done.Ok, PakChange.copy(space, "G", 1, a, "H", 1, change::keepForPak))
+        val kept = File(tmp.root, "backups").listFiles()!!.single { it.name.endsWith(".srm") }
+        assertArrayEquals(progress, kept.readBytes())
+    }
+
     @Test fun anotherGameWithoutASaveGetsOne() {
         game("G", 1 to with(note("A", 5)))
         val space = DirSpace(tmp.root)
         val a = (PakChange.paks(space, "G")[1] as PakFile.Good).notes[0]
-        assertEquals(PakChange.Done.Ok, PakChange.copy(space, "G", 1, a, "H", 1) { false })
+        assertEquals(PakChange.Done.Ok, PakChange.copy(space, "G", 1, a, "H", 1, SaveChange(space, null, "H.srm")::keepForPak))
         assertEquals(FzSaves.SRM_SIZE.toLong(), File(tmp.root, "saves/H.srm").length())
         assertEquals("Player 2: 1 note, 5 of 123 pages", paksLine(TestWords, PakChange.paks(space, "H")))
     }

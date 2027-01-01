@@ -31,7 +31,7 @@ internal object PakChange {
     }
 
     /** [note], as the page showed it, off [player]'s pak. [keep] puts the save as it is in backups first. */
-    fun delete(space: FileSpace, saveName: String, player: Int, note: PakFile.Note, keep: () -> Boolean): Done {
+    fun delete(space: FileSpace, saveName: String, player: Int, note: PakFile.Note, keep: (hasSave: Boolean) -> Boolean): Done {
         val was = save(space, saveName) ?: return Done.Failed
         val pak = pakOf(was.bytes, player)
         val there = find(pak, note) ?: return if (PakFile.read(pak) == PakFile.Damaged) Done.Damaged else Done.Failed
@@ -42,7 +42,7 @@ internal object PakChange {
      * [note], as the page showed it on [player]'s pak of [saveName], onto [toPlayer]'s of [toName]. A pak never used is
      * formatted and a game without a save gets a blank one, as the core starts them. The note itself stays where it is.
      */
-    fun copy(space: FileSpace, saveName: String, player: Int, note: PakFile.Note, toName: String, toPlayer: Int, keep: () -> Boolean): Done {
+    fun copy(space: FileSpace, saveName: String, player: Int, note: PakFile.Note, toName: String, toPlayer: Int, keep: (hasSave: Boolean) -> Boolean): Done {
         val from = save(space, saveName) ?: return Done.Failed
         val source = pakOf(from.bytes, player)
         val there = find(source, note) ?: return if (PakFile.read(source) == PakFile.Damaged) Done.Damaged else Done.Failed
@@ -64,7 +64,7 @@ internal object PakChange {
     private fun find(pak: ByteArray, note: PakFile.Note): PakFile.Note? =
         (PakFile.read(pak) as? PakFile.Good)?.notes?.firstOrNull { it.index == note.index && it.entry.contentEquals(note.entry) && it.chain == note.chain }
 
-    private fun write(space: FileSpace, saveName: String, was: WholeFile.Was?, player: Int, pak: ByteArray, gone: String? = null, came: String? = null, keep: () -> Boolean): Done {
+    private fun write(space: FileSpace, saveName: String, was: WholeFile.Was?, player: Int, pak: ByteArray, gone: String? = null, came: String? = null, keep: (hasSave: Boolean) -> Boolean): Done {
         val before = was?.bytes ?: FzSaves.blankSrm()
         // Read as a game would: every other note is there with the same bytes, and nothing but this pak changed.
         val old = pakOf(before, player)
@@ -75,7 +75,7 @@ internal object PakChange {
             JLog.e(TAG, "$saveName player ${player + 1}: the changed pak doesn't read back right, nothing written")
             return Done.Failed
         }
-        if (was != null && !keep()) { JLog.e(TAG, "$saveName: not changed, it couldn't be backed up first"); return Done.Failed }
+        if (!keep(was != null)) { JLog.e(TAG, "$saveName: not changed, it couldn't be backed up first"); return Done.Failed }
         val out = before.copyOf().also { pak.copyInto(it, at(player)) }
         val ok = if (was == null) WholeFile.create(space, path(saveName), out) else WholeFile.replace(space, path(saveName), was, out)
         JLog.i(TAG, "$saveName player ${player + 1}: ${if (gone != null) "note deleted" else "note copied here"}: $ok")
