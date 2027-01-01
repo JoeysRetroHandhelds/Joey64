@@ -137,6 +137,21 @@ class PipelineWarmupPickTest {
         assertEquals("turnip", PipelineWarmup.ranField("turnip", null))
     }
 
+    /**
+     * An update brought a new first pick and the player picked a driver by hand: that start says nothing about Auto, so the
+     * `device` prefs keep both of Auto's entries as they were. With only driver_first moved on, the warm-up running for this
+     * start read as another setup's, and Auto later kept the old first pick as if the trial had moved there.
+     */
+    @Test fun aPickedDriversStartLeavesAutosPairAlone() {
+        fun key(driver: String?, first: String?) = "123|auto|malisx2|2|${PipelineWarmup.ranField(driver, first)}|sys|r|-"
+        assertEquals(true, PipelineWarmup.sameSetup(key("system", "system"), key("system", "system")))
+        assertEquals(false, PipelineWarmup.sameSetup(key("system", "malisx2"), key("system", "system")))
+        val src = java.io.File("src/main/java/com/joeysretro/joey64/MainActivity.kt").readText().replace("\r\n", "\n")
+        val auto = src.substringAfter("prefs.putString(\"driver\", when {").substringBefore("\n        }\n")
+        assertEquals(true, "prefs.putString(\"driver_first\"" in auto)
+        assertEquals(1, Regex("prefs\\.putString\\(\"driver_first\"").findAll(src).count())
+    }
+
     @Test fun failureChangesTheKey() {
         val install = "123"
         assertEquals("-", PipelineWarmup.failedKey(null, install))

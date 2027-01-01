@@ -1150,8 +1150,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
                 else -> stepDriver.id
             })
             if (trialTested && sharedLevel in 1 until chain.value.size) prefs.putString(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF, install) else prefs.remove(com.joeysretro.joey64.video.PipelineWarmup.FELL_PREF)
+            // Beside "driver", never alone: after an update with a new first pick, a start with a picked driver would make the old
+            // one read as a driver the trial moved to (GpuRules.carryOver, PipelineWarmup.ranField).
+            chain.value.firstOrNull()?.let { prefs.putString("driver_first", it.id) }
         }
-        chain.value.firstOrNull()?.let { prefs.putString("driver_first", it.id) }
         speedNote()?.let { prefs.putString("speed_note", it) }
         prefs.apply()
         devString("renderer")?.let { return it }
