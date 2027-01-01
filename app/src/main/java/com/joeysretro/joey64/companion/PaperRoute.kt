@@ -4,9 +4,34 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import kotlin.math.hypot
 
 @Suppress("UNUSED_PARAMETER")
 internal object PaperRoute {
+    // Intersect the HUD camera ray with the street plane. Hills move
+    // the markers even when their horizontal coordinates stay fixed.
+    fun ground(position:Float,height:Float,eye:Float):Float =
+        eye+(position-eye)*2300f/(2300f-height)
+
+    // A route contains all houses, including homes that do not subscribe.
+    // Preserve the game's slot indices when the active list changes.
+    fun select(row:MutableMap<String,Int>) {
+        require(row.getValue("courseID")==row.getValue("deliveryID"))
+        require(Float.fromBits(row.getValue("mapUnit")) in 0.1f..0.5f)
+        val houses=row.getValue("houses")
+        require(houses in 1..27 && row.getValue("deliveryMode")==0)
+        var delivered=0
+        var total=0
+        for (i in 0 until houses) {
+            if (row.getValue("subscriber$i")==0) continue
+            total++
+            delivered+=row.getValue("done$i")
+        }
+        require(total>0 && total-delivered==row.getValue("left"))
+        row["total"]=total
+        row["delivered"]=delivered
+    }
+
     fun compose(mark: Bitmap): Bitmap {
         require(mark.width==320 && mark.height==65)
         val src = IntArray(320*65)
@@ -72,32 +97,44 @@ internal object PaperRoute {
         c.drawCircle(385f,530f,347f,p)
         // Keep the native radar's projection, scaling the art and positions together.
         val street = art.getValue("radar")
-        val radar = RectF(181.57f,326.57f,588.43f,733.43f)
-        val scale = if ("alphavilleRoute" in values) {
-            // Alphaville stores the road sideways, with ten world units per texel.
-            c.save()
-            c.rotate(-90f,385f,530f)
-            c.drawBitmap(street,null,radar,p)
-            c.restore()
-            radar.width()/640f
-        } else {
-            c.drawBitmap(street,null,radar,p)
-            .89f
+        // The HUD projects the quad's second coordinate to the left and
+        // its first upward. Some houses lie outside the textured quad.
+        fun world(key:String)=Float.fromBits(values.getValue(key))
+        val unit=world("mapUnit")
+        val halfU=world("mapU")*unit
+        val halfV=world("mapV")*unit
+        val cx=world("mapCenterV")
+        val cy=world("mapCenterU")
+        fun x(i:Int)=ground(world("rawstopX$i"),world("rawstopZ$i"),-600f)
+        fun y(i:Int)=ground(world("rawstopY$i"),world("rawstopZ$i"),500f)
+        val bikeX=ground(world("rawbikeX"),world("rawbikeZ"),-600f)
+        val bikeY=ground(world("rawbikeY"),world("rawbikeZ"),500f)
+        var radius=hypot(bikeX-cx,bikeY-cy)
+        for (i in 0 until values.getValue("houses")) {
+            radius=maxOf(radius,hypot(x(i)-cx,y(i)-cy))
         }
-        fun marker(x:Int,y:Int,r:Float,color:Long) {
-            val u = 385f-x*scale
-            val v = 530f-y*scale
+        val scale=minOf(236f/maxOf(halfU,halfV),318f/maxOf(radius,1f))
+        val radar=RectF(385f-halfU*scale,530f-halfV*scale,385f+halfU*scale,530f+halfV*scale)
+        c.save()
+        c.scale(-1f,1f,385f,530f)
+        c.rotate(-90f,385f,530f)
+        c.drawBitmap(street,null,radar,p)
+        c.restore()
+        fun marker(x:Float,y:Float,r:Float,color:Long) {
+            val u = 385f-(x-cx)*scale
+            val v = 530f-(y-cy)*scale
             p.color = 0xff051426.toInt()
             c.drawCircle(u,v,r+4,p)
             p.color = color.toInt()
             c.drawCircle(u,v,r,p)
         }
-        for (i in 0 until 6) {
+        for (i in 0 until values.getValue("houses")) {
+            if (values.getValue("subscriber$i")==0) continue
             val done = values.getValue("done$i")!=0
-            marker(values.getValue("stopX$i"),values.getValue("stopY$i"),17f,
+            marker(x(i),y(i),17f,
                 if (done) 0xff64828a else 0xffffe674)
         }
-        marker(values.getValue("bikeX"),values.getValue("bikeY"),24f,0xff53edff)
+        marker(bikeX,bikeY,24f,0xff53edff)
     }
 }
 

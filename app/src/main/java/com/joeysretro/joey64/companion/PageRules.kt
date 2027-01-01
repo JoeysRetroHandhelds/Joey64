@@ -89,6 +89,7 @@ internal object PageRules {
     private fun computed(spec: JSONObject, read: Map<String, Int>): Map<String, Int> = read.toMutableMap().apply {
         if (spec.optBoolean("indexedSize")) require(CommandDeck.camera(read))
         if (spec.has("scanner")) DigScanner.locate(spec,this)
+        if ("deliveryID" in read) PaperRoute.select(this)
         spec.optJSONObject("visorMissions")?.let { IceVisor.select(it,this) }
         if (spec.has("clancerStages")) Clancer.select(spec.getJSONObject("clancerRooms"),this)
         spec.optJSONObject("watchTable")?.let { GadgetWatch.select(it, this) }
