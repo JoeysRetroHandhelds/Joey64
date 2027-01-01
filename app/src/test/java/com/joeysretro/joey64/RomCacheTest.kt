@@ -13,6 +13,27 @@ class RomCacheTest {
     private val cache = RomCache()
     private fun rom(c: RomCache = cache) = c.place(tmp.root, "current", ".rom")
 
+    @Test fun rebuiltScreenReusesTheHandedFileUntilItFinishes() {
+        val f = rom().apply { writeText("game") }
+        cache.use(f.path)
+        cache.done(f.path, restartPath = f.path)
+        cache.tidyOld(tmp.root, f.lastModified() + 3_600_000)
+        assertEquals("game", f.readText())
+        cache.use(f.path)
+        cache.done(f.path)
+        assertFalse(f.exists())
+    }
+
+    @Test fun swappedDisksStayWhileTheDriveIsOpen() {
+        val dir = cache.driveDir(tmp.root).apply { mkdirs() }
+        val disk = File(dir, "Second.ndd").apply { writeText("disk") }
+        cache.tidyOld(tmp.root, dir.lastModified() + 3_600_000)
+        cache.tidy(tmp.root)
+        assertEquals("disk", disk.readText())
+        cache.done(dir.path)
+        assertFalse(dir.exists())
+    }
+
     @Test fun everyStartHasANameOfItsOwn() {
         val names = List(100) { rom().name } + List(100) { cache.place(tmp.root, "dd").name }
         assertEquals(200, names.toSet().size)

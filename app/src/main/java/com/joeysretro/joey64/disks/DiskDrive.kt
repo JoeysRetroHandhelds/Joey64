@@ -27,7 +27,7 @@ import java.io.InputStream
  * disk goes in the first time, and [saveNames] are the ones to write back there. Everything but [now], [names] and [saveNames]
  * runs off the main thread, one at a time (the states' thread). [dir]: where the other disks are unpacked.
  */
-class DiskDrive(context: Context, startPath: String, startSave: String, startTitle: String, private val startMd5: String?, private val dir: File) {
+class DiskDrive(context: Context, startPath: String, startSave: String, startTitle: String, private val startMd5: String?, internal val dir: File) {
     private val context = context.applicationContext
 
     /** A disk: its [title], the save it goes by, and its unpacked file once it has been in the drive ([path]). */

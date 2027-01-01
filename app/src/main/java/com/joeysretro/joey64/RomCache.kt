@@ -21,7 +21,9 @@ internal class RomCache {
     @Synchronized fun use(path: String) { used += path }
 
     /** The game that played [path] has ended: what was unpacked for it goes, but for what was handed over. */
-    @Synchronized fun done(path: String) {
+    @Synchronized fun done(path: String, restartPath: String? = null) {
+        // A rebuilt screen has the same intent. Keep its file in use across the gap between screens.
+        if (path == restartPath) return
         used -= path
         dir(path)?.takeIf { !kept(it) }?.deleteRecursively()
     }
@@ -40,6 +42,9 @@ internal class RomCache {
     /** A new place in [dir]: [name]-<id>[ext]. */
     fun place(dir: File, name: String, ext: String = ""): File =
         File(dir, "$name-${java.util.UUID.randomUUID().toString().replace("-", "")}$ext")
+
+    /** A drive can open another disk long after the start. Reserve its directory before unpacking there. */
+    fun driveDir(dir: File): File = place(dir, "dd").also { use(it.path) }
 
     /** What earlier starts unpacked goes, but for what this process handed over. */
     @Synchronized fun tidy(dir: File) {

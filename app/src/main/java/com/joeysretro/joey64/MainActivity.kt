@@ -2870,7 +2870,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
      * is named by content hash since different games get pushed there. M5 replaces this with a game list.
      */
     private fun resolveRom(forNext: Boolean = false): Pair<String, String>? {
-        romInUse?.let(::romDone)
+        romInUse?.let { romDone(it) }
         return findRom(forNext)?.also { RestartActivity.romCache.use(it.first); romInUse = it.first }
     }
 
@@ -2878,9 +2878,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     private var romInUse: String? = null
 
     /** Nothing reads [rom] for this start any more: its memory, or what was unpacked for it, goes. */
-    private fun romDone(rom: String) {
+    private fun romDone(rom: String, restartPath: String? = null) {
         romInUse = null
-        HeldRom.of(rom)?.forget() ?: RestartActivity.romCache.done(rom)
+        HeldRom.of(rom)?.forget() ?: RestartActivity.romCache.done(rom, restartPath)
     }
 
     private fun findRom(forNext: Boolean): Pair<String, String>? {
@@ -4575,7 +4575,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         val st = GameStates(this, saveName)
         states = st
         if (RomFiles.isDiskName(rom)) st.drive = com.joeysretro.joey64.disks.DiskDrive(this, rom, saveName, startTitle() ?: saveName,
-            launcherString(EXTRA_MD5), RestartActivity.romCache.place(cacheDir, "dd")).also { drive = it }
+            launcherString(EXTRA_MD5), RestartActivity.romCache.driveDir(cacheDir)).also { drive = it }
         st.opened()
         // A save the data folder couldn't take: it's kept and tried again, and the player hears it once.
         saveWaits = { game, slot, need -> if (game == saveName) {
@@ -8361,9 +8361,18 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.endRecovery() }
         if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
         if (saveMoved != null && GameStates.onSaveMoved === saveMoved) GameStates.onSaveMoved = null
-        if (states != null) { val st = states; stateHandler.post { st?.closed() }; stateThread.quitSafely() }
+        if (states != null) {
+            val st = states
+            stateHandler.post {
+                st?.closed()
+                // After the last disk change and only once the core has stopped.
+                if (!late) drive?.let { RestartActivity.romCache.done(it.dir.path) }
+            }
+            stateThread.quitSafely()
+        }
         // After a start still being read. A core that hasn't stopped may still have its disk open: the next tidying takes that.
-        gameIo.execute { romInUse?.let { if (!late || HeldRom.isHeld(it)) romDone(it) } }
+        val restartPath = if (isFinishing) null else launcherString(EXTRA_ROM_PATH)
+        gameIo.execute { romInUse?.let { if (!late || HeldRom.isHeld(it)) romDone(it, restartPath) } }
         // Wait for the final save push on this same serial executor, or for the late one.
         if (!late) gameIo.execute { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
         else lateClose.whenClosed { com.joeysretro.joey64.launcher.storage.DataFolderMove.closeGame() }
