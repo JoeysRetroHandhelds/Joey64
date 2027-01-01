@@ -97,6 +97,11 @@ fun PlayerSetup.withDirection(index: Int, input: PadInput?): PlayerSetup =
 /** A direction in the editor. A pending exchange never writes either binding until both are known. */
 data class Direction(val index: Int, val cButton: Boolean = false, val slot: Int = 0) {
     val button get() = N64Button.C[index]
+    /** Slots on a C row index the inputs shown while the stick uses the triggers.
+     * Keep saved inputs on every other row, including through a pending swap. */
+    fun editBase(saved: PlayerSetup, played: PlayerSetup): PlayerSetup =
+        if (cButton) saved.withInputs(button, played.inputs(button)) else saved
+
     fun get(s: PlayerSetup) = if (cButton) s.inputs(button).getOrNull(slot) else s.directions[index]
 
     fun set(s: PlayerSetup, input: PadInput?): PlayerSetup = when {

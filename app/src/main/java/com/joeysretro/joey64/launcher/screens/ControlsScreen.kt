@@ -857,11 +857,12 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
         is Popup.Move -> {
             val name = directionName(p.first)
             val other = directionName(p.other)
-            val old = p.first.get(setup)
+            val base = p.first.editBase(setup, played)
+            val old = p.first.get(base)
             val from = InputNames.of(words, old, face, cn, xbox)
             val to = InputNames.of(words, p.input, face, cn, xbox)
             MoveDirectionPopup(name, other, from, to, close, {
-                edit { editor.set(player, p.other.set(p.first.set(setup, p.input), old)) }
+                edit { editor.set(player, p.other.set(p.first.set(base, p.input), old)) }
                 close()
             }) { popup = Popup.Remap(Target.Tilt(p.other, p)) }
         }
@@ -869,12 +870,13 @@ private fun ControlsContent(game: String?, gameTitle: String?, inGame: Boolean, 
             val d = when (val t = p.target) {
                 is Target.Tilt -> t.d
                 is Target.Button -> if (t.b in N64Button.C) Direction(N64Button.C.indexOf(t.b), true,
-                    if (t.slot == ADD) setup.inputs(t.b).size else t.slot ?: 0) else null
+                    if (t.slot == ADD) played.inputs(t.b).size else t.slot ?: 0) else null
                 else -> null
             }
             if (d != null && input != null) {
                 val pending = (p.target as? Target.Tilt)?.pending
-                val base = pending?.let { it.first.set(setup, it.input) } ?: setup
+                val base = if (pending != null) pending.first.set(pending.first.editBase(setup, played), pending.input)
+                    else d.editBase(setup, played)
                 val taken = d.conflict(base, input)
                 if (taken != null) {
                     popup = pending ?: Popup.Move(d, taken, input)

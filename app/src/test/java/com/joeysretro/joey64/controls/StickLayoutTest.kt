@@ -13,6 +13,29 @@ class StickLayoutTest {
     private val key = PadInput.Key(KeyEvent.KEYCODE_BUTTON_X)
     private val custom = p.withDirection(0, key).withAdded(N64Button.CLeft, key)
 
+    @Test fun cButtonSlotsUseVisibleInputsWhileTriggersMoveTheStick() {
+        val b = N64Button.CLeft
+        val y = PadInput.Key(KeyEvent.KEYCODE_BUTTON_Y)
+        for (trigger in PadInput.TRIGGERS) {
+            val saved = p.copy(stick = StickSource.LeftStickTriggers)
+                .withInputs(b, listOf(trigger, key)).withInputs(N64Button.Z, listOf(trigger))
+            val played = saved.played()
+            val first = Direction(N64Button.C.indexOf(b), true)
+            val base = first.editBase(saved, played)
+            assertEquals(key, first.get(base))
+            val replaced = first.set(base, y)
+            assertEquals(listOf(y), replaced.played().inputs(b))
+            assertEquals(listOf(trigger), replaced.inputs(N64Button.Z))
+            val add = first.copy(slot = played.inputs(b).size)
+            assertEquals(listOf(key, y), add.set(base, y).inputs(b))
+            val other = first.conflict(base, rightDirections[1])!!
+            val swapped = other.set(first.set(base, rightDirections[1]), first.get(base))
+            assertEquals(key, other.get(swapped))
+            assertEquals(listOf(rightDirections[1]), swapped.inputs(b))
+            assertEquals(listOf(trigger, key), saved.inputs(b))
+        }
+    }
+
     @Test fun legacyDetectionLeavesBindingsAlone() {
         val old = p.with(N64Button.CLeft, key)
         val data = old.toJson().apply { remove("split"); remove("editingCustom") }
