@@ -411,19 +411,21 @@ private fun ArtFolderPopup(library: LibraryModel, onDismiss: () -> Unit, /** Bac
     val scope = rememberCoroutineScope()
     val at = OwnArt.state
     val looking = OwnArt.looking
+    val visible by library.games.collectAsState()
+    val total = visible?.size ?: 0
+    val have = remember(at, visible) { at?.matched(visible.orEmpty()) ?: 0 }
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_close))), width = 470.dp) {
         Column {
-            val have = at?.pictures?.size ?: 0
             PopupTitle(stringResource(R.string.library_tab_row_art_folder), at?.let { it.folders.joinToString("/").ifEmpty { it.place } })
             androidx.compose.material3.Text(when {
-                at == null || looking && at.games == 0 -> stringResource(R.string.library_tab_looking)
+                at == null || visible == null || looking && at.games == 0 -> stringResource(R.string.library_tab_looking)
                 !at.open -> stringResource(R.string.art_folder_closed)
-                else -> pluralStringResource(R.plurals.art_folder_have, at.games, have, at.games)
+                else -> pluralStringResource(R.plurals.art_folder_have, total, have, total)
             }, style = com.joeysretro.joey64.launcher.theme.JoeyTheme.type.note, color = com.joeysretro.joey64.launcher.theme.JoeyTheme.colors.text,
                 modifier = Modifier.padding(horizontal = com.joeysretro.joey64.launcher.theme.JoeyTheme.spacing.rowPadH).padding(bottom = 6.dp))
             val open = at?.open != false
             // Games with a picture chosen for them alone don't count. Before that is read: the folder's own number.
-            val left by androidx.compose.runtime.produceState((at?.games ?: 0) - have, at) { value = library.withoutOwnArt().size }
+            val left by androidx.compose.runtime.produceState(total - have, at, visible) { value = library.withoutOwnArt().size }
             val without = open && at != null && left > 0
             JoeyRow(stringResource(R.string.art_folder_again), Modifier.initialFocus(!landWithout || !without), detail = if (open) stringResource(R.string.art_folder_again_detail) else null,
                 value = if (looking) stringResource(R.string.library_tab_looking) else null) { if (!looking) tabWork.launch { library.lookAtOwnArt() } }

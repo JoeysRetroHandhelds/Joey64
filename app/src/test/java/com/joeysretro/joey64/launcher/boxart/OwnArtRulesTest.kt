@@ -7,6 +7,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class OwnArtRulesTest {
+    @Test fun folderCountTracksVisibleGamesEvenBeforeAnotherFolderScan() {
+        val pictures = (1..102).associate { it.toString() to OwnPicture(listOf("$it.png"), 123, 1) }
+        val folder = OwnArt.State("tree", "card", emptyList(), pictures, games = 100)
+        val games = (1..102).map { com.joeysretro.joey64.launcher.data.LibraryGame(it.toLong(), "game", it.toString()) }
+        assertEquals(100, folder.matched(games.take(100)))
+        assertEquals(99, folder.matched(games.take(99) + games.last().copy(md5 = "missing")))
+        assertEquals(102, folder.matched(games))
+        assertEquals(0, folder.matched(emptyList()))
+    }
+
     @Test fun closedFolderKeepsItsMatchButCannotReplaceAChosenCover() {
         val picture = OwnPicture(listOf("a.png"), 123, 1)
         val folder = OwnArt.State("tree", "card", emptyList(), mapOf("a" to picture))
