@@ -20,9 +20,17 @@ internal object SpeedwaySign {
         val padding=(0..11).firstOrNull { occupied(it) || occupied(63-it) } ?: 12
         val inset=(padding-1).coerceAtLeast(0)
         val crop=spec.getJSONArray("banks").getJSONObject(0).getJSONArray("images").getJSONArray(0).getJSONArray(7)
-        crop.put(1,inset).put(3,64-inset)
+        // A leftover start line can sit well outside the road. Exclude detached
+        // rows while retaining the same symmetric projection and pixel size.
+        val gap=if (occupied(32)) (1..31).firstOrNull {
+            !occupied(32-it) && !occupied(31+it)
+        } else null
+        val edge=maxOf(inset,32-(gap ?: 32))
+        crop.put(1,edge).put(3,64-edge)
         val height=66-2*inset
-        spec.getJSONObject("combine").getJSONArray("track").getJSONArray(1).put(2,height-1)
+        val track=spec.getJSONObject("combine").getJSONArray("track")
+        track.getJSONArray(0).put(2,1+edge-inset)
+        track.getJSONArray(1).put(2,height-1)
         val page=spec.getJSONArray("page")
         val map=page.getJSONArray(2)
         val step=map.getDouble(3)*scale/(2*height)
