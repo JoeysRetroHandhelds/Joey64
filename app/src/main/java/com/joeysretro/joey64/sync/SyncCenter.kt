@@ -133,7 +133,7 @@ object SyncCenter {
     private fun book(context: Context, of: String) = SyncBook(File(File(context.filesDir, DIR), FolderPlace.hex(java.security.MessageDigest.getInstance("SHA-256").digest(of.toByteArray())).take(16) + ".json"))
 
     /** The games' side for the place that's set up; null when none is. */
-    private fun games(context: Context, quick: Boolean = false): SyncGames? {
+    private fun games(context: Context, quick: Boolean = false, limit: Long = WebDavPlace.START_MS): SyncGames? {
         dav(context)?.let { d ->
             // Asking again with a password that was refused can lock the account: only a new sign-in goes on.
             if (denied(context)) return null
@@ -141,7 +141,7 @@ object SyncCenter {
             if (password == null) { refused(context); return null }
             val url = WebDavPlace.address(d.address) ?: return null
             val (name, id) = device(context)
-            val there = WebDavPlace(url, WebDavPlace.auth(d.user, String(password, Charsets.UTF_8)), part(context), tmp(context), quick).also { running = it }
+            val there = WebDavPlace(url, WebDavPlace.auth(d.user, String(password, Charsets.UTF_8)), part(context), tmp(context), quick, limit).also { running = it }
             return SyncGames(DataFolders.current(context).space, there, book(context, place(context)!!), tmp(context), DeviceNotes(there, tmp(context), name, id, hold = 5_000L))
         }
         return null
@@ -162,18 +162,22 @@ object SyncCenter {
         turn++; playing = saveName; hurry = true; openParts(context)
         // A pass stops at its next file; one that is at a long file, or waits for its server, is cut off.
         running?.let { r -> Thread { Thread.sleep(HURRY_MS); if (hurry) r.stop() }.start() }
+        val asked = android.os.SystemClock.elapsedRealtime()
         try {
             synchronized(lock) {
                 hurry = false
+                val waited = android.os.SystemClock.elapsedRealtime() - asked
                 if (asker == null || saveName.isEmpty()) { SrmSync.pull(context, saveName); return true }
                 val r = SyncGames.Result()
                 try { if (!folder(context)?.atStart(SrmSync.syncNames(context, saveName), isShared(context), asker).let { it != false }) return false } catch (e: Exception) { JLog.w(TAG, "the data folder's two saves can't be compared: $e") }
                 SrmSync.pull(context, saveName)
                 try { folder(context)?.tell(SrmSync.allInStep(context), say = false) } catch (e: Exception) { JLog.w(TAG, "$e") }
-                val g = games(context, quick = true) ?: return true
+                val g = games(context, quick = true, limit = (WebDavPlace.START_MS - waited).coerceAtLeast(500L)) ?: return true
+                val server = running
+                val online = SyncAsk.Asker { q, changed -> if (server == null) asker.ask(q, changed) else server.question { asker.ask(q, changed) } }
                 val goes = goes(context); val began = android.os.SystemClock.elapsedRealtime()
                 try {
-                    for (file in SrmSync.syncNames(context, saveName)) { if (!goes(goes, file)) continue; if (!g.atStart(file, asker, r)) return false; if (r.offline) break }
+                    for (file in SrmSync.syncNames(context, saveName)) { if (!goes(goes, file) || g.unknown(file)) continue; if (!g.atStart(file, online, r)) return false; if (r.offline) break }
                     if (states(context) && !r.offline && goes == Mobile.All) {
                         commitStates(context)
                         // Over a slow connection the game doesn't wait for the rest: it comes when the library is in front.

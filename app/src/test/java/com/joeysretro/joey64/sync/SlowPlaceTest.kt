@@ -39,6 +39,48 @@ class SlowPlaceTest {
         assertArrayEquals(save(3), dav.files["/dav/Joey64/saves/$game.srm"])
     }
 
+    /** Each answer comes within the two seconds, but all of them together would take far longer. */
+    @Test fun aStartHasOneLimitForASlowServer() {
+        val files = tmp.newFolder(); val f = File(files, "saves/$game.srm").apply { parentFile!!.mkdirs() }; val book = File(tmp.root, "b.json")
+        fun games(quick: Boolean) = place(quick).let { SyncGames(DirSpace(files), it, SyncBook(book), File(tmp.root, "t"), DeviceNotes(it, File(tmp.root, "t"), "A", "aaaa")) }
+        f.writeBytes(save(1)); assertTrue(games(false).atStart(f.name, { _, _ -> fail(); SyncAsk.Answer.Back }, SyncGames.Result()))
+        for (wait in listOf(700L, 1_500L)) {
+            f.writeBytes(save(3)); dav.before = { _, _ -> Thread.sleep(wait) }
+            val r = SyncGames.Result(); val t = System.nanoTime()
+            // The time can also be up while this device's note goes, which ends the whole run as a lost connection does.
+            try { assertTrue(games(true).atStart(f.name, { q, _ -> fail("asked $q"); SyncAsk.Answer.Back }, r)) } catch (_: PlaceOffline) { r.offline = true }
+            val ms = (System.nanoTime() - t) / 1_000_000
+            assertTrue("$ms ms", ms < 3_700); assertTrue(r.offline); assertArrayEquals(save(3), f.readBytes())
+            dav.before = { _, _ -> }
+        }
+        assertTrue(games(false).atStart(f.name, { _, _ -> fail(); SyncAsk.Answer.Back }, SyncGames.Result()))
+        assertArrayEquals(save(3), dav.files["/dav/Joey64/saves/$game.srm"])
+    }
+
+    /** One listing answers for the saves a game hasn't; one that either side, the book or a note knows of is looked at. */
+    @Test fun aSaveNobodyKnowsOfIsNotAskedFor() {
+        val files = tmp.newFolder(); File(files, "saves").mkdirs(); val book = SyncBook(File(tmp.root, "b2.json"))
+        fun games() = place(true).let { SyncGames(DirSpace(files), it, book, File(tmp.root, "t"), DeviceNotes(it, File(tmp.root, "t"), "A", "aaaa", hold = 60_000L)) }
+        dav.folders += listOf("/dav/Joey64", "/dav/Joey64/saves", "/dav/Joey64/devices")
+        val names = listOf("here.srm", "there.srm", "clash.srm", "noted.srm", "had.srm", "no.srm", "no.gb.sav", "no.p2.gb.sav")
+        File(files, "saves/here.srm").writeBytes(save(1)); dav.set("/dav/Joey64/saves/there.srm", save(1))
+        dav.set("/dav/Joey64/saves/clash.sync-conflict-20261231-101010-ABCDEFG.srm", save(1))
+        dav.set("/dav/Joey64/devices/B-bbbb.json", DeviceNote("B", "bbbb", mapOf("saves/noted.srm" to DeviceNote.Saved("aa", 1L, emptyList()))).json())
+        book.write("saves/had.srm", book.page("saves/had.srm").copy(base = "bb"))
+        val g = games(); val before = dav.count
+        assertEquals(listOf("no.srm", "no.gb.sav", "no.p2.gb.sav"), names.filter { g.unknown(it) })
+        assertTrue("${dav.count - before} requests", dav.count - before <= 3)
+    }
+
+    /** The player's own time at a question isn't the server's, and an answer lost meanwhile doesn't end it. */
+    @Test fun aQuestionDoesNotUseUpTheStart() {
+        val p = place(true); val dir = listOf("saves"); dav.folders += listOf("/dav/Joey64", "/dav/Joey64/saves")
+        dav.before = { _, _ -> Thread.sleep(500) }
+        p.question { repeat(8) { p.names(dir) }; dav.hangs = true; try { p.names(dir); fail() } catch (_: PlaceOffline) { }; dav.hangs = false; p.names(dir) }
+        p.names(dir)
+        dav.before = { _, _ -> }
+    }
+
     @Test fun anEarlierRunsUnfinishedFilesGoAndNoOthers() {
         val root = tmp.newFolder(); val space = DirSpace(root); val notes = File(tmp.root, "parts.txt")
         File(root, "saves").mkdirs()

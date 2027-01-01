@@ -52,6 +52,20 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
         return try { from.fetch(path, f)?.let { f.readBytes() } } catch (e: IOException) { null } finally { f.delete() }
     }
 
+    private val listed = HashMap<List<String>, Pair<Set<String>, Set<String>>>()
+    /**
+     * Nobody has or had the save [file]: neither side lists it or a clash copy of it, and neither the book nor another
+     * device's note names it. A game's start asks for every kind of save a game can have, and one listing answers for
+     * those it hasn't. Listed once for each of these, which are made for one start.
+     */
+    fun unknown(file: String): Boolean {
+        val path = listOf(DataKind.Saves.dir) + file.split('/'); val dir = path.dropLast(1)
+        fun has(names: Set<String>) = names.any { it == path.last() || SyncRules.clashOf(it) == path.last() }
+        val (here, there) = listed.getOrPut(dir) { own.names(dir).toSet() to place.names(dir).toSet() }
+        val k = path.joinToString("/")
+        return !has(here) && !has(there) && book.page(k) == SyncBook.Page() && notes?.others().orEmpty().none { k in it.saves }
+    }
+
     /** What came of a pass over files. */
     class Result {
         var sent = 0; var got = 0; var asks = 0; var failed = 0; var offline = false
@@ -72,7 +86,7 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                 when (l.move) {
                     SyncRules.Move.Stay -> when (l.why) {
                         SaveSync.Why.Offline -> { r.offline = true; return true }
-                        SaveSync.Why.Theirs -> when (asker.ask(SyncAsk.Unread(l.own, picture())) { try { saves.look(path).use { !it.unread } } catch (e: IOException) { false } }) {
+                        SaveSync.Why.Theirs -> when (asker.ask(SyncAsk.Unread(l.own, picture())) { try { saves.look(path).use { !it.unread && it.why != SaveSync.Why.Offline } } catch (e: IOException) { false } }) {
                             SyncAsk.Answer.Back -> return false
                             SyncAsk.Answer.Again -> return@use
                             else -> { r.failed++; return true }
@@ -90,7 +104,7 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                     SyncRules.Move.Nothing -> {
                         saves.mark(path, before)
                         if (l.coming == null) { pictures(file, r); return true }
-                        when (asker.ask(SyncAsk.Coming(l.own, picture(), l.coming)) { try { saves.look(path).use { it.move != SyncRules.Move.Nothing && !it.unread || it.move == SyncRules.Move.Nothing && it.coming == null } } catch (e: IOException) { false } }) {
+                        when (asker.ask(SyncAsk.Coming(l.own, picture(), l.coming)) { try { saves.look(path).use { it.why != SaveSync.Why.Offline && (it.move != SyncRules.Move.Nothing && !it.unread || it.move == SyncRules.Move.Nothing && it.coming == null) } } catch (e: IOException) { false } }) {
                             SyncAsk.Answer.Back -> return false
                             SyncAsk.Answer.Again -> return@use
                             else -> { saves.pass(l); return true }

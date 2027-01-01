@@ -1,5 +1,6 @@
 package com.joeysretro.joey64.sync
 
+import com.joeysretro.joey64.saves.SavePictures
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.PartNotes
 import com.joeysretro.joey64.launcher.storage.SaveCheck
@@ -29,11 +30,12 @@ import java.util.concurrent.TimeUnit
  * A folder on a WebDAV server (Nextcloud, many NAS boxes). [address] is the one the player gave; Joey64's files are in its
  * `Joey64` folder. A file goes up under a name of this device's own ([part]), is read back whole, and only then gets its
  * name, so what another device sees is never half a file. What has to be unchanged is asked for with the rename itself where
- * the server can tell. [quick]: a game start waits, so a server that doesn't answer is given up on sooner.
+ * the server can tell. [quick]: a game start waits, so a server that doesn't answer is given up on sooner, and one that
+ * answers slowly once its requests took [limit] ms together.
  *
  * Nothing logged here names the server or the account: log lines go along with reports.
  */
-internal class WebDavPlace(private val address: HttpUrl, private val auth: String, private val part: String, private val tmp: File, private val quick: Boolean = false) : SyncPlace {
+internal class WebDavPlace(private val address: HttpUrl, private val auth: String, private val part: String, private val tmp: File, private val quick: Boolean = false, limit: Long = START_MS) : SyncPlace {
     private val client = (if (quick) QUICK else CLIENT).newBuilder().dns(object : Dns { override fun lookup(hostname: String) = lookUp(hostname) }).build()
     private val root = if (segments(address).lastOrNull().equals(OWN, ignoreCase = true)) emptyList() else listOf(OWN)
     private val made = HashSet<List<String>>()
@@ -41,6 +43,12 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
     /** The server didn't take the sign-in. */
     @Volatile var denied = false; private set
     @Volatile private var stopped = false
+    /** What a start has left for this server, in ms. */
+    private var left = limit
+    @Volatile private var atQuestion = false
+
+    /** A question is up and the player takes their time: nothing is counted, and one lost answer doesn't end it. What they pick has [PICKED_MS]. */
+    fun <T> question(ask: () -> T): T { atQuestion = true; return try { ask() } finally { atQuestion = false; left = PICKED_MS } }
     @Volatile private var call: Call? = null
 
     /** A look-up of the name can't be cut off, so it isn't waited for past [stop] or the time there is. */
@@ -65,7 +73,7 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
     }.build()
 
     /** One request. No answer, and anything that only says the server isn't well, is no connection; [use] sees the rest. */
-    private fun <T> ask(what: String, url: HttpUrl, body: RequestBody? = null, headers: Map<String, String> = emptyMap(), use: (Response) -> T): T {
+    private fun <T> ask(what: String, url: HttpUrl, body: RequestBody? = null, headers: Map<String, String> = emptyMap(), whole: Boolean = false, use: (Response) -> T): T {
         if (stopped) throw PlaceOffline("$what: stopped")
         val request = Request.Builder().url(url).method(what, body).header("Authorization", auth).header("User-Agent", "Joey64")
             // Packed on the way, a file's length and mark aren't its own.
@@ -74,11 +82,17 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
         // Each phase's own time-outs are the client's; a listing is short, so it has one for the whole.
         if (what != "GET" && what != "PUT") c.timeout().timeout(client.readTimeoutMillis + 2_000L, TimeUnit.MILLISECONDS)
         if (stopped) c.cancel()
-        // A start waits for it: without the beginning of an answer by then there is none. (A file on its way up has the client's time-outs.)
-        val late = if (quick && what != "PUT") CLOCK.schedule({ c.cancel() }, ANSWER_MS, TimeUnit.MILLISECONDS) else null
+        // A start waits for it: without the beginning of an answer by then there is none. A file on its way up has what is left of the start.
+        val counted = quick && !atQuestion; val began = System.nanoTime()
+        fun spent() = (System.nanoTime() - began) / 1_000_000
+        fun cut(ms: Long) = CLOCK.schedule({ c.cancel() }, ms.coerceAtLeast(0L), TimeUnit.MILLISECONDS)
+        if (counted && left <= 0) { stopped = true; throw PlaceOffline("$what: the start's time is up") }
+        var late = if (!quick) null else cut(if (!counted) ANSWER_MS else if (what == "PUT") left else minOf(ANSWER_MS, left))
         try {
             c.execute().use { r ->
                 late?.cancel(false)
+                // [whole]: a save that is coming in is the newer one, it may finish. Anything else can come later.
+                late = if (counted && !whole) cut(left - spent()) else null
                 when (r.code) {
                     401 -> { denied = true; throw PlaceDenied("$what: 401") }
                     403, 407, 408, 429, in 500..506, in 508..599 -> if (!(what == "MOVE" && r.code == 502)) throw PlaceOffline("$what: ${r.code}")
@@ -87,7 +101,8 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
             }
         } catch (e: PlaceOffline) { throw e } catch (e: PlaceBroken) { throw e } catch (e: NoRoom) { throw PlaceBroken("no space on this device") }
         // The kind alone: its message can name the server.
-        catch (e: IOException) { late?.cancel(false); if (quick) stopped = true /* A start waits once, not for each thing it would ask. */; throw PlaceOffline("$what: ${e.javaClass.simpleName}").also { it.untrusted = e is javax.net.ssl.SSLException } }
+        catch (e: IOException) { if (counted) stopped = true /* A start waits once, not for each thing it would ask. */; throw PlaceOffline("$what: ${e.javaClass.simpleName}").also { it.untrusted = e is javax.net.ssl.SSLException } }
+        finally { late?.cancel(false); if (counted) left -= spent() }
     }
 
     private class NoRoom : IOException()
@@ -123,7 +138,7 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
         return got
     }
 
-    private fun get(path: List<String>, to: File): Got? = ask("GET", at(path)) { r ->
+    private fun get(path: List<String>, to: File): Got? = ask("GET", at(path), whole = path.first() == SavePictures.DIR.first() && path.dropLast(1) != SavePictures.DIR) { r ->
         when (r.code) {
             404, 410 -> null
             200 -> {
@@ -254,6 +269,9 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
         private val OLDER_FIRST = object : Dns { override fun lookup(hostname: String) = Dns.SYSTEM.lookup(hostname).sortedBy { it !is Inet4Address } }
         /** How long a game's start waits for a server that says nothing. */
         private const val ANSWER_MS = 2_000L
+        /** How long a game's start waits for its server in all, and for what was picked in a question. */
+        const val START_MS = 3_000L
+        private const val PICKED_MS = 10_000L
         private val CLOCK by lazy { java.util.concurrent.Executors.newSingleThreadScheduledExecutor { Thread(it, "joey64-sync-clock").apply { isDaemon = true } } }
         private val CLIENT: OkHttpClient by lazy {
             // The sign-in goes to the address that was given and nowhere else.
