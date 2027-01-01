@@ -1,6 +1,12 @@
 package com.joeysretro.joey64.launcher.screens
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.ui.platform.LocalView
+import com.joeysretro.joey64.launcher.components.PadKeyboard
+import com.joeysretro.joey64.launcher.layout.LocalScreenLayout
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,10 +52,20 @@ fun NameBoxPopup(title: String, sub: String, label: String, initial: String, max
     var name by remember { mutableStateOf(initial) }
     JoeyDialog(onDismiss = onDismiss, hints = listOf(Hint("A", stringResource(R.string.hint_select)), Hint("B", stringResource(R.string.hint_back))), width = 460.dp, atTop = true) {
         Column {
-            PopupTitle(title, sub)
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            val compact = LocalScreenLayout.current.heightDp < 480f &&
+                (PadKeyboard.on(LocalView.current) != null || WindowInsets.isImeVisible)
+            if (compact) PopupTitle(title, maxLines = 1) else PopupTitle(title, sub)
             ControllerTextField(name, { name = it.take(max) }, label, Modifier.initialFocus().padding(horizontal = 4.dp), startTyping = true, onSubmit = { onSave(name) }, name = true, doneWord = R.string.hint_save)
-            JoeyOption(stringResource(R.string.state_name_save)) { onSave(name) }
-            JoeyOption(stringResource(R.string.hint_cancel)) { onDismiss() }
+            if (compact) {
+                Row {
+                    JoeyOption(stringResource(R.string.state_name_save), Modifier.weight(1f)) { onSave(name) }
+                    JoeyOption(stringResource(R.string.hint_cancel), Modifier.weight(1f)) { onDismiss() }
+                }
+            } else {
+                JoeyOption(stringResource(R.string.state_name_save)) { onSave(name) }
+                JoeyOption(stringResource(R.string.hint_cancel)) { onDismiss() }
+            }
         }
     }
 }

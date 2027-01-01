@@ -415,7 +415,8 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
     // The window's own insets: the keyboard opens over this window, not the activity's.
     val typing = PadKeyboard.on(view) != null
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    val atTop = typing || sp.atTop || (sp.riseWithKeyboard && androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible)
+    val imeVisible = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
+    val atTop = typing || sp.atTop || (sp.riseWithKeyboard && imeVisible)
     val isTv = remember { com.joeysretro.joey64.launcher.layout.Tv.isTv(view.context) }
     val okHold = remember { com.joeysretro.joey64.launcher.layout.RemoteKeys.OkHold() }
     // Each popup puts focus back on show (a popup in the shared window after a tap on the one under it, F2).
@@ -425,7 +426,7 @@ private fun PopupCard(entry: PopupEntry, active: Boolean) {
         modifier = Modifier
             .fillMaxSize()
             .abovePadKeyboard()
-            .then(if (atTop) Modifier.padding(top = if (typing) 0.dp else 44.dp) else Modifier)
+            .then(if (atTop) Modifier.padding(top = if (typing || imeVisible) 0.dp else 44.dp) else Modifier)
             // A card never touches the screen's edges: on a narrow screen it's the screen's width less these.
             .then(if (fullScreen || sidePanel || bare) Modifier else Modifier.padding(horizontal = 16.dp, vertical = 8.dp)),
         contentAlignment = if (sidePanel) Alignment.CenterEnd else if (atTop) Alignment.TopCenter else Alignment.Center,
