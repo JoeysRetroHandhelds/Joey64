@@ -17,6 +17,9 @@ class GridPositionTest {
         }
         fun read() = PageRules.values(spec, plan.names, plan.names.map(row::getValue).toIntArray(), emptySet())
         assertNotNull(read())
+        // A Grand Prix has its qualifying list here from the start, an exhibition race none.
+        row["finish"] = 21
+        assertNotNull(read())
         row["rank7"] = 9
         row["rank8"] = 8
         assertNull(read())
