@@ -178,7 +178,7 @@ class SyncGamesTest {
 
     /** A service shows in a build that has its key, and nowhere else. */
     @Test fun noServiceWithoutItsKey() {
-        val keys = com.joeysretro.joey64.BuildConfig.run { listOf(ONEDRIVE_ID, DROPBOX_KEY, GOOGLE_ID).count { it.isNotEmpty() } }
+        val keys = listOf(com.joeysretro.joey64.BuildConfig.ONEDRIVE_ID, com.joeysretro.joey64.BuildConfig.DROPBOX_KEY, com.joeysretro.joey64.BuildConfig.GOOGLE_ID).count { it.isNotEmpty() }
         if (keys == 0) assertTrue(OnlineService.all().isEmpty()) else assertTrue(OnlineService.all().size <= keys)
     }
 
