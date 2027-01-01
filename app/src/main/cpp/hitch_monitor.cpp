@@ -345,9 +345,9 @@ uint64_t callSite(uint64_t lr) {
     return next >= 4 && !(next & 3) ? next - 4 : 0;
 }
 
-// At most once per hang, on the watchdog thread. A clock sample can be inside
-// a wrapper, so include its callers. Never dereference a sampled frame pointer.
-void logClockCallers(uint64_t fp, const char* caller) {
+// At most once per hang, on the watchdog thread. Follow wrappers back to
+// the caller. Never dereference a sampled frame pointer.
+void logCallers(const char* kind, uint64_t fp, const char* caller) {
 #if defined(__aarch64__)
     std::string trace(caller);
     for (int i = 0; i < 5 && fp && !(fp & 15); ++i) {
@@ -363,7 +363,7 @@ void logClockCallers(uint64_t fp, const char* caller) {
         if (frame[0] <= fp) break;
         fp = frame[0];
     }
-    LOGI("HANG clock callers: %s", trace.c_str());
+    LOGI("HANG %s callers: %s", kind, trace.c_str());
 #endif
 }
 
@@ -388,7 +388,20 @@ bool readFile(const char* path, char* buf, size_t n) {
     return k > 0;
 }
 
-void sampleOnce(uint64_t id, bool traceClock, uint64_t& clockId) {
+bool sampleRegisters() {
+    const uint32_t seq = g_sigSeq.load(std::memory_order_acquire);
+    {
+        std::lock_guard<std::mutex> lk(g_pthMu);
+        if (!g_sigOk || !g_on.load() || !g_winOpen.load() || pthread_kill(g_pth, SIGPROF) != 0) return false;
+    }
+    for (int i = 0; i < 200; ++i) {
+        if (g_sigSeq.load(std::memory_order_acquire) != seq) return true;
+        usleep(10);
+    }
+    return false;
+}
+
+void sampleOnce(uint64_t id, bool trace, uint64_t& tracedId) {
     char path[64], stat[512], key[128];
     snprintf(path, sizeof path, "/proc/self/task/%d/stat", g_tid);
     if (!readFile(path, stat, sizeof stat)) return;
@@ -396,22 +409,13 @@ void sampleOnce(uint64_t id, bool traceClock, uint64_t& clockId) {
     const char state = p && p[1] && p[2] ? p[2] : '?';
     const char* act = kActName[std::min<uint32_t>(g_emu.act.load(std::memory_order_relaxed), ACT_N - 1)];
     if (state == 'R') {
-        const uint32_t seq = g_sigSeq.load(std::memory_order_acquire);
-        bool got = false;
-        bool sent = false;
-        {
-            std::lock_guard<std::mutex> lk(g_pthMu);
-            sent = g_sigOk && g_on.load() && g_winOpen.load() && pthread_kill(g_pth, SIGPROF) == 0;
-        }
-        if (sent)
-            for (int i = 0; i < 200 && !got; ++i) { if (g_sigSeq.load(std::memory_order_acquire) != seq) got = true; else usleep(10); }
-        if (!got) { snprintf(key, sizeof key, "[%s] running", act); addSeen(id, key, false); return; }
+        if (!sampleRegisters()) { snprintf(key, sizeof key, "[%s] running", act); addSeen(id, key, false); return; }
         char a[64], b[64];
         where(g_sigPc, a, sizeof a);
         where(callSite(g_sigLr), b, sizeof b);
-        if (traceClock && strstr(a, "clock_gettime")) {
-            clockId = id;
-            logClockCallers(g_sigRegs[29], b);
+        if (trace && strstr(a, "clock_gettime")) {
+            tracedId = id;
+            logCallers("clock", g_sigRegs[29], b);
         }
         if (!strcmp(a, b)) snprintf(key, sizeof key, "[%s] running in %s", act, a);
         else snprintf(key, sizeof key, "[%s] running in %s from %s", act, a, b);
@@ -449,6 +453,16 @@ void sampleOnce(uint64_t id, bool traceClock, uint64_t& clockId) {
                  haveWchan ? " / " : "", haveWchan ? wchan : "", from);
     } else snprintf(key, sizeof key, "[%s] %s%s%s", act, state == 'D' ? "blocked" : "asleep", haveWchan ? " in " : "", haveWchan ? wchan : "");
     addSeen(id, key, true);
+    // Sleeping samples normally need no signal. Once a run hangs in a
+    // futex, get the call site too, while the same frame is still open.
+    if (trace && act == kActName[RUN] && state == 'S' && (nr == 98 || (nr == -2 && strstr(wchan, "futex")))) {
+        tracedId = id;
+        if (sampleRegisters() && g_winId.load(std::memory_order_acquire) == id && g_winOpen.load()) {
+            char caller[80];
+            where(callSite(g_sigLr), caller, sizeof caller);
+            logCallers("futex", g_sigRegs[29], caller);
+        }
+    }
 }
 
 // What the process's other threads are doing when a hang starts (2026-12-11, the ~1 s single smart-sync waits in
@@ -507,7 +521,7 @@ void logLongest() {
 
 void watchdog() {
     pthread_setname_np(pthread_self(), "joey64.hitch");
-    uint64_t hangId = ~0ull, clockId = ~0ull;
+    uint64_t hangId = ~0ull, tracedId = ~0ull;
     int64_t hangLogAt = 0;
     for (;;) {
         logLongest();
@@ -526,7 +540,7 @@ void watchdog() {
             std::this_thread::sleep_for(std::chrono::microseconds((long long)std::clamp((at - el) * 1000.0, 1000.0, 10000.0)));
             continue;
         }
-        sampleOnce(id, !warm && el >= g_hangMs && id != clockId && !g_winSkip.load(std::memory_order_acquire), clockId);
+        sampleOnce(id, !warm && el >= g_hangMs && id != tracedId && !g_winSkip.load(std::memory_order_acquire), tracedId);
         if (warm) {
             // Logged every 5 s while it lasts, with where the samples were; the window is still a warm one.
             if (el >= kWarmHangMs && id == g_winId.load(std::memory_order_acquire) && g_winWarm.load(std::memory_order_acquire)) {
