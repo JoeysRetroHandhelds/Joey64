@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: c0d61bf095e70e19677f9c8cc775c90fafb336c2 2027-01-01 10:07:19 -0600 Pack replacement image shading at 1x on Adreno 613 with Turnip
+commit: 50e21fae68032aa8d49e61b74d5fc590bb5daa0f 2027-01-01 10:45:23 -0600 Keep presenting at the selected scale during prolonged page allocation failure
 uncommitted: none
-built: 2027-01-01 10:13
-md5: 060a99d51d082b98e9869028d5dd9c47
+built: 2027-01-01 10:46
+md5: 40e7473916cd90dc552d452a233056d4
