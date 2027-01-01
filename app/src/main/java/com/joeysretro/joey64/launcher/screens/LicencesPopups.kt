@@ -107,6 +107,8 @@ val OSS_ENTRIES = listOf(
         listOf("rmg.txt", "gpl-3.0.txt"), R.string.licences_note_rmg),
     OssEntry("App", "Vosk", "Apache 2.0", "Apache 2.0", "alphacephei.com/vosk",
         listOf("vosk.txt", "apache-2.0.txt"), R.string.licences_note_vosk),
+    OssEntry("App", "OkHttp", "Apache 2.0", "Apache 2.0", "github.com/square/okhttp",
+        listOf("okhttp.txt", "apache-2.0.txt", "mpl-2.0.txt")),
     OssEntry("App", "miniupnpc", "BSD 3-Clause", "BSD 3-Clause", "miniupnp.tuxfamily.org",
         listOf("miniupnpc.txt"), R.string.licences_note_netplay),
     OssEntry("App", "libnatpmp", "BSD 3-Clause", "BSD 3-Clause", "github.com/miniupnp/libnatpmp",

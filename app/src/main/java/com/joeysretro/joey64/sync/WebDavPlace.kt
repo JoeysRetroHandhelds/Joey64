@@ -1,0 +1,303 @@
+package com.joeysretro.joey64.sync
+
+import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.launcher.storage.SaveCheck
+import okhttp3.Call
+import okhttp3.Dns
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.xml.sax.Attributes
+import org.xml.sax.InputSource
+import org.xml.sax.helpers.DefaultHandler
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.Inet4Address
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+
+/**
+ * A folder on a WebDAV server (Nextcloud, many NAS boxes). [address] is the one the player gave; Joey64's files are in its
+ * `Joey64` folder. A file goes up under a name of this device's own ([part]), is read back whole, and only then gets its
+ * name, so what another device sees is never half a file. What has to be unchanged is asked for with the rename itself where
+ * the server can tell. [quick]: a game start waits, so a server that doesn't answer is given up on sooner.
+ *
+ * Nothing logged here names the server or the account: log lines go along with reports.
+ */
+internal class WebDavPlace(private val address: HttpUrl, private val auth: String, private val part: String, private val tmp: File, quick: Boolean = false) : SyncPlace {
+    private val client = if (quick) QUICK else CLIENT
+    private val root = if (segments(address).lastOrNull().equals(OWN, ignoreCase = true)) emptyList() else listOf(OWN)
+    private val made = HashSet<List<String>>()
+    private var seen = false
+    /** The server didn't take the sign-in. */
+    @Volatile var denied = false; private set
+    @Volatile private var stopped = false
+    @Volatile private var call: Call? = null
+
+    /** Ends what is going on and everything after it, as a lost connection would. */
+    fun stop() { stopped = true; call?.cancel() }
+
+    private class Entry(val name: String, val size: Long?, val tag: String?, val modified: String?, val folder: Boolean)
+
+    private fun at(path: List<String>, folder: Boolean = false): HttpUrl = address.newBuilder().apply {
+        if (address.pathSegments.last().isEmpty()) removePathSegment(address.pathSize - 1)
+        (root + path).forEach { addPathSegment(it) }
+        if (folder) addPathSegment("")
+    }.build()
+
+    /** One request. No answer, and anything that only says the server isn't well, is no connection; [use] sees the rest. */
+    private fun <T> ask(what: String, url: HttpUrl, body: RequestBody? = null, headers: Map<String, String> = emptyMap(), use: (Response) -> T): T {
+        if (stopped) throw PlaceOffline("$what: stopped")
+        val request = Request.Builder().url(url).method(what, body).header("Authorization", auth).header("User-Agent", "Joey64")
+            // Packed on the way, a file's length and mark aren't its own.
+            .header("Accept-Encoding", "identity").apply { headers.forEach { (k, v) -> header(k, v) } }.build()
+        val c = client.newCall(request).also { call = it }
+        // Each phase's own time-outs are the client's; a listing is short, so it has one for the whole.
+        if (what != "GET" && what != "PUT") c.timeout().timeout(client.readTimeoutMillis + 2_000L, TimeUnit.MILLISECONDS)
+        if (stopped) c.cancel()
+        try {
+            c.execute().use { r ->
+                when (r.code) {
+                    401 -> { denied = true; throw PlaceDenied("$what: 401") }
+                    403, 407, 408, 429, in 500..506, in 508..599 -> if (!(what == "MOVE" && r.code == 502)) throw PlaceOffline("$what: ${r.code}")
+                }
+                return use(r)
+            }
+        } catch (e: PlaceOffline) { throw e } catch (e: PlaceBroken) { throw e } catch (e: NoRoom) { throw PlaceBroken("no space on this device") }
+        // The kind alone: its message can name the server.
+        catch (e: IOException) { throw PlaceOffline("$what: ${e.javaClass.simpleName}").also { it.untrusted = e is javax.net.ssl.SSLException } }
+    }
+
+    private class NoRoom : IOException()
+
+    private fun find(url: HttpUrl, depth: Int): List<Entry>? = ask("PROPFIND", url, FIND.toRequestBody("application/xml; charset=utf-8".toMediaType()), mapOf("Depth" to "$depth")) { r ->
+        when (r.code) {
+            207 -> read(r.body!!.byteStream())
+            404, 410 -> null
+            else -> throw PlaceOffline("PROPFIND: ${r.code}")
+        }
+    }
+
+    /** The folder the player gave is there. Without it, a file that isn't found says nothing. */
+    private fun alive() { if (!seen) { if (find(slash(address), 0) == null) throw PlaceOffline("the folder isn't there"); seen = true } }
+
+    private fun list(dir: List<String>): List<Entry> {
+        val all = find(at(dir, folder = true), 1)
+        if (all == null) { alive(); return emptyList() }
+        return all.filter { !it.folder }
+    }
+    private fun entry(path: List<String>): Entry? = list(path.dropLast(1)).filter { it.name == path.last() }.let {
+        if (it.size > 1) throw PlaceBroken("two files are named ${path.last()}")
+        it.firstOrNull()
+    }
+
+    override fun names(dir: List<String>): List<String> = list(dir).map { it.name }
+    override fun marks(dir: List<String>): Map<String, String> = list(dir).mapNotNull { e -> (e.tag ?: e.modified?.let { "${e.size}:$it" })?.let { e.name to it } }.toMap()
+
+    override fun fetch(path: List<String>, to: File): Got? {
+        val got = get(path, to)
+        if (got == null) { if (entry(path) != null) throw PlaceBroken("${path.last()} is listed but isn't there"); return null }
+        if (got.sum.length == 0L || !SaveCheck.possible(path, got.sum.length)) throw PlaceBroken("${path.last()} isn't whole (${got.sum.length} bytes)")
+        return got
+    }
+
+    private fun get(path: List<String>, to: File): Got? = ask("GET", at(path)) { r ->
+        when (r.code) {
+            404, 410 -> null
+            200 -> {
+                val digest = MessageDigest.getInstance("SHA-256"); val crc = java.util.zip.CRC32(); var n = 0L
+                val said = r.body!!.contentLength()
+                r.body!!.byteStream().use { i ->
+                    val out = try { to.outputStream() } catch (e: IOException) { throw NoRoom() }
+                    out.use { o ->
+                        val buf = ByteArray(1 shl 16)
+                        while (true) {
+                            val k = i.read(buf)
+                            if (k < 0) break
+                            try { o.write(buf, 0, k) } catch (e: IOException) { throw NoRoom() }
+                            digest.update(buf, 0, k); crc.update(buf, 0, k); n += k
+                            if (n > FolderPlace.MOST) throw PlaceBroken("${path.last()} is longer than a save can be")
+                        }
+                    }
+                }
+                if (said >= 0 && said != n) throw PlaceOffline("GET: $n of $said bytes")
+                if (to.length() != n) throw NoRoom()
+                Got(FolderPlace.hex(digest.digest()), SaveCheck.Sum(n, crc.value), r.headers.getDate("Last-Modified")?.time ?: 0L, r.header("ETag"))
+            }
+            else -> throw PlaceOffline("GET: ${r.code}")
+        }
+    }
+
+    private fun <T> temp(use: (File) -> T): T { val f = File.createTempFile("dav-", ".tmp", tmp.apply { mkdirs() }); return try { use(f) } finally { f.delete() } }
+
+    private fun folder(dir: List<String>) {
+        if (dir in made) return
+        alive()
+        for (n in (if (root.isEmpty()) 1 else 0)..dir.size) {
+            val d = dir.take(n)
+            if (d in made) continue
+            // 405: it's there. Any other answer shows when the file goes.
+            ask("MKCOL", at(d, folder = true)) { r -> if (r.code == 507) throw PlaceBroken("no space there") }
+            made += d
+        }
+    }
+
+    /** What [path] is now, when it still holds [was]; null when it doesn't. */
+    private fun still(path: List<String>, was: Got): Entry? {
+        val e = entry(path) ?: return null
+        // A mark can be as coarse as a second, and a game's saves all have one length: only a long file is taken by its mark.
+        if (was.sum.length > SMALL && was.tag != null && was.tag == e.tag) return e
+        return e.takeIf { temp { f -> fetch(path, f) }?.sha == was.sha }
+    }
+
+    override fun put(path: List<String>, from: File, what: Got, over: Got?): Boolean {
+        folder(path.dropLast(1)); folder(PARTS)
+        val own = PARTS + part
+        ask("PUT", at(own), from.asRequestBody(BYTES)) { r -> when (r.code) {
+            200, 201, 204 -> { }
+            413, 507 -> throw PlaceBroken("no space there (${r.code})")
+            else -> throw PlaceBroken("PUT: ${r.code}")
+        } }
+        if (temp { f -> get(own, f) }?.sha != what.sha) throw PlaceBroken("${path.last()} didn't arrive whole")
+        val now = if (over != null) still(path, over) ?: return false else { if (entry(path) != null) return false; null }
+        if (!move(own, path, now)) return false
+        JLog.i(TAG, "WebDAV: ${path.last()} is there (${what.sum.length} bytes)")
+        // Under its own name too. Another one there now came from another device since: the next look sees it.
+        if (what.sum.length > SMALL) return entry(path)?.size.let { it == null || it == what.sum.length }
+        return temp { f -> get(path, f) }?.sha == what.sha
+    }
+
+    private fun move(from: List<String>, to: List<String>, over: Entry?): Boolean {
+        fun go(where: String) = ask("MOVE", at(from), headers = mapOf("Destination" to where, "Overwrite" to if (over == null) "F" else "T") +
+            (over?.tag?.takeIf { it.startsWith("\"") }?.let { mapOf("If" to "<${at(to)}> ([$it])") } ?: emptyMap())) { it.code }
+        var code = go(at(to).toString())
+        // A server behind another one can know itself by another address.
+        if (code == 502) code = go(at(to).encodedPath)
+        return when (code) {
+            200, 201, 204 -> true
+            412 -> false
+            else -> if (code == 502) throw PlaceOffline("MOVE: 502") else throw PlaceBroken("MOVE: $code")
+        }
+    }
+
+    override fun remove(path: List<String>, was: Got): Boolean {
+        val now = still(path, was) ?: return false
+        return ask("DELETE", at(path), headers = now.tag?.takeIf { it.startsWith("\"") }?.let { mapOf("If-Match" to it) } ?: emptyMap()) { r ->
+            when (r.code) { 200, 202, 204, 404 -> true; 412 -> false; else -> throw PlaceBroken("DELETE: ${r.code}") }
+        }
+    }
+
+    enum class Answer { Fine, NoAddress, NotSecure, Untrusted, Unreachable, NotThere, Denied, CantWrite }
+
+    /** Everything a save needs, tried once with a file of this device's own. */
+    private fun tried(): Answer {
+        try {
+            if (find(slash(address), 0) == null) return Answer.NotThere
+            seen = true
+        } catch (e: PlaceDenied) { return Answer.Denied } catch (e: PlaceOffline) {
+            return if (e.untrusted) Answer.Untrusted else if (e.message?.startsWith("PROPFIND: ") == true && e.message!!.removePrefix("PROPFIND: ").toIntOrNull().let { it != null && it < 500 }) Answer.NotThere else Answer.Unreachable
+        }
+        return try {
+            val bytes = "Joey64".toByteArray(); val sha = FolderPlace.hex(MessageDigest.getInstance("SHA-256").digest(bytes))
+            folder(PARTS)
+            val to = PARTS + part.replace(".part", ".try")
+            temp { f ->
+                f.writeBytes(bytes)
+                get(to, f)?.let { remove(to, it) }
+                f.writeBytes(bytes)
+                if (put(to, f, Got(sha, SaveCheck.Sum.of(bytes), 0L), null) && get(to, f)?.let { remove(to, it) } == true) Answer.Fine else Answer.CantWrite
+            }
+        } catch (e: PlaceDenied) { Answer.CantWrite } catch (e: PlaceBroken) { JLog.w(TAG, "WebDAV: $e"); Answer.CantWrite } catch (e: PlaceOffline) { JLog.w(TAG, "WebDAV: $e"); if (e.message?.endsWith(" 403") == true) Answer.CantWrite else Answer.Unreachable }
+    }
+
+    companion object {
+        private const val TAG = "Joey64Sync"
+        private const val OWN = "Joey64"
+        private val PARTS = listOf("parts")
+        private val BYTES = "application/octet-stream".toMediaType()
+        private const val SMALL = 1L shl 20
+        private const val LIST_MOST = 16 shl 20
+        private const val FIND = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getetag/><d:getlastmodified/></d:prop></d:propfind>"""
+
+        /** A server whose newer kind of address doesn't work costs a time-out each: the older kind first. */
+        private val OLDER_FIRST = object : Dns { override fun lookup(hostname: String) = Dns.SYSTEM.lookup(hostname).sortedBy { it !is Inet4Address } }
+        private val CLIENT: OkHttpClient by lazy {
+            // The sign-in goes to the address that was given and nowhere else.
+            OkHttpClient.Builder().dns(OLDER_FIRST).followRedirects(false).followSslRedirects(false)
+                .connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS).build()
+        }
+        private val QUICK: OkHttpClient by lazy { CLIENT.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).writeTimeout(8, TimeUnit.SECONDS).build() }
+
+        fun auth(user: String, password: String): String = okhttp3.Credentials.basic(user, password, Charsets.UTF_8)
+        private fun segments(u: HttpUrl) = u.pathSegments.filter { it.isNotEmpty() }
+        private fun slash(u: HttpUrl) = if (u.pathSegments.last().isEmpty()) u else u.newBuilder().addPathSegment("").build()
+
+        /** What was typed as an address; null when it can't be one. Without "https://" it is meant. */
+        fun address(typed: String): HttpUrl? = typed.trim().let { if ("://" in it) it else "https://$it" }.toHttpUrlOrNull()
+            ?.newBuilder()?.username("")?.password("")?.query(null)?.fragment(null)?.build()
+
+        /** Only this device itself is spoken to without encryption: the password is in every request. */
+        fun secure(u: HttpUrl) = u.isHttps || u.host == "127.0.0.1" || u.host == "localhost"
+
+        /** Tries what was typed. The address that works, which is Nextcloud's own when only its front page was given. */
+        fun tryOut(typed: String, user: String, password: String, part: String, tmp: File): Pair<Answer, HttpUrl?> {
+            val u = address(typed) ?: return Answer.NoAddress to null
+            if (!secure(u)) return Answer.NotSecure to null
+            val first = WebDavPlace(u, auth(user, password), part, tmp).tried()
+            if (first != Answer.NotThere || segments(u).isNotEmpty()) return first to u
+            val own = u.newBuilder().addPathSegments("remote.php/dav/files").addPathSegment(user).build()
+            val second = WebDavPlace(own, auth(user, password), part, tmp).tried()
+            return if (second == Answer.NotThere) first to u else second to own
+        }
+
+        /** The files of a listing. One that isn't whole or isn't one is no listing. */
+        private fun read(input: InputStream): List<Entry> {
+            val bytes = input.use { i -> val o = java.io.ByteArrayOutputStream(); val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; o.write(b, 0, k); if (o.size() > LIST_MOST) throw PlaceBroken("the list is too long") }; o.toByteArray() }
+            val all = ArrayList<Entry>()
+            var rootSeen = false
+            try {
+                val f = javax.xml.parsers.SAXParserFactory.newInstance().apply { isNamespaceAware = true }
+                f.newSAXParser().parse(ByteArrayInputStream(bytes), object : DefaultHandler() {
+                    val text = StringBuilder()
+                    var href: String? = null; var size: String? = null; var tag: String? = null; var date: String? = null; var folder = false
+                    override fun startElement(uri: String?, localName: String, qName: String?, a: Attributes?) {
+                        text.setLength(0)
+                        if (uri != "DAV:") return
+                        when (localName) {
+                            "multistatus" -> rootSeen = true
+                            "response" -> { href = null; size = null; tag = null; date = null; folder = false }
+                            "collection" -> folder = true
+                        }
+                    }
+                    override fun characters(ch: CharArray, start: Int, length: Int) { text.append(ch, start, length) }
+                    override fun endElement(uri: String?, localName: String, qName: String?) {
+                        if (uri != "DAV:") return
+                        val t = text.toString().trim()
+                        when (localName) {
+                            "href" -> if (href == null) href = t
+                            "getcontentlength" -> if (t.isNotEmpty()) size = t
+                            "getetag" -> if (t.isNotEmpty()) tag = t
+                            "getlastmodified" -> if (t.isNotEmpty()) date = t
+                            "response" -> name(href ?: throw PlaceBroken("a file without a name"))?.let { all += Entry(it, size?.toLongOrNull(), tag, date, folder) }
+                        }
+                    }
+                    // Nothing outside the answer is read.
+                    override fun resolveEntity(publicId: String?, systemId: String?) = InputSource(java.io.StringReader(""))
+                })
+            } catch (e: IOException) { throw e } catch (e: Exception) { throw PlaceOffline("PROPFIND: not a list") }
+            if (!rootSeen) throw PlaceOffline("PROPFIND: not a list")
+            return all
+        }
+
+        /** The last part of a listing's address, which can be whole or only a path. */
+        private fun name(href: String): String? = (if ("://" in href) href else "https://x/" + href.trimStart('/')).toHttpUrlOrNull()?.let { segments(it).lastOrNull() ?: "" }
+    }
+}

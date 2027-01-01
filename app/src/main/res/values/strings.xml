@@ -5348,4 +5348,39 @@
         <item quantity="one">The folder can\'t be reached. You can play as always; %1$d save is sent when it can be reached again.</item>
         <item quantity="other">The folder can\'t be reached. You can play as always; %1$d saves are sent when it can be reached again.</item>
     </plurals>
+    <string name="sync_place_dav">WebDAV</string>
+    <string name="sync_place_dav_line">Nextcloud and many NAS boxes</string>
+    <string name="sync_dav_text">For Nextcloud: Settings › Security makes an app password.</string>
+    <string name="sync_dav_address">Address</string>
+    <string name="sync_dav_password">App password</string>
+    <string name="sync_dav_connect">Connect</string>
+    <string name="sync_dav_connecting">Connecting…</string>
+    <string name="sync_dav_no_address">That isn\'t an address. One looks like https://cloud.example.com.</string>
+    <string name="sync_dav_not_secure">Only addresses that start with https:// work. Others would send your password unprotected.</string>
+    <string name="sync_dav_untrusted">This device doesn\'t trust the server\'s certificate.</string>
+    <string name="sync_dav_unreachable">The server can\'t be reached. Check the address and your connection.</string>
+    <string name="sync_dav_not_there">There\'s no WebDAV folder at this address.</string>
+    <string name="sync_dav_denied">Wrong username or app password</string>
+    <string name="sync_dav_cant_write">Joey64 can\'t keep files there. The folder may be read-only or full.</string>
+    <string name="sync_dav_lost">No connection. You can play as always.</string>
+    <string name="sync_mobile">On mobile data</string>
+    <string name="sync_mobile_text">Save states and 64DD disk saves are bigger.</string>
+    <string name="sync_mobile_all">Everything</string>
+    <string name="sync_mobile_saves">Saves only</string>
+    <string name="sync_mobile_none">Nothing</string>
+    <string name="sync_out">Sign out</string>
+    <string name="sync_out_title">Sign out of %1$s?</string>
+    <string name="sync_out_text">This device stops syncing. Your saves stay on this device and on %1$s.</string>
+    <string name="sync_stay">Stay signed in</string>
+    <string name="sync_again_title">Sign in to %1$s again</string>
+    <string name="sync_again_text">%1$s no longer lets Joey64 in. Your saves stay on this device until you sign in.</string>
+    <string name="sync_sign_in">Sign in</string>
+    <string name="sync_not_now">Not now</string>
+    <string name="sync_row">Synced with %1$s</string>
+    <string name="sync_sent_dav">This save is on %1$s too.</string>
+    <string name="sync_not_sent_dav">It\'s sent when Joey64 is open and online.</string>
+    <plurals name="sync_dav_lost_unsent">
+        <item quantity="one">No connection. You can play as always; %1$d save is sent when you\'re online again.</item>
+        <item quantity="other">No connection. You can play as always; %1$d saves are sent when you\'re online again.</item>
+    </plurals>
 </resources>

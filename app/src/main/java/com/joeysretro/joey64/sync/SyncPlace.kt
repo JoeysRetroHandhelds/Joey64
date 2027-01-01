@@ -9,7 +9,12 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /** The place can't be reached now: no connection. */
-internal class PlaceOffline(why: String) : IOException(why)
+internal open class PlaceOffline(why: String) : IOException(why) {
+    /** The server isn't who it says it is, as far as this device can tell. */
+    var untrusted = false
+}
+/** The place answers, but doesn't let Joey64 in any more. */
+internal class PlaceDenied(why: String) : PlaceOffline(why)
 /** The place answers, but not with what was asked for: half a file, an error, a folder that can't be read. */
 internal class PlaceBroken(why: String) : IOException(why)
 

@@ -251,6 +251,8 @@ dependencies {
     // XZ for Java (public domain, 0BSD) for its LZMA/LZMA2 decoders. 2026-11-06.
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
+    // Save sync over WebDAV: Android's own client knows none of its methods.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
 
 tasks.named("preBuild") { dependsOn(copyCoreVersion) }

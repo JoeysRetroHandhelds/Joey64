@@ -181,6 +181,10 @@ fun LibraryScreen(model: LibraryModel, updateAsking: Boolean = false, onFzAgain:
                 if (go) onFzAgain()
             }
     }
+    // The place the saves are kept in sync at stopped taking the sign-in: said once.
+    val syncNow = com.joeysretro.joey64.sync.SyncCenter.now.collectAsStateWithLifecycle().value
+    var syncAsk by remember(syncNow.denied) { mutableStateOf(com.joeysretro.joey64.sync.SyncCenter.tellDenied(context)) }
+    if (syncAsk && askState == null && fzAgainAt == null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value) SyncSignInPopup { syncAsk = false }
     // Saves shared with RetroArch that both apps changed since the last look; never over another question.
     val share = com.joeysretro.joey64.launcher.storage.RetroArchShare.state.collectAsStateWithLifecycle().value
     if (askState == null && !askingSomething && !model.askReports.collectAsStateWithLifecycle().value && fzAgainAt == null) GameSavesAsk(share)

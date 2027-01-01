@@ -184,6 +184,8 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     // Save sync moved something, or tried to: its row and the save read again.
     val sync by com.joeysretro.joey64.sync.SyncCenter.now.collectAsState()
     LaunchedEffect(sync.turn) { if (sync.turn > 0) version++ }
+    val dav = remember(sync.turn) { com.joeysretro.joey64.sync.SyncCenter.dav(context) }
+    val syncRow = if (dav != null) words.get(R.string.sync_row, words.get(R.string.sync_place_dav)) else words.get(R.string.sync_row_folder)
     BackHandler { onClose() }
     fun w(id: Int, vararg args: Any) = words.get(id, *args)
     // Keyed on the words: the hints follow a language change.
@@ -254,7 +256,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         val pictureMaxW = ((maxHeight - above - besidePicture - 2.dp) * 4f / 3f).coerceAtLeast(80.dp)
         TwoColumns(Modifier.fillMaxSize(), left = { Column(Modifier.onSizeChanged { leftH = it.height }) {
             SectionLabel(w(R.string.saves_page_in_game_save))
-            if (d.synced) JoeyRow(w(R.string.sync_row_folder), Modifier.initialFocus(at == "sync"), isNew = true,
+            if (d.synced) JoeyRow(syncRow, Modifier.initialFocus(at == "sync"), isNew = true,
                 value = if (sync.busy) w(R.string.sync_busy) else d.sentAt?.let { SlotDates.withTime(words, it, now) } ?: w(R.string.sync_not_sent),
                 onFocused = { if (it) focused = "sync" }) { if (!sync.busy) com.joeysretro.joey64.sync.SyncCenter.sendAndGet(context) }
             JoeyRow(w(R.string.saves_page_back_up_now), Modifier.initialFocus(at == "bu"), enabled = hasSave,
@@ -342,7 +344,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                     if (at == "sync" && d.sentAt == null && !sync.busy) {
                         Spacer(Modifier.height(6.dp))
                         Text(w(R.string.sync_not_sent), style = JoeyTheme.type.rowBold, color = c.text)
-                        Text(w(R.string.sync_not_sent_line), style = JoeyTheme.type.note, color = c.textSecondary)
+                        Text(w(if (dav != null) R.string.sync_not_sent_dav else R.string.sync_not_sent_line), style = JoeyTheme.type.note, color = c.textSecondary)
                     }
                 }
             }
@@ -352,7 +354,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
         Spacer(Modifier.height(6.dp))
         val n = d.backups.size
         val (title, text) = when (at) {
-            "sync" -> w(R.string.sync_row_folder) to w(if (d.sentAt != null) R.string.sync_sent_line else R.string.sync_not_sent_line)
+            "sync" -> syncRow to if (dav != null) (if (d.sentAt != null) w(R.string.sync_sent_dav, dav.host) else w(R.string.sync_not_sent_dav)) else w(if (d.sentAt != null) R.string.sync_sent_line else R.string.sync_not_sent_line)
             "bu" -> w(R.string.saves_page_back_up_now) to w(if (hasSave) R.string.saves_page_back_up_help else R.string.saves_page_back_up_help_none, name)
             "copy" -> w(R.string.save_copy_row) to w(R.string.save_copy_help_game, name)
             "pak" -> w(R.string.pak_row) to w(R.string.pak_help)

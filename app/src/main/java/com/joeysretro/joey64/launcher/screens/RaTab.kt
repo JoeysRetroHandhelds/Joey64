@@ -354,7 +354,7 @@ fun InGameSignIn(onDone: () -> Unit) {
 
 /** A field while the sign-in is under way: its text, dimmed, nothing to press. */
 @Composable
-private fun StaticField(text: String) {
+internal fun StaticField(text: String) {
     val c = JoeyTheme.colors
     val shape = RoundedCornerShape(JoeyTheme.spacing.rowCorner)
     Box(Modifier.fillMaxWidth().joeyFill(c.chip, shape).border(1.dp, c.border, shape).padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -363,7 +363,7 @@ private fun StaticField(text: String) {
 }
 
 @Composable
-private fun FieldLabel(text: String) {
+internal fun FieldLabel(text: String) {
     Text(text, style = JoeyTheme.type.small, color = JoeyTheme.colors.textDim, modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 4.dp))
 }
 

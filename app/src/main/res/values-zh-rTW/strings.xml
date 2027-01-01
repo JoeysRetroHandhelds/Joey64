@@ -4381,4 +4381,38 @@
     <plurals name="sync_folder_lost_unsent">
         <item quantity="other">無法存取該資料夾。你可以照常遊戲；恢復存取後會傳送 %1$d 個存檔。</item>
     </plurals>
+    <string name="sync_place_dav">WebDAV</string>
+    <string name="sync_place_dav_line">Nextcloud 和許多 NAS 裝置</string>
+    <string name="sync_dav_text">Nextcloud：在「設定 › 安全性」中可建立應用程式密碼。</string>
+    <string name="sync_dav_address">位址</string>
+    <string name="sync_dav_password">應用程式密碼</string>
+    <string name="sync_dav_connect">連線</string>
+    <string name="sync_dav_connecting">正在連線…</string>
+    <string name="sync_dav_no_address">這不是有效位址。位址類似 https://cloud.example.com。</string>
+    <string name="sync_dav_not_secure">只能使用以 https:// 開頭的位址。其他位址會在無保護的情況下傳送密碼。</string>
+    <string name="sync_dav_untrusted">此裝置不信任該伺服器的憑證。</string>
+    <string name="sync_dav_unreachable">無法連線到伺服器。請檢查位址和網路連線。</string>
+    <string name="sync_dav_not_there">此位址沒有 WebDAV 資料夾。</string>
+    <string name="sync_dav_denied">使用者名稱或應用程式密碼錯誤</string>
+    <string name="sync_dav_cant_write">Joey64 無法在那裡保存檔案。資料夾可能是唯讀的或已滿。</string>
+    <string name="sync_dav_lost">沒有連線。你可以照常遊玩。</string>
+    <string name="sync_mobile">使用行動數據時</string>
+    <string name="sync_mobile_text">即時存檔和 64DD 磁碟存檔較大。</string>
+    <string name="sync_mobile_all">全部</string>
+    <string name="sync_mobile_saves">僅存檔</string>
+    <string name="sync_mobile_none">不同步</string>
+    <string name="sync_out">登出</string>
+    <string name="sync_out_title">要登出 %1$s 嗎？</string>
+    <string name="sync_out_text">此裝置將停止同步。你的存檔會保留在此裝置和 %1$s 上。</string>
+    <string name="sync_stay">保持登入</string>
+    <string name="sync_again_title">重新登入 %1$s</string>
+    <string name="sync_again_text">%1$s 不再允許 Joey64 存取。登入之前，你的存檔會保留在此裝置上。</string>
+    <string name="sync_sign_in">登入</string>
+    <string name="sync_not_now">稍後再說</string>
+    <string name="sync_row">已與 %1$s 同步</string>
+    <string name="sync_sent_dav">此存檔也在 %1$s 上。</string>
+    <string name="sync_not_sent_dav">Joey64 開啟並連上網路時會傳送。</string>
+    <plurals name="sync_dav_lost_unsent">
+        <item quantity="other">沒有連線。你可以照常遊玩；重新連上網路後會傳送 %1$d 個存檔。</item>
+    </plurals>
 </resources>

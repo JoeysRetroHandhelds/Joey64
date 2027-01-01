@@ -1,0 +1,6 @@
+OkHttp 4.12.0 and Okio - https://github.com/square/okhttp, https://github.com/square/okio
+Copyright 2019 Square, Inc. (OkHttp), Copyright 2013 Square, Inc. (Okio)
+Licensed under the Apache License, Version 2.0 (apache-2.0.txt, after this notice).
+
+Joey64 uses them for Save sync over WebDAV. OkHttp brings the Public Suffix List (publicsuffix.org), licensed under the
+Mozilla Public License 2.0 (mpl-2.0.txt).
