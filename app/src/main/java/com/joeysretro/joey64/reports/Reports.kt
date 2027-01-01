@@ -305,6 +305,7 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
         put("type", "session")
         put("seconds", seconds)
         if (play.sustained) put("steadyPlayIssue", true)
+        if (play.lowAverage) put("lowAverage", true)
         if (play.startupIssue) put("startupPlayIssue", true)
         if (play.startupIssue || play.sustained) put("playPhases", play.summary())
         if (ms >= 1000) {
@@ -314,6 +315,8 @@ class SessionTracker(private val openFile: File, private val pendingDir: File, p
         }
         put("frames", allDrawn)
         stats?.let { putNative(this, it) }
+        // Only the monitor excludes startup. Keep this local decision before merging the live probe.
+        if (optLong("hangMaxMs", 0) >= 1000) put("playHang", true)
         // The longest hang: the monitor's, or longer when the core was seen stuck in one frame (the monitor doesn't count
         // the first 180 frames, where the stuck sessions so far all were).
         if (stuckMaxMs >= HANG_MS) put("hangMaxMs", maxOf(optLong("hangMaxMs", 0), stuckMaxMs))
@@ -565,13 +568,15 @@ object ReportJson {
             if (o.optString("ended") != "quit" || diag?.optString("exit") == "planned" ||
                 diag?.optBoolean("background") == true || diag?.has("restart") == true) return false
             return (o.optBoolean("steadyPlayIssue") && o.optLong("seconds") >= 60) ||
-                (o.optBoolean("startupPlayIssue") && o.optLong("seconds") >= SessionTracker.MIN_SECONDS)
+                ((o.optBoolean("startupPlayIssue") || o.optBoolean("lowAverage")) &&
+                    o.optLong("seconds") >= SessionTracker.MIN_SECONDS)
         }
 
         internal fun wantsFullLog(o: JSONObject, testing: Boolean): Boolean {
             if (testing || o.has("netplay")) return true
             if (o.optJSONObject("diagnostics")?.optString("exit") == "planned") return false
             return (o.optString("ended") in PROBLEM_ENDED && !endedInBackground(o)) ||
+                o.optBoolean("playHang") ||
                 o.optLong("slowFrames", 0) >= DIP_FRAMES || (o.has("frames") && o.optLong("frames") < SessionTracker.BOOT_FRAMES) ||
                 // A suspected freeze (2026-12-09): the same picture for FreezeCheck.STILL_S at speed, sure or not.
                 o.optLong("stillMaxSeconds", 0) >= FreezeCheck.STILL_S

@@ -13,6 +13,11 @@ internal class SteadyPlay {
     private var slow = 0L
     private var noisy = 0L
     private var hitWindows = 0
+    private var observedMs = 0L
+    private var expectedFrames = 0.0
+    private var observedFrames = 0L
+    val lowAverage get() = observedMs >= SessionTracker.MIN_SECONDS * 1000 &&
+        observedFrames < expectedFrames * 0.75
     private val startup = Phase()
     private val later = Phase()
     var sustained = false
@@ -59,6 +64,12 @@ internal class SteadyPlay {
         lastAudio = underruns
         lastCompiled = done
         rate = target
+        // Count valid stretches across interruptions without including the interruption itself.
+        if (continuous) {
+            observedMs += elapsed
+            expectedFrames += target * elapsed / 1000
+            observedFrames += ran
+        }
         // A sample straddling 30 s cannot place an individual deadline or underrun in either phase.
         if (!continuous || (start - first < WARM && now - first > WARM)) {
             resetSeries()

@@ -9,6 +9,44 @@ import java.io.File
 
 class SteadyPhaseTest {
     @get:Rule val tmp = TemporaryFolder()
+    @Test fun oneWaitAfterWarmupEvenWhenFrameWorkIsFast() {
+        val s = session()
+        s.tick(false, 0, 0, 0)
+        s.tick(true, 1680, 840, 30000)
+        s.live(2500, false, 0, 0) // May have been during boot.
+        fun event(wait: Double): JSONObject {
+            s.native(DoubleArray(18).apply { this[16] = 1.0; this[17] = wait }, 18)
+            return s.event("quit")
+        }
+        assertFalse(ReportJson.wantsLog(event(999.0), false))
+        val stalled = event(1000.0)
+        assertTrue(ReportJson.wantsFullLog(stalled, false))
+        assertFalse(ReportJson.session(stalled, null)!!.has("playHang"))
+        stalled.put("diagnostics", JSONObject().put("exit", "planned"))
+        assertFalse(ReportJson.wantsLog(stalled, false))
+    }
+
+    @Test fun lowAverageAcrossInterruptedSeriesUsesEmulationRate() {
+        fun play(rate: Double, fps: Int): JSONObject {
+            val s = session()
+            for (i in 0..4) {
+                s.tick(true, i * fps * 5, i * fps * 5 / 2, i * 5000L)
+                if (i > 0) s.samplePlay(i * 5000L, i * fps * 5, 0.0, rate)
+                s.interruptPlay()
+                s.samplePlay(i * 5000L, i * fps * 5, 0.0, rate)
+            }
+            return s.event("quit")
+        }
+        val slow = play(60.0, 14)
+        assertTrue(slow.getLong("frames") >= SessionTracker.BOOT_FRAMES)
+        assertFalse(ReportJson.wantsLog(JSONObject(slow.toString()).apply { remove("lowAverage") }, false))
+        assertTrue(ReportJson.wantsLog(slow, false))
+        assertFalse(ReportJson.wantsFullLog(slow, false))
+        assertFalse(ReportJson.wantsLog(play(0.0, 14), false))
+        assertFalse(ReportJson.wantsLog(play(50.0, 40), false))
+        assertTrue(ReportJson.wantsLog(play(60.0, 40), false))
+        assertFalse(ReportJson.wantsLog(play(60.0, 45), false))
+    }
     private fun session(ok: () -> Boolean = {true}) =
         SessionTracker(File(tmp.root,"open"),File(tmp.root,"pending"),JSONObject().put("md5","a".repeat(32)),ok)
     private fun run(s:SessionTracker,last:Int=4) {
