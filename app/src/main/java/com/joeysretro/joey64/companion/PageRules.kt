@@ -194,6 +194,10 @@ internal object PageRules {
         if ("studField" in row && !DerbyDistance.matches(row)) return false
         if ("shogiHead" in row && ShogiPosition.pieces(row)==null) return false
         when (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)) {
+            "overdriveTracker" -> {
+                val route = OverdriveTracker.route(row.getValue("course"))
+                if ("route$route" !in pictures || "rival" !in pictures) return false
+            }
             "bombBase" -> {
                 val room = BombBase.room(row)
                 if (room !in pictures) return false

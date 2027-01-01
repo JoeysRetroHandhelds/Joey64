@@ -5,7 +5,7 @@ import java.nio.ByteBuffer
 /** Top Gear Overdrive stores separate Huffman trees for lengths and backward distances. */
 internal object OverdriveArt {
     fun decode(rom: ByteBuffer,start: Int,length: Int,size: Int): ByteBuffer {
-        require(size in 1..524288 && length in 6..524288 && start in 0..rom.limit()-length)
+        require(size in 1..562336 && length in 6..524288 && start in 0..rom.limit()-length)
         var cursor = 0
         fun bits(n: Int): Int {
             require(cursor+n<=length*8)

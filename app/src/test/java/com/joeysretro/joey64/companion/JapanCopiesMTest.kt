@@ -197,6 +197,32 @@ class JapanCopiesMTest {
         assertEquals(60, rows[clock + 3])
     }
 
+    @Test fun bothSeasonsAndTheExtraEventUseTheCartridgeMaps() {
+        assertEquals(listOf(0,1,2,3,4,0,1,2,3,4,5), (0..10).map(OverdriveTracker::route))
+        for (code in listOf("NRCE","NRCJ","NRCP")) {
+            val spec = profile(code)
+            val fields = spec.getJSONObject("fields")
+            assertEquals(10,fields.getJSONArray("course").getInt(3))
+            for (i in 0..11) {
+                val x = fields.getJSONArray("x$i")
+                val z = fields.getJSONArray("z$i")
+                assertEquals(x.getString(0),z.getString(0))
+                assertEquals(0,x.getJSONArray(4).getInt(1))
+                assertEquals(8,z.getJSONArray(4).getInt(1))
+            }
+            for (i in 0..5) {
+                val parts = spec.getJSONObject("combine").getJSONArray("route$i")
+                val cells = (0 until parts.length()-1).map {
+                    val part = parts.getJSONArray(it)
+                    part.getInt(1) to part.getInt(2)
+                }
+                val rows = if (i == 3) 4 else 2
+                assertEquals(rows*2,cells.size)
+                for (y in 0 until rows) for (x in 0..1) assertTrue((1+64*x to 1+32*y) in cells)
+            }
+        }
+    }
+
     @Test fun overdriveRelocatesCarsAndTitleIndependentlyOfTheTrack() {
         val d = profile("NRCJ")
         val fields = d.getJSONObject("fields")

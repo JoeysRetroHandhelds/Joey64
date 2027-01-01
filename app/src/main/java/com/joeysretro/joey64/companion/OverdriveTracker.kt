@@ -5,6 +5,21 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 internal object OverdriveTracker {
+    // The second season reuses the five courses. The extra event has its own model.
+    fun route(course: Int): Int {
+        require(course in 0..10)
+        return if (course == 10) 5 else course % 5
+    }
+
+    private val centers = java.util.WeakHashMap<Bitmap, Float>()
+
+    private fun top(route: Bitmap): Float = synchronized(centers) {
+        centers.getOrPut(route) {
+            val ink = requireNotNull(PageInk.measure(route.height,route.width) { y,x -> route.getPixel(x,y) })
+            367f - (ink.start + ink.end)*route.height*4
+        }
+    }
+
     private const val black = 0xff080d14.toInt()
     private const val silver = 0xffd5e4ea.toInt()
     private const val orange = 0xffff871b.toInt()
@@ -98,7 +113,8 @@ internal object OverdriveTracker {
     fun draw(c: Canvas,art: Map<String,Bitmap>,values: Map<String,Int>) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         skin(c,p)
-        glass(c,p,620f,367f,612f,342f)
+        val index = route(values.getValue("course"))
+        glass(c,p,620f,367f,612f,if (index == 3) 361f else 342f)
         for (i in -10..10) {
             val x = 620f+i*52
             p.color = 0xff18313a.toInt()
@@ -106,13 +122,17 @@ internal object OverdriveTracker {
             if (i in -5..5) c.drawRect(50f,366f+i*52,1190f,368f+i*52,p)
         }
         p.color = Color.WHITE
-        val route = art.getValue("route")
+        val route = art.getValue("route$index")
         val start = PageInk.start(route,620f,1040f)
-        c.drawBitmap(route,null,RectF(start,119f,start+1040f,647f),p)
+        val top = top(route)
+        c.drawBitmap(route,null,RectF(start,top,start+1040f,top+route.height*8),p)
 
-        // Scale the original four 64x32 tiles together, preserving the start-line offset.
-        val xs = FloatArray(12) { start+525.33f + Float.fromBits(values.getValue("x$it"))*.035f*8/9 }
-        val ys = FloatArray(12) { 125.22f + Float.fromBits(values.getValue("z$it"))*.035f*8/9 }
+        // One texture pixel spans 256 world units. The taller mesh starts at
+        // (-96,64) instead of (-64,32), with a one-pixel transparent border.
+        val originX = start + (if (index == 3) 97 else 65)*8
+        val originY = top + (if (index == 3) 33 else 1)*8
+        val xs = FloatArray(12) { originX + Float.fromBits(values.getValue("x$it"))/32 }
+        val ys = FloatArray(12) { originY + Float.fromBits(values.getValue("z$it"))/32 }
         val px = xs.copyOf()
         val py = ys.copyOf()
         for (i in 1..11) {
