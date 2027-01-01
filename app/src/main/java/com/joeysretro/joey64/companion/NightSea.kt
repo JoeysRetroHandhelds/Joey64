@@ -86,6 +86,9 @@ internal object NightSea {
         return position - START
     }
 
+    /** Letters are two bytes: a reading between two of them shows up to the one before, and is no reason to close the page. */
+    internal fun shown(value: Int): Int = cursor(value and -2)
+
     fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
         val p = Paint(Paint.FILTER_BITMAP_FLAG)
         fun put(key: String, x: Int, y: Int, w: Int, h: Int, crop: Rect? = null) {
@@ -98,7 +101,7 @@ internal object NightSea {
         put("leftText", 26, 444, 72, 270)
         put("rightText", 98, 444, 72, 270)
         val columns = mutableListOf<MutableList<String>>()
-        for (offset in 0 until cursor(values.getValue("reading")) step 2) {
+        for (offset in 0 until shown(values.getValue("reading")) step 2) {
             val key = if ("tail$offset" in art) "tail$offset" else "letter$offset"
             if (key !in art) {
                 if (columns.lastOrNull()?.isNotEmpty() == true) columns.add(mutableListOf())

@@ -15,6 +15,13 @@ class NightSeaTest {
         }
     }
 
+    @Test fun everyReadingTheHostLetsThroughCanBeDrawn() {
+        val plan = PagePlan.of(JSONObject(File("src/main/assets/companion/NYKJ.json").readText()))
+        val at = plan.names.indexOf("reading") * PagePlan.STRIDE
+        for (value in plan.rows[at + 2]..plan.rows[at + 3]) assertEquals(0, NightSea.shown(value) % 2)
+        assertEquals(100, NightSea.shown(0x8038f943.toInt()))
+    }
+
     @Test fun verifyTheEntireSeaAndLettering() {
         val spec = JSONObject(File("src/main/assets/companion/NYKJ.json").readText())
         val title = requireNotNull(PagePlan.of(spec).title)
