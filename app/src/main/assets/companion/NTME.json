@@ -1,16 +1,16 @@
 {
   "sha256": "230372b76ca9dd240357cb2760060731e65c54c47c6d6d1535513030aadd64ce",
+  "clancerStages": "c7970",
   "fields": {
-    "play": ["d08d8", 4, 16777216, 16777216],
-    "scene": ["d08dc", 4, 32, 32],
-    "stage": ["ed0de", 2, 257, 257],
+    "room": ["d08d4", 2, 0, 255],
+    "scene": ["175b92", 2, 2, 59],
     "hp": ["ed0e0", 2, 0, 1500],
     "redGems": ["175b66", 2, 0, 9999],
-    "flags": ["16f547", 1, 0, 255],
+    "gems0": ["16f546", 2, 0, 65535],
+    "gems1": ["16f544", 2, 0, 65535],
+    "gems2": ["16f542", 2, 0, 65535],
+    "gems3": ["16f540", 2, 0, 65535],
     "frames": ["134bb8", 4, 60, 3599999]
-  },
-  "compute": {
-    "goldGem": ["bits", "flags", 2, 1]
   },
   "page": [
     ["clancer", 0, 0, 1]
@@ -611,12 +611,15 @@
   },
   "copies": {
     "e00ab74c3dee79efaafe8e10f2a6b67784d7327ab588d8ef90ad8945427da627": [
-      ["fields/play/0", "d08d8", "d28e8"],
-      ["fields/scene/0", "d08dc", "d28ec"],
-      ["fields/stage/0", "ed0de", "ef5ee"],
+      ["clancerStages", "c7970", "c9980"],
+      ["fields/room/0", "d08d4", "d28e4"],
+      ["fields/scene/0", "175b92", "178162"],
       ["fields/hp/0", "ed0e0", "ef5f0"],
       ["fields/redGems/0", "175b66", "178136"],
-      ["fields/flags/0", "16f547", "171b17"],
+      ["fields/gems0/0", "16f546", "171b16"],
+      ["fields/gems1/0", "16f544", "171b14"],
+      ["fields/gems2/0", "16f542", "171b12"],
+      ["fields/gems3/0", "16f540", "171b10"],
       ["fields/frames/0", "134bb8", "1370c8"],
       ["banks/0/offset", "16a450", "16c960"],
       ["banks/1/offset", "2c5510", "2c7a20"],

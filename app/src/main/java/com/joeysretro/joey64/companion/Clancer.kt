@@ -6,9 +6,51 @@ import android.graphics.LinearGradient
 import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.RectF
+import org.json.JSONObject
 
 /** The title galaxy and cast, with the pause screen's gems and lettering. */
 internal object Clancer {
+    /** The save uses scene numbers, including the interludes omitted from the stage menu. */
+    fun prepare(spec: JSONObject, rom: ByteArray) {
+        val table = spec.getString("clancerStages").toInt(16)
+        fun half(at: Int) = ((rom[at].toInt() and 255) shl 8) or (rom[at+1].toInt() and 255)
+        fun label(i: Int): Int {
+            val at = table + 4*i
+            return ((half(at) shl 16) or half(at+2)) - Int.MIN_VALUE + 0xc00
+        }
+        val base = label(0)
+        val stages = JSONObject()
+        var ordinal = 0
+        for (world in 0..4) {
+            val first = half(base - 0x284 + world*2)
+            val count = half(table - 0x17c + world*2)
+            require(count in 1..12)
+            // The last world has another interlude after its first three groups.
+            val split = if (world == 4) (14..16).sumOf { half(base - 0x2b0 + it*2) } else count
+            for (number in 1..count) {
+                val scene = first + number - 1 + (if (number > split) 1 else 0)
+                require(scene in 0..63 && !stages.has(scene.toString()))
+                val at = label(ordinal++)
+                val text = "${world+1}-$number"
+                require(text.indices.all { rom[at+it].toInt() == text[it].code } && rom[at+text.length].toInt() == 0)
+                stages.put(scene.toString(), JSONObject()
+                    .put("stage", (world+1)*256 + number)
+                    .put("room", half(base - 0xf4 + scene*2)))
+            }
+        }
+        require(ordinal == 54)
+        spec.put("clancerRooms", stages)
+    }
+
+    fun select(rooms: JSONObject, row: MutableMap<String, Int>) {
+        val scene = row.getValue("scene")
+        val entry = requireNotNull(rooms.optJSONObject(scene.toString()))
+        require(row.getValue("room") == entry.getInt("room"))
+        row["stage"] = entry.getInt("stage")
+        val word = row.getValue("gems${scene / 16}")
+        row["goldGem"] = (word ushr (scene % 16)) and 1
+    }
+
     private fun galaxy(c: Canvas, art: Map<String, Bitmap>, p: Paint) {
         val bg = art.getValue("sky")
         val scale = maxOf((c.clipBounds.width()+2f)/bg.width,1080f/bg.height)

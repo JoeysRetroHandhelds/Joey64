@@ -7,6 +7,7 @@ import org.json.JSONObject
 internal object PageRules {
     /** Resolve exact memory checks once from the verified ROM, before building the host plan. */
     fun cartridgeChecks(spec:JSONObject, bytes:ByteArray) {
+        if (spec.has("clancerStages")) Clancer.prepare(spec,bytes)
         if (spec.has("watchTable")) GadgetWatch.prepare(spec, bytes)
         spec.optJSONObject("groveRooms")?.let { LumGrove.prepare(it,bytes) }
         val checks=spec.optJSONObject("cartridgeChecks") ?: return
@@ -83,6 +84,7 @@ internal object PageRules {
     private fun computed(spec: JSONObject, read: Map<String, Int>): Map<String, Int> = read.toMutableMap().apply {
         if (spec.optBoolean("indexedSize")) require(CommandDeck.camera(read))
         if (spec.has("scanner")) DigScanner.locate(spec,this)
+        if (spec.has("clancerStages")) Clancer.select(spec.getJSONObject("clancerRooms"),this)
         spec.optJSONObject("watchTable")?.let { GadgetWatch.select(it, this) }
         spec.optJSONObject("groveRooms")?.let { LumGrove.select(it, this) }
         if (spec.optBoolean("dungeonPlayers")) DungeonPlayers.select(this)
