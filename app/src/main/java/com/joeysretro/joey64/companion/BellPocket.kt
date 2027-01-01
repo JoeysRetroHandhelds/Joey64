@@ -41,7 +41,7 @@ internal object BellPocket {
         fun stamp(key:String,x:Float,top:Float,w:Float,h:Float) {
             c.drawCenteredImage(art.getValue(key),null,x,top,w,h,p)
         }
-        stamp("portrait",620f,103f-rise,736f,644f)
+        stamp("portrait${v.getValue("face")}",620f,103f-rise,736f,644f)
         for (i in 0..7) landscape("flowers",155f*i,682f,156f,84f)
         val digit=(v.getValue("digit")-0x801cfed0.toInt())/256
         stamp("heart",246f,779f,278f,278f)
