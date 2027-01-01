@@ -19,6 +19,20 @@ internal object Ringside {
             }
         }
 
+    // The brightest channel carries the letter's shading, edge included.
+    private val shades=java.util.WeakHashMap<Bitmap,MutableMap<Int,Bitmap>>()
+    private fun shaded(src: Bitmap, g: Int, b: Int): Bitmap = synchronized(shades) {
+        shades.getOrPut(src) { mutableMapOf() }.getOrPut(g) {
+            val pixels=IntArray(src.width*src.height)
+            src.getPixels(pixels,0,src.width,0,0,src.width,src.height)
+            for(i in pixels.indices) {
+                val v=pixels[i] shr 16 and 255
+                pixels[i]=(pixels[i] and 0xff000000.toInt()) or (v shl 16) or (v*g/255 shl 8) or (v*b/255)
+            }
+            Bitmap.createBitmap(pixels,src.width,src.height,Bitmap.Config.ARGB_8888)
+        }
+    }
+
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
         val p=Paint(1)
         p.isFilterBitmap=true
@@ -56,7 +70,11 @@ internal object Ringside {
             val key=if(secondRound) {
                 if(i==0) "thunder" else "samchay"
             } else if(i==0) "rivera" else "brown"
-            val portrait=if(secondRound) key else "boxer"+values.getValue(if(i==0) "leftBoxer" else "rightBoxer")
+            val portrait="boxer"+values.getValue(when {
+                secondRound -> if(i==0) "leftWord" else "rightWord"
+                i==0 -> "leftBoxer"
+                else -> "rightBoxer"
+            })
             val tint=if(i==0) 0xffc61915 else 0xff153ec4
             val y=226f+i*428
             for(j in 0..2) {
@@ -78,11 +96,10 @@ internal object Ringside {
                 box(419f,top+4,width,10f,0x44ffffff)
             }
             val count=values.getValue(key+"Letters")
-            // The sequel has a different first letter for the red transition.
-            if(secondRound && count>7) continue
+            // The sequel fills the word three times: yellow, then red, then white.
             val letters="RUMBLE".mapIndexed { j,ch ->
-                val red=secondRound && j==0 && count==7
-                padded(art.getValue(if(red) "r" else ch.toString()))
+                val lit=padded(art.getValue(ch.toString()))
+                if(count>12+j) shaded(lit,246,214) else if(count>6+j) shaded(lit,24,8) else lit
             }
             val bounds=PageInk()
             letters.forEachIndexed { j,b -> bounds.add(b,124f*j,126f) }

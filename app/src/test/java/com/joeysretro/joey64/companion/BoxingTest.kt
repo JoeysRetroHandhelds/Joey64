@@ -7,20 +7,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BoxingTest {
-    @Test fun theLiveNameCanBeShorterThanThePriorOpponent() {
-        val spec = JSONObject(File("src/main/assets/companion/N22E.json").readText())
-        val source = java.nio.ByteBuffer.allocate(58392)
-        source.put(58368, 65.toByte())
-        source.put(58370, 66.toByte())
-        source.put(58380, 67.toByte())
-        PageCaptions.prepare(source, spec)
-        for (key in spec.getJSONArray("captions").getJSONObject(0).getJSONObject("entries").keys()) {
-            val row = mapOf("leftWord" to key.toInt())
-            assertEquals("A", PageCaptions.value(spec, 0, row))
-            assertEquals("C", PageCaptions.value(spec, 1, row))
-        }
-    }
-
     @Test fun theSharedFontIsPartOfEveryPortraitCheck() {
         val expected = ByteArray(12) { it.toByte() }
         val digest = MessageDigest.getInstance("SHA-256").digest(expected).joinToString("") { "%02x".format(it) }
@@ -78,26 +64,44 @@ class BoxingTest {
         }
     }
 
-    @Test fun theSequelStaysWithinHostLimitsAndRejectsStaleNames() {
-        for (code in listOf("N22E")) {
-            val spec = JSONObject(File("src/main/assets/companion/$code.json").readText())
-            val chunks = spec.getJSONArray("chunks")
-            assertTrue(chunks.length() <= 48)
-            assertTrue((0 until chunks.length()).sumOf { chunks.getJSONArray(it).getInt(1) } <= 96*1024)
-            val fields = spec.getJSONObject("fields")
-            val names = fields.keys().asSequence().toList()
-            val values = names.associateWith { fields.getJSONArray(it).getLong(2).toInt() }.toMutableMap()
-            val keys = spec.getJSONArray("matchFields")
-            val pairs = spec.getJSONObject("matchArt")
-            fun page() = PageRules.values(spec, names, names.map { values.getValue(it) }.toIntArray(), emptySet())
-            for (key in pairs.keys()) {
-                val pair = pairs.getJSONArray(key)
-                spec.put("decodedTeams", pair)
-                repeat(2) { values[keys.getString(it)] = pair.getInt(it) }
-                assertNotNull(page())
-                values[keys.getString(0)] = pair.getInt(0) xor 1
-                assertNull(page())
+    @Test fun theSequelPairsAllSeventeenInBothCorners() {
+        val spec = JSONObject(File("src/main/assets/companion/N22E.json").readText())
+        assertFalse(spec.has("chunks"))
+        val banks = spec.getJSONArray("banks")
+        val pictures = (0 until banks.length()).flatMap { i ->
+            val images = banks.getJSONObject(i).getJSONArray("images")
+            (0 until images.length()).map { images.getJSONArray(it).getString(0) }
+        }.toSet()
+        val rom = java.nio.ByteBuffer.allocate(0xc2000)
+        val entries = spec.getJSONArray("captions").getJSONObject(0).getJSONObject("entries")
+        val ids = entries.keys().asSequence().map { it.toInt() }.sorted().toList()
+        assertEquals(17, ids.size)
+        for ((n,id) in ids.withIndex()) {
+            val at = entries.getJSONArray(id.toString())
+            repeat(at.getInt(1)) { rom.put(at.getInt(0)+it, ('A'.code+n).toByte()) }
+        }
+        PageCaptions.prepare(rom, spec)
+        val fields = spec.getJSONObject("fields")
+        val names = fields.keys().asSequence().toList()
+        val start = names.associateWith { fields.getJSONArray(it).getLong(2).toInt() } + ("scene" to 0xd738)
+        fun page(vararg set: Pair<String,Int>): Map<String,Int>? {
+            val live = start + set
+            return PageRules.values(spec, names, names.map { live.getValue(it) }.toIntArray(), emptySet())
+        }
+        for (left in ids) for (right in ids) {
+            val values = requireNotNull(page("leftWord" to left,"rightWord" to right))
+            for ((corner,id) in listOf(left,right).withIndex()) {
+                assertTrue("boxer$id" in pictures)
+                val name = requireNotNull(PageCaptions.value(spec,corner,values))
+                assertTrue(name.isNotEmpty() && name.all { it == 'A'+ids.indexOf(id) })
             }
         }
+        val pair = arrayOf("leftWord" to ids[0],"rightWord" to ids[1])
+        // Knockdown and getting up; then the menus, which leave clock and names behind.
+        for (scene in listOf(0x4a14,0x4a6c)) assertNotNull(page(*pair,"scene" to scene))
+        for (scene in listOf(0xe008,0xe850,0x4eec,0xb810)) assertNull(page(*pair,"scene" to scene))
+        assertNull(page("leftWord" to ids[0]+1,"rightWord" to ids[1]))
+        assertEquals(0, requireNotNull(page(*pair,"thunderHealth" to -14))["thunderHP"])
+        assertNotNull(page(*pair,"thunderLetters" to 18,"samchayLetters" to 18))
     }
 }
