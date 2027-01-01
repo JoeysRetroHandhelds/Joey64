@@ -7,8 +7,75 @@ import android.graphics.RectF
 
 import java.nio.ByteBuffer
 import java.util.WeakHashMap
+import kotlin.math.roundToInt
+import org.json.JSONObject
 
 internal object FieldCase {
+    // Orders move with the level allocation. PAL interleaves translations of
+    // each record. Read the English one as on the original page.
+    fun orders(fields: JSONObject, count: Int, languages: Int): Map<String,List<Int>> {
+        require(count>=0 && languages in listOf(1,3))
+        val base=fields.getJSONArray("mission").getString(0).toInt(16)
+        val rows=linkedMapOf<String,List<Int>>()
+        for (i in 0..3) {
+            fun add(key:String, offset:Int, low:Int, high:Int, mode:Int=0) {
+                rows[key]=listOf(base,4,low,high,mode,count,(i+1)*languages,0,1,
+                    52*i*languages+offset,0,0,0,0)
+            }
+            add("status$i",0,0,2)
+            for (j in 0..7) add("order$i.$j",4+j*4,0,-1)
+            add("mx$i",40,-12000,12000,1)
+            add("mz$i",48,-12000,12000,1)
+        }
+        return rows
+    }
+
+    fun picture(row: Map<String,Int>) = "map"+row.getValue("sheet")
+
+    fun project(spec:JSONObject, raw:Map<String,Int>): Map<String,Int> {
+        // Split screen moves the player allocation. The first actor still
+        // belongs to player one and must agree with the live roster.
+        require(raw.getValue("actor")==raw.getValue("player")+148)
+        val map=spec.getJSONArray("fieldMaps").getJSONArray(raw.getValue("stage")-1)
+        require(raw.getValue("descriptor")==map.getLong(0).toInt())
+        val count=map.getInt(2)
+        require(raw.getValue("objectives")==count*spec.getInt("orderLanguages"))
+        fun number(key:String)=Float.fromBits(raw.getValue(key))
+        val sx=number("scaleX")
+        val sz=number("scaleZ")
+        require(sx in .001f..1f && sz in .001f..1f)
+        // The game's origin is measured in map pixels. Its world Z axis
+        // points towards the bottom of the picture.
+        val result=raw.toMutableMap()
+        result["sheet"]=map.getInt(1)
+        fun place(key:String,x:String,z:String) {
+            val u=raw.getValue("left")+(number(x)-number("originX"))*sx
+            val v=raw.getValue("top")+(number(z)+number("originZ"))*sz
+            require(u in -3f..75f && v in -3f..75f)
+            result[key+"X"]=(206+11.5f*u.coerceIn(0f,72f)).roundToInt()
+            result[key+"Y"]=(38+11.5f*v.coerceIn(0f,72f)).roundToInt()
+        }
+        place("player","x","z")
+        val visible=(0 until count).sortedBy { raw.getValue("status$it")!=0 }.take(2)
+        result["shown"]=visible.size
+        for ((slot,i) in visible.withIndex()) {
+            result["slot$slot"]=i
+            place("pin$slot","mx$i","mz$i")
+        }
+        return result
+    }
+
+    internal fun caption(values:Map<String,Int>, i:Int):String = buildString {
+        for (j in 0..7) {
+            val word=values.getValue("order$i.$j")
+            for (shift in 24 downTo 0 step 8) {
+                val ch=(word ushr shift) and 255
+                if (ch==0) return@buildString
+                append(ch.toChar())
+            }
+        }
+    }.trim()
+
     internal data class Marker(val x: Float, val y: Float) {
         private fun clear(other: Marker, gap: Float): Boolean {
             val dx = x-other.x
@@ -163,7 +230,7 @@ internal object FieldCase {
         }
         box(620f,16f,872f,872f,0xff20220e)
         box(620f,22f,860f,860f,0xffc7af76)
-        c.drawBitmap(art.getValue("map"),null,RectF(206f,38f,1034f,866f),p)
+        c.drawBitmap(art.getValue(picture(values)),null,RectF(206f,38f,1034f,866f),p)
         fun line(s: String, x: Float, y: Float, scale: Float, color: Long) {
             val widths = s.map { if (it==' ') 4 else art.getValue(it.toString()).width }
             val bounds = PageInk()
@@ -197,21 +264,26 @@ internal object FieldCase {
             p.color = color.toInt()
             c.drawCircle(x,y,radius,p)
         }
-        val playerX = 401.5f+values.getValue("px")*23/24f
-        val playerY = 854.5f+values.getValue("pz")*23/24f
-        val player = Marker(playerX,playerY)
-        val objectives = List(2) { i ->
-            Marker(401.5f+values.getValue("mx$i")*23/24f,854.5f+values.getValue("mz$i")*23/24f)
+        fun marker(key:String)=Marker(values.getValue(key+"X").toFloat(),values.getValue(key+"Y").toFloat())
+        val player=marker("player")
+        val objectives=List(values.getValue("shown")) { marker("pin$it") }
+        val labels=mutableListOf<Marker>()
+        for ((i,point) in objectives.withIndex()) {
+            labels.add(point.label(player,objectives.getOrNull(1-i) ?: point,labels.firstOrNull()))
         }
-        val first = objectives[0].label(player,objectives[1])
-        val labels = listOf(first,objectives[1].label(player,objectives[0],first))
         p.color = 0xff11170d.toInt()
         p.strokeWidth = 9f
         for ((i,tag) in labels.withIndex()) {
             c.drawLine(tag.x,tag.y,objectives[i].x,objectives[i].y,p)
         }
         for (i in 0..1) {
-            val status = values.getValue("status$i")
+            val center = 327f+i*586
+            box(center,897f,574f,171f,0xff18200e)
+            box(center,903f,562f,159f,0xff333d23)
+            box(center,982f,540f,72f,0xff191e12)
+            if (i>=labels.size) continue
+            val slot=values.getValue("slot$i")
+            val status = values.getValue("status$slot")
             val color = when (status) {
                 0 -> 0xffffda66
                 1 -> 0xff98df87
@@ -220,24 +292,27 @@ internal object FieldCase {
             val tag = labels[i]
             pin(objectives[i].x,objectives[i].y,10f,color)
             pin(tag.x,tag.y,35f,color)
-            val number = (i+1).toString()
+            val number = (slot+1).toString()
             line(number,tag.x,tag.y-29,6.5f,0xff171811)
-            val center = 327f+i*586
-            box(center,897f,574f,171f,0xff18200e)
-            box(center,903f,562f,159f,0xff333d23)
-            box(center,982f,540f,72f,0xff191e12)
-            // The cartridge stores each mission order in six big-endian words.
-            val raw = buildString {
-                val base = if (i==0) 0x74a3f4 else 0x74a428
-                for (j in 0..5) {
-                    val word = values.getValue("char"+(base+4*j).toString(16))
-                    for (shift in 24 downTo 0 step 8) append(((word ushr shift) and 255).toChar())
+            val order=caption(values,slot)
+            if (order.isNotEmpty() && order.all { it==' ' || art.containsKey(it.toString()) }) {
+                val text="$number $order"
+                fun width(s:String)=s.sumOf { if (it==' ') 4 else art.getValue(it.toString()).width }
+                if (width(text)*5<=540) line(text,center,911f,5f,0xfffff6cf)
+                else {
+                    val split=text.indices.filter { it>1 && text[it]==' ' }.minByOrNull {
+                        maxOf(width(text.take(it)),width(text.drop(it+1)))
+                    }
+                    if (split!=null) {
+                        val a=text.take(split)
+                        val b=text.drop(split+1)
+                        val size=minOf(3.25f,538f/maxOf(width(a),width(b)))
+                        if (size>=3f) {
+                            line(a,center,905f,size,0xfffff6cf)
+                            line(b,center,943f,size,0xfffff6cf)
+                        }
+                    }
                 }
-            }
-            val caption = if (i==0) raw.take(4)+" "+raw.substring(16,21)
-                else raw.take(6)+" "+raw.substring(13,23)
-            if (caption.all { it==' ' || art.containsKey(it.toString()) }) {
-                line(listOf(number,caption).joinToString(" "),center,911f,5.0f,0xfffff6cf)
             }
             val state = when (status) {
                 0 -> "Incomplete"
@@ -246,7 +321,7 @@ internal object FieldCase {
             }
             line(state,center,987f,6.2f,color)
         }
-        pin(playerX,playerY,21f,0xff65ff67)
-        pin(playerX,playerY,6f,0xffecffd5)
+        pin(player.x,player.y,21f,0xff65ff67)
+        pin(player.x,player.y,6f,0xffecffd5)
     }
 }

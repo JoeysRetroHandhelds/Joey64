@@ -63,6 +63,7 @@ internal object PageRules {
     /** The fields by name. While the instrument is played, the scene's own film sign doesn't count as one. */
     private fun reading(spec: JSONObject, names: List<String>, snapshot: IntArray): Map<String, Int> {
         val read = names.mapIndexed { i, key -> key to snapshot[i] }.toMap()
+        if (spec.has("fieldMaps")) return FieldCase.project(spec,read)
         spec.optJSONObject("stageTargets")?.takeIf { "folder" in read }?.let { return read + StageTarget.of(it, read) }
         if (spec.has("tattles") && "battleState" in read) return read + TattleCard.of(read, spec.optJSONObject("tattleBook"))
         val second = spec.optString("instrument")=="town"
@@ -190,6 +191,7 @@ internal object PageRules {
     }
 
     private fun agrees(spec: JSONObject, row: Map<String, Int>, pictures: Set<String>): Boolean {
+        if (spec.has("fieldMaps") && FieldCase.picture(row) !in pictures) return false
         if (spec.has("festivalScenes")) {
             if (!FestivalStall.matches(spec.getJSONArray("festivalResources"),row)) return false
             if (FestivalStall.portrait(row.getValue("hero")) !in pictures) return false

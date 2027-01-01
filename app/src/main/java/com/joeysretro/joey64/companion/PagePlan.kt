@@ -157,6 +157,10 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                 }
                 return PagePlan(names + roster.keys, rows + roster.values.flatten().toIntArray() + tail)
             }
+            if (spec.has("fieldMaps")) {
+                val orders=FieldCase.orders(fields,names.indexOf("objectives"),spec.getInt("orderLanguages"))
+                return PagePlan(names + orders.keys, rows + orders.values.flatten().toIntArray() + tail)
+            }
             if (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0) == "balloonCourse") {
                 val count = names.indexOf("racers")
                 require(count >= 0)
