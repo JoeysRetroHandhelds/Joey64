@@ -2,9 +2,26 @@ package com.joeysretro.joey64.companion
 
 import android.graphics.*
 import org.json.JSONArray
+import org.json.JSONObject
 import java.nio.ByteBuffer
 
 internal object InningLights {
+    /** One packed file, or several put one after the other: [offset, length, size]. */
+    fun unpack(rom:ByteBuffer, bank:JSONObject):ByteBuffer {
+        val files=bank.optJSONArray("files") ?:
+            return unpack(rom,bank.getString("offset").toInt(16),bank.getInt("length"),bank.getInt("size"))
+        require(files.length() in 1..8)
+        val size=(0 until files.length()).sumOf { files.getJSONArray(it).getLong(2) }
+        require(size in 1..1048576)
+        val out=ByteBuffer.allocate(size.toInt())
+        for (i in 0 until files.length()) {
+            val file=files.getJSONArray(i)
+            out.put(unpack(rom,file.getInt(0),file.getInt(1),file.getInt(2)))
+        }
+        out.flip()
+        return out
+    }
+
     /** Packed size first, itself included; then copies, literals and runs. */
     fun unpack(rom:ByteBuffer, start:Int, length:Int, size:Int):ByteBuffer {
         require(size in 1..1048576 && length>4 && start>=0 && length<=rom.limit()-start && rom.getInt(start)==length)
@@ -121,12 +138,12 @@ internal object InningLights {
             c.drawOval(16f,891f,462f,993f,p)
             c.save()
             c.scale(1f,-1f)
-            tile("shoe",176f,-899f,256f,128f)
-            tile("sole",71f,-950f,320f,128f)
-            tile("body",94f,-811f,320f,192f)
-            tile("helmet",41f,-619f,384f,320f)
-            tile("brim",169f,-299f,192f,64f)
-            tile("bat",288f,-299f,128f,128f)
+            tile("shoe$batting",176f,-899f,256f,128f)
+            tile("sole$batting",71f,-950f,320f,128f)
+            tile("body$batting",94f,-811f,320f,192f)
+            tile("helmet$batting",41f,-619f,384f,320f)
+            tile("brim$batting",169f,-299f,192f,64f)
+            tile("bat$batting",288f,-299f,128f,128f)
             c.restore()
         } else {
             tile("shadow",12f,886f,448f,112f)
@@ -145,10 +162,11 @@ internal object InningLights {
         fun side(key:String)=art.getValue(values[key]?.let { "team$it" } ?: key)
         val inning=if ("one" in art) 1 else values.getValue("inning")
         // Two digits sit in the middle of a tile twice as wide.
-        val extra=if (inning>9) 22f else 0f
+        val wide="inning$inning" in art && art.getValue("inning$inning").width==32
+        val extra=if (wide) 22f else 0f
         header.tile(side("away"),544f,178f,118f,118f)
         header.tile(art["one"] ?: art.getValue("inning$inning"),685f,178f,118f+extra,118f,
-            if (extra>0f) Rect(6,0,25,16) else null)
+            if (wide) Rect(6,0,25,16) else null)
         header.tile(art.getValue(if(values.getValue("half")==0) "top" else "bottom"),793f+extra,178f,236f,118f)
         header.tile(side("home"),1044f+extra,178f,118f,118f)
         header.draw(846f)

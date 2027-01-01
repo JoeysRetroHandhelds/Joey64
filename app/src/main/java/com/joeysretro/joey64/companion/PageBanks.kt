@@ -1440,7 +1440,7 @@ internal object PageBanks {
                     } ?: frame
                     continue
                 }
-                "inningLz" -> InningLights.unpack(rom,start,bank.getInt("length"),bank.getInt("size"))
+                "inningLz" -> InningLights.unpack(rom,bank)
                 "lzhuf" -> Lzhuf.decode(rom,start,bank.getInt("size"),bank.optBoolean("zeroFill"))
                 "nibble-lz" -> CartridgeBank.nibbleLz(rom,start,bank.getInt("length"),bank.getInt("size"))
                 "vpk0" -> CartridgeBank.vpk(rom,start,bank.getInt("length"),bank.getInt("size"))

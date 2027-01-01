@@ -86,7 +86,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
             val sceneCatalog = catalog.has("chunks")
             val piece = catalog.optJSONObject("cartridge")
             val base = if (sceneCatalog) piece?.getInt("base") ?: 0 else 0
-            val size = if (sceneCatalog) piece?.getInt("size")?.also { require(it in 1..1048576) } ?: 0 else null
+            val size = if (sceneCatalog) piece?.getInt("size")?.also { require(it in 1..MAX_PIECE) } ?: 0 else null
             // The title may lie anywhere on the cartridge.
             val whole = sceneCatalog && (catalog.has("hallArchive") || catalog.has("words") || catalog.has("copies") && piece != null ||
                 catalog.has("logo") && catalog.optJSONObject("logo")?.has("resident") != true)
@@ -106,7 +106,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
                 val part = spec.optJSONObject("cartridge")
                 val start = part?.getInt("base") ?: 0
                 val length = part?.getInt("size") ?: 0
-                require(length in 0..1048576 && start in 0..read.size - length)
+                require(length in 0..MAX_PIECE && start in 0..read.size - length)
                 read.copyOfRange(start, start + length)
             } else read
             PageRules.cartridgeChecks(spec, bytes)
@@ -449,6 +449,8 @@ internal class GamePage(context: Context, private val rom: String, private val h
         private const val TITLE_RETRY_MS = 1000L
         private const val TITLE_TRIES = 60
         /** One 64 x 64 map of bytes and its 256 colours, as words. */
+        /** The most of a cartridge a page drawn from the running game keeps. */
+        private const val MAX_PIECE = 3 shl 20
         private const val MAP_WORDS = 1280
     }
 }
