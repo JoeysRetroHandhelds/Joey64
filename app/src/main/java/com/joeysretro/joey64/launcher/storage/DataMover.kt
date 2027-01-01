@@ -43,8 +43,22 @@ data class MoveResult(
      * ([DataMover.settleSaves]); also counted in [moved] when the old copy was removed.
      */
     val keptAside: Int = 0,
+    /** Saves that are another one in each place: both stay, and the player picks when the game starts ([MoveJoin]). */
+    val toPick: Int = 0,
 ) {
     val complete get() = conflicts.isEmpty() && failed.isEmpty()
+}
+
+/**
+ * A move into a picked folder that has saves and save states already, which another device may play from too: none of them is
+ * replaced by this device's.
+ */
+internal interface MoveJoin {
+    /** [path], a save, is another one in the new place. True: this device's is in its working copy, and the player picks at the
+     * game's start. False: it goes as without a join. Null: it can't be made sure, and the move stops. */
+    fun save(from: FileSpace, to: FileSpace, path: List<String>): Boolean?
+    /** [path], a save state, is another one in the new place: this device's goes to that place's replaced ones. What was kept, or null. */
+    fun state(from: FileSpace, to: FileSpace, path: List<String>, picture: List<String>?): SaveCheck.Sum?
 }
 
 /**
@@ -145,10 +159,14 @@ object DataMover {
      * for; nothing more is copied then. That is a folder that can't be listed whole, a save that is there twice and
      * can't be kept both times, and a save or save state that didn't arrive: the new place would start the game without it,
      * or from an older one. The states copied until then are taken out of the new place again: one saved over here
-     * before the next try would meet its older self there. Any other file that can't be copied stays, and is counted. */
+     * before the next try would meet its older self there. Any other file that can't be copied stays, and is counted.
+     * [leave]: other devices use the old place too, so nothing is removed from it. */
     internal fun prepare(from: FileSpace, to: FileSpace, kinds: Collection<DataKind>,
-                         settle: Boolean = false, stop: ((String) -> Unit)? = null, onTransfer: () -> Unit = {}): () -> MoveResult {
+                         settle: Boolean = false, stop: ((String) -> Unit)? = null, join: MoveJoin? = null, leave: Boolean = false, onTransfer: () -> Unit = {}): () -> MoveResult {
         var stopped = false
+        var toPick = 0
+        /** States of this device the new place keeps among its replaced ones, each with what was kept. */
+        val aside = LinkedHashMap<List<String>, SaveCheck.Sum>()
         fun halt(shown: String) {
             JLog.w(TAG, "$shown: the move can't go on past it")
             if (stop != null && !stopped) { stopped = true; stop(shown) }
@@ -221,6 +239,12 @@ object DataMover {
             if (existed) {
                 if (!(same ?: FileCopy.sameContent(from, path, to, path))) {
                     val content = if (settle && isGameSave(path)) contentOf(from, path) else null
+                    if (content == Content.Some && join != null && !hides(from, path) && !hides(to, path) &&
+                        SaveCheck.look(from, path) == SaveCheck.Answer.Whole && SaveCheck.look(to, path) == SaveCheck.Answer.Whole) when (join.save(from, to, path)) {
+                        true -> { toPick++; return }
+                        null -> { conflicts += shown; halt(shown); return }
+                        false -> {}
+                    }
                     if (content != Content.Some || !takePlace(from, to, path, System.currentTimeMillis())) {
                         conflicts += shown
                         // The game would go on from the other save. Not so for an empty or a damaged one here ([settleSaves]).
@@ -272,7 +296,7 @@ object DataMover {
                 when (copies[state]) {
                     // The state stays (it differs from the one there, or couldn't be copied), and its label beside it. One of a
                     // state that's gone says nothing, and stays too.
-                    null -> { if (state.last() in states) failed += shown else JLog.i(TAG, "$shown is of no state: it stays"); continue }
+                    null -> { if (state.last() in states && state !in aside) failed += shown else JLog.i(TAG, "$shown is of no state: it stays"); continue }
                     // The new place had no such state, so a label there was of none: not this one's.
                     false -> if (to.exists(path) && !FileCopy.sameContent(from, path, to, path)) to.delete(path)
                     // The same state is there. Its own label there wins over none, never over another one.
@@ -327,7 +351,12 @@ object DataMover {
                     }
                     // Not known to be another state.
                     null -> halt(shown)
-                    false -> {}
+                    false -> join?.state(from, to, path, picture.takeIf { pic != null })?.let { kept ->
+                        aside[path] = kept
+                        conflicts.remove(shown); if (pic != null) conflicts.remove(shownPic)
+                        // It is no slot of the new place's: Continue goes by those.
+                        slots[game]?.removeAll { it.first == path }; if (slots[game]?.isEmpty() == true) slots.remove(game)
+                    }
                 }
                 return
             }
@@ -537,6 +566,7 @@ object DataMover {
                 ?: FileCopy.sameContent(from, PackMetadata.path, to, PackMetadata.path)
             var keepList = false
             fun retire(path: List<String>, existed: Boolean): Boolean {
+                if (leave) { if (existed) already++ else moved++; return true }
                 // A state that changed since stays, and so does its label.
                 if (path.dropLast(1) == StateLabels.DIR && listOf(DataKind.States.dir, StateLabels.stateOf(path.last())).joinToString("/") in failed) {
                     failed += path.joinToString("/")
@@ -554,6 +584,13 @@ object DataMover {
                 } else if (existed) already++ else moved++
                 return ok
             }
+            for ((path, kept) in aside) {
+                val gone = leave || try { FileCopy.deleteStill(from.raw(), path, kept) } catch (_: Exception) { false }
+                if (!gone) { failed += path.joinToString("/"); continue }
+                moved++
+                val picture = path.dropLast(1) + (path.last() + PICTURE)
+                if (!leave) try { if (from.exists(picture)) from.delete(picture) } catch (_: Exception) { /* only a picture */ }
+            }
             val withState = pictures.values.toSet()
             for ((path, existed) in copies) {
                 if (path in withState) continue
@@ -568,10 +605,10 @@ object DataMover {
             // In a picked folder they stay: a provider deletes by document id, and another app may have renamed that document
             // to a save's name meanwhile. By path only a file still named so and empty goes; one beside files that stay
             // keeps them out of the gallery.
-            if (from is DirSpace) for (path in markers)
+            if (from is DirSpace && !leave) for (path in markers)
                 if (from.entry(path)?.size == 0L && from.list(path.dropLast(1)).all { it.name == DataKind.NO_MEDIA }) from.delete(path)
-            directories.forEach { from.pruneEmpty(it) }
-            MoveResult(moved, already, conflicts, failed, kept)
+            if (!leave) directories.forEach { from.pruneEmpty(it) }
+            MoveResult(moved, already, conflicts, failed, kept, toPick)
         }
     }
 
@@ -616,7 +653,7 @@ object DataMover {
      * then goes to the old place's `backups/` instead, out of the working copies the next start would overwrite. Only when
      * the new place's can be read whole ([SaveCheck]): else no start can bring it in, and the working copy plays on.
      */
-    fun settleSaves(from: FileSpace, to: FileSpace, res: MoveResult, fromIsWorkingCopy: Boolean, now: Long = System.currentTimeMillis()): MoveResult {
+    fun settleSaves(from: FileSpace, to: FileSpace, res: MoveResult, fromIsWorkingCopy: Boolean, now: Long = System.currentTimeMillis(), leave: Boolean = false): MoveResult {
         var kept = 0
         var joined = 0
         val left = ArrayList<String>()
@@ -624,7 +661,7 @@ object DataMover {
         // DataFolderMove needs these failures to keep the old tree grant and warn the user.
         val retained = ArrayList<String>()
         fun removeSource(path: List<String>, shown: String) {
-            if (!from.delete(path)) retained += shown
+            if (!leave && !from.delete(path)) retained += shown
         }
         for (shown in res.conflicts) {
             val path = shown.split("/")
@@ -666,6 +703,7 @@ object DataMover {
                 com.joeysretro.joey64.saves.SaveBackups.keepAside(from, name, now)) from.delete(path)
         }
         if (kept == 0 && joined == 0) return res
+        if (leave) return res.copy(moved = res.moved + kept + joined, conflicts = left, keptAside = res.keptAside + kept)
         val saves = listOf(DataKind.Saves.dir)
         // The Transfer Pak's folder first, when one of its files was settled here (as for saves/: only a folder whose
         // listed files moved, never one a listing showed empty from the start).

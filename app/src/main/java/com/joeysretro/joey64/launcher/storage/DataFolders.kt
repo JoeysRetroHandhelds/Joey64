@@ -90,6 +90,32 @@ object SrmSync {
     }
     /** The digest of [name]'s copies when the working copy and the picked folder's were last the same, or null. */
     internal fun inStep(context: Context, name: String): String? = stamps(context).let { st -> if (st.get(key(name)) < 0) null else st.text("${key(name)}|sha") }
+    /**
+     * Games whose save here and the one in the data folder are both to stay until the player has picked one: the folder had
+     * its own when it was picked. Until then neither goes over the other, in either direction. Kept with the folder it is for.
+     */
+    internal fun joined(context: Context, name: String): Boolean = DataFolders.treeUri(context)?.let { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(JOIN + name, null) == it } == true
+    internal fun joinedNames(context: Context): List<String> = DataFolders.treeUri(context)?.let { tree -> context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.filter { it.key.startsWith(JOIN) && it.value == tree }.map { it.key.removePrefix(JOIN) } }.orEmpty()
+    /** Before the folder [tree] is the one in use. False when it can't be kept: it mustn't be used then. */
+    internal fun join(context: Context, tree: String, names: Collection<String>): Boolean =
+        names.isEmpty() || context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply { for (n in names) putString(JOIN + n, tree) }.commit()
+    internal fun picked(context: Context, name: String) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(JOIN + name).commit() }
+    private const val JOIN = "join|"
+
+    /** Whether the folder's copy of [name] isn't the one last in step, by its size and time in the listing at hand. */
+    internal fun folderChanged(context: Context, space: FileSpace, name: String): Boolean = stamps(context).let { st ->
+        st.get(key(name)) >= 0 && folderStamp(space, name).let { it == null || it.first != st.get("${key(name)}|size") || it.second != st.get("${key(name)}|mod") }
+    }
+
+    /** Every save in step with the folder now: its path there, its digest and its time. */
+    internal fun allInStep(context: Context): Map<String, Pair<String, Long>> {
+        val work = workDir(context); val st = stamps(context); val gb = com.joeysretro.joey64.controls.GameBoyFiles.COPY_DIR
+        return (workNames(work, "") + workNames(File(work, gb), "$gb/")).mapNotNull { n ->
+            val at = st.get(key(n)); val f = File(work, n)
+            if (at < 0 || f.lastModified() != at) null else st.text("${key(n)}|sha")?.let { savePath(n).joinToString("/") to (it to at) }
+        }.toMap()
+    }
+
     internal fun workDir(context: Context) = File(context.filesDir, DataKind.Saves.dir)
 
     /**
@@ -143,6 +169,9 @@ object SrmSync {
         if (RetroArchSaves.beforeGame(context, saveName)) pullFolder(context, saveName)
     }
 
+    /** [name] as [space] has it, by the rules of a game's start. */
+    internal fun pullNow(context: Context, space: FileSpace, name: String) = pullFile(space, workDir(context), name, stamps(context))
+
     private fun pullFolder(context: Context, saveName: String) {
         val folder = DataFolders.current(context)
         if (folder.isInternal || saveName.isEmpty()) return
@@ -166,7 +195,7 @@ object SrmSync {
         (folder.space as? SaveFormatSpace)?.settle(saveName)
         // The Transfer Pak's copy names first: the names below come from both devices' notes.
         com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
-        for (n in syncNames(context, saveName)) pullFile(folder.space, workDir(context), n, st)
+        for (n in syncNames(context, saveName)) if (!joined(context, n)) pullFile(folder.space, workDir(context), n, st)
     }
 
     /** Puts the game's working copies in the picked folder when they changed since the last time, and in RetroArch's. */
@@ -181,7 +210,7 @@ object SrmSync {
         if (folder.isInternal || saveName.isEmpty()) return
         val st = stamps(context)
         com.joeysretro.joey64.controls.GameBoyFiles.syncPorts(workDir(context), folder.space)
-        for (n in syncNames(context, saveName)) pushFile(folder.space, workDir(context), n, st)
+        for (n in syncNames(context, saveName)) if (!joined(context, n)) pushFile(folder.space, workDir(context), n, st)
     }
 
     /** Every working copy that changed (before a backup, a move or an import reads the picked folder). [skipEmpty]: an empty one doesn't count as failed. [left]: gets the ones that couldn't go. */
@@ -189,10 +218,11 @@ object SrmSync {
     fun pushAll(context: Context, skipEmpty: Boolean = false, left: MutableList<File>? = null): Boolean {
         val folder = DataFolders.current(context)
         if (folder.isInternal) return true
-        return pushAllIn(folder.space, workDir(context), stamps(context), skipEmpty, left)
+        val wait = joinedNames(context).toSet()
+        return pushAllIn(folder.space, workDir(context), stamps(context), skipEmpty, left) { it in wait }
     }
 
-    internal fun pushAllIn(space: FileSpace, work: File, st: Stamps, skipEmpty: Boolean = false, left: MutableList<File>? = null): Boolean {
+    internal fun pushAllIn(space: FileSpace, work: File, st: Stamps, skipEmpty: Boolean = false, left: MutableList<File>? = null, waits: (String) -> Boolean = { false }): Boolean {
         var ok = true
         // Every save this device had in step goes back then, not only those played since.
         val gone = savesGone(space)
@@ -202,6 +232,7 @@ object SrmSync {
             for (file in files) {
                 val n = file.name
                 if (!file.isFile || !isWorkName(n, prefix)) continue
+                if (waits(prefix + n)) { left?.add(file); continue }
                 if (skipEmpty && file.length() == 0L) { JLog.w(TAG, "$prefix$n: empty, not a save: left out"); continue }
                 if (!pushFile(space, work, prefix + n, st, verifyHeld = true, resend = gone && st.get(key(prefix + n)) >= 0)) { ok = false; left?.add(file) }
             }
@@ -217,12 +248,14 @@ object SrmSync {
     fun forgetFile(context: Context, name: String) {
         val k = key(name)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(k).remove("$k|size").remove("$k|mod")
-            .remove("$k|held").remove("$k|heldIn").remove("$k|sha").remove("$k|sent").commit()
+            .remove("$k|held").remove("$k|heldIn").remove("$k|sha").remove("$k|sent").remove(JOIN + name).commit()
     }
 
     /** The folder changed: nothing is in step with the new one yet, except [same] ([lastInStep]). */
     internal fun forget(context: Context, same: Map<String, Step> = emptyMap()) {
+        val wait = joinedNames(context); val tree = DataFolders.treeUri(context)
         val e = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear()
+        for (n in wait) e.putString(JOIN + n, tree)
         for ((k, s) in same) e.putLong(k, s.at).putLong("$k|size", s.size).putLong("$k|mod", s.modified).putString("$k|sha", s.sha)
         e.commit(); swapsSettledIn = null
     }

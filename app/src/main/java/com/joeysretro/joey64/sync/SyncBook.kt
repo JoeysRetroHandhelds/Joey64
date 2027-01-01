@@ -40,6 +40,13 @@ internal class SyncBook(private val file: File, private val step: () -> Unit = {
         try { store(all) } catch (e: Exception) { if (before == null) all.remove(path) else all[path] = before; throw if (e is IOException) e else IOException(e) }
     }
 
+    /** Several at once, in one write. */
+    @Synchronized fun writeAll(new: Map<String, Page>) {
+        val all = read(); val next = new.filter { all[it.key] != it.value }
+        if (next.isEmpty()) return
+        store(all + next); all.putAll(next)
+    }
+
     @Synchronized fun pages(): Map<String, Page> = read().toMap()
 
     private fun read(): MutableMap<String, Page> = pages ?: parse(listOf(file, File(file.path + ".new"))).also { pages = it }

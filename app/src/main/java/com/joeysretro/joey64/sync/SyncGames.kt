@@ -31,7 +31,9 @@ sealed interface SyncAsk {
  * decided there; here is which files there are, in which order, and their pictures. Blocks.
  */
 internal class SyncGames(private val space: FileSpace, private val place: SyncPlace, private val book: SyncBook, private val tmp: File,
-                         private val notes: DeviceNotes?, mine: SyncPlace? = null, private val now: () -> Long = System::currentTimeMillis) {
+                         private val notes: DeviceNotes?, mine: SyncPlace? = null, private val now: () -> Long = System::currentTimeMillis,
+                         /** The player picked between two saves of the file at this path. */
+                         private val onChoice: (path: String, shas: Set<String>) -> Unit = { _, _ -> }) {
     private val own: SyncPlace = mine ?: FolderPlace(space) { alive(space) }
     internal val saves = SaveSync(own, place, book, tmp, notes, ::keep, now = now)
     private val states = SaveSync(own, place, book, tmp, notes, ::keep, linesDo = true, now = now)
@@ -82,7 +84,7 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                         when (val a = asker.ask(q) { false }) {
                             SyncAsk.Answer.Back -> return false
                             SyncAsk.Answer.Again -> return@use
-                            else -> { val done = saves.choose(l, a == SyncAsk.Answer.Own); JLog.i(TAG, "$file: ${if (a == SyncAsk.Answer.Own) "this device's" else "the other"} save picked${if (done) "" else ", it changed meanwhile"}") }
+                            else -> { val done = saves.choose(l, a == SyncAsk.Answer.Own); if (done) chosen(path, l); JLog.i(TAG, "$file: ${if (a == SyncAsk.Answer.Own) "this device's" else "the other"} save picked${if (done) "" else ", it changed meanwhile"}") }
                         }
                     }
                     SyncRules.Move.Nothing -> {
@@ -103,26 +105,65 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
     }
 
     /**
-     * Only the choices: two saves that both changed since they were [base], or a clash copy. Everything else is left as it is.
-     * False: back to the library.
+     * For a data folder another program keeps the same on two devices: only what needs the player. Two saves that both changed
+     * since they were [base], a clash copy, and with [shared] (another device uses the folder) a save that is on its way or
+     * only half there. Everything else is the data folder's own rules'. False: back to the library.
      */
-    fun onlyAsk(file: String, base: String?, asker: SyncAsk.Asker): Boolean {
+    fun onlyAsk(file: String, base: String?, asker: SyncAsk.Asker, shared: Boolean = false): Boolean {
         val path = listOf(DataKind.Saves.dir) + file.split('/')
+        val k = path.joinToString("/")
         repeat(20) {
-            book.page(path.joinToString("/")).let { if (base != null && it.base != base) book.write(path.joinToString("/"), it.after(it.base).copy(base = base, sent = emptySet(), deleted = null)) }
+            book.page(k).let { if (base != null && it.base != base) book.write(k, it.after(it.base).copy(base = base, sent = emptySet(), deleted = null)) }
             saves.look(path).use { l ->
-                // With nothing known of when they were the same, two that differ are for the data folder's own rules.
-                if (l.move != SyncRules.Move.Ask || base == null && !l.isClash) return true
-                JLog.i(TAG, "data folder: $l")
-                val q = SyncAsk.Two(l.own, l.own?.let { SavePictures.of(space, file, it.sha) }, l.other!!, SavePictures.of(space, file, l.other.sha))
-                when (val a = asker.ask(q) { false }) {
-                    SyncAsk.Answer.Back -> return false
-                    SyncAsk.Answer.Again -> return@use
-                    else -> if (saves.choose(l, a == SyncAsk.Answer.Own)) return true
+                fun picture() = l.own?.let { SavePictures.of(space, file, it.sha) }
+                if (l.move != SyncRules.Move.Nothing || l.coming != null) JLog.i(TAG, "data folder: $l")
+                val answer = when {
+                    shared && l.unread -> asker.ask(SyncAsk.Unread(l.own, picture())) { again(path) { !it.unread } }
+                    shared && l.coming != null && l.move == SyncRules.Move.Nothing ->
+                        asker.ask(SyncAsk.Coming(l.own, picture(), l.coming)) { again(path) { it.move != SyncRules.Move.Nothing && !it.unread || it.move == SyncRules.Move.Nothing && it.coming == null } }
+                            .also { if (it != SyncAsk.Answer.Back && it != SyncAsk.Answer.Again) saves.pass(l) }
+                    // With nothing known of when they were the same, two that differ are for the data folder's own rules.
+                    l.move != SyncRules.Move.Ask || base == null && !l.isClash -> return true
+                    else -> asker.ask(SyncAsk.Two(l.own, picture(), l.other!!, SavePictures.of(space, file, l.other.sha))) { false }
+                }
+                when {
+                    answer == SyncAsk.Answer.Back -> return false
+                    answer == SyncAsk.Answer.Again -> return@use
+                    l.move != SyncRules.Move.Ask -> return true
+                    else -> if (saves.choose(l, answer == SyncAsk.Answer.Own)) { chosen(path, l); return true }
                 }
             }
         }
         return true
+    }
+    private fun again(path: List<String>, done: (SaveSync.Look) -> Boolean) = try { saves.look(path).use(done) } catch (e: IOException) { false }
+    private fun chosen(path: List<String>, l: SaveSync.Look) = onChoice(path.joinToString("/"), setOfNotNull(l.own?.sha, l.other?.sha))
+
+    /**
+     * Clash copies of save states: the one the sync program left in the slot stays, on every device alike, and the other one
+     * goes to the replaced ones with its picture. Nothing goes that isn't kept and read back there. How many were.
+     */
+    fun clashStates(stop: () -> Boolean = { false }): Int {
+        var n = 0
+        val all = place.names(STATES)
+        for (name in all) {
+            if (stop()) break
+            val slot = SyncRules.clashOf(name)?.takeIf { it.lastIndexOf(".state").let { at -> at > 0 && slotOf(it.substring(0, at), it) } } ?: continue
+            val f = temp(); val g = temp()
+            try {
+                val got = place.fetch(STATES + name, f) ?: continue
+                // Its picture's clash copy has the mark before its own last dot: the same one, in another place.
+                val mark = name.removePrefix(slot.substringBeforeLast('.')).removeSuffix("." + slot.substringAfterLast('.'))
+                val picture = (STATES + "$slot$mark.png").takeIf { it.last() in all }
+                val shown = picture?.let { p -> place.fetch(p, g)?.let { it to g.readBytes() } }
+                val same = temp().let { h -> try { place.fetch(STATES + slot, h)?.sha == got.sha } catch (e: IOException) { false } finally { h.delete() } }
+                if (!same && !ImportStateBackup.keepFile(space, slot, f, got.sum, shown?.second)) { JLog.w(TAG, "$name can't be kept, it stays"); continue }
+                if (!place.remove(STATES + name, got)) continue
+                if (picture != null && shown != null) place.remove(picture, shown.first)
+                n++
+            } catch (e: IOException) { JLog.w(TAG, "$name: $e") } finally { f.delete(); g.delete() }
+        }
+        return n
     }
 
     private fun count(m: SyncRules.Move, r: Result) { if (m == SyncRules.Move.Fetch) r.got++ else if (m != SyncRules.Move.Note && m != SyncRules.Move.Nothing) r.sent++ }

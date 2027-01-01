@@ -434,6 +434,7 @@ private fun moveText(words: Words, o: DataFolderMove.Outcome): String = when (o)
         val left = r.conflicts.size + r.failed.size
         when {
             left > 0 -> words.plural(R.plurals.saves_move_left_behind, left, left)
+            r.toPick > 0 -> words.plural(R.plurals.saves_move_to_pick, r.toPick, r.toPick)
             r.keptAside > 0 -> words.plural(R.plurals.saves_move_kept_aside, r.keptAside, r.keptAside)
             else -> (r.moved + r.alreadyThere).let { words.plural(R.plurals.saves_move_moved, it, it) }
         }
@@ -443,7 +444,7 @@ private fun moveText(words: Words, o: DataFolderMove.Outcome): String = when (o)
 /** What the row's value leaves out, for the description line: saves kept aside (code audit 3, H1), an old folder that couldn't be read (M4). */
 private fun moveNote(words: Words, o: DataFolderMove.Outcome): String? = when (o) {
     is DataFolderMove.Outcome.OldUnreadable -> words.get(R.string.saves_move_old_unreadable_note)
-    is DataFolderMove.Outcome.Moved -> o.result.keptAside.takeIf { it > 0 }?.let { n -> words.plural(R.plurals.saves_move_kept_aside_note, n, n) }
+    is DataFolderMove.Outcome.Moved -> o.result.toPick.takeIf { it > 0 }?.let { n -> words.plural(R.plurals.saves_move_to_pick_note, n, n) } ?: o.result.keptAside.takeIf { it > 0 }?.let { n -> words.plural(R.plurals.saves_move_kept_aside_note, n, n) }
     else -> null
 }
 

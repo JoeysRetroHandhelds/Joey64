@@ -1566,6 +1566,14 @@
         <item quantity="one">Moved · %1$d old save in backups</item>
         <item quantity="other">Moved · %1$d old saves in backups</item>
     </plurals>
+    <plurals name="saves_move_to_pick">
+        <item quantity="one">Moved · %1$d game has two saves</item>
+        <item quantity="other">Moved · %1$d games have two saves</item>
+    </plurals>
+    <plurals name="saves_move_to_pick_note">
+        <item quantity="one">%1$d game has a save on this device and another one in the new folder. Nothing was replaced: you pick when you start the game.</item>
+        <item quantity="other">%1$d games have a save on this device and another one in the new folder. Nothing was replaced: you pick when you start each game.</item>
+    </plurals>
     <plurals name="saves_move_moved">
         <item quantity="one">Moved · %1$d file</item>
         <item quantity="other">Moved · %1$d files</item>
@@ -1585,7 +1593,7 @@
     <string name="saves_restore_help">Brings back a Joey64 backup. Files with the same name are replaced; the rest stay.</string>
     <string name="saves_import_ra_help">Copies RetroArch\'s N64 saves and save states into Joey64. RetroArch\'s own files aren\'t changed.</string>
     <string name="saves_import_fz_help">Copies M64Plus FZ\'s N64 saves and save states into Joey64, from its game data folder or an exported copy. M64Plus FZ\'s own files aren\'t changed.</string>
-    <string name="saves_data_folder_help">Where your saves, save states, screenshots, the cheats you turn on, save backups, BIOS files, box art, texture packs and a copy of your settings live.</string>
+    <string name="saves_data_folder_help">Where your saves, save states, screenshots, the cheats you turn on, save backups, BIOS files, box art, texture packs and a copy of your settings live.\nIt can be a folder that Syncthing keeps the same on all your devices: pick it as the data folder on each one. Box art and textures can be left out there.</string>
     <string name="saves_recovery_help">Saved every few minutes while you play, and offered if Joey64 closes by itself. Off: no crash question.</string>
     <string name="saves_line_last_import">Last import</string>
     <string name="saves_line_copied">Copied</string>
@@ -5292,22 +5300,14 @@
     <string name="picker_missing_settings">Open settings</string>
     <!-- Save sync: the same saves on several devices, through a place the player picks. -->
     <string name="sync_title">Save sync</string>
-    <string name="sync_help">Go on with a game on another device. Your in-game saves and save states go to a place you pick, and every device with Joey64 can use it.\nIf two devices both have a new save, you choose. The other one is kept.</string>
+    <string name="sync_help">Go on with a game on another device. Your in-game saves and save states go to an online place you pick, and every device with Joey64 can use it.\nIf two devices both have a new save, you choose. The other one is kept.</string>
     <string name="sync_where">Where should your saves be kept in sync? Pick the same place on each device.</string>
-    <string name="sync_place_folder">A folder</string>
-    <string name="sync_place_folder_line">For example one that Syncthing keeps the same on your devices</string>
-    <string name="sync_is_data_folder">That\'s your data folder, or inside it. Pick another one.</string>
     <string name="sync_folder_line">Folder: %1$s</string>
-    <string name="sync_now">Send and get now</string>
-    <string name="sync_busy">Sending and getting…</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_busy">Syncing…</string>
     <string name="sync_all_sent">Everything is sent.</string>
     <string name="sync_last_time">Last time: %1$s</string>
     <string name="sync_another_place">Use another place</string>
-    <string name="sync_stop">Stop syncing</string>
-    <string name="sync_stop_title">Stop syncing?</string>
-    <string name="sync_stop_text">This device stops syncing. Your saves stay on this device and in the folder.</string>
-    <string name="sync_keep_on">Keep syncing</string>
-    <string name="sync_folder_lost">The folder can\'t be reached. You can play as always.</string>
     <string name="sync_try_again">Try again</string>
     <string name="sync_back_to_library">Back to library</string>
     <string name="sync_two_title">This game has two saves</string>
@@ -5328,11 +5328,8 @@
     <string name="sync_unread_text">Nothing was replaced. This device\'s own save is still here.</string>
     <string name="sync_unread_text_none">Nothing was replaced.</string>
     <string name="sync_play_own">Play with this device\'s save</string>
-    <string name="sync_row_folder">Synced with your folder</string>
     <string name="sync_not_sent">Not sent yet</string>
-    <string name="sync_not_sent_line">It\'s sent when Joey64 is open and can reach the folder.</string>
     <string name="sync_send_now">Send now</string>
-    <string name="sync_sent_line">This save is in your folder too.</string>
     <string name="sync_day_today">today at %1$s</string>
     <string name="sync_day_yesterday">yesterday at %1$s</string>
     <string name="sync_day_other">on %1$s at %2$s</string>
@@ -5343,10 +5340,6 @@
     <plurals name="sync_stop_unsent">
         <item quantity="one">%1$d save hasn\'t been sent yet. It stays on this device.</item>
         <item quantity="other">%1$d saves haven\'t been sent yet. They stay on this device.</item>
-    </plurals>
-    <plurals name="sync_folder_lost_unsent">
-        <item quantity="one">The folder can\'t be reached. You can play as always; %1$d save is sent when it can be reached again.</item>
-        <item quantity="other">The folder can\'t be reached. You can play as always; %1$d saves are sent when it can be reached again.</item>
     </plurals>
     <string name="sync_place_dav">WebDAV</string>
     <string name="sync_place_dav_line">Nextcloud and many NAS boxes</string>

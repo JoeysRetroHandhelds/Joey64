@@ -1,17 +1,12 @@
 package com.joeysretro.joey64.sync
 
 import android.content.Context
-import android.net.Uri
-import android.provider.DocumentsContract
 import com.joeysretro.joey64.JLog
 import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.DirSpace
 import com.joeysretro.joey64.launcher.storage.FileSpace
 import com.joeysretro.joey64.launcher.storage.SrmSync
-import com.joeysretro.joey64.launcher.storage.SubSpace
-import com.joeysretro.joey64.launcher.storage.TreeRules
-import com.joeysretro.joey64.launcher.storage.TreeSpace
 import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,12 +41,11 @@ object SyncCenter {
     /** A game start is waiting: a pass stops after the file it is at. */
     @Volatile private var hurry = false
     @Volatile private var lookedAt = 0L
+    @Volatile private var folderAt = 0L
     /** The library asked while the last game was still being put away. */
     @Volatile private var missed = false
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    /** The picked folder, or null when Save sync is off. */
-    fun folder(context: Context): String? = prefs(context).getString("folder", null)
 
     /** The WebDAV sign-in, without its password. */
     internal class Dav(val address: String, val user: String) {
@@ -64,7 +58,7 @@ object SyncCenter {
     internal fun dav(context: Context): Dav? = prefs(context).let { p -> p.getString("dav_address", null)?.let { Dav(it, p.getString("dav_user", null).orEmpty()) } }
 
     /** What tells one place from another: what both sides last had is kept for each. Null when Save sync is off. */
-    private fun place(context: Context): String? = folder(context) ?: dav(context)?.let { "dav ${it.address} ${it.user}" }
+    private fun place(context: Context): String? = dav(context)?.let { "dav ${it.address} ${it.user}" }
     fun on(context: Context) = place(context) != null
 
     /** What goes over mobile data (WebDAV): small saves only unless the player says otherwise. */
@@ -84,7 +78,7 @@ object SyncCenter {
     internal fun useDav(context: Context, address: String, user: String, password: String) {
         val sealed = com.joeysretro.joey64.launcher.settings.KeystoreBox.seal(password.toByteArray(Charsets.UTF_8))
         val before = place(context)
-        prefs(context).edit().remove("folder").putString("dav_address", address).putString("dav_user", user.trim()).putString("dav_sealed", sealed).remove("denied").remove("denied_asked").commit()
+        prefs(context).edit().putString("dav_address", address).putString("dav_user", user.trim()).putString("dav_sealed", sealed).remove("denied").remove("denied_asked").commit()
         if (place(context) != before) prefs(context).edit().putLong("lastAt", 0L).commit()
         _now.value = Now(turn = _now.value.turn + 1)
         JLog.i(TAG, "WebDAV is used from now on")
@@ -98,26 +92,10 @@ object SyncCenter {
     fun states(context: Context) = prefs(context).getBoolean("states", true)
     fun setStates(context: Context, on: Boolean) { prefs(context).edit().putBoolean("states", on).apply() }
 
-    /** Uses the folder [tree] from now on. False for the data folder itself, or one inside the other. */
-    fun useFolder(context: Context, tree: String): Boolean {
-        if (sameAsData(context, tree)) return false
-        try { context.contentResolver.takePersistableUriPermission(Uri.parse(tree), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-        catch (e: SecurityException) { JLog.w(TAG, "the folder's grant can't be kept: $e") }
-        prefs(context).edit().forget().putString("folder", tree).putLong("lastAt", 0L).commit()
-        JLog.i(TAG, "a folder is used from now on")
-        sendAndGet(context)
-        return true
-    }
-
-    fun sameAsData(context: Context, tree: String): Boolean {
-        val data = Uri.parse(DataFolders.treeUri(context) ?: return false); val t = Uri.parse(tree)
-        return TreeRules.overlaps(data.authority, DocumentsContract.getTreeDocumentId(data), t.authority, DocumentsContract.getTreeDocumentId(t))
-    }
-
-    /** Off. A pass that runs stops at its next file ([left]), so the screen never waits for one. Nothing is deleted on either side. What both sides last had is kept, for when the same folder is picked again. */
+    /** Off. A pass that runs stops at its next file ([left]), so the screen never waits for one. Nothing is deleted on either side. What both sides last had is kept, for when the same place is picked again. */
     fun stop(context: Context) { prefs(context).edit().forget().commit(); running?.stop(); _now.value = Now(turn = _now.value.turn + 1); JLog.i(TAG, "off") }
 
-    private fun android.content.SharedPreferences.Editor.forget() = apply { for (k in listOf("folder", "dav_address", "dav_user", "dav_sealed", "denied", "denied_asked")) remove(k) }
+    private fun android.content.SharedPreferences.Editor.forget() = apply { for (k in listOf("dav_address", "dav_user", "dav_sealed", "denied", "denied_asked")) remove(k) }
 
     /** Whether the place a pass began with is no longer the one that is set up. */
     private fun left(context: Context, was: String?) = place(context) != was
@@ -128,7 +106,10 @@ object SyncCenter {
     /** This device's name for the others, and its id. */
     private fun device(context: Context): Pair<String, String> {
         val named = try { android.provider.Settings.Global.getString(context.contentResolver, "device_name") } catch (e: Exception) { null }
-        val id = prefs(context).getString("id", null) ?: java.util.UUID.randomUUID().toString().take(8).also { prefs(context).edit().putString("id", it).commit() }
+        // The same after a reinstall, so a folder's own note stays this device's; of no use to anyone else.
+        val own = try { android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID) } catch (e: Exception) { null }
+        val id = own?.takeIf { it.isNotBlank() }?.let { FolderPlace.hex(java.security.MessageDigest.getInstance("SHA-256").digest("joey64 sync $it".toByteArray())).take(8) }
+            ?: prefs(context).getString("id", null) ?: java.util.UUID.randomUUID().toString().take(8).also { prefs(context).edit().putString("id", it).commit() }
         return (named?.takeIf { it.isNotBlank() } ?: com.joeysretro.joey64.saves.AppBackup.deviceModel()) to id
     }
 
@@ -147,27 +128,13 @@ object SyncCenter {
             val there = WebDavPlace(url, WebDavPlace.auth(d.user, String(password, Charsets.UTF_8)), part(context), tmp(context), quick).also { running = it }
             return SyncGames(DataFolders.current(context).space, there, book(context, place(context)!!), tmp(context), DeviceNotes(there, tmp(context), name, id, hold = 5_000L))
         }
-        val tree = folder(context) ?: return null
-        val whole = TreeSpace(context.contentResolver, Uri.parse(tree))
-        val space = own(whole, Uri.parse(tree))
-        val place = FolderPlace(space) { whole.readable() }
-        val (name, id) = device(context)
-        return SyncGames(DataFolders.current(context).space, place, book(context, tree), tmp(context), DeviceNotes(place, tmp(context), name, id, hold = 1_500L))
+        return null
     }
 
     private fun refused(context: Context) {
         prefs(context).edit().putBoolean("denied", true).commit()
         JLog.w(TAG, "WebDAV: the sign-in isn't taken any more")
         _now.value = _now.value.copy(reached = false, denied = true, turn = _now.value.turn + 1)
-    }
-
-    /** Joey64's own folder in the one that was picked, which can hold other things; that one itself when it is called Joey64. */
-    private fun own(whole: TreeSpace, tree: Uri): FileSpace {
-        val name = DocumentsContract.getTreeDocumentId(tree).substringAfterLast(':').substringAfterLast('/')
-        val space: FileSpace = if (name.equals(OWN, ignoreCase = true)) whole else SubSpace(whole, listOf(OWN))
-        // Its pictures stay out of the gallery.
-        try { if (whole.readable() && !space.exists(listOf(DataKind.NO_MEDIA))) space.openWrite(listOf(DataKind.NO_MEDIA)).close() } catch (e: Exception) { }
-        return space
     }
 
     /**
@@ -184,8 +151,9 @@ object SyncCenter {
                 hurry = false
                 if (asker == null || saveName.isEmpty()) { SrmSync.pull(context, saveName); return true }
                 val r = SyncGames.Result()
-                try { if (!sharedFolder(context, saveName, asker)) return false } catch (e: Exception) { JLog.w(TAG, "the data folder's two saves can't be compared: $e") }
+                try { if (!folder(context)?.atStart(SrmSync.syncNames(context, saveName), isShared(context), asker).let { it != false }) return false } catch (e: Exception) { JLog.w(TAG, "the data folder's two saves can't be compared: $e") }
                 SrmSync.pull(context, saveName)
+                try { folder(context)?.tell(SrmSync.allInStep(context), say = false) } catch (e: Exception) { JLog.w(TAG, "$e") }
                 val g = games(context, quick = true) ?: return true
                 val goes = goes(context); val began = android.os.SystemClock.elapsedRealtime()
                 try {
@@ -204,23 +172,44 @@ object SyncCenter {
         } finally { hurry = false }
     }
 
-    /**
-     * The data folder can itself be one that another program keeps the same on two devices: both the save here and the folder's
-     * changed since they were the same, or that program put this device's aside as a clash copy. Today's rules ([SrmSync]) see
-     * to everything else. False: back to the library.
-     */
-    private fun sharedFolder(context: Context, saveName: String, asker: SyncAsk.Asker): Boolean {
-        val folder = DataFolders.current(context)
-        if (folder.isInternal) return true
-        val book = book(context, "data " + DataFolders.treeUri(context))
-        val work = FolderPlace(DirSpace(context.filesDir)) { true }
-        val g = SyncGames(folder.space, FolderPlace(folder.space) { SyncGames.alive(folder.space) }, book, tmp(context), null, mine = work)
-        for (file in SrmSync.syncNames(context, saveName)) {
-            if (!file.endsWith(".srm")) continue
-            val base = SrmSync.inStep(context, file)
-            if (!g.onlyAsk(file, base, asker)) return false
+    /** The picked data folder, which another program may keep the same on two devices; null for Joey64's own storage. */
+    private fun folder(context: Context): SharedFolder? {
+        val data = DataFolders.current(context)
+        if (data.isInternal) return null
+        val (name, id) = device(context)
+        val steps = object : SharedFolder.Steps {
+            override fun inStep(name: String) = SrmSync.inStep(context, name)
+            override fun changed(name: String) = SrmSync.folderChanged(context, data.space, name)
+            override fun joined(name: String) = SrmSync.joined(context, name)
+            override fun picked(name: String) = SrmSync.picked(context, name)
         }
-        return true
+        return SharedFolder(data.space, DirSpace(context.filesDir), book(context, "data " + DataFolders.treeUri(context)), tmp(context), name, id, steps, onChoice = { path, shas ->
+            // The online place can still have either: the player has decided about both, so neither is asked about there.
+            place(context)?.let { p -> val b = book(context, p); b.page(path).let { b.write(path, it.copy(sent = (it.sent + shas).toList().takeLast(SaveSync.SENT_MOST - 1).toSet())) } }
+        })
+    }
+
+    /** Whether another device was seen to play from the data folder in use. */
+    private fun isShared(context: Context) = DataFolders.treeUri(context)?.let { prefs(context).getString("shared", null) == it } == true
+
+    /** Whether another device plays from [space], the data folder in use, as of now. */
+    internal fun shared(context: Context, space: FileSpace): Boolean = synchronized(lock) {
+        val (name, id) = device(context)
+        try { DeviceNotes(FolderPlace(space) { SyncGames.alive(space) }, tmp(context), name, id).others().isNotEmpty() || isShared(context) } catch (e: Exception) { isShared(context) }
+    }
+
+    /** What is in step with the data folder is noted, and said there when another device plays from it. [look]: first whether one does, and its states' clash copies are seen to. */
+    private fun folderTold(context: Context, look: Boolean) {
+        val tree = DataFolders.treeUri(context) ?: return
+        try {
+            synchronized(lock) {
+                val f = folder(context) ?: return
+                if (look) f.others().let { if (it != isShared(context)) { prefs(context).edit().putString("shared", if (it) tree else null).commit(); JLog.i(TAG, "data folder: ${if (it) "another device plays from it too" else "only this device plays from it"}") } }
+                val shared = isShared(context)
+                f.tell(SrmSync.allInStep(context), say = look || shared)
+                if (look && shared && playing == null && !hurry) { commitStates(context); f.clashStates { hurry || playing != null }.let { if (it > 0) JLog.i(TAG, "data folder: $it clash copies of save states kept among the replaced ones") } }
+            }
+        } catch (e: Exception) { JLog.w(TAG, "the data folder's devices: $e") }
     }
 
     private fun commitStates(context: Context) { GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS); GameStates.commitAllNow(context) }
@@ -233,13 +222,14 @@ object SyncCenter {
 
     private fun send(context: Context, saveName: String, then: () -> Unit) {
         val app = context.applicationContext
-        if (saveName.isEmpty() || !on(app)) { then(); return }
+        if (saveName.isEmpty() || !on(app) && DataFolders.treeUri(app) == null) { then(); return }
         worker.execute {
+            folderTold(app, look = false)
             try {
                 synchronized(lock) {
                     val g = games(app) ?: return@synchronized
                     val tree = place(app); val goes = goes(app)
-                    val files = SrmSync.syncNames(app, saveName).filter { goes(goes, it) }.map { SrmSync.savePath(it) }
+                    val files = SrmSync.syncNames(app, saveName).filter { goes(goes, it) && !SrmSync.joined(app, it) }.map { SrmSync.savePath(it) }
                     val r = g.pass(files, sendOnly = true, stop = { hurry || left(app, tree) })
                     if (states(app) && !hurry && !r.offline && goes == Mobile.All) { commitStates(app); g.pass(g.allStates(saveName), r, sendOnly = true, stop = { hurry || left(app, tree) }) }
                     JLog.i(TAG, "after play: $r")
@@ -252,6 +242,8 @@ object SyncCenter {
     /** The library is in front: what changed on either side goes and comes, at most once a minute. */
     fun resumed(context: Context) {
         val t = android.os.SystemClock.elapsedRealtime()
+        val app = context.applicationContext
+        if (DataFolders.treeUri(app) != null && (folderAt == 0L || t - folderAt >= LOOK_MS)) { folderAt = t; worker.execute { folderTold(app, look = true) } }
         if (!on(context) || lookedAt != 0L && t - lookedAt < LOOK_MS) return
         sendAndGet(context)
     }

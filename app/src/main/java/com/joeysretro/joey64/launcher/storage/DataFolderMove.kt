@@ -144,7 +144,10 @@ object DataFolderMove {
             lease.clear()
             transferStarted = true
             var stopped = false
-            val data = if (!oldReadable) null else DataMover.prepare(from.space, target.space, DataFolders.KINDS, settle = true, stop = { stopped = true }) {
+            // Other devices play from the old folder too: it stays as it is for them.
+            val leave = oldReadable && !from.isInternal && com.joeysretro.joey64.sync.SyncCenter.shared(context, from.space)
+            val join = if (tree == null || !oldReadable) null else FolderJoin(context, from)
+            val data = if (!oldReadable) null else DataMover.prepare(from.space, target.space, DataFolders.KINDS, settle = true, stop = { stopped = true }, join = join, leave = leave) {
                 progress(Phase.Transferring)
             }
             // Nothing has left the old folder yet.
@@ -153,9 +156,10 @@ object DataFolderMove {
             if (oldReadable && !from.isInternal) com.joeysretro.joey64.launcher.boxart.Covers.store(context).settle()
             com.joeysretro.joey64.launcher.boxart.Covers.moving(true)
             val covers = if (!oldReadable || from.isInternal) null
-                else DataMover.prepare(from.space, target.space, listOf(DataKind.BoxArt)) { progress(Phase.Transferring) }
+                else DataMover.prepare(from.space, target.space, listOf(DataKind.BoxArt), leave = leave) { progress(Phase.Transferring) }
             DataFolderRules.hideFromGallery(target.space, if (covers != null) DataFolders.KINDS + DataKind.BoxArt else DataFolders.KINDS)
             if (tree != null && !SaveFormats.mark(context, tree)) return@withContext Outcome.Failed
+            if (tree != null && !SrmSync.join(context, tree, join?.names.orEmpty() + SrmSync.joinedNames(context))) return@withContext Outcome.Failed
             if (!DataFolders.set(context, tree, oldLost = !oldReadable)) return@withContext Outcome.Failed
             try {
                 SettingsStore(context).setDataFolder(tree)
@@ -168,7 +172,7 @@ object DataFolderMove {
             try { lease.publish(tree) }
             catch (e: Exception) { JLog.w(TAG, "texture destination deferred until next kick: $e") }
             val res = data?.let {
-                DataMover.settleSaves(from.space, target.space, it(), fromIsWorkingCopy = from.isInternal)
+                DataMover.settleSaves(from.space, target.space, it(), fromIsWorkingCopy = from.isInternal, leave = leave)
             }
             val art = covers?.invoke()
             com.joeysretro.joey64.launcher.boxart.Covers.moving(false)
@@ -190,7 +194,7 @@ object DataFolderMove {
                 Outcome.OldUnreadable
             } else {
                 JLog.i(TAG, "data folder: moved ${res.moved}, already there ${res.alreadyThere}, saves kept aside ${res.keptAside}, " +
-                    "left ${res.conflicts.size}, failed ${res.failed.size}")
+                    "to pick ${res.toPick}${if (leave) ", the old folder left as it is" else ""}, left ${res.conflicts.size}, failed ${res.failed.size}")
                 Outcome.Moved(res)
             }
         } catch (e: CancellationException) {

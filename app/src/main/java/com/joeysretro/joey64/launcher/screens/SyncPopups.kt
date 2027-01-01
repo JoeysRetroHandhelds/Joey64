@@ -108,11 +108,7 @@ fun SyncQuestionPopup(game: String, ask: SyncAsk, answer: (SyncAsk.Answer) -> Un
 
 /** Settings › Saves › Save sync's value. */
 internal fun syncValue(context: Context, words: Words): String =
-    words.get(if (!SyncCenter.on(context)) R.string.common_off else if (SyncCenter.dav(context) != null) R.string.sync_place_dav else R.string.sync_place_folder)
-
-/** Where the saves are, as the player knows it: "Internal storage › Sync › Joey64". */
-private fun folderPath(context: Context, tree: String): String = try { FolderNames.of(context, android.net.Uri.parse(tree)).let { n -> (listOf(n.place) + n.folders).filter { it.isNotEmpty() } }
-    .let { if (it.last().equals("Joey64", ignoreCase = true)) it else it + "Joey64" }.joinToString(" › ") } catch (e: Exception) { "Joey64" }
+    words.get(if (!SyncCenter.on(context)) R.string.common_off else R.string.sync_place_dav)
 
 @Composable
 private fun Problem(text: String, below: Boolean = false) = Text(text, style = JoeyTheme.type.note, color = JoeyTheme.colors.error,
@@ -221,25 +217,17 @@ fun SyncFlow(close: () -> Unit) {
     var on by remember { mutableStateOf(SyncCenter.on(context)) }
     var step by remember { mutableStateOf(if (on) "on" else "places") }
     var row by remember { mutableStateOf("now") }
-    var place by remember { mutableStateOf("dav") }
     var states by remember { mutableStateOf(SyncCenter.states(context)) }
     var mobile by remember { mutableStateOf(SyncCenter.mobile(context)) }
-    var refused by remember { mutableStateOf(false) }
     val now by SyncCenter.now.collectAsState()
     val hints = listOf(Hint("A", w(R.string.hint_select)), Hint("B", w(R.string.hint_back)))
     val dav = remember(step, now.turn) { SyncCenter.dav(context) }
     val denied = remember(step, now.turn) { SyncCenter.denied(context) }
-    val pick = rememberFilePicker(ActivityResultContracts.OpenDocumentTree()) { tree ->
-        tree ?: return@rememberFilePicker
-        if (SyncCenter.useFolder(context, tree.toString())) { on = true; refused = false; row = "now"; step = "on" } else refused = true
-    }
     when (step) {
         "places" -> JoeyDialog(onDismiss = { if (on) { row = "other"; step = "on" } else close() }, hints = hints, width = 470.dp) {
             Column {
                 PopupTitle(w(R.string.sync_title), w(R.string.sync_where))
-                JoeyRow(w(R.string.sync_place_dav), Modifier.initialFocus(place == "dav"), value = "›", detail = w(R.string.sync_place_dav_line), detailMaxLines = 3) { place = "dav"; refused = false; step = "dav" }
-                JoeyRow(w(R.string.sync_place_folder), Modifier.initialFocus(place == "folder"), value = "›", detail = w(R.string.sync_place_folder_line), detailMaxLines = 3) { place = "folder"; pick.launch(null) }
-                if (refused) Problem(w(R.string.sync_is_data_folder), below = true)
+                JoeyRow(w(R.string.sync_place_dav), Modifier.initialFocus(), value = "›", detail = w(R.string.sync_place_dav_line), detailMaxLines = 3) { step = "dav" }
             }
         }
         "dav" -> DavForm(back = { step = if (on && denied) "on" else "places" }, done = { on = true; row = "now"; step = "on" })
@@ -253,9 +241,9 @@ fun SyncFlow(close: () -> Unit) {
         }
         "stop" -> JoeyDialog(onDismiss = { row = "stop"; step = "on" }, hints = hints, width = 470.dp) {
             Column {
-                PopupTitle(if (dav != null) w(R.string.sync_out_title, dav.host) else w(R.string.sync_stop_title), if (dav != null) w(R.string.sync_out_text, dav.host) else w(R.string.sync_stop_text))
-                JoeyRow(w(if (dav != null) R.string.sync_stay else R.string.sync_keep_on), Modifier.initialFocus()) { row = "stop"; step = "on" }
-                JoeyRow(w(if (dav != null) R.string.sync_out else R.string.sync_stop), detail = now.unsent?.takeIf { it > 0 }?.let { words.plural(R.plurals.sync_stop_unsent, it, it) }) { SyncCenter.stop(context); close() }
+                PopupTitle(w(R.string.sync_out_title, dav?.host.orEmpty()), w(R.string.sync_out_text, dav?.host.orEmpty()))
+                JoeyRow(w(R.string.sync_stay), Modifier.initialFocus()) { row = "stop"; step = "on" }
+                JoeyRow(w(R.string.sync_out), detail = now.unsent?.takeIf { it > 0 }?.let { words.plural(R.plurals.sync_stop_unsent, it, it) }) { SyncCenter.stop(context); close() }
             }
         }
         else -> JoeyDialog(onDismiss = close, hints = hints, width = 470.dp) {
@@ -263,21 +251,18 @@ fun SyncFlow(close: () -> Unit) {
                 val last = now.lastAt.takeIf { it > 0 } ?: SyncCenter.lastAt(context)
                 val lastLine = if (last > 0) w(R.string.sync_last_time, SlotDates.withTime(words, last, System.currentTimeMillis())) else null
                 val left = now.unsent?.takeIf { it > 0 }
-                PopupTitle(w(R.string.sync_title), if (dav != null) w(R.string.sync_place_dav) + " · ${dav.user}@${dav.host}\n" + w(R.string.sync_folder_line, dav.folders.joinToString(" › "))
-                    else w(R.string.sync_place_folder) + "\n" + w(R.string.sync_folder_line, folderPath(context, SyncCenter.folder(context).orEmpty())))
+                PopupTitle(w(R.string.sync_title), w(R.string.sync_place_dav) + " · ${dav?.user.orEmpty()}@${dav?.host.orEmpty()}\n" + w(R.string.sync_folder_line, dav?.folders.orEmpty().joinToString(" › ")))
                 if (denied) Problem(w(R.string.sync_again_text, dav?.host.orEmpty()))
-                else if (!now.reached && !now.busy) Problem(
-                    if (dav != null) left?.let { words.plural(R.plurals.sync_dav_lost_unsent, it, it) } ?: w(R.string.sync_dav_lost)
-                    else left?.let { words.plural(R.plurals.sync_folder_lost_unsent, it, it) } ?: w(R.string.sync_folder_lost))
+                else if (!now.reached && !now.busy) Problem(left?.let { words.plural(R.plurals.sync_dav_lost_unsent, it, it) } ?: w(R.string.sync_dav_lost))
                 if (denied) JoeyRow(w(R.string.sync_sign_in), Modifier.initialFocus(row == "now"), value = "›", detail = lastLine) { step = "dav" }
                 else JoeyRow(w(if (now.reached) R.string.sync_now else R.string.sync_try_again), Modifier.initialFocus(row == "now"),
                     detail = if (now.busy) w(R.string.sync_busy) else listOfNotNull(when { !now.reached -> null; now.unsent == 0 -> w(R.string.sync_all_sent); left != null -> words.plural(R.plurals.sync_unsent, left, left); else -> null }, lastLine)
                         .joinToString(" ").ifEmpty { null }) { if (!now.busy) SyncCenter.sendAndGet(context) }
                 JoeyRow(w(R.string.saves_page_states), value = w(if (states) R.string.common_on else R.string.common_off)) { states = !states; SyncCenter.setStates(context, states) }
-                if (dav != null) JoeyRow(w(R.string.sync_mobile), Modifier.initialFocus(row == "mobile"), value = w(mobileWord(mobile)) + " ›") { step = "mobile" }
+                JoeyRow(w(R.string.sync_mobile), Modifier.initialFocus(row == "mobile"), value = w(mobileWord(mobile)) + " ›") { step = "mobile" }
                 PopupDivider()
-                JoeyRow(w(R.string.sync_another_place), Modifier.initialFocus(row == "other"), value = "›") { place = if (dav != null) "dav" else "folder"; step = "places" }
-                JoeyRow(w(if (dav != null) R.string.sync_out else R.string.sync_stop), Modifier.initialFocus(row == "stop")) { step = "stop" }
+                JoeyRow(w(R.string.sync_another_place), Modifier.initialFocus(row == "other"), value = "›") { step = "places" }
+                JoeyRow(w(R.string.sync_out), Modifier.initialFocus(row == "stop")) { step = "stop" }
             }
         }
     }

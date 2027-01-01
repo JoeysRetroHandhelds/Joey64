@@ -1283,6 +1283,12 @@
     <plurals name="saves_move_kept_aside">
         <item quantity="other">已移动 · %1$d 个旧存档已移至 backups</item>
     </plurals>
+    <plurals name="saves_move_to_pick">
+        <item quantity="other">已移动 · %1$d 个游戏有两个存档</item>
+    </plurals>
+    <plurals name="saves_move_to_pick_note">
+        <item quantity="other">有 %1$d 个游戏在此设备和新文件夹中各有一个不同的存档。没有替换任何存档：启动游戏时由你选择。</item>
+    </plurals>
     <plurals name="saves_move_moved">
         <item quantity="other">已移动 · %1$d 个文件</item>
     </plurals>
@@ -1299,7 +1305,7 @@
     <string name="saves_restore_help">还原 Joey64 备份。同名文件将被替换，其余文件保留。</string>
     <string name="saves_import_ra_help">将 RetroArch 的 N64 存档和即时存档复制到 Joey64，不会修改 RetroArch 的原有文件。</string>
     <string name="saves_import_fz_help">从 M64Plus FZ 的游戏数据文件夹或导出副本中复制 N64 存档和即时存档到 Joey64，不会修改 M64Plus FZ 的原有文件。</string>
-    <string name="saves_data_folder_help">用于存放存档、即时存档、截图、已启用的金手指、存档备份、BIOS 文件、封面图、材质包以及设置副本。</string>
+    <string name="saves_data_folder_help">用于存放存档、即时存档、截图、已启用的金手指、存档备份、BIOS 文件、封面图、材质包以及设置副本。\n它可以是由 Syncthing 在所有设备间保持一致的文件夹：请在每台设备上将其选为数据文件夹。封面图和材质可以不参与同步。</string>
     <string name="saves_recovery_help">游玩时每隔几分钟自动保存一次；若 Joey64 意外退出，下次启动时将提示恢复。关闭则不再提示闪退恢复。</string>
     <string name="saves_line_last_import">上次导入</string>
     <string name="saves_line_copied">已复制</string>
@@ -4328,22 +4334,14 @@
     <string name="picker_missing_text">Joey64 使用 Android 的“文件”应用来选择文件夹，但此设备上该应用已停用或缺失。请在 Android 设置中启用它，然后重试。</string>
     <string name="picker_missing_settings">打开设置</string>
     <string name="sync_title">存档同步</string>
-    <string name="sync_help">换台设备接着玩。游戏内存档和即时存档会放到你选择的位置，每台装有 Joey64 的设备都能使用。\n如果两台设备都有新存档，由你选择。另一个会保留。</string>
+    <string name="sync_help">换台设备接着玩。游戏内存档和即时存档会放到你选择的在线位置，每台装有 Joey64 的设备都能使用。\n如果两台设备都有新存档，由你选择。另一个会保留。</string>
     <string name="sync_where">存档要在哪里保持同步？请在每台设备上选择同一个位置。</string>
-    <string name="sync_place_folder">文件夹</string>
-    <string name="sync_place_folder_line">例如由 Syncthing 在各设备间保持一致的文件夹</string>
-    <string name="sync_is_data_folder">这是你的数据文件夹，或在它里面。请选择其他文件夹。</string>
     <string name="sync_folder_line">文件夹：%1$s</string>
-    <string name="sync_now">立即收发</string>
-    <string name="sync_busy">正在收发…</string>
+    <string name="sync_now">立即同步</string>
+    <string name="sync_busy">正在同步…</string>
     <string name="sync_all_sent">已全部发送。</string>
     <string name="sync_last_time">上次：%1$s</string>
     <string name="sync_another_place">使用其他位置</string>
-    <string name="sync_stop">停止同步</string>
-    <string name="sync_stop_title">停止同步？</string>
-    <string name="sync_stop_text">此设备将停止同步。存档会保留在此设备和该文件夹中。</string>
-    <string name="sync_keep_on">继续同步</string>
-    <string name="sync_folder_lost">无法访问该文件夹。你可以照常游戏。</string>
     <string name="sync_try_again">重试</string>
     <string name="sync_back_to_library">返回游戏库</string>
     <string name="sync_two_title">此游戏有两个存档</string>
@@ -4364,11 +4362,8 @@
     <string name="sync_unread_text">没有替换任何内容。此设备自己的存档仍在。</string>
     <string name="sync_unread_text_none">没有替换任何内容。</string>
     <string name="sync_play_own">使用此设备的存档开始</string>
-    <string name="sync_row_folder">与文件夹同步</string>
     <string name="sync_not_sent">尚未发送</string>
-    <string name="sync_not_sent_line">Joey64 打开并能访问该文件夹时就会发送。</string>
     <string name="sync_send_now">立即发送</string>
-    <string name="sync_sent_line">此存档也已在你的文件夹中。</string>
     <string name="sync_day_today">"今天 %1$s "</string>
     <string name="sync_day_yesterday">"昨天 %1$s "</string>
     <string name="sync_day_other">"%1$s %2$s "</string>
@@ -4377,9 +4372,6 @@
     </plurals>
     <plurals name="sync_stop_unsent">
         <item quantity="other">%1$d 个存档尚未发送，会保留在此设备上。</item>
-    </plurals>
-    <plurals name="sync_folder_lost_unsent">
-        <item quantity="other">无法访问该文件夹。你可以照常游戏；恢复访问后会发送 %1$d 个存档。</item>
     </plurals>
     <string name="sync_place_dav">WebDAV</string>
     <string name="sync_place_dav_line">Nextcloud 和许多 NAS 设备</string>

@@ -79,5 +79,20 @@ internal class DeviceNotes(private val place: SyncPlace, private val tmp: File, 
         } catch (e: PlaceOffline) { throw e } catch (_: Exception) { false } finally { f.delete(); was.delete() }
     }
 
+    /** This device's note holds [saves] as well, and is there even when it has nothing to say: that is how the others see it. */
+    fun writeAll(saves: Map<String, DeviceNote.Saved>): Boolean {
+        val f = file(); val was = file()
+        return try {
+            val got = place.fetch(own, was)
+            val before = if (got == null) null else DeviceNote.of(was.readBytes())
+            val all = before?.saves.orEmpty() + saves
+            if (before != null && before.saves == all) return true
+            val bytes = DeviceNote(device, id, all).json()
+            f.writeBytes(bytes)
+            place.put(own, f, Got(FolderPlace.hex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)),
+                com.joeysretro.joey64.launcher.storage.SaveCheck.Sum.of(bytes), 0L), got)
+        } catch (e: java.io.IOException) { false } finally { f.delete(); was.delete() }
+    }
+
     private companion object { const val MOST = 32 }
 }
