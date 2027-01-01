@@ -862,7 +862,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "roadPack" -> RoadPack.draw(c,art,values)
                 "gadgetWatch" -> GadgetWatch.draw(c,art,values)
                 "nabooRack" -> NabooRack.draw(c,art,values)
-                "digScanner" -> DigScanner.draw(c,art,values)
+                "digScanner" -> DigScanner.draw(c,art,values,spec)
                 "farmCalendar" -> FarmCalendar.draw(c,art,values)
                 "evidenceCase" -> EvidenceCase.draw(c,art,values)
                 "greenBoard" -> GreenBoard.draw(c,art,values)

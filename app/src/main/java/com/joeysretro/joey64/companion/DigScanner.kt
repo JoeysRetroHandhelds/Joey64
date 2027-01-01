@@ -5,8 +5,65 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import java.nio.ByteBuffer
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal object DigScanner {
+    const val FOG_BYTES = 155
+
+    /** The area directory gives the room, grid size, reveal mask and signed world origin.
+     * Each stage has its own packed grids followed by the corresponding runtime addresses. */
+    fun prepare(spec: JSONObject, bytes: ByteArray) {
+        val rom = ByteBuffer.wrap(bytes)
+        val directory = spec.getJSONObject("scanner")
+        var at = directory.getInt("areas")
+        val stages = directory.getJSONArray("stages")
+        val maps = JSONArray()
+        for (s in 0 until stages.length()) {
+            val group = stages.getJSONArray(s)
+            var cells = group.getInt(0)
+            val pointers = group.getInt(1)
+            val stage = rom.get(at)
+            var slot = 0
+            while (rom.get(at) == stage) {
+                val w = rom.get(at+2).toInt()
+                val h = rom.get(at+3).toInt()
+                require(w in 8..40 && w%8 == 0 && h in 1..37 && w*h <= FOG_BYTES*8)
+                val grid = String(bytes,cells,w*h,Charsets.ISO_8859_1)
+                require(grid.all { it.code in 0..17 })
+                maps.put(JSONArray().put(rom.getShort(at).toInt()).put(w).put(h)
+                    .put(rom.getInt(at+4)).put(rom.getShort(at+8).toInt()).put(rom.getShort(at+10).toInt())
+                    .put(rom.getInt(pointers+4*slot)).put(grid))
+                at += 12
+                slot++
+                cells += w*h
+            }
+            require(cells in pointers-4..pointers)
+        }
+        require(rom.get(at).toInt() == -1)
+        spec.put("scannerMaps",maps)
+    }
+
+    fun locate(spec: JSONObject, row: MutableMap<String,Int>) {
+        val cap = row.getValue("cap")
+        require(cap >= 80 && cap%16 == 0 && row.getValue("hp") in 1..cap)
+        if (row["flags"] == 0) return
+        require(row["flags"] == 3)
+        val map = spec.getJSONArray("scannerMaps").getJSONArray(row.getValue("map"))
+        require(row["area"] == map.getInt(0) && row["mask"] == map.getInt(3) && row["layout"] == map.getInt(6))
+        val w = map.getInt(1)
+        val x = (row.getValue("px")-map.getInt(4)) shr 9
+        val z = (row.getValue("pz")-map.getInt(5)) shr 9
+        require(x in 0 until w && z in 0 until map.getInt(2))
+        require(revealed(row,z*w+x))
+        row["column"] = x
+        row["line"] = z
+    }
+
+    private fun revealed(row: Map<String,Int>, i: Int) =
+        row.getValue("fog"+i/8) and (128 ushr (i%8)) == 0
+
     // Cloud strips 1–7 and 9–15 share an edge. The smaller clouds use
     // separate tiles, as in the scrolling layer over the sea.
     private val clouds = intArrayOf(
@@ -48,7 +105,7 @@ internal object DigScanner {
         c.drawBitmap(mark,null,RectF(62f,341f,1178f,692f),ink)
     }
 
-    fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>) {
+    fun draw(c: Canvas, art: Map<String, Bitmap>, values: Map<String, Int>, spec: JSONObject) {
         val edge = c.clipBounds
         val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         fun plate(x: Float,y: Float,w: Float,h: Float,r: Float,color: Long) {
@@ -84,36 +141,37 @@ internal object DigScanner {
             lens(u.toFloat(),v.toFloat(),15f,0xff6576af)
             lens(u.toFloat(),v.toFloat(),9f,0xff101531)
         }
-        // Only fit the revealed part of the opening ruin in the scanner window.
-        val visible = (0 until 24*19).filter { i ->
-            values.getValue("fog"+i/8) and (128 ushr (i%8)) == 0
+        if (values.getValue("flags") == 3) {
+            val map = spec.getJSONArray("scannerMaps").getJSONArray(values.getValue("map"))
+            val cols = map.getInt(1)
+            val grid = map.getString(7)
+            val visible = grid.indices.filter { revealed(values,it) }
+            val west = visible.minOf { it%cols }
+            val east = visible.maxOf { it%cols }
+            val south = visible.minOf { it/cols }
+            val north = visible.maxOf { it/cols }
+            val unit = minOf(698f/maxOf(7,north-south+1),774f/(east-west+1))
+            fun cx(col: Int) = 755f+(col-(west+east)*.5f)*unit
+            fun cy(row: Int) = 435f+((south+north)*.5f-row)*unit
+            val half = (unit+1)/2
+            for (i in visible) {
+                val kind = grid[i].code
+                val u = cx(i%cols)
+                val v = cy(i/cols)
+                c.drawBitmap(art.getValue("tile$kind"),null,RectF(u-half,v-half,u+half,v+half),ink)
         }
-        val px = (values.getValue("px")+6656)/512
-        val pz = (values.getValue("pz")+12800)/512
-        require(pz*24+px in visible)
-        val west = visible.minOf { it%24 }
-        val east = visible.maxOf { it%24 }
-        val south = visible.minOf { it/24 }
-        val north = visible.maxOf { it/24 }
-        val unit = minOf(698f/maxOf(7,north-south+1),774f/(east-west+1))
-        fun cx(col: Int) = 755f+(col-(west+east)*.5f)*unit
-        fun cy(row: Int) = 435f+((south+north)*.5f-row)*unit
-        val half = (unit+1)/2
-        for (i in visible) {
-            val kind = (values.getValue("cells"+i/4) ushr (24-8*(i%4))) and 255
-            val u = cx(i%24)
-            val v = cy(i/24)
-            c.drawBitmap(art.getValue("tile$kind"),null,RectF(u-half,v-half,u+half,v+half),ink)
-        }
+        val px = values.getValue("column")
+        val pz = values.getValue("line")
         lens(cx(px),cy(pz),unit*.34f,0xffffe892)
         lens(cx(px),cy(pz),unit*.26f,0xffff493a)
+        }
 
-        // Ten independent energy cells, eight points per cell.
+        val energy = 10f*values.getValue("hp")/values.getValue("cap")
         for (i in 0..9) {
             val bottom = 884f-74*i
             plate(97f,bottom-66,104f,66f,4f,0xff3e4373)
-            val fill = (values.getValue("hp")-8*i).coerceIn(0,8)
-            if (fill>0) c.drawBitmap(art.getValue("meter"),null,RectF(97f,bottom-8.25f*fill,201f,bottom),ink)
+            val fill = (energy-i).coerceIn(0f,1f)
+            if (fill>0) c.drawBitmap(art.getValue("meter"),null,RectF(97f,bottom-maxOf(1f,66f*fill),201f,bottom),ink)
         }
         for (u in intArrayOf(75,223)) plate(u.toFloat(),150f,5f,744f,2f,0xff878fc7)
         lens(149f,963f,55f,0xff48598e)

@@ -109,6 +109,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
                 read.copyOfRange(start, start + length)
             } else read
             PageRules.cartridgeChecks(spec, bytes)
+            if (spec.has("scanner")) DigScanner.prepare(spec,read)
             // A page drawn from the game's memory can still have words from the cartridge.
             if (scenes) PageArtwork.words(spec, "words", read)
             val soloPlan = PagePlan.of(spec)

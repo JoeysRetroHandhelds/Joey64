@@ -95,6 +95,15 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                 return PagePlan(names + extra.keys, rows + extra.values.flatten().toIntArray() + tail)
             }
             val widget = spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)
+            if (widget == "digScanner") {
+                val mask = fields.getJSONArray("mask").getString(0).toInt(16)
+                val flags = names.indexOf("flags").also { require(it >= 0) }
+                // Reveal masks are byte-aligned. The pointer is inactive outside a scanner area.
+                val fog = List(DigScanner.FOG_BYTES) { i ->
+                    listOf(mask,1,0,255,0,flags,1,0,1,i) + List(MAX_DEPTH-1) { 0 }
+                }
+                return PagePlan(names + fog.indices.map { "fog$it" }, rows + fog.flatten().toIntArray() + tail)
+            }
             if (widget == "bombBase") {
                 val base = fields.getJSONArray("mapSize").getString(0).toInt(16)
                 val cells = BombBase.fields(base)
