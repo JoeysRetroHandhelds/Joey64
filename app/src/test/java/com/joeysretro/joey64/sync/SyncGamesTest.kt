@@ -22,14 +22,16 @@ class SyncGamesTest {
     private inner class Dev(val name: String, val root: File, val shared: File) {
         val data = DirSpace(root); val book = File(tmp.newFolder(), "b.json")
         var offline = false; var broken = false
+        var gone = emptySet<String>(); val deletes = Deletes({ gone }, { gone = it })
         val there get() = FolderPlace(SubSpace(DirSpace(shared), listOf("Joey64"))) { true }
         val asked = ArrayList<SyncAsk>()
+        var onFetch: (List<String>) -> Unit = { }
         fun games(): SyncGames {
             val p = there
-            val place = object : SyncPlace by p { override fun fetch(path: List<String>, to: File): Got? =
-                if (offline) throw PlaceOffline("no") else if (broken) throw PlaceBroken("no") else p.fetch(path, to) }
+            val place = object : SyncPlace by p { override fun fetch(path: List<String>, to: File): Got? = also { onFetch(path) }.let {
+                if (offline) throw PlaceOffline("no") else if (broken) throw PlaceBroken("no") else p.fetch(path, to) } }
             val t = File(tmp.root, "t-$name")
-            return SyncGames(data, place, SyncBook(book), t, DeviceNotes(place, t, name, name.take(4)))
+            return SyncGames(data, place, SyncBook(book), t, DeviceNotes(place, t, name, name.take(4)), deletes = deletes, of = "here")
         }
         fun write(p: String, b: ByteArray) = File(root, p).let { it.parentFile!!.mkdirs(); it.writeBytes(b) }
         fun read(p: String) = File(root, p).takeIf { it.isFile }?.readBytes()
@@ -152,6 +154,55 @@ class SyncGamesTest {
         val k = ReplacedStates.list(b.data.list(listOf("backups")), game).single()
         assertEquals(3, k.slot); assertArrayEquals(state(3), b.read("backups/${k.file}")); assertArrayEquals(byteArrayOf(3), ReplacedStates.picture(b.data, k))
         all(a); assertArrayEquals(state(4), a.read(p)); assertArrayEquals(byteArrayOf(4), a.read("$p.png"))
+    }
+
+    /** Two devices that both had a state in the slot before Save sync: whichever signs in first, the second doesn't push its own over it. */
+    @Test fun aFirstSignInKeepsThePlacesState() {
+        val p = "states/$game.state2"
+        fun all(d: Dev) = d.games().let { g -> g.pass(g.allStates()) }
+        for (first in 0..1) {
+            val (x, y) = two(); val a = if (first == 0) x else y; val b = if (first == 0) y else x
+            a.write(p, state(3)); a.write("$p.png", byteArrayOf(3)); b.write(p, state(4)); b.write("$p.png", byteArrayOf(4))
+            all(a)
+            // While a game is up nothing comes in, and nothing goes over it either.
+            b.games().let { g -> g.pass(g.allStates(), sendOnly = true) }; assertArrayEquals(state(4), b.read(p))
+            val r = all(b); assertEquals(1, r.got); assertEquals(0, r.sent); all(a)
+            for (d in listOf(a, b)) { assertArrayEquals(state(3), d.read(p)); assertArrayEquals(byteArrayOf(3), d.read("$p.png")) }
+            val k = ReplacedStates.list(b.data.list(listOf("backups")), game).single()
+            assertArrayEquals(state(4), b.read("backups/${k.file}")); assertArrayEquals(byteArrayOf(4), ReplacedStates.picture(b.data, k))
+            assertEquals(0, ReplacedStates.list(a.data.list(listOf("backups")), game).size)
+            // From there on it's as ever.
+            b.write(p, state(5)); all(b); all(a); assertArrayEquals(state(5), a.read(p))
+        }
+    }
+
+    @Test fun whatWasDeletedStaysGone() {
+        val p = "states/$game.state2"
+        fun all(d: Dev) = d.games().let { g -> g.pass(g.allSaves()).also { r -> g.pass(g.allStates(), r) } }
+        val (a, _) = two(); a.write(p, state(1)); a.write("states/$game.state", state(6)); a.save(1); all(a)
+        fun delete(k: String, ok: Boolean = true) { a.deletes.begin("here", k); if (ok) File(a.root, k).delete(); a.deletes.end("here", k, ok) }
+        delete(p); delete("saves/$srm"); all(a)
+        assertNull(a.read(p)); assertNull(a.now); assertTrue(a.gone.isEmpty()); assertTrue(File(a.shared, "Joey64/$p").isFile)
+        // One that couldn't be deleted goes on as before.
+        delete("states/$game.state", ok = false); assertTrue(a.gone.isEmpty()); a.write("states/$game.state", state(7)); all(a)
+        assertArrayEquals(state(7), File(a.shared, "Joey64/states/$game.state").readBytes())
+        // Deleted while a pass reads the place's copy, and while it's being deleted nothing touches it.
+        val k = "states/$game.state"; var n = 0
+        a.write(k, state(8)); a.onFetch = { if (it.last() == "$game.state" && n++ == 0) a.deletes.begin("here", k) }
+        all(a); assertTrue(k, a.gone.isNotEmpty()); assertArrayEquals(state(7), File(a.shared, "Joey64/$k").readBytes())
+        File(a.root, k).delete(); all(a); assertNull(a.read(k)); a.deletes.end("here", k, true); all(a); assertNull(a.read(k))
+        // A new one there goes up, and the one that was deleted is kept.
+        a.write(p, state(9)); all(a); assertArrayEquals(state(9), File(a.shared, "Joey64/$p").readBytes())
+    }
+
+    /** The server was put back to an older copy. */
+    @Test fun anOlderSaveThereIsAskedAbout() {
+        val (a, b) = two(); val there = File(a.shared, "Joey64/saves/$srm")
+        a.save(1); a.start(); a.save(2); a.start(); assertArrayEquals(v(2), there.readBytes())
+        there.writeBytes(v(1))
+        a.start(SyncAsk.Answer.Own); assertEquals(1, a.asked.size); assertArrayEquals(v(2), a.now); assertArrayEquals(v(2), there.readBytes())
+        // Another device that went back to it says so: it comes as any save does.
+        b.start(); b.save(1); b.start(); a.start(); assertTrue(a.asked.isEmpty()); assertArrayEquals(v(1), a.now)
     }
 
     @Test fun nothingComesInDuringPlay() {

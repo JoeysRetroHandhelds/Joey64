@@ -446,7 +446,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 PopupTitle(w(R.string.saves_page_delete_save_title, name), w(R.string.saves_page_delete_save_sub))
                 JoeyOption(w(R.string.saves_page_keep_it), Modifier.initialFocus()) { popup = null }
                 JoeyOption(w(R.string.saves_page_delete)) {
-                    work("Couldn't delete the save", R.string.saves_page_cant_delete_save, R.string.saves_page_still_there) { d?.saves.orEmpty().map { com.joeysretro.joey64.sync.SyncCenter.deleted(context, it.name); manager.delete(it) }.all { it } }
+                    work("Couldn't delete the save", R.string.saves_page_cant_delete_save, R.string.saves_page_still_there) { d?.saves.orEmpty().map { com.joeysretro.joey64.sync.SyncCenter.deleting(context, com.joeysretro.joey64.launcher.storage.SrmSync.savePath(it.name)) { manager.delete(it) } }.all { it } }
                 }
             }
         }

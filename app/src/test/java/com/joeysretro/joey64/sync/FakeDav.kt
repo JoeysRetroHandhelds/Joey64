@@ -12,6 +12,12 @@ internal class FakeDav(private val user: String = "sam", var password: String = 
     val say = HashMap<String, Int>()
     /** A server that knows neither marks nor conditions. */
     var plain = false; var foreign = false
+    /** Nextcloud 30: no file that ends in .part or .filepart, with this answer. */
+    var noPart = 0
+    /** Go's WebDAV (rclone): only locks are known in an If, so one with a mark is refused, also a right one. */
+    var onlyLocks = false
+    /** Answers a request for one file with this. */
+    var sayAt: (String, String) -> Int? = { _, _ -> null }
     /** Its program and what it calls its sign-in, in every refusal. */
     @Volatile var realm = "nas"
     val url get() = "$scheme://$at:$port/dav/"
@@ -26,6 +32,9 @@ internal class FakeDav(private val user: String = "sam", var password: String = 
         fun r(c: Int) = Triple(c, ByteArray(0), "")
         if (h["authorization"] != "Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray())) return Triple(401, ByteArray(0), "WWW-Authenticate: Basic realm=\"$realm\"\r\nServer: dav/1.2\r\n")
         say[m]?.let { return r(it) }
+        sayAt(m, p)?.let { return r(it) }
+        if (noPart != 0 && (if (m == "MOVE") path(h["destination"]!!) else p).let { it.endsWith(".part") || it.endsWith(".filepart") } && m in setOf("PUT", "MOVE")) return r(noPart)
+        if (onlyLocks && "if" in h) return r(412)
         val parent = p.substringBeforeLast('/')
         when (m) {
             "PROPFIND" -> {

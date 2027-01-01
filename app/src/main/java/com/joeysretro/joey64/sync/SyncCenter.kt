@@ -90,11 +90,13 @@ object SyncCenter {
     /** A 64DD disk's save is the whole disk. */
     private fun goes(m: Mobile, file: String) = m == Mobile.All || m == Mobile.Saves && !file.endsWith(".disk_save")
 
-    private fun part(context: Context) = device(context).second + ".part"
+    /** Nextcloud takes no file that ends in .part. */
+    private fun part(context: Context) = device(context).second + ".tmp"
 
     /** Tries a sign-in without keeping it. Blocks. */
     internal fun tryDav(context: Context, address: String, user: String, password: String, plain: Boolean = false, cert: String? = null) =
-        WebDavPlace.tryOut(address, user.trim(), password, part(context), tmp(context), plain, cert)
+        // Under a name of its own: a pass can be sending at the same time.
+        WebDavPlace.tryOut(address, user.trim(), password, device(context).second + "-try.tmp", tmp(context), plain, cert)
 
     /** Uses the WebDAV folder at [address] from now on. The password is kept sealed by this device's key store, here and nowhere else. */
     internal fun useDav(context: Context, address: String, user: String, password: String, home: HomeServer = HomeServer()) {
@@ -201,8 +203,8 @@ object SyncCenter {
 
     private fun book(context: Context, of: String) = SyncBook(File(File(context.filesDir, DIR), FolderPlace.hex(java.security.MessageDigest.getInstance("SHA-256").digest(of.toByteArray())).take(16) + ".json"))
 
-    /** The games' side for the place that's set up; null when none is. */
-    private fun games(context: Context, quick: Boolean = false, limit: Long = ServerCalls.START_MS): SyncGames? {
+    /** The games' side for the place that's set up; null when none is. [talks]: it's what [running] is from here on. */
+    private fun games(context: Context, quick: Boolean = false, limit: Long = ServerCalls.START_MS, talks: Boolean = true): SyncGames? {
         // Asking again with a sign-in that was refused can lock the account: only a new one goes on.
         if (!on(context) || denied(context)) return null
         val (name, id) = device(context)
@@ -210,8 +212,9 @@ object SyncCenter {
             val password = opened(context, "dav_sealed") ?: run { refused(context); return null }
             WebDavPlace(WebDavPlace.address(d.address) ?: return null, WebDavPlace.auth(d.user, password), part(context), tmp(context), quick, limit, HomeServer(prefs(context).getString("dav_plain", null), prefs(context).getString("dav_cert", null)))
         } ?: online(context)?.let { o -> online(o.service, account(context, o) ?: run { refused(context); return null }, ServerCalls(quick, limit), context) } ?: return null
-        running = there
-        return SyncGames(DataFolders.current(context).space, there, book(context, place(context) ?: return null), tmp(context), DeviceNotes(there, tmp(context), name, id, hold = 5_000L))
+        if (talks) running = there
+        val of = place(context) ?: return null
+        return SyncGames(DataFolders.current(context).space, there, book(context, of), tmp(context), DeviceNotes(there, tmp(context), name, id, hold = 5_000L), deletes = deletes(context), of = of)
     }
 
     private fun online(service: OnlineService, account: OnlineAccount, calls: ServerCalls, context: Context): OnlinePlace = when (service.kind) {
@@ -361,8 +364,11 @@ object SyncCenter {
         worker.execute {
             try {
                 synchronized(lock) {
+                    val goes = goes(app)
+                    // Nothing on mobile data: not even a look. The next time the library is in front it's asked again.
+                    if (goes == Mobile.None) { lookedAt = 0L; return@synchronized }
                     val g = games(app) ?: return@synchronized
-                    val tree = place(app); val goes = goes(app)
+                    val tree = place(app)
                     val r = SyncGames.Result()
                     try {
                         // What a play left only in the working copies is the newest: it has to be in the data folder before anything is compared.
@@ -407,8 +413,18 @@ object SyncCenter {
     fun lastAt(context: Context) = prefs(context).getLong("lastAt", 0L)
 
     /** For the Saves page: whether Save sync is on, and when this save was last the same at the place (null: not sent yet). Reads storage. */
-    fun sentAt(context: Context, file: String): Long? = try { games(context)?.sentAt(SrmSync.savePath(file)) } catch (e: Exception) { null }
+    fun sentAt(context: Context, file: String): Long? = try { games(context, talks = false)?.sentAt(SrmSync.savePath(file)) } catch (e: Exception) { null }
 
-    /** The Saves page is about to delete `saves/[file]`: the place keeps its copy, and it doesn't come back by itself. */
-    fun deleted(context: Context, file: String) { try { synchronized(lock) { games(context)?.deleted(SrmSync.savePath(file)) } } catch (e: Exception) { JLog.w(TAG, "$file: $e") } }
+    private var gone: Deletes? = null
+    @Synchronized private fun deletes(context: Context): Deletes = gone ?: prefs(context.applicationContext).let { p ->
+        Deletes({ p.getStringSet("gone", null)?.toSet().orEmpty() }, { p.edit().putStringSet("gone", it).commit() }) }.also { gone = it }
+
+    /** [delete]s the save or save state at [path]: the place keeps its copy, and it doesn't come back by itself. Never waits for a pass. True when it's gone. */
+    fun deleting(context: Context, path: List<String>, delete: () -> Boolean): Boolean {
+        val of = place(context) ?: return delete()
+        val k = path.joinToString("/"); val d = deletes(context); var ok = false
+        d.begin(of, k)
+        try { ok = delete() } finally { d.end(of, k, ok) }
+        return ok
+    }
 }

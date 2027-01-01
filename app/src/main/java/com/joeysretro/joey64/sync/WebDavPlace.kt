@@ -65,7 +65,9 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
         return calls.run(what, request, when (what) { "GET" -> ServerCalls.Size.Down; "PUT" -> ServerCalls.Size.Up; else -> ServerCalls.Size.Short }, whole, { it.cert = if (it.untrusted) home.shown else null }) { r ->
             if (!open) when (r.code) {
                 401 -> { denied = true; throw PlaceDenied("$what: 401") }
-                403, 407, 408, 429, in 500..506, in 508..599 -> if (!(what == "MOVE" && r.code == 502)) throw PlaceOffline("$what: ${r.code}")
+                // Said about one file, the others are still to be had.
+                403, 423, 500 -> if (what == "GET") throw PlaceBroken("GET: ${r.code}") else if (r.code != 423) throw PlaceOffline("$what: ${r.code}")
+                407, 408, 429, in 501..506, in 508..599 -> if (!(what == "MOVE" && r.code == 502)) throw PlaceOffline("$what: ${r.code}")
             }
             use(r)
         }
@@ -149,7 +151,7 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
         } }
         if (temp { f -> get(own, f) }?.sha != what.sha) throw PlaceBroken("${path.last()} didn't arrive whole")
         val now = if (over != null) still(path, over) ?: return false else { if (entry(path) != null) return false; null }
-        if (!move(own, path, now)) return false
+        if (!move(own, path, now, over)) return false
         PartNotes.end(own)
         JLog.i(TAG, "WebDAV: ${path.last()} is there (${what.sum.length} bytes)")
         // Under its own name too. Another one there now came from another device since: the next look sees it.
@@ -158,17 +160,21 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
     }
 
     override fun sweep() {
-        val own = PARTS + part
-        if (own !in PartNotes.left()) return
-        try { if (temp { f -> get(own, f) }?.let { remove(own, it) } != false) PartNotes.gone(own) } catch (e: PlaceBroken) { JLog.i(TAG, "WebDAV: $e") }
+        // This device's: the one a save goes up under, the one a sign-in tries, and what it was called before.
+        val id = part.substringBeforeLast('.')
+        for (own in PartNotes.left().filter { it.size == 2 && it[0] == PARTS[0] && it[1].startsWith(id) })
+            try { if (temp { f -> get(own, f) }?.let { remove(own, it) } != false) PartNotes.gone(own) } catch (e: PlaceBroken) { JLog.i(TAG, "WebDAV: $e") }
     }
 
-    private fun move(from: List<String>, to: List<String>, over: Entry?): Boolean {
-        fun go(where: String) = ask("MOVE", at(from), headers = mapOf("Destination" to where, "Overwrite" to if (over == null) "F" else "T") +
-            (over?.tag?.takeIf { it.startsWith("\"") }?.let { mapOf("If" to "<${at(to)}> ([$it])") } ?: emptyMap())) { it.code }
-        var code = go(at(to).toString())
+    private fun move(from: List<String>, to: List<String>, over: Entry?, was: Got?): Boolean {
+        val mark = over?.tag?.takeIf { it.startsWith("\"") }
+        fun go(where: String, asks: Boolean) = ask("MOVE", at(from), headers = mapOf("Destination" to where, "Overwrite" to if (over == null) "F" else "T") +
+            (if (asks && mark != null) mapOf("If" to "<${at(to)}> ([$mark])") else emptyMap())) { it.code }
         // A server behind another one can know itself by another address.
-        if (code == 502) code = go(at(to).encodedPath)
+        fun go(asks: Boolean) = go(at(to).toString(), asks).let { if (it == 502) go(at(to).encodedPath, asks) else it }
+        var code = go(asks = true)
+        // Some servers only know locks there and refuse a mark that is right (rclone). One that changed stays as it is.
+        if (code == 412 && mark != null && was != null && still(to, was) != null) code = go(asks = false)
         return when (code) {
             200, 201, 204 -> true
             412 -> false
@@ -194,14 +200,14 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
             return if (e.untrusted) { if (e.cert != null) Answer.AskCert else Answer.Untrusted } else if (e.message?.startsWith("PROPFIND: ") == true && e.message!!.removePrefix("PROPFIND: ").toIntOrNull().let { it != null && it < 500 }) Answer.NotThere else Answer.Unreachable
         }
         return try {
-            val bytes = "Joey64".toByteArray(); val sha = FolderPlace.hex(MessageDigest.getInstance("SHA-256").digest(bytes))
             folder(PARTS)
-            val to = PARTS + part.replace(".part", ".try")
+            val to = PARTS + "$part.try"
             temp { f ->
-                f.writeBytes(bytes)
                 get(to, f)?.let { remove(to, it) }
-                f.writeBytes(bytes)
-                if (put(to, f, Got(sha, SaveCheck.Sum.of(bytes), 0L), null) && get(to, f)?.let { remove(to, it) } == true) Answer.Fine else Answer.CantWrite
+                // Written twice: a save is mostly one that goes over another.
+                fun write(b: ByteArray, over: Got?) = Got(FolderPlace.hex(MessageDigest.getInstance("SHA-256").digest(b)), SaveCheck.Sum.of(b), 0L).let { g -> f.writeBytes(b); g.takeIf { put(to, f, it, over) } }
+                val first = write("Joey64".toByteArray(), null)
+                if (first != null && write("Joey64 again".toByteArray(), first) != null && get(to, f)?.let { remove(to, it) } == true) Answer.Fine else Answer.CantWrite
             }
         } catch (e: PlaceDenied) { Answer.CantWrite } catch (e: PlaceBroken) { JLog.w(TAG, "WebDAV: $e"); Answer.CantWrite } catch (e: PlaceOffline) { JLog.w(TAG, "WebDAV: $e"); if (e.message?.endsWith(" 403") == true) Answer.CantWrite else Answer.Unreachable }
     }

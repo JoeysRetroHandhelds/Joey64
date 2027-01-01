@@ -19,7 +19,7 @@ class WebDavPlaceTest {
     private fun v(n: Int) = ByteArray(296960).also { b -> Random(n.toLong()).nextBytes(b) }
     private fun sha(b: ByteArray) = FolderPlace.hex(java.security.MessageDigest.getInstance("SHA-256").digest(b))
     private fun place(id: String = "aaaa", password: String = "app pass") =
-        WebDavPlace(WebDavPlace.address(dav.url)!!, WebDavPlace.auth("sam", password), "$id.part", File(tmp.root, "t-$id"))
+        WebDavPlace(WebDavPlace.address(dav.url)!!, WebDavPlace.auth("sam", password), "$id.tmp", File(tmp.root, "t-$id"))
     private fun file(b: ByteArray) = tmp.newFile().also { it.writeBytes(b) }
     private fun got(b: ByteArray) = Got(sha(b), SaveCheck.Sum.of(b), 0L)
     private val path = listOf("saves", srm)
@@ -38,7 +38,7 @@ class WebDavPlaceTest {
         val a = Dev("aaaa"); val b = Dev("bbbb")
         a.save(1); assertEquals(1, a.start().sent); assertArrayEquals(v(1), dav.files[there])
         assertEquals(1, b.start().got); assertArrayEquals(v(1), b.now)
-        assertTrue(dav.files.keys.none { it.endsWith(".part") })
+        assertTrue(dav.files.keys.none { it.startsWith("/dav/Joey64/parts/") })
         // Nothing changed: a pass lists and reads no save again.
         b.sent(); dav.log.clear(); b.sent(); assertTrue(dav.log.toString(), dav.log.none { it.startsWith("GET") && it.endsWith(".srm") || it.startsWith("PUT") })
     }
@@ -64,7 +64,7 @@ class WebDavPlaceTest {
         place().put(path, file(v(1)), got(v(1)), null)
         for (c in listOf(403, 429, 500, 502, 503, 301, 200)) {
             dav.say["PROPFIND"] = c; dav.say["GET"] = if (c == 200) 204 else c
-            try { place().fetch(path, tmp.newFile()); fail("$c") } catch (e: PlaceOffline) { }
+            try { place().fetch(path, tmp.newFile()); fail("$c") } catch (e: PlaceOffline) { assertFalse("$c", c == 403 || c == 500) } catch (e: PlaceBroken) { assertTrue("$c", c == 403 || c == 500) }
             try { place().names(listOf("saves")); fail("$c") } catch (e: PlaceOffline) { }
         }
         // Not found, though it's listed.
@@ -80,7 +80,7 @@ class WebDavPlaceTest {
         place().put(path, file(v(1)), got(v(1)), null)
         dav.say["PUT"] = 507
         try { place().put(path, file(v(2)), got(v(2)), got(v(1))); fail() } catch (e: PlaceBroken) { }
-        dav.say.clear(); dav.before = { m, p -> if (m == "GET" && p.endsWith(".part")) dav.set(p, v(2).copyOf(1000)) }
+        dav.say.clear(); dav.before = { m, p -> if (m == "GET" && p.endsWith(".tmp")) dav.set(p, v(2).copyOf(1000)) }
         try { place().put(path, file(v(2)), got(v(2)), got(v(1))); fail() } catch (e: PlaceBroken) { }
         assertArrayEquals(v(1), dav.files[there])
         dav.before = { _, _ -> }; dav.set(there, v(1).copyOf(1000))
@@ -89,9 +89,63 @@ class WebDavPlaceTest {
         assertTrue(seen.single() is SyncAsk.Unread); assertArrayEquals(v(5), a.now)
     }
 
+    @Test fun aServerThatTakesNoPartFiles() {
+        for (c in listOf(400, 403)) {
+            dav.noPart = c
+            assertEquals(WebDavPlace.Answer.Fine, WebDavPlace.tryOut(dav.url, "sam", "app pass", "aaaa-try.tmp", tmp.newFolder()).answer)
+            assertTrue(dav.files.isEmpty())
+            assertTrue(place().put(path, file(v(1)), got(v(1)), null)); assertTrue(place().put(path, file(v(2)), got(v(2)), got(v(1))))
+            assertArrayEquals(v(2), dav.files[there]); dav.files.clear()
+        }
+    }
+
+    @Test fun aServerThatOnlyKnowsLocks() {
+        dav.onlyLocks = true
+        assertEquals(WebDavPlace.Answer.Fine, WebDavPlace.tryOut(dav.url, "sam", "app pass", "aaaa-try.tmp", tmp.newFolder()).answer)
+        val a = Dev("aaaa"); val b = Dev("bbbb")
+        a.save(1); a.start(); b.start()
+        a.save(2); dav.log.clear(); val r = a.start()
+        assertEquals(1, r.sent); assertEquals(0, r.failed); assertArrayEquals(v(2), dav.files[there])
+        // The device's note and the save, each once.
+        assertEquals(2, dav.log.count { it.startsWith("PUT") && "/parts/" in it })
+        b.start(); assertArrayEquals(v(2), b.now)
+        // Another device's save that lands between the look and the rename stays.
+        var n = 0; dav.before = { m, _ -> if (m == "MOVE" && n++ == 0) dav.set(there, v(9)) }
+        assertFalse(place().put(path, file(v(3)), got(v(3)), got(v(2)))); assertArrayEquals(v(9), dav.files[there])
+    }
+
+    @Test fun oneThatNeverGoesCounts() {
+        val a = Dev("aaaa"); a.save(1); a.start(); a.save(2)
+        dav.sayAt = { m, p -> if (m == "MOVE" && "/parts/" in p) 412 else null }
+        val r = a.games().let { it.pass(it.allSaves()) }
+        assertEquals(1, r.failed); assertFalse(r.whole); assertEquals(0, r.sent); assertArrayEquals(v(1), dav.files[there])
+    }
+
+    @Test fun aFileThatIsRefusedHoldsUpNoOther() {
+        val a = Dev("aaaa"); a.save(1); a.start(); val b = Dev("bbbb")
+        dav.set("/dav/Joey64/saves/A first.srm", v(5))
+        for (c in listOf(403, 423, 500)) {
+            dav.sayAt = { m, p -> if (m == "GET" && p.endsWith("A first.srm")) c else null }
+            val d = Dev("d$c"); val r = d.games().let { it.pass(it.allSaves()) }
+            assertEquals(1, r.failed); assertFalse(r.offline); assertEquals(1, r.got); assertArrayEquals(v(1), d.now)
+        }
+        for (c in listOf(429, 502, 503, 504)) {
+            dav.sayAt = { m, p -> if (m == "GET" && p.endsWith("A first.srm")) c else null }
+            assertTrue(b.games().let { it.pass(it.allSaves()) }.offline)
+        }
+    }
+
+    @Test fun aSignInTriedDuringAPassLeavesItsFileAlone() {
+        place().put(path, file(v(1)), got(v(1)), null)
+        var tried = false
+        dav.before = { m, _ -> if (m == "MOVE" && !tried) { tried = true; dav.files.keys.filter { "/parts/" in it }.let { assertEquals(listOf("/dav/Joey64/parts/aaaa.tmp"), it) }
+            dav.set("/dav/Joey64/parts/aaaa-try.tmp", "Joey64".toByteArray()) } }
+        assertTrue(place().put(path, file(v(2)), got(v(2)), got(v(1)))); assertArrayEquals(v(2), dav.files[there])
+    }
+
     @Test fun aWrongPasswordIsToldApart() {
         try { place(password = "old").fetch(path, tmp.newFile()); fail() } catch (e: PlaceDenied) { assertFalse(e.toString().contains("127.0.0.1")) }
-        fun t(typed: String, pw: String = "app pass") = WebDavPlace.tryOut(typed, "sam", pw, "aaaa.part", tmp.newFolder()).answer
+        fun t(typed: String, pw: String = "app pass") = WebDavPlace.tryOut(typed, "sam", pw, "aaaa-try.tmp", tmp.newFolder()).answer
         assertEquals(WebDavPlace.Answer.Fine, t(dav.url)); assertTrue(dav.files.isEmpty())
         assertEquals(WebDavPlace.Answer.Denied, t(dav.url, "x")); assertEquals(WebDavPlace.Answer.NotThere, t(dav.url + "nope"))
         assertEquals(WebDavPlace.Answer.NotSecure, t("http://203.0.113.5/dav")); assertEquals(WebDavPlace.Answer.NoAddress, t("https://"))

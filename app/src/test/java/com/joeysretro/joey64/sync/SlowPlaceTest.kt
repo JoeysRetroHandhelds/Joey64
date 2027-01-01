@@ -87,7 +87,7 @@ class SlowPlaceTest {
         val ours = File(root, "saves/$game.srm.1a2b3c4d.joey64-part").apply { writeText("half") }
         val theirs = File(root, "saves/$game.srm.9f8e7d6c.joey64-part").apply { writeText("half") }
         val save = File(root, "saves/$game.srm").apply { writeBytes(save(1)) }
-        notes.writeText("saves/${ours.name}\nsaves/${save.name}\nparts/aaaa.part")
+        notes.writeText("saves/${ours.name}\nsaves/${save.name}\nparts/aaaa.part\nparts/aaaa-try.tmp")
         PartNotes.open(notes)
         // A folder that isn't there now: it stays noted.
         assertEquals(0, PartNotes.sweep(emptyList(), all = false)); assertTrue(ours.exists())
@@ -95,7 +95,7 @@ class SlowPlaceTest {
         assertEquals(1, PartNotes.sweep(listOf(space), all = true))
         assertFalse(ours.exists()); assertTrue(theirs.exists()); assertTrue(save.exists()); assertTrue(File(root, "saves/now.srm.00000000.joey64-part").exists())
         // The one on the server.
-        dav.folders += listOf("/dav/Joey64", "/dav/Joey64/parts"); dav.set("/dav/Joey64/parts/aaaa.part", save(2)); dav.set("/dav/Joey64/parts/bbbb.part", save(2))
+        dav.folders += listOf("/dav/Joey64", "/dav/Joey64/parts"); dav.set("/dav/Joey64/parts/aaaa.part", save(2)); dav.set("/dav/Joey64/parts/aaaa-try.tmp", save(2)); dav.set("/dav/Joey64/parts/bbbb.part", save(2))
         place(false).sweep()
         assertEquals(setOf("/dav/Joey64/parts/bbbb.part"), dav.files.keys.toSet())
         assertFalse(listOf("parts", "aaaa.part") in PartNotes.left())

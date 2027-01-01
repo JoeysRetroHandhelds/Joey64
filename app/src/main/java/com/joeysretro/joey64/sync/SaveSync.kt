@@ -25,6 +25,8 @@ internal class SaveSync(
     private val keep: (path: List<String>, file: File, got: Got) -> Unit,
     /** Save states: one that another device played on from isn't kept as well, as a slot saved over on one device isn't. */
     private val linesDo: Boolean = false,
+    /** The place going back to one of this save's older versions is asked about, unless another device says that one is in use. */
+    private val asksOld: Boolean = false,
     /** Only for showing when both were last the same. */
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -64,7 +66,8 @@ internal class SaveSync(
             val move = SyncRules.decide(side(a), side(b), page.known()).let {
                 // It replaced this device's save without having had it (two devices sent at once): that is a choice too. A
                 // line of full length has lost its start, so it says nothing.
-                if (it == SyncRules.Move.Fetch && a != null && lines.isNotEmpty() && lines.none { l -> a.sha in l || l.size >= SyncBook.PAST }) SyncRules.Move.Ask else it
+                if (it == SyncRules.Move.Fetch && a != null && lines.isNotEmpty() && lines.none { l -> a.sha in l || l.size >= SyncBook.PAST }) SyncRules.Move.Ask
+                else if (it == SyncRules.Move.Fetch && asksOld && a != null && b != null && b.sha in page.past && lines.isEmpty()) SyncRules.Move.Ask else it
             }
             // The program that keeps the folder the same had to choose, and this device's save lost: it is the clash copy.
             val lost = move == SyncRules.Move.Fetch && a != null && clashes(path).any { n -> temp().let { f -> try { theirs.fetch(path.dropLast(1) + n, f)?.sha == a.sha } catch (e: IOException) { false } finally { f.delete() } } }

@@ -636,7 +636,7 @@ class GameStates(
     /** False when its file is still there: its name, pin and undo stay too then. */
     private fun removeSlot(slot: Int): Boolean {
         val state = path(StateSlots.fileName(saveName, slot))
-        if (!space.delete(state) || space.exists(state)) { JLog.w(TAG, "${StateSlots.logName(slot)} couldn't be deleted"); return false }
+        if (!com.joeysretro.joey64.sync.SyncCenter.deleting(appContext, state) { space.delete(state) && !space.exists(state) }) { JLog.w(TAG, "${StateSlots.logName(slot)} couldn't be deleted"); return false }
         space.delete(path(StateSlots.thumbnailName(saveName, slot)))
         shared.changes++
         slots.removed(slot)

@@ -33,10 +33,12 @@ sealed interface SyncAsk {
 internal class SyncGames(private val space: FileSpace, private val place: SyncPlace, private val book: SyncBook, private val tmp: File,
                          private val notes: DeviceNotes?, mine: SyncPlace? = null, private val now: () -> Long = System::currentTimeMillis,
                          /** The player picked between two saves of the file at this path. */
-                         private val onChoice: (path: String, shas: Set<String>) -> Unit = { _, _ -> }) {
+                         private val onChoice: (path: String, shas: Set<String>) -> Unit = { _, _ -> },
+                         /** What the player deleted at the place called [of]. */
+                         private val deletes: Deletes? = null, private val of: String = "") {
     private val own: SyncPlace = mine ?: FolderPlace(space) { alive(space) }
-    internal val saves = SaveSync(own, place, book, tmp, notes, ::keep, now = now)
-    private val states = SaveSync(own, place, book, tmp, notes, ::keep, linesDo = true, now = now)
+    internal val saves = SaveSync(own, place, book, tmp, notes, ::keep, asksOld = mine == null, now = now)
+    private val states = SaveSync(own, place, book, tmp, notes, ::keep, linesDo = true, asksOld = mine == null, now = now)
     private fun engine(path: List<String>) = if (path[0] == STATES[0]) states else saves
 
     private fun keep(path: List<String>, file: File, got: Got) {
@@ -50,6 +52,13 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
     private fun bytes(from: SyncPlace, path: List<String>): ByteArray? {
         val f = File.createTempFile("pic-", ".tmp", tmp.apply { mkdirs() })
         return try { from.fetch(path, f)?.let { f.readBytes() } } catch (e: IOException) { null } finally { f.delete() }
+    }
+
+    /** What was deleted here since is noted. True while [path] is being deleted: it's left alone. */
+    private fun going(path: List<String>): Boolean {
+        val d = deletes ?: return false
+        for (k in d.over(of)) { val p = k.split('/'); engine(p).deleted(p); d.noted(of, k) }
+        return d.waits(of, path.joinToString("/"))
     }
 
     private val listed = HashMap<List<String>, Pair<Set<String>, Set<String>>>()
@@ -78,9 +87,11 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
         val path = listOf(DataKind.Saves.dir) + file.split('/')
         // Each round changes something or ends; a place that changes under every look isn't followed for ever.
         repeat(20) {
+            if (going(path)) return true
             val before = marks(path)
             val look = saves.look(path)
             look.use { l ->
+                if (deletes?.waits(of, path.joinToString("/")) == true) return@use
                 if (l.move != SyncRules.Move.Nothing || l.coming != null) JLog.i(TAG, "$l")
                 fun picture() = l.own?.let { SavePictures.of(space, file, it.sha) }
                 when (l.move) {
@@ -206,14 +217,28 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
     private fun one(path: List<String>, r: Result, sendOnly: Boolean) {
         val e = engine(path); val state = path[0] == STATES[0]
         repeat(6) {
+            if (going(path)) return
             val before = marks(path)
             e.look(path).use { l ->
+                // Deleted while it was looked at: what came of the look would bring it back.
+                if (deletes?.waits(of, path.joinToString("/")) == true) return@use
                 if (l.move != SyncRules.Move.Nothing) JLog.i(TAG, "$l")
                 when (l.move) {
                     SyncRules.Move.Nothing -> { if (state && !picture(path, sendOnly)) return; e.mark(path, before); if (!state) pictures(path.drop(1).joinToString("/"), r); return }
                     SyncRules.Move.Stay -> { if (l.why == SaveSync.Why.Offline) r.offline = true else r.failed++; return }
-                    // A save waits for the player, at the game's start. A state doesn't: this device's stays in its slot and the other is in its replaced ones.
-                    SyncRules.Move.Ask -> { if (!state) { r.asks++; return }; keptFrom = place; goes(path, SyncBook.SEND); if (!e.choose(l, true)) return; picture(path, sendOnly); r.sent++ }
+                    // A save waits for the player, at the game's start. A state doesn't: this device's stays in its slot and the
+                    // other is in its replaced ones. The two never met (a first sign-in): the place's stays, as other devices have it.
+                    SyncRules.Move.Ask -> {
+                        if (!state) { r.asks++; return }
+                        val mine = l.isClash || book.page(path.joinToString("/")).base != null
+                        if (!mine && sendOnly) return
+                        keptFrom = if (mine) place else own
+                        goes(path, if (mine) SyncBook.SEND else SyncBook.GET)
+                        if (!e.choose(l, mine)) { r.failed++; return }
+                        picture(path, sendOnly)
+                        if (mine) r.sent++ else r.got++
+                        return
+                    }
                     SyncRules.Move.Fetch -> {
                         if (sendOnly) return
                         keptFrom = own
@@ -230,6 +255,8 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                 }
             }
         }
+        // Six times over and still not the same.
+        r.failed++
     }
 
     private fun marks(path: List<String>): String? = try { path.dropLast(1).let { d -> saves.marks(path, own.marks(d), place.marks(d)) } } catch (e: IOException) { null }
