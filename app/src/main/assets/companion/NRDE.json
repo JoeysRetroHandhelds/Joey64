@@ -983,7 +983,7 @@
       "artSha256": "b857ac6c66913447bb65c8c8ecc6fe9d580d7289c5d4cc44ca075d645c951b54"
     }
   },
-  "captions": [
+  "inkGap": 8, "captions": [
     {
       "field": "leftBoxer",
       "entries": {

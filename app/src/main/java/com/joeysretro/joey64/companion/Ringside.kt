@@ -3,6 +3,7 @@ package com.joeysretro.joey64.companion
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 
 @Suppress("UNUSED_PARAMETER")
@@ -31,6 +32,34 @@ internal object Ringside {
             }
             Bitmap.createBitmap(pixels,src.width,src.height,Bitmap.Config.ARGB_8888)
         }
+    }
+
+    // The heads sit at different places in their pictures. Each one fills the same
+    // part of its frame: level at the top, resting on the lower edge, in the middle.
+    private val heads=java.util.WeakHashMap<Bitmap,Rect>()
+    private fun head(image:Bitmap,back:Int): Rect = synchronized(heads) {
+        heads.getOrPut(image) {
+            val box=Rect(image.width,image.height,0,0)
+            for(y in 0 until image.height) for(x in 0 until image.width) {
+                val v=image.getPixel(x,y)
+                val seen=(0..16 step 8).maxOf { kotlin.math.abs((v shr it and 255)-(back shr it and 255)) }
+                if(v ushr 24>=128 && seen>=24) box.set(minOf(box.left,x),minOf(box.top,y),maxOf(box.right,x+1),maxOf(box.bottom,y+1))
+            }
+            if(box.width()>0) box else Rect(0,0,image.width,image.height)
+        }
+    }
+
+    private fun face(c:Canvas,image:Bitmap,x:Float,top:Float,width:Float,back:Int,p:Paint) {
+        val box=head(image,back)
+        val w=width/image.width
+        val h=320f/image.height
+        val scale=minOf(301f/(box.height()*h),296f/(box.width()*w))
+        val left=x-(box.left+box.right)*w*scale/2
+        val y=top+20-box.top*h*scale
+        c.save()
+        c.clipRect(x-160,top,x+160,top+320)
+        c.drawBitmap(image,null,RectF(left,y,left+width*scale,y+320*scale),p)
+        c.restore()
     }
 
     fun title(c: Canvas, art: Map<String, Bitmap>, mark: Bitmap) {
@@ -85,7 +114,7 @@ internal object Ringside {
             box(38f,y,345f,346f,tint)
             box(50f,y+12,321f,322f,if(secondRound) 0xff080910 else 0xff292833)
             p.alpha=255
-            c.drawCenteredImage(art.getValue(portrait),null,210.5f,y+13,if(secondRound) 223f else 320f,320f,p)
+            face(c,art.getValue(portrait),210.5f,y+13,if(secondRound) 223f else 320f,if(secondRound) 0xff080910.toInt() else 0xff292833.toInt(),p)
             for(j in 0..1) {
                 val top=y+105+78*j
                 val n=values.getValue(key+if(j==0) "HP" else "Energy")

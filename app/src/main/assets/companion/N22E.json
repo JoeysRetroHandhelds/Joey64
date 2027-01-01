@@ -1124,7 +1124,7 @@
       "artSha256": "11ae9cfc77507768ac5fe85f6d22fb5d9f0302cd122dc55ebc412dc07b17465f"
     }
   },
-  "captions": [
+  "inkGap": 8, "captions": [
     {
       "field": "leftWord",
       "entries": {

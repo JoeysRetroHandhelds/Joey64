@@ -169,6 +169,8 @@ internal class PageInk {
             return Edges(first.toFloat() / width, (last + 1f) / width)
         }
 
+        fun extent(image: Bitmap): Edges? = edges(image, null)
+
         private fun edges(image: Bitmap, src: Rect?): Edges? = synchronized(cache) {
             val l = src?.left ?: 0
             val t = src?.top ?: 0

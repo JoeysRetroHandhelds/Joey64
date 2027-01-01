@@ -423,12 +423,15 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         }
         fun draw(key:String,x:Float,y:Float,h:Float) = picture(key,x,y,h,false)
         fun drawText(content:String,x:Float,y:Float,h:Float,gap:Int,leftAligned:Boolean,group:PageInk?=null,
-                     maxWidth:Float=Float.POSITIVE_INFINITY) {
+                     maxWidth:Float=Float.POSITIVE_INFINITY,inked:Boolean=false) {
+            // Letters in tiles of one width: each takes the room of its own ink.
+            val inks=if(inked) content.map { ch -> if(ch==' ') null else PageInk.extent(art.getValue(ch.toString())) } else null
             val widths=content.map { ch -> if(ch==' ') h*.55f else if(ch=='.' && art.getValue(".").height<(art["0"]?.height ?: 0)/2) h*.31f else art.getValue(ch.toString()).let { h*it.width/it.height } }
             fun run(start:Float, bounds:PageInk?, scale:Float=1f) {
                 var left=start
                 content.forEachIndexed { j,ch ->
-                    val xx=left+widths[j]*scale/2
+                    val edges=inks?.get(j)
+                    val xx=left+widths[j]*scale*(.5f-(edges?.start ?: 0f))
                     if (ch!=' ') {
                         val key=ch.toString()
                         val im=art.getValue(key)
@@ -440,7 +443,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                             bounds.add(im,xx-width/2,width)
                         } else picture(key,xx,when { raised -> y-h*scale*.32f; dot -> y+h*scale*.32f; else -> y },size,true)
                     }
-                    left+=(widths[j]+gap)*scale
+                    left+=(widths[j]*(edges?.let { it.end-it.start } ?: 1f)+gap)*scale
                 }
             }
             if (leftAligned) {
@@ -1234,7 +1237,8 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                     } else h
                     // The game's own ink for this line, over its white letters.
                     row.optString(7).takeIf { it.isNotEmpty() }?.let { ink.colorFilter = PorterDuffColorFilter(Color.parseColor(it), PorterDuff.Mode.MULTIPLY) }
-                    text(content, x, y, size, gap)
+                    if (spec.has("inkGap")) drawText(content, x, y, size, spec.getInt("inkGap"), false, inked=true)
+                    else text(content, x, y, size, gap)
                     ink.colorFilter = null
                 }
                 "listName" -> {
