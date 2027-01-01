@@ -80,17 +80,25 @@ class PageTest {
         val owner = plan.names.indexOf("tank") * PagePlan.STRIDE
         assertEquals(0x80235f00.toInt(), plan.rows[owner+2])
         assertEquals(0x80235f00.toInt(), plan.rows[owner+3])
-        fun accepts(actor: Int, gun: Int): Boolean {
-            val row = mapOf("actor" to actor, "gun" to gun, "tank" to 0x80235f00.toInt(),
+        fun accepts(actor: Int, gun: Int, owner: Int = 0x80235f00.toInt()): Boolean {
+            val row = mapOf("actor" to actor, "gun" to gun, "tank" to owner,
                 "ammo" to 100, "score" to 325, "defeated" to 5)
             val data = plan.names.map { row[it] ?: 0 }.toIntArray()
-            return PageRules.values(spec, plan.names, data, emptySet()) != null
+            val within = row.all { (key, value) -> // the limits the host checks as it reads
+                val at = plan.names.indexOf(key) * PagePlan.STRIDE
+                value in plan.rows[at+2]..plan.rows[at+3]
+            }
+            return within && PageRules.values(spec, plan.names, data, emptySet()) != null
         }
         assertTrue(accepts(0x801ad128.toInt(), 352))
         assertTrue(accepts(0x801b3118.toInt(), 379))
         assertTrue(accepts(0x801b35e4.toInt(), 381))
-        assertTrue(!accepts(0x801b35e4.toInt(), 379))
-        assertTrue(!accepts(0x801b3118.toInt(), 380))
+        assertTrue(accepts(0x801ae458.toInt(), 347))
+        assertTrue(accepts(0x801afc54.toInt(), 358))
+        // the actor points back to the first player's own record; another tank's points elsewhere
+        assertTrue(!accepts(0x801b35e4.toInt(), 381, 0x80235d00.toInt()))
+        assertTrue(!accepts(0x801b35e4.toInt(), 381, 0))
+        assertTrue(!accepts(0, 381))
     }
 
     @Test fun gretzky98AcceptsThreeSkaterRostersWithTheSameClubChecks() {
