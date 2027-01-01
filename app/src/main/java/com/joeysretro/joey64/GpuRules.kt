@@ -975,6 +975,8 @@ class GpuTrial(private val store: Store, private val install: String, private va
     private val pendKey = "gpend|$install|$systemGpu"
     /** Which games failed at each level ("level:md5,md5;..."), for the second-game rule. */
     private val susKey = "gsus|$install|$systemGpu"
+    /** As [susKey], only failures seen for sure: no picture, or a crash on Android's record (not a start that was just cut off). */
+    private val seenKey = "gseen|$install|$systemGpu"
     private val gamePrefix = "gtrial|$install|$systemGpu|"
     /** The level whose last start ended for low memory and wasn't counted: a second such end in a row counts. */
     private val memKey = "gmem|$install|$systemGpu"
@@ -1017,9 +1019,15 @@ class GpuTrial(private val store: Store, private val install: String, private va
         return if (gs != null && gs.first > s.level) At(gs.first, gs.second, true) else At(s.level, s.good, false)
     }
 
-    private fun suspects(): Map<Int, Set<String>> = store.get(susKey).orEmpty().split(';').mapNotNull { e ->
+    private fun suspects(from: String = susKey): Map<Int, Set<String>> = store.get(from).orEmpty().split(';').mapNotNull { e ->
         val i = e.indexOf(':'); if (i <= 0) null else e.substring(0, i).toIntOrNull()?.let { it to e.substring(i + 1).split(',').filter { g -> g.isNotEmpty() }.toSet() }
     }.toMap()
+
+    private fun addSuspect(to: String, level: Int, g: String) {
+        val sus = suspects(to)
+        store.put(to, (sus + (level to (sus[level].orEmpty() + g))).entries.sortedBy { it.key }
+            .joinToString(";") { "${it.key}:${it.value.joinToString(",")}" })
+    }
 
     /** What each failed level did, oldest first: level to reason ("no picture", "the emulator stopped"...). */
     fun history(): List<Pair<Int, String>> = store.get(histKey).orEmpty().split(';').mapNotNull { e ->
@@ -1037,16 +1045,17 @@ class GpuTrial(private val store: Store, private val install: String, private va
      * in play only moves itself to the next level; the GPU's level moves on when a second, different game has failed
      * at that level too. [g] null (a driver that doesn't load or lacks what parallel-RDP needs, or no game known):
      * no game would run it, so the GPU's level moves on at once. False at the lowest level.
+     * [seen]: a picture that stayed black or a recorded crash, so the same game drawing on a later driver says it was this
+     * driver ([drew]).
      */
-    private fun failAt(level: Int, g: String?, reason: String): Boolean {
+    private fun failAt(level: Int, g: String?, reason: String, seen: Boolean = true): Boolean {
         if (level >= top) return false
         addHistory(level, reason)
         val s = read()
         val forAll = if (g.isNullOrEmpty()) true else {
-            val sus = suspects()
-            val others = sus[level].orEmpty() - g
-            store.put(susKey, (sus + (level to (sus[level].orEmpty() + g))).entries.sortedBy { it.key }
-                .joinToString(";") { "${it.key}:${it.value.joinToString(",")}" })
+            val others = suspects()[level].orEmpty() - g
+            addSuspect(susKey, level, g)
+            if (seen) addSuspect(seenKey, level, g)
             others.isNotEmpty()
         }
         if (forAll && !s.good && s.level == level) write(State(level + 1, 0, false, s.told))
@@ -1061,7 +1070,8 @@ class GpuTrial(private val store: Store, private val install: String, private va
      * down a driver, to GLideN64 for every game after two), once: a second in a row at the same level counts, as the
      * level itself may be what runs out of memory (rc4 audit).
      * [crashed]: whether Android recorded a crash of a process (its id) since a time. A start left before its picture
-     * ([leave]) counts only then: the driver crashed while the game was closing.
+     * ([leave]) counts only then: the driver crashed while the game was closing. And only a start with one is held against
+     * the driver once the same game draws on another ([drew]).
      */
     fun decide(memoryKillAt: Long? = null, killedPid: Int? = null, crashed: (pid: Int, since: Long) -> Boolean = { _, _ -> false }): Pick {
         // Records of earlier installs or system drivers never apply again (the key changed): drop them. The same GPU's
@@ -1087,7 +1097,8 @@ class GpuTrial(private val store: Store, private val install: String, private va
             val forgive = lv != null && memoryKillAt != null && at != null && memoryKillAt >= at && samePid && store.get(memKey) != lv.toString()
             store.put(memKey, if (forgive) lv.toString() else null)
             if (forgive) memoryKill = true
-            else if (lv != null && failAt(lv, p.substring(i + 1).ifEmpty { null }, STOPPED)) stepped = true
+            else if (lv != null && failAt(lv, p.substring(i + 1).ifEmpty { null }, STOPPED,
+                    seen = at != null && startPid != null && crashed(startPid, at))) stepped = true
         }
         val s = read()
         val a = at(s)
@@ -1129,13 +1140,23 @@ class GpuTrial(private val store: Store, private val install: String, private va
      */
     fun leave() { if (store.get(pendKey) != null) store.put(quitKey, "1") }
 
-    /** A picture showed: this level is good on this GPU from now on (or for this game, on its own level). */
+    /**
+     * A picture showed: this level is good on this GPU from now on (or for this game, on its own level). A game on its own
+     * level that was seen to fail on every driver before it, from the GPU's level on, has shown that they were the fault and
+     * not the game: the GPU's level moves here too, so a second game doesn't wait through the same failure. Not when a game
+     * drew on the GPU's level before, and not for GLideN64, which says nothing about a driver.
+     */
     fun drew() {
         store.put(pendKey, null)
         store.put(memKey, null)
         val s = read()
         val a = at(s)
-        if (a.own) { if (!a.good && game != null) store.put(gameKey(game), "${a.level},good") }
+        if (a.own) {
+            if (a.good || game == null) return
+            store.put(gameKey(game), "${a.level},good")
+            val seen = suspects(seenKey)
+            if (!s.good && a.level < top && (s.level until a.level).all { game in seen[it].orEmpty() }) write(State(a.level, 0, true, s.told))
+        }
         else if (!s.good) write(State(s.level, 0, true, s.told))
     }
 
@@ -1208,7 +1229,7 @@ class GpuTrial(private val store: Store, private val install: String, private va
         const val NO_PICTURE = "no picture"
         const val NO_SWAPCHAIN = "no swapchain"
         /** What this class's store keys start with, before "|install|GPU key" (and "|game"). */
-        private val RECORDS = setOf("trial", "hist", "gpend", "gpendat", "gpendpid", "gpquit", "gmem", "gsus", "gtrial")
+        private val RECORDS = setOf("trial", "hist", "gpend", "gpendat", "gpendpid", "gpquit", "gmem", "gsus", "gseen", "gtrial")
 
         /** Whether the store key [k] is of [install] and of [systemGpu]'s GPU, under either of its keys ([GpuRules.trialKey]). */
         fun sameRecords(k: String, install: String, systemGpu: String): Boolean {

@@ -898,6 +898,46 @@ class GpuRulesTest {
         assertEquals(2, t("a").decide().level)                     // a is past it on its own
     }
 
+    @Test fun aGameThatDrawsOnTheNextDriverMovesEveryGame() {
+        fun MapStore.t(g: String, top: Int = 2) = GpuTrial(this, "1", "Mali-G77 MC9", top, g).also { it.pid = { 7 }; it.clock = { 100 } }
+        fun MapStore.black(g: String) { t(g).decide(); t(g).begin(); assertTrue(t(g).fail(GpuTrial.NO_PICTURE)) }
+        fun MapStore.draws(g: String) { t(g).decide(); t(g).begin(); t(g).drew() }
+        // black on the first, drawn on the next: the first was the fault
+        MapStore().run {
+            black("a"); assertEquals(0, t("b").decide().level)
+            draws("a")
+            for (g in listOf("a", "b")) assertTrue(g, t(g).decide().let { it.level == 1 && it.good && it.fellInPlay })
+        }
+        // a game no driver draws moves only itself, and GLideN64 drawing it changes nothing
+        MapStore().run {
+            black("a"); black("a"); assertEquals(2, t("a").decide().level)
+            draws("a")
+            assertEquals(0, t("b").decide().level)
+        }
+        // a driver that drew a game stays for the others
+        MapStore().run {
+            black("a"); draws("b"); draws("a")
+            assertEquals(1, t("a").decide().level)
+            assertTrue(t("c").decide().let { it.level == 0 && it.good })
+        }
+        // a start that ended: held against the driver only with a crash on record, not when it was just cut off
+        for (crash in listOf(true, false)) MapStore().run {
+            t("a").decide(); t("a").begin()
+            assertEquals(1, t("a").decide(crashed = { pid, since -> crash && pid == 7 && since == 100L }).level)
+            t("a").begin(); t("a").drew()
+            assertEquals(1, t("a").decide().level)
+            assertEquals("crash $crash", if (crash) 1 else 0, t("b").decide().level)
+        }
+        // cut off on the first driver, black on the second: what the third draws says nothing sure about the first
+        MapStore().run {
+            t("a", 3).decide(); t("a", 3).begin(); t("a", 3).decide(); t("a", 3).begin(); assertTrue(t("a", 3).fail(GpuTrial.NO_PICTURE))
+            assertEquals(2, t("a", 3).decide().level); t("a", 3).begin(); t("a", 3).drew()
+            assertEquals(0, t("b", 3).decide().level)
+        }
+        // an update starts over
+        MapStore().run { black("a"); GpuTrial(this, "2", "Mali-G77 MC9", 2, "a").decide(); assertTrue(keys().none { it.startsWith("gseen|1|") }) }
+    }
+
     @Test fun aDriverThatDoesNotLoadIsOffForEveryGame() {
         val st = MapStore()
         fun t(g: String) = GpuTrial(st, "1", "Adreno (TM) 660", 4, g)

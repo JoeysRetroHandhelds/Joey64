@@ -1449,7 +1449,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The trial's driver showed a picture: it's the one from now on; the card goes and, after failures, the pop-up says so (3a). */
     private fun trialDrew() {
         val t = trial ?: return
+        val before = t.deviceLevel()
         t.drew(); trial = null
+        // The same game drew here and not on the drivers before: they are out for every game.
+        if (t.deviceLevel() != before) { noteFell(t.deviceLevel()); JLog.i(TAG, "GPU trial: it was the driver, every game starts at level ${t.deviceLevel()} now") }
         if (speedTry != null && !speedDrew) { speedDrew = true; speed?.drew(); JLog.i(TAG, "GPU speed: ${chainName(speedLevel)} drew a picture") }
         JLog.i(TAG, "GPU trial: a picture was drawn, good")
         val p = trialInfo ?: return
