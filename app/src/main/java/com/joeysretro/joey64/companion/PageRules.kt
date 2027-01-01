@@ -232,6 +232,11 @@ internal object PageRules {
         if ("studField" in row && !DerbyDistance.matches(row)) return false
         if ("shogiHead" in row && ShogiPosition.pieces(row)==null) return false
         when (spec.optJSONArray("page")?.optJSONArray(0)?.optString(0)) {
+            "razorClock" -> {
+                // The level selector changes before the game replaces its active park record.
+                val level=row.getValue("level")
+                if (level !in 0..8 || row["parkRecord"]!=0x800cc95c.toInt()+188*level) return false
+            }
             "overdriveTracker" -> {
                 val route = OverdriveTracker.route(row.getValue("course"))
                 if ("route$route" !in pictures || "rival" !in pictures) return false
