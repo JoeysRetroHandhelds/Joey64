@@ -485,7 +485,11 @@ void AudioOut::waitForRoom() {
         // Against their running average; a burst raises the ceiling by what it brought above the average, an empty
         // frame lowers it, so frames start evenly.
         if (frames_ > 0) {
-            avgWrite_ = avgWrite_ < 0 ? wrote : avgWrite_ + 0.02 * (wrote - avgWrite_);
+            // Starts from the first frame's sound, but at most a normal frame's: a start that brought three frames' worth at once
+            // left the average high for seconds, every later frame read as an empty one and the wait held the ring near zero
+            // (RG 476H, Super Mario 64 at 1x: 49.5 fps and 187 gaps in the first 5 s).
+            if (avgWrite_ < 0) avgWrite_ = std::min(wrote, 2.0 * dstRate_ / frameRate_);
+            avgWrite_ += 0.02 * (wrote - avgWrite_);
             double lim = (double)cap_ / 4;
             excess_ = std::max(-lim, std::min(lim, 0.97 * excess_ + (wrote - avgWrite_)));
         }

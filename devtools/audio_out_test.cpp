@@ -261,7 +261,26 @@ static void recovery() {
     a.close();
 }
 
+// The first frames can bring several frames' sound at once (a start, a loaded state): the smoothed wait must not hold the
+// game back below the target for it afterwards.
+static void firstLump() {
+    for (const double first : {0.0, 0.5, 1.0, 3.0, 6.0}) {
+        AudioOut a; a.setFrameRate(60); a.open(kRate);
+        a.setPanelRefreshNs(8333333);
+        double low = 0;
+        for (int i = 0; i < 300; ++i) {
+            a.w_ = a.r_.load();                                              // empty: no real wait in the test
+            a.lastW_ = (a.w_ + a.cap_ - (size_t)(1600 * (i == 1 ? first : 1))) % a.cap_; // what the frame before wrote
+            a.waitForRoom();
+            if (i > 1) low = std::min(low, a.excess_);
+        }
+        check(a.smooth_ && low > -1600, "first frames", "the wait stays above the target after a first lump");
+        a.close();
+    }
+}
+
 int main() {
+    firstLump();
     blockedDevice();
     recovery();
     loadDrain();
