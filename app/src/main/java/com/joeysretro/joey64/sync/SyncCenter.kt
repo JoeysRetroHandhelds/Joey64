@@ -6,6 +6,7 @@ import com.joeysretro.joey64.launcher.storage.DataFolders
 import com.joeysretro.joey64.launcher.storage.DataKind
 import com.joeysretro.joey64.launcher.storage.DirSpace
 import com.joeysretro.joey64.launcher.storage.FileSpace
+import com.joeysretro.joey64.launcher.storage.PartNotes
 import com.joeysretro.joey64.launcher.storage.SrmSync
 import com.joeysretro.joey64.states.GameStates
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,6 +115,19 @@ object SyncCenter {
     }
 
     private fun tmp(context: Context) = File(context.cacheDir, DIR)
+    private fun openParts(context: Context) = PartNotes.open(File(File(context.filesDir, DIR), "parts.txt"))
+    /** What an earlier run was writing when it ended. */
+    private fun sweepParts(context: Context) {
+        if (PartNotes.left().isEmpty()) return
+        try {
+            synchronized(lock) {
+                if (playing != null) return
+                val data = DataFolders.current(context)
+                val n = PartNotes.sweep(listOfNotNull(DirSpace(context.filesDir), data.space.takeIf { !data.isInternal }), all = SyncGames.alive(data.space))
+                if (n > 0) JLog.i(TAG, "$n unfinished files of an earlier run removed")
+            }
+        } catch (e: Exception) { JLog.w(TAG, "unfinished files: $e") }
+    }
     private fun book(context: Context, of: String) = SyncBook(File(File(context.filesDir, DIR), FolderPlace.hex(java.security.MessageDigest.getInstance("SHA-256").digest(of.toByteArray())).take(16) + ".json"))
 
     /** The games' side for the place that's set up; null when none is. */
@@ -143,7 +157,7 @@ object SyncCenter {
      * comes in (a netplay room).
      */
     internal fun atStart(context: Context, saveName: String, asker: SyncAsk.Asker?): Boolean {
-        playing = saveName; hurry = true
+        playing = saveName; hurry = true; openParts(context)
         // A pass stops at its next file; one that is at a long file, or waits for its server, is cut off.
         running?.let { r -> Thread { Thread.sleep(HURRY_MS); if (hurry) r.stop() }.start() }
         try {
@@ -243,6 +257,8 @@ object SyncCenter {
     fun resumed(context: Context) {
         val t = android.os.SystemClock.elapsedRealtime()
         val app = context.applicationContext
+        openParts(app)
+        if (PartNotes.left().isNotEmpty() && (folderAt == 0L || t - folderAt >= LOOK_MS)) worker.execute { sweepParts(app) }
         if (DataFolders.treeUri(app) != null && (folderAt == 0L || t - folderAt >= LOOK_MS)) { folderAt = t; worker.execute { folderTold(app, look = true) } }
         if (!on(context) || lookedAt != 0L && t - lookedAt < LOOK_MS) return
         sendAndGet(context)
@@ -265,6 +281,7 @@ object SyncCenter {
                         val left = ArrayList<File>(); SrmSync.pushAll(app, skipEmpty = true, left = left)
                         val skip = left.mapTo(HashSet()) { it.name }
                         fun stop() = hurry || playing != null || left(app, tree)
+                        running?.sweep()
                         g.pass(g.allSaves().filter { it.last() !in skip && goes(goes, it.last()) }, r, stop = ::stop)
                         if (states(app) && !stop() && !r.offline && goes == Mobile.All) { commitStates(app); g.pass(g.allStates(), r, stop = ::stop) }
                         if (stop()) { lookedAt = 0L; missed = true }

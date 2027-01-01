@@ -125,10 +125,12 @@ object FileCopy {
      */
     internal fun putBytes(space: FileSpace, path: List<String>, bytes: ByteArray, was: SaveCheck.Sum?): Boolean {
         val own = sibling(path, ".${java.util.UUID.randomUUID().toString().take(8)}$PART_SUFFIX")
-        val part = writePartFrom(bytes.inputStream(), space, path, bytes.size.toLong(), own) ?: return false
-        space.invalidateListing(path.dropLast(1))
-        if (space.exists(path) != (was != null)) { space.delete(part.path); return false }
-        return if (was == null) putNew(space, part, path, readBack = true) else swapIn(space, part, path, was)
+        return noted(space, own) {
+            val part = writePartFrom(bytes.inputStream(), space, path, bytes.size.toLong(), own) ?: return@noted false
+            space.invalidateListing(path.dropLast(1))
+            if (space.exists(path) != (was != null)) { space.delete(part.path); return@noted false }
+            if (was == null) putNew(space, part, path, readBack = true) else swapIn(space, part, path, was)
+        }
     }
 
     /**
@@ -137,11 +139,21 @@ object FileCopy {
      */
     internal fun putFile(space: FileSpace, path: List<String>, from: java.io.File, what: SaveCheck.Sum, was: SaveCheck.Sum?): Boolean {
         val own = sibling(path, ".${java.util.UUID.randomUUID().toString().take(8)}$PART_SUFFIX")
-        val part = from.inputStream().use { writePartFrom(it, space, path, what.length, own) } ?: return false
-        if (part.sum != what) { space.delete(part.path); return false }
-        space.invalidateListing(path.dropLast(1))
-        if (space.exists(path) != (was != null)) { space.delete(part.path); return false }
-        return if (was == null) putNew(space, part, path, readBack = true) else swapIn(space, part, path, was)
+        return noted(space, own) {
+            val part = from.inputStream().use { writePartFrom(it, space, path, what.length, own) } ?: return@noted false
+            if (part.sum != what) { space.delete(part.path); return@noted false }
+            space.invalidateListing(path.dropLast(1))
+            if (space.exists(path) != (was != null)) { space.delete(part.path); return@noted false }
+            if (was == null) putNew(space, part, path, readBack = true) else swapIn(space, part, path, was)
+        }
+    }
+
+    /** [write] with its temporary file [part] noted, until that isn't there any more. */
+    private inline fun noted(space: FileSpace, part: List<String>, write: () -> Boolean): Boolean {
+        PartNotes.begin(part)
+        val done = write()
+        if (done || !space.exists(part)) PartNotes.end(part)
+        return done
     }
 
     /** For [WholeFile]: removes the file at [path] while it still holds [was]. */

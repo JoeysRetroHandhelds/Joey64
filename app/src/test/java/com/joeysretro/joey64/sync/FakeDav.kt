@@ -22,6 +22,8 @@ internal class FakeDav(private val user: String = "sam", var password: String = 
     val say = HashMap<String, Int>()
     /** A server that knows neither marks nor conditions. */
     var plain = false; var foreign = false
+    /** Takes requests and never answers. */
+    @Volatile var hangs = false
     var before: (String, String) -> Unit = { _, _ -> }
     val log = ArrayList<String>()
     private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
@@ -46,6 +48,7 @@ internal class FakeDav(private val user: String = "sam", var password: String = 
             val body = i.readNBytes(length)
             synchronized(this) { log += first[0] + " " + path(first[1]) }
             before(first[0], path(first[1]))
+            while (hangs) Thread.sleep(20)
             val (code, answer, more) = synchronized(this) { act(first[0], path(first[1]), h, body) }
             if (here && cut == Cut.After) return
             write(o, code, answer, more, half = here && cut == Cut.HalfAnswer)

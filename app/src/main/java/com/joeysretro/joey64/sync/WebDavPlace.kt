@@ -1,6 +1,7 @@
 package com.joeysretro.joey64.sync
 
 import com.joeysretro.joey64.JLog
+import com.joeysretro.joey64.launcher.storage.PartNotes
 import com.joeysretro.joey64.launcher.storage.SaveCheck
 import okhttp3.Call
 import okhttp3.Dns
@@ -32,8 +33,8 @@ import java.util.concurrent.TimeUnit
  *
  * Nothing logged here names the server or the account: log lines go along with reports.
  */
-internal class WebDavPlace(private val address: HttpUrl, private val auth: String, private val part: String, private val tmp: File, quick: Boolean = false) : SyncPlace {
-    private val client = if (quick) QUICK else CLIENT
+internal class WebDavPlace(private val address: HttpUrl, private val auth: String, private val part: String, private val tmp: File, private val quick: Boolean = false) : SyncPlace {
+    private val client = (if (quick) QUICK else CLIENT).newBuilder().dns(object : Dns { override fun lookup(hostname: String) = lookUp(hostname) }).build()
     private val root = if (segments(address).lastOrNull().equals(OWN, ignoreCase = true)) emptyList() else listOf(OWN)
     private val made = HashSet<List<String>>()
     private var seen = false
@@ -41,6 +42,16 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
     @Volatile var denied = false; private set
     @Volatile private var stopped = false
     @Volatile private var call: Call? = null
+
+    /** A look-up of the name can't be cut off, so it isn't waited for past [stop] or the time there is. */
+    private fun lookUp(name: String): List<java.net.InetAddress> {
+        val look = java.util.concurrent.FutureTask { OLDER_FIRST.lookup(name) }
+        Thread(look, "joey64-sync-name").apply { isDaemon = true }.start()
+        val until = System.nanoTime() + (if (quick) ANSWER_MS else 10_000L) * 1_000_000
+        while (!stopped && System.nanoTime() < until) try { return look.get(50, TimeUnit.MILLISECONDS) } catch (_: java.util.concurrent.TimeoutException) { }
+            catch (e: java.util.concurrent.ExecutionException) { throw e.cause as? IOException ?: IOException(e.cause) }
+        throw java.net.UnknownHostException()
+    }
 
     /** Ends what is going on and everything after it, as a lost connection would. */
     fun stop() { stopped = true; call?.cancel() }
@@ -63,8 +74,11 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
         // Each phase's own time-outs are the client's; a listing is short, so it has one for the whole.
         if (what != "GET" && what != "PUT") c.timeout().timeout(client.readTimeoutMillis + 2_000L, TimeUnit.MILLISECONDS)
         if (stopped) c.cancel()
+        // A start waits for it: without the beginning of an answer by then there is none. (A file on its way up has the client's time-outs.)
+        val late = if (quick && what != "PUT") CLOCK.schedule({ c.cancel() }, ANSWER_MS, TimeUnit.MILLISECONDS) else null
         try {
             c.execute().use { r ->
+                late?.cancel(false)
                 when (r.code) {
                     401 -> { denied = true; throw PlaceDenied("$what: 401") }
                     403, 407, 408, 429, in 500..506, in 508..599 -> if (!(what == "MOVE" && r.code == 502)) throw PlaceOffline("$what: ${r.code}")
@@ -73,7 +87,7 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
             }
         } catch (e: PlaceOffline) { throw e } catch (e: PlaceBroken) { throw e } catch (e: NoRoom) { throw PlaceBroken("no space on this device") }
         // The kind alone: its message can name the server.
-        catch (e: IOException) { throw PlaceOffline("$what: ${e.javaClass.simpleName}").also { it.untrusted = e is javax.net.ssl.SSLException } }
+        catch (e: IOException) { late?.cancel(false); if (quick) stopped = true /* A start waits once, not for each thing it would ask. */; throw PlaceOffline("$what: ${e.javaClass.simpleName}").also { it.untrusted = e is javax.net.ssl.SSLException } }
     }
 
     private class NoRoom : IOException()
@@ -161,6 +175,7 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
     override fun put(path: List<String>, from: File, what: Got, over: Got?): Boolean {
         folder(path.dropLast(1)); folder(PARTS)
         val own = PARTS + part
+        PartNotes.begin(own)
         ask("PUT", at(own), from.asRequestBody(BYTES)) { r -> when (r.code) {
             200, 201, 204 -> { }
             413, 507 -> throw PlaceBroken("no space there (${r.code})")
@@ -169,10 +184,18 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
         if (temp { f -> get(own, f) }?.sha != what.sha) throw PlaceBroken("${path.last()} didn't arrive whole")
         val now = if (over != null) still(path, over) ?: return false else { if (entry(path) != null) return false; null }
         if (!move(own, path, now)) return false
+        PartNotes.end(own)
         JLog.i(TAG, "WebDAV: ${path.last()} is there (${what.sum.length} bytes)")
         // Under its own name too. Another one there now came from another device since: the next look sees it.
         if (what.sum.length > SMALL) return entry(path)?.size.let { it == null || it == what.sum.length }
         return temp { f -> get(path, f) }?.sha == what.sha
+    }
+
+    /** What an earlier run of this device left there halfway. */
+    fun sweep() {
+        val own = PARTS + part
+        if (own !in PartNotes.left()) return
+        try { if (temp { f -> get(own, f) }?.let { remove(own, it) } != false) PartNotes.gone(own) } catch (e: PlaceBroken) { JLog.i(TAG, "WebDAV: $e") }
     }
 
     private fun move(from: List<String>, to: List<String>, over: Entry?): Boolean {
@@ -229,12 +252,15 @@ internal class WebDavPlace(private val address: HttpUrl, private val auth: Strin
 
         /** A server whose newer kind of address doesn't work costs a time-out each: the older kind first. */
         private val OLDER_FIRST = object : Dns { override fun lookup(hostname: String) = Dns.SYSTEM.lookup(hostname).sortedBy { it !is Inet4Address } }
+        /** How long a game's start waits for a server that says nothing. */
+        private const val ANSWER_MS = 2_000L
+        private val CLOCK by lazy { java.util.concurrent.Executors.newSingleThreadScheduledExecutor { Thread(it, "joey64-sync-clock").apply { isDaemon = true } } }
         private val CLIENT: OkHttpClient by lazy {
             // The sign-in goes to the address that was given and nowhere else.
             OkHttpClient.Builder().dns(OLDER_FIRST).followRedirects(false).followSslRedirects(false)
                 .connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS).build()
         }
-        private val QUICK: OkHttpClient by lazy { CLIENT.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).writeTimeout(8, TimeUnit.SECONDS).build() }
+        private val QUICK: OkHttpClient by lazy { CLIENT.newBuilder().connectTimeout(ANSWER_MS, TimeUnit.MILLISECONDS).readTimeout(ANSWER_MS, TimeUnit.MILLISECONDS).writeTimeout(ANSWER_MS, TimeUnit.MILLISECONDS).build() }
 
         fun auth(user: String, password: String): String = okhttp3.Credentials.basic(user, password, Charsets.UTF_8)
         private fun segments(u: HttpUrl) = u.pathSegments.filter { it.isNotEmpty() }
