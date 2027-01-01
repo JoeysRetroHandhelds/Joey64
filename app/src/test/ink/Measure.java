@@ -139,7 +139,15 @@ public final class Measure {
                 layout.put(0,0).put(1,2);
                 map = new LineMap(data,layout);
             }
-            panel.present(values,images,map,null);
+            int[] board = null;
+            if (spec.has("sparseBoard")) {
+                // Opposite corners exercise the fit without storing an island.
+                board = new int[1281];
+                board[0] = values.get("left") << 24 | values.get("bottom") << 16;
+                board[6] = values.get("right") << 24 | values.get("top") << 16;
+                board[1] = board[7] = 4 << 16;
+            }
+            panel.present(values,images,map,board);
             if (images.containsKey("@made/48x56") &&
                     spec.getJSONArray("page").getJSONArray(0).getString(0).equals("lakeCast")) {
                 // The opaque LCD always fills the frame, regardless of depth.

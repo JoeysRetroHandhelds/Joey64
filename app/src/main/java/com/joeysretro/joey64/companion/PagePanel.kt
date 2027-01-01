@@ -276,6 +276,9 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
         if (plane==null || live==null) {
             lastPlane=null
             minimap=null
+        } else if (spec.has("sparseBoard")) {
+            changed = changed || !plane.contentEquals(lastPlane)
+            lastPlane = plane
         } else {
             val first=plane.size-1281
             val last=lastPlane
@@ -1105,7 +1108,7 @@ internal class PagePanel(context: Context, private var spec: JSONObject, private
                 "tourRing" -> TourRing.draw(c,art,values,spec.getJSONObject("allowed"))
                 "rinkBoard" -> RinkBoard.draw(c,art,values)
                 "beastGrid" -> BeastGrid.draw(c,art,values)
-                "blastIsland" -> BlastIsland.draw(c,art,values)
+                "blastIsland" -> lastPlane?.let { BlastIsland.draw(c,art,values,it) }
                 "wreckDash" -> WreckDash.draw(c,art,values)
                 "furry" -> Furry.draw(c,art,values)
                 "baseArmory" -> BaseArmory.draw(c,art,values)

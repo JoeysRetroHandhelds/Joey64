@@ -287,7 +287,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
                 return
             }
         }
-        val map = spec.has("indexedMap")
+        val map = spec.has("indexedMap") || spec.has("sparseBoard")
         if (got == null || got.size != names.size + 2 + (if (map) MAP_WORDS else 0)) {
             val held = host.paused()
             show(if (held) PageRules.HELD else null, still, null)

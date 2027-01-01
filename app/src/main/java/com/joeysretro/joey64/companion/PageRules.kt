@@ -63,6 +63,7 @@ internal object PageRules {
     /** The fields by name. While the instrument is played, the scene's own film sign doesn't count as one. */
     private fun reading(spec: JSONObject, names: List<String>, snapshot: IntArray): Map<String, Int> {
         val read = names.mapIndexed { i, key -> key to snapshot[i] }.toMap()
+        if (spec.has("sparseBoard")) return BlastBoard.read(spec,read,snapshot)
         if (spec.has("fieldMaps")) return FieldCase.project(spec,read)
         if (spec.has("channelOffsets")) return SpyTV.collection(read)
         if (spec.has("orderCounts")) return FieldOrders.select(spec,read)

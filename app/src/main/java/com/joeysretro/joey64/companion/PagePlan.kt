@@ -13,6 +13,7 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
             val fields = spec.getJSONObject("fields")
             // A value another one's place depends on is read before it.
             fun depth(name: String): Int {
+                if (name == spec.optJSONArray("sparseBoard")?.getString(0)) return 1
                 var n = 0; var at = name
                 while (true) {
                     val path = fields.getJSONArray(at).optJSONArray(4) ?: return n
@@ -24,6 +25,19 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
             var names = fields.keys().asSequence().toList().sortedWith(compareBy({ depth(it) }, { when (it) { "mode" -> 0; "map" -> 1; else -> 2 } }))
             var rows = names.flatMap { name ->
                 val row = fields.getJSONArray(name)
+                val board = spec.optJSONArray("sparseBoard")
+                if (board != null && board.getString(0)==name) {
+                    val count = names.indexOf(board.getString(1))
+                    require(count in 0 until names.indexOf(name) && board.length()==8 && row.getInt(1)==4)
+                    return@flatMap listOf(row.getString(0).toInt(16),4,row.getLong(2).toInt(),row.getLong(3).toInt(),
+                        6,-1,count+1,board.getInt(2),0) + (3..7).map { i ->
+                        val pair = board.getJSONArray(i)
+                        val link = pair.getInt(0)
+                        val offset = pair.getInt(1)
+                        require(link in 0..65535 && offset in 0..65535)
+                        (link shl 16) or offset
+                    }
+                }
                 if (spec.has("indexedRows16")) require(spec.getInt("indexedRows16") in 1..64)
                 val plane=spec.optJSONArray("indexedMap")
                 if (plane!=null && plane.getString(0)==name) {
