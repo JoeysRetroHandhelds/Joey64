@@ -262,10 +262,10 @@ fun SyncFlow(close: () -> Unit) {
                 PopupTitle(w(R.string.sync_title), w(R.string.sync_place_dav) + " · ${dav?.user.orEmpty()}@${dav?.host.orEmpty()}\n" + w(R.string.sync_folder_line, dav?.folders.orEmpty().joinToString(" › ")))
                 if (denied) Problem(w(R.string.sync_again_text, dav?.host.orEmpty()))
                 else if (!now.reached && !now.busy) Problem(left?.let { words.plural(R.plurals.sync_dav_lost_unsent, it, it) } ?: w(R.string.sync_dav_lost), fault = false)
-                if (denied) JoeyRow(w(R.string.sync_sign_in), Modifier.initialFocus(row == "now"), value = "›", detail = lastLine) { step = "dav" }
-                else JoeyRow(w(if (now.reached) R.string.sync_now else R.string.sync_try_again), Modifier.initialFocus(row == "now"),
-                    detail = if (now.busy) w(R.string.sync_busy) else listOfNotNull(when { !now.reached -> null; now.unsent == 0 -> w(R.string.sync_all_sent); left != null -> words.plural(R.plurals.sync_unsent, left, left); else -> null }, lastLine)
-                        .joinToString(" ").ifEmpty { null }) { if (!now.busy) SyncCenter.sendAndGet(context) }
+                // One row for all three, so focus stays on it when a sign-in ends under it.
+                JoeyRow(w(if (denied) R.string.sync_sign_in else if (now.reached) R.string.sync_now else R.string.sync_try_again), Modifier.initialFocus(row == "now"), value = if (denied) "›" else null,
+                    detail = if (denied) lastLine else if (now.busy) w(R.string.sync_busy) else listOfNotNull(when { !now.reached -> null; now.unsent == 0 -> w(R.string.sync_all_sent); left != null -> words.plural(R.plurals.sync_unsent, left, left); else -> null }, lastLine)
+                        .joinToString(" ").ifEmpty { null }) { if (denied) step = "dav" else if (!now.busy) SyncCenter.sendAndGet(context) }
                 JoeyRow(w(R.string.saves_page_states), value = w(if (states) R.string.common_on else R.string.common_off)) { states = !states; SyncCenter.setStates(context, states) }
                 JoeyRow(w(R.string.sync_mobile), Modifier.initialFocus(row == "mobile"), value = w(mobileWord(mobile)) + " ›") { step = "mobile" }
                 PopupDivider()
