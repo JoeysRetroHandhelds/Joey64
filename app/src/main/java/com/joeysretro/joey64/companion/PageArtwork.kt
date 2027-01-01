@@ -196,7 +196,6 @@ internal class PageArtwork(val spec: JSONObject, val pictures: Map<String, Bitma
             val source=ByteBuffer.wrap(bytes)
             if (spec.has("speedwayTransform")) SpeedwaySign.prepare(spec,source)
             val decodedRoute=spec.optJSONArray("lineMap")?.let { LineMap(source,it) }
-                ?: spec.optJSONArray("survey")?.let { Survey(source,it) }
                 ?: spec.optJSONArray("route")?.let { layout ->
                 val widget=spec.getJSONArray("page").let { rows ->
                     (0 until rows.length()).map { rows.getJSONArray(it) }.first { it.getString(0)=="route" }

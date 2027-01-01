@@ -46,15 +46,15 @@ internal class LineMap(source:ByteBuffer, layout:org.json.JSONArray):MapLayer {
     }
 }
 
-// The geometry is read once and verified against the exact level bank.
+// Each visit combines the cartridge's line endpoints with the game's placed vertices.
 // A frame carries only the player's pose and packed discovery flags.
-internal class Survey(source:ByteBuffer,layout:org.json.JSONArray):MapLayer {
-    private val framed:Boolean
-    private val va=layout.getInt(0)
-    private val vc=layout.getInt(1)
-    private val count=layout.getInt(3)
-    private val points:FloatArray
-    private val walls:BooleanArray
+internal class Survey(source:ByteBuffer,level:HallSurvey.Level):MapLayer {
+    private val count=level.walls.size
+    private val walls=level.walls
+    private val points=FloatArray(4*count) { i ->
+        val vertex=level.endpoints[i/2]
+        source.getInt(source.position()+8*vertex+4*(i%2))/65536f
+    }
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     private val marker=Path().apply {
         moveTo(39f,0f)
@@ -63,32 +63,10 @@ internal class Survey(source:ByteBuffer,layout:org.json.JSONArray):MapLayer {
         lineTo(-27f,-24f)
         close()
     }
-    init {
-        require(vc in 1..4096 && count in 1..4096)
-        // Optional pair of 64-square textures with one shared palette.
-        val tail=source.limit()-vc*8-count*16
-        require(tail==0 || tail==2*4096+512)
-        framed=tail!=0
-        points=FloatArray(4*count)
-        walls=BooleanArray(count)
-        for(i in 0 until count) {
-            for(j in 0..1) {
-                val address=source.getInt(vc*8+i*8+4*j) and 0xffffff
-                val delta=address-va
-                require(delta in 0 until vc*12 && delta%12==0)
-                val pos=delta/12*8
-                points[4*i+2*j]=source.getInt(pos)/65536f
-                points[4*i+2*j+1]=source.getInt(pos+4)/65536f
-            }
-            walls[i]=source.getInt((vc+count+i)*8+4)==0
-        }
-    }
     override fun draw(c:Canvas,row:org.json.JSONArray,values:Map<String,Int>) {
         c.save()
-        if(framed) {
-            val bounds=c.clipBounds
-            c.clipRect(bounds.left,64,bounds.right,1016)
-        }
+        val bounds=c.clipBounds
+        c.clipRect(bounds.left,64,bounds.right,1016)
         c.translate(row.getInt(1).toFloat(),row.getInt(2).toFloat())
         val scale=row.getDouble(3).toFloat()
         val x=values.getValue("px")/65536f

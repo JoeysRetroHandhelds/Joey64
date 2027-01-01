@@ -6,6 +6,7 @@ import com.joeysretro.joey64.companion.LineMap;
 import com.joeysretro.joey64.companion.MapLayer;
 import com.joeysretro.joey64.companion.Course;
 import com.joeysretro.joey64.companion.Survey;
+import com.joeysretro.joey64.companion.HallSurvey;
 import java.util.HashMap;
 import java.util.List;
 import org.json.JSONArray;
@@ -122,10 +123,11 @@ public final class Measure {
                 var route = new JSONArray("[\"0\",2,8,0,4]");
                 map = new Course(data,route,spec.getJSONArray("page").getJSONArray(1));
             }
-            if (spec.has("survey")) {
+            if (spec.has("hallArchive")) {
                 // One stationary wall exercises the moving camera. Only the
                 // rotating player marker is meant to stay on the page axis.
-                map = new Survey(java.nio.ByteBuffer.allocate(24+8704),new JSONArray("[0,1,0,1]"));
+                map = new Survey(java.nio.ByteBuffer.allocate(8),
+                    new HallSurvey.Level(1,new int[]{0,0},new boolean[]{true}));
             }
             var span = spec.optJSONArray("measuredLine");
             if (span != null) {

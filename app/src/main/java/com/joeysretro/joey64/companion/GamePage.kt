@@ -58,6 +58,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
     private var profile: JSONObject? = null
     private var scorePlans: ScorePlans? = null
     private var matchPlans: MatchPlans? = null
+    private var survey: HallSurvey? = null
     /** Pictures that come with each scene, read from the game's memory; else all are from the cartridge. */
     private var perScene = false
     private var resident: ResidentTitle? = null
@@ -87,7 +88,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
             val base = if (sceneCatalog) piece?.getInt("base") ?: 0 else 0
             val size = if (sceneCatalog) piece?.getInt("size")?.also { require(it in 1..1048576) } ?: 0 else null
             // The title may lie anywhere on the cartridge.
-            val whole = sceneCatalog && (catalog.has("words") || catalog.has("copies") && piece != null ||
+            val whole = sceneCatalog && (catalog.has("hallArchive") || catalog.has("words") || catalog.has("copies") && piece != null ||
                 catalog.has("logo") && catalog.optJSONObject("logo")?.has("resident") != true)
             val keep = if (whole || size == null) com.joeysretro.joey64.HeldRom.length(rom) else size.toLong()
             val free = Runtime.getRuntime().run { maxMemory() - (totalMemory() - freeMemory()) }
@@ -116,6 +117,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
             val scores = if (spec.optString("versus") == "scores") ScorePlans(soloPlan) else null
             val plan = scores?.scores ?: soloPlan
             val matches = if (spec.has("matchChunkOffsets")) MatchPlans(spec, plan) else null
+            val halls = if (spec.has("hallArchive")) HallSurvey(spec,read,plan) else null
             val cache = PageCache(app.cacheDir, installed(), sum)
             val art = if (scenes) null else PageArtwork.ofCartridge(spec, bytes, cache)
             val backgrounds = try {
@@ -131,13 +133,14 @@ internal class GamePage(context: Context, private val rom: String, private val h
             }.orEmpty()
             val levelArt = (backgrounds ?: if (levelMaps.isEmpty()) null else LevelPictures.mapsOnly())
                 ?.with(levelMaps, cache)
-            val first = art?.pictures ?: if (whole || (fromCartridge && spec.optJSONObject("logo")?.has("resident") != true)) PageBanks.titlePictures(ByteBuffer.wrap(read), spec) else emptyMap()
+            val first = art?.pictures ?: if (halls==null && (whole || (fromCartridge && spec.optJSONObject("logo")?.has("resident") != true))) PageBanks.titlePictures(ByteBuffer.wrap(read), spec) else emptyMap()
             ui.post {
                 if (closed) return@post
                 levels = levelArt
                 resident = plan.title
                 scorePlans = scores
                 matchPlans = matches
+                survey = halls
                 names = plan.names; profile = art?.spec ?: spec; perScene = scenes; part = bytes.takeIf { scenes && it.isNotEmpty() }; artwork = art; still = first
                 if (!host.plan(token, plan.rows)) { JLog.e(TAG, "$code: the host didn't take it"); return@post }
                 JLog.i(TAG, "$code: ${names.size} values, ready in ${android.os.SystemClock.elapsedRealtime() - began} ms")
@@ -212,6 +215,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
         artwork = null; still = emptyMap(); part = null; profile = null
         scorePlans = null
         matchPlans = null
+        survey = null
         background.reset()
         levels = null
     }
@@ -259,6 +263,17 @@ internal class GamePage(context: Context, private val rom: String, private val h
             to.forget(black = true)
             return
         }
+        if (survey != null && !loading && !host.paused()) {
+            survey?.change(got,time)?.let { plan ->
+                check(host.plan(token,plan.rows))
+                names=plan.names
+                epoch=null
+                artwork=null
+                host.visible(token,true)
+                show(null,still,null)
+                return
+            }
+        }
         if (scorePlans != null && !loading && !host.paused()) {
             scorePlans?.change(got, time)?.let { plan ->
                 check(host.plan(token, plan.rows))
@@ -288,6 +303,10 @@ internal class GamePage(context: Context, private val rom: String, private val h
             return
         }
         val matches = matchPlans
+        if (survey!=null && survey?.current==null) {
+            show(null,still,null)
+            return
+        }
         if (matches != null && !matches.ready(got) { installMatch(matches, it) }) {
             show(mapOf(PageRows.TITLE to 1), still, null)
             return
@@ -359,11 +378,14 @@ internal class GamePage(context: Context, private val rom: String, private val h
         tries++
         val spec = profile ?: return
         val extra = part
+        val halls = survey
+        val level = halls?.current
         Thread({
             var mark: Bitmap? = null
             var scenery = emptyMap<String,Bitmap>()
             val art = try {
-                if (title == null) PageArtwork.ofScene(spec, bytes, extra)
+                if (title==null && halls!=null) halls.decode(requireNotNull(level),bytes)
+                else if (title == null) PageArtwork.ofScene(spec, bytes, extra)
                 else {
                     val logo = ResidentDrawing.bitmap(title, bytes)
                     if (title.scene == "tackleCard") {
