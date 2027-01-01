@@ -7167,7 +7167,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         return p
     }
 
-    private fun playedTogether() = PadDevices.keepApart(controlsStore) { it.id in playedDevices }
+    private fun playedTogether() {
+        if (playedDevices.size > 1) PadDevices.keepApart(controlsStore) { it.id in playedDevices }
+    }
 
     /**
      * A controller saved under its other id has its player and buttons in this game too ([PadDevices.samePads]). Not under a
@@ -7453,7 +7455,10 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     }
 
     private fun padConnected(id: Int) {
-        InputDevice.getDevice(id)?.takeIf { gameLoaded && PadDevices.isPad(it) }?.let { JLog.i(TAG, "motors: ${RumbleTo.say(this, it)}") }
+        InputDevice.getDevice(id)?.takeIf { gameLoaded && PadDevices.isPad(it) }?.let {
+            preparePad(it)
+            JLog.i(TAG, "motors: ${RumbleTo.say(this, it)}")
+        }
         samePads()
         if (padBack(id)) return
         if (!gameLoaded || quitting || destroyed || overlay == null) return
@@ -7477,8 +7482,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The game is up: players whose controller isn't connected, and new controllers already connected. Not for dev starts. */
     private fun connectAtStart() {
         if (!gameLoaded || quitting || destroyed || overlay == null) return
-        if (cardsOffAtStart()) { pauseIfLost(); return }
         val pads = PadDevices.pads()
+        pads.forEach(::preparePad)
+        if (cardsOffAtStart()) { pauseIfLost(); return }
         for (p in 0..3) {
             val d = controls.players[p].device
             if (d is DeviceChoice.Pad && pads.none { PadDevices.matches(d, it) }) missingAtStart += p
@@ -7646,10 +7652,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         }
     }
 
+    /** Load per-pad settings without claiming a player, changing the active pad or counting a press. */
+    private fun preparePad(dev: InputDevice) {
+        val key = PadDevices.hotkeysId(dev)
+        hotkeyPads.getOrPut(key) { HotkeyPad(controlsStore.hotkeysFor(key)) }
+        calibrationFor(dev, dev.id)
+    }
+
     /** Switches the rumble and stick calibration to the pad that sent the last input. */
     private fun usePad(dev: InputDevice?, id: Int): Controllers.StickCal {
-        stickCals[id]?.let { padDeviceId = id; return it }
         padDeviceId = id
+        return calibrationFor(dev, id)
+    }
+
+    private fun calibrationFor(dev: InputDevice?, id: Int): Controllers.StickCal {
+        stickCals[id]?.let { return it }
         val profile = Controllers.profile(dev)
         // Read the live layout here. The settings scan is only for the log and can take a whole input frame.
         val layout = profile.toggle?.let { ", layout toggle " + (if (Controllers.toggleXbox(profile)) "Xbox" else "Nintendo") + " (${it.first})" }.orEmpty()
