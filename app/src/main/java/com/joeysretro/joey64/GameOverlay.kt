@@ -53,6 +53,7 @@ import com.joeysretro.joey64.launcher.ingame.PausePopup
 import com.joeysretro.joey64.launcher.ingame.PauseScreen
 import com.joeysretro.joey64.launcher.ingame.PopupQueue
 import com.joeysretro.joey64.launcher.settings.SettingsStore
+import com.joeysretro.joey64.launcher.theme.ConsoleColour
 import com.joeysretro.joey64.launcher.theme.JoeyTheme
 import com.joeysretro.joey64.launcher.theme.ThemeChoice
 import java.io.File
@@ -138,7 +139,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
             // the pause menu, the slot picker, Restart, the problem and netplay cards. A card that takes another's
             // place (NetPaused's B to the menu) keeps the window and its dim; full-screen pages keep their own.
             val popupHost = remember { com.joeysretro.joey64.launcher.components.PopupHost() }
-            if (s != null) JoeyTheme(settings?.theme ?: ThemeChoice.Dark) {
+            if (s != null) JoeyTheme(settings?.theme ?: ThemeChoice.Dark, settings?.consoleColour ?: ConsoleColour.Joey64) {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides resultsOwner,
                     com.joeysretro.joey64.launcher.screens.LocalTvControls provides ::tvControls,
                     com.joeysretro.joey64.launcher.components.LocalPopupHost provides popupHost,
@@ -170,7 +171,7 @@ class GameOverlay(private val activity: Activity, private val actions: PauseActi
         }, bringHere = {}) {
             val store = remember { SettingsStore(activity) }
             val settings by store.settings.collectAsState(initial = null)
-            JoeyTheme(settings?.theme ?: ThemeChoice.Dark) { content() }
+            JoeyTheme(settings?.theme ?: ThemeChoice.Dark, settings?.consoleColour ?: ConsoleColour.Joey64) { content() }
         }
         if (!menu.show(true)) { menu.destroy(); return false }
         controls = menu

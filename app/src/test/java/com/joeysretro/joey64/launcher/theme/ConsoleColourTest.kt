@@ -26,6 +26,17 @@ class ConsoleColourTest {
         assertEquals(5, ConsoleColour.entries.count { it.glass })
     }
 
+    @Test fun selectedMenuRowsAreReadableInEveryPalette() {
+        for (shell in ConsoleColour.entries) for ((dark, oled) in listOf(true to false, false to false, true to true)) {
+            val c = shell.palette(dark, oled)
+            val fill = if (dark) c.chip else c.accent
+            val label = com.joeysretro.joey64.launcher.components.rowTextColor(c, true, c.text)
+            val value = com.joeysretro.joey64.launcher.components.rowValueColor(c, true)
+            val ratio = minOf(contrast(label, fill), contrast(value, fill))
+            assertTrue("$shell dark=$dark oled=$oled contrast=$ratio", ratio >= 4.5f)
+        }
+    }
+
     @Test fun readableTextAndControls() {
         for (shell in ConsoleColour.entries.drop(1)) for (dark in listOf(true, false)) {
             val c = shell.palette(dark)
