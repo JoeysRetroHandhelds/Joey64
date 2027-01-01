@@ -224,6 +224,21 @@ internal object PageCaptions {
                 val slice = entries.getJSONArray(id)
                 val start = slice.getInt(0)
                 val length = slice.getInt(1)
+                if (table.optString("encoding") == "gothicKana") {
+                    require(length in 2..64 && length%2 == 0 && start in 0..data.limit()-length)
+                    decoded.put(id, buildString {
+                        for (at in start until start+length step 2) {
+                            // Two separate cartridge directories, one for each script.
+                            val tile = data.getShort(at).toInt() and 65535
+                            append(when (tile) {
+                                in 0x1000..0x105f -> (0xe400+tile-0x1000).toChar()
+                                in 0x3000..0x33ff -> (0xe000+tile-0x3000).toChar()
+                                else -> error("Unknown stage glyph")
+                            })
+                        }
+                    })
+                    continue
+                }
                 if (table.optString("encoding") == "rebelJ") {
                     // FF introduces odd two-byte indices into the cartridge's 16px font.
                     require(length in 3..63 && length % 2 == 1 && start in 0..data.limit()-length)
@@ -269,7 +284,7 @@ internal object PageCaptions {
                         }
                         require(code in 32..126 || (latin && code in 0xc0..0xff && code.toChar().isLetter()))
                         when {
-                            wide -> append(code.toChar())
+                            wide || table.optString("case") == "keep" -> append(code.toChar())
                             latin && code == 0xdf -> append("SS")
                             else -> append(code.toChar().uppercaseChar())
                         }

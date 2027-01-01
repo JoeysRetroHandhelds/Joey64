@@ -220,7 +220,8 @@ internal object PageBanks {
             require(w<=16 && h<=16 && palette!=null)
             var cursor=0
             fun next():Int {
-                require(cursor<256)
+                // A two-pixel run can take three nibbles, even in a 16px tile.
+                require(cursor<384)
                 val i=cursor++
                 return (src.get(start+i/2).toInt() ushr (if(i%2==0) 4 else 0)) and 15
             }
