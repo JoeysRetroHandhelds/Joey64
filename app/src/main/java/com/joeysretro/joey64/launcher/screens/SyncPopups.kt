@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.joeysretro.joey64.R
@@ -111,8 +114,9 @@ internal fun syncValue(context: Context, words: Words): String =
     words.get(if (!SyncCenter.on(context)) R.string.common_off else R.string.sync_place_dav)
 
 @Composable
-private fun Problem(text: String, below: Boolean = false) = Text(text, style = JoeyTheme.type.note, color = JoeyTheme.colors.error,
-    modifier = Modifier.fillMaxWidth().padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = if (below) 6.dp else 0.dp, bottom = if (below) 0.dp else 6.dp))
+private fun Problem(text: String, below: Boolean = false, fault: Boolean = true) = Text(text, style = JoeyTheme.type.note, color = if (fault) JoeyTheme.colors.error else JoeyTheme.colors.textSecondary,
+    // Said by a screen reader when it comes up, wherever it is at.
+    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.fillMaxWidth().padding(horizontal = JoeyTheme.spacing.rowPadH).padding(top = if (below) 6.dp else 0.dp, bottom = if (below) 0.dp else 6.dp))
 
 /** WebDAV's address and sign-in (places 5). The sign-in is tried with a file of Joey64's own before it is kept. */
 @Composable
@@ -130,11 +134,15 @@ private fun DavForm(back: () -> Unit, done: () -> Unit) {
     var problem by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val atPassword = remember { FocusRequester() }
+    val atAddress = remember { FocusRequester() }
+    val atUser = remember { FocusRequester() }
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     val keyboardUp = androidx.compose.foundation.layout.WindowInsets.Companion.isImeVisible
     LaunchedEffect(problem) { if (problem == R.string.sync_dav_denied) runCatching { atPassword.requestFocus() } }
     fun connect() {
-        if (busy || address.removePrefix("https://").isBlank() || user.isBlank() || password.isEmpty()) return
+        if (busy) return
+        val empty = if (address.removePrefix("https://").isBlank()) atAddress else if (user.isBlank()) atUser else if (password.isEmpty()) atPassword else null
+        if (empty != null) { problem = R.string.sync_dav_empty; runCatching { empty.requestFocus() }; return }
         busy = true; problem = null
         // Leaving the popup ends this before anything is kept.
         scope.launch {
@@ -170,9 +178,9 @@ private fun DavForm(back: () -> Unit, done: () -> Unit) {
             Column(Modifier.padding(horizontal = JoeyTheme.spacing.rowPadH)) {
                 FieldLabel(w(R.string.sync_dav_address))
                 if (busy) StaticField(address) else ControllerTextField(address, { address = it; problem = null }, placeholder = "",
-                    modifier = (if (had == null) Modifier.initialFocus() else Modifier).onFocusChanged { if (it.hasFocus) focus = "address" })
+                    modifier = Modifier.focusRequester(atAddress).then(if (had == null) Modifier.initialFocus() else Modifier).onFocusChanged { if (it.hasFocus) focus = "address" })
                 FieldLabel(w(R.string.ra_username))
-                if (busy) StaticField(user) else ControllerTextField(user, { user = it; problem = null }, placeholder = "", modifier = Modifier.onFocusChanged { if (it.hasFocus) focus = "user" })
+                if (busy) StaticField(user) else ControllerTextField(user, { user = it; problem = null }, placeholder = "", modifier = Modifier.focusRequester(atUser).onFocusChanged { if (it.hasFocus) focus = "user" })
                 FieldLabel(w(R.string.sync_dav_password))
                 if (busy) StaticField("•".repeat(password.length)) else ControllerTextField(password, { password = it; problem = null }, placeholder = "", isPassword = true,
                     showPassword = shown, onToggleShow = { shown = !shown }, onSubmit = ::connect, doneWord = R.string.sync_dav_connect,
@@ -253,7 +261,7 @@ fun SyncFlow(close: () -> Unit) {
                 val left = now.unsent?.takeIf { it > 0 }
                 PopupTitle(w(R.string.sync_title), w(R.string.sync_place_dav) + " · ${dav?.user.orEmpty()}@${dav?.host.orEmpty()}\n" + w(R.string.sync_folder_line, dav?.folders.orEmpty().joinToString(" › ")))
                 if (denied) Problem(w(R.string.sync_again_text, dav?.host.orEmpty()))
-                else if (!now.reached && !now.busy) Problem(left?.let { words.plural(R.plurals.sync_dav_lost_unsent, it, it) } ?: w(R.string.sync_dav_lost))
+                else if (!now.reached && !now.busy) Problem(left?.let { words.plural(R.plurals.sync_dav_lost_unsent, it, it) } ?: w(R.string.sync_dav_lost), fault = false)
                 if (denied) JoeyRow(w(R.string.sync_sign_in), Modifier.initialFocus(row == "now"), value = "›", detail = lastLine) { step = "dav" }
                 else JoeyRow(w(if (now.reached) R.string.sync_now else R.string.sync_try_again), Modifier.initialFocus(row == "now"),
                     detail = if (now.busy) w(R.string.sync_busy) else listOfNotNull(when { !now.reached -> null; now.unsent == 0 -> w(R.string.sync_all_sent); left != null -> words.plural(R.plurals.sync_unsent, left, left); else -> null }, lastLine)
