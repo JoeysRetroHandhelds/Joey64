@@ -529,7 +529,9 @@ void AudioOut::waitForRoom() {
             return;
         }
         long us = (long)((double)(f - ceiling) * 1e6 / (dstRate_ * 2.0));
-        std::this_thread::sleep_for(std::chrono::microseconds(std::min<int64_t>(budget, std::max(250L, us))));
+        const auto delay = std::min<int64_t>(budget, std::max(250L, us));
+        hitch::PaceSleep sleep(hitch::SleepFor::Sound, delay * 1000);
+        std::this_thread::sleep_for(std::chrono::microseconds(delay));
         waited = true;
     }
     // Fill right before the frame: target + a frame when audio paces the frames, ~target when vsync does.

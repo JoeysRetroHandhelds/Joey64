@@ -33,11 +33,17 @@ enum Act : uint32_t {
     ACT_N
 };
 
+enum class SleepFor { Sound, Cap, Display, Delay, Count };
+struct SleepTime {
+    int64_t requestedNs = 0, elapsedTicks = 0;
+};
+
 struct Thr {
     std::atomic<uint32_t> act{RUN};
     std::atomic<int64_t> since{0};
     int64_t acc[ACT_N] = {};
     uint32_t n[ACT_N] = {};
+    SleepTime sleeps[(unsigned)SleepFor::Count] = {}; // emulation thread only, one frame
 };
 
 extern Thr g_emu;
@@ -53,6 +59,22 @@ inline int64_t ticks() {
     return 0;
 #endif
 }
+
+// Measure only the sleep itself. PACE can also contain stream recovery or a
+// driver call. Use the frame clock for elapsed time, including late wakeups.
+struct PaceSleep {
+    SleepFor kind;
+    int64_t start;
+    PaceSleep(SleepFor k, int64_t ns) : kind(k), start(0) {
+        if (t_emu && g_on.load(std::memory_order_relaxed)) {
+            if (ns > 0) g_emu.sleeps[(unsigned)kind].requestedNs += ns;
+            start = ticks();
+        }
+    }
+    ~PaceSleep() {
+        if (start) g_emu.sleeps[(unsigned)kind].elapsedTicks += ticks() - start;
+    }
+};
 
 inline void set(Thr& h, uint32_t a) {
     const int64_t t = ticks();

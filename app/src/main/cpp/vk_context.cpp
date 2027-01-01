@@ -1277,7 +1277,12 @@ void VkContext::paceFrame() {
     } else desiredNs_ = target - refreshNs_ / 2; // half a refresh early: the compositor rounds up to the slot
     struct timespec ts{(time_t)((target - budget) / 1000000000ull), (long)((target - budget) % 1000000000ull)};
     if ((int64_t)(target - budget) > now) {
-        noSleepRun_ = 0; hitch::Span span(hitch::PACE); clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr);
+        noSleepRun_ = 0;
+        hitch::Span span(hitch::PACE);
+        {
+            hitch::PaceSleep sleep(hitch::SleepFor::Display, (int64_t)(target - budget) - monoNs());
+            clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, nullptr);
+        }
         pacedNs_ += monoNs() - now; // not the frame's work (takePacedMs)
     }
     else ++noSleepRun_;

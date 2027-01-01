@@ -103,6 +103,7 @@ struct Seen { char key[128]; int n; };
 struct Samples {
     Seen top[3] = {};
     int nTop = 0, total = 0, asleep = 0;
+    int64_t monitorGap = 0;
 };
 
 // A closed window: where its time went.
@@ -135,6 +136,21 @@ bool g_havePrev = false;
 
 // The watchdog's samples of the open window.
 std::mutex g_sm;
+// Visits include the watchdog's checks before sampling starts. Count only
+// time within this frame, including the part before the first check and
+// after the last. The emulation thread may wake up before the watchdog.
+uint64_t g_visitId = ~0ull;
+int64_t g_lastVisit = 0, g_visitGap = 0;
+void visit(uint64_t id, int64_t start, int64_t now) {
+    std::lock_guard<std::mutex> lk(g_sm);
+    if (g_visitId != id) {
+        g_visitId = id;
+        g_lastVisit = start;
+        g_visitGap = 0;
+    }
+    g_visitGap = std::max(g_visitGap, now - g_lastVisit);
+    g_lastVisit = now;
+}
 static void logJitCode(uint64_t id);
 uint64_t g_smpId = ~0ull;
 Seen g_seen[24];
@@ -152,9 +168,11 @@ void addSeen(uint64_t id, const char* key, bool asleep) {
     if (g_nSeen < 24) { snprintf(g_seen[g_nSeen].key, sizeof g_seen[0].key, "%s", key); g_seen[g_nSeen++].n = 1; }
 }
 
-Samples samplesOf(uint64_t id, bool clear) {
+Samples samplesOf(uint64_t id, bool clear, int64_t end) {
     std::lock_guard<std::mutex> lk(g_sm);
     Samples s;
+    s.monitorGap = id == g_visitId ? std::max(g_visitGap, end - g_lastVisit)
+                                  : end - g_winStart.load(std::memory_order_relaxed);
     if (id != g_smpId) return s;
     s.total = g_smpTotal; s.asleep = g_smpAsleep;
     Seen sorted[24];
@@ -531,7 +549,10 @@ void watchdog() {
             continue;
         }
         const uint64_t id = g_winId.load(std::memory_order_acquire);
-        const double el = tMs(ticks() - g_winStart.load(std::memory_order_acquire));
+        const int64_t start = g_winStart.load(std::memory_order_acquire);
+        const int64_t checked = ticks();
+        visit(id, start, checked);
+        const double el = tMs(checked - start);
         static const double slowMs = getenv("N64_HITCH_SLOW_MS") ? atof(getenv("N64_HITCH_SLOW_MS")) : 0;
         double at = displayActive() ? 1.5 * g_frameMs.load() : 0.8 * stutterMs();
         if (slowMs > 0) at = std::min(at, 0.8 * slowMs);
@@ -547,7 +568,7 @@ void watchdog() {
                 const int64_t now = monoNs();
                 if (id != hangId || now - hangLogAt >= 5000000000ll) {
                     hangId = id; hangLogAt = now;
-                    const Samples s = samplesOf(id, false);
+                    const Samples s = samplesOf(id, false, checked);
                     char top[420] = "";
                     int k = 0;
                     for (int i = 0; i < s.nTop; ++i) k += snprintf(top + k, sizeof top - k, "%s %s (%d)", i ? "," : "", s.top[i].key, s.top[i].n);
@@ -566,7 +587,7 @@ void watchdog() {
                 hangId = id; hangLogAt = now;
                 double cpuMs = -1;
                 if (g_haveCpuClock) { timespec ts; clock_gettime(g_cpuClock, &ts); cpuMs = (ts.tv_sec * 1000000000ll + ts.tv_nsec - g_winStartCpu.load()) / 1e6; }
-                const Samples s = samplesOf(id, false);
+                const Samples s = samplesOf(id, false, checked);
                 char top[420] = "";
                 int k = 0;
                 for (int i = 0; i < s.nTop; ++i) k += snprintf(top + k, sizeof top - k, "%s %s (%d)", i ? "," : "", s.top[i].key, s.top[i].n);
@@ -578,8 +599,8 @@ void watchdog() {
                     g_lastHangAt = now;
                 }
                 noteHangMs(el);
-                LOGI("HANG %s: frame open %.0f ms, in %s, CPU %.0f ms of it; %d samples, %d asleep:%s", first ? "started" : "ongoing", el,
-                     kActName[std::min<uint32_t>(g_emu.act.load(), ACT_N - 1)], cpuMs, s.total, s.asleep, top);
+                LOGI("HANG %s: frame open %.0f ms, in %s, CPU %.0f ms of it; monitor gap %.1f ms; %d samples, %d asleep:%s", first ? "started" : "ongoing", el,
+                     kActName[std::min<uint32_t>(g_emu.act.load(), ACT_N - 1)], cpuMs, tMs(s.monitorGap), s.total, s.asleep, top);
                 if (first) { logOtherThreads(); logJitCode(id); }
             }
         }
@@ -674,7 +695,24 @@ void closeWindow(uint64_t id, const Snap& a, const Snap& b, const Samples& smp) 
             g_lastHangMs = w.ms;
             g_lastHangAt = monoNs();
         }
-        LOGI("HANG over: frame %.0f ms: %s | %s", w.ms, why.c_str(), details(w).c_str());
+        std::string timing;
+        if (w.act[PACE] > 0) {
+            static const char* const names[] = {"audio", "cap", "display", "delay"};
+            static_assert(sizeof(names) / sizeof(*names) == (unsigned)SleepFor::Count);
+            timing = " | sleep requested/elapsed ms";
+            bool any = false;
+            for (unsigned i = 0; i < (unsigned)SleepFor::Count; ++i) {
+                const auto& t = g_emu.sleeps[i];
+                if (!t.requestedNs && !t.elapsedTicks) continue;
+                any = true;
+                char part[96];
+                snprintf(part, sizeof part, " %s %.1f/%.1f", names[i], t.requestedNs / 1e6, tMs(t.elapsedTicks));
+                timing += part;
+            }
+            if (!any) timing += " none";
+        }
+        LOGI("HANG over: frame %.0f ms: %s%s | monitor gap %.1f ms | %s", w.ms, why.c_str(), timing.c_str(),
+             std::min(w.ms, tMs(smp.monitorGap)), details(w).c_str());
         return;
     }
     g_hangOpen = false;
@@ -744,6 +782,7 @@ void emuThread(uint64_t (*rdpWaitNs)(), unsigned (*rdpWaits)()) {
         }
         std::thread(watchdog).detach();
     }
+    for (auto& sleep : g_emu.sleeps) sleep = {};
     g_on = true;
     // The thread's start is a warm window too, until the first frame() (a core stuck in its first frame was never seen).
     {
@@ -791,9 +830,10 @@ void frame(bool skip) {
     if (warm) skip = true;
     if (g_settle > 0) { --g_settle; skip = true; }
     const uint64_t id = g_winId.load(std::memory_order_relaxed);
-    const Samples smp = samplesOf(id, true);
+    const Samples smp = samplesOf(id, true, s.t);
     if (g_havePrev && !g_winSkip.load(std::memory_order_relaxed)) closeWindow(id, g_prev, s, smp);
     else g_hangOpen = false;
+    for (auto& sleep : g_emu.sleeps) sleep = {};
     g_prev = s;
     g_havePrev = true;
     g_winStart.store(s.t, std::memory_order_relaxed);

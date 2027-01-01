@@ -3683,7 +3683,12 @@ void runLoop() {
             if (hurry) capNext = now;
             // Slow motion and netplay's catch-up aren't at the game's own rate: their waits say nothing about the slots.
             if (g_vulkan && !slow && !catchUp) g_vk.setHeldMs(aw + std::max(0.0, std::chrono::duration<double, std::milli>(capNext - now).count()));
-            if (capNext > now) { hitch::Span span(hitch::PACE); std::this_thread::sleep_until(capNext); }
+            if (capNext > now) {
+                hitch::Span span(hitch::PACE);
+                hitch::PaceSleep sleep(hitch::SleepFor::Cap, std::chrono::duration_cast<std::chrono::nanoseconds>(
+                        capNext - std::chrono::steady_clock::now()).count());
+                std::this_thread::sleep_until(capNext);
+            }
             else if (now - capNext > std::chrono::milliseconds(50)) capNext = now; // behind: don't sprint
             if (logResume) { // the queue item "Resume wait": what the first frame after a pause waited on
                 logResume = false;
@@ -3730,7 +3735,12 @@ void runLoop() {
                     const double d = frameDelayMs();
                     if (d > 0.05) {
                         auto ds = std::chrono::steady_clock::now();
-                        { hitch::Span span(hitch::PACE); std::this_thread::sleep_for(std::chrono::microseconds((long long)(d * 1000))); }
+                        {
+                            hitch::Span span(hitch::PACE);
+                            const auto us = (long long)(d * 1000);
+                            hitch::PaceSleep sleep(hitch::SleepFor::Delay, us * 1000);
+                            std::this_thread::sleep_for(std::chrono::microseconds(us));
+                        }
                         delayedMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ds).count();
                     }
                     static int64_t delayLogAt = 0;
