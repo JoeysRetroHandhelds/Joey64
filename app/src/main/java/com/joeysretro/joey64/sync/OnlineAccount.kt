@@ -21,7 +21,7 @@ import java.util.Base64
  */
 internal class OnlineService(val kind: Kind, val id: String, val secret: String?, val scope: String, val sign: HttpUrl, val token: HttpUrl, val api: HttpUrl, val files: HttpUrl = api) {
     /** [key]: what it is called in the settings, so it stays. */
-    enum class Kind(val key: String, val title: String, val folders: List<String>) { OneDrive("onedrive", "OneDrive", listOf("Apps", "Joey64")), Dropbox("dropbox", "Dropbox", listOf("Apps", "Joey64")) }
+    enum class Kind(val key: String, val title: String, val folders: List<String>) { OneDrive("onedrive", "OneDrive", listOf("Apps", "Joey64")), Dropbox("dropbox", "Dropbox", listOf("Apps", "Joey64")), Google("google", "Google Drive", listOf("Joey64")) }
 
     companion object {
         fun of(kind: Kind): OnlineService = when (kind) {
@@ -31,6 +31,8 @@ internal class OnlineService(val kind: Kind, val id: String, val secret: String?
             }
             // What it may do is set where Joey64 is registered: its own folder, and whose account it is.
             Kind.Dropbox -> OnlineService(kind, BuildConfig.DROPBOX_KEY, null, "", "https://www.dropbox.com/oauth2/authorize".toHttpUrl(), "https://api.dropboxapi.com/oauth2/token".toHttpUrl(), "https://api.dropboxapi.com/2/".toHttpUrl(), "https://content.dropboxapi.com/2/".toHttpUrl())
+            // Only what Joey64 puts there itself.
+            Kind.Google -> OnlineService(kind, BuildConfig.GOOGLE_ID, BuildConfig.GOOGLE_SECRET, "https://www.googleapis.com/auth/drive.file", "https://oauth2.googleapis.com/device/code".toHttpUrl(), "https://oauth2.googleapis.com/token".toHttpUrl(), "https://www.googleapis.com/drive/v3/".toHttpUrl(), "https://www.googleapis.com/upload/drive/v3/".toHttpUrl())
         }
         /** [kind] with everything at one address of this device's own, for tests. */
         fun at(kind: Kind, base: HttpUrl): OnlineService {
@@ -105,13 +107,19 @@ internal class DeviceSignIn private constructor(private val service: OnlineServi
         val a = try { OnlineAccount.ask(service, calls, "sign-in", service.token, mapOf("grant_type" to "urn:ietf:params:oauth:grant-type:device_code", "device_code" to device, "client_id" to service.id, "client_secret" to service.secret)) }
             catch (e: PlaceOffline) { return Step.Waiting }
         val key = a.text("access_token"); val refresh = a.text("refresh_token")
-        if (key != null && refresh != null) { signed = SignedIn(refresh, who(a), name(a)); return Step.Signed }
+        if (key != null && refresh != null) { signed = if (service.kind == OnlineService.Kind.Google) asked(key, refresh) else SignedIn(refresh, who(a), name(a)); return Step.Signed }
         return when (a.text("error")) {
             "authorization_pending" -> Step.Waiting
             "slow_down" -> { every += 5; Step.Waiting }
             "authorization_declined", "access_denied" -> Step.Refused
             else -> Step.Late
         }
+    }
+
+    /** Google says whose account it is only when it's asked. Without an answer the name stays empty. */
+    private fun asked(key: String, refresh: String): SignedIn {
+        val u = try { calls.run("account", Request.Builder().url(service.api.resolve("about?fields=user(permissionId,emailAddress)")!!).header("User-Agent", "Joey64").header("Authorization", "Bearer $key").build()) { r -> if (r.code == 200) words("account", ServerCalls.text(r)).optJSONObject("user") else null } } catch (e: IOException) { null }
+        return SignedIn(refresh, u?.text("permissionId").orEmpty(), u?.text("emailAddress").orEmpty())
     }
 
     fun stop() = calls.stop()

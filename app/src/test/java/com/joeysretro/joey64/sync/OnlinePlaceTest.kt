@@ -228,3 +228,53 @@ class LinkSignInTest {
         s.say["POST /token"] = 503 to ""; try { l.turnIn("good", comesBack = false); fail() } catch (_: PlaceOffline) { }
     }
 }
+
+internal class GoogleDrivePlaceTest : OnlinePlaceTest<FakeDrive>(FakeDrive()) {
+    private val saves = listOf("saves")
+    @Test fun aCodeThatIsTyped() { val d = DeviceSignIn.start(s.service); assertEquals(DeviceSignIn.Step.Signed, d.look()); assertEquals(listOf("refresh-0", "p-1", "sam@example.com"), d.signed!!.let { listOf(it.refresh, it.who, it.name) }); assertEquals(listOf("test"), s.asked.mapNotNull { it["client_secret"] }) }
+
+    @Test fun whatTheServiceSaysIsNeverTakenForNoSave() {
+        place().put(path, file(v(1)), got(v(1)), null)
+        for (c in listOf(403, 404, 429, 500, 503, 301, 204)) { s.say["GET /api/files"] = c to "{}"; offline("$c") { place().fetch(path, tmp.newFile()) }; offline("$c") { place().names(saves) } }
+        s.say.clear(); s.whole = false; offline { place().fetch(path, tmp.newFile()) }; offline { place().put(path, file(v(2)), got(v(2)), null) }
+        s.whole = true; assertArrayEquals(v(1), s.files()[there])
+    }
+
+    @Test fun aListInManyPages() { for (i in 1..7) s.set("saves/$i.srm", v(i, 2048)); s.page = 3; assertEquals((1..7).map { "$it.srm" }, place().names(saves).sorted()) }
+
+    @Test fun aFullOneChangesNothing() { place().put(path, file(v(1)), got(v(1)), null); s.room = 1000; broken { place().put(path, file(v(2)), got(v(2)), got(v(1))) }; assertArrayEquals(v(1), s.files()[there]); assertEquals(1, s.twice(there)) }
+
+    /** Two devices that made the folders at once: both read both, and write in the older. */
+    @Test fun twoFoldersOfOneName() {
+        val a = s.add("Joey64", "ROOT", null, null); val b = s.add("Joey64", "ROOT", null, null); val sa = s.add("saves", a.id, null, null); val sb = s.add("saves", b.id, null, null)
+        s.add("A.srm", sa.id, v(1), null); s.add("B.srm", sb.id, v(2), null)
+        assertEquals(listOf("A.srm", "B.srm"), place().names(saves).sorted())
+        assertTrue(place().put(path, file(v(3)), got(v(3)), null)); assertEquals(sa.id, s.items.last().parent)
+    }
+
+    /** Two saves made after the same one: the older is the save, the other is asked about, and neither goes. */
+    @Test fun twoAfterTheSameOne() {
+        s.set(there, v(1)); s.set(there, v(2), over = v(1)); s.set(there, v(3), over = v(1))
+        val names = place().names(saves); assertEquals(2, names.size); assertTrue(srm in names)
+        val other = names.first { it != srm }; assertEquals(srm, SyncRules.clashOf(other))
+        val to = tmp.newFile(); place().fetch(path, to); assertArrayEquals(v(2), to.readBytes())
+        val g = place().fetch(listOf("saves", other), to)!!; assertArrayEquals(v(3), to.readBytes())
+        assertTrue(place().remove(listOf("saves", other), g)); assertEquals(listOf(srm), place().names(saves))
+        place().fetch(path, to); assertArrayEquals(v(2), to.readBytes())
+    }
+
+    /** A replaced one that never reached the bin: gone for everyone, in the bin at its own device's next pass, and never back. */
+    @Test fun whatWasReplacedStaysGone() {
+        place().put(path, file(v(1)), got(v(1)), null); s.say["PATCH /api/files/"] = 503 to ""
+        assertTrue(place().put(path, file(v(2)), got(v(2)), got(v(1)))); assertTrue(place().put(path, file(v(3)), got(v(3)), got(v(2)))); assertEquals(3, s.twice(there))
+        assertEquals(listOf(srm), place().names(saves)); val to = tmp.newFile(); place().fetch(path, to); assertArrayEquals(v(3), to.readBytes())
+        s.say.clear(); place(id = "bbbb").sweep(); assertEquals(3, s.twice(there))
+        place().sweep(); assertEquals(1, s.twice(there)); place().fetch(path, to); assertArrayEquals(v(3), to.readBytes())
+        // Back to what it was once: the same bytes as one long ago.
+        assertTrue(place().put(path, file(v(1)), got(v(1)), got(v(3)))); place().fetch(path, to); assertArrayEquals(v(1), to.readBytes())
+        s.say["PATCH /api/files/"] = 503 to ""; assertTrue(place().put(path, file(v(3)), got(v(3)), got(v(1)))); s.say.clear()
+        assertTrue(place().remove(path, got(v(3)))); assertNull(place().fetch(path, tmp.newFile()))
+    }
+
+    @Test fun smallAndCapitalLettersAreTwoGames() { s.set("saves/GAME.srm", v(1)); assertNull(place().fetch(listOf("saves", "Game.srm"), tmp.newFile())); assertTrue(place().put(listOf("saves", "Game.srm"), file(v(2)), got(v(2)), null)); assertArrayEquals(v(1), s.files()["saves/GAME.srm"]); assertEquals(2, place().names(saves).size) }
+}

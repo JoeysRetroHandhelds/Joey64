@@ -156,6 +156,8 @@ android {
         // Save sync's online services: what each gave Joey64's registration, from local.properties. A build without them doesn't
         // offer the service.
         buildConfigField("String", "ONEDRIVE_ID", "\"${localProperties.getProperty("onedrive.clientId", "").trim()}\"")
+        buildConfigField("String", "GOOGLE_ID", "\"${localProperties.getProperty("google.clientId", "").trim()}\"")
+        buildConfigField("String", "GOOGLE_SECRET", "\"${localProperties.getProperty("google.clientSecret", "").trim()}\"")
         val dropboxKey = localProperties.getProperty("dropbox.appKey", "").trim()
         buildConfigField("String", "DROPBOX_KEY", "\"$dropboxKey\"")
         // Its sign-in page comes back to an address made of that key. Debug builds without one take the tests' own.
