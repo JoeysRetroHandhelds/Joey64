@@ -54,6 +54,9 @@ class SaveManager(private val context: Context, val saveName: String) {
         return SrmSync.names(saveName).mapNotNull { n -> there[n]?.let { GameSave(n, it.size, it.modified) } }
     }
 
+    /** The picture of the save [s] as it is now, or null. */
+    fun savePicture(s: GameSave): ByteArray? = SavePictures.find(space, s.name)
+
     /** Auto, the older quit saves, Recovery when it's this game's, then the slots: only the ones that are there. */
     fun states(): List<State> {
         val sizes = space.list(listOf(DataKind.States.dir)).associate { it.name to it.size }

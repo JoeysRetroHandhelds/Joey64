@@ -74,6 +74,8 @@ private class SavesData(
     val saves: List<SaveManager.GameSave>,
     val states: List<SaveManager.State>,
     val pictures: Map<Int, ImageBitmap>,
+    /** The in-game save's, by the save file's name. */
+    val savePictures: Map<String, ImageBitmap>,
     val backups: List<SaveManager.Backup>,
     val kept: List<com.joeysretro.joey64.saves.TransferBackups.Copy>,
     val replaced: List<ReplacedStates.Kept>,
@@ -167,8 +169,10 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
     val data by produceState<SavesData?>(null, version) {
         value = withContext(Dispatchers.IO) {
             val states = manager.states()
-            SavesData(manager.gameSaves(), states,
+            val saves = manager.gameSaves()
+            SavesData(saves, states,
                 states.mapNotNull { st -> st.picture?.let { p -> com.joeysretro.joey64.states.GameStates.decodePreview(p)?.asImageBitmap()?.let { st.slot to it } } }.toMap(),
+                saves.mapNotNull { sv -> manager.savePicture(sv)?.let { p -> com.joeysretro.joey64.states.GameStates.decodePicture(p)?.asImageBitmap()?.let { sv.name to it } } }.toMap(),
                 manager.backups(), manager.keptCopies(), manager.replaced(),
                 // A running game could write to a pak at the same moment.
                 if (com.joeysretro.joey64.MainActivity.gameRunning) null else manager.paks()?.takeIf(::paksUsed))
@@ -296,7 +300,7 @@ fun SavesScreen(g: SavesGame, onHints: (List<Hint>) -> Unit, onPlay: (load: Stri
                 }
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(c.surface).border(1.dp, c.border, RoundedCornerShape(8.dp)).padding(10.dp)) {
-                val picture = if (old != null) oldPicture?.takeIf { it.first == old.file }?.second else state?.let { d.pictures[it.slot] }
+                val picture = if (old != null) oldPicture?.takeIf { it.first == old.file }?.second else if (state != null) d.pictures[state.slot] else d.saves.firstNotNullOfOrNull { d.savePictures[it.name] }
                 Box(Modifier.widthIn(max = pictureMaxW / 0.78f).fillMaxWidth(0.78f).aspectRatio(4f / 3f).onSizeChanged { pictureH = it.height }.clip(RoundedCornerShape(6.dp)).joeyFill(c.chip, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
                     if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else Icon(painterResource(if (state != null || old != null) R.drawable.ic_camera else R.drawable.ic_device_floppy), contentDescription = null,

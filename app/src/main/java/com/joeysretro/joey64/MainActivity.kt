@@ -3516,6 +3516,8 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             hashed?.let { com.joeysretro.joey64.launcher.storage.SaveFormats.started(this, saveName, it) { HeldRom.open(rom) } }
         } catch (e: Exception) { JLog.e(TAG, "saves: can't read the ROM's name: $e") }
         com.joeysretro.joey64.launcher.storage.SrmSync.pull(this, saveName)
+        if (saveName.isNotEmpty()) savesAtStart = com.joeysretro.joey64.saves.SavePictures.Start(File(filesDir, "saves"),
+            com.joeysretro.joey64.launcher.storage.SrmSync.names(saveName))
         com.joeysretro.joey64.saves.SaveBackups.maybeBackUp(com.joeysretro.joey64.launcher.storage.DataFolders.current(this).space,
             saveName, opts.backups, opts.backupsKeep)
         // A disk whose dump doesn't run as dumped gets its per-game bytes (DiskFixes): the unpacked copy and the core's
@@ -4621,6 +4623,23 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
     /** The game's saves into a picked data folder: its own ([save]) and those of the other 64DD disks that were in the drive. */
     private fun pushSaves(context: Context, save: String, disks: List<String> = drive?.saveNames.orEmpty()) {
         for (name in listOf(save) + disks) com.joeysretro.joey64.launcher.storage.SrmSync.push(context, name)
+    }
+
+    /** The game's saves before this play; what changed in it gets [lastPicture] ([com.joeysretro.joey64.saves.SavePictures]). */
+    @Volatile private var savesAtStart: com.joeysretro.joey64.saves.SavePictures.Start? = null
+    private val lastPicture = java.util.concurrent.atomic.AtomicReference<ByteArray?>()
+
+    /** The game as it is now, for its save's picture. Not from a core that stands still in a frame. */
+    private fun takeLastPicture(timeoutMs: Int) {
+        if (!started || savesAtStart == null || leftInDriver || NativeBridge.coreStuckMs() > STUCK_MS) return
+        com.joeysretro.joey64.saves.SavePictures.take(timeoutMs)?.let { lastPicture.set(it) }
+    }
+
+    /** After [pushSaves]: the picture taken as the player left goes with the saves this play changed. */
+    private fun keepLastPicture(context: Context) {
+        val jpeg = lastPicture.getAndSet(null) ?: return
+        val space = com.joeysretro.joey64.launcher.storage.DataFolders.current(context).space
+        for (f in savesAtStart?.changed().orEmpty()) if (com.joeysretro.joey64.saves.SavePictures.keep(space, f, jpeg)) JLog.i(TAG, "$f: its picture kept (${jpeg.size} bytes)")
     }
 
     // ---- The 64DD's drive (disk-swap mockup 2026-12-27) ----
@@ -6187,6 +6206,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         stateHandler.removeCallbacks(recoveryTick)
         stateHandler.post {
             val stuckMs = NativeBridge.coreStuckMs()
+            takeLastPicture(1000)
             val shot = if (roomPlay) null.also { keepRecovery = true; JLog.i(TAG, "states: a netplay room, no quit save") }
                 else if (stuckMs > STUCK_MS) null.also {
                     // Its state can't be taken (that waits 10 s for the next frame, which never comes) and the recovery
@@ -6576,6 +6596,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             push = {
                 JLog.i(TAG, "late close: the core is done after ${android.os.SystemClock.uptimeMillis() - from} ms, its save goes to the data folder")
                 if (save != null) pushSaves(app, save, disks)
+                keepLastPicture(app)
             },
             closed = {
                 JLog.i(TAG, "late close: done after ${android.os.SystemClock.uptimeMillis() - from} ms")
@@ -6586,6 +6607,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     /** Stops this game's core; false when its save goes out late ([closeLate]). */
     private fun stopCore(save: String?): Boolean {
+        if (lastPicture.get() == null) takeLastPicture(300)
         val stopped = NativeBridge.stop()
         if (stopped && !leftInDriver) return true
         closeLate(save)
@@ -6676,7 +6698,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             GameStates.awaitWrites(null, GameStates.WRITE_WAIT_MS)
             // RestartActivity can kill this process before onDestroy's asynchronous push runs.
             if (!late) closing?.let { save ->
-                try { pushSaves(this, save) }
+                try { pushSaves(this, save); keepLastPicture(this) }
                 catch (e: Exception) { JLog.e(TAG, "switch: cannot push the closing game's saves: $e") }
             }
             if (startRead.cancelled) { runOnUiThread { lateClose.release() }; return@execute }
@@ -8036,7 +8058,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             if (stateAction("recovery") { st.saveRecovery(GameStates.Recovery.BACKGROUND) }) JLog.i(TAG, "recovery state: written on going to the background")
             recoverySpacing.done(android.os.SystemClock.elapsedRealtime())
         }
-        stateHandler.post { pushSaves(this, st.saveName) }
+        stateHandler.post { takeLastPicture(1000); pushSaves(this, st.saveName); if (!quitting) keepLastPicture(this) }
     }
     override fun onResume() {
         super.onResume()
@@ -8187,6 +8209,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // screen is the watch's to fail (trialNoPicture), so every quit is let off, not only one in the first 5 s:
         // 2026-11-15 night, Odin 2 Portal, a start ended 1 s in (frames drawn, not yet lit) moved ARMSX2 to Gen8.
         if (isFinishing && gameLoaded && trial != null) cancelTrial()
+        if (owner === this && lastPicture.get() == null) takeLastPicture(300)
         val stopped = if (owner === this) NativeBridge.stop().also { owner = null } else if (owner == null && !switching) NativeBridge.stop() else true
         trialClosed()
         if (owner == null && !switching) {
@@ -8199,7 +8222,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // The save RAM and a 64DD disk save written as the core stopped, into a picked data folder: on [gameIo], after
         // any start still copying and before the next one (a disk save is 64.9 MB; code audit 2, finding 1).
         // A core that hasn't stopped yet writes them later: closeLate has the push then.
-        if (!late) startSave?.let { save -> val app = applicationContext; val disks = drive?.saveNames.orEmpty(); gameIo.execute { pushSaves(app, save, disks) } }
+        if (!late) startSave?.let { save -> val app = applicationContext; val disks = drive?.saveNames.orEmpty(); gameIo.execute { pushSaves(app, save, disks); keepLastPicture(app) } }
         // Closed on purpose (Back, or a frontend sending the next game): no recovery state is due.
         if (isFinishing && states != null) { stateHandler.removeCallbacks(recoveryTick); if (!keepRecovery && !roomPlay) states?.endRecovery() }
         if (saveWaits != null && GameStates.onSaveWaits === saveWaits) GameStates.onSaveWaits = null
