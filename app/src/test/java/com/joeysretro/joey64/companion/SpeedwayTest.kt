@@ -10,19 +10,26 @@ class SpeedwayTest {
         val spec = JSONObject(File("src/main/assets/companion/NICE.json").readText())
         val courses = spec.getJSONObject("courseArt")
         val counts = spec.getJSONObject("coursePoints")
-        val limits = mapOf(2150246728L to (119 to 6),2150217256L to (126 to 8),2150175728L to (96 to 10))
-        assertEquals(3,courses.length())
-        val names = listOf("courseID","lap")
-        fun live(course:Long,lap:Int) =
-            PageRules.values(spec,names,intArrayOf(course.toInt(),lap),emptySet())
+        val plan=PagePlan.of(spec)
+        val slot=(plan.names.size+2)*PagePlan.STRIDE
+        assertEquals(7,plan.rows[slot+4])
+        assertEquals(plan.names.indexOf("pointCount")+1,plan.rows[slot+5])
+        assertEquals((0..23).toSet(),courses.keys().asSequence().map { courses.getInt(it) }.toSet())
+        val names = listOf("courseID","lap","lapLimit","pointCount")
+        fun live(course:Int,lap:Int,last:Int,n:Int) =
+            PageRules.values(spec,names,intArrayOf(course,lap,last,n),emptySet())
         for (hash in courses.keys()) {
-            val course = courses.getLong(hash)
-            val (points,last) = limits.getValue(course)
-            assertEquals(points,counts.getInt(hash))
-            spec.put("decodedCourse",course.toInt())
-            assertNotNull(live(course,last))
-            assertNull(live(course,last+1))
-            for (other in limits.keys-course) assertNull(live(other,1))
+            val course=courses.getInt(hash)
+            val points=counts.getInt(hash)
+            assertTrue(points in 60..206)
+            spec.getJSONArray("route").put(1,points)
+            spec.put("decodedCourse",course)
+            for (last in listOf(4,6,8,10,30,40,50,200,208)) {
+                assertNotNull(live(course,last,last,points))
+                assertNull(live(course,last+1,last,points))
+                assertNull(live(course,1,last,points-1))
+            }
+            for (other in 0..23) if (other!=course) assertNull(live(other,1,6,points))
         }
     }
 }

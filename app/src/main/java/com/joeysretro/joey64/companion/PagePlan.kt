@@ -70,14 +70,22 @@ internal class PagePlan(val names: List<String>, val rows: IntArray, val title: 
                 tail[STRIDE * i] = part.getInt(0)
                 tail[STRIDE * i + 2] = part.getInt(1)
                 // [address, length], [address, length, step], or of a pointer: [address, length, 0, [offset...]] or
-                // [address, length, ["ptr", offset...]].
+                // [address, length, ["ptr", offset...]]. With a step and a name, [address, length, step, [offset...], count]
+                // are pairs of coordinates, only as many as that value says.
                 val named = part.optJSONArray(2)
                 val path = part.optJSONArray(3) ?: named
                 if (path == null) tail[STRIDE * i + 3] = part.optInt(2, 0)
                 else {
                     val first = if (path === named) 1 else 0
                     require(path.length() - first in 1..MAX_DEPTH)
-                    require(if (path === named) path.getString(0) == "ptr" else part.getInt(2) == 0)
+                    if (path === named) require(path.getString(0) == "ptr")
+                    else if (part.getInt(2) != 0) {
+                        val count = names.indexOf(part.getString(4))
+                        require(count >= 0)
+                        tail[STRIDE * i + 3] = part.getInt(2)
+                        tail[STRIDE * i + 4] = 7
+                        tail[STRIDE * i + 5] = count + 1
+                    }
                     tail[STRIDE * i + 8] = path.length() - first
                     for (j in first until path.length()) tail[STRIDE * i + 9 + j - first] = path.getInt(j)
                 }

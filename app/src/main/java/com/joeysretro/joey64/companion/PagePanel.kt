@@ -113,7 +113,7 @@ internal class Course @JvmOverloads constructor(source:ByteBuffer, layout:org.js
     private val points:Array<PointF>
     private val originX:Float
     private val originY:Float
-    private val loop=layout.optJSONObject(5)?.getJSONArray("cubicLoop")
+    private val loop=layout.optJSONObject(5)?.optJSONArray("cubicLoop")
     private val vertical=if(loop==null) 1f else -1f
     private val scale:Float
     init {
@@ -139,6 +139,7 @@ internal class Course @JvmOverloads constructor(source:ByteBuffer, layout:org.js
             p.y=widget.getInt(2)+(p.y-top-height*.5f)*scale*vertical
             if(i==0 || i in branches) line.moveTo(p.x,p.y) else if(loop==null) line.lineTo(p.x,p.y)
         }
+        if (layout.optJSONObject(5)?.optBoolean("closed")==true) line.close()
         // Closed, positive-Y-up splines store incoming and outgoing handles per node.
         loop?.let { offsets ->
             fun handle(i:Int,side:Int):PointF {

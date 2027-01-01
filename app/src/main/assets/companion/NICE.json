@@ -289,10 +289,10 @@
       2148653608
     ],
     "courseID": [
-      "11e254",
+      "331c8",
       4,
-      2150175728,
-      2150246728
+      0,
+      23
     ],
     "pos": [
       "11e23c",
@@ -304,7 +304,7 @@
       "129474",
       4,
       0,
-      10
+      208
     ],
     "x0": [
       "11da38",
@@ -585,6 +585,22 @@
       -440,
       440,
       "float"
+    ],
+    "lapLimit": [
+      "12953c",
+      4,
+      1,
+      208
+    ],
+    "pointCount": [
+      "11da90",
+      2,
+      60,
+      206,
+      [
+        "ptr",
+        40
+      ]
     ]
   },
   "page": [
@@ -607,10 +623,13 @@
   ],
   "route": [
     "1fa0",
-    119,
+    118,
     8,
     0,
-    4
+    4,
+    {
+      "closed": true
+    }
   ],
   "blur": 0,
   "wash": [
@@ -627,63 +646,21 @@
       4000
     ],
     [
-      2763104,
-      944,
-      176
+      1170064,
+      1648,
+      176,
+      [
+        56,
+        24
+      ],
+      "pointCount"
     ],
     [
-      2763104,
-      8,
-      176
-    ],
-    [
-      2763104,
-      56,
-      176
-    ],
-    [
-      1499016,
-      4096
-    ],
-    [
-      1503120,
-      4000
-    ],
-    [
-      2733456,
-      1000,
-      176
-    ],
-    [
-      2733456,
-      8,
-      176
-    ],
-    [
-      1499016,
-      4096
-    ],
-    [
-      1503120,
-      4000
-    ],
-    [
-      2691752,
-      760,
-      176
-    ],
-    [
-      2691752,
-      8,
-      176
-    ],
-    [
-      2691752,
-      240,
-      176
+      209352,
+      4
     ]
   ],
-  "artSha256": "44b6e6cfc35294e677fa190fc48356bef690beb65c38f981bba331085e409f96",
+  "artSha256": "03f315d6a6b665ba78fdae5cf9fb060a5f9c0c93b9a4002e5fc1e66e40f9182a",
   "logo": {
     "scene": "speedway",
     "banks": [
@@ -1341,50 +1318,56 @@
       ]
     }
   },
-  "artCopies": 3,
   "courseArt": {
-    "44b6e6cfc35294e677fa190fc48356bef690beb65c38f981bba331085e409f96": 2150246728,
-    "1af6accb75affce0ba911542f214767a9c4a1930bd145d3cbeae7aa8b0b3f864": 2150217256,
-    "56d7e4360fd229d2f1c3518aada54cb119e08cd3bea0d64e321c00324edae284": 2150175728
+    "03f315d6a6b665ba78fdae5cf9fb060a5f9c0c93b9a4002e5fc1e66e40f9182a": 0,
+    "312be23be9bcf70d6f9fcd8d5e47c0f3b40a2e52bcbb777c1d754fd7b49a5b4e": 1,
+    "832f919810cc6e64c054e230b80e6ca52298b15c05f0d943b16122b056a30305": 2,
+    "c48904dc87e7126e7a300c0b41744aa3a68212791366945f917f00c4d2bce381": 3,
+    "f7a65ee265094eae36c786b30699e04e26f517f6d9097d2a14c52feaa750288b": 4,
+    "4617d1ab0cb39e91f75624360a40bcbedf9f3d0bb5fda22e9021c1f62cf484df": 5,
+    "27c3ee0a16c84edb6579c4f3508a3b4615fdf7c0af2b6ee32d947430e40e4259": 6,
+    "c85c807929e1e3328ac747f981ab233581273040e43d07ebeb31129fbb1e8151": 7,
+    "0e9fa6ef0f5f43031f787c0e243d9ff7a1ef59147a44b014d9a17723f230ad01": 8,
+    "73f36e6f71609fb28a82569a274cac794215468b54df8703a96d33f0d6807eef": 9,
+    "63f6c3d64139c678aa9f106c2ba2dbe1cb33f0a8dec49060bde591f6ab1a9416": 10,
+    "463d2c19e1074f2d4e0b983ef39b7c12c5930f43d2b7ceabf296a9f6f5facbff": 11,
+    "ee9e480a034b9178334ab386425b061a9175bf44439499b4daee05028b8d0c0d": 12,
+    "baa789ae4d2ce54bfbc16a85fc2f75d6e2d3a1f6b052401f3353686aeec8a004": 13,
+    "58ec87854851e47ce19866882027bdcf855cda1c4856010b8ab3d88ebd175099": 14,
+    "8347b47081dfdc9997d1ee44d6aa25969b2e2346543d8a8a68f8a7cdc1b1df3d": 15,
+    "363cf84e84905b908cde02fc9c140989cc1829ee0a42bcd82f89817177e63dc3": 16,
+    "ac83b64e027175169f1aa1892d5d82a316076eba6f6710cfe66e499dfc5a8a1f": 17,
+    "ed952c688300e926c91a698545859041c65fc10ba0d8f1796e36afee2f712fd3": 18,
+    "c5265e6552cd05429fddd5b9448bb822a39bc2ffd91b281d032052dc6d807122": 19,
+    "55b6ad1168f5e23c59d12dc5eb6f3eb69d9a450c386272aec1857672cbca01f5": 20,
+    "77c9f680d2047da08c2652eaccad151e466b991e0cfe67ef9d64be636177434e": 21,
+    "03762fbf752c304155ef4a3cfa31bbb303eb07713886e94888ab4fbe72d7d058": 22,
+    "f571c8f38ad21540b8a8762d76f21760fdd786426f2604f0745d26221fb7833f": 23
   },
   "coursePoints": {
-    "44b6e6cfc35294e677fa190fc48356bef690beb65c38f981bba331085e409f96": 119,
-    "1af6accb75affce0ba911542f214767a9c4a1930bd145d3cbeae7aa8b0b3f864": 126,
-    "56d7e4360fd229d2f1c3518aada54cb119e08cd3bea0d64e321c00324edae284": 96
-  },
-  "ranges": [
-    [
-      "lap",
-      0,
-      6,
-      {
-        "when": "courseID",
-        "in": [
-          2150246728
-        ]
-      }
-    ],
-    [
-      "lap",
-      0,
-      8,
-      {
-        "when": "courseID",
-        "in": [
-          2150217256
-        ]
-      }
-    ],
-    [
-      "lap",
-      0,
-      10,
-      {
-        "when": "courseID",
-        "in": [
-          2150175728
-        ]
-      }
-    ]
-  ]
+    "03f315d6a6b665ba78fdae5cf9fb060a5f9c0c93b9a4002e5fc1e66e40f9182a": 118,
+    "312be23be9bcf70d6f9fcd8d5e47c0f3b40a2e52bcbb777c1d754fd7b49a5b4e": 95,
+    "832f919810cc6e64c054e230b80e6ca52298b15c05f0d943b16122b056a30305": 135,
+    "c48904dc87e7126e7a300c0b41744aa3a68212791366945f917f00c4d2bce381": 101,
+    "f7a65ee265094eae36c786b30699e04e26f517f6d9097d2a14c52feaa750288b": 96,
+    "4617d1ab0cb39e91f75624360a40bcbedf9f3d0bb5fda22e9021c1f62cf484df": 70,
+    "27c3ee0a16c84edb6579c4f3508a3b4615fdf7c0af2b6ee32d947430e40e4259": 134,
+    "c85c807929e1e3328ac747f981ab233581273040e43d07ebeb31129fbb1e8151": 119,
+    "0e9fa6ef0f5f43031f787c0e243d9ff7a1ef59147a44b014d9a17723f230ad01": 125,
+    "73f36e6f71609fb28a82569a274cac794215468b54df8703a96d33f0d6807eef": 125,
+    "63f6c3d64139c678aa9f106c2ba2dbe1cb33f0a8dec49060bde591f6ab1a9416": 60,
+    "463d2c19e1074f2d4e0b983ef39b7c12c5930f43d2b7ceabf296a9f6f5facbff": 90,
+    "ee9e480a034b9178334ab386425b061a9175bf44439499b4daee05028b8d0c0d": 188,
+    "baa789ae4d2ce54bfbc16a85fc2f75d6e2d3a1f6b052401f3353686aeec8a004": 165,
+    "58ec87854851e47ce19866882027bdcf855cda1c4856010b8ab3d88ebd175099": 62,
+    "8347b47081dfdc9997d1ee44d6aa25969b2e2346543d8a8a68f8a7cdc1b1df3d": 193,
+    "363cf84e84905b908cde02fc9c140989cc1829ee0a42bcd82f89817177e63dc3": 206,
+    "ac83b64e027175169f1aa1892d5d82a316076eba6f6710cfe66e499dfc5a8a1f": 107,
+    "ed952c688300e926c91a698545859041c65fc10ba0d8f1796e36afee2f712fd3": 206,
+    "c5265e6552cd05429fddd5b9448bb822a39bc2ffd91b281d032052dc6d807122": 90,
+    "55b6ad1168f5e23c59d12dc5eb6f3eb69d9a450c386272aec1857672cbca01f5": 165,
+    "77c9f680d2047da08c2652eaccad151e466b991e0cfe67ef9d64be636177434e": 63,
+    "03762fbf752c304155ef4a3cfa31bbb303eb07713886e94888ab4fbe72d7d058": 193,
+    "f571c8f38ad21540b8a8762d76f21760fdd786426f2604f0745d26221fb7833f": 107
+  }
 }

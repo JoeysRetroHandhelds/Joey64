@@ -237,6 +237,11 @@ internal object PageRules {
                 val level=row.getValue("level")
                 if (level !in 0..8 || row["parkRecord"]!=0x800cc95c.toInt()+188*level) return false
             }
+            "speedway" -> {
+                val laps=row.getValue("lapLimit")
+                if (laps !in 1..208 || row.getValue("lap") !in 0..laps ||
+                    row.getValue("pointCount")!=spec.getJSONArray("route").getInt(1)) return false
+            }
             "overdriveTracker" -> {
                 val route = OverdriveTracker.route(row.getValue("course"))
                 if ("route$route" !in pictures || "rival" !in pictures) return false

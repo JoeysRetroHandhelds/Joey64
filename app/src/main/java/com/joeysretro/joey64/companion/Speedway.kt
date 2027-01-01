@@ -53,6 +53,9 @@ internal object Speedway {
         p.color = 0xff1873a3.toInt()
         c.drawRect(left,0f,right,22f,p)
         c.drawRect(left,777f,right,1080f,p)
+        // The HUD glyphs have their own coverage. At integral scale, filtering
+        // shifts the visible edge of narrow digits away from its measured column.
+        p.setFilterBitmap(false)
         fun readout(center: Float, label: String, key: String) {
             p.color = Color.BLACK
             c.drawPath(Path().apply {
