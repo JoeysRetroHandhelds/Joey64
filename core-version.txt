@@ -1,7 +1,7 @@
 # The core bundled in app/src/main/jniLibs (written by devtools/bundle-core.sh; the .so itself is not committed)
 repo: JoeysRetroHandhelds/joey64-core
 branch: local
-commit: 8eeb1da88b0805a452ad75bfe23e0af6bc0bdc6f 2027-01-01 08:38:58 -0600 Use typed setup and texture reads with 16-bit coverage on selected Adreno scales
+commit: 224fb2cfe607b9497c797189330d65c9b7d7b3b2 2027-01-01 09:19:04 -0600 Vectorize linear and GE envelope steps with saturating NEON arithmetic
 uncommitted: none
-built: 2027-01-01 08:41
-md5: 73150dd7a019b7a96c2096bc4e6f09e4
+built: 2027-01-01 09:20
+md5: 37661e33393ca9ead78c917e6fedba62
