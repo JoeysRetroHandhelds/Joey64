@@ -654,13 +654,28 @@ object AutoWide {
     fun cameraWords(on: ExtrasOn): IntArray =
         if (!on.autoWide) IntArray(0) else on.camera.flatMap { listOf(it.address, it.own, it.wide(on.shape ?: (16 to 9))) }.toIntArray()
 
+    const val HUD_ENV = "N64_WIDE_HUD"
+
+    // The renderer's W2_HUD profiles are specific to these checked ROM revisions.
+    private val hudProfiles = mapOf(
+        "20b854b239203baf6c961b850a4a51a2" to "1", // Super Mario 64
+        "3a67d9986f54eb282924fca4cd5f6dff" to "2", // Mario Kart 64
+        "5bd1fe107bf8106b2ab6650abecd54d6" to "3", // Ocarina of Time
+        "70c525880240c1e838b8b1be35666c3b" to "4", // GoldenEye
+        "b29599651a13f681c9923d69354bf4a3" to "5", // Banjo-Kazooie
+        "4f0e07f0eeac7e5d7ce3a75461888d03" to "6", // Diddy Kong Racing
+        "72c7ffcea6c1430616867616f5e9d51a" to "7", // AeroGauge
+        "f7c52568a31aadf26e14dc2b6416b2ed" to "8", // Super Smash Bros.
+    )
+
     /** Every variable a start may set: unset before each start, so one game's never reaches the next. */
-    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, PANEL_ENV, PARK_ENV, BOARD_ENV, KEEP_ENV, INK_ENV, OWN_ENV, PART_ENV, LOAD_ENV)
+    val ENVS = listOf(ENV, EDGE_ENV, BAR_ENV, WALL_ENV, PANEL_ENV, PARK_ENV, BOARD_ENV, KEEP_ENV, INK_ENV, OWN_ENV, PART_ENV, LOAD_ENV, HUD_ENV)
 
     /** The process environment of a widened start of this game. */
-    fun envFor(md5: String?): Map<String, String> = buildMap {
+    fun envFor(md5: String?, hudPosition: String = "center"): Map<String, String> = buildMap {
         put(ENV, VALUE)
         val id = md5?.lowercase() ?: return@buildMap
+        if (hudPosition == "sides") hudProfiles[id]?.let { put(HUD_ENV, it) }
         if (id in EDGE_GAMES) put(EDGE_ENV, "1")
         if (id in LONG_EDGE_GAMES) put(EDGE_ENV, "2")
         if (id in BAR_GAMES) put(BAR_ENV, "1")

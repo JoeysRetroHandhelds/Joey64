@@ -4322,7 +4322,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         // at the next start in the process with the other settings keys); --es env's own N64_WIDE stays as it is.
         if (devString("env")?.contains("N64_WIDE=") != true) {
             for (k in com.joeysretro.joey64.video.AutoWide.ENVS) android.system.Os.unsetenv(k)
-            for ((k, v) in (if (p.extras.autoWide) com.joeysretro.joey64.video.AutoWide.envFor(p.md5) else emptyMap())) {
+            for ((k, v) in (if (p.extras.autoWide) com.joeysretro.joey64.video.AutoWide.envFor(p.md5, videoAtStart[com.joeysretro.joey64.video.VideoKey.HudPosition]) else emptyMap())) {
                 android.system.Os.setenv(k, v, true)
                 settingsEnvKeys.add(k)
             }

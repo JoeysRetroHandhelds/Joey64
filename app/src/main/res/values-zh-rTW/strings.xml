@@ -261,6 +261,11 @@
     <string name="video_row_aspect">長寬比</string>
     <string name="video_row_crop">裁切</string>
     <string name="video_row_widescreen">寬螢幕</string>
+    <string name="video_row_hud_position">HUD 位置</string>
+    <string name="video_hud_selected">已選取</string>
+    <string name="video_hud_center">置中</string>
+    <string name="video_hud_sides">兩側</string>
+    <string name="video_help_hud_position">選擇「兩側」後，支援此功能的遊戲會將計數器和地圖移向螢幕邊緣。選單和對話仍置中顯示。</string>
     <string name="video_row_60fps">60 fps</string>
     <string name="video_row_integer">整數縮放</string>
     <string name="video_row_orientation">螢幕方向</string>

@@ -116,6 +116,7 @@ object SettingsSearch {
             v(null, R.string.video_row_resolution, VideoKey.Resolution),
             v(null, R.string.video_row_aspect, VideoKey.Aspect),
             row(SettingsTab.Video, null, R.string.video_row_widescreen, perGame = true),
+            v(null, R.string.video_row_hud_position, VideoKey.HudPosition),
             row(SettingsTab.Video, null, R.string.video_row_shader, listOf(t(R.string.settings_search_choice_sharp_pixels), t(R.string.settings_search_choice_smooth), t(R.string.settings_search_choice_crt_light), t(R.string.settings_search_choice_crt_heavy), t(R.string.settings_search_choice_lcd_grid), t(R.string.settings_search_choice_ntsc),
                 t(R.string.picture_your_presets), t(R.string.picture_your_own_preset), t(R.string.shader_resolution),
                 t(R.string.shader_resolution_native), t(R.string.shader_resolution_selected)), perGame = true, video = { com.joeysretro.joey64.video.Picture.rowLabel(words, it, emptySet()) }),

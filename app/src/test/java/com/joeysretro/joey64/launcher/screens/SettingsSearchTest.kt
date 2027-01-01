@@ -54,7 +54,7 @@ class SettingsSearchTest {
 
     @Test fun everyRowThereWasIsStillThereAndFound() {
         assertEquals(149, before.size)
-        for (key in before) {
+        for (key in before + "video_row_hud_position") {
             val row = rows.firstOrNull { name(it.labelRes) == key }
             assertTrue("$key is gone", row != null)
             for (name in listOf(row!!.label) + row.was) assertTrue("$name doesn't find $key", SettingsSearch.search(name, rows).any { it.row === row })

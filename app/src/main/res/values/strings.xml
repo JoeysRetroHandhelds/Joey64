@@ -311,6 +311,11 @@
     <string name="video_row_aspect">Aspect ratio</string>
     <string name="video_row_crop">Crop</string>
     <string name="video_row_widescreen">Widescreen</string>
+    <string name="video_row_hud_position">HUD position</string>
+    <string name="video_hud_selected">Selected</string>
+    <string name="video_hud_center">Center</string>
+    <string name="video_hud_sides">Sides</string>
+    <string name="video_help_hud_position">Sides moves counters and maps toward the edges in supported games. Menus and dialogue stay centered.</string>
     <string name="video_row_60fps">60 fps</string>
     <string name="video_row_integer">Integer scaling</string>
     <string name="video_row_orientation">Screen orientation</string>

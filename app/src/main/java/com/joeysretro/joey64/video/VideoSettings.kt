@@ -94,6 +94,7 @@ enum class VideoKey(val key: String, private val base: String) {
     NativeTexRect("native_tex_rect", "on"),
     /** Widescreen code (version A, 2026-11-08): "off"; All games "auto" (When a game has one); a game a version's cheat name. */
     Widescreen("widescreen", "off"),
+    HudPosition("hud_position", "center"),
     /** 60 fps code, stored as [Widescreen]. */
     Fps("fps60", "off"),
     /** Extra pictures between the game's own ([Interpolation]): off, own (Joey64's), ls (Lossless Scaling, the player's file). */
@@ -154,7 +155,7 @@ enum class VideoKey(val key: String, private val base: String) {
          */
         fun resetOnGame(keys: Collection<VideoKey>): Set<VideoKey> = (keys - ALL_GAMES).ifEmpty { keys }.toSet()
         /** Rows read when the game starts, not while it runs. */
-        val AT_START = setOf(Resolution, Renderer, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, Fps, Interp, InterpTo, TexPack)
+        val AT_START = setOf(Resolution, Renderer, Driver, Pacing, Supersample, NativeTexLod, NativeTexRect, Widescreen, HudPosition, Fps, Interp, InterpTo, TexPack)
     }
 }
 
@@ -321,6 +322,7 @@ object VideoChoices {
         VideoKey.Deinterlace -> deinterlace
         VideoKey.Supersample -> supersample
         VideoKey.NativeTexLod -> nativeTexLod
+        VideoKey.HudPosition -> listOf(VideoChoice("center", R.string.video_hud_center), VideoChoice("sides", R.string.video_hud_sides))
         VideoKey.Widescreen, VideoKey.Fps -> extrasAll
         VideoKey.Interp -> interp
         VideoKey.InterpTo -> interpTo
