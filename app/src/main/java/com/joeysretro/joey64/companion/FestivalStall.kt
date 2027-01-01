@@ -2,9 +2,39 @@ package com.joeysretro.joey64.companion
 
 import android.graphics.*
 import java.util.WeakHashMap
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Goemon's portrait and purse above three hanging strength lanterns. */
 internal object FestivalStall {
+    /** The scene loader indexes a table of name, entry point and resource number. */
+    fun prepare(spec: JSONObject, rom: ByteArray) {
+        val start = spec.getString("festivalScenes").toInt(16)
+        fun word(at: Int): Int {
+            var value = 0
+            for (i in 0..3) value = value shl 8 or (rom[at+i].toInt() and 255)
+            return value
+        }
+        val resources = JSONArray()
+        for (i in 0 until 266) {
+            val at = start + i*12
+            val name = word(at)
+            val entry = word(at+4)
+            val resource = word(at+8)
+            if (resource == 0) require(name == 0 && entry == 0)
+            else require(name ushr 24 == 8 && entry ushr 24 == 8 && resource in 1..65535)
+            resources.put(resource)
+        }
+        spec.put("festivalResources",resources)
+    }
+
+    fun portrait(hero: Int): String = if (hero == 0) "hero" else "hero$hero"
+
+    fun matches(resources: JSONArray, row: Map<String,Int>): Boolean {
+        val resource = resources.optInt(row.getValue("scene"),0)
+        return resource != 0 && row["bank"] == resource && row.getValue("hero") in 0..3
+    }
+
     private val padded = WeakHashMap<Bitmap, Bitmap>()
 
     // Clear sampling border around the cartridge's tightly packed glyphs.
@@ -101,7 +131,7 @@ internal object FestivalStall {
         for (x in listOf(71f,1169f)) for (y in listOf(570f,940f))
             c.drawCircle(x,y,15f,paint(0xffdf72))
         with(PageStrip(c,paint(0xffffff))) {
-            icon("hero",190f,755f,11f)
+            icon(portrait(values.getValue("hero")),190f,755f,11f)
             icon("x",305f,755f,6f)
             total("spares",440f,755f,2)
             draw((83f+567.5f)/2)

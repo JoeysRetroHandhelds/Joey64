@@ -8,6 +8,7 @@ internal object PageRules {
     /** Resolve exact memory checks once from the verified ROM, before building the host plan. */
     fun cartridgeChecks(spec:JSONObject, bytes:ByteArray) {
         if (spec.has("clancerStages")) Clancer.prepare(spec,bytes)
+        if (spec.has("festivalScenes")) FestivalStall.prepare(spec,bytes)
         if (spec.has("watchTable")) GadgetWatch.prepare(spec, bytes)
         spec.optJSONObject("groveRooms")?.let { LumGrove.prepare(it,bytes) }
         val checks=spec.optJSONObject("cartridgeChecks") ?: return
@@ -189,6 +190,10 @@ internal object PageRules {
     }
 
     private fun agrees(spec: JSONObject, row: Map<String, Int>, pictures: Set<String>): Boolean {
+        if (spec.has("festivalScenes")) {
+            if (!FestivalStall.matches(spec.getJSONArray("festivalResources"),row)) return false
+            if (FestivalStall.portrait(row.getValue("hero")) !in pictures) return false
+        }
         if (spec.has("courseArt") && row["courseID"] != spec.getInt("decodedCourse")) return false
         if ("wrestler" in row && (row["wrestler"] != row["bout"] || row["bout"] != row["slot"])) return false
         if ("middleId" in row && "cage" in row && HamsterVoice.slots(row)==null) return false
