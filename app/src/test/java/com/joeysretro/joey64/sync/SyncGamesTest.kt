@@ -58,6 +58,17 @@ class SyncGamesTest {
         assertArrayEquals(byteArrayOf(9, 3), SavePictures.of(b.data, srm, sha(v(3))))
     }
 
+    /** The synced folder itself picked as data folder: both sides are the same files. */
+    @Test fun theSameFolderOnBothSidesLosesNothing() {
+        val s = tmp.newFolder(); val a = Dev("A", File(s, "Joey64").also { it.mkdirs() }, s); val b = Dev("B", tmp.newFolder(), s)
+        a.save(1); assertTrue(a.start().first); assertArrayEquals(v(1), a.now); b.start(); assertArrayEquals(v(1), b.now)
+        a.save(2); a.start(); b.start(); assertArrayEquals(v(2), a.now); assertArrayEquals(v(2), b.now)
+        b.save(3); b.start(); assertTrue(a.start().first); assertArrayEquals(v(3), a.now)
+        a.save(4); b.save(5); assertTrue(b.start(SyncAsk.Answer.Own).first)
+        assertArrayEquals(v(5), a.now); assertTrue(b.kept().any { b.read("backups/$it").contentEquals(v(4)) })
+        a.start(); assertArrayEquals(v(5), a.now); assertTrue(a.asked.isEmpty())
+    }
+
     @Test fun backLeavesEverythingAsItWas() {
         val (a, b) = two()
         a.save(1); a.start(); b.save(2)
@@ -84,6 +95,31 @@ class SyncGamesTest {
         var q: SyncAsk? = null
         assertTrue(b.games().atStart(srm, { ask, changed -> q = ask; assertFalse(changed()); f.writeBytes(v(2)); assertTrue(changed()); SyncAsk.Answer.Again }, SyncGames.Result()))
         assertTrue(q is SyncAsk.Coming); assertArrayEquals(v(2), b.now)
+    }
+
+    @Test fun aHalfFileIsStillOnItsWayAndGoesOnOnceItsWhole() {
+        val (a, b) = two()
+        a.save(1); a.start(); b.start(); a.save(2); a.start()
+        val f = File(a.shared, "Joey64/saves/$srm"); f.writeBytes(v(1))
+        var q: SyncAsk? = null
+        assertTrue(b.games().atStart(srm, { ask, changed -> q = ask; f.writeBytes(v(2).copyOf(5000)); assertFalse(changed()); f.writeBytes(v(2)); assertTrue(changed()); SyncAsk.Answer.Again }, SyncGames.Result()))
+        assertTrue(q is SyncAsk.Coming); assertArrayEquals(v(2), b.now)
+        // Half from the first look on.
+        a.save(3); a.start(); f.writeBytes(v(3).copyOf(5000))
+        assertTrue(b.games().atStart(srm, { ask, changed -> q = ask; assertFalse(changed()); f.writeBytes(v(3)); assertTrue(changed()); SyncAsk.Answer.Again }, SyncGames.Result()))
+        assertTrue(q is SyncAsk.Unread); assertArrayEquals(v(3), b.now)
+    }
+
+    @Test fun theChoiceTakesItsClashCopyAlong() {
+        for (own in listOf(true, false)) {
+            val (a, b) = two()
+            a.save(1); a.start(); b.start(); a.save(2); b.save(3); a.start()
+            val dir = File(a.shared, "Joey64/saves"); val clash = File(dir, "$game.sync-conflict-20261231-101112-ABCDEFG.srm"); val other = File(dir, "$game.sync-conflict-20261231-101113-ABCDEFG.srm")
+            clash.writeBytes(v(3)); other.writeBytes(v(9))
+            b.start(if (own) SyncAsk.Answer.Own else SyncAsk.Answer.Other, SyncAsk.Answer.Own)
+            assertFalse(clash.exists()); assertArrayEquals(v(if (own) 3 else 2), b.now)
+            assertTrue(b.kept().any { File(b.root, "backups/$it").readBytes().contentEquals(v(if (own) 2 else 3)) })
+        }
     }
 
     @Test fun aPassDoesEverythingButTheChoices() {

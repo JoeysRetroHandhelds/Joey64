@@ -250,6 +250,42 @@ class SaveSyncTest {
         }
     }
 
+    /** A whole pass over saves, states and their pictures cut off at every change: nothing there was before is gone, and the next pass ends right. */
+    @Test fun aWholePassCutOffAnywhereLosesNothing() {
+        fun st(n: Int) = com.joeysretro.joey64.states.StateFormat.wrap("M64+SAVE".toByteArray() + v(n).copyOf(5000))
+        fun pic(n: Int) = ByteArray(3000) { (n * 7 + it).toByte() }
+        fun games(data: FileSpace, place: FileSpace, book: File, name: String): SyncGames {
+            val t = File(tmp.root, "gt-$name").apply { mkdirs() }; val p = FolderPlace(place) { true }
+            return SyncGames(data, p, SyncBook(book), t, DeviceNotes(p, t, name, name))
+        }
+        fun pass(g: SyncGames) = g.pass(g.allSaves()).let { r -> g.pass(g.allStates(), r) }
+        for (how in Fault.entries) {
+            var at = 0
+            while (true) {
+                val a = DirSpace(tmp.newFolder()); val b = DirSpace(tmp.newFolder()); val place = DirSpace(tmp.newFolder())
+                val ba = File(tmp.newFolder(), "b.json"); val bb = File(tmp.newFolder(), "b.json")
+                a.put("saves/Banjo.srm", v(1)); a.put("states/Banjo.state", st(1)); a.put("states/Banjo.state.png", pic(1)); a.put("states/Banjo.state2", st(2)); a.put("states/Banjo.state2.png", pic(2))
+                pass(games(a, place, ba, "A")); pass(games(b, place, bb, "B"))
+                // B goes on with the save, slot 1 and a new slot 3; A with slot 2, slot 1 as well, and a save of another game.
+                b.put("saves/Banjo.srm", v(3)); b.put("states/Banjo.state", st(4)); b.put("states/Banjo.state.png", pic(4)); b.put("states/Banjo.state3", st(5)); b.put("states/Banjo.state3.png", pic(5))
+                pass(games(b, place, bb, "B"))
+                a.put("states/Banjo.state2", st(6)); a.put("states/Banjo.state2.png", pic(6)); a.put("states/Banjo.state", st(7)); a.put("states/Banjo.state.png", pic(7)); a.put("saves/Zelda.srm", v(8))
+                val t = Trouble(at, how)
+                try { pass(games(Faulty(a, t), Faulty(place, t), ba, "A")) } catch (_: Killed) { } catch (_: IOException) { }
+                val label = "pass, $how after $at"
+                val live = listOf(v(3), v(8), st(4), st(5), st(6), st(7))
+                fun whole(where: String) { val all = a.all() + place.all(); live.forEachIndexed { i, x -> assertTrue("$label: $i is gone $where", all.has(x)) } }
+                whole("after the cut")
+                pass(games(a, place, ba, "A")); whole("after the next pass")
+                fun same(p: String, x: ByteArray) { assertArrayEquals("$label: $p here", x, File(a.root, p).readBytes()); assertArrayEquals("$label: $p there", x, File(place.root, p).readBytes()) }
+                same("saves/Banjo.srm", v(3)); same("saves/Zelda.srm", v(8)); same("states/Banjo.state2", st(6)); same("states/Banjo.state2.png", pic(6)); same("states/Banjo.state3", st(5)); same("states/Banjo.state3.png", pic(5))
+                if (!t.hit) break
+                at++
+            }
+            assertTrue("$how: only $at steps", at > 20)
+        }
+    }
+
     /**
      * Two devices, each with its own copy of the folder and Syncthing in between, which takes its time and makes clash
      * copies. Saves, starts, answers, cuts and lost connections in any order: a save is only ever gone when the player played on from it.

@@ -137,6 +137,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
     }
 
     val jobs by SaveFormats.state.collectAsState()
+    val syncNow by com.joeysretro.joey64.sync.SyncCenter.now.collectAsState()
     LaunchedEffect(jobs) {
         when (jobs) {
             is SaveFormats.State.Converting -> show("format", words.get(R.string.save_format_converting), busy = true)
@@ -263,7 +264,7 @@ fun SavesTab(onHints: (List<Hint>) -> Unit, onImport: () -> Unit, modifier: Modi
                     PageRow(SettingsPage.Backup, nav, focused) { focused = it }
                     PageRow(SettingsPage.ImportExport, nav, focused) { focused = it }
                     SectionLabel(stringResource(R.string.settings_section_kept))
-                    JoeyRow(stringResource(R.string.sync_title), Modifier.initialFocus(focused == "sync"), value = more(remember(popup) { syncValue(context, words) }),
+                    JoeyRow(stringResource(R.string.sync_title), Modifier.initialFocus(focused == "sync"), value = more(remember(popup, syncNow) { syncValue(context, words) }),
                         sideways = true, isNew = true, onFocused = { if (it) focused = "sync" }) { if (!busy) popup = "sync" }
                     row("folder", stringResource(R.string.saves_row_data_folder), more(if (folderLost) stringResource(R.string.data_lost_value) else folderLabel(context, words, folderTree))) { popup = "folder" }
                     JoeyRow(stringResource(R.string.saves_row_game_saves), Modifier.initialFocus(focused == "gamesaves"), value = gameSavesValue(words, share, shared != null),

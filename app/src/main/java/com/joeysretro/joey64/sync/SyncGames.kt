@@ -70,7 +70,7 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                 when (l.move) {
                     SyncRules.Move.Stay -> when (l.why) {
                         SaveSync.Why.Offline -> { r.offline = true; return true }
-                        SaveSync.Why.Theirs -> when (asker.ask(SyncAsk.Unread(l.own, picture())) { false }) {
+                        SaveSync.Why.Theirs -> when (asker.ask(SyncAsk.Unread(l.own, picture())) { try { saves.look(path).use { !it.unread } } catch (e: IOException) { false } }) {
                             SyncAsk.Answer.Back -> return false
                             SyncAsk.Answer.Again -> return@use
                             else -> { r.failed++; return true }
@@ -88,7 +88,7 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
                     SyncRules.Move.Nothing -> {
                         saves.mark(path, before)
                         if (l.coming == null) { pictures(file, r); return true }
-                        when (asker.ask(SyncAsk.Coming(l.own, picture(), l.coming)) { try { saves.look(path).use { it.move != SyncRules.Move.Nothing || it.coming == null } } catch (e: IOException) { false } }) {
+                        when (asker.ask(SyncAsk.Coming(l.own, picture(), l.coming)) { try { saves.look(path).use { it.move != SyncRules.Move.Nothing && !it.unread || it.move == SyncRules.Move.Nothing && it.coming == null } } catch (e: IOException) { false } }) {
                             SyncAsk.Answer.Back -> return false
                             SyncAsk.Answer.Again -> return@use
                             else -> { saves.pass(l); return true }
@@ -153,18 +153,23 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
             e.look(path).use { l ->
                 if (l.move != SyncRules.Move.Nothing) JLog.i(TAG, "$l")
                 when (l.move) {
-                    SyncRules.Move.Nothing -> { e.mark(path, before); if (!state) pictures(path.drop(1).joinToString("/"), r); return }
+                    SyncRules.Move.Nothing -> { if (state && !picture(path, sendOnly)) return; e.mark(path, before); if (!state) pictures(path.drop(1).joinToString("/"), r); return }
                     SyncRules.Move.Stay -> { if (l.why == SaveSync.Why.Offline) r.offline = true else r.failed++; return }
                     // A save waits for the player, at the game's start. A state doesn't: this device's stays in its slot and the other is in its replaced ones.
-                    SyncRules.Move.Ask -> { if (!state) { r.asks++; return }; keptFrom = place; if (!e.choose(l, true)) return; picture(own, place, path); r.sent++ }
+                    SyncRules.Move.Ask -> { if (!state) { r.asks++; return }; keptFrom = place; goes(path, SyncBook.SEND); if (!e.choose(l, true)) return; picture(path, sendOnly); r.sent++ }
                     SyncRules.Move.Fetch -> {
                         if (sendOnly) return
                         keptFrom = own
+                        if (state) goes(path, SyncBook.GET)
                         if (!e.settle(l)) return@use
-                        if (state) picture(place, own, path)
+                        if (state) picture(path, sendOnly)
                         r.got++
                     }
-                    else -> { keptFrom = place; if (e.settle(l)) { count(l.move, r); if (state && l.move != SyncRules.Move.Note) picture(own, place, path) } }
+                    else -> {
+                        keptFrom = place
+                        if (state && l.move != SyncRules.Move.Note) goes(path, SyncBook.SEND)
+                        if (e.settle(l)) { count(l.move, r); if (state) picture(path, sendOnly) }
+                    }
                 }
             }
         }
@@ -172,14 +177,27 @@ internal class SyncGames(private val space: FileSpace, private val place: SyncPl
 
     private fun marks(path: List<String>): String? = try { path.dropLast(1).let { d -> saves.marks(path, own.marks(d), place.marks(d)) } } catch (e: IOException) { null }
 
+    /** Written down before a state goes: a pass that ends between it and its picture leaves the picture to the next one. */
+    private fun goes(state: List<String>, way: String) { val k = state.joinToString("/"); book.write(k, book.page(k).copy(picture = way)) }
+
+    /** [state]'s picture follows it, once it's there. False when it's still to come. */
+    private fun picture(state: List<String>, sendOnly: Boolean): Boolean {
+        val k = state.joinToString("/")
+        val way = book.page(k).picture ?: return true
+        if (way == SyncBook.GET && sendOnly) return false
+        if (!(if (way == SyncBook.GET) picture(place, own, state) else picture(own, place, state))) return false
+        book.write(k, book.page(k).copy(picture = null))
+        return true
+    }
+
     /** A state's picture goes along with it; one that can't is only a picture, and a wrong one goes. */
-    private fun picture(from: SyncPlace, to: SyncPlace, state: List<String>) {
+    private fun picture(from: SyncPlace, to: SyncPlace, state: List<String>): Boolean {
         val path = state.dropLast(1) + "${state.last()}.png"
         val f = temp(); val g = temp()
         try {
             val new = from.fetch(path, f); val old = to.fetch(path, g)
-            if (new == null) { if (old != null) to.remove(path, old) } else if (new.sha != old?.sha) to.put(path, f, new, old)
-        } catch (e: IOException) { JLog.w(TAG, "${path.last()}: $e") } finally { f.delete(); g.delete() }
+            return if (new == null) old == null || to.remove(path, old) else new.sha == old?.sha || to.put(path, f, new, old)
+        } catch (e: IOException) { JLog.w(TAG, "${path.last()}: $e"); return false } finally { f.delete(); g.delete() }
     }
     private fun temp() = File.createTempFile("pic-", ".tmp", tmp.apply { mkdirs() })
 

@@ -18,7 +18,9 @@ internal class SyncBook(private val file: File, private val step: () -> Unit = {
     data class Page(val base: String? = null, val at: Long = 0L, val sent: Set<String> = emptySet(), val deleted: String? = null,
                     val past: List<String> = emptyList(), val passed: String? = null, val marks: String? = null,
                     /** When that save was made, on whichever device. */
-                    val saved: Long = 0L) {
+                    val saved: Long = 0L,
+                    /** A state that is on its way or arrived, its picture not yet: [SEND] or [GET]. */
+                    val picture: String? = null) {
         fun known() = SyncRules.Known(base, sent, deleted)
         fun after(vararg shas: String?): Page = before(null, *shas)
         /** [shas] came before [now], which never counts as its own past. */
@@ -50,7 +52,7 @@ internal class SyncBook(private val file: File, private val step: () -> Unit = {
                 val p = o.getJSONObject(k)
                 fun list(n: String) = p.optJSONArray(n)?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
                 fun text(n: String) = p.optString(n).ifEmpty { null }
-                Page(text("base"), p.optLong("at"), list("sent").toSet(), text("deleted"), list("past"), text("passed"), text("marks"), p.optLong("saved"))
+                Page(text("base"), p.optLong("at"), list("sent").toSet(), text("deleted"), list("past"), text("passed"), text("marks"), p.optLong("saved"), text("picture"))
             }
         } catch (_: Exception) { }
         return HashMap()
@@ -59,7 +61,7 @@ internal class SyncBook(private val file: File, private val step: () -> Unit = {
     private fun store(all: Map<String, Page>) {
         val files = JSONObject()
         for ((k, p) in all) files.put(k, JSONObject().put("base", p.base.orEmpty()).put("at", p.at).put("sent", JSONArray(p.sent.toList()))
-            .put("deleted", p.deleted.orEmpty()).put("past", JSONArray(p.past)).put("passed", p.passed.orEmpty()).put("marks", p.marks.orEmpty()).put("saved", p.saved))
+            .put("deleted", p.deleted.orEmpty()).put("past", JSONArray(p.past)).put("passed", p.passed.orEmpty()).put("marks", p.marks.orEmpty()).put("saved", p.saved).put("picture", p.picture.orEmpty()))
         step()
         file.parentFile?.mkdirs()
         val next = File(file.path + ".new")
@@ -68,5 +70,5 @@ internal class SyncBook(private val file: File, private val step: () -> Unit = {
         if (!next.renameTo(file) && !(file.delete() && next.renameTo(file))) throw IOException("can't keep ${file.name}")
     }
 
-    companion object { const val PAST = 40 }
+    companion object { const val PAST = 40; const val SEND = "send"; const val GET = "get" }
 }

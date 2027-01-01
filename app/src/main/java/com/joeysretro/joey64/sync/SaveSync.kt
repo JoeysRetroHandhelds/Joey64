@@ -35,6 +35,8 @@ internal class SaveSync(
                                           val move: SyncRules.Move, val why: Why?, val other: SaveVersion?, val coming: SaveVersion?,
                                           internal val clash: List<String>? = null, internal val line: List<String> = emptyList(), internal val reason: String? = null) : Closeable {
         val isClash get() = clash != null
+        /** The place's file is there but isn't whole: still being copied, or damaged. */
+        val unread get() = move == SyncRules.Move.Stay && why == Why.Theirs
         val own: SaveVersion? get() = a?.let { SaveVersion(null, it.at, it.sha) }
         override fun close() { fa.delete(); fb.delete() }
         override fun toString() = "${path.last()}: $move${why?.let { " ($it: $reason)" } ?: ""}${if (clash != null) ", clash copy" else ""}${if (coming != null) ", a newer one is on its way" else ""}"
@@ -149,9 +151,14 @@ internal class SaveSync(
         check(look.move == SyncRules.Move.Ask)
         val a = look.a!!; val b = look.b!!; val k = key(look.path)
         if (look.clash == null) {
-            if (!own) return fetch(look)
-            keep(look.path, look.fb, b)
-            return send(look, b.sha)
+            if (own) keep(look.path, look.fb, b)
+            if (!(if (own) send(look, b.sha) else fetch(look))) return false
+            // One of the two is in use on both sides now, the other in the backups: a clash copy that holds either can go.
+            for (n in clashes(look.path)) {
+                val f = temp(); val c = look.path.dropLast(1) + n
+                try { theirs.fetch(c, f)?.let { if (it.sha == a.sha || it.sha == b.sha) theirs.remove(c, it) } } catch (_: IOException) { } finally { f.delete() }
+            }
+            return true
         }
         same(k, a)
         if (own) keep(look.path, look.fb, b)
