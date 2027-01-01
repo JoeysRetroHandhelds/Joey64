@@ -57,6 +57,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
     private var names = emptyList<String>()
     private var profile: JSONObject? = null
     private var scorePlans: ScorePlans? = null
+    private var raceGrid: SpeedwayPlans? = null
     private var matchPlans: MatchPlans? = null
     private var survey: HallSurvey? = null
     /** Pictures that come with each scene, read from the game's memory; else all are from the cartridge. */
@@ -115,7 +116,8 @@ internal class GamePage(context: Context, private val rom: String, private val h
             if (scenes) PageArtwork.words(spec, "words", read)
             val soloPlan = PagePlan.of(spec)
             val scores = if (spec.optString("versus") == "scores") ScorePlans(soloPlan) else null
-            val plan = scores?.scores ?: soloPlan
+            val grid = if (spec.has("splitGrid")) SpeedwayPlans(spec,soloPlan) else null
+            val plan = scores?.scores ?: grid?.probe ?: soloPlan
             val matches = if (spec.has("matchChunkOffsets")) MatchPlans(spec, plan) else null
             val halls = if (spec.has("hallArchive")) HallSurvey(spec,read,plan) else null
             val cache = PageCache(app.cacheDir, installed(), sum)
@@ -144,6 +146,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
                 levels = levelArt
                 resident = plan.title
                 scorePlans = scores
+                raceGrid = grid
                 matchPlans = matches
                 survey = halls
                 names = plan.names; profile = art?.spec ?: spec; perScene = scenes; part = bytes.takeIf { scenes && it.isNotEmpty() }; artwork = art; still = first
@@ -219,6 +222,7 @@ internal class GamePage(context: Context, private val rom: String, private val h
         host.plan(token, null)
         artwork = null; still = emptyMap(); part = null; profile = null
         scorePlans = null
+        raceGrid = null
         matchPlans = null
         survey = null
         background.reset()
@@ -278,6 +282,21 @@ internal class GamePage(context: Context, private val rom: String, private val h
                 show(null,still,null)
                 return
             }
+        }
+        if (raceGrid != null && !loading && !host.paused() && !decoding) {
+            raceGrid?.change(got)?.let { plan ->
+                check(host.plan(token,plan.rows))
+                names = plan.names
+                epoch = null
+                artwork = null
+                host.visible(token,true)
+                show(null,still,null)
+                return
+            }
+        }
+        if (raceGrid?.waiting == true) {
+            show(null,still,null)
+            return
         }
         if (scorePlans != null && !loading && !host.paused()) {
             scorePlans?.change(got, time)?.let { plan ->

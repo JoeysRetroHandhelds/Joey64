@@ -161,7 +161,7 @@ internal class Course @JvmOverloads constructor(source:ByteBuffer, layout:org.js
         }
     }
     override fun draw(c:Canvas,row:org.json.JSONArray,values:Map<String,Int>) {
-        drawCars(c,row,values,row.getInt(6))
+        drawCars(c,row,values,if (row.length()>8 && values["players"]==2) row.getInt(8) else row.getInt(6))
     }
     fun drawCars(c:Canvas,row:org.json.JSONArray,values:Map<String,Int>,count:Int) {
         paint.style=Paint.Style.STROKE
@@ -180,10 +180,11 @@ internal class Course @JvmOverloads constructor(source:ByteBuffer, layout:org.js
                 val y=Float.fromBits(values.getValue(row.getString(7)+i))
                 PointF(originX+x*scale,originY+y*scale*vertical)
             } else points[values.getValue(row.getString(5)+i)]
-            val r=if(i==0) 25f else 12f
+            val second=i==1 && row.length()>8 && values["players"]==2
+            val r=if(i==0) 25f else if(second) 21f else 12f
             paint.color=0xff101a31.toInt()
             c.drawCircle(p.x,p.y,r,paint)
-            paint.color=if(i==0) 0xffffd128.toInt() else 0xfffd4149.toInt()
+            paint.color=if(i==0) 0xffffd128.toInt() else if(second) 0xff45eeff.toInt() else 0xfffd4149.toInt()
             c.drawCircle(p.x,p.y,r-4,paint)
         }
     }
