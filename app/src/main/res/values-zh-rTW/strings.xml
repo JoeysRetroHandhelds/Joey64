@@ -3631,6 +3631,7 @@
     <string name="storage_backups_help">遊戲內存檔的舊副本。</string>
     <string name="storage_saves_help">遊戲自身建立的存檔。</string>
     <string name="storage_other_help">設定、金手指、遊戲庫和 Joey64 自身的檔案。</string>
+    <string name="storage_preparing">Joey64 正在準備圖形。請在準備完成後再試一次。</string>
     <string name="storage_clear">清除</string>
     <string name="storage_clear_detail">重新準備好之前，遊戲可能會略有卡頓</string>
     <string name="storage_clear_title">清除已準備的著色器？</string>

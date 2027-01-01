@@ -116,17 +116,22 @@ fun StorageScreen(startOn: Kind?, onHints: (List<Hint>) -> Unit, onTexturePacks:
     val order = remember(use?.done) { use?.let { u -> Kind.entries.sortedByDescending { if (it == Kind.Other) -1L else u.sizes[it] ?: 0L } } ?: Kind.entries }
     val at = focused ?: order.first()
     val panel = rememberListPanel()
-    val title = words.get(label(at)); val text = words.get(help(at))
+    val title = words.get(label(at))
+    val refusal = when (refused) {
+        StorageUse.Clear.InPlay -> words.get(R.string.saves_move_in_play)
+        StorageUse.Clear.Preparing -> words.get(R.string.storage_preparing)
+        else -> null
+    }
+    val text = when {
+        at == Kind.Shaders && refusal != null && !panel.isWide -> refusal
+        else -> words.get(help(at))
+    }
     val size = use?.sizes?.get(Kind.Shaders) ?: 0L
     val info = when {
         at != Kind.Shaders -> PanelInfo(title, text, lines = storageLines(use?.parts?.get(at).orEmpty(), words))
         cleared != null -> PanelInfo(title, text, lines = listOf(words.get(R.string.storage_cleared) to storageSize(cleared!!)))
         size == 0L -> PanelInfo(title, text)
-        else -> PanelInfo(title, text, listOf(PanelChoice(words.get(R.string.storage_clear), when (refused) {
-            StorageUse.Clear.InPlay -> words.get(R.string.saves_move_in_play)
-            StorageUse.Clear.Preparing -> words.get(R.string.prepgfx_title)
-            else -> words.get(R.string.storage_clear_detail)
-        }, detailWarn = refused != null))) { asking = true }
+        else -> PanelInfo(title, text, listOf(PanelChoice(words.get(R.string.storage_clear), refusal ?: words.get(R.string.storage_clear_detail), detailWarn = refused != null))) { asking = true }
     }
     val back = Hint("B", stringResource(R.string.hint_back))
     val hints = when (at) {
