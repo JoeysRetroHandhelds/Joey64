@@ -141,6 +141,17 @@ internal object PageRules {
             require(pending.size<32 && pending.add(name))
             val op = ops.getJSONArray(name)
             val result = when(op.getString(0)) {
+                // A packed group may straddle two words. Bytes are read big-endian,
+                // but the first flag in each byte is its least significant bit.
+                "countGroup" -> {
+                    val width = op.getInt(2).also { require(it in 1..256) }
+                    val group = number(op.getString(3)).also { require(it in 0..319) }
+                    (0 until width).count {
+                        val bit = group * width + it
+                        val word = number(op.getString(1) + (bit / 16))
+                        (word ushr ((bit % 16) xor 8)) and 1 != 0
+                    }
+                }
                 "count" -> (0 until op.getInt(2).also { require(it in 0..320) }).sumOf {
                     Integer.bitCount(number(op.getString(1)+it) and op.getInt(3))
                 }
