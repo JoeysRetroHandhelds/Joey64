@@ -176,6 +176,8 @@ fun JoeyRow(
             .semantics { if (!enabled) disabled(); if (set != null) { role = Role.RadioButton; selected = set }
                 if (progress != null) progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
                 if (lock) stateDescription = lockedWord else if (dot) stateDescription = ownSetting }
+            .then(if (androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Touch)
+                Modifier.heightIn(min = 48.dp) else Modifier)
             .padding(horizontal = JoeyTheme.spacing.rowPadH, vertical = JoeyTheme.spacing.rowPadV)
     val line: @Composable RowScope.() -> Unit = {
         val labelColor = when {
