@@ -23,6 +23,25 @@ class LateCloseTest {
         fun io() { while (jobs.isNotEmpty()) jobs.removeFirst()() }
     }
 
+    @Test fun replacedLookupReleasesEvenAfterLosingItsTurn() {
+        val r = Rig()
+        val old = r.late.LookupClaim()
+        val next = r.late.LookupClaim()
+        old.acquire()
+        r.begin(stuck = true)
+        r.watch(); r.io()
+        next.acquire()
+        old.cancel()
+        old.cancel() // onDestroy after replacement
+        assertTrue(r.late.yields())
+        next.handOver()
+        next.cancel() // destruction must not release the switch's claim
+        assertTrue(r.late.yields())
+        r.late.release()
+        assertFalse(r.late.yields())
+        assertEquals(listOf("flush", "push", "end"), r.log)
+    }
+
     @Test fun `one push, after the core has closed`() {
         val r = Rig(1, 1, 0)
         r.onRest = { assertTrue("no push while it closes", r.jobs.isEmpty()) }

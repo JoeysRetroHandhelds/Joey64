@@ -72,6 +72,26 @@ internal class LateClose(
     /** A start or restart that ends the process itself: a stuck core's end leaves it to that, until [release]. */
     @Synchronized fun claim() { claims++ }
 
+    /** One per screen, on the main thread. A replacement takes the switch turn,
+     * but the screen it replaced still owns its outstanding lookup claim. */
+    inner class LookupClaim {
+        private var held = false
+        fun acquire() {
+            check(!held)
+            claim()
+            held = true
+        }
+        fun handOver() {
+            check(held)
+            held = false // switchGame now owns the claim
+        }
+        fun cancel() {
+            if (!held) return
+            held = false
+            release()
+        }
+    }
+
     /** The start came to nothing (its file didn't open, Back): a stuck core's process is ended after all. */
     fun release() {
         synchronized(this) { check(claims > 0); claims-- }

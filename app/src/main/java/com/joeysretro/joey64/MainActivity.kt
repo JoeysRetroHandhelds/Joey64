@@ -180,19 +180,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         if (GammaOsNano.holdsScreens()) { JLog.w(TAG, GammaOsNano.WHY); finish(); return }
         if (gameLoaded && hasRom(intent)) {
             switching = true
-            lateClose.claim() // before the wait: a stuck core's own end doesn't take the process from this start
+            lookupClaim.acquire() // before the wait: a stuck core's own end doesn't take the process from this start
             // A start before this one that still reads its file ends here, before this one reads: they share the ROM cache.
             // So does a restart for settings that waits for its core ([stopThenRestart]).
             switchTurn.begin(this) { it.isFinishing || it.isDestroyed }?.let { old ->
                 JLog.i(TAG, "a newer start: the one still getting its game ready is given up")
                 old.startRead.cancel()
+                old.lookup?.cancel()
+                old.lookupClaim.cancel()
                 old.keepRecovery = true // the newer one decides, once its game is there
                 if (old.folderPickedInSwitch != null) old.finishActivity(REQ_FILE_FOLDER)
                 old.finish()
             }
             afterLauncherSaved {
-                if (isDestroyed || isFinishing) lateClose.release()
-                else withSource { switchGame() }
+                if (isDestroyed || isFinishing || startRead.cancelled) lookupClaim.cancel()
+                else withSource {
+                    lookupClaim.handOver()
+                    switchGame()
+                }
             }
             return
         }
@@ -265,6 +270,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
 
     private var source: GameSource? = null
     private var lookup: GameSource.Lookup? = null
+    private val lookupClaim = lateClose.LookupClaim()
     private var gameReady = false
     private val waitingForSource = Runnable {
         if (lookup != null && !isDestroyed && !isFinishing && overlay?.screen == null) {
@@ -283,16 +289,15 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
             proceed()
             return
         }
-        val handover = switching
         val request = GameSource.Lookup { result ->
             fpsHandler.removeCallbacks(waitingForSource)
             lookup = null
             if (isFinishing || isDestroyed || startRead.cancelled) {
-                if (handover) lateClose.release()
+                lookupClaim.cancel()
                 return@Lookup
             }
             if (result == null) {
-                if (handover) lateClose.release()
+                lookupClaim.cancel()
                 notStarted(cart = false, why = com.joeysretro.joey64.launcher.GameStartFailed.Why.Unreadable)
                 return@Lookup
             }
@@ -8401,7 +8406,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback2 {
         gameAway(false)
         if (folderPickedInSwitch != null) { folderPickedInSwitch = null; lateClose.release() }
         val hadTurn = switchTurn.end(this)
-        if (hadTurn && lookup != null) lateClose.release()
+        lookupClaim.cancel()
         lookup = null
         // Closed before its picture, with no newer start to take them on: the games closed for it keep their places.
         if (isFinishing && !(owner === this && endClosedOnes()) && !handedOver && (hadTurn || !switching) && (owner == null || owner === this)) endsAtPicture.drop()
