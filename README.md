@@ -16,6 +16,8 @@ A Nintendo 64 emulator for Android handhelds, with its own N64 core
 ([joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core), a fork of Mupen64Plus-Next) and an app made for
 playing with a gamepad. Touch and TV remotes work too.
 
+**AI disclosure:** I used AI throughout development of the app. I use Anthropic's Claude Code and OpenAI Codex to write code for the app and core and to run device tests. I decide what goes in, design the screens and play on real handhelds.
+
 **[Get it on Google Play](https://play.google.com/store/apps/details?id=com.joeysretro.joey64)** or **[download the latest APK](https://github.com/JoeysRetroHandhelds/Joey64/releases/latest)** · Android 10 or newer on 64-bit ARM.
 
 **[What's new in 0.4.0](https://github.com/JoeysRetroHandhelds/Joey64/releases/tag/v0.4.0)** · The second screen is on by default and covers 389 games, game saves can be shared with RetroArch, your own box art, disk changes in 64DD games, and many fixes.
@@ -87,8 +89,6 @@ ES-DE, Daijisho, Beacon and others can start games in Joey64. Use the activity `
 ## For developers
 
 [How to build Joey64](docs/building.md) and where things are in this repo.
-
-**AI disclosure:** I used AI throughout development of the app. I use Anthropic's Claude Code and OpenAI Codex to write code for the app and core and to run device tests. I decide what goes in, design the screens and play on real handhelds.
 
 ## Licence
 
